@@ -9,7 +9,8 @@ fn fixture() -> (Core, Limits) {
     limits.people.inbox_entries = 2;
     limits.documents.rows = 3;
     let identity = core.people.identity(1).unwrap().clone();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     let mut out = Queue::uncapped();

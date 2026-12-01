@@ -692,7 +692,7 @@ fn matches_ended(phase: &tasks::Phase) -> bool {
 impl Core {
     /// Projects on a reader's settings row (jig/docs/design/domain/engine/settings-proposals.md, 1).
     pub(crate) fn settings_row_projects(&self, party: u64, key: (people::Proposer, u32)) -> List<u32> {
-        let Some(proposal) = self.settings_proposals.get(&key) else { return List::with_capacity(0) };
+        let Some(proposal) = self.settings.proposals().get(&key) else { return List::with_capacity(0) };
         let mut projects = proposal.projects();
         if !projects.is_empty() {
             return projects;
@@ -713,7 +713,7 @@ impl Core {
     #[must_use]
     pub(crate) fn settings_needs(&self, party: u64) -> u32 {
         if self.people.role(party, people::DEPLOYMENT) == Some(people::Role::Owner) {
-            self.settings_proposals.len()
+            self.settings.proposals().len()
         } else {
             0
         }

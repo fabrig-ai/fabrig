@@ -66,7 +66,7 @@ fn run_parts_follow_reasons_in_order_and_own_instructions_replace_them() {
 #[test]
 fn preparation_offers_person_words_and_keeps_an_uncovered_question() {
     let (mut core, mut limits) = make_tree();
-    let charter = core.current.test_charter_mut(1);
+    let charter = core.settings.current_mut().test_charter_mut(1);
     charter.policy.resume = false;
     charter.policy.instructions = b"S".as_slice().into();
     charter.parts = Box::new([part(Reasons::FIRST, b"F")]);
@@ -176,7 +176,7 @@ fn preparing_parts(parts: bool, questions: bool) -> (Core, Limits) {
             offered: Reasons::ALL,
         },
     );
-    let charter = core.current.test_charter_mut(1);
+    let charter = core.settings.current_mut().test_charter_mut(1);
     charter.policy.resume = false;
     charter.policy.instructions = b"S".as_slice().into();
     if parts {
@@ -467,7 +467,7 @@ fn a_newly_offered_word_after_plan_still_retires_the_preparation() {
 fn overlay_run_preparation_selects_default_then_overlay_parts() {
     let (mut core, mut limits) = make_tree();
     limits.run_bytes = 2048;
-    let charter = core.current.test_charter_mut(1);
+    let charter = core.settings.current_mut().test_charter_mut(1);
     charter.policy.resume = false;
     charter.policy.instructions = b"S".as_slice().into();
     charter.parts = Box::new([part(Reasons::FIRST, b"F")]);
@@ -480,9 +480,16 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
         setting: crate::settings::Setting::Charter(1),
         edit: crate::settings::Edit::Set(crate::settings::Value::Overlay(Box::new(overlay))),
     }];
-    crate::settings::check_change(&core.current, &items, &core.settings, core.config.connectors(), &limits).unwrap();
-    drop(crate::settings::apply(&mut core.current, &items, 1));
-    charters::rebuild(&mut core.current, &limits);
+    crate::settings::check_change(
+        core.settings.current(),
+        &items,
+        core.settings.configured(),
+        core.config.connectors(),
+        &limits,
+    )
+    .unwrap();
+    drop(crate::settings::apply(core.settings.current_mut(), &items, 1));
+    charters::rebuild(core.settings.current_mut(), &limits);
     // A skipped question comes first, so the run-inbox cap is applied after filtering.
     limits.tasks.run_inbox = 1;
     for (number, from, kind) in [

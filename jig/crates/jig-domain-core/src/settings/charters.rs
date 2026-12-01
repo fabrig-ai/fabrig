@@ -246,14 +246,14 @@ impl Core {
             tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => unreachable!("agent version"),
         };
         let revision = row.settings.run.unwrap_or(row.settings.task);
-        let key = self.held.selected(&self.current, charter, revision).expect("run charter version");
+        let key = self.settings.held.selected(&self.settings.current, charter, revision).expect("run charter version");
         Some(fleet::Version { charter: key.charter, revision: key.revision })
     }
 
     /// The newest charter, for work about to be made (domain/engine/settings.md, 3).
     #[must_use]
     pub fn charter(&self, number: u32) -> Option<&Charter> {
-        self.current.resolved_charter(number)
+        self.settings.current.resolved_charter(number)
     }
 
     /// The newest offered charter under this name (domain/engine/settings.md, 1).
@@ -377,10 +377,10 @@ pub(crate) fn held_models(core: &Core, limits: &Limits) -> Box<[tasks::CharterMo
             .checked_add(limits.settings.versions)
             .expect("version models"),
     );
-    append_models(&core.current, &core.settings, &mut values);
-    for (&key, value) in &core.held.versions {
+    append_models(&core.settings.current, &core.settings.configured, &mut values);
+    for (&key, value) in &core.settings.held.versions {
         let models = match &value.charter {
-            Some(charter) => one_models(charter, key.revision, &core.settings),
+            Some(charter) => one_models(charter, key.revision, &core.settings.configured),
             None => tasks::CharterModels {
                 resumes: false,
                 number: key.charter,

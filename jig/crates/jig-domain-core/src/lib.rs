@@ -51,7 +51,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_domain_contract::{Declaration, StartProblem};
 pub use jig_domain_core_vocabulary::limits::problems as worker_membership;
-use skein_lib::{Map, Queue};
+use skein_lib::Queue;
 
 pub(crate) use crate::runs::calls::CallHolder;
 pub use crate::{
@@ -137,6 +137,8 @@ pub use jig_domain_core_vocabulary::{
 #[derive(Hash, Debug)]
 #[expect(clippy::partial_pub_fields, reason = "the keyed escalation route remains private to the core")]
 pub struct Core {
+    /// Deployment settings, revisions and their pending changes.
+    pub settings: settings::State,
     pub config: configured::Configured,
     pub(crate) decision: decision::Decision,
     pub store: documents::store::StoreFigures,
@@ -145,12 +147,6 @@ pub struct Core {
     pub(crate) lifecycle: start::Lifecycle,
     pub(crate) waits: runs::waits::State,
     pub(crate) inbox: inbox::Inbox,
-    pub(crate) proposed_input: Option<Result<Box<settings::Proposal>, jig_domain_people::Malformed>>,
-    pub(crate) settings_proposals: Map<(jig_domain_people::Proposer, u32), settings::Proposal>,
-    pub(crate) kinds: Box<[settings::Kind]>,
-    pub(crate) restoring: settings::Restoring,
-    pub(crate) settings_judging: settings::application::Judging,
-    pub(crate) settings_input: Option<(Result<Box<settings::Change>, jig_domain_people::Refusal>, u32, bool)>,
     pub(crate) effects: effects::Effects,
     pub(crate) watches: reads::watches::Watches,
     hosting: engine::hosts::State,
@@ -158,16 +154,7 @@ pub struct Core {
     /// Child requests awaiting their typed continuation.
     pub(crate) flights: flight::Flights,
     pub projects: Projects,
-    project_charter_sets: Map<(u32, u64), ProjectCharters>,
-    pub current: settings::Current,
-    pub(crate) held: settings::Held,
-    settings_unnamed: Box<[settings::Setting]>,
-    settings_brought: settings::Brought,
-    pub(crate) settings_restore: settings::restart::Restore,
-    brought: Box<[jig_domain_authority::Executor]>,
     pub(crate) public: public::Reading,
-    /// Immutable settings for core decisions.
-    pub settings: Settings,
     /// Live named calls and kept parts.
     pub calls: runs::calls::Calls,
     pub(crate) preparation: runs::preparation::Preparation,
@@ -207,7 +194,7 @@ impl Core {
     #[must_use]
     pub fn project_templates(&self, project: u32) -> Box<[Template]> {
         let overrides = self.projects.overrides(project).unwrap_or_default();
-        templates::current_merged(&self.current, overrides)
+        templates::current_merged(self.settings.current(), overrides)
     }
 
     /// Templates the active settings decision would offer this project, including its policy
@@ -296,21 +283,23 @@ impl Core {
         }
         let fleet_needs = fleet_needs::configured(&config, limits);
         let configured = configured::Configured::new(&mut config, connectors, limits);
-        let brought = core::mem::replace(&mut config.defaults.brought, Box::new([]));
-        let mut current = settings::Current::new(config.defaults, limits, &config.kinds);
-        current.fixed_providers = config.fixed_providers;
-        current.charter_capabilities = config.charter_capabilities;
-        config.settings.models = settings::catalogue::table(&current);
-        charters::rebuild(&mut current, limits);
+        let settings = settings::State::new(
+            config.settings,
+            config.defaults,
+            config.kinds,
+            config.fixed_providers,
+            config.charter_capabilities,
+            limits,
+        );
         for project in configured.seed_projects() {
             assert!(
                 project.policy.templates.is_empty()
-                    || templates::valid(&current, &config.settings, &project.policy.templates),
+                    || templates::valid(settings.current(), settings.configured(), &project.policy.templates),
                 "merged template choices fit their effective executors"
             );
         }
-        let authority =
-            jig_domain_authority::Domain::new(current.rules().clone(), limits.authority).expect("configured rules");
+        let authority = jig_domain_authority::Domain::new(settings.current().rules().clone(), limits.authority)
+            .expect("configured rules");
         let mut core = Core {
             decision: decision::Decision::new(configured.routes()),
             store: documents::store::StoreFigures::new(),
@@ -318,12 +307,6 @@ impl Core {
             erasures: erase::Erasures::new(),
             waits: runs::waits::State::new(limits.tasks.tasks),
             inbox: inbox::Inbox::new(limits),
-            proposed_input: None,
-            settings_proposals: Map::with_capacity(limits.settings.proposals),
-            settings_input: None,
-            restoring: settings::Restoring::new(&config.kinds),
-            settings_judging: settings::application::Judging::new(&config.kinds),
-            kinds: config.kinds,
             lifecycle: start::Lifecycle::new(),
             effects: effects::Effects::new(limits),
             watches: reads::watches::Watches::new(limits),
@@ -342,30 +325,20 @@ impl Core {
                     &limits.tasks,
                     jig_domain_tasks::Kept { revisions: limits.settings.revisions, versions: limits.settings.versions },
                     config.seed,
-                    current.newest(),
-                    charters::models(&current, &config.settings, limits),
-                    charters::efforts(&config.settings),
+                    settings.current().newest(),
+                    charters::models(settings.current(), settings.configured(), limits),
+                    charters::efforts(settings.configured()),
                 )
                 .with_project_charter_capacity(limits.authority.projects);
                 tasks.set_kept_starts(config.kept_starts);
                 tasks.set_procedure_takes(admission::messages::with_builtin_procedures(config.procedure_takes));
                 tasks
             },
-            project_charter_sets: Map::with_capacity(
-                jig_domain_core_vocabulary::settings::project_charters::capacity(limits)
-                    .expect("project charter bound"),
-            ),
-            current,
-            held: settings::Held::new(limits),
-            settings_unnamed: Box::new([]),
-            settings_brought: settings::Brought::default(),
-            settings_restore: settings::restart::Restore::new(limits),
-            brought,
             authority,
             people: jig_domain_people::Domain::new(
                 &limits.people,
                 config.owners,
-                config.settings.deployment_provider,
+                settings.configured().deployment_provider,
                 config.grants,
             ),
             fleet: {
@@ -378,11 +351,11 @@ impl Core {
                 fleet.configure_workers(worker_names);
                 fleet
             },
-            accounts: jig_domain_accounts::Domain::new(&limits.accounts, config.settings.llm_providers.clone()),
+            accounts: jig_domain_accounts::Domain::new(&limits.accounts, settings.configured().llm_providers.clone()),
             brief: jig_domain_brief::GatherDomain::new(&limits.brief),
             notes: jig_domain_notes::Domain::new(&limits.notes),
             views: jig_domain_views::Domain::new(&limits.views),
-            settings: config.settings,
+            settings,
             config: configured,
         };
         declarations::install(&mut core.tasks, &limits.tasks, core.config.declarations());

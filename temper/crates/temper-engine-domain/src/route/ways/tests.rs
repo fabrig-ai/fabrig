@@ -1086,7 +1086,7 @@ fn a_charter_card_keeps_the_withdrawn_configured_models_shown_name() {
     let core = test_access::core_mut(&mut domain.engine);
     let charter = core.charter(1).expect("chat charter");
     let model = charter.policy.model.clone();
-    core.settings.models = Box::new([model.clone()]);
+    core.settings.test_set_models(Box::new([model.clone()]));
     let row = CatalogueModel {
         number: 1,
         model,
@@ -1098,10 +1098,8 @@ fn a_charter_card_keeps_the_withdrawn_configured_models_shown_name() {
         estimated: false,
         first_read: None,
     };
-    core.current
-        .changes
-        .insert(Setting::Model(1), Changed { value: Some(Value::Model(Box::new(row))), revision: 1 })
-        .unwrap();
+    core.settings
+        .test_insert_change(Setting::Model(1), Changed { value: Some(Value::Model(Box::new(row))), revision: 1 });
     let reply = skein_lib::ReplyTo::new(Token::new(175));
     crate::try_step(
         &mut domain,

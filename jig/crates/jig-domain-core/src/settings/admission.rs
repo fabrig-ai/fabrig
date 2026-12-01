@@ -7,21 +7,21 @@ impl Core {
     /// Check a set over the current defaults, including models and capability inheritance.
     pub(crate) fn charter_room_edit(&self, limits: &Limits, items: &[Item]) -> Option<(u32, Setting, Refusal)> {
         let room = self.config.charter_admission()?;
-        let models = catalogue::overlay(&self.current, false, items);
-        let preview = super::preview::Preview::new(&self.current);
+        let models = catalogue::overlay(&self.settings.current, false, items);
+        let preview = super::preview::Preview::new(&self.settings.current);
         for (index, item) in items.iter().enumerate() {
             let at = u32::try_from(index).expect("bounded settings items");
             if let Setting::Charter(number) = item.setting {
                 if let Edit::Set(_) = &item.edit
-                    && let Some(base) = self.current.made_charter(number, false, items)
+                    && let Some(base) = self.settings.current.made_charter(number, false, items)
                     && let Some(charter) = charters::resolved(&base, &models, limits)
                     && let Err(failure) = room.check(&charter)
                 {
                     return Some((at, item.setting, failure));
                 }
-                if let Some(link) = self.current.charter_capabilities
+                if let Some(link) = self.settings.current.charter_capabilities
                     && (number == link.source || number == link.target)
-                    && let Some(base) = self.current.made_charter(link.target, false, items)
+                    && let Some(base) = self.settings.current.made_charter(link.target, false, items)
                     && let Some(charter) = charters::resolved(&base, &models, limits)
                     && let Err(failure) = room.check(&charter)
                 {
@@ -35,9 +35,9 @@ impl Core {
                         without.push(item.clone()).expect("bounded settings items");
                     }
                 }
-                for &setting in &check::offered(&self.current, false, items) {
+                for &setting in &check::offered(&self.settings.current, false, items) {
                     let Setting::Charter(number) = setting else { continue };
-                    if let Some(base) = self.current.made_charter(number, false, items)
+                    if let Some(base) = self.settings.current.made_charter(number, false, items)
                         && let Some(charter) = charters::resolved(&base, &models, limits)
                         && let Err(failure) = room.check(&charter)
                         && preview.charter(number, without.as_slice(), limits).as_ref() != Some(&charter)
@@ -54,8 +54,8 @@ impl Core {
     /// restore temporarily switches to the stored defaults for held runs.
     pub(super) fn restored_charter_room(&self, limits: &Limits) -> Result<(), Refusal> {
         let Some(room) = self.config.charter_admission() else { return Ok(()) };
-        let models = catalogue::entries(&self.current);
-        for (&setting, default) in &self.current.defaults {
+        let models = catalogue::entries(&self.settings.current);
+        for (&setting, default) in &self.settings.current.defaults {
             if let Setting::Charter(_) = setting
                 && let Some(base) = default.value.as_charter()
                 && let Some(charter) = charters::resolved(base, &models, limits)
@@ -63,8 +63,8 @@ impl Core {
                 room.check(&charter)?;
             }
         }
-        for number in self.current.offered_charters() {
-            if let Some(base) = self.current.made_charter(number, false, &[])
+        for number in self.settings.current.offered_charters() {
+            if let Some(base) = self.settings.current.made_charter(number, false, &[])
                 && let Some(charter) = charters::resolved(&base, &models, limits)
             {
                 room.check(&charter)?;

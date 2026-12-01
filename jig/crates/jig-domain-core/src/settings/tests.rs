@@ -592,8 +592,8 @@ fn current_lookup_keeps_each_kinds_default_change_and_removal_origin() {
 
 fn stored_policy_change(bytes: u64) -> (Core, Limits, Record) {
     let (mut core, limits, configured) = restoring_sized_policy(bytes);
-    let mut defaults = List::with_capacity(core.current.defaults.len());
-    for (&setting, default) in &core.current.defaults {
+    let mut defaults = List::with_capacity(core.settings.current.defaults.len());
+    for (&setting, default) in &core.settings.current.defaults {
         defaults.push(Record::Default { setting, default: default.clone() }).expect("stored default count");
     }
     for record in defaults.into_boxed() {
@@ -602,7 +602,11 @@ fn stored_policy_change(bytes: u64) -> (Core, Limits, Record) {
     for record in [
         Record::Revision {
             history: false,
-            revision: Revision { head: core.current.head.clone(), items: Box::new([]), applications: Box::default() },
+            revision: Revision {
+                head: core.settings.current.head.clone(),
+                items: Box::new([]),
+                applications: Box::default(),
+            },
         },
         Record::Extent { oldest: 0, keys: 1 },
     ] {
@@ -626,7 +630,7 @@ fn oversized_settings_policy_restore_keeps_its_named_failure() {
     };
     assert_eq!(core.start_failure(), Some(failure.clone()));
     assert_eq!(core.start_failure(), Some(failure.clone()));
-    assert!(!core.current.changed(Setting::Policy(33)));
+    assert!(!core.settings.current.changed(Setting::Policy(33)));
     assert!(!core.start_opened());
 }
 
@@ -637,36 +641,43 @@ fn settings_policy_restore_admits_the_policy_byte_budget() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     assert!(core.settings_restored(&env));
     assert_eq!(core.start_failure(), None);
-    assert!(core.current.policy(33).is_some());
+    assert!(core.settings.current.policy(33).is_some());
 }
 
 fn version_head(core: &Core, revision: u32) -> Head {
-    Head { number: revision, against: revision.saturating_sub(1), ..core.current.head.clone() }
+    Head { number: revision, against: revision.saturating_sub(1), ..core.settings.current.head.clone() }
 }
 fn held_fixture() -> (Core, Limits) {
     let (mut core, limits) = crate::tests::core();
     let mut charter = core.charter(1).unwrap().clone();
     charter.number = 7;
     charter.spend = 1;
-    core.current.defaults.remove(&Setting::Charter(1)).unwrap();
-    core.current
+    core.settings.current.defaults.remove(&Setting::Charter(1)).unwrap();
+    core.settings
+        .current
         .defaults
         .insert(Setting::Charter(7), Default { value: Value::Charter(Box::new(charter)), revision: 1 })
         .unwrap();
     (core, limits)
 }
 fn version_edit(core: &mut Core, limits: &Limits, number: u32, charter: u32, edit: Edit, keep_previous: bool) {
-    let previous = core.current.newest();
+    let previous = core.settings.current.newest();
     let items = [Item { setting: Setting::Charter(charter), edit }];
-    let plan = core.held.plan(&core.current, &items, number, if keep_previous { Some(previous) } else { None }, limits);
+    let plan = core.settings.held.plan(
+        &core.settings.current,
+        &items,
+        number,
+        if keep_previous { Some(previous) } else { None },
+        limits,
+    );
     assert!(plan.versions() <= limits.settings.versions);
     let mut out = skein_lib::Queue::with_capacity(64);
-    core.held.retain(&core.current, &plan, &mut out);
+    core.settings.held.retain(&core.settings.current, &plan, &mut out);
     if keep_previous {
-        core.held.heads.insert(previous, core.current.head.clone()).unwrap();
+        core.settings.held.heads.insert(previous, core.settings.current.head.clone()).unwrap();
     }
-    let _writes = apply(&mut core.current, &items, number);
-    core.current.head = version_head(core, number);
+    let _writes = apply(&mut core.settings.current, &items, number);
+    core.settings.current.head = version_head(core, number);
 }
 fn version_value(core: &Core, charter: u32, spend: u64) -> Edit {
     let source = match core.charter(charter) {
@@ -682,10 +693,10 @@ fn held_versions() -> (Core, Limits) {
     let (mut core, limits) = held_fixture();
     let edit = version_value(&core, 7, 3);
     version_edit(&mut core, &limits, 3, 7, edit, true);
-    core.current.head = version_head(&core, 4);
+    core.settings.current.head = version_head(&core, 4);
     let edit = version_value(&core, 7, 5);
     version_edit(&mut core, &limits, 5, 7, edit, true);
-    core.current.head = version_head(&core, 6);
+    core.settings.current.head = version_head(&core, 6);
     (core, limits)
 }
 #[test]
@@ -696,7 +707,7 @@ fn a_revision_reads_the_latest_version_at_or_before_it() {
     }
     assert_eq!(
         core.charter_at(7, 1),
-        core.held.versions.get(&VersionKey { charter: 7, revision: 1 }).unwrap().charter.as_deref()
+        core.settings.held.versions.get(&VersionKey { charter: 7, revision: 1 }).unwrap().charter.as_deref()
     );
     assert!(core.charter_at(7, 2).is_none());
 }
@@ -705,24 +716,24 @@ fn a_removal_is_a_version_from_which_the_charter_is_not_offered() {
     let (mut core, limits) = held_fixture();
     let edit = version_value(&core, 8, 2);
     version_edit(&mut core, &limits, 2, 8, edit, false);
-    core.current.head = version_head(&core, 3);
+    core.settings.current.head = version_head(&core, 3);
     version_edit(&mut core, &limits, 4, 8, Edit::Removed, true);
-    core.current.head = version_head(&core, 5);
-    assert!(!core.current.changed(Setting::Charter(8)));
+    core.settings.current.head = version_head(&core, 5);
+    assert!(!core.settings.current.changed(Setting::Charter(8)));
     assert_eq!(core.charter_at(8, 3).unwrap().spend, 2);
     assert!(core.charter_at(8, 5).is_none());
     assert!(core.charter(8).is_none());
-    assert!(core.held.versions.get(&VersionKey { charter: 8, revision: 4 }).unwrap().charter.is_none());
+    assert!(core.settings.held.versions.get(&VersionKey { charter: 8, revision: 4 }).unwrap().charter.is_none());
 }
 #[test]
 fn versions_no_held_revision_reads_are_dropped() {
     let (mut core, limits) = held_versions();
-    core.held.heads.remove(&1).unwrap();
-    let plan = core.held.plan(&core.current, &[], core.current.newest(), None, &limits);
+    core.settings.held.heads.remove(&1).unwrap();
+    let plan = core.settings.held.plan(&core.settings.current, &[], core.settings.current.newest(), None, &limits);
     let mut out = skein_lib::Queue::with_capacity(64);
-    core.held.retain(&core.current, &plan, &mut out);
-    assert!(!core.held.versions.contains_key(&VersionKey { charter: 7, revision: 1 }));
-    assert!(core.held.versions.contains_key(&VersionKey { charter: 7, revision: 3 }));
+    core.settings.held.retain(&core.settings.current, &plan, &mut out);
+    assert!(!core.settings.held.versions.contains_key(&VersionKey { charter: 7, revision: 1 }));
+    assert!(core.settings.held.versions.contains_key(&VersionKey { charter: 7, revision: 3 }));
     assert_eq!(core.charter_at(7, 4).unwrap().spend, 3);
 }
 
@@ -731,7 +742,7 @@ fn releasing_multiple_revisions_writes_one_extent_after_all_copies_and_erases() 
     let (mut core, mut limits) = held_versions();
     limits.settings.revisions = 2;
     limits.settings.versions = 2;
-    core.current.oldest = 0;
+    core.settings.current.oldest = 0;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = skein_lib::Queue::with_capacity(release_writes(&limits).unwrap());
     core.release_revision(&env, 4, &mut out);
@@ -770,11 +781,11 @@ fn a_reset_is_a_version_made_at_the_reset() {
     let original = core.charter(7).unwrap().clone();
     let edit = version_value(&core, 7, 3);
     version_edit(&mut core, &limits, 3, 7, edit, false);
-    core.current.head = version_head(&core, 4);
+    core.settings.current.head = version_head(&core, 4);
     version_edit(&mut core, &limits, 5, 7, Edit::Reset, true);
-    assert!(!core.current.changed(Setting::Charter(7)));
-    assert_eq!(core.current.lookup(Setting::Charter(7)).1, Some((false, 5)));
-    core.current.head = version_head(&core, 6);
+    assert!(!core.settings.current.changed(Setting::Charter(7)));
+    assert_eq!(core.settings.current.lookup(Setting::Charter(7)).1, Some((false, 5)));
+    core.settings.current.head = version_head(&core, 6);
     let edit = version_value(&core, 7, 7);
     version_edit(&mut core, &limits, 7, 7, edit, true);
     assert_eq!(core.charter_at(7, 4).unwrap().spend, 3);
@@ -786,23 +797,23 @@ fn an_erased_removal_bars_older_versions_from_later_revisions() {
     let (mut core, limits) = held_fixture();
     let edit = version_value(&core, 8, 2);
     version_edit(&mut core, &limits, 2, 8, edit, false);
-    core.current.head = version_head(&core, 3);
+    core.settings.current.head = version_head(&core, 3);
     version_edit(&mut core, &limits, 4, 8, Edit::Removed, true);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     core.tell_replaced_settings(&env, false, true);
     assert!(core.tasks.charter_models(8, 3).is_some());
     assert!(core.tasks.charter_models(8, 4).is_none());
-    core.current.head = version_head(&core, 5);
+    core.settings.current.head = version_head(&core, 5);
     let edit = version_value(&core, 8, 6);
     version_edit(&mut core, &limits, 6, 8, edit, true);
     assert_eq!(core.charter_at(8, 3).unwrap().spend, 2);
     assert!(core.charter_at(8, 5).is_none());
     assert_eq!(core.charter_at(8, 6).unwrap().spend, 6);
-    core.held.heads.remove(&3).unwrap();
-    let plan = core.held.plan(&core.current, &[], core.current.newest(), None, &limits);
+    core.settings.held.heads.remove(&3).unwrap();
+    let plan = core.settings.held.plan(&core.settings.current, &[], core.settings.current.newest(), None, &limits);
     let mut out = skein_lib::Queue::with_capacity(64);
-    core.held.retain(&core.current, &plan, &mut out);
-    assert!(!core.held.versions.contains_key(&VersionKey { charter: 8, revision: 2 }));
+    core.settings.held.retain(&core.settings.current, &plan, &mut out);
+    assert!(!core.settings.held.versions.contains_key(&VersionKey { charter: 8, revision: 2 }));
     assert!(core.charter_at(8, 5).is_none());
 }
 
@@ -811,15 +822,15 @@ fn a_barrier_leaves_with_the_last_older_value_even_while_absence_is_held() {
     let (mut core, limits) = held_fixture();
     let edit = version_value(&core, 8, 2);
     version_edit(&mut core, &limits, 2, 8, edit, false);
-    core.current.head = version_head(&core, 3);
+    core.settings.current.head = version_head(&core, 3);
     version_edit(&mut core, &limits, 4, 8, Edit::Removed, true);
-    core.held.heads.insert(4, version_head(&core, 4)).unwrap();
-    core.current.head = version_head(&core, 5);
-    core.held.heads.remove(&3).unwrap();
-    let plan = core.held.plan(&core.current, &[], 5, None, &limits);
+    core.settings.held.heads.insert(4, version_head(&core, 4)).unwrap();
+    core.settings.current.head = version_head(&core, 5);
+    core.settings.held.heads.remove(&3).unwrap();
+    let plan = core.settings.held.plan(&core.settings.current, &[], 5, None, &limits);
     let mut out = skein_lib::Queue::with_capacity(64);
-    core.held.retain(&core.current, &plan, &mut out);
-    assert!(core.held.versions.is_empty());
+    core.settings.held.retain(&core.settings.current, &plan, &mut out);
+    assert!(core.settings.held.versions.is_empty());
     assert!(core.charter_at(8, 4).is_none());
     assert!(core.charter_at(8, 5).is_none());
 }
@@ -831,7 +842,8 @@ fn removal_markers_fit_beside_offered_charters_and_held_versions() {
     limits.settings.versions = 1;
     let mut unchanged = core.charter(7).unwrap().clone();
     unchanged.number = 9;
-    core.current
+    core.settings
+        .current
         .defaults
         .insert(Setting::Charter(9), Default { value: Value::Charter(Box::new(unchanged)), revision: 1 })
         .unwrap();
@@ -839,23 +851,23 @@ fn removal_markers_fit_beside_offered_charters_and_held_versions() {
         Item { setting: Setting::Charter(7), edit: Edit::Removed },
         Item { setting: Setting::Charter(8), edit: version_value(&core, 8, 2) },
     ];
-    let plan = core.held.plan(&core.current, &items, 2, Some(1), &limits);
+    let plan = core.settings.held.plan(&core.settings.current, &items, 2, Some(1), &limits);
     assert_eq!(plan.versions(), 1, "the newest removal consumes no extra version");
     let mut out = skein_lib::Queue::with_capacity(64);
-    core.held.retain(&core.current, &plan, &mut out);
-    core.held.heads.insert(1, core.current.head.clone()).unwrap();
-    let _writes = apply(&mut core.current, &items, 2);
-    core.current.head = version_head(&core, 2);
+    core.settings.held.retain(&core.settings.current, &plan, &mut out);
+    core.settings.held.heads.insert(1, core.settings.current.head.clone()).unwrap();
+    let _writes = apply(&mut core.settings.current, &items, 2);
+    core.settings.current.head = version_head(&core, 2);
     let models = charters::held_models(&core, &limits);
     assert_eq!(models.len(), 4);
-    assert_eq!(core.held.versions.len(), 1);
+    assert_eq!(core.settings.held.versions.len(), 1);
     assert!(core.charter_at(7, 1).is_some());
     assert!(core.charter_at(7, 2).is_none());
     let mut tasks_out = skein_lib::Queue::uncapped();
     tasks::step(
         &mut core.tasks,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.tasks },
-        tasks::Event::Charters { newest: 2, charters: models, efforts: charters::efforts(&core.settings) },
+        tasks::Event::Charters { newest: 2, charters: models, efforts: charters::efforts(&core.settings.configured) },
         &mut tasks_out,
     );
     assert!(tasks_out.is_empty());
@@ -869,8 +881,8 @@ fn restore_settings_fixture() -> (Core, Limits) {
     let limits = limits();
     let mut core = new_core(config(41), &limits).unwrap();
     let _start = core.start_begin(false, Wall::EPOCH);
-    let mut defaults = List::with_capacity(core.current.defaults.len());
-    for (&setting, default) in &core.current.defaults {
+    let mut defaults = List::with_capacity(core.settings.current.defaults.len());
+    for (&setting, default) in &core.settings.current.defaults {
         let mut default = default.clone();
         if let Setting::Charter(_) = setting {
             default.revision = 2;
@@ -913,11 +925,11 @@ fn two_held_rows_and_a_charter_row_restore_before_tasks() {
         ));
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         assert!(core.settings_restored(&env));
-        assert_eq!(core.current.newest(), 2);
-        assert_eq!(core.held.heads.len(), 1);
-        assert_eq!(core.held.heads.get(&1).unwrap().number, 1);
+        assert_eq!(core.settings.current.newest(), 2);
+        assert_eq!(core.settings.held.heads.len(), 1);
+        assert_eq!(core.settings.held.heads.get(&1).unwrap().number, 1);
         assert_eq!(
-            core.held.versions.get(&VersionKey { charter: 1, revision: 1 }).unwrap().charter.as_deref(),
+            core.settings.held.versions.get(&VersionKey { charter: 1, revision: 1 }).unwrap().charter.as_deref(),
             Some(&charter)
         );
         assert!(core.tasks.charter_models(1, 1).is_some());
@@ -938,7 +950,7 @@ fn a_charter_row_past_the_limit_refuses_without_retaining_it() {
         },
         &limits
     ));
-    assert!(core.held.versions.is_empty());
+    assert!(core.settings.held.versions.is_empty());
     let refusal = crate::start::Failure::HeldPastLimit { which: crate::HeldLimit::Versions, held: 1, limit: 0 };
     assert_eq!(core.start_failure(), Some(refusal));
 }
@@ -980,8 +992,8 @@ fn a_held_revision_left_without_holders_is_released_by_the_start() {
             }
         }
     }
-    assert!(core.held.heads.is_empty());
-    assert!(core.held.versions.is_empty());
+    assert!(core.settings.held.heads.is_empty());
+    assert!(core.settings.held.versions.is_empty());
     assert!(copied);
     assert!(erased_head);
     assert!(erased_version);
@@ -997,11 +1009,11 @@ fn a_settings_commit_before_the_first_start_seed_keeps_the_supplied_defaults() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let out = core.commit_restored_settings(&env, limits.routes);
     assert!(out.is_empty());
-    assert_eq!(core.current.rules(), &rules);
+    assert_eq!(core.settings.current.rules(), &rules);
     let mut writes = skein_lib::Queue::uncapped();
     assert!(restart::first_start(&mut core, &env, &mut writes));
     assert!(!writes.is_empty());
-    assert_eq!(core.current.newest(), 1);
+    assert_eq!(core.settings.current.newest(), 1);
 }
 
 #[test]
@@ -1029,11 +1041,12 @@ fn default_wake_reads_current_settings_and_falls_back_without_a_charter() {
     let mut changed = core.charter(1).unwrap().clone();
     changed.wake.results = tasks::ResultsWake::Each;
     let expected = changed.wake;
-    core.current
+    core.settings
+        .current
         .changes
         .insert(Setting::Charter(1), Changed { value: Some(Value::Charter(Box::new(changed))), revision: 2 })
         .unwrap();
-    charters::rebuild(&mut core.current, &limits);
+    charters::rebuild(&mut core.settings.current, &limits);
     assert_eq!(crate::admission::amendments::default_wake(&core, &agent), expected);
     for executor in [
         tasks::Executor::Agent { charter: 999 },
@@ -1043,8 +1056,8 @@ fn default_wake_reads_current_settings_and_falls_back_without_a_charter() {
     ] {
         assert_eq!(crate::admission::amendments::default_wake(&core, &executor), tasks::WakePolicy::DEFAULT);
     }
-    core.current.changes.insert(Setting::Charter(1), Changed { value: None, revision: 3 }).unwrap();
-    charters::rebuild(&mut core.current, &limits);
+    core.settings.current.changes.insert(Setting::Charter(1), Changed { value: None, revision: 3 }).unwrap();
+    charters::rebuild(&mut core.settings.current, &limits);
     assert_eq!(crate::admission::amendments::default_wake(&core, &agent), tasks::WakePolicy::DEFAULT);
 }
 
@@ -1639,7 +1652,7 @@ fn decide_worker(
 ) -> (Result<u32, people::Refusal>, skein_lib::Queue<Output>) {
     let mut work = skein_lib::Queue::uncapped();
     let mut routed = crate::routing::party::dispatch::Routed::new(&mut work);
-    let against = core.current.newest();
+    let against = core.settings.current.newest();
     let result = crate::routing::settings::dispatch::decide(
         core,
         env,
@@ -1810,7 +1823,7 @@ fn providers_check_current_models_and_keep_running_facts_until_start() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut core = new_core(config(1), &limits).unwrap();
     let local = crate::tests::provider_setting(4, b"local", 5);
-    let mut model = core.current.value(Setting::Model(1)).unwrap().as_model().unwrap().clone();
+    let mut model = core.settings.current.value(Setting::Model(1)).unwrap().as_model().unwrap().clone();
     model.number = 33;
     model.model.name = b"local-model".as_slice().into();
     model.model.provider = 4;
@@ -1848,9 +1861,9 @@ fn providers_check_current_models_and_keep_running_facts_until_start() {
     );
     result.unwrap();
     assert_eq!(providers_told(&out).unwrap().last(), Some(&local));
-    assert_eq!(core.current.value(Setting::Provider(4)).unwrap().as_provider(), Some(&local));
-    assert!(core.settings.llm_providers.get(4).is_none());
-    assert_eq!(core.settings.endpoints.len(), 1);
+    assert_eq!(core.settings.current.value(Setting::Provider(4)).unwrap().as_provider(), Some(&local));
+    assert!(core.settings.configured.llm_providers.get(4).is_none());
+    assert_eq!(core.settings.configured.endpoints.len(), 1);
     assert!(core.offer(jig_domain_tasks::Payer::Project(1), 1, jig_domain_tasks::Models::ALL).is_empty());
     let (result, _) =
         decide_worker(&mut core, &env, Box::new([Item { setting: Setting::Provider(4), edit: Edit::Removed }]));
@@ -1870,7 +1883,7 @@ fn providers_check_current_models_and_keep_running_facts_until_start() {
         ]),
     );
     result.unwrap();
-    assert!(core.current.value(Setting::Provider(4)).unwrap().as_provider().unwrap().withdrawn);
+    assert!(core.settings.current.value(Setting::Provider(4)).unwrap().as_provider().unwrap().withdrawn);
     assert_eq!(providers_told(&out).unwrap().len(), 1);
     let (result, out) = decide_worker(
         &mut core,
@@ -1893,7 +1906,7 @@ fn providers_check_current_models_and_keep_running_facts_until_start() {
     let mut out = skein_lib::Queue::uncapped();
     assert!(restarted.finish_restored_settings(&env, &mut out));
     assert_eq!(providers_told(&out).unwrap().last(), Some(&local));
-    assert!(restarted.settings.llm_providers.get(4).is_none());
+    assert!(restarted.settings.configured.llm_providers.get(4).is_none());
 }
 #[test]
 fn providers_with_accounts_are_not_removed_and_fixed_providers_are_references_only() {
@@ -1929,7 +1942,7 @@ fn providers_with_accounts_are_not_removed_and_fixed_providers_are_references_on
             why: people::Malformed::Settings { setting: Setting::Provider(3), fault: Fault::Shape, detail: None }
         })
     );
-    let mut model = core.current.value(Setting::Model(1)).unwrap().as_model().unwrap().clone();
+    let mut model = core.settings.current.value(Setting::Model(1)).unwrap().as_model().unwrap().clone();
     model.number = 33;
     model.model.name = b"fixed-model".as_slice().into();
     model.model.provider = 3;

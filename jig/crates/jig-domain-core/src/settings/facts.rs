@@ -55,7 +55,7 @@ pub(crate) fn settings(core: &Core, items: &[Item], limits: &Limits) -> Facts {
             .expect("one entry per project");
     }
     Facts {
-        against: core.current.newest(),
+        against: core.settings.current.newest(),
         projects: projects.into_boxed(),
         rosters: Box::default(),
         tasks: Box::default(),
@@ -82,7 +82,7 @@ fn staged_values(items: &[Item]) -> bool {
 }
 
 fn values(core: &Core, items: &[Item], limits: &Limits) -> Values {
-    let current = &core.current;
+    let current = &core.settings.current;
     let catalogue = catalogue::overlay(current, false, items);
     let Some(Value::Rules(rules)) = check::overlay_value(current, false, items, Setting::Rules) else {
         unreachable!("checked settings always offer rules");
@@ -105,7 +105,7 @@ pub(crate) fn preview_charters(core: &Core, limits: &Limits) -> Box<[CharterFact
     if !core.config.application_judges_entrances() {
         return Box::new([]);
     }
-    charter_facts(core, &[], &catalogue::entries(&core.current), limits, true)
+    charter_facts(core, &[], &catalogue::entries(&core.settings.current), limits, true)
 }
 
 fn charter_facts(
@@ -115,7 +115,7 @@ fn charter_facts(
     limits: &Limits,
     strict: bool,
 ) -> Box<[CharterFacts]> {
-    let current = &core.current;
+    let current = &core.settings.current;
     let mut charters = List::with_capacity(limits.tasks.charters);
     for setting in check::offered(current, false, items).into_boxed() {
         let Setting::Charter(number) = setting else { continue };
@@ -184,12 +184,12 @@ fn scope_facts(core: &Core, scopes: &Set<u32>, facts: &mut Facts) {
 
 /// Tell every kind owner and every declared follower once, in connector number order.
 pub(crate) fn revision(core: &Core, limits: &Limits, out: &mut Queue<Output>) {
-    let capacity = u32::try_from(core.kinds.len())
+    let capacity = u32::try_from(core.settings.kinds.len())
         .expect("declared kinds")
         .checked_add(u32::try_from(core.config.declarations().len()).expect("declared connectors"))
         .expect("kind owners and followers");
     let mut connectors = Set::with_capacity(capacity);
-    for kind in &core.kinds {
+    for kind in &core.settings.kinds {
         connectors.insert(kind.connector).expect("one connector per kind");
     }
     for declaration in core.config.declarations() {
@@ -238,21 +238,22 @@ pub(crate) fn people_roster(people: &jig_domain_people::Domain, scope: u32) -> R
 
 fn follows(core: &Core, connector: u16, kept: &[Kept]) -> Box<[Application]> {
     let room = core
+        .settings
         .current
         .applications
         .len()
         .checked_add(u32::try_from(kept.len()).expect("bounded edits"))
         .expect("retained and kept entries");
     let mut entries = Map::<(u32, u32, u32), Follows>::with_capacity(room);
-    for (&setting, state) in &core.current.applications {
+    for (&setting, state) in &core.settings.current.applications {
         let Setting::Application { kind, scope, number } = setting else { unreachable!("application state") };
-        if application::kind_of(&core.kinds, kind).expect("declared kind").connector == connector {
+        if application::kind_of(&core.settings.kinds, kind).expect("declared kind").connector == connector {
             entries.insert((kind, scope, number), state.follows.clone()).expect("retained entries");
         }
     }
     for accepted in kept {
         let item = &accepted.item;
-        if application::kind_of(&core.kinds, item.kind).expect("declared kind").connector == connector {
+        if application::kind_of(&core.settings.kinds, item.kind).expect("declared kind").connector == connector {
             entries.insert((item.kind, item.scope, item.number), accepted.state.follows.clone()).expect("kept entries");
         }
     }

@@ -79,13 +79,15 @@ pub(super) fn frame(core: &Core, limits: &Limits, party: u64) -> Result<Frame, M
         let mut templates = List::with_capacity(limits.templates);
         for template in merged {
             let chat = match template.executor {
-                people::TemplateExecutor::Charter(number) if template.number == 1 => core.current.charter(number),
+                people::TemplateExecutor::Charter(number) if template.number == 1 => {
+                    core.settings.current().charter(number)
+                }
                 people::TemplateExecutor::Charter(_) | people::TemplateExecutor::Chosen => None,
             };
             if let Some(charter) = chat {
                 left_out = crate::settings::charters::left_out(
                     charter,
-                    &crate::settings::catalogue::entries(&core.current),
+                    &crate::settings::catalogue::entries(core.settings.current()),
                     limits,
                 );
             }
@@ -93,7 +95,7 @@ pub(super) fn frame(core: &Core, limits: &Limits, party: u64) -> Result<Frame, M
                 people::TemplateExecutor::Chosen => None,
                 people::TemplateExecutor::Charter(charter) => match &template.llm {
                     Some(choice) => Some(choice.clone()),
-                    None => core.preview_llm(charter, core.current.newest(), allowed, payer, role.project),
+                    None => core.preview_llm(charter, core.settings.current().newest(), allowed, payer, role.project),
                 },
             };
             if let Some(mut choice) = preview {
@@ -138,8 +140,8 @@ pub(super) fn frame(core: &Core, limits: &Limits, party: u64) -> Result<Frame, M
         charters: named_charters(core),
         providers,
         providers_cut,
-        key_bytes: core.settings.key_bytes,
-        redirect_bytes: core.settings.redirect_bytes,
+        key_bytes: core.settings.configured().key_bytes,
+        redirect_bytes: core.settings.configured().redirect_bytes,
         words_bytes: limits.people.words,
         party,
         kind: core.people.kind(party).ok_or(Missing::Unknown)?,

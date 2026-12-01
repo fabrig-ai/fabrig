@@ -255,9 +255,9 @@ fn the_next_caller_carries_the_changed_read_mask() {
     const WIDE_READ: authority::Tools = authority::Tools(READ.0 | ToolFamilies::JIG.recall.0);
     let (mut engine, env) = calling(tasks::Party::Person(PROJECT_OWNER));
     // Tool-family assignments have no live settings-item edit. Edit the fixture's settings value itself.
-    engine.core.settings.tools.read = WIDE_READ;
+    engine.core.settings.configured_mut().tools.read = WIDE_READ;
     let wide = take_up(&mut engine, &env, FIRST_CALL);
-    engine.core.settings.tools.read = READ;
+    engine.core.settings.configured_mut().tools.read = READ;
     let narrow = take_up(&mut engine, &env, NEXT_CALL);
     assert_eq!(wide.tool_families, ToolFamilies { read: WIDE_READ, ..ToolFamilies::JIG });
     assert_eq!(narrow.tool_families, ToolFamilies::JIG);

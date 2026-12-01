@@ -19,7 +19,11 @@ use skein_lib::{Env, List, Map, Queue, ReplyTo, Token};
 
 #[must_use]
 pub fn oldest(core: &Core, limits: &Limits) -> u32 {
-    core.current.oldest().max(core.current.newest().saturating_sub(limits.settings.history)).max(1)
+    core.settings
+        .current()
+        .oldest()
+        .max(core.settings.current().newest().saturating_sub(limits.settings.history))
+        .max(1)
 }
 /// Whole charter values are available while their revision is held.
 #[must_use]
@@ -220,7 +224,7 @@ fn setting_read(
     setting: settings::Setting,
     revision: u32,
 ) -> Queue<Output> {
-    let head = core.current.newest();
+    let head = core.settings.current().newest();
     let revision = if revision == 0 { head } else { revision };
     let project = core.tasks.task(key.task).expect("authorized settings reader").project;
     let scope_exists = if let settings::Setting::Application { scope, .. } = setting {
@@ -275,8 +279,8 @@ fn offered_models(core: &Core, payer: tasks::Payer, project: u32, models: tasks:
     let offered = core.offer(payer, project, models);
     let mut result = List::with_capacity(offered.len());
     for row in &offered {
-        let model = core.settings.models.get(usize::from(row.model)).expect("offered configured model");
-        let provider = core.settings.llm_providers.get(model.provider).expect("offered model provider");
+        let model = core.settings.configured().models.get(usize::from(row.model)).expect("offered configured model");
+        let provider = core.settings.configured().llm_providers.get(model.provider).expect("offered model provider");
         let effort = match model.default_effort() {
             Some(effort) => Some(skein_lib::bytes::copy_of(effort)),
             None => None,
@@ -402,7 +406,7 @@ pub(super) fn project_setting(
     if !crate::documents::project_readable(core, party, project) {
         return Answer::None(Why::Unknown);
     }
-    let newest = core.current.newest();
+    let newest = core.settings.current().newest();
     let (effective, name) = match core.bind_charter(
         limits,
         project,
@@ -440,10 +444,10 @@ fn setting_value(core: &Core, setting: settings::Setting, revision: u32) -> Answ
     match setting {
         settings::Setting::ProjectPolicy { project } => return project_policy(core, project, revision),
         settings::Setting::Application { .. } => {
-            if revision != core.current.newest() {
+            if revision != core.settings.current().newest() {
                 return Answer::None(Why::Unknown);
             }
-            return match core.current.applications.get(&setting) {
+            return match core.settings.current().applications.get(&setting) {
                 Some(state) => Answer::Setting(Box::new(SettingDocument {
                     project: None,
                     overlay: None,
@@ -482,10 +486,10 @@ fn setting_value(core: &Core, setting: settings::Setting, revision: u32) -> Answ
             None => Answer::None(Why::Unknown),
         };
     }
-    if revision != core.current.newest() {
+    if revision != core.settings.current().newest() {
         return Answer::None(Why::Unknown);
     }
-    match core.current.value(setting) {
+    match core.settings.current().value(setting) {
         Some(value) => Answer::Setting(Box::new(SettingDocument {
             project: None,
             overlay: None,
@@ -501,7 +505,7 @@ fn setting_value(core: &Core, setting: settings::Setting, revision: u32) -> Answ
 
 // domain/engine/settings-proposals.md, 1: current authority is read whole, never as a retained revision.
 fn project_policy(core: &Core, project: u32, revision: u32) -> Answer {
-    if revision != core.current.newest() {
+    if revision != core.settings.current().newest() {
         return Answer::None(Why::Unknown);
     }
     match core.configured_policy(project) {
@@ -533,7 +537,7 @@ pub(super) fn proposed_setting(
     let Ok(number) = u32::try_from(number) else {
         return terminal(reply, Answer::None(Why::Unknown));
     };
-    let Some(proposal) = core.settings_proposals.get(&(proposer, number)) else {
+    let Some(proposal) = core.settings.proposals().get(&(proposer, number)) else {
         return terminal(reply, Answer::None(Why::Unknown));
     };
     for item in &proposal.applications {
@@ -548,7 +552,7 @@ pub(super) fn proposed_setting(
             let value = match &item.edit {
                 settings::Edit::Set(value) => Some(value),
                 settings::Edit::Removed => None,
-                settings::Edit::Reset => core.current.default_value(setting),
+                settings::Edit::Reset => core.settings.current().default_value(setting),
             };
             return terminal_for(
                 core,
@@ -558,7 +562,7 @@ pub(super) fn proposed_setting(
                         project: None,
                         overlay: None,
                         setting,
-                        revision: core.current.newest(),
+                        revision: core.settings.current().newest(),
                         value: Some(value.clone()),
                         application: None,
                         proposed: None,
@@ -618,9 +622,9 @@ fn application_proposal(core: &Core, setting: settings::Setting, edit: &settings
         project: None,
         overlay: None,
         setting,
-        revision: core.current.newest(),
+        revision: core.settings.current().newest(),
         value: None,
-        application: core.current.applications.get(&setting).cloned(),
+        application: core.settings.current().applications.get(&setting).cloned(),
         proposed: Some(edit.clone()),
     }))
 }
@@ -779,7 +783,7 @@ fn project_proposal_scope(core: &Core, project: u32, proposer: people::Proposer,
         },
         people::Proposer::Party(_) => {
             let Ok(number) = u32::try_from(number) else { return false };
-            match core.settings_proposals.get(&(proposer, number)) {
+            match core.settings.proposals().get(&(proposer, number)) {
                 Some(proposal) => proposal.projects().as_slice().contains(&project),
                 None => false,
             }
@@ -897,7 +901,7 @@ fn revision_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, numbe
     if core.held(number) {
         return load(core, env, recipient, number, number, true);
     }
-    match select_revision(core.current.newest(), oldest(core, &env.limits), number) {
+    match select_revision(core.settings.current().newest(), oldest(core, &env.limits), number) {
         Selection::Unknown => answer(core, recipient.destination, Answer::Revision(Box::new(RevisionAnswer::Unknown))),
         Selection::Forgotten { oldest } => {
             answer(core, recipient.destination, Answer::Revision(Box::new(RevisionAnswer::Forgotten { oldest })))
@@ -921,12 +925,12 @@ pub(super) fn revisions(
 fn revisions_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, before: Option<u32>) -> Queue<Output> {
     let cutoff = oldest(core, &env.limits);
     let last = match before {
-        Some(before) => core.current.newest().min(before.saturating_sub(1)),
-        None => core.current.newest(),
+        Some(before) => core.settings.current().newest().min(before.saturating_sub(1)),
+        None => core.settings.current().newest(),
     };
     let (oldest, before) = if last < cutoff {
         let mut held = None;
-        for (&revision, _) in &core.held.heads {
+        for (&revision, _) in &core.settings.held_revisions().heads {
             if revision <= last {
                 held = Some(revision);
             }
@@ -938,7 +942,7 @@ fn revisions_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, befo
     } else {
         (cutoff, before)
     };
-    match page_range(core.current.newest(), oldest, before, env.limits.documents.rows) {
+    match page_range(core.settings.current().newest(), oldest, before, env.limits.documents.rows) {
         Some((first, last)) => load(core, env, recipient, first, last, false),
         None => answer(
             core,
@@ -958,7 +962,7 @@ fn load(core: &mut Core, env: &Env<Limits>, recipient: Recipient, first: u32, la
     };
     let range = Range {
         party: recipient.party,
-        scope: Scope::SettingsHistory { first, last, newest: core.current.newest(), whole },
+        scope: Scope::SettingsHistory { first, last, newest: core.settings.current().newest(), whole },
         after: None,
         backwards: false,
         rows,
@@ -979,7 +983,7 @@ fn load(core: &mut Core, env: &Env<Limits>, recipient: Recipient, first: u32, la
 }
 
 fn page_oldest(core: &Core, cutoff: u32) -> u32 {
-    match core.held.heads.first() {
+    match core.settings.held_revisions().heads.first() {
         Some((&revision, _)) => cutoff.min(revision),
         None => cutoff,
     }
@@ -1083,8 +1087,8 @@ pub(super) fn from_store(
     if whole {
         return Answer::Revision(Box::new(match found.remove(&first) {
             Some(mut revision) => {
-                if first == newest && newest == core.current.newest() {
-                    revision.head = core.current.newest_head().clone();
+                if first == newest && newest == core.settings.current().newest() {
+                    revision.head = core.settings.current().newest_head().clone();
                 }
                 RevisionAnswer::Revision { revision, value_bytes: limits.load_bytes }
             }
@@ -1180,7 +1184,7 @@ mod tests {
 
     fn metadata_core(role: Option<people::Role>) -> (Core, Env<Limits>) {
         let (mut core, limits) = crate::tests::core();
-        core.current.head.number = REVISION;
+        core.settings.current_mut().head.number = REVISION;
         let identity = core.people.identity(1).unwrap().clone();
         core.people = people::Domain::new(&limits.people, Box::new([]), 1, Box::new([]));
         core.people.start_restore(skein_lib::Wall::EPOCH);
@@ -1236,7 +1240,7 @@ mod tests {
         let (mut core, env) = metadata_core(Some(people::Role::Member));
         let load = metadata_load(&mut core, &env);
         let revision = settings::Revision {
-            head: core.current.head.clone(),
+            head: core.settings.current().head.clone(),
             items: Box::new([settings::RevisionItem {
                 setting: settings::Setting::Rules,
                 edit: settings::Edit::Reset,
@@ -1330,8 +1334,8 @@ mod tests {
             },
             &mut Queue::uncapped(),
         );
-        core.settings_proposals
-            .insert(
+        core.settings
+            .insert_proposal(
                 (people::Proposer::Task(PROPOSER), u32::try_from(PROPOSAL).unwrap()),
                 settings::Proposal {
                     key: Some(9),
@@ -1382,8 +1386,8 @@ mod tests {
     }
 
     fn party_proposal(core: &mut Core, env: &Env<Limits>, scope: u32) {
-        core.settings_proposals
-            .insert(
+        core.settings
+            .insert_proposal(
                 (people::Proposer::Party(PROPOSER), u32::try_from(PROPOSAL).unwrap()),
                 settings::Proposal {
                     key: Some(9),
@@ -1481,7 +1485,7 @@ mod tests {
                 },
                 &mut Queue::uncapped(),
             );
-            core.settings_proposals.remove(&(people::Proposer::Party(PROPOSER), u32::try_from(PROPOSAL).unwrap()));
+            core.settings.remove_proposal(&(people::Proposer::Party(PROPOSER), u32::try_from(PROPOSAL).unwrap()));
             // A decided party proposal retains no project list, even if its set touched this project.
             assert_eq!(
                 read_answer(project_proposal(
@@ -1539,14 +1543,14 @@ mod tests {
     #[test]
     fn a_lowered_history_bound_hides_rows_the_commit_could_not_erase() {
         let (mut core, mut limits) = crate::tests::core();
-        core.current.head.number = 6;
-        core.current.oldest = 2;
+        core.settings.current_mut().head.number = 6;
+        core.settings.current_mut().oldest = 2;
         limits.settings.history = 2;
         assert_eq!(oldest(&core, &limits), 4);
-        core.current.oldest = 5;
+        core.settings.current_mut().oldest = 5;
         assert_eq!(oldest(&core, &limits), 5);
-        core.current.head.number = 1;
-        core.current.oldest = 0;
+        core.settings.current_mut().head.number = 1;
+        core.settings.current_mut().oldest = 0;
         assert_eq!(oldest(&core, &limits), 1);
     }
     #[test]
@@ -1602,17 +1606,17 @@ mod tests {
     fn application_reads_keep_current_state_and_proposed_sizes_without_values() {
         use settings::application::{Follows, SizedEdit, State};
         let (mut core, _) = crate::tests::core();
-        core.current.applications = Map::with_capacity(1);
+        core.settings.current_mut().applications = Map::with_capacity(1);
         let setting = settings::Setting::Application { kind: 7, scope: 0, number: 2 };
         let state = State { follows: Follows::Default, size: 9, charters: Box::new([1]) };
-        core.current.applications.insert(setting, state.clone()).unwrap();
-        let Answer::Setting(document) = setting_value(&core, setting, core.current.newest()) else {
+        core.settings.current_mut().applications.insert(setting, state.clone()).unwrap();
+        let Answer::Setting(document) = setting_value(&core, setting, core.settings.current().newest()) else {
             panic!("application setting")
         };
         assert!(document.value.is_none());
         assert_eq!(document.application, Some(state.clone()));
         assert!(document.proposed.is_none());
-        assert_eq!(setting_value(&core, setting, core.current.newest() + 1), Answer::None(Why::Unknown));
+        assert_eq!(setting_value(&core, setting, core.settings.current().newest() + 1), Answer::None(Why::Unknown));
         for edit in [SizedEdit::Set { size: 13 }, SizedEdit::Remove, SizedEdit::Reset] {
             let Answer::Setting(document) = application_proposal(&core, setting, &edit) else {
                 panic!("proposed application setting")

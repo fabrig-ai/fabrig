@@ -25,8 +25,8 @@ fn party(core: &Core, task: u64) -> Option<u64> {
         tasks::Executor::Agent { .. } => core.charter_of(task),
         tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => return None,
     };
-    if context.authority.tools.0 & core.settings.tools.ask.0 == 0
-        || charter.policy.tools.0 & core.settings.tools.ask.0 == 0
+    if context.authority.tools.0 & core.settings.configured().tools.ask.0 == 0
+        || charter.policy.tools.0 & core.settings.configured().tools.ask.0 == 0
     {
         return None;
     }

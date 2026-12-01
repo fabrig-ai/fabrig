@@ -314,7 +314,7 @@ fn a_value_is_in_no_committed_row() {
 #[test]
 fn program_sign_out_routes_the_offline_member_result() {
     let (mut core, env) = signing_core();
-    let mut providers = core.settings.llm_providers.clone();
+    let mut providers = core.settings.configured().llm_providers.clone();
     providers.providers[0].offers.programs = Box::new([b"claude_code".as_slice().into()]);
     core.accounts = accounts::Domain::new(&env.limits.accounts, providers);
     let membership = Membership::new(
@@ -458,7 +458,7 @@ fn a_refresh_marks_the_accounts_documents_only_when_facts_change() {
 #[test]
 fn another_holders_reserved_program_name_reaches_the_party() {
     let (mut core, env) = signing_core();
-    let mut providers = core.settings.llm_providers.clone();
+    let mut providers = core.settings.configured().llm_providers.clone();
     providers.providers[0].offers.programs = Box::new([b"claude_code".as_slice().into()]);
     core.accounts = accounts::Domain::new(&env.limits.accounts, providers);
     drop(step(

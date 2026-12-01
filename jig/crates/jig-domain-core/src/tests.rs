@@ -54,7 +54,7 @@ use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
-use skein_lib::{Duration, Env, List, ReplyTo, Time, Token, Wall};
+use skein_lib::{Duration, Env, List, Map, ReplyTo, Time, Token, Wall};
 
 fn empty_declarations(config: &Config) -> Box<[Declaration]> {
     let mut declarations = List::with_capacity(u32::try_from(config.connectors.len()).unwrap());
@@ -2304,7 +2304,8 @@ fn documents_project_exposes_two_roles_members_pool_and_resource_parts() {
     authority::step(&mut core.authority, authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));
     let first_identity = core.people.identity(1).unwrap().clone();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     let mut restored = Queue::uncapped();
@@ -2314,7 +2315,7 @@ fn documents_project_exposes_two_roles_members_pool_and_resource_parts() {
             number: 2,
             identity: people::Identity {
                 key: people::IdentityKey {
-                    provider: core.settings.deployment_provider,
+                    provider: core.settings.configured().deployment_provider,
                     subject: Box::from(&b"service"[..]),
                 },
                 login: Box::from(&b"service"[..]),
@@ -2426,7 +2427,8 @@ fn restore_document_party(core: &mut Core, limits: &Limits, projects: &[u32]) {
         }
     }
     let identity = core.people.identity(1).unwrap().clone();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     let mut out = Queue::uncapped();
@@ -2776,7 +2778,8 @@ fn watch_core_with_config(config: Config) -> (Core, Limits) {
         },
     );
     let identity = core.people.identity(1).unwrap().clone();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     let mut out = Queue::uncapped();
@@ -4877,7 +4880,7 @@ fn configured_policies_are_retained_by_the_core() {
         )
         .expect("one configured policy");
     let core = new_core(config, &limits).expect("fixture configuration");
-    let policy = core.current.policy(1).expect("retained configured policy");
+    let policy = core.settings.current().policy(1).expect("retained configured policy");
     assert_eq!(policy.policy.period_spend, 1000);
     assert_eq!(policy.permissions.as_ref(), &[people::PermissionRole { connector: 1, permission: 1, role: 0 }]);
     assert!(policy.templates.is_empty());
@@ -4967,7 +4970,8 @@ fn deployment_worker_settings_join_names_and_keep_admission_and_loss_times() {
     for (number, name, withdrawn) in
         [(2, b"alpha".as_slice(), false), (1, b"beta".as_slice(), true), (3, b"unknown".as_slice(), false)]
     {
-        core.current
+        core.settings
+            .current_mut()
             .changes
             .insert(
                 crate::settings::Setting::Worker(number),

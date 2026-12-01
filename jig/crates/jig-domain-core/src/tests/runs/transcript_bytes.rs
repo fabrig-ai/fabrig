@@ -21,7 +21,8 @@ fn transcript_bytes_follow_a_preparation_from_allowance_to_zero() {
     core.begin_transcript(TASK, ATTEMPT, None);
     core.runs.transcript_mut(TASK).expect("begun transcript").window = Some((ATTEMPT, FIRST_TURN));
 
-    let allowance = u64::from(core.settings.resume_bytes) + u64::from(core.settings.tail_bytes);
+    let allowance =
+        u64::from(core.settings.configured().resume_bytes) + u64::from(core.settings.configured().tail_bytes);
     assert_eq!(core.transcript_bytes(), allowance);
     let mut retained = 0_u64;
     for (number, body, text) in TURNS {

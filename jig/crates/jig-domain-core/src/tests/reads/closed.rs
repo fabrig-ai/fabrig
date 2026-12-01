@@ -17,7 +17,8 @@ fn two_parties() -> (Core, Limits) {
     let first = core.people.identity(1).unwrap().clone();
     let mut second = first.clone();
     second.key.subject = Box::new(*b"second");
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     let mut out = Queue::uncapped();
@@ -278,7 +279,7 @@ fn no_party_reads_a_closed_projects_scope() {
 fn no_document_lists_a_closed_project_or_its_tasks() {
     let (mut core, mut limits) = two_parties();
     limits.accounts.accounts = 2;
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     let mut out = Queue::uncapped();
     accounts::step(
         &mut core.accounts,

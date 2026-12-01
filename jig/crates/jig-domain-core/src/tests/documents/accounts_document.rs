@@ -88,7 +88,7 @@ fn fixture_with_roles_and_lists(
     };
     config.connectors = Box::from(connectors);
     let mut core = seeded_core(config, &limits).expect("fixture core configuration");
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
     let people_env = env.with(limits.people);
@@ -676,11 +676,12 @@ fn the_providers_uses_rule_checks_people_and_projects_for_plans_and_llm_keys() {
         limits.people = 3;
         limits.projects = 3;
         limits.holdings = 3;
-        core.people = people::Domain::new(&limits, Box::new([]), core.settings.deployment_provider, Box::new([]));
+        core.people =
+            people::Domain::new(&limits, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
         core.people.start_restore(Wall::EPOCH);
         let penv = env.with(limits);
         let mut out = Queue::uncapped();
-        for (party, provider) in [(ALICE, 0), (BOB, 0), (SERVICE, core.settings.deployment_provider)] {
+        for (party, provider) in [(ALICE, 0), (BOB, 0), (SERVICE, core.settings.configured().deployment_provider)] {
             people::step(
                 &mut core.people,
                 &penv,

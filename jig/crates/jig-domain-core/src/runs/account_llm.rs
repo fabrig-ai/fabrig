@@ -32,14 +32,14 @@ impl Core {
             for offered in &offer {
                 if offered.model == candidate.model && offered.accounts.as_slice().contains(&account) {
                     choice.main = *candidate;
-                    return Some(llm::defaults(&self.settings, policy, choice, candidates.as_slice()));
+                    return Some(llm::defaults(self.settings.configured(), policy, choice, candidates.as_slice()));
                 }
             }
         }
         let provider = self.accounts.account(account)?.provider();
         let coverage = self.account_coverage(payer, Some(project));
         for candidate in &candidates {
-            let name = &self.settings.models.get(usize::from(candidate.model))?.name;
+            let name = &self.settings.configured().models.get(usize::from(candidate.model))?.name;
             let model = llm::charter_model(policy, name)?;
             if self.provider(model) == Some(provider)
                 && self
@@ -47,7 +47,7 @@ impl Core {
                     .candidates(
                         coverage::payer(payer),
                         provider,
-                        self.settings.model_ways(model),
+                        self.settings.configured().model_ways(model),
                         None,
                         None,
                         coverage.as_slice(),
@@ -56,7 +56,7 @@ impl Core {
                     .contains(&account)
             {
                 choice.main = *candidate;
-                return Some(llm::defaults(&self.settings, policy, choice, candidates.as_slice()));
+                return Some(llm::defaults(self.settings.configured(), policy, choice, candidates.as_slice()));
             }
         }
         None

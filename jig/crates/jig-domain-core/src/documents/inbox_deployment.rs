@@ -227,7 +227,7 @@ pub(super) fn inbox(
         .ok_or(Missing::TooLarge)?;
     let counts = core.people.inbox_counts(&limits.people, party, scope).ok_or(Missing::Unknown)?;
     if core.people.role(party, people::DEPLOYMENT) == Some(people::Role::Owner) {
-        for (&(proposer, number), _) in &core.settings_proposals {
+        for (&(proposer, number), _) in core.settings.proposals() {
             let Proposer::Task(task) = proposer else { continue };
             let Some(row) = core.tasks.proposal(task, u64::from(number)) else { continue };
             let jig_domain_tasks::ProposalState::Pending { since, .. } = row.state else { continue };

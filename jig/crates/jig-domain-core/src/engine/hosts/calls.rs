@@ -160,7 +160,7 @@ pub(super) fn caller(core: &Core, limits: &Limits, task: u64) -> Option<Box<requ
     let context = core.tasks.run_context(task)?;
     let project = delegation.project;
     let tools = core.call_tools(context.executor);
-    let tool_families = core.settings.tools;
+    let tool_families = core.settings.configured().tools;
     let creating_offer = match delegation.requester {
         Party::Person(person) => Some(Box::new(core.creating_offer(project, person, limits.tasks.tree_tasks))),
         Party::Task(_) | Party::Deployment { .. } => None,

@@ -41,7 +41,8 @@ fn fixture() -> (Core, Limits) {
     send_task(&mut core, &limits, tasks::Event::Check);
     send_task(&mut core, &limits, tasks::Event::Restored);
     let identity = core.people.identity(1).unwrap().clone();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let mut out = Queue::uncapped();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
@@ -1093,7 +1094,7 @@ fn whole_inbox_context_distinguishes_unsupplied_from_empty_and_refuses_depth_ove
     assert!(page.inbox_selection.as_ref().unwrap().is_empty());
     limits.tasks.depth = u32::MAX;
     assert_eq!(inbox_selection_bound(16, limits.tasks.depth), None);
-    assert_eq!(document_with_context_bound(&limits, &core.kinds), None);
+    assert_eq!(document_with_context_bound(&limits, core.settings.kinds()), None);
     assert_eq!(
         make(
             &core,
@@ -1230,7 +1231,7 @@ fn inbox_context_memory_prices_every_reserved_container_and_complete_document_en
         + u64::from(limits.templates) * List::<tasks::ModelEffort>::price(tasks::MODELS).unwrap();
     let template_list = template_list_bytes(&limits);
     assert_eq!(
-        document_with_context_bound(&limits, &core.kinds),
+        document_with_context_bound(&limits, core.settings.kinds()),
         Some(
             document_bound(&limits.documents).unwrap()
                 + List::<UnreadWords>::price(limits.tasks.inbox_messages).unwrap()
@@ -1245,8 +1246,8 @@ fn inbox_context_memory_prices_every_reserved_container_and_complete_document_en
         )
     );
     assert!(
-        crate::reads::answer_bound(&limits, &core.kinds).unwrap()
-            >= document_with_context_bound(&limits, &core.kinds).unwrap()
+        crate::reads::answer_bound(&limits, core.settings.kinds()).unwrap()
+            >= document_with_context_bound(&limits, core.settings.kinds()).unwrap()
     );
     assert!(valid(&limits));
 }

@@ -201,7 +201,7 @@ impl Core {
             if overrides.len() > skein_lib::length::usize_of(limits.templates) {
                 return Err(people::Refusal::Limit { which: people::LimitKind::Policy });
             }
-            let offered = self.current.offered_templates();
+            let offered = self.settings.current().offered_templates();
             for (index, entry) in overrides.iter().enumerate() {
                 if !offered.contains(&entry.template) {
                     return Err(people::Refusal::Unknown);
@@ -226,7 +226,7 @@ impl Core {
         {
             return Err(people::Refusal::Unknown);
         }
-        if !crate::settings::templates::valid(&self.current, &self.settings, &templates) {
+        if !crate::settings::templates::valid(self.settings.current(), self.settings.configured(), &templates) {
             return Err(people::Refusal::Authority { proposable: None, lacking: people::Lack::Shape });
         }
         let (snapshot, resize) = self.check_policy_replacement(

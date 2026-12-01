@@ -107,8 +107,8 @@ fn assert_fresh_brief_tail(cut: bool) {
     let (mut core, mut limits) = super::briefs::tree_with_sections(&[1], limits().brief);
     limits.brief_core_budgets.tail = 90;
     limits.brief_core_budgets.task = 128;
-    core.settings.tail_bytes = 90;
-    core.current.test_charter_mut(1).policy.resume = cut;
+    core.settings.configured_mut().tail_bytes = 90;
+    core.settings.current_mut().test_charter_mut(1).policy.resume = cut;
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
     let context = core.tasks.run_context(1).unwrap();
     core.preparation.keep_context(1, context);
@@ -200,7 +200,7 @@ fn a_missing_rendering_is_a_readable_line() {
 #[test]
 fn an_oversized_text_and_a_smaller_read_keep_utf8_suffixes_within_the_bound() {
     let mut core = window_core(256);
-    core.settings.tail_bytes = 26;
+    core.settings.configured_mut().tail_bytes = 26;
     // The 7-byte suffix starts in the middle of the first é.
     append(&mut core, 1, "some earlier words éééé".as_bytes());
     let text = tail(&core, 128);
@@ -214,7 +214,7 @@ fn an_oversized_text_and_a_smaller_read_keep_utf8_suffixes_within_the_bound() {
 
 fn closed_window() -> (Core, Limits) {
     let (mut core, limits) = watch_core();
-    core.current.test_charter_mut(1).policy.resume = true;
+    core.settings.current_mut().test_charter_mut(1).policy.resume = true;
     core.counters.deployment.runs = 7;
     let proof = core.runs.proof_mut(1).unwrap();
     proof.endpoint = Some(1);
@@ -245,7 +245,7 @@ fn assert_prepares(
     resume: bool,
     fresh: Option<tasks::Fresh>,
 ) {
-    core.settings.tail_bytes = tail_bytes;
+    core.settings.configured_mut().tail_bytes = tail_bytes;
     let tries = core.tasks.task(1).unwrap().tries;
     let refusals = core.tasks.task(1).unwrap().refusals;
     runs::run_choice::host(&mut core, limits, Token::new(7), &[b"scripted"]);
@@ -301,7 +301,7 @@ fn assert_prepares(
 
 fn open_window() -> (Core, Limits) {
     let (mut core, limits) = watch_core();
-    core.current.test_charter_mut(1).policy.resume = true;
+    core.settings.current_mut().test_charter_mut(1).policy.resume = true;
     core.counters.deployment.runs = 7;
     let proof = core.runs.proof_mut(1).unwrap();
     proof.window = Some(CurrentWindow { attempt: 1, turn: 1, closed: false });
@@ -315,7 +315,7 @@ fn a_window_without_an_endpoint_uses_the_main_providers_previous_source_kind() {
     {
         let (mut core, mut limits) = open_window();
         limits.accounts.accounts = 2;
-        core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+        core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
         restore_key_account(&mut core, &limits, 0, 1, 1);
         if let Some(kind) = previous {
             runs::run_choice::account(
@@ -417,7 +417,7 @@ fn a_closed_window_within_the_limit_prepares_without_resuming() {
 #[test]
 fn a_closed_tail_keeps_newest_text_within_its_budget() {
     let (mut core, _) = closed_window();
-    core.settings.tail_bytes = 4;
+    core.settings.configured_mut().tail_bytes = 4;
     append(&mut core, 1, b"old");
     append(&mut core, 2, b"tail");
     assert_eq!(tail(&core, 4).as_ref(), b"tail");
@@ -500,7 +500,7 @@ fn cut_turns_keep_their_length_and_place_without_resuming() {
 fn a_window_past_the_limit_records_limit_not_cut() {
     let (mut core, limits) = open_window();
     core.runs.proof_mut(1).unwrap().endpoint = Some(1);
-    core.settings.resume_bytes = 8;
+    core.settings.configured_mut().resume_bytes = 8;
     assert_prepares(core, &limits, 128, b"saved window", b"saved window", false, Some(tasks::Fresh::Limit));
 }
 
@@ -514,7 +514,7 @@ fn a_moved_closed_window_records_moved_first() {
 #[test]
 fn a_charter_that_starts_fresh_records_no_fresh_cause() {
     let (mut core, limits) = closed_window();
-    core.current.test_charter_mut(1).policy.resume = false;
+    core.settings.current_mut().test_charter_mut(1).policy.resume = false;
     core.runs.proof_mut(1).unwrap().endpoint = Some(2);
     assert_prepares(core, &limits, 128, b"saved window", b"saved window", false, None);
 }

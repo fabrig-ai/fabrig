@@ -9,7 +9,7 @@ const RECURRING_TASK: u64 = 100;
 const PERIOD: u64 = 1;
 
 fn restore_account(core: &mut Core, limits: &Limits, uses: Option<Box<[Use]>>) {
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     let mut out = Queue::uncapped();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.accounts };
     for record in [

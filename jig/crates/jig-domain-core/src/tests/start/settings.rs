@@ -51,8 +51,8 @@ fn head(number: u32) -> Record {
 }
 
 fn settings_rows(core: &Core) -> List<Record> {
-    let mut rows = List::with_capacity(core.current.defaults.len().checked_add(3).expect("settings rows"));
-    for (&setting, default) in &core.current.defaults {
+    let mut rows = List::with_capacity(core.settings.current().defaults.len().checked_add(3).expect("settings rows"));
+    for (&setting, default) in &core.settings.current().defaults {
         rows.push(Record::Default { setting, default: default.clone() }).expect("stored defaults");
     }
     rows.push(head(1)).expect("stored head");
@@ -233,7 +233,7 @@ fn stored_stock_number_settings_start_with_their_references() {
         assert_eq!(restore(&mut core, &env, row), Restored::Live);
     }
     for (setting, value) in kept_rows(&core) {
-        assert!(core.current.default_value(setting).is_none());
+        assert!(core.settings.current().default_value(setting).is_none());
         assert_eq!(
             restore(&mut core, &env, Record::Changed { setting, changed: Changed { value: Some(value), revision: 1 } }),
             Restored::Live
@@ -250,7 +250,7 @@ fn stored_stock_number_settings_start_with_their_references() {
         &[Setting::Charter(17), Setting::Charter(19), Setting::Template(9), Setting::Template(16)]
     );
     for (setting, value) in kept_rows(&core) {
-        assert_eq!(core.current.value(setting), Some(&value));
+        assert_eq!(core.settings.current().value(setting), Some(&value));
     }
     assert!(core.charter(17).is_some());
     assert!(core.charter(19).is_some());
@@ -315,7 +315,8 @@ fn a_new_default_cannot_take_a_stored_own_charters_number() {
         let (setting, value) = kept_rows(&core).into_iter().next().expect("kept charter");
         let rows = settings_rows(&core);
         if stored_default {
-            core.current
+            core.settings
+                .current_mut()
                 .defaults
                 .insert(setting, crate::settings::Default { value: value.clone(), revision: 1 })
                 .unwrap();
@@ -333,7 +334,7 @@ fn a_new_default_cannot_take_a_stored_own_charters_number() {
             Restored::Live
         );
         // The given stock brings 17; only an already stored default makes it ordinary.
-        core.current.defaults.insert(setting, crate::settings::Default { value, revision: 1 }).unwrap();
+        core.settings.current_mut().defaults.insert(setting, crate::settings::Default { value, revision: 1 }).unwrap();
         let mut out = Queue::uncapped();
         let action = core.start_done(&env, Phase::LoadCore, &mut out);
         if stored_default {
@@ -358,8 +359,9 @@ fn default_numbers_are_collected_at_first_and_restored_starts() {
         let (mut core, env) = loaded();
         let mut charter = core.charter(1).unwrap().clone();
         charter.number = 40;
-        core.current.defaults.remove(&Setting::Charter(1));
-        core.current
+        core.settings.current_mut().defaults.remove(&Setting::Charter(1));
+        core.settings
+            .current_mut()
             .defaults
             .insert(
                 Setting::Charter(40),
@@ -489,10 +491,10 @@ fn stored_agent_needs_refuse_before_the_fleet_and_fit_at_the_bound() {
     let mut measured = new_core(configured(), &limits).unwrap();
     for row in &rows {
         if let Record::Changed { setting, changed } = row {
-            measured.current.changes.insert(*setting, changed.clone()).unwrap();
+            measured.settings.current_mut().changes.insert(*setting, changed.clone()).unwrap();
         }
     }
-    crate::settings::charters::rebuild(&mut measured.current, &limits);
+    crate::settings::charters::rebuild(measured.settings.current_mut(), &limits);
     let needs = fleet_needs::current(&measured, &limits);
     limits.fleet.needs_bytes = 0;
     let past = fleet::needs_fit(&limits.fleet, limits.settings.versions, &needs).unwrap_err();
@@ -615,8 +617,8 @@ fn small_allows_a_release_changing_every_charter_with_a_held_revision() {
     assert_eq!(core.tasks.holders(1), 1);
     let out = core.commit_restored_settings(&env, crate::settings::writes_bound(&limits).unwrap());
     assert_eq!(core.start_failure(), None);
-    assert_eq!(core.current.head.by, Decider::Release);
-    assert_eq!(core.current.newest(), 2);
+    assert_eq!(core.settings.current().head.by, Decider::Release);
+    assert_eq!(core.settings.current().newest(), 2);
     assert!(core.held(1));
     let mut kept = 0_u32;
     for request in &out {
@@ -725,9 +727,9 @@ fn restored_refusals_keep_the_first_cause_across_families() {
 #[test]
 fn an_empty_settings_range_keeps_the_supplied_defaults() {
     let (mut core, env) = loaded();
-    let before = core.current.rules().clone();
+    let before = core.settings.current().rules().clone();
     super::through_link(&mut core, &env, &mut Queue::uncapped());
-    assert_eq!(core.current.rules(), &before);
+    assert_eq!(core.settings.current().rules(), &before);
     assert_eq!(core.start_failure(), None);
 }
 
@@ -736,11 +738,12 @@ fn an_overlay_is_checked_whole_over_the_new_default_before_start() {
     use crate::settings::{Default, Overlay};
     let (mut core, env) = loaded();
     let rows = settings_rows(&core);
-    let mut default = core.current.charter(1).unwrap().clone();
+    let mut default = core.settings.current().charter(1).unwrap().clone();
     default.policy.instructions = Box::new([]);
     let room = u64::from(env.limits.run_bytes) - crate::policy_owned_bytes(&default.policy).unwrap();
     default.policy.instructions = skein_lib::bytes::zeroed(usize::try_from(room).unwrap());
-    core.current
+    core.settings
+        .current_mut()
         .defaults
         .insert(Setting::Charter(1), Default { value: Value::Charter(Box::new(default)), revision: 1 })
         .unwrap();
@@ -774,9 +777,11 @@ fn duplicate_default_setting_names_refuse_start_as_shape() {
         let rows = settings_rows(&core);
         let mut charter = core.charter(1).unwrap().clone();
         charter.name = Some(Box::from(b"same".as_slice()));
-        core.current.defaults.get_mut(&Setting::Charter(1)).unwrap().value = Value::Charter(Box::new(charter.clone()));
+        core.settings.current_mut().defaults.get_mut(&Setting::Charter(1)).unwrap().value =
+            Value::Charter(Box::new(charter.clone()));
         charter.number = 2;
-        core.current
+        core.settings
+            .current_mut()
             .defaults
             .insert(
                 Setting::Charter(2),
@@ -816,7 +821,7 @@ fn a_release_offers_a_colliding_stored_charter_without_its_name() {
         changed: Changed { revision: 1, value: Some(Value::Charter(Box::new(own))) },
     })
     .unwrap();
-    core.current.defaults.get_mut(&Setting::Charter(1)).unwrap().value.set_name(Some(b"x"));
+    core.settings.current_mut().defaults.get_mut(&Setting::Charter(1)).unwrap().value.set_name(Some(b"x"));
     for row in rows.into_boxed() {
         assert_eq!(restore(&mut core, &env, row), Restored::Live);
     }
@@ -842,7 +847,7 @@ fn charter_named_reads_the_stock_name_over_a_stored_change_and_follows_own_renam
     let mut own = core.charter(1).unwrap().clone();
     own.number = 33;
     own.name = Some(Box::from(b"old".as_slice()));
-    core.current.defaults.get_mut(&Setting::Charter(1)).unwrap().value.set_name(Some(b"chat"));
+    core.settings.current_mut().defaults.get_mut(&Setting::Charter(1)).unwrap().value.set_name(Some(b"chat"));
     for row in rows.into_boxed() {
         assert_eq!(restore(&mut core, &env, row), Restored::Live);
     }
@@ -866,10 +871,16 @@ fn charter_named_reads_the_stock_name_over_a_stored_change_and_follows_own_renam
     assert_eq!(core.charter_named(b"missing"), None);
     own.name = Some(Box::from(b"new".as_slice()));
     let rename = [Item { setting: Setting::Charter(33), edit: Edit::Set(Value::Charter(Box::new(own))) }];
-    crate::settings::check_change(&core.current, &rename, &core.settings, core.config.connectors(), &env.limits)
-        .unwrap();
-    drop(crate::settings::apply(&mut core.current, &rename, 2));
-    crate::settings::charters::rebuild(&mut core.current, &env.limits);
+    crate::settings::check_change(
+        core.settings.current(),
+        &rename,
+        core.settings.configured(),
+        core.config.connectors(),
+        &env.limits,
+    )
+    .unwrap();
+    drop(crate::settings::apply(core.settings.current_mut(), &rename, 2));
+    crate::settings::charters::rebuild(core.settings.current_mut(), &env.limits);
     assert_eq!(core.charter_named(b"new"), Some(33));
     assert_eq!(core.charter_named(b"old"), None);
 }

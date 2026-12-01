@@ -259,7 +259,7 @@ impl Core {
     }
 
     fn link_settings_proposals(&self) -> Result<(), Failure> {
-        for ((proposer, number), proposal) in &self.settings_proposals {
+        for ((proposer, number), proposal) in self.settings.proposals() {
             let source =
                 Key::Core(CoreKey::Settings(crate::settings::Key::Proposal { proposer: *proposer, proposal: *number }));
             self.link_revision(&source, proposal.against)?;
@@ -465,7 +465,7 @@ impl Core {
         };
         let target = crate::settings::Key::Proposal { proposer, proposal: number };
         require_link(
-            self.settings_proposals.contains_key(&(proposer, number)),
+            self.settings.proposals().contains_key(&(proposer, number)),
             source,
             Linked::Record(Key::Core(CoreKey::Settings(target))),
         )?;

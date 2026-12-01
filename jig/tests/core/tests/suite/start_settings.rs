@@ -196,7 +196,7 @@ fn changed_defaults_commit_the_release_revision_before_sweep_and_switch() {
             }]
         );
         assert!(copied && erased && extent);
-        assert_eq!(test_access::core(&h.engine).current.newest(), 2);
+        assert_eq!(test_access::core(&h.engine).settings.current().newest(), 2);
         h.advance();
         h.assert_phase(Phase::Sweep);
         h.advance();
@@ -215,7 +215,7 @@ fn unchanged_settings_tell_the_catalogue_without_a_release_revision() {
         Some(core::Request::Now(Peer::Application(application::Out::SettingsRestored { revision: 1, .. },)))
     ));
     assert!(h.out.is_empty());
-    assert_eq!(test_access::core(&h.engine).current.newest(), 1);
+    assert_eq!(test_access::core(&h.engine).settings.current().newest(), 1);
     h.advance();
     h.assert_phase(Phase::Switch);
 }
@@ -223,7 +223,7 @@ fn unchanged_settings_tell_the_catalogue_without_a_release_revision() {
 #[test]
 fn stored_settings_whole_fit_refuses_at_load_core_without_root_completion() {
     let mut h = stored(false, false);
-    let mut charter = test_access::core(&h.engine).current.charter(1).expect("seed charter").clone();
+    let mut charter = test_access::core(&h.engine).settings.current().charter(1).expect("seed charter").clone();
     charter.policy.model.name = Box::from(b"unconfigured".as_slice());
     h.record(core::Record::Core(core::CoreRecord::Settings(settings::Record::Changed {
         setting: settings::Setting::Charter(1),

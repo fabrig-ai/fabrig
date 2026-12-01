@@ -524,7 +524,7 @@ fn expect_settings_restored(core: &Core, out: &mut Queue<Output>) {
     else {
         panic!("link reports the restored settings to the application");
     };
-    assert_eq!(revision, core.current.newest());
+    assert_eq!(revision, core.settings.current().newest());
     assert_eq!(kept, core.settings_kept());
     assert_eq!(unnamed.as_ref(), core.settings_unnamed());
 }

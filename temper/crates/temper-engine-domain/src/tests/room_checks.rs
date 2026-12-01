@@ -268,11 +268,11 @@ fn restored_overlay(
     let mut deployment = test_access::core(&root.engine).counters.deployment();
     deployment.commits = 1;
     store.keep(crate::Record::Core(core::Record::Core(core::CoreRecord::Deployment(deployment))));
-    for setting in test_access::core(&root.engine).current.offered().into_boxed() {
+    for setting in test_access::core(&root.engine).settings.current().offered().into_boxed() {
         let value = if setting == Setting::Charter(CHARTER) {
             Value::Charter(Box::new(old_default.clone()))
         } else {
-            test_access::core(&root.engine).current.default_value(setting).unwrap().clone()
+            test_access::core(&root.engine).settings.current().default_value(setting).unwrap().clone()
         };
         store.keep(crate::Record::Core(core::Record::Core(core::CoreRecord::Settings(settings::Record::Default {
             setting,
@@ -385,7 +385,7 @@ fn a_reset_carries_its_previously_admitted_value() {
         }
     });
     assert_eq!(reply, people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 3 }));
-    assert_eq!(test_access::core(&root.engine).current.charter(CHARTER), Some(&resume_fixture::charter()));
+    assert_eq!(test_access::core(&root.engine).settings.current().charter(CHARTER), Some(&resume_fixture::charter()));
 }
 
 const FIXED_WORDS: &[u8] = b"charter 1 on a first wake is 66,012 bytes owned before its brief, past its allowance of 65,536; trim its text, parts or tool families";
@@ -804,7 +804,7 @@ fn a_stored_charter_that_fits_both_checks_opens() {
     assert!(root.ready());
     assert_eq!(root.start_stop(), None);
     assert_eq!(
-        test_access::core(&root.engine).current.charter(CHARTER).unwrap().policy.instructions,
+        test_access::core(&root.engine).settings.current().charter(CHARTER).unwrap().policy.instructions,
         super::bytes(INSTRUCTIONS)
     );
 }
@@ -976,7 +976,7 @@ fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
     let call = engine_room_reply(&mut root, &env, &mut decision);
     assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
     assert!(test_access::core(&root.engine).calls.decision(key).is_none());
-    assert_eq!(test_access::core(&root.engine).current.newest(), 1);
+    assert_eq!(test_access::core(&root.engine).settings.current().newest(), 1);
     let next = crate::CallKey { completion: 2, ..key };
     crate::route::relay_payload(
         &mut root,
@@ -1088,7 +1088,7 @@ fn an_accepted_stored_proposal_keeps_its_admitted_charter() {
         panic!("the stored proposal is accepted: {reply:?}");
     };
     assert_eq!(
-        test_access::core(&root.engine).current.charter(CHARTER).unwrap().policy.instructions.len(),
+        test_access::core(&root.engine).settings.current().charter(CHARTER).unwrap().policy.instructions.len(),
         usize::try_from(SHORT_INSTRUCTIONS).unwrap()
     );
 }

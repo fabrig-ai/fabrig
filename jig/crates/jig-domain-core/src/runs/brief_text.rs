@@ -895,7 +895,7 @@ mod tests {
     fn kept_words_with_offer(question: bool, mut offer: Option<tasks::QuestionOffer>) -> (Core, crate::Limits) {
         let first_holder = if offer.is_some() { 3 } else { 2 };
         let (mut core, limits) = crate::tests::make_tree();
-        core.current.test_charter_mut(1).policy.resume = false;
+        core.settings.current_mut().test_charter_mut(1).policy.resume = false;
         let mut rows = List::with_capacity(4);
         for number in [1, 2, 3, 4] {
             let mut row = core.tasks.task(number).expect("fixture task").clone();

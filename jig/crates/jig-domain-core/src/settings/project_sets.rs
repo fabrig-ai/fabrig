@@ -14,7 +14,7 @@ impl Core {
     /// The project's newest set, or zero where it has not been given one.
     #[must_use]
     pub fn project_charters(&self, project: u32) -> u64 {
-        match self.project_charter_sets.range((project, 0)..=(project, u64::MAX)).next_back() {
+        match self.settings.project_charter_sets.range((project, 0)..=(project, u64::MAX)).next_back() {
             Some((key, _)) => key.1,
             None => 0,
         }
@@ -23,13 +23,13 @@ impl Core {
     /// A set kept for the project or for its live agent tasks.
     #[must_use]
     pub fn project_charter_set(&self, project: u32, revision: u64) -> Option<&ProjectCharters> {
-        self.project_charter_sets.get(&(project, revision))
+        self.settings.project_charter_sets.get(&(project, revision))
     }
 
     pub(crate) fn older_project_charter_sets(&self, project: u32) -> Box<[ProjectCharters]> {
         let newest = self.project_charters(project);
         let mut sets = List::uncapped();
-        for (&(_, revision), set) in self.project_charter_sets.range((project, 0)..(project, newest)) {
+        for (&(_, revision), set) in self.settings.project_charter_sets.range((project, 0)..(project, newest)) {
             if self.tasks.holds_project_charters(project, revision) {
                 sets.push(set.clone()).expect("uncapped live charter sets");
             }
@@ -68,7 +68,10 @@ impl Core {
         out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(
             super::Record::ProjectCharters(set.clone()),
         ))))));
-        assert!(self.project_charter_sets.insert((project, revision), set) == Ok(None), "project and task slots");
+        assert!(
+            self.settings.project_charter_sets.insert((project, revision), set) == Ok(None),
+            "project and task slots"
+        );
         if !followers.is_empty() {
             self.follow_project_charters(env, project, revision, followers, &mut out);
         }
@@ -134,9 +137,9 @@ impl Core {
         }
         // The project policies and task holders have not been read yet. Publish
         // the newest stamp only once those rows have established membership.
-        assert!(!self.project_charter_sets.contains_key(&key), "duplicate restored charter set");
-        if self.project_charter_sets.insert(key, set).is_err() {
-            let limit = self.project_charter_sets.capacity();
+        assert!(!self.settings.project_charter_sets.contains_key(&key), "duplicate restored charter set");
+        if self.settings.project_charter_sets.insert(key, set).is_err() {
+            let limit = self.settings.project_charter_sets.capacity();
             let _refused = self.start_refuse(crate::start::Failure::LiveSet {
                 set: crate::start::LiveSet::ProjectCharters,
                 key: record_key(key),
@@ -164,8 +167,8 @@ impl Core {
     }
 
     pub(crate) fn prune_project_charters(&mut self, out: &mut Queue<Output>) {
-        let mut unused = List::with_capacity(self.project_charter_sets.len());
-        for (&(project, revision), _) in &self.project_charter_sets {
+        let mut unused = List::with_capacity(self.settings.project_charter_sets.len());
+        for (&(project, revision), _) in &self.settings.project_charter_sets {
             let newest = self.authority.policy(project).is_some() && revision == self.project_charters(project);
             if !newest && !self.tasks.holds_project_charters(project, revision) {
                 unused.push((project, revision)).expect("subset of restored sets");
@@ -179,15 +182,15 @@ impl Core {
     pub(crate) fn erase_project_charter_sets(&mut self, project: u32, out: &mut Queue<Output>) {
         self.tasks.set_project_charters(project, 0);
         let range = (project, 0)..=(project, u64::MAX);
-        for _ in 0..self.project_charter_sets.len() {
-            let Some((&key, _)) = self.project_charter_sets.range(range.clone()).next() else { break };
+        for _ in 0..self.settings.project_charter_sets.len() {
+            let Some((&key, _)) = self.settings.project_charter_sets.range(range.clone()).next() else { break };
             assert!(!self.tasks.holds_project_charters(key.0, key.1), "project's tasks ended before its rows erase");
             self.erase_project_charters(key, out);
         }
     }
 
     fn erase_project_charters(&mut self, key: SetKey, out: &mut Queue<Output>) {
-        if self.project_charter_sets.remove(&key).is_some() {
+        if self.settings.project_charter_sets.remove(&key).is_some() {
             out.push(Output::Port(Request::Write(Write::Erase(record_key(key)))));
         }
     }

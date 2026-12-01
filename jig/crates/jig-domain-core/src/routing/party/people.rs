@@ -123,7 +123,7 @@ pub(crate) fn sign_in(
     } else {
         let person = crate::fresh(&mut core.counters, crate::Family::Person).expect("person counter available");
         let sign_in = crate::fresh(&mut core.counters, crate::Family::SignIn).expect("sign-in counter available");
-        let kind = if identity.key.provider == core.settings.deployment_provider {
+        let kind = if identity.key.provider == core.settings.configured().deployment_provider {
             people::Kind::Service
         } else {
             people::Kind::Person
@@ -304,7 +304,7 @@ pub(crate) fn tag_people_part(
                     }
                     None => core.flights.fly(crate::routing::flight::Flight::Party { request }),
                 };
-                if !crate::runs::model_names::resolve(&mut intent, &models, &core.settings.models) {
+                if !crate::runs::model_names::resolve(&mut intent, &models, &core.settings.configured().models) {
                     routed.work.push(Work::People(people::Event::Decided {
                         request,
                         outcome: people::Outcome::refused(people::Refusal::Unknown),
@@ -484,7 +484,7 @@ pub(crate) fn tag_people_part(
                             revision,
                         ) {
                             Ok(moved) => people::Outcome::MovedToNewest {
-                                newest: core.current.newest(),
+                                newest: core.settings.current().newest(),
                                 moved: moved.moved,
                                 stayed: moved.stayed,
                             },

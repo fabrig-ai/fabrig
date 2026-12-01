@@ -129,8 +129,8 @@ fn resume_parts_share_window_room_and_keep_whole_calls_in_call_order() {
         (10, &[]),
     ];
     for (limit, bodies) in cases {
-        core.settings.resume_bytes = limit;
-        let selected = core.calls.resumed_parts(1, 3, 5, core.settings.resume_bytes);
+        core.settings.configured_mut().resume_bytes = limit;
+        let selected = core.calls.resumed_parts(1, 3, 5, core.settings.configured().resume_bytes);
         let mut found = List::with_capacity(8);
         for part in &selected {
             found.push(part.body.as_ref()).unwrap();
@@ -138,8 +138,12 @@ fn resume_parts_share_window_room_and_keep_whole_calls_in_call_order() {
         }
         assert_eq!(found.as_slice(), bodies);
     }
-    core.settings.resume_bytes = 19;
-    assert_eq!(core.calls.resumed_parts(1, 2, 5, core.settings.resume_bytes).len(), 4, "no current-attempt parts");
+    core.settings.configured_mut().resume_bytes = 19;
+    assert_eq!(
+        core.calls.resumed_parts(1, 2, 5, core.settings.configured().resume_bytes).len(),
+        4,
+        "no current-attempt parts"
+    );
 }
 
 #[test]
@@ -153,7 +157,7 @@ fn restored_parts_have_a_room_apart_from_calls_and_name_the_part_on_overflow() {
     for row in &rows {
         assert_eq!(core.restore_core(CoreRecord::Part(row.clone()), &limits), Restored::Live);
     }
-    assert_eq!(core.calls.resumed_parts(1, 2, 0, core.settings.resume_bytes)[0].body.as_ref(), b"opaque");
+    assert_eq!(core.calls.resumed_parts(1, 2, 0, core.settings.configured().resume_bytes)[0].body.as_ref(), b"opaque");
     let excess = part(1, 3, 2, 0, 0, b"extra");
     assert_eq!(core.restore_core(CoreRecord::Part(excess.clone()), &limits), Restored::Rejected);
     assert_eq!(

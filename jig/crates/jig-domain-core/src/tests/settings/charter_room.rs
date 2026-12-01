@@ -69,7 +69,8 @@ fn fixture_with_notices(room: &HostPart, linked: bool, notices: bool) -> (Engine
     let mut core = core_with_declarations(configured, &limits, &declarations);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let identity = core.people.identity(1).unwrap().clone();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(env.wall);
     let people_env = env.with(limits.people);
     for record in [
@@ -95,13 +96,13 @@ fn charter_item(charter: Charter) -> Item {
 }
 
 fn candidate(core: &Core, short: bool) -> Charter {
-    let mut charter = core.current.charter(CHARTER).unwrap().clone();
+    let mut charter = core.settings.current().charter(CHARTER).unwrap().clone();
     charter.policy.instructions = if short { b"review the chosen changes!".as_slice() } else { TEXT }.into();
     charter
 }
 
 fn party_edit(engine: &mut Engine, env: &Env<Limits>, item: Item, propose: bool) -> Queue<Request> {
-    let against = engine.core.current.newest();
+    let against = engine.core.settings.current().newest();
     let (op, carrying) = if propose {
         s::Proposed { against, items: Box::new([item]), reason: b"review".as_slice().into() }.into_act_parts()
     } else {
@@ -164,7 +165,11 @@ fn party_edits_fit_at_each_charter_room_boundary() {
         assert_party_refused(party_edit(&mut engine, &env, too_long, false), failure);
         let just_fits = charter_item(candidate(&engine.core, false));
         let out = party_edit(&mut engine, &env, just_fits, false);
-        assert_eq!(engine.core.current.charter(CHARTER).unwrap().policy.instructions.as_ref(), TEXT, "{out:?}");
+        assert_eq!(
+            engine.core.settings.current().charter(CHARTER).unwrap().policy.instructions.as_ref(),
+            TEXT,
+            "{out:?}"
+        );
     }
 }
 
@@ -191,11 +196,11 @@ fn fixed_case(measure: Measure, floor: u64) -> (HostPart, Refusal) {
 #[test]
 fn a_party_proposal_checks_the_linked_charter_when_only_the_source_changes() {
     let (mut engine, env) = fixture(&HostPart { shell: 1, ..SIZING }, true);
-    let mut source = engine.core.current.charter(CHARTER).unwrap().clone();
+    let mut source = engine.core.settings.current().charter(CHARTER).unwrap().clone();
     source.policy.shell = true;
     let out = party_edit(&mut engine, &env, charter_item(source), true);
     assert_party_refused(out, rendered_short(TARGET, LEAST, LEAST - 1));
-    assert!(!engine.core.current.charter(CHARTER).unwrap().policy.shell);
+    assert!(!engine.core.settings.current().charter(CHARTER).unwrap().policy.shell);
 }
 
 #[test]
@@ -215,7 +220,7 @@ fn a_run_proposal_refused_for_room_releases_its_unrecorded_call() {
     // Enter the proposal decision with the named place an authorized run holds.
     assert!(core.calls.reserve_call(key, CallHolder::Routed));
     let change = s::Proposed {
-        against: core.current.newest(),
+        against: core.settings.current().newest(),
         reason: b"review".as_slice().into(),
         items: Box::new([charter_item(candidate(&core, true))]),
     };
@@ -250,8 +255,8 @@ fn start_checks_an_overlay_against_the_supplied_default_not_the_stored_one() {
     let mut header = core.counters.deployment();
     header.commits = 1;
     assert_eq!(core.restore_core(CoreRecord::Deployment(header), &env.limits), Restored::Deployment { commits: 1 });
-    let mut defaults = List::with_capacity(core.current.defaults.len());
-    for (&setting, default) in &core.current.defaults {
+    let mut defaults = List::with_capacity(core.settings.current().defaults.len());
+    for (&setting, default) in &core.settings.current().defaults {
         let mut default = default.clone();
         if let Value::Charter(charter) = &mut default.value {
             charter.policy.instructions = b"work".as_slice().into();
@@ -265,7 +270,7 @@ fn start_checks_an_overlay_against_the_supplied_default_not_the_stored_one() {
         s::Record::Revision {
             history: false,
             revision: s::Revision {
-                head: core.current.newest_head().clone(),
+                head: core.settings.current().newest_head().clone(),
                 items: Box::new([]),
                 applications: Box::new([])
             },
@@ -296,7 +301,7 @@ fn an_accepted_revision_tells_its_charter_facts_before_the_connector_revision() 
     use crate::engine::application;
     let (mut engine, env) = fixture_with_notices(&SIZING, false, true);
     let overlay = s::Overlay { instructions: b"review".as_slice().into(), ..s::Overlay::empty() };
-    let charter = s::overlaid(engine.core.current.charter(CHARTER).unwrap(), &overlay);
+    let charter = s::overlaid(engine.core.settings.current().charter(CHARTER).unwrap(), &overlay);
     let item = Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Overlay(Box::new(overlay.clone()))) };
     let mut asked = party_edit(&mut engine, &env, item, false);
     let Some(Request::AskApplication(ask)) = asked.pop() else { panic!("the entrance asks") };

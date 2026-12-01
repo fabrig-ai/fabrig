@@ -73,7 +73,7 @@ impl Core {
         let candidates = self.accounts.candidates(
             super::coverage::payer(payer),
             provider,
-            self.settings.model_ways(&policy.model),
+            self.settings.configured().model_ways(&policy.model),
             preferred,
             excluded,
             coverage.as_slice(),
@@ -105,7 +105,7 @@ impl Core {
                 let selection = self.accounts.select(
                     super::coverage::payer(payer),
                     provider,
-                    self.settings.model_ways(&policy.model),
+                    self.settings.configured().model_ways(&policy.model),
                     Some(*account),
                     None,
                     coverage.as_slice(),
@@ -191,7 +191,7 @@ impl Core {
                 }
             }
             if binding.is_none() {
-                let mut ways = self.settings.model_ways(model);
+                let mut ways = self.settings.configured().model_ways(model);
                 ways.program = false;
                 if let accounts::Selection::Chosen { account, source } =
                     self.accounts.select(super::coverage::payer(payer), other, ways, None, None, coverage, facts, now)
@@ -201,7 +201,7 @@ impl Core {
             }
             let Some(binding) = binding else { continue };
             let kind = self.accounts.source(binding.source).expect("selected source").kind;
-            if self.settings.model_endpoint(model, kind).is_none()
+            if self.settings.configured().model_endpoint(model, kind).is_none()
                 || (kind == accounts::Kind::Program && model.program != policy.model.program)
             {
                 continue;
@@ -216,7 +216,7 @@ impl Core {
     }
 
     pub(crate) fn provider(&self, model: &crate::Model) -> Option<u32> {
-        self.settings.llm_providers.get(model.provider)?;
+        self.settings.configured().llm_providers.get(model.provider)?;
         Some(model.provider)
     }
 }
@@ -257,12 +257,12 @@ impl Core {
         let main = &policy.model;
         let main_provider = self.provider(main);
         for binding in &proof.accounts {
-            let mut ways = self.settings.model_ways(main);
+            let mut ways = self.settings.configured().model_ways(main);
             if main_provider != Some(binding.provider) {
                 ways = accounts::Ways { program: false, direct: false };
                 for model in &policy.alternatives {
                     if self.provider(model) == Some(binding.provider) {
-                        ways.direct |= self.settings.model_ways(model).direct;
+                        ways.direct |= self.settings.configured().model_ways(model).direct;
                     }
                 }
             }

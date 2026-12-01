@@ -36,7 +36,8 @@ fn cast() -> (Core, Limits) {
     limits.people.sign_ins = 3;
     limits.people.holdings = 3;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     finish_people(&mut core.people, &env);
     let mut out = Queue::uncapped();

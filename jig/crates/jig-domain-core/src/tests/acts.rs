@@ -1072,12 +1072,12 @@ fn charter_goal_bounds_refuse_an_incomplete_executor_list() {
     let mut defaults = config(1).defaults;
     defaults.charters = numbers
         .map(|number| {
-            let mut charter = core.current.charter(1).unwrap().clone();
+            let mut charter = core.settings.current().charter(1).unwrap().clone();
             charter.number = number;
             charter
         })
         .into();
-    core.current = crate::settings::Current::new(defaults, &limits, &[]);
+    *core.settings.current_mut() = crate::settings::Current::new(defaults, &limits, &[]);
     let mut rules = core.authority.rules().clone();
     rules.ceiling.delegation.kinds = kinds.into();
     let mut policy = core.authority.policy(1).unwrap().clone();
@@ -1540,7 +1540,7 @@ fn a_run_measures_only_a_delegate_at_the_seen_hold_revision() {
     let (mut core, limits) = tree_core();
     core.calls.reset_decisions_for_test(3);
     let mut run = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
-    run.authority.tools = tasks::Tools(core.settings.tools.control.0);
+    run.authority.tools = tasks::Tools(core.settings.configured().tools.control.0);
     send_task(
         &mut core,
         &limits,

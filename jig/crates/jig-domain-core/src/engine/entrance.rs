@@ -71,7 +71,7 @@ pub(super) fn run(
 fn settings_facts(core: &Core, items: Box<[settings::Item]>) -> application::SettingsEntrance {
     application::SettingsEntrance {
         items,
-        values: settings::preview::PreviewValues::from_current(&core.current),
+        values: settings::preview::PreviewValues::from_current(core.settings.current()),
         names: core.projects.named_projects(),
     }
 }

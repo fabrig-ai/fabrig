@@ -40,7 +40,7 @@ impl Engine {
 fn take_party(core: &mut Core, env: &Env<Limits>, input: party::In, out: &mut Queue<Request>) {
     let Some(input) = charter_admitted(core, &env.limits, input, out) else { return };
     let judged = match core.config.charter_room() {
-        Some(room) => room.settings(&core.current, input),
+        Some(room) => room.settings(core.settings.current(), input),
         None => Ok(input),
     };
     match judged {

@@ -53,7 +53,7 @@ impl Core {
                 for kind in crate::runs::waits::STARTUP_KINDS {
                     let _kept = self.counters.deployment.set_wait_floor(kind, self.lifecycle.script().at);
                 }
-                if self.counters.dirty() && self.kinds.is_empty() {
+                if self.counters.dirty() && self.settings.kinds().is_empty() {
                     super::first::start_seed(self, env, out);
                     self.start_collect_failure();
                     if let Some(failure) = self.start_failure() {
@@ -99,7 +99,7 @@ impl Core {
                 let added = out.len().checked_sub(before).expect("link only appends requests");
                 let catalogue = u32::from(!catalogue_before && self.catalogue_told());
                 out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsRestored {
-                    revision: self.current.newest(),
+                    revision: self.settings.current().newest(),
                     kept: self.settings_kept(),
                     unnamed: Box::from(self.settings_unnamed()),
                     charters: crate::settings::facts::preview_charters(self, &env.limits),
@@ -143,9 +143,9 @@ impl Core {
             }
             Phase::Open => {
                 self.lifecycle.open();
-                self.settings_brought = self.lifecycle.script_mut().brought.take().unwrap_or_default();
+                self.settings.report_brought(self.lifecycle.script_mut().brought.take().unwrap_or_default());
                 out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsBrought(Box::new(
-                    self.settings_brought.clone(),
+                    self.settings.brought().clone(),
                 ))))));
                 self.decision.set_clock(env.now, env.wall);
                 crate::runs::waits::alarm::restore(self);

@@ -406,7 +406,7 @@ fn task_with_lineage(
                     Some(run) if run != row.settings.task => Some(run),
                     Some(_) | None => None,
                 },
-                newest: core.current.newest(),
+                newest: core.settings.current().newest(),
             }),
             tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => None,
         },

@@ -1045,12 +1045,19 @@ fn inventory_members(core: &mut crate::Core, env: &Env<Limits>) -> [jig_domain_p
     use jig_domain_people as people;
     let owner = core.people.identity(1).expect("fixture owner").clone();
     let service = people::Identity {
-        key: people::IdentityKey { provider: core.settings.deployment_provider, subject: b"service".as_slice().into() },
+        key: people::IdentityKey {
+            provider: core.settings.configured().deployment_provider,
+            subject: b"service".as_slice().into(),
+        },
         login: b"service".as_slice().into(),
         name: b"Service".as_slice().into(),
     };
-    core.people =
-        people::Domain::new(&env.limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people = people::Domain::new(
+        &env.limits.people,
+        Box::new([]),
+        core.settings.configured().deployment_provider,
+        Box::new([]),
+    );
     core.people.start_restore(env.wall);
     let people_env = env.with(env.limits.people);
     let mut out = Queue::uncapped();
@@ -1079,7 +1086,7 @@ fn a_settings_inventory_names_the_callers_project_members_and_model_offer() {
     let (mut engine, env, attempt) = assigned();
     let [owner, service] = inventory_members(&mut engine.core, &env);
     // This fixture's reading authority includes the family selected for settings.
-    engine.core.settings.tools.settings = engine.core.settings.tools.read.0;
+    engine.core.settings.configured_mut().tools.settings = engine.core.settings.configured().tools.read.0;
     let (to, key) = admit_staged(&mut engine, &env, attempt, b"settings inventory");
     let out = step(
         &mut engine,
@@ -1102,7 +1109,7 @@ fn a_settings_inventory_names_the_callers_project_members_and_model_offer() {
     let crate::documents::Document::Settings(document) = document.as_ref() else {
         panic!("settings inventory document")
     };
-    assert_eq!(document.newest, test_access::core(&engine).current.newest());
+    assert_eq!(document.newest, test_access::core(&engine).settings.current().newest());
     let SettingsFacts::Inventory(facts) = facts.as_ref() else { panic!("inventory facts") };
     assert_eq!((facts.project, facts.payer), (1, Some(tasks::Payer::Project(1))));
     let [first, second] = facts.members.as_ref() else { panic!("both project members: {:?}", facts.members) };
@@ -1123,7 +1130,7 @@ fn a_settings_inventory_names_the_callers_project_members_and_model_offer() {
 fn an_unknown_application_setting_names_the_scope_and_head_for_rendering() {
     use crate::reads::{Answer, Read, Reader, RunReadKind, Standing, Why};
     let (mut engine, env, attempt) = assigned();
-    engine.core.settings.tools.settings = engine.core.settings.tools.read.0;
+    engine.core.settings.configured_mut().tools.settings = engine.core.settings.configured().tools.read.0;
     for (scope, scope_exists) in [(1, true), (2, false)] {
         let (to, key) = admit_staged(&mut engine, &env, attempt, &u32::to_be_bytes(scope));
         let reply = to.into_token();
@@ -1152,7 +1159,10 @@ fn an_unknown_application_setting_names_the_scope_and_head_for_rendering() {
         let SettingsFacts::Setting { project, head, scope_exists: known } = facts.as_ref() else {
             panic!("setting facts")
         };
-        assert_eq!((*project, *head, *known), (1, test_access::core(&engine).current.newest(), scope_exists));
+        assert_eq!(
+            (*project, *head, *known),
+            (1, test_access::core(&engine).settings.current().newest(), scope_exists)
+        );
         step(&mut engine, &env, Event::Hosting(Hosting::Answered { to: ReplyTo::new(reply), answer: None }));
         engine::reclaim(&mut engine);
     }

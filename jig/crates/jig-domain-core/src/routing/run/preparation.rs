@@ -94,7 +94,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         && !transcript.closed
         && !transcript.cut
         && core.charter_of(task).policy.resume
-        && transcript.bytes <= u64::from(core.settings.resume_bytes);
+        && transcript.bytes <= u64::from(core.settings.configured().resume_bytes);
     let charter = core.charter_of(task);
     let project_words = super::parts::project_words(core, task);
     let row = core.tasks.task(task).expect("live task");
@@ -148,7 +148,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         Some(tasks::Fresh::Closed)
     } else if transcript.cut {
         Some(tasks::Fresh::Cut)
-    } else if transcript.bytes > u64::from(core.settings.resume_bytes) {
+    } else if transcript.bytes > u64::from(core.settings.configured().resume_bytes) {
         Some(tasks::Fresh::Limit)
     } else {
         Some(tasks::Fresh::Session)
@@ -177,7 +177,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     };
     proof.credentials = take_credentials(core, task);
     let parts = if resume && transcript.last.is_some() {
-        core.calls.resumed_parts(task, attempt, transcript.bytes, core.settings.resume_bytes)
+        core.calls.resumed_parts(task, attempt, transcript.bytes, core.settings.configured().resume_bytes)
     } else {
         Box::new([])
     };
@@ -195,7 +195,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         for binding in &allowance.choice.accounts {
             if binding.provider == provider {
                 let kind = core.accounts.source(binding.source).expect("selected source").kind;
-                model.endpoint = core.settings.model_endpoint(model, kind).expect("checked model way");
+                model.endpoint = core.settings.configured().model_endpoint(model, kind).expect("checked model way");
                 if kind != jig_domain_accounts::Kind::Program {
                     model.program = None;
                 }
@@ -640,7 +640,9 @@ fn window_moved(core: &Core, task: u64, accounts: &[authority::AccountBinding], 
     }
     let kind = kind.expect("selected main binding");
     match proof.endpoint {
-        Some(endpoint) => endpoint != core.settings.model_endpoint(main, kind).expect("checked main model way"),
+        Some(endpoint) => {
+            endpoint != core.settings.configured().model_endpoint(main, kind).expect("checked main model way")
+        }
         None => {
             for binding in &proof.accounts {
                 if binding.provider == main.provider {

@@ -468,7 +468,7 @@ pub(in crate::tests) fn change_charter(
     running: s::Running,
 ) -> u32 {
     core.reclaim();
-    let against = core.current.newest();
+    let against = core.settings.current().newest();
     let next = against.checked_add(1).unwrap();
     let key = u8::try_from(next).unwrap();
     let out = step(core, env, {
@@ -495,7 +495,7 @@ pub(in crate::tests) fn change_charter(
             models: Box::new([]),
         }
     });
-    assert_eq!(core.current.newest(), next, "{out:?}");
+    assert_eq!(core.settings.current().newest(), next, "{out:?}");
     next
 }
 

@@ -88,7 +88,7 @@ fn ask(domain: &mut Domain, env: &Env<RootLimits>, decision: &mut Decision, ask:
 pub(crate) fn facts(domain: &Domain) -> Box<jig_domain_contract::settings::Facts> {
     use jig_domain_contract::settings::{CharterFacts, Facts, Member, Project, Roster};
     let core = test_access::core(&domain.engine);
-    let mut facts = Facts::rules_only(core.current.newest(), core.current.rules().clone());
+    let mut facts = Facts::rules_only(core.settings.current().newest(), core.settings.current().rules().clone());
     let mut projects = List::with_capacity(core.projects.numbers().len());
     for &number in core.projects.numbers() {
         projects
@@ -138,17 +138,17 @@ pub(crate) fn facts(domain: &Domain) -> Box<jig_domain_contract::settings::Facts
     facts.rosters = rosters.into_boxed();
     facts.tasks = core.tasks.settings_tasks(&scopes);
     facts.current.templates = core.project_templates(0);
-    facts.current.catalogue = jig_domain_core::settings::catalogue::entries(&core.current);
+    facts.current.catalogue = jig_domain_core::settings::catalogue::entries(core.settings.current());
     let mut charters = List::uncapped();
-    for number in core.current.offered_charters() {
+    for number in core.settings.current().offered_charters() {
         charters
             .push(CharterFacts {
-                made: core.current.made_charter(number, false, &[]).unwrap(),
+                made: core.settings.current().made_charter(number, false, &[]).unwrap(),
                 offered: match core.charter(number) {
                     Some(charter) => Some(Box::new(charter.clone())),
                     None => None,
                 },
-                overlay: match core.current.overlay(jig_domain_core::settings::Setting::Charter(number)) {
+                overlay: match core.settings.current().overlay(jig_domain_core::settings::Setting::Charter(number)) {
                     Some(overlay) => Some(Box::new(overlay.clone())),
                     None => None,
                 },
@@ -721,7 +721,7 @@ fn the_rules_default_carries_the_standing_requirements() {
     supplied.push(standing[0].clone()).unwrap();
     config.core.defaults.rules.requirements = supplied.into_boxed();
     let (domain, _) = resume_fixture::root_with_config_and_limits(config, &limits);
-    let requirements = &test_access::core(&domain.engine).current.rules().requirements;
+    let requirements = &test_access::core(&domain.engine).settings.current().rules().requirements;
     assert_eq!(requirements.len(), base.len() + 2);
     for (number, guard, must_be_guarded) in [
         (5, authority::Guard::Guarded, true),
@@ -1029,7 +1029,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
     use jig_domain_people::{ApplicationScope, Role};
     for has_value in [false, true] {
         let (mut domain, env) = reader_in(Some(Role::Member), PROJECT);
-        let revision = test_access::core(&domain.engine).current.newest();
+        let revision = test_access::core(&domain.engine).settings.current().newest();
         domain.forge.keep_settings(
             &crate::translate::environment_forge(&env),
             u64::from(revision),
@@ -1038,7 +1038,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             &mut Queue::uncapped(),
         );
         let record = s::Revision {
-            head: test_access::core(&domain.engine).current.newest_head().clone(),
+            head: test_access::core(&domain.engine).settings.current().newest_head().clone(),
             items: Box::new([]),
             applications: if has_value {
                 Box::from([a::RevisionRecorded {
@@ -1162,7 +1162,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
             settings::Edit::Set(value) => Box::from([KindValue { kind, scope: PROJECT, number: 1, value }]),
             settings::Edit::Remove | settings::Edit::Reset => Box::from([]),
         };
-        let against = test_access::core(&domain.engine).current.newest();
+        let against = test_access::core(&domain.engine).settings.current().newest();
         assert_eq!(
             room_checks::settled(&mut domain, &env, {
                 let change = Box::new(s::Change {
@@ -2026,7 +2026,7 @@ fn restoring_a_retired_setting_names_it_and_keeps_current_settings() {
             &mut Queue::uncapped(),
         );
         let before = domain.forge.setting(3, 0, 1).cloned();
-        let current = test_access::core(&domain.engine).current.newest();
+        let current = test_access::core(&domain.engine).settings.current().newest();
         restore_proposal(
             &mut domain,
             &env,
@@ -2042,7 +2042,7 @@ fn restoring_a_retired_setting_names_it_and_keeps_current_settings() {
         let judged = restored_answer(&mut domain, RESTORE_OWNER);
         assert_eq!(judged.as_ref(), &[connector::Judged::Refuse { why: words.into() }]);
         assert_eq!(domain.forge.setting(3, 0, 1).cloned(), before);
-        assert_eq!(test_access::core(&domain.engine).current.newest(), current);
+        assert_eq!(test_access::core(&domain.engine).settings.current().newest(), current);
         assert!(domain.forge.proposal_settings(PROPOSAL).is_empty());
     }
 }
@@ -2544,7 +2544,7 @@ fn only_current_landing_settings_show_the_held_combine() {
         jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
     );
     let latest = crate::ForgeRead::Setting { kind: KIND_LANDING, scope: PROJECT, number: 1 };
-    let newest = jig_domain_core::test_access::core(&domain.engine).current.newest_head().clone();
+    let newest = jig_domain_core::test_access::core(&domain.engine).settings.current().newest_head().clone();
     let record = jig_domain_core::settings::Revision {
         head: newest.clone(),
         items: Box::default(),
@@ -2616,7 +2616,7 @@ fn only_current_project_areas_show_the_home_file() {
         revision: AREAS_REVISION,
         names: Box::new([b"store".as_slice().into(), b"ci".as_slice().into()]),
     };
-    let newest = jig_domain_core::test_access::core(&domain.engine).current.newest_head().clone();
+    let newest = jig_domain_core::test_access::core(&domain.engine).settings.current().newest_head().clone();
     let revision = jig_domain_core::settings::Revision {
         head: newest.clone(),
         items: Box::default(),

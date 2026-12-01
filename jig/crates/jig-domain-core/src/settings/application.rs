@@ -19,8 +19,11 @@ use skein_lib::{Env, Id, List, Map, Queue, Set, Slab, Token};
 pub(crate) fn check(core: &Core, items: &[super::Item]) -> Result<(), Failure> {
     for item in items {
         let Some(Name { kind, scope, number }) = named(item.setting) else { continue };
-        let declared =
-            kind_of(&core.kinds, kind).ok_or(Failure { setting: item.setting, fault: Fault::Shape, detail: None })?;
+        let declared = kind_of(&core.settings.kinds, kind).ok_or(Failure {
+            setting: item.setting,
+            fault: Fault::Shape,
+            detail: None,
+        })?;
         let valid_scope = match declared.scope {
             KindScope::Deployment => scope == 0,
             KindScope::Project => scope != 0 && core.projects.numbers().as_slice().contains(&scope),
@@ -50,13 +53,15 @@ pub(crate) fn check(core: &Core, items: &[super::Item]) -> Result<(), Failure> {
             super::Edit::Removed | super::Edit::Reset => {}
         }
         let mut count = 0_u32;
-        for (&setting, _) in &core.current.applications {
+        for (&setting, _) in &core.settings.current.applications {
             if same_scope(setting, kind, scope) {
                 count = count.checked_add(1).expect("bounded settings count");
             }
         }
         for addition in items {
-            if same_scope(addition.setting, kind, scope) && !core.current.applications.contains_key(&addition.setting) {
+            if same_scope(addition.setting, kind, scope)
+                && !core.settings.current.applications.contains_key(&addition.setting)
+            {
                 count = count.checked_add(1).expect("bounded settings count");
             }
         }
@@ -158,8 +163,8 @@ impl Judging {
 
 /// Read the active decision's templates under the policy it would leave for this project.
 pub(crate) fn project_templates(core: &Core, owner: Token, project: u32) -> Box<[crate::Template]> {
-    assert!(core.settings_judging.groups.get(Id::from_token(owner)).is_some(), "active settings judge owner");
-    let decision = core.settings_judging.decision.as_ref().expect("active settings decision");
+    assert!(core.settings.judging.groups.get(Id::from_token(owner)).is_some(), "active settings judge owner");
+    let decision = core.settings.judging.decision.as_ref().expect("active settings decision");
     let items = &decision.change.items;
     let overrides = match super::check::edit(items, Setting::ProjectPolicy { project }) {
         Some(super::Edit::Set(super::Value::Policy(policy))) => policy.templates.as_ref(),
@@ -180,17 +185,17 @@ pub(crate) fn project_templates(core: &Core, owner: Token, project: u32) -> Box<
         ) => unreachable!("checked project policy"),
         None => core.projects.overrides(project).unwrap_or_default(),
     };
-    super::templates::merged(&super::check::templates(&core.current, items), overrides)
+    super::templates::merged(&super::check::templates(&core.settings.current, items), overrides)
 }
 
 pub(crate) fn start(core: &mut Core, routed: &mut Routed, limits: &Limits, decision: Decision) {
-    assert!(core.settings_judging.decision.is_none(), "one settings decision within a step");
+    assert!(core.settings.judging.decision.is_none(), "one settings decision within a step");
     let change = &decision.change;
-    let number = core.current.newest().checked_add(1).expect("revision preflighted");
-    let mut connectors = List::with_capacity(u32::try_from(core.kinds.len()).expect("declared kinds"));
+    let number = core.settings.current.newest().checked_add(1).expect("revision preflighted");
+    let mut connectors = List::with_capacity(u32::try_from(core.settings.kinds.len()).expect("declared kinds"));
     for item in &change.items {
         let Some(Name { kind, .. }) = named(item.setting) else { continue };
-        let connector = kind_of(&core.kinds, kind).expect("checked kind").connector;
+        let connector = kind_of(&core.settings.kinds, kind).expect("checked kind").connector;
         if !connectors.as_slice().contains(&connector) {
             connectors.push(connector).expect("one connector per kind");
         }
@@ -201,14 +206,15 @@ pub(crate) fn start(core: &mut Core, routed: &mut Routed, limits: &Limits, decis
         let mut scopes = Set::with_capacity(items.capacity());
         for (at, item) in change.items.iter().enumerate() {
             let Some(item) = translate(item) else { continue };
-            if kind_of(&core.kinds, item.kind).expect("checked kind").connector == connector {
+            if kind_of(&core.settings.kinds, item.kind).expect("checked kind").connector == connector {
                 scopes.insert(item.scope).expect("one scope per item");
                 items.push(item).expect("group items");
                 positions.push(u32::try_from(at).expect("bounded item position")).expect("group positions");
             }
         }
         let owner = core
-            .settings_judging
+            .settings
+            .judging
             .groups
             .insert(Some(Group { connector, positions: positions.into_boxed(), judged: None }))
             .expect("one group per connector")
@@ -226,7 +232,7 @@ pub(crate) fn start(core: &mut Core, routed: &mut Routed, limits: &Limits, decis
             }),
         )));
     }
-    core.settings_judging.decision = Some(decision);
+    core.settings.judging.decision = Some(decision);
 }
 
 #[derive(Debug)]
@@ -243,7 +249,8 @@ pub(crate) fn judged(
     answers: Box<[connector::Judged]>,
 ) -> Queue<Output> {
     let group = core
-        .settings_judging
+        .settings
+        .judging
         .groups
         .get_mut(Id::from_token(owner))
         .expect("root returned an unknown settings judge owner")
@@ -257,28 +264,28 @@ pub(crate) fn judged(
         group.connector
     );
     group.judged = Some(answers);
-    for (_, group) in &core.settings_judging.groups {
+    for (_, group) in &core.settings.judging.groups {
         if group.as_ref().expect("active settings judge").judged.is_none() {
             return Queue::uncapped();
         }
     }
-    let decision = core.settings_judging.decision.take().expect("root answered a settings decision");
+    let decision = core.settings.judging.decision.take().expect("root answered a settings decision");
     let mut judged = List::with_capacity(u32::try_from(decision.change.items.len()).expect("bounded items"));
     for _ in &decision.change.items {
         judged.push(None).expect("one answer slot per item");
     }
-    let mut owners = List::with_capacity(core.settings_judging.groups.len());
-    for (id, _) in &core.settings_judging.groups {
+    let mut owners = List::with_capacity(core.settings.judging.groups.len());
+    for (id, _) in &core.settings.judging.groups {
         owners.push(id).expect("active owners");
     }
     for id in owners.into_boxed() {
-        let group = core.settings_judging.groups.get_mut(id).expect("active owner").take().expect("active group");
+        let group = core.settings.judging.groups.get_mut(id).expect("active owner").take().expect("active group");
         for (&at, answer) in group.positions.iter().zip(group.judged.expect("answered group")) {
             *judged.get_mut(at).expect("group item position") = Some(answer);
         }
-        core.settings_judging.groups.retire(id);
+        core.settings.judging.groups.retire(id);
     }
-    core.settings_judging.groups.reclaim();
+    core.settings.judging.groups.reclaim();
     let mut routed = Routed::new(work);
     let result = accepted(core, env, &decision.change, judged.into_boxed());
     let result = match result {
@@ -335,14 +342,14 @@ fn accepted(
     let mut kept = List::with_capacity(bound);
     for (item, size, charters) in accepted.into_boxed() {
         if let Some(item) = translate(item) {
-            let kind = kind_of(&core.kinds, item.kind).expect("checked kind");
+            let kind = kind_of(&core.settings.kinds, item.kind).expect("checked kind");
             if size > kind.value_bytes || charters.len() > usize::from(kind.charters) {
                 return Err(crate::routing::settings::dispatch::malformed_refusal(
                     &change.items,
                     Failure { setting: setting_of(&item), fault: Fault::Shape, detail: None },
                 ));
             }
-            let revision = core.current.newest().checked_add(1).expect("revision preflighted");
+            let revision = core.settings.current.newest().checked_add(1).expect("revision preflighted");
             let state = match item.edit {
                 Edit::Set(_) => State { follows: Follows::Changed { revision }, size, charters },
                 Edit::Remove => State { follows: Follows::Removed { revision }, size: 0, charters: Box::default() },
@@ -422,9 +429,9 @@ pub(crate) fn keep(
 ) -> Box<[RevisionRecorded]> {
     let bound = u32::try_from(kept.len()).expect("bounded accepted items");
     let mut records = List::with_capacity(bound);
-    let proposed: &[Recorded] = match core.current.head.proposal {
+    let proposed: &[Recorded] = match core.settings.current.head.proposal {
         Some(key) if proposal.is_some() => {
-            &core.settings_proposals.get(&key).expect("accepted proposal set").applications
+            &core.settings.proposals.get(&key).expect("accepted proposal set").applications
         }
         Some(_) | None => &[],
     };
@@ -433,11 +440,11 @@ pub(crate) fn keep(
     let mut connectors = Map::with_capacity(groups);
     // Even a connector whose items are all unchanged must erase its kept proposal.
     for item in proposed {
-        let connector = kind_of(&core.kinds, item.kind).expect("kept proposal kind").connector;
+        let connector = kind_of(&core.settings.kinds, item.kind).expect("kept proposal kind").connector;
         connectors.insert(connector, ()).expect("one connector per proposal item");
     }
     for accepted in &kept {
-        let connector = kind_of(&core.kinds, accepted.item.kind).expect("checked kind").connector;
+        let connector = kind_of(&core.settings.kinds, accepted.item.kind).expect("checked kind").connector;
         connectors.insert(connector, ()).expect("one connector per accepted item");
     }
     // Preserve change order inside each connector's keep.
@@ -446,12 +453,12 @@ pub(crate) fn keep(
         let mut items = List::with_capacity(bound);
         let mut scopes = Set::with_capacity(groups);
         for item in proposed {
-            if kind_of(&core.kinds, item.kind).expect("kept proposal kind").connector == connector {
+            if kind_of(&core.settings.kinds, item.kind).expect("kept proposal kind").connector == connector {
                 scopes.insert(item.scope).expect("one scope per proposal item");
             }
         }
         for accepted in &kept {
-            if kind_of(&core.kinds, accepted.item.kind).expect("checked kind").connector == connector {
+            if kind_of(&core.settings.kinds, accepted.item.kind).expect("checked kind").connector == connector {
                 scopes.insert(accepted.item.scope).expect("one scope per accepted item");
                 items.push(accepted.item.clone()).expect("accepted group");
             }
@@ -480,7 +487,7 @@ pub(crate) fn keep(
             Edit::Remove => SizedEdit::Remove,
             Edit::Reset => SizedEdit::Reset,
         };
-        let replaced = match core.current.applications.get(&setting) {
+        let replaced = match core.settings.current.applications.get(&setting) {
             Some(State { follows: Follows::Default, .. }) => Replaced::Default,
             Some(State { follows: Follows::Changed { .. }, size, .. }) => Replaced::Changed { size: *size },
             Some(State { follows: Follows::Removed { .. }, .. }) => Replaced::Removed,
@@ -496,7 +503,8 @@ pub(crate) fn keep(
             })
             .expect("sized edits");
         drop(
-            core.current
+            core.settings
+                .current
                 .applications
                 .insert(setting, accepted.state.clone())
                 .expect("checked application settings count"),
@@ -510,7 +518,7 @@ pub(crate) fn keep(
 
 fn proposal_number(core: &Core, proposal: Option<(people::Proposer, u32)>) -> Option<u64> {
     match proposal {
-        Some(key) => core.settings_proposals.get(&key).expect("accepted proposal set").key,
+        Some(key) => core.settings.proposals.get(&key).expect("accepted proposal set").key,
         None => None,
     }
 }
@@ -524,7 +532,7 @@ pub(crate) fn keep_proposal(core: &Core, set: &mut super::Proposal, proposal: u6
     for item in &set.items {
         match translate(item) {
             Some(item) => {
-                let connector = kind_of(&core.kinds, item.kind).expect("checked proposal kind").connector;
+                let connector = kind_of(&core.settings.kinds, item.kind).expect("checked proposal kind").connector;
                 connectors.insert(connector, ()).expect("one connector per item");
                 let edit = match item.edit {
                     Edit::Set(bytes) => {
@@ -544,7 +552,7 @@ pub(crate) fn keep_proposal(core: &Core, set: &mut super::Proposal, proposal: u6
         let mut items = List::with_capacity(bound);
         for item in &set.items {
             if let Some(item) = translate(item)
-                && kind_of(&core.kinds, item.kind).expect("checked kind").connector == connector
+                && kind_of(&core.settings.kinds, item.kind).expect("checked kind").connector == connector
             {
                 items.push(item).expect("connector proposal items");
             }
@@ -561,7 +569,7 @@ pub(crate) fn keep_proposal(core: &Core, set: &mut super::Proposal, proposal: u6
 pub(crate) fn drop_proposal(core: &Core, items: &[Recorded], proposal: u64, out: &mut Queue<Output>) {
     let mut connectors = Map::with_capacity(u32::try_from(items.len()).expect("bounded proposal items"));
     for item in items {
-        let connector = kind_of(&core.kinds, item.kind).expect("kept proposal kind").connector;
+        let connector = kind_of(&core.settings.kinds, item.kind).expect("kept proposal kind").connector;
         connectors.insert(connector, ()).expect("one connector per item");
     }
     for (&connector, ()) in &connectors {
@@ -589,7 +597,7 @@ pub(crate) fn proposal_change(
             at: items.len(),
             why: people::Malformed::Settings { setting, fault: Fault::Shape, detail: None },
         };
-        let Some(kind) = kind_of(&core.kinds, item.kind) else { return Err(refusal) };
+        let Some(kind) = kind_of(&core.settings.kinds, item.kind) else { return Err(refusal) };
         let edit = match item.edit {
             SizedEdit::Set { size } => {
                 if size > kind.value_bytes {
@@ -696,22 +704,24 @@ pub(crate) fn restore(core: &mut Core, setting: Setting, state: State) -> bool {
     use crate::start::ApplicationWhy;
     let Some(name) = named(setting) else { return false };
     let Name { kind, scope, .. } = name;
-    let Some(declared) = kind_of(&core.kinds, kind) else {
+    let Some(declared) = kind_of(&core.settings.kinds, kind) else {
         core.refuse_restore(application_failure(name, ApplicationWhy::Undeclared));
         return false;
     };
-    assert!(!core.current.applications.contains_key(&setting), "duplicate application state {setting:?}");
+    assert!(!core.settings.current.applications.contains_key(&setting), "duplicate application state {setting:?}");
     let mut count = 0_u32;
-    for (&held, _) in &core.current.applications {
+    for (&held, _) in &core.settings.current.applications {
         if same_scope(held, kind, scope) {
             count = count.checked_add(1).expect("application settings count");
         }
     }
-    if count >= declared.per_scope || core.current.applications.len() == core.current.applications.capacity() {
+    if count >= declared.per_scope
+        || core.settings.current.applications.len() == core.settings.current.applications.capacity()
+    {
         core.refuse_restore(application_failure(name, ApplicationWhy::Count));
         return false;
     }
-    core.current.applications.insert(setting, state).expect("stored application slot preflighted");
+    core.settings.current.applications.insert(setting, state).expect("stored application slot preflighted");
     true
 }
 
@@ -723,12 +733,12 @@ pub(crate) fn defaults(
 ) {
     use crate::start::ApplicationWhy;
     let mut owns = false;
-    for kind in &core.kinds {
+    for kind in &core.settings.kinds {
         owns |= kind.connector == connector;
     }
     for default in &defaults {
         let name = Name { kind: default.kind, scope: default.scope, number: default.number };
-        let Some(kind) = kind_of(&core.kinds, default.kind) else {
+        let Some(kind) = kind_of(&core.settings.kinds, default.kind) else {
             core.refuse_restore(application_failure(name, ApplicationWhy::Undeclared));
             return;
         };
@@ -759,7 +769,7 @@ pub(crate) fn defaults(
         }
     }
     for name in &dropped {
-        let Some(kind) = kind_of(&core.kinds, name.kind) else {
+        let Some(kind) = kind_of(&core.settings.kinds, name.kind) else {
             core.refuse_restore(application_failure(
                 Name { kind: name.kind, scope: name.scope, number: name.number },
                 ApplicationWhy::Undeclared,
@@ -775,7 +785,7 @@ pub(crate) fn defaults(
         }
     }
     assert!(owns, "defaults answer from a connector with no declared kind");
-    match &mut core.settings_restore.applications {
+    match &mut core.settings.restore.applications {
         Starting::Waiting { replies } => {
             assert!(!replies.contains_key(&connector), "one defaults answer per kind-owning connector");
             replies
@@ -787,8 +797,8 @@ pub(crate) fn defaults(
 }
 
 pub(crate) fn defaults_received(core: &Core) -> bool {
-    for kind in &core.kinds {
-        if !core.settings_restore.applications.received(kind.connector) {
+    for kind in &core.settings.kinds {
+        if !core.settings.restore.applications.received(kind.connector) {
             return false;
         }
     }
@@ -798,19 +808,19 @@ pub(crate) fn defaults_received(core: &Core) -> bool {
 /// Apply default metadata only after stored states are loaded, retaining every change.
 pub(crate) fn prepare_start(core: &mut Core) -> bool {
     assert!(defaults_received(core), "all default owners answered before the release decision");
-    let replies = match core::mem::replace(&mut core.settings_restore.applications, Starting::Saved) {
+    let replies = match core::mem::replace(&mut core.settings.restore.applications, Starting::Saved) {
         Starting::Waiting { replies } => replies,
         prepared @ Starting::Prepared { .. } => {
-            core.settings_restore.applications = prepared;
+            core.settings.restore.applications = prepared;
             return true;
         }
         Starting::Saved => return true,
     };
-    let bound = core.current.applications.capacity().checked_mul(2).expect("application default union");
+    let bound = core.settings.current.applications.capacity().checked_mul(2).expect("application default union");
     let mut edits = List::with_capacity(bound);
     let mut writes = List::with_capacity(bound);
-    let mut dropped_states = List::with_capacity(core.current.applications.len());
-    for (&setting, state) in &core.current.applications {
+    let mut dropped_states = List::with_capacity(core.settings.current.applications.len());
+    for (&setting, state) in &core.settings.current.applications {
         match state.follows {
             Follows::Default => {}
             Follows::Changed { .. } | Follows::Removed { .. } => continue,
@@ -826,7 +836,7 @@ pub(crate) fn prepare_start(core: &mut Core) -> bool {
         }
     }
     for (setting, name) in dropped_states.into_boxed() {
-        drop(core.current.applications.remove(&setting));
+        drop(core.settings.current.applications.remove(&setting));
         edits.push(recorded(name, SizedEdit::Remove)).expect("default union");
         writes
             .push(crate::Write::Erase(crate::Key::Core(crate::CoreKey::Settings(super::Key::Changed(setting)))))
@@ -842,7 +852,7 @@ pub(crate) fn prepare_start(core: &mut Core) -> bool {
     for (&connector, _) in &replies {
         connectors.push(connector).expect("default owners");
     }
-    core.settings_restore.applications = Starting::Prepared {
+    core.settings.restore.applications = Starting::Prepared {
         connectors: connectors.into_boxed(),
         edits: edits.into_boxed(),
         writes: writes.into_boxed(),
@@ -860,7 +870,7 @@ fn apply_start_defaults(
         for default in &reply.defaults {
             let setting = default_setting(default);
             let state = State { follows: Follows::Default, size: default.size, charters: default.charters.clone() };
-            let previous = core.current.applications.get(&setting);
+            let previous = core.settings.current.applications.get(&setting);
             if let Some(previous) = previous {
                 match previous.follows {
                     Follows::Default => {}
@@ -869,8 +879,8 @@ fn apply_start_defaults(
             }
             let differs = default.differs || previous.is_none();
             let write = previous != Some(&state);
-            if core.current.applications.contains_key(&setting) {
-                core.current.applications.insert(setting, state.clone()).expect("existing application slot");
+            if core.settings.current.applications.contains_key(&setting) {
+                core.settings.current.applications.insert(setting, state.clone()).expect("existing application slot");
             } else {
                 // A new default shares the kind's retained slots with changed and removed states.
                 if !restore(core, setting, state.clone()) {
@@ -902,13 +912,13 @@ fn start_references(core: &mut Core, replies: &Map<u16, StartDefaults>) -> bool 
     for (_, reply) in replies {
         for default in &reply.defaults {
             let state = State { follows: Follows::Default, size: default.size, charters: default.charters.clone() };
-            if let Err(failure) = state_references(&core.current, &[], default_setting(default), &state) {
+            if let Err(failure) = state_references(&core.settings.current, &[], default_setting(default), &state) {
                 let _refused = core.refuse_settings(failure);
                 return false;
             }
         }
     }
-    if let Err(failure) = references(&core.current, &[], &[]) {
+    if let Err(failure) = references(&core.settings.current, &[], &[]) {
         let _refused = core.refuse_settings(failure);
         return false;
     }
@@ -923,14 +933,14 @@ fn recorded(name: Name, edit: SizedEdit) -> Recorded {
     Recorded { kind, scope, number, edit }
 }
 pub(crate) fn defaults_changed(core: &Core) -> bool {
-    match &core.settings_restore.applications {
+    match &core.settings.restore.applications {
         Starting::Prepared { edits, .. } => !edits.is_empty(),
         Starting::Waiting { .. } => unreachable!("defaults prepared before their release"),
         Starting::Saved => false,
     }
 }
 pub(crate) fn save_start(core: &mut Core, revision: Option<u32>, out: &mut Queue<Output>) -> Box<[RevisionRecorded]> {
-    match core::mem::replace(&mut core.settings_restore.applications, Starting::Saved) {
+    match core::mem::replace(&mut core.settings.restore.applications, Starting::Saved) {
         Starting::Prepared { connectors, edits, writes } => {
             for write in writes {
                 out.push(Output::Port(Request::Write(write)));
@@ -976,15 +986,15 @@ pub(crate) fn changed(current: &Current, setting: Setting) -> bool {
 }
 
 pub(crate) fn drop_project(core: &mut Core, project: u32, out: &mut Queue<Output>) {
-    let mut erased = List::with_capacity(core.current.applications.len());
-    for (&setting, _) in &core.current.applications {
+    let mut erased = List::with_capacity(core.settings.current.applications.len());
+    for (&setting, _) in &core.settings.current.applications {
         let Some(Name { scope, .. }) = named(setting) else { continue };
         if scope == project {
             erased.push(setting).expect("project settings bounded by all states");
         }
     }
     for setting in erased.into_boxed() {
-        drop(core.current.applications.remove(&setting));
+        drop(core.settings.current.applications.remove(&setting));
         out.push(Output::Port(Request::Write(crate::Write::Erase(crate::Key::Core(crate::CoreKey::Settings(
             super::Key::Changed(setting),
         ))))));

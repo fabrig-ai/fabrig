@@ -865,9 +865,9 @@ mod tests {
                 &limits.tasks,
                 tasks::Kept { revisions: limits.settings.revisions, versions: limits.settings.versions },
                 17,
-                core.current.newest(),
-                crate::charters::models(&core.current, &core.settings, &limits),
-                crate::charters::efforts(&core.settings),
+                core.settings.current().newest(),
+                crate::charters::models(core.settings.current(), core.settings.configured(), &limits),
+                crate::charters::efforts(core.settings.configured()),
             );
             for row in rows {
                 task_event(&mut core, &limits, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(row)) });

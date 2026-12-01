@@ -422,7 +422,10 @@ impl Core {
             .checked_add(self.fleet.transcript_bytes())
             .expect("host and fleet bytes fit u64");
         let bytes = self.calls.count_kept_bytes(bytes);
-        self.runs.count_transcript_bytes(bytes, (self.settings.resume_bytes, self.settings.tail_bytes))
+        self.runs.count_transcript_bytes(
+            bytes,
+            (self.settings.configured().resume_bytes, self.settings.configured().tail_bytes),
+        )
     }
 
     pub(crate) fn run_credentials(&self, task: u64) -> &[u32] {
@@ -593,7 +596,7 @@ impl Core {
             task,
             previous_attempt,
             window,
-            (self.settings.resume_bytes, self.settings.tail_bytes),
+            (self.settings.configured().resume_bytes, self.settings.configured().tail_bytes),
         );
     }
 
@@ -631,14 +634,14 @@ impl Core {
             turn,
             text,
             (length, cut, standing),
-            (self.settings.resume_bytes, self.settings.tail_bytes),
+            (self.settings.configured().resume_bytes, self.settings.configured().tail_bytes),
         )
     }
 
     /// Whether the current window exceeded the deployment's resume bound.
     #[must_use]
     pub fn transcript_oversized(&self, task: u64) -> bool {
-        self.runs.transcript_oversized(task, self.settings.resume_bytes)
+        self.runs.transcript_oversized(task, self.settings.configured().resume_bytes)
     }
 
     /// Select whole prior turns only while their cumulative bytes fit the
@@ -646,7 +649,10 @@ impl Core {
     #[must_use]
     pub fn resumed_turns(&self, transcript: Transcript) -> Box<[Box<[u8]>]> {
         let mut turns = List::with_capacity(transcript.turns.len());
-        if !transcript.closed && !transcript.cut && transcript.bytes <= u64::from(self.settings.resume_bytes) {
+        if !transcript.closed
+            && !transcript.cut
+            && transcript.bytes <= u64::from(self.settings.configured().resume_bytes)
+        {
             let mut kept = transcript.turns;
             for _ in 0..kept.len() {
                 turns.push(kept.pop().expect("counted transcript turn")).expect("bounded transcript turns");

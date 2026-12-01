@@ -8,7 +8,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{Env, ReplyTo};
 
 pub(super) fn changes(core: &Core, items: &[s::Item]) -> bool {
-    if s::changes_current(&core.current, items) {
+    if s::changes_current(core.settings.current(), items) {
         return true;
     }
     for item in items {
@@ -29,13 +29,13 @@ pub(super) fn changes(core: &Core, items: &[s::Item]) -> bool {
 pub(super) fn check(core: &Core, limits: &Limits, items: &[s::Item]) -> Result<(), people::Refusal> {
     let rules = match s::check::edit(items, s::Setting::Rules) {
         Some(s::Edit::Set(value)) => value.as_rules(),
-        Some(s::Edit::Reset) => match core.current.default_value(s::Setting::Rules) {
+        Some(s::Edit::Reset) => match core.settings.current().default_value(s::Setting::Rules) {
             Some(value) => value.as_rules(),
             None => None,
         },
         Some(s::Edit::Removed) | None => None,
     }
-    .unwrap_or(core.current.rules());
+    .unwrap_or(core.settings.current().rules());
     for item in items {
         if let Some(project) = project(item.setting)
             && let Some(value) = value(item)

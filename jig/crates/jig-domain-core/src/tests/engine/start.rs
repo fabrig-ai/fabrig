@@ -1334,7 +1334,7 @@ fn link_tells_the_charter_facts_before_the_open_revision() {
     let env = Env { wall: STARTED_AT, ..environment() };
     let engine = super::engine_with_settings_notices(&env.limits, true, true);
     let mut start = World { engine, env, out: Queue::uncapped(), store: Store::new(Box::new([]), 2) };
-    let charter = start.engine.core.current.charter(1).unwrap().clone();
+    let charter = start.engine.core.settings.current().charter(1).unwrap().clone();
     start.reach_restore();
     start.step(restored(FIRST));
     start.restore(SECOND);

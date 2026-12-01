@@ -62,7 +62,7 @@ pub(in crate::tests) fn host_with_endpoints(
     bounds.program_endpoints = endpoints;
     let mut declared: Vec<_> = names
         .iter()
-        .filter_map(|name| core.settings.models.iter().find(|model| model.name.as_ref() == *name))
+        .filter_map(|name| core.settings.configured().models.iter().find(|model| model.name.as_ref() == *name))
         .map(|model| EndpointBound { endpoint: model.endpoint, window: 8192, output: 1024 })
         .collect();
     declared.sort_by_key(|endpoint| endpoint.endpoint);
@@ -1210,10 +1210,10 @@ pub(in crate::tests) fn inventory(core: &mut Core, limits: &Limits, channel: Tok
 }
 pub(in crate::tests) fn placement_fleet(core: &Core, limits: &Limits) -> fleet::Domain {
     let mut config = config(41);
-    config.settings.models = core.settings.models.clone();
+    config.settings.models = core.settings.configured().models.clone();
     config.defaults.charters[0].hosts = core.charter(1).unwrap().hosts;
     config.defaults.charters[0].policy = core.charter(1).unwrap().policy.clone();
-    config.defaults.charters[0].policy.alternatives = core.settings.models[1..].into();
+    config.defaults.charters[0].policy.alternatives = core.settings.configured().models[1..].into();
     let mut fleet =
         fixtures::restored_fleet_for(limits, fleet_needs::configured(&config, limits), core.config.own_worker());
     fleet.configure_workers(crate::limits::problems(&config.defaults.workers, limits).unwrap());
@@ -1252,12 +1252,12 @@ fn placement_on(
     personal_first: bool,
     extra: Vec<accounts::Stored>,
 ) -> (Core, Limits) {
-    core.current.test_charter_mut(1).policy.alternatives = Box::new([]);
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives = Box::new([]);
     if personal_first {
-        core.settings.models[0].program = Some(b"claude_code".as_slice().into());
-        core.current.test_charter_mut(1).policy.model.program = Some(b"claude_code".as_slice().into());
+        core.settings.configured_mut().models[0].program = Some(b"claude_code".as_slice().into());
+        core.settings.current_mut().test_charter_mut(1).policy.model.program = Some(b"claude_code".as_slice().into());
     }
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     let program_account = if main_holder == login_holder { 0 } else { 2 };
     let mut records = vec![
         accounts::Stored::Account {
@@ -1420,7 +1420,7 @@ fn a_direct_run_takes_a_worker_without_kept_logins() {
 #[test]
 fn an_unnamed_kept_login_closes_a_host() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Deployment, accounts::Holder::Party(OWNER), false);
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     restore_key_account(&mut core, &limits, 0, 1, 1);
     account(&mut core, &limits, accounts::Event::Want);
     granted(&mut core, &limits, 1);
@@ -1477,7 +1477,7 @@ fn the_engine_never_takes_a_program_source() {
         Some(fixtures::OWN_POSITION + 1),
         None,
     );
-    core.current.test_charter_mut(1).hosts = fleet::Kinds::Engine;
+    core.settings.current_mut().test_charter_mut(1).hosts = fleet::Kinds::Engine;
     limits.fleet.engine_slots = 1;
     core.fleet = placement_fleet(&core, &limits);
     host(&mut core, &limits, fixtures::ENGINE, &[b"scripted"]);
@@ -1512,7 +1512,8 @@ fn a_retained_provider_binds_an_account_the_rule_allows() {
     }
     let (mut core, limits) =
         placement_with_accounts(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), false, extra);
-    core.current.test_charter_mut(1).policy.alternatives = Box::new([core.settings.models[2].clone()]);
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives =
+        Box::new([core.settings.configured().models[2].clone()]);
     granted(&mut core, &limits, 7);
     granted(&mut core, &limits, 6);
     let choice = core.run_choice(TASK).unwrap();
@@ -1572,8 +1573,9 @@ fn a_declared_model_s_account_takes_no_program_source() {
             },
         ],
     );
-    core.settings.models[2].program = Some(b"claude_code".as_slice().into());
-    core.current.test_charter_mut(1).policy.alternatives = Box::new([core.settings.models[2].clone()]);
+    core.settings.configured_mut().models[2].program = Some(b"claude_code".as_slice().into());
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives =
+        Box::new([core.settings.configured().models[2].clone()]);
     let mut out = Queue::uncapped();
     fleet::step(
         &mut core.fleet,
@@ -1597,8 +1599,9 @@ fn a_declared_model_s_account_takes_no_program_source() {
 #[test]
 fn a_declared_model_with_mains_program_shares_mains_account() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
-    core.settings.models[1].program = core.settings.models[0].program.clone();
-    core.current.test_charter_mut(1).policy.alternatives = Box::new([core.settings.models[1].clone()]);
+    core.settings.configured_mut().models[1].program = core.settings.configured().models[0].program.clone();
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives =
+        Box::new([core.settings.configured().models[1].clone()]);
     core.fleet = placement_fleet(&core, &limits);
     let mut out = Queue::uncapped();
     fleet::step(
@@ -1620,7 +1623,7 @@ fn a_declared_model_with_mains_program_shares_mains_account() {
         choice.accounts.as_ref(),
         &[authority::AccountBinding { provider: 1, account: 0, source: PERSONAL_SOURCE }]
     );
-    assert_eq!(choice.policy.alternatives.as_ref(), core::slice::from_ref(&core.settings.models[1]));
+    assert_eq!(choice.policy.alternatives.as_ref(), core::slice::from_ref(&core.settings.configured().models[1]));
 }
 
 fn fleet_event(core: &mut Core, limits: &Limits, wall: Wall, event: fleet::Event) {
@@ -1637,7 +1640,7 @@ fn due_and_preparing_documents_refine_only_the_host_wait_from_an_actual_refused_
         let (mut core, mut limits) = ready(false);
         limits.fleet.history = 0;
         limits.fleet.engine_slots = 1;
-        core.current.test_charter_mut(1).hosts = fleet::Kinds::Both;
+        core.settings.current_mut().test_charter_mut(1).hosts = fleet::Kinds::Both;
         let mut configuration = config(41);
         configuration.defaults.charters[0].hosts = fleet::Kinds::Both;
         let needs = fleet_needs::configured(&configuration, &limits);
@@ -1679,12 +1682,12 @@ fn due_and_preparing_documents_refine_only_the_host_wait_from_an_actual_refused_
         }));
         assert_eq!(document_wait(&core, &limits), expected);
         assert!(core.fleet.hello_refusals().is_empty());
-        core.current.test_charter_mut(1).hosts = match kind {
+        core.settings.current_mut().test_charter_mut(1).hosts = match kind {
             fleet::HostKind::Engine => fleet::Kinds::Workers,
             fleet::HostKind::Worker => fleet::Kinds::Engine,
         };
         assert_eq!(document_wait(&core, &limits), Some(TaskRunWait::Host), "another kind cannot explain this task");
-        core.current.test_charter_mut(1).hosts = fleet::Kinds::Both;
+        core.settings.current_mut().test_charter_mut(1).hosts = fleet::Kinds::Both;
         send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(FIRST), task: TASK });
         assert_eq!(core.tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
         assert_eq!(document_wait(&core, &limits), expected);
@@ -2212,9 +2215,9 @@ fn a_stale_grants_refusal_does_not_recheck() {
 #[test]
 fn an_alternatives_program_source_does_not_spare_a_try() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Deployment, accounts::Holder::Party(OWNER), false);
-    let mut alternative = core.settings.models[2].clone();
+    let mut alternative = core.settings.configured().models[2].clone();
     alternative.program = Some(b"claude_code".as_slice().into());
-    core.current.test_charter_mut(1).policy.alternatives = Box::new([alternative]);
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives = Box::new([alternative]);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
     let bindings = Box::new([
         authority::AccountBinding { provider: 1, account: 0, source: 1 },
@@ -2559,13 +2562,13 @@ fn an_open_task_retains_its_program_endpoint_alternative() {
     const PROGRAM_ENDPOINT: u32 = 17;
     let (mut core, limits) = ready(false);
     open(&mut core, &limits);
-    core.current.test_charter_mut(1).policy.alternatives[0].endpoint = PROGRAM_ENDPOINT;
-    core.settings.models[1].endpoint = PROGRAM_ENDPOINT;
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives[0].endpoint = PROGRAM_ENDPOINT;
+    core.settings.configured_mut().models[1].endpoint = PROGRAM_ENDPOINT;
     let mut old = placement_fleet(&core, &limits);
     core::mem::swap(&mut core.fleet, &mut old);
     host_with_endpoints(&mut core, &limits, FIRST, &[b"scripted", b"same"], Box::new([]), Box::new([PROGRAM_ENDPOINT]));
     let choice = core.run_choice(OPEN_TASK).unwrap();
-    let mut expected = core.current.test_charter_mut(1).policy.alternatives[0].clone();
+    let mut expected = core.settings.current_mut().test_charter_mut(1).policy.alternatives[0].clone();
     expected.effort = Some(b"low".as_slice().into());
     assert_eq!(choice.policy.alternatives.as_ref(), core::slice::from_ref(&expected));
     assert_eq!(choice, core.run_choice(TASK).unwrap());
@@ -2811,7 +2814,7 @@ fn a_chat_stopped_for_its_next_choice_keeps_a_parked_terminal() {
 fn a_first_later_run_changes_provider_and_its_claim_keeps_the_account() {
     let (mut core, limits) = ready(false);
     granted(&mut core, &limits, 2);
-    core.current.test_charter_mut(1).policy.resume = false;
+    core.settings.current_mut().test_charter_mut(1).policy.resume = false;
     let mut row = core.tasks.task(TASK).unwrap().clone();
     let ledger = *core.tasks.funding(row.funder).unwrap();
     row.kept_account = Some(0);
@@ -3145,8 +3148,8 @@ fn an_untooled_answer_names_the_current_claim_channel_after_adoption() {
 fn an_untooled_reason_keeps_its_head_and_names_an_unconfigured_worker_by_number() {
     for program in [b"claude_code".to_vec(), "é".repeat(100).into_bytes(), vec![0xff; 200]] {
         let (mut core, limits) = untooled_fixture();
-        core.current.test_charter_mut(1).policy.model.program = Some(program.clone().into_boxed_slice());
-        core.settings.models[0].program = Some(program.clone().into_boxed_slice());
+        core.settings.current_mut().test_charter_mut(1).policy.model.program = Some(program.clone().into_boxed_slice());
+        core.settings.configured_mut().models[0].program = Some(program.clone().into_boxed_slice());
         core.fleet.configure_workers(jig_domain_link::Membership::empty());
         drop(step_answer(
             &mut core,
@@ -3195,13 +3198,13 @@ fn a_checked_or_resigned_login_reopens_the_tasks_program_place() {
 #[test]
 fn a_program_fault_preserves_the_holders_source_order_on_its_worker() {
     let (mut core, limits) = untooled_fixture();
-    let mut direct = core.settings.models[0].clone();
+    let mut direct = core.settings.configured().models[0].clone();
     direct.program = None;
     direct.name = b"direct".as_slice().into();
     direct.endpoint = 9;
-    core.settings.models = Box::new([core.settings.models[0].clone(), direct]);
-    core.settings.endpoints = Box::new([
-        core.settings.endpoints[0].clone(),
+    core.settings.configured_mut().models = Box::new([core.settings.configured().models[0].clone(), direct]);
+    core.settings.configured_mut().endpoints = Box::new([
+        core.settings.configured().endpoints[0].clone(),
         EndpointFacts { providers: Box::new([1]), direct: Box::new([1]), number: 9, dialect: 1, program: None },
     ]);
     core.fleet = placement_fleet(&core, &limits);

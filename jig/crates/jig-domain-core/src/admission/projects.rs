@@ -255,7 +255,7 @@ impl Core {
             return Err(people::Refusal::Role { held });
         }
         name_shape(&name)?;
-        let configured = self.current.policy(number).ok_or(people::Refusal::Unknown)?;
+        let configured = self.settings.current().policy(number).ok_or(people::Refusal::Unknown)?;
         let occupied = self.projects.occupied();
         // People also holds the deployment's roster, which is not a project.
         let project_limit = limits.authority.projects.min(limits.people.projects.saturating_sub(1));

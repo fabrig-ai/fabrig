@@ -9,7 +9,8 @@ fn environment(limits: &Limits) -> Env<Limits> {
 
 fn authenticated() -> (Core, Limits) {
     let (mut core, limits) = core();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let env = environment(&limits).with(limits.people);
     let mut out = Queue::uncapped();

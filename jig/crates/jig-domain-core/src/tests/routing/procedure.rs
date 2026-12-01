@@ -372,7 +372,8 @@ fn a_procedure_step_names_only_new_agents_without_an_account_in_batch_order() {
             granted(&mut core, &env.limits, 1);
             account(&mut core, &env.limits, accounts::Event::Limited { account: 1, reset: None });
         } else {
-            core.accounts = accounts::Domain::new(&env.limits.accounts, core.settings.llm_providers.clone());
+            core.accounts =
+                accounts::Domain::new(&env.limits.accounts, core.settings.configured().llm_providers.clone());
         }
         let mut parent = new_row(&core, TASK, PERIOD, None);
         parent.executor = EXECUTOR;

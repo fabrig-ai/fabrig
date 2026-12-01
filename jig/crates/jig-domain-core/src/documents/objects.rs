@@ -395,7 +395,7 @@ fn proposal_for(
         offers.push(funding(core, source, needed)).expect("one widening source");
     }
     let projects = match u32::try_from(number) {
-        Ok(number) => match core.settings_proposals.get(&(proposer, number)) {
+        Ok(number) => match core.settings.proposals().get(&(proposer, number)) {
             Some(proposal) => proposal.projects(),
             None => List::with_capacity(0),
         },

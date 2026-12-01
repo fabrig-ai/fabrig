@@ -97,8 +97,8 @@ pub(super) fn deployment(
         return Err(Missing::NotAllowed);
     }
     let mut worker_settings = List::with_capacity(limits.fleet.configured_workers);
-    for &setting in &core.current.offered() {
-        if let Some(value) = crate::settings::workers::worker(core.current.value(setting)) {
+    for &setting in &core.settings.current().offered() {
+        if let Some(value) = crate::settings::workers::worker(core.settings.current().value(setting)) {
             let (linked, since) = core.fleet.worker_link(&value.name);
             worker_settings
                 .push(WorkerState {
@@ -367,7 +367,7 @@ pub(super) fn deployment(
         providers_cut,
         readiness,
         readiness_cut,
-        key_bytes: core.settings.key_bytes,
+        key_bytes: core.settings.configured().key_bytes,
         store: StoreFill { bytes: core.store.fill(), mark: limits.fill_mark },
         census: match core.store.census() {
             Some(census) => Some(Box::new(census.clone())),

@@ -83,7 +83,7 @@ fn creating_executors(
     if core.effects.projections().len() < limits.tasks.tasks {
         let creator = Creator { project, person: party, role: held };
         let mut sample = None;
-        for number in core.current.offered_charters() {
+        for number in core.settings.current().offered_charters() {
             let executor = tasks::Executor::Agent { charter: number };
             if sample_start(core, creator, executor, canonical_deadline, limits.tasks.tree_tasks, &mut sample)
                 && charters.push(number).is_err()

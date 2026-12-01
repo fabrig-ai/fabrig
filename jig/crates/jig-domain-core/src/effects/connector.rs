@@ -586,7 +586,7 @@ impl Core {
             &authority::CallAsk {
                 project: context.project,
                 authority: translate::tasks_authority(&context.authority),
-                family: self.settings.tools.read,
+                family: self.settings.configured().tools.read,
                 call: authority::Call::Read(effect),
             },
             findings,
@@ -612,7 +612,7 @@ impl Core {
                 &authority::CallAsk {
                     project: context.project,
                     authority: translate::tasks_authority(&context.authority),
-                    family: self.settings.tools.subscribe,
+                    family: self.settings.configured().tools.subscribe,
                     call: authority::Call::Read(resource.clone()),
                 },
                 findings,

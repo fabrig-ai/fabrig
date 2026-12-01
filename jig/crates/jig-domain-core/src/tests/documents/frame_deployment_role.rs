@@ -16,7 +16,8 @@ fn source(deployment_role: Option<people::Role>) -> (Core, Limits) {
     core.projects.seed_fixture_project(1, "Project 1");
     core.projects.seed_fixture_project(u32::MAX, "Project 4294967295");
     let identity = core.people.identity(1).unwrap().clone();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     let mut out = Queue::uncapped();
@@ -89,7 +90,7 @@ fn frame_deployment_role_preserves_every_builtin_and_admitted_policy_and_full_wi
                 held += len_u64(size_of_val(choice.subagents.as_ref()));
             }
         }
-        assert!(document_with_context_bound(&limits, &core.kinds).unwrap() >= held);
+        assert!(document_with_context_bound(&limits, core.settings.kinds()).unwrap() >= held);
         let Ok(Document::Deployment(_)) = make(&core, &limits, 1, &Subject::Deployment, &window(), Wall::EPOCH) else {
             panic!("deployment document admitted");
         };

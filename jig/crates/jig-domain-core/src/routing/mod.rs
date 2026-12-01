@@ -310,18 +310,18 @@ impl Core {
     pub(crate) fn tool_family(&self, kind: &ToolKind) -> authority::Tools {
         use crate::ToolFamily;
         match kind.family() {
-            ToolFamily::Delegate => self.settings.tools.delegate,
-            ToolFamily::Message => self.settings.tools.message,
-            ToolFamily::Control => self.settings.tools.control,
-            ToolFamily::Decide => self.settings.tools.decide,
-            ToolFamily::Propose => self.settings.tools.propose,
-            ToolFamily::Subscribe => self.settings.tools.subscribe,
-            ToolFamily::Effect => self.settings.tools.effect,
-            ToolFamily::Note => self.settings.tools.note,
-            ToolFamily::Recall => self.settings.tools.recall,
-            ToolFamily::Read => self.settings.tools.read,
-            ToolFamily::Settings => authority::Tools(self.settings.tools.settings),
-            ToolFamily::Ask => self.settings.tools.ask,
+            ToolFamily::Delegate => self.settings.configured().tools.delegate,
+            ToolFamily::Message => self.settings.configured().tools.message,
+            ToolFamily::Control => self.settings.configured().tools.control,
+            ToolFamily::Decide => self.settings.configured().tools.decide,
+            ToolFamily::Propose => self.settings.configured().tools.propose,
+            ToolFamily::Subscribe => self.settings.configured().tools.subscribe,
+            ToolFamily::Effect => self.settings.configured().tools.effect,
+            ToolFamily::Note => self.settings.configured().tools.note,
+            ToolFamily::Recall => self.settings.configured().tools.recall,
+            ToolFamily::Read => self.settings.configured().tools.read,
+            ToolFamily::Settings => authority::Tools(self.settings.configured().tools.settings),
+            ToolFamily::Ask => self.settings.configured().tools.ask,
         }
     }
 
@@ -558,7 +558,7 @@ struct Decision {
 
 impl Decision {
     fn begin(core: &mut Core, env: &Env<Limits>) -> Self {
-        let oldest = core.current.oldest;
+        let oldest = core.settings.current().oldest;
         core.decision.set_clock(env.now, env.wall);
         // The first dispatch takes one route; only its continuations need queuing.
         let remaining = env.limits.routes.checked_sub(1).expect("sibling_routes_drained");
@@ -616,7 +616,7 @@ pub(crate) fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Output>
         assert!(phase == crate::start::Phase::Link, "account wants attach after all loading");
         assert!(!core.accounts.restore_finished(), "account wants link once");
     }
-    let oldest = core.current.oldest;
+    let oldest = core.settings.current().oldest;
     core.decision.set_clock(env.now, env.wall);
     let mut work = Queue::uncapped();
     let mut out = route_account(core, env, &mut work, accounts::Event::Want);
@@ -678,7 +678,7 @@ pub(crate) fn start_task_outputs(
 /// Resume the fleet's next held placement or relay through the core's sibling routes.
 pub(crate) fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     core.start_runtime_input();
-    let oldest = core.current.oldest;
+    let oldest = core.settings.current().oldest;
     core.decision.set_clock(env.now, env.wall);
     if core.stopping() {
         return stopping::empty();
@@ -970,7 +970,7 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Ou
     if core.inspection_timer_withheld(timer) {
         return stopping::empty();
     }
-    let oldest = core.current.oldest;
+    let oldest = core.settings.current().oldest;
     let mut out = match timer {
         Timer::Advance => unreachable!("advance uses the resumption route"),
         Timer::Activate => {

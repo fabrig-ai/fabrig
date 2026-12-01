@@ -558,11 +558,11 @@ pub(crate) fn tag_account(
                 append_fleet(core, env, work, fleet::Event::ReadUsage { read, source }, &mut out);
             }
             accounts::Request::ReadList { read, provider, grant, .. } => {
-                let endpoint = match core.settings.direct_endpoint(provider) {
+                let endpoint = match core.settings.configured().direct_endpoint(provider) {
                     Some(facts) => Some(facts.number),
                     None => {
                         let mut endpoint = None;
-                        for facts in &core.settings.endpoints {
+                        for facts in &core.settings.configured().endpoints {
                             if facts.providers.contains(&provider) {
                                 endpoint = Some(facts.number);
                                 break;

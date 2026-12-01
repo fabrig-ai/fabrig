@@ -141,7 +141,7 @@ fn refuse_checks(
 #[test]
 fn a_tool_outside_the_grant_is_refused_before_take_up() {
     let (mut engine, env, attempt) = assigned();
-    engine.core.settings.tools.message = authority::Tools(1_u64 << 63);
+    engine.core.settings.configured_mut().tools.message = authority::Tools(1_u64 << 63);
     let why = refuse(&mut engine, &env, attempt, CallCheck::Tool(ToolKind::MarkRead));
     assert_eq!(why.detail, AdmissionDetail::Tool(ToolFamily::Message));
     let ops::Why::Denied { answer, findings } = why.refused.why else { panic!("authority's tool refusal") };
@@ -169,7 +169,7 @@ fn a_staged_tool_refusal_names_the_first_ungranted_family() {
     for (tools, refused) in [(ToolFamilies::JIG.recall.0, ToolFamily::Note), (0, ToolFamily::Recall)] {
         let (mut core, limits) = tests::admission::goal_of::notes_tree();
         let mut authority = tests::new_row(&core, RUN.raw(), tasks::Funder::Task(GOAL), None).authority;
-        core.current.test_charter_mut(1).policy.tools = tasks::Tools(tools);
+        core.settings.current_mut().test_charter_mut(1).policy.tools = tasks::Tools(tools);
         authority.tools = tasks::Tools(tools);
         let (mut engine, env, attempt) = assigned_below_goal(core, &limits, authority);
         let scope = notes::Scope::Goal { project: PROJECT, goal: GOAL };

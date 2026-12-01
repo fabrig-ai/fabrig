@@ -235,7 +235,7 @@ fn a_project_read_flags_withdrawn_models_and_skips_holes() {
     let mut core = crate::tests::core_with_limits(&env.limits);
     let active = crate::tests::scripted_model();
     let retired = Model { name: b"retired".as_slice().into(), ..active.clone() };
-    core.settings.models = Box::new([active.clone(), retired.clone(), Model::hole()]);
+    core.settings.configured_mut().models = Box::new([active.clone(), retired.clone(), Model::hole()]);
     let row = CatalogueModel {
         number: RETIRED_NUMBER,
         model: retired.clone(),
@@ -247,7 +247,8 @@ fn a_project_read_flags_withdrawn_models_and_skips_holes() {
         estimated: false,
         first_read: None,
     };
-    core.current
+    core.settings
+        .current_mut()
         .changes
         .insert(Setting::Model(RETIRED_NUMBER), Changed { value: Some(Value::Model(Box::new(row))), revision: 2 })
         .unwrap();
@@ -347,7 +348,7 @@ fn a_rename_tells_each_settings_connector_the_new_name_in_that_decision() {
         charters: 1,
     });
     let (mut engine, env, startup) = local_project_engine(Box::new(kinds));
-    let revision = engine.core.current.newest();
+    let revision = engine.core.settings.current().newest();
     let mut before = List::with_capacity(2);
     for output in &startup {
         if let Output::Port(Request::Ask(connector, contract::Ask::Settings(settings::Ask::Revision { facts }))) =

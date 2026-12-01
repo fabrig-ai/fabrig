@@ -181,8 +181,12 @@ fn a_decided_settings_proposal_keeps_its_reason_and_projects() {
         let (mut core, mut limits) = watch_core();
         limits.documents.text_bytes = 8;
         let identity = core.people.identity(1).unwrap().clone();
-        core.people =
-            people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+        core.people = people::Domain::new(
+            &limits.people,
+            Box::new([]),
+            core.settings.configured().deployment_provider,
+            Box::new([]),
+        );
         core.people.start_restore(Wall::EPOCH);
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
         for record in [
@@ -204,14 +208,14 @@ fn a_decided_settings_proposal_keeps_its_reason_and_projects() {
             people::step(&mut core.people, &env, people::Event::Restore { record }, &mut Queue::uncapped());
         }
         finish_people(&mut core.people, &env);
-        core.kinds = Box::new([s::Kind {
+        core.settings.test_set_kinds(Box::new([s::Kind {
             number: KIND,
             scope: s::KindScope::Project,
             connector: 1,
             value_bytes: 64,
             per_scope: 4,
             charters: 0,
-        }]);
+        }]));
         let mut work = Queue::uncapped();
         let key = CallKey { task: 1, attempt: 7, completion: 1, position: 1 };
         assert!(core.calls.reserve_call(key, CallHolder::Routed));
