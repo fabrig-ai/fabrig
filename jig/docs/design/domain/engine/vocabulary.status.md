@@ -2,7 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
-- **Not yet:** 2.1: `Class` the contract's, and a connector classing its own events: `ops`'s connectors, whose classes `ops`'s root keeps. [in flight: change 30060]
 - **Design departs:** 2.2: `Request` has `AskApplication` and
   `AskDecided` beside the draft's four marks
   (`temper/docs/design/draft/jig-domain-api.md`, 4.2 and 4.3). Why: an
