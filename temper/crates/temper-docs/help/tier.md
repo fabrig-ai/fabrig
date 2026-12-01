@@ -86,7 +86,6 @@ A tier is a slow check of a branch after changes land on it: each run covers eve
 
   ```json
   {
-    "format": 2,
     "items": [
       {"setting": {"kind": "project-landing", "project": 1}, "set": {
         "by": "queue",

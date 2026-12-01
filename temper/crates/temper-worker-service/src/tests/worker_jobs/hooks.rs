@@ -35,7 +35,7 @@ fn discover(worker: &mut Worker, program: &[u8], verb: &[u8], hooks: Hooks) {
     request_with_hooks(worker, Box::new([program.into(), verb.into(), REQUEST.into()]), JOB_TIME, hooks);
 }
 
-fn request_from_wire(worker: &mut Worker, program: &[u8], verb: &[u8], find: bool, fallback: &[u8]) {
+fn request_from_wire(worker: &mut Worker, program: &[u8], verb: &[u8], find: bool) {
     let kind = if verb == b"merge" { JobKind(3) } else { JobKind(4) };
     let spec = v1::JobSpec {
         command: program.strip_prefix(b"workspaces/7/").unwrap().into(),
@@ -44,7 +44,6 @@ fn request_from_wire(worker: &mut Worker, program: &[u8], verb: &[u8], find: boo
         result: 512,
         outdated: false,
         find,
-        fallback: fallback.into(),
     };
     let bytes = spec.encode(&v1::CEILINGS).unwrap();
     let spec = crate::worker_route::job_spec(kind, &bytes, &v1::CEILINGS).expect("wire spec decodes");
@@ -98,7 +97,7 @@ fn steps(worker: &mut Worker, rows: impl IntoIterator<Item = Step>) {
 fn a_merge_hook_runs_after_its_executable_is_checked() {
     let mut stand = fixtures::started_worker();
     let worker = &mut stand.worker;
-    request_from_wire(worker, MERGE, b"merge", true, b"fabrig/.temper/merge");
+    request_from_wire(worker, MERGE, b"merge", true);
     steps(
         worker,
         [
@@ -183,17 +182,6 @@ fn an_invalid_hook_fails_and_spawns_nothing() {
     }
 }
 
-/// temper/docs/design/domain/worker/jobs.md, 2: non-hook commands use the original spawn, whatever the name points to.
-#[test]
-fn a_legacy_merge_command_spawns_without_a_file_check() {
-    let mut stand = fixtures::started_worker();
-    let worker = &mut stand.worker;
-    request_from_wire(worker, b"workspaces/7/repo/.temper/merge", b"merge", false, b"fabrig/.temper/merge");
-    let (_, spawn) = take_spawn(worker);
-    assert_eq!(spawn.program.as_ref(), b"/worker/workspaces/7/repo/.temper/merge");
-    assert!(worker.submitted().is_empty(), "even a legacy link is left for exec to follow");
-}
-
 /// temper/docs/design/protocol/tooling.md, 2: cancellation waits for the check's io, and there is no late spawn.
 #[test]
 fn a_cancelled_hook_check_closes_a_late_open() {
@@ -223,16 +211,15 @@ fn a_hook_checked_at_its_deadline_does_not_spawn() {
     refused(worker, Exit::Deadline, b"");
 }
 
-const LEGACY_SPECS: [(&[u8], &[u8], &[u8]); 2] =
-    [(MERGE, b"merge", b"fabrig/.temper/merge"), (CLOSE, b"close", b"fabrig/.temper/close")];
+const MOMENTS: [(&[u8], &[u8]); 2] = [(MERGE, b"merge"), (CLOSE, b"close")];
 
 /// temper/docs/design/protocol/hooks.md, 4.3: an absent moment runs nothing.
 #[test]
-fn discovery_leaves_an_absent_moment_alone_even_with_a_fallback() {
-    for (program, moment, fallback) in LEGACY_SPECS {
+fn discovery_leaves_an_absent_moment_alone() {
+    for (program, moment) in MOMENTS {
         let mut stand = fixtures::started_worker();
         let worker = &mut stand.worker;
-        request_from_wire(worker, program, moment, true, fallback);
+        request_from_wire(worker, program, moment, true);
         steps(worker, [directory(), open_file(moment, Err(Error::NotFound)), close(HOOKS)]);
         refused(worker, Exit::Absent, b"");
     }
@@ -242,27 +229,15 @@ const NO_DIRECTORY: [Error; 3] = [Error::NotFound, Error::NotADirectory, Error::
 
 /// temper/docs/design/protocol/hooks.md, 4.3: a missing directory, file or link gives no hook.
 #[test]
-fn a_checkout_without_a_hooks_directory_ignores_its_fallback() {
-    for (program, moment, fallback) in LEGACY_SPECS {
+fn a_checkout_without_a_hooks_directory_answers_none() {
+    for (program, moment) in MOMENTS {
         for error in NO_DIRECTORY {
             let mut stand = fixtures::started_worker();
             let worker = &mut stand.worker;
-            request_from_wire(worker, program, moment, true, fallback);
+            request_from_wire(worker, program, moment, true);
             step(worker, Step { result: Err(error), ..directory() }, Time::ZERO);
             refused(worker, Exit::Absent, b"");
         }
-    }
-}
-
-/// temper/docs/design/protocol/hooks.md, 4.3: an empty compatibility field gives the same answer.
-#[test]
-fn a_checkout_without_a_directory_or_fallback_answers_none() {
-    for error in NO_DIRECTORY {
-        let mut stand = fixtures::started_worker();
-        let worker = &mut stand.worker;
-        request_from_wire(worker, CLOSE, b"close", true, b"");
-        step(worker, Step { result: Err(error), ..directory() }, Time::ZERO);
-        refused(worker, Exit::Absent, b"");
     }
 }
 

@@ -7,3 +7,15 @@
   notices: a successful read carries its typed call alone
   (`temper-engine-smith`'s settings read). Format 1 has no moves, so no
   notices arise.
+- **Departs:** 7: the check lets section 9's fold through as one set of
+  edits it names in `tests/boundary/src/formats.rs`, each a fixture's
+  path under temper-client-tools' `formats/settings/` with the SHA-256
+  of its bytes at the base and of its bytes in the tree, or gone: each
+  file of `settings/1/` the fold rewrites, and each file of
+  `settings/2/`, gone. It passes them only together, where the base
+  holds every one's bytes before and the tree makes every one, and
+  refuses any other change of a landed fixture as before. Once main
+  holds the fold no base holds its bytes before, so the set matches
+  nothing and every later edit is refused. Decided by goal 29195's
+  designer, 2026-12-01, keeping the freeze for every other edit: a
+  marker or a pinned commit would let any edit through while it held.

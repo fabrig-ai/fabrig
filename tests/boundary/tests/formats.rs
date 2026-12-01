@@ -1,7 +1,7 @@
 //! Released format fixtures keep their paths and bytes
 //! (temper/docs/design/protocol/configuration/file-formats.md, 7).
 
-use fabrig_boundary::formats::{FORMATS, Files, check, current};
+use fabrig_boundary::formats::{FORMATS, Files, FixtureEdit, check, current};
 use fabrig_boundary::snapshot::Snapshot;
 use skein_scratch::Scratch;
 use std::{fs, os::unix::fs::symlink};
@@ -19,14 +19,14 @@ fn files(entries: &[(&str, &[u8])]) -> Files {
 #[test]
 fn changing_one_byte_of_a_released_fixture_is_refused() {
     let path = format!("{}{BOX}", FORMATS[0]);
-    let failures = check(&files(&[(&path, KEPT_BYTES)]), &files(&[(&path, CHANGED_BYTES)]));
+    let failures = check(&files(&[(&path, KEPT_BYTES)]), &files(&[(&path, CHANGED_BYTES)]), &[]);
     assert_eq!(failures, [format!("{path}: changed since its release; a format's fixtures are never edited")]);
 }
 
 #[test]
 fn removing_a_released_fixture_is_refused() {
     let path = format!("{}{BOX}", FORMATS[0]);
-    let failures = check(&files(&[(&path, KEPT_BYTES)]), &Files::new());
+    let failures = check(&files(&[(&path, KEPT_BYTES)]), &Files::new(), &[]);
     assert_eq!(failures, [format!("{path}: removed since its release; a format's fixtures are never edited")]);
 }
 
@@ -43,7 +43,7 @@ fn additions_and_changes_outside_released_fixtures_pass() {
         ("directory added", files(&[kept]), files(&[kept, (&next, KEPT_BYTES)])),
         ("outside file edited", files(&[kept, (&outside, KEPT_BYTES)]), files(&[kept, (&outside, CHANGED_BYTES)])),
     ] {
-        let failures = check(&base, &tree);
+        let failures = check(&base, &tree, &[]);
         assert!(failures.is_empty(), "{case}: {}", failures.join("\n"));
     }
 }
@@ -57,11 +57,105 @@ fn the_second_root_freezes_base_fixtures_but_allows_additions() {
     let base = files(&[(&changed, KEPT_BYTES), (&removed, KEPT_BYTES)]);
     let tree = files(&[(&changed, CHANGED_BYTES), (&added, KEPT_BYTES)]);
     assert_eq!(
-        check(&base, &tree),
+        check(&base, &tree, &[]),
         [
             format!("{changed}: changed since its release; a format's fixtures are never edited"),
             format!("{removed}: removed since its release; a format's fixtures are never edited"),
         ]
+    );
+}
+
+const FOLD_BEFORE: &[u8] = b"before\n";
+const FOLD_AFTER: &[u8] = b"after\n";
+const FOLD_GONE: &[u8] = b"gone\n";
+const FOLD: &[FixtureEdit] = &[
+    FixtureEdit {
+        path: "1/sets.json",
+        before: "9160d4be34c8695bd172a76c7c7966587ea5a4d991ad22c87b2b91af54aa9ebb",
+        after: Some("7b9a72466d3960eb2aacccfc848939453490db0678bd4725def3f789b891c919"),
+    },
+    FixtureEdit {
+        path: "2/sets.json",
+        before: "4b9f2c32577beb1ebc8ab2a1e226faaa9176a81cd4eedbaa22f8a0db919972b5",
+        after: None,
+    },
+];
+
+fn settings(path: &str) -> String {
+    format!("{}settings/{path}", FORMATS[1])
+}
+
+fn fold_paths() -> (String, String) {
+    (settings("1/sets.json"), settings("2/sets.json"))
+}
+
+#[test]
+fn the_whole_pinned_fold_passes() {
+    let (rewrite, remove) = fold_paths();
+    let base = files(&[(&rewrite, FOLD_BEFORE), (&remove, FOLD_GONE)]);
+    let tree = files(&[(&rewrite, FOLD_AFTER)]);
+    assert_eq!(check(&base, &tree, FOLD), Vec::<String>::new());
+}
+
+#[test]
+fn a_partial_fold_exempts_no_edit() {
+    let (rewrite, remove) = fold_paths();
+    let base = files(&[(&rewrite, FOLD_BEFORE), (&remove, FOLD_GONE)]);
+    let tree = files(&[(&rewrite, FOLD_AFTER), (&remove, FOLD_GONE)]);
+    assert_eq!(
+        check(&base, &tree, FOLD),
+        [format!("{rewrite}: changed since its release; a format's fixtures are never edited")]
+    );
+}
+
+#[test]
+fn other_bytes_at_the_pinned_path_exempt_no_edit() {
+    let (rewrite, remove) = fold_paths();
+    for (before, after) in [(FOLD_BEFORE, CHANGED_BYTES), (CHANGED_BYTES, FOLD_AFTER)] {
+        let base = files(&[(&rewrite, before), (&remove, FOLD_GONE)]);
+        let tree = files(&[(&rewrite, after)]);
+        assert_eq!(
+            check(&base, &tree, FOLD),
+            [
+                format!("{rewrite}: changed since its release; a format's fixtures are never edited"),
+                format!("{remove}: removed since its release; a format's fixtures are never edited"),
+            ]
+        );
+    }
+}
+
+#[test]
+fn the_fold_does_not_exempt_an_unlisted_fixture() {
+    let (rewrite, remove) = fold_paths();
+    let unlisted = settings("1/overlays.json");
+    let base = files(&[(&rewrite, FOLD_BEFORE), (&remove, FOLD_GONE), (&unlisted, KEPT_BYTES)]);
+    let tree = files(&[(&rewrite, FOLD_AFTER), (&unlisted, CHANGED_BYTES)]);
+    assert_eq!(
+        check(&base, &tree, FOLD),
+        [format!("{unlisted}: changed since its release; a format's fixtures are never edited")]
+    );
+}
+
+#[test]
+fn the_pinned_fixture_cannot_change_after_the_fold() {
+    let (rewrite, _) = fold_paths();
+    let base = files(&[(&rewrite, FOLD_AFTER)]);
+    let tree = files(&[(&rewrite, CHANGED_BYTES)]);
+    assert_eq!(
+        check(&base, &tree, FOLD),
+        [format!("{rewrite}: changed since its release; a format's fixtures are never edited")]
+    );
+}
+
+#[test]
+fn a_fixture_added_after_the_fold_cannot_be_removed() {
+    let (rewrite, _) = fold_paths();
+    let added = settings("1/added.json");
+    let base = files(&[(&rewrite, FOLD_AFTER), (&added, KEPT_BYTES)]);
+    let tree = files(&[(&rewrite, FOLD_AFTER)]);
+    assert_eq!(
+        check(&base, &tree, FOLD),
+        [format!("{added}: removed since its release; a format's fixtures are never edited")]
     );
 }
 
@@ -79,7 +173,7 @@ fn a_landed_fixture_under_a_symlinked_directory_is_removed() {
     let base = files(&[(&path, KEPT_BYTES)]);
     let snapshot = Snapshot::walked(root).expect("list fixture");
     assert_eq!(
-        check(&base, &current(&snapshot, &base)),
+        check(&base, &current(&snapshot, &base), &[]),
         [format!("{path}: removed since its release; a format's fixtures are never edited")]
     );
 }

@@ -658,7 +658,6 @@ fn a_closer_makes_a_find_close_job_without_a_hook_read() {
     assert_eq!(spec.request.as_ref(), request.as_bytes());
     assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/close");
     assert!(spec.find && spec.refusal);
-    assert!(spec.fallback.is_empty());
     super::merge_job::assert_no_hook_reads(&world);
     world.close();
 }

@@ -5830,7 +5830,6 @@ fn the_job_root_names_the_declaration_the_engine_encodes() {
         assert_eq!(spec.refusal, refusal);
         assert_eq!(spec.outdated, refusal);
         assert!(spec.find);
-        assert!(spec.fallback.is_empty());
     }
 }
 

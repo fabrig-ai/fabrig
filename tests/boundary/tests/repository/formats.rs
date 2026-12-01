@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use fabrig_boundary::formats::{FORMATS, Files, check, current, git, history_base};
+use fabrig_boundary::formats::{FORMATS, Files, SETTINGS_FOLD, check, current, git, history_base};
 
 use super::support::snapshot;
 
@@ -28,6 +28,6 @@ fn released_format_fixtures_are_frozen() {
     let root = snapshot.root();
     let base = history_base(root, true, "format fixture");
     let landed = landed(root, &base);
-    let failures = check(&landed, &current(snapshot, &landed));
+    let failures = check(&landed, &current(snapshot, &landed), SETTINGS_FOLD);
     assert!(failures.is_empty(), "base {base}:\n{}", failures.join("\n"));
 }
