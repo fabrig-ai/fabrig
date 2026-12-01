@@ -5,7 +5,8 @@
     clippy::disallowed_macros,
     reason = "ordinary seeded tests construct projects and inspect their client trees"
 )]
-use crate::route::approvals::tests::{approval, counted, members_fixture, row_for, wait};
+use crate::approvals::tests::{approval, counted, members_fixture, row_for, wait};
+use crate::approvals::{ApprovalPerson, ApprovalRow, YourReview};
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use jig_client::contract as c;
@@ -43,7 +44,7 @@ fn random_projects_keep_signers_disjoint_eligible_bounded_and_say_you() {
                 "login",
             ));
         }
-        let (domain, _) = members_fixture(&members);
+        let domain = members_fixture(&members);
         let reviewers: Vec<_> = (1..=16).filter(|_| !unsigned && rng.below(4) == 0).collect();
         let mut short = approval(role, required, false);
         short.counted = counted(&reviewers, role);
@@ -69,19 +70,19 @@ fn random_projects_keep_signers_disjoint_eligible_bounded_and_say_you() {
             }
             saw[0] |= row.can_sign_more > 0;
             saw[1] |= row.counted == 0;
-            saw[2] |= row.yours == crate::YourReview::NoAccount;
-            saw[3] |= row.yours == crate::YourReview::TooFew;
+            saw[2] |= row.yours == YourReview::NoAccount;
+            saw[3] |= row.yours == YourReview::TooFew;
             check_context(&row, watcher, &words);
         }
     }
     assert_eq!(saw, [true; 4], "the sweep includes overflow, unsigned waits and both eligibility deficits");
 }
 
-fn client_people(people: &[crate::ApprovalPerson]) -> Box<[client::forge::approvals::ApprovalPerson]> {
+fn client_people(people: &[ApprovalPerson]) -> Box<[client::forge::approvals::ApprovalPerson]> {
     people.iter().map(|p| client::forge::approvals::ApprovalPerson { person: p.person, name: p.name.clone() }).collect()
 }
 
-fn check_context(row: &crate::ApprovalRow, me: u64, words: &Words) {
+fn check_context(row: &ApprovalRow, me: u64, words: &Words) {
     let row = client::forge::approvals::Row {
         task: row.task,
         project: row.project,
@@ -102,10 +103,10 @@ fn check_context(row: &crate::ApprovalRow, me: u64, words: &Words) {
         sets: Box::new([]),
         whole: row.whole,
         yours: match row.yours {
-            crate::YourReview::Counts => client::forge::approvals::Yours::Counts,
-            crate::YourReview::NoAccount => client::forge::approvals::Yours::NoAccount,
-            crate::YourReview::TooFew => client::forge::approvals::Yours::TooFew,
-            crate::YourReview::OtherRole => client::forge::approvals::Yours::OtherRole,
+            YourReview::Counts => client::forge::approvals::Yours::Counts,
+            YourReview::NoAccount => client::forge::approvals::Yours::NoAccount,
+            YourReview::TooFew => client::forge::approvals::Yours::TooFew,
+            YourReview::OtherRole => client::forge::approvals::Yours::OtherRole,
         },
         signed: client_people(&row.signed),
         can_sign: client_people(&row.can_sign),

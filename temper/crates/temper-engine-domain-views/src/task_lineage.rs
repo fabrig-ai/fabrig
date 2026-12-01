@@ -37,3 +37,20 @@ pub(crate) fn live(core: &Core, task: u64) -> Option<&TaskRecord> {
         }
     }
 }
+
+/// The outermost tracked goal, excluding a gathering task (temper/docs/design/client/forge/README.md, 4.1).
+#[must_use]
+pub fn public_goal(core: &Core, task: u64) -> Option<u64> {
+    let mut current = core.tasks.task(task)?;
+    let mut goal = None;
+    for _ in 0..=current.depth {
+        if current.tracked.is_some() && !tasks::gathering::executor(current.executor) {
+            goal = Some(current.number);
+        }
+        match current.requester {
+            tasks::Party::Task(parent) => current = core.tasks.task(parent)?,
+            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => return goal,
+        }
+    }
+    None
+}

@@ -2,7 +2,6 @@
 //! Party words to a change route before admission (temper/docs/design/domain/forge/change/questions.md, 1).
 mod application;
 mod applications;
-pub(crate) mod approvals;
 mod asks;
 pub(crate) mod calendar;
 pub(crate) mod checkpoints;

@@ -31,7 +31,14 @@ pub(crate) fn document(
         && scope == ApplicationScope::Own
         && subject == Token::new(crate::APPROVALS_SUBJECT)
     {
-        Some(super::approvals::document(domain, env, party))
+        Some(temper_engine_domain_views::approvals::document(
+            domain.core(),
+            &domain.forge,
+            &env.limits.forge,
+            env.wall,
+            party,
+            env.limits.journal.result_bytes.max(env.limits.journal.transcript_bytes),
+        ))
     } else {
         None
     };

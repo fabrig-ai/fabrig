@@ -1068,11 +1068,11 @@ fn a_forge_owner_request_wins_over_the_temper_approval() {
 
 #[test]
 fn a_declined_owner_ask_repairs_with_the_admitted_words() {
-    const JIG_REASON: &str = "Its person declared failure without a reason.";
+    const NO_REASON_WORDS: &str = "Its person declared failure without a reason.";
     const LAST_WHOLE: usize = OWNER_WORDS - 1;
     let long = "界".repeat(1_500);
     for (words, expected) in
-        [(long.as_bytes(), &long.as_bytes()[..LAST_WHOLE]), (JIG_REASON.as_bytes(), JIG_REASON.as_bytes())]
+        [(long.as_bytes(), &long.as_bytes()[..LAST_WHOLE]), (NO_REASON_WORDS.as_bytes(), NO_REASON_WORDS.as_bytes())]
     {
         let mut d = owner_ask_fixture();
         end_owner_ask(&mut d, OwnerAskEnd::Declined { words: words.into() });

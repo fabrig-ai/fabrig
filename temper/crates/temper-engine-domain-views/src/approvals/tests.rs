@@ -5,19 +5,101 @@
 )]
 use super::*;
 use alloc::vec::Vec;
-use jig_domain_core::test_access;
-use jig_domain_people as people;
-use skein_lib::{Queue, Wall};
+use jig_domain_tasks as tasks;
+use skein_lib::{Env, Queue, ReplyTo, Time, Token};
+use temper_engine_domain_limits::{Limits, core_limits};
+use temper_engine_step_kit::{
+    assignment::{funded_task, held_assignment},
+    start::limits,
+};
 
-fn fixture(role: Option<Role>, known: bool) -> (Domain, Env<Limits>) {
-    let (mut domain, env) = crate::tests::resume_fixture::root();
+pub(crate) struct Fixture {
+    core: Core,
+    forge: forge::Domain,
+}
+
+fn start(limits: &Limits) -> (Fixture, Env<Limits>) {
+    let mut config = jig_test_profile::start_values::core_config(7, 1);
+    config.connectors = Box::new([]);
+    let forge = forge::Domain::new(
+        &limits.forge,
+        config.seed,
+        forge::Config { push: None, namespace: Box::from(config.deployment), writers: Box::new([]) },
+        &[],
+        &temper_limits_fixtures::start_forge::configured_forges(),
+        false,
+    )
+    .expect("forge fixture");
+    let core = Core::new(config, &[], &core_limits(limits)).expect("core fixture");
+    (Fixture { core, forge }, Env { limits: *limits, now: Time::ZERO, wall: Wall::EPOCH })
+}
+
+fn restore_people(domain: &mut Fixture, env: &Env<Limits>, records: impl IntoIterator<Item = people::Stored>) {
+    let env = env.with(env.limits.people);
+    let child = &mut domain.core.people;
+    *child = people::Domain::new(&env.limits, Box::new([]), 1, Box::new([]));
+    child.start_restore(env.wall);
+    let mut out = Queue::uncapped();
+    for record in records {
+        people::step(child, &env, people::Event::Restore { record }, &mut out);
+    }
+    assert!(child.start_link());
+    child.start_sweep();
+    assert!(child.start_complete(&env));
+}
+
+fn make_ancestry(domain: &mut Fixture, env: &Env<Limits>, tracked: Option<u32>) {
+    let mut cold = start(&env.limits).0.core.tasks;
+    let env = env.with(env.limits.tasks);
+    let mut out = Queue::uncapped();
+    let tasks = &mut domain.core.tasks;
+    let mut new =
+        funded_task(1, 1, tasks::Executor::Procedure { connector: 0, code: 1 }, held_assignment().run.authority);
+    new.tracked = tracked;
+    for event in [
+        tasks::Event::Check,
+        tasks::Event::Restored,
+        tasks::Event::OpenPeriod { reply_to: ReplyTo::new(Token::new(1)), project: 1, period: 1, budget: 100 },
+        tasks::Event::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply_to: ReplyTo::new(Token::new(2)),
+            creator: tasks::Party::Deployment { project: 1 },
+            batch: Box::new([new]),
+        },
+    ] {
+        tasks::step(tasks, &env, event, &mut out);
+    }
+    let parent = tasks.task(1).unwrap_or_else(|| panic!("parent not made: {out:?}")).clone();
+    assert_eq!(parent.tracked, tracked);
+    let mut child = parent.clone();
+    child.number = 2;
+    child.depth = 1;
+    child.requester = tasks::Party::Task(1);
+    child.tracked = None;
+    let funding = *tasks.funding(parent.funder).expect("funding");
+    let mut out = Queue::uncapped();
+    for record in
+        [tasks::Stored::Ledger(funding), tasks::Stored::Live(Box::new(parent)), tasks::Stored::Live(Box::new(child))]
+    {
+        tasks::step(&mut cold, &env, tasks::Event::Restore { record }, &mut out);
+    }
+    tasks::step(&mut cold, &env, tasks::Event::Check, &mut out);
+    tasks::step(&mut cold, &env, tasks::Event::Restored, &mut out);
+    assert_eq!(cold.task(2).expect("restored child").requester, tasks::Party::Task(1));
+    domain.core.tasks = cold;
+}
+
+fn fixture(role: Option<Role>, known: bool) -> (Fixture, Env<Limits>) {
+    let (mut domain, env) = start(&limits());
     let mut holdings = List::with_capacity(2);
     if let Some(role) = role {
         holdings.push(people::Holding { person: 1, role }).unwrap();
     }
     // A second maintainer keeps a one-person approval possible even when the watcher has no account.
     holdings.push(people::Holding { person: 2, role: Role::Maintainer }).unwrap();
-    crate::tests::restore_people(
+    restore_people(
         &mut domain,
         &env,
         [
@@ -35,7 +117,6 @@ fn fixture(role: Option<Role>, known: bool) -> (Domain, Env<Limits>) {
             },
             people::Stored::Roles { project: 1, holdings: holdings.into_boxed() },
         ],
-        None,
     );
     (domain, env)
 }
@@ -92,49 +173,20 @@ fn a_watcher_sees_the_waits_of_their_role_and_whether_their_review_counts() {
         (Some(Maintainer), true, Box::new([approval(1, 2, true)]), None),
     ] {
         let (domain, _) = fixture(role, known);
-        let row = row(&domain, &wait(short), 1);
-        let actual = match &row {
-            Some(row) => Some((row.role, row.yours)),
-            None => None,
-        };
+        let row = row_for(&domain, &wait(short), 1);
+        let actual = row.as_ref().map(|row| (row.role, row.yours));
         assert_eq!(actual, expected, "role {role:?}, known {known}");
         if let Some(row) = row {
             assert_eq!(row.goal, None);
         }
     }
     for tracked in [None, Some(1)] {
-        let (domain, env, task) =
-            crate::tests::live_task(tracked, jig_domain_tasks::Executor::Procedure { connector: 0, code: 1 });
-        let parent = domain.engine.core().tasks.task(task).unwrap().clone();
-        let mut child = parent.clone();
-        child.number = task + 1;
-        child.depth = 1;
-        child.requester = jig_domain_tasks::Party::Task(task);
-        child.tracked = None;
-        let funding = *domain.engine.core().tasks.funding(parent.funder).unwrap();
-        let child_task = child.number;
-        let records = [
-            crate::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Ledger(funding))),
-            crate::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(parent)))),
-            crate::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(child)))),
-        ];
-        let (mut domain, _) = crate::tests::resume_fixture::root_with_records(
-            crate::tests::resume_fixture::config(7),
-            &env.limits,
-            &records,
-        );
-        let (mut people, _) = fixture(Some(Maintainer), true);
-        ::core::mem::swap(
-            &mut test_access::core_mut(&mut domain.engine).people,
-            &mut test_access::core_mut(&mut people.engine).people,
-        );
+        let (mut domain, env) = fixture(Some(Maintainer), true);
+        make_ancestry(&mut domain, &env, tracked);
         let mut wait = wait(Box::new([approval(1, 1, false)]));
-        wait.task = child_task;
-        let expected = match tracked {
-            Some(_) => Some(task),
-            None => None,
-        };
-        assert_eq!(row(&domain, &wait, 1).unwrap().goal, expected);
+        wait.task = 2;
+        let expected = tracked.map(|_| 1);
+        assert_eq!(row_for(&domain, &wait, 1).unwrap().goal, expected);
     }
 }
 
@@ -172,7 +224,7 @@ fn approval_sets_take_the_projects_names_in_number_order() {
     ] {
         let mut approval = approval(1, 1, false);
         approval.sets = sets;
-        let row = row(&domain, &wait(Box::new([approval])), 1).unwrap();
+        let row = row_for(&domain, &wait(Box::new([approval])), 1).unwrap();
         assert_eq!(row.sets.len(), expected.len());
         let mut bytes = size_of::<ApprovalRow>() + 13 + 2 * size_of::<ApprovalPerson>();
         for (set, (number, name)) in row.sets.iter().zip(expected) {
@@ -198,10 +250,10 @@ fn approvals_fit_one_delivery_and_count_the_rows_past_it() {
     env.limits.journal.result_bytes = 0;
     for (bytes, bound) in [(size - 1, 0), (size, 1), (size * 2 - 1, 1), (size * 2, 2), (size * 40, 32)] {
         env.limits.journal.transcript_bytes = bytes;
-        assert_eq!(crate::room::approval_rows(&env.limits), bound);
+        assert_eq!(approval_rows(env.limits.forge.name_bytes, env.limits.journal.result_bytes.max(bytes)), bound);
         let mut rows = List::with_capacity(35);
         for task in 0..35 {
-            let mut row = row(&domain, &wait(Box::new([approval(1, 1, false)])), 1).unwrap();
+            let mut row = row_for(&domain, &wait(Box::new([approval(1, 1, false)])), 1).unwrap();
             row.task = task;
             row.signed = (1..=8).map(|person| ApprovalPerson { person, name: Box::new([b's'; 64]) }).collect();
             row.can_sign = (9..=16).map(|person| ApprovalPerson { person, name: Box::new([b'c'; 64]) }).collect();
@@ -217,47 +269,42 @@ fn approvals_fit_one_delivery_and_count_the_rows_past_it() {
         }
         assert!(document.owned_bytes() <= usize::try_from(bytes).unwrap());
     }
-    assert!(document(&domain, &env, 1).rows.is_empty());
+    assert!(
+        document(
+            &domain.core,
+            &domain.forge,
+            &env.limits.forge,
+            env.wall,
+            1,
+            env.limits.journal.result_bytes.max(env.limits.journal.transcript_bytes)
+        )
+        .rows
+        .is_empty()
+    );
 }
 
-pub(crate) fn members_fixture(members: &[(u64, Role, bool, &str, &str)]) -> (Domain, Env<Limits>) {
-    let (mut domain, mut env) = crate::tests::resume_fixture::root();
-    env.limits.people.people = 32;
-    env.limits.people.holdings = 32;
-    env.limits.people.identity_bytes = 128;
-    test_access::core_mut(&mut domain.engine).people =
-        people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
+pub(crate) fn members_fixture(members: &[(u64, Role, bool, &str, &str)]) -> Fixture {
+    let mut limits = limits();
+    limits.people.people = 32;
+    limits.people.holdings = 32;
+    limits.people.identity_bytes = 128;
+    let (mut domain, env) = start(&limits);
     let mut holdings = List::uncapped();
-    let mut out = Queue::uncapped();
+    let mut records = Vec::new();
     for &(person, role, account, name, login) in members {
         holdings.push(people::Holding { person, role }).unwrap();
-        people::step(
-            &mut test_access::core_mut(&mut domain.engine).people,
-            &env.with(env.limits.people),
-            people::Event::Restore {
-                record: people::Stored::Person {
-                    number: person,
-                    identity: people::Identity {
-                        key: forge::user_key(if account { 1 } else { 3 }, person.saturating_add(10)),
-                        name: name.as_bytes().into(),
-                        login: login.as_bytes().into(),
-                    },
-                },
+        records.push(people::Stored::Person {
+            number: person,
+            identity: people::Identity {
+                key: forge::user_key(if account { 1 } else { 3 }, person.saturating_add(10)),
+                name: name.as_bytes().into(),
+                login: login.as_bytes().into(),
             },
-            &mut out,
-        );
+        });
     }
-    people::step(
-        &mut test_access::core_mut(&mut domain.engine).people,
-        &env.with(env.limits.people),
-        people::Event::Restore { record: people::Stored::Roles { project: 1, holdings: holdings.into_boxed() } },
-        &mut out,
-    );
-    assert!(test_access::core_mut(&mut domain.engine).people.start_link());
-    test_access::core_mut(&mut domain.engine).people.start_sweep();
-    assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&env.with(env.limits.people)));
-    (domain, env)
+    records.push(people::Stored::Roles { project: 1, holdings: holdings.into_boxed() });
+    restore_people(&mut domain, &env, records);
+    domain
 }
 
 pub(crate) fn counted(people: &[u64], role: u32) -> Box<[forge::Reviewer]> {
@@ -275,7 +322,7 @@ pub(crate) fn counted(people: &[u64], role: u32) -> Box<[forge::Reviewer]> {
 
 #[test]
 fn a_partial_approval_names_signers_and_only_eligible_people_with_the_watcher_first() {
-    let (domain, _) = members_fixture(&[
+    let domain = members_fixture(&[
         (1, Role::Member, true, "Sam", "sam"),
         (2, Role::Member, true, "Kit", "kit"),
         (3, Role::Member, true, "Ann", "ann"),
@@ -286,7 +333,7 @@ fn a_partial_approval_names_signers_and_only_eligible_people_with_the_watcher_fi
     let mut approval = approval(2, 2, false);
     approval.counted = counted(&[1], 2);
     let wait = wait(Box::new([approval]));
-    let row = row(&domain, &wait, 3).unwrap();
+    let row = row_for(&domain, &wait, 3).unwrap();
     assert_eq!(row.signed.as_ref(), &[ApprovalPerson { person: 1, name: b"Sam".as_slice().into() }]);
     assert_eq!(
         row.can_sign.as_ref(),
@@ -296,9 +343,9 @@ fn a_partial_approval_names_signers_and_only_eligible_people_with_the_watcher_fi
         ]
     );
     assert_eq!((row.can_sign_more, row.yours), (0, YourReview::Counts));
-    assert!(super::row(&domain, &wait, 1).is_none(), "already counted watcher has no row");
-    assert!(super::row(&domain, &wait, 5).is_none(), "another role has no row");
-    let owner = super::row(&domain, &wait, 6).unwrap();
+    assert!(row_for(&domain, &wait, 1).is_none(), "already counted watcher has no row");
+    assert!(row_for(&domain, &wait, 5).is_none(), "another role has no row");
+    let owner = row_for(&domain, &wait, 6).unwrap();
     assert_eq!(owner.yours, YourReview::OtherRole);
     assert!(!owner.can_sign.iter().any(|person| person.person == 6));
 }
@@ -307,27 +354,27 @@ fn a_partial_approval_names_signers_and_only_eligible_people_with_the_watcher_fi
 fn approval_people_are_bounded_named_by_login_and_cut_on_a_character_boundary() {
     let long = "é".repeat(35);
     let members: Vec<_> = (1..=12).map(|person| (person, Role::Member, true, long.as_str(), "login")).collect();
-    let (domain, _) = members_fixture(&members);
+    let domain = members_fixture(&members);
     let mut short = approval(2, 12, false);
     short.counted = counted(&(1..=10).collect::<Vec<_>>(), 2);
-    let row = row(&domain, &wait(Box::new([short])), 12).unwrap();
+    let row = row_for(&domain, &wait(Box::new([short])), 12).unwrap();
     assert_eq!((row.signed.len(), row.counted), (8, 10));
     assert_eq!(row.signed.iter().map(|p| p.person).collect::<Vec<_>>(), (1..=8).collect::<Vec<_>>());
     for person in row.signed.iter().chain(row.can_sign.iter()) {
         assert_eq!(person.name.len(), 64);
         assert_eq!(core::str::from_utf8(&person.name).unwrap(), "é".repeat(32));
     }
-    let row = super::row(&domain, &wait(Box::new([approval(2, 13, false)])), 12).unwrap();
+    let row = row_for(&domain, &wait(Box::new([approval(2, 13, false)])), 12).unwrap();
     assert_eq!(row.yours, YourReview::TooFew);
     assert_eq!(row.can_sign.iter().map(|p| p.person).collect::<Vec<_>>(), [12, 1, 2, 3, 4, 5, 6, 7]);
     assert_eq!(row.can_sign_more, 4);
-    let (domain, _) = members_fixture(&[(1, Role::Member, true, "", "login")]);
-    assert_eq!(person(&domain, 1).name.as_ref(), b"login");
-    assert!(person(&domain, 99).name.is_empty());
+    let domain = members_fixture(&[(1, Role::Member, true, "", "login")]);
+    assert_eq!(person(&domain.core.people, 1).name.as_ref(), b"login");
+    assert!(person(&domain.core.people, 99).name.is_empty());
 }
 
-pub(crate) fn row_for(domain: &Domain, wait: &forge::ApprovalWait, watcher: u64) -> Option<ApprovalRow> {
-    row(domain, wait, watcher)
+pub(crate) fn row_for(domain: &Fixture, wait: &forge::ApprovalWait, watcher: u64) -> Option<ApprovalRow> {
+    row(&domain.core, &domain.forge, wait, watcher)
 }
 
 #[test]
@@ -364,6 +411,6 @@ fn approval_rows_narrow_each_size_count_and_mark_any_cut() {
     ] {
         let mut wait = wait(Box::new([approval(1, 1, false)]));
         wait.size = size;
-        assert_eq!(row(&domain, &wait, 1).unwrap().size, expected, "{size:?}");
+        assert_eq!(row_for(&domain, &wait, 1).unwrap().size, expected, "{size:?}");
     }
 }

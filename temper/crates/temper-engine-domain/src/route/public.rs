@@ -2,10 +2,10 @@
 use super::{Decision, Delivery, Domain, Env, Limits, core, emit};
 use crate::boundary::Work;
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
 use skein_lib::{List, ReplyTo};
 use temper_client_protocol_wire as wire;
 use temper_engine_domain_forge::{PublicAsk, PublicTask};
+use temper_engine_domain_views::public_goal;
 
 pub(crate) fn start(
     domain: &mut Domain,
@@ -48,25 +48,10 @@ pub(crate) fn ask(domain: &mut Domain, env: &Env<Limits>, connector: u16, ask: j
 pub(crate) fn public_tasks(domain: &Domain, public: &[u64]) -> Box<[PublicTask]> {
     let mut tasks = List::with_capacity(u32::try_from(public.len()).expect("core public tasks bound"));
     for task in public {
-        tasks.push(PublicTask { task: *task, goal: public_goal(domain, *task) }).expect("public tasks room");
+        tasks.push(PublicTask { task: *task, goal: public_goal(domain.core(), *task) }).expect("public tasks room");
     }
     tasks.into_boxed()
 }
-pub(crate) fn public_goal(domain: &Domain, task: u64) -> Option<u64> {
-    let mut current = domain.engine.core().tasks.task(task)?;
-    let mut goal = None;
-    for _ in 0..=current.depth {
-        if current.tracked.is_some() && !tasks::gathering::executor(current.executor) {
-            goal = Some(current.number);
-        }
-        match current.requester {
-            tasks::Party::Task(parent) => current = domain.engine.core().tasks.task(parent)?,
-            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => return goal,
-        }
-    }
-    None
-}
-
 pub(crate) fn busy(domain: &mut Domain, reply: ReplyTo) {
     let mut out = skein_lib::Queue::uncapped();
     out.push(crate::Request::Party(crate::PartyRequest::Deliver(Delivery::Public {

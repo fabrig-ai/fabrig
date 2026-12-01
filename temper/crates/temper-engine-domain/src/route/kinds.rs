@@ -468,7 +468,11 @@ pub(super) fn read(
                 crate::ForgeRead::ProposalItems { key } => {
                     let items = domain.forge.proposal_settings(key);
                     crate::ForgeReadAnswer::ProposalItems {
-                        owned_approval: super::approvals::owned_approval(domain, &items),
+                        owned_approval: temper_engine_domain_views::approvals::owned_approval(
+                            domain.core(),
+                            &domain.forge,
+                            &items,
+                        ),
                         items,
                     }
                 }
