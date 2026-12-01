@@ -283,6 +283,7 @@ fn a_partys_settings_proposal_neither_tells_nor_counts_in_task_arrivals() {
         &mut core,
         &limits,
         CoreEvent::People(people::Event::Waiting {
+            first_questions: 0,
             source: people::NeedSource::Task(7),
             entries: Box::new([people::Entry {
                 task: 7,

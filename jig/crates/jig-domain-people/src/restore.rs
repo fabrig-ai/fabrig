@@ -7,6 +7,8 @@ pub enum RestoreProjection {
     Waiting {
         source: NeedSource,
         entries: Box<[Entry]>,
+        /// The leading entries are questions linked to their first holder.
+        first_questions: u32,
     },
     Result {
         party: u64,

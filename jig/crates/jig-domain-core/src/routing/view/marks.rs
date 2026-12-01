@@ -187,7 +187,7 @@ pub(crate) fn touch_people_row(core: &mut Core, row: &people::Stored) {
     }
 }
 
-pub(crate) fn touch_people_event(core: &mut Core, limits: &Limits, event: &people::Event) {
+pub(crate) fn touch_people_event(core: &mut Core, event: &people::Event) {
     match event {
         people::Event::Roles { project, .. } => {
             super::signers::roster_changed(core, *project);
@@ -205,25 +205,11 @@ pub(crate) fn touch_people_event(core: &mut Core, limits: &Limits, event: &peopl
                 core.touch_party(party);
             }
         }
-        people::Event::Waiting { source, entries } => {
+        people::Event::Waiting { source, entries, .. } => {
             let mut parties = List::with_capacity(core.flights.watch_flights());
             for (_, flight) in core.flights.iter() {
                 let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
-                let old = core.people.cached_waiting(&limits.people, binding.party);
-                let mut touched = core.people.source_needs(binding.party, *source)
-                    || match old {
-                        Some(old) => {
-                            let mut present = false;
-                            for entry in &old {
-                                present |= match source {
-                                    people::NeedSource::Task(task) => entry.task == *task,
-                                    people::NeedSource::Proposal { .. } => false,
-                                };
-                            }
-                            present
-                        }
-                        None => false,
-                    };
+                let mut touched = core.people.source_addresses(binding.party, *source);
                 for entry in entries {
                     touched |= match entry.whom {
                         people::Whom::Person(party) => party == binding.party,
