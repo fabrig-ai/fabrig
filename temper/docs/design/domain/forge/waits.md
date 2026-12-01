@@ -161,6 +161,7 @@ given keeps its meaning; a new one is added, never renumbered.
 | a relay's message room (`change/notices.md`, 1) | 14 | the relay's task | `message room of task T` |
 | a refused train's next try (`../landing-forming.md`, 3) | 15 | its retry, a wall in nanoseconds | `next try at WALL`, WALL as ctl prints a wait's *since* |
 | a forge's fresh reads after a start (2, *Waiting on the fresh reads*) | 16 | the forge's number | `forge N's fresh reads` |
+| the owners' sign-off of `.temper/` (`temper-dir.md`, 5) | 17 | its project's number | `the owners' sign-off of project P's .temper/` |
 
 A forge (8) names an outage's forge on a wait behind it (2, *Behind an
 outage*), which the bound's reason says.
@@ -182,7 +183,7 @@ The first row that holds, in this order:
 | waits on its repositories' fresh reads after a start (`catching-up.md`, 4: `step_verified`, `change_facts`, `goal_branch::base_wait`, a read session exempt until they are in) | `step` (2, *Waiting on the fresh reads*) | its step; the forge's fresh reads | the start | the step figure, moved by its forge's outages; *hold* |
 | holds a place in the outbox's line | `room` (7) | | | |
 | is at producing with a pending dependency | `step` | producing; each pending dependency, a task | the stall's origin | none: behind the first pending dependency |
-| is short of a sign-off at its head (`change/branch-path.md`, step 5) | `sign-off` | its step; the rule, then each role that can still sign, at most three | the change's readiness (`Change.ready_since`) | the sign-off figure, *overdue* |
+| is short of a sign-off at its head: a covering rule's approval (`change/branch-path.md`, step 5), or the owners' sign-off of `.temper/` (`temper-dir.md`, 5) under the queue, or under the turn at gating | `sign-off` | its step; the rule, or the owners' sign-off (code 17), then each role that can still sign, at most three | the change's readiness (`Change.ready_since`); under the turn at gating, which it reaches before any readiness, the stall's origin (`Change.since`) | the sign-off figure, *overdue* |
 | waits to land while the operator holds every landing (`../landing-settings.md`, 1.3) | `step` | its step | the stall's origin | none: an operator's hold |
 | waits quietly for its turn, with no read of its own and no stall counting: queued behind the queue's first (`queues.md`), or ready under turn in no landing while its train's live landing holds it (`../landing-turn.md`, 2) | `step` | its step; that first change, or that landing, a task | the stall's origin | none: behind that task, whose own waits bound it |
 | is ready under turn in no landing, its train free, while changes into its train settle in a cohort (`../landing-turn.md`, 2) | `step` | its step; each settling change, a task, by number, at most four | the stall's origin | none: behind the first settling change, whose next decision ends it |
@@ -219,6 +220,20 @@ The first row that holds, in this order:
   the queue as its sign-off waits (`queues.md`), and the record, past its
   bound, is the overdue entry the views show (the draft, 9). A change
   short of a sign-off has no stall (`change/branch-path.md`, step 5).
+- **The owners' sign-off** (2026-12-01) is no rule (`temper-dir.md`, 5),
+  so its record names it by code 17 where a rule's names the rule, then
+  the owner role, the one role that can sign it; short of both, the
+  rule's comes first, then the owners' sign-off, then the roles, at most
+  four things in all. Under the turn the change waits for it at gating,
+  its head's gates passed, before it is ready, so its *since* is the
+  stall's origin there, which its last advance at that head set and a
+  fresh head or a release sets again; under the queue it waits out of
+  the queue, ready, as a rule's approval does. The kind is the report's,
+  made from the change's state each time the forge reports it, and
+  nothing is stored for it but the *since* the row already keeps. A
+  start finds it again once its first probe has judged the sign-off
+  afresh (`temper-dir.md`, 4); until then the change reports the step
+  it is at.
 - **A question asked of its requester** (2026-11-30,
   `../../draft/deferred-questions.md`, 8): while the question the
   change's relay asked is open at its requester, or at a holder it
@@ -409,7 +424,7 @@ its bound in the top alone, from its last step that advanced, unstored:
 ## 10. Across a restart
 
 - **Stored:** a change's stall's origin, `Change.since`, and its
-  readiness, a sign-off's *since*; whether a change settles in a cohort
+  readiness, each a sign-off's *since* (4); whether a change settles in a cohort
   (`../landing-turn.md`, 2); a train's refusal with its *since* and its
   retry (`../landing-forming.md`, 3); a held answer's blocker and its
   *since*, a change's and a closer's (`change/notices.md`, 2): a start
