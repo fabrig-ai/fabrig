@@ -2037,6 +2037,7 @@ pub fn a_refused_prefix_keeps_the_prefix_before_it() {
     let base = translate::commit(world.base);
     repository.start = Start::Prepare {
         request: Box::new(CandidateSpec {
+            hooks: None,
             base,
             from: base,
             upstream: None,

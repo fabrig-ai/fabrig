@@ -1486,16 +1486,23 @@ fn bounded_done(done: Done, limits: &Limits, state: &State) -> Done {
             };
             if fits { Done::Paths { files, goal_plan } } else { Done::Failed { fault: Fault::Broken } }
         }
-        Done::Conflicted { files, cut } => {
-            if cut
-                && files.is_empty()
-                && let State::Preparing { step: PrepareStep::Replay { step: replay::Step::Apply { .. }, .. }, .. } =
-                    state
+        Done::Conflicted { files, cut, count, merge_hook_conflicted } => {
+            let empty_allowed = if let State::Preparing {
+                step: PrepareStep::Candidate { step: candidate::Step::Commit { .. }, .. },
+                ..
+            } = state
             {
-                return Done::Conflicted { files, cut };
-            }
-            if paths_fit(&files, limits) {
-                Done::Conflicted { files, cut }
+                true
+            } else if let State::Preparing {
+                step: PrepareStep::Replay { step: replay::Step::Apply { .. }, .. }, ..
+            } = state
+            {
+                cut
+            } else {
+                false
+            };
+            if paths_fit(&files, limits) || (empty_allowed && files.is_empty()) {
+                Done::Conflicted { files, cut, count, merge_hook_conflicted }
             } else {
                 Done::Failed { fault: Fault::Broken }
             }
@@ -2199,7 +2206,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
                 }
                 None => after_merged(holding, repository, last),
             },
-            Done::Conflicted { files, cut } => {
+            Done::Conflicted { files, cut, .. } => {
                 if head.is_some() {
                     return Next::Failed(Failure::Conflicted { repository, head: theirs });
                 }
@@ -2794,6 +2801,12 @@ fn prepare_next(
             };
         }
     }
+    if asked == Asked::Nothing
+        && let Next::Step(PrepareStep::PreMerge { repository, phase: pre_merge::Phase::Run { kind, seconds } }) = next
+        && let Some(skipped) = pre_merge::without_room(holding, repository, kind, seconds, env.now, out)
+    {
+        next = skipped;
+    }
     let client = holding.client;
     match asked {
         Asked::Nothing => match next {
@@ -3109,6 +3122,7 @@ fn commit_merge(holding: &Holding, workspace: Token, repository: u32, theirs: Co
         merging: Some(theirs),
         always: false,
         snapshot: None,
+        staged: false,
         title,
         body: Box::new([]),
         identity: spec.identity,
@@ -3198,6 +3212,7 @@ fn push_from(
                 body,
                 identity: spec.identity,
                 snapshot,
+                staged: false,
             },
             env,
             out,

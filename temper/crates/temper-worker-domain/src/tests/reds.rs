@@ -49,7 +49,7 @@ fn prepared_with_replay(mut h: Harness, items: wire::Workspace, conflict: Option
             } else if let Op::IsAncestor { .. } = op {
                 Done::IsAncestor { contains: conflict.is_some() }
             } else if let Op::Replay { .. } = op {
-                Done::Conflicted { files: Box::new([conflict.expect("replay fixture").into()]), cut: false }
+                Done::conflicted(Box::new([conflict.expect("replay fixture").into()]), false)
             } else if let Op::Merge { .. } = op {
                 Done::Merged
             } else if let Op::Commit { .. } = op {

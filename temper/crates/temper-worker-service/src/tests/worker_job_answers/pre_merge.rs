@@ -24,6 +24,12 @@ const REPLAYED: &[u8] = concat!(
 )
 .as_bytes();
 const TIME_FILE: &[u8] = b"[pre-merge]\ntimeout_seconds = 5\n";
+const MERGE_TIME_FILE: &[u8] = b"[merge]\ntimeout_seconds = 12\n";
+const PREPARE_REQUEST: &[u8] = concat!(
+    r#"{"version":1,"repository":"app","main":"0202020202020202020202020202020202020202020202020202020202020202","combine":"merge","hooks":true,"#,
+    r#""members":[{"number":1,"branch":"topic","head":"0101010101010101010101010101010101010101010101010101010101010101","#,
+    r#""message":"Merge topic","squash":"Topic"}],"upstreams":[],"gates":[]}"#,
+).as_bytes();
 const STDERR: &[u8] = b"hook stderr tail";
 const DIR: kernel::Fd = kernel::Fd::new(40);
 const HOOKS: kernel::Fd = kernel::Fd::new(41);
@@ -44,6 +50,8 @@ enum Seen {
     Merge(Commit, Option<Trees>),
     ProbeMerge,
     SpawnMerge,
+    WritePrepareMerge(Box<[u8]>),
+    RemovedRequest,
     Pushed,
 }
 
@@ -61,6 +69,7 @@ struct Case<'a> {
     merge_hook: bool,
     clean: bool,
     merge_result: Option<&'a [u8]>,
+    prepare_merge_mode: Option<u32>,
 }
 
 impl Default for Case<'_> {
@@ -78,6 +87,7 @@ impl Default for Case<'_> {
             merge_hook: true,
             clean: false,
             merge_result: Some(MERGE_RESULT),
+            prepare_merge_mode: None,
         }
     }
 }
@@ -98,7 +108,12 @@ impl Script<'_> {
     #[expect(clippy::wildcard_enum_match_arm, reason = "other git operations use the shared script")]
     fn git(&mut self, op: Op) -> Done {
         match &op {
-            Op::CheckOut { commit, clean, .. } => self.saw(Seen::Head(*commit, *clean)),
+            Op::CheckOut { commit, clean, .. } => {
+                if self.case.prepare_merge_mode.is_some() {
+                    self.merged = false;
+                }
+                self.saw(Seen::Head(*commit, *clean));
+            }
             Op::Contents { theirs, .. } => self.saw(Seen::Contents(*theirs)),
             Op::Merge { theirs, trees, .. } => {
                 self.saw(Seen::Merge(*theirs, *trees));
@@ -106,6 +121,9 @@ impl Script<'_> {
                     return Done::Failed { fault: Fault::Broken };
                 }
                 self.merged = true;
+                if self.case.prepare_merge_mode.is_some() {
+                    return Done::conflicted(Box::new([b"CHANGES.txt".as_slice().into()]), false);
+                }
                 if self.case.clean {
                     return Done::Merged;
                 }
@@ -139,7 +157,7 @@ impl Script<'_> {
                 if self.case.merge_hook { Ok(Fd(MERGE)) } else { Err(NotFound) }
             }
             // After the merge, the incoming commit's checkout has no config fault.
-            b"config.toml" if !self.merged => {
+            b"config.toml" if !self.merged || self.case.prepare_merge_mode.is_some() => {
                 if self.case.config.is_some() {
                     Ok(Fd(CONFIG))
                 } else {
@@ -174,7 +192,7 @@ impl Script<'_> {
             Op::Stat { fd } => {
                 let (mode, size) = match *fd {
                     PRE => (self.case.pre.expect("the hook was opened"), 0),
-                    MERGE => (0o755, 0),
+                    MERGE => (self.case.prepare_merge_mode.unwrap_or(0o755), 0),
                     CONFIG => (0o644, self.case.config.expect("the config was opened").len()),
                     RESULT_FD => (0o644, self.result.as_ref().expect("the result was opened").len()),
                     _ => panic!("unplanned stat"),
@@ -204,6 +222,8 @@ impl Script<'_> {
                 assert_eq!((*fd, *at), (REQUEST_FD, 0));
                 if !self.merged {
                     self.saw(Seen::WritePre(bytes.clone()));
+                } else if self.case.prepare_merge_mode.is_some() {
+                    self.saw(Seen::WritePrepareMerge(bytes.clone()));
                 }
                 Ok(Done::Count(u32::try_from(bytes.len()).expect("bounded write")))
             }
@@ -216,6 +236,9 @@ impl Script<'_> {
                     }
                     b"result.json" => Err(kernel::Error::NotFound),
                     b"request.json" => {
+                        if self.case.prepare_merge_mode.is_some() {
+                            self.saw(Seen::RemovedRequest);
+                        }
                         self.request_present = false;
                         Ok(Done::Nothing)
                     }
@@ -250,7 +273,14 @@ impl Script<'_> {
             assert!(self.merged);
             assert!(spawn.program.ends_with(b"/app/.temper/hooks/merge"));
             self.saw(Seen::SpawnMerge);
-            (kernel::Exit::Code(0), None, b"".as_slice(), self.case.merge_result)
+            if self.case.prepare_merge_mode.is_some() {
+                let dir = concat(&[b"/worker/", &spawn.dir]);
+                assert_eq!(spawn.program, concat(&[&dir, b"/app/.temper/hooks/merge"]));
+                assert_eq!(spawn.args.as_ref(), [b"merge".as_slice().into(), concat(&[&dir, b"/request.json"])]);
+                (self.case.exit, self.case.cap, STDERR, self.case.merge_result)
+            } else {
+                (kernel::Exit::Code(0), None, b"".as_slice(), self.case.merge_result)
+            }
         };
         if let Some(result) = result {
             self.result = Some(result.into());
@@ -341,9 +371,16 @@ impl Report {
 
 #[expect(clippy::wildcard_enum_match_arm, reason = "all non-git requests use the real service routing")]
 fn run(case: Case<'_>) -> Report {
-    let (mut worker, mut peer) = merge_worker();
+    let prepare = case.prepare_merge_mode.is_some();
+    let (mut worker, mut peer) = if prepare { prepare_worker() } else { merge_worker() };
     let mut event = merge_assignment();
-    let root::Event::AssignJob { job, items: Ok(items), .. } = &mut event else { unreachable!() };
+    let root::Event::AssignJob { job, items: Ok(items), spec: Ok(spec) } = &mut event else { unreachable!() };
+    if prepare {
+        job.kind = super::JobKind(1);
+        items.repositories[0].start = root::wire::Start::Commit { commit: MERGE_BASE };
+        spec.command = Box::new([]);
+        spec.request = PREPARE_REQUEST.into();
+    }
     job.deadline = Duration::from_secs(case.deadline);
     items.hook_timeout_max_seconds = case.ceiling;
     let mut script =
@@ -367,13 +404,16 @@ fn run(case: Case<'_>) -> Report {
             assert!(jobs_empty(&worker));
             let (answer, _) = merge_answer(&mut peer, &mut worker);
             let hub::LinkUp::JobAnswer { answer: ending, .. } = answer else { panic!("missing answer") };
-            let mut notes = List::with_capacity(2);
+            let mut notes = List::with_capacity(5);
             for _ in 0..worker.notes().len() {
                 let note = worker.notes().pop().expect("queued note");
-                if let crate::worker_alone::Note::PreMerge { run, attempt, text, stderr } = note {
+                if let crate::worker_alone::Note::PreMerge { run, attempt, text, stderr, .. } = note {
                     assert_eq!((run, attempt), (super::JOB.raw(), 2));
                     notes.push(Logged { text, stderr }).expect("hook outcome and ceiling note");
                 }
+            }
+            if prepare {
+                assert!(!script.request_present && script.result.is_none(), "exchange files gone before answer");
             }
             return Report { ending, seen: script.seen.into_boxed(), notes: notes.into_boxed() };
         } else {
@@ -384,6 +424,81 @@ fn run(case: Case<'_>) -> Report {
         }
     }
     panic!("bounded script did not finish")
+}
+
+fn prepare_worker() -> (Worker, crate::tests::fixtures::worker_peers::LinkPeer) {
+    use crate::tests::fixtures;
+    let mut worker = fixtures::started_worker().worker;
+    worker.env.limits.checkout.conflicts = 1;
+    worker.env.limits.checkout.path_bytes = 128;
+    worker.root = root::Domain::new(&worker.env.limits, crate::worker_settings::job_kinds());
+    let mut peer = fixtures::worker_peers::LinkPeer::new();
+    peer.open(&mut worker);
+    (worker, peer)
+}
+
+fn prepare_case() -> Case<'static> {
+    Case {
+        prepare_merge_mode: Some(0o755),
+        pre: Err(kernel::Error::NotFound),
+        exit: kernel::Exit::Code(3),
+        merge_result: Some(b"not a result the prepare reads"),
+        ..Case::default()
+    }
+}
+
+#[test]
+fn a_prepare_merge_hook_runs_with_the_member_exchange() {
+    let report = run(prepare_case());
+    assert!(report.saw_sequence(&[
+        Seen::Head(HEAD, true),
+        Seen::Probe,
+        Seen::Merge(BASE, None),
+        Seen::ProbeMerge,
+        Seen::WritePrepareMerge(REQUEST.into()),
+        Seen::SpawnMerge,
+        Seen::RemovedResult,
+        Seen::RemovedRequest,
+    ]));
+    assert_eq!(
+        report.result(),
+        br#"{"conflicts":[{"member":1,"with":"branch","files":["CHANGES.txt"],"cut":false,"left":"left"}]}"#
+    );
+}
+
+#[test]
+fn prepare_merge_refuses_nonexecutables_and_bad_time_files() {
+    for (mode, config, why) in [
+        (0o644, Some(MERGE_TIME_FILE), b"not executable".as_slice()),
+        (0o755, Some(b"[merge]\ntimeout_seconds = false\n".as_slice()), b"config.toml".as_slice()),
+    ] {
+        let report = run(Case { prepare_merge_mode: Some(mode), config, ..prepare_case() });
+        assert!(!report.seen.contains(&Seen::SpawnMerge));
+        assert!(skein_lib::bytes::find(&report.notes.last().expect("hook refusal").text, why).is_some());
+        assert_eq!(
+            report.result(),
+            br#"{"conflicts":[{"member":1,"with":"branch","files":["CHANGES.txt"],"cut":false,"left":"failed"}]}"#
+        );
+    }
+}
+
+#[test]
+fn prepare_kills_the_merge_hook_group_at_its_ceiling() {
+    const CEILING: u32 = 5;
+    let report = run(Case {
+        config: Some(MERGE_TIME_FILE),
+        ceiling: CEILING,
+        cap: Some(u64::from(CEILING)),
+        exit: kernel::Exit::Signal(9),
+        ..prepare_case()
+    });
+    assert!(report.saw_sequence(&[Seen::SpawnMerge, Seen::RemovedResult, Seen::RemovedRequest]));
+    let [_, cut, ..] = report.notes.as_ref() else { panic!("the prepare's hook notes") };
+    assert_eq!(&*cut.text, b"hook `.temper/hooks/merge`: asks 12 s, past the project's ceiling: runs at 5 s");
+    assert_eq!(
+        report.result(),
+        br#"{"conflicts":[{"member":1,"with":"branch","files":["CHANGES.txt"],"cut":false,"left":"time"}]}"#
+    );
 }
 
 #[test]

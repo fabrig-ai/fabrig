@@ -91,6 +91,7 @@ fn spawn(command: &Command) -> k::Spawn {
         | Command::SnapshotReachable { .. }
         | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
+        | Command::Staged(_)
         | Command::Unmerged
         | Command::UpdateIndex { .. }
         | Command::Add

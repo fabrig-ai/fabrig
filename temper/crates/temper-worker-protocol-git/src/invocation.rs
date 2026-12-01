@@ -115,6 +115,7 @@ pub enum Command {
         theirs: git::Commit,
     },
     Unmerged,
+    Staged(crate::staged::Step),
     UpdateIndex {
         paths: Box<[u8]>,
     },
@@ -263,6 +264,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
+        | Command::Staged(_)
         | Command::Unmerged
         | Command::UpdateIndex { .. }
         | Command::Add
@@ -388,6 +390,7 @@ pub(crate) const fn word(command: &Command) -> &'static [u8] {
         Command::GoalTree { .. } => b"ls-tree",
         Command::Tracked { .. } => b"diff",
         Command::Unmerged => b"diff-files",
+        Command::Staged(step) => step.word(),
         Command::UpdateIndex { .. } => b"update-index",
         Command::Add => b"add",
         Command::DiffIndex { .. } => b"diff-index",
@@ -467,6 +470,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
     arguments_with_blobs(command, git_dir, work_tree, false)
 }
 
+#[expect(clippy::too_many_lines, reason = "the command table bounds its argv before building it")]
 fn arguments_with_blobs(
     command: &Command,
     git_dir: Option<&[u8]>,
@@ -474,6 +478,9 @@ fn arguments_with_blobs(
     lazy_blobs: bool,
 ) -> Box<[Box<[u8]>]> {
     let extra = match command {
+        Command::Staged(crate::staged::Step::Scan { files, .. }) => {
+            u32::try_from(files.len()).expect("bounded conflict page")
+        }
         Command::Copy(crate::copies::Command::Replay { .. }) => 14,
         Command::Contents(contents::Step::Missing { roots, .. }) => {
             u32::try_from(roots.commits().len()).expect("bounded tree roots")
@@ -505,6 +512,12 @@ fn arguments_with_blobs(
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
+        | Command::Staged(
+            crate::staged::Step::Unmerged
+            | crate::staged::Step::Remove { .. }
+            | crate::staged::Step::WriteTree
+            | crate::staged::Step::Import { .. },
+        )
         | Command::Unmerged
         | Command::UpdateIndex { .. }
         | Command::Add
@@ -552,6 +565,7 @@ fn arguments_with_blobs(
         Command::Documents(step) => crate::documents::arguments(step, &mut out),
         Command::Contents(step) => contents_arguments(&mut out, step),
         Command::TreeMerge(step) => tree_arguments(&mut out, step, git_dir),
+        Command::Staged(step) => crate::staged::arguments(step, git_dir, &mut out),
         Command::Reds(check) => {
             for argument in crate::reds::arguments(check) {
                 out.push(argument).expect("check argv");
@@ -803,18 +817,7 @@ fn tree_arguments(out: &mut List<Box<[u8]>>, step: &tree_merge::Step, git_dir: O
     match *step {
         Step::Head => words(out, &[b"rev-parse", b"--verify", b"HEAD"]),
         Step::Types { .. } => words(out, &[b"cat-file", b"--batch-check=%(objecttype)"]),
-        Step::Import { .. } => words(
-            out,
-            &[
-                b"pack-objects",
-                b"--quiet",
-                b"--revs",
-                b"--local",
-                b"--no-reuse-object",
-                b"--",
-                &joined(&[git_dir.expect("tree import names the worker's git directory"), b"/objects/pack/pack"]),
-            ],
-        ),
+        Step::Import { .. } => pack_local(out, git_dir),
         Step::Connected { trees, .. } => words(
             out,
             &[
@@ -840,6 +843,21 @@ fn tree_arguments(out: &mut List<Box<[u8]>>, step: &tree_merge::Step, git_dir: O
         Step::Merge { theirs, .. } => words(out, &[b"merge", b"--no-commit", b"--no-ff", b"--", &hex(theirs)]),
         Step::Restore { .. } => words(out, &[b"update-ref", b"--stdin"]),
     }
+}
+
+pub(crate) fn pack_local(out: &mut List<Box<[u8]>>, git_dir: Option<&[u8]>) {
+    words(
+        out,
+        &[
+            b"pack-objects",
+            b"--quiet",
+            b"--revs",
+            b"--local",
+            b"--no-reuse-object",
+            b"--",
+            &joined(&[git_dir.expect("tree import names the worker's git directory"), b"/objects/pack/pack"]),
+        ],
+    );
 }
 
 /// These invocations borrow objects, not the run's config or references. A

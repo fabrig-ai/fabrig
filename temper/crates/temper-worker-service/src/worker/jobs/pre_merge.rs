@@ -1,28 +1,25 @@
-//! The pre-merge hook uses the job file, hook check and process lanes. The
+//! The pre-merge and prepare merge hooks use the job file, hook check and process lanes. The
 //! checkout retains the hold until this lane has removed the exchange files
 //! and drained the process (temper/docs/design/protocol/tooling.md, 4.3).
 use super::{Event, Exit, Hooks, Timeout, Worker, files, hook_failure, hooks, io, joined, root, timeout_why};
 use alloc::boxed::Box;
-use root::checkout::{PreMerge, PreMergeAnswer, PreMergeNote, git};
+use root::checkout::{DEFAULT_HOOK_SECONDS, HookBudget, HookKind, Left, PreMerge, PreMergeAnswer, PreMergeNote, git};
 use skein_json::{document, tokenizer};
 use skein_lib::{Decimal, Duration, Token};
-use temper_service_core::limits::HOOK_TIME;
 use temper_worker_protocol_git::invocation;
 
-const HOOK: &[u8] = b".temper/hooks/pre-merge";
 const REQUEST: &[u8] = b"request.json";
 const RESULT: &[u8] = b"result.json";
-const VERB: &[u8] = b"pre-merge";
 
 #[derive(Debug)]
 pub(super) struct Hook {
-    hold: Token,
+    job: root::PreMergeJob,
     state: State,
 }
 
 #[derive(Debug)]
 enum State {
-    Checking,
+    Checking { kind: HookKind },
     Running(Box<Run>),
 }
 
@@ -32,6 +29,8 @@ struct Run {
     request: Box<[u8]>,
     spawn: Option<io::kernel::Spawn>,
     time: Duration,
+    budget: Option<HookBudget>,
+    kind: HookKind,
     width: usize,
     most: u32,
     stopped: bool,
@@ -58,6 +57,7 @@ struct ProcessEnd {
 #[derive(Debug)]
 struct Outcome {
     trees: Option<git::Trees>,
+    left: Option<Left>,
     text: Box<[u8]>,
     stderr: Box<[u8]>,
 }
@@ -65,56 +65,73 @@ struct Outcome {
 impl Worker {
     pub(in crate::worker) fn pre_merge_request(&mut self, job: root::PreMergeJob, op: PreMerge) {
         match op {
-            PreMerge::Check { at } => self.pre_merge_check(job, &at),
-            PreMerge::Run { at, head, base, seconds } => self.pre_merge_run(job, &at, head, base, seconds),
+            PreMerge::Check { at, kind, conflicted } => self.pre_merge_check(job, &at, kind, conflicted),
+            PreMerge::Run { at, kind, head, base, seconds, budget } => {
+                self.pre_merge_run(job, &at, kind, head, base, seconds, budget);
+            }
             PreMerge::Stop => self.pre_merge_stop(job.hold),
         }
     }
 
-    fn pre_merge_check(&mut self, job: root::PreMergeJob, at: &git::Place) {
+    fn pre_merge_check(&mut self, job: root::PreMergeJob, at: &git::Place, kind: HookKind, conflicted: bool) {
         let dir = job_dir(at);
-        let program = joined(&[&dir, b"/", &at.repository, b"/", HOOK]);
+        let path = kind.path();
+        let program = joined(&[&dir, b"/", &at.repository, b"/", path]);
         if !super::relative(&program, self.env.limits.tooling.path_bytes) {
-            self.pre_merge_answer(job.hold, refused(hook_failure(HOOK, b"command path bound")));
+            self.pre_merge_answer(job.hold, refused(hook_failure(path, b"command path bound")));
             return;
         }
-        let spawn = self.pre_merge_spawn_spec(&dir, &program);
+        let spawn = self.pre_merge_spawn_spec(&dir, &program, kind);
         let owner = self.job_token();
         let deadline = self.env.now.saturating_add(job.deadline);
-        let hooks = Hooks::new(true, job.ceiling);
-        match self.job_check(owner, spawn, deadline, &program, HOOK, hooks) {
+        let mut hooks = Hooks::new(true, job.ceiling);
+        if conflicted {
+            hooks.conflict = Some(root::tooling::Conflict::Path);
+        }
+        match self.job_check(owner, spawn, deadline, &program, path, hooks) {
             Ok(()) => {
-                self.jobs.pre_merges.insert(owner, Hook { hold: job.hold, state: State::Checking }).expect("job slots");
+                self.jobs.pre_merges.insert(owner, Hook { job, state: State::Checking { kind } }).expect("job slots");
             }
             Err(text) => self.pre_merge_answer(job.hold, refused(text)),
         }
     }
 
     pub(super) fn pre_merge_checked(&mut self, owner: Token, end: hooks::End) {
-        let Hook { hold, state: State::Checking } = self.jobs.pre_merges.remove(&owner).expect("drained hook") else {
+        let Hook { job, state: State::Checking { kind } } = self.jobs.pre_merges.remove(&owner).expect("drained hook")
+        else {
             unreachable!("the probe precedes the run")
         };
         let answer = match end {
             hooks::End::Run { time, .. } => PreMergeAnswer::Found { seconds: time.asked },
             hooks::End::NotRun { exit: Exit::Absent, .. } => PreMergeAnswer::Absent,
             hooks::End::NotRun { exit: Exit::NotRun, tail } => {
-                let text = if tail.starts_with(b"hook `") { tail } else { hook_failure(HOOK, &tail) };
+                let text = if tail.starts_with(b"hook `") { tail } else { hook_failure(kind.path(), &tail) };
                 refused(text)
             }
+            hooks::End::NotRun { exit: Exit::Deadline, .. } if job.prepare => {
+                self.pre_merge_note(
+                    job.run,
+                    job.attempt,
+                    job.prepare,
+                    hook_failure(kind.path(), b"could not check the hook before its deadline"),
+                    Box::new([]),
+                );
+                PreMergeAnswer::Deadline
+            }
             hooks::End::NotRun { exit: Exit::Signal | Exit::Deadline, .. } => {
-                refused(hook_failure(HOOK, b"could not check the hook before its deadline"))
+                refused(hook_failure(kind.path(), b"could not check the hook before its deadline"))
             }
             hooks::End::NotRun { exit: Exit::Code(_) | Exit::Time, .. } => unreachable!("a check is not a process"),
         };
-        self.pre_merge_answer(hold, answer);
+        self.pre_merge_answer(job.hold, answer);
     }
 
-    fn pre_merge_spawn_spec(&self, dir: &[u8], program: &[u8]) -> io::kernel::Spawn {
+    fn pre_merge_spawn_spec(&self, dir: &[u8], program: &[u8], kind: HookKind) -> io::kernel::Spawn {
         let absolute = joined(&[&self.path, b"/", dir]);
         io::kernel::Spawn {
             reach: None,
             program: joined(&[&self.path, b"/", program]),
-            args: Box::new([VERB.into(), joined(&[&absolute, b"/", REQUEST])]),
+            args: Box::new([kind.verb().into(), joined(&[&absolute, b"/", REQUEST])]),
             env: Box::new([
                 joined(&[b"PATH=", &self.env.limits.tooling.path]),
                 joined(&[b"HOME=", &absolute]),
@@ -130,23 +147,32 @@ impl Worker {
         }
     }
 
+    #[expect(clippy::too_many_arguments, reason = "the hook's resolved inputs and attempt budget")]
     fn pre_merge_run(
         &mut self,
         job: root::PreMergeJob,
         at: &git::Place,
+        kind: HookKind,
         head: git::Commit,
         base: git::Commit,
         seconds: Option<u32>,
+        budget: Option<HookBudget>,
     ) {
         let dir = job_dir(at);
-        let program = joined(&[&dir, b"/", &at.repository, b"/", HOOK]);
-        let spawn = self.pre_merge_spawn_spec(&dir, &program);
-        let asked =
-            seconds.unwrap_or(u32::try_from(HOOK_TIME.as_millis().div_euclid(1000)).expect("default hook time"));
+        let program = joined(&[&dir, b"/", &at.repository, b"/", kind.path()]);
+        let spawn = self.pre_merge_spawn_spec(&dir, &program, kind);
+        let asked = seconds.unwrap_or(DEFAULT_HOOK_SECONDS);
         if asked > job.ceiling {
-            self.pre_merge_note(job.run, job.attempt, root::tooling::cut_text(VERB, asked, job.ceiling), Box::new([]));
+            self.pre_merge_note(
+                job.run,
+                job.attempt,
+                job.prepare,
+                root::tooling::cut_text(kind.verb(), asked, job.ceiling),
+                Box::new([]),
+            );
         }
-        let time = Duration::from_secs(u64::from(asked.min(job.ceiling))).min(job.deadline);
+        let time = Duration::from_secs(u64::from(asked.min(job.ceiling)));
+        let time = if job.prepare { time } else { time.min(job.deadline) };
         let head = invocation::hex(head);
         let base = invocation::hex(base);
         let width = head.len().max(base.len());
@@ -168,20 +194,19 @@ impl Worker {
             width,
             most,
             time,
+            budget,
+            kind,
             stopped: self.aborted.is_some(),
             phase: Phase::Clearing,
         };
-        self.jobs
-            .pre_merges
-            .insert(owner, Hook { hold: job.hold, state: State::Running(Box::new(run)) })
-            .expect("job slots");
+        self.jobs.pre_merges.insert(owner, Hook { job, state: State::Running(Box::new(run)) }).expect("job slots");
         self.pre_merge_remove(owner, dir, RESULT);
     }
 
     fn pre_merge_stop(&mut self, hold: Token) {
         let mut owner = None;
         for (token, hook) in &self.jobs.pre_merges {
-            if hook.hold == hold {
+            if hook.job.hold == hold {
                 owner = Some(*token);
                 break;
             }
@@ -189,7 +214,7 @@ impl Worker {
         let Some(owner) = owner else { return };
         let hook = self.jobs.pre_merges.get_mut(&owner).expect("owned hook");
         match &mut hook.state {
-            State::Checking => self.stop_hook(owner, Exit::Signal),
+            State::Checking { .. } => self.stop_hook(owner, Exit::Signal),
             State::Running(run) => {
                 run.stopped = true;
                 let mut child = None;
@@ -217,10 +242,11 @@ impl Worker {
 
     pub(super) fn pre_merge_removed(&mut self, owner: Token, removed: bool) {
         let run = self.pre_merge_running(owner);
+        let kind = run.kind;
         match core::mem::replace(&mut run.phase, Phase::Clearing) {
-            Phase::Clearing if run.stopped => self.pre_merge_done(owner, failed(b"cancelled", Box::new([]))),
+            Phase::Clearing if run.stopped => self.pre_merge_done(owner, failed(kind, b"cancelled", Box::new([]))),
             Phase::Clearing if !removed => {
-                self.pre_merge_done(owner, failed(b"could not remove result.json", Box::new([])));
+                self.pre_merge_done(owner, failed(kind, b"could not remove result.json", Box::new([])));
             }
             Phase::Clearing => {
                 run.phase = Phase::Writing;
@@ -231,16 +257,20 @@ impl Worker {
             }
             Phase::RemoveResult(outcome) => {
                 let dir = run.dir.clone();
-                run.phase = Phase::RemoveRequest(if removed {
+                run.phase = Phase::RemoveRequest(if removed || outcome.left == Some(Left::Deadline) {
                     outcome
                 } else {
-                    failed(b"could not remove result.json", outcome.stderr)
+                    failed(kind, b"could not remove result.json", outcome.stderr)
                 });
                 self.pre_merge_remove(owner, dir, REQUEST);
             }
             Phase::RemoveRequest(outcome) => self.pre_merge_done(
                 owner,
-                if removed { outcome } else { failed(b"could not remove request.json", outcome.stderr) },
+                if removed || outcome.left == Some(Left::Deadline) {
+                    outcome
+                } else {
+                    failed(kind, b"could not remove request.json", outcome.stderr)
+                },
             ),
             Phase::Writing | Phase::Process { .. } | Phase::Reading { .. } => unreachable!("no removal in flight"),
         }
@@ -251,13 +281,32 @@ impl Worker {
         match event {
             Event::Written { written, .. } => {
                 let run = self.pre_merge_running(owner);
+                let kind = run.kind;
                 if !written || abort || run.stopped {
-                    return self.pre_merge_cleanup(owner, failed(b"could not write request.json", Box::new([])));
+                    return self.pre_merge_cleanup(owner, failed(kind, b"could not write request.json", Box::new([])));
                 }
                 let time = run.time;
-                let spawn = run.spawn.take().expect("only one pre-merge process");
-                run.phase = Phase::Process { exit: None };
-                let deadline = self.env.now.saturating_add(time);
+                let budget = run.budget;
+                let spawn = run.spawn.take().expect("only one hook process");
+                let now = self.env.now;
+                if let Some(budget) = budget {
+                    let seconds = Decimal::of(time.as_millis().div_euclid(1_000));
+                    if !budget.allows(now, time) {
+                        let why = joined(&[b"not run: deadline had no room for its ", seconds.as_bytes(), b" s"]);
+                        return self.pre_merge_cleanup(owner, outcome(kind, Some(Left::Deadline), &why, Box::new([])));
+                    }
+                    let job = &self.jobs.pre_merges.get(&owner).expect("owned hook").job;
+                    let why = joined(&[b"given ", seconds.as_bytes(), b" s"]);
+                    self.pre_merge_note(
+                        job.run,
+                        job.attempt,
+                        job.prepare,
+                        hook_failure(kind.path(), &why),
+                        Box::new([]),
+                    );
+                }
+                self.pre_merge_running(owner).phase = Phase::Process { exit: None };
+                let deadline = now.saturating_add(time);
                 // The earlier of the two bounds ends only this preparatory hook.
                 self.job_spawn(owner, spawn, deadline, Some(Timeout { line: None, cut_bytes: 0 }), false);
             }
@@ -281,9 +330,9 @@ impl Worker {
                             }
                             parsed
                         }
-                        None => failed(b"result: not its form", stderr),
+                        None => failed(run.kind, b"result: not its form", stderr),
                     },
-                    None => failed(b"result: missing or past its bound", stderr),
+                    None => failed(run.kind, b"result: missing or past its bound", stderr),
                 };
                 self.pre_merge_cleanup(owner, outcome);
             }
@@ -304,19 +353,23 @@ impl Worker {
             unreachable!("exit precedes process release")
         };
         let outcome = match exit {
-            Exit::Code(code @ (0 | 3)) if !run.stopped => {
+            Exit::Code(code @ (0 | 3)) if !run.stopped && run.kind == HookKind::PreMerge => {
                 let path = joined(&[&run.dir, b"/", RESULT]);
                 let most = run.most;
                 run.phase = Phase::Reading { code, stderr };
                 let (file, op) = files::File::read(owner, self.directory.expect("worker root"), path, most);
                 return self.job_file(file, op);
             }
-            Exit::Code(code) => failed(&numbered(b"exit ", u32::from(code)), stderr),
+            Exit::Code(0) if !run.stopped => outcome(run.kind, None, b"exit 0", stderr),
+            Exit::Code(3) if !run.stopped => outcome(run.kind, Some(Left::Left), b"exit 3", stderr),
+            Exit::Code(code) => failed(run.kind, &numbered(b"exit ", u32::from(code)), stderr),
             Exit::Signal => match signal {
-                Some(signal) => failed(&numbered(b"signal ", signal), stderr),
-                None => failed(b"could not start", stderr),
+                Some(signal) => failed(run.kind, &numbered(b"signal ", signal), stderr),
+                None => failed(run.kind, b"could not start", stderr),
             },
-            Exit::Time | Exit::Deadline => failed(&timeout_why(run.time.as_millis().div_euclid(1000)), stderr),
+            Exit::Time | Exit::Deadline => {
+                outcome(run.kind, Some(Left::Time), &timeout_why(run.time.as_millis().div_euclid(1000)), stderr)
+            }
             Exit::NotRun | Exit::Absent => unreachable!("only the check can refuse a hook"),
         };
         self.pre_merge_cleanup(owner, outcome);
@@ -337,17 +390,43 @@ impl Worker {
     }
 
     fn pre_merge_done(&mut self, owner: Token, outcome: Outcome) {
-        let hook = self.jobs.pre_merges.remove(&owner).expect("drained hook");
-        let Outcome { trees, text, stderr } = outcome;
-        self.pre_merge_answer(hook.hold, PreMergeAnswer::Ran { trees, note: PreMergeNote::Said { text, stderr } });
+        let Hook { job, state: State::Running(run) } = self.jobs.pre_merges.remove(&owner).expect("drained hook")
+        else {
+            unreachable!("only a running hook has cleanup")
+        };
+        let Outcome { trees, left, text, stderr } = outcome;
+        if left == Some(Left::Deadline) {
+            self.pre_merge_note(job.run, job.attempt, job.prepare, text, stderr);
+            self.pre_merge_answer(job.hold, PreMergeAnswer::Deadline);
+            return;
+        }
+        let note = PreMergeNote::Said { text, stderr };
+        let answer = match run.kind {
+            HookKind::PreMerge => PreMergeAnswer::Ran { trees, note },
+            HookKind::Merge => PreMergeAnswer::MergeRan { left, note },
+        };
+        self.pre_merge_answer(job.hold, answer);
     }
 
     fn pre_merge_answer(&mut self, hold: Token, answer: PreMergeAnswer) {
         self.events.push(root::Event::PreMerge { hold, answer });
     }
 
-    pub(in crate::worker) fn pre_merge_note(&mut self, run: Token, attempt: Token, text: Box<[u8]>, stderr: Box<[u8]>) {
-        self.notes.push(crate::worker_alone::Note::PreMerge { run: run.raw(), attempt: attempt.raw(), text, stderr });
+    pub(in crate::worker) fn pre_merge_note(
+        &mut self,
+        run: Token,
+        attempt: Token,
+        prepare: bool,
+        text: Box<[u8]>,
+        stderr: Box<[u8]>,
+    ) {
+        self.notes.push(crate::worker_alone::Note::PreMerge {
+            run: run.raw(),
+            attempt: attempt.raw(),
+            prepare,
+            text,
+            stderr,
+        });
     }
 }
 
@@ -367,8 +446,12 @@ fn refused(text: Box<[u8]>) -> PreMergeAnswer {
     PreMergeAnswer::Refused { note: PreMergeNote::Said { text, stderr: Box::new([]) } }
 }
 
-fn failed(why: &[u8], stderr: Box<[u8]>) -> Outcome {
-    Outcome { trees: None, text: hook_failure(HOOK, why), stderr }
+fn failed(kind: HookKind, why: &[u8], stderr: Box<[u8]>) -> Outcome {
+    outcome(kind, Some(Left::Failed), why, stderr)
+}
+
+fn outcome(kind: HookKind, left: Option<Left>, why: &[u8], stderr: Box<[u8]>) -> Outcome {
+    Outcome { trees: None, left, text: hook_failure(kind.path(), why), stderr }
 }
 
 fn parse(bytes: &[u8], most: u32, width: usize, code: u8) -> Option<Outcome> {
@@ -394,7 +477,7 @@ fn parse(bytes: &[u8], most: u32, width: usize, code: u8) -> Option<Outcome> {
     if token.kind != document::Kind::String {
         return None;
     }
-    Some(Outcome { trees, text: doc.text(token)?.into(), stderr: Box::new([]) })
+    Some(Outcome { trees, left: None, text: doc.text(token)?.into(), stderr: Box::new([]) })
 }
 
 fn tree(bytes: &[u8], width: usize) -> Option<(git::Commit, &[u8])> {
