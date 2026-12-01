@@ -9,7 +9,7 @@
 ✦ Choose the CSV export delimiter. · Running
 
 
-
+Worked for 12 s
 ────────────────────────── Hello / Add a CSV export to… T2 on 127.0.0.1:10001 ──
 ❯ /new
 ────────────────────────────────────────────────────────────────────────────────
