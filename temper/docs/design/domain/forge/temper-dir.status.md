@@ -13,6 +13,10 @@
   judgement refuses `ci.toml` where no owner has an account on the
   repository's forge or on the playground's, and the root gives the
   forge a live list of such forges [in flight: change 28456].
+- **Not yet:** 5, *In force wherever it is on*, and 6, *On every forge*:
+  the sign-off holds only on forges where an owner has an account the
+  root knows, judged at the start that takes kind 4, not on the
+  playground's [in flight: change 28479].
 - **Not yet:** 5.1, and 5.2's *No person owns the project*: no ask; a
   covered change waits for an approval on the forge alone [in flight:
   change 28459].
