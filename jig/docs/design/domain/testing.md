@@ -209,8 +209,8 @@ What every application runs, and what makes jig's promises its own.
 
 - **What jig gives:**
   - the harness, generic over the application: it builds the
-    application's engine domain from its configuration, feeds it events,
-    takes what it asks for from the journal, and plays its peers;
+    application's root from its configuration, feeds it events, takes
+    what its journal releases, and plays jig's peers itself (5.1);
   - the fakes for jig's peers (`testing-fakes.md`, section 1);
   - the faults: a crash after any commit, the engine restarted cold from
     the last durable one; commits held, so the engine runs ahead; a
@@ -249,25 +249,18 @@ What every application runs, and what makes jig's promises its own.
     jig's own worlds still cover it;
   - the referee (section 6).
 
-`jig_conformance::core` translates the core's rows and released outputs into the referee's snapshot, and answers the core's peers as every application's adapter would, so an adapter writes only its own root's and connectors' part.
-
-An adapter's view of its store is made for a reader, from the rows as they are, and never kept: `Got` changes rows outside commits, so a commit's number doesn't name their state. `Observer::inbound` asks for one only for an event whose check reads a row (a party's request, a proposal of settings, a run's accepted proposal), and `Observer::submitted` only for a commit that erases a task's activity or an ended task. A new commit always has one.
-
-The core's observer keeps keyed row evidence: submitted keys replace or
-erase their contributions after durability. Receipts retain each contributing
-row, and person spend sums current ledgers. Observations remain complete,
-ordered snapshots once per commit, checked against whole-store projection
-in focused tests. Cold observation reads current rows even without a new
-commit; a missing feed or a bulk mutation rebuilds the projection whole.
-
-- **What the application gives,** through the harness's trait:
-  - its engine domain, built from configuration;
+- **What the application gives** (5.2):
+  - its root, built from configuration, with two functions between its
+    own vocabulary and jig's ports;
+  - its store, holding its rows as its protocol layer encodes them;
   - its systems' fakes, as step machines, each reporting what it saw in
     the referee's terms: which effects reached it, under which keys, on
     which resources, of which kinds, at what condition. The fake reports
     what it observed in its own system's terms, mapped by the fake, never
     by the root, so a root that mistranslates an effect is caught when
-    the observed effect differs from the one the core decided;
+    the observed effect differs from the one the core decided; and its
+    protocol's stand, which decodes and renders what jig's peers carry in
+    the application's own encodings;
   - its scenarios: the parties' scripts, its systems' starting state and
     faults, its agents' scripts;
   - the policy each scenario runs under, which the referee reads as its
@@ -293,6 +286,154 @@ commit; a missing feed or a bulk mutation rebuilds the projection whole.
   recovery class, gives a verdict on facts older than their freshness,
   forgets a retry deadline across a restart, or decides differently when
   stepped twice on the same facts.
+
+### 5.1 jig's peers, played by the kit
+
+Every one of jig's peers is a port of the engine (`engine/vocabulary.md`,
+2), so the kit plays them itself, the same way for every application, and
+no application writes an arm for one:
+
+- **Each released output goes one of three ways,** as the application's
+  one function for it says: to one of jig's peers, a `core::Peer`, which
+  the kit plays; back to the root, a continuation its journal released (a
+  connector's release, the root's own resumption), which the kit steps
+  next as released; or to the application's own systems' fakes. What the
+  kit gives the root, the engine's `Event`, goes through the application's
+  other function, into the root's event.
+- **The store** is the application's, since its rows and their encoding
+  are its protocol layer's, on skein-kv's in-memory mode where its
+  protocol layer has one. The kit submits each decision's commit to it
+  whole, ticks, holds, fails, crashes and forks it, opens it at each start
+  (`store::In::Opened`, with whether a generation is pending), carries the
+  engine's loads and its switch to it and its answers back in the order it
+  gives them (`engine/vocabulary.md`, 2.4), and reads jig's rows and the
+  commits not yet durable out of it for the referee. The application's own
+  loads, its connectors' records among them, are its own outputs.
+- **Hosts** are scripted workers (`jig-fake-workers`) at the hosts' port.
+  What the engine says to a host, `host::Down`, in the link's vocabulary or
+  as one of the engine's own values, reaches the worker its channel names;
+  what a worker says comes back as `host::In`: its hello, its link's
+  reports, its turns, answers and losses, and its calls. A call that is one
+  of jig's operations or reads the kit makes itself, decoded; any other is
+  opaque, and the application's protocol's stand decodes it, so the kit
+  links no codec of the application's and no smith (`jig/AGENTS.md`). A
+  script takes the assignments whose brief it names, or the next one in
+  order; a resumed run continues past what its transcript holds; a run
+  may wait for any message or for a delegated task's result. It ends with
+  the kit's own report, a failure or a park, or with an outcome only the
+  application's protocol reads (a verdict, a change). The kit makes every
+  scripted run's typed ending itself, in its one worker loop; the
+  application's stand may add its parts to it (a pushed head, a typed
+  result) before the kit records the ending's evidence and the root takes
+  it. A story gives no ending of its own.
+- **What the engine asks its application to put together or render** for
+  a host (`Peer::Hosting`) the kit observes, then gives to the
+  application's protocol's stand, whose answer comes back as the root's
+  event (`engine/vocabulary.md`, 2.7).
+- **Parties** are scripted parties (`jig-fake-parties`) at the parties'
+  port: they sign in once the start opens, make their scripts' requests,
+  retry a request with its key, and take what is delivered to them. A
+  story's own act, read or watch goes through the kit too, which records
+  its evidence before the root takes it. An application whose world plays
+  a party another way, a client over its bytes, scripts no party and keeps
+  that party's outputs as its own.
+- **The accounts' component** answers a want with a grant for the
+  scenario's validity and a close with its closing, and nothing else.
+- **The application's port** tells the kit where the start stands: each
+  phase as it begins, its refusal with its phase and first failure, and
+  its opening, as the engine reports them (`application::Out`'s `Start`
+  and `Refused`); the root releases them as it releases any other peer's
+  output. At each opening the kit gives the scenario's opening inputs (its
+  first period, its application's credentials), but a period the store
+  already holds. `Drained` is evidence at the store's applied commit, and
+  an act's answer and a project made are evidence of what was released.
+- **Continuations:** `Peer::Resume` goes back to the engine as
+  `Event::Resume`, at the place the journal released it; a root that
+  keeps the resumption inside its own continuation gives it back as its
+  own, as it does a connector's.
+- **Time:** whenever the kit has no input to give, it asks the root what
+  it owes now, a timer of jig's or of a connector's come due, or its own
+  work held back, and steps it; a root that owes nothing is quiet. So
+  timers fire when due, under the admission the root keeps, as its
+  service fires them, and the scenario's clock moves by its iterations and
+  its advances alone.
+- **The cold start, its rehearsal and the store's evidence** are the
+  kit's: a crash restarts a fresh root from the store's last durable
+  commit and gives jig's peers and the application's fakes what the store
+  holds; a store check rehearses a cold start on a fork, with fresh peers
+  and fakes, until its switch, which it doesn't answer, or its opening
+  where no switch comes, and reports the engine's refusal with its phase
+  (`testing-fakes.md`, 1).
+
+`jig_conformance::core` translates the core's rows and released outputs
+into the referee's snapshot, and the kit observes jig's peers through it.
+The store's view for the referee is made for a reader, from the rows as
+they are, and never kept: `Got` changes rows outside commits, so a
+commit's number doesn't name their state. `Observer::inbound` asks for
+one only for an event whose check reads a row (a party's request, a
+proposal of settings, a run's accepted proposal), and `Observer::submitted`
+only for a commit that erases a task's activity or an ended task. A new
+commit always has one.
+
+The core's observer keeps keyed row evidence: submitted keys replace or
+erase their contributions after durability. Receipts retain each contributing
+row, and person spend sums current ledgers. Observations remain complete,
+ordered snapshots once per commit, checked against whole-store projection
+in focused tests. Cold observation reads current rows even without a new
+commit; a missing feed or a bulk mutation rebuilds the projection whole.
+
+### 5.2 The application's root, store and fakes
+
+An application adopts the kit by naming its root, its store and its
+fakes; the kit answers jig's peers itself:
+
+- **Its root,** through the kit's `Application`, ordinary Rust as every
+  world is (section 1): built from its configuration; stepped, one input
+  or one commit's answer at a time; released, its journal's commits,
+  outputs and stop in their order; asked what it owes now (5.1, time);
+  reclaimed at the iteration's reclaim point
+  (`skein/docs/foundation/programming-model.md`, 2 and 5.2); and its two
+  functions, from its released output to where it goes and from the
+  engine's `Event` into its own. Nothing else: no hook of its start, its
+  rehearsal, its readiness or its timers.
+- **Its store,** which the kit drives as 5.1 says, its rows read for the
+  referee by the application's own projection of them into jig's.
+- **Its systems' fakes and its protocol's stand,** built afresh from the
+  configuration and the seed for every run and every rehearsal, never
+  copied, since a fake's pending calls hold reply capabilities no copy
+  may duplicate: they take the application's own outputs, decode a
+  scripted worker's opaque call and add the application's parts to a
+  scripted run's ending, with the root's state read as its service reads
+  it, render what the engine asks of its
+  protocol, say what their systems say unasked, report what they saw,
+  and keep it across a cold start.
+- **Its scenario's data:** its store's starting rows, its policy, its
+  workers' and parties' scripts, its opening inputs, the accounts'
+  validity and its heap ceiling, which the harness takes as it is built.
+
+### 5.3 Why the kit plays them
+
+- **The same promise, checked the same way.** An adapter that wrote jig's
+  arms (the core's loads, the hosts' and parties' replies, the start's
+  inputs) wrote them a little differently in each application: the first
+  period sent at every opening or only once, `Drained` observed or not,
+  timers fired from lists of their own. Played by the kit, a promise's
+  evidence is the same in every application's world.
+- **Why the store stays the application's:** its rows are its own
+  records, encoded by its protocol layer; a map of jig's rows alone would
+  check a store no deployment runs.
+- **Why the stand stays the application's:** what a host's call and an
+  answer to it carry is encoded by the application and, with agents, by
+  smith, and the kit links neither.
+- **Why time is asked of the root:** the root keeps admission, holding new
+  work at its watermark, and knows its connectors' timers; a list of
+  timers the kit fired on every advance would fire what isn't due and
+  miss a connector's.
+- **Why seven functions, not the draft's five**
+  (`temper/docs/design/draft/jig-domain-api.md`, 12): beside its build,
+  step, release and two translations, the root says what it owes now, for
+  the reason above, and keeps its own reclaim point, where it frees what
+  its iteration retired before the heap is read; neither is jig's to know.
 
 ## 6. The referee
 
@@ -464,11 +605,6 @@ than cutting the cover.
   why the number is the point. A request's key stays literal: a retry repeats
   it, and its `[key; 16]` and reply token follow from it. A seed stays per file,
   naming its run.
-- **The core's arms in an adapter** (5): whether a boundary lets the kit answer
-  the core's peers itself, with a trait kept for `Harness<A>`, the charter's
-  decoding outside the kit, since it links smith, and each adopter's first
-  period and `Drained` as the referee sees them. Default: as they stand, until
-  `jig/docs/development/debt/D030-conformance-not-drop-in.md` is planned.
 - **Owned conformance observations** (5, 6): reducing snapshot copies needs
   an ownership design that keeps every referee check and complete ordered
   observations. Required cold restarts and independent public readback stay;

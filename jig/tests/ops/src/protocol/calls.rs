@@ -96,21 +96,7 @@ impl Stand {
                 problem(&call.tool, protocol::Problem { field: b"set", why: protocol::Why::Range })
             }
             protocol::Decoded::Problem(why) => problem(&call.tool, why),
-            protocol::Decoded::NotMine => match tools::decode(&call.tool, &input) {
-                Ok(tools::Decoded::Read(read)) if !writes => {
-                    use jig_ops_domain_connectors::{Connector, number};
-                    let description = read.description(number(Connector::Observability), &self.observability);
-                    return staged(channel, key, call, root::CallBody::Read { read, description });
-                }
-                Ok(tools::Decoded::Effect { effect, reason }) if writes => {
-                    self.remember(channel, key, &call);
-                    return staged(channel, key, call, root::CallBody::Effect { effect, proposal: reason });
-                }
-                Err(why) => problem(&call.tool, why),
-                Ok(tools::Decoded::Read(_) | tools::Decoded::Effect { .. }) => {
-                    problem(&call.tool, protocol::Problem { field: b"tool", why: protocol::Why::Type })
-                }
-            },
+            protocol::Decoded::NotMine => return self.connector_call(channel, key, call, &input),
             protocol::Decoded::Read(_) | protocol::Decoded::Act(_) => {
                 problem(&call.tool, protocol::Problem { field: b"tool", why: protocol::Why::Type })
             }
@@ -118,6 +104,54 @@ impl Stand {
         if matches!(call.decoded, host::Decoded::Act { .. }) {
             self.remember(channel, key, &call);
         }
+        envelope(channel, call)
+    }
+
+    /// The script already identified the tool as a connector tool. Its typed
+    /// completion number is independent of the host protocol's name encoding.
+    pub(crate) fn opaque(
+        &mut self,
+        call: jig_conformance::Opaque,
+        number: u32,
+        deadline: skein_lib::Duration,
+    ) -> root::Event {
+        let key = core::CallKey { task: call.run.raw(), attempt: call.attempt.raw(), completion: number, position: 0 };
+        let envelope = host::Call {
+            run: call.run,
+            attempt: call.attempt,
+            name: call.name,
+            tool: call.tool,
+            writes: call.writes,
+            deadline,
+            decoded: host::Decoded::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) }),
+        };
+        self.connector_call(call.channel, key, envelope, &call.input)
+    }
+
+    fn connector_call(
+        &mut self,
+        channel: host::Channel,
+        key: core::CallKey,
+        mut call: host::Call,
+        input: &[u8],
+    ) -> root::Event {
+        let writes = call.writes;
+        let decoded = match tools::decode(&call.tool, input) {
+            Ok(tools::Decoded::Read(read)) if !writes => {
+                use jig_ops_domain_connectors::{Connector, number};
+                let description = read.description(number(Connector::Observability), &self.observability);
+                return staged(channel, key, call, root::CallBody::Read { read, description });
+            }
+            Ok(tools::Decoded::Effect { effect, reason }) if writes => {
+                self.remember(channel, key, &call);
+                return staged(channel, key, call, root::CallBody::Effect { effect, proposal: reason });
+            }
+            Err(why) => problem(&call.tool, why),
+            Ok(tools::Decoded::Read(_) | tools::Decoded::Effect { .. }) => {
+                problem(&call.tool, protocol::Problem { field: b"tool", why: protocol::Why::Type })
+            }
+        };
+        call.decoded = decoded;
         envelope(channel, call)
     }
 

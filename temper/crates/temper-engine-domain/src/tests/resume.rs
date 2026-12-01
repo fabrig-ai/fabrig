@@ -523,7 +523,9 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
                 }
                 Request::Drained => drains += 1,
                 Request::Restarting { .. } => panic!("an unsettled stop says no restart"),
-                Request::Party(crate::PartyRequest::Deliver(crate::Delivery::WebReply { .. })) => {}
+                Request::Party(crate::PartyRequest::Deliver(crate::Delivery::WebReply { .. }))
+                | Request::Start { .. }
+                | Request::StartRefused { .. } => {}
                 other @ (Request::Setup { .. }
                 | Request::LimitSettingsCommitted { .. }
                 | Request::ForgeKept(_)
@@ -903,6 +905,7 @@ fn wires_commit(domain: &mut Domain, env: &Env<Limits>) -> u64 {
         panic!("wires commit");
     };
     assert!(writes.contains(&crate::Write::Wires));
+    assert_eq!(out.pop(), Some(Request::Start { phase: Some(jig_domain_core::start::Phase::Wires) }));
     assert!(out.is_empty());
     crate::release(domain, env, &mut out);
     assert!(out.is_empty(), "continuation waits for its own commit");
@@ -966,6 +969,9 @@ fn take_start(domain: &mut Domain, env: &Env<Limits>) -> crate::Released {
     for _ in 0_u32..3 {
         crate::release(domain, env, &mut out);
         if let Some(request) = out.pop() {
+            if let Request::Start { .. } = request {
+                continue;
+            }
             let Request::ToChild(released) = request else {
                 panic!("start delivery: {request:?}");
             };
@@ -1116,6 +1122,11 @@ fn accepted_openings_commit_separately_after_the_starts_wires_are_durable() {
                     crate::step(&mut domain, &env, Event::Store(StoreInput::Committed { number, fill: 0 }));
                 } else if let Request::ToChild(released) = request {
                     crate::step(&mut domain, &env, Event::Released(released));
+                } else if let Request::Start { .. }
+                | Request::Account(jig_domain_accounts::Request::Signing(
+                    jig_domain_accounts::Signing::Restored,
+                )) = request
+                {
                 } else {
                     panic!("unexpected opening output {request:?}");
                 }

@@ -877,6 +877,15 @@ pub enum Request {
         /// never retained here.
         accounts::Request,
     ),
+    /// The engine's start phase, or the opening of decisions.
+    Start {
+        phase: Option<jig_domain_core::start::Phase>,
+    },
+    /// The engine's first refusal, before the root releases Stop.
+    StartRefused {
+        phase: jig_domain_core::start::Phase,
+        failure: jig_domain_core::start::Failure,
+    },
     ToChild(Released),
     /// A forge input the drain does not decide, returned to its owner (jig's
     /// `domain/engine/restart.md`, 5).

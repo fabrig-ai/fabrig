@@ -1,4 +1,5 @@
 //! Scenario actions at outside boundaries; no action reads engine state.
+use crate::SendStory;
 use crate::{Config, Testing};
 use jig_conformance::Harness;
 use jig_domain_contract::ops;
@@ -11,7 +12,7 @@ pub type World = Harness<Testing>;
 /// Start a seeded scenario with a permanent engine slot or remote hosts.
 #[must_use]
 pub fn world(seed: u64, engine: bool) -> World {
-    Harness::new(Config::new(seed, engine, 2, None), seed)
+    crate::world(Config::new(seed, engine, 2, None), seed)
 }
 
 /// Ask the assigned task to make one named, permitted keyed write.
@@ -19,7 +20,7 @@ pub fn effect(world: &mut World, completion: u32) {
     let (task, attempt) = *world.peers.assignments.last().expect("scripted caller assigned");
     let mut effect = jig_core_kit::world::World::effect();
     effect.resources = Box::new([jig_test_connector_kit::path(1, u8::try_from(completion).expect("tiny call number"))]);
-    world.send(jig_test_domain::Event::EffectCall {
+    world.send_story(jig_test_domain::Event::EffectCall {
         to: ReplyTo::new(Token::new(77 + u64::from(completion))),
         key: jig_domain_core::CallKey { task, attempt, completion, position: 0 },
         number: 1,
@@ -55,12 +56,12 @@ pub(crate) fn run_act(
 
 /// The same party repeats its last request with the same durable request key.
 pub fn duplicate(world: &mut World) {
-    world.peers.peers.parties[0].extend(Box::new([Act::Twice]));
+    world.peers.parties[0].extend(Box::new([Act::Twice]));
 }
 
 /// Send words from the independently signed-in party to its last task.
 pub fn say(world: &mut World, key: u8) {
-    world.peers.peers.parties[0].extend(Box::new([Act::Request {
+    world.peers.parties[0].extend(Box::new([Act::Request {
         key: [key; 16],
         ask: Ask::Say { task: Task::Last, words: b"continue".as_slice().into(), release: None },
     }]));
@@ -69,17 +70,15 @@ pub fn say(world: &mut World, key: u8) {
 /// Apply a host-link fault and feed the host's independently generated report.
 pub fn host_fault(world: &mut World, index: usize, fault: jig_fake_workers::Fault) {
     let now = Time::from_nanos(world.clock().now);
-    let peers = &mut world.peers.peers;
-    let reports = peers.workers[index].fault(fault, now);
-    let events: Vec<_> = reports.into_iter().map(|report| peers.worker_event(&world.store, report)).collect();
-    for event in events {
-        world.send(event);
+    let reports = world.peers.workers[index].fault(fault, now);
+    for report in reports {
+        world.worker_report(report).expect("scripted host report");
     }
 }
 
 /// Tell the engine to drain before its components close.
 pub fn stop(world: &mut World) {
-    world.send(jig_test_domain::Event::Stop);
+    world.send_story(jig_test_domain::Event::Stop);
 }
 
 pub(crate) fn prepare_racing_decisions(world: &mut World) {
@@ -94,7 +93,7 @@ pub(crate) fn prepare_racing_decisions(world: &mut World) {
     };
     authority.budget.spend = 10;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(crate::actions::run_act(
+    world.send_story(crate::actions::run_act(
         world,
         core::CallKey { task, attempt, completion: 1, position: 0 },
         ReplyTo::new(Token::new(8001)),
@@ -132,12 +131,12 @@ pub(crate) fn run_racing_amendment(world: &mut World) {
     use jig_domain_core as core;
     use jig_domain_tasks as tasks;
     let (task, attempt) = world.peers.assignments[0];
-    world.send(crate::actions::run_act(
+    world.send_story(crate::actions::run_act(
         world,
         core::CallKey { task, attempt, completion: 2, position: 0 },
         ReplyTo::new(Token::new(8002)),
         ops::Op::Amend {
-            task: world.peers.children[0],
+            task: world.systems.children[0],
             revision: 0,
             change: ops::Amending::Tasks {
                 amendment: Box::new(tasks::Amendment {
@@ -167,7 +166,7 @@ pub(crate) fn run_racing_amendment(world: &mut World) {
 pub(crate) fn check_racing_decisions(world: &World) -> Result<(), jig_conformance::referee::Violation> {
     use jig_domain_core as core;
     use jig_domain_tasks as tasks;
-    let target = world.peers.children[0];
+    let target = world.systems.children[0];
     let row = &world.store.rows[&jig_test_domain::Key::Core(core::Key::Tasks(tasks::Key::Live(target)))];
     let jig_test_domain::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) = row else {
         panic!("live target")

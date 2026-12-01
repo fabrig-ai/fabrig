@@ -1034,7 +1034,9 @@ impl World {
                 }
                 engine::Request::Worker(engine::WorkerRequest::Deliver(delivery))
                 | engine::Request::Party(engine::PartyRequest::Deliver(delivery)) => self.delivery(delivery),
-                engine::Request::Worker(engine::WorkerRequest::Settings(_)) => {}
+                engine::Request::Worker(engine::WorkerRequest::Settings(_))
+                | engine::Request::Start { .. }
+                | engine::Request::StartRefused { .. } => {}
                 engine::Request::Stop => panic!("walking story stopped: {:?}", self.trace),
                 other @ (engine::Request::Worker(_)
                 | engine::Request::Party(_)

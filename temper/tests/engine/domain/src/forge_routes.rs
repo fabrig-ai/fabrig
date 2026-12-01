@@ -3526,7 +3526,9 @@ impl World {
                 | engine::Request::Setup { .. }
                 | engine::Request::Party(_)
                 | engine::Request::Store(_)
-                | engine::Request::Busy(_) => {}
+                | engine::Request::Busy(_)
+                | engine::Request::Start { .. }
+                | engine::Request::StartRefused { .. } => {}
                 engine::Request::LinkStart { forge, person, request, client, place } => {
                     let Some(exchange) = &mut self.link_exchange else { panic!("unexpected link start") };
                     assert_eq!((forge, &client, &place), (exchange.forge, &exchange.client, &exchange.place));

@@ -769,6 +769,81 @@ impl Domain {
 
 use link::Work;
 
+/// Strip the test fixture's host and engine wrappers at a story's port boundary.
+#[expect(clippy::result_large_err, reason = "the input moves to its owner unchanged")]
+pub fn port_input(event: Event) -> Result<core::Event, Event> {
+    match event {
+        Event::Engine(input) => Ok(input),
+        Event::Store(input) => Ok(core::Event::Store(input)),
+        Event::Link { channel, link } => Ok(core::Event::Host(Channel(channel), link)),
+        Event::Turn { channel, task, attempt, turn, cumulative, read, transcript, opens_window, refused } => {
+            let up = jig_domain_link::LinkUp::Turn {
+                run: Token::new(task),
+                attempt: Token::new(attempt),
+                turn: jig_domain_link::Turn {
+                    turn,
+                    spent: cumulative,
+                    read: messages::read(read),
+                    body: transcript,
+                    opens_window,
+                    refused: messages::refusals(refused),
+                },
+            };
+            Ok(core::Event::Host(Channel(channel), host::In::Up(up)))
+        }
+        Event::Answer { channel, task, attempt, cumulative, end, read, refused } => {
+            Ok(host_end(channel, task, attempt, cumulative, end, read, refused))
+        }
+        other @ (Event::StartBegin { .. }
+        | Event::ConnectorPage { .. }
+        | Event::StartPageRefused { .. }
+        | Event::Stop
+        | Event::ConnectorTimer { .. }
+        | Event::WriterRead { .. }
+        | Event::Committed { .. }
+        | Event::Failed { .. }
+        | Event::ProjectionEffect { .. }
+        | Event::TopicCall { .. }
+        | Event::EffectCall { .. }
+        | Event::Timer(_)
+        | Event::CoreForTest(_)
+        | Event::Credential { .. }
+        | Event::WatchApplication { .. }
+        | Event::ReadApplication { .. }
+        | Event::Application { .. }
+        | Event::CallAnswered { .. }
+        | Event::Connector { .. }) => Err(other),
+    }
+}
+
+fn host_end(
+    channel: Token,
+    task: u64,
+    attempt: u64,
+    cumulative: u64,
+    end: tasks::End,
+    read: Option<u64>,
+    refused: Box<[u64]>,
+) -> core::Event {
+    let ended = host::Ended {
+        run: Token::new(task),
+        attempt: Token::new(attempt),
+        answer: host::Answer::Run(Box::new(jig_domain_link::RunAnswer {
+            turns: 0,
+            spent: cumulative,
+            read: messages::read(read),
+            refused: messages::refusals(refused),
+            ending: messages::ending(),
+        })),
+        end: Some(end),
+        saved: None,
+        invalid_saved: false,
+        invalid: false,
+        part: None,
+    };
+    core::Event::Host(Channel(channel), host::In::Ended(Box::new(ended)))
+}
+
 /// Admit one input and route all synchronous continuations inside one decision.
 pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
     let Ok(event) = stopping::defer(domain, event) else { return };
@@ -834,20 +909,9 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             decide(domain, env, Work::Engine(core::Event::Hosting(Hosting::Answered { to, answer: Some(call) })));
         }
         Event::Connector { number, event } => decide(domain, env, Work::Connector { number, event }),
-        Event::Turn { channel, task, attempt, turn, cumulative, read, transcript, opens_window, refused } => {
-            let up = jig_domain_link::LinkUp::Turn {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                turn: jig_domain_link::Turn {
-                    turn,
-                    spent: cumulative,
-                    read: messages::read(read),
-                    body: transcript,
-                    opens_window,
-                    refused: messages::refusals(refused),
-                },
-            };
-            decide(domain, env, Work::Engine(core::Event::Host(Channel(channel), host::In::Up(up))));
+        event @ Event::Turn { .. } => {
+            let Ok(input) = port_input(event) else { unreachable!("a turn is a hosts' port input") };
+            decide(domain, env, Work::Engine(input));
         }
         Event::Answer { channel, task, attempt, cumulative, end, read, refused } => {
             decide(domain, env, Work::Answer { channel, task, attempt, cumulative, end, read, refused });
@@ -984,28 +1048,9 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 route_connector(domain, env, &mut decision, number, &mut requests, &mut work);
             }
             Work::Answer { channel, task, attempt, cumulative, end, read, refused } => {
-                let ended = host::Ended {
-                    run: Token::new(task),
-                    attempt: Token::new(attempt),
-                    answer: host::Answer::Run(Box::new(jig_domain_link::RunAnswer {
-                        turns: 0,
-                        spent: cumulative,
-                        read: messages::read(read),
-                        refused: messages::refusals(refused),
-                        ending: messages::ending(),
-                    })),
-                    end: Some(end),
-                    saved: None,
-                    invalid_saved: false,
-                    invalid: false,
-                    part: None,
-                };
+                let input = host_end(channel, task, attempt, cumulative, end, read, refused);
                 let mut out = Queue::uncapped();
-                domain.step_engine(
-                    env,
-                    core::Event::Host(Channel(channel), host::In::Ended(Box::new(ended))),
-                    &mut out,
-                );
+                domain.step_engine(env, input, &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
         }
@@ -1048,10 +1093,48 @@ fn numbered(domain: &mut Domain, number: u16) -> &mut connector::Domain {
 
 /// Drain at most one commit and all currently durable outputs.
 pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    release_inner(domain, env, out, false);
+}
+
+/// Release continuations at the journal boundary for the conformance loop.
+pub fn release_ports(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    release_inner(domain, env, out, true);
+}
+
+/// The next due engine or connector timer, under this root's admission.
+#[must_use]
+pub fn due(domain: &Domain, env: &Env<Limits>) -> Option<Event> {
+    if !domain.ready() || domain.stopping() {
+        return None;
+    }
+    if let Some(timer) = core::due(&domain.engine, env.now, env.wall, domain.timer_admission(&env.limits)) {
+        return Some(Event::Timer(timer));
+    }
+    for (number, deadline) in domain.connector_deadlines() {
+        if let Some(deadline) = deadline
+            && deadline <= env.wall
+        {
+            return Some(Event::ConnectorTimer { number });
+        }
+    }
+    None
+}
+
+fn release_inner(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>, ports: bool) {
     admission::resume(domain, env);
+    if ports {
+        continue_ready(domain, env, false);
+    }
     stopping::release(domain, out);
 
     if domain.journal.stopped() || domain.start_stopped() {
+        while let Some(request) = domain.now.pop() {
+            if let report @ Request::ApplicationNow(application::Out::Start { .. } | application::Out::Refused { .. }) =
+                request
+            {
+                out.push(report);
+            }
+        }
         if !domain.stopped_reported {
             domain.stopped_reported = true;
             out.push(Request::Stop);
@@ -1073,6 +1156,9 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
     for _ in 0..ready.len() {
         let delivery = ready.pop().expect("release count");
         match delivery {
+            continuation @ (Delivery::Resume(_) | Delivery::Connector(..) | Delivery::Hosting(_)) if ports => {
+                out.push(Request::Deliver(continuation));
+            }
             Delivery::Resume(resume) => decide(domain, env, Work::Engine(core::Event::Resume(resume))),
             Delivery::Store(engine_store::Out::Switch) if domain.rehearsing => domain.rehearsed = true,
             Delivery::Assemble(answer) => out.push(Request::Deliver(Delivery::Assemble(answer))),
@@ -1109,10 +1195,12 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
         let now = domain.now.pop().expect("bounded now count");
         out.push(now);
     }
-    continue_ready(domain, env);
+    if !ports {
+        continue_ready(domain, env, true);
+    }
 }
 
-fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
+fn continue_ready(domain: &mut Domain, env: &Env<Limits>, timers: bool) {
     if domain.stopping() {
         if !core::idle(&domain.engine) {
             decide(domain, env, Work::Finish);
@@ -1125,6 +1213,9 @@ fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
     if domain.journal.idle() && domain.ready() {
         if let Some(number) = closing_connector(domain) {
             decide(domain, env, Work::ConnectorResume { number });
+            return;
+        }
+        if !timers {
             return;
         }
         let admit = domain.timer_admission(&env.limits);
