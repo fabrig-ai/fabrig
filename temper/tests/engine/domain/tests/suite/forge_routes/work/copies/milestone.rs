@@ -278,7 +278,7 @@ fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
         1,
         engine::Tool::Message { target: task, form: engine::MessageForm::Question, words: question.as_slice().into() },
     );
-    let engine::CallAnswer::Sent { message, deferred: false, passed: Some(passed) } = answer else {
+    let engine::CallAnswer::Sent { message, deferred: false, passed: Some(passed), subject: None } = answer else {
         panic!("{answer:?}");
     };
     assert_eq!(

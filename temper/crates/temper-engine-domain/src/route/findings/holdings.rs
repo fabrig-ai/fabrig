@@ -46,7 +46,7 @@ pub(super) fn assign(domain: &mut Domain, since: Wall, row: &mut Finding, recipi
 pub(super) fn offer(domain: &mut Domain, task: u64, (project, number): (u32, u32), generation: u64, line: Box<[u8]>) {
     crate::route::forge_up(
         domain,
-        Up::Topics(topics::Up::Hold { task, subject: holding_subject(project, number), generation, line }),
+        Up::Topics(topics::Up::Hold { task, subject: holding_subject(project, number), generation, line, wakes: true }),
     );
 }
 
@@ -131,7 +131,7 @@ pub(crate) fn notice(
                 domain.forge.keep_finding_holding(&env.limits.forge, project, number, holding, &mut out);
             }
         }
-        HoldingNews::Refused | HoldingNews::Deferred | HoldingNews::DeferRefused { .. } => {}
+        HoldingNews::Refused | HoldingNews::Deferred { .. } | HoldingNews::DeferRefused { .. } => {}
     }
     forge_route::outputs(domain, env, decision, &mut out);
 }

@@ -14,8 +14,8 @@ pub use activation::{
 };
 pub use acts::{Act, Actor, Amending, Batch, NotePlace, Op, Proposed};
 pub use admission::{
-    AccountWhy, Capacity, CapacityAction, CapacityCause, DeferralRefusal, LlmFault, Problem, QuestionAnswerer, Refusal,
-    Status,
+    AccountWhy, Capacity, CapacityAction, CapacityCause, DeferralDetail, DeferralRefusal, LlmFault, Problem,
+    QuestionAnswerer, Refusal, Status,
 };
 pub use party::Outcome;
 pub use waits::{

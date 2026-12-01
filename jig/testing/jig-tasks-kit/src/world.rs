@@ -693,6 +693,7 @@ impl World {
             | Event::Hold { .. }
             | Event::Settle { .. }
             | Event::DeferHolding { .. }
+            | Event::DeferSubject { .. }
             | Event::HoldTask { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
@@ -835,6 +836,7 @@ impl World {
             | Event::Hold { .. }
             | Event::Settle { .. }
             | Event::DeferHolding { .. }
+            | Event::DeferSubject { .. }
             | Event::HoldTask { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
@@ -890,7 +892,7 @@ impl World {
         }
         self.remember_input(&event);
         self.trace.input(self.env.now, &event);
-        if let Event::DeferHolding { until, .. } = &event {
+        if let Event::DeferHolding { until, .. } | Event::DeferSubject { until, .. } = &event {
             let subscription = match until {
                 tasks::DeferUntil::Answer { .. } => None,
                 tasks::DeferUntil::Task { .. } | tasks::DeferUntil::At { .. } => {

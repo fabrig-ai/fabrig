@@ -15,6 +15,7 @@ doctest = false
 jig-test-domain.workspace = true
 jig-domain-contract.workspace = true
 jig-protocol-store-records.workspace = true
+jig-protocol-tools.workspace = true
 jig-domain-authority.workspace = true
 jig-core-kit.workspace = true
 jig-domain-core.workspace = true

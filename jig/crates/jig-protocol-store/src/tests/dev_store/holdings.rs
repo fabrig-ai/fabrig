@@ -13,6 +13,9 @@ const DEFERRAL: &str = " droppable deferral: option DeferralRefusal = none";
 const RECEIPT: &str = " droppable heard: option Heard = none droppable mark: option u64 = none";
 const HORIZON: &str = " droppable deferral_horizon: option u64 = none";
 const CONNECTOR_HOLDINGS: &str = " droppable connector_holdings: list 128 ConnectorHolding = []";
+const WAKES: &str = " wakes: bool = true";
+const SUBJECT_ANSWER: &str = " droppable subject: option bytes 64 = none";
+const SUBJECT_REFUSAL: &str = " droppable deferral_subject: option bytes 64 = none";
 const HEARD: tasks::Heard = tasks::Heard { attempt: 1, at: Wall::from_nanos(10) };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -21,6 +24,7 @@ enum Layout {
     Deferrals,
     Receipts,
     ConnectorHoldings,
+    BeforeSubjects,
 }
 
 fn previous_sets(layout: Layout) -> OwnerSets {
@@ -30,13 +34,18 @@ fn previous_sets(layout: Layout) -> OwnerSets {
                 family
                     .current
                     .lines()
-                    .filter(|line| !line.starts_with("record ConnectorHolding {"))
+                    .filter(|line| layout == Layout::BeforeSubjects || !line.starts_with("record ConnectorHolding {"))
                     .filter(|line| {
                         layout == Layout::Receipts
                             || layout == Layout::ConnectorHoldings
+                            || layout == Layout::BeforeSubjects
                             || !line.starts_with("record Heard {")
                     })
                     .map(|line| {
+                        let line = line.replace(SUBJECT_REFUSAL, "");
+                        if layout == Layout::BeforeSubjects {
+                            return line.replace(WAKES, "");
+                        }
                         let line = line.replace(CONNECTOR_HOLDINGS, "");
                         if layout == Layout::ConnectorHoldings {
                             return line;
@@ -72,15 +81,15 @@ fn previous_sets(layout: Layout) -> OwnerSets {
                     .join("\n")
                     + "\n"
             }
-            "jig-store-core" if layout == Layout::Questions => {
+            "jig-store-core" if layout == Layout::Questions || layout == Layout::BeforeSubjects => {
                 family
                     .current
                     .lines()
                     .map(|line| {
-                        if line.starts_with("record CallPartSent {") {
-                            "record CallPartSent { message: u64 }"
+                        if layout == Layout::Questions && line.starts_with("record CallPartSent {") {
+                            String::from("record CallPartSent { message: u64 }")
                         } else {
-                            line
+                            line.replace(SUBJECT_ANSWER, "")
                         }
                     })
                     .collect::<Vec<_>>()
@@ -150,10 +159,13 @@ fn rows(marked: bool) -> [Record; 6] {
         }),
     }]);
     let Record::Core(core::CoreRecord::Call(mut sent)) = fixtures::call(HOLDER, 1) else { panic!("sent") };
-    sent.part = core::CallPart::Sent { message: QUESTION, deferred: marked, passed: None };
+    sent.part = core::CallPart::Sent { message: QUESTION, deferred: marked, passed: None, subject: None };
     let Record::Core(core::CoreRecord::Call(mut refused)) = fixtures::call(COVER, 2) else { panic!("refused") };
     let mut problem = tasks::Problem::new(Some(ASKER), tasks::Refusal::State);
-    problem.deferral = marked.then_some(tasks::DeferralRefusal::AtBound { question: 19, bound: Wall::from_nanos(25) });
+    problem.set_deferral(
+        marked.then_some(tasks::DeferralRefusal::AtBound { question: 19, bound: Wall::from_nanos(25) }),
+        None,
+    );
     refused.part = core::CallPart::MessageRefused(problem);
     [
         fixtures::cold_task(&holder),
@@ -334,7 +346,7 @@ fn the_previous_build_drops_the_horizon_refusal_detail() {
         upgraded_opaque_row(Layout::Receipts, PREVIOUS, &previous, &[(b"t/0", &holder)]);
     let Record::Core(core::CoreRecord::Call(mut row)) = previous.clone() else { panic!("refused call") };
     let core::CallPart::MessageRefused(problem) = &mut row.part else { panic!("refusal") };
-    problem.deferral = Some(tasks::DeferralRefusal::AtHorizon { horizon: UNTIL });
+    problem.set_deferral(Some(tasks::DeferralRefusal::AtHorizon { horizon: UNTIL }), None);
     let key = core::Key::Core(core::CoreKey::Call(row.key));
     let row = Record::Core(core::CoreRecord::Call(row));
     let read = |bytes: &[u8], store: &Store| {
@@ -385,6 +397,7 @@ fn connector_holdings_read_empty_on_upgrade_and_drop_on_downgrade() {
             generation: 3,
             started: Wall::EPOCH,
             line: b"Review the report".as_slice().into(),
+            wakes: true,
             entry: None,
             state: tasks::HoldingState { heard: Some(HEARD), mark: Some(HEARD.at), ..tasks::HoldingState::EMPTY },
         },
@@ -394,6 +407,7 @@ fn connector_holdings_read_empty_on_upgrade_and_drop_on_downgrade() {
             generation: 1,
             started: Wall::EPOCH,
             line: b"Proofread the report".as_slice().into(),
+            wakes: true,
             entry: Some(70),
             state: tasks::HoldingState::EMPTY,
         },
@@ -419,4 +433,93 @@ fn connector_holdings_read_empty_on_upgrade_and_drop_on_downgrade() {
     let mut old = opaque_store(&disk, older);
     assert_eq!(opened(&disk.open(&mut old), false), number);
     assert_eq!(kept_bytes(&mut disk, &mut old, CURRENT_ROW), previous_value);
+}
+
+#[test]
+fn a_pre_quiet_holding_reads_waking_and_a_quiet_row_round_trips() {
+    const OLD: &[u8] = b"t/0";
+    const QUIET: &[u8] = b"t/1";
+    let Record::Tasks(tasks::Stored::Live(mut row)) = fixtures::live_task(HOLDER) else { panic!("live holder") };
+    row.connector_holdings = Box::new([tasks::ConnectorHolding {
+        connector: 1,
+        subject: b"review".as_slice().into(),
+        generation: 1,
+        started: SINCE,
+        line: b"Review the report".as_slice().into(),
+        wakes: true,
+        entry: Some(QUESTION),
+        state: tasks::HoldingState::EMPTY,
+    }]);
+    let waking = Record::Tasks(tasks::Stored::Live(row.clone()));
+    let (mut disk, mut current, _, upgraded, _) = upgraded_opaque_row(Layout::BeforeSubjects, OLD, &waking, &[]);
+    let read = |bytes: &[u8]| {
+        use jig_protocol_store_tasks::tasks_v13 as wire;
+        let wire::Value::LiveHot(row) =
+            wire::Row::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("converted tasks row").value
+        else {
+            panic!("live holder")
+        };
+        let holdings = row.connector_holdings.into_boxed();
+        let [holding] = holdings.as_ref() else { panic!("one kept holding") };
+        (holding.wakes, holding.entry)
+    };
+    assert_eq!(read(&kept_bytes(&mut disk, &mut current, OLD)), (true, Some(QUESTION)));
+    row.connector_holdings[0].wakes = false;
+    let quiet = Record::Tasks(tasks::Stored::Live(row));
+    let value = codec::encode(&quiet, &current.codec_limits, &current.names).expect("quiet holder fits");
+    let number = upgraded + 1;
+    commit(
+        &mut disk,
+        &mut current,
+        number,
+        Box::new([fixtures::header(number), crate::Write::Put { key: QUIET.into(), value }]),
+    );
+    let mut disk = Disk::new(&disk.items());
+    let mut reopened = opaque_store(&disk, opaque_sets(CURRENT));
+    assert_eq!(opened(&disk.open(&mut reopened), false), number);
+    assert_eq!(read(&kept_bytes(&mut disk, &mut reopened, QUIET)), (false, Some(QUESTION)));
+}
+
+#[test]
+fn a_subject_deferrals_call_detail_survives_restart_and_drops_on_rollback() {
+    const OLD_SENT: &[u8] = b"c/0";
+    const NEW_SENT: &[u8] = b"c/1";
+    const OLD_REFUSED: &[u8] = b"c/2";
+    const NEW_REFUSED: &[u8] = b"c/3";
+    const SUBJECT: &[u8] = b"finding 2/174";
+    let [_, holder, _, _, sent, refused] = rows(false);
+    let previous = previous_sets(Layout::BeforeSubjects);
+    let (mut disk, mut current, older, upgraded, old_sent) =
+        upgraded_opaque_row(Layout::BeforeSubjects, OLD_SENT, &sent, &[(b"t/0", &holder), (OLD_REFUSED, &refused)]);
+    let old_refused = previous_bytes(&current, previous, &refused);
+    let Record::Core(core::CoreRecord::Call(mut sent)) = sent else { panic!("sent fixture") };
+    let core::CallPart::Sent { subject, .. } = &mut sent.part else { panic!("sent answer") };
+    *subject = Some(SUBJECT.into());
+    let Record::Core(core::CoreRecord::Call(mut refused)) = refused else { panic!("refused fixture") };
+    let core::CallPart::MessageRefused(problem) = &mut refused.part else { panic!("refused answer") };
+    problem.set_deferral(Some(tasks::DeferralRefusal::HoldingNotHeld), Some(SUBJECT.into()));
+    let rows = [
+        (NEW_SENT, Record::Core(core::CoreRecord::Call(sent)), old_sent),
+        (NEW_REFUSED, Record::Core(core::CoreRecord::Call(refused)), old_refused),
+    ];
+    let number = upgraded + 1;
+    let mut writes = vec![fixtures::header(number)];
+    for (name, row, _) in &rows {
+        let value = codec::encode(row, &current.codec_limits, &current.names).expect("call detail fits");
+        writes.push(crate::Write::Put { key: (*name).into(), value });
+    }
+    commit(&mut disk, &mut current, number, writes.into_boxed_slice());
+    let mut disk = Disk::new(&disk.items());
+    let mut reopened = opaque_store(&disk, opaque_sets(CURRENT));
+    assert_eq!(opened(&disk.open(&mut reopened), false), number);
+    for (name, row, _) in &rows {
+        let stored = kept_bytes(&mut disk, &mut reopened, name);
+        assert_eq!(codec::decode(&row.key(), &stored, &reopened.codec_limits, &reopened.names), Some(row.clone()));
+    }
+    let mut disk = Disk::new(&disk.items());
+    let mut old = opaque_store(&disk, older);
+    assert_eq!(opened(&disk.open(&mut old), false), number);
+    for (name, _, fallback) in rows {
+        assert_eq!(kept_bytes(&mut disk, &mut old, name), fallback);
+    }
 }

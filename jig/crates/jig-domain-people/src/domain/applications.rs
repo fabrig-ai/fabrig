@@ -140,6 +140,7 @@ pub(super) fn admission(domain: &Domain, person: u64, role: Option<Role>, intent
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
         | Op::Defer { .. }
+        | Op::DeferHolding { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

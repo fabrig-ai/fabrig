@@ -146,6 +146,7 @@ pub struct ConnectorHolding {
     pub generation: u64,
     pub started: Wall,
     pub line: Box<[u8]>,
+    pub wakes: bool,
     pub entry: Option<u64>,
     pub state: crate::HoldingState,
 }
@@ -1306,6 +1307,7 @@ pub enum Event {
         subject: Box<[u8]>,
         generation: u64,
         line: Box<[u8]>,
+        wakes: bool,
     },
     /// A topics connector ends its matching generation.
     Settle {
@@ -1323,6 +1325,17 @@ pub enum Event {
         attempt: u32,
         until: crate::DeferUntil,
         words: Box<[u8]>,
+    },
+    /// The holder defers a holding named by its subject.
+    DeferSubject {
+        reply_to: ReplyTo,
+        task: u64,
+        subject: Box<[u8]>,
+        attempt: u32,
+        until: crate::DeferUntil,
+        words: Box<[u8]>,
+        // A numbered acknowledgement for a reader that does not know this form.
+        message: u64,
     },
     /// The core has numbered the deliveries in this decision.
     HoldingEntries {
@@ -1566,10 +1579,11 @@ pub enum Request {
         task: u64,
         word: Word,
     },
-    /// A question's holding and its condition committed without a delivery.
+    /// A holding and its condition committed without a delivery.
     Deferred {
         reply_to: ReplyTo,
-        question: u64,
+        message: u64,
+        subject: Option<Box<[u8]>>,
     },
     /// Resolve an unrecoverable outbox entry with the release in one decision.
     ResolveUncertain {

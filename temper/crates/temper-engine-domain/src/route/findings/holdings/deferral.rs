@@ -83,7 +83,7 @@ fn exchange(
             && *current == generation
         {
             match news {
-                HoldingNews::Deferred => {
+                HoldingNews::Deferred { .. } => {
                     assert!(answer.replace(Ok(())).is_none(), "one deferral answer");
                     continue;
                 }

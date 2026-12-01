@@ -159,11 +159,11 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 task_operation(core, env, work, tasks::Event::Unsubscribe { reply_to: reply, task, subscription })
             }
             topics::Up::Notice { task, word } => task_operation(core, env, work, tasks::Event::Notice { task, word }),
-            topics::Up::Hold { task, subject, generation, line } => task_operation(
+            topics::Up::Hold { task, subject, generation, line, wakes } => task_operation(
                 core,
                 env,
                 work,
-                tasks::Event::Hold { connector: source, task, subject, generation, line },
+                tasks::Event::Hold { connector: source, task, subject, generation, line, wakes },
             ),
             topics::Up::Settle { task, subject, generation } => {
                 task_operation(core, env, work, tasks::Event::Settle { connector: source, task, subject, generation })

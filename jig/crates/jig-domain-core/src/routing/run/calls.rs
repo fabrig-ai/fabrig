@@ -727,6 +727,30 @@ fn decide_act(
             };
             work.push(Work::Tasks(event));
         }
+        Op::DeferHolding { subject, until, words } => {
+            if let Ok(attempt) = u32::try_from(key.attempt)
+                && let Some(message) = crate::fresh(&mut core.counters, crate::Family::Message)
+            {
+                let token = core.flights.fly_call(token, RoutedCall::Message(key));
+                work.push(Work::Tasks(tasks::Event::DeferSubject {
+                    reply_to: ReplyTo::new(token),
+                    task: key.task,
+                    subject,
+                    attempt,
+                    until,
+                    words,
+                    message,
+                }));
+            } else {
+                call_decision(
+                    core,
+                    &mut out,
+                    ReplyTo::new(token),
+                    key,
+                    CallPart::MessageRefused(tasks::Problem::new(Some(key.task), tasks::Refusal::Busy)),
+                );
+            }
+        }
         Op::Defer { task: asker, question, until, words } => {
             let Some(row) = core.tasks.task(key.task) else { unreachable!("authorized live task") };
             let project = row.project;
@@ -1098,6 +1122,7 @@ fn op_tool_kind(op: &Op) -> ToolKind {
             ToolKind::AnswerQuestion { target: *target, question: *question }
         }
         Op::Message { task, .. } => ToolKind::Message { target: *task },
+        Op::DeferHolding { .. } => ToolKind::DeferHolding,
         Op::Defer { task, question, .. } => ToolKind::DeferQuestion { target: *task, question: *question },
         Op::Introduce { left, .. } => ToolKind::Message { target: *left },
         Op::Subscribe { .. } | Op::Unsubscribe { .. } => ToolKind::Subscribe,

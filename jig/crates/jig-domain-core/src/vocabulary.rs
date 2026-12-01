@@ -322,6 +322,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::Retained { .. }
         | tasks::Event::Settle { .. }
         | tasks::Event::DeferHolding { .. }
+        | tasks::Event::DeferSubject { .. }
         | tasks::Event::Settled { .. }
         | tasks::Event::PersonStallNotice { .. }
         | tasks::Event::RearmPersonStall { .. }

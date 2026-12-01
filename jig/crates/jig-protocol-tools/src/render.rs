@@ -79,7 +79,7 @@ pub fn render(part: &CallPart) -> Rendered {
             };
             text(&[b"Already decided: proposal ", Decimal::of(*proposal).as_bytes(), b" was ", outcome], false)
         }
-        CallPart::Sent { message, deferred, passed } => sent(*message, *deferred, *passed),
+        CallPart::Sent { message, deferred, passed, subject } => sent(*message, *deferred, *passed, subject.as_deref()),
         CallPart::Subscribed { subscription } => text(&[b"Subscribed ", Decimal::of(*subscription).as_bytes()], false),
         CallPart::Delegated(numbers) => delegated(numbers),
         CallPart::NoteDeleted { name } => text(&[b"Deleted note ", Decimal::of(*name).as_bytes()], false),
@@ -118,9 +118,11 @@ pub fn render(part: &CallPart) -> Rendered {
         ),
     }
 }
-fn sent(message: u64, deferred: bool, passed: Option<core::MessagePass>) -> Rendered {
+fn sent(message: u64, deferred: bool, passed: Option<core::MessagePass>, subject: Option<&[u8]>) -> Rendered {
     let number = Decimal::of(message);
-    if deferred {
+    if let Some(subject) = subject {
+        text(&[subject, b" deferred"], false)
+    } else if deferred {
         text(&[b"Question ", number.as_bytes(), b" deferred"], false)
     } else if let Some(pass) = passed {
         let name = Decimal::of(pass.addressed);
@@ -441,7 +443,10 @@ fn deferral_problem(
             &[b"Refused: until at: the time is more than six hours ahead, past ", Decimal::of(horizon).as_bytes()],
             true,
         ),
-        DeferralRefusal::HoldingNotHeld => text(&[b"Refused: the holding is not held here"], true),
+        DeferralRefusal::HoldingNotHeld => match problem.deferral_subject() {
+            Some(subject) => text(&[b"Refused: ", subject, b" is no holding of this task's"], true),
+            None => text(&[b"Refused: the holding is not held here"], true),
+        },
         DeferralRefusal::ConditionRoom => subscription_refused(problem),
         DeferralRefusal::Circle { question } => text(
             &[
@@ -459,7 +464,7 @@ fn deferral_question(question: u64, why: &[u8]) -> Rendered {
 }
 
 fn task_problem(problem: &jig_domain_core_vocabulary::tasks::Problem) -> Rendered {
-    if let Some(why) = problem.deferral {
+    if let Some(why) = problem.deferral_check() {
         return deferral_problem(problem, why);
     }
     ordinary_task_problem(problem)

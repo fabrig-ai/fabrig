@@ -173,7 +173,7 @@ fn a_deferral_keeps_each_until_and_replaces_its_condition_at_full_room() {
 
 fn refused(reply: Reply, why: DeferralRefusal) -> Problem {
     let Reply::Refused(problem) = reply else { panic!("expected {why:?}, got {reply:?}") };
-    assert_eq!(problem.deferral, Some(why));
+    assert_eq!(problem.deferral_check(), Some(why));
     problem
 }
 
@@ -267,7 +267,7 @@ fn a_deferrals_watch_and_timer_use_the_subscription_room_and_watch_reference() {
                 cause: CapacityCause::Subscriptions { limit: 2 },
             },
         );
-        expected.deferral = deferral;
+        expected.set_deferral(deferral, None);
         assert_eq!(defer_first(&mut world, until, Some(new)), Reply::Refused(expected));
         assert_eq!(*world.record(REQUESTER), holder);
         assert_eq!(*world.record(ASKER), asker);

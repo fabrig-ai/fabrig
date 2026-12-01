@@ -4162,7 +4162,7 @@ pub fn heard_to_domain(record: crate::tasks_v13::Heard) -> jig_domain_core_vocab
 
 #[must_use]
 pub fn connector_holding_to_record(value: &jig_domain_core_vocabulary::tasks::ConnectorHolding) -> crate::tasks_v13::ConnectorHolding {
-    let jig_domain_core_vocabulary::tasks::ConnectorHolding { connector: field_000000, subject: field_000001, generation: field_000002, line: field_000003, entry: field_000004, state: field_000005, started: field_000006 } = value;
+    let jig_domain_core_vocabulary::tasks::ConnectorHolding { connector: field_000000, subject: field_000001, generation: field_000002, line: field_000003, entry: field_000004, state: field_000005, started: field_000006, wakes: field_000007 } = value;
     crate::tasks_v13::ConnectorHolding {
         connector: *field_000000,
         subject: field_000001.clone(),
@@ -4176,13 +4176,14 @@ pub fn connector_holding_to_record(value: &jig_domain_core_vocabulary::tasks::Co
             None => None,
         },
         state: crate::codec::tasks::holding_state_to_record(field_000005),
-        started: skein_codec::convert::wall_to_record(field_000006)
+        started: skein_codec::convert::wall_to_record(field_000006),
+        wakes: *field_000007
     }
 }
 
 #[must_use]
 pub fn connector_holding_to_domain(record: crate::tasks_v13::ConnectorHolding) -> jig_domain_core_vocabulary::tasks::ConnectorHolding {
-    let crate::tasks_v13::ConnectorHolding { connector: field_000000, subject: field_000001, generation: field_000002, line: field_000003, entry: field_000004, state: field_000005, started: field_000006 } = record;
+    let crate::tasks_v13::ConnectorHolding { connector: field_000000, subject: field_000001, generation: field_000002, line: field_000003, entry: field_000004, state: field_000005, started: field_000006, wakes: field_000007 } = record;
     jig_domain_core_vocabulary::tasks::ConnectorHolding {
         connector: field_000000,
         subject: field_000001,
@@ -4196,7 +4197,8 @@ pub fn connector_holding_to_domain(record: crate::tasks_v13::ConnectorHolding) -
             None => None,
         },
         state: crate::codec::tasks::holding_state_to_domain(field_000005),
-        started: skein_codec::convert::wall_to_domain(field_000006)
+        started: skein_codec::convert::wall_to_domain(field_000006),
+        wakes: field_000007
     }
 }
 

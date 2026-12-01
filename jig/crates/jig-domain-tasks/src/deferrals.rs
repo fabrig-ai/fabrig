@@ -74,7 +74,7 @@ pub(crate) fn defer(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, act: Ac
     });
     crate::questions::changed(domain, if first { act.task } else { act.asker });
     crate::questions::holdings::pace::changed(domain, act.task);
-    out.push(Request::Deferred { reply_to: to, question: act.question });
+    out.push(Request::Deferred { reply_to: to, message: act.question, subject: None });
 }
 
 fn condition_number(domain: &Domain, asker: u64, credit: &QuestionCredit) -> Option<u64> {
@@ -122,10 +122,9 @@ fn check(domain: &Domain, limits: &Limits, act: &Act) -> Result<Option<Subscript
         },
     )?;
     if closes_circle(domain, limits, act.question, act.until) {
-        return Err(Box::new(Problem {
-            deferral: Some(DeferralRefusal::Circle { question: act.question }),
-            ..Problem::new(Some(act.task), Refusal::Circle { cut: false })
-        }));
+        let mut problem = Problem::new(Some(act.task), Refusal::Circle { cut: false });
+        problem.set_deferral(Some(DeferralRefusal::Circle { question: act.question }), None);
+        return Err(Box::new(problem));
     }
     Ok(subscription)
 }
@@ -180,7 +179,7 @@ pub(crate) fn check_until(
         check.replacing,
     ) {
         if let DeferUntil::Task { task } = check.until {
-            problem.deferral = Some(DeferralRefusal::Task { task });
+            problem.set_deferral(Some(DeferralRefusal::Task { task }), None);
         }
         return Err(problem);
     }
@@ -206,8 +205,10 @@ pub(crate) fn replace_condition(
     None
 }
 
-fn refusal(task: u64, why: DeferralRefusal) -> Box<Problem> {
-    Box::new(Problem { deferral: Some(why), ..Problem::new(Some(task), Refusal::State) })
+pub(crate) fn refusal(task: u64, why: DeferralRefusal) -> Box<Problem> {
+    let mut problem = Problem::new(Some(task), Refusal::State);
+    problem.set_deferral(Some(why), None);
+    Box::new(problem)
 }
 
 pub(crate) fn valid_words(words: &[u8]) -> bool {

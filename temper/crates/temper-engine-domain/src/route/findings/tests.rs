@@ -983,7 +983,7 @@ fn stale_holding_notices_do_not_change_a_handoff_or_reopen_a_settle() {
         .collect();
     let [
         topics::Up::Settle { task: old, generation: 1, subject: a },
-        topics::Up::Hold { task: new, generation: 2, subject: b, line },
+        topics::Up::Hold { task: new, generation: 2, subject: b, line, wakes: true },
         topics::Up::News { .. },
     ] = topic_ups.as_ref()
     else {
@@ -1001,7 +1001,7 @@ fn stale_holding_notices_do_not_change_a_handoff_or_reopen_a_settle() {
     let received = topics::HoldingNews::Heard { attempt: 1, at: env.wall };
     let connector = domain.config.forge_connector;
     for (holder, generation, news) in
-        [(task, 1, received), (task, 1, topics::HoldingNews::Ended), (task + 1, 2, received)]
+        [(task, 1, received.clone()), (task, 1, topics::HoldingNews::Ended), (task + 1, 2, received.clone())]
     {
         super::super::asks::ask(
             &mut domain,

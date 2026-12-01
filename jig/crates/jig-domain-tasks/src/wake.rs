@@ -53,10 +53,15 @@ pub(crate) fn category(kind: &MessageKind) -> u8 {
     }
 }
 
+fn quiet_holding(word: &Word) -> bool {
+    word.kind == MessageKind::Holding && !word.eligible
+}
+
 /// Every message wakes an agent holding a pending escalation (domain/tasks/messages.md, 3).
 pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
     let task = record(domain, number).expect("inbox task live");
     if crate::inbox::silent(task.executor, task.requester, word)
+        || quiet_holding(word)
         || crate::questions::holdings::quiet_delivery(domain, task, word)
     {
         return WakeRule::Never;
@@ -271,6 +276,21 @@ pub(crate) fn after_message(
 ) {
     let row = record(domain, number).expect("message task live");
     if crate::inbox::silent(row.executor, row.requester, &word) || crate::gathering::executor(row.executor) {
+        return;
+    }
+    if quiet_holding(&word) {
+        match row.phase {
+            Phase::Active(Active::Claimed { attempt } | Active::Running { attempt }) => {
+                if !row.llm_changed && offered(domain, number, &word) {
+                    out.push(Request::Relay { task: number, attempt, previous, word });
+                }
+            }
+            Phase::Waiting
+            | Phase::Active(Active::Idle | Active::Due | Active::Preparing | Active::BackingOff { .. })
+            | Phase::Closing(_)
+            | Phase::Held { .. }
+            | Phase::Ended(_) => {}
+        }
         return;
     }
     let decision = match row.executor {

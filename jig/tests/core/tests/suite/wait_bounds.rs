@@ -962,11 +962,11 @@ fn a_deferrals_at_time_is_checked_against_the_askers_deadline_capped_wait() {
     assert_eq!(question_wait(&tree).bound, core::Bound::At { at: cap, then: core::AtBound::PassUp });
     let refused = defer_call(&mut tree, first, tasks::DeferUntil::At { at: cap }, 2);
     let core::CallPart::MessageRefused(problem) = refused else { panic!("expected bound refusal: {refused:?}") };
-    assert_eq!(problem.deferral, Some(tasks::DeferralRefusal::AtBound { question: tree.question, bound: cap }));
+    assert_eq!(problem.deferral_check(), Some(tasks::DeferralRefusal::AtBound { question: tree.question, bound: cap }));
     let at = before(cap);
     assert_eq!(
         defer_call(&mut tree, first, tasks::DeferUntil::At { at }, 3),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
     let row = live_row(&tree.world, first.0);
     let deferral = row.question_lines[0].holding.as_ref().unwrap().deferral.as_ref().unwrap();
@@ -992,7 +992,8 @@ fn a_deferral_changes_only_the_current_questions_wait_member() {
     let at = plus(T, 60);
     fire_at(&mut tree.world, at);
     question_call(&mut tree.world, first, covering.0, tasks::MessageKind::Question, QUESTION_TEXT, 2);
-    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None })) = tree.world.answers.last()
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None, subject: None })) =
+        tree.world.answers.last()
     else {
         panic!("requester's question refused: {:?}", tree.world.answers.last());
     };
@@ -1001,7 +1002,7 @@ fn a_deferral_changes_only_the_current_questions_wait_member() {
     assert_eq!(expected.deferral, None);
     assert_eq!(
         defer_call(&mut tree, first, until, 3),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
     expected.deferral = Some(core::WaitDeferral { until, words: DEFER_TEXT.into(), since: at });
 
@@ -1044,7 +1045,7 @@ fn a_deferral_changes_only_the_current_questions_wait_member() {
     let until = tasks::DeferUntil::Task { task: covering.0 };
     assert_eq!(
         defer_call(&mut tree, first, until, 4),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
     expected.deferral = Some(core::WaitDeferral { until, words: DEFER_TEXT.into(), since: at });
     assert_eq!(question_wait(&tree), expected);
@@ -1113,7 +1114,8 @@ pub(super) fn received_questions_world() -> ReceivedQuestions {
     let at = plus(T, 60);
     fire_at(&mut passed.world, at);
     question_call(&mut passed.world, holder, asker, tasks::MessageKind::Question, QUESTION_TEXT, 3);
-    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None })) = passed.world.answers.last()
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None, subject: None })) =
+        passed.world.answers.last()
     else {
         panic!("holder's question to its delegate refused: {:?}", passed.world.answers.last());
     };
@@ -1124,7 +1126,8 @@ pub(super) fn received_questions_world() -> ReceivedQuestions {
     assert_eq!(question_document(&passed.world, former, lines).received.as_slice(), &[question_wait(&passed)]);
 
     question_call(&mut passed.world, run, holder.0, tasks::MessageKind::Question, QUESTION_TEXT, 1);
-    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None })) = passed.world.answers.last()
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None, subject: None })) =
+        passed.world.answers.last()
     else {
         panic!("delegate's question to its requester refused: {:?}", passed.world.answers.last());
     };
@@ -1134,7 +1137,7 @@ pub(super) fn received_questions_world() -> ReceivedQuestions {
     let mut direct = QuestionTree { world: passed.world, covering: holder, first: holder, asker, question };
     assert_eq!(
         defer_call(&mut direct, holder, until, 4),
-        core::CallPart::Sent { message: question, deferred: true, passed: None }
+        core::CallPart::Sent { message: question, deferred: true, passed: None, subject: None }
     );
     assert_eq!(
         question_wait(&direct).deferral,
@@ -1198,7 +1201,7 @@ fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_re
     let watched = tasks::DeferUntil::Task { task: covering.0 };
     assert_eq!(
         defer_call(&mut tree, first, watched, 2),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
     let row = live_row(&tree.world, first.0);
     let old = row.question_lines[0].holding.as_ref().unwrap().deferral.clone().unwrap();
@@ -1230,7 +1233,7 @@ fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_re
     let at = plus(bound, HOUR);
     assert_eq!(
         defer_call(&mut tree, covering, tasks::DeferUntil::At { at }, 2),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
     let [timer] = &*live_row(&tree.world, covering.0).subscriptions else { panic!("one fresh timer") };
     assert!(timer.number > old_number);
@@ -1249,7 +1252,7 @@ fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_re
 fn defer_to_timer(tree: &mut QuestionTree, at: Wall, call: (u32, u32)) {
     assert_eq!(
         defer_in_turn(tree, tree.first, tasks::DeferUntil::At { at }, call),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
 }
 

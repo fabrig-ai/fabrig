@@ -291,7 +291,7 @@ enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
 record Deferral was QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
 record Heard { attempt: u32 at: u64 }
 record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none }
-record ConnectorHolding { connector: u16 subject: bytes 64 generation: u64 line: bytes 256 entry: option u64 state: HoldingState started: u64 = 0 }
+record ConnectorHolding { connector: u16 subject: bytes 64 generation: u64 line: bytes 256 entry: option u64 state: HoldingState started: u64 = 0 wakes: bool = true }
 record QuestionOffer { holder: EscalationHolder since: u64 relay: option QuestionRelay droppable holding: option HoldingState = none droppable context: option Deferral = none }
 record QuestionCredit { number: u64 answerer: Party asked: Party line: u64 offer: option QuestionOffer = none droppable passed: option Passed = none }
 record NoticeCredit { asker: u64 question: u64 }
@@ -545,7 +545,7 @@ record DeferralQuestion { question: u64 }
 record DeferralTask { task: u64 }
 record DeferralAtBound { question: u64 bound: u64 }
 enum DeferralRefusal { not_open: DeferralQuestion, not_held: DeferralQuestion, no_bound: DeferralQuestion, words, answer: DeferralQuestion, task: DeferralTask, at_past, at_bound: DeferralAtBound, circle: DeferralQuestion }
-versioned record TaskProblem { task: option u64 why: Refusal blocked_by: option list 8192 Number capacity: option Capacity recipe: option bytes 256 = none droppable deferral: option DeferralRefusal = none droppable deferral_horizon: option u64 = none }
+versioned record TaskProblem { task: option u64 why: Refusal blocked_by: option list 8192 Number capacity: option Capacity recipe: option bytes 256 = none droppable deferral: option DeferralRefusal = none droppable deferral_horizon: option u64 = none droppable deferral_subject: option bytes 64 = none }
 record ResultFollowupsDelegates { value: bytes 67108864 pieces Creation }
 record ResultFollowupsProposal { value: Proposal }
 enum ResultFollowups { delegates: ResultFollowupsDelegates, proposal: boxed ResultFollowupsProposal }

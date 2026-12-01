@@ -45,7 +45,7 @@ pub(crate) fn step_tasks_with_charters(
     bindings: &[Option<tasks::CharterBinding>],
     out: &mut Queue<tasks::Request>,
 ) {
-    if let tasks::Event::DeferHolding { task, until, .. } = &event {
+    if let tasks::Event::DeferHolding { task, until, .. } | tasks::Event::DeferSubject { task, until, .. } = &event {
         let subscription = match until {
             tasks::DeferUntil::Answer { .. } => None,
             tasks::DeferUntil::Task { .. } | tasks::DeferUntil::At { .. } => {

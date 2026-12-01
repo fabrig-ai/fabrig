@@ -1401,8 +1401,8 @@ fn step_with_facts(
         Event::Settled { task } => crate::closing::settled(domain, env, task, out),
         Event::QuestionOwedNotice { task, message } => crate::questions::owed(domain, env, task, message, out),
         Event::RecheckStuck => crate::stuck::review(domain, env, out),
-        Event::Hold { connector, task, subject, generation, line } => {
-            crate::connector_holdings::start(domain, env, task, connector, subject, generation, line, out);
+        Event::Hold { connector, task, subject, generation, line, wakes } => {
+            crate::connector_holdings::start(domain, env, task, connector, subject, generation, line, wakes, out);
         }
         Event::Settle { connector, task, subject, generation } => {
             crate::connector_holdings::settle(domain, env, task, connector, &subject, generation, out);
@@ -1412,6 +1412,16 @@ fn step_with_facts(
                 domain,
                 env,
                 crate::connector_holdings::Defer { connector, task, subject, generation, attempt, until, words },
+                holding_admission,
+                out,
+            );
+        }
+        Event::DeferSubject { reply_to, task, subject, attempt, until, words, message } => {
+            crate::connector_holdings::defer_subject(
+                domain,
+                env,
+                reply_to,
+                crate::connector_holdings::DeferSubject { task, subject, attempt, until, words, message },
                 holding_admission,
                 out,
             );

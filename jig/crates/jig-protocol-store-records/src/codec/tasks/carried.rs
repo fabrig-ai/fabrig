@@ -8,8 +8,8 @@ use skein_lib::{List, Reader};
 type Limits = wire::Limits;
 
 pub fn problem(value: &tasks::Problem, limits: &Limits) -> Result<Box<[u8]>, wire::Problem> {
-    let tasks::Problem { task, why, blocked_by, capacity, recipe, deferral } = value;
-    let (deferral, deferral_horizon) = deferral_fields(*deferral);
+    let tasks::Problem { task, why, blocked_by, capacity, recipe, deferral: _ } = value;
+    let (deferral, deferral_horizon) = deferral_fields(value.deferral_check());
     let blocked_by = if let Some(numbers) = blocked_by {
         let Ok(count) = u32::try_from(numbers.len()) else {
             return Err(wire::paths::TASK_PROBLEM_BLOCKED_BY.problem(skein_codec::Reason::Bound));
@@ -30,17 +30,25 @@ pub fn problem(value: &tasks::Problem, limits: &Limits) -> Result<Box<[u8]>, wir
         recipe: recipe.clone(),
         deferral,
         deferral_horizon,
+        deferral_subject: match value.deferral_subject() {
+            Some(subject) => Some(Box::from(subject)),
+            None => None,
+        },
     }
     .encode(limits)
 }
 pub fn read_problem(bytes: &[u8], limits: &Limits) -> Result<tasks::Problem, wire::Problem> {
-    let wire::TaskProblem { task, why, blocked_by, capacity, recipe, deferral, deferral_horizon } =
+    let wire::TaskProblem { task, why, blocked_by, capacity, recipe, deferral, deferral_horizon, deferral_subject } =
         wire::TaskProblem::decode(limits, &mut Reader::new(bytes))?;
+    let why = mapped::refusal_to_domain(why);
     let deferral = if let Some(horizon) = deferral_horizon {
         Some(tasks::DeferralRefusal::AtHorizon { horizon })
     } else {
         match deferral {
             Some(why) => Some(mapped::deferral_refusal_to_domain(why)),
+            None if deferral_subject.is_some() && why == tasks::Refusal::State => {
+                Some(tasks::DeferralRefusal::HoldingNotHeld)
+            }
             None => None,
         }
     };
@@ -54,7 +62,9 @@ pub fn read_problem(bytes: &[u8], limits: &Limits) -> Result<tasks::Problem, wir
         None
     };
     let capacity = if let Some(capacity) = capacity { Some(mapped::capacity_to_domain(capacity)) } else { None };
-    Ok(tasks::Problem { task, why: mapped::refusal_to_domain(why), blocked_by, capacity, recipe, deferral })
+    let mut problem = tasks::Problem { task, why, blocked_by, capacity, recipe, deferral: None };
+    problem.set_deferral(deferral, deferral_subject);
+    Ok(problem)
 }
 fn deferral_fields(value: Option<tasks::DeferralRefusal>) -> (Option<wire::DeferralRefusal>, Option<u64>) {
     use tasks::DeferralRefusal as Domain;
@@ -73,7 +83,8 @@ fn deferral_fields(value: Option<tasks::DeferralRefusal>) -> (Option<wire::Defer
         }
         Domain::Circle { question } => Kept::Circle(wire::DeferralQuestion { question }),
         Domain::AtHorizon { horizon } => return (None, Some(horizon)),
-        // Connector replies do not leave a task problem.
+        // A missing subject is carried by deferral_subject with the State refusal.
+        // A connector’s ConditionRoom reply does not leave a task problem.
         Domain::HoldingNotHeld | Domain::ConditionRoom => return (None, None),
     };
     (Some(kept), None)
