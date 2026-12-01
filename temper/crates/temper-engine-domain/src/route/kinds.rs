@@ -3,8 +3,8 @@
 //! temper/docs/design/protocol/configuration/settings-kinds.md, 1).
 use alloc::boxed::Box;
 use application::{Facts, Follows};
-use jig_domain_contract::{Connector, Up, settings as application};
-use skein_lib::{Env, List, Map, Queue, Set};
+use jig_domain_contract::{Up, settings as application};
+use skein_lib::{Env, List, Map, Queue};
 use temper_engine_domain_forge::{self as forge, settings};
 
 use crate::{Decision, Domain, Limits, Work};
@@ -148,61 +148,6 @@ fn judge(
     )
 }
 
-impl Domain {
-    /// Projected signer gaps for `ci.toml` (temper/docs/design/protocol/temper-dir.md, 8.2).
-    pub(crate) fn give_signers(&mut self, env: &Env<Limits>) {
-        let pairs = self.forge.writable_forge_pairs();
-        let gaps = signer_gaps(&self.forge, &mut self.engine, env, Connector(self.config.forge_connector), &pairs);
-        self.forge.give_signers(gaps);
-    }
-
-    /// Sign-off eligibility is held for this start (temper/docs/design/domain/forge/temper-dir.md, 5).
-    pub(super) fn take_start_owner_signers(&mut self, env: &Env<Limits>) {
-        let pairs = self.forge.writable_forge_pairs();
-        let gaps = signer_gaps(&self.forge, &mut self.engine, env, Connector(self.config.forge_connector), &pairs);
-        let mut signers = Set::with_capacity(pairs.len());
-        for (pair, _) in &pairs {
-            if !gaps.contains_key(pair) {
-                signers.insert(*pair).expect("one signer set per forge and project");
-            }
-        }
-        self.forge.take_temper_dir_owner_signers(signers);
-    }
-}
-
-fn signer_gaps(
-    domain: &forge::Domain,
-    engine: &mut jig_domain_core::Engine,
-    env: &Env<Limits>,
-    connector: Connector,
-    pairs: &Map<(u32, u16), &[u8]>,
-) -> Map<(u32, u16), forge::Signers> {
-    let mut gaps = Map::with_capacity(pairs.len());
-    let owner = jig_domain_core_vocabulary::people::Role::Owner.number();
-    let mut read_project = None;
-    let mut roster = None;
-    for (&(project, forge), &host) in pairs {
-        let gap = if temper_engine_domain_settings::kinds::fake_forge(domain, forge) {
-            Some(forge::Signers::Playground)
-        } else {
-            if read_project != Some(project) {
-                roster = super::forge_route::project_roster(engine, env, connector, project);
-                read_project = Some(project);
-            }
-            let eligible = if let Some(roster) = &roster {
-                temper_engine_domain_settings::kinds::eligible_roster(domain, &roster.members, forge, owner)
-            } else {
-                0
-            };
-            if eligible == 0 { Some(forge::Signers::NoOwner(host.into())) } else { None }
-        };
-        if let Some(gap) = gap {
-            gaps.insert((project, forge), gap).expect("one signer gap per forge and project");
-        }
-    }
-    gaps
-}
-
 // temper/docs/design/domain/forge/change/gates.md, 3: eligibility joins the forge's rule with the core's people.
 /// Acceptance's approval refusal, judged for one project at the call
 /// (temper/docs/design/domain/agent/ask-temper.md, 2; domain/forge/change/gates.md, 3).
@@ -315,10 +260,7 @@ pub(super) fn read(
         }
         crate::ForgeRead::ProposalItems { key } => {
             let items = domain.forge.proposal_settings(key);
-            crate::ForgeReadAnswer::ProposalItems {
-                owned_approval: super::approvals::owned_approval(domain, &items),
-                items,
-            }
+            crate::ForgeReadAnswer::ProposalItems { owned_approval: owned_approval(&domain.forge, &items), items }
         }
     };
     super::emit(decision, &env.limits, crate::Delivery::ForgeRead { reply, answer });
@@ -704,4 +646,29 @@ fn offer_bounds(domain: &Domain) -> settings_routes::OfferBounds<'_> {
         turn: domain.config.turn_capacity,
         limits: &domain.limits,
     }
+}
+
+fn owned_approval(forge: &forge::Domain, items: &[(settings::SettingKey, settings::Edit)]) -> bool {
+    for (key, edit) in items {
+        if key.kind != 1 && key.kind != 2 {
+            continue;
+        }
+        let settings::Edit::Set(value) = edit else { continue };
+        let settings::Value::Rule(rule) = &value.value else { continue };
+        if !rule.enforce || rule.approvals.is_empty() {
+            continue;
+        }
+        for repository in forge.writable_adoptions() {
+            if key.scope != 0 && key.scope != repository.project {
+                continue;
+            }
+            let Some(configured) = forge.configured(repository.provider.forge) else { continue };
+            if configured.mode == forge::Mode::Owned
+                && temper_engine_domain_settings::kinds::covers_repository(rule, repository)
+            {
+                return true;
+            }
+        }
+    }
+    false
 }

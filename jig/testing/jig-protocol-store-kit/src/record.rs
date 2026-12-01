@@ -11,6 +11,7 @@ pub fn task_word(number: u64) -> jig_domain_tasks::Word {
         at: skein_lib::Wall::from_nanos(59),
         hits: 3,
         eligible: true,
+        each: false,
         passed: None,
     }
 }

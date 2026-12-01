@@ -20,14 +20,21 @@ temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-forge-closer.workspace = true
 temper-engine-domain-forge-issues.workspace = true
 temper-engine-domain-store.workspace = true
+temper-engine-domain-translate.workspace = true
 
 [dev-dependencies]
 jig-domain-people.workspace = true
 jig-domain-tasks.workspace = true
+jig-client.workspace = true
 jig-test-profile.workspace = true
 skein-codec.workspace = true
+skein-ui.workspace = true
+temper-client-domain.workspace = true
+temper-client-view.workspace = true
+temper-engine-domain-limits.workspace = true
 temper-engine-step-kit.workspace = true
 temper-limits-fixtures.workspace = true
+temper-protocol-reaches.workspace = true
 
 [lints]
 workspace = true

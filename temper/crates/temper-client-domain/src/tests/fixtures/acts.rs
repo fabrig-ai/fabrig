@@ -115,7 +115,7 @@ pub fn person(act: ActKind) -> ReadValue {
         since: None,
         stall: None,
         deadline: None,
-        contract: TaskContractDocument::Report { words: 32 },
+        contract: TaskContractDocument::Report { words: 4096 },
         results: List::with_capacity(0),
         cut: false,
         acts: offered(act, Admission::Allowed),

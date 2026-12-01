@@ -12,8 +12,8 @@ person is attending it, and what its person reads of it. Written from
   the tasks beneath it, from the accept until the work ends or the chat
   closes (2).
 - **It hears its work:** a landing of its work into its base and a red
-  its work's goals record or end are news in its timeline, kept for its
-  next turn; its work's questions and their answers reach it as a chat's
+  its work's goals record or end are news in its timeline, each kept for
+  its next turn; its work's questions and their answers reach it as a chat's
   delegates' do today (3).
 - **It answers only what code lets it:** `decided`, naming the question
   by `answers`, judged for its person by the asker's way's classes; where
@@ -26,8 +26,10 @@ person is attending it, and what its person reads of it. Written from
 - **Attended** while a client has the chat open, by a lease the client
   renews, held in memory (6).
 - **What its person reads:** each work's state on the chat's copy read
-  and `temper ctl task show`, and every standing offer of theirs in one
-  document for Needs you (7).
+  and `temper ctl task show`, its watch delivered again as the work
+  moves, and every standing offer of theirs in one document for Needs
+  you; `temper ctl inbox` and `temper ctl decided` draw Needs you and
+  Decided for you from them (7).
 
 Only a chat holding a copy follows work: the chats today's pages start
 hold no copy, start no work by an offer, and run as before.
@@ -50,6 +52,13 @@ Each is news the forge tells the chat (jig's `NewsClass::Kept`): a line in
 its timeline, read at its next turn, never waking it. A chat is woken
 for its work as it is today: by its delegates' results and questions and
 its person's answers to them (jig's `domain/tasks/messages.md`, 3).
+
+- **Every line read:** each is news of its own (jig's
+  `domain/tasks/messages.md`, 2, *each*), an event and not a hint to
+  read afresh, so the chat's next turn reads every line its work sent
+  since the last, oldest first, while its inbox has room for them; past
+  that room a line merges as news does, the newest standing, and the
+  timeline keeps each still.
 
 - **A landing:** a change of its work merged into its base, the
   repository's landing branch, a goal's landing included and a goal's
@@ -169,11 +178,26 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
   its questions waiting for the person, each with the chat's suggestion
   where one stands (5); and the count of rows answered for the person
   from the chat (4).
+- **Marked as its work moves:** a decision that changes a fact a work's
+  state or what is beside it reads marks the chat's copy subject, so its
+  `Copy { task }` watch is delivered again (`README.md`, 6): a task of
+  its work made, saved in another phase, held, released or ended; a
+  question, escalation or proposal of its work opened or settled; its
+  change's review or landing moving; a milestone's goal made or landed;
+  a red recorded or ended by a goal of its work; a row answered from
+  the chat, or keeping its suggestion, written, overturned or erased.
+  The chat is found as hearing finds it (3), and for a task ending, or
+  a row erased, before the decision forgets what found it. The chat's
+  own task saved in another phase, or its close begun (`README.md`, 5),
+  marks it too, and the `offers` subject of its person. Marks are
+  coalesced per decision, as every subject's are; a closed chat's are
+  none.
 - **The chat's own state** stays `offers.md`, 7's, with `attended` (6).
 - **Every standing offer of a person's,** the subject `offers` of the
   party's own scope, one number outside the task numbers as `dismissed`
   is (`../forge/attention.md`, 1), each watcher's own rows: for each live
-  chat holding a copy whose requester is the watcher, each standing
+  chat holding a copy whose requester is the watcher, its close not
+  begun (`README.md`, 5), each standing
   offer (`offers.md`, 2), its chat, number, way, title, prompt and the
   chat's `attended`; the newest 64, with `cut`. Marked as an offer is
   kept, superseded, started or retired and as attended changes. `temper
@@ -182,12 +206,30 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
 - **Decided for you:** the `decided` document's `Decision` and `Asked`
   each gain `answered` (4), and `Asked` the suggestion, `options`,
   `took` and `why` (5), options `= none` (`../../client/forge/records.md`, 6).
+- **Needs you through `temper ctl inbox`**
+  (`../../client/ctl/tools-reads.md`, 1), a client's join of the reads
+  above, adding none: under a question of a chat's work, the chat's
+  suggestion where one stands, from the `decided` document's asked row
+  whose `answered` names that asker and question; after the needs, each
+  standing offer of the `offers` subject whose chat isn't attended, with
+  the line that accepts it. An attended chat's offers are drawn inline
+  by the client open on it (6), so they are left out; its work's
+  questions stay, being the person's inbox.
+- **Decided for you through `temper ctl decided`**
+  (`../../client/ctl/tools-reads.md`, 1;
+  `../../client/ctl/tools-acts.md`, 1): `decided list` prints a
+  project's `decided` document, a row answered from a chat marked so;
+  `decided overturn` sends `Overturn` and, once answered, the words a
+  page sends (`../forge/attention.md`, 5) to the row's asker where
+  `answered` names one, else to its task, so a chat's answer is
+  overturned whether the chat is open, closed or ended.
 
 ## 8. Upgrades
 
 - **Nothing to convert:** a row of the build before has no `answered`
   and no suggestion; a copy record has no work's state until read
-  afresh; leases start empty.
+  afresh; leases start empty. An inbox message of the build before is
+  no *each* news, its added member's default, and merges as before.
 - **The host tools' contract moves by one** for `decided`'s `answers`,
   with its kept text and the adapter handing an older call on unchanged
   (`../agent/tools.md`, 7, *`findings` moved the host tools' contract*).
@@ -202,7 +244,8 @@ Focused, in the engine's world and the forge's; temper-client-tools' tests.
 - **Hearing:** a hand-over's landing, a goal's landing and a milestone's
   goal's landing each a line, word for word; a goal's change into its
   branch none; a red recorded and ended; none to a chat of today's
-  pages; none after the close.
+  pages; none after the close. Two lines sent between turns both read
+  by the next, in order; past the inbox's room, merged.
 - **Answering:** each refusal in order; decided, the asker answered by
   the chat in the same decision, the inbox entry gone, the row's
   `answered`; the asker's way's classes, not the chat's, judging; asked,
@@ -211,6 +254,14 @@ Focused, in the engine's world and the forge's; temper-client-tools' tests.
 - **Attended:** admitted for the person, refused for another; renewed,
   lapsed, left; none after a restart.
 - **Reads:** each work state; `offer list`; `task show`'s suggestion.
+- **Marked:** a `Copy` watch delivered again as its work's state moves,
+  for each kind of fact 7 names, a work's task ending among them, and
+  none for a closed chat; a close begun marking the copy and the
+  person's `offers`, its offers gone from them and its accepts refused.
+- **Through `temper ctl`:** `inbox` with a suggestion under a question
+  and an unattended chat's offers after the needs, none of an attended
+  one's; `decided list` marking a chat's row; `decided overturn` of a
+  closed chat's answer reaching its asker.
 
 ## 10. Later
 

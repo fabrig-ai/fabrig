@@ -39,7 +39,12 @@ fn control_task(executor: Executor) -> Harness {
             member.funder = crate::Funder::Task(PARENT);
             Party::Task(PARENT)
         }
-        Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Person(_) => Party::Person(PERSON),
+        Executor::Person(_) => {
+            test.admit_person_reports();
+            member.contract = crate::Contract::Report { words: crate::REPORT_FLOOR };
+            Party::Person(PERSON)
+        }
+        Executor::Agent { .. } | Executor::Procedure { .. } => Party::Person(PERSON),
     };
     test.send(Event::Make {
         reads_project: false,

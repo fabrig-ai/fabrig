@@ -20,6 +20,7 @@ fn say(world: &mut World, number: u64) {
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         },
@@ -419,6 +420,7 @@ fn task_words(world: &mut World, source: u64, target: u64, number: u64, kind: Me
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         },
@@ -469,6 +471,7 @@ fn a_person_answers_one_numbered_question_in_their_active_task() {
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         },
@@ -490,6 +493,7 @@ fn a_person_answers_one_numbered_question_in_their_active_task() {
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         },
@@ -545,6 +549,7 @@ fn an_inbox_filling_merges_news_refuses_words_and_still_takes_a_result() {
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         });
@@ -589,6 +594,7 @@ fn a_watch_woken_once_by_a_burst_of_news() {
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         });
@@ -612,6 +618,7 @@ fn a_watch_woken_once_by_a_burst_of_news() {
             at: Wall::EPOCH,
             hits: 1,
             eligible: false,
+            each: false,
             passed: None,
         },
     });
@@ -660,6 +667,7 @@ fn procedure_news(world: &mut World, number: u64) {
             at: world.env.wall,
             hits: 1,
             eligible: false,
+            each: false,
             passed: None,
         },
     });

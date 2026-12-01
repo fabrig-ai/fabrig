@@ -75,7 +75,7 @@ fn identities_are_announced_after_the_durable_start_wires() {
     let mark = engine.store.held_mark.take().expect("held startup wires");
     assert!(!engine.store.host.mark_durable());
     engine.store.hold_mark = false;
-    assert!(engine.store.down(mark));
+    engine.store.down(mark).expect("fixture store request admitted");
     assert!(!service.engine.as_ref().expect("engine").forge_records.done(), "secrets follow the mark");
     fixtures::restart(&mut service);
     let engine = service.engine.as_ref().expect("engine");
@@ -459,6 +459,7 @@ fn word(number: u64, from: jig_domain_tasks::Party, words: &[u8]) -> jig_domain_
         at: skein_lib::Wall::EPOCH,
         hits: 0,
         eligible: true,
+        each: false,
         passed: None,
     }
 }

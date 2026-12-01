@@ -1,8 +1,8 @@
 use jig_domain_tasks::{
-    self as tasks, Amendment, Cancel, Ending, Event, Executor, Key, MessageKind, Party, PersonAddress, Phase, Problem,
-    Refusal, Stored, Word,
+    self as tasks, Amendment, Cancel, Ending, Event, Key, MessageKind, Party, PersonAddress, Phase, Problem, Refusal,
+    Stored, Word,
 };
-use jig_tasks_world::{LIMITS, Reply, TASK, World, task};
+use jig_tasks_world::{LIMITS, PERSON_REPORT_LIMITS, Reply, TASK, World, person_report, task};
 use skein_lib::Duration;
 
 const DEPENDENCY: u64 = 2;
@@ -161,6 +161,7 @@ fn a_graces_ask_to_finish_is_admitted_into_a_full_inbox() {
                     at: world.env.wall,
                     hits: 1,
                     eligible: true,
+                    each: false,
                     passed: None,
                 },
             },
@@ -191,9 +192,8 @@ fn a_graces_ask_never_merges_into_a_waiting_amendment() {
 
 #[test]
 fn a_person_task_cancelled_with_a_grace_shows_its_holder_the_ask() {
-    let mut world = World::new(192, LIMITS);
-    let mut new = task(TASK, &[]);
-    new.executor = Executor::Person(PersonAddress::Role(1));
+    let mut world = World::new(192, PERSON_REPORT_LIMITS);
+    let new = person_report(TASK, &[], PersonAddress::Role(1));
     world.make(Party::Person(REQUESTER), vec![new]);
     let reply_to = world.to();
     world.send(Event::TakePerson { reply_to, task: TASK, person: HOLDER });

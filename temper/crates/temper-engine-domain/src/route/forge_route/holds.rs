@@ -7,6 +7,7 @@ use super::{
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Why;
 use jig_domain_contract::{Connector, Up, resources};
+use temper_engine_domain_translate::resource_hold_words;
 
 pub(super) fn source(domain: &Domain, entry: Option<u64>, words: Box<[u8]>) -> tasks::HoldSource {
     temper_engine_domain_procedures::delegates::hold_source(domain.config.forge_connector, entry, words)
@@ -106,40 +107,14 @@ pub(crate) fn hold(domain: &mut Domain, task: u64, reason: &[u8]) {
     hold_as(domain, task, tasks::Hold::Procedure, reason);
 }
 
-pub(super) fn taken_words(domain: &Domain, resource: &forge::Name, by: u64) -> Box<[u8]> {
-    hold_words::taken_words(&domain.forge, resource, by)
-}
-
 /// Retain the resource and its recorded observation in the goal's drift account.
 pub(super) fn drift(domain: &mut Domain, task: u64, resource: &forge::Name) {
     let recorded = match domain.forge.hold(resource) {
         Some(hold) => hold.drift.as_ref(),
         None => None,
     };
-    let words = drift_words(domain, resource, recorded);
+    let words = resource_hold_words::drift_words(&domain.forge, resource, recorded);
     hold_as(domain, task, tasks::Hold::Drift, words.as_slice());
-}
-
-fn drift_words(domain: &Domain, resource: &forge::Name, recorded: Option<&forge::Drift>) -> List<u8> {
-    hold_words::drift_words(&domain.forge, resource, recorded)
-}
-
-pub(super) fn make_words(domain: &Domain, resource: &forge::Name, reason: &[u8]) -> Box<[u8]> {
-    hold_words::make_words(&domain.forge, resource, reason)
-}
-
-pub(super) fn lost_words(domain: &Domain, task: u64, attempt: u64, resource: &forge::Name, reason: &[u8]) -> Box<[u8]> {
-    hold_words::lost_words(&domain.forge, task, attempt, resource, reason)
-}
-
-pub(super) fn refused_words(
-    domain: &Domain,
-    task: Option<u64>,
-    operation: &[u8],
-    resource: Option<&forge::Name>,
-    cause: forge::RefusalCause,
-) -> Box<[u8]> {
-    hold_words::refused_words(&domain.forge, task, operation, resource, cause)
 }
 
 pub(crate) fn hold_as(domain: &mut Domain, task: u64, why: tasks::Hold, reason: &[u8]) {
@@ -325,7 +300,7 @@ mod tests {
             at: skein_lib::Wall::from_nanos(u64::MAX),
             change: forge::DriftChange::Branch { expected, observed: Some(observed) },
         };
-        let mut words = drift_words(&domain, &resource, Some(&recorded));
+        let mut words = resource_hold_words::drift_words(&domain.forge, &resource, Some(&recorded));
         forge::hold_words::append_recovery(u64::MAX, u64::MAX, &mut words);
         for text in [
             super::super::commit_text(&expected),

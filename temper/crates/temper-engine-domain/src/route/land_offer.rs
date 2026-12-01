@@ -245,7 +245,7 @@ fn select(
         }
     }
     let holder = holder.ok_or(No::Ended)?;
-    if let tasks::Phase::Closing(_) | tasks::Phase::Ended(_) = holder.phase {
+    if forge::copy_closed(&holder.phase, holder.in_grace) {
         return Err(No::Ended);
     }
     let requester =

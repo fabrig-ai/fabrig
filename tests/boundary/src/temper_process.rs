@@ -1,6 +1,9 @@
 //! Temper's process and file lock boundary (tools/repository-step/design.md, 3).
 
-use std::{fs, path::Path};
+use std::path::Path;
+
+use crate::snapshot::Snapshot;
+
 /// Whether the source uses a process or file lock form.
 #[must_use]
 pub fn forbidden(source: &str) -> bool {
@@ -109,23 +112,6 @@ pub fn forbidden_at(path: &Path, source: &str) -> bool {
     };
     forbidden(&source)
 }
-fn scan(directory: &Path) {
-    for entry in fs::read_dir(directory).expect("source directory") {
-        let path = entry.expect("source entry").path();
-        if path.file_name().is_some_and(|name| name == "tests" || name == "tests.rs") {
-            continue;
-        }
-        if path.is_dir() {
-            scan(&path);
-        } else if path.extension().is_some_and(|name| name == "rs") {
-            if path.ends_with("temper-forge-setup-shell/src/process.rs") {
-                continue;
-            }
-            let source = fs::read_to_string(&path).expect("Rust source");
-            assert!(!forbidden_at(&path, &source), "process or lock outside its boundary: {}", path.display());
-        }
-    }
-}
 // The internal tools spawn builds, browsers and git outside setup's process boundary
 // (temper/docs/design/testing/tools.md, 5); every other crate stays scanned.
 const TOOL_CRATES: &[&str] = &[
@@ -142,17 +128,33 @@ const TOOL_CRATES: &[&str] = &[
 pub fn tool_crate(path: &Path) -> bool {
     path.file_name().is_some_and(|name| TOOL_CRATES.iter().any(|tool| name == *tool))
 }
-/// Check temper's crate sources under the repository root.
-pub fn check(root: &Path) {
-    let crates = root.join("temper/crates");
-    for entry in fs::read_dir(crates).expect("crates") {
-        let path = entry.expect("crate").path();
-        if tool_crate(&path) {
+/// Check temper's crate sources in the snapshot.
+///
+/// # Panics
+/// Panics if a source cannot be read or uses a forbidden process or lock form.
+pub fn check(snapshot: &Snapshot) {
+    const CRATES: &str = "temper/crates";
+    snapshot.check_directory(Path::new(CRATES)).expect("crates");
+    for path in snapshot.under(CRATES) {
+        let Some((package, within_crate)) = path[CRATES.len() + 1..].split_once('/') else {
+            continue;
+        };
+        let Some(within_source) = within_crate.strip_prefix("src/") else {
+            continue;
+        };
+        let path = Path::new(path);
+        if tool_crate(Path::new(package))
+            || path.extension().is_none_or(|name| name != "rs")
+            || within_source.split('/').any(|name| name == "tests" || name == "tests.rs")
+            || path.ends_with("temper-forge-setup-shell/src/process.rs")
+        {
             continue;
         }
-        let source = path.join("src");
-        if source.is_dir() {
-            scan(&source);
-        }
+        let source = snapshot.text(path).expect("Rust source");
+        assert!(
+            !forbidden_at(path, source),
+            "process or lock outside its boundary: {}",
+            snapshot.root().join(path).display()
+        );
     }
 }

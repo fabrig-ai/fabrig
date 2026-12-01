@@ -140,20 +140,25 @@ with product or build inputs also run the regular Gate. A failed replay is red.
 
 Each list has one entry per line; `#` starts a comment line.
 
-- **No list of packages read by path:** a package reads only its own files and
-  what the packages it depends on export
+- **Packages read by path:** a package reads its own files and what the
+  packages it depends on export
   (`temper/docs/design/draft/archive/own-files.md`, 2), so the packages a change reaches
-  are the ones it can break. The repository step, which reads the whole
-  repository, runs on every gate (item 4), and a read across packages that
-  remains is its guard's to count and bring down
-  (`tools/repository-step/design.md`, 4), never a list's to select.
+  through code are the ones it can break. A test that compares a file no
+  dependency brings it is that file's path reader, named on its line of
+  `read-by-tests.txt` (below), and the packages a change reaches include each
+  path reader of a changed path (`tools/pre-pr/design.md`, 3, *Path readers*).
+  The repository step, which reads the whole repository, runs on every gate
+  (item 4), and a read across packages that no line declares is its guard's to
+  count and bring down (`tools/repository-step/design.md`, 4).
 - **`.config/gate/read-by-tests.txt`:** checkout-root globs of the inputs, under
   `docs/` (any format) or elsewhere, that tests compile in or read (`AGENTS.md`, 2).
   A matching change changes test inputs and runs their tests as for code; Markdown,
   and any file under a `docs/` directory, matching no glob is docs and runs none,
   so every non-Markdown input under `docs/` is listed. The branch making a test
   read such a file adds its glob; adding a line makes changes to matching files
-  run the tests.
+  run the tests. After its glob, a line may name the test binaries that read its
+  files by path, each by its binary id, `PACKAGE` or `PACKAGE::TARGET`, so that a
+  change to one of them alone runs them (`tools/pre-pr/design.md`, 3).
 - **`.config/gate/wasm32.txt`:** package names for item 3. The branch making a
   package's wasm32 clippy pass with warnings denied adds it; the trees' status
   files name portable packages still left out. Adding a line adds that package to

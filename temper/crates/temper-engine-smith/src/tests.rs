@@ -504,6 +504,7 @@ fn a_starting_run_hears_its_met_dependency_by_name() {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     }]);
     let window = smith::Window { turns: 1, bytes: 100_000 };
@@ -534,6 +535,7 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         },
         tasks::Word {
@@ -544,6 +546,7 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         },
     ]);
@@ -1310,6 +1313,7 @@ fn pull_answer(state: skein_forge::api::State, head: [u8; 32], merged: Option<[u
         base: b"main".as_slice().into(),
         commit: head,
         base_commit: None,
+        merge_base: None,
         merged,
         mergeable: true,
         ci: api::Ci::Passed,
@@ -1850,11 +1854,12 @@ fn refusal_words(why: tasks::Refusal, blocked: Option<Box<[u64]>>, expected: &[u
 
 #[test]
 fn a_batch_contract_refusal_names_the_member_and_report_bounds() {
-    let value = engine::CallAnswer::DelegationRefused(tasks::Problem::new(Some(7), tasks::Refusal::Contract));
+    const MEMBER: u64 = 7;
+    let value = engine::CallAnswer::DelegationRefused(tasks::Problem::new(Some(MEMBER), tasks::Refusal::Contract));
     let rendered = answer(&value);
     assert_eq!(
         rendered.text(),
-        b"Refused: task 7 result contract (words at most the result bound; a person's or a role's report at least 1)"
+        b"Refused: task 7 result contract (words at most the result bound; a person's or a role's report at least 256)"
     );
     assert!(rendered.error());
 }
@@ -1880,26 +1885,23 @@ fn delegates_contract_schema_names_the_person_report_floor() {
         .unwrap()
         .required(b"contract")
         .unwrap();
-    assert!(
-        contract
-            .required(b"description")
-            .unwrap()
-            .text(b"description")
-            .unwrap()
-            .ends_with(b"A person's or a role's report: words at least 1.")
-    );
     assert_eq!(
-        contract
-            .required(b"properties")
-            .unwrap()
-            .required(b"words")
-            .unwrap()
-            .required(b"minimum")
-            .unwrap()
-            .number(b"minimum")
-            .unwrap(),
-        0
+        contract.required(b"description").unwrap().text(b"description").unwrap().as_ref(),
+        b"Report: words; change: connector,change_kind,words; verdict: choices."
     );
+    let words = contract.required(b"properties").unwrap().required(b"words").unwrap();
+    assert_eq!(
+        words.required(b"description").unwrap().text(b"description").unwrap().as_ref(),
+        b"The most bytes the answer may hold. A person's or a role's report: at least 256; a question to a person takes 4096."
+    );
+    assert_eq!(words.required(b"minimum").unwrap().number(b"minimum").unwrap(), 0);
+}
+
+#[test]
+fn a_choice_fits_every_person_report_contract() {
+    let choice = temper_client_protocol_wire::CUE_BYTES;
+    let floor = tasks::REPORT_FLOOR;
+    assert!(choice <= floor, "a {choice}-byte choice must fit in a {floor}-byte report");
 }
 
 fn busy_problem(action: tasks::CapacityAction, cause: tasks::CapacityCause) -> tasks::Problem {
@@ -3372,6 +3374,7 @@ fn comparisons_answer_names_counts_and_containment_with_omissions() {
     ] {
         for (after, digits) in COMMIT_SPELLINGS {
             let compare = api::Answer::Compare {
+                base: None,
                 before: SHA1_HEAD,
                 after: *after,
                 ahead,
@@ -3650,6 +3653,7 @@ fn successful_compare_over_host_bound_keeps_measured_feedback() {
     const CAP: u32 = 2048;
     const PATH_BYTES: usize = 3000; // The path alone exceeds CAP.
     let compare = api::Answer::Compare {
+        base: None,
         before: SHA1_HEAD,
         after: SHA1_HEAD,
         ahead: 1,
@@ -4087,6 +4091,7 @@ fn escalations_name_the_subject_revision_and_task_read_recovery() {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
         kind: tasks::MessageKind::Escalation { task: 23, revision: 9 },
         words: WHY.into(),

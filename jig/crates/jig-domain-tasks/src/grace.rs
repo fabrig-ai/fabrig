@@ -79,6 +79,7 @@ pub(crate) fn check_finish(
         at: env.wall,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     };
     let prepared =

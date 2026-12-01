@@ -289,6 +289,7 @@ fn github_compare_reads_a_two_commit_change_through_the_fake() {
     assert_eq!(
         answer.result,
         Ok(Answer::Compare {
+            base: Some(before),
             before,
             after,
             files: Box::from([Box::from(b"file".as_slice())]),

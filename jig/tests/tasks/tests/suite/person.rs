@@ -1,5 +1,7 @@
 use jig_domain_tasks::{self as tasks, Contract, Event, Executor, Party, PersonAddress, Phase, TaskResult, Verdict};
-use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY, Reply, World, task};
+use jig_tasks_world::{
+    LIMITS, PERSON, PERSON_PARTY, PERSON_REPORT_LIMITS, Reply, World, person_report as report_task, task,
+};
 
 fn response(world: &mut World, event: impl FnOnce(skein_lib::ReplyTo) -> Event) -> Reply {
     let reply_to = world.to();
@@ -43,23 +45,36 @@ fn notified(world: &World, task: u64) -> &tasks::ActivityLine {
         .expect("immutable outward notification")
 }
 
+const RECIPIENT: u64 = 10;
+const REPORT_ROLE: u32 = 7;
+const RECIPIENTS: [PersonAddress; 2] = [PersonAddress::Person(RECIPIENT), PersonAddress::Role(REPORT_ROLE)];
+const REPORT_TASK: u64 = 7;
+const SIBLING: u64 = 6;
+// jig's people design (section 7) sets the floor; this world leaves room above it.
+const FLOOR: u32 = 256;
+const REPORT_LIMITS: tasks::Limits = tasks::Limits { result_bytes: FLOOR * 2, ..LIMITS };
+const REPORT_TOO_LARGE: u32 = REPORT_LIMITS.result_bytes + 1;
+const REPORT_BELOW_FLOOR: u32 = FLOOR - 1;
+const EMPTY_REPORT: u32 = 0;
+const ONE_BYTE_REPORT: u32 = 1;
+
+fn person_report(number: u64, address: PersonAddress, words: u32) -> tasks::New {
+    let mut new = task(number, &[]);
+    new.executor = Executor::Person(address);
+    new.contract = Contract::Report { words };
+    new
+}
+
 #[test]
 fn a_person_report_outside_its_bounds_refuses_the_whole_batch() {
-    for address in [PersonAddress::Person(10), PersonAddress::Role(7)] {
-        for words in [0, LIMITS.result_bytes + 1] {
-            for after_valid in [false, true] {
-                let mut world = World::new(225, LIMITS);
+    for address in RECIPIENTS {
+        for words in [EMPTY_REPORT, ONE_BYTE_REPORT, REPORT_BELOW_FLOOR, REPORT_TOO_LARGE] {
+            for sibling in [None, Some(SIBLING)] {
+                let mut world = World::new(225, REPORT_LIMITS);
                 let before = world.records.clone();
-                let mut new = task(7, &[]);
-                new.executor = Executor::Person(address);
-                new.contract = Contract::Report { words };
-                let mut batch = Vec::new();
-                if after_valid {
-                    let mut valid = task(6, &[]);
-                    valid.executor = Executor::Person(address);
-                    batch.push(valid);
-                }
-                batch.push(new);
+                let mut batch: Vec<_> =
+                    sibling.map(|number| person_report(number, address, FLOOR)).into_iter().collect();
+                batch.push(person_report(REPORT_TASK, address, words));
                 let reply_to = world.to();
                 world.stage(Event::Make {
                     reads_project: false,
@@ -72,7 +87,7 @@ fn a_person_report_outside_its_bounds_refuses_the_whole_batch() {
                 let [tasks::Request::Refused { problem, .. }] = world.staged_requests() else {
                     panic!("a refused batch publishes no task, person inbox entry or news");
                 };
-                assert_eq!(problem, &tasks::Problem::new(Some(7), tasks::Refusal::Contract));
+                assert_eq!(problem, &tasks::Problem::new(Some(REPORT_TASK), tasks::Refusal::Contract));
                 world.durable();
                 world.deliver();
                 assert_eq!(world.records, before, "no member of the batch is stored");
@@ -83,16 +98,20 @@ fn a_person_report_outside_its_bounds_refuses_the_whole_batch() {
 
 #[test]
 fn person_and_role_reports_at_the_bounds_are_answerable() {
-    for address in [PersonAddress::Person(10), PersonAddress::Role(7)] {
-        for words in [1, LIMITS.result_bytes] {
-            let mut world = World::new(226, LIMITS);
-            let mut new = task(1, &[]);
-            new.executor = Executor::Person(address);
-            new.contract = Contract::Report { words };
-            assert_eq!(world.make(PERSON_PARTY, vec![new]), Reply::Made(vec![1]));
+    for address in RECIPIENTS {
+        for words in [FLOOR, REPORT_LIMITS.result_bytes] {
+            let mut world = World::new(226, REPORT_LIMITS);
+            assert_eq!(
+                world.make(PERSON_PARTY, vec![person_report(REPORT_TASK, address, words)]),
+                Reply::Made(vec![REPORT_TASK])
+            );
             if matches!(address, PersonAddress::Role(_)) {
                 assert_eq!(
-                    response(&mut world, |reply_to| Event::TakePerson { reply_to, task: 1, person: 10 }),
+                    response(&mut world, |reply_to| Event::TakePerson {
+                        reply_to,
+                        task: REPORT_TASK,
+                        person: RECIPIENT
+                    }),
                     Reply::Done
                 );
             }
@@ -102,14 +121,14 @@ fn person_and_role_reports_at_the_bounds_are_answerable() {
             assert_eq!(
                 response(&mut world, |reply_to| Event::AnswerPerson {
                     reply_to,
-                    task: 1,
-                    person: 10,
+                    task: REPORT_TASK,
+                    person: RECIPIENT,
                     result: result.clone(),
                 }),
                 Reply::Done
             );
-            world.settle(1);
-            assert_eq!(world.results[&1], tasks::Ending::Done(result));
+            world.settle(REPORT_TASK);
+            assert_eq!(world.results[&REPORT_TASK], tasks::Ending::Done(result));
         }
     }
 }
@@ -133,11 +152,13 @@ fn a_persons_zero_word_verdict_is_answered_by_its_code() {
 
 #[test]
 fn an_agents_zero_word_report_is_admitted() {
-    let mut world = World::new(228, LIMITS);
-    let mut new = task(1, &[]);
-    new.contract = Contract::Report { words: 0 };
-    assert_eq!(world.make(PERSON_PARTY, vec![new]), Reply::Made(vec![1]));
-    assert_eq!(world.record(1).contract, Contract::Report { words: 0 });
+    for words in [EMPTY_REPORT, ONE_BYTE_REPORT] {
+        let mut world = World::new(228, LIMITS);
+        let mut new = task(REPORT_TASK, &[]);
+        new.contract = Contract::Report { words };
+        assert_eq!(world.make(PERSON_PARTY, vec![new]), Reply::Made(vec![REPORT_TASK]));
+        assert_eq!(world.record(REPORT_TASK).contract, Contract::Report { words });
+    }
 }
 
 #[test]
@@ -190,11 +211,10 @@ fn a_person_task_is_taken_handed_back_and_answered() {
 
 #[test]
 fn a_direct_person_task_accepts_only_its_addressees_answer() {
-    let mut limits = LIMITS;
+    let mut limits = PERSON_REPORT_LIMITS;
     limits.person_stall = skein_lib::Duration::from_secs(1);
     let mut world = World::new(221, limits);
-    let mut new = task(1, &[]);
-    new.executor = Executor::Person(PersonAddress::Person(10));
+    let new = report_task(1, &[], PersonAddress::Person(RECIPIENT));
     assert_eq!(world.make(PERSON_PARTY, vec![new]), Reply::Made(vec![1]));
     world.elapse(skein_lib::Duration::from_secs(1));
     let notice = world.record(1).person_wait.expect("answerable wait").notice.expect("personal requester was notified");
@@ -229,12 +249,11 @@ fn a_direct_person_task_accepts_only_its_addressees_answer() {
 
 #[test]
 fn a_persons_wait_starts_after_dependencies_and_notifies_its_requester_once_across_restart() {
-    let mut limits = LIMITS;
+    let mut limits = PERSON_REPORT_LIMITS;
     limits.person_stall = skein_lib::Duration::from_secs(10);
     let mut world = World::new(224, limits);
     assert_eq!(world.make(PERSON_PARTY, vec![task(1, &[])]), Reply::Made(vec![1]));
-    let mut person = task(2, &[3]);
-    person.executor = Executor::Person(PersonAddress::Role(7));
+    let person = report_task(2, &[3], PersonAddress::Role(REPORT_ROLE));
     assert_eq!(world.make(Party::Task(1), vec![person, task(3, &[])]), Reply::Made(vec![2, 3]));
     assert_eq!(world.record(2).person_wait, None);
     world.elapse(skein_lib::Duration::from_secs(5));
@@ -318,11 +337,10 @@ const REQUESTER: PersonAddress = PersonAddress::Person(PERSON);
 const POLICY_ROLE: PersonAddress = PersonAddress::Role(7);
 
 fn a_person_delegate(seed: u64, last: Option<PersonAddress>) -> World {
-    let mut world = World::new(seed, tasks::Limits { person_stall: HOUR, ..LIMITS });
+    let mut world = World::new(seed, tasks::Limits { person_stall: HOUR, ..PERSON_REPORT_LIMITS });
     world.person_stall_route = [Some(REQUESTER), last];
     assert_eq!(world.make(PERSON_PARTY, vec![task(1, &[])]), Reply::Made(vec![1]));
-    let mut child = task(2, &[]);
-    child.executor = Executor::Person(ADDRESSEE);
+    let child = report_task(2, &[], ADDRESSEE);
     assert_eq!(world.make(Party::Task(1), vec![child]), Reply::Made(vec![2]));
     world
 }
@@ -420,7 +438,7 @@ fn readdressing_an_offered_task_restarts_its_clock_but_not_its_notice() {
 
 #[test]
 fn person_stall_news_and_the_result_keep_room_before_ordinary_words() {
-    let mut limits = LIMITS;
+    let mut limits = PERSON_REPORT_LIMITS;
     limits.inbox_messages = 2;
     limits.run_inbox = 2;
     limits.person_stall = skein_lib::Duration::from_secs(1);
@@ -429,8 +447,7 @@ fn person_stall_news_and_the_result_keep_room_before_ordinary_words() {
     parent.wake.news = tasks::WakeRule::Never;
     assert_eq!(world.make(PERSON_PARTY, vec![parent]), Reply::Made(vec![1]));
     world.claim_fresh(1);
-    let mut person = task(2, &[]);
-    person.executor = Executor::Person(PersonAddress::Person(10));
+    let person = report_task(2, &[], PersonAddress::Person(RECIPIENT));
     assert_eq!(world.make(Party::Task(1), vec![person]), Reply::Made(vec![2]));
     assert_eq!(world.terminal(1, tasks::End::Parked), Reply::Acknowledged(tasks::Accepted::New));
     let got = response(&mut world, |reply_to| Event::Message {
@@ -446,6 +463,7 @@ fn person_stall_news_and_the_result_keep_room_before_ordinary_words() {
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             },
         },

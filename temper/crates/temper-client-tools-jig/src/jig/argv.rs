@@ -751,7 +751,7 @@ fn check_inbox(call: &Call) -> Result<(), Usage> {
         Some(1) => InboxReadGroup::Updates,
         _ => return Err(Usage::Kind { tool: 0, form: 0, argument: 3 }),
     };
-    if let Some(Value::Group(kind)) = crate::jig::call::value(call, 1)
+    if let Some(Value::Group(crate::jig::call::InboxKind::Jig(kind))) = crate::jig::call::value(call, 1)
         && InboxReadGroup::of(*kind) != group
     {
         return Err(Usage::Kind { tool: 0, form: 0, argument: 3 });

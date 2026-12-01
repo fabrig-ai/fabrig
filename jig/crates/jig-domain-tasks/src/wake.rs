@@ -231,6 +231,7 @@ pub(crate) fn met(
         at: env.wall,
         hits: 1,
         eligible: false,
+        each: false,
         passed: None,
     };
     let prepared = crate::inbox::prepare(domain, &env.limits, number, word, crate::inbox::Admission::Merged)

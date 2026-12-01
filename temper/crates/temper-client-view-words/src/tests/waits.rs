@@ -142,6 +142,21 @@ fn a_wait_names_what_each_kind_waits_for() {
 }
 
 #[test]
+fn a_wait_names_the_projects_owner_sign_off() {
+    let object = Object::Procedure {
+        step: waits::CHANGE_GATING,
+        things: List::from_boxed(Box::new([c::Thing {
+            what: waits::THING_OWNER_SIGN_OFF,
+            number: u64::from(PROJECT),
+            owner: None,
+        }])),
+    };
+    let wait = wait(Kind::SignOff, object, Bound::At { at: TIMER, then: AtBound::Overdue }, None);
+    let said = f::words().wait(&wait, &mut Times::new(NOW), Some(READER), &[], false, false);
+    assert!(said.starts_with(b"gating: the owners' sign-off of project 2's .temper/"), "{said:?}");
+}
+
+#[test]
 fn a_wait_names_formation_refusals_and_the_retry_time() {
     const MAKE: u64 = 40;
     const LANDINGS: u64 = 2;

@@ -42,6 +42,16 @@ again when a run leaves one undecided only as 6 says.
   - *merged:* news of one subscription with the news of it already
     waiting, since news is a hint to read afresh; notices likewise; a new
     amendment with one still waiting; timers;
+  - *each:* news its connector gives as an event rather than a hint, for
+    a task with nothing to read afresh, a chat hearing its work's
+    landings among them (temper's
+    `temper/docs/design/domain/copies/following.md`, 3): a message of
+    its own, in order, while the inbox has room for it as words would;
+    past that, merged as above. News merges into no *each* message, so
+    the subscription's other news keeps its one merged slot beside them.
+    A connector says *each* on the news it sends, beside its class; the
+    inbox keeps it on the message as an added member, none by default,
+    so a message of the build before merges as it did;
   - *refused at the sender's entrance:* words and questions, past the
     bound of the inbox that admits them, their reader's where they pass
     up (5): a party is told the inbox is full, an agent's tool call

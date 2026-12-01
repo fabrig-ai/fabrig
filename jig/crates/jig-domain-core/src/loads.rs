@@ -9,6 +9,13 @@ use skein_lib::{Env, Map, Queue, Token};
 pub(crate) mod point;
 use point::Point;
 
+/// The engine's store read lane, including two slots for erasure's walks.
+/// See `jig/docs/design/domain/engine/decisions.md`, 1.3.
+#[must_use]
+pub const fn read_slots(load_slots: u32) -> u32 {
+    load_slots.saturating_add(2)
+}
+
 #[derive(Hash, Debug)]
 enum WorkFlight {
     Point(Point),

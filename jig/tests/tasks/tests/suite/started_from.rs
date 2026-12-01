@@ -114,6 +114,7 @@ fn a_mark_naming_no_dependency_refuses_the_step_whole() {
                         at: skein_lib::Wall::EPOCH,
                         hits: 1,
                         eligible: true,
+                        each: false,
                         passed: None,
                     },
                 })]),

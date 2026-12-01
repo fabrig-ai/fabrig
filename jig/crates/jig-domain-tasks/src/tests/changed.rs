@@ -151,6 +151,7 @@ fn live_saves_put_cold_only_at_creation_or_a_cold_amendment_and_erase_both_at_en
                 at: h.env.wall,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         },

@@ -1,9 +1,7 @@
 //! The repository step's `shared_test_code` checks (tools/repository-step/design.md, 2).
 
-use std::process::Command;
-
+use fabrig_boundary::packages;
 use fabrig_boundary::shared_test_code::{Exception, covers, findings, measure};
-use fabrig_boundary::{Trees, packages};
 
 const EXCEPTIONS: &[Exception] = &[
     // The library's own tests use the samples with the crate's own types; a kit would link a second copy.
@@ -26,18 +24,15 @@ const EXCEPTIONS: &[Exception] = &[
 
 #[test]
 fn workspace_test_binaries_share_only_excepted_sources() {
-    let workspace = skein_scratch::paths::workspace();
-    let output = Command::new("cargo")
-        .args(["metadata", "--no-deps", "--format-version", "1", "--locked"])
-        .current_dir(&workspace)
-        .output()
-        .expect("cargo metadata starts");
-    assert!(output.status.success(), "cargo metadata: {}\n{}", output.status, String::from_utf8_lossy(&output.stderr));
-    let packages = packages(&String::from_utf8(output.stdout).expect("cargo metadata is UTF-8"))
-        .expect("workspace metadata reads");
-    let mut trees = Trees::default();
-    let sharings: Vec<_> = packages.iter().map(|package| measure(&workspace, package, &mut trees)).collect();
-    eprintln!("Read {} Rust source files.", trees.read);
+    let snapshot = super::support::snapshot();
+    let metadata = snapshot.metadata().unwrap_or_else(|why| panic!("{why}"));
+    let packages = packages(metadata).expect("workspace metadata reads");
+    let (sharings, read) = {
+        let mut trees = super::support::trees();
+        let sharings = packages.iter().map(|package| measure(snapshot, package, &mut trees)).collect::<Vec<_>>();
+        (sharings, trees.read())
+    };
+    eprintln!("Read {read} Rust source files.");
     for exception in EXCEPTIONS {
         let count: usize = sharings
             .iter()

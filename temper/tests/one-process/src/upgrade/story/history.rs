@@ -1,5 +1,7 @@
 //! Byte-for-byte history, with registry, job and startup differences named.
+//! Live task puts use the current layout (`jig/docs/design/protocol/store/layouts.md`, 4).
 use super::{Maps, Wall};
+use crate::referee::durable::MapReader;
 use jig_domain_authority::Executor;
 use jig_domain_core::{Key, WaitKind};
 use jig_domain_tasks as tasks;
@@ -7,18 +9,23 @@ use jig_protocol_store::{codec, keys, tasks_v13 as wire};
 use skein_lib::Reader;
 use wire::Record as _;
 /// Every key is compared; exceptions are enumerated and checked, never removed silently.
+#[expect(
+    clippy::too_many_lines,
+    reason = "history reports every permitted source-to-target difference in one comparison"
+)]
 pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delegation: &RestartDelegation) {
     assert_eq!(after.active, before.active + 1, "one whole copied generation");
     assert_eq!(before.secrets, after.secrets, "every secret record preserved");
     let registry = crate::upgrade::registry_upgrade(before, after);
     let mut registry_seen = std::collections::BTreeSet::new();
     let keys: std::collections::BTreeSet<_> = before.store.keys().chain(after.store.keys()).collect();
-    let mut release = stock_release(before, after, upgrade_started);
+    let mut source = MapReader::new(&before.store);
+    let mut target = MapReader::new(&after.store);
+    let mut release = stock_release(before, after, &mut source, &mut target, upgrade_started);
     let mut allowed = Vec::new();
     for key in keys {
         let old = before.store.get(key);
         let new = after.store.get(key);
-        let named = jig_protocol_store::keys::decode(key);
         if old == new {
             continue;
         }
@@ -30,9 +37,11 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             registry_seen.insert(key.clone());
             continue;
         }
+        let named = keys::decode(key);
         if let Some(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Deployment)) = named {
-            let mut expected = before.deployment().unwrap_or_else(|problem| panic!("old header: {problem}"));
-            let found = after.deployment().unwrap_or_else(|problem| panic!("new header: {problem}"));
+            let mut expected =
+                Maps::read_deployment(&mut source).unwrap_or_else(|problem| panic!("old header: {problem}"));
+            let found = Maps::read_deployment(&mut target).unwrap_or_else(|problem| panic!("new header: {problem}"));
             assert!(found.commits > expected.commits, "upgrade commits carry on");
             expected.commits = found.commits;
             allowed.push("registry, job, restore and wires commit position");
@@ -55,6 +64,10 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
                 allowed.push("wait floors set at the upgrade's first start");
             }
             assert_eq!(found, expected, "all other header fields, including any previously kept floors, preserved");
+        } else if let Some(Key::Tasks(tasks::Key::Live(task))) = named
+            && live_layout(before, after, &mut source, &registry, key, task)
+        {
+            allowed.push("startup wrote the unchanged hot part of a task with widened delegation at its new layout");
         } else {
             let own = jig_protocol_store::keys::decode_own(key);
             if own == Some(jig_protocol_store::keys::Own::Wires) {
@@ -91,11 +104,11 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
                 allowed.push("wires cleared the previous worker opening");
             } else if matches!(named, Some(Key::Tasks(_)))
                 && tasks_relayout(before, after, key, &registry)
-                && serving_task(before, key) == serving_task(after, key)
+                && serving_task(&mut source, key) == serving_task(&mut target, key)
             {
                 allowed.push("a tasks row rewritten at the current tasks layout, its value unchanged");
             } else if let Some(Key::Tasks(tasks::Key::LiveCold(task))) = named
-                && delegation.brought_row(before, after, key, &registry, task)
+                && delegation.brought_row(before, after, &mut source, &mut target, key, &registry, task)
             {
                 allowed.push("startup appended release-brought executors to a live task's cold authority");
             } else {
@@ -108,8 +121,61 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     eprintln!("upgrade history allowed: {allowed:?}");
 }
 
+/// Bringing delegation writes both parts. The cold change is checked separately;
+/// the hot put only re-encodes its fields, including `Word.each = false` for old words.
+fn live_layout(
+    before: &Maps,
+    after: &Maps,
+    source: &mut MapReader<'_>,
+    registry: &std::collections::BTreeSet<Vec<u8>>,
+    key: &[u8],
+    task: u64,
+) -> bool {
+    let cold = keys::encode(&Key::Tasks(tasks::Key::LiveCold(task)), 64).expect("cold task key");
+    let (Some(old_cold), Some(new_cold)) = (before.store.get(cold.as_ref()), after.store.get(cold.as_ref())) else {
+        return false;
+    };
+    if old_cold == new_cold {
+        return false;
+    }
+    let (Some(old), Some(new)) = (before.store.get(key), after.store.get(key)) else { return false };
+    let family = crate::upgrade::CURRENT_SETS
+        .sets
+        .iter()
+        .flat_map(|set| set.families)
+        .find(|f| f.name == "jig-store-tasks")
+        .expect("task family");
+    let ty = family
+        .types
+        .iter()
+        .find(|ty| ty.keys.iter().any(|range| range.from <= key && key < range.to))
+        .expect("live task value type");
+    let layout = |id| {
+        keys::encode_own(&keys::Own::Layout { family: family.name.into(), number: ty.number, id }, 1024)
+            .expect("task layout key")
+    };
+    let (Some(old_id), Some(new_id)) = (Reader::new(old).u16(), Reader::new(new).u16()) else { return false };
+    let new_layout = layout(new_id);
+    if !before.store.contains_key(layout(old_id).as_ref())
+        || before.store.contains_key(new_layout.as_ref())
+        || !registry.contains(new_layout.as_ref())
+    {
+        return false;
+    }
+    let mut expected = source.serving(key).expect("source live task converts");
+    expected[..2].copy_from_slice(&new_id.to_be_bytes());
+    assert!(new.as_slice() == expected.as_ref(), "live task {task} retains every field after layout conversion");
+    true
+}
+
 /// Release the stock status agent and copy chat, holding both source charters for live tasks.
-fn stock_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::collections::BTreeSet<Vec<u8>> {
+fn stock_release(
+    before: &Maps,
+    after: &Maps,
+    source: &mut MapReader<'_>,
+    target: &mut MapReader<'_>,
+    upgrade_started: Wall,
+) -> std::collections::BTreeSet<Vec<u8>> {
     use jig_domain_core::{CoreKey, Key, settings};
     use jig_protocol_store::{codec, keys, settings_v3 as wire};
     use skein_codec::Record;
@@ -125,15 +191,13 @@ fn stock_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::col
     {
         return std::collections::BTreeSet::new();
     }
-    let read =
-        |maps: &Maps, key: &[u8]| crate::referee::durable::serving_row(&maps.store, key).expect("stock release row");
     let read_default =
         |bytes: &[u8]| wire::Default::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("stock charter default");
-    let previous = read_default(&read(before, &default_key(CHAT))).revision;
+    let previous = read_default(&source.serving(&default_key(CHAT)).expect("stock release row")).revision;
     let newest = previous.checked_add(1).expect("one release revision");
     let held = key(settings::Key::Held(newest));
     assert!(!before.store.contains_key(&held), "the release is a new head");
-    let bytes = read(after, &held);
+    let bytes = target.serving(&held).expect("stock release row");
     let revision = wire::Revision::decode(&wire::CEILINGS, &mut Reader::new(&bytes)).expect("held release revision");
     assert_eq!((revision.head.number, revision.head.against), (newest, previous));
     assert_eq!(revision.head.by, wire::Decider::Release);
@@ -144,7 +208,7 @@ fn stock_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::col
     let stock = temper_engine_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
     let limits = crate::stories::playground::codec();
     let names = codec::names(&engine.llm.models());
-    let models = source_models(before, &limits.settings, &names);
+    let models = source_models(before, source, &limits.settings, &names);
     let decode = |key, bytes: &[u8]| {
         codec::settings::decode(&key, bytes, &limits.settings, &names).expect("stock release record decodes")
     };
@@ -162,7 +226,7 @@ fn stock_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::col
         assert_eq!(item.replaced, settings::Replaced::Default);
         let stock = stock.charters.iter().find(|charter| charter.number == number).expect("stock charter");
         let default = default_key(number);
-        let bytes = read(before, &default);
+        let bytes = source.serving(&default).expect("stock release row");
         let mut expected = read_default(&bytes);
         let prior = expected.revision;
         let wire::Value::Charter(charter) = &mut expected.value else { panic!("charter default") };
@@ -176,7 +240,10 @@ fn stock_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::col
             charter.policy.tools = stock.policy.tools.0;
         }
         expected.revision = newest;
-        assert!(read_default(&read(after, &default)) == expected, "only the named stock fields change for {number}");
+        assert!(
+            read_default(&target.serving(&default).expect("stock release row")) == expected,
+            "only the named stock fields change for {number}"
+        );
 
         let settings::Record::Default { default: old, .. } = decode(settings::Key::Default(setting), &bytes) else {
             panic!("source charter default")
@@ -187,7 +254,9 @@ fn stock_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::col
         let kept_setting = settings::Key::Charter { charter: number, revision: prior };
         let kept = key(kept_setting);
         assert!(!before.store.contains_key(&kept), "the prior default was not archived yet");
-        let settings::Record::Charter { value, .. } = decode(kept_setting, &read(after, &kept)) else {
+        let settings::Record::Charter { value, .. } =
+            decode(kept_setting, &target.serving(&kept).expect("stock release row"))
+        else {
             panic!("archived charter version")
         };
         assert!(
@@ -210,6 +279,7 @@ fn stock_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::col
 
 fn source_models(
     before: &Maps,
+    source: &mut MapReader<'_>,
     limits: &jig_protocol_store::settings_v3::Limits,
     names: &[jig_domain_core::settings::ModelName],
 ) -> Vec<jig_domain_core::settings::CatalogueModel> {
@@ -225,7 +295,7 @@ fn source_models(
         else {
             continue;
         };
-        let bytes = crate::referee::durable::serving_row(&before.store, key).expect("source model row");
+        let bytes = source.serving(key).expect("source model row");
         match codec::settings::decode(&setting, &bytes, limits, names).expect("source model setting") {
             settings::Record::Default { default, .. } => {
                 let settings::Value::Model(model) = default.value else { panic!("model default") };
@@ -282,9 +352,8 @@ fn tasks_relayout(before: &Maps, after: &Maps, key: &[u8], registry: &std::colle
         && registry.contains(target.as_ref())
 }
 
-fn serving_task(maps: &Maps, key: &[u8]) -> Box<[u8]> {
-    crate::referee::durable::serving_row(&maps.store, key)
-        .expect("tasks row converts through its generation's registry")
+fn serving_task(reader: &mut MapReader<'_>, key: &[u8]) -> Box<[u8]> {
+    reader.serving(key).expect("tasks row converts through its generation's registry")
 }
 
 /// The startup allowance for live delegation (jig/docs/design/domain/engine/settings-store.md, 1).
@@ -309,10 +378,13 @@ impl RestartDelegation {
         Self { brought, limits }
     }
 
+    #[expect(clippy::too_many_arguments, reason = "both generation maps and their readers verify each rewritten task")]
     fn brought_row(
         &self,
         before: &Maps,
         after: &Maps,
+        source: &mut MapReader<'_>,
+        target: &mut MapReader<'_>,
         key: &[u8],
         registry: &std::collections::BTreeSet<Vec<u8>>,
         task: u64,
@@ -321,7 +393,10 @@ impl RestartDelegation {
         if old.get(..2) != new.get(..2) && !tasks_relayout(before, after, key, registry) {
             return false;
         }
-        if !self.brought_cold_row(&serving_task(before, key), &serving_task(after, key)) {
+        if !self.brought_cold_row(
+            &source.serving(key).expect("source cold task converts"),
+            &target.serving(key).expect("target cold task converts"),
+        ) {
             return false;
         }
         // Authority lives entirely in the cold part. The hot value must still
@@ -330,7 +405,7 @@ impl RestartDelegation {
         if !before.store.contains_key(hot.as_ref()) {
             return false;
         }
-        let bytes = serving_task(before, &hot);
+        let bytes = serving_task(source, &hot);
         let Ok(wire::Row { value: wire::Value::LiveHot(hot), .. }) =
             wire::Row::decode(&self.limits, &mut Reader::new(&bytes))
         else {

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0xcc, 0x5e, 0xfd, 0xb8, 0xfc, 0xce, 0x10, 0xe9, 0x5f, 0x86, 0x3e, 0x6c, 0xe0, 0x39, 0x11, 0xbd, 0x31, 0x64, 0x0f,
-    0xf2, 0x6d, 0xbb, 0xb1, 0xb2, 0x07, 0xec, 0xc3, 0x37, 0xe7, 0x38, 0x34, 0xa2,
+    0x28, 0xcb, 0x2c, 0x22, 0xbd, 0x98, 0x82, 0xdf, 0xc0, 0x27, 0xa5, 0x00, 0x45, 0xb4, 0x32, 0x24, 0x3f, 0xca, 0x6b,
+    0x98, 0xd5, 0x7f, 0xb4, 0x9a, 0x42, 0xfb, 0x96, 0x8a, 0x6e, 0x2d, 0x79, 0x0f,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -1480,6 +1480,7 @@ pub mod paths {
     pub const WORD_HITS: Path = Path::new("Word.hits");
     pub const WORD_ELIGIBLE: Path = Path::new("Word.eligible");
     pub const WORD_PASSED: Path = Path::new("Word.passed");
+    pub const WORD_EACH: Path = Path::new("Word.each");
     pub const WORD_TAIL: Path = Path::new("Word (tail)");
     pub const INVALID_RESULT_TAG: Path = Path::new("InvalidResult (tag)");
     pub const FAILED_END_CLASS: Path = Path::new("FailedEnd.class");
@@ -14254,6 +14255,7 @@ pub struct Word {
     pub hits: u32,
     pub eligible: bool,
     pub passed: Option<Passed>,
+    pub each: bool,
 }
 
 // Record: Word.
@@ -14268,11 +14270,12 @@ impl Word {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("Passed"),
         skein_codec::bounds::Node::Option { item: 7 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 70;
+    pub const ENCODED_AT_ZERO: u64 = 71;
 }
 
 impl Record for Word {
@@ -14305,6 +14308,7 @@ impl Record for Word {
         field::write(field::U32, &self.hits, limits, out, paths::WORD_HITS)?;
         field::write(field::Boolean, &self.eligible, limits, out, paths::WORD_ELIGIBLE)?;
         field::write(field::Optional { item: field::Nested }, &self.passed, limits, out, paths::WORD_PASSED)?;
+        field::write(field::Boolean, &self.each, limits, out, paths::WORD_EACH)?;
         Ok(())
     }
 
@@ -14318,6 +14322,7 @@ impl Record for Word {
             hits: field::read(field::U32, limits, reader, paths::WORD_HITS)?,
             eligible: field::read(field::Boolean, limits, reader, paths::WORD_ELIGIBLE)?,
             passed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WORD_PASSED)?,
+            each: field::read(field::Boolean, limits, reader, paths::WORD_EACH)?,
         })
     }
 }
@@ -15064,7 +15069,7 @@ impl HeardMessage {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 70;
+    pub const ENCODED_AT_ZERO: u64 = 71;
 }
 
 impl Record for HeardMessage {
@@ -15116,7 +15121,7 @@ impl NotifiedMessage {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 79;
+    pub const ENCODED_AT_ZERO: u64 = 80;
 }
 
 impl Record for NotifiedMessage {
@@ -16013,7 +16018,7 @@ impl Line {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 80;
+    pub const ENCODED_AT_ZERO: u64 = 81;
 }
 
 impl Record for Line {
@@ -16098,7 +16103,7 @@ impl ActivityLine {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 104;
+    pub const ENCODED_AT_ZERO: u64 = 105;
 }
 
 impl Record for ActivityLine {
@@ -19565,7 +19570,7 @@ impl Record for TaskInterests {
         field::write(field::Nested, &self.ever_turned, limits, out, paths::TASK_INTERESTS_EVER_TURNED)?;
         field::write(field::U32, &self.made, limits, out, paths::TASK_INTERESTS_MADE)?;
         field::write(field::Sequence { limit: limits.task_interests_notice_credits.min(CEILINGS.task_interests_notice_credits), minimum: 16, item: field::Nested }, &self.notice_credits, limits, out, paths::TASK_INTERESTS_NOTICE_CREDITS)?;
-        field::write(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 32, item: field::Nested }, &self.unrecorded_answers, limits, out, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?;
+        field::write(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 33, item: field::Nested }, &self.unrecorded_answers, limits, out, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?;
         Ok(())
     }
 
@@ -19587,7 +19592,7 @@ impl Record for TaskInterests {
             ever_turned: field::read(field::Nested, limits, reader, paths::TASK_INTERESTS_EVER_TURNED)?,
             made: field::read(field::U32, limits, reader, paths::TASK_INTERESTS_MADE)?,
             notice_credits: field::read(field::Sequence { limit: limits.task_interests_notice_credits.min(CEILINGS.task_interests_notice_credits), minimum: 16, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_NOTICE_CREDITS)?,
-            unrecorded_answers: field::read(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 32, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?,
+            unrecorded_answers: field::read(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 33, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?,
         })
     }
 }

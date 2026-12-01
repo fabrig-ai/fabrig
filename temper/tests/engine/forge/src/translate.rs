@@ -348,6 +348,7 @@ pub fn answer_as(
                 behind,
                 changed,
                 files: paths.into_boxed(),
+                base: None,
             }
         }
         forge::Answer::Checks(checks) => checks_answer(asked, checks),
@@ -490,6 +491,7 @@ fn pull_answer(asked: &client::Op, pull: forge::Pull, l: &Limits) -> client::Ans
                 base: pull.base,
                 commit: commit(pull.commit),
                 base_commit: pull.base_commit.map(commit),
+                merge_base: pull.merge_base.map(commit),
                 merged: pull.merged.map(commit),
                 reviewers: pull.reviewers,
                 mergeable: pull.mergeable,

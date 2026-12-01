@@ -160,6 +160,31 @@ fn a_fault_refuses_the_tree_until_a_good_read() {
 }
 
 #[test]
+fn a_ci_revision_refused_for_want_of_a_signer_is_taken_on_its_next_read() {
+    let mut w = with_second(9, vec![]);
+    read_second(&mut w);
+    let last = row(&w, SECOND).clone();
+    let tip = w.push_at(SECOND, TRUNK, CI_TOML, GOOD_CI);
+    let observed = last.observed + 1;
+    w.event(Event::Restore {
+        record: Stored::RepositoryRevision(RepositoryRevision {
+            observed,
+            refused: Some(DotTemperRefusal {
+                commit: Some(tip),
+                observed,
+                words: b".temper/ci.toml: no owner of the project has an account on forge forge.example, so no owner can sign a change of it; its gates and tiers stay the project's settings".as_slice().into(),
+            }),
+            ..last
+        }),
+    });
+    read_second(&mut w);
+    let taken = row(&w, SECOND);
+    assert_eq!((taken.number, taken.commit, taken.ci()), (FIRST_REVISION + 1, Some(tip), Some(GOOD_CI)));
+    assert_eq!(taken.observed, observed + 1);
+    assert!(taken.refused.is_none());
+}
+
+#[test]
 fn a_tree_without_ci_is_good_despite_stray_ways() {
     let mut w = with_second(9, vec![file(b".temper/ways.toml", b"stray ways")]);
     read_second(&mut w);

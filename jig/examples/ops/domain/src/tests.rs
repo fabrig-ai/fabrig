@@ -169,6 +169,7 @@ fn held_project_made(project: u32) -> core::Request {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the fixture follows a single load across its held delivery")]
 fn a_resumed_core_load_leaves_once_in_held_order() {
     use core::engine::{self, store};
     use jig_domain_contract::{ops, requests::ApplicationScope};

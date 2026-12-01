@@ -779,9 +779,13 @@ fn contents_arguments(out: &mut List<Box<[u8]>>, step: &contents::Step) {
             }
             push(out, b"--");
         }
+        // Like Git's lazy fetch, ask for objects without advertising commits
+        // whose trees can reference the blobs the checkout lacks.
         contents::Step::Fetch { .. } => words(
             out,
             &[
+                b"-c",
+                b"fetch.negotiationAlgorithm=noop",
                 b"fetch",
                 b"origin",
                 b"--filter=blob:none",

@@ -164,18 +164,21 @@ fn github_fake_compare_uses_the_merge_base_on_divergent_branches() {
     .unwrap();
     r::call(&mut h, a::Op::Git(a::Git::Push { branch: f::boxed(b"trunk"), commit: other, expected: None }));
     let token = r::token(&mut h);
-    let request = Request::Compare {
-        owner: f::boxed(b"acme"),
-        name: f::boxed(b"widgets"),
-        before: r::object(other),
-        after: r::object(commit),
-        per_page: 1,
-    };
+    let before = r::object(other);
+    let after = r::object(commit);
+    let merge_base = Some(r::object(h.first));
+    let request = Request::Compare { owner: f::boxed(b"acme"), name: f::boxed(b"widgets"), before, after, per_page: 1 };
     let encoded = github::request::encode(&request, &h.limits.github).unwrap();
     let response = h.ask(Method::Get, &encoded.target, Some(token.expose()), b"");
     let (_, Document::Compare(row)) = h.decode(Kind::Compare, &response) else { panic!("compare") };
-    assert_eq!(row.merge_base, None, "names-only Compare keeps no merge base id");
+    assert_eq!(row.merge_base, merge_base, "names-only Compare names the merge base");
     assert_eq!((row.ahead_by, row.behind_by), (1, 1));
+    let api::Answer::Compare { base, .. } =
+        r::read(&mut h, &token, api::Read::Compare { before, after }).expect("compare plan")
+    else {
+        panic!("comparison")
+    };
+    assert_eq!(base, merge_base, "Compare answer preserves the merge base");
     let api::Answer::PullFiles { files, .. } = r::read(
         &mut h,
         &token,

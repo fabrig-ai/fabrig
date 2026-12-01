@@ -34,23 +34,11 @@ pub fn main(
     let parts = parts::needs(&facts);
     let inbox = root.pages().inbox();
     let session = root.pages().needs();
-    let lines = session.answered(
-        times.now,
-        ANSWERED_ON_NEEDS,
-        match inbox {
-            Some(inbox) => inbox.filter.project,
-            None => None,
-        },
-    );
-    if let Some(line) = lines.first() {
-        times.next = [
-            times.next,
-            Some(skein_lib::Wall::from_nanos(line.at.as_nanos().saturating_add(ANSWERED_ON_NEEDS.as_nanos()))),
-        ]
-        .into_iter()
-        .flatten()
-        .min();
-    }
+    let project = match inbox {
+        Some(inbox) => inbox.filter.project,
+        None => None,
+    };
+    let lines = recent(session, times, project);
     if parts.list
         && let Some(inbox) = inbox
         && let Some(need) = session.shown_all(inbox, root.forge().approvals())
@@ -106,6 +94,19 @@ pub(crate) fn decided(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut 
         super::decided::main(b, root, w, bindings, project, &shown, times);
     }
 }
+pub(crate) fn recent<'a>(
+    session: &'a needs::Session,
+    times: &mut Times,
+    project: Option<u32>,
+) -> Box<[&'a needs::Answered]> {
+    let lines = session.answered(times.now, ANSWERED_ON_NEEDS, project);
+    if let Some(line) = lines.first() {
+        let at = skein_lib::Wall::from_nanos(line.at.as_nanos().saturating_add(ANSWERED_ON_NEEDS.as_nanos()));
+        times.next = [times.next, Some(at)].into_iter().flatten().min();
+    }
+    lines
+}
+
 fn home_address(root: &Domain) -> Option<Address> {
     let filter = match root.pages().inbox() {
         Some(inbox) => inbox.filter.project,
@@ -206,14 +207,7 @@ fn flow(
                 temper_client_domain::pages::findings::Need::Row(_) => {}
             }
         } else {
-            b.open(Role::Button);
-            b.style(look::NEED_ROW);
-            b.bind(bindings.insert(other.open()));
-            from_all(b, root, *other, w, bindings, times);
-            if let Some(question) = closed_short(other, w) {
-                ask::text(b, Role::Text, &question, look::ASK_QUESTION);
-            }
-            b.close();
+            closed_row(b, root, *other, w, bindings, times);
         }
     }
     if !lines.is_empty() {
@@ -225,8 +219,19 @@ fn flow(
     }
 }
 
-fn closed_short(need: &temper_client_domain::pages::findings::Need<'_>, w: &Words) -> Option<Box<[u8]>> {
-    match need {
+fn closed_row(
+    b: &mut Builder,
+    root: &Domain,
+    need: temper_client_domain::pages::findings::Need<'_>,
+    w: &Words,
+    bindings: &mut Bindings,
+    times: &mut Times,
+) {
+    b.open(Role::Button);
+    b.style(look::NEED_ROW);
+    b.bind(bindings.insert(need.open()));
+    from_all(b, root, need, w, bindings, times);
+    let question = match need {
         temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)) => {
             let asked = ask::read(card, w);
             match asked.kind {
@@ -239,14 +244,24 @@ fn closed_short(need: &temper_client_domain::pages::findings::Need<'_>, w: &Word
             }
         }
         temper_client_domain::pages::findings::Need::Existing(need @ needs::Need::Approval(_)) => {
-            Some(crate::shared::need_line(need, w).words)
+            Some(crate::shared::need_line(&need, w).words)
         }
         temper_client_domain::pages::findings::Need::Existing(needs::Need::Follow { row, .. }) => {
             Some(follow_need::question(row, w))
         }
         temper_client_domain::pages::findings::Need::Finding(card) => Some(card.row.title.clone()),
         temper_client_domain::pages::findings::Need::Row(_) => None,
+    };
+    if let Some(question) = question {
+        ask::text(b, Role::Text, &question, look::ASK_QUESTION);
     }
+    if let temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)) = need
+        && let Some(outcome) = root.pages().needs().refused(card.object)
+    {
+        let line = crate::shared::answer_feedback(outcome, w).words();
+        ask::text(b, Role::Text, &line, look::REFUSAL);
+    }
+    b.close();
 }
 
 fn row_from(b: &mut Builder, root: &Domain, row: &jig_client::contract::InboxEntry, w: &Words, times: &mut Times) {
@@ -320,7 +335,7 @@ fn card_main(
     why_line(b, root, w, bindings, needs::Need::Card(card), WhyForm::Rule);
     limit_hold(b, root, w, bindings, card);
     if let Some(outcome) = session.refused(card.object) {
-        crate::confirm::outcome_words(b, w, outcome);
+        crate::confirm::answer_refusal(b, w, outcome);
     }
     if card.key.is_some() || card.outcome.is_some() {
         crate::confirm::card_controls(b, root, card, w, bindings);
@@ -422,12 +437,7 @@ fn tell(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, bindi
         Some(words) => words.bytes(),
         None => b"",
     };
-    let over = match root.pages().me(root.client()) {
-        Some(me) => {
-            temper_client_domain::pages::composer::over(words, root.pages().needs().reply_beyond, me.words_bytes)
-        }
-        None => 0,
-    };
+    let over = needs::reply_excess(root.pages(), root.client(), card);
     b.open(Role::Slot);
     b.style(look::NEED_TELL);
     let label = w.say(Word::NeedsTell, &[]);

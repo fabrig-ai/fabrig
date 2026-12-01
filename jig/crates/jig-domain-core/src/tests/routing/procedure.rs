@@ -74,6 +74,7 @@ fn decide(
 
 fn message(number: u64, from: tasks::Party, kind: tasks::MessageKind, at: Wall) -> tasks::Word {
     tasks::Word {
+        each: false,
         number,
         from,
         kind,
@@ -362,7 +363,8 @@ fn a_procedure_step_names_only_new_agents_without_an_account_in_batch_order() {
     const PERSON_TASK: u64 = 4;
     const CHILDREN: [u64; 4] = [AGENT_HIGH, PROCEDURE, PERSON_TASK, AGENT_LOW];
     for limited in [false, true] {
-        let (mut core, env) = world();
+        let (mut core, mut env) = world();
+        admit_person_reports(&mut env.limits);
         if limited {
             core.fleet = placement_fleet(&core, &env.limits);
             host(&mut core, &env.limits, Token::new(7), &[b"scripted"]);
@@ -380,6 +382,7 @@ fn a_procedure_step_names_only_new_agents_without_an_account_in_batch_order() {
         let mut batch = CHILDREN.map(|number| new_row(&core, number, tasks::Funder::Task(TASK), None));
         batch[1].executor = EXECUTOR;
         batch[2].executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+        batch[2].contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
         let decision =
             tasks::ProcedureDecision { batch: Box::new(batch), ..tasks::ProcedureDecision::new(StepEnd::Wait) };
         let notices = decide(&mut core, &env, TASK, 1, decision);

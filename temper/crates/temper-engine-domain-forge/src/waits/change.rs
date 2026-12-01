@@ -4,7 +4,7 @@ use crate::{ChangeRow, Domain, Limits, room};
 use jig_domain_core_vocabulary::waits::{AtBound, Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};
 use skein_lib::{Duration, Env, List, Map, Wall};
 use temper_client_protocol_wire::waits as code;
-use temper_engine_domain_forge_change::{self as change, State};
+use temper_engine_domain_forge_change::{self as change, State, Way};
 
 pub(super) const THINGS: u32 = 4;
 
@@ -92,6 +92,10 @@ fn held_answers(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32) -> L
 }
 
 fn waited(d: &Domain, env: &Env<Limits>, row: &ChangeRow) -> Option<Reported> {
+    let phase = answer_step(row)?;
+    if let Some(wait) = owner_sign_off(row, phase) {
+        return Some(wait);
+    }
     let phase = live_step(d, row)?;
     let forge = row.repository.forge;
     if let Some(since) = d.change_waiting_for_fresh(row) {
@@ -133,6 +137,9 @@ pub(super) fn live_step(d: &Domain, row: &ChangeRow) -> Option<u32> {
 }
 
 pub(super) fn own_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32) -> Option<Reported> {
+    if let Some(wait) = owner_sign_off(row, phase) {
+        return Some(wait);
+    }
     if let Some(wait) = room::waited(d, &env.limits, row.task, phase) {
         return Some(wait);
     }
@@ -174,35 +181,73 @@ fn delegate_live(row: &ChangeRow, observed: Option<&Observed>) -> bool {
     }
 }
 
-fn sign_off(d: &Domain, row: &ChangeRow, step: u32) -> Option<Reported> {
-    let since = row.change.ready_since?;
-    row.pull?;
-    // An approval only blocks when the change is waiting to land, not while
-    // it is still producing, checking or requalifying at a new head.
-    if !crate::domain::in_queue(&row.change.state) && step != code::CHANGE_READY && step != code::CHANGE_LANDING {
+fn owner_sign_off(row: &ChangeRow, step: u32) -> Option<Reported> {
+    let ask = row.owner_ask?;
+    if row.frozen() || row.change.last_head != Some(ask.head) {
         return None;
     }
+    let mut things = List::with_capacity(1);
+    things.push(thing(code::THING_TASK, ask.task)).expect("one owner ask");
+    Some(sign_off_wait(step, things, ask.since))
+}
+
+fn sign_off(d: &Domain, row: &ChangeRow, step: u32) -> Option<Reported> {
+    row.pull?;
+    let at_gating = row.change.way == Way::Turn && step == code::CHANGE_GATING;
+    let owner_short = (at_gating || row.change.way == Way::Queue) && d.temper_dir_owner_short(row);
+    let since = if at_gating && owner_short {
+        row.change.since
+    } else if crate::domain::in_queue(&row.change.state) || step == code::CHANGE_READY || step == code::CHANGE_LANDING {
+        row.change.ready_since?
+    } else {
+        return None;
+    };
     let short = d.short_approvals(row);
-    let first = short.first()?;
+    let first = short.first();
+    if first.is_none() && !owner_short {
+        return None;
+    }
     let mut things = List::with_capacity(THINGS);
-    things.push(thing(code::THING_RULE, u64::from(first.rule))).expect("one rule");
-    for approval in &short {
-        if approval.scope == first.scope && approval.rule == first.rule {
-            let role = thing(code::THING_ROLE, u64::from(approval.role));
-            if !things.as_slice().contains(&role) {
-                things.push(role).expect("one rule and at most three roles");
-                if things.room() == 0 {
-                    break;
+    if let Some(first) = first {
+        things.push(thing(code::THING_RULE, u64::from(first.rule))).expect("one rule");
+    }
+    let mut owner_role = if owner_short {
+        let project = d.repository(row.repository)?.project;
+        things.push(thing(code::THING_OWNER_SIGN_OFF, u64::from(project))).expect("one owners' sign-off");
+        Some(thing(code::THING_ROLE, u64::from(jig_domain_core_vocabulary::people::Role::Owner.number())))
+    } else {
+        None
+    };
+    if let Some(first) = first {
+        for approval in &short {
+            if things.room() == 0 {
+                break;
+            }
+            if approval.scope == first.scope && approval.rule == first.rule {
+                let role = thing(code::THING_ROLE, u64::from(approval.role));
+                if owner_role == Some(role) {
+                    owner_role = None;
+                }
+                // Leave room to name the owner even when the rule has more roles than fit.
+                if !things.as_slice().contains(&role) && (things.room() > 1 || owner_role.is_none()) {
+                    things.push(role).expect("roles fit the report");
                 }
             }
         }
     }
-    Some(Reported {
+    if let Some(role) = owner_role {
+        things.push(role).expect("reserved room for the owner role");
+    }
+    Some(sign_off_wait(step, things, since))
+}
+
+fn sign_off_wait(step: u32, things: List<Thing>, since: Wall) -> Reported {
+    Reported {
         kind: WaitKind::SignOff,
         object: WaitObject::Procedure { step, things },
         since,
         bound: ReportedBound::Figure(AtBound::Overdue),
-    })
+    }
 }
 
 fn verification_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, step: u32, since: Wall) -> Option<Reported> {

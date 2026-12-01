@@ -135,7 +135,7 @@ The gate runs the layers that replay, and the real loop and end to end run after
 - **`--layers LAYERS`** asks for others: a comma-separated list of names of the file's `layers` list and `checks`, or `all` for every layer, as before this section. `--layers real-loop,end-to-end` runs those alone; `--layers all` runs everything the profile selects. A name the file's list doesn't hold, but `checks` and `all`, an empty list, or `--layers` beside `--again` or `--alone` is an invalid invocation (exit 2), refused before anything runs. Without the layers file, the default and `all` run every binary, as section 4's rules place them or unplaced, and record no layers (`tools/tiers/budgets.md`, 4.1); any other list is refused.
 - **An unplaced binary runs** whatever the layers: its missing line is the boundary check's red (section 7), and a run never leaves out a binary it can't place.
 - **After nextest's selection, never a filter.** The run places each binary its listing names (`tools/tiers/budgets.md`, 3) and leaves out those of a layer it doesn't run, after nextest has selected; it passes nextest no filter of its own. Nextest joins two `-E` filters by `or`, so a filter added to a caller's would widen it. A caller's filter thus selects within the layers the run runs: the gate's rerun of a named test, `-E 'binary_id(=B) & test(=T)'`, runs it where the default ran it, and selects nothing where the default left its binary out, as the default did.
-- **What it builds.** Where the run narrows its listing to the targets its profiles can select (`TIERS_PRE_PR_TARGETS`, `TIERS_PROFILE_TARGETS`: `tools/tiers/design.md`, 11.9), it also leaves out the targets of the layers it doesn't run, so the delivery check builds no binary it won't run. `tools/tiers/build-profile-targets` builds as before, every layer, since a caller may run any.
+- **What it builds.** Every test program of its selection, those of the layers it leaves out among them: its one listing builds them all, and so does `tools/tiers/build-profile-targets` (`tools/tiers/design.md`, 11.2 and 11.9). Leaving a binary out of the build saves its link alone, and finding which to leave out cost more than a minute of every gate (the user's approval, 2026-12-01).
 - **It says so.** A run that leaves out a binary prints one line before its lanes start, naming the layers it left out and how many binaries they held, and `results.json` holds `selected_layers`: the names it ran, in the file's order, then `checks` (`tools/tiers/budgets.md`, 4.1). A selection left empty follows `--no-tests` as nextest's own empty selection does (`tools/tiers/design.md`, 11.2).
 - **A process again and at the base.** `--again` and `--alone` (`tools/tiers/design.md`, 11.9) run what they name, whatever its layer: a run's own selection chose it.
 - **Judged by what it ran.** A run judges only the layers it ran: no row, budget, warning or red for a layer it left out, and its `ledger.json` keeps no figure for one (`tools/tiers/budgets.md`, 4.1).
@@ -164,6 +164,23 @@ A campaign runs a tree's fuzzy sweeps with fresh seeds after landing, in rounds 
 - **Its packages** in `tools/tiers/packages.toml`: the packages of the binaries it lists, sorted, generated and verified as every pair's are (`tools/tiers/design.md`, 1 and 6), and the boundary check holds the list to the filter's ids (section 7). Its `[binaries]` list holds the programs of other packages its tests run, an empty list for each of today's pairs.
 - **Its budgets** are the tree's fuzzy ceilings for each layer, reported by its runs as warnings, never red (`tools/tiers/budgets.md`, 4.2). It has no table of its own.
 - **Not in the after-landing tier's list:** campaigns run once a day, on a builder apart from the gate (the user, 11-26), and by hand until a runner runs them (`tools/tiers/campaign.md`, 8).
+
+### 9.4 What the gate ran, after landing
+
+The gate runs the focused suite alone, and the focused profile leaves four worlds out (the user, 2026-12-01). What it ran
+and runs no more runs after landing instead, as pairs run by `tools/tiers/run` as every pair is (`tools/tiers/design.md`,
+1 and 6), each in the after-landing tier's list outside this repository.
+
+- **`fuzzy-TREE`**, one for each tree: the fuzzy suite as the gate ran it. Its `default-filter` is the tree's clause of
+  `[profile.fuzzy]`'s and'ed with `binary_id(=ID) | …` for the binaries the gate's fuzzy runs took, those of the layers
+  one-process runs (section 9.1), so it takes no real-loop or end-to-end binary a real pair runs. A change to the clause
+  changes its copy here too. It keeps the fuzzy profile's `global-timeout` and slow periods.
+- **`worlds-TREE`**, `worlds-temper` and `worlds-jig`: the worlds `[profile.default]`'s filter leaves out, temper's
+  engine-domain, one-process and client worlds and jig's core world, their tests the focused profile took there, all
+  but `fuzzy::`. It takes `[profile.default]`'s settings.
+- **Their packages** in `tools/tiers/packages.toml` are those of the binaries they name, and their `[binaries]` lists
+  hold what the tree's `[test-binaries]` list holds, as a real pair's do (section 9.2). They have no budget table of their
+  own.
 
 ## 10. Later
 

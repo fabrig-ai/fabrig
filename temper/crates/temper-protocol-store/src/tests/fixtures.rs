@@ -84,6 +84,8 @@ pub const LIMITS: top::Limits = top::Limits {
     follow_message_bytes: 512,
     follow_skips: 8,
     follow_reason_bytes: 256,
+    tree_reads: 2_048,
+    tree_bytes: 8_388_608,
     roles: 4,
     setting_proposals: 4,
     setting_history: 4,
@@ -801,14 +803,7 @@ pub fn remaining_answers() -> [skein_forge::api::Answer; 6] {
             more: true,
             cut: false,
         },
-        Answer::Compare {
-            before: [9; 32],
-            after: [10; 32],
-            files: Box::new([file().path, Box::new([11])]),
-            ahead: 22,
-            behind: 3,
-            changed: 12,
-        },
+        compare(None),
         Answer::Checks(Box::new([status(), skein_forge::api::Status { job: None, ..status() }])),
         Answer::Collaborators {
             collaborators: Box::new([
@@ -818,6 +813,18 @@ pub fn remaining_answers() -> [skein_forge::api::Answer; 6] {
             more: true,
         },
     ]
+}
+
+pub fn compare(base: Option<skein_forge::api::Commit>) -> skein_forge::api::Answer {
+    skein_forge::api::Answer::Compare {
+        base,
+        before: [9; 32],
+        after: [10; 32],
+        files: Box::new([file().path, Box::new([11])]),
+        ahead: 22,
+        behind: 3,
+        changed: 12,
+    }
 }
 
 pub fn pull() -> skein_forge::api::Pull {
@@ -830,6 +837,7 @@ pub fn pull() -> skein_forge::api::Pull {
         base: Box::new([5]),
         commit: [6; 32],
         base_commit: Some([7; 32]),
+        merge_base: None,
         merged: Some([8; 32]),
         mergeable: true,
         ci: Ci::Passed,
@@ -1036,6 +1044,9 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         effect_account: None,
         producer_failure: None,
         temper_dir_fault: None,
+        owner_ask: None,
+        owner_signed: None,
+        owner_words: None,
         runner_ci: None,
         close_at: None,
         report: Box::new([]),

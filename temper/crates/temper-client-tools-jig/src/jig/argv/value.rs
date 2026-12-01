@@ -3,7 +3,7 @@ use super::{Unwritten, Usage};
 use crate::jig::subject::{self, Condition};
 use crate::jig::{
     Limits,
-    call::{Project, Value},
+    call::{InboxKind, Project, Value},
     table::{Argument, Bound, Kind, Place, Tool, bound},
 };
 use alloc::boxed::Box;
@@ -166,7 +166,8 @@ pub fn decode(table: &[&Tool], kind: Kind, bounds: Bound, word: &[u8]) -> Option
         }
         Kind::Turn => Value::Turn(turn(word)?),
         Kind::Cursor => Value::Cursor(hex(word)?),
-        Kind::Group => Value::Group(match word {
+        Kind::Group if word == b"offers" => Value::Group(InboxKind::Offers),
+        Kind::Group => Value::Group(InboxKind::Jig(match word {
             b"words" => InboxGroup::Words,
             b"questions" => InboxGroup::Questions,
             b"proposals" => InboxGroup::Proposals,
@@ -175,7 +176,7 @@ pub fn decode(table: &[&Tool], kind: Kind, bounds: Bound, word: &[u8]) -> Option
             b"results" => InboxGroup::Results,
             b"replies" => InboxGroup::Replies,
             _ => return None,
-        }),
+        })),
         Kind::Order => Value::Order(match word {
             b"activity" => QueryOrder::Activity,
             b"priority" => QueryOrder::Priority,
@@ -336,7 +337,8 @@ pub(crate) fn encode(table: &[&Tool], kind: Kind, value: &Value) -> Result<Box<[
             out.finish()
         }
         Value::Cursor(bytes) => hexadecimal(bytes)?,
-        Value::Group(group) => Box::from(match group {
+        Value::Group(InboxKind::Offers) => Box::from(b"offers".as_slice()),
+        Value::Group(InboxKind::Jig(group)) => Box::from(match group {
             InboxGroup::Words => b"words".as_slice(),
             InboxGroup::Questions => b"questions".as_slice(),
             InboxGroup::Proposals => b"proposals",

@@ -19,13 +19,30 @@ struct Following {
     offer: u32,
 }
 
+/// The open chat that follows work on this line.
+#[must_use]
+pub fn following_chat(forge: &forge::Domain, context: &tasks::RunContext) -> Option<u64> {
+    let mut task = context.task;
+    for parent in &context.lineage {
+        if let Some(copy) = forge.copy(parent.task)
+            && let Some(holder) = forge.holding_task_context(parent.task)
+            && !forge::copy_closed(&holder.phase, holder.in_grace)
+            && started_offer(copy, task).is_some()
+        {
+            return Some(parent.task);
+        }
+        task = parent.task;
+    }
+    None
+}
+
 fn following(forge: &forge::Domain, context: &tasks::RunContext) -> Option<Following> {
     let mut task = context.task;
     for parent in &context.lineage {
         let chat = parent.task;
         if let Some(copy) = forge.copy(chat)
             && let Some(holder) = forge.holding_task_context(chat)
-            && !closed(&holder.phase)
+            && !forge::copy_closed(&holder.phase, holder.in_grace)
             && let Some(offer) = started_offer(copy, task)
         {
             let subscription = forge.topic_subscriber(chat, &forge::Topic::Copy { holder: chat })?;
@@ -36,7 +53,8 @@ fn following(forge: &forge::Domain, context: &tasks::RunContext) -> Option<Follo
     None
 }
 
-fn started_offer(copy: &forge::CopyRecord, task: u64) -> Option<u32> {
+#[must_use]
+pub fn started_offer(copy: &forge::CopyRecord, task: u64) -> Option<u32> {
     for entry in &copy.offers {
         if entry.offer.state.started() == Some(task) {
             return Some(entry.offer.number);
@@ -116,12 +134,4 @@ fn line(following: Following, bound: u32, before: &[&[u8]], text: &[u8], after: 
         subscription: following.subscription,
         words: bytes::concat(&[&before, &text, &after]),
     })
-}
-
-#[must_use]
-fn closed(phase: &tasks::Phase) -> bool {
-    match phase {
-        tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => true,
-        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => false,
-    }
 }

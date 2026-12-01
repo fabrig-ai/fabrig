@@ -71,6 +71,7 @@ fn a_gathering_is_active_but_never_due_for_a_step() {
                     at: Wall::EPOCH,
                     hits: 1,
                     eligible: true,
+                    each: false,
                     passed: None,
                 }
             },

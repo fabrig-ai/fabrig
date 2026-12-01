@@ -428,6 +428,33 @@ fn the_groundwork_reads_keep_the_fake_api_facts_in_the_client_projection() {
 }
 
 #[test]
+fn diverged_comparison_names_the_common_ancestor_not_either_tip() {
+    use skein_forge_client_world::translate::commit;
+    const ROOT: u64 = 1; // The initial repository commit before either branch moves.
+    const CHANGED: u64 = 1; // The topic changes the fake's one file.
+    const COMMITS_PER_SIDE: u64 = 1;
+    const CALL: u64 = 1;
+    let mut world = World::new(Settings::calm(5));
+    let after = commit(world.historical_topic());
+    let before = commit(world.advance_branch(b"main", b"main"));
+    world.read(CALL, api::Read::Compare { before, after });
+    world.run_for(1);
+    assert_eq!(
+        world.read_result(CALL),
+        Some(&Ok(api::Answer::Compare {
+            before,
+            after,
+            base: Some(commit(ROOT)),
+            ahead: COMMITS_PER_SIDE,
+            behind: COMMITS_PER_SIDE,
+            changed: CHANGED,
+            files: Box::new([Box::from(*b"file")]),
+        }))
+    );
+    world.finish();
+}
+
+#[test]
 fn bounded_job_bytes_translate_to_a_truncated_attempt_log() {
     let attempt = api::JobAttempt { head: skein_forge_client_world::translate::commit(3), run: 3, job: 7, attempt: 2 };
     let asked = api::Op::Read(api::Read::Job { part: api::LogPart::End, attempt, max_bytes: 4 });

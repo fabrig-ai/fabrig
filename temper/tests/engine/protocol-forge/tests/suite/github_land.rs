@@ -175,6 +175,7 @@ fn scheduled_landing(world: &mut Protocol, first_entry: u64, seconds: u64) -> Ve
                 match decision {
                     change::Decision::Failed => panic!("unexpected source failure"),
                     change::Decision::Wait { until: at } => until = at,
+                    change::Decision::WaitForOwner { .. } => unreachable!("the forge routes the owner wait separately"),
                     change::Decision::Hold(why) => panic!("QA: healthy path held: {why:?}"),
                     change::Decision::ReplayJudgement(replay) => panic!("unexpected replay: {replay:?}"),
                     change::Decision::Finish { merge } => finishes.push(merge),
@@ -453,6 +454,7 @@ fn ruleset_refuses_merge_without_landing() {
                 break;
             }
             change::Decision::Finish { .. } => panic!("QA: protected merge cannot Finish"),
+            change::Decision::WaitForOwner { .. } => unreachable!("the forge routes the owner wait separately"),
             change::Decision::ReplayJudgement(replay) => panic!("unexpected replay: {replay:?}"),
             change::Decision::None
             | change::Decision::CancelProducer

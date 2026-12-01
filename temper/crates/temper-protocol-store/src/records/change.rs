@@ -623,6 +623,15 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
         },
         producer_failure: value.producer_failure.clone(),
         temper_dir_fault: value.temper_dir_fault.clone(),
+        owner_ask: match &value.owner_ask {
+            Some(ask) => Some(map::owner_ask_to_record(ask)),
+            None => None,
+        },
+        owner_signed: match &value.owner_signed {
+            Some(sign) => Some(map::sign_off_to_record(sign)),
+            None => None,
+        },
+        owner_words: value.owner_words.clone(),
         questions: map::questions_to_record(&value.questions).expect(FITS),
         follow_check: match &value.follow_check {
             Some(value) => Some(map::follow_check_progress_to_record(value).expect(FITS)),
@@ -754,6 +763,15 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
         },
         producer_failure: value.producer_failure,
         temper_dir_fault: value.temper_dir_fault,
+        owner_ask: match value.owner_ask {
+            Some(ask) => Some(map::owner_ask_to_domain(ask)),
+            None => None,
+        },
+        owner_signed: match value.owner_signed {
+            Some(sign) => Some(map::sign_off_to_domain(sign)),
+            None => None,
+        },
+        owner_words: value.owner_words,
         questions: map::questions_to_domain(value.questions).or(Err(super::Undecodable::Malformed))?,
         follow_check: match value.follow_check {
             Some(value) => Some(map::follow_check_progress_to_domain(value)),

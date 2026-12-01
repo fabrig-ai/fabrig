@@ -175,6 +175,7 @@ fn github_pull_reads_both_ci_sources() {
             base: Box::from(b"main".as_slice()),
             commit: [0; 32],
             base_commit: Some(base),
+            merge_base: None,
             merged: None,
             mergeable: true,
             ci: api::Ci::None,
@@ -471,6 +472,7 @@ fn compare_commits(count: u64) {
         2,
         1,
         &Ok(Value::Compare {
+            base: None,
             before: [0; 32],
             after,
             ahead: count,

@@ -420,7 +420,11 @@ impl Harness {
             || call.tool == crate::jig::rows::WORKER_LIST_AT
         {
             SINGLE_READ
-        } else if crate::jig::call::waiting(crate::table::TOOLS[usize::from(call.tool)], &call) {
+        } else if crate::jig::call::waiting(crate::table::TOOLS[usize::from(call.tool)], &call)
+            || (call.tool == 1
+                && crate::jig::call::value(&call, 1)
+                    == Some(&crate::jig::call::Value::Group(crate::jig::call::InboxKind::Offers)))
+        {
             0
         } else {
             match call.tool {
@@ -496,11 +500,14 @@ impl Harness {
         self.serving = None;
     }
     pub fn answer(&mut self, call: u32) -> Option<crate::jig::Printed> {
-        if self.inbox_calls.contains(&call) {
+        if self.inbox_calls.contains(&call) && !self.answers.contains_key(&call) {
             for _ in 0..self.limits.tools.rows {
                 let Some((_, c::Read::Question { .. })) = self.reads.get(&call) else { break };
                 self.serve(call, c::ReadResult::None(c::ReadNone::Unknown));
             }
+            // Ordinary inbox fixtures have no chat work. Tests of that work
+            // answer these watches explicitly, before asking for the printout.
+            self.empty_inbox_supplements(call);
         }
         if !self.reads.contains_key(&call) && self.copy_requested(call).is_some() {
             // Ordinary fixture tasks have no copy. A copy fixture serves its record explicitly.

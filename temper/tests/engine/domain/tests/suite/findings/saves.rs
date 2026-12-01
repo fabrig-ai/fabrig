@@ -102,18 +102,24 @@ fn a_triager_save_tells_its_live_charter_role_but_not_a_person() {
     filed(&mut driver, 3, Some(b"tests"));
     settings(&mut driver, None, Some(s::AreaOwner::Charter(14)));
     let subscription = finding_subscription(&driver, run.task).expect("charter holder subscribed");
-    assert_eq!(ownership_news(&driver, run.task).len(), 1);
-    assert_eq!(ownership_news(&driver, run.task)[0].words.as_ref(), b"Findings on project 1 are yours now: 1, 2");
-    let hits = ownership_news(&driver, run.task)[0].hits;
-    // A second save uses the existing subscription; both kinds form one group.
+    let heard = ownership_news(&driver, run.task);
+    assert_eq!(heard.len(), 1);
+    let first = heard[0].clone();
+    assert_eq!(first.words.as_ref(), b"Findings on project 1 are yours now: 1, 2");
+    // The second save adds its own notice on the existing subscription.
     settings(&mut driver, Some(area(s::AreaOwner::Task(run.task))), Some(s::AreaOwner::Task(run.task)));
-    assert_eq!(ownership_news(&driver, run.task).len(), 1);
-    assert_eq!(ownership_news(&driver, run.task)[0].hits, hits + 1);
-    assert_eq!(ownership_news(&driver, run.task)[0].words.as_ref(), b"Findings on project 1 are yours now: 3");
+    let heard = ownership_news(&driver, run.task);
+    assert_eq!(heard.len(), 2);
+    assert_eq!(heard[0], &first, "the second save leaves the first notice unchanged");
+    let second = heard[1].clone();
+    assert_eq!(second.words.as_ref(), b"Findings on project 1 are yours now: 3");
+    assert_eq!(second.hits, 1);
+    for word in heard {
+        assert_eq!(word.kind, tasks::MessageKind::News { subscription, class: tasks::NewsClass::Wakes });
+    }
     assert_eq!(finding_subscription(&driver, run.task), Some(subscription));
-    let notice = ownership_news(&driver, run.task)[0].clone();
     settings(&mut driver, Some(area(s::AreaOwner::Party(1))), Some(s::AreaOwner::Party(1)));
-    assert_eq!(ownership_news(&driver, run.task), [&notice], "people hear through Needs you, not news");
+    assert_eq!(ownership_news(&driver, run.task), [&first, &second], "people hear through Needs you, not news");
     assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).expect("finding").row.holder, forge::Holder::Party(1));
 }
 

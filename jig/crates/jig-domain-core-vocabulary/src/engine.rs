@@ -68,6 +68,7 @@ fn connector_class(up: &Up) -> Class {
             | procedures::Up::Make { .. }
             | procedures::Up::MakeApplicationDelegate { .. }
             | procedures::Up::MakePersonQuestion(_)
+            | procedures::Up::MakePersonApproval(_)
             | procedures::Up::MakePartyPerson(_),
         )
         | Up::Lifecycle(lifecycle::Up::Collaborators { .. }) => Class::New,

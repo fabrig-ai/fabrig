@@ -325,8 +325,12 @@ fn store(engine: &mut Engine, request: root::StoreRequest) {
     if let root::StoreRequest::Commit { number, writes } = &request {
         engine.clients.commit(*number, writes);
     }
-    if !engine.store.down(request) {
-        stop::unavailable(engine, b"deployment");
+    if let Err(refusal) = engine.store.down(request) {
+        let (answer, note) = refusal.answer();
+        engine.store.routed.push(answer);
+        if let Some(note) = note {
+            engine.notes.try_push(crate::Note::StoreRequestRefused(note)).expect("store refusal note room");
+        }
     }
 }
 

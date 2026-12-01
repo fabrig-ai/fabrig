@@ -1,6 +1,16 @@
 # testing: status
 
-2026-11-30. Where jig's code lags or departs from [testing.md](testing.md).
+2026-12-01. Where jig's code lags or departs from [testing.md](testing.md).
+
+- **Design departs:** 4: temper-engine-domain's `Domain::drain_facts`
+  stays on the root, compiled in every build and hidden from the
+  documentation, where the request of 2026-12-01 moves it into the
+  crate's own tests: temper's engine-domain world (`walking.rs`,
+  `roles.rs`, `escalation.rs`, `forge_routes/tests.rs`) and the
+  service component's fixtures drain through it too. It reaches the
+  children through the engine's `drain_facts`, so `domain.rs` names no
+  `test_access`, as the request asks. Decided by the goal's designer,
+  2026-12-01.
 
 - **Design departs:** 4: the tests' access is exclusive, where
   `temper/docs/design/draft/jig-domain-api.md`, 4.5 has worlds read

@@ -100,6 +100,130 @@ conformance-hearth = [
     "hearth-conformance-world",
 ]
 
+fuzzy-hearth = [
+    "hearth-accounts-world",
+    "hearth-builder-world",
+    "hearth-config-world",
+    "hearth-git-world",
+    "hearth-mmdebstrap-world",
+    "hearth-render-world",
+    "hearth-template-world",
+    "hearth-tree-world",
+]
+
+fuzzy-jig = [
+    "jig-accounts-world",
+    "jig-brief-world",
+    "jig-channel-world",
+    "jig-client-protocol-http",
+    "jig-client-protocol-world",
+    "jig-client-views-world",
+    "jig-client-wire-world",
+    "jig-client-world",
+    "jig-conformance-world",
+    "jig-core-world",
+    "jig-engine-clients-world",
+    "jig-engine-workers-world",
+    "jig-fleet-world",
+    "jig-host-world",
+    "jig-notes-world",
+    "jig-one-process-world",
+    "jig-ops-world",
+    "jig-people-world",
+    "jig-protocol-accounts-world",
+    "jig-protocol-worker-wire",
+    "jig-store-codecs-world",
+    "jig-store-world",
+    "jig-tasks-world",
+    "jig-test-connector-world",
+    "jig-worker-link-world",
+    "jig-worker-wire-world",
+]
+
+fuzzy-skein = [
+    "skein-browser-world",
+    "skein-channel-world",
+    "skein-codec-tests",
+    "skein-conformance-sim",
+    "skein-deflate",
+    "skein-echo-world",
+    "skein-fake-checkout-tests",
+    "skein-fake-peers-tests",
+    "skein-forge-client-world",
+    "skein-forge-dialect-tests",
+    "skein-forge-machine-world",
+    "skein-forge-protocol-world",
+    "skein-forge-setup-world",
+    "skein-http-world",
+    "skein-io-world",
+    "skein-json-world",
+    "skein-kv-tests",
+    "skein-lib-tests",
+    "skein-llm-connection-world",
+    "skein-llm-world",
+    "skein-oauth-accounts-world",
+    "skein-oauth-issuer-world",
+    "skein-oauth-world",
+    "skein-protocol-world",
+    "skein-sim-tests",
+    "skein-tls-world",
+    "skein-toml-tests",
+    "skein-ui-tests",
+    "skein-world-tests",
+]
+
+fuzzy-smith = [
+    "smith-agent-process-world",
+    "smith-agent-service",
+    "smith-agent-shell",
+    "smith-agent-world",
+    "smith-bench",
+    "smith-channel-world",
+    "smith-codecs-world",
+    "smith-host-world",
+    "smith-hosts-world",
+    "smith-local-process-world",
+    "smith-local-world",
+    "smith-machine-world",
+    "smith-protocol-llm-world",
+    "smith-run-world",
+    "smith-session-world",
+    "smith-tools-world",
+]
+
+fuzzy-temper = [
+    "temper-charter-set",
+    "temper-client-shell-terminal",
+    "temper-client-shell-tui",
+    "temper-client-world",
+    "temper-codecs-world",
+    "temper-config-shell",
+    "temper-conformance-world",
+    "temper-engine-domain",
+    "temper-engine-domain-forge",
+    "temper-engine-domain-forge-change",
+    "temper-engine-domain-forge-closer",
+    "temper-engine-domain-forge-landing",
+    "temper-engine-domain-forge-tiers",
+    "temper-engine-domain-ways",
+    "temper-engine-domain-world",
+    "temper-engine-forge-world",
+    "temper-engine-protocol-forge-world",
+    "temper-engine-service-component",
+    "temper-one-process-world",
+    "temper-protocol-reaches",
+    "temper-protocol-temper-dir",
+    "temper-protocol-ways",
+    "temper-qa-tool",
+    "temper-settings-form",
+    "temper-system-world",
+    "temper-worker-checkout-world",
+    "temper-worker-domain",
+    "temper-worker-domain-tooling",
+    "temper-worker-domain-world",
+    "temper-worker-protocol-git-world",
+]
+
 live-jig = [
     "jig-test",
 ]
@@ -196,6 +320,16 @@ real-hearth = [
     "hearth-builder-world",
 ]
 
+worlds-jig = [
+    "jig-core-world",
+]
+
+worlds-temper = [
+    "temper-client-world",
+    "temper-engine-domain-world",
+    "temper-one-process-world",
+]
+
 [test-binaries]
 smith = [{ package = "smith-fake-claude", bin = "fake-claude" }]
 
@@ -214,6 +348,11 @@ campaign-skein = []
 campaign-smith = []
 campaign-temper = []
 conformance-hearth = []
+fuzzy-hearth = []
+fuzzy-jig = []
+fuzzy-skein = []
+fuzzy-smith = [{ package = "smith-fake-claude", bin = "fake-claude" }]
+fuzzy-temper = []
 live-jig = []
 live-skein = []
 live-smith = []
@@ -232,3 +371,5 @@ real-jig = []
 real-skein = []
 real-smith = [{ package = "smith-fake-claude", bin = "fake-claude" }]
 real-temper = []
+worlds-jig = []
+worlds-temper = []

@@ -3,7 +3,10 @@
 //! The per-file count of catches only falls (section 7).
 //! These checks and the count's regression tests run on every change.
 
-use std::{fs, path::Path, process::Command};
+use std::path::Path;
+use std::process::Command;
+
+use crate::support::snapshot;
 
 #[test]
 fn every_package_takes_a_lint_profile() {
@@ -29,20 +32,13 @@ fn every_clippy_configuration_bans_catching_panics() {
             "nothing catches a panic, tests included (skein/docs/foundation/programming-model.md, 10.4)\" },"
         ),
     ];
-    let root = skein_scratch::paths::workspace();
-    let output = Command::new("git")
-        .args(["ls-files", "-z"])
-        .current_dir(&root)
-        .output()
-        .expect("list tracked lint configurations");
-    assert!(output.status.success(), "git ls-files: {}: {}", output.status, String::from_utf8_lossy(&output.stderr));
+    let tree = snapshot();
     let mut offenders = Vec::new();
-    for raw in output.stdout.split(|byte| *byte == 0).filter(|path| !path.is_empty()) {
-        let path = std::str::from_utf8(raw).expect("tracked path is UTF-8");
+    for path in tree.paths() {
         if Path::new(path).file_name().is_some_and(|name| name == "clippy.toml") {
-            let text = fs::read_to_string(root.join(path)).unwrap_or_else(|why| panic!("{path}: {why}"));
+            let text = tree.text(Path::new(path)).unwrap_or_else(|why| panic!("{path}: {why}"));
             if !entries.iter().all(|entry| text.lines().any(|line| line == *entry)) {
-                offenders.push(path);
+                offenders.push(path.as_str());
             }
         }
     }

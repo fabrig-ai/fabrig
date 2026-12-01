@@ -1,15 +1,15 @@
 //! The kit manifests and their normal and target dependencies.
 
+use crate::Files;
 use std::{
     collections::BTreeSet,
-    fs,
     path::{Path, PathBuf},
 };
 
 pub(crate) mod workspace;
 
 /// A package name and its normal and target dependencies; the workspace has no name.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct CrateManifest {
     pub path: PathBuf,
     pub name: Option<String>,
@@ -20,23 +20,23 @@ pub(crate) fn walk_directory(name: &str, at_root: bool) -> bool {
     !(name.starts_with('.') || name == "golden" || (at_root && name.starts_with("target")))
 }
 
-pub(crate) fn source_files(dir: &Path, at_root: bool, suffixes: &[&str], out: &mut Vec<PathBuf>) {
-    for entry in fs::read_dir(dir).expect("kit directory is readable") {
-        let entry = entry.expect("directory entry is readable");
-        let kind = entry.file_type().expect("directory entry has a file type");
-        let path = entry.path();
-        if kind.is_dir() || (kind.is_symlink() && path.is_dir()) {
-            if path.file_name().and_then(|name| name.to_str()).is_some_and(|name| walk_directory(name, at_root)) {
-                source_files(&path, false, suffixes, out);
-            }
-        } else if path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| suffixes.iter().any(|suffix| name.ends_with(suffix)))
-        {
-            out.push(path);
-        }
-    }
+pub(crate) fn source_files<'a>(files: &Files<'a>, directory: &Path, suffixes: &[&str]) -> Vec<&'a Path> {
+    files
+        .under(directory)
+        .filter(|path| {
+            let relative = path.strip_prefix(directory).expect("file is under the kit");
+            relative
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| suffixes.iter().any(|suffix| name.ends_with(suffix)))
+                && relative
+                    .parent()
+                    .expect("file has a parent")
+                    .iter()
+                    .enumerate()
+                    .all(|(depth, name)| walk_directory(name.to_str().expect("listed path is UTF-8"), depth == 0))
+        })
+        .collect()
 }
 
 pub(crate) fn quoted_value(value: &str) -> Option<&str> {
@@ -107,16 +107,14 @@ pub(crate) fn workspace_manifest(source: &str) -> bool {
     workspace
 }
 
-/// Read manifests under `root`, skipping hidden, golden and root target directories.
+/// Read manifests under `directory`, skipping hidden, golden and top-level target directories.
 #[must_use]
-pub fn manifests(root: &Path) -> Vec<CrateManifest> {
-    let mut files = Vec::new();
-    source_files(root, true, &["Cargo.toml"], &mut files);
-    files
+pub fn manifests(files: &Files<'_>, directory: &Path) -> Vec<CrateManifest> {
+    source_files(files, directory, &["Cargo.toml"])
         .into_iter()
         .map(|path| {
-            let source = fs::read_to_string(&path).expect("manifest is readable");
-            parse_manifest(path, &source)
+            let source = files.text(path).expect("manifest is readable");
+            parse_manifest(files.root().join(path), source)
         })
         .collect()
 }
@@ -141,7 +139,7 @@ fn dependency_keys(source: &str) -> BTreeSet<&str> {
 /// The workspace manifest's share for the kit: its `[workspace.dependencies]` entries that the kit's
 /// package manifests (`kit`) inherit, as a workspace manifest of their own.
 #[must_use]
-pub fn share(workspace: &str, kit: &[String]) -> String {
+pub fn share(workspace: &str, kit: &[&str]) -> String {
     let inherited: BTreeSet<&str> = kit.iter().flat_map(|source| dependency_keys(source)).collect();
     let mut section = "";
     let mut share = String::from("[workspace]\n[workspace.dependencies]\n");
@@ -159,14 +157,14 @@ pub fn share(workspace: &str, kit: &[String]) -> String {
     share
 }
 
-/// The workspace manifest, `Cargo.toml` above the kit's tree, and its share for the kit's packages
-/// under `root` ([`share`]).
+/// The workspace manifest above the kit's tree, and its share for the kit's packages ([`share`]).
 #[must_use]
-pub fn workspace_share(root: &Path) -> (PathBuf, String) {
-    let path = root.parent().expect("the kit is a tree of the workspace").join("Cargo.toml");
-    let workspace = fs::read_to_string(&path).expect("workspace manifest is readable");
-    let mut files = Vec::new();
-    source_files(root, true, &["Cargo.toml"], &mut files);
-    let kit: Vec<String> = files.iter().map(|file| fs::read_to_string(file).expect("manifest is readable")).collect();
-    (path, share(&workspace, &kit))
+pub fn workspace_share(files: &Files<'_>, directory: &Path) -> (PathBuf, String) {
+    let path = directory.parent().expect("the kit is a tree of the workspace").join("Cargo.toml");
+    let workspace = files.text(&path).expect("workspace manifest is readable");
+    let kit: Vec<_> = source_files(files, directory, &["Cargo.toml"])
+        .into_iter()
+        .map(|file| files.text(file).expect("manifest is readable"))
+        .collect();
+    (files.root().join(path), share(workspace, &kit))
 }

@@ -121,6 +121,7 @@ fn create(world: &mut World, signed: u64, project: u32, key: u8, person: bool) -
     member.authority.tools = 2047 | core::ToolFamilies::JIG.ask.0;
     if person {
         member.executor = people::TaskExecutor::Person(people::PersonAddress::Person(PERSON));
+        member.contract = people::Contract::Report { words: tasks::REPORT_FLOOR };
         member.authority.spend = 0;
     }
     let people::Reply::Outcome(people::Outcome::Created { first, .. }) = ask(world, signed, key, goal) else {
@@ -155,6 +156,7 @@ fn write_notes(world: &mut World, project: u32, task: u64) {
 
 fn project_world() -> (World, u64) {
     let (mut config, mut limits) = run_configuration();
+    jig_test_profile::admit_person_reports(&mut limits, 0);
     // A role executor supplies work waiting on the same person in each project.
     let kinds: Box<[authority::Executor]> = Box::new([authority::Executor::Charter(1), authority::Executor::Role(0)]);
     config.core.defaults.rules.ceiling.delegation.kinds.clone_from(&kinds);

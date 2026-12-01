@@ -7,10 +7,10 @@
 //! Metadata or a source the check cannot read, and unsupported includes, fail it.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::PathBuf;
 
-use crate::{module_tree, record_family};
+use crate::snapshot::Snapshot;
+use crate::{Trees, record_family};
 
 /// A size exception for a library or a generated family in a shared library.
 pub struct Exception {
@@ -61,43 +61,36 @@ pub struct Size {
 
 /// Count a library and its generated families, retaining source failures.
 #[must_use]
-pub fn measure(package: &Package) -> Size {
-    let tree = module_tree(&package.directory, &package.root);
+pub fn measure(snapshot: &Snapshot, package: &Package, trees: &mut Trees<'_>) -> Size {
+    let tree = trees.tree(&package.directory, &package.root);
     let generated = package.directory.join("src/generated");
     let library = tree
         .files
         .iter()
-        .filter(|(path, _)| !path.starts_with(&generated) || record_family(path).ok().flatten().is_none())
+        .filter(|(path, _)| !path.starts_with(&generated) || record_family(snapshot, path).ok().flatten().is_none())
         .map(|(_, lines)| lines)
         .sum();
     let mut size = Size { name: package.name.clone(), library, families: BTreeMap::new(), failures: tree.failures };
-    match fs::read_dir(&generated) {
+    match snapshot.direct_entries(&generated, true) {
         Ok(entries) => {
-            for entry in entries {
-                match entry {
-                    Ok(entry) => {
-                        let path = entry.path();
-                        match record_family(&path) {
-                            Ok(Some(family)) => {
-                                let lines = tree
-                                    .files
-                                    .get(&path)
-                                    .copied()
-                                    .map_or_else(|| fs::read_to_string(&path).map(|source| source.lines().count()), Ok);
-                                match lines {
-                                    Ok(lines) => *size.families.entry(family).or_default() += lines,
-                                    Err(why) => size.failures.push(format!("{}: {why}", path.display())),
-                                }
-                            }
-                            Ok(None) => (),
+            for path in entries {
+                match record_family(snapshot, &path) {
+                    Ok(Some(family)) => {
+                        let lines = tree
+                            .files
+                            .get(&path)
+                            .copied()
+                            .map_or_else(|| snapshot.text(&path).map(|source| source.lines().count()), Ok);
+                        match lines {
+                            Ok(lines) => *size.families.entry(family).or_default() += lines,
                             Err(why) => size.failures.push(format!("{}: {why}", path.display())),
                         }
                     }
-                    Err(why) => size.failures.push(format!("{}: {why}", generated.display())),
+                    Ok(None) => (),
+                    Err(why) => size.failures.push(format!("{}: {why}", path.display())),
                 }
             }
         }
-        Err(why) if why.kind() == std::io::ErrorKind::NotFound => (),
         Err(why) => size.failures.push(format!("{}: {why}", generated.display())),
     }
     size

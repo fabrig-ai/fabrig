@@ -591,7 +591,7 @@ Landing: next start. Copy bounds: live.
 - flakes:landing-flakes;? default rerun at checkout.rerun_processes.
 - check_timeout_ms:u64;? 1000..86400000; default none.
 - hook_timeout_max_seconds:u32;? 1..86400; default 3600.
-- temper_dir_sign_off:bool;? default on if owners can sign; not playgrounds. Off: false.
+- temper_dir_sign_off:bool;? on by default on every forge. Off: false.
 - copy_idle_ask_seconds:u32;? 3600..31536000 s before idle copy asks to stay; default 259200.
 - live_copies_per_person:u16;? 1..1024 live copies/person/project; default 16.
 - gate_timeout_ms:u64;? 60000..86400000; default 3600000.

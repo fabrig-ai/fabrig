@@ -1,6 +1,7 @@
 //! Keep core children private to their family (jig/docs/design/domain/testing.md, 4).
 
 use super::production;
+use crate::Files;
 use crate::manifest::{
     source_files,
     workspace::{dependency_name, read_manifest},
@@ -40,30 +41,27 @@ fn breaches(path: &Path, manifest: &Table, inherited: &Table) -> Vec<String> {
         .collect()
 }
 
-fn workspace_breaches(root: &Path) -> Vec<String> {
-    let workspace = read_manifest(&root.join("Cargo.toml"));
+fn workspace_breaches(files: &Files<'_>) -> Vec<String> {
+    let workspace = read_manifest(files, Path::new("Cargo.toml"));
     let empty = Table::new();
     let inherited = workspace
         .get("workspace")
         .and_then(|table| table.get("dependencies"))
         .and_then(Value::as_table)
         .unwrap_or(&empty);
-    let mut files = Vec::new();
-    source_files(root, true, &["Cargo.toml"], &mut files);
-    files.sort();
+    let paths = source_files(files, Path::new(""), &["Cargo.toml"]);
     let mut failures = Vec::new();
-    for file in files {
-        let path = file.strip_prefix(root).expect("manifest is under the scan root");
+    for path in paths {
         if production(path) {
-            let manifest = if path == Path::new("Cargo.toml") { &workspace } else { &read_manifest(&file) };
+            let manifest = if path == Path::new("Cargo.toml") { &workspace } else { &read_manifest(files, path) };
             failures.extend(breaches(path, manifest, inherited));
         }
     }
     failures
 }
 
-pub fn production_manifests_do_not_link_core_children(root: &Path) {
-    let failures = workspace_breaches(root);
+pub fn production_manifests_do_not_link_core_children(files: &Files<'_>) {
+    let failures = workspace_breaches(files);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
@@ -104,7 +102,7 @@ fn a_child_dependency_outside_the_kit_is_refused_from_the_workspace_root() {
     fs::write(root.join(&manifest), "[package]\nname = 'outer'\n[dependencies.private-tasks]\nworkspace = true\n")
         .expect("application manifest");
     assert_eq!(
-        workspace_breaches(root),
+        workspace_breaches(&crate::files::Walked::new(root).files()),
         ["Cargo.toml: jig-domain-fleet".to_owned(), format!("{}: jig-domain-tasks", manifest.display())]
     );
 }

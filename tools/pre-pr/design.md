@@ -59,8 +59,9 @@ reports a file and line from rustfmt's diff and the command to apply the
 edits in the implementer's workspace. Delivery also checks the counted forms
 of each tree it touches, citations whenever anything changed (code cites
 design, and a cited file may go), the changed paths' outward names, the
-checker's tests when the checker changed, empty journey overlays and the
-budget tables when they or the layers changed. A format refusal returns
+library test harnesses (section 4.2), the checker's tests when the checker
+changed, empty journey overlays and the budget tables when they or the
+layers changed. A format refusal returns
 early. Ordinary delivery runs these checks without compiling Rust. Its
 receipt is `target/temper/pre-pr-light-failures.json`.
 
@@ -71,7 +72,8 @@ serving fabrig runs the same checked close, whichever path its project's
 `close_job` names. Close builds and tests there, warm with the
 worker's build cache, rather than in a copy. It selects the focused targets
 and helpers of the changed packages and their direct dependents using the
-current package map, with the repository step, fabrig-boundary's test
+current package map, and the test binaries `.config/gate/read-by-tests.txt`
+names as path readers of a changed path (section 3), with the repository step, fabrig-boundary's test
 program `repository` alone (`tools/repository-step/design.md`, 5), whenever
 a code input belongs to a package, and every package
 when an input every package builds with changed (`Cargo.lock`, the root
@@ -362,7 +364,13 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
   from data read by code. A package README or a drawing under `docs/`
   selects docs alone unless declared as an input. The fixture list
   classifies inputs here; it does not add package mappings to the
-  selection below.
+  selection below. A line of `read-by-tests.txt` is a glob, then,
+  after whitespace, none or more test binaries that read its files by
+  path, each by its binary id: `PACKAGE` for a library's own tests,
+  `PACKAGE::TARGET` for an integration test target
+  (`temper/docs/design/protocol/setup/owned.md temper-fetch::owned_pins`).
+  The glob alone classifies, as before; the binaries are path readers
+  (below).
 - **Select the sets before running checks:** code inputs select checks
   1–4, docs inputs select check 5 and check 4 over the repository step
   alone (below), and both select both sets. With neither, no check runs,
@@ -420,11 +428,27 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
 - **Direct dependents (D):** the members outside C one of whose
   `dependencies` entries, of any kind and any target, has a `path` and
   names a member of C by its package name.
-- **No path readers:** a package reads only its own files and what the
+- **Path readers (R):** a package reads its own files and what the
   packages it depends on export
-  (`temper/docs/design/draft/archive/own-files.md`, 2), so C and D hold every
-  package a change can break, and no list adds a package that reads
-  another's files by path: a read across packages that remains is the
+  (`temper/docs/design/draft/archive/own-files.md`, 2), so C and D hold the
+  packages a change can break through their code. A test that compares
+  a file no dependency brings it (a design table, a committed journey,
+  a script outside every package, another package's source with no
+  export) is a path reader of it: the line of `read-by-tests.txt`
+  whose glob matches the file names its binary
+  (`tools/repository-step/design.md`, 3, *What left it*). R is, for
+  each changed code input, the binaries the lines its path matches
+  name: `--lib` of `PACKAGE`, `--test TARGET` of `PACKAGE::TARGET`,
+  in its package's selection beside C's and D's targets, a package
+  already selected whole staying whole, and a real-loop or end-to-end
+  line skipped as any is. A changed path R selects counts as belonging
+  to a package for the repository step (A, below). A named binary that
+  is no test binary of the workspace is refused, naming the line:
+  `pre-pr: .config/gate/read-by-tests.txt:LINE: BINARY names no test
+  binary`; the repository step's
+  `layers::every_path_reader_is_a_test_binary` refuses one at every
+  gate, in the same words, whether or not a change matches its line.
+  A read across packages that no line declares is the
   repository step's guard's to count (`tools/repository-step/design.md`, 4).
 - **The repository step (A):** fabrig-boundary's test program
   `repository` alone, where fabrig-boundary is a member; where it is
@@ -436,8 +460,8 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
   whose prose it reads only through the outward scan. It adds no
   dependents, and fabrig-boundary's other test programs, its rules'
   fixture tests, are selected as any package's are, in C or D.
-- **The lints' set** is C; **the tests' set** is C ∪ D, with A's program
-  beside them. Each is ordered by package name and passed as one `-p`
+- **The lints' set** is C; **the tests' set** is C ∪ D, with R's binaries
+  and A's program beside them. Each is ordered by package name and passed as one `-p`
   per package. A docs-only delivery's C and D are empty: its tests' set
   is A, and a prose-only one's is empty.
 - **No package selected for code:** the lints' set and C ∪ D empty,
@@ -879,6 +903,10 @@ warning and the landing gate judges. Close and the gate count some binaries
 differently (cargo-spawning boundary tests about 7% lower, client worlds up
 to 22% higher, 2026-11-23), so a layer's sum can swing about 2% between
 them, and a red at close is one the gate would also give.
+For now (the user, 2026-12-01, as at the landing gate), budgets warn at
+close: `CLOSE_BUDGETS_WARN` prints what would refuse, after
+`budgets: past the allowance at close, a warning while budgets warn:`,
+and refuses nothing. Set to `False`, close refuses as above.
 
 **Its typed refusal.** Close exits as any check does (section 6): 0
 passed, 1 refused or broke. A worker that carries a close's typed
@@ -930,6 +958,25 @@ refusal checks again only once what it judged has moved
 cache of hard refusals each worker kept under
 `~/.cache/fabrig-pre-pr/close/` is retired: close reads and writes
 nothing there, and leaves what an earlier build left.
+
+### 4.2 The library harness
+
+After the outward names, `harness` checks each workspace library whose
+manifest or `src/` changed. A whole-tree outward, formatting or close
+selection checks every library. The driver shares one Cargo package map
+between formatting, selection and this check, and searches the selected
+libraries' Rust sources with one `git grep`. A `#[test]`, `#[tokio::test]`
+or `#[cfg(test)]` marks a library as holding unit tests. A source at the
+root of a separate target or under `src/bin/` belongs to that target.
+
+A library with no test marker must say `test = false` in `[lib]`. A
+library with a test marker must keep its test program enabled. Each
+refusal names the package and the setting to fix. A library whose unit
+tests can't yet have a program of their own is kept off by name, with why,
+in `HARNESS_KEPT_OFF`: `skein-playground-world`, whose suite compiles its
+`src/site/server.rs` too, a source the repository step refuses to share
+between two test programs. The check ends with
+`pre-pr: harness: passed|failed, <seconds> s`.
 
 ## 5. Inherited failures
 
@@ -1083,7 +1130,11 @@ cause.
   count. Then:
   - for each failure this delivery made: its check (`format`, `old-forms
     <tree>`, `clippy <package>`, `test <binary id> <name>`, `build`,
-    `build fuzzy`, `check <name>` for a check that failed of itself), then the last lines
+    `build fuzzy`, `check <name>` for a check that failed of itself; a
+    command says what failed, since a typed refusal carries names alone:
+    `Python tests <suite>: <its first FAIL: or ERROR: line, else its log's
+    last line>`, `build check: <rustc's code, place and message>`, each at
+    most 200 bytes, read from the stream as it passes), then the last lines
     of its log: a test's JUnit output, with its alone label last where it
     has one, an error's rendered text, a tool's
     output; each at most 1,536 bytes, cut at a line's start and marked
@@ -1323,9 +1374,9 @@ The target for the entire suite is ten seconds.
 ## 10. Later
 
 - **Inputs read by tests** (`.config/gate/read-by-tests.txt`) outside
-  workspace packages still map to no package:
-  they select the code set, but no lint or test package. The landing's CI
-  runs their readers.
+  workspace packages whose lines name no path reader still map to no
+  package: they select the code set, but no lint or test package. The
+  landing's CI runs their readers.
 - **What no package owns** (the root manifest and lock, a tree's
   `clippy.toml`, `.config/nextest.toml`) selects the code set but no lint
   or test package; the landing's CI checks its consumers.

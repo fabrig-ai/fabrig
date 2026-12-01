@@ -1071,6 +1071,42 @@ fn follow_limits_have_their_profile_values_and_dotted_overrides() {
     assert_eq!(standard.forge.follows, 8);
 }
 
+/// temper/docs/design/protocol/configuration/limits.md, 2.
+#[test]
+fn tree_walk_limits_have_their_profile_values_and_dotted_overrides() {
+    // Both profiles size a walk alike (configuration/limits.md, 2).
+    const STOCK_READS: u64 = 2_048;
+    const STOCK_BYTES: u64 = 8_388_608;
+    const OVERRIDE_READS: u32 = 100;
+    const OVERRIDE_BYTES: u64 = 65_536;
+    let small = temper_limits_fixtures::small();
+    let standard = limits::stock();
+    let mut changed = standard;
+    for (name, unit, stock, value) in [
+        ("forge.tree_reads", limits::Unit::Count, STOCK_READS, u64::from(OVERRIDE_READS)),
+        ("forge.tree_bytes", limits::Unit::Bytes, STOCK_BYTES, OVERRIDE_BYTES),
+    ] {
+        let field = limits::find(name.as_bytes()).expect("tree walk limit named");
+        assert_eq!(field.applies, limits::Applies::NextStart, "{name}");
+        assert_eq!(field.unit, unit, "{name}");
+        assert_eq!((field.value)(&small), stock, "{name} in small");
+        assert_eq!((field.value)(&standard), stock, "{name} in standard");
+        limits::apply(&mut changed, name.as_bytes(), value).unwrap();
+    }
+    assert_eq!((changed.forge.tree_reads, changed.forge.tree_bytes), (OVERRIDE_READS, OVERRIDE_BYTES));
+    assert!(temper_engine_domain_forge::valid(&changed.forge));
+}
+
+#[test]
+fn a_tree_walk_budget_requires_both_pages_and_bytes() {
+    let mut forge = limits::stock().forge;
+    for (reads, bytes, valid) in [(0, 1, false), (1, 0, false), (1, 1, true)] {
+        forge.tree_reads = reads;
+        forge.tree_bytes = bytes;
+        assert_eq!(temper_engine_domain_forge::valid(&forge), valid, "{reads} pages and {bytes} bytes");
+    }
+}
+
 /// temper/docs/design/domain/worker/jobs.md.
 #[test]
 fn the_engine_declares_the_close_kind_where_its_tasks_child_holds_it() {

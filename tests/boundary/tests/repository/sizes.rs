@@ -1,7 +1,5 @@
 //! The repository step's sizes checks (tools/repository-step/design.md, 2).
 
-use std::process::Command;
-
 use fabrig_boundary::sizes::{Exception, findings, measure, packages};
 
 const EXCEPTIONS: &[Exception] = &[
@@ -25,15 +23,13 @@ const EXCEPTIONS: &[Exception] = &[
 
 #[test]
 fn workspace_libraries_and_families_fit() {
-    let output = Command::new("cargo")
-        .args(["metadata", "--no-deps", "--format-version", "1", "--locked"])
-        .current_dir(skein_scratch::paths::workspace())
-        .output()
-        .expect("cargo metadata starts");
-    assert!(output.status.success(), "cargo metadata: {}\n{}", output.status, String::from_utf8_lossy(&output.stderr));
-    let packages = packages(&String::from_utf8(output.stdout).expect("cargo metadata is UTF-8"))
-        .expect("workspace metadata reads");
-    let sizes: Vec<_> = packages.iter().map(measure).collect();
+    let snapshot = super::support::snapshot();
+    let metadata = snapshot.metadata().unwrap_or_else(|why| panic!("{why}"));
+    let packages = packages(metadata).expect("workspace metadata reads");
+    let sizes: Vec<_> = {
+        let mut trees = super::support::trees();
+        packages.iter().map(|package| measure(snapshot, package, &mut trees)).collect()
+    };
     for size in &sizes {
         if size.library > 60_000 {
             eprintln!("{}: {} library lines", size.name, size.library);

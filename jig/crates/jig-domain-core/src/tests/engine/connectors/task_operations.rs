@@ -241,6 +241,7 @@ fn interests_and_notice() {
         at: env.wall,
         hits: 1,
         eligible: false,
+        each: false,
         passed: None,
     };
     drop(same_operation(
@@ -278,6 +279,7 @@ fn hold_notices(out: &Queue<Request>) -> impl Iterator<Item = (Connector, &resou
                 | resources::Ask::HoldTaken { .. }
                 | resources::Ask::HoldClaimed { .. }
                 | resources::Ask::HolderMoved { .. }
+                | resources::Ask::HolderWorkMoved { .. }
                 | resources::Ask::HoldReleased { .. }
                 | resources::Ask::WriterTaken { .. }
                 | resources::Ask::WriterFreed { .. }),
@@ -719,4 +721,113 @@ fn a_busy_effect_writer_is_refused_and_can_retry_after_the_slot_is_freed() {
         test_access::core(&engine).tasks.writer(&resource).unwrap().writer,
         resources::Writer::Effect { entry: WAITING }
     );
+}
+
+#[test]
+fn a_holder_tells_its_connector_that_grace_began() {
+    let (mut engine, env, _, _) = take_recipe_hold();
+    let mut out = Queue::uncapped();
+    engine::core_event(
+        &mut engine.core,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Cancel {
+            reply_to: ReplyTo::new(OWNER),
+            by: tasks::Party::Person(1),
+            operation: tasks::Cancel {
+                task: ROOT,
+                reason: Box::new([]),
+                grace: Some(skein_lib::Duration::from_secs(5)),
+                message: Some(1),
+            },
+        }),
+        &mut out,
+    );
+    let mut notices = hold_notices(&out);
+    let Some((DECLARER, resources::Ask::HolderMoved { task: ROOT, context })) = notices.next() else {
+        panic!("the holder tells its connector about grace: {out:?}");
+    };
+    assert!(context.in_grace);
+    assert!(notices.next().is_none());
+}
+
+/// The same work collector encloses a decision's synchronous child routes.
+fn work_events(
+    engine: &mut Engine,
+    env: &Env<Limits>,
+    events: impl IntoIterator<Item = tasks::Event>,
+) -> Box<[(u16, resources::Ask)]> {
+    engine.core.tasks.begin_work_moves();
+    for event in events {
+        tasks::step(&mut engine.core.tasks, &env.with(env.limits.tasks), event, &mut Queue::uncapped());
+    }
+    engine.core.tasks.finish_work_moves().into_boxed()
+}
+
+#[test]
+fn a_standing_write_holder_hears_its_work_moves_once_but_not_its_activity() {
+    let (mut engine, env, _, _) = take_recipe_hold();
+    let mut child = new_row(test_access::core(&engine), CHILD, tasks::Funder::Task(ROOT), None);
+    child.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Task(ROOT), Box::new([child]));
+    let mut out = Queue::uncapped();
+    engine::step(
+        &mut engine,
+        &env,
+        Event::Connector(
+            DECLARER,
+            Up::Resources(resources::Up::Hold { fence: None, task: CHILD, why: ops::Hold::Effects, source: None }),
+        ),
+        &mut out,
+    );
+    let mut notices = hold_notices(&out);
+    assert_eq!(
+        notices.next(),
+        Some((DECLARER, &resources::Ask::HolderWorkMoved { holder: ROOT, via: CHILD, task: CHILD }))
+    );
+    assert!(notices.next().is_none());
+    let record = tasks::Event::RecordWords { reply_to: ReplyTo::new(OWNER), task: CHILD, messages: Box::new([]) };
+    assert!(work_events(&mut engine, &env, [record]).is_empty(), "recording an activity is not a work move");
+
+    let amendment = tasks::Amendment {
+        tracked: None,
+        addressed: None,
+        instructions: Some(b"revise the work".as_slice().into()),
+        spec: None,
+        wake: None,
+        dependencies: None,
+        authority: None,
+        llm: None,
+        release: None,
+        reason: b"review".as_slice().into(),
+    };
+    let proposal = |number| tasks::Event::ProposePerson {
+        reply_to: ReplyTo::new(OWNER),
+        proposal: tasks::PersonProposal {
+            number,
+            proposer: 1,
+            project: PROJECT,
+            reason: Box::new([]),
+            action: tasks::PersonAction::Amend { task: CHILD, revision: 1, amendment: Box::new(amendment.clone()) },
+            state: tasks::PersonProposalState::Pending { since: env.wall },
+        },
+    };
+    let expected = [(DECLARER.0, resources::Ask::HolderWorkMoved { holder: ROOT, via: CHILD, task: CHILD })];
+    assert_eq!(
+        work_events(&mut engine, &env, [proposal(1), proposal(2)]).as_ref(),
+        &expected,
+        "saved Amend proposals share one mark"
+    );
+    let cancel = tasks::Event::Cancel {
+        reply_to: ReplyTo::new(OWNER),
+        by: tasks::Party::Task(ROOT),
+        operation: tasks::Cancel { task: CHILD, reason: Box::new([]), grace: None, message: None },
+    };
+    let _closing = work_events(&mut engine, &env, [cancel]);
+    let ended = work_events(
+        &mut engine,
+        &env,
+        [tasks::Event::EffectsSettled { task: CHILD }, tasks::Event::Settled { task: CHILD }],
+    );
+    assert_eq!(ended.as_ref(), &expected, "work which ends still names its holder");
+    assert!(engine.core.tasks.task(CHILD).is_none());
 }

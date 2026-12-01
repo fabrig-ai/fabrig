@@ -84,6 +84,7 @@ fn merged_pull() -> PendingStep {
             head: b"temper/51".as_slice().into(),
             commit: HEAD,
             base_commit: Some(FIRST),
+            merge_base: None,
             base: b"temper/7/g7".as_slice().into(),
             state: skein_forge::api::State::Closed,
             merged: Some(FIRST),
@@ -105,10 +106,10 @@ fn merged_pull() -> PendingStep {
         contains_catch_up: change::Status::Passed,
         reviews: Box::new([]),
         reviews_complete: true,
-        paths: Box::new([]),
-        paths_whole: false,
+        walked: None,
         temper_dir: temper_dir::Check::new(),
         woken: false,
+        released_gather: false,
     }
 }
 #[test]

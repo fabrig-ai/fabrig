@@ -48,7 +48,9 @@ pub use report::{Report, WAIT_REPORT, age_words, wait_kind};
 mod room;
 mod settling;
 mod stall;
+mod tree_reads;
 mod waits;
+pub(crate) mod walk;
 pub use approvals::{ApprovalWait, ShortApproval};
 pub use settling::gates_settled;
 pub use temper_engine_domain_forge_vocabulary::boundary;
@@ -189,7 +191,7 @@ pub use reconcile::{MissingLink, Need, RecordKind};
 pub mod resources;
 pub use settings::ForgeCharters;
 pub use temper_engine_domain_forge_vocabulary::settings;
-pub use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, FloorReviewer, Signers, WakeRoom};
+pub use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, FloorReviewer, WakeRoom};
 #[cfg(test)]
 mod fuzzy;
 #[cfg(test)]

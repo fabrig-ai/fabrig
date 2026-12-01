@@ -8,10 +8,11 @@ rust-version.workspace = true
 publish.workspace = true
 
 [lib]
-test = false
 doctest = false
 
 [dependencies]
+aho-corasick.workspace = true
+memchr.workspace = true
 serde_json.workspace = true
 skein-codec.workspace = true
 skein-scratch.workspace = true
@@ -20,25 +21,8 @@ syn.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
-aho-corasick.workspace = true
 jig-boundary.workspace = true
-jig-protocol-config.workspace = true
 skein-codegen.workspace = true
-skein-forge.workspace = true
-skein-llm.workspace = true
-smith-local-domain.workspace = true
-smith-local-protocol.workspace = true
-smith-protocol-llm.workspace = true
-temper-client-gallery-tool.workspace = true
-temper-client-journeys-tool.workspace = true
-temper-client-walk-lines.workspace = true
-temper-config-shell.workspace = true
-temper-engine-domain-forge-vocabulary.workspace = true
-temper-engine-service-component.workspace = true
-temper-engine-service-startup.workspace = true
-temper-engine-service-stock.workspace = true
-temper-fake.workspace = true
-temper-fetch.workspace = true
 
 # Ordinary Rust (skein's programming-model.md, 10.2), held to the test
 # crates' lints.

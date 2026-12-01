@@ -14,7 +14,16 @@ pub(super) fn live_goal(tracked: Option<u32>) -> (crate::Domain, Env<crate::Limi
 }
 
 pub(crate) fn live_task(tracked: Option<u32>, executor: tasks::Executor) -> (crate::Domain, Env<crate::Limits>, u64) {
-    let (mut domain, env) = super::resume_fixture::root();
+    use super::resume_fixture as fixture;
+    let (mut domain, env) = if let tasks::Executor::Person(_) = executor {
+        let mut limits = fixture::limits();
+        limits.tasks.result_bytes = tasks::REPORT_FLOOR;
+        let (mut root, env) = fixture::root_with_config_and_limits(fixture::config(7), &limits);
+        fixture::settle_runtime(&mut root, &env);
+        (root, env)
+    } else {
+        fixture::root()
+    };
     let goal = make_task(&mut domain, &env, tracked, executor, tasks::Party::Deployment { project: 1 });
     (domain, env, goal)
 }
@@ -41,6 +50,9 @@ pub(crate) fn make_task_with_budget(
     let goal = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Task)
         .expect("fixture task number");
     let mut new = funded_task(goal, 1, executor, authority);
+    if let tasks::Executor::Person(_) = executor {
+        new.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
+    }
     new.tracked = tracked;
     new.numbers.budget = budget;
     new.spec.words = b"live goal".as_slice().into();

@@ -9,6 +9,7 @@ use skein_lib::List;
 const READS: &[&[&str]] = &[
     &["me"],
     &["inbox", "--project", "shop", "--kind", "replies", "--root", "41"],
+    &["inbox", "--kind", "offers", "--root", "41"],
     &["task", "list", "--project", "3", "--label", "chat", "--tracked", "--order", "priority"],
     &["task", "list", "--project", "3"],
     &["task", "show", "41", "--tree", "--activity", "5", "--run"],

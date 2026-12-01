@@ -5,6 +5,8 @@ use jig_domain_core_vocabulary::people::ApplicationScope;
 use jig_domain_core_vocabulary::views;
 use temper_engine_domain_forge::{self as forge, Document};
 
+mod approvals;
+
 #[expect(clippy::too_many_arguments, reason = "the core document ask carries the watcher and its party")]
 #[expect(clippy::too_many_lines, reason = "one exhaustive document handoff includes core-derived findings")]
 pub(crate) fn document(
@@ -55,7 +57,7 @@ pub(crate) fn document(
         && scope == ApplicationScope::Own
         && subject == Token::new(crate::APPROVALS_SUBJECT)
     {
-        Some(super::approvals::document(domain, env, decision, party, rosters, signers))
+        Some(approvals::document(domain, env, decision, party, rosters, signers))
     } else {
         None
     };

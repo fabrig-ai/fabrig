@@ -191,8 +191,9 @@ project its areas' names and words, kind 14 their owners by name.
   triager waiting on four people's answers in stock holds the findings
   topic too, whether it watched them first or took the topic first.
   A holder whose own subscriptions fill the room is refused it as any
-  topic is, and keeps the finding unheard, as below. Its news has
-  a merged slot in the task's inbox, kept from the subscription on
+  topic is, and keeps the finding unheard, as below. Finding news is
+  queued separately while the task's inbox has room. When it lacks
+  room, news falls back to the merged slot reserved by the subscription
   (jig's `domain/tasks/messages.md`, 2). A goal a finding is routed to
   is subscribed the same way (`findings.md`, section 6).
 - **A finding never waits on it.** A filing, a hand-off or a route is

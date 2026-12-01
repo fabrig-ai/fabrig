@@ -45,6 +45,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::Tree { .. }
             | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
@@ -98,6 +99,7 @@ impl Plan {
             | document::Row::Collaborator(_)
             | document::Row::Remark(_)
             | document::Row::Review(_)
+            | document::Row::TreeEntry(_)
             | document::Row::CommitMessage(_)
             | document::Row::Commit(_)
             | document::Row::Entry { .. }

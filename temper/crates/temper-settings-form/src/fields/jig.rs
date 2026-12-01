@@ -1477,7 +1477,7 @@ pub static FIELDS: [Field; 393] = [
     Field { shape: Shape::ProjectLanding, name: b"flakes", value: Value::Shape(Shape::LandingFlakes), list: None, null: false, line: b"Optional; default rerun at checkout.rerun_processes." },
     Field { shape: Shape::ProjectLanding, name: b"check_timeout_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Optional; 1000..86400000; default none." },
     Field { shape: Shape::ProjectLanding, name: b"hook_timeout_max_seconds", value: Value::Integer(Width::U32), list: None, null: false, line: b"Optional; 1..86400; default 3600." },
-    Field { shape: Shape::ProjectLanding, name: b"temper_dir_sign_off", value: Value::Boolean, list: None, null: false, line: b"Optional; default on if owners can sign; not playgrounds. Off: false." },
+    Field { shape: Shape::ProjectLanding, name: b"temper_dir_sign_off", value: Value::Boolean, list: None, null: false, line: b"Optional; on by default on every forge. Off: false." },
     Field { shape: Shape::ProjectLanding, name: b"copy_idle_ask_seconds", value: Value::Integer(Width::U32), list: None, null: false, line: b"Optional; 3600..31536000 s before idle copy asks to stay; default 259200." },
     Field { shape: Shape::ProjectLanding, name: b"live_copies_per_person", value: Value::Integer(Width::U16), list: None, null: false, line: b"Optional; 1..1024 live copies/person/project; default 16." },
     Field { shape: Shape::ProjectLanding, name: b"gate_timeout_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Optional; 60000..86400000; default 3600000." },

@@ -5,7 +5,7 @@ use jig_domain_tasks::{
     self as tasks, Amendment, Authority, CharterModels, Domain, Event, Executor, LlmChoice, LlmFault, LlmLater,
     ModelEffort, Models, Party, PersonAddress, Problem, Refusal,
 };
-use jig_tasks_world::{LIMITS, PERSON, Reply, World, authority, domain, task};
+use jig_tasks_world::{LIMITS, PERSON, PERSON_REPORT_LIMITS, Reply, World, authority, domain, task, task_for};
 
 const LLM_REQUESTER: Party = Party::Person(1);
 
@@ -30,7 +30,11 @@ fn allowing(models: u64) -> Authority {
 }
 
 fn chosen(number: u64, models: u64, llm: LlmChoice) -> jig_domain_tasks::New {
-    let mut new = task(number, &[]);
+    chosen_for(number, models, llm, Executor::Agent { charter: 1 })
+}
+
+fn chosen_for(number: u64, models: u64, llm: LlmChoice, executor: Executor) -> tasks::New {
+    let mut new = task_for(number, &[], executor);
     new.authority = allowing(models);
     new.llm = Some(llm);
     new
@@ -201,7 +205,7 @@ fn a_choice_is_refused_naming_its_first_failing_model_and_why() {
         Box::new(jig_tasks_world::EFFORTS),
     );
     for (executor, models, llm, model, why) in cases {
-        let mut world = World::new(72, LIMITS);
+        let mut world = World::new(72, PERSON_REPORT_LIMITS);
         world.send(Event::Charters {
             newest: 1,
             charters: charters.clone(),
@@ -211,8 +215,7 @@ fn a_choice_is_refused_naming_its_first_failing_model_and_why() {
         if let Executor::Agent { charter } = executor {
             assert_eq!(domain.check_llm(charter, Models::Named(models), &llm), Err(Refusal::Llm { model, why }));
         }
-        let mut new = chosen(1, models, llm);
-        new.executor = executor;
+        let new = chosen_for(1, models, llm, executor);
         refused(&world.make(LLM_REQUESTER, vec![new]), model, why);
         assert_eq!(world.records, before, "{why:?} writes nothing");
     }

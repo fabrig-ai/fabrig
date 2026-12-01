@@ -187,6 +187,7 @@ fn a_restart_passes_waiting_words_and_tells_each_once() {
                 at: world.env.wall,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             });
             target.inbox = inbox.into_boxed_slice();
@@ -237,6 +238,7 @@ fn a_batch_of_one_keeps_words_taken_without_room_then_passes_before_telling() {
             at: world.env.wall,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         });
     }

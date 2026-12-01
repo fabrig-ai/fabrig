@@ -148,6 +148,13 @@ impl Domain {
         super::read_session::inspection_bound(self, task)
     }
 
+    /// Whether a current head and base pair is known to be short of the owners' sign-off.
+    #[must_use]
+    pub fn inspection_temper_dir_owner_short(&self, task: u64) -> bool {
+        let Some(row) = self.changes.get(&task) else { return false };
+        self.temper_dir_owner_short(row)
+    }
+
     /// A caller's bound when the last read was a view behind its expected state.
     #[must_use]
     pub fn inspection_change_behind(&self, task: u64) -> Option<Wall> {
@@ -269,6 +276,12 @@ impl Domain {
             Some(making) => Some(making.task),
             None => crate::unmade::reader(self, owner),
         }
+    }
+
+    /// One tree read can wake several independent gathers.
+    #[must_use]
+    pub fn inspection_shared_read(&self, owner: Token, task: u64) -> bool {
+        self.tree_walks.serves(self, owner, task)
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).

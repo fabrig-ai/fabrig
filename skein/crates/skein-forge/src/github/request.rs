@@ -194,6 +194,12 @@ pub enum Request {
         page: u32,
         per_page: u32,
     },
+    /// An immediate tree, returned whole by GitHub.
+    Tree {
+        owner: Box<[u8]>,
+        name: Box<[u8]>,
+        object: api::Commit,
+    },
     History {
         owner: Box<[u8]>,
         name: Box<[u8]>,
@@ -398,6 +404,7 @@ pub fn encode(request: &Request, limits: &Limits) -> Result<Encoded, Refusal> {
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::Tree { .. }
         | Request::History { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
@@ -639,6 +646,11 @@ fn target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
             out.put(b"&per_page=");
             out.number(u64::from(*per_page));
         }
+        Request::Tree { owner, name, object } => {
+            out.repo(owner, name)?;
+            out.put(b"/git/trees/");
+            out.commit(object)?;
+        }
         Request::History { owner, name, head, page, per_page } => {
             out.repo(owner, name)?;
             out.put(b"/commits?sha=");
@@ -803,6 +815,7 @@ fn items_target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
         | Request::Branch { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::Tree { .. }
         | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
@@ -894,6 +907,7 @@ fn selection(request: &Request) -> (Method, Auth) {
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::Tree { .. }
         | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
@@ -954,6 +968,7 @@ fn body(request: &Request, limits: &Limits) -> Result<Option<Box<[u8]>>, Refusal
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::Tree { .. }
         | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
@@ -1142,6 +1157,7 @@ fn body_json(request: &Request, json: &mut skein_json::writer::Encoder) -> Resul
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::Tree { .. }
         | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
@@ -1229,6 +1245,7 @@ fn app_target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::Tree { .. }
         | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
@@ -1345,6 +1362,7 @@ fn bounded_fields(request: &Request, limits: &Limits) -> Result<(), Refusal> {
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::Tree { .. }
         | Request::History { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }

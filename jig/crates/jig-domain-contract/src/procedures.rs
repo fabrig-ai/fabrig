@@ -296,6 +296,8 @@ pub enum Up {
     },
     /// Make a person question and tell the connector its outcome.
     MakePersonQuestion(Box<PersonQuestion>),
+    /// A procedure task’s approval question. The report request cannot make one.
+    MakePersonApproval(Box<PersonApproval>),
     /// Make a procedure or person delegate chosen by the application.
     MakeApplicationDelegate {
         /// As with Make, the reply may be left to the engine's admission route.
@@ -318,6 +320,17 @@ pub struct PersonQuestion {
     pub address: crate::ops::PersonAddress,
     pub words: Box<[u8]>,
     pub report: u32,
+}
+
+/// A task’s approval about its own procedure part.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct PersonApproval {
+    pub request: Token,
+    pub task: u64,
+    pub address: crate::ops::PersonAddress,
+    pub words: Box<[u8]>,
+    pub state: Box<[u8]>,
+    pub part: crate::parts::Part,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

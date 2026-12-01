@@ -338,18 +338,37 @@ fn taking_mains_protocol_edit_in_an_update_touches_nothing() {
 }
 
 #[test]
-fn unread_comparisons_make_an_untouching_change_wait_for_approval() {
-    let (mut world, producer) = story();
-    world.reject_comparisons();
-    let change = change_of(&world, &producer);
-    let head = publish(&mut world, &producer, None, false);
-    assert_wait(&mut world, change, head);
-    assert_eq!(world.merges, 0, "an unread diff conservatively touches every set");
-    post_approval(&mut world, change, 7);
-    assert_landed(&mut world, change);
-    assert_eq!(world.merges, 1);
-    assert!(approvals(&mut world).rows.is_empty());
-    world.close();
+fn untouching_changes_land_with_no_comparisons_but_wait_with_no_trees() {
+    for trees in [true, false] {
+        let (mut world, producer) = story();
+        world.reject_comparisons();
+        if !trees {
+            world.refuse_tree_reads(true);
+        }
+        let change = change_of(&world, &producer);
+        let head = publish(&mut world, &producer, None, false);
+        if trees {
+            assert_landed(&mut world, change);
+            assert_eq!(world.merges, 1);
+            assert!(approvals(&mut world).rows.is_empty());
+        } else {
+            let row = change_row(&world, change);
+            let forge = world.root.forge();
+            let project = forge.repository(row.repository).expect("writable repository").project;
+            let panel = forge
+                .panel(change, people::ApplicationScope::Project(project), world.env.wall, &world.env.limits.forge)
+                .expect("change panel");
+            assert_eq!(panel.approvals.len(), 1, "an unread tree conservatively touches every set");
+            assert_eq!(panel.approvals[0].required, 1);
+            assert_eq!(row.change.last_head, Some(translate::commit(head)));
+            assert!(!row.change.owns_turn);
+            assert_eq!(world.merges, 0);
+            world.refuse_tree_reads(false);
+            assert_landed(&mut world, change);
+            assert!(approvals(&mut world).rows.is_empty());
+        }
+        world.close();
+    }
 }
 
 pub(super) fn seed_signers(world: &mut World) {

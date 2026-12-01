@@ -126,6 +126,7 @@ fn comparisons_read_both_directions_without_file_sides() {
         (
             2,
             Ok(Answer::Compare {
+                base: None,
                 before: BASE,
                 after: HEAD,
                 files: Box::new([Box::from(&b"file"[..])]),

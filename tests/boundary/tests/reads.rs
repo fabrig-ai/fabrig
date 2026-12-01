@@ -1,8 +1,8 @@
 //! Scratch workspaces for the outside-reads guard (tools/repository-step/design.md, 4).
 
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{fs, path::Path};
 
-use fabrig_boundary::{Package, reads::findings as check};
+use fabrig_boundary::{Package, reads::findings as check, snapshot::Snapshot};
 use skein_scratch::Scratch;
 
 const FIRST_READ: &str = r#"const X: &str = include_str!("../../b/x.txt");"#;
@@ -36,12 +36,11 @@ fn findings(rust: &[(&str, &str)], package_fields: &str, tables: &str, recorded:
         write(root, &format!("{dir}/src/lib.rs"), "");
         Package { name: name.into(), directory: root.join(dir), targets: Vec::new() }
     });
-    let mut tracked = BTreeSet::new();
     for &(path, source) in rust {
         write(root, path, source);
-        tracked.insert(path);
     }
-    check(root, &members, &tracked, recorded).expect("scan scratch workspace")
+    let snapshot = Snapshot::walked(root).expect("list scratch workspace");
+    check(&snapshot, &members, recorded).expect("scan scratch workspace")
 }
 
 fn verdict(source: &str, recorded: &str) -> Vec<String> {
@@ -141,6 +140,19 @@ fn loose_files_count_and_the_deepest_exempt_member_does_not() {
         findings(&rust, "", "", ""),
         ["reads outside: loose.rs: 1, recorded 0 (tests/boundary/reads-outside.txt)", "loose.rs:1: b/x.txt",]
     );
+}
+
+#[test]
+fn reads_scan_rejects_non_utf8_with_or_without_gate_bytes() {
+    for bytes in [b"\xff".as_slice(), b"include_str\xff"] {
+        let scratch = Scratch::new("reads-outside-utf8");
+        let root = scratch.path();
+        write(root, "Cargo.toml", "[workspace]\nmembers = []\n");
+        let file = root.join("loose.rs");
+        fs::write(&file, bytes).expect("write non-UTF-8 Rust fixture");
+        let snapshot = Snapshot::walked(root).expect("list scratch workspace");
+        assert_eq!(check(&snapshot, &[], ""), Err(format!("{}: stream did not contain valid UTF-8", file.display())));
+    }
 }
 
 #[test]

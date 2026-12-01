@@ -107,7 +107,7 @@ fn person_task(person: u64, words: &str) -> skein_fake_llm_domain::api::Turn {
         b"delegate",
         &json!({"batch":[{
             "executor":{"kind":"person","person":person}, "spec":{"words":words},
-            "contract":{"kind":"report","words":128},
+            "contract":{"kind":"report","words":jig_domain_tasks::REPORT_FLOOR},
             "authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":0},"notes":0}
         }]}),
     )

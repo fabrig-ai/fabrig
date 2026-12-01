@@ -235,7 +235,8 @@ pub fn error(error: forge::Error, now: Time) -> client::Error {
 #[must_use]
 #[expect(
     clippy::too_many_lines,
-    reason = "the world projects every domain answer without sharing the dialect implementation"
+    clippy::manual_map,
+    reason = "the world projects every domain answer with concrete matches, independently of the dialect"
 )]
 pub fn answer(asked: &client::Op, answer: forge::Answer, l: &Limits) -> client::Answer {
     match answer {
@@ -313,7 +314,7 @@ pub fn answer(asked: &client::Op, answer: forge::Answer, l: &Limits) -> client::
             let files = files.into_iter().skip(usize::try_from(*skip).expect("skip fits")).collect();
             client::Answer::PullFiles { head: commit(head), files: files_in(files, *sides), more, cut: false }
         }
-        forge::Answer::Comparison { base, head, ahead, behind, files, .. } => {
+        forge::Answer::Comparison { base, head, ahead, behind, files, merge_base, .. } => {
             let changed = skein_lib::len_u64(files.len());
             let mut paths = List::with_capacity(l.rows);
             let mut size = 0u64;
@@ -332,6 +333,11 @@ pub fn answer(asked: &client::Op, answer: forge::Answer, l: &Limits) -> client::
                 behind,
                 changed,
                 files: paths.into_boxed(),
+                // Model GitHub, as this world also exercises its merge queue.
+                base: match merge_base {
+                    Some(n) => Some(commit(n)),
+                    None => None,
+                },
             }
         }
         forge::Answer::Checks(checks) => checks_answer(asked, checks),
@@ -489,6 +495,7 @@ fn pull_answer(asked: &client::Op, pull: forge::Pull, l: &Limits) -> client::Ans
                     Some(n) => Some(commit(n)),
                     None => None,
                 },
+                merge_base: None,
                 merged: match pull.merged {
                     Some(n) => Some(commit(n)),
                     None => None,

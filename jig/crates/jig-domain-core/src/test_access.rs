@@ -1,4 +1,5 @@
-//! Exclusive access for kits and worlds, as in `jig/docs/design/domain/testing.md`, 4.
+//! Exclusive access for kits and worlds (`jig/docs/design/domain/testing.md`, 4).
+//! The gate keeps production sources from naming this module.
 
 pub use crate::vocabulary::CoreEvent;
 use crate::{
@@ -19,14 +20,12 @@ pub fn core_mut(engine: &mut Engine) -> &mut Core {
 }
 
 /// Live host pieces that the engine did not deliver as text or input.
-#[cfg(feature = "test-access")]
 #[must_use]
 pub const fn host_pieces_dropped(engine: &Engine) -> u64 {
     engine.core.hosting.pieces_dropped()
 }
 
 /// The scoped roster used by connector admission.
-#[cfg(feature = "test-access")]
 #[must_use]
 pub fn project_roster(engine: &Engine, project: u32) -> jig_domain_contract::settings::Roster {
     crate::settings::facts::roster(core(engine), project)

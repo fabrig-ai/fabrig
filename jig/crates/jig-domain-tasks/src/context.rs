@@ -118,6 +118,8 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         label: task.label,
         closer: task.closer,
         phase: task.phase.clone(),
+        in_grace: task.grace.is_some(),
+        milestone: task.milestone,
         revisions: task.revisions,
         placed: task.placed,
         placed_person: placed_person(domain, task.placed),

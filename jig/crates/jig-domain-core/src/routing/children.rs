@@ -1084,6 +1084,7 @@ mod tests {
             at: Wall::EPOCH,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         };
         let mut child = Queue::uncapped();

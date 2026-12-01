@@ -452,6 +452,7 @@ impl Turn {
             base: pull.base,
             commit: commit_bytes(pull.commit),
             base_commit: pull.base_commit.map(commit_bytes),
+            merge_base: pull.merge_base.map(commit_bytes),
             merged: pull.merged.map(commit_bytes),
             mergeable: pull.mergeable,
             ci: api::Ci::None,
@@ -541,7 +542,9 @@ fn the_turn_checks_the_stack_tree_not_the_members_own_head() {
     let mut turn = Turn::new(false, true, false);
     let requests = turn.step(91, ReadFault::None);
     let evidence = evidence(&requests, 91);
-    assert!(turn.reads.contains(&Read::Compare { before: turn.base, after: turn.head }));
+    assert!(turn.reads.contains(&Read::Tree { object: turn.head, page: 1 }));
+    assert!(turn.reads.contains(&Read::Tree { object: turn.base, page: 1 }));
+    assert!(turn.reads.contains(&Read::Tree { object: turn.candidate, page: 1 }));
     assert_ne!(evidence[0].facts.head, Some(turn.candidate));
     assert_eq!(
         evidence[0].facts.temper_dir.check,
@@ -562,12 +565,6 @@ fn the_turn_checks_the_stack_tree_not_the_members_own_head() {
     turn.merge(91);
 }
 
-fn enable_sign_off(turn: &mut Turn) {
-    let mut signers = skein_lib::Set::with_capacity(1);
-    signers.insert((PROJECT, REPO.forge)).unwrap();
-    turn.d.take_temper_dir_owner_signers(signers);
-}
-
 fn owner_at(head: Commit) -> Reviewer {
     Reviewer {
         person: 8,
@@ -581,13 +578,12 @@ fn owner_at(head: Commit) -> Reviewer {
 #[test]
 fn the_turns_owner_sign_off_judges_each_covered_prefix() {
     let mut turn = Turn::new(false, true, false);
-    enable_sign_off(&mut turn);
     let requests = turn.step(91, ReadFault::None);
     let members = evidence(&requests, 91);
     let prefix = members[0].facts.head.unwrap();
     let owner = owner_at(turn.head);
     let judge = |evidence: &ChangeEvidence, reviewers: &[Reviewer]| {
-        turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, evidence.head.unwrap(), evidence, reviewers)
+        turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, evidence.head.unwrap(), evidence, (reviewers, None))
     };
     assert_eq!(judge(&members[1].facts, &[]), Some(JudgeVerdict::Met));
     assert_eq!(judge(&members[0].facts, &[]), Some(JudgeVerdict::Wait));
@@ -611,17 +607,35 @@ fn the_turns_owner_sign_off_judges_each_covered_prefix() {
 }
 
 #[test]
+fn the_turn_counts_a_temper_sign_off_at_the_members_head() {
+    let mut turn = Turn::new(false, true, false);
+    let signed = SignOff { person: 8, head: turn.head, at: env().wall };
+    turn.d.changes.get_mut(&FIRST).unwrap().owner_signed = Some(signed);
+    let requests = turn.step(91, ReadFault::None);
+    let members = evidence(&requests, 91);
+    let facts = &members[0].facts;
+    let prefix = facts.head.unwrap();
+    assert_ne!(prefix, signed.head);
+    for (eligible, verdict, kept) in
+        [(Some(signed), JudgeVerdict::Met, [signed].as_slice()), (None, JudgeVerdict::Wait, [].as_slice())]
+    {
+        let reviews: (&[Reviewer], _) = (&[], eligible);
+        assert_eq!(turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, prefix, facts, reviews), Some(verdict));
+        assert_eq!(turn.d.landing_sign_offs(TASK, prefix, facts, reviews).as_ref(), kept);
+    }
+}
+
+#[test]
 fn the_turn_requires_sign_off_without_judging_a_hooks_only_tree() {
     const ENTRY: u64 = 91;
     let mut turn = Turn::with_path(false, b".temper/hooks/deliver", false, &[]);
-    enable_sign_off(&mut turn);
     let requests = turn.step(ENTRY, ReadFault::None);
     let members = evidence(&requests, ENTRY);
     let judge = |member: &LandingEvidence, reviewers: &[Reviewer]| {
         let facts = &member.facts;
-        turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, facts.head.unwrap(), facts, reviewers)
+        turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, facts.head.unwrap(), facts, (reviewers, None))
     };
-    assert!(turn.reads.contains(&Read::Compare { before: turn.base, after: turn.head }));
+    assert!(turn.reads.contains(&Read::Tree { object: turn.head, page: 1 }));
     assert!(!turn.reads.iter().any(|read| matches!(read, Read::File { path, .. } if path.starts_with(b".temper/"))));
     assert_eq!(members[0].facts.temper_dir.check, TemperDirCheck::Uncovered);
     assert_eq!(judge(&members[0], &[]), Some(JudgeVerdict::Wait));
@@ -630,9 +644,30 @@ fn the_turn_requires_sign_off_without_judging_a_hooks_only_tree() {
 }
 
 #[test]
+fn a_turn_lands_hooks_and_method_unasked_with_sign_off_off() {
+    const ENTRY: u64 = 91;
+    for mode in check_temper_dir::FORGE_MODES {
+        for path in [METHOD, b".temper/hooks/deliver"] {
+            let mut turn = Turn::with_path(false, path, false, &[]);
+            check_temper_dir::on_forge(&mut turn.d, mode);
+            check_temper_dir::turn_off_sign_off(&mut turn.d);
+            let requests = turn.step(ENTRY, ReadFault::None);
+            let facts = &evidence(&requests, ENTRY)[0].facts;
+            assert_eq!(
+                turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, facts.head.unwrap(), facts, (&[], None)),
+                Some(JudgeVerdict::Met),
+            );
+            assert!(!requests.iter().any(|request| matches!(request, Request::OwnerApproval { .. })));
+            turn.merge(ENTRY);
+        }
+    }
+}
+
+#[test]
 fn the_turn_requires_an_owner_for_ci_even_with_sign_off_off() {
     const CI: &[u8] = b".temper/ci.toml";
     let mut turn = Turn::with_method(false, false, false, &[file(CI, b"format = 1\n")]);
+    check_temper_dir::turn_off_sign_off(&mut turn.d);
     let requests = turn.step(91, ReadFault::None);
     let members = evidence(&requests, 91);
     assert_eq!(
@@ -650,7 +685,8 @@ fn the_turn_requires_an_owner_for_ci_even_with_sign_off_off() {
         at: env().wall,
     };
     let facts = &members[0].facts;
-    let judge = |reviewers: &[Reviewer]| turn.d.judge_landing(5, 5, 0, TASK, facts.head.unwrap(), facts, reviewers);
+    let judge =
+        |reviewers: &[Reviewer]| turn.d.judge_landing(5, 5, 0, TASK, facts.head.unwrap(), facts, (reviewers, None));
     assert_eq!(judge(&[]), Some(JudgeVerdict::Wait));
     assert_eq!(
         judge(&[Reviewer { role: jig_domain_people::Role::Member.number(), ..owner }]),
@@ -725,7 +761,11 @@ fn a_green_prefix_gets_its_own_judgement() {
             .iter()
             .any(|r| matches!(r, Read::File { head, path, .. } if *head == green && path.as_ref() == METHOD))
     );
-    assert!(!turn.reads.iter().any(|r| matches!(r, Read::File { head, .. } if *head == turn.candidate)));
+    assert!(
+        !turn.reads.iter().any(
+            |r| matches!(r, Read::File { head, path, .. } if *head == turn.candidate && path.as_ref() != b".temper")
+        )
+    );
     turn.candidate = green;
     turn.merge(91);
 }
@@ -854,12 +894,14 @@ fn candidate_repair_words_include_the_number_of_omitted_faults() {
 }
 
 #[test]
-fn an_uncovered_turn_does_not_read_the_candidate() {
-    let mut turn = Turn::new(false, false, true);
+fn an_uncovered_turn_only_probes_the_candidate() {
+    let mut turn = Turn::new(false, false, false);
     let requests = turn.step(91, ReadFault::None);
     assert!(evidence(&requests, 91).iter().all(|e| e.facts.temper_dir.check == TemperDirCheck::Uncovered));
     assert!(
-        !turn.reads.iter().any(|r| matches!(r, Read::File { head, .. } if *head == turn.candidate)),
+        !turn.reads.iter().any(
+            |r| matches!(r, Read::File { head, path, .. } if *head == turn.candidate && path.as_ref() != b".temper")
+        ),
         "{:?}",
         turn.reads
     );
@@ -900,13 +942,39 @@ fn the_single_landing_checks_the_tree_its_merge_would_land() {
 }
 
 #[test]
-fn a_tip_moving_after_the_file_read_makes_the_round_stale() {
+fn a_moved_tip_stales_the_round_and_its_replacement_walks_the_new_pair() {
     let mut turn = Turn::new(false, true, false);
+    let mut prepared = turn.d.landing(TASK).unwrap().clone();
     turn.step(91, ReadFault::MoveTip);
-    assert_ne!(turn.forge.branch_tip(MAIN), turn.base);
+    let moved = turn.forge.branch_tip(MAIN);
+    assert_ne!(moved, turn.base);
     assert!(!turn.d.entries.contains_key(&91));
     let row = turn.d.landing(TASK).unwrap();
     assert_eq!(row.landing.round.ending, Some(policy::RoundEnd::Stale));
+
+    // Preparation returns new prefixes on the moved base, not the tree
+    // which passed the check in the stale round.
+    turn.forge.reset(REPO, b"temper/51", moved);
+    let head = turn.forge.push(b"temper/51", METHOD, GOOD);
+    turn.forge.reset(REPO, LOWER, head);
+    let lower = turn.forge.push(LOWER, METHOD, GOOD);
+    turn.forge.reset(REPO, STACK, lower);
+    turn.candidate = turn.forge.push(STACK, b"src/other", b"other\n");
+    install_change(&mut turn.d, FIRST, b"temper/51", prepared.landing.members[0].pull, head);
+    prepared.landing.preparation = prepared.landing.preparation.checked_add(1).unwrap();
+    prepared.landing.members[0].head = Some(head);
+    prepared.landing.members[0].base = Some(moved);
+    prepared.landing.members[0].candidate = Some(lower);
+    prepared.landing.members[1].base = Some(moved);
+    prepared.landing.members[1].candidate = Some(turn.candidate);
+    landing::save(&mut turn.d, &turn.clock, prepared, &mut Queue::uncapped());
+    turn.reads.clear();
+    let requests = turn.step(92, ReadFault::None);
+    assert!(turn.reads.contains(&Read::Tree { object: moved, page: 1 }));
+    assert!(turn.reads.contains(&Read::Tree { object: turn.candidate, page: 1 }));
+    let facts = &evidence(&requests, 92)[0].facts;
+    assert_eq!(facts.base_tip, moved);
+    assert_eq!(facts.temper_dir.check, TemperDirCheck::Passed { tree: turn.candidate, ci: CiEvidence::default() });
 }
 
 const REVIEW_TEXT: &[u8] = b"Read the result critically.";
@@ -1073,4 +1141,29 @@ fn an_ordinary_way_may_take_more_than_twenty_four_stops() {
         evidence(&requests, KEPT_ENTRY)[0].facts.temper_dir.check,
         TemperDirCheck::Passed { tree: turn.candidate, ci: CiEvidence::default() }
     );
+}
+
+#[test]
+fn a_turn_member_reports_the_owner_ask_and_keeps_it_when_the_turn_ends() {
+    use jig_domain_core_vocabulary::waits::{AtBound, ReportedBound};
+    use temper_client_protocol_wire::waits::{CHANGE_READY, THING_TASK};
+    let mut turn = Turn::new(false, true, false);
+    assert_eq!(turn.d.landing_of(FIRST), Some(TASK));
+    let ask = OwnerAsk { task: 71, revision: 1, head: turn.head, since: Wall::from_nanos(1) };
+    let requests = outputs(&mut turn.d, Event::OwnerAskLinked { change: FIRST, ask });
+    let wait = WaitReport {
+        kind: WaitKind::SignOff,
+        ..step_wait(
+            CHANGE_READY,
+            ask.since,
+            ReportedBound::Figure(AtBound::Overdue),
+            &[wait_thing(THING_TASK, ask.task)],
+        )
+    };
+    assert_eq!(wait_report(&requests, FIRST), Some([wait].as_slice()));
+    let mut out = Queue::uncapped();
+    landing::closing(&mut turn.d, &turn.clock, TASK, ReleaseEnding::Cancelled, &mut out);
+    assert_eq!(turn.d.landing_of(FIRST), None);
+    assert_eq!(turn.d.change(FIRST).unwrap().owner_ask, Some(ask));
+    assert!(!out.iter().any(|request| matches!(request, Request::WithdrawOwnerAsk { .. })));
 }

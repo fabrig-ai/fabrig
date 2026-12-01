@@ -13,6 +13,9 @@ pub fn chat_question<'a>(
     let copy = forge.copy(chat.task).ok_or(Feedback::NotCopy)?;
     let tasks::Party::Person(party) = chat.requester else { return Err(Feedback::NotCopy) };
     let question = answering.question;
+    if forge::copy_closed(&chat.phase, chat.in_grace) {
+        return Err(Feedback::NotOpen(question));
+    }
     let asker = answering.asker.as_deref().ok_or(Feedback::NotOpen(question))?;
     if !of_work(copy, asker) {
         return Err(Feedback::NotWork(question));

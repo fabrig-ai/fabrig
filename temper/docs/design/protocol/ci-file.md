@@ -119,13 +119,11 @@ wherever the tree holds `ci.toml`, in this order, each fault
 4. **Each tier's `branch`** a branch the repository has when the tree is
    judged, or `goal`, or left out: ``.temper/ci.toml:20: `branch` names
    `release`, which this repository doesn't have``.
-5. **An owner can sign** a change of it (`../domain/forge/temper-dir.md`,
-   5): where none can, the file is refused whole, at no line:
-   ``.temper/ci.toml: the playground's forge has no accounts, so no owner
-   can sign a change of it; its gates and tiers stay the project's
-   settings``, or ``.temper/ci.toml: no owner of the project has an
-   account on forge HOST, so no owner can sign a change of it; its gates
-   and tiers stay the project's settings``.
+
+No check asks whether an owner has an account on the repository's forge:
+an owner signs a change of the file in temper wherever none has one
+(`../domain/forge/temper-dir.md`, 5.1), so a tree is judged the same on
+every forge, the playground's included.
 
 Checks 3 and 4 are the forge's reads at the judged tree (`temper-dir.md`,
 8): the workflow directory's listing at its commit, and each branch a

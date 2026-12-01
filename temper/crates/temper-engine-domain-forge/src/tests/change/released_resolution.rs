@@ -184,7 +184,7 @@ fn gather(d: &mut Domain, head: [u8; 32]) -> bool {
                 Read::Commits { .. } => Answer::Commits { commits: Box::new([]), more: false },
                 Read::Reviews { .. } => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
                 Read::Compare { before, after } => {
-                    Answer::Compare { before, after, files: Box::new([]), ahead: 1, behind: 0, changed: 1 }
+                    Answer::Compare { base: None, before, after, files: Box::new([]), ahead: 1, behind: 0, changed: 1 }
                 }
                 Read::File { .. } => {
                     fixtures::answer(d, call, Err(skein_forge::api::Error::Missing));

@@ -109,6 +109,7 @@ fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Qu
         resources::Ask::HolderMoved { context, .. } => d.holder_recipes_moved(context),
         resources::Ask::HoldReleased { task, resource } => d.resource_released(&resource, task),
         resources::Ask::TaskContexts { .. }
+        | resources::Ask::HolderWorkMoved { .. }
         | resources::Ask::TaskHold { .. }
         | resources::Ask::TaskHoldRefused { .. }
         | resources::Ask::WriterTaken { .. }

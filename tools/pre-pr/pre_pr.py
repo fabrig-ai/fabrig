@@ -2,6 +2,8 @@
 from collections import defaultdict
 from contextlib import nullcontext
 import fnmatch
+from functools import cache
+import glob
 import json
 import os
 from pathlib import Path
@@ -18,10 +20,14 @@ import tomllib
 
 
 TIERS = Path(__file__).resolve().parents[1] / 'tiers'
+READ_BY_TESTS = '.config/gate/read-by-tests.txt'
 # Close and the gate count some binaries differently (cargo-spawning boundary tests about 7% lower,
 # client worlds up to 22% higher, 11-23), so a layer's sum can swing about 2% between them: close
 # refuses only growth past the allowance by more than this share of the layer's base (section 4.1).
 CLOSE_MARGIN = 0.03
+# Budgets warn at close for now (the user, 12-01, as at the landing gate): a layer close would refuse is printed
+# as a warning and refuses nothing. False refuses again (section 4.1).
+CLOSE_BUDGETS_WARN = True
 # None is a decision: the checkout holds no counts.
 UNSELECTED_COUNTS = object()
 
@@ -138,6 +144,34 @@ class RustcDiagnostic:
         location = f' {self.location}' if self.location else ''
         text = f'rustc {self.code}{location}: {self.message}'
         return stderr_line(text)
+
+
+class FirstFailure:
+    """Stream a Python suite, keeping unittest's first failed case for the failure's name (section 6)."""
+
+    def __init__(self):
+        self.case = ''
+
+    def consume(self, line, log):
+        log.add(line)
+        sys.stdout.buffer.write(line)
+        sys.stdout.flush()
+        if not self.case and line.startswith((b'FAIL: ', b'ERROR: ')):
+            self.case = line[:512].decode(errors='replace').strip()
+
+    def reason(self, log):
+        """The first failed case, else the log's last line: an import's error, the suite's own summary."""
+        if self.case:
+            return self.case
+        lines = [text.strip() for text in log.splitlines() if text.strip() and not text.startswith('[… ')]
+        return lines[-1] if lines else ''
+
+
+def named(label, reason):
+    """A command's failure named with what failed, within 200 bytes, so a typed refusal can carry it."""
+    if not reason:
+        return label
+    return f'{label}: {reason}'.encode('utf-8', errors='backslashreplace')[:200].decode('utf-8', errors='ignore')
 
 
 def test_diagnostic(case, output):
@@ -381,19 +415,31 @@ def owner(path, directories):
     return None
 
 
-def lines(root, name):
-    path = root / name
-    return [line.split('#', 1)[0].strip() for line in path.read_text().splitlines()
-            if line.split('#', 1)[0].strip()] if path.exists() else []
+def read_by_tests(root):
+    """The numbered glob and reader declarations (tools/pre-pr/design.md, 3)."""
+    path = root / READ_BY_TESTS
+    try:
+        text = path.read_text()
+    except FileNotFoundError:
+        return []
+    declarations = []
+    for number, line in enumerate(text.splitlines(), 1):
+        fields = line.partition('#')[0].split()
+        if fields:
+            glob, *readers = fields
+            declarations.append((number, glob, readers))
+    return declarations
 
 
 def documentation(path):
     return path.endswith('.md') or 'docs' in Path(path).parts[:-1]
 
 
-def test_input_globs(root):
+def test_input_globs(root, declarations=None):
     """The gate's declared test inputs: read-by-tests globs and the fixture readers' paths."""
-    globs = lines(root, '.config/gate/read-by-tests.txt')
+    if declarations is None:
+        declarations = read_by_tests(root)
+    globs = [glob for _, glob, _ in declarations]
     registry = root / '.config/fixture-readers.toml'
     if registry.exists():
         for fixture in tomllib.loads(registry.read_text()).get('fixture', []):
@@ -468,7 +514,7 @@ def nextest_moves_close(repository, env, base, root):
         return True
 
 
-def code_inputs(paths, data, root, *, local_manifests=False):
+def code_inputs(paths, data, root, *, local_manifests=False, globs=None):
     """Use package ownership and the gate's declared readers (section 3)."""
     directories = package_directories(members(data))
     if local_manifests:
@@ -478,7 +524,8 @@ def code_inputs(paths, data, root, *, local_manifests=False):
             manifest = root / parent / 'Cargo.toml'
             if manifest.is_file() and (parent != Path('.') or 'package' in tomllib.loads(manifest.read_text())):
                 directories[(root / parent).parts] = True
-    globs = test_input_globs(root)
+    if globs is None:
+        globs = test_input_globs(root)
     selected = []
     for path in paths:
         name = Path(path).name
@@ -733,6 +780,9 @@ def close_budgets(root, repository, env, runs, published=UNSELECTED_COUNTS):
         if judged and not warnings:
             print(f'budgets: within instruction budgets at close (base {base[:10]})', flush=True)
         return []
+    if CLOSE_BUDGETS_WARN:
+        print('budgets: past the allowance at close, a warning while budgets warn:\n' + '\n'.join(findings), flush=True)
+        return []
     report = '\n'.join([*findings, cpu['REPAIR_LINE']])
     if len(report.encode()) >= 1536:
         print(report, flush=True)
@@ -865,6 +915,83 @@ def outward(root, env, paths=None):
     return code, errors
 
 
+LIBRARY_KINDS = {'lib', 'rlib', 'dylib', 'cdylib', 'staticlib', 'proc-macro'}
+UNIT_TEST_MARKER = (r'^[[:blank:]]*#!?[[:blank:]]*\[[[:blank:]]*'
+                    r'(test[[:blank:]]*\]|tokio[[:blank:]]*::[[:blank:]]*test[[:blank:]]*(\(|\])|'
+                    r'cfg[[:blank:]]*\([[:blank:]]*test[[:blank:]]*\)[[:blank:]]*\])')
+
+# A library whose unit tests can't have their own program yet, each with why (tools/pre-pr/design.md, 4.2).
+HARNESS_KEPT_OFF = {
+    'skein-playground-world': 'its suite compiles src/site/server.rs too (tests/suite/replay/site.rs), and the repository '
+                              'step refuses a source shared by two test programs',
+}
+
+
+def harness(root, env, packages, paths=None):
+    """Check library test programs with one Git search of their source (tools/pre-pr/design.md, 4.2)."""
+    directories = package_directories(packages)
+    selected = set(packages) if paths is None else set()
+    if paths is not None:
+        for path in paths:
+            file = root / path
+            name = owner(file, directories)
+            if name is None:
+                continue
+            manifest = Path(packages[name]['manifest_path'])
+            if file == manifest or file.is_relative_to(manifest.parent / 'src'):
+                selected.add(name)
+
+    libraries, separate_sources = {}, set()
+    specs = [':(top,glob)**/src/**/*.rs'] if paths is None else []
+    for name in sorted(selected):
+        package = packages[name]
+        library = next((target for target in package['targets'] if LIBRARY_KINDS.intersection(target['kind'])), None)
+        if library is None:
+            continue
+        libraries[name] = library['test']
+        src = Path(package['manifest_path']).parent / 'src'
+        lib_root = Path(library['src_path'])
+        if paths is not None:
+            specs.append(f':(top,glob){glob.escape(src.relative_to(root).as_posix())}/**/*.rs')
+        if not lib_root.is_relative_to(src):
+            specs.append(f':(top,literal){lib_root.relative_to(root)}')
+        separate_sources.update(Path(target['src_path']) for target in package['targets'] if target is not library)
+    if not libraries:
+        return 0, []
+
+    # Rust's marker tokens are ASCII, so Git can match them byte by byte.
+    try:
+        result = git(['grep', '-l', '-z', '-I', '-E', '-e', UNIT_TEST_MARKER, '--', *specs],
+                     root, dict(env, LC_ALL='C'))
+    except OSError as error:
+        return 2, [broken('harness', error)]
+    if result.returncode not in (0, 1):
+        detail = result.stderr.decode(errors='replace').strip() or f'git grep: exit {result.returncode}'
+        return 2, [broken('harness', detail)]
+    with_tests = set()
+    for path in result.stdout.split(b'\0'):
+        if not path:
+            continue
+        file = root / os.fsdecode(path)
+        name = owner(file, directories)
+        if name in libraries and file not in separate_sources:
+            directory = Path(packages[name]['manifest_path']).parent
+            if not file.is_relative_to(directory / 'src/bin'):
+                with_tests.add(name)
+
+    errors = []
+    for name, enabled in libraries.items():
+        if enabled and name not in with_tests:
+            detail = f'{name} builds a unit-test program with no tests: add test = false to its [lib]'
+        elif not enabled and name in with_tests and name not in HARNESS_KEPT_OFF:
+            detail = f"{name}'s unit tests never run: its [lib] says test = false"
+        else:
+            continue
+        print(f'pre-pr: harness: {detail}', flush=True)
+        errors.append(failure(detail, detail))
+    return int(bool(errors)), errors
+
+
 def format_check(args, root, env, label):
     """Stream the formatter diff and keep its first source location in the verdict."""
     location = ''
@@ -891,14 +1018,18 @@ def format_workspace(root, env):
 FORMAT_WIDE = {'rustfmt.toml', '.rustfmt.toml', 'rust-toolchain', 'rust-toolchain.toml'}
 
 
-def format_changes(root, paths, env):
+def format_wide(paths):
+    return 'Cargo.toml' in paths or any(Path(p).name in FORMAT_WIDE for p in paths)
+
+
+def format_changes(root, paths, env, workspace):
     """Check the formatting of the packages owning the changed Rust files, as the gate's format does."""
-    if 'Cargo.toml' in paths or any(Path(p).name in FORMAT_WIDE for p in paths):
+    if format_wide(paths):
         return format_workspace(root, env)
     rust = [p for p in paths if p.endswith('.rs') or Path(p).name == 'Cargo.toml']
     if not rust:
         return []
-    directories = package_directories(members(metadata(root, env)))
+    directories = package_directories(members(workspace()))
     owners = sorted({name for p in rust if (name := owner(root / p, directories)) is not None})
     if not owners:
         return []
@@ -1321,50 +1452,61 @@ def close_test_profile(root, env, plan, packages, groups, omitted, args):
 
 def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, completed_goal=False, counts_source=None,
                      base_id=None, published=UNSELECTED_COUNTS):
+    @cache
+    def workspace():
+        return metadata(root, env)
+
     start = time.monotonic()
-    errors += format_changes(root, paths, env)
+    errors += format_changes(root, paths, env, workspace)
     if errors and not completed_goal:
         return []
+    suites, groups, prerequisites = [], {}, {}
     plan = planner() if completed_goal else None
     if completed_goal:
         # Prose reaches tests only where the gate declares a reader of it.
-        globs = test_input_globs(root)
+        declarations = read_by_tests(root)
+        globs = test_input_globs(root, declarations)
         package_paths = [p for p in paths if not documentation(p)
                          or any(fnmatch.fnmatchcase(p, pattern) for pattern in globs)]
-    else:
-        package_paths = []
-    data = metadata(root, env) if package_paths else {'packages': [], 'workspace_members': []}
-    packages = members(data)
-
-    suites, groups, prerequisites = [], {}, {}
-    if completed_goal and packages:
-        with (root / 'tools/tiers/layers.toml').open('rb') as file:
-            layers = tomllib.load(file)
-        inputs = code_inputs(package_paths, data, root)
-        if inputs:
+        if package_paths:
+            data = workspace()
+            packages = members(data)
+            layers = {}
+            if packages:
+                with (root / 'tools/tiers/layers.toml').open('rb') as file:
+                    layers = tomllib.load(file)
+            inputs = code_inputs(package_paths, data, root, globs=globs)
             wide = [p for p in inputs if workspace_wide(p)]
             if base_id and counts_source:
                 # Narrow workspace-wide inputs to the settings shared by close's packages and profiles.
                 narrow = {'Cargo.lock': lock_moves_externals, 'Cargo.toml': root_manifest_moves_more,
                           '.config/nextest.toml': nextest_moves_close}
                 wide = [p for p in wide if p not in narrow or narrow[p](*counts_source, base_id, root)]
-            if wide:
+            if wide and packages:
                 print(f"pre-pr: every package: {', '.join(wide)} changed", flush=True)
-                inputs = [str(Path(package['manifest_path']).relative_to(root)) for package in packages.values()]
-        groups = plan['package_plan'](root, inputs, packages, layers)
-        suites = sorted(name for targets, names in groups.items() if targets for name in names)
-        prerequisites = test_binaries(data, root)
+            try:
+                groups = plan['package_plan'](root, inputs, packages, layers, declarations, wide=bool(wide))
+            except plan['InvalidPathReader'] as error:
+                line, binary = error.args
+                detail = f'pre-pr: {READ_BY_TESTS}:{line}: {binary} names no test binary'
+                raise CheckFindings([failure('path readers', detail)]) from error
+            suites = sorted(name for targets, names in groups.items() if targets for name in names)
+            if packages:
+                prerequisites = test_binaries(data, root)
     print(f'pre-pr: selection: {len(paths)} paths, {len(suites)} test packages, '
           f'{time.monotonic() - start:.3f} s', flush=True)
 
-    def command(label, args, *, build=False):
+    def command(label, args, *, build=False, what=None):
         print(f"pre-pr: {label}: {shlex.join(args)}", flush=True)
         start = time.monotonic()
-        diagnostic = RustcDiagnostic() if build else None
-        rc, log = run(args, root, env, output=diagnostic.consume if diagnostic else None, stdout=True)
-        found = command_errors(label, rc, log)
-        if rc and diagnostic and (reason := diagnostic.reason()):
-            red = dict(failure(label, log), diagnostic=reason)
+        diagnostic = RustcDiagnostic() if build else FirstFailure()
+        rc, log = run(args, root, env, output=diagnostic.consume, stdout=True)
+        # A failure's name says what failed, since a typed refusal carries names alone (section 6).
+        found = command_errors(label, rc, log, name=named(what or label, diagnostic.reason(log)) if rc and not build else None)
+        if rc and not build and 'broke' not in found[0]:
+            found[0]['diagnostic'] = stderr_line(found[0]['name'])  # the close hold's line: the name, not again its log
+        if rc and build and (reason := diagnostic.reason()):
+            red = dict(failure(named(label, reason.strip()), log), diagnostic=reason)
             found = [red, *found] if 'broke' in found[0] else [red]
         errors.extend(found)
         print(f'pre-pr: {label}: exit {rc}, {time.monotonic() - start:.3f} s', flush=True)
@@ -1383,7 +1525,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
             if (root / suite).is_file():
                 python_suites.add(str(suite))
     for suite in sorted(python_suites):
-        command('Python tests', ['python3', '-I', '-B', suite])
+        command('Python tests', ['python3', '-I', '-B', suite], what=f'Python tests {suite}')
     # Code cites design too, and a deleted or renamed file may be cited (tools/citations/README.md).
     if paths:
         errors += timed('citations', lambda: citations(tree_id, root, env, base_id))[1]
@@ -1394,6 +1536,10 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
         errors += found
         if full_scan and rc in (0, 1):
             outcomes[key] = {'outcome': 'passed' if rc == 0 else 'failed'}
+        harness_full = full_scan or format_wide(paths)
+        if harness_full or any(Path(p).name == 'Cargo.toml' or 'src' in Path(p).parts[:-1] for p in paths):
+            harness_packages = members(workspace())
+            errors += timed('harness', lambda: harness(root, env, harness_packages, None if harness_full else paths))[1]
     if any(p in paths for p in ('tools/tiers/cpu.py', 'tools/tiers/budgets.toml', 'tools/tiers/layers.toml')):
         errors += timed('budgets', lambda: budget_table(root))
     if groups:

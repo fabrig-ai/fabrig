@@ -236,6 +236,7 @@ pub struct World {
     period_budget: u64,
     pub fail_job_reads: bool,
     comparisons_too_large: bool,
+    fail_tree_reads: bool,
     /// Refuse the named section reads while a repair is preparing.
     pub fail_brief_reads: Option<(bool, bool, skein_forge::api::Error)>,
     /// Lose access on each repair brief's item read and reconnect before other reads.
@@ -362,6 +363,8 @@ pub struct StoryLimits {
     pub notes: Option<authority::Scopes>,
     /// The chat may delegate to its owner's role before goal narrowing.
     pub person_executor: bool,
+    /// The project policy includes maintainer and member roles, without adding landing rules.
+    pub collaborator_roles: bool,
     /// An external procedure makes a change through its committed batch.
     pub procedure_batch: bool,
     pub tier: Option<crate::tier_runs::Tier>,
@@ -893,7 +896,7 @@ impl World {
             let mut landings = skein_lib::Map::with_capacity(limits.authority.projects);
             let mut landing_rules =
                 engine::LandingRules { deployment: Box::default(), projects: skein_lib::Map::with_capacity(1) };
-            if approval.is_some() || agent_gate || owner_gate {
+            if approval.is_some() || agent_gate || owner_gate || timing.collaborator_roles {
                 limits.authority.roles = 3;
             }
             if documents.is_some() {
@@ -1098,7 +1101,7 @@ impl World {
                 policy.ceiling.tools = authority::Tools(tools.unwrap_or(1023));
                 policy.ceiling.grants.clone_from(&rules.ceiling.grants);
                 policy.projections.clone_from(&rules.ceiling.grants);
-                if approval.is_some() || agent_gate || owner_gate {
+                if approval.is_some() || agent_gate || owner_gate || timing.collaborator_roles {
                     let mut maintainer = policy.roles[0].clone();
                     maintainer.number = 1;
                     let mut member = maintainer.clone();
@@ -2021,6 +2024,7 @@ impl World {
             period_budget,
             fail_job_reads: false,
             comparisons_too_large: false,
+            fail_tree_reads: false,
             fail_brief_reads: None,
             interrupt_repair_briefs: false,
             slow_brief_reads: false,
@@ -2998,6 +3002,10 @@ impl World {
         self.comparisons_too_large = true;
     }
 
+    pub fn refuse_tree_reads(&mut self, refused: bool) {
+        self.fail_tree_reads = refused;
+    }
+
     pub fn external(&mut self, user: u64, op: raw::Op) -> raw::Answer {
         self.external_at(b"org/repo", user, op)
     }
@@ -3134,7 +3142,8 @@ impl World {
                                     && matches!((&holder.call, &op),
                                         (skein_forge_client::Holding::Read(held), skein_forge::api::Op::Read(read)) if held == read)
                                     && matches!(holder.owner, skein_forge_client::CallOwner::Read(owner)
-                                        if self.root.forge().inspection_read_task(owner) == Some(task))
+                                        if self.root.forge().inspection_read_task(owner) == Some(task)
+                                            || self.root.forge().inspection_shared_read(owner, task))
                             }),
                             None => self.hold_reads_at_any_step || self.store.rows.values().any(|row| matches!(row,
                                 Record::Forge { row, .. } if matches!(row.as_ref(), forge_top::Stored::ChangeHot(row)
@@ -3315,6 +3324,20 @@ impl World {
                                 call,
                                 cost: 1,
                                 result: Err(skein_forge::api::Error::TooLarge(skein_forge::api::Excess::unnamed())),
+                            },
+                        ))));
+                        continue;
+                    }
+                    if self.fail_tree_reads
+                        && matches!(op, skein_forge::api::Op::Read(skein_forge::api::Read::Tree { .. }))
+                    {
+                        self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Client(
+                            skein_forge_client::Event::Answered {
+                                free: 0,
+                                rate: None,
+                                call,
+                                cost: 1,
+                                result: Err(skein_forge::api::Error::Forbidden),
                             },
                         ))));
                         continue;
@@ -3831,6 +3854,7 @@ impl World {
             at: self.env.wall,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         });
         target.inbox = inbox.into_boxed_slice();
@@ -5104,6 +5128,90 @@ impl World {
             self.tick();
         }
         panic!("party read did not finish");
+    }
+
+    /// Approve the change's current owner ask as the signed-in project owner.
+    pub fn approve_temper_dir(&mut self, change: u64) {
+        use jig_domain_contract::ops::Op;
+        let ask = (0..STEPS)
+            .find_map(|_| {
+                self.tick();
+                self.store.change(change)?.owner_ask
+            })
+            .unwrap_or_else(|| panic!("no owner ask for T{change}: {:?}", self.store.change(change)));
+        let Some(row) = self.store.change(change) else { panic!("change T{change}") };
+        assert_eq!(row.change.last_head, Some(ask.head));
+        let project = jig_domain_core::test_access::core(self.root.test_engine())
+            .tasks
+            .task(change)
+            .expect("live change task")
+            .project;
+        self.owner_ask_act(
+            project,
+            ask.task,
+            Op::TakePerson { task: ask.task },
+            &people::Outcome::PersonTaken { task: ask.task },
+            1,
+        );
+        let jig_domain_core::reads::Answer::Document(document) =
+            self.party_read(jig_domain_core::reads::Read::Task { task: ask.task })
+        else {
+            panic!("no task page for the owner's ask T{}", ask.task)
+        };
+        let documents::Document::Task(page) = *document else { panic!("expected a task page") };
+        assert_eq!(page.requester, tasks::Party::Task(change));
+        let documents::ContractLine::Approval { state, .. } = page.contract else {
+            panic!("expected an approval contract")
+        };
+        let revision = page.person_revision.expect("the taken ask's answer revision");
+        self.owner_ask_act(
+            project,
+            ask.task,
+            Op::AnswerPerson {
+                task: ask.task,
+                revision,
+                result: people::PersonResult::Approved { state, words: None },
+            },
+            &people::Outcome::PersonAnswered { task: ask.task },
+            2,
+        );
+    }
+
+    fn owner_ask_act(
+        &mut self,
+        project: u32,
+        task: u64,
+        op: jig_domain_contract::ops::Op,
+        expected: &people::Outcome,
+        tag: u64,
+    ) {
+        use jig_domain_contract::ops::{Act, Actor};
+        let before = self.web_replies.len();
+        let key = (u128::from(task) << 64 | u128::from(tag)).to_be_bytes();
+        self.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(Act::one(
+                Actor::Party {
+                    reply: ReplyTo::new(Token::new(task)),
+                    sign_in: self.signed_in.expect("owner signed in"),
+                    key,
+                },
+                people::ApplicationScope::Project(project),
+                op,
+            )),
+            carrying: None,
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }));
+        for _ in 0..STEPS {
+            self.tick();
+            if self.web_replies[before..]
+                .iter()
+                .any(|reply| matches!(reply, people::Reply::Outcome(outcome) if outcome == expected))
+            {
+                return;
+            }
+        }
+        panic!("owner act on T{task} did not yield {expected:?}: {:?}", &self.web_replies[before..]);
     }
 
     /// Join the copy record through the same authenticated read as ctl's task details.

@@ -316,6 +316,7 @@ fn outputs(
             | Request::Reachable { .. }
             | Request::CarriedUnused { .. }
             | Request::EraseCarried { .. }
+            | Request::CopyJudgementErased { .. }
             | Request::PartMarked { .. }
             | Request::Waits { .. }
             | Request::FollowStalled { .. }
@@ -354,6 +355,8 @@ fn outputs(
             | Request::ProjectionEffect { .. }
             | Request::ProjectAfter { .. }
             | Request::ProjectionFailed { .. }
+            | Request::OwnerApproval { .. }
+            | Request::WithdrawOwnerAsk { .. }
             | Request::Reviewed { .. }
             | Request::ReplayJudgement { .. }
             | Request::ChangeRelayStalled { .. }

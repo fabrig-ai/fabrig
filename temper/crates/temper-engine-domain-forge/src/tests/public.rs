@@ -1,5 +1,5 @@
 //! Public source-table tests (temper/docs/design/client/forge/README.md, 9.4).
-use crate::tests::landing_routes::erase_landing;
+use crate::tests::{fixtures::opening_row, landing_routes::erase_landing};
 use crate::*;
 use skein_lib::{Duration, Env, Time, Wall};
 use temper_client_protocol_wire::v1::Record;
@@ -106,6 +106,8 @@ const LIMITS: Limits = Limits {
     follow_message_bytes: 512,
     follow_skips: 8,
     follow_reason_bytes: 256,
+    tree_reads: 2_048,
+    tree_bytes: 8_388_608,
     roles: 4,
     setting_proposals: 4,
     setting_history: 4,
@@ -224,106 +226,10 @@ fn configured() -> [Configured; 2] {
 }
 
 fn change_row() -> ChangeRow {
-    use temper_engine_domain_forge_change as change;
-    ChangeRow {
-        settling: false,
-        behind_wait: None,
-        room: None,
-        opened_source: None,
-        handed_documents: None,
-        source: None,
-        source_head: None,
-        prepared_base: None,
-        goal_base_released: false,
-        kept: None,
-        copy_update: None,
-        regate: None,
-        ci_recheck: None,
-        task_release: None,
-        job: None,
-        signed: Box::new([]),
-        task: CHANGE,
-        repository: REPO,
-        branch: Box::from(b"temper/51".as_slice()),
-        base: Box::from(b"main".as_slice()),
-        title: Box::from(b"Small fix".as_slice()),
-        body: Box::new([]),
-        priority: 1,
-        ci: None,
-        asks: Box::new([]),
-        handed: 0,
-        previous: None,
-        change: change::Change {
-            ended_held: None,
-            early: change::Early::None,
-            way: temper_engine_domain_forge_change::Way::Queue,
-
-            task: CHANGE,
-            state: change::State::Opening { requested: true },
-            gates: Box::new([]),
-            clean: Box::new([]),
-            gate_failures: Box::new([]),
-            released_resolution: false,
-            released: None,
-            repairs: 0,
-            resolutions: 0,
-            updates: 0,
-            stale: None,
-            since: env().wall,
-            ready_since: None,
-            owns_turn: false,
-            last_head: Some(HEAD),
-            last_checked: None,
-            last_checked_by: None,
-            clock: None,
-        },
-        pull: None,
-        pending: Some(OPEN),
-        effect: change::EffectResult::Pending,
-        delegate: None,
-        delegate_status: change::Status::Passed,
-        spec_revision: 0,
-        gate_revision: 0,
-        delegate_flake: false,
-        delegate_no_test: false,
-        delegate_head: None,
-        delegate_words: None,
-        verdicts: Box::new([]),
-        milestone: None,
-        person: None,
-        goal_title: None,
-        draft: None,
-        goal: None,
-        ending: None,
-        repair_tasks: Box::new([]),
-        resolution_tasks: Box::new([]),
-        result: ChangeResult::empty(),
-        gate_remarks: Box::new([]),
-        drift: None,
-        base_repair: false,
-        queue_repair: None,
-        queue_repairs: 0,
-        way_policy: None,
-        producing_charter: 2,
-        review_charter: 4,
-        producing_llm: None,
-        review_llm: None,
-
-        questions: temper_engine_domain_forge_change::Questions::default(),
-        effect_account: None,
-        producer_failure: None,
-        temper_dir_fault: None,
-        runner_ci: None,
-        close_at: None,
-        report: Box::new([]),
-        repairs: None,
-        follows: None,
-        catch_up: None,
-        close: None,
-        merge_result: None,
-        history: None,
-        follow_check: None,
-    }
+    let mut row = opening_row();
+    row.task = CHANGE;
+    row.change.task = CHANGE;
+    row
 }
 
 // Distinct non-wire identifiers make accidental disclosure visible in bytes and decimal text.
@@ -332,7 +238,6 @@ const CHANGE: u64 = 0x5EC0_0000_0000_0101;
 const SECOND: u64 = 0x5EC0_0000_0000_0102;
 const QUEUED: u64 = 0x5EC0_0000_0000_0103;
 const LANDING: u64 = 0x5EC0_0000_0000_0110;
-const OPEN: u64 = 11;
 const HEAD: [u8; 32] = [3; 32];
 const BASE: [u8; 32] = [4; 32];
 const CANDIDATE: [u8; 32] = [5; 32];

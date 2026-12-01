@@ -554,7 +554,7 @@ pub(super) fn connector_ask(
                 if let settings::Ask::Revision { facts } = &ask {
                     super::page_reads::keep_public_setting(domain, facts);
                     domain.work_settings.revision(facts);
-                    domain.give_signers(env);
+                    super::refresh_signers(domain);
                     super::findings::keep_areas(domain, facts);
                     domain.forge.revise_charter_floors(&facts.current);
                     super::playground::revision(domain, facts);
@@ -602,6 +602,7 @@ pub(super) fn connector_ask(
                 if domain.start_phase().is_some() {
                     forge_route::work_change::restore_holder_base(domain, env, &resource, &context);
                 }
+                super::copy_marks::holder_moved(domain, &context);
                 domain.forge.resource_taken(resource, context);
             }
         }
@@ -612,11 +613,18 @@ pub(super) fn connector_ask(
         }
         Ask::Resources(resources::Ask::HolderMoved { context, .. }) => {
             if connector == domain.config.forge_connector {
+                super::copy_marks::holder_moved(domain, &context);
                 domain.forge.holder_recipes_moved(context);
+            }
+        }
+        Ask::Resources(resources::Ask::HolderWorkMoved { holder, via, .. }) => {
+            if connector == domain.config.forge_connector {
+                super::copy_marks::holder_work_moved(domain, holder, via);
             }
         }
         Ask::Resources(resources::Ask::HoldReleased { task, resource }) => {
             if connector == domain.config.forge_connector {
+                super::copy_marks::holder_released(domain, task);
                 domain.forge.resource_released(&resource, task);
             }
         }

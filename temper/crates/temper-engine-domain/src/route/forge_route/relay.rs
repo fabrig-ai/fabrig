@@ -141,6 +141,7 @@ mod tests {
                 at: env.wall,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             }]);
             let questions = question(stands);
@@ -172,6 +173,7 @@ mod tests {
             at: env.wall,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         }]);
         let questions = change::Questions {

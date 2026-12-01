@@ -130,6 +130,15 @@
   8, `forge.follow_files` 32, `forge.follow_message_bytes` 512,
   `forge.follow_skips` 8 and `forge.follow_reason_bytes` 256, as
   `../../domain/forge/follows.md`, section 10 bounds them.
+- **A walk of two trees:** `forge.tree_reads`, 2,048 pages, and
+  `forge.tree_bytes`, 8,388,608 bytes, in both profiles, each walk's
+  budget (`../../domain/forge/tree-walk.md`, 4), taken at the next
+  start. Measured on fabrig's tree, 2026-12-01: 4,931 folders and 26,208
+  entries; of its last 400 landings the largest changed 812 files in 294
+  folders, and the widest 615 files in 474, a walk of about 950 pages,
+  so twice that holds a landing of about a thousand differing folders,
+  read both sides, with room for folders of several pages. A wider
+  landing is unknown (`../../domain/forge/tree-walk.md`, 4).
 - **A project's dependencies:** `forge.dependencies` per project, 4 in
   `small` and 16 in `standard`, kind 13's numbers and the most the
   `follows` document carries (`../../domain/forge/dependencies.md`,

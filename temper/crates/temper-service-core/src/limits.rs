@@ -225,6 +225,8 @@ pub const NAMES: &[&str] = &[
     "forge.follow_message_bytes",
     "forge.follow_skips",
     "forge.follow_reason_bytes",
+    "forge.tree_reads",
+    "forge.tree_bytes",
     "forge.entries",
     "forge.named_calls",
     "forge.changes",

@@ -153,6 +153,7 @@ fn word(h: &mut Harness, task: u64, from: Party, number: u64, kind: MessageKind)
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             },
         },
@@ -363,6 +364,7 @@ fn two_person_answers_in_one_compound_are_refused_whole() {
                     at: Wall::EPOCH,
                     hits: 1,
                     eligible: true,
+                    each: false,
                     passed: None,
                 },
             })

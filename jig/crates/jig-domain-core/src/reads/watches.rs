@@ -9,6 +9,9 @@ use jig_domain_views as views;
 use skein_lib::{Env, Id, Queue, Token};
 
 pub(crate) fn start_watch(core: &mut Core, env: &Env<Limits>, watcher: Token) -> Queue<Output> {
+    if core.loads.reads() >= env.limits.load_slots {
+        return crate::routing::view::routes::retained_made(core, env, watcher, Err(views::End::Gone));
+    }
     let task = crate::routing::view::routes::retained_task(core, watcher).expect("task construction");
     let binding = core.watch_binding(watcher).expect("bound construction");
     let range = Range {

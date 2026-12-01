@@ -326,6 +326,7 @@ fn operation(service: &Service, request: Request, access: &Access) -> Result<(St
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::Tree { .. }
         | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }

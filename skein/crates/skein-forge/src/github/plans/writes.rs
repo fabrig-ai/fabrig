@@ -545,6 +545,7 @@ impl Plan {
                 | Document::HookConfig(_)
                 | Document::Conversion(_)
                 | Document::User(_)
+                | Document::Tree { .. }
                 | Document::Compare(_)
                 | Document::Permission(_)
                 | Document::Id(_)
@@ -630,6 +631,7 @@ fn refusal_body(body: &Body) -> Option<&crate::github::document::Refusal> {
             | Document::HookConfig(_)
             | Document::Conversion(_)
             | Document::User(_)
+            | Document::Tree { .. }
             | Document::Compare(_)
             | Document::Permission(_)
             | Document::Id(_)

@@ -68,7 +68,7 @@ fn a_copy_chat_is_attended_only_by_its_person_and_without_a_durable_lease() {
     world.close();
 }
 
-fn watch_offers(world: &mut World) {
+pub(super) fn watch_offers(world: &mut World) {
     let record = client::watching(&c::Watching { watch: c::Watch::Offers });
     let input = jig_protocol_engine_clients::ToApplication::Watch {
         watcher: OFFERS,
@@ -92,24 +92,32 @@ fn watch_offers(world: &mut World) {
     world.send(event);
 }
 
-fn watched_offers(world: &mut World) -> c::Offers {
+#[track_caller]
+pub(super) fn watched_offers(world: &mut World) -> c::Offers {
     use c::Record;
+    let mut latest = None;
+    // Phase changes can send a snapshot before the offer changes. Acknowledge
+    // each delivery so a mark made while it was in flight can send a newer one.
     for _ in 0..BOUND {
         if let Some(index) = world.oracle_documents.iter().position(|(watcher, _)| *watcher == OFFERS) {
             let (_, document) = world.oracle_documents.remove(index);
             world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: OFFERS }));
+            latest = Some(document);
+            world.oracle_settle();
+        } else if let Some(document) = latest {
             let bytes = family::document(document, &Forges::with_capacity(0), &c::CEILINGS).expect("offers document");
             let mut reader = skein_lib::Reader::new(&bytes);
             let offers = c::Offers::decode(&c::CEILINGS, &mut reader).expect("whole offers record");
             assert!(reader.is_empty());
             return offers;
+        } else {
+            world.tick();
         }
-        world.tick();
     }
-    panic!("offers watch did not deliver");
+    panic!("offers watch did not deliver and settle");
 }
 
-fn numbers(offers: &c::Offers) -> Vec<(u64, u32)> {
+pub(super) fn numbers(offers: &c::Offers) -> Vec<(u64, u32)> {
     offers.rows.iter().map(|offer| (offer.chat, offer.number)).collect()
 }
 

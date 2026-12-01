@@ -36,6 +36,7 @@ pub mod project_settings;
 pub mod project_ways;
 pub mod push;
 pub mod remember;
+pub mod resource_hold_words;
 #[cfg(test)]
 mod tests;
 pub mod tier_words;

@@ -78,6 +78,7 @@ impl Listing {
                 | document::Document::HookConfig(_)
                 | document::Document::Conversion(_)
                 | document::Document::User(_)
+                | document::Document::Tree { .. }
                 | document::Document::Compare(_)
                 | document::Document::Permission(_)
                 | document::Document::Id(_)

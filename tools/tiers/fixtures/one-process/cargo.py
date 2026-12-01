@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I -B
-"""Offline nextest listing and cargo metadata (tools/tiers/design.md, 11.10)."""
+"""Offline nextest build and listing, and Cargo metadata (tools/tiers/design.md, 11.10)."""
 import json
 import os
 from pathlib import Path
@@ -23,6 +23,8 @@ if sys.argv[1:3] == ['nextest', 'list']:
             listing = package_listing
     print(listing.read_text(), end='', flush=True)
     print('fixture listing suffix', flush=True)
+elif sys.argv[1:3] == ['nextest', 'run'] and '--no-run' in sys.argv[3:]:
+    sys.exit(int(os.environ['FIXTURE_BUILD_STATUS']))
 elif sys.argv[1:] == ['metadata', '--format-version', '1', '--no-deps']:
     print((root / 'metadata.json').read_text(), end='')
 else:

@@ -98,7 +98,7 @@ fn checked_repair(
             },
             Op::Read(Read::Reviews { .. }) => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
             Op::Read(Read::Compare { before, after }) => {
-                Answer::Compare { before, after, ahead: 1, behind: 0, files: Box::new([]), changed: 0 }
+                Answer::Compare { base: None, before, after, ahead: 1, behind: 0, files: Box::new([]), changed: 0 }
             }
             other @ (Op::Read(_) | Op::Write(_)) => panic!("unexpected {other:?}"),
         };
@@ -319,7 +319,7 @@ fn read_ci_step(
             },
             Op::Read(Read::Reviews { .. }) => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
             Op::Read(Read::Compare { before, after }) => {
-                Answer::Compare { before, after, ahead: 1, behind: 0, files: Box::new([]), changed: 0 }
+                Answer::Compare { base: None, before, after, ahead: 1, behind: 0, files: Box::new([]), changed: 0 }
             }
             other @ (Op::Read(_) | Op::Write(_)) => panic!("unexpected {other:?}"),
         };

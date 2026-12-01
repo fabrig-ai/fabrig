@@ -355,6 +355,7 @@ mod classifiers {
             at: Wall::EPOCH,
             hits: 1,
             eligible: false,
+            each: false,
             passed: None,
         }
     }

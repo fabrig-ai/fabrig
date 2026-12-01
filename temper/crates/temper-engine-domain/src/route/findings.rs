@@ -324,7 +324,14 @@ pub(crate) fn tell_owner(
 fn news(domain: &mut Domain, task: u64, subscription: u64, words: Box<[u8]>) {
     super::forge_up(
         domain,
-        Up::Topics(topics::Up::News { task, subscription, topic: subscription, class: tasks::NewsClass::Wakes, words }),
+        Up::Topics(topics::Up::News {
+            task,
+            subscription,
+            topic: subscription,
+            class: tasks::NewsClass::Wakes,
+            each: true,
+            words,
+        }),
     );
 }
 

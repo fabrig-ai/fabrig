@@ -2,19 +2,17 @@
 #[path = "verification/switched.rs"]
 mod switched;
 use super::*;
+use crate::tests::fixtures::{CHANGE, HEAD, OPEN, opening_row};
 use crate::*;
 use jig_domain_contract as contract;
 use skein_lib::{Time, Wall};
 use temper_engine_domain_forge_tiers as policy;
 const REPO: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 2 };
 const PROJECT: u32 = 5;
-const CHANGE: u64 = 51;
 const SECOND: u64 = 52;
 const OLDER_REPAIR: u64 = 53;
 const NEWER_REPAIR: u64 = 54;
 const TIER_TASK: u64 = 61;
-const OPEN: u64 = 11;
-const HEAD: skein_forge::api::Commit = [3; 32];
 const FIRST: skein_forge::api::Commit = [6; 32];
 const LAST: skein_forge::api::Commit = [7; 32];
 const REPAIR: skein_forge::api::Commit = [8; 32];
@@ -101,6 +99,8 @@ const LIMITS: Limits = Limits {
     follow_message_bytes: 512,
     follow_skips: 8,
     follow_reason_bytes: 256,
+    tree_reads: 2_048,
+    tree_bytes: 8_388_608,
     roles: 4,
     setting_proposals: 4,
     setting_history: 4,
@@ -213,108 +213,6 @@ fn adopted() -> Repository {
             squash: true,
             rebase: false,
         },
-    }
-}
-fn opening_row() -> ChangeRow {
-    use temper_engine_domain_forge_change as change;
-    ChangeRow {
-        settling: false,
-        behind_wait: None,
-        room: None,
-        opened_source: None,
-        handed_documents: None,
-        source: None,
-        source_head: None,
-        prepared_base: None,
-        goal_base_released: false,
-        kept: None,
-        copy_update: None,
-        regate: None,
-        ci_recheck: None,
-        task_release: None,
-        job: None,
-        signed: Box::new([]),
-        task: CHANGE,
-        repository: REPO,
-        branch: Box::from(b"temper/51".as_slice()),
-        base: Box::from(b"main".as_slice()),
-        title: Box::from(b"Small fix".as_slice()),
-        body: Box::new([]),
-        priority: 1,
-        ci: None,
-        asks: Box::new([]),
-        handed: 0,
-        previous: None,
-        change: change::Change {
-            ended_held: None,
-            early: change::Early::None,
-            way: temper_engine_domain_forge_change::Way::Queue,
-
-            task: CHANGE,
-            state: change::State::Opening { requested: true },
-            gates: Box::new([]),
-            clean: Box::new([]),
-            gate_failures: Box::new([]),
-            released_resolution: false,
-            released: None,
-            repairs: 0,
-            resolutions: 0,
-            updates: 0,
-            stale: None,
-            since: env().wall,
-            ready_since: None,
-            owns_turn: false,
-            last_head: Some(HEAD),
-            last_checked: None,
-            last_checked_by: None,
-            clock: None,
-        },
-        pull: None,
-        pending: Some(OPEN),
-        effect: change::EffectResult::Pending,
-        delegate: None,
-        delegate_status: change::Status::Passed,
-        spec_revision: 0,
-        gate_revision: 0,
-        delegate_flake: false,
-        delegate_no_test: false,
-        delegate_head: None,
-        delegate_words: None,
-        verdicts: Box::new([]),
-        milestone: None,
-        person: None,
-        goal_title: None,
-        draft: None,
-        goal: None,
-        ending: None,
-        repair_tasks: Box::new([]),
-        resolution_tasks: Box::new([]),
-        result: ChangeResult::empty(),
-        gate_remarks: Box::new([]),
-        drift: None,
-        base_repair: false,
-        queue_repair: None,
-        queue_repairs: 0,
-        way_policy: None,
-        producing_charter: 2,
-        review_charter: 4,
-        producing_llm: None,
-        review_llm: None,
-
-        questions: temper_engine_domain_forge_change::Questions::default(),
-        effect_account: None,
-        producer_failure: None,
-        temper_dir_fault: None,
-        runner_ci: None,
-        close_at: None,
-        report: Box::new([]),
-        repairs: None,
-        follows: None,
-        catch_up: None,
-        close: None,
-        merge_result: None,
-        history: None,
-        follow_check: None,
     }
 }
 

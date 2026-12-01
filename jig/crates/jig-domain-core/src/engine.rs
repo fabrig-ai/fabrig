@@ -83,8 +83,20 @@ fn charter_admitted(core: &Core, limits: &Limits, input: party::In, out: &mut Qu
 }
 
 /// Take one input as one decision, appending its outputs in order.
-#[expect(clippy::too_many_lines, reason = "the port dispatcher keeps early refusals beside the admitted inputs")]
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queue<Request>) {
+    engine.core.tasks.begin_work_moves();
+    step_inner(engine, env, input, out);
+    work_moves(&mut engine.core, out);
+}
+
+fn work_moves(core: &mut Core, out: &mut Queue<Request>) {
+    for (connector, ask) in core.tasks.finish_work_moves().into_boxed() {
+        out.push(Request::Ask(contract::Connector(connector), contract::Ask::Resources(ask)));
+    }
+}
+
+#[expect(clippy::too_many_lines, reason = "the port dispatcher keeps early refusals beside the admitted inputs")]
+fn step_inner(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queue<Request>) {
     use crate::reads::{Read, Reader, settings};
     match input {
         // These scoped reads serve application views. They do not advance any
@@ -311,15 +323,19 @@ pub(crate) fn core_event(core: &mut Core, env: &Env<Limits>, event: CoreEvent, o
 
 /// Fire one due timer as one decision, appending its outputs in order.
 pub fn fire(engine: &mut Engine, env: &Env<Limits>, timer: Timer, out: &mut Queue<Request>) {
+    engine.core.tasks.begin_work_moves();
     let requests = crate::routing::fire(&mut engine.core, env, timer);
     hosts::emit(&mut engine.core, env, requests, out);
+    work_moves(&mut engine.core, out);
 }
 
 /// Append the decision's finishing outputs after its synchronous hand-offs.
 pub fn finish(engine: &mut Engine, env: &Env<Limits>, out: &mut Queue<Request>) {
     assert!(engine.core.pending_entrance.is_none(), "the application judged the entrance in this decision");
+    engine.core.tasks.begin_work_moves();
     let requests = crate::finish_decision(&mut engine.core, env);
     hosts::emit(&mut engine.core, env, requests, out);
+    work_moves(&mut engine.core, out);
 }
 
 /// Append the deployment header as the last write of a writing decision.
@@ -327,6 +343,18 @@ pub fn seal(engine: &mut Engine, wrote: bool, out: &mut Queue<Request>) {
     if let Some(header) = engine.core.decision_header(wrote) {
         out.push(Request::Write(store::Write::Save(header)));
     }
+}
+
+/// Live host pieces the engine did not deliver as text or input.
+#[must_use]
+pub const fn host_pieces_dropped(engine: &Engine) -> u64 {
+    engine.core.hosting.pieces_dropped()
+}
+
+/// Discard queued child observations without changing a decision.
+#[doc(hidden)]
+pub fn drain_facts(engine: &mut Engine, limits: &Limits) {
+    engine.core.drain_facts(limits);
 }
 
 /// Reclaim retired slots at the iteration boundary.

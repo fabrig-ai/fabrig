@@ -122,6 +122,7 @@ pub(crate) fn decode(method: Method, target: &[u8], limits: &Limits) -> Option<R
         Request::Compare { owner, name, before, after, per_page } if per_page > 0 => {
             Route::Token(Token::Read(reads::Read::Compare { owner, name, before, after, per_page }))
         }
+        Request::Tree { owner, name, object } => Route::Token(Token::Read(reads::Read::Tree { owner, name, object })),
         Request::Raw { owner, name, commit, path } => {
             Route::Token(Token::Read(reads::Read::Raw { owner, name, commit, path }))
         }

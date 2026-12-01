@@ -93,6 +93,7 @@ Documents:
   - `adoption-connection.md`: a forge's connection, access state and removal.
   - `adoption-person.md`: who a person is on each forge: a box's link, a person's own, and which answers.
 - `temper-dir.md`: a repository's `.temper/` read as the project's repository revision, checked before it lands, and the owners' sign-off.
+  - `tree-walk.md`: which paths differ between two commits, read from their trees within a budget.
 - `keeping-up.md`: the working set, fresh reads and request budget.
 - `effects.md`: effects and recovery across restarts.
 - `writes.md`: the record of temper's own writes, and drift judged against it.

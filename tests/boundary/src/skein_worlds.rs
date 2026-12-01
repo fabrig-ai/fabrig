@@ -3,13 +3,13 @@
 //! Exclusions name ignored functions of their tree (skein/docs/design/testing/sweeps.md, 5).
 //! One tracked-source walk feeds every source rule (tools/crates/design.md, 3).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use syn::visit::Visit;
 
-use crate::{exclusion_scenarios, normalized};
+use crate::{exclusion_scenarios, normalized, rust_paths, snapshot::Snapshot};
 
 struct Dependency {
     name: String,
@@ -183,34 +183,33 @@ pub struct Walk {
     pub read: usize,
     pub parsed: usize,
     ignored: BTreeSet<(&'static str, String)>,
-    scenarios: Vec<Scenario>,
 }
 
 impl Walk {
-    fn source(&mut self, root: &Path, path: &Path, source: &str, manifests: &BTreeSet<PathBuf>) {
+    fn source(
+        &mut self,
+        root: &Path,
+        path: &Path,
+        source: &str,
+        manifests: &BTreeSet<PathBuf>,
+        exclusions: Option<&BTreeMap<&str, BTreeSet<&str>>>,
+    ) {
         let seam = !path.starts_with("skein/crates/skein-forge-connection")
             && !path.starts_with("skein/tests/forge/machine")
-            && source.contains("skein_forge_connection");
+            && source.contains("skein_forge_connection")
+            && (exclusions.is_none() || source.contains("seam"));
         let paths = path.starts_with("skein") && may_hold_attribute(source, "path");
-        let tree = source_tree(path);
-        if let Some(tree) = tree
-            && !path.starts_with("skein/testing/skein-world")
-            && !path.starts_with("skein/tests/world")
-        {
-            self.scenarios.extend(exclusion_scenarios(source).into_iter().map(|(name, line)| Scenario {
-                file: path.to_owned(),
-                line,
-                tree,
-                name,
-            }));
-        }
-        let ignored = tree.is_some() && may_hold_attribute(source, "ignore");
-        if !seam && !paths && !ignored {
+        let tree = source_tree(path).filter(|tree| {
+            exclusions
+                .is_none_or(|names| names.get(tree).is_some_and(|names| names.iter().any(|name| source.contains(name))))
+                && may_hold_attribute(source, "ignore")
+        });
+        if !seam && !paths && tree.is_none() {
             return;
         }
         let parsed = syn::parse_file(source).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
         self.parsed += 1;
-        if let Some(tree) = tree.filter(|_| ignored) {
+        if let Some(tree) = tree {
             let mut ignored = Ignored::default();
             ignored.visit_file(&parsed);
             self.ignored.extend(ignored.0.into_iter().map(|name| (tree, name)));
@@ -247,19 +246,60 @@ impl Walk {
 
 /// Check seam paths, package-local module paths and ignored exclusions in one source walk.
 #[must_use]
-pub fn walk(root: &Path, paths: &[&str], mut read: impl FnMut(&str) -> String) -> Walk {
-    let manifests = paths
+pub fn walk(snapshot: &Snapshot) -> Walk {
+    try_walk(snapshot).unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// Check the world rules in one walk, returning read errors instead of panicking on them.
+///
+/// # Errors
+/// Returns the path and error if a tracked Rust file cannot be read as UTF-8.
+pub fn try_walk(snapshot: &Snapshot) -> Result<Walk, String> {
+    scan(snapshot, true)
+}
+
+/// The fixture's reference walk, without the seam and exclusion-name prefilters.
+#[must_use]
+pub fn walk_unfiltered(snapshot: &Snapshot) -> Walk {
+    scan(snapshot, false).unwrap_or_else(|error| panic!("{error}"))
+}
+
+fn scan(snapshot: &Snapshot, filtered: bool) -> Result<Walk, String> {
+    let root = snapshot.root();
+    let manifests = snapshot
+        .paths()
         .iter()
-        .filter(|path| Path::new(path).file_name().is_some_and(|name| name == "Cargo.toml"))
+        .map(Path::new)
+        .filter(|path| path.file_name().is_some_and(|name| name == "Cargo.toml"))
         .map(|path| root.join(path))
         .collect();
-    let mut walk = Walk::default();
-    for path in paths.iter().map(Path::new).filter(|path| path.extension().is_some_and(|extension| extension == "rs")) {
-        let source = read(path.to_str().expect("tracked path is UTF-8"));
-        walk.read += 1;
-        walk.source(root, path, &source, &manifests);
+    let mut sources = Vec::new();
+    let mut scenarios = Vec::new();
+    for path in rust_paths(snapshot) {
+        let file = Path::new(path);
+        let source = snapshot.text(file).map_err(|why| format!("{path}: {why}"))?;
+        if let Some(tree) = source_tree(file)
+            && !file.starts_with("skein/testing/skein-world")
+            && !file.starts_with("skein/tests/world")
+        {
+            scenarios.extend(exclusion_scenarios(source).into_iter().map(|(name, line)| Scenario {
+                file: file.to_owned(),
+                line,
+                tree,
+                name,
+            }));
+        }
+        sources.push((file, source));
     }
-    for scenario in &walk.scenarios {
+    let mut exclusions = BTreeMap::<_, BTreeSet<_>>::new();
+    for scenario in &scenarios {
+        exclusions.entry(scenario.tree).or_default().insert(scenario.name.as_str());
+    }
+    let mut walk = Walk { read: sources.len(), ..Walk::default() };
+    for (file, source) in sources {
+        walk.source(root, file, source, &manifests, filtered.then_some(&exclusions));
+    }
+    for scenario in scenarios {
         if !walk.ignored.contains(&(scenario.tree, scenario.name.clone())) {
             walk.failures.push(format!(
                 "{}:{}: exclusion names {}, no #[ignore]d function of {}",
@@ -271,5 +311,5 @@ pub fn walk(root: &Path, paths: &[&str], mut read: impl FnMut(&str) -> String) -
         }
     }
     walk.failures.sort();
-    walk
+    Ok(walk)
 }

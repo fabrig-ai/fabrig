@@ -126,6 +126,7 @@ fn context_carries_creation_facts_and_the_requester_words_position() {
     member.flags = flags;
     fixtures::make_batch_at(&mut core, &limits, PERSON, Box::new([member]), CREATED);
     let word = tasks::Word {
+        each: false,
         number: MESSAGE,
         from: PERSON,
         kind: tasks::MessageKind::Words,
@@ -189,6 +190,7 @@ fn message(core: &mut Core, limits: &Limits, task: u64, from: tasks::Party, kind
             operation: tasks::Message {
                 task,
                 word: tasks::Word {
+                    each: false,
                     number: 1,
                     from,
                     kind,
@@ -479,12 +481,14 @@ fn a_gatherings_closer_sees_all_three_delegate_endings() {
 
 #[test]
 fn a_party_application_request_names_a_task_the_party_cannot_see() {
-    let (mut core, limits) = tree_core();
+    let (mut core, mut limits) = tree_core();
+    admit_person_reports(&mut limits);
     core.opened = true;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut hidden = new_row(&core, ROOT, PERIOD, None);
     let executor = tasks::Executor::Person(tasks::PersonAddress::Person(2));
     hidden.executor = executor;
+    hidden.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     make_member(&mut core, &limits, PERSON, hidden);
     let identity = core.people.identity(1).expect("fixture party").clone();
     let mut out = Queue::uncapped();

@@ -132,7 +132,11 @@ fn invalid(recipe: Option<&[u8]>, why: InvalidRecipe) -> RecipeFault {
     }
 }
 
-pub(crate) fn valid_recipes(limits: &Limits, recipes: &Recipes) -> Result<(), RecipeFault> {
+fn valid_recipes(limits: &Limits, recipes: &Recipes) -> Result<(), RecipeFault> {
+    valid_recipes_at(limits, recipes, crate::REPORT_FLOOR)
+}
+
+fn valid_recipes_at(limits: &Limits, recipes: &Recipes, report_floor: u32) -> Result<(), RecipeFault> {
     use InvalidRecipe as Fault;
     if !is_name(&recipes.name) {
         return Err(invalid(None, Fault::Name));
@@ -173,7 +177,7 @@ pub(crate) fn valid_recipes(limits: &Limits, recipes: &Recipes) -> Result<(), Re
         {
             return Err(invalid(name, Fault::Gathers));
         }
-        if !template(limits, &recipe.template) {
+        if !template(limits, &recipe.template, report_floor) {
             return Err(invalid(name, Fault::Template));
         }
     }
@@ -226,12 +230,12 @@ fn shape(executor: &RecipeExecutor) -> Executor {
     }
 }
 
-fn template(limits: &Limits, template: &RecipeTemplate) -> bool {
+fn template(limits: &Limits, template: &RecipeTemplate, report_floor: u32) -> bool {
     let executor = shape(&template.executor);
     if !crate::shaped(template.flags, executor)
         || template.flags.conversation && !agent(executor)
         || crate::gathering::executor(executor) && !report(&template.contract)
-        || !crate::batch::person_report_floor(executor, &template.contract)
+        || !crate::batch::person_report_at_least(executor, &template.contract, report_floor)
         || template.flags.ended_by == EndedBy::Standing && template.tracked.is_some()
         || !crate::valid_contract(limits, &template.contract)
         || template.resources.len() > SYMBOLS
@@ -612,8 +616,9 @@ pub(crate) fn end(domain: &mut Domain, row: &TaskRecord, out: &mut Queue<Request
 }
 
 pub(crate) fn restore(domain: &mut Domain, limits: &Limits, row: WorkRecord) -> Result<(), crate::RestoreCause> {
+    // A stored definition keeps its former nonempty report bound; new members still pass batch admission.
     if row.root == 0
-        || valid_recipes(limits, &row.recipes).is_err()
+        || valid_recipes_at(limits, &row.recipes, 1).is_err()
         || row.recipes.named(&row.start).is_none()
         || domain.works.contains_key(&row.root)
     {

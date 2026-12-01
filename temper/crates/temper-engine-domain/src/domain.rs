@@ -12,8 +12,6 @@ use jig_domain_core::Timer;
 use jig_domain_core::engine::{self, Admit, Engine, application::FundingPeriod};
 use jig_domain_core::settings::{CatalogueModel, Setting, catalogue};
 use jig_domain_core::start::{Failure, Linked};
-#[cfg(any(test, feature = "test-access"))]
-use jig_domain_core::test_access;
 use jig_domain_core_vocabulary::authority;
 use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::tasks;
@@ -404,7 +402,7 @@ impl Domain {
     }
 
     /// The engine for worlds using Jig's test-only access between iterations.
-    #[cfg(feature = "test-access")]
+    #[doc(hidden)]
     #[must_use]
     pub const fn test_engine(&self) -> &Engine {
         &self.engine
@@ -519,12 +517,6 @@ impl Domain {
     }
 
     /// The connector's retained method revision for a project.
-    /// Who can sign a change of `ci.toml` on this project's forge.
-    #[must_use]
-    pub fn temper_signers(&self, project: u32, forge: u16) -> &forge::Signers {
-        self.forge.signers(project, forge)
-    }
-
     #[must_use]
     pub fn project_temper_revision(&self, project: u32) -> Option<&forge::DotTemperRevision> {
         self.forge.temper_revision(project)
@@ -1138,10 +1130,10 @@ impl Domain {
     }
 
     /// Discard queued child observations in a test world, without emitting an effect or terminal.
-    #[cfg(any(test, feature = "test-access"))]
+    #[doc(hidden)]
     pub fn drain_facts(&mut self) {
         self.changed();
-        test_access::core_mut(&mut self.engine).drain_facts(&core_limits(&self.limits));
+        engine::drain_facts(&mut self.engine, &core_limits(&self.limits));
     }
 
     /// Take the oldest accepted failed answer's operator evidence, once.
@@ -1181,7 +1173,7 @@ impl Domain {
     /// (jig's `domain/hosts/hub.md`, 5; `jig/docs/design/domain/engine/views.md`).
     #[must_use]
     pub const fn pieces_dropped(&self) -> u64 {
-        test_access::host_pieces_dropped(&self.engine)
+        engine::host_pieces_dropped(&self.engine)
     }
 
     /// How many of the root's own facts were dropped for want of room.

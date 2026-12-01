@@ -28,6 +28,7 @@ pub(super) fn start(h: &mut Harness, number: u64, budget: u64) {
                     at: h.env.wall,
                     hits: 1,
                     eligible: true,
+                    each: false,
                     passed: None,
                 },
             },

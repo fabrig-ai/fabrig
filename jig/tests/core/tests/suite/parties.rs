@@ -161,6 +161,7 @@ fn person_world_with_procedure(seed: u64, procedure: u32) -> World {
 }
 fn person_world_with_procedure_role(seed: u64, procedure: u32, role: people::Role) -> World {
     jig_core_world::stories::offers::world_with_policy(seed, Some(role), |limits, rules, policy| {
+        jig_test_profile::admit_person_reports(limits, 2);
         limits.engine.people.batch = 2;
         limits.engine.tasks.batch = 2;
         limits.engine.authority.batch = 2;
@@ -211,6 +212,7 @@ fn a_partys_batch_of_an_agents_task_and_a_person_task_is_made() {
     let agent = people_member(b"collect", 20);
     let mut person = people_member(b"check", 20);
     person.executor = people::TaskExecutor::Person(people::PersonAddress::Role(MEMBER_ROLE));
+    person.contract = people::Contract::Report { words: jig_domain_tasks::REPORT_FLOOR };
     person.dependencies = Box::new([people::Dependency::Batch(FIRST_MEMBER)]);
     create(&mut world, Box::new([agent, person]));
     assert_eq!(live_row(&world, LAST).dependencies.as_ref(), &[FIRST]);

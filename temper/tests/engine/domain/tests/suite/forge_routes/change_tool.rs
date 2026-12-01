@@ -1421,10 +1421,20 @@ pub(super) fn land_change(world: &mut World, producer: &engine::Assignment, bran
 }
 
 pub(crate) fn deliver_change(world: &mut World, producer: &engine::Assignment, branch: &[u8], title: &[u8]) {
+    deliver_change_from(world, producer, branch, title, 1);
+}
+
+pub(crate) fn deliver_change_from(
+    world: &mut World,
+    producer: &engine::Assignment,
+    branch: &[u8],
+    title: &[u8],
+    base: u64,
+) {
     let head = if world.fake.branch(b"org/repo", branch).is_some() {
         world.run_push_edit(producer, branch, b"file", b"fixed", 1)
     } else {
-        let head = world.worker_commit(1, b"file", b"fixed");
+        let head = world.worker_commit(base, b"file", b"fixed");
         world.run_push(producer, branch, head, 1);
         head
     };

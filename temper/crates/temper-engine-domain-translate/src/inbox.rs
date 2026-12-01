@@ -298,6 +298,7 @@ mod tests {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         };
         let host::LinkDown::Message { sender, words, name, .. } = message(Token::new(1), Token::new(2), &word) else {
@@ -380,6 +381,7 @@ mod tests {
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             };
             assert_eq!(inbox_words(*task, &word).as_ref(), *expected);
@@ -404,6 +406,7 @@ mod tests {
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             };
             let host::LinkDown::Message { words, sender, .. } = message(Token::new(2), Token::new(1), &word) else {
@@ -436,6 +439,7 @@ mod tests {
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             };
             assert_eq!(inbox_words(2, &word).as_ref(), expected);

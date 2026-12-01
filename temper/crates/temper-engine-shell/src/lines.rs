@@ -317,18 +317,20 @@ fn commit_why(number: u64, why: CommitStop) -> String {
             "the store's own check refused it: its operations past the store's commit bytes".into()
         }
         CommitStop::Store(CommitFailure::Stopped) => "the store had stopped at another commit's failure".into(),
-        CommitStop::Route(RouteStop::Open) => {
-            "the engine's store routing stopped: the store refused to open while the engine ran".into()
+        CommitStop::Route(why) => route_why(why).into(),
+    }
+}
+
+fn route_why(why: RouteStop) -> &'static str {
+    match why {
+        RouteStop::Open => "the engine's store routing stopped: the store refused to open while the engine ran",
+        RouteStop::Secrets => "the engine's store routing stopped: the store's secrets were not ready",
+        RouteStop::Cursor => "the engine's store routing stopped: a load's cursor did not translate or advance",
+        RouteStop::Page => "the engine's store routing stopped: a load's page could not be measured or cut",
+        RouteStop::Erase => {
+            "the engine's store routing refused it: a write erases the wires' or a worker opening's record"
         }
-        CommitStop::Route(RouteStop::Secrets) => {
-            "the engine's store routing stopped: the store's secrets were not ready".into()
-        }
-        CommitStop::Route(RouteStop::Cursor) => {
-            "the engine's store routing stopped: a load's cursor did not translate or advance".into()
-        }
-        CommitStop::Route(RouteStop::Page) => {
-            "the engine's store routing stopped: a load's page could not be measured or cut".into()
-        }
+        RouteStop::Key => "the engine's store routing refused it: a forge record's key did not encode",
     }
 }
 
@@ -537,10 +539,40 @@ fn landing_read_age(elapsed: skein_lib::Duration) -> String {
     format!("{seconds}s")
 }
 
+fn refused_store_load(binary: &str, note: temper_engine_service::LoadRefusal) -> String {
+    use temper_engine_service::{LoadKind, LoadTable, LoadWhy};
+    let kind = match note.kind {
+        LoadKind::Read => "read",
+        LoadKind::PartRead => "part-read",
+        LoadKind::Record => "record",
+        LoadKind::Proposal => "proposal",
+        LoadKind::Window => "window",
+        LoadKind::Notes => "notes",
+        LoadKind::Page => "page",
+    };
+    let load = note.load.raw();
+    let task = note.task.map_or_else(String::new, |task| format!(" task={task}"));
+    let why = match note.why {
+        LoadWhy::Full { table, held, room } => {
+            let table = match table {
+                LoadTable::Read => "read",
+                LoadTable::Point => "point",
+                LoadTable::Page => "page",
+            };
+            format!("{table} room full ({held} of {room})")
+        }
+        LoadWhy::Cursor => "cursor did not translate".into(),
+        LoadWhy::Range => "range did not translate".into(),
+        LoadWhy::Tokens => "load tokens exhausted".into(),
+    };
+    format!("{binary} serve: store request refused kind={kind} load={load}{task} why={why}\n")
+}
+
 #[expect(clippy::too_many_lines, reason = "one exhaustive note match keeps the engine vocabulary beside its words")]
 #[must_use]
 pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
     match note {
+        temper_engine_service::Note::StoreRequestRefused(note) => refused_store_load(binary, note),
         temper_engine_service::Note::ClientStreamFailed { sign_in, why } => {
             format!("{binary} serve: client stream closed: sign_in={sign_in} reason={why:?}\n")
         }

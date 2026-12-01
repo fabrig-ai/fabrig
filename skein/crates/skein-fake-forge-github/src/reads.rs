@@ -45,6 +45,7 @@ pub(crate) enum Read {
     History { owner: Box<[u8]>, name: Box<[u8]>, head: api::Commit, page: u32, per_page: u32 },
     Commits { owner: Box<[u8]>, name: Box<[u8]>, before: api::Commit, after: api::Commit, page: u32, per_page: u32 },
     Compare { owner: Box<[u8]>, name: Box<[u8]>, before: api::Commit, after: api::Commit, per_page: u32 },
+    Tree { owner: Box<[u8]>, name: Box<[u8]>, object: api::Commit },
     Raw { owner: Box<[u8]>, name: Box<[u8]>, commit: api::Commit, path: Box<[u8]> },
     Issues { owner: Box<[u8]>, name: Box<[u8]>, since: Wall, page: u32, per_page: u32 },
     Issue { owner: Box<[u8]>, name: Box<[u8]>, number: u64 },
@@ -100,6 +101,7 @@ fn row<'a>(service: &'a Service, read: &Read) -> Option<&'a Row> {
         | Read::Compare { owner, name, .. }
         | Read::Commits { owner, name, .. }
         | Read::History { owner, name, .. }
+        | Read::Tree { owner, name, .. }
         | Read::Raw { owner, name, .. }
         | Read::Issues { owner, name, .. }
         | Read::Issue { owner, name, .. }
@@ -127,6 +129,7 @@ fn contents(read: &Read) -> bool {
         | Read::Compare { .. }
         | Read::Commits { .. }
         | Read::History { .. }
+        | Read::Tree { .. }
         | Read::Raw { .. } => true,
         Read::Enqueue { .. }
         | Read::Checks { .. }
@@ -267,6 +270,9 @@ pub(crate) fn call(
                 Pending::Compare { size: per_page.min(service.limits.page) },
                 Op::Read(a::Read::Compare { base, head, page: 1, limit: per_page.min(service.limits.page) }),
             )
+        }
+        Read::Tree { object, .. } => {
+            return crate::trees::start(repository, object, service.limits.github.inner, grant.user(), reply_to);
         }
         Read::Raw { commit, path, .. } => {
             let Some(commit) = count(&commit) else {
@@ -448,7 +454,7 @@ fn branches(answer: Answer, page: u32, size: u32, target: &[u8], limits: &Limits
     }
     page.link(answers::response(200, &Body::Branches(names.as_slice()), limits), target, limits)
 }
-fn refused(error: Error, limits: &Limits) -> Response {
+pub(crate) fn refused(error: Error, limits: &Limits) -> Response {
     match error {
         Error::Missing(_) | Error::Forbidden => answers::missing(limits),
         Error::Unavailable => answers::refusal(503, b"Server Error", limits),

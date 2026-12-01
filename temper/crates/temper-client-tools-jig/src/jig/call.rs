@@ -38,9 +38,15 @@ pub enum Value {
     Project(Project),
     Turn(TurnName),
     Cursor(Box<[u8]>),
-    Group(InboxGroup),
+    Group(InboxKind),
     Order(QueryOrder),
     Tool(u8),
+}
+/// Offers are a supplemental inbox section, not a jig inbox group.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InboxKind {
+    Jig(InboxGroup),
+    Offers,
 }
 /// External settings input retained until the tools assemble its directories.
 #[derive(Clone, Debug, PartialEq, Eq)]

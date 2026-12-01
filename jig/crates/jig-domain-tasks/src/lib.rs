@@ -171,6 +171,9 @@ pub use activity::{
     lines_per_decision,
 };
 pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, valid_spec};
+
+/// The smallest answer capacity for a new report to a person or role.
+pub const REPORT_FLOOR: u32 = 256;
 pub use boundary::{
     Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline,
     DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource, Holding,
@@ -195,6 +198,8 @@ pub use control::{
     DependencyPlace, Fail, GUIDE_TEXT_BYTES, GUIDES, Guide, Held, History, HoldRow, OpenAttempt, Release, RunSources,
     Settings, Tracking, address_admit, instruction_admit,
 };
+mod work_moves;
+
 pub use domain::{Domain, ViewTask, deadline, fire, step, step_with_charters, view_phase};
 pub use escalation::{
     Escalation, EscalationContext, EscalationDecider, EscalationDecision, EscalationHolder, EscalationOutcome,

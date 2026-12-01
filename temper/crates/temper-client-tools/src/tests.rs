@@ -1,8 +1,10 @@
 pub use temper_fixtures::client_documents as documents;
 mod attention;
+mod decided;
 mod drift;
 pub(crate) mod fixtures;
 mod help;
+mod inbox;
 mod jig;
 mod json;
 mod key;

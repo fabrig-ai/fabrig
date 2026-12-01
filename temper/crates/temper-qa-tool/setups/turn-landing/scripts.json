@@ -29,7 +29,7 @@
                     },
                     "contract": {
                       "kind": "report",
-                      "words": 64
+                      "words": 256
                     },
                     "authority": {
                       "tools": 0,
@@ -412,7 +412,7 @@
                     },
                     "contract": {
                       "kind": "report",
-                      "words": 64
+                      "words": 256
                     },
                     "authority": {
                       "tools": 0,
