@@ -441,7 +441,10 @@ it (`../worker/jobs.md`):
   in its inbox; or the person releases the change's hold, and the
   change waits for the chat's repair, held no more, while temper sends
   the chat news that wakes it: `Person N asks you to repair change C
-  at HEAD: WHAT`.
+  at HEAD: WHAT`. The release also starts the chat's holding `repair of
+  change C`, settled when its repair's offer is accepted or the change
+  stops waiting for it (`holdings.md`, 2 to 4), so a yes whose news
+  merged away is still heard, reminded and, unheard, signalled again.
 - **A repair's turn:** every turn of the chat that starts while its
   change waits for its repair, held for it or released to it, starts
   with the change's head merged into the copy, so that what the queue

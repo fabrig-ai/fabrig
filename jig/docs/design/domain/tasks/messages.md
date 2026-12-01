@@ -21,6 +21,18 @@ Proposals and escalations waiting for its decision are not messages: they
 are entries of its own (`proposals.md`), which wake it as they arrive, and
 again when a run leaves one undecided only as 6 says.
 
+**Hints, and the read that recovers each**
+(`temper/docs/design/draft/hint-backstop.md`, 10). News, notices,
+amendments and timers are hints, merged as 2 says, the newest standing:
+what one merged away would have told is read afresh, never kept. News,
+by the read its connector names for its topic (temper's
+`temper/docs/design/domain/forge/topics.md`, 1.1); a watched task done
+or held, or a proposal passing through, by `read_task` of that task; an
+amendment, by `read_task` of the task's own specification, at the
+revision the amendment made; a timer, by the time, as it carries
+nothing else. What must not be lost is a holding (`holdings.md`, 2) or
+kept room (2) instead.
+
 ## 2. The inbox
 
 - **Durable.** A message is in the inbox once the commit that sent it

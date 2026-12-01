@@ -197,6 +197,12 @@ the forges were checked for.
   saved. The record keeps the outcome, and `task show` says it (8). Edits since the last save are on that worker alone,
   and the next run starts from the saved commit, as a copy's do
   (`../copies/README.md`, 3, *Saved*).
+- **Held until saved again:** a run's end whose save fails after one that
+  didn't also starts the work's holding `unsaved documents`, the news's
+  words its line, settled by a later save that doesn't fail, or as it is
+  heard where the save is stale (`../copies/holdings.md`, 2 to 4): so a
+  failure whose news merged away is still heard, and a work that heard
+  it and left it is reminded until it saves again or defers it.
 - **Order with a delivery's other pushes:** the documents' push settles
   first, so a goal's change cut after a delivery, and an offer kept from
   one, find its documents' commit as the record's head.

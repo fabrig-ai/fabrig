@@ -134,7 +134,11 @@ all. Then temper's:
     - `README.md`: the copy and its offer refs, its run, what it holds
       and starts, its bounds, and what a person reads;
     - `offers.md`: a passing delivery as an offer, "Land this", the
-      open change's repairs, and the copy's move after landing.
+      open change's repairs, and the copy's move after landing;
+    - `following.md`: what a chat hears of the work its offers started,
+      what it answers for its person, and what its person reads;
+    - `holdings.md`: a repair's yes, unsaved documents and a chat's work
+      lines as jig's holdings, and their backstop.
 
 ## 2. Structure
 

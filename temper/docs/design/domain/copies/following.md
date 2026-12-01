@@ -59,6 +59,10 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
   since the last, oldest first, while its inbox has room for them; past
   that room a line merges as news does, the newest standing, and the
   timeline keeps each still.
+- **Every line heard:** each line is also a quiet holding, `work line
+  K`, settled as it is heard (`holdings.md`, 2 to 4): it wakes nothing,
+  and the chat's next turn hears it from its page or its brief's *What
+  you hold* even where its news merged away.
 
 - **A landing:** a change of its work merged into its base, the
   repository's landing branch, a goal's landing included and a goal's
