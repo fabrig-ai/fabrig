@@ -314,7 +314,7 @@ pub struct MemberValues<'a> {
 pub fn fill(recipe: &Recipe, values: MemberValues<'_>) -> Member {
     let MemberValues { call, charter, executor, mut authority, budget, llm, ignored, parameters, first } = values;
     let deadline = deadline(&mut authority, recipe.template.deadline, call.values.deadline, first);
-    let dependencies = if first { dependencies(&call.after) } else { Box::new([]) };
+    let dependencies = dependencies(&call.after);
     let template = &recipe.template;
     Member {
         delegate: core::Delegate {
