@@ -101,6 +101,7 @@ fn pending(task: u64) -> PendingStep {
         walked: None,
         temper_dir: temper_dir::Check::new(),
         woken: false,
+        released_gather: false,
         retry_at: None,
         read: None,
     }

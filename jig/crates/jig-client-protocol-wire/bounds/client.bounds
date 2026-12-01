@@ -22,7 +22,7 @@ AccountChangeWritten: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded
 AccountEnd: ceilings encoded=11 decoded=0; at_most(3) encoded=11 decoded=0
 AccountEndFailed: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 AccountEndMade: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
-AccountEndRefused: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
+AccountEndRefused: ceilings encoded=7 decoded=0; at_most(3) encoded=7 decoded=0
 AccountEndRenewed: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 AccountFact: ceilings encoded=313 decoded=287; at_most(3) encoded=53 decoded=6
 AccountFactCount: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -39,10 +39,10 @@ AccountHolder: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 AccountHolderParty: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 AccountHostFailure: ceilings encoded=4101 decoded=4096; at_most(3) encoded=8 decoded=3
 AccountHostWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-AccountKeyFailure: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+AccountKeyFailure: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 AccountKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 AccountLastEnd: ceilings encoded=15 decoded=0; at_most(3) encoded=15 decoded=0
-AccountLentEnd: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
+AccountLentEnd: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 AccountLine: ceilings encoded=16918072 decoded=16919592; at_most(3) encoded=278 decoded=342
 AccountList: ceilings encoded=26 decoded=0; at_most(3) encoded=26 decoded=0
 AccountListFailure: ceilings encoded=3 decoded=0; at_most(3) encoded=3 decoded=0
@@ -50,11 +50,11 @@ AccountListRefused: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 AccountMoveWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 AccountPlace: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 AccountReading: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-AccountRefusal: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
+AccountRefusal: ceilings encoded=7 decoded=0; at_most(3) encoded=7 decoded=0
 AccountRefusalHeld: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AccountRefusalKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 AccountRefusalLimit: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-AccountRefusalNotKept: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+AccountRefusalNotKept: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 AccountRefusalProvider: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AccountSignIn: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 AccountSource: ceilings encoded=68 decoded=32; at_most(3) encoded=39 decoded=3
@@ -67,7 +67,7 @@ AccountUseParty: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 AccountUseProject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AccountWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 AccountWindow: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
-Accounts: ceilings encoded=67108958 decoded=67108896; at_most(3) encoded=77 decoded=15
+Accounts: ceilings encoded=67108960 decoded=67108896; at_most(3) encoded=79 decoded=15
 ActKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ActiveRun: ceilings encoded=131310 decoded=131200; at_most(3) encoded=119 decoded=9
 Activity: ceilings encoded=4456758 decoded=4457472; at_most(3) encoded=99 decoded=117
@@ -316,6 +316,7 @@ FamilyRecord: ceilings encoded=1049650 decoded=1049632; at_most(3) encoded=24 de
 FamilyRequest: ceilings encoded=1048585 decoded=1048576; at_most(3) encoded=12 decoded=3
 FieldRule: ceilings encoded=65544 decoded=65536; at_most(3) encoded=11 decoded=3
 Final: ceilings encoded=16777238 decoded=16777216; at_most(3) encoded=57 decoded=81
+FullTable: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Funder: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
 FunderPeriod: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 FunderPool: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
@@ -449,9 +450,9 @@ LiveDelegate: ceilings encoded=16777228 decoded=16777216; at_most(3) encoded=15 
 LlmChoice: ceilings encoded=542634 decoded=546944; at_most(3) encoded=198 decoded=360
 LlmLater: ceilings encoded=271314 decoded=273472; at_most(3) encoded=96 decoded=180
 LlmWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-LoginEnd: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
+LoginEnd: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 LoginEndNotFinished: ceilings encoded=3 decoded=0; at_most(3) encoded=3 decoded=0
-LoginEndRefused: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
+LoginEndRefused: ceilings encoded=7 decoded=0; at_most(3) encoded=7 decoded=0
 LoginEndSignedIn: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 LoginExit: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 LoginExitExited: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -982,6 +983,7 @@ Subscriptions: ceilings encoded=836 decoded=1024; at_most(3) encoded=82 decoded=
 SuspendWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Symbol: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TableEntry: ceilings encoded=1114328 decoded=1114240; at_most(3) encoded=91 decoded=3
+TableFull: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 Take: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 TakenBy: ceilings encoded=65549 decoded=65536; at_most(3) encoded=16 decoded=3
 Talk: ceilings encoded=24 decoded=0; at_most(3) encoded=24 decoded=0

@@ -172,6 +172,7 @@ pub(crate) struct PendingStep {
     walked: Option<Token>,
     temper_dir: temper_dir::Check,
     woken: bool,
+    released_gather: bool,
     retry_at: Option<skein_lib::Time>,
     read: Option<(skein_forge::api::Repository, skein_forge::api::Read)>,
     progress: List<(change::Change, change::Change)>,
@@ -995,6 +996,7 @@ impl Domain {
         if crate::room::asked(self, crate::room::Waiter::Change(task))
             || crate::room::asked(self, crate::room::Waiter::Landing(task))
             || crate::room::asked(self, crate::room::Waiter::Release(task))
+            || crate::room::asked(self, crate::room::Waiter::Tier(task))
         {
             return true;
         }
@@ -1528,6 +1530,8 @@ impl Domain {
             crate::findings::judging::deadline(self),
             self.room.deadline,
             crate::closer::deadline(self),
+            crate::waits::follow::deadline(self),
+            crate::tiers::wait::deadline(self),
             release_reads::deadline(self),
             goal_branch::read_deadline(self),
             self.next_landing_wake(),
@@ -1596,6 +1600,7 @@ impl Domain {
         self.full.dirty
             || self.tier_ops.dirty
             || crate::follows::waiting(self)
+            || (self.room.ready && self.wait_reports.pending())
             || self.next_handoff().is_some()
             || !self.procedure_wakes.is_empty()
             || crate::room::waiting(self)
@@ -2261,13 +2266,15 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 save_hold(out, hold.clone());
             }
         }
-        Event::Follow { row } => crate::follows::register(d, row, out),
+        Event::Follow { row } => crate::follows::register(d, env, row, out),
         Event::TierTask { repository, tier, number, task } => {
-            crate::tiers::task(d, repository, tier, number, Some(task), out);
+            crate::tiers::task(d, env, repository, tier, number, Some(task), out);
         }
-        Event::TierRefused { repository, tier, number } => crate::tiers::task(d, repository, tier, number, None, out),
+        Event::TierRefused { repository, tier, number } => {
+            crate::tiers::task(d, env, repository, tier, number, None, out);
+        }
         Event::StepTier { task, entry, heard } => crate::tiers::step(d, env, task, entry, heard, out),
-        Event::VetoTier { task, entry } => crate::tiers::veto(d, task, entry, out),
+        Event::VetoTier { task, entry } => crate::tiers::veto(d, env, task, entry, out),
         Event::OrderLanding { task, changes } => crate::landing::order(d, task, &changes, out),
         Event::Landing { row } => crate::landing::register(d, env, row, out),
         Event::TrainRefusal { repository, branch, cause } => {
@@ -2928,7 +2935,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 {
                     row.task_release = release;
                 }
-                release_change(d, env, task, out);
+                let due = release_change(d, env, task, out);
+                restart_released_step(d, env, task, due, out);
             }
         }
         Event::GoalReleased { task } => goal_branch::accept_release(d, env, task, out),
@@ -3007,6 +3015,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             settle_outbox(d, env, out);
             d.room.ready = true;
             crate::landing::restore_waits(d, env);
+            crate::follows::wake_owed_notices(d, out);
             crate::waits::begin_catch_up(d, d.restore_started.unwrap_or(env.wall));
         }
     }
@@ -3129,6 +3138,7 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::playground::expire(d, env.now, out);
     brief::expire(d, env.now, out);
     crate::follows::fire(d, env.now);
+    crate::waits::follow::fire(d, env, out);
     crate::temper_revision::fire(d, env);
     crate::repository_revision::fire(d, env);
     crate::goal_plan::fire(d, env.now);
@@ -3335,6 +3345,9 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     continue;
                 }
                 let looked = outcome != skein_forge_client::Outcome::Queued && d.entry_looks.remove(&entry);
+                if looked && d.tier_task(task).is_some() {
+                    crate::waits::changed(d, task);
+                }
                 // The landing owns merge readback and round cleanup; neither creates a root effect hold.
                 let mut landing_merge = false;
                 let mut landing_cleanup = false;
@@ -3376,7 +3389,7 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                 outcome_facts(d, env, entry, task, outcome, out);
                 writes::kept::rejudge_effect(d, env, out);
                 crate::follow_check::outcome(d, entry, outcome, out);
-                crate::tiers::outcome(d, entry, outcome, out);
+                crate::tiers::outcome(d, env, entry, outcome, out);
                 crate::landing::outcome(d, env, entry, outcome, cleanup_account, out);
                 match outcome {
                     skein_forge_client::Outcome::Uncertain | skein_forge_client::Outcome::Queued => {}
@@ -3456,9 +3469,13 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                 if let Some(read) = d.lost.get_mut(&owner) {
                     read.last_answer = result.as_ref().err().copied();
                 }
+                if let Err(error) = &result {
+                    crate::follows::refused(d, owner, *error);
+                }
                 if outage::read_ended(d, env, owner, &result) {
                     if let Err(error) = result {
                         crate::closer::selection_unavailable(d, owner, error);
+                        crate::tiers::unanswered(d, owner, error);
                     }
                     continue;
                 }
@@ -5027,8 +5044,15 @@ fn delegate_result(
     crate::change_history::answered(d, env.wall, &mut saved, child, kind, outcome, out);
     let no_change = produced_nothing(&saved);
     let owes_readback = release_owes_readback(d, env, &saved);
-    let ended = fresh
-        && engine_release(d, env, &mut saved, change::ReleaseTrigger::DelegateEnded { owes_readback, no_change }, out);
+    let mut ended = if fresh {
+        engine_release(d, env, &mut saved, change::ReleaseTrigger::DelegateEnded { owes_readback, no_change }, out)
+    } else {
+        None
+    };
+    if let Some(ReleasedStep::Gather(input)) = &mut ended {
+        input.heard.delegate_live = false;
+        input.heard.delegate_running = false;
+    }
     d.changes.insert(task, saved.clone()).expect("retained change");
     if fresh && let change::State::NoChange { .. } = saved.change.state {
         crate::readiness::ending(d, env, &mut saved, crate::history::Ending::NoChange, out);
@@ -5036,7 +5060,7 @@ fn delegate_result(
     crate::readiness::reconcile(d, env, &mut saved, None, out);
     wake_after_turn(d, &saved, owned);
     save_change(d, out, saved);
-    if ended {
+    if let Some(due) = ended {
         emit(
             out,
             Request::ChangeDecision {
@@ -5048,6 +5072,7 @@ fn delegate_result(
                 close_refusal: None,
             },
         );
+        restart_released_step(d, env, task, due, out);
     }
 }
 
@@ -5080,12 +5105,12 @@ fn dependencies_met(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queu
     let owned = saved.change.owns_turn;
     let owes_readback = release_owes_readback(d, env, &saved);
     let ended = engine_release(d, env, &mut saved, change::ReleaseTrigger::DependenciesDone { owes_readback }, out);
-    if ended || producing_state(&saved.change.state) {
+    if ended.is_some() || producing_state(&saved.change.state) {
         saved.change.since = env.wall;
         d.changes.insert(task, saved.clone()).expect("retained dependent change");
         wake_after_turn(d, &saved, owned);
         save_change(d, out, saved);
-        if ended {
+        if let Some(due) = ended {
             emit(
                 out,
                 Request::ChangeDecision {
@@ -5097,6 +5122,7 @@ fn dependencies_met(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queu
                     close_refusal: None,
                 },
             );
+            restart_released_step(d, env, task, due, out);
         }
     }
 }
@@ -5414,21 +5440,21 @@ fn gather_read(
 }
 
 fn restart_step(d: &mut Domain, env: &Env<Limits>, pending: PendingStep, out: &mut Queue<Request>) {
-    step_change(
-        d,
-        env,
-        StepInput {
-            task: pending.task,
-            entry: pending.entry,
-            heard: pending.heard,
-            gates: pending.gates,
-            queue_repair_active: pending.queue_repair_active,
-            kept: pending.kept,
-            merge_job: pending.merge_job,
-            pending: pending.pending,
-        },
-        out,
-    );
+    let released = pending.released_gather;
+    start_gather(d, env, step_input(pending), released, out);
+}
+
+fn step_input(pending: PendingStep) -> StepInput {
+    StepInput {
+        task: pending.task,
+        entry: pending.entry,
+        heard: pending.heard,
+        gates: pending.gates,
+        queue_repair_active: pending.queue_repair_active,
+        kept: pending.kept,
+        merge_job: pending.merge_job,
+        pending: pending.pending,
+    }
 }
 
 fn step_owner(d: &Domain, task: u64) -> Option<Token> {
@@ -5447,8 +5473,12 @@ fn arm_gather(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, out: &mu
     crate::waits::changed(d, pending.task);
 }
 
-#[expect(clippy::too_many_lines, reason = "one fresh-read chain keeps task standing, containment and connection waits")]
 fn step_change(d: &mut Domain, env: &Env<Limits>, input: StepInput, out: &mut Queue<Request>) {
+    start_gather(d, env, input, false, out);
+}
+
+#[expect(clippy::too_many_lines, reason = "one fresh-read chain keeps task standing, containment and connection waits")]
+fn start_gather(d: &mut Domain, env: &Env<Limits>, input: StepInput, released: bool, out: &mut Queue<Request>) {
     crate::room::stepping(d, input.task);
     if d.stopping {
         return;
@@ -5476,7 +5506,8 @@ fn step_change(d: &mut Domain, env: &Env<Limits>, input: StepInput, out: &mut Qu
             && row.change.released.is_none()
             && matches_held(&row.change.state)
         {
-            release_change(d, env, task, out);
+            // This input is already the new offer; it supersedes the captured one.
+            let _superseded = release_change(d, env, task, out);
         }
         heard.released = false;
     }
@@ -5575,6 +5606,15 @@ fn step_change(d: &mut Domain, env: &Env<Limits>, input: StepInput, out: &mut Qu
         let mut pending = d.steps.remove(&owner).expect("found pending step");
         // Entries hand off in number order (skein's forge/client-effects.md, 1.2);
         // the newest wake supplies the candidate for the new gather and jig's current kept answer.
+        // The activation following a release supplies current standing to the
+        // gather that the release already started. Its fresh facts need not be
+        // reread unless the standing changes which facts the step needs.
+        let joins_release = pending.released_gather
+            && (pending.stage == StepStage::Branch
+                || (pending.heard.cancelled == heard.cancelled
+                    && pending.heard.delegate_live == heard.delegate_live
+                    && pending.kept == kept
+                    && pending.pending == dependencies));
         pending.entry = entry;
         pending.heard.delegate = heard.delegate;
         pending.heard.delegate_running = heard.delegate_running;
@@ -5589,8 +5629,9 @@ fn step_change(d: &mut Domain, env: &Env<Limits>, input: StepInput, out: &mut Qu
         pending.heard.start_conflict = heard.start_conflict;
         pending.heard.review_request = heard.review_request;
         pending.queue_repair_active = queue_repair_active;
-        pending.gates = gates;
-        pending.woken = true;
+        pending.gates = if joins_release && gates.is_empty() { row.verdicts.clone() } else { gates };
+        pending.released_gather = false;
+        pending.woken |= !joins_release;
         arm_gather(d, env, &pending, out);
         d.steps.insert(owner, pending).expect("gather keeps its room");
         return;
@@ -5616,7 +5657,8 @@ fn step_change(d: &mut Domain, env: &Env<Limits>, input: StepInput, out: &mut Qu
     let branch =
         if selecting { row.opened_source.as_ref().expect("taking source").branch.clone() } else { row.branch.clone() };
     let producer = if row.delegate_status == change::Status::Unknown { heard.delegate } else { row.delegate_status };
-    let read_branch = close_unrequested
+    let read_branch = released
+        || close_unrequested
         || selecting
         || row.source.is_some()
         || hints::has_head(d, row)
@@ -5661,6 +5703,7 @@ fn step_change(d: &mut Domain, env: &Env<Limits>, input: StepInput, out: &mut Qu
         walked: None,
         temper_dir: temper_dir::Check::new(),
         woken: false,
+        released_gather: released,
         retry_at: None,
         read: None,
         progress: List::uncapped(),
@@ -5810,6 +5853,7 @@ fn step_verified(
         walked: None,
         temper_dir: temper_dir::Check::new(),
         woken: false,
+        released_gather: false,
         retry_at: None,
         read: None,
         progress: List::uncapped(),
@@ -7613,6 +7657,7 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
                 row.goal_base_released = true;
             }
             take_engine_revision(d, &mut row, env.wall);
+            // The gather that saw green has already finished.
             fence_release(d, env, &mut row, out);
         }
         let measured = if stepped.decision == change::Decision::Hold(change::Cause::RedStands)
@@ -9202,12 +9247,29 @@ fn release_owes_readback(d: &Domain, env: &Env<Limits>, row: &ChangeRow) -> bool
     writes::release_readback(d, &env.limits, row)
 }
 
+// Keep the procedure's offer, not the facts it had gathered before release.
+// A parked verification retains its immutable landed prefix, not a branch read.
+enum ReleasedStep {
+    NotOffered,
+    Gather(StepInput),
+    Verified { merge: skein_forge::api::Commit, heard: change::Heard },
+}
+
+fn take_release_step(d: &mut Domain, task: u64) -> ReleasedStep {
+    if let Some(owner) = step_owner(d, task) {
+        outage::forget_read(d, owner);
+        let pending = d.steps.remove(&owner).expect("owned gather");
+        return ReleasedStep::Gather(step_input(pending));
+    }
+    match d.fresh_steps.remove(&task) {
+        Some(FreshStep::Gather(pending)) => ReleasedStep::Gather(step_input(*pending)),
+        Some(FreshStep::Verified { merge, heard }) => ReleasedStep::Verified { merge, heard: *heard },
+        None => ReleasedStep::NotOffered,
+    }
+}
+
 fn fence_release(d: &mut Domain, env: &Env<Limits>, row: &mut ChangeRow, out: &mut Queue<Request>) {
     let task = row.task;
-    if let Some(owner) = step_owner(d, task) {
-        d.steps.remove(&owner);
-    }
-    d.fresh_steps.remove(&task);
     d.change_due.remove(&task);
     if let Some(read) = d.settling.get_mut(&task) {
         read.branch.due = true;
@@ -9216,6 +9278,18 @@ fn fence_release(d: &mut Domain, env: &Env<Limits>, row: &mut ChangeRow, out: &m
     read_session::restart(d, env, task, env.wall, out);
     row.behind_wait = None;
     fence_release_reads(d, env, row, out);
+}
+
+fn restart_released_step(d: &mut Domain, env: &Env<Limits>, task: u64, due: ReleasedStep, out: &mut Queue<Request>) {
+    match due {
+        ReleasedStep::Gather(mut input) => {
+            input.heard.released = false;
+            input.gates = Box::new([]);
+            start_gather(d, env, input, true, out);
+        }
+        ReleasedStep::Verified { merge, heard } => step_verified(d, env, task, merge, heard, out),
+        ReleasedStep::NotOffered => {} // A later offer starts the step, as on any activation.
+    }
 }
 
 fn take_engine_revision(d: &Domain, row: &mut ChangeRow, now: skein_lib::Wall) {
@@ -9230,13 +9304,14 @@ fn engine_release(
     row: &mut ChangeRow,
     trigger: change::ReleaseTrigger,
     out: &mut Queue<Request>,
-) -> bool {
+) -> Option<ReleasedStep> {
     if d.task_holds.get(&row.task) == Some(&TaskHold::Blocked) {
-        return false;
+        return None;
     }
-    let Some(stepped) = change::release(&row.change, trigger, None, None, env.wall) else { return false };
+    let stepped = change::release(&row.change, trigger, None, None, env.wall)?;
     assert_eq!(stepped.decision, change::Decision::EndHold, "only engine triggers reach this path");
     take_engine_revision(d, row, env.wall);
+    let due = take_release_step(d, row.task);
     fence_release(d, env, row, out);
     let prior = core::mem::replace(&mut row.change, stepped.change);
     if !matches_held(&row.change.state) && !row.terminal() {
@@ -9244,17 +9319,18 @@ fn engine_release(
     }
     fresh_release_reads(d, env, row, out);
     crate::readiness::released(d, env, row, change::Cause::Stalled, out);
-    true
+    Some(due)
 }
 
-fn release_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
+fn release_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) -> ReleasedStep {
     let Some(mut row) = d.changes.get(&task).cloned() else {
         emit(out, Request::Refused { task });
-        return;
+        return ReleasedStep::NotOffered;
     };
     copy_repair::yes(d, &row, out);
     let before = crate::panel::ready(&row);
     let owes_readback = release_owes_readback(d, env, &row) || produced_nothing(&row).is_some();
+    let due = take_release_step(d, task);
     fence_release(d, env, &mut row, out);
     if held_cause(&row.change.state) == Some(change::Cause::GoalBase) {
         row.goal_base_released = true;
@@ -9284,6 +9360,7 @@ fn release_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<
         save_hold(out, hold.clone());
     }
     fresh_release_reads(d, env, &saved, out);
+    due
 }
 
 // The change fences its branch and pull, not its shared base (keeping-up.md, 3).
@@ -12550,7 +12627,7 @@ fn continue_release_once(out: &mut Queue<Request>, task: u64) {
     emit(out, Request::ContinueRelease { task });
 }
 
-fn wake_once(out: &mut Queue<Request>, task: u64) {
+pub(crate) fn wake_once(out: &mut Queue<Request>, task: u64) {
     for request in out.iter() {
         if let Request::WakeProcedure { task: prior } = request
             && *prior == task

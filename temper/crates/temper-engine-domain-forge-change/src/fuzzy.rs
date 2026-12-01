@@ -6,11 +6,13 @@ use crate::{
     Effect, EffectResult, Facts, Freshness, Gate, GateKind, GateReport, Heard, Hold, Kind, Pull, Recheck,
     ReleaseTrigger, Repair, State, Status, Stepped, Way, release, step,
 };
-use skein_lib::{List, Rng};
+use skein_lib::{List, Rng, Wall};
 
 const SEEDS: core::ops::Range<u64> = 0..256;
 const STEPS: u32 = 32;
 const GATE: u64 = 1;
+const RELEASE: u64 = 32;
+const STALL: u64 = LIMITS.stall.as_nanos() / 1_000_000_000;
 const AUTHORITY: Cause = Cause::Authority(AuthorityHold {
     recovery: AuthorityRecovery { task: 7, spec: 0, hold: 1, tasks: 2 },
     lack: AuthorityLack::Tasks,
@@ -73,6 +75,7 @@ const CASES: &[(Phase, Cause)] = &[
     (Phase::Repairing, Cause::RedStands),
     (Phase::Landing, Cause::Stalled),
     (Phase::Landing, Cause::Failed),
+    (Phase::Gating, Cause::Stalled),
 ];
 
 impl Phase {
@@ -280,7 +283,11 @@ fn seeded(seed: u64) -> (usize, Change, Forge, bool) {
     if matches!(phase, Phase::Ready | Phase::Queued | Phase::First | Phase::Updating | Phase::Landing) {
         row.ready_since = Some(at(1));
     }
-    row.way = if matches!(phase, Phase::Ready) { Way::Turn } else { Way::Queue };
+    row.way = if matches!((phase, cause), (Phase::Ready, _) | (Phase::Gating, Cause::Stalled)) {
+        Way::Turn
+    } else {
+        Way::Queue
+    };
     if !matches!(phase, Phase::Taking) {
         row.repairs = count(&mut rng, cause == Cause::Repairs, LIMITS.repairs);
         row.resolutions = count(&mut rng, cause == Cause::Resolutions, LIMITS.resolutions);
@@ -320,14 +327,23 @@ struct Walk {
     index: usize,
     bare_authority: bool,
     initial: Change,
-    trace: Box<[Stepped]>,
+    trace: Box<[(Wall, Stepped)]>,
 }
 
 fn walk(seed: u64) -> Walk {
     let (index, initial, mut forge, bare_authority) = seeded(seed);
     let trigger = ReleaseTrigger::Task { owes_readback: false, close: forge.facts.close };
-    let Some(mut next) = release(&initial, trigger, Some(&forge.facts), Some(&forge.heard), at(32)) else {
-        panic!("the held change must accept one release: seed {seed}");
+    let moved_gate = matches!(CASES[index], (Phase::Gating, Cause::Stalled)) && seed % 2 == 0;
+    let mut now = if moved_gate { RELEASE + STALL - 1 } else { RELEASE };
+    let mut next = if moved_gate {
+        let lifted = release(&initial, trigger, None, None, at(RELEASE)).expect("task release");
+        let head = forge.next_commit();
+        forge.push(head);
+        forge.observe();
+        forge.facts.gates.first_mut().unwrap().status = Status::Pending;
+        step(&lifted.change, &forge.facts, &forge.heard, at(now), &LIMITS)
+    } else {
+        release(&initial, trigger, Some(&forge.facts), Some(&forge.heard), at(RELEASE)).expect("task release")
     };
     // The connector retires a definite failed merge after the release consumes
     // its readback. Pending merges keep their outcome for the policy to settle.
@@ -338,17 +354,22 @@ fn walk(seed: u64) -> Walk {
     for tick in 0..STEPS {
         let decision = next.decision;
         let settled = settled(&next.change);
-        trace.push(next).unwrap();
+        trace.push((at(now), next)).unwrap();
         if settled {
             return Walk { index, bare_authority, initial, trace: trace.into_boxed() };
         }
         let outstanding = core::mem::replace(&mut forge.pending, Decision::None);
         forge.answer(outstanding);
         forge.answer(decision);
-        let row = &trace.last().unwrap().change;
-        next = step(row, &forge.facts, &forge.heard, at(33_u64.saturating_add(u64::from(tick))), &LIMITS);
+        if moved_gate && tick == 0 {
+            // At the release's old bound the new head's gate is still pending.
+            forge.facts.gates.first_mut().unwrap().status = Status::Pending;
+        }
+        let (_, prior) = trace.last().unwrap();
+        now = now.saturating_add(1);
+        next = step(&prior.change, &forge.facts, &forge.heard, at(now), &LIMITS);
     }
-    trace.push(next).unwrap();
+    trace.push((at(now), next)).unwrap();
     Walk { index, bare_authority, initial, trace: trace.into_boxed() }
 }
 
@@ -368,11 +389,33 @@ fn settled(change: &Change) -> bool {
         )
 }
 
+fn taken_head(change: &Change) -> Option<Commit> {
+    let state = if let State::Held { was, .. } = &change.state { was.as_ref() } else { &change.state };
+    state.pinned_head().or(change.last_head)
+}
+
+fn assert_no_early_stall(played: &Walk, seed: u64) {
+    let mut since = at(RELEASE);
+    let mut head = taken_head(&played.initial);
+    for (now, entry) in &played.trace {
+        let taken = taken_head(&entry.change);
+        if taken != head && taken.is_some() {
+            since = since.max(*now);
+        }
+        head = taken;
+        if entry.decision == Decision::Hold(Cause::Stalled) {
+            let bound = Wall::from_nanos(since.as_nanos().saturating_add(LIMITS.stall.as_nanos()));
+            assert!(*now >= bound, "seed {seed}: held at {now:?} before {bound:?} at {head:?}");
+        }
+    }
+}
+
 #[test]
 fn released_changes_converge_when_the_forge_agrees() {
     let mut seen = [false; CASES.len()];
     let mut bare_seen = [false; CASES.len()];
     let mut reported = [false; CASES.len()];
+    let mut moved_seen = false;
     let mut failures = List::with_capacity(u32::try_from(CASES.len()).unwrap());
     for seed in SEEDS {
         let played = walk(seed);
@@ -392,7 +435,13 @@ fn released_changes_converge_when_the_forge_agrees() {
             Cause::Updates => expected[2] = 0,
             _ => {}
         }
-        let first = played.trace.first().unwrap();
+        let (_, first) = played.trace.first().unwrap();
+        if matches!((phase, cause), (Phase::Gating, Cause::Stalled))
+            && first.change.last_head != played.initial.last_head
+        {
+            moved_seen = true;
+        }
+        assert_no_early_stall(&played, seed);
         assert_eq!(counts(&first.change), expected, "allowances: seed {seed}, {phase:?}/{cause:?}");
         if played.bare_authority
             && let Cause::Authority(why) = cause
@@ -406,7 +455,7 @@ fn released_changes_converge_when_the_forge_agrees() {
             );
             continue;
         }
-        let last = played.trace.last().unwrap();
+        let (_, last) = played.trace.last().unwrap();
         let converged = if let State::Held { hold, .. } = &last.change.state {
             cause.kind() == Kind::Judgement && hold.cause == cause && settled(&last.change)
         } else {
@@ -416,7 +465,7 @@ fn released_changes_converge_when_the_forge_agrees() {
             reported[index] = true;
             // Keep every transition but collapse the repeated observations of one wait.
             let mut trace = List::with_capacity(STEPS.saturating_add(1));
-            for entry in &played.trace {
+            for (_, entry) in &played.trace {
                 let item = (entry.change.state.clone(), entry.decision);
                 if trace.last() != Some(&item) {
                     trace.push(item).unwrap();
@@ -431,6 +480,7 @@ fn released_changes_converge_when_the_forge_agrees() {
             assert!(bare_seen[index], "the pinned seeds must also exercise a bare release for {case:?}");
         }
     }
+    assert!(moved_seen, "the pinned seeds must include a head move after release at gating");
     assert!(
         failures.is_empty(),
         "release did not converge (seed, phase, cause, trace length, transitions):\n{:?}",

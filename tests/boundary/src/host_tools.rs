@@ -3,9 +3,10 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs,
     path::Path,
 };
+
+use crate::snapshot::Snapshot;
 
 /// The repository-relative directory of the kept host-tool contracts.
 pub const CONTRACT: &str = "temper/crates/temper-engine-smith/contract";
@@ -24,15 +25,19 @@ pub fn tracked_name(name: &str) -> bool {
     name == "floor" || contract_name(name) || (name.starts_with("host-tools-v") && name.ends_with(".breaking"))
 }
 
-/// Read kept contracts, breaking notes and the floor from the given root.
+/// Read kept contracts, breaking notes and the floor from the snapshot.
+///
+/// # Panics
+/// Panics if the kept contract directory or a kept text cannot be read.
 #[must_use]
-pub fn current(root: &Path) -> Files {
+pub fn current(snapshot: &Snapshot) -> Files {
+    let directory = Path::new(CONTRACT);
+    snapshot.check_directory(directory).expect("read kept contract directory");
     let mut files = Files::new();
-    for entry in fs::read_dir(root.join(CONTRACT)).expect("read kept contract directory") {
-        let entry = entry.expect("read contract entry");
-        let name = entry.file_name().into_string().expect("UTF-8 filename");
-        if tracked_name(&name) {
-            files.insert(name, fs::read(entry.path()).expect("read kept text"));
+    for path in snapshot.under(CONTRACT).iter().map(Path::new).filter(|path| path.parent() == Some(directory)) {
+        let name = path.file_name().expect("contract filename").to_str().expect("UTF-8 filename");
+        if tracked_name(name) {
+            files.insert(name.to_owned(), snapshot.bytes(path).expect("read kept text").to_vec());
         }
     }
     files

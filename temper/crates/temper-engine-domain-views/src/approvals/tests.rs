@@ -231,7 +231,7 @@ fn approval_sets_take_the_projects_names_in_number_order() {
             assert_eq!((set.number, set.name.as_ref()), (*number, name.as_bytes()));
             bytes += size_of::<ApprovalSet>() + name.len();
         }
-        let document = Approvals { rows: Box::new([row]), more: 0 };
+        let document = Approvals { rows: Box::new([row]), more: 0, follows: Box::new([]) };
         assert_eq!(document.owned_bytes(), bytes);
     }
 }
@@ -257,7 +257,7 @@ fn approvals_fit_one_delivery_and_count_the_rows_past_it() {
             row.task = task;
             row.signed = (1..=8).map(|person| ApprovalPerson { person, name: Box::new([b's'; 64]) }).collect();
             row.can_sign = (9..=16).map(|person| ApprovalPerson { person, name: Box::new([b'c'; 64]) }).collect();
-            let bytes = Approvals { rows: Box::new([row.clone()]), more: 0 }.owned_bytes();
+            let bytes = Approvals { rows: Box::new([row.clone()]), more: 0, follows: Box::new([]) }.owned_bytes();
             assert_eq!(bytes, size_of::<ApprovalRow>() + 13 + 16 * (size_of::<ApprovalPerson>() + 64));
             rows.push(row).unwrap();
         }

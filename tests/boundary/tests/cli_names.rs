@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use fabrig_boundary::cli_names::{Names, TREES, document_entries, named_tree, owner_set};
+use fabrig_boundary::cli_names::{Matcher, Names, TREES, document_entries, named_tree, owner_set};
 use skein_shell::{Fallback, Set, Setting, Settings, Table, TestTable, Variable, Way};
 
 #[test]
@@ -10,8 +10,7 @@ fn owner_set_constants_are_not_environment_names() {
     let mut names = Names::default();
     names.file(
         "JIG_SET SKEIN_SET SMITH_SET JIG_STORE_SET TEMPER_WORKER_SET HEARTH_BUILDER_SET JIG_SETTING",
-        TREES,
-        &BTreeSet::new(),
+        &Matcher::new(TREES, BTreeSet::new()),
     );
     assert_eq!(names.findings(TREES), ["HEARTH_BUILDER_SET", "JIG_SETTING", "TEMPER_WORKER_SET"]);
 }
@@ -76,8 +75,8 @@ fn names_are_judged() {
     ] {
         let mut names = Names::default();
         names.document(tree, document).expect("the row's document parses");
-        let declared = names.declared();
-        names.file(files, trees, &declared.iter().map(String::as_str).collect());
+        let matcher = Matcher::new(trees, names.declared());
+        names.file(files, &matcher);
         assert_eq!(names.findings(trees), expected, "{label}");
     }
 }
@@ -115,9 +114,15 @@ fn one_pass_matches_per_name_search() {
         }
     }
 
-    fn compare(text: &str, remaining: usize, trees: &[(&str, &str)], declared: &BTreeSet<&str>) -> usize {
+    fn compare(
+        text: &str,
+        remaining: usize,
+        matcher: &Matcher<'_>,
+        trees: &[(&str, &str)],
+        declared: &BTreeSet<&str>,
+    ) -> usize {
         let mut names = Names::default();
-        names.file(text, trees, declared);
+        names.file(text, matcher);
         let mut reference = Names::default();
         reference_file(&mut reference, text, trees, declared);
         assert_eq!(names.tokens, reference.tokens, "tokens for {text:?}");
@@ -127,14 +132,51 @@ fn one_pass_matches_per_name_search() {
         if remaining > 0 {
             for fragment in ["DEMO", "_", "DEMO_A", "HOST_HOME", "x", "1", " ", "é", "_STORE_SET", "OTHER_2", "DEMO_"]
             {
-                count += compare(&format!("{text}{fragment}"), remaining - 1, trees, declared);
+                count += compare(&format!("{text}{fragment}"), remaining - 1, matcher, trees, declared);
             }
         }
         count
     }
 
-    let count = compare("", 3, &[("demo", "DEMO"), ("other", "OTHER")], &BTreeSet::from(["DEMO_A", "HOST_HOME"]));
+    let trees = &[("demo", "DEMO"), ("other", "OTHER")];
+    let declared = BTreeSet::from(["DEMO_A", "HOST_HOME"]);
+    let matcher = Matcher::new(trees, declared.iter().map(|name| (*name).to_owned()).collect());
+    let count = compare("", 3, &matcher, trees, &declared);
     eprintln!("Compared {count} texts.");
+}
+
+#[test]
+fn a_whole_word_wins_over_overlapping_candidates() {
+    let trees = &[("demo", "DEMO"), ("other", "DEMO_LONG")];
+    let mut names = Names::default();
+    names
+        .document(
+            "demo",
+            "### `XDEMO_A_END`\n- **Set:** public\n### `HOST_HOME`\n- **Set:** public\n### `HOST_HOME_ROOT`\n- **Set:** public",
+        )
+        .expect("overlapping declarations");
+    let matcher = Matcher::new(trees, names.declared());
+    names.file("XDEMO_A_END HOST_HOME_ROOT xHOST_HOME DEMO_LONG_12 DEMO_12HOST_HOME", &matcher);
+    assert_eq!(names.tokens, BTreeSet::from(["DEMO_12HOST_HOME".to_owned(), "DEMO_LONG_12".to_owned()]));
+    assert_eq!(
+        names.used,
+        BTreeSet::from([
+            "DEMO_12HOST_HOME".to_owned(),
+            "DEMO_LONG_12".to_owned(),
+            "HOST_HOME_ROOT".to_owned(),
+            "XDEMO_A_END".to_owned(),
+        ])
+    );
+    assert_eq!(named_tree("DEMO_LONG_12", trees), Some("demo"));
+}
+
+#[test]
+fn names_in_raw_strings_and_comments_are_found() {
+    let trees = &[("demo", "DEMO")];
+    let matcher = Matcher::new(trees, BTreeSet::new());
+    let mut names = Names::default();
+    names.file("let s = r#\"DEMO_RAW\"#;\n/* DEMO_BLOCK */\n// DEMO_LINE\n", &matcher);
+    assert_eq!(names.findings(trees), ["DEMO_BLOCK", "DEMO_LINE", "DEMO_RAW"]);
 }
 
 const DIRECTORIES: Settings = Settings {

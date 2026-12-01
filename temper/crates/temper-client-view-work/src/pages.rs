@@ -12,6 +12,7 @@ pub mod chats;
 pub mod decided;
 pub mod document;
 pub mod findings;
+mod follow_need;
 pub mod goal;
 pub mod goals;
 pub mod home;

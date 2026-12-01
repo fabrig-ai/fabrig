@@ -537,6 +537,22 @@ fn a_refused_key_ask_returns_its_carried_value_unused() {
     );
 }
 #[test]
+fn a_full_key_table_reaches_an_open_accounts_watch() {
+    const DRIVER_ACCOUNTS: u32 = 16; // Figure sent by the accounts component (protocol/llm.md, 5.1).
+    let mut world = signing(169);
+    world.client_peer = Some(jig_core_world::client_peer::ClientPeer::default());
+    let sign_in = world.sign_in.expect("signed in");
+    watch(&mut world, sign_in, OWN_WATCH, core::documents::Watched::Accounts);
+    take(&mut world, OWN_WATCH);
+    let full = people::TableFull { table: people::FullTable::KeySources, figure: DRIVER_ACCOUNTS };
+    world.fail_llm_key_keep = Some(accounts::KeyFailure::Full(full));
+    carry(&mut world, 40, llm_key(7), 1_u64 << 63, 7);
+    take(&mut world, OWN_WATCH);
+    let end = accounts::End::Refused { refusal: accounts::Refusal::NotKept { why: accounts::KeyFailure::Full(full) } };
+    assert_eq!(accounts_document(&world, OWN_WATCH).last_end.as_ref().map(|last| last.end), Some(end));
+}
+
+#[test]
 fn a_key_ask_people_does_not_admit_returns_it_unused() {
     let mut world = signing(170);
     let first = world.sign_in.expect("signed in");

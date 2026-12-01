@@ -128,8 +128,9 @@ fn a_delegates_question_answered_in_the_inbox_reaches_the_delegate() {
             Step::See { find: Find::exactly_named(Role::Link, b"Needs you 1"), within: fixtures::WITHIN },
             Step::Type { find: Find::named(Role::TextArea, b"Answer words"), words: ANSWER.into() },
             Step::Press { find: Find::named(Role::Button, b"Answer") },
-            Step::See { find: Find::exactly_named(Role::Status, b"Answered"), within: fixtures::WITHIN },
+            Step::See { find: Find::exactly_named(Role::Heading { level: 2 }, b"Answered"), within: fixtures::WITHIN },
             Step::See { find: Find::exactly_named(Role::Link, b"Needs you"), within: fixtures::WITHIN },
+            Step::Gone { find: Find::exactly_named(Role::Button, b"Undo"), within: fixtures::ANSWER_WITHIN },
         ],
     );
     let outcome = world.run(Until::Done);

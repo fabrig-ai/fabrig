@@ -1,6 +1,8 @@
 //! Tasks with scripted executors and an atomic durable parent at the retained
 //! production boundary (domain/tasks/README.md, 6; domain/engine/executors.md).
-use jig_domain_tasks::{Event, Party, ProcedureDecision, Refusal};
+use jig_domain_tasks::{
+    Contract, Event, Executor, Limits, New, Party, PersonAddress, ProcedureDecision, REPORT_FLOOR, Refusal,
+};
 use skein_lib::ReplyTo;
 
 pub mod accounting_referee;
@@ -25,6 +27,35 @@ pub const PERSON_PARTY: Party = Party::Person(PERSON);
 /// An owner task and its member.
 pub const OWNER: u64 = 1;
 pub const MEMBER: u64 = 2;
+
+/// The small tasks world with enough result room to admit a person report.
+pub const PERSON_REPORT_LIMITS: Limits = Limits {
+    result_bytes: REPORT_FLOOR,
+    // The existing inbox allowance with three larger delegate-result reservations.
+    inbox_bytes: LIMITS.inbox_bytes + 3 * PERSON_REPORT_EXTRA,
+    ..LIMITS
+};
+
+/// The extra inbox bytes reserved per delegate in the person-report world.
+pub const PERSON_REPORT_EXTRA: u32 = REPORT_FLOOR - LIMITS.result_bytes;
+
+/// A task of the requested executor, with report room for a person's choice.
+#[must_use]
+pub fn task_for(number: u64, dependencies: &[u64], executor: Executor) -> New {
+    match executor {
+        Executor::Person(address) => person_report(number, dependencies, address),
+        _ => New { executor, ..task(number, dependencies) },
+    }
+}
+
+/// A person task whose report can hold a client's choice.
+#[must_use]
+pub fn person_report(number: u64, dependencies: &[u64], address: PersonAddress) -> New {
+    let mut new = task(number, dependencies);
+    new.executor = Executor::Person(address);
+    new.contract = Contract::Report { words: REPORT_FLOOR };
+    new
+}
 
 /// Send a request and read its terminal reply (jig/docs/design/domain/tasks/changes.md).
 pub fn response(world: &mut World, event: impl FnOnce(ReplyTo) -> Event) -> Reply {

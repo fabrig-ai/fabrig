@@ -16,7 +16,7 @@ use jig_domain_views as views;
 use skein_lib::{ReplyTo, Token, Wall};
 use temper_engine_domain_forge as forge;
 pub use temper_engine_domain_views::approvals::{
-    ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, YourReview,
+    ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, YourReview,
 };
 
 /// A complete claim's assignment, root to worker after durability; its

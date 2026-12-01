@@ -97,83 +97,6 @@ class ProtocolTests(unittest.TestCase):
                 self.assertIn('ok a' if scenario == 'pass' else 'failed a', logfile.read_text())
 
 
-class ProfileTargetTests(unittest.TestCase):
-    def test_cargo_targets_and_named_test_exceptions(self):
-        one = runpy.run_path(str(HERE / 'one_process.py'))
-        with tempfile.TemporaryDirectory(dir=HERE.parents[1]) as scratch, contextlib.chdir(scratch):
-            root = Path.cwd()
-            (root / 'Cargo.toml').write_text('[workspace]\nmembers=["app", "other"]\nresolver="2"\n')
-            for name in ('app', 'other'):
-                package = root / name
-                (package / 'tests').mkdir(parents=True)
-                (package / 'Cargo.toml').write_text(f'[package]\nname="{name}"\nversion="0.1.0"\nedition="2024"\n')
-                for target in ('live', 'suite'):
-                    (package / 'tests' / (target + '.rs')).write_text(
-                        '#[test] fn kept() {}\n#[test] fn slow() {}\nmod fuzzy { #[test] fn sample() {} }\n')
-            config = root / '.config/nextest.toml'
-            config.parent.mkdir()
-            config.write_text("""[profile.default]
-default-filter = "not test(/^fuzzy::/) & (not binary(=live) | (package(=other) & test(=kept)))"
-[profile.fuzzy]
-default-filter = "test(/^fuzzy::/) - binary(=live)"
-""")
-            subprocess.run(['cargo', 'generate-lockfile', '--offline'], check=True, capture_output=True)
-            command = ['cargo', 'nextest', 'run', '-p', 'app', '-p', 'other', '--no-tests=warn']
-            build_target = root / 'landing'
-            landing_env = dict(os.environ, CARGO_TARGET_DIR=str(build_target), CARGO_NET_OFFLINE='true',
-                               TIERS_PROFILE_TARGETS='1')
-            built = subprocess.run([HERE / 'build-profile-targets', '--workspace'], env=landing_env,
-                                   capture_output=True, text=True)
-            self.assertEqual(built.returncode, 0, built.stderr)
-            self.assertIn('skip linking app::live', built.stdout)
-            dep_info = '\n'.join(path.read_text() for path in build_target.rglob('*.d'))
-            self.assertNotIn('app/tests/live.rs', dep_info)
-            self.assertIn('other/tests/live.rs', dep_info)
-            for profile in ('default', 'fuzzy'):
-                selections = []
-                for mode in ('broad', 'pruned', 'landing'):
-                    if mode == 'landing':
-                        target, env = build_target, landing_env
-                        args = ['cargo', 'nextest', 'run', '--workspace', '--no-tests=warn']
-                    else:
-                        target = root / mode
-                        env = dict(os.environ, CARGO_TARGET_DIR=str(target), CARGO_NET_OFFLINE='true',
-                                   TIERS_PRE_PR_TARGETS='1' if mode == 'pruned' else '0')
-                        args = command
-                    with contextlib.redirect_stdout(io.StringIO()):
-                        plan, *_ = one['listed_plan'](args, env, profile, {}, config, None, root / 'layers.toml')
-                    selections.append({(binary['binary_id'], case['name'])
-                                       for binary in plan['binaries'] for case in binary['tests']})
-                    linked = any('app/tests/live.rs' in path.read_text() for path in target.rglob('*.d'))
-                    self.assertEqual(linked, mode == 'broad')
-                self.assertEqual(selections[0], selections[1])
-                self.assertEqual(selections[0], selections[2])
-                self.assertIn(('app::suite', 'kept' if profile == 'default' else 'fuzzy::sample'), selections[2])
-                self.assertEqual(('other::live', 'kept') in selections[2], profile == 'default')
-
-            config.write_text('[profile.default]\ndefault-filter="none()"\n')
-            with contextlib.redirect_stdout(io.StringIO()):
-                plan, _, no_tests, _, _ = one['listed_plan'](command, env, 'default', {}, config, None, root / 'layers.toml')
-            self.assertEqual((plan['binaries'], no_tests), ([], 'warn'))
-
-            # Splitting the two roots would disable a feature of a shared dependency for app.
-            (root / '.cargo').mkdir()
-            (root / '.cargo/config.toml').write_text('[resolver]\nfeature-unification="selected"\n')
-            (root / 'shared/src').mkdir(parents=True)
-            (root / 'shared/Cargo.toml').write_text('[package]\nname="shared"\nversion="0.1.0"\n[features]\nextra=[]\n')
-            (root / 'shared/src/lib.rs').touch()
-            for name in ('app', 'other'):
-                with (root / name / 'Cargo.toml').open('a') as manifest:
-                    features = ', features=["extra"]' if name == 'other' else ''
-                    manifest.write(f'[dependencies]\nshared={{path="../shared"{features}}}\n')
-            subprocess.run(['cargo', 'generate-lockfile', '--offline'], check=True, capture_output=True)
-            metadata = json.loads(subprocess.check_output(['cargo', 'metadata', '--no-deps', '--format-version', '1']))
-            args = ['-p', 'app', '-p', 'other']
-            filters = [one['filterset']('not (package(=app) & binary(=live))')]
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(one['profile_target_groups'](args, metadata, filters, ['cargo'], os.environ), [args])
-
-
 class ConfigurationTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(dir=HERE.parents[1], prefix='tiers-one-config-')
@@ -396,6 +319,22 @@ class RunnerFixture(unittest.TestCase):
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
             signal.signal(signal.SIGALRM, previous)
+
+
+class BuildProfileTargetsTests(RunnerFixture):
+    def test_build_uses_one_nextest_command_and_preserves_status(self):
+        log = self.root / 'cargo-argv.jsonl'
+        for selection in (['--workspace'], ['-p', 'a', '-p', 'b'], ['-p', 'a', '--locked']):
+            for status, expected in ((0, 0), (4, 0), (7, 7)):
+                with self.subTest(selection=selection, status=status):
+                    log.unlink(missing_ok=True)
+                    env = dict(self.env, PATH=str(self.root) + os.pathsep + self.env['PATH'],
+                               FIXTURE_BUILD_STATUS=str(status))
+                    result = subprocess.run([HERE / 'build-profile-targets', *selection], cwd=self.root, env=env,
+                                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                    self.assertEqual([json.loads(line) for line in log.read_text().splitlines()],
+                                     [['nextest', 'run', '--no-run', *selection]])
 
 
 class CountingRunTests(RunnerFixture):
@@ -728,45 +667,85 @@ class PlacementTests(RunnerFixture):
         with self.assertRaisesRegex(ValueError, 'default-filter disagrees.*app::real'):
             self.invoke()
 
-    def test_narrowed_targets_leave_out_unselected_layers(self):
+    def test_one_listing_keeps_layers_and_overrides_with_or_without_retired_controls(self):
         self.replay_layers()
-        table, selected = self.module['layer_selection'](self.root / 'tools/tiers/layers.toml', 'default', None)
-        calls = []
-        for binary in ('app::real', 'app::end'):
-            del self.listing['rust-suites'][binary]
+        cases = self.listing['rust-suites']['app::sim']['testcases']
+        cases['b'] = dict(cases['a'])
+        self.config.write_text('''[test-groups]
+serial = {max-threads = 1}
+[profile.default]
+[[profile.default.overrides]]
+filter = "binary_id(=app::sim) & test(=a)"
+test-group = "serial"
+[[profile.default.overrides]]
+filter = "binary_id(=app::sim) & test(=b)"
+priority = 5
+''')
+        self.prepare()
+        suites = self.listing['rust-suites']
+        (self.root / 'listing-app.json').write_text(json.dumps(dict(self.listing, **{
+            'rust-suites': {name: suite for name, suite in suites.items() if suite['package-id'] == 'app'},
+        })) + '\n')
+        log = self.root / 'cargo-argv.jsonl'
+        controls = ('TIERS_PROFILE_TARGETS', 'TIERS_PRE_PR_TARGETS')
+        env = {key: value for key, value in self.env.items() if key not in controls}
+        for selection, packages in ((['--workspace'], ['app', 'check']), (['-p', 'app'], ['app'])):
+            command = [*self.command[:4], *selection, *self.command[6:]]
+            expected = {('app', 'a'): (None, 0), ('app::unplaced', 'a'): (None, 0),
+                        ('app::sim', 'a'): ('serial', 0), ('app::sim', 'b'): (None, 5)}
+            if 'check' in packages:
+                expected['check::suite', 'a'] = (None, 0)
+            for control in (None, *controls):
+                with self.subTest(selection=selection, control=control):
+                    log.unlink(missing_ok=True)
+                    run_env = env if control is None else dict(env, **{control: '1'})
+                    with contextlib.chdir(self.root), contextlib.redirect_stdout(io.StringIO()):
+                        plan, _, _, output, _ = self.module['listed_plan'](
+                            command, run_env, 'default', {}, self.config, None,
+                            self.root / 'tools/tiers/layers.toml', selected_layers=None)
+                    self.assertCountEqual([json.loads(line) for line in log.read_text().splitlines()], [
+                        ['metadata', '--format-version', '1', '--no-deps'],
+                        ['nextest', 'list', '--message-format', 'json', '--profile', 'default',
+                         '--config-file', str(self.config), *selection],
+                    ])
+                    self.assertEqual(output.count(b'layers: leaving out real-loop, end-to-end: 2 binaries\n'), 1)
+                    self.assertEqual(plan['selected_packages'], packages)
+                    self.assertEqual({(b['binary_id'], t['name']): (t['group'], t['priority'])
+                                      for b in plan['binaries'] for t in b['tests']}, expected)
+                    if control is None:
+                        baseline = plan
+                    else:
+                        self.assertTrue(plan == baseline, f'{control} changed the plan')
 
-        def roots(cargo, selection, env):
-            calls.append(selection)
-            targets = self.metadata['packages'][0]['targets']
-            return {('app', 'test', tuple(t['kind']), t['name'], 'same') for t in targets
-                    if selection == ['-p', 'app'] or
-                    (t['kind'] == ['lib'] and '--lib' in selection) or
-                    any(selection[n:n + 2] == ['--test', t['name']] for n in range(len(selection) - 1))}
-
-        with mock.patch.dict(self.module['profile_target_groups'].__globals__, cargo_test_roots=roots), \
-                contextlib.redirect_stdout(io.StringIO()):
-            for variable in ('TIERS_PRE_PR_TARGETS', 'TIERS_PROFILE_TARGETS'):
+    def test_profile_filters_keep_named_tests_in_their_packages(self):
+        self.placement_binaries([
+            (f'{package}::{target}', f'{package}/Cargo.toml', 'test', 'repository', 'checks')
+            for package in ('app', 'other') for target in ('live', 'suite')
+        ])
+        self.metadata['workspace_members'] = ['app', 'other']
+        self.config.write_text('''[profile.default]
+default-filter = "not test(/^fuzzy::/) & (not binary(=live) | (package(=other) & test(=kept)))"
+[profile.fuzzy]
+default-filter = "test(/^fuzzy::/) - binary(=live)"
+''')
+        for profile, expected in (
+                ('default', {('app::suite', 'kept'), ('app::suite', 'slow'),
+                             ('other::suite', 'kept'), ('other::suite', 'slow'), ('other::live', 'kept')}),
+                ('fuzzy', {('app::suite', 'fuzzy::sample'), ('other::suite', 'fuzzy::sample')})):
+            with self.subTest(profile=profile):
+                for binary, suite in self.listing['rust-suites'].items():
+                    suite['binary-name'] = binary.split('::')[1]
+                    suite['testcases'] = {
+                        name: {'ignored': False, 'filter-match': {'status': 'matches'} if (binary, name) in expected
+                               else {'status': 'mismatch', 'reason': 'default-filter'}}
+                        for name in ('kept', 'slow', 'fuzzy::sample')
+                    }
                 self.prepare()
-                with contextlib.chdir(self.root):
-                    _, _, _, output, _ = self.module['listed_plan'](
-                        self.command, dict(self.env, **{variable: '1'}), 'default', {},
-                        self.config, None, self.root / 'tools/tiers/layers.toml', selected_layers=None)
-                self.assertIn(b'layers: leaving out real-loop, end-to-end: 2 binaries\n', output)
-                call = json.loads((self.root / 'cargo-argv.jsonl').read_text().splitlines()[-1])
-                # Metadata can follow the listing only outside the narrowing path.
-                self.assertEqual(call[:2], ['nextest', 'list'])
-                self.assertIn('--lib', call)
-                self.assertIn('sim', call)
-                self.assertIn('unplaced', call)
-                self.assertNotIn('real', call)
-                self.assertNotIn('end', call)
-            checks = self.module['profile_target_groups'](['-p', 'app'], self.metadata,
-                    [self.module['filterset']('all()')], ['cargo'], self.env, table, ['checks'])
-            self.assertEqual(checks, [['-p', 'app', '--test', 'unplaced']])
-            broad = self.module['profile_target_groups'](['-p', 'app'], self.metadata,
-                    [self.module['filterset']('all()')], ['cargo'], self.env, table, None)
-            self.assertEqual(broad, [['-p', 'app']])
-        self.assertTrue(calls)
+                command = [*self.command[:4], '-p', 'app', '-p', 'other']
+                with contextlib.chdir(self.root), contextlib.redirect_stdout(io.StringIO()):
+                    plan, *_ = self.module['listed_plan'](
+                        command, self.env, profile, {}, self.config, None, self.root / 'layers.toml')
+                self.assertEqual({(b['binary_id'], t['name']) for b in plan['binaries'] for t in b['tests']}, expected)
 
     def test_layers_place_binaries_by_tree_and_ordered_rules(self):
         rows = [
@@ -2414,6 +2393,16 @@ class RunnerTests(RunnerFixture):
             self.assertEqual('warning: no tests to run\n' in output, rule == 'warn')
         calls = (self.root / 'prefix-argv.jsonl').read_text().splitlines()
         self.assertEqual(len(calls), 3)
+
+    def test_empty_default_filter_warns(self):
+        self.config.write_text('[profile.default]\ndefault-filter="none()"\n')
+        for case in self.listing['rust-suites']['fixture::suite']['testcases'].values():
+            case['filter-match'] = {'status': 'mismatch', 'reason': 'default-filter'}
+        self.command.append('--no-tests=warn')
+        result = self.invoke()
+        self.assertEqual((result['selected'], result['no_tests']), (0, 'warn'))
+        self.assertEqual(json.loads((self.directory / 'plan.json').read_text())['binaries'], [])
+        self.assertIn('warning: no tests to run\n', (self.directory / 'command-output.txt').read_text())
 
     def test_refusals_before_commands(self):
         rows = [

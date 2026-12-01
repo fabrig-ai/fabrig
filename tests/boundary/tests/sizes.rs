@@ -11,6 +11,7 @@ use std::fs;
 use std::path::Path;
 
 use fabrig_boundary::sizes::{Exception, Package, Size, findings, measure, packages};
+use fabrig_boundary::snapshot::Snapshot;
 use fabrig_boundary::{Tree, Trees, module_tree};
 use serde_json::Value;
 use skein_scratch::Scratch;
@@ -53,19 +54,20 @@ fn reader_keeps_package_relative_children_and_failures_in_every_tree() {
         ("one/part.rs", "// one"),
         ("two/part.rs", "// two"),
     ]);
-    let mut trees = Trees::default();
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    let mut trees = Trees::new(&snapshot);
     let root = scratch.path().join("shared.rs");
     for package in ["one", "two", "one"] {
         let directory = scratch.path().join(package);
         let tree = trees.tree(&directory, &root);
-        let fresh = module_tree(&directory, &root);
+        let fresh = module_tree(&snapshot, &directory, &root);
         assert_eq!(tree.files, fresh.files);
         assert_eq!(tree.failures, fresh.failures);
         assert_eq!(reached(&tree, &scratch), expected(&[("shared.rs", 1), (&format!("{package}/part.rs"), 1)]));
         assert_eq!(tree.failures.len(), 1);
         assert!(tree.failures[0].starts_with(&format!("{}:", scratch.path().join("missing.rs").display())));
     }
-    assert_eq!(trees.read, 4);
+    assert_eq!(trees.read(), 4);
 }
 
 #[test]
@@ -78,13 +80,45 @@ fn module_files_and_nested_directories() {
         ("src/unreached.rs", "not part of the library\n"),
     ]);
     let package = package(&scratch);
-    let tree = module_tree(&package.directory, &package.root);
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    let tree = module_tree(&snapshot, &package.directory, &package.root);
     assert!(tree.failures.is_empty(), "{:?}", tree.failures);
     assert_eq!(
         reached(&tree, &scratch),
         expected(&[("src/lib.rs", 2), ("src/a.rs", 3), ("src/b/mod.rs", 3), ("src/a/c.rs", 4)])
     );
-    assert_eq!(findings(&[measure(&package)], 10, 20, &[]), ["demo: 12 lines, bound 10"]);
+    assert_eq!(
+        findings(&[measure(&snapshot, &package, &mut Trees::new(&snapshot))], 10, 20, &[]),
+        ["demo: 12 lines, bound 10"]
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_mod_child_counts_as_a_file() {
+    let scratch = scratch(&[("src/lib.rs", "mod alias;\n"), ("src/alias/target.rs", "// real\n")]);
+    std::os::unix::fs::symlink("target.rs", scratch.path().join("src/alias/mod.rs")).expect("symlinked module");
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    let package = package(&scratch);
+    let tree = module_tree(&snapshot, &package.directory, &package.root);
+    assert!(tree.failures.is_empty(), "{:?}", tree.failures);
+    assert_eq!(reached(&tree, &scratch), expected(&[("src/lib.rs", 1), ("src/alias/mod.rs", 1)]));
+}
+
+#[test]
+fn source_prefilter_preserves_children_failures_and_line_counts() {
+    for source in ["fn item() {}", "mod child;", "include!(\"child.rs\");", "include!(unsupported!());"] {
+        let scratch = scratch(&[("src/lib.rs", source), ("src/child.rs", "// child\n")]);
+        let package = package(&scratch);
+        let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+        let tree = module_tree(&snapshot, &package.directory, &package.root);
+        // Force tokenization with a comment, keeping the tokens and line count the same.
+        fs::write(&package.root, format!("{source} // mod include")).expect("fixture source");
+        let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+        let unfiltered = module_tree(&snapshot, &package.directory, &package.root);
+        assert_eq!(tree.files, unfiltered.files, "{source}");
+        assert_eq!(tree.failures, unfiltered.failures, "{source}");
+    }
 }
 
 #[test]
@@ -96,13 +130,14 @@ fn path_attributes_and_test_modules() {
         ("src/tests.rs", "// tests\n\n"),
     ]);
     let package = package(&scratch);
-    let tree = module_tree(&package.directory, &package.root);
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    let tree = module_tree(&snapshot, &package.directory, &package.root);
     assert!(tree.failures.is_empty(), "{:?}", tree.failures);
     assert_eq!(
         reached(&tree, &scratch),
         expected(&[("src/lib.rs", 3), ("extra/x.rs", 1), ("extra/sibling.rs", 1), ("src/tests.rs", 2)])
     );
-    assert_eq!(measure(&package).library, 7);
+    assert_eq!(measure(&snapshot, &package, &mut Trees::new(&snapshot)).library, 7);
 }
 
 #[test]
@@ -121,7 +156,8 @@ fn inline_modules_follow_reference_path_rules() {
         ("src/thread_files/tls.rs", "// explicit inline directory\n"),
     ]);
     let package = package(&scratch);
-    let tree = module_tree(&package.directory, &package.root);
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    let tree = module_tree(&snapshot, &package.directory, &package.root);
     assert!(tree.failures.is_empty(), "{:?}", tree.failures);
     assert_eq!(
         reached(&tree, &scratch),
@@ -136,7 +172,7 @@ fn inline_modules_follow_reference_path_rules() {
             ("src/thread_files/tls.rs", 1)
         ])
     );
-    assert_eq!(measure(&package).library, 11);
+    assert_eq!(measure(&snapshot, &package, &mut Trees::new(&snapshot)).library, 11);
 }
 
 #[test]
@@ -151,13 +187,14 @@ fn includes_follow_sources_skip_build_output_and_report_other_forms() {
         ("extra/nested.rs", "// nested\n"),
     ]);
     let package = package(&scratch);
-    let tree = module_tree(&package.directory, &package.root);
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    let tree = module_tree(&snapshot, &package.directory, &package.root);
     assert_eq!(tree.failures, vec![format!("{}: unsupported include! form", package.root.display()); 3]);
     assert_eq!(
         reached(&tree, &scratch),
         expected(&[("src/lib.rs", 7), ("extra/direct.rs", 1), ("extra/package.rs", 1), ("extra/nested.rs", 1)])
     );
-    assert_eq!(measure(&package).library, 10);
+    assert_eq!(measure(&snapshot, &package, &mut Trees::new(&snapshot)).library, 10);
 }
 
 #[test]
@@ -180,10 +217,11 @@ mod real;
 "##;
     let scratch = scratch(&[("src/lib.rs", source), ("src/real.rs", "// real\n")]);
     let package = package(&scratch);
-    let tree = module_tree(&package.directory, &package.root);
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    let tree = module_tree(&snapshot, &package.directory, &package.root);
     assert!(tree.failures.is_empty(), "{:?}", tree.failures);
     assert_eq!(reached(&tree, &scratch), expected(&[("src/lib.rs", 15), ("src/real.rs", 1)]));
-    assert_eq!(measure(&package).library, 16);
+    assert_eq!(measure(&snapshot, &package, &mut Trees::new(&snapshot)).library, 16);
 }
 
 #[test]
@@ -196,14 +234,15 @@ fn missing_sources_fail_and_repeated_paths_count_once() {
         ("src/a.rs", "include!(\"lib.rs\");\n// cycle\n"),
     ]);
     let package = package(&scratch);
-    let tree = module_tree(&package.directory, &package.root);
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    let tree = module_tree(&snapshot, &package.directory, &package.root);
     assert_eq!(tree.failures.len(), 2, "{:?}", tree.failures);
     for name in ["missing.rs", "also_missing.rs"] {
         assert!(tree.failures.iter().any(|why| why.contains(name)), "{:?}", tree.failures);
     }
     assert_eq!(reached(&tree, &scratch), expected(&[("src/lib.rs", 5), ("src/a.rs", 2)]));
-    assert_eq!(measure(&package).library, 7);
-    assert_eq!(findings(&[measure(&package)], 10, 20, &[]).len(), 2);
+    assert_eq!(measure(&snapshot, &package, &mut Trees::new(&snapshot)).library, 7);
+    assert_eq!(findings(&[measure(&snapshot, &package, &mut Trees::new(&snapshot))], 10, 20, &[]).len(), 2);
 }
 
 #[test]
@@ -216,13 +255,14 @@ fn pattern_counts_tests_but_not_generated_records() {
         ("src/generated/people.rs", &record),
     ]);
     let package = package(&scratch);
-    let tree = module_tree(&package.directory, &package.root);
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    let tree = module_tree(&snapshot, &package.directory, &package.root);
     assert!(tree.failures.is_empty(), "{:?}", tree.failures);
     assert_eq!(
         reached(&tree, &scratch),
         expected(&[("src/lib.rs", 5), ("src/a.rs", 3), ("src/tests.rs", 4), ("src/generated/people.rs", 30)])
     );
-    let size = measure(&package);
+    let size = measure(&snapshot, &package, &mut Trees::new(&snapshot));
     assert_eq!(size.library, 12);
     assert_eq!(size.families, BTreeMap::from([("people".to_owned(), 30)]));
 }
@@ -239,10 +279,11 @@ fn family_stems_and_headers_distinguish_records_from_glue() {
         ("src/generated/people.txt", "// Generated by skein-codegen from people 1. Do not edit.\n"),
     ]);
     let package = package(&scratch);
-    let tree = module_tree(&package.directory, &package.root);
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    let tree = module_tree(&snapshot, &package.directory, &package.root);
     assert!(tree.failures.is_empty(), "{:?}", tree.failures);
     assert_eq!(reached(&tree, &scratch), expected(&[("src/lib.rs", 1), ("src/generated/layouts.rs", 2)]));
-    let size = measure(&package);
+    let size = measure(&snapshot, &package, &mut Trees::new(&snapshot));
     assert_eq!(size.library, 3);
     assert_eq!(
         size.families,
@@ -258,10 +299,11 @@ fn a_single_family_has_no_family_bound() {
         ("src/generated/people.rs", "// Generated by skein-codegen from people 1. Do not edit.\n\n\n\n\n"),
     ]);
     let package = package(&scratch);
-    let tree = module_tree(&package.directory, &package.root);
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    let tree = module_tree(&snapshot, &package.directory, &package.root);
     assert_eq!(tree.failures, Vec::<String>::new());
     assert_eq!(reached(&tree, &scratch), expected(&[("src/lib.rs", 1)]));
-    let size = measure(&package);
+    let size = measure(&snapshot, &package, &mut Trees::new(&snapshot));
     assert_eq!(size.library, 1);
     assert_eq!(size.families.values().copied().collect::<Vec<_>>(), [5]);
     assert_eq!(findings(&[size], 1, 1, &[]), Vec::<String>::new());

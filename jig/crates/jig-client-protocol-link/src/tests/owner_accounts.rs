@@ -95,6 +95,14 @@ fn ends() -> Box<[c::AccountEnd]> {
         c::AccountEnd::Refused { refusal: c::AccountRefusal::NotLimited },
         c::AccountEnd::Refused { refusal: c::AccountRefusal::Uses },
         c::AccountEnd::Refused { refusal: c::AccountRefusal::NotKept { why: c::AccountKeyFailure::NotStored } },
+        c::AccountEnd::Refused {
+            refusal: c::AccountRefusal::NotKept {
+                why: c::AccountKeyFailure::Full(jig_client_domain::TableFull {
+                    table: jig_client_domain::FullTable::KeySources,
+                    figure: jig_client_test_records::KEY_TABLE_ROOM,
+                }),
+            },
+        },
         c::AccountEnd::Refused { refusal: c::AccountRefusal::Limit { bound: c::AccountBound::HolderAccounts } },
         c::AccountEnd::Refused { refusal: c::AccountRefusal::Held { provider: 3 } },
         c::AccountEnd::Refused { refusal: c::AccountRefusal::Provider { provider: 3 } },

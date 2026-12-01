@@ -3,6 +3,21 @@ use alloc::boxed::Box;
 use jig_client::contract as c;
 use temper_client_domain::Domain;
 
+/// The line under a composer past what one message holds (temper/docs/design/client/view.md, 4).
+pub fn composer_over(b: &mut skein_ui::Builder, words: &crate::words::Words, characters: u64) {
+    use crate::words::Word;
+    use skein_ui::{Role, phrases::Hole};
+    if characters == 0 {
+        return;
+    }
+    let line = if characters == 1 {
+        words.say(Word::ComposerOverOne, &[])
+    } else {
+        words.say(Word::ComposerOver, &[Hole::Name(crate::words::grouped(characters))])
+    };
+    crate::cards::text(b, Role::Status, &line);
+}
+
 /// A chat's heading is at most this many characters, its ellipsis included.
 pub(crate) const SHORT_TITLE: usize = 72;
 

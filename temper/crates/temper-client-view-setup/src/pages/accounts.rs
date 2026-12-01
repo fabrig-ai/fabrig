@@ -211,6 +211,10 @@ pub(super) fn refused(b: &mut Builder, w: &Words, refusal: c::AccountRefusal) {
         R::NotKept { why } => match why {
             c::AccountKeyFailure::TooLong => W::KeyLong,
             c::AccountKeyFailure::NotStored => W::NotStored,
+            c::AccountKeyFailure::Full(full) => {
+                b.run(Run::Plain, &words::key_table_full(w, full));
+                return;
+            }
         },
         R::Limit { bound } => match bound {
             c::AccountBound::Accounts => W::LimitAccounts,
@@ -508,7 +512,20 @@ pub(super) fn outcome(
                     Some(p) => p.progress,
                     None => jig_client::Progress::InFlight,
                 };
-                crate::cards::progress(b, w, progress);
+                if let jig_client::Progress::Retrying {
+                    why:
+                        jig_client::Retry::TableFull(
+                            full @ jig_client::TableFull {
+                                table: jig_client::FullTable::KeySources | jig_client::FullTable::KeyAdoptions,
+                                ..
+                            },
+                        ),
+                } = progress
+                {
+                    crate::cards::text(b, Role::Status, &words::key_table_full(w, full));
+                } else {
+                    crate::cards::progress(b, w, progress);
+                }
             }
             Some(jig_client::Outcome::Full { held, room_at }) => crate::cards::answers_full(b, w, *held, *room_at),
             Some(jig_client::Outcome::Lost) => text(b, w, Role::Alert, W::Lost),

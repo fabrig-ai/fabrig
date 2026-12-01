@@ -29,10 +29,8 @@ pub mod runs;
 pub mod settings;
 pub mod start;
 mod stored;
-#[cfg(feature = "test-access")]
+#[doc(hidden)]
 pub mod test_access;
-#[cfg(all(test, not(feature = "test-access")))]
-mod test_access;
 #[cfg(test)]
 mod tests;
 use jig_domain_core_vocabulary::translate;
@@ -129,6 +127,7 @@ pub use crate::{
 
 use effects::projections::finish_decision;
 pub use engine::{Engine, Event, Peer, Request, due, finish, fire, idle, next_deadline, reclaim, seal, step};
+pub use loads::read_slots;
 use vocabulary::{CoreEvent, Output};
 
 pub use jig_domain_core_vocabulary::{
@@ -495,7 +494,7 @@ impl Core {
             changed_views: skein_lib::Set::with_capacity(limits.views.watchers),
             watch_part_marks: skein_lib::Set::with_capacity(limits.views.watchers),
             part_load_limit: None,
-            loads: loads::Loads::new(limits.load_slots.saturating_add(2), limits.load_slots, limits.tasks.tasks),
+            loads: loads::Loads::new(read_slots(limits.load_slots), limits.load_slots, limits.tasks.tasks),
             part_kinds: config.parts,
             ended_groups: ended_groups::Marks::new(limits.tasks.tasks),
             dependency_results: Map::with_capacity(limits.tasks.tasks),

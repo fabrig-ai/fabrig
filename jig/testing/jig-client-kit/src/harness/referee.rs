@@ -203,8 +203,12 @@ impl Rules {
             );
         }
         if fresh && let Some(card) = &sent.card {
-            self.answered.remove(&(client, card.clone()));
-            self.reasoned.remove(&(client, card.clone()));
+            let card = (client, card.clone());
+            self.answered.remove(&card);
+            // Sending takes away the Undo, not the reason the held card left.
+            if !self.visible.get(&card).is_some_and(|(state, _)| *state == CardSeen::Held) {
+                self.reasoned.remove(&card);
+            }
         }
         if fresh || (!judge.is_pending(&Deadline::Request(party, sent.key)) && !self.made.contains_key(&key)) {
             judge.expect(Deadline::Request(party, sent.key), self.request_within);
@@ -313,14 +317,18 @@ impl Rules {
                         let reason = match &state {
                             CardSeen::Done => true,
                             CardSeen::Left { reason } => *reason,
-                            CardSeen::Waiting | CardSeen::Deciding => false,
+                            CardSeen::Waiting | CardSeen::Deciding | CardSeen::Held => false,
                         };
                         judge.check(reason, "a card leaves for a reason: explanation absent");
                         if reason {
                             self.reasoned.insert(card.clone());
                         }
                     }
-                    if matches!(state, CardSeen::Waiting | CardSeen::Deciding) {
+                    if state == CardSeen::Held {
+                        // Undo explains this card's departure, but is not a
+                        // claim that its decision has reached durable storage.
+                        self.reasoned.insert(card.clone());
+                    } else if matches!(state, CardSeen::Waiting | CardSeen::Deciding) {
                         self.reasoned.remove(&card);
                     }
                     self.visible.insert(card, (state, revision));

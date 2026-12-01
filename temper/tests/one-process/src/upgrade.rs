@@ -7,6 +7,7 @@ use jig_protocol_store::core_v6::Record as _;
 use jig_protocol_store::{KeptMap, Owner, OwnerSets, codec, keys};
 use std::{
     collections::{BTreeMap, BTreeSet},
+    ops::Bound::Included,
     path::Path,
 };
 
@@ -457,6 +458,8 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "documents"),
     (Owner::Application, "temper-store", "pending_documents_change"),
     (Owner::Application, "temper-store", "pending_offer_documents"),
+    (Owner::Application, "temper-store", "tier"), // A stalled reason defaults to none.
+    (Owner::Application, "temper-store", "follow"), // An entry's notice_owed defaults to false.
 ];
 
 struct RegistryType {
@@ -516,17 +519,30 @@ fn build_registry_types() -> Box<[RegistryType]> {
         .collect()
 }
 
+/// Layout keys for one family and type are ordered by their trailing big-endian ID.
+fn type_layouts<'a>(
+    maps: &'a maps::Maps,
+    family: &str,
+    number: u16,
+) -> impl Iterator<Item = (&'a Vec<u8>, &'a Vec<u8>)> {
+    let bound =
+        |id| keys::encode_own(&keys::Own::Layout { family: family.into(), number, id }, 1024).expect("layout key");
+    let first = bound(u16::MIN);
+    let last = bound(u16::MAX);
+    maps.store.range::<[u8], _>((Included(first.as_ref()), Included(last.as_ref()))).filter(move |(key, _)| {
+        matches!(keys::decode_own(key), Some(keys::Own::Layout { family: name, number: ty, .. })
+            if name.as_ref() == family && ty == number)
+    })
+}
+
 /// Check the named layout changes, retiring earlier layouts only for unused types.
 fn current_registry_layouts(before: &maps::Maps, after: &maps::Maps, temper_text: [u8; 32]) -> BTreeSet<Vec<u8>> {
     use jig_protocol_store::registry_v1 as wire;
     use skein_lib::Reader;
     let mut changed = BTreeSet::new();
     for &RegistryType { owner, family, ty, digest } in registry_types() {
-        for (key, value) in &before.store {
-            if matches!(keys::decode_own(key), Some(keys::Own::Layout { family: ref name, number, .. })
-                if name.as_ref() == family.name && number == ty.number)
-                && !after.store.contains_key(key)
-            {
+        for (key, value) in type_layouts(before, family.name, ty.number) {
+            if !after.store.contains_key(key) {
                 let layout = wire::Layout::decode(&wire::CEILINGS, &mut Reader::new(value)).expect("earlier layout");
                 assert_ne!(layout.layout, digest, "only an earlier layout is retired");
                 assert!(
@@ -540,11 +556,8 @@ fn current_registry_layouts(before: &maps::Maps, after: &maps::Maps, temper_text
                 changed.insert(key.clone());
             }
         }
-        for (key, value) in &after.store {
-            if matches!(keys::decode_own(key), Some(keys::Own::Layout { family: ref name, number, .. })
-                if name.as_ref() == family.name && number == ty.number)
-                && !before.store.contains_key(key)
-            {
+        for (key, value) in type_layouts(after, family.name, ty.number) {
+            if !before.store.contains_key(key) {
                 let layout = wire::Layout::decode(&wire::CEILINGS, &mut Reader::new(value)).expect("added layout");
                 assert_eq!(layout.layout, digest, "only the production layout is added");
                 if owner == Owner::Application {
@@ -565,4 +578,39 @@ fn current_registry_layouts(before: &maps::Maps, after: &maps::Maps, temper_text
         }
     }
     changed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layout_lookup_includes_both_ends_of_one_type() {
+        const FAMILY: &str = "fixture";
+        const OTHER_FAMILY: &str = "fixture-other";
+        const TYPE: u16 = 1;
+        const OTHER_TYPE: u16 = 2;
+        let key = |family: &str, number, id| {
+            keys::encode_own(&keys::Own::Layout { family: family.into(), number, id }, 1024)
+                .expect("layout key")
+                .into_vec()
+        };
+        let first = key(FAMILY, TYPE, u16::MIN);
+        let last = key(FAMILY, TYPE, u16::MAX);
+        let mut malformed = first.clone();
+        malformed.push(0); // Trailing bytes make this an invalid layout key.
+        let store = [
+            first.clone(),
+            last.clone(),
+            key(OTHER_FAMILY, TYPE, u16::MIN),
+            key(FAMILY, OTHER_TYPE, u16::MIN),
+            malformed,
+        ]
+        .into_iter()
+        .map(|key| (key, Vec::new()))
+        .collect();
+        let maps = maps::Maps { active: 0, store, secrets: BTreeMap::new() };
+        let found: Vec<_> = type_layouts(&maps, FAMILY, TYPE).map(|(key, _)| key).collect();
+        assert_eq!(found, [&first, &last]);
+    }
 }

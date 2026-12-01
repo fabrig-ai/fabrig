@@ -1,6 +1,6 @@
 //! Every test binary's layer, by rule or by table (tools/tiers/layers.md, 7).
 
-use fabrig_boundary::layers::findings;
+use fabrig_boundary::layers::{findings, path_reader_findings};
 
 fn fixture(manifest: &str, name: &str, kinds: &[&str], test: bool) -> String {
     serde_json::json!({
@@ -11,6 +11,36 @@ fn fixture(manifest: &str, name: &str, kinds: &[&str], test: bool) -> String {
         }]
     })
     .to_string()
+}
+
+#[test]
+fn path_readers_must_name_built_libraries_or_integration_tests() {
+    let declarations =
+        "# missing\r\n\r\none/** missing # demo::ignored\u{85}two/**\tdemo::world demo::gone\nthree/**\n";
+    let integration = fixture("skein/crates/demo", "world", &["test"], true);
+    assert_eq!(
+        path_reader_findings(&integration, declarations).expect("fixture metadata reads"),
+        [
+            ".config/gate/read-by-tests.txt:3: missing names no test binary",
+            ".config/gate/read-by-tests.txt:4: demo::gone names no test binary",
+        ],
+    );
+    assert_eq!(
+        path_reader_findings(&integration, "input\x1fdemo::world#comment").expect("fixture metadata reads"),
+        Vec::<String>::new(),
+    );
+
+    let library = fixture("skein/crates/demo", "demo", &["rlib", "cdylib"], true);
+    assert_eq!(path_reader_findings(&library, "input demo").expect("fixture metadata reads"), Vec::<String>::new(),);
+    for (name, kind, test, binary) in
+        [("demo", "lib", false, "demo"), ("world", "test", false, "demo::world"), ("world", "bin", true, "demo::world")]
+    {
+        let metadata = fixture("skein/crates/demo", name, &[kind], test);
+        assert_eq!(
+            path_reader_findings(&metadata, &format!("input {binary}")).expect("fixture metadata reads"),
+            [format!(".config/gate/read-by-tests.txt:1: {binary} names no test binary")],
+        );
+    }
 }
 
 #[test]

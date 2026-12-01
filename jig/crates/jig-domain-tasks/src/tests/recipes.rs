@@ -305,6 +305,48 @@ fn a_gathering_recipe_can_name_its_closer() {
     assert_eq!(h.domain.task(2).expect("application work within the gathering").work, 1);
 }
 
+// Just below the report floor in the people design, section 7.
+const SHORT_REPORT: u32 = 255;
+const REPORT_LIMITS: crate::Limits = crate::Limits { result_bytes: SHORT_REPORT + 1, ..super::revisions::LIMITS };
+const REPORT_ADDRESSES: [crate::PersonAddress; 2] = [crate::PersonAddress::Person(9), crate::PersonAddress::Role(1)];
+
+fn person_recipe_set(address: crate::PersonAddress) -> Recipes {
+    let mut set = recipes(1, 1);
+    let template = &mut set.recipes[1].template;
+    template.executor = RecipeExecutor::Person(address);
+    template.contract = crate::Contract::Report { words: SHORT_REPORT };
+    set
+}
+
+#[test]
+fn short_person_report_templates_are_refused_in_new_work() {
+    const REQUESTER: Party = Party::Person(9);
+    for address in REPORT_ADDRESSES {
+        let mut h = Harness::new();
+        h.env.limits = REPORT_LIMITS;
+        let out = create(&mut h, REQUESTER, None, Box::new([root(person_recipe_set(address))]));
+        assert_eq!(failure(&out), b"Work sample, creator recipe (none), requested recipe child: invalid template");
+    }
+}
+
+#[test]
+fn a_stored_work_keeps_its_short_person_report_template() {
+    const WORK: u64 = 1;
+    const PROJECT: u32 = 1;
+    const CHARTERS: u64 = 0;
+    for address in REPORT_ADDRESSES {
+        let mut h = Harness::new();
+        let row = crate::WorkRecord {
+            root: WORK,
+            project: PROJECT,
+            charters: CHARTERS,
+            start: b"start".as_slice().into(),
+            recipes: Box::new(person_recipe_set(address)),
+        };
+        assert_eq!(crate::recipes::restore(&mut h.domain, &REPORT_LIMITS, row), Ok(()));
+    }
+}
+
 #[test]
 fn invalid_work_definitions_name_the_section_two_fault() {
     use crate::InvalidRecipe;

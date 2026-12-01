@@ -127,6 +127,7 @@ fn observe_pull(d: &mut Domain) {
         walked: None,
         temper_dir: temper_dir::Check::new(),
         woken: false,
+        released_gather: false,
         retry_at: None,
         read: None,
     };

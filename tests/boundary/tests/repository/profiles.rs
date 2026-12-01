@@ -7,9 +7,16 @@
 //! exceeds the root profile's (`temper/docs/design/testing/macos.md`, 7).
 
 use std::collections::BTreeSet;
-use std::fs;
+use std::path::Path;
+
+use crate::support::snapshot;
 
 const SCRIPTS: [&str; 1] = ["skein/scripts"];
+
+fn nextest_config() -> toml::Value {
+    let source = snapshot().text(Path::new(".config/nextest.toml")).expect("the nextest configuration is readable");
+    toml::from_str(source).expect("the nextest configuration is TOML")
+}
 
 fn timeout_seconds(profile: &str, table: &toml::Value, source: &str) -> u64 {
     let value = table
@@ -32,14 +39,11 @@ fn timeout_seconds(profile: &str, table: &toml::Value, source: &str) -> u64 {
 
 #[test]
 fn a_profiles_own_wall_is_three_times_the_gates() {
-    let root = skein_scratch::paths::workspace();
+    let tree = snapshot();
     let walls: toml::Value =
-        toml::from_str(&fs::read_to_string(root.join(".config/gate/walls.toml")).expect("the gate walls are readable"))
+        toml::from_str(tree.text(Path::new(".config/gate/walls.toml")).expect("the gate walls are readable"))
             .expect("the gate walls are TOML");
-    let config: toml::Value = toml::from_str(
-        &fs::read_to_string(root.join(".config/nextest.toml")).expect("the nextest configuration is readable"),
-    )
-    .expect("the nextest configuration is TOML");
+    let config = nextest_config();
     let walls = walls.get("profile").and_then(toml::Value::as_table).expect("the gate walls name profiles");
     let profiles = config.get("profile").and_then(toml::Value::as_table).expect("nextest defines profiles");
     for name in ["default", "fuzzy"] {
@@ -62,16 +66,14 @@ fn a_profiles_own_wall_is_three_times_the_gates() {
 fn macos_global_timeouts_name_browser_temper_alone() {
     const MACOS: &str = "tools/macos/global-timeouts.toml";
     const NEXTEST: &str = ".config/nextest.toml";
-    let root = skein_scratch::paths::workspace();
-    let overrides: toml::Table =
-        toml::from_str(&fs::read_to_string(root.join(MACOS)).expect("macOS timeouts are readable"))
-            .expect("macOS timeouts are TOML");
+    let tree = snapshot();
+    let overrides: toml::Table = toml::from_str(tree.text(Path::new(MACOS)).expect("macOS timeouts are readable"))
+        .expect("macOS timeouts are TOML");
     assert_eq!(overrides.len(), 1, "{MACOS}: only the profile table is allowed");
     let overrides = overrides.get("profile").and_then(toml::Value::as_table).expect("macOS timeouts name profiles");
     assert!(overrides.len() == 1 && overrides.contains_key("browser-temper"), "{MACOS}: only browser-temper is named");
-    let config: toml::Value =
-        toml::from_str(&fs::read_to_string(root.join(NEXTEST)).expect("nextest config is readable"))
-            .expect("nextest config is TOML");
+    let config: toml::Value = toml::from_str(tree.text(Path::new(NEXTEST)).expect("nextest config is readable"))
+        .expect("nextest config is TOML");
     let profiles = config.get("profile").and_then(toml::Value::as_table).expect("nextest defines profiles");
     for (name, table) in overrides {
         assert_eq!(table.as_table().map(toml::Table::len), Some(1), "{MACOS}: {name} must hold only global-timeout");
@@ -100,11 +102,7 @@ fn slow_timeout(value: &toml::Value, context: &str) -> (u64, Option<i64>) {
 
 #[test]
 fn every_profiles_macos_overrides_double_its_linux_slow_timeouts() {
-    let root = skein_scratch::paths::workspace();
-    let config: toml::Value = toml::from_str(
-        &fs::read_to_string(root.join(".config/nextest.toml")).expect("the nextest configuration is readable"),
-    )
-    .expect("the nextest configuration is TOML");
+    let config = nextest_config();
     let profiles = config.get("profile").and_then(toml::Value::as_table).expect("nextest defines profiles");
     let default = profiles.get("default").expect("nextest defines the default profile");
     let overrides =
@@ -163,11 +161,7 @@ fn every_profiles_macos_overrides_double_its_linux_slow_timeouts() {
 
 #[test]
 fn macos_nextest_profiles_name_their_junit_path() {
-    let root = skein_scratch::paths::workspace();
-    let config: toml::Value = toml::from_str(
-        &fs::read_to_string(root.join(".config/nextest.toml")).expect("the nextest configuration is readable"),
-    )
-    .expect("the nextest configuration is TOML");
+    let config = nextest_config();
     for name in ["process-temper", "browser-temper", "browser-jig", "browser-skein", "live-temper", "live-skein"] {
         let path = config
             .get("profile")
@@ -181,8 +175,7 @@ fn macos_nextest_profiles_name_their_junit_path() {
 
 #[test]
 fn the_live_temper_profile_selects_only_the_key_and_claude_code_stories() {
-    let root = skein_scratch::paths::workspace();
-    let config = fs::read_to_string(root.join(".config/nextest.toml")).expect("profiles");
+    let config = snapshot().text(Path::new(".config/nextest.toml")).expect("profiles");
     let profile =
         config.split("[profile.live-temper]\n").nth(1).expect("live-temper").split("\n[").next().expect("section");
     let filter = profile.lines().find(|line| line.starts_with("default-filter = ")).expect("default filter");
@@ -195,8 +188,8 @@ fn the_live_temper_profile_selects_only_the_key_and_claude_code_stories() {
 
 #[test]
 fn a_scripts_nextest_profile_is_defined() {
-    let root = skein_scratch::paths::workspace();
-    let config = fs::read_to_string(root.join(".config/nextest.toml")).expect("the nextest configuration is readable");
+    let tree = snapshot();
+    let config = tree.text(Path::new(".config/nextest.toml")).expect("the nextest configuration is readable");
     let profiles: BTreeSet<&str> = config
         .lines()
         .map(str::trim)
@@ -207,15 +200,11 @@ fn a_scripts_nextest_profile_is_defined() {
 
     let mut read = 0;
     for directory in SCRIPTS {
-        let mut scripts: Vec<_> = fs::read_dir(root.join(directory))
-            .expect("the scripts directory is readable")
-            .map(|entry| entry.expect("the script entry is readable").path())
-            .filter(|path| path.extension().is_some_and(|extension| extension == "sh"))
-            .collect();
-        scripts.sort();
-        for path in scripts {
-            let source = fs::read_to_string(&path).expect("the script is readable");
-            let relative = path.strip_prefix(&root).expect("the script is in the repository");
+        let scripts = tree.under(directory).iter().map(Path::new).filter(|path| {
+            path.parent() == Some(Path::new(directory)) && path.extension().is_some_and(|extension| extension == "sh")
+        });
+        for relative in scripts {
+            let source = tree.text(relative).expect("the script is readable");
             for (line, source) in source.lines().enumerate() {
                 if source.trim_start().starts_with('#') {
                     continue;

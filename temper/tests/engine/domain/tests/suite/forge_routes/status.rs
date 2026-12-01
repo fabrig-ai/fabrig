@@ -535,6 +535,7 @@ fn start_standing_role(world: &mut World, key: u8) -> engine::Assignment {
 fn person_question(world: &mut World, requester: &engine::Assignment, call: u64) -> u64 {
     let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"May I continue?", Box::new([]));
     delegate.executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+    delegate.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     delegate.authority.tools = tasks::Tools(0);
     delegate.authority.budget.spend = 1;
     let engine::CallAnswer::Delegated(made) =
@@ -1382,6 +1383,7 @@ fn admission_refusal_retries(project_limit: bool) {
         };
         let filler = &mut batch[0];
         filler.executor = people::TaskExecutor::Person(people::PersonAddress::Role(0));
+        filler.contract = people::Contract::Report { words: jig_domain_tasks::REPORT_FLOOR };
         filler.flags.conversation = false;
         filler.budget = people::Budget::Named;
         filler.authority.spend = 32;

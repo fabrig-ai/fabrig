@@ -1095,6 +1095,17 @@ git = fail_add
         self.assertLess(result.stdout.index(".config/gate/read-by-tests.txt:1:"), result.stdout.index(B + ":4:"))
         self.assertNotIn("Rewrote in code strings:\n  " + path, result.stdout)
 
+    def test_moved_test_input_reports_globs_without_changing_their_readers(self):
+        path = ".config/gate/read-by-tests.txt"
+        pattern = f"{DESIGN}/[ab].md"
+        text = f"# test inputs\n  {A}\tpkg::pins pkg  # exact path\n{pattern} other::suite\n"
+        self.write(path, text)
+        self.commit("test input readers")
+        result = self.apply(f"{A} -> {DESIGN}/sub/a.md\n")
+        self.assertEqual(self.read(path), text)
+        self.assertIn(f"{path}:2: name in code or other text: {A}\n", result.stdout)
+        self.assertIn(f"{path}:3: glob matches a moved path: {pattern}\n", result.stdout)
+
     def test_literal_promoted_document_and_split_range_are_audited(self):
         path = "skein/testing/messages.txt"
         self.write(path, "See a.md, 1 to 2; a.md, 2.1.\n")

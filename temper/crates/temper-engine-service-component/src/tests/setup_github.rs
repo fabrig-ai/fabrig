@@ -33,18 +33,20 @@ fn owner_service() -> Box<crate::Service> {
         panic!("completed deployment header")
     };
     header.commits = header.commits.checked_add(1).unwrap();
-    assert!(store.down(root::StoreRequest::Commit {
-        number: header.commits,
-        writes: Box::new([
-            root::Write::Save(root::Record::Core(jig_domain_core::Record::Core(
-                jig_domain_core::CoreRecord::Deployment(header),
-            ))),
-            root::Write::Save(root::Record::Core(jig_domain_core::Record::People(people::Stored::Roles {
-                project: 0,
-                holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-            }))),
-        ]),
-    }));
+    store
+        .down(root::StoreRequest::Commit {
+            number: header.commits,
+            writes: Box::new([
+                root::Write::Save(root::Record::Core(jig_domain_core::Record::Core(
+                    jig_domain_core::CoreRecord::Deployment(header),
+                ))),
+                root::Write::Save(root::Record::Core(jig_domain_core::Record::People(people::Stored::Roles {
+                    project: 0,
+                    holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+                }))),
+            ]),
+        })
+        .expect("fixture store request admitted");
     let _committed = store.host.above.pop().unwrap();
     let mut config = github_config(STATES, LIFE, None);
     config.jig.limits.core.authority.segments = ADOPTION_SEGMENTS;

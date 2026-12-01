@@ -25,6 +25,7 @@ c = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(c)
 OWN_SECTION = re.compile(c.BARE_SECTION.pattern, re.IGNORECASE)
 OWN_AFTER = re.compile(c.SECTION_AFTER.pattern, re.IGNORECASE)
+READ_BY_TESTS = ".config/gate/read-by-tests.txt"
 
 Entry = collections.namedtuple("Entry", "src number dst new_number line directory")
 Row = collections.namedtuple("Row", "file line text")
@@ -672,7 +673,7 @@ class Plan:
 
     def extra_citations(self, tree, path, text, ordinary, include_names=False):
         """Citation-shaped literal and otherwise unread text, with source coordinates."""
-        if path == c.ALLOW or skipped_text(path) or not readable_text(Path(tree.root), path) or "\0" in text:
+        if path in (c.ALLOW, READ_BY_TESTS) or skipped_text(path) or not readable_text(Path(tree.root), path) or "\0" in text:
             return []
         if path.endswith(c.CODE_EXT):
             spans = literals(path, text)
@@ -1247,7 +1248,19 @@ class Plan:
                 changed = True
         return changed
 
+    def test_inputs_by_hand(self):
+        path = READ_BY_TESTS
+        if path not in self.tracked or not readable_text(self.root, path):
+            return
+        for ln, line in enumerate(self.read(path).splitlines(), 1):
+            fields = line.partition("#")[0].split()
+            if fields and any(fnmatch.fnmatchcase(old, fields[0]) for old in self.moves):
+                glob = fields[0]
+                reason = "glob matches a moved path" if any(ch in glob for ch in "*?[") else "name in code or other text"
+                self.by_hand.add((path, ln, reason, glob))
+
     def names_by_hand(self):
+        self.test_inputs_by_hand()
         # Match path shapes once, then look up tokens, independent of the map's size.
         tokens = collections.defaultdict(set)
         all_sources = set(self.moves) | {e.src for e, _ in self.sections}
@@ -1263,8 +1276,7 @@ class Plan:
                 tokens[form].add(old)
         pattern = re.compile(r"(?<![\w./-])(?:/|(?:\.\./)+|\./)?(?:(?:[\w.+-]+/)+[\w.+-]+|[\w][\w.+-]*\.[\w+-]+)(?![\w/-])")
         for path in sorted(self.tracked):
-            parts = path.split("/")
-            if skipped_text(path):
+            if path == READ_BY_TESTS or skipped_text(path):
                 continue
             if not readable_text(self.root, path):
                 continue

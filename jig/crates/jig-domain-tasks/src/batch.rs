@@ -589,9 +589,13 @@ fn check_members(
 
 /// A person's report can be answered in words (jig/docs/design/domain/people/README.md, 7).
 pub(crate) fn person_report_floor(executor: Executor, contract: &Contract) -> bool {
+    person_report_at_least(executor, contract, crate::REPORT_FLOOR)
+}
+
+pub(crate) fn person_report_at_least(executor: Executor, contract: &Contract, floor: u32) -> bool {
     match executor {
         Executor::Person(crate::PersonAddress::Person(_) | crate::PersonAddress::Role(_)) => match contract {
-            Contract::Report { words } => *words != 0,
+            Contract::Report { words } => *words >= floor,
             Contract::Approval { .. } | Contract::Verdict { .. } | Contract::Change { .. } | Contract::Job { .. } => {
                 true
             }

@@ -1,10 +1,13 @@
-//! Rules for binary layout, plumbing and manifests (skein/docs/foundation/cli.md, 2, 3 and 9).
+//! Rules for binary layout, plumbing and manifests (skein/docs/foundation/cli.md, 2, 3 and 9),
+//! and the gate on jig's core access (tools/repository-step/design.md, 3).
 
 use std::collections::{BTreeMap, BTreeSet};
-
 use std::path::{Component, Path, PathBuf};
 
+use memchr::memmem::Finder;
 use serde_json::Value;
+
+use crate::{rust_paths, snapshot::Snapshot};
 
 /// What a check excepts, and the round or milestone that removes it
 /// (skein/docs/foundation/cli.md, 9).
@@ -130,9 +133,9 @@ pub fn layout_findings(binaries: &[Binary]) -> Vec<String> {
 ///
 /// # Errors
 /// `read` could not supply a binary's source.
-pub fn main_findings<F>(binaries: &[Binary], read: F) -> Result<Vec<String>, String>
+pub fn main_findings<'a, F>(binaries: &[Binary], read: F) -> Result<Vec<String>, String>
 where
-    F: Fn(&Binary) -> Result<String, String>,
+    F: Fn(&Binary) -> Result<&'a str, String>,
 {
     let mut findings = Vec::new();
     for binary in binaries {
@@ -143,6 +146,48 @@ where
         }
     }
     Ok(findings)
+}
+
+// Spell the word in pieces so the checker does not itself name the module.
+const ACCESS: &str = concat!("test_", "access");
+
+/// Where the snapshot's listed Rust sources name jig's core access outside test paths.
+/// Only files whose bytes contain the name are scanned as text.
+///
+/// # Errors
+/// Names a Rust source that cannot be read or a file with the name that is not UTF-8.
+pub fn snapshot_test_access_findings(snapshot: &Snapshot) -> Result<Vec<String>, String> {
+    let mut findings = Vec::new();
+    let finder = Finder::new(ACCESS.as_bytes());
+    for path in rust_paths(snapshot) {
+        let file = Path::new(path);
+        let bytes = snapshot.bytes(file).map_err(|why| format!("{path}: {why}"))?;
+        if finder.find(bytes).is_some() {
+            let source = snapshot.text(file).map_err(|why| format!("{path}: {why}"))?;
+            findings.extend(test_access_findings(path, source));
+        }
+    }
+    Ok(findings)
+}
+
+/// Where a tracked Rust source names jig's core access outside a test path.
+#[must_use]
+pub fn test_access_findings(path: &str, source: &str) -> Vec<String> {
+    const CORE_SRC: &str = "jig/crates/jig-domain-core/src";
+    let (directory, file) = path.rsplit_once('/').unwrap_or(("", path));
+    if (directory == CORE_SRC && (file == "lib.rs" || file.strip_suffix(".rs") == Some(ACCESS)))
+        || file == "tests.rs"
+        || directory.split('/').any(|part| part == "tests")
+        || (crate::direction::tree(directory).is_some() && directory.split('/').nth(1) == Some("testing"))
+    {
+        return Vec::new();
+    }
+    source
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| line.split(|ch: char| !ch.is_alphanumeric() && ch != '_').any(|word| word == ACCESS))
+        .map(|(index, _)| format!("{path}:{}: only test sources may name {ACCESS}", index + 1))
+        .collect()
 }
 
 /// A manifest's tables with blank lines and comments left out.
@@ -266,46 +311,46 @@ pub fn members(root: &str) -> Result<Vec<String>, String> {
         .collect()
 }
 
-#[derive(Default)]
-enum Switches {
-    #[default]
-    None,
-    TestAccess,
-    Other,
-}
+const DEPENDENCY_TABLES: &[&str] = &["dependencies", "dev-dependencies", "build-dependencies"];
 
 #[derive(Default)]
 struct Dependency {
     path: bool,
     workspace: bool,
-    switches: Switches,
+    switches: bool,
 }
 
-fn exactly_features(value: &str, expected: &[&str]) -> bool {
-    let Some(list) = value.trim().strip_prefix('[').and_then(|list| list.strip_suffix(']')) else {
-        return false;
-    };
-    parts(list, ',').is_ok_and(|items| {
-        items.into_iter().filter(|item| !item.is_empty()).map(quoted).eq(expected.iter().copied().map(Some))
-    })
+fn feature_forms<'a>(table: &'a toml::Table, parents: &mut Vec<&'a str>, findings: &mut BTreeSet<&'a str>) {
+    for (name, value) in table {
+        match (parents.as_slice(), name.as_str()) {
+            ([], "features") if value.is_table() => {
+                findings.insert("[features]");
+            }
+            // Keep the existing dependency-name diagnostic for switches on dependencies.
+            ([kind, dependency] | ["target", _, kind, dependency], "optional" | "default-features" | "features")
+                if DEPENDENCY_TABLES.contains(kind) =>
+            {
+                findings.insert(dependency);
+            }
+            (_, "required-features" | "default-features" | "features") => {
+                findings.insert(name);
+            }
+            _ => {}
+        }
+        parents.push(name);
+        nested_feature_forms(value, parents, findings);
+        let _parent = parents.pop();
+    }
 }
 
-fn test_access_declaration(manifest: &str, lines: &[&str]) -> bool {
-    // jig/docs/design/domain/testing.md, 4: only these two packages define a gate.
-    let enabled: &[&str] = match manifest {
-        "jig/crates/jig-domain-core/Cargo.toml" => &[],
-        "temper/crates/temper-engine-domain/Cargo.toml" => &["jig-domain-core/test-access"],
-        _ => return false,
-    };
-    let [line] = lines else { return false };
-    line.split_once('=').is_some_and(|(name, value)| key(name) == Ok("test-access") && exactly_features(value, enabled))
-}
-
-fn test_access_dependency(manifest: &str, kind: &str, name: &str, dependency: &Dependency) -> bool {
-    let test_surface = manifest.split('/').any(|part| matches!(part, "tests" | "testing" | "benchmarks"));
-    dependency.workspace
-        && matches!(name, "jig-domain-core" | "temper-engine-domain")
-        && (kind == "dev-dependencies" || test_surface)
+fn nested_feature_forms<'a>(value: &'a toml::Value, parents: &mut Vec<&'a str>, findings: &mut BTreeSet<&'a str>) {
+    if let Some(table) = value.as_table() {
+        feature_forms(table, parents, findings);
+    } else if let Some(items) = value.as_array() {
+        for item in items {
+            nested_feature_forms(item, parents, findings);
+        }
+    }
 }
 
 fn attribute(dependency: &mut Dependency, line: &str) -> Result<(), String> {
@@ -316,13 +361,7 @@ fn attribute(dependency: &mut Dependency, line: &str) -> Result<(), String> {
     }
     dependency.path |= name == "path";
     dependency.workspace |= name == "workspace" && value.trim() == "true";
-    if name == "features" && exactly_features(value, &["test-access"]) {
-        if matches!(dependency.switches, Switches::None) {
-            dependency.switches = Switches::TestAccess;
-        }
-    } else if ["optional", "default-features", "features"].contains(&name) {
-        dependency.switches = Switches::Other;
-    }
+    dependency.switches |= ["optional", "default-features", "features"].contains(&name);
     Ok(())
 }
 
@@ -361,11 +400,7 @@ pub fn manifest_findings(manifest: &str, source: &str, root: bool) -> Result<Vec
     for (table, lines) in tables(source).map_err(|why| format!("{manifest}: {why}"))? {
         let names = parts(table, '.').map_err(|why| format!("{manifest}: {why}"))?;
         let names: Vec<_> = names.into_iter().map(|name| quoted(name).unwrap_or(name)).collect();
-        if !root && names == ["features"] && !test_access_declaration(manifest, &lines) {
-            findings.insert(format!("{manifest}: [features]"));
-        }
-        let dependency_at =
-            names.iter().position(|name| ["dependencies", "dev-dependencies", "build-dependencies"].contains(name));
+        let dependency_at = names.iter().position(|name| DEPENDENCY_TABLES.contains(name));
         let Some(at) = dependency_at else { continue };
         let prefix = &names[..at];
         let permitted = if root {
@@ -392,15 +427,16 @@ pub fn manifest_findings(manifest: &str, source: &str, root: bool) -> Result<Vec
             if !root && !dependency.path && !dependency.workspace {
                 findings.insert(format!("{manifest}: {name} is not inherited"));
             }
-            let switches = match dependency.switches {
-                Switches::None => false,
-                Switches::TestAccess => !test_access_dependency(manifest, names[at], &name, &dependency),
-                Switches::Other => true,
-            };
-            if switches && (!root || dependency.path) {
+            if root && dependency.switches && dependency.path {
                 findings.insert(format!("{manifest}: {name}"));
             }
         }
+    }
+    if !root {
+        let table: toml::Table = source.parse().map_err(|why| format!("{manifest}: {why}"))?;
+        let mut forms = BTreeSet::new();
+        feature_forms(&table, &mut Vec::new(), &mut forms);
+        findings.extend(forms.into_iter().map(|form| format!("{manifest}: {form}")));
     }
     Ok(findings.into_iter().collect())
 }

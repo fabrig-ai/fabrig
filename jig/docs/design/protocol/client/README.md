@@ -433,8 +433,15 @@ recipient.
   flight per sign-in, which its clients share, since an exchange names
   no stream, and in all, a batch one whatever its members (`wire.md`, 2.2).
   At `clients.exchanges_per_client` or `clients.exchanges` a new keyed
-  request is answered busy; at `clients.mints` an eligible mint is
-  answered `MintRefused` with `Busy`.
+  request is answered busy, *table full*, its table `sign_in_exchanges`
+  or `exchanges` and that figure, and a request carrying a value that
+  finds the carried values' room full, `carried` and that room
+  (`../../client/domain/contract/answers.md`, 1, *busy*); at `clients.mints`
+  an eligible mint is answered `MintRefused` with `Full`, a `TableFull`,
+  its table `mints` and that figure, and a mint the people's tables
+  refuse carries theirs (`../../domain/people/acts.md`, 1). A busy no
+  fixed table names stays bare: `MintRefused` with `Busy`, as for the
+  people's answers full, and a keyed `busy`.
   A sign-in's exchanges are held only by requests in flight, whose
   caller still waits for the answer: an act whose exchange has gone
   while the core still decides it, a parked act, holds none of them,

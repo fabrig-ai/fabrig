@@ -927,16 +927,18 @@ fn local_store(token: bool) -> crate::store::Store {
         kept_record(&mut store, 1, item, value);
     }
     let row = local_repository();
-    assert!(store.down(root::StoreRequest::Commit {
-        number: header.commits,
-        writes: Box::new([
-            root::Write::Save(root::Record::Core(jig_domain_core::Record::Core(
-                jig_domain_core::CoreRecord::Deployment(header),
-            ))),
-            root::Write::Save(root::Record::Forge { row: Box::new(Stored::Repository(row)) }),
-            root::Write::Save(root::Record::Forge { row: Box::new(Stored::Forge(fixtures::forge_record(1))) }),
-        ]),
-    }));
+    store
+        .down(root::StoreRequest::Commit {
+            number: header.commits,
+            writes: Box::new([
+                root::Write::Save(root::Record::Core(jig_domain_core::Record::Core(
+                    jig_domain_core::CoreRecord::Deployment(header),
+                ))),
+                root::Write::Save(root::Record::Forge { row: Box::new(Stored::Repository(row)) }),
+                root::Write::Save(root::Record::Forge { row: Box::new(Stored::Forge(fixtures::forge_record(1))) }),
+            ]),
+        })
+        .expect("fixture store request admitted");
     let Some(StoreEvent::Committed { number, .. }) = store.host.above.pop() else {
         panic!("durable repository");
     };
@@ -1930,7 +1932,7 @@ fn setup_reconciliation_waits_for_the_mark() {
     assert!(lifecycle::take_read(engine).is_none(), "no handover read before the durable mark");
     let mark = engine.store.held_mark.take().unwrap();
     engine.store.hold_mark = false;
-    assert!(engine.store.down(mark));
+    engine.store.down(mark).expect("fixture store request admitted");
     for _ in 0..PASSES {
         crate::engine::iterate(engine, Time::ZERO, Wall::EPOCH);
         if engine.setup.lifecycle.startup_restored() && engine.setup.component.is_some() {

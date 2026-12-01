@@ -199,6 +199,22 @@ fn reads_reset(d: &mut Domain, clock: &Env<Limits>, branch: &[u8], old: skein_fo
 }
 
 pub(super) fn answer_gather(d: &mut Domain, clock: &Env<Limits>, execution: Option<RunState>) -> Box<[Request]> {
+    let pull = if execution.is_some() {
+        let mut pull = fixtures::open_pull();
+        pull.ci = Ci::Pending;
+        Some(pull)
+    } else {
+        None
+    };
+    answer_gather_with_pull(d, clock, execution, pull)
+}
+
+fn answer_gather_with_pull(
+    d: &mut Domain,
+    clock: &Env<Limits>,
+    execution: Option<RunState>,
+    pull: Option<skein_forge::api::Pull>,
+) -> Box<[Request]> {
     const GATHER_READS: u32 = 9; // branch, base, pull, checks, execution run, base CI, ancestry, paths, reviews
     const STALL_READS: u32 = 2; // fresh checks and the linked job's state when checking stalls
     let link = skein_forge::api::JobAttempt { head: HEAD, run: RUN, job: 41, attempt: 2 };
@@ -208,12 +224,8 @@ pub(super) fn answer_gather(d: &mut Domain, clock: &Env<Limits>, execution: Opti
             Op::Read(Read::Branch { branch }) => {
                 Ok(Answer::Commit(if branch.as_ref() == b"main" { BASE } else { HEAD }))
             }
-            Op::Read(Read::Pull { .. } | Read::PullFor { .. }) => match execution {
-                Some(_) => {
-                    let mut pull = fixtures::open_pull();
-                    pull.ci = Ci::Pending;
-                    Ok(Answer::Pull(pull))
-                }
+            Op::Read(Read::Pull { .. } | Read::PullFor { .. }) => match &pull {
+                Some(pull) => Ok(Answer::Pull(pull.clone())),
                 None => Err(Error::Missing),
             },
             Op::Read(Read::Checks { commit }) if commit == HEAD && execution.is_some() => {
@@ -265,6 +277,58 @@ fn checking_reports_the_bound_of_its_latest_execution_reading() {
         );
         fixtures::advance(&mut d, &mut clock, EARLIER);
     }
+}
+
+#[test]
+fn released_gating_holds_at_its_reported_stall_bound() {
+    use change::{Freshness, Gate, GateKind, GateReport};
+    const GATE: u64 = 9;
+    const STALL: Duration = Duration::from_secs(60);
+    let mut d = started();
+    let mut clock = env();
+    clock.limits.change_policy.stall = STALL;
+    let mut row = fence::gating();
+    row.change.gates = Box::new([Gate {
+        number: GATE,
+        kind: GateKind::Agent,
+        blocking: true,
+        freshness: Freshness::Exact,
+        eager: false,
+    }]);
+    row.verdicts = Box::new([GateReport { revision: 0, number: GATE, head: HEAD, status: Status::Pending }]);
+    outputs_at(&mut d, &clock, Event::Change { row });
+    outputs_at(&mut d, &clock, fixtures::change_step());
+    let _old = fixtures::next_at(&mut d, &clock);
+
+    let since = advanced_wall(clock.wall, EARLIER);
+    clock = at_wall(&clock, since);
+    let bound = advanced_wall(since, STALL);
+    let released = outputs_at(&mut d, &clock, fence::release(since));
+    assert_eq!(d.inspection_change_read_bound(CHANGE), Some(bound));
+    let waited = answer_gather_with_pull(&mut d, &clock, None, Some(fixtures::open_pull()));
+    assert_wait_until(&waited, bound);
+    let expected =
+        step_wait(code::CHANGE_GATING, since, at(since, STALL, AtBound::Hold), &[wait_thing(code::THING_PULL, PULL)]);
+    // The policy wait and the gather report the same bound, so the latter
+    // is kept unless the policy produces a different report.
+    let reported = wait_report(&waited, CHANGE).or(wait_report(&released, CHANGE));
+    assert_eq!(reported, Some([expected].as_slice()));
+
+    d.wait_change(&clock, CHANGE, Some(bound));
+    let wake = Request::WakeProcedure { task: CHANGE };
+    assert!(!fire_at(&mut d, &clock, Wall::from_nanos(bound.as_nanos() - 1)).contains(&wake));
+    assert!(fire_at(&mut d, &clock, bound).contains(&wake));
+    clock = at_wall(&clock, bound);
+    outputs_at(&mut d, &clock, fixtures::change_step());
+    let held = answer_gather_with_pull(&mut d, &clock, None, Some(fixtures::open_pull()));
+    let State::Held { was, hold } = &d.change(CHANGE).expect("change").change.state else { panic!("{held:?}") };
+    assert!(matches!(was.as_ref(), State::Gating { head: HEAD, .. }));
+    assert_eq!((hold.cause, hold.since), (Cause::Stalled, bound));
+    assert_eq!(wait_report(&held, CHANGE), Some([].as_slice()));
+    assert_eq!(
+        hold_account::account(&d, &clock.limits, CHANGE, Cause::Stalled, None).as_deref(),
+        Some(b"no progress at gating for 1 minutes: waiting for its gates at 030303030303".as_slice())
+    );
 }
 
 #[test]
@@ -854,9 +918,9 @@ fn a_restored_red_change_counts_from_the_start_but_reports_its_stored_since() {
     let expected = step_wait(code::CHANGE_RED, since, ReportedBound::At { at: bound, then: AtBound::Hold }, &[]);
     assert_eq!(wait_report(&caught_up, CHANGE), Some([expected].as_slice()));
     let first = outputs_at(&mut d, &clock, fixtures::change_step());
-    assert_red_wait(&first, bound);
+    assert_wait_until(&first, bound);
     let before = at_wall(&clock, Wall::from_nanos(bound.as_nanos() - 1));
-    assert_red_wait(&outputs_at(&mut d, &before, fixtures::change_step()), bound);
+    assert_wait_until(&outputs_at(&mut d, &before, fixtures::change_step()), bound);
     let held = outputs_at(&mut d, &at_wall(&clock, bound), fixtures::change_step());
     assert_eq!(wait_report(&held, CHANGE), Some([].as_slice()));
     let State::Held { hold, was } = &d.change(CHANGE).unwrap().change.state else { panic!("red change holds") };
@@ -865,7 +929,7 @@ fn a_restored_red_change_counts_from_the_start_but_reports_its_stored_since() {
     assert_eq!(hold.words.as_ref(), b"no progress at red for 30 minutes: waiting for a run that passes the failures blamed on its merge 030303030303");
 }
 
-fn assert_red_wait(out: &[Request], bound: Wall) {
+fn assert_wait_until(out: &[Request], bound: Wall) {
     assert!(
         out.contains(&Request::ChangeDecision {
             task: CHANGE,
@@ -875,7 +939,7 @@ fn assert_red_wait(out: &[Request], bound: Wall) {
             close_at: None,
             close_refusal: None,
         }),
-        "red waits until {bound:?}: {out:?}"
+        "the change waits until {bound:?}: {out:?}"
     );
 }
 
@@ -888,7 +952,7 @@ fn a_red_changes_outage_pauses_its_hold_timer_without_advancing_its_since() {
     let original_bound = advanced_wall(since, figure);
     outputs_at(&mut d, &clock, Event::Change { row: opened(State::Red { merge: HEAD, since }) });
     let waiting = outputs_at(&mut d, &clock, fixtures::change_step());
-    assert_red_wait(&waiting, original_bound);
+    assert_wait_until(&waiting, original_bound);
     d.wait_change(&clock, CHANGE, Some(original_bound));
     fixtures::advance(&mut d, &mut clock, EARLIER);
     let forge = REPO.forge;

@@ -1214,6 +1214,17 @@ fn a_defer_answer_names_the_question_instead_of_a_sent_message() {
 }
 
 #[test]
+fn a_full_outbox_error_names_its_limit_and_retry() {
+    const ENTRIES: u32 = 64;
+    let rendered = answer(&engine::CallAnswer::OutboxFull { entries: ENTRIES });
+    assert_eq!(
+        rendered.text(),
+        b"Unavailable for now: the forge's outbox is full, at most 64 entries; try again once its writes settle."
+    );
+    assert!(rendered.error());
+}
+
+#[test]
 fn root_call_answers_become_bounded_smith_text_or_error() {
     use skein_forge::api;
 
@@ -1840,11 +1851,12 @@ fn refusal_words(why: tasks::Refusal, blocked: Option<Box<[u64]>>, expected: &[u
 
 #[test]
 fn a_batch_contract_refusal_names_the_member_and_report_bounds() {
-    let value = engine::CallAnswer::DelegationRefused(tasks::Problem::new(Some(7), tasks::Refusal::Contract));
+    const MEMBER: u64 = 7;
+    let value = engine::CallAnswer::DelegationRefused(tasks::Problem::new(Some(MEMBER), tasks::Refusal::Contract));
     let rendered = answer(&value);
     assert_eq!(
         rendered.text(),
-        b"Refused: task 7 result contract (words at most the result bound; a person's or a role's report at least 1)"
+        b"Refused: task 7 result contract (words at most the result bound; a person's or a role's report at least 256)"
     );
     assert!(rendered.error());
 }
@@ -1870,26 +1882,23 @@ fn delegates_contract_schema_names_the_person_report_floor() {
         .unwrap()
         .required(b"contract")
         .unwrap();
-    assert!(
-        contract
-            .required(b"description")
-            .unwrap()
-            .text(b"description")
-            .unwrap()
-            .ends_with(b"A person's or a role's report: words at least 1.")
-    );
     assert_eq!(
-        contract
-            .required(b"properties")
-            .unwrap()
-            .required(b"words")
-            .unwrap()
-            .required(b"minimum")
-            .unwrap()
-            .number(b"minimum")
-            .unwrap(),
-        0
+        contract.required(b"description").unwrap().text(b"description").unwrap().as_ref(),
+        b"Report: words; change: connector,change_kind,words; verdict: choices."
     );
+    let words = contract.required(b"properties").unwrap().required(b"words").unwrap();
+    assert_eq!(
+        words.required(b"description").unwrap().text(b"description").unwrap().as_ref(),
+        b"The most bytes the answer may hold. A person's or a role's report: at least 256; a question to a person takes 4096."
+    );
+    assert_eq!(words.required(b"minimum").unwrap().number(b"minimum").unwrap(), 0);
+}
+
+#[test]
+fn a_choice_fits_every_person_report_contract() {
+    let choice = temper_client_protocol_wire::CUE_BYTES;
+    let floor = tasks::REPORT_FLOOR;
+    assert!(choice <= floor, "a {choice}-byte choice must fit in a {floor}-byte report");
 }
 
 fn busy_problem(action: tasks::CapacityAction, cause: tasks::CapacityCause) -> tasks::Problem {

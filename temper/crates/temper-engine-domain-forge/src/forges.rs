@@ -1,7 +1,7 @@
 //! Forge records and the machine's places (temper/docs/design/protocol/forge/engine.md, 1; temper/docs/design/domain/forge/adoption-connection.md, 1).
 use crate::{
-    Bot, Configured, Domain, FirstIntent, ForgeRecord, ForgeState, Key, Kind, Machine, Mode, Owned, Place, Request,
-    Stored,
+    Bot, Configured, Domain, FirstIntent, ForgeFull, ForgeRecord, ForgeState, ForgeTable, Key, Kind, Machine, Mode,
+    Owned, Place, Request, Stored,
 };
 use alloc::boxed::Box;
 use skein_lib::{Map, Queue};
@@ -53,10 +53,17 @@ impl Domain {
 }
 
 /// Pending place choices reserve a record slot and a number until their answer.
+pub(crate) fn full(d: &Domain) -> Option<ForgeFull> {
+    let figure = d.records.capacity();
+    if d.records.len().saturating_add(d.choosing.len()) >= figure {
+        Some(ForgeFull { table: ForgeTable::Forges, figure })
+    } else {
+        None
+    }
+}
+
 pub(crate) fn room(d: &Domain) -> bool {
-    let reserved = d.choosing.len();
-    d.records.len().saturating_add(reserved) < d.records.capacity()
-        && reserved < u32::from(u16::MAX.saturating_sub(d.forge_number))
+    full(d).is_none() && d.choosing.len() < u32::from(u16::MAX.saturating_sub(d.forge_number))
 }
 
 /// Make a record numbered next; refuse at the kept-forges bound or when numbers are spent.

@@ -244,6 +244,7 @@ mod tests {
             state: FollowState::NotMade,
             word: false,
             remake: false,
+            notice_owed: false,
         }
     }
     #[test]

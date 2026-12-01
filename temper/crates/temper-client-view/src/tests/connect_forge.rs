@@ -485,7 +485,7 @@ fn a_set_up_refusal_is_said_below_its_button() {
     );
     let view = f::page_view(&root);
     let refusal = d::forge::words::set_up_refusal(d::forge::forges::SetUpRefusal::Busy);
-    node(view.tree(), Role::Alert, refusal);
+    node(view.tree(), Role::Alert, &refusal);
     let button = node(view.tree(), Role::Button, b"Set up a Forgejo here");
     assert!(!view.tree().nodes().iter().find(|n| n.id == button).unwrap().states.as_slice().contains(&State::Disabled));
 }

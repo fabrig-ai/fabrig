@@ -11,13 +11,17 @@
 //! `**Set:**` items alone; the meeting test checks its rendered form.
 
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::Command;
 
 use fabrig_boundary::{
     cli::{Exception, judged},
-    cli_names::{Names, TREES},
+    cli_names::{Matcher, Names, TREES},
+    snapshot::{Snapshot, Stored},
 };
+
+use super::support;
 
 // The check and its fixtures name tokens that must not count as uses.
 const OWN: &[&str] = &[
@@ -121,48 +125,27 @@ struct Scan {
 
 /// Documents are read first, then sources once each, using git's tracked paths.
 /// A symlink contributes its target's text, without following it outside the tree.
-fn scan(root: &Path) -> Result<Scan, String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["ls-files", "-z"])
-        .output()
-        .map_err(|why| format!("git ls-files: {why}"))?;
-    if !output.status.success() {
-        return Err(format!("git ls-files: {}: {}", output.status, String::from_utf8_lossy(&output.stderr)));
-    }
-    let paths = output
-        .stdout
-        .split(|byte| *byte == 0)
-        .filter(|path| !path.is_empty())
-        .map(|raw| std::str::from_utf8(raw).map_err(|why| format!("git ls-files: path {raw:?}: {why}")))
-        .collect::<Result<Vec<_>, _>>()?;
+fn scan(snapshot: &Snapshot) -> Result<Scan, String> {
     let mut scan = Scan { names: Names::default(), skipped: Vec::new(), read: 0 };
-    for path in &paths {
+    for path in snapshot.paths() {
         if let Some(tree) = document_tree(path) {
-            let text = fs::read_to_string(root.join(path)).map_err(|why| format!("{path}: {why}"))?;
-            scan.names.document(tree, &text).map_err(|why| format!("{path}: {why}"))?;
+            let text = snapshot.text(Path::new(path)).map_err(|why| format!("{path}: {why}"))?;
+            scan.names.document(tree, text).map_err(|why| format!("{path}: {why}"))?;
         }
     }
-    let declared = scan.names.declared();
-    let declared = declared.iter().map(String::as_str).collect();
-    for path in paths {
-        if OWN.contains(&path) || skip_use_scan(path) {
+    let matcher = Matcher::new(TREES, scan.names.declared());
+    for path in snapshot.paths() {
+        if OWN.contains(&path.as_str()) || skip_use_scan(path) {
             continue;
         }
-        let absolute = root.join(path);
-        let metadata = fs::symlink_metadata(&absolute).map_err(|why| format!("{path}: {why}"))?;
-        let bytes = if metadata.is_symlink() {
-            fs::read_link(&absolute).map_err(|why| format!("{path}: {why}"))?.into_os_string().into_encoded_bytes()
-        } else if metadata.is_file() {
-            fs::read(&absolute).map_err(|why| format!("{path}: {why}"))?
-        } else {
-            return Err(format!("{path}: neither a file nor a symlink"));
+        let bytes = match snapshot.stored(Path::new(path)).map_err(|why| format!("{path}: {why}"))? {
+            Stored::File(bytes) | Stored::Symlink(bytes) => bytes,
+            Stored::Other => return Err(format!("{path}: neither a file nor a symlink")),
         };
-        match std::str::from_utf8(&bytes) {
+        match std::str::from_utf8(bytes) {
             Ok(text) => {
                 scan.read += 1;
-                scan.names.file(text, TREES, &declared);
+                scan.names.file(text, &matcher);
             }
             Err(_) => scan.skipped.push(path.to_owned()),
         }
@@ -171,8 +154,53 @@ fn scan(root: &Path) -> Result<Scan, String> {
 }
 
 #[test]
+fn a_non_utf8_file_is_skipped_and_counted() {
+    let scratch = skein_scratch::Scratch::new("cli-names-invalid-utf8");
+    let root = scratch.path();
+    fs::write(root.join("bad.rs"), b"\xffJIG_BAD\xfe").expect("writing a non-UTF-8 file");
+    fs::write(root.join("ok.rs"), "JIG_OK\n").expect("writing a UTF-8 file");
+    let snapshot = Snapshot::walked(root).expect("the scratch paths");
+    let scan = scan(&snapshot).expect("scanning source files");
+    assert_eq!(scan.skipped, ["bad.rs"]);
+    assert_eq!(scan.read, 1);
+    assert_eq!(scan.names.findings(TREES), ["JIG_OK"]);
+}
+
+#[test]
+fn a_retargeted_source_link_is_read_as_text_but_a_document_link_is_followed() {
+    let scratch = skein_scratch::Scratch::new("cli-names-retargeted-symlink");
+    let root = scratch.path();
+    let git = |args: &[&str]| {
+        let output = Command::new("git").current_dir(root).args(args).output().expect("running git");
+        assert!(
+            output.status.success(),
+            "git {args:?}: {}: {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    git(&["init", "-q"]);
+    let reference = "jig/crates/tool/reference/tool-env.md";
+    fs::create_dir_all(root.join("jig/crates/tool/reference")).expect("the declaration directory");
+    fs::write(root.join("declarations"), "### `JIG_AFTER`\n- **Set:** public\n").expect("writing the declaration");
+    symlink("../../../../declarations", root.join(reference)).expect("the declaration symlink");
+    let link = root.join("link");
+    symlink("JIG_BEFORE", &link).expect("the staged source target");
+    git(&["add", "--", reference, "link"]);
+    fs::remove_file(&link).expect("removing the staged link");
+    symlink("JIG_AFTER", &link).expect("the new source target");
+
+    let snapshot = Snapshot::tracked(root).expect("the scratch paths");
+    let scan = scan(&snapshot).expect("scanning the two symlinks");
+    assert_eq!(scan.read, 1);
+    assert_eq!(scan.skipped, [] as [String; 0]);
+    assert_eq!(scan.names.tokens.iter().map(String::as_str).collect::<Vec<_>>(), ["JIG_AFTER"]);
+    assert_eq!(scan.names.findings(TREES), [] as [String; 0]);
+}
+
+#[test]
 fn every_name_is_declared() {
-    let scan = scan(&skein_scratch::paths::workspace()).expect("the workspace's names read");
+    let scan = scan(support::snapshot()).expect("the workspace's names read");
     eprintln!("Read {} UTF-8 source files; skipped {} non-UTF-8 files.", scan.read, scan.skipped.len());
     let findings = scan.names.findings(TREES);
     if let Some(why) = judged("declared names", &findings, EXCEPTIONS) {

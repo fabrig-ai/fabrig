@@ -2312,7 +2312,8 @@ fn a_verdicts_machine_fields_reach_its_requester_whole_after_commit_and_restart(
 }
 
 fn procedure_world(seed: u64, number: u16) -> (World, u64) {
-    let (configuration, limits) = procedure_configuration(seed);
+    let (configuration, mut limits) = procedure_configuration(seed);
+    jig_test_profile::admit_person_reports(&mut limits, 1);
     let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
     world.hold_procedures = true;
     let root_run = world.assignments[0];

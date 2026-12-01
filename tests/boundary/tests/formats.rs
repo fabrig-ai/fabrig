@@ -1,7 +1,10 @@
 //! Released format fixtures keep their paths and bytes
 //! (temper/docs/design/protocol/configuration/file-formats.md, 7).
 
-use fabrig_boundary::formats::{FORMATS, Files, check};
+use fabrig_boundary::formats::{FORMATS, Files, check, current};
+use fabrig_boundary::snapshot::Snapshot;
+use skein_scratch::Scratch;
+use std::{fs, os::unix::fs::symlink};
 
 const BOX: &str = "temper-toml/1/box.toml";
 const ENGINE: &str = "temper-toml/1/engine.toml";
@@ -59,5 +62,24 @@ fn the_second_root_freezes_base_fixtures_but_allows_additions() {
             format!("{changed}: changed since its release; a format's fixtures are never edited"),
             format!("{removed}: removed since its release; a format's fixtures are never edited"),
         ]
+    );
+}
+
+#[test]
+fn a_landed_fixture_under_a_symlinked_directory_is_removed() {
+    let scratch = Scratch::new("formats-linked-directory");
+    let root = scratch.path();
+    let formats = root.join(FORMATS[0]);
+    let target = formats.join("target");
+    fs::create_dir_all(target.join("1")).expect("create target directory");
+    fs::write(target.join("1/box.toml"), KEPT_BYTES).expect("write identical fixture at the target");
+    symlink("target", formats.join("temper-toml")).expect("link the landed directory to the target");
+
+    let path = format!("{}{BOX}", FORMATS[0]);
+    let base = files(&[(&path, KEPT_BYTES)]);
+    let snapshot = Snapshot::walked(root).expect("list fixture");
+    assert_eq!(
+        check(&base, &current(&snapshot, &base)),
+        [format!("{path}: removed since its release; a format's fixtures are never edited")]
     );
 }

@@ -9499,7 +9499,7 @@ pub fn follow_state_to_domain(record: crate::v25::FollowState) -> temper_engine_
 }
 
 pub fn follow_entry_to_record(value: &temper_engine_domain_forge_vocabulary::FollowEntry) -> Result<crate::v25::FollowEntry, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::FollowEntry { before: field_000000, after: field_000001, pull: field_000002, commits: field_000003, more_commits: field_000004, files: field_000005, more_files: field_000006, change: field_000007, state: field_000008, word: field_000009, remake: field_000010 } = value;
+    let temper_engine_domain_forge_vocabulary::FollowEntry { before: field_000000, after: field_000001, pull: field_000002, commits: field_000003, more_commits: field_000004, files: field_000005, more_files: field_000006, change: field_000007, state: field_000008, word: field_000009, remake: field_000010, notice_owed: field_000011 } = value;
     Ok(crate::v25::FollowEntry {
         before: *field_000000,
         after: *field_000001,
@@ -9538,12 +9538,13 @@ pub fn follow_entry_to_record(value: &temper_engine_domain_forge_vocabulary::Fol
         },
         state: follow_state_to_record(field_000008),
         word: *field_000009,
-        remake: *field_000010
+        remake: *field_000010,
+        notice_owed: *field_000011
     })
 }
 
 pub fn follow_entry_to_domain(record: crate::v25::FollowEntry, context: &crate::records::Context) -> Result<temper_engine_domain_forge_vocabulary::FollowEntry, crate::v25::Problem> {
-    let crate::v25::FollowEntry { before: field_000000, after: field_000001, pull: field_000002, commits: field_000003, more_commits: field_000004, files: field_000005, more_files: field_000006, change: field_000007, state: field_000008, word: field_000009, remake: field_000010 } = record;
+    let crate::v25::FollowEntry { before: field_000000, after: field_000001, pull: field_000002, commits: field_000003, more_commits: field_000004, files: field_000005, more_files: field_000006, change: field_000007, state: field_000008, word: field_000009, remake: field_000010, notice_owed: field_000011 } = record;
     Ok(temper_engine_domain_forge_vocabulary::FollowEntry {
         before: field_000000,
         after: field_000001,
@@ -9582,7 +9583,8 @@ pub fn follow_entry_to_domain(record: crate::v25::FollowEntry, context: &crate::
         },
         state: follow_state_to_domain(field_000008),
         word: field_000009,
-        remake: field_000010
+        remake: field_000010,
+        notice_owed: field_000011
     })
 }
 

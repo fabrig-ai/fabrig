@@ -1263,6 +1263,7 @@ pub enum Word {
     NeedsYouCount,
     NeedsYouCountCut,
     ToastAnswered,
+    ToastAnswerRefused,
     ToastLater,
     ToastNotSent,
     ToastUndo,
@@ -2218,6 +2219,12 @@ pub enum Word {
     WelcomeRenameLater,
     WelcomeDefaultUnnamed,
     WelcomePlanAccount,
+    FollowNeedKind,
+    FollowNeedQuestion,
+    FollowNeedEnded,
+    FollowNeedOneMore,
+    FollowNeedMore,
+    FollowNeedCommands,
     ApprovalKind,
     ApprovalQuestion,
     ApprovalForgejo,
@@ -2430,7 +2437,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3005;
+// Four answer refusal phrases (client/pages/needs-you-state.md, 1).
+const PHRASES: u32 = 3016;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2460,10 +2468,11 @@ const PHRASES: u32 = 3005;
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
-const SEGMENTS: u32 = 5620;
+// Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
+const SEGMENTS: u32 = 5649;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69913;
-const ALL: [Word; 2250] = [
+const ENGLISH_BYTES: u32 = 70269;
+const ALL: [Word; 2257] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3660,6 +3669,7 @@ const ALL: [Word; 2250] = [
     Word::NeedsYouCount,
     Word::NeedsYouCountCut,
     Word::ToastAnswered,
+    Word::ToastAnswerRefused,
     Word::ToastLater,
     Word::ToastNotSent,
     Word::ToastUndo,
@@ -4582,6 +4592,12 @@ const ALL: [Word; 2250] = [
     Word::WelcomeRenameLater,
     Word::WelcomeDefaultUnnamed,
     Word::WelcomePlanAccount,
+    Word::FollowNeedKind,
+    Word::FollowNeedQuestion,
+    Word::FollowNeedEnded,
+    Word::FollowNeedOneMore,
+    Word::FollowNeedMore,
+    Word::FollowNeedCommands,
     Word::ApprovalKind,
     Word::ApprovalQuestion,
     Word::ApprovalForgejo,
@@ -4728,6 +4744,12 @@ impl Word {
             Self::ViewBefore => 4256,
             Self::ViewAfter => 4257,
             Self::NightMode => 4180,
+            Self::FollowNeedKind => 10166,
+            Self::FollowNeedQuestion => 10167,
+            Self::FollowNeedEnded => 10168,
+            Self::FollowNeedOneMore => 10169,
+            Self::FollowNeedMore => 10170,
+            Self::FollowNeedCommands => 10171,
             Self::ApprovalKind => 4121,
             Self::ApprovalQuestion => 4122,
             Self::ApprovalForgejo => 4123,
@@ -5954,6 +5976,7 @@ impl Word {
             Self::NeedsYouCount => 3083,
             Self::NeedsYouCountCut => 3332,
             Self::ToastAnswered => 3333,
+            Self::ToastAnswerRefused => 4612,
             Self::ToastLater => 3334,
             Self::ToastNotSent => 3789,
             Self::ToastUndo => 3335,
@@ -7166,6 +7189,19 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if word == Word::ApprovalSets {
         return Ok(APPROVAL_SET_NAMES_BYTES);
     }
+    if word == Word::FollowNeedEnded {
+        return temper_client_protocol_wire::v1::CEILINGS.follow_need_words.checked_add(1).ok_or(Invalid::Overflow);
+    }
+    if word == Word::FollowNeedCommands {
+        // The skip command holds two decimal u32s, 64 hex digits and its fixed words.
+        return Ok(133);
+    }
+    if word == Word::FollowNeedQuestion {
+        return Ok(12);
+    }
+    if word == Word::HomeAskLine && !last {
+        return Ok(joined.max(temper_client_protocol_wire::v1::CEILINGS.follow_need_title));
+    }
     // Eight 64-byte names, conjunctions and the count of others; both parts fit together.
     if [
         Word::ApprovalJoin,
@@ -7229,6 +7265,9 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     // The toast wraps the outgoing choice or the reply label (3.5).
     if word == Word::ToastAnswered {
         return temper_client_protocol_wire::CUE_BYTES.checked_add(14).ok_or(Invalid::Overflow);
+    }
+    if word == Word::ToastAnswerRefused {
+        return Ok(240); // 60 characters, at most four bytes each.
     }
     if word == Word::AnsweredReply {
         return Ok(temper_client_protocol_wire::CUE_BYTES);
@@ -7699,6 +7738,12 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ViewBefore => (&[b"Before"], &[]),
         Word::ViewAfter => (&[b"After"], &[]),
         Word::NightMode => (&[b"Night mode"], &[]),
+        Word::FollowNeedKind => (&[b"a follow"], &[]),
+        Word::FollowNeedQuestion => (&[b"Start or skip landing ", b"?"], &[Name]),
+        Word::FollowNeedEnded => (&[b"Its change ended without landing: ", b""], &[Name]),
+        Word::FollowNeedOneMore => (&[b"One more of its landings ended so too."], &[]),
+        Word::FollowNeedMore => (&[b"", b" more of its landings ended so too."], &[Number]),
+        Word::FollowNeedCommands => (&[b"Start it again with ", b", or skip it with ", b"."], &[Name, Name]),
         Word::ApprovalKind => (&[b"an approval"], &[]),
         Word::ApprovalQuestion => (&[b"Approve ", b" on ", b""], &[Name, Name]),
         Word::ApprovalForgejo => (&[b"Forgejo"], &[]),
@@ -8698,6 +8743,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedsYouCount => (&[b"Needs you ", b""], &[Number]),
         Word::NeedsYouCountCut => (&[b"Needs you ", b"+"], &[Number]),
         Word::ToastAnswered => (&[b"Answered: ", b""], &[Name]),
+        Word::ToastAnswerRefused => (&[b"Not answered: \xe2\x80\x9c", b"\xe2\x80\x9d. "], &[Name]),
         Word::ToastNotSent => (&[b"That answer wasn't sent. Press it again."], &[]),
         Word::ToastLater => (&[b"Later: it stays in Needs you, after the others."], &[]),
         Word::ToastUndo => (&[b"Undo"], &[]),

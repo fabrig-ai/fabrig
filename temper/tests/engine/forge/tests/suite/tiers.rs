@@ -7,7 +7,7 @@ use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_tiers as p;
 use temper_engine_forge_world::{REPO, World, translate};
 
-const BASELINE: u64 = 101;
+pub(super) const BASELINE: u64 = 101;
 const RANGE: u64 = 102;
 const INHERITED: u64 = 103;
 const STEPS: u64 = 400; // Four workflows of sixty simulated seconds plus reads and releases.
@@ -19,7 +19,7 @@ fn tests() -> Box<[Box<[u8]>]> {
 fn failures() -> p::Failures {
     p::Failures::Tests(tests())
 }
-fn workflow(flaky: Box<[Box<[u8]>]>, reports: bool) -> raw::Workflow {
+pub(super) fn workflow(flaky: Box<[Box<[u8]>]>, reports: bool) -> raw::Workflow {
     raw::Workflow {
         requirements: Box::new([]),
         fails: Box::new([]),
@@ -42,7 +42,7 @@ fn workflow(flaky: Box<[Box<[u8]>]>, reports: bool) -> raw::Workflow {
 fn world(seed: u64, flaky: Box<[Box<[u8]>]>, reports: bool) -> World {
     configured_world(seed, workflow(flaky, reports))
 }
-fn configured_world(seed: u64, workflow: raw::Workflow) -> World {
+pub(super) fn configured_world(seed: u64, workflow: raw::Workflow) -> World {
     let mut world = following_world(seed, workflow, top::Follows::Landing);
     attach(&mut world, 1, BASELINE);
     world
@@ -95,7 +95,7 @@ fn attach(world: &mut World, number: u64, task: u64) {
     assert_eq!(row(world).record.run.as_ref().expect("due tier").number, number);
     world.event(top::Event::TierTask { repository: REPO, tier: b"browser".as_slice().into(), number, task });
 }
-fn step(world: &mut World, task: u64, entry: u64) -> top::TierDecision {
+pub(super) fn step(world: &mut World, task: u64, entry: u64) -> top::TierDecision {
     step_news(world, task, entry, &mut Vec::new())
 }
 fn keep_news(world: &mut World, news: &mut Vec<top::Request>) {
@@ -264,7 +264,7 @@ fn a_tier_waiting_for_a_runner_holds_with_its_jobs_then_releases() {
     }
 }
 
-fn start_baseline(world: &mut World) {
+pub(super) fn start_baseline(world: &mut World) {
     step(world, BASELINE, 1000);
     step(world, BASELINE, 1001);
 }

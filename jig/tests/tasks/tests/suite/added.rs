@@ -3,7 +3,10 @@ use jig_domain_tasks::{
     Key, Line, Name, Party, PersonAddress, Phase, ProcedureDecision, Refusal, Release, ResourceKind, SavedResource,
     Status, StepEnd, Stored, Taken, TaskResult,
 };
-use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY, Reply, World, done, refused, response, task};
+use jig_tasks_world::{
+    LIMITS, PERSON, PERSON_PARTY, PERSON_REPORT_LIMITS, Reply, World, done, person_report, refused, response, task,
+    task_for,
+};
 use skein_lib::Duration;
 
 fn amendment(dependencies: &[u64]) -> Amendment {
@@ -216,9 +219,8 @@ fn a_kept_run_may_still_end_failed() {
 
 #[test]
 fn every_person_answer_is_refused_while_kept_and_its_take_stands() {
-    let mut world = World::new(851, LIMITS);
-    let mut person = task(1, &[]);
-    person.executor = Executor::Person(PersonAddress::Role(7));
+    let mut world = World::new(851, PERSON_REPORT_LIMITS);
+    let person = person_report(1, &[], PersonAddress::Role(7));
     world.make(PERSON_PARTY, vec![person, task(2, &[])]);
     assert_eq!(response(&mut world, |reply_to| Event::TakePerson { reply_to, task: 1, person: 10 }), Reply::Done);
     keep(&mut world);
@@ -303,10 +305,8 @@ fn a_grace_cancels_a_kept_agent_without_a_live_run_at_once() {
 #[test]
 fn a_grace_cancels_a_kept_person_or_procedure_at_once() {
     for executor in [Executor::Person(PersonAddress::Person(10)), Executor::Procedure { connector: 1, code: 1 }] {
-        let mut world = World::new(853, LIMITS);
-        let mut new = task(1, &[]);
-        new.executor = executor;
-        world.make(PERSON_PARTY, vec![new, task(2, &[])]);
+        let mut world = World::new(853, PERSON_REPORT_LIMITS);
+        assert_eq!(world.make(PERSON_PARTY, vec![task_for(1, &[], executor), task(2, &[])]), Reply::Made(vec![1, 2]));
         keep(&mut world);
         cancel(&mut world, 1);
         world.settle(1);
@@ -572,9 +572,8 @@ fn a_new_batch_refuses_failed_or_cancelled_places_and_absent_places_atomically()
 
 #[test]
 fn a_dependency_on_a_person_goes_on_after_the_answer() {
-    let mut world = World::new(857, LIMITS);
-    let mut person = task(2, &[]);
-    person.executor = Executor::Person(PersonAddress::Person(10));
+    let mut world = World::new(857, PERSON_REPORT_LIMITS);
+    let person = person_report(2, &[], PersonAddress::Person(10));
     world.make(PERSON_PARTY, vec![task(1, &[2]), person]);
     assert_eq!(world.record(1).phase, Phase::Waiting);
     assert_eq!(answer(&mut world, 2, report()), Reply::Done);
@@ -1075,10 +1074,8 @@ fn an_escalation_resolution_reholds_on_the_failed_dependency_with_a_fresh_escala
 #[test]
 fn a_person_and_a_procedure_rehold_on_the_failed_dependency_as_an_agent_does() {
     for executor in [Executor::Person(PersonAddress::Person(10)), Executor::Procedure { connector: 1, code: 1 }] {
-        let mut world = World::new(884, LIMITS);
-        let mut waiter = task(1, &[2]);
-        waiter.executor = executor;
-        world.make(PERSON_PARTY, vec![waiter, task(2, &[])]);
+        let mut world = World::new(884, PERSON_REPORT_LIMITS);
+        assert_eq!(world.make(PERSON_PARTY, vec![task_for(1, &[2], executor), task(2, &[])]), Reply::Made(vec![1, 2]));
         end_dependency(&mut world, 2, Status::Failed);
         let revision = world.record(1).revisions.hold;
         dependency_hold(&world, 1, tasks::Was::Waiting, 2, revision);

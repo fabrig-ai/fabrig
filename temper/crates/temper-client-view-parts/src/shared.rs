@@ -17,7 +17,7 @@ pub use cards::{DelegationLine, delegation_line, proposal_line, proposal_title};
 pub use lists::{Choice, Confirmation, chats, confirmation, efforts, list_head, models};
 pub use needs::{NeedAct, NeedMark, NeedPrompt, need_prompts};
 pub use question::{Question, QuestionChoice, question};
-pub use refusal::{Feedback, composer_refusals, live_tasks_words, outcome_feedback};
+pub use refusal::{Feedback, answer_feedback, composer_refusals, live_tasks_words, outcome_feedback};
 pub use refusal::{outcome_refusal, refusal, start_goal_refusal};
 pub use words::{
     NeedKind, NeedLine, Run, RunLine, TerminalWord, after_title, all_home_headline, chat_state, closed_line,

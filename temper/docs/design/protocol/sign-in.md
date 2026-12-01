@@ -448,7 +448,8 @@ words do: "didn’t", never "didn't".
 | cancelled, or Google's `error` | 400 | "The sign-in didn’t finish" | `access_denied`: "You cancelled at Google. Nothing was kept."; another: "Google answered ERROR. Nothing was kept.", ERROR its code, escaped, at most 64 bytes | Continue with Google; Back to sign in |
 | expired: no cookie, a tag or state unknown, used or past its deadline, a restart since | 400 | "The sign-in didn’t finish" | "It took too long, or temper restarted while you were at Google. Nothing was kept." | Continue with Google; Back to sign in |
 | unreachable: the key set or the token endpoint not reached | 502 | "The sign-in didn’t finish" | "temper couldn’t reach Google. Nothing was kept: try again in a moment." | Continue with Google; Back to sign in |
-| busy: pending full, the root not running, `MintRefused`, bindings full | 503 | "temper couldn’t sign you in just now" | "It is starting or stopping, or signing many people in at once. Nothing was kept: try again in a moment." | Continue with Google |
+| busy: pending full, the root not running, `MintRefused` with `Busy`, bindings full | 503 | "temper couldn’t sign you in just now" | "It is starting or stopping, or signing many people in at once. Nothing was kept: try again in a moment." | Continue with Google |
+| a full table: `MintRefused` with `Full`, its table and figure (jig's `protocol/client/README.md`, 10) | 503 | "temper couldn’t sign you in just now" | for `mints`, "temper is signing in at most N people at once. Nothing was kept: try again in a moment."; for another table, its phrase (jig's `client/domain/contract/answers.md`, 1, *busy*) with its first letter in capitals, then " are full, at most N. Nothing was kept: try again in a moment."; N the figure in digits | Continue with Google |
 
 ## 5. The binding
 

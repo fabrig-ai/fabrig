@@ -318,6 +318,7 @@ fn outputs(
             | Request::EraseCarried { .. }
             | Request::PartMarked { .. }
             | Request::Waits { .. }
+            | Request::FollowStalled { .. }
             | Request::Marked { .. }
             | Request::FullTableFact { .. }
             | Request::UnreadableAreas { .. }

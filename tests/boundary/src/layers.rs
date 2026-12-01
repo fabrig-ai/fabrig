@@ -7,14 +7,14 @@ use crate::Target;
 
 const TREES: [&str; 5] = ["skein", "smith", "jig", "temper", "hearth"];
 const NON_REPLAYING_LAYERS: [&str; 2] = ["real-loop", "end-to-end"];
+const LIBRARY_KINDS: [&str; 6] = ["lib", "rlib", "cdylib", "dylib", "staticlib", "proc-macro"];
 type Binaries = BTreeMap<String, (Option<String>, bool)>;
 
+/// The gate's list of inputs and their path readers (tools/pre-pr/design.md, 3).
+pub const READ_BY_TESTS: &str = ".config/gate/read-by-tests.txt";
+
 fn binary_id(package: &str, target: &Target) -> Result<(String, bool), String> {
-    if target
-        .kinds
-        .iter()
-        .any(|kind| ["lib", "rlib", "cdylib", "dylib", "staticlib", "proc-macro"].contains(&kind.as_str()))
-    {
+    if target.kinds.iter().any(|kind| LIBRARY_KINDS.contains(&kind.as_str())) {
         return Ok((package.to_owned(), true));
     }
     for (kind, prefix) in [("bin", "bin/"), ("test", ""), ("example", "example/"), ("bench", "bench/")] {
@@ -44,6 +44,38 @@ fn binaries(metadata: &str) -> Result<Binaries, String> {
         }
     }
     Ok(binaries)
+}
+
+/// Path reader declarations that the close cannot select as `--lib` or `--test`.
+///
+/// # Errors
+/// Returns a diagnostic for unreadable Cargo metadata.
+pub fn path_reader_findings(metadata: &str, declarations: &str) -> Result<Vec<String>, String> {
+    let mut readers = BTreeSet::new();
+    for package in crate::packages(metadata)? {
+        for target in package.targets.iter().filter(|target| target.test) {
+            match target.kinds.first().map(String::as_str) {
+                Some("test") => readers.insert(format!("{}::{}", package.name, target.name)),
+                Some(kind) if LIBRARY_KINDS.contains(&kind) => readers.insert(package.name.clone()),
+                _ => continue,
+            };
+        }
+    }
+
+    let mut findings = Vec::new();
+    // Match read_by_tests: universal newlines, then Python's splitlines and split.
+    let declarations = declarations.replace("\r\n", "\n");
+    let breaks = ['\n', '\r', '\x0b', '\x0c', '\x1c', '\x1d', '\x1e', '\u{85}', '\u{2028}', '\u{2029}'];
+    for (index, line) in declarations.split(breaks).enumerate() {
+        let fields = line.split_once('#').map_or(line, |(entry, _)| entry);
+        let readers_on_line = fields.split(|ch: char| ch.is_whitespace() || ch == '\x1f').filter(|s| !s.is_empty());
+        for binary in readers_on_line.skip(1) {
+            if !readers.contains(binary) {
+                findings.push(format!("{READ_BY_TESTS}:{}: {binary} names no test binary", index + 1));
+            }
+        }
+    }
+    Ok(findings)
 }
 
 fn layer_names<'a>(table: &'a toml::Table, findings: &mut Vec<String>) -> BTreeSet<&'a str> {

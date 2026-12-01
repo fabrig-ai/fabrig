@@ -17,6 +17,7 @@ use temper_client_domain::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum First {
     Full,
+    None,
     Choice(usize),
     Release,
     Review,
@@ -27,7 +28,7 @@ impl First {
     pub(super) fn choice(self) -> Option<usize> {
         match self {
             Self::Choice(index) => Some(index),
-            Self::Full | Self::Release | Self::Review | Self::Backlog | Self::Answer => None,
+            Self::Full | Self::None | Self::Release | Self::Review | Self::Backlog | Self::Answer => None,
         }
     }
 }
@@ -165,6 +166,12 @@ fn line(root: &Domain, need: f::Need<'_>, w: &Words) -> Option<Line> {
             since: Some(row.since),
             first: if super::can_review(row) { First::Review } else { First::Answer },
         }),
+        f::Need::Existing(n::Need::Follow { row, .. }) => Some(Line {
+            text: super::follow_need::question(row, w),
+            kind: Word::FollowNeedKind,
+            since: Some(row.since),
+            first: First::None,
+        }),
         f::Need::Finding(card) => Some(Line {
             text: card.row.title.clone(),
             kind: findings::kind_word(&card.row),
@@ -208,6 +215,13 @@ fn draw(
     let Some(line) = line(root, need, w) else { return };
     let severity = need.severity(root.pages().needs().findings());
     let text = super::super::home::first_sentence(&line.text);
+    let refusal = if let f::Need::Existing(n::Need::Card(card)) = need
+        && let Some(outcome) = root.pages().needs().refused(card.object)
+    {
+        Some(crate::shared::answer_feedback(outcome, w).words())
+    } else {
+        None
+    };
     let age = match line.since {
         Some(since) => Some(times.say(w, TimeForm::Span, since)),
         None => None,
@@ -221,11 +235,14 @@ fn draw(
             b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
         }
         link(b, bindings, need, text);
+        if let Some(refusal) = &refusal {
+            refusal_text(b, refusal, false);
+        }
         if let Some(age) = age {
             b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
             b.text(Run::Plain, &age);
         }
-        if line.first != First::Answer {
+        if line.first != First::Answer && line.first != First::None {
             b.text(Run::Plain, b" ");
             first_act(b, root, need, line.first, w, bindings);
         }
@@ -242,6 +259,9 @@ fn draw(
         b.hint(&w.say(line.kind, &[]));
         b.text(Run::Plain, text);
         b.close();
+        if let Some(refusal) = &refusal {
+            refusal_text(b, refusal, true);
+        }
         b.open(Role::Slot);
         b.style(look::HOME_LINE_DETAIL);
         if let Some(why) = f::why(root, need)
@@ -262,6 +282,17 @@ fn draw(
         ask::text(b, Role::Text, age.as_deref().unwrap_or(&[]), look::HOME_LINE_AGE);
         first_act(b, root, need, line.first, w, bindings);
     }
+    b.close();
+}
+
+fn refusal_text(b: &mut Builder, refusal: &[u8], folded: bool) {
+    b.open(Role::Text);
+    b.style(look::REFUSAL);
+    if folded {
+        b.state(State::ShownFolded);
+    }
+    b.run(Run::Plain, b" ");
+    b.run(Run::Plain, refusal);
     b.close();
 }
 
@@ -297,6 +328,6 @@ fn first_act(b: &mut Builder, root: &Domain, need: f::Need<'_>, first: First, w:
             }
         }
         First::Answer => link(b, bindings, need, &w.say(Word::Answer, &[])),
-        First::Full => {}
+        First::Full | First::None => {}
     }
 }

@@ -5,6 +5,8 @@ use jig_domain_people::ApplicationScope;
 use jig_domain_views as views;
 use temper_engine_domain_forge::{self as forge, Document};
 
+mod approvals;
+
 #[expect(clippy::too_many_arguments, reason = "the core document ask carries the watcher and its party")]
 #[expect(clippy::too_many_lines, reason = "one exhaustive document handoff includes core-derived findings")]
 pub(crate) fn document(
@@ -31,14 +33,7 @@ pub(crate) fn document(
         && scope == ApplicationScope::Own
         && subject == Token::new(crate::APPROVALS_SUBJECT)
     {
-        Some(temper_engine_domain_views::approvals::document(
-            domain.core(),
-            &domain.forge,
-            &env.limits.forge,
-            env.wall,
-            party,
-            env.limits.journal.result_bytes.max(env.limits.journal.transcript_bytes),
-        ))
+        Some(approvals::document(domain, env, party))
     } else {
         None
     };

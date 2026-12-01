@@ -81,7 +81,11 @@ fn answered(world: &mut World, producer: u64, change: u64, question: u64, words:
     panic!("answer missing: {:?}", questions::replies(world, producer, change));
 }
 pub(crate) fn owned(start: s::FollowStart, budget: u64, passes: u32) -> (World, u64) {
-    let mut world = unaccepted_follow(passes, Gate::default(), false, true);
+    owned_with_message_bound(start, budget, passes, None)
+}
+
+fn owned_with_message_bound(start: s::FollowStart, budget: u64, passes: u32, bound: Option<u32>) -> (World, u64) {
+    let mut world = unaccepted_follow_with_tables(passes, Gate::default(), false, true, false, bound);
     let role = standing(&mut world, 150, budget);
     let mut value = setting(start);
     value.owner = s::FollowOwner::Task(role);
@@ -324,6 +328,50 @@ fn an_independently_ended_entry_stays_ended_across_owner_edits_until_start() {
     let b = change(&world, second);
     assert_eq!(live_task(&world, b).waiting_on.as_ref(), &[change(&world, first)]);
     no_holds(&world, &[change(&world, first), b]);
+    world.close();
+}
+
+fn owner_notice_fixture() -> (World, u64, u64, skein_forge::api::Commit) {
+    // The form fits, but not with the longest cancellation reason the party can give.
+    const MESSAGE_BYTES: u32 = 160;
+    let (mut world, role) = owned_with_message_bound(s::FollowStart::Owner, 240, 1000, Some(MESSAGE_BYTES));
+    let follow = row(&world).task.expect("follow task");
+    let after = push(&mut world, b"First");
+    (world, role, follow, after)
+}
+
+fn end_notice(change: u64, words: &str, after: skein_forge::api::Commit) -> String {
+    let landing = String::from_utf8(engine::commit_text(&after).into_vec()).expect("hex digits");
+    format!(
+        "Follow 1's change {change} ended without landing: {words}\n\nStart it again or skip it with your follow tool: landing {landing}."
+    )
+}
+
+fn end_notices(world: &World, role: u64, follow: u64) -> Vec<&[u8]> {
+    questions::replies(world, role, follow)
+        .into_iter()
+        .filter(|word| word.kind == tasks::MessageKind::Words)
+        .map(|word| word.words.as_ref())
+        .collect()
+}
+
+#[test]
+fn a_role_hears_one_words_message_per_end_even_after_restart_of_the_entry() {
+    const WORDS: &str = "try again";
+    let (mut world, role, follow, after) = owner_notice_fixture();
+    let first = change(&world, after);
+    cancel(&mut world, first, 180);
+    assert_eq!(end_notices(&world, role, follow), [end_notice(first, WORDS, after).as_bytes()]);
+    world.drain_cut();
+    world.restart_same();
+    settle(&mut world);
+    start(&mut world, after);
+    let second = change(&world, after);
+    cancel(&mut world, second, 181);
+    assert_eq!(
+        end_notices(&world, role, follow),
+        [end_notice(first, WORDS, after).as_bytes(), end_notice(second, WORDS, after).as_bytes()]
+    );
     world.close();
 }
 

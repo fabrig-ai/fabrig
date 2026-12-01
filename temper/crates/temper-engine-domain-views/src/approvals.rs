@@ -2,12 +2,12 @@
 use alloc::boxed::Box;
 use jig_domain_core::Core;
 use jig_domain_people::{self as people, Role};
-use skein_lib::{List, Wall};
+use skein_lib::{List, Wall, bytes};
 use temper_engine_domain_forge::{self as forge, settings};
 use temper_engine_domain_translate::forge_people;
 
 mod rows;
-pub use rows::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, YourReview};
+pub use rows::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, YourReview};
 
 /// The watcher's approvals (domain/forge/change/questions.md, 2).
 #[must_use]
@@ -38,7 +38,7 @@ fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
             more = more.saturating_add(1);
         }
     }
-    Approvals { rows: kept.into_boxed(), more }
+    Approvals { rows: kept.into_boxed(), more, follows: Box::new([]) }
 }
 
 /// One wait as `party` sees it, or none (domain/forge/change/questions.md, 2).
@@ -140,6 +140,7 @@ fn row(core: &Core, forge: &forge::Domain, wait: &forge::ApprovalWait, party: u6
         can_sign: can_sign.into_boxed(),
         can_sign_more,
         size: narrow(wait.size),
+        bound: None,
     })
 }
 
@@ -147,7 +148,7 @@ fn person(people: &people::Domain, person: u64) -> ApprovalPerson {
     let name = match people.identity(person) {
         Some(identity) => {
             let name = if identity.name.is_empty() { &identity.login } else { &identity.name };
-            Box::from(skein_lib::bytes::utf8_prefix(name, 64))
+            Box::from(bytes::utf8_prefix(name, 64))
         }
         None => Box::default(),
     };

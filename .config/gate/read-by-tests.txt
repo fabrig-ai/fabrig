@@ -2,17 +2,21 @@
 */crates/*/reference/*-args.md
 */crates/*/reference/*-env.md
 */testing/*/reference/*-env.md
-temper/docs/design/testing/qa/setups.md
+temper/docs/design/testing/qa/setups.md temper-client-journeys-tool::committed_recipes
 temper/crates/temper-docs/help/**
-temper/docs/design/draft/reference-code-production.md
+temper/docs/design/draft/reference-code-production.md temper-engine-service-startup::stock_reference
+smith/crates/smith-agent-document/src/config/document.rs temper-engine-domain-forge-vocabulary::profile_figures
 temper/docs/design/draft/ways-gallery.md
-temper/docs/design/protocol/setup/owned.md
+temper/docs/design/protocol/setup/owned.md temper-fetch::owned_pins
+temper/crates/temper-client-shell-web/files/pages.css temper-engine-service-component::setup_style
 temper/crates/temper-docs/reference/README.md
 temper/crates/temper-client-tools/formats/**/*.md
 temper/crates/temper-config-shell/formats/**/*.md
 temper/crates/temper-protocol-temper-dir/formats/**/*.md
 jig/crates/jig-protocol-store/refusals.md
 smith/docs/design/**
+smith/docs/design/protocol/llm.md smith-protocol-llm::refusal_design
+smith/docs/design/shell/settings.md smith-local-protocol::older_store_design
 smith/crates/smith-agent-shell/README.md
 smith/benchmarks/README.md
 smith/benchmarks/tasks/**
@@ -22,8 +26,9 @@ skein/crates/skein-ui/src/tests/flow/*.md
 skein/testing/skein-ui-fixtures/src/markdown/*.md
 skein/testing/skein-ui-fixtures/src/flow/*.md
 skein/docs/design/forge/github.md
-temper/docs/design/client/web/journeys/**
-temper/docs/design/client/tui/journeys/**
+temper/docs/design/client/web/journeys/** temper-client-walk-lines::committed_journeys temper-client-walk-world::committed_scripts
+temper/docs/design/client/tui/journeys/** temper-client-walk-lines::committed_journeys temper-client-walk-world::committed_scripts
+temper/scripts/bundle.sh temper-client-gallery-tool::stylesheets
 temper/crates/temper-engine-service-stock/charters/**
 .temper/charters/**
 temper/crates/temper-qa-tool/setups/**

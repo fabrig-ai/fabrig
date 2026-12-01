@@ -1,10 +1,12 @@
 //! Client versions are frozen (jig/docs/design/protocol/client/versions.md, 1).
 
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{collections::BTreeMap, path::Path};
 
 use fabrig_boundary::client_layouts::{family_text, versions};
 use fabrig_boundary::formats::{git, history_base};
-use skein_scratch::paths;
+use fabrig_boundary::snapshot::Snapshot;
+
+use super::support::snapshot;
 
 const FAMILIES: &[(&str, &str)] = &[
     ("jig-client-wire", "jig/crates/jig-client-protocol-wire"),
@@ -15,14 +17,21 @@ const FAMILIES: &[(&str, &str)] = &[
     ("temper-public-wire", "temper/crates/temper-client-protocol-wire"),
 ];
 
-fn current_files(owner: &Path) -> BTreeMap<String, String> {
-    fs::read_dir(owner.join("schema"))
-        .expect("read client schemas")
-        .map(|entry| entry.expect("read schema entry").path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "schema") && path.is_file())
+fn current_files(snapshot: &Snapshot, owner: &str) -> BTreeMap<String, String> {
+    let directory = format!("{owner}/schema");
+    snapshot.check_directory(Path::new(&directory)).expect("read client schemas");
+    snapshot
+        .under(&directory)
+        .iter()
+        .map(Path::new)
+        .filter(|path| {
+            path.parent() == Some(Path::new(&directory))
+                && path.extension().is_some_and(|extension| extension == "schema")
+                && snapshot.is_file(path)
+        })
         .map(|path| {
             let name = path.file_name().expect("schema file name").to_str().expect("UTF-8 file name").to_owned();
-            (name, fs::read_to_string(path).expect("read schema text"))
+            (name, snapshot.text(path).expect("read schema text").to_owned())
         })
         .collect()
 }
@@ -48,13 +57,13 @@ fn base_files(owner: &Path, base: &str) -> BTreeMap<String, String> {
 
 #[test]
 fn client_versions_are_frozen() {
-    let root = paths::workspace();
-    let base = history_base(&root, false, "client version check");
+    let snapshot = snapshot();
+    let root = snapshot.root();
+    let base = history_base(root, false, "client version check");
     let mut failures = Vec::new();
     for &(family, owner) in FAMILIES {
-        let owner = root.join(owner);
-        let current = family_text(&current_files(&owner), family).expect("current family header exists");
-        let before = family_text(&base_files(&owner, &base), family).or_else(|| {
+        let current = family_text(&current_files(snapshot, owner), family).expect("current family header exists");
+        let before = family_text(&base_files(&root.join(owner), &base), family).or_else(|| {
             // The base can hold these schemas in the translation crates.
             let translation = match family {
                 "jig-engine-cursor" => "jig/crates/jig-protocol-engine-clients",

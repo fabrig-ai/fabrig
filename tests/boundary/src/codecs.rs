@@ -8,12 +8,12 @@
 //! The workspace graph also checks the box's dependencies (tools/repository-step/design.md, 3).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::path::Path;
 
 use serde_json::Value;
 
 use crate::record_family;
+use crate::snapshot::Snapshot;
 
 /// An allowed normal dependency of one codec package.
 pub struct Allowance {
@@ -48,7 +48,7 @@ pub struct Package {
 ///
 /// # Errors
 /// Returns an error for malformed or incomplete Cargo metadata. Source failures are recorded on the package.
-pub fn packages(metadata: &str) -> Result<Vec<Package>, String> {
+pub fn packages(snapshot: &Snapshot, metadata: &str) -> Result<Vec<Package>, String> {
     let metadata: Value = serde_json::from_str(metadata).map_err(|why| format!("metadata: {why}"))?;
     let members = metadata["workspace_members"].as_array().ok_or("metadata: no workspace_members array")?;
     let members = members
@@ -84,8 +84,8 @@ pub fn packages(metadata: &str) -> Result<Vec<Package>, String> {
             dependencies,
             failures: Vec::new(),
         };
-        generated(&directory.join("src/generated"), &mut package);
-        schemas(&directory.join("schema"), &mut package);
+        generated(snapshot, &directory.join("src/generated"), &mut package);
+        schemas(snapshot, &directory.join("schema"), &mut package);
         result.push(package);
     }
     if seen != members {
@@ -94,16 +94,12 @@ pub fn packages(metadata: &str) -> Result<Vec<Package>, String> {
     Ok(result)
 }
 
-fn source_directory(directory: &Path, package: &mut Package) -> Option<fs::ReadDir> {
-    match fs::symlink_metadata(directory) {
-        Err(why) if why.kind() == std::io::ErrorKind::NotFound => return None,
-        Err(why) => {
-            package.failures.push(format!("{}: {why}", directory.display()));
-            return None;
-        }
-        Ok(_) => (),
-    }
-    match fs::read_dir(directory) {
+fn source_directory<'a>(
+    snapshot: &'a Snapshot,
+    directory: &'a Path,
+    package: &mut Package,
+) -> Option<impl Iterator<Item = std::path::PathBuf> + 'a + use<'a>> {
+    match snapshot.direct_entries(directory, false) {
         Ok(entries) => Some(entries),
         Err(why) => {
             package.failures.push(format!("{}: {why}", directory.display()));
@@ -112,51 +108,38 @@ fn source_directory(directory: &Path, package: &mut Package) -> Option<fs::ReadD
     }
 }
 
-fn generated(directory: &Path, package: &mut Package) {
-    if let Some(entries) = source_directory(directory, package) {
-        for entry in entries {
-            match entry {
-                Ok(entry) => {
-                    let path = entry.path();
-                    if path.is_file() && versioned_module(&path) {
-                        package.failures.push(format!("{}: generated module named by a version", path.display()));
-                    }
-                    match record_family(&path) {
-                        Ok(Some(family)) => {
-                            package.generated.insert(family);
-                        }
-                        Ok(None) => (),
-                        Err(why) => package.failures.push(format!("{}: {why}", path.display())),
-                    }
+fn generated(snapshot: &Snapshot, directory: &Path, package: &mut Package) {
+    if let Some(entries) = source_directory(snapshot, directory, package) {
+        for path in entries {
+            if versioned_module(&path) && snapshot.is_file(&path) {
+                package.failures.push(format!("{}: generated module named by a version", path.display()));
+            }
+            match record_family(snapshot, &path) {
+                Ok(Some(family)) => {
+                    package.generated.insert(family);
                 }
-                Err(why) => package.failures.push(format!("{}: {why}", directory.display())),
+                Ok(None) => (),
+                Err(why) => package.failures.push(format!("{}: {why}", path.display())),
             }
         }
     }
 }
 
-fn schemas(directory: &Path, package: &mut Package) {
-    if let Some(entries) = source_directory(directory, package) {
-        for entry in entries {
-            match entry {
-                Ok(entry) => {
-                    let path = entry.path();
-                    if path.extension().is_some_and(|extension| extension == "schema") {
-                        match fs::metadata(&path) {
-                            Ok(metadata) => {
-                                if metadata.is_file() {
-                                    if let Some((family, version)) = text_family(&path) {
-                                        package.schemas.entry(family.to_owned()).or_default().insert(version);
-                                    } else {
-                                        package.failures.push(format!("{}: invalid schema text name", path.display()));
-                                    }
-                                }
-                            }
-                            Err(why) => package.failures.push(format!("{}: {why}", path.display())),
+fn schemas(snapshot: &Snapshot, directory: &Path, package: &mut Package) {
+    if let Some(entries) = source_directory(snapshot, directory, package) {
+        for path in entries {
+            if path.extension().is_some_and(|extension| extension == "schema") {
+                match snapshot.file(&path) {
+                    Ok(true) => {
+                        if let Some((family, version)) = text_family(&path) {
+                            package.schemas.entry(family.to_owned()).or_default().insert(version);
+                        } else {
+                            package.failures.push(format!("{}: invalid schema text name", path.display()));
                         }
                     }
+                    Ok(false) => (),
+                    Err(why) => package.failures.push(format!("{}: {why}", path.display())),
                 }
-                Err(why) => package.failures.push(format!("{}: {why}", directory.display())),
             }
         }
     }

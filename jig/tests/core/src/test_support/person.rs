@@ -6,6 +6,7 @@ use skein_lib::Queue;
 #[must_use]
 pub fn person_world_fixture(seed: u64) -> (root::Config, root::Limits) {
     let (mut configuration, mut limits) = crate::faults::plan_fixture(seed);
+    jig_test_profile::admit_person_reports(&mut limits, 2);
     limits.core.tasks.person_stall = skein_lib::Duration::from_secs(1);
     let kinds: Box<[authority::Executor]> = Box::new([authority::Executor::Charter(1), authority::Executor::Role(0)]);
 

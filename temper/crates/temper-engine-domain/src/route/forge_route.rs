@@ -123,7 +123,7 @@ mod way_change;
 pub(super) mod work_change;
 
 #[cfg(test)]
-mod tests;
+pub(in crate::route) mod tests;
 
 /// A closing task's saved-work branches, from its record's saved set.
 pub(crate) fn saved_branches(domain: &Domain, env: &Env<Limits>, task: u64, root: u64) -> Box<[forge::Name]> {
@@ -336,7 +336,13 @@ pub(crate) fn effect_call(
     let flight = match describe_agent(domain, env, key, repository, resource, write) {
         Ok(flight) => flight,
         Err(skein_forge::api::Error::Busy) => {
-            super::relay_call(domain, &env.limits, decision, to, CallAnswer::Unavailable);
+            super::relay_call(
+                domain,
+                &env.limits,
+                decision,
+                to,
+                CallAnswer::OutboxFull { entries: env.limits.forge.entries },
+            );
             return;
         }
         Err(why) => {
@@ -3956,6 +3962,9 @@ fn outputs_judging(
             }
             forge::Request::MarkedForges => domain.mark_forges(),
             forge::Request::PartMarked { task } => super::parts::marked(domain, task),
+            forge::Request::FollowStalled { task, words } => {
+                holds::hold_as(domain, task, tasks::Hold::Stalled, &words);
+            }
             forge::Request::Waits { task, waits } => {
                 super::forge_up(domain, Up::Procedures(procedures::Up::Waits { task, waits }));
             }

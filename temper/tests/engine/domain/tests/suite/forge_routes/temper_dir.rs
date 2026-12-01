@@ -4,9 +4,13 @@ use super::approval_identity::{
 };
 use super::light_rules::{change_row, pushed_path_change_after_adoption, pushed_path_change_as};
 use super::*;
+use jig_domain_core::{AtBound, Bound, WaitKind, WaitObject, reads};
 use skein_forge::api::{Commit, Read};
-use temper_engine_domain_forge_change::{Repair, State};
+use skein_lib::Wall;
+use temper_engine_domain_forge_change::{Repair, State, Way};
 use temper_engine_domain_world::kinds;
+
+const PROJECT: u32 = 1; // The settings owner's project in the forge world.
 
 // Exercise sign-off on a method that passes the judgement (temper/docs/design/protocol/way-file.md, 2 and 9).
 pub(super) const METHOD: &[(&[u8], &[u8])] = &[
@@ -41,7 +45,7 @@ pub(super) fn restore_adoption(mut world: World) -> World {
 }
 
 fn before_adoption(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u8], &[u8])]) -> World {
-    before_adoption_as(&forge_top::user_key(1, 7), mode, sign_off, files)
+    before_adoption_as(&forge_top::user_key(1, 7), mode, sign_off, files, Way::Queue, None)
 }
 
 fn before_adoption_as(
@@ -49,8 +53,10 @@ fn before_adoption_as(
     mode: forge_top::Mode,
     sign_off: Option<bool>,
     files: &[(&[u8], &[u8])],
+    way: Way,
+    figure: Option<Duration>,
 ) -> World {
-    before_adoption_sized(owner, mode, sign_off, files, StoryLimits::default())
+    before_adoption_with(owner, mode, sign_off, files, StoryLimits::default(), way, figure)
 }
 
 pub(super) fn before_adoption_sized(
@@ -59,6 +65,18 @@ pub(super) fn before_adoption_sized(
     sign_off: Option<bool>,
     files: &[(&[u8], &[u8])],
     limits: StoryLimits,
+) -> World {
+    before_adoption_with(owner, mode, sign_off, files, limits, Way::Queue, None)
+}
+
+fn before_adoption_with(
+    owner: &people::IdentityKey,
+    mode: forge_top::Mode,
+    sign_off: Option<bool>,
+    files: &[(&[u8], &[u8])],
+    limits: StoryLimits,
+    way: Way,
+    figure: Option<Duration>,
 ) -> World {
     let mut world = World::configured_limits(true, true, true, 1000, Gate::default(), None, limits)
         .with_landing_deployment(Box::new([engine::LandingRule {
@@ -74,22 +92,29 @@ pub(super) fn before_adoption_sized(
             up_to_date: false,
             gates: Box::new([]),
             approvals: Box::new([]),
-        }]))
-        .with_settings_owner_configured(owner, |config| {
-            let implementer = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 2);
-            implementer.expect("world's producer charter").name = Some(b"implementer".as_slice().into());
-            config.forges[0].mode = mode;
-            if let Some(sign_off) = sign_off {
-                temper_engine_domain_world::oracle::config::landing(config, 1).temper_dir_sign_off = sign_off;
-                for stock in &mut config.kinds_stock {
-                    if stock.kind == 4 && stock.scope == 1 {
-                        stock.value.size = temper_engine_smith::kinds::size(&stock.value.value);
-                    }
+        }]));
+    if let Some(figure) = figure {
+        world.env.limits.waits.sign_off = figure;
+        let people = &mut world.env.limits.people;
+        people.sign_in_lifetime = people.sign_in_lifetime.saturating_add(figure);
+    }
+    let mut world = world.with_settings_owner_configured(owner, |config| {
+        let implementer = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 2);
+        implementer.expect("world's producer charter").name = Some(b"implementer".as_slice().into());
+        config.forges[0].mode = mode;
+        if let Some(sign_off) = sign_off {
+            let landing = temper_engine_domain_world::oracle::config::landing(config, PROJECT);
+            landing.temper_dir_sign_off = sign_off;
+            landing.by = way;
+            for stock in &mut config.kinds_stock {
+                if stock.kind == 4 && stock.scope == PROJECT {
+                    stock.value.size = temper_engine_smith::kinds::size(&stock.value.value);
                 }
-            } else {
-                config.kinds_stock = config.kinds_stock.iter().filter(|stock| stock.kind != 4).cloned().collect();
             }
-        });
+        } else {
+            config.kinds_stock = config.kinds_stock.iter().filter(|stock| stock.kind != 4).cloned().collect();
+        }
+    });
     forge_with_only_temper(&mut world);
     for (path, body) in files {
         fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, body, 1)
@@ -252,21 +277,30 @@ fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() 
     world.close();
 }
 
-#[test]
-fn a_covered_change_waits_for_its_linked_owners_sign_off() {
+fn change_with_linked_owner(way: Way, base_edit: Option<&[u8]>, figure: Option<Duration>) -> (World, u64) {
     let identity = people::IdentityKey { provider: 3, subject: b"owner".as_slice().into() };
-    let mut fixture = before_adoption_as(&identity, forge_top::Mode::Connected, Some(true), &[]);
+    let mut fixture = before_adoption_as(&identity, forge_top::Mode::Connected, Some(true), &[], way, figure);
     seed_person_link(&mut fixture, &identity, 7);
     adopt_with_identity(&mut fixture, identity);
     let (mut world, task, _, _) =
-        pushed_path_change_after_adoption(restore_adoption(fixture), b"main", METHOD, Some(b"other"));
-    for _ in 0..400 {
-        let row = change_row(&world, task);
-        if row.change.updates > 0 && matches!(row.change.state, State::Queued { .. }) && !row.change.owns_turn {
-            break;
+        pushed_path_change_after_adoption(restore_adoption(fixture), b"main", METHOD, base_edit);
+    if base_edit.is_some() {
+        for _ in 0..400 {
+            let row = change_row(&world, task);
+            if row.change.updates > 0 && matches!(row.change.state, State::Queued { .. }) && !row.change.owns_turn {
+                break;
+            }
+            world.tick();
         }
-        world.tick();
+    } else {
+        settle(&mut world);
     }
+    (world, task)
+}
+
+#[test]
+fn a_covered_change_waits_for_its_linked_owners_sign_off() {
+    let (mut world, task) = change_with_linked_owner(Way::Queue, Some(b"other"), None);
     assert_eq!(world.merges, 0, "the covered change needs the owner's approval");
     let row = change_row(&world, task);
     assert!(matches!(row.change.state, State::Queued { .. }), "{:?}", row.change);
@@ -289,6 +323,43 @@ fn no_forge_account(mode: forge_top::Mode, files: &[(&[u8], &[u8])]) -> World {
     let mut world = before_adoption_sized(&owner, mode, None, files, limits);
     adopt_with_identity(&mut world, owner);
     restore_adoption(world)
+}
+
+fn sign_off_wait(world: &mut World, task: u64) -> reads::WaitRow {
+    let query = reads::WaitQuery { project: PROJECT, kind: Some(WaitKind::SignOff), party: None, due: None };
+    let answer = world.party_read(reads::Read::Waits { query, after: None });
+    let reads::Answer::Waits(page) = answer else {
+        panic!("project waits filtered by sign-off: {answer:?}");
+    };
+    page.rows.iter().find(|row| row.wait.task == task).expect("change listed under sign-off").clone()
+}
+
+#[test]
+fn a_turn_owner_sign_off_goes_overdue_in_project_waits() {
+    use temper_client_protocol_wire::waits::{CHANGE_GATING, THING_OWNER_SIGN_OFF, THING_ROLE};
+    // Give the story time for its initial reads and repeat polls without skipping any forge reply.
+    const SIGN_OFF_FIGURE: Duration = Duration::from_secs(90);
+    let (mut world, task) = change_with_linked_owner(Way::Turn, None, Some(SIGN_OFF_FIGURE));
+    let since = change_row(&world, task).change.since;
+    let at = Wall::from_nanos(since.as_nanos() + SIGN_OFF_FIGURE.as_nanos());
+    let bounded = sign_off_wait(&mut world, task);
+    assert_eq!(bounded.wait.since, since);
+    assert_eq!(bounded.wait.bound, Bound::At { at, then: AtBound::Overdue });
+    assert_eq!(bounded.position.place, reads::WaitPlace::Bounded { at });
+    let WaitObject::Procedure { step, things } = &bounded.wait.object else { panic!("owner sign-off procedure") };
+    assert_eq!(*step, CHANGE_GATING);
+    assert_eq!(
+        things.iter().map(|thing| (thing.what, thing.number)).collect::<Vec<_>>(),
+        [(THING_OWNER_SIGN_OFF, u64::from(PROJECT)), (THING_ROLE, u64::from(people::Role::Owner.number())),]
+    );
+
+    let ticks_to_overdue = (at.as_nanos() - world.env.wall.as_nanos()) / world.tick_interval.as_nanos() + 1;
+    world.advance_ticks(u32::try_from(ticks_to_overdue).expect("the sign-off figure fits the story's clock"));
+    let overdue = sign_off_wait(&mut world, task);
+    assert_eq!(overdue.position.place, reads::WaitPlace::Overdue { at });
+    assert_eq!(overdue.wait, bounded.wait);
+    assert_eq!(live_task(&world, task).revisions.hold, 0);
+    world.close();
 }
 
 #[test]
@@ -540,7 +611,7 @@ fn a_repository_adopted_by_an_owner_without_a_forge_account_takes_the_files_gate
     const CI: &[u8] = b"[[gates]]\nname = 'alpha'\nworkflow = 'alpha.yml'\nblocking = true\n";
     let files = [(WORKFLOW, b"on: workflow_dispatch\n".as_slice()), (PATH, CI)];
     let owner = box_owner();
-    let mut world = before_adoption_as(&owner, forge_top::Mode::Connected, Some(false), &files);
+    let mut world = before_adoption_as(&owner, forge_top::Mode::Connected, Some(false), &files, Way::Queue, None);
     adopt_with_identity(&mut world, owner);
     settle(&mut world);
     let repository = forge_world::REPO;

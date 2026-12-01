@@ -158,6 +158,7 @@ pub enum SetupStopped {
     Stopped { plan: SetupPlan, step: SetupStep },
     Missing,
     Busy,
+    Full(temper_engine_domain_forge::ForgeFull),
     Removal { path: Box<[u8]>, errno: i32 },
     Unreadable { path: Box<[u8]>, why: HandoverUnread },
 }
@@ -198,6 +199,7 @@ pub struct SetupStep {
 /// Operator diagnostics taken by the shell (protocol/forge/engine.md, 3).
 #[derive(PartialEq, Eq, Debug)]
 pub enum Note {
+    StoreRequestRefused(LoadRefusal),
     ProjectCharters(temper_engine_domain::ProjectChartersDiagnostic),
     WorkClassesUnreadable(temper_engine_domain::WorkClassesDiagnostic),
     UnreadableAreas {

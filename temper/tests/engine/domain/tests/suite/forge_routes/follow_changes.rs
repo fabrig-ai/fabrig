@@ -362,9 +362,16 @@ fn configured_follow(start: s::FollowStart, passes: u32, gate: Gate, cued: bool)
     world
 }
 fn unaccepted_follow(passes: u32, gate: Gate, cued: bool, context: bool) -> World {
-    unaccepted_follow_with_tables(passes, gate, cued, context, false)
+    unaccepted_follow_with_tables(passes, gate, cued, context, false, None)
 }
-fn unaccepted_follow_with_tables(passes: u32, gate: Gate, cued: bool, context: bool, tiny: bool) -> World {
+fn unaccepted_follow_with_tables(
+    passes: u32,
+    gate: Gate,
+    cued: bool,
+    context: bool,
+    tiny: bool,
+    message_bytes: Option<u32>,
+) -> World {
     let mut world = World::configured_limits(
         true,
         true,
@@ -408,6 +415,9 @@ fn unaccepted_follow_with_tables(passes: u32, gate: Gate, cued: bool, context: b
             person_executor: true,
             tier: Some(temper_engine_domain_world::tier_runs::Tier::default()),
             spec_bytes: Some(2048),
+            // Tier results already have room. The person question also fits
+            // the relayed message bound.
+            message_bytes: Some(message_bytes.unwrap_or(tasks::REPORT_FLOOR)),
             applications: Some(24),
             inbox_messages: Some(16),
             inbox_bytes: Some(4096),
@@ -434,7 +444,9 @@ fn unaccepted_follow_with_tables(passes: u32, gate: Gate, cued: bool, context: b
         super::context_projects::adopt_pair_passing(&mut world, b"vsr", b"vsr-rs", passes);
     }
     world.send(engine::Event::Party(engine::PartyInput::Period { project: 2, period: 1, budget: 1000, next: None }));
-    world.send(protocol::hello_slots(Token::new(7), 4, Box::new([])));
+    let mut bounds = protocol::bounds();
+    bounds.message_bytes = world.env.limits.tasks.message_bytes.max(world.env.limits.tasks.result_bytes);
+    world.send(protocol::hello_with(Token::new(7), 0, 4, bounds, Box::new([])));
     world
 }
 pub(crate) fn push(world: &mut World, message: &[u8]) -> skein_forge::api::Commit {

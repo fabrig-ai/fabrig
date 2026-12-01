@@ -91,7 +91,7 @@ fn a_sent_act_keeps_its_words_after_refused_reconnection() {
     assert_eq!(f.kept_records(), fixtures::local::ACT_WITH_STREAM);
 }
 
-const WAIT_WORDS: [(Waited, &str); 7] = [
+const WAIT_WORDS: [(Waited, &str); 8] = [
     (Waited::Link, LINK),
     (Waited::Stream, STREAM),
     (Waited::Read, READ),
@@ -99,6 +99,14 @@ const WAIT_WORDS: [(Waited, &str); 7] = [
     (
         Waited::Again(Again::Busy),
         "the engine at http://127.0.0.1:4000 last answered this act busy; no outcome within 30 s",
+    ),
+    (
+        Waited::Again(Again::TableFull(jig_client::TableFull {
+            // Longest table phrase and the largest figure allowed on the wire.
+            table: jig_client::FullTable::Carried,
+            figure: u32::MAX,
+        })),
+        "the engine at http://127.0.0.1:4000 last answered this act busy: the engine's carried values in flight are full, at most 4294967295; no outcome within 30 s",
     ),
     (
         Waited::Again(Again::NotReady),
@@ -244,6 +252,22 @@ fn a_read_whose_me_is_answered_busy_is_answered_within_a_span_of_its_clearing() 
     assert_eq!(f.exit(), Some(Exit::Code(0)), "me reopened within two seconds");
     assert_ne!((f.stdout()).len(), 0);
     assert_eq!((f.stderr()).len(), 0);
+}
+
+#[test]
+fn a_full_table_names_its_figure_at_the_deadline() {
+    use jig_client_protocol_wire as w;
+    const PER_SIGN_IN: u32 = 2; // The engine reports two exchanges per sign-in.
+    let mut f = act(fixtures::CHAT);
+    f.act_retry =
+        Some(w::KeyedAnswer::TableFull(w::TableFull { table: w::FullTable::SignInExchanges, figure: PER_SIGN_IN }));
+    f.sign_in_then_deliver_me();
+    deadline(
+        &mut f,
+        "the engine at http://127.0.0.1:4000 last answered this act busy: this sign-in's requests in flight are full, at most 2; no outcome within 30 s",
+        KEPT_NAMED,
+    );
+    assert_eq!(f.exit(), Some(Exit::Code(1)));
 }
 
 #[test]

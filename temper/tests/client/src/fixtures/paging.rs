@@ -19,6 +19,7 @@ pub fn world(seed: u64) -> World<Temper, Joint> {
     let parent = front.engine.last_assignment();
     let mut person = report_delegate(b"Bounds person", Box::new([]));
     person.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
+    person.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     person.authority.tools = tasks::Tools(0);
     let batches = [
         vec![
