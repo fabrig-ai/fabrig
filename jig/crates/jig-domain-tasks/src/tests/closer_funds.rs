@@ -62,6 +62,7 @@ pub(super) fn start(h: &mut Harness, number: u64, budget: u64) {
             read: Some(word.number),
             offered: Some(word.number),
             outstanding: Box::new([word.number]),
+            holding_offers: Box::new([]),
             refused: Box::new([]),
             cumulative: 0,
         });

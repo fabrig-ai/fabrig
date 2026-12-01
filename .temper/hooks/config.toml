@@ -1,3 +1,8 @@
 # Hook timeouts (temper/docs/design/protocol/hooks.md, 2.3).
 [close]
 timeout_seconds = 1800
+
+# Sized for a cold build of the one-process world and one run of its image test
+# (temper/docs/design/protocol/hooks.md, 2.3).
+[merge]
+timeout_seconds = 780

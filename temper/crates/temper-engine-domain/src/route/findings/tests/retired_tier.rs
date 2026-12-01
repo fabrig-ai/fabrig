@@ -97,6 +97,7 @@ fn red(number: u32, repository: Repository, source: &[u8]) -> Finding {
         cleared: None,
         repair: None,
         escalation: None,
+        holding: None,
     }
 }
 type Case = (Finding, [Option<&'static [u8]>; 2]); // The marker before and after restart.

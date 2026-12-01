@@ -188,6 +188,7 @@ pub const CORE_LIMITS: core::Limits = core::Limits {
         notes: 64,
         preferences: 64,
         now: 64,
+        holdings: 128,
     },
     accounts: jig_domain_accounts::Limits {
         accounts: 1,
@@ -477,6 +478,7 @@ pub fn run_proof(task: u64) -> core::Record {
         host: jig_domain_fleet::HostKind::Worker,
         offered: None,
         outstanding: Box::new([]),
+        holding_offers: Box::new([]),
         turn: None,
         terminal: None,
     }))

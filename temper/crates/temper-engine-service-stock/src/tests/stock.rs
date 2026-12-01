@@ -1035,6 +1035,23 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
     );
 }
 
+// temper/docs/design/domain/finding-holdings.md, 6 and 7.
+#[test]
+fn the_triager_reads_what_it_holds_and_defers_groups() {
+    let words = include_str!("../stock/triager.md");
+    let mut paragraphs = words.strip_prefix("## shared\n\n").unwrap().split("\n\n");
+    assert!(paragraphs.next().unwrap().starts_with(
+        "You are the project's triager. Your brief's What you hold lists the findings you hold, oldest first; read the rest, and the project's areas and their owners' words, with the `finding` tool's `list`."
+    ));
+    assert_eq!(
+        paragraphs.next().unwrap(),
+        "Settle each finding you hold with one act, or defer it with the `finding` tool's `defer`: `why` in a line, and `until` an answer you asked for, a task's end or a time at most six hours ahead. Defer what you mean to act on together rather than leave it, as \"grouping with 2/162 and 2/163\". A finding you heard and left is reminded every 30 minutes until you settle or defer it."
+    );
+    let (_, first) = words.split_once("## part, on: first\n\n").unwrap();
+    let (first, _) = first.split_once("\n\n## part, on:").unwrap();
+    assert!(first.contains("Read What you hold, and triage or defer each finding in it."));
+}
+
 // temper/docs/design/domain/red-repairs.md, 2 and 9.
 #[test]
 fn the_triager_sorts_reds_before_repairing() {

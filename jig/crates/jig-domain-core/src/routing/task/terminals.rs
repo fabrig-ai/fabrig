@@ -194,11 +194,16 @@ pub(crate) fn acknowledged(
     let token = reply_to.into_token();
     let _flight = core.flights.land_task(token);
     if let Some(proof) = core.runs.proof_mut(task) {
+        if proof.attempt == attempt {
+            proof.holding_offers = Box::new([]);
+        }
         if let Some(terminal) = &mut proof.terminal {
             if parked {
                 terminal.end = tasks::End::Parked;
             }
-            out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Terminal(terminal.clone()))))));
+            out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Terminal(
+                terminal.as_ref().clone(),
+            ))))));
         }
         out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
     }

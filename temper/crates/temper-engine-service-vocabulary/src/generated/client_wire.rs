@@ -790,8 +790,54 @@ pub fn finding_clearing_to_record(value: &temper_engine_domain_forge::FindingCle
 }
 
 #[must_use]
+pub fn finding_defer_until_to_record(value: &temper_engine_domain_forge::findings::DeferUntil) -> temper_client_protocol_wire::v1::FindingDeferUntil {
+    match value {
+        temper_engine_domain_forge::findings::DeferUntil::Answer { question: field_000000 } => temper_client_protocol_wire::v1::FindingDeferUntil::Answer(temper_client_protocol_wire::v1::FindingAnswerCondition {
+            question: *field_000000
+        }),
+        temper_engine_domain_forge::findings::DeferUntil::Task { task: field_000000 } => temper_client_protocol_wire::v1::FindingDeferUntil::Task(temper_client_protocol_wire::v1::FindingTaskCondition {
+            task: *field_000000
+        }),
+        temper_engine_domain_forge::findings::DeferUntil::At { at: field_000000 } => temper_client_protocol_wire::v1::FindingDeferUntil::At(temper_client_protocol_wire::v1::FindingTimeCondition {
+            at: skein_codec::convert::wall_to_record(field_000000)
+        }),
+    }
+}
+
+#[must_use]
+pub fn finding_holding_state_to_record(value: &temper_engine_domain_forge::findings::HoldingState) -> temper_client_protocol_wire::v1::FindingHoldingState {
+    match value {
+        temper_engine_domain_forge::findings::HoldingState::Delivered => temper_client_protocol_wire::v1::FindingHoldingState::Delivered,
+        temper_engine_domain_forge::findings::HoldingState::Blocked => temper_client_protocol_wire::v1::FindingHoldingState::Blocked,
+        temper_engine_domain_forge::findings::HoldingState::Heard { attempt: field_000000, at: field_000001 } => temper_client_protocol_wire::v1::FindingHoldingState::Heard(temper_client_protocol_wire::v1::FindingHeard {
+            attempt: *field_000000,
+            at: skein_codec::convert::wall_to_record(field_000001)
+        }),
+        temper_engine_domain_forge::findings::HoldingState::Deferred { until: field_000000, words: field_000001 } => temper_client_protocol_wire::v1::FindingHoldingState::Deferred(temper_client_protocol_wire::v1::FindingDeferred {
+            until: finding_defer_until_to_record(field_000000),
+            words: field_000001.clone()
+        }),
+        temper_engine_domain_forge::findings::HoldingState::Settled => temper_client_protocol_wire::v1::FindingHoldingState::Settled,
+    }
+}
+
+#[must_use]
+pub fn finding_delivery_to_record(value: &temper_engine_domain_forge::Delivery) -> temper_client_protocol_wire::v1::FindingDelivery {
+    match value {
+        temper_engine_domain_forge::Delivery::Unknown => temper_client_protocol_wire::v1::FindingDelivery::Unknown,
+        temper_engine_domain_forge::Delivery::Held { task: field_000000, generation: field_000001, since: field_000002, state: field_000003, raised: field_000004 } => temper_client_protocol_wire::v1::FindingDelivery::Held(temper_client_protocol_wire::v1::FindingHeld {
+            task: *field_000000,
+            generation: *field_000001,
+            since: skein_codec::convert::wall_to_record(field_000002),
+            state: finding_holding_state_to_record(field_000003),
+            raised: *field_000004
+        }),
+    }
+}
+
+#[must_use]
 pub fn finding_row_to_record(value: &temper_engine_domain_forge::FindingRow) -> temper_client_protocol_wire::v1::FindingRow {
-    let temper_engine_domain_forge::FindingRow { number: field_000000, kind: field_000001, severity: field_000002, area: field_000003, state: field_000004, title: field_000005, holder: field_000006, at: field_000007, why: field_000008, hander: field_000009, goal: field_000010, reason: field_000011, cleared: field_000012, no_longer_run: field_000013 } = value;
+    let temper_engine_domain_forge::FindingRow { number: field_000000, kind: field_000001, severity: field_000002, area: field_000003, state: field_000004, title: field_000005, holder: field_000006, at: field_000007, why: field_000008, hander: field_000009, goal: field_000010, reason: field_000011, cleared: field_000012, no_longer_run: field_000013, delivery: field_000014 } = value;
     temper_client_protocol_wire::v1::FindingRow {
         number: *field_000000,
         kind: finding_kind_to_record(field_000001),
@@ -845,6 +891,13 @@ pub fn finding_row_to_record(value: &temper_engine_domain_forge::FindingRow) -> 
         no_longer_run: match field_000013 {
             Some(item) => {
                 let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        delivery: match field_000014 {
+            Some(item) => {
+                let converted = finding_delivery_to_record(item);
                 Some(converted)
             }
             None => None,

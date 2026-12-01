@@ -33,6 +33,7 @@ pub enum RestoreSet {
     LandingFlakeJobs,
     NameBytes,
     ContextProjects,
+    FindingHoldingWords,
 }
 
 /// The first configured bound a restored row or derived set could not fit.

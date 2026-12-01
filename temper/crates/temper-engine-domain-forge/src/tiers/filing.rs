@@ -9,10 +9,22 @@ use skein_lib::Queue;
 mod clearing;
 mod words;
 pub(crate) use words::filed_by_tier;
+pub(super) use words::first as log_first;
 
 struct Filings {
     rows: List<VerdictFiling>,
     counted: List<u32>,
+}
+
+pub(super) fn observe(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    row: &TierRow,
+    verdict: &p::Verdict,
+    out: &mut Queue<Request>,
+) {
+    clearing::judged(d, env, row, verdict, out);
+    crate::findings::judging::judged(d, env, row, verdict, out);
 }
 
 pub(super) fn finish(
@@ -22,8 +34,7 @@ pub(super) fn finish(
     verdict: &p::Verdict,
     out: &mut Queue<Request>,
 ) -> bool {
-    clearing::judged(d, env, row, verdict, out);
-    crate::findings::judging::judged(d, env, row, verdict, out);
+    observe(d, env, row, verdict, out);
     let mut filings = prepare(d, row, verdict, &env.limits, &[]);
     let mut needs_logs = false;
     for filing in &filings.rows {
@@ -85,7 +96,7 @@ pub(crate) fn switched(d: &mut Domain, task: u64, verification: &crate::Verifica
             Some(row) => row,
             None => super::empty(key.0, key.1.clone()),
         };
-        let (held, many_held) = held(d, &row, project);
+        let (held, many_held) = held(d, &row, project, Held::Landed);
         if let Some(failures) = remaining(failures, held.as_slice(), many_held) {
             let blame = FindingBlame {
                 moved: None,
@@ -114,11 +125,17 @@ pub(crate) fn switched(d: &mut Domain, task: u64, verification: &crate::Verifica
     }
 }
 
-fn held(d: &Domain, row: &TierRow, project: u32) -> (List<Box<[u8]>>, bool) {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Held {
+    Landed,
+    All,
+}
+
+fn held(d: &Domain, row: &TierRow, project: u32, scope: Held) -> (List<Box<[u8]>>, bool) {
     let mut ids = List::uncapped();
     let mut many = false;
     for (_, finding) in d.findings(project) {
-        if !finding.uncleared_red() {
+        if !finding.uncleared_red() || (scope == Held::Landed && red::is_landing_red(finding)) {
             continue;
         }
         let Some(signature) = &finding.signature else { continue };
@@ -161,13 +178,13 @@ fn remaining(failing: &p::Failures, held: &[Box<[u8]>], many_held: bool) -> Opti
         }
     }
 }
-fn landing(d: &Domain, row: &TierRow, commit: Commit, limits: &Limits) -> BlamedLanding {
+pub(super) fn landing(d: &Domain, row: &TierRow, commit: Commit, limits: &Limits) -> BlamedLanding {
     crate::findings::blamed_landing(commit, &words::members(d, row, commit), limits.landing_members)
 }
 
 fn prepare(d: &Domain, row: &TierRow, verdict: &p::Verdict, limits: &Limits, logs: &[crate::JobLog]) -> Filings {
     let project = d.repositories.get(&row.repository).expect("adopted tier").project;
-    let (held, many_held) = held(d, row, project);
+    let (held, many_held) = held(d, row, project, Held::Landed);
     let mut filings = Filings { rows: List::uncapped(), counted: List::uncapped() };
     let mut blamed = List::uncapped();
     let mut blamed_many = false;

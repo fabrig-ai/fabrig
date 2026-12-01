@@ -78,6 +78,10 @@ pub(crate) fn call(
             };
             forge::FindingReply { project, number, area: None, result, more, landing }
         }
+        FindingCall::Defer { number, until, why } => {
+            let result = findings::holdings::defer(domain, env, decision, key, (project, number), until, why);
+            forge::FindingReply { project, number, area: None, result, more: Box::default(), landing: None }
+        }
         FindingCall::List { state, mine } => {
             let mut document = findings::document(
                 domain,
@@ -106,7 +110,11 @@ pub(crate) fn call(
         }
         FindingCall::Show { number } => {
             let funds = findings::triager_funds(domain, project, named);
-            let finding = findings::read_by(domain, env, project, number, by, roster, Some(&caller.context), funds);
+            let finding =
+                match findings::read_by(domain, env, project, number, by, roster, Some(&caller.context), funds) {
+                    Some(finding) => Some(Box::new(finding)),
+                    None => None,
+                };
             host_route::read(
                 domain,
                 to,

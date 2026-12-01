@@ -224,6 +224,21 @@ pub fn set_workflow_silent(domain: &mut Domain, repository: &[u8], file: &[u8], 
     selected.expect("a configured workflow").silent = silent;
 }
 
+/// Select the failures seen only by a workflow's initial run, not by a selective rerun.
+pub fn set_workflow_flaky(domain: &mut Domain, env: &Env<Config>, repository: &[u8], file: &[u8], tests: &[Box<[u8]>]) {
+    let id = domain.id(repository);
+    let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
+    let mut selected = None;
+    for workflow in &mut repository.workflows {
+        if workflow.file.as_ref() == file {
+            selected = Some(workflow);
+            break;
+        }
+    }
+    selected.expect("a configured workflow").flaky =
+        crate::reports::normalize(tests, &env.limits.limits).expect("flaky ids fit");
+}
+
 /// Limits simultaneous dispatched jobs across the forge; `None` removes the pool.
 /// Existing jobs keep their runner until they end (testing/fakes/forge.md, 2.3).
 pub fn runners(domain: &mut Domain, runners: Option<u32>) {

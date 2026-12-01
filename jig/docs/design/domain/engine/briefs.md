@@ -28,7 +28,8 @@ whom; its delegates, their states, and the
   last turn, when it does not resume; what waits for it, the waiting
   section: the questions asked of it still open (1.2), the words it
   keeps unrecorded (1.3), and the proposals
-  and escalations waiting for its decision; the index of its notes; for a run that
+  and escalations waiting for its decision; what its owners handed it,
+  *What you hold* (1.5); the index of its notes; for a run that
   explains to its person, that person's preferences, whole (2.1); for a
   standing task, its Now, whole (../tasks/standing.md, section 6); a
   transcript's tail,
@@ -456,6 +457,57 @@ child, each still named along its old path, and `DOCUMENT_PRIORITY` with them.
 - **Why a cut is answered,** where the draft's table has a notification:
   the size a connector's own rules cut to is what the brief holds, and a
   cut unanswered by the deadline keeps failing as 1.1 says.
+
+### 1.5 What you hold
+
+What a task's owners hand it stays on its record until each owner ends
+it (../tasks/holdings.md, 2), but a run's start carries only the
+holding entries its page takes (../tasks/holdings.md, 3). So that no
+run starts blind to work it holds, every brief lists it
+(`temper/docs/design/draft/hint-backstop.md`, 6):
+
+- **Which.** Each live connector holding of the task: unheard, owed, or
+  deferred with its deferral met and its met entry not yet taken, one
+  line each; the other deferred ones by count. Questions stay in the
+  waiting section (1.2; ../tasks/holdings.md, 10).
+- **Which runs.** Every run that starts from a brief, of a task that
+  holds at least one connector holding. A run that resumes has no brief.
+- **Its form.** Core kind `Holdings`, opening with the line `What you
+  hold, oldest first:`, then a line a holding, oldest first by when its
+  generation started, ties by owner and then subject:
+
+  ```
+  finding 2/174: red, high, no area: Red after landing on main: tier slow
+  finding 2/175 (heard; settle it or defer it): flake, low, no area: 2 tests flaked in slow run 106
+  finding 2/162 (your deferral is met): red, high, area ci: Red after landing on main: tier fuzz
+  3 deferred; the next is due by Unix-epoch ns 1764600000000000000.
+  and 4 more.
+  ```
+
+  `SUBJECT: LINE` as its owner gave them (../tasks/holdings.md, 2),
+  with `(heard; settle it or defer it)` after the subject of an owed
+  one and `(your deferral is met)` after one whose met entry no fence
+  has taken. Then, where any is deferred, `K deferred; the next is due
+  by TIME.`, TIME the earliest instant one of them ends by time: its
+  `at`, or six hours after its making for one until an answer or a
+  task's end (../tasks/deferrals.md, 3), in Unix-epoch nanoseconds as
+  1.2 writes it. Last, past its budget, `and N more.`, N the holding
+  lines it left out; each owner's own list shows them.
+- **Its offer.** A line naming an unheard holding offers it: any
+  committed fence of the run's attempt hears it (../tasks/holdings.md, 3
+  and 4). The count, the `and N more.` line, and the owed and met lines
+  offer nothing new.
+- **Its place.** Required wherever it has a line, planned with the
+  task's section at priority 0, within its own budget,
+  `core.brief_core_budgets.holdings`
+  (`../../protocol/configuration-engine.md`, 1). It is never cut
+  mid-line: it keeps whole holding lines, oldest first, while they, its
+  count and its `and N more.` line fit, and the line saying how many it
+  left is its cut marker. A holding it leaves out is not offered by it,
+  so it stays unheard until a page or a later brief offers it.
+- **Its words.** Read from the connector holdings the task's record
+  keeps, with no store read and no ask of any owner: its lines are what
+  each owner said in its `hold` (../tasks/holdings.md, 8).
 
 ## 2. Notes
 

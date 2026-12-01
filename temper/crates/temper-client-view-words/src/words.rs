@@ -215,6 +215,8 @@ pub enum Word {
     WhyFindingArea,
     WhyFindingTriager,
     WhyFindingOwner,
+    WhyFindingRaisedDelivered,
+    WhyFindingRaisedBlocked,
     WhyPluralReach,
     WhyPluralWording,
     WhyPluralRetry,
@@ -236,6 +238,8 @@ pub enum Word {
     WhyPluralFindingArea,
     WhyPluralFindingTriager,
     WhyPluralFindingOwner,
+    WhyPluralFindingRaisedDelivered,
+    WhyPluralFindingRaisedBlocked,
     HomeCardsNumberMore,
     FindingInArea,
     WhyReach,
@@ -2458,7 +2462,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
 // Four answer refusal phrases (client/pages/needs-you-state.md, 1).
-const PHRASES: u32 = 3036;
+const PHRASES: u32 = 3040;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2489,10 +2493,10 @@ const PHRASES: u32 = 3036;
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
-const SEGMENTS: u32 = 5703;
+const SEGMENTS: u32 = 5715;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 70599;
-const ALL: [Word; 2277] = [
+const ENGLISH_BYTES: u32 = 71046;
+const ALL: [Word; 2281] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -2659,6 +2663,8 @@ const ALL: [Word; 2277] = [
     Word::WhyFindingArea,
     Word::WhyFindingTriager,
     Word::WhyFindingOwner,
+    Word::WhyFindingRaisedDelivered,
+    Word::WhyFindingRaisedBlocked,
     Word::WhyPluralReach,
     Word::WhyPluralWording,
     Word::WhyPluralRetry,
@@ -2680,6 +2686,8 @@ const ALL: [Word; 2277] = [
     Word::WhyPluralFindingArea,
     Word::WhyPluralFindingTriager,
     Word::WhyPluralFindingOwner,
+    Word::WhyPluralFindingRaisedDelivered,
+    Word::WhyPluralFindingRaisedBlocked,
     Word::HomeCardsNumberMore,
     Word::FindingInArea,
     Word::WhyReach,
@@ -5074,6 +5082,8 @@ impl Word {
             Self::WhyFindingArea => 9250,
             Self::WhyFindingTriager => 9251,
             Self::WhyFindingOwner => 9252,
+            Self::WhyFindingRaisedDelivered => 9282,
+            Self::WhyFindingRaisedBlocked => 9283,
             Self::WhyPluralReach => 9253,
             Self::WhyPluralWording => 9254,
             Self::WhyPluralRetry => 9255,
@@ -5095,6 +5105,8 @@ impl Word {
             Self::WhyPluralFindingArea => 9270,
             Self::WhyPluralFindingTriager => 9271,
             Self::WhyPluralFindingOwner => 9272,
+            Self::WhyPluralFindingRaisedDelivered => 9284,
+            Self::WhyPluralFindingRaisedBlocked => 9285,
             Self::HomeCardsNumberMore => 9273,
             Self::FindingInArea => 9274,
             Self::WhyReach => 4334,
@@ -9285,6 +9297,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WhyFindingArea => (&[b"Reached you as ", b"\xe2\x80\x99s owner."], &[Name]),
         Word::WhyFindingTriager => (&[b"Reached you as ", b"\xe2\x80\x99s triager: findings that no area owns come to you."], &[Name]),
         Word::WhyFindingOwner => (&[b"Reached you as ", b"\xe2\x80\x99s owner: findings that no area owns come to you."], &[Name]),
+        Word::WhyFindingRaisedDelivered => (&[b"Reached you because task ", b", which holds it, hasn\xe2\x80\x99t heard it in six hours: it was offered and never taken."], &[Number]),
+        Word::WhyFindingRaisedBlocked => (&[b"Reached you because task ", b", which holds it, hasn\xe2\x80\x99t heard it in six hours: it couldn\xe2\x80\x99t be handed to it."], &[Number]),
         Word::WhyPluralReach => (&[b"These reached you because ", b", which ", b"."], &[Name, Name]),
         Word::WhyPluralWording => (&[b"they are wording choices"], &[]),
         Word::WhyPluralRetry => (&[b"they retry or split failing tasks"], &[]),
@@ -9306,6 +9320,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WhyPluralFindingArea => (&[b"These reached you as ", b"\xe2\x80\x99s owner."], &[Name]),
         Word::WhyPluralFindingTriager => (&[b"These reached you as ", b"\xe2\x80\x99s triager: findings that no area owns come to you."], &[Name]),
         Word::WhyPluralFindingOwner => (&[b"These reached you as ", b"\xe2\x80\x99s owner: findings that no area owns come to you."], &[Name]),
+        Word::WhyPluralFindingRaisedDelivered => (&[b"These reached you because task ", b", which holds them, hasn\xe2\x80\x99t heard them in six hours: they were offered and never taken."], &[Number]),
+        Word::WhyPluralFindingRaisedBlocked => (&[b"These reached you because task ", b", which holds them, hasn\xe2\x80\x99t heard them in six hours: they couldn\xe2\x80\x99t be handed to it."], &[Number]),
         Word::HomeCardsNumberMore => (&[b"", b" more"], &[Name]),
         Word::FindingInArea => (&[b"in ", b""], &[Name]),
         Word::WhyReach => (&[b"Reached you because ", b", which ", b"."], &[Name, Name]),

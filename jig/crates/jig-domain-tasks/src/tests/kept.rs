@@ -124,6 +124,7 @@ fn an_agent_finish_waits_for_live_delegates_unless_it_cancels_them() {
             offered: None,
             refused: Box::new([]),
             outstanding: Box::new([]),
+            holding_offers: Box::new([]),
             cumulative: 1,
         });
         assert!(turn.iter().any(|request| if let Request::TurnAcknowledged { .. } = request { true } else { false }));

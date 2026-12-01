@@ -2,6 +2,7 @@
 mod escalations;
 mod filtered;
 mod follows;
+mod holdings;
 mod judging;
 mod outlook;
 mod owed;
@@ -11,6 +12,23 @@ use temper_engine_domain_world::{
     kinds,
     tier_runs::{self, LANDING_TICKS, RUN_TICKS, task, tier, until},
 };
+
+pub(super) fn project_two_triager() -> (World, engine::Assignment) {
+    repairs::project_two(b"Triage project two's findings", Vec::new(), None)
+}
+
+/// The first park with an owed finding can wake the holder with its reminder.
+pub(super) fn reminded_run(world: &mut World, previous: &engine::Assignment) -> Option<engine::Assignment> {
+    if !task(world, previous.task).connector_holdings.iter().any(|kept| kept.state.reminder.is_some()) {
+        return None;
+    }
+    until(world, LANDING_TICKS, "holding reminder wakes its holder", |world| {
+        world.assigned.iter().any(|run| run.task == previous.task && run.attempt > previous.attempt)
+    });
+    let run = world.assigned.iter().rev().find(|run| run.task == previous.task).expect("woken holder");
+    assert!(run.messages.iter().any(|word| word.kind == tasks::MessageKind::HoldingReminder));
+    Some(run.clone())
+}
 
 fn world() -> (World, u64) {
     world_with_wait(temper_engine_domain_forge_change::Wait::Cleared)
@@ -25,8 +43,36 @@ fn world_with_findings(wait: temper_engine_domain_forge_change::Wait, bound: u32
 }
 
 fn world_with_sessions(wait: temper_engine_domain_forge_change::Wait, bound: u32, lifetime: Duration) -> (World, u64) {
+    triager_world(wait, bound, lifetime, TriagerRun::Chat)
+}
+
+pub(crate) fn incident_world(brief: Option<u32>) -> (World, u64) {
+    triager_world(
+        temper_engine_domain_forge_change::Wait::Landed,
+        2,
+        Duration::from_secs(3600),
+        TriagerRun::Incident { brief },
+    )
+}
+
+#[derive(Clone, Copy)]
+enum TriagerRun {
+    Chat,
+    Incident { brief: Option<u32> },
+}
+
+fn triager_world(
+    wait: temper_engine_domain_forge_change::Wait,
+    bound: u32,
+    lifetime: Duration,
+    run: TriagerRun,
+) -> (World, u64) {
     let mut world = tier_runs::findings_world_with(tier_runs::Tier { wait, ..tier_runs::Tier::default() })
         .with_sign_in_lifetime(lifetime);
+    if let TriagerRun::Incident { brief: Some(brief) } = run {
+        world.env.limits.tasks.run_inbox = 1;
+        world.env.limits.brief.budgets.holdings = brief;
+    }
     world.env.limits.forge.findings_per_project = bound;
     world.env.limits.tasks.project_goals = world.env.limits.tasks.project_goals.max(bound);
     let client = world.env.limits.forge.client;
@@ -48,6 +94,10 @@ fn world_with_sessions(wait: temper_engine_domain_forge_change::Wait, bound: u32
         panic!("triager")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(100) };
+    if matches!(run, TriagerRun::Incident { .. }) {
+        batch[0].flags.conversation = false;
+        batch[0].flags.ended_by = people::EndedBy::Standing;
+    }
     let triager = assigned_chat(
         &mut world,
         92,
@@ -97,7 +147,7 @@ fn world_with_sessions(wait: temper_engine_domain_forge_change::Wait, bound: u32
     (world, triager.task)
 }
 
-pub(super) fn findings(world: &World) -> Vec<&forge_top::Finding> {
+pub(crate) fn findings(world: &World) -> Vec<&forge_top::Finding> {
     world
         .store
         .rows
@@ -313,6 +363,20 @@ fn an_outside_landings_red_is_the_project_triagers_finding() {
     assert_eq!(finding.area, None);
     assert_eq!(finding.state, forge_top::FindingState::New);
     assert_eq!(finding.title.as_ref(), b"Red after landing on main: tier slow");
+    let signature = finding.signature.as_ref().expect("landing signature");
+    assert_eq!(
+        (signature.repository, signature.source.as_ref(), signature.many),
+        (forge_world::REPO, b"slow".as_slice(), false)
+    );
+    assert_eq!(signature.ids.as_ref(), [Box::from(b"suite.alpha".as_slice())]);
+    assert_eq!(
+        finding.blame,
+        Some(forge_top::FindingBlame {
+            moved: None,
+            strength: forge_top::BlameStrength::Owned,
+            landings: Box::new([forge_top::BlamedLanding { commit, goals: Box::new([]) }]),
+        })
+    );
     let body = std::str::from_utf8(&finding.body).expect("red words");
     assert!(
         body.starts_with(&format!(
@@ -333,6 +397,87 @@ fn an_outside_landings_red_is_the_project_triagers_finding() {
     }
     assert_eq!(findings(&world).len(), 1);
     assert_eq!(news(&world, triager).len(), 1);
+}
+
+fn cleared_mode_red() -> (World, u64, engine::Assignment) {
+    let (mut world, triager) = world();
+    tiers::sign_in(&mut world);
+    let milestone = milestones::milestone(&mut world, b"Repair after landing");
+    let goal = milestones::goal_with_words(&mut world, milestone, false, b"R3 Repair my landing");
+    tiers::produce(&mut world, &goal, 94, b"failures", b"suite.alpha\n");
+    filtered::judged(&mut world, 2);
+    (world, triager, goal)
+}
+
+fn finish_goal_with_landings(world: &mut World, goal: &engine::Assignment) {
+    // Under `cleared` the change tasks wait on verification. End the goal
+    // without waiting for those delegates, keeping their landings in the log.
+    let answer = world.protocol.answer(
+        Token::new(7),
+        goal.task,
+        goal.attempt,
+        5,
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { words: b"Landed on main".as_slice().into() },
+            cancel_delegates: true,
+        },
+        engine::Parts::none(),
+    );
+    world.send(answer);
+    until(world, LANDING_TICKS, "goal ended having landed", |world| {
+        matches!(task(world, goal.task).phase, tasks::Phase::Ended(tasks::Ending::Done(_)))
+    });
+}
+
+#[test]
+fn a_landed_goal_returns_its_red_after_the_next_judgment() {
+    let (mut world, triager, goal) = cleared_mode_red();
+    let rows = findings(&world);
+    let [red] = rows.as_slice() else { panic!("one red finding: {rows:?}") };
+    let number = red.number;
+    assert_eq!((red.state, red.goal), (forge_top::FindingState::Routed, Some(goal.task)));
+    assert_eq!(tier_runs::red_news(&world, goal.task).len(), 1);
+    assert!(news(&world, goal.task).is_empty(), "the red news is the only wake from filing");
+    assert!(news(&world, triager).is_empty(), "the goal holds the red");
+
+    let landing = tiers::produce(&mut world, &goal, 95, b"file", b"attempted repair");
+    let commit = tier_runs::merge(&world, landing);
+    finish_goal_with_landings(&mut world, &goal);
+    let waiting = findings(&world)[0];
+    assert_eq!(waiting.goal, Some(goal.task));
+    assert_eq!(waiting.repair.as_ref().unwrap().judging, Some(forge_top::RepairJudging::Landing(commit)));
+    assert!(news(&world, triager).is_empty(), "the goal's repair has not been judged yet");
+
+    filtered::judged(&mut world, 3);
+    let rows = findings(&world);
+    let [back] = rows.as_slice() else { panic!("the same red came back: {rows:?}") };
+    assert_eq!((back.number, back.state, back.goal), (number, forge_top::FindingState::New, None));
+    let why = format!("goal {} ended and slow run 3 still fails 1 of its tests", goal.task);
+    assert_eq!(back.why.as_deref(), Some(why.as_bytes()));
+    let words = news(&world, triager);
+    let [hand] = words.as_slice() else { panic!("one hand-off: {words:?}") };
+    assert_eq!(std::str::from_utf8(&hand.words).unwrap().lines().nth(2), Some(format!("Back: {why}").as_str()));
+    world.close();
+}
+
+#[test]
+fn a_goals_passing_repair_clears_its_finding_without_a_return() {
+    let (mut world, triager, goal) = cleared_mode_red();
+    let number = findings(&world)[0].number;
+    tiers::produce(&mut world, &goal, 95, b"failures", b"");
+    finish_goal_with_landings(&mut world, &goal);
+
+    filtered::judged(&mut world, 3);
+    let rows = findings(&world);
+    let [cleared] = rows.as_slice() else { panic!("the same red cleared: {rows:?}") };
+    assert_eq!(
+        (cleared.number, cleared.state, cleared.goal),
+        (number, forge_top::FindingState::Routed, Some(goal.task))
+    );
+    assert_eq!(cleared.cleared.unwrap().run, 3);
+    let none: [&tasks::Word; 0] = [];
+    assert_eq!(news(&world, triager), none);
+    world.close();
 }
 
 #[test]
@@ -363,6 +508,7 @@ fn full_new_findings_do_not_hold_an_outside_landings_red() {
     assert_eq!(findings(&world), [&before]);
     assert_eq!(news(&world, triager).len(), 1, "only the existing finding's news");
     assert!(tier(&world).record.run.is_none(), "red judgement completed despite the full table");
+    assert!(tier(&world).waiting.is_empty(), "a refused cleared-mode filing does not wait");
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"failures", b"", 1).expect("outside repair");
     until(&mut world, RUN_TICKS, "tier judges the next landing", |world| {
         tier(world).record.sequence == 3 && tier(world).posting.is_none()
@@ -391,11 +537,19 @@ fn an_unlanded_routed_goal_ends_and_returns_its_red_to_the_triager_with_the_judg
         matches!(answer, engine::CallAnswer::Finding(answer) if matches!(answer.as_ref(), engine::FindingToolAnswer::Write(forge_top::FindingReply { result: Ok(forge_top::FindingDone::Routed(_)), .. })))
     );
     assert_eq!(findings(&world)[0].goal, Some(goal.task));
+    let routed = findings(&world)[0].holding.as_ref().expect("goal holding");
+    assert_eq!((routed.holder, routed.generation), (Some(goal.task), 2));
+    assert!(task(&world, triager).connector_holdings.is_empty());
     goal_landing::finish_goal(&mut world, &goal);
     let back = findings(&world)[0];
     assert_eq!(back.state, forge_top::FindingState::New);
     assert_eq!(back.goal, None);
     assert_eq!(back.hander, None);
+    let restarted = back.holding.as_ref().expect("triager holds the returned red");
+    assert_eq!(restarted.holder, Some(triager));
+    assert_eq!(restarted.generation, 3);
+    assert_eq!(restarted.state, forge_top::HoldingState::Delivered);
+    assert!(task(&world, goal.task).connector_holdings.is_empty());
     let repair = back.repair.as_ref().unwrap();
     assert_eq!(
         (repair.goal, repair.made, repair.attempts, repair.until, repair.judging),

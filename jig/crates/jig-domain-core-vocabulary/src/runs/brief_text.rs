@@ -24,4 +24,5 @@ pub enum BriefPart {
     Preferences,
     /// A standing task's Now (domain/tasks/standing.md, 6).
     Now,
+    Holdings,
 }

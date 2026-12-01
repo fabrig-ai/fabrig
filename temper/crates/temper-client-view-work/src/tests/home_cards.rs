@@ -642,6 +642,7 @@ fn finding_root_with(count: u32, kind: temper_client_protocol_wire::v1::FindingK
                     reason: None,
                     cleared: None,
                     no_longer_run: None,
+                    delivery: None,
                 })
                 .collect::<Vec<_>>();
             let document = w::Findings {
@@ -1248,6 +1249,8 @@ fn plural_reason_words_cover_the_domains_reasons() {
         (Why::Finding { project: f::PROJECT, holds: Holds::Area { name: b"store".as_slice().into() } }, "These reached you as store’s owner.".into()),
         (Why::Finding { project: f::PROJECT, holds: Holds::Triager }, "These reached you as Shop’s triager: findings that no area owns come to you.".into()),
         (Why::Finding { project: f::PROJECT, holds: Holds::Owner }, "These reached you as Shop’s owner: findings that no area owns come to you.".into()),
+        (Why::Finding { project: f::PROJECT, holds: Holds::Raised { task: 42, blocked: false } }, "These reached you because task 42, which holds them, hasn’t heard them in six hours: they were offered and never taken.".into()),
+        (Why::Finding { project: f::PROJECT, holds: Holds::Raised { task: 43, blocked: true } }, "These reached you because task 43, which holds them, hasn’t heard them in six hours: they couldn’t be handed to it.".into()),
     ]);
     for (why, expected) in cases {
         assert_eq!(
@@ -1260,6 +1263,14 @@ fn plural_reason_words_cover_the_domains_reasons() {
         (Holds::Area { name: b"store".as_slice().into() }, "Reached you as store’s owner."),
         (Holds::Triager, "Reached you as Shop’s triager: findings that no area owns come to you."),
         (Holds::Owner, "Reached you as Shop’s owner: findings that no area owns come to you."),
+        (
+            Holds::Raised { task: 42, blocked: false },
+            "Reached you because task 42, which holds it, hasn’t heard it in six hours: it was offered and never taken.",
+        ),
+        (
+            Holds::Raised { task: 43, blocked: true },
+            "Reached you because task 43, which holds it, hasn’t heard it in six hours: it couldn’t be handed to it.",
+        ),
     ] {
         assert_eq!(
             crate::shared::why_words(&root, &f::browser_words(), &Why::Finding { project: f::PROJECT, holds }, false)

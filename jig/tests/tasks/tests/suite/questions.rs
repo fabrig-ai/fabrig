@@ -776,6 +776,7 @@ fn read_run_inbox(world: &mut World, task: u64, attempt: u64) {
                 offered: read,
                 refused: Box::new([]),
                 outstanding: context.inbox.iter().map(|word| word.number).collect(),
+                holding_offers: Box::new([]),
                 cumulative: 0,
             }),
             Reply::Turn(Accepted::New)
@@ -1187,6 +1188,7 @@ fn a_result_ended_task_parking_after_its_delegate_ends_is_due_with_a_notice() {
     let read = world.record(REQUESTER).last_message;
     let outstanding = world.record(REQUESTER).inbox.iter().map(|word| word.number).collect();
     response(&mut world, |reply_to| Event::Turn {
+        holding_offers: Box::new([]),
         reply_to,
         task: REQUESTER,
         attempt: ATTEMPT,
@@ -1209,6 +1211,7 @@ fn read_inbox(world: &mut World, task: u64, attempt: u64) {
     if read > 0 {
         let outstanding = world.record(task).inbox.iter().map(|word| word.number).collect();
         response(world, |reply_to| Event::Turn {
+            holding_offers: Box::new([]),
             reply_to,
             task,
             attempt,

@@ -1718,7 +1718,7 @@ const AREA: super::table::Argument = flag(b"area", b"AREA", Kind::Literal, Requi
 pub const FINDING_LIST: Tool = Tool {
     name: b"finding list",
     line: b"Read a project's areas, triager and findings, newest first",
-    prints: b"Each area's NAME owner OWNER, held by HOLDER: WORDS, the triager, then P/N, state, kind, severity, area or -, holder and title per finding; cleared rows end with cleared by TIER run N",
+    prints: b"Each area's NAME owner OWNER, held by HOLDER: WORDS, the triager, then P/N, state, kind, severity, area or -, holder, delivery or -, and title per finding; cleared rows end with cleared by TIER run N",
     result: b"findings",
     forms: &[&[
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project"),
@@ -1728,12 +1728,12 @@ pub const FINDING_LIST: Tool = Tool {
         flag(b"milestone", b"TASK", Kind::Number, Optional, b"Blamed on this milestone's goals; not with --goal, --state or --mine"),
     ]],
     keyed: Keyed::Never, area: 2,
-    notes: b"Reads the findings subject once. At most 128 findings; a cut is marked.\n--goal and --milestone take neither each other nor --state or --mine.\n--json rows carry goal, reason and cleared, null where absent.\n",
+    notes: b"Reads the findings subject once. At most 128 findings; a cut is marked.\n--goal and --milestone take neither each other nor --state or --mine.\n--json rows carry delivery, goal, reason and cleared, null where absent.\n",
 };
 pub const FINDING_SHOW: Tool = Tool {
     name: b"finding show",
     line: b"Read one finding whole",
-    prints: b"Its line, filer, filing time, last hand-off's why, goal and drop reason, blame and its landings, clearing, body and any repair outlook",
+    prints: b"Its line, filer, filing time, holding if held by a task, last hand-off's why, goal and drop reason, blame and its landings, clearing, body and any repair outlook",
     result: b"finding",
     forms: &[&[FINDING]],
     keyed: Keyed::Never,

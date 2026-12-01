@@ -10,6 +10,8 @@ use alloc::boxed::Box;
 use jig_domain_contract::parts::{Failure, Fate, Section};
 use skein_lib::{List, Map, Queue, Set, Token};
 
+use crate::Holdings;
+
 /// A section the core owns and renders in its own words.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Core {
@@ -17,6 +19,8 @@ pub enum Core {
     Task,
     /// A standing task's current note (domain/tasks/standing.md, 6).
     Now,
+    /// A task's connector holdings.
+    Holdings,
     /// Its requesters' specifications, nearest first.
     Lineage,
     /// Dependencies' and inputs' results.
@@ -43,6 +47,7 @@ pub fn core_name(kind: Core) -> &'static [u8] {
     match kind {
         Core::Task => b"task",
         Core::Now => b"now",
+        Core::Holdings => b"holdings",
         Core::Lineage => b"lineage",
         Core::Results => b"results",
         Core::Plan => b"plan",
@@ -60,6 +65,8 @@ pub fn core_name(kind: Core) -> &'static [u8] {
 pub enum Planned {
     /// Text the core owns and may cut by this kind's rules.
     Core { kind: Core, text: Box<[u8]>, limit: u32, priority: u16, required: bool },
+    /// Connector holding lines, whose retained offers are returned with the brief.
+    Holdings(Holdings),
     /// Opaque content retained by a numbered connector.
     Connector { connector: u16, section: Section },
 }
@@ -70,6 +77,7 @@ impl Planned {
     pub fn size(&self) -> u32 {
         match self {
             Planned::Core { text, .. } => u32::try_from(text.len()).unwrap_or(u32::MAX),
+            Planned::Holdings(lines) => lines.size(),
             Planned::Connector { section, .. } => section.size,
         }
     }
@@ -79,6 +87,7 @@ impl Planned {
     pub fn limit(&self) -> u32 {
         match self {
             Planned::Core { limit, .. } => *limit,
+            Planned::Holdings(lines) => lines.limit,
             Planned::Connector { section, .. } => section.limit,
         }
     }
@@ -88,6 +97,7 @@ impl Planned {
     pub fn required(&self) -> bool {
         match self {
             Planned::Core { required, .. } => *required,
+            Planned::Holdings(_) => true,
             Planned::Connector { section, .. } => section.required,
         }
     }
@@ -97,6 +107,7 @@ impl Planned {
     pub fn priority(&self) -> u16 {
         match self {
             Planned::Core { priority, .. } => *priority,
+            Planned::Holdings(_) => 0,
             Planned::Connector { section, .. } => section.priority,
         }
     }
@@ -171,7 +182,7 @@ pub fn plan(sections: &[Planned], budget: u32) -> Option<Plan> {
         *sizes.get_mut(index)? = allotted;
         left = left.checked_sub(allotted)?;
         match section {
-            Planned::Core { .. } => {}
+            Planned::Core { .. } | Planned::Holdings(_) => {}
             Planned::Connector { connector, section: held } => {
                 let action = if allotted == 0 && !section.required() {
                     ConnectorAction::Drop { connector: *connector, token: held.token }

@@ -125,6 +125,15 @@ enum Holder = f::Holder { task tuple, party tuple, role tuple }
 record FindingNotYours stands for holder
 enum Filer = f::Filer { task tuple, party tuple }
 record FindingClearing = f::FindingClearing { at via s::wall }
+record FindingAnswerCondition
+record FindingTaskCondition
+record FindingTimeCondition
+enum FindingDeferUntil = f::findings::DeferUntil { at { at via s::wall } }
+record FindingHeard
+record FindingDeferred
+enum FindingHoldingState = f::findings::HoldingState { heard { at via s::wall } }
+record FindingHeld
+enum FindingDelivery = f::Delivery { held { since via s::wall } }
 record FindingRow = f::FindingRow { at via s::wall }
 enum BlameStrength = f::BlameStrength
 record BlamedGoal = f::BlamedGoal

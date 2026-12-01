@@ -38,7 +38,11 @@ read one and its reds after landing".
   `areas from .temper/areas.toml at COMMIT12` (`../forge/records.md`,
   7), and its triager's line, then its findings
   newest first, a line each: `P/N`, state, kind, severity, area or `-`,
-  holder, title, ` · ` between them; a cleared finding's line then
+  holder, its holding's state, title, ` · ` between them, the state
+  `unheard`, `blocked`, `owed`, `deferred until WHAT` (`the answer to
+  question Q`, `task T ends` or `Unix-epoch ns AT`), `settled`, `delivery
+  unknown` for a finding an earlier build filed, or `-` where no task
+  holds it (`../../domain/finding-holdings.md`, 9); a cleared finding's line then
   ends ` · cleared by TIER run N`, and an uncleared one whose tier is no
   longer run (`../../domain/after-landing-runs.md`, section 1)
   ` · tier TIER, no longer run`. `[cut]` follows where the document
@@ -47,12 +51,23 @@ read one and its reds after landing".
   `goal` and `reason`, null where it has none, `cleared`, `{tier,
   run, at}` or null, and `no_longer_run`, the tier's name or null; each
   area's `owner` null where it has none, and `areas_from`, `{number,
-  commit}` or null.
+  commit}` or null; each row's `delivery`, after its `holder`, null
+  where no task holds it, `{"state":"unknown"}`, or `{state, task,
+  generation, since, raised}`, `state` one of `unheard`, `blocked`,
+  `owed`, `deferred` and `settled`, `owed` adding `attempt` and `at`,
+  `deferred` adding `until`, `{answer}`, `{task}` or `{at}`, and
+  `words`.
 
 ## 3. `finding show`
 
-- **Its text:** its line, its filer, when, the last hand-off's why, its
-  goal and a drop's reason, as before; then, where it has a blame,
+- **Its text:** its line, its filer, when; then, where a task holds it,
+  `holding: task T, generation G, ` and its state: `unheard since AT`
+  or `blocked since AT`, either ending `, raised to the project's
+  owners` once raised, `owed: heard by attempt A at AT`, `deferred until
+  WHAT, because WORDS`, or `settled`; `holding: delivery unknown` for a
+  finding an earlier build filed; none where no task holds it
+  (`../../domain/finding-holdings.md`, 9); then the last hand-off's why,
+  its goal and a drop's reason, as before; then, where it has a blame,
   `blame: STRENGTH`, `owned`, `suspected` or `none`, and a line for each
   landing it names, oldest first, indented two spaces: `landing COMMIT:
   `, the commit's first twelve hex digits, then each goal, `goal G`,
@@ -70,7 +85,8 @@ read one and its reds after landing".
   cleared: nightly run 412 at 2026-11-19T09:40Z
   ```
 
-- **Its JSON,** the record `finding`: as before, with `blame`,
+- **Its JSON,** the record `finding`: as before, its row's `delivery`
+  as `finding list --json` prints it, with `blame`,
   `{strength, landings: [{commit, goals: [{goal, milestone, person}]}]}`
   or null, `commit` its whole hex, its row's `cleared`, and `outlook`,
   its lines as one string, or null where the read carries none.
@@ -99,7 +115,7 @@ read one and its reds after landing".
   (`tools-waiting.md`, section 1).
 - **Its JSON,** the record `goal_show`: `task`, as `task show --json`
   prints it; `reds`, the rows in the text's order, each as `finding
-  list --json` prints a row, with `stands`, `{kind, goal, reason, tier,
+  list --json` prints a row less its `delivery`, with `stands`, `{kind, goal, reason, tier,
   run}`, `kind` one of `cleared`, `waiting`, `repairing`, `backlog` or
   `dropped` and the rest present where its kind has them; and `cut`.
 

@@ -30,7 +30,7 @@ pub struct Name {
 }
 
 /// Every name the engine and worker override parser takes, owner by owner in parser order.
-pub static NAMES: [Name; 258] = [
+pub static NAMES: [Name; 259] = [
     Name {
         name: "store.checkpoints.keep",
         unit: Unit::Count,
@@ -1493,6 +1493,13 @@ pub static NAMES: [Name; 258] = [
         applies: Applies::NextStart,
         line: "Bounds a standing task's Now body in one brief.",
         value: |limits| u64::from(limits.core.brief_core_budgets.now),
+    },
+    Name {
+        name: "core.brief_core_budgets.holdings",
+        unit: Unit::Bytes,
+        applies: Applies::NextStart,
+        line: "Bounds connector holding lines in one brief.",
+        value: |limits| u64::from(limits.core.brief_core_budgets.holdings),
     },
     Name {
         name: "core.public.goals",

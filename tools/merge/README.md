@@ -62,6 +62,46 @@ only the writer writes it; the path's every stage goes, and its record
 is in `settled`. Main's copy is the writer's, whose next run writes it
 again.
 
+The image rule knows the directory the one-process world's settled image
+is written to, `temper/tests/one-process/golden/settled-current/`, and
+every path below it
+(temper/docs/design/draft/settle-while-stacking.md, 3). It runs last, once
+every other rule has run, and only where every path still unmerged is
+below that directory and none is a rename across it: a path whose left
+file's record is `renamed` with its `from` or `to` outside the directory
+or with neither, or `unknown`, leaves the directory to the resolution, as
+does a conflict anywhere else, under the kept images `settled/` and
+`dev/` among them, which no rule writes. Its generator is the image's own
+test, selected through the profile that runs its world, with the
+recording rule's environment and `TEMPER_TEST_UPGRADE_IMAGE=1`:
+
+```
+cargo nextest run --locked --profile worlds-temper -p temper-one-process-world --test suite -E 'test(=upgrade::the_settled_image_matches_the_story)'
+```
+
+The run passes only where it exits 0 and its last `Summary` line says
+exactly one test ran (`1 test run`); its output goes on to the hook's
+error output. Before the run the rule copies the directory, every file's
+bytes and mode, outside the repository, and starts the run in a session
+of its own under a timer that ends a minute before the hook's time,
+counted from the hook's start: the `[merge]` table's `timeout_seconds` in
+`.temper/hooks/config.toml` (temper/docs/design/protocol/hooks.md, 2.3),
+or ten minutes where it names none. However the run ends, the rule then
+stops every process left in that session, nextest's tests among them,
+which run in process groups of their own, before it reads the directory.
+Where the run passed and no file of the directory that holds no NUL byte
+holds a conflict marker, it stages the directory whole, as the test left
+it, its additions, changes and removals (`git add -A -- <directory>`),
+and names each of the directory's conflicted paths in `settled`. Anything
+else, the run failing, selecting no test or more than one, the timer
+ending, a marker left, a missing toolchain, `cargo nextest` or
+dependency, or the staging failing, puts the directory back from the
+copy, exactly as the merge left it, and leaves its paths unmerged: the
+index is not written before the staging, and the hook exits 3 with their
+records. A copy or restore that fails stops the job, exit 1, as a git
+failure does. Where the timer has run out before the run, or the rule
+cannot list a session's processes on its host, it does not run.
+
 Any other conflicted file is left to the resolution (temper/docs/design/protocol/tooling.md, 4.1).
 
 The B0 and B1 `temper/testing/temper-recordings/*/llm.json` recordings
@@ -81,7 +121,8 @@ codec regeneration also require the generators' build tools and dependencies.
 Run the scratch-repository tests with
 `python3 -I -B tools/merge/test_merge.py`, a gate item
 (`.config/gate/README.md`) and a check of each delivery that changes the job
-(tools/pre-pr/design.md, 4). Its codec tests stub cargo, but for one that
+(tools/pre-pr/design.md, 4). Its image tests stub cargo with a generator
+standing in for the image's test. Its codec tests stub cargo, but for one that
 runs the real `skein-codegen` on skein's fixture family `mapped`: two clean
 edits, to its schema and to its maps file, conflict in its translation module,
 and the job settles it.

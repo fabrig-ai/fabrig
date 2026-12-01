@@ -304,8 +304,10 @@ fn the_stock_brief_with_a_whole_spec_fits_both_receiving_bounds() {
     assert_eq!(room, CHARTER_5_HOST_ROOM, "charter 5's maximal non-brief host part leaves this room");
 
     assert_eq!(brief.brief_bytes, STOCK_BRIEF_BYTES);
-    let full = brief.budgets.task + brief.budgets.pull + brief.budgets.reviews + OTHER;
-    assert_eq!(full, 395_520);
+    let holdings = jig_protocol_config::stock().core.brief_core_budgets.holdings;
+    assert_eq!(brief.budgets.holdings, holdings);
+    let full = brief.budgets.task + holdings + brief.budgets.pull + brief.budgets.reviews + OTHER;
+    assert_eq!(full, 395_520 + jig_domain_core::CoreBriefBudgets::HOLDINGS_BYTES);
     assert!(brief.brief_bytes <= full.min(room - FRAMING));
     let sections = whole_spec_sections(&brief, OTHER);
     for (number, open) in [
@@ -432,15 +434,18 @@ fn whole_spec_sections(
     other: u32,
 ) -> Box<[temper_engine_domain::BriefSection]> {
     use temper_engine_domain::{BriefBody, BriefKind, BriefSection, ForgeBriefKind};
+    const OTHER_SECTIONS: u32 = 60;
     let spec = vec![b's'; 131_072];
     let mut task = spec.clone();
     task.extend_from_slice(b"\nContract: Change\n[This task: 1, in project 1]\nRequester: task 1\n");
     task.resize(usize::try_from(brief.budgets.task).unwrap(), b' ');
     assert_eq!(&task[..spec.len()], spec);
-    // Gathering keeps the whole task and pull, then the reviews within the total.
+    // Gathering keeps the whole task, What you hold and pull, then reviews within the total.
     let reviews = brief
         .brief_bytes
         .checked_sub(brief.budgets.task)
+        .unwrap()
+        .checked_sub(brief.budgets.holdings)
         .unwrap()
         .checked_sub(brief.budgets.pull)
         .unwrap()
@@ -453,6 +458,10 @@ fn whole_spec_sections(
             body: BriefBody::Text(task.clone().into()),
         },
         BriefSection {
+            kind: BriefKind::Core(jig_domain_brief::Core::Holdings),
+            body: BriefBody::Text(vec![b'h'; usize::try_from(brief.budgets.holdings).unwrap()].into()),
+        },
+        BriefSection {
             kind: BriefKind::Forge(ForgeBriefKind::Pull),
             body: BriefBody::Text(vec![b'p'; usize::try_from(brief.budgets.pull).unwrap()].into()),
         },
@@ -461,13 +470,11 @@ fn whole_spec_sections(
             body: BriefBody::Text(vec![b'r'; usize::try_from(reviews).unwrap()].into()),
         },
     ];
-    for index in 0..61 {
+    for index in 0..OTHER_SECTIONS {
+        let bytes = (other / OTHER_SECTIONS).checked_add(u32::from(index < other % OTHER_SECTIONS)).unwrap();
         sections.push(BriefSection {
             kind: BriefKind::Core(jig_domain_brief::Core::Attempts),
-            body: BriefBody::Text(
-                vec![b'x'; usize::try_from((other / 61).checked_add(u32::from(index < other % 61)).unwrap()).unwrap()]
-                    .into(),
-            ),
+            body: BriefBody::Text(vec![b'x'; usize::try_from(bytes).unwrap()].into()),
         });
     }
     sections.into()

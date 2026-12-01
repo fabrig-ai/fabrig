@@ -570,7 +570,8 @@ fn forge_fit(failure: &forge::RestoreFit) -> Option<&'static [u8]> {
         | S::LandingFlakeFindings
         | S::LandingFlakeJobs
         | S::NameBytes
-        | S::ContextProjects => None,
+        | S::ContextProjects
+        | S::FindingHoldingWords => None,
     }
 }
 

@@ -26,6 +26,7 @@ pub enum HoldingNews {
     Refused,
     Ended,
     Deferred,
+    DeferralEnded { met: bool },
     DeferRefused { refusal: DeferralRefusal },
 }
 

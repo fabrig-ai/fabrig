@@ -111,6 +111,7 @@ const fn title(kind: brief::Core) -> &'static [u8] {
     match kind {
         brief::Core::Task => b"Task",
         brief::Core::Now => b"Now",
+        brief::Core::Holdings => b"Holdings",
         brief::Core::Lineage => b"Requesters",
         brief::Core::Results => b"Results",
         brief::Core::Plan => b"Plan",

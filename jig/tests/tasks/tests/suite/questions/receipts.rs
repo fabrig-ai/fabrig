@@ -56,6 +56,7 @@ fn a_fence_does_not_credit_an_unoffered_or_refused_question() {
                 offered: Some(OTHER),
                 refused: if refused { Box::new([QUESTION]) } else { Box::new([]) },
                 outstanding: if refused { Box::new([QUESTION, OTHER]) } else { Box::new([OTHER]) },
+                holding_offers: Box::new([]),
                 cumulative: 0,
             }),
             Reply::Turn(Accepted::New)

@@ -70,6 +70,7 @@ pub fn red(number: u32, title: &[u8], state: w::FindingState) -> w::FindingRow {
         reason: None,
         cleared: None,
         no_longer_run: None,
+        delivery: None,
     }
 }
 
