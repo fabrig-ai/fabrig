@@ -106,8 +106,7 @@ fn merged_pull() -> PendingStep {
         contains_catch_up: change::Status::Passed,
         reviews: Box::new([]),
         reviews_complete: true,
-        paths: Box::new([]),
-        paths_whole: false,
+        walked: None,
         temper_dir: temper_dir::Check::new(),
         woken: false,
     }

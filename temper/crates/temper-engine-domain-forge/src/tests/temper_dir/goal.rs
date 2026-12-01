@@ -152,7 +152,7 @@ fn a_failed_goal_probe_waits_and_a_joint_pass_needs_both_checks_again_at_a_new_b
     plan(&mut d, HEAD, false);
     let goal_read = plan(&mut d, BASE, false);
     still_reading(&goal_read);
-    compare(&mut d, BASE, WAYS, true);
+    walk_change(&mut d, BASE, WAYS, true);
     good_root(&mut d);
     assert_eq!(decision(&good_tree(&mut d)).0, Decision::Ready);
 
@@ -167,7 +167,7 @@ fn a_failed_goal_probe_waits_and_a_joint_pass_needs_both_checks_again_at_a_new_b
     good_probe(&mut d, MOVED);
     plan(&mut d, HEAD, false);
     plan(&mut d, MOVED, false);
-    compare(&mut d, MOVED, WAYS, true);
+    walk_change(&mut d, MOVED, WAYS, true);
     merged(&good_tree(&mut d), MOVED, pass(MOVED, true));
 }
 

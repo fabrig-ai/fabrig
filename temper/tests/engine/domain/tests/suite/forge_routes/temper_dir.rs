@@ -49,7 +49,17 @@ fn before_adoption_as(
     sign_off: Option<bool>,
     files: &[(&[u8], &[u8])],
 ) -> World {
-    let mut world = World::configured_limits(true, true, true, 1000, Gate::default(), None, StoryLimits::default())
+    before_adoption_sized(owner, mode, sign_off, files, StoryLimits::default())
+}
+
+fn before_adoption_sized(
+    owner: &people::IdentityKey,
+    mode: forge_top::Mode,
+    sign_off: Option<bool>,
+    files: &[(&[u8], &[u8])],
+    limits: StoryLimits,
+) -> World {
+    let mut world = World::configured_limits(true, true, true, 1000, Gate::default(), None, limits)
         .with_landing_deployment(Box::new([engine::LandingRule {
             sets: Box::new([]),
             connector: 0,
@@ -167,7 +177,20 @@ fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() 
                 post_approval_read(&mut world, task, 7);
             }
         }
-        settle(&mut world);
+        for _ in 0..400 {
+            let row = change_row(&world, task);
+            if row.change.last_head != Some(translate::commit(original))
+                && match old_review {
+                    None => matches!(row.change.state, State::Queued { .. }) && !row.change.owns_turn,
+                    Some(raw::Verdict::Approve) => world.merges == 1,
+                    Some(raw::Verdict::RequestChanges) => matches!(row.change.state, State::Repairing { .. }),
+                    Some(raw::Verdict::Comment) => false,
+                }
+            {
+                break;
+            }
+            world.tick();
+        }
         let row = change_row(&world, task);
         let updated = row.change.last_head.expect("change head");
         assert_ne!(updated, translate::commit(original));
@@ -236,12 +259,23 @@ fn a_covered_change_waits_for_its_linked_owners_sign_off() {
     adopt_with_identity(&mut fixture, identity);
     let (mut world, task, _, _) =
         pushed_path_change_after_adoption(restore_adoption(fixture), b"main", METHOD, Some(b"other"));
-    settle(&mut world);
+    for _ in 0..400 {
+        let row = change_row(&world, task);
+        if row.change.updates > 0 && matches!(row.change.state, State::Queued { .. }) && !row.change.owns_turn {
+            break;
+        }
+        world.tick();
+    }
     assert_eq!(world.merges, 0, "the covered change needs the owner's approval");
     let row = change_row(&world, task);
     assert!(matches!(row.change.state, State::Queued { .. }), "{:?}", row.change);
     post_approval_read(&mut world, task, 7);
-    settle(&mut world);
+    for _ in 0..400 {
+        if world.merges == 1 {
+            break;
+        }
+        world.tick();
+    }
     assert_eq!(world.merges, 1, "the linked owner's sign-off permits landing");
     world.close();
 }
@@ -281,9 +315,14 @@ fn a_first_faulty_method_is_repaired_before_landing() {
         &[(b".temper/ways.toml", b"format = 99\noffer = [\"pair\"]\n")],
         Some(b"other"),
     );
-    settle(&mut world);
+    for _ in 0..400 {
+        if matches!(change_row(&world, task).change.state, State::Repairing { .. }) {
+            break;
+        }
+        world.tick();
+    }
     let row = change_row(&world, task);
-    assert!(matches!(row.change.state, State::Repairing { why: Repair::TemperDir { .. }, .. }));
+    assert!(matches!(row.change.state, State::Repairing { why: Repair::TemperDir { .. }, .. }), "{:?}", row.change);
     let fault = row.temper_dir_fault.as_deref().expect("the check keeps its words");
     let words = std::str::from_utf8(fault).expect("fault is text");
     assert!(words.contains(".temper/ways.toml:1: format 99"), "{words}");
@@ -304,7 +343,7 @@ fn change_on_main(world: World, edits: &[(&[u8], &[u8])]) -> (World, u64, Commit
     (world, task, translate::commit(head), translate::commit(base))
 }
 
-fn assert_methodless_reads(world: &World, head: Commit, base: Commit, expected_comparisons: usize) {
+fn assert_methodless_reads(world: &World, head: Commit, base: Commit, expected_walks: usize) {
     let reads = world.forge_reads.as_ref().expect("recorded forge reads");
     let probes: Vec<_> = reads
         .iter()
@@ -317,8 +356,11 @@ fn assert_methodless_reads(world: &World, head: Commit, base: Commit, expected_c
         .collect();
     // The post-landing home read can also list a tip, so check the landing probe's first two reads.
     assert!(probes.starts_with(&[head, base]), "probe both exact tips: {probes:?}");
-    let comparisons = reads.iter().filter(|(_, read)| *read == Read::Compare { before: base, after: head }).count();
-    assert_eq!(comparisons, expected_comparisons, "comparisons of the landing pair");
+    assert!(!reads.iter().any(|(_, read)| *read == Read::Compare { before: base, after: head }));
+    for object in [head, base] {
+        let root_pages = reads.iter().filter(|(_, read)| *read == Read::Tree { object, page: 1 }).count();
+        assert_eq!(root_pages, expected_walks, "walks of the landing pair");
+    }
     let judged: Vec<_> = reads
         .iter()
         .filter(|(_, read)| {
@@ -335,7 +377,7 @@ fn assert_landed(world: &World, task: u64) {
 }
 
 #[test]
-fn hooks_land_without_comparison_where_sign_off_is_not_in_force() {
+fn hooks_land_without_a_walk_where_sign_off_is_not_in_force() {
     use forge_top::Mode::{Connected, Fake};
     for (mode, sign_off) in [(Fake, None), (Connected, Some(false))] {
         let (mut world, task, head, base) = change_on_main(hooks_world(mode, sign_off), HOOK_EDIT);
@@ -362,7 +404,7 @@ fn hooks_without_method_wait_for_an_owners_approval() {
 }
 
 #[test]
-fn a_source_change_with_hooks_compares_without_waiting() {
+fn a_source_change_with_hooks_walks_without_waiting() {
     let (mut world, task, head, base) = change_on_main(hooks_world(forge_top::Mode::Connected, None), SOURCE_EDIT);
     settle(&mut world);
     assert_landed(&world, task);
@@ -371,12 +413,61 @@ fn a_source_change_with_hooks_compares_without_waiting() {
 }
 
 #[test]
-fn a_source_change_without_temper_does_not_compare() {
+fn a_source_change_without_temper_does_not_walk() {
     let (mut world, task, head, base) = change_on_main(connected(), SOURCE_EDIT);
     settle(&mut world);
     assert_landed(&world, task);
     assert_methodless_reads(&world, head, base, 0);
     world.close();
+}
+
+#[test]
+fn a_change_beyond_the_comparison_cap_waits_for_an_owner_only_if_it_edits_ci() {
+    const CI: &[u8] = b".temper/ci.toml";
+    const FILES: u32 = 18;
+    for edits_ci in [false, true] {
+        let mut world = before_adoption_sized(
+            &forge_top::user_key(1, 7),
+            forge_top::Mode::Connected,
+            None,
+            &[(DELIVER, b"#!/bin/sh\n"), (CI, b"format = 1\n")],
+            StoryLimits {
+                forge_files: Some(FILES.saturating_add(4)),
+                forge_commits: Some(32),
+                forge_rows: Some(8),
+                ..StoryLimits::default()
+            },
+        );
+        adopt_with_identity(&mut world, forge_top::user_key(1, 7));
+        let world = restore_adoption(world);
+        let paths: Vec<_> = (0..FILES).map(|file| format!("src/file{file:02}").into_bytes()).collect();
+        let mut edits: Vec<(&[u8], &[u8])> = paths.iter().map(|p| (p.as_slice(), b"new\n".as_slice())).collect();
+        if edits_ci {
+            edits.push((CI, b"format = 1\n# a changed file\n"));
+        }
+        let (mut world, task, head, base) = pushed_path_change_after_adoption(world, b"main", &edits, None);
+        let comparison = world.external(1, raw::Op::Read(raw::Read::Compare { base, head, page: 1, limit: 8 }));
+        let asked = skein_forge::api::Op::Read(Read::Compare {
+            before: translate::commit(base),
+            after: translate::commit(head),
+        });
+        let Ok(skein_forge::api::Answer::Compare { changed, files, .. }) =
+            translate::answer(&asked, comparison, &world.env.limits.forge.client)
+        else {
+            panic!("a bounded comparison")
+        };
+        assert!(usize::try_from(changed).unwrap() > files.len());
+        settle(&mut world);
+        if edits_ci {
+            let row = change_row(&world, task);
+            assert!(matches!(row.change.state, State::Queued { .. }) && !row.change.owns_turn, "{:?}", row.change);
+            assert_eq!(world.merges, 0);
+            post_approval_read(&mut world, task, 7);
+            settle(&mut world);
+        }
+        assert_landed(&world, task);
+        world.close();
+    }
 }
 
 #[test]

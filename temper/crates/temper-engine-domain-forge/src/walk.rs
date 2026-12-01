@@ -10,31 +10,31 @@ use temper_protocol_reaches::may_match_below;
 
 const TEMPER: &[u8] = b".temper";
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Hash, Debug)]
 pub(crate) struct Bounds {
     pub(crate) reads: u32,
     pub(crate) bytes: u64,
 }
 
-#[derive(Debug)]
+#[derive(Hash, Debug)]
 pub(crate) enum Outcome {
     Walked(Walked),
     Failed,
 }
 
-#[derive(Debug)]
+#[derive(Hash, Debug)]
 pub(crate) struct Walked {
     pub(crate) paths: Box<[Box<[u8]>]>,
     pub(crate) temper_whole: bool,
     pub(crate) whole: bool,
 }
 
-#[derive(Debug)]
+#[derive(Hash, Debug)]
 pub(crate) struct Walk {
     state: State,
 }
 
-#[derive(Debug)]
+#[derive(Hash, Debug)]
 enum State {
     Walking(Box<Work>),
     Done(Outcome),
@@ -90,7 +90,7 @@ impl Walk {
     }
 }
 
-#[derive(Debug)]
+#[derive(Hash, Debug)]
 struct Work {
     remaining: Bounds,
     patterns: Box<[Box<[u8]>]>,
@@ -233,19 +233,19 @@ fn append(path: &mut List<u8>, name: &[u8]) -> bool {
     true
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Hash, Debug)]
 enum Side {
     Left,
     Right,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Hash, Debug)]
 struct Page {
     object: Commit,
     number: u32,
 }
 
-#[derive(Debug)]
+#[derive(Hash, Debug)]
 struct Folder {
     left: Option<Page>,
     right: Option<Page>,
@@ -311,7 +311,7 @@ fn first_page(object: Option<Commit>) -> Option<Page> {
     if let Some(object) = object { Some(Page { object, number: 1 }) } else { None }
 }
 
-#[derive(Debug)]
+#[derive(Hash, Debug)]
 struct Frame {
     depth: u32,
     entries: Map<Box<[u8]>, Pair>,
@@ -335,13 +335,13 @@ impl Frame {
     }
 }
 
-#[derive(Debug)]
+#[derive(Hash, Debug)]
 struct Pair {
     left: Option<Node>,
     right: Option<Node>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 struct Node {
     kind: TreeEntryKind,
     mode: u32,

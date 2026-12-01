@@ -81,7 +81,7 @@ struct World {
     wait_report: Option<Box<[Reported]>>,
     held_news: List<u16>,
     refused_pull: Option<u64>,
-    comparisons: List<(api::Commit, api::Commit)>,
+    walks: List<api::Commit>,
     stack_guard: Option<StackGuard>,
     open: Open,
 }
@@ -125,7 +125,7 @@ impl World {
             wait_report: None,
             held_news: List::uncapped(),
             refused_pull: None,
-            comparisons: List::uncapped(),
+            walks: List::uncapped(),
             stack_guard: None,
             open: Open::Answer,
         };
@@ -230,6 +230,7 @@ impl World {
         Ok(Answer::Commit(if self.moved && branch == SOURCE_ABOVE { MOVED } else { fixtures::HEAD }))
     }
     #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture rejects unrelated forge reads")]
+    #[expect(clippy::too_many_lines, reason = "the fixture scripts the complete landing read chain")]
     fn read(&self, read: Read) -> Result<Answer, Error> {
         let row = self.d.landing(TASK).unwrap();
         match read {
@@ -289,19 +290,7 @@ impl World {
                 Ok(Answer::Commits { commits: Box::new([]), more: true })
             }
             Read::Compare { before, after } => {
-                let files: Box<[Box<[u8]>]> = match &self.stack_guard {
-                    Some(guard) if after == RED => Box::new([guard.path.clone()]),
-                    Some(_) | None => Box::new([]),
-                };
-                Ok(Answer::Compare {
-                    base: None,
-                    before,
-                    after,
-                    changed: skein_lib::len_u64(files.len()),
-                    ahead: 1,
-                    behind: 0,
-                    files,
-                })
+                Ok(Answer::Compare { base: None, before, after, changed: 0, ahead: 1, behind: 0, files: Box::new([]) })
             }
             Read::Commits { before, after, .. } => Ok(Answer::Commits {
                 // The outside tip contains neither the source head nor the prepared prefix.
@@ -312,6 +301,21 @@ impl World {
                 },
                 more: false,
             }),
+            read @ Read::Tree { object, .. } if self.stack_guard.is_some() => {
+                use crate::tests::{
+                    check_temper_dir::nest,
+                    walk::{Pages, Trees},
+                };
+                let mut trees = Trees::new();
+                let guard = self.stack_guard.as_ref().unwrap();
+                let root = nest(&mut trees, &guard.path, 1);
+                let child = root.object;
+                trees.put(RED, Box::new([root]));
+                if object != RED && object != child {
+                    trees.put(object, Box::new([]));
+                }
+                Ok(trees.answer(&read, Pages::Whole))
+            }
             Read::Tree { object, .. } => Ok(Answer::Tree {
                 entries: Box::new([api::TreeEntry {
                     name: b"file".as_slice().into(),
@@ -414,8 +418,8 @@ impl World {
             {
                 self.prefix_pages.push(page).unwrap();
             }
-            if let Read::Compare { before, after } = read {
-                self.comparisons.push((before, after)).unwrap();
+            if let Read::Tree { object, .. } = read {
+                self.walks.push(object).unwrap();
             }
             let result = self.read(read);
             out = self.send(Event::Client(skein_forge_client::Event::Answered {
@@ -661,7 +665,7 @@ fn a_kept_prefixs_refused_second_page_holds_the_round() {
     );
 }
 
-fn unchanged_comparison_world(since: Wall, stall: Duration) -> World {
+fn unchanged_walk_world(since: Wall, stall: Duration) -> World {
     let mut w = World::with_members(1, true, false, 2);
     w.env.limits.change_policy.stall = stall;
     w.env.wall = since;
@@ -680,12 +684,12 @@ fn unchanged_comparison_world(since: Wall, stall: Duration) -> World {
 }
 
 #[test]
-fn unchanged_comparisons_stall_across_ancestry_and_read_waits() {
+fn unchanged_walks_stall_across_ancestry_and_read_waits() {
     use policy::{Awaited, Decision};
-    const READS: u64 = 41; // Three complete gathers and one ending at pull #2.
+    const READS: u64 = 39; // Three complete gathers and one ending at pull #2.
     const FIRST_POLL: Duration = Duration::from_secs(4);
     let since = Wall::from_nanos(Duration::from_secs(127 * 60).as_nanos());
-    let mut w = unchanged_comparison_world(since, STALL);
+    let mut w = unchanged_walk_world(since, STALL);
     for (refused, on, code, change) in [
         (None, Awaited::Ancestry { member: 0 }, LANDING_ANCESTRY, 51),
         (Some(2), Awaited::Read, LANDING_READ, 52),
@@ -697,7 +701,7 @@ fn unchanged_comparisons_stall_across_ancestry_and_read_waits() {
         let name = if refused.is_some() { LandingWaitFor::Read } else { LandingWaitFor::Ancestry };
         assert_panel_wait(&w.d, &w.env, TASK, name, Some(&w.wait_report.as_ref().unwrap()[0]));
     }
-    assert_eq!(w.comparisons.as_slice(), &[(fixtures::BASE, fixtures::HEAD); 7]);
+    assert_eq!(w.walks.as_slice(), &[fixtures::BASE, fixtures::HEAD], "repeated gathers reuse the pinned walk");
     assert_eq!(w.d.landing_advance(TASK), Some((since, READS)));
     w.d.wait_landing(&w.env, TASK, Some(wall_after(&w, w.env.limits.client.poll)));
     let before = Duration::from_secs(2);
@@ -705,9 +709,8 @@ fn unchanged_comparisons_stall_across_ancestry_and_read_waits() {
     assert!(has_wake(fixtures::advance(&mut w.d, &mut w.env, Duration::from_secs(1))));
     assert_eq!(w.decide_heard(preparing_heard(None)), Decision::Hold(policy::Hold::Read));
     let reason = alloc::format!(
-        "read: the comparison of {} and {}, for change 52: answered; {READS} reads since 02:07Z, none advanced the round",
-        "04".repeat(fixtures::BASE.len()),
-        "03".repeat(fixtures::HEAD.len())
+        "read: tree {}, page 1, for change 52: answered; {READS} reads since 02:07Z, none advanced the round",
+        "04".repeat(fixtures::BASE.len())
     );
     assert_eq!(w.d.landing_hold_words(TASK).unwrap().as_ref(), reason.as_bytes());
     assert_eq!(w.read_log.len(), 3, "one read run and one hold");
@@ -859,7 +862,7 @@ fn has_wake(out: Queue<Request>) -> bool {
 
 #[test]
 fn reconnecting_resumes_a_landings_read_stall_clock() {
-    comparison_through_outage(false);
+    walk_through_outage(false);
 }
 
 #[test]
@@ -890,16 +893,16 @@ fn accepted(d: &mut Domain, env: &Env<Limits>, mut out: Queue<Request>) -> Queue
 
 #[test]
 fn an_outage_retry_resumes_the_read_stall_clock() {
-    comparison_through_outage(true);
+    walk_through_outage(true);
 }
 
-fn comparison_through_outage(away: bool) {
+fn walk_through_outage(away: bool) {
     use policy::{Awaited, Decision};
-    const READS: u64 = 41; // The initial ancestry gather, the refused pull gather, and the last ancestry gather.
+    const READS: u64 = 39; // The initial ancestry gather, the refused pull gather, and the last ancestry gather.
     let stall = Duration::from_secs(30 * 60);
     let gap = Duration::from_secs(2 * 60 * 60);
     let since = Wall::from_nanos(Duration::from_secs(127 * 60).as_nanos());
-    let mut w = unchanged_comparison_world(since, stall);
+    let mut w = unchanged_walk_world(since, stall);
     w.env.limits.client.read_attempts = 1;
     assert!(matches!(w.decide_after(Duration::from_secs(4)), Decision::Wait { on: Awaited::Ancestry { .. }, .. }));
     w.refused_pull = Some(2);
@@ -949,9 +952,8 @@ fn comparison_through_outage(away: bool) {
     assert_eq!(w.env.wall, advanced_wall(since, shifted));
     assert_eq!(w.decide_heard(preparing_heard(None)), Decision::Hold(policy::Hold::Read));
     let reason = alloc::format!(
-        "read: the comparison of {} and {}, for change 52: answered; {READS} reads since 02:07Z, none advanced the round",
+        "read: tree {}, page 1, for change 52: answered; {READS} reads since 02:07Z, none advanced the round",
         "04".repeat(fixtures::BASE.len()),
-        "03".repeat(fixtures::HEAD.len()),
     );
     assert_eq!(w.d.landing_hold_words(TASK).unwrap().as_ref(), reason.as_bytes());
 }

@@ -542,7 +542,9 @@ fn the_turn_checks_the_stack_tree_not_the_members_own_head() {
     let mut turn = Turn::new(false, true, false);
     let requests = turn.step(91, ReadFault::None);
     let evidence = evidence(&requests, 91);
-    assert!(turn.reads.contains(&Read::Compare { before: turn.base, after: turn.head }));
+    assert!(turn.reads.contains(&Read::Tree { object: turn.head, page: 1 }));
+    assert!(turn.reads.contains(&Read::Tree { object: turn.base, page: 1 }));
+    assert!(turn.reads.contains(&Read::Tree { object: turn.candidate, page: 1 }));
     assert_ne!(evidence[0].facts.head, Some(turn.candidate));
     assert_eq!(
         evidence[0].facts.temper_dir.check,
@@ -642,7 +644,7 @@ fn the_turn_requires_sign_off_without_judging_a_hooks_only_tree() {
         let facts = &member.facts;
         turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, facts.head.unwrap(), facts, (reviewers, None))
     };
-    assert!(turn.reads.contains(&Read::Compare { before: turn.base, after: turn.head }));
+    assert!(turn.reads.contains(&Read::Tree { object: turn.head, page: 1 }));
     assert!(!turn.reads.iter().any(|read| matches!(read, Read::File { path, .. } if path.starts_with(b".temper/"))));
     assert_eq!(members[0].facts.temper_dir.check, TemperDirCheck::Uncovered);
     assert_eq!(judge(&members[0], &[]), Some(JudgeVerdict::Wait));
@@ -747,7 +749,11 @@ fn a_green_prefix_gets_its_own_judgement() {
             .iter()
             .any(|r| matches!(r, Read::File { head, path, .. } if *head == green && path.as_ref() == METHOD))
     );
-    assert!(!turn.reads.iter().any(|r| matches!(r, Read::File { head, .. } if *head == turn.candidate)));
+    assert!(
+        !turn.reads.iter().any(
+            |r| matches!(r, Read::File { head, path, .. } if *head == turn.candidate && path.as_ref() != b".temper")
+        )
+    );
     turn.candidate = green;
     turn.merge(91);
 }
@@ -876,12 +882,14 @@ fn candidate_repair_words_include_the_number_of_omitted_faults() {
 }
 
 #[test]
-fn an_uncovered_turn_does_not_read_the_candidate() {
-    let mut turn = Turn::new(false, false, true);
+fn an_uncovered_turn_only_probes_the_candidate() {
+    let mut turn = Turn::new(false, false, false);
     let requests = turn.step(91, ReadFault::None);
     assert!(evidence(&requests, 91).iter().all(|e| e.facts.temper_dir.check == TemperDirCheck::Uncovered));
     assert!(
-        !turn.reads.iter().any(|r| matches!(r, Read::File { head, .. } if *head == turn.candidate)),
+        !turn.reads.iter().any(
+            |r| matches!(r, Read::File { head, path, .. } if *head == turn.candidate && path.as_ref() != b".temper")
+        ),
         "{:?}",
         turn.reads
     );
@@ -922,13 +930,39 @@ fn the_single_landing_checks_the_tree_its_merge_would_land() {
 }
 
 #[test]
-fn a_tip_moving_after_the_file_read_makes_the_round_stale() {
+fn a_moved_tip_stales_the_round_and_its_replacement_walks_the_new_pair() {
     let mut turn = Turn::new(false, true, false);
+    let mut prepared = turn.d.landing(TASK).unwrap().clone();
     turn.step(91, ReadFault::MoveTip);
-    assert_ne!(turn.forge.branch_tip(MAIN), turn.base);
+    let moved = turn.forge.branch_tip(MAIN);
+    assert_ne!(moved, turn.base);
     assert!(!turn.d.entries.contains_key(&91));
     let row = turn.d.landing(TASK).unwrap();
     assert_eq!(row.landing.round.ending, Some(policy::RoundEnd::Stale));
+
+    // Preparation returns new prefixes on the moved base, not the tree
+    // which passed the check in the stale round.
+    turn.forge.reset(REPO, b"temper/51", moved);
+    let head = turn.forge.push(b"temper/51", METHOD, GOOD);
+    turn.forge.reset(REPO, LOWER, head);
+    let lower = turn.forge.push(LOWER, METHOD, GOOD);
+    turn.forge.reset(REPO, STACK, lower);
+    turn.candidate = turn.forge.push(STACK, b"src/other", b"other\n");
+    install_change(&mut turn.d, FIRST, b"temper/51", prepared.landing.members[0].pull, head);
+    prepared.landing.preparation = prepared.landing.preparation.checked_add(1).unwrap();
+    prepared.landing.members[0].head = Some(head);
+    prepared.landing.members[0].base = Some(moved);
+    prepared.landing.members[0].candidate = Some(lower);
+    prepared.landing.members[1].base = Some(moved);
+    prepared.landing.members[1].candidate = Some(turn.candidate);
+    landing::save(&mut turn.d, &turn.clock, prepared, &mut Queue::uncapped());
+    turn.reads.clear();
+    let requests = turn.step(92, ReadFault::None);
+    assert!(turn.reads.contains(&Read::Tree { object: moved, page: 1 }));
+    assert!(turn.reads.contains(&Read::Tree { object: turn.candidate, page: 1 }));
+    let facts = &evidence(&requests, 92)[0].facts;
+    assert_eq!(facts.base_tip, moved);
+    assert_eq!(facts.temper_dir.check, TemperDirCheck::Passed { tree: turn.candidate, ci: CiEvidence::default() });
 }
 
 const REVIEW_TEXT: &[u8] = b"Read the result critically.";

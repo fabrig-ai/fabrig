@@ -1,6 +1,7 @@
 //! Commit-pinned reads of the change's method (domain/forge/temper-dir.md, 4).
-#![expect(clippy::disallowed_types, reason = "the fake forge's read trace")]
+#![expect(clippy::disallowed_macros, clippy::disallowed_types, reason = "the fake forge's read trace")]
 
+use super::walk::{Pages, Trees, blob, folder};
 use super::*;
 use fixtures::{BASE, CHANGE, HEAD};
 use skein_forge::api::{Answer, Commit, CommitMessage, Entry, EntryKind, Error, Op, Read};
@@ -94,22 +95,47 @@ fn gather_head(d: &mut Domain, head: Commit, base: Commit, contains_base: Status
     panic!("gather reaches reviews");
 }
 
-fn compare(d: &mut Domain, base: Commit, path: &[u8], whole: bool) -> Box<[Request]> {
-    let (call, op) = fixtures::next_call(d);
-    assert_eq!(op, Op::Read(Read::Compare { before: base, after: HEAD }));
-    fixtures::answer(
-        d,
-        call,
-        Ok(Answer::Compare {
-            base: None,
-            before: base,
-            after: HEAD,
-            ahead: 1,
-            behind: 0,
-            changed: if whole { 1 } else { 2 },
-            files: Box::new([Box::from(path)]),
-        }),
-    )
+fn walk_change(d: &mut Domain, base: Commit, path: &[u8], whole: bool) -> Box<[Request]> {
+    let mut trees = Trees::new();
+    trees.put(base, Box::new([]));
+    let root = nest(&mut trees, path, 1);
+    trees.put(HEAD, Box::new([root]));
+    tree_reads(d, base, &trees, whole).0
+}
+
+pub(super) fn nest(trees: &mut Trees, path: &[u8], id: u8) -> skein_forge::api::TreeEntry {
+    if let Some(i) = skein_lib::bytes::find(path, b"/") {
+        let (name, tail) = (&path[..i], &path[i.saturating_add(1)..]);
+        let child = nest(trees, tail, id);
+        folder(name, trees.intern(Box::new([child])))
+    } else {
+        blob(path, id, 0o100_644)
+    }
+}
+
+fn tree_reads(d: &mut Domain, base: Commit, trees: &Trees, whole: bool) -> (Box<[Request]>, Vec<Read>) {
+    let mut trace = Vec::new();
+    for _ in 0_u32..16 {
+        let (call, op) = fixtures::next_call(d);
+        let Op::Read(read) = op else { panic!("tree read, got {op:?}") };
+        if let Read::Compare { before, after } = read {
+            assert_eq!((before, after), (base, HEAD));
+            fixtures::answer(d, call, Err(Error::Forbidden));
+            continue;
+        }
+        let result = if whole {
+            Ok(trees.answer(&read, Pages::Whole))
+        } else {
+            assert_eq!(read, Read::Tree { object: base, page: 1 });
+            Err(Error::TooLarge(skein_forge::api::Excess::unnamed()))
+        };
+        trace.push(read);
+        let requests = fixtures::answer(d, call, result);
+        if !fixtures::walking_paths(d) {
+            return (requests, trace);
+        }
+    }
+    panic!("fixture walk did not finish");
 }
 
 fn file_read(d: &mut Domain, head: Commit, path: &[u8], result: Result<Answer, Error>) -> Box<[Request]> {
@@ -224,17 +250,17 @@ fn temper_dir_coverage_controls_the_reads_and_merge_evidence() {
         let done = if !whole {
             file_read(&mut d, HEAD, b".temper", Err(Error::Missing));
             directory(&mut d, BASE, b".temper", b"ways.toml", EntryKind::File);
-            compare(&mut d, BASE, path, whole)
+            walk_change(&mut d, BASE, path, whole)
         } else if path == WAYS {
             good_probe(&mut d, BASE);
-            compare(&mut d, BASE, path, whole);
+            walk_change(&mut d, BASE, path, whole);
             good_tree(&mut d)
         } else if path.starts_with(b".temper/") {
             directory(&mut d, HEAD, b".temper", b"hooks", EntryKind::Directory);
             file_read(&mut d, BASE, b".temper", Err(Error::Missing))
         } else {
             good_probe(&mut d, BASE);
-            compare(&mut d, BASE, path, whole)
+            walk_change(&mut d, BASE, path, whole)
         };
         merged(&done, BASE, expected);
         assert!(d.steps.is_empty());
@@ -242,11 +268,11 @@ fn temper_dir_coverage_controls_the_reads_and_merge_evidence() {
     let mut d = fixture(first(), Way::Queue, b"goal");
     let done = gather(&mut d, BASE, Status::Passed);
     merged(&done, BASE, TemperDirCheck::Uncovered);
-    assert!(d.steps.is_empty(), "another branch doesn't need a comparison");
+    assert!(d.steps.is_empty(), "another branch doesn't need a walk");
 }
 
 #[test]
-fn a_partial_comparison_waits_for_the_owner_with_temper_at_either_tip() {
+fn an_incomplete_walk_waits_for_the_owner_with_temper_at_either_tip() {
     for present in [HEAD, BASE] {
         let mut d = fixture(first(), Way::Queue, b"main");
         let mut signers = skein_lib::Set::with_capacity(1);
@@ -260,7 +286,7 @@ fn a_partial_comparison_waits_for_the_owner_with_temper_at_either_tip() {
                 file_read(&mut d, tip, b".temper", Err(Error::Missing));
             }
         }
-        let requests = compare(&mut d, BASE, b"src/main.rs", false);
+        let requests = walk_change(&mut d, BASE, b"src/main.rs", false);
         let mut review = None;
         for request in &requests {
             if let Request::Reviewed { task: CHANGE, temper_dir: Some(owner), evidence } = request {
@@ -268,7 +294,7 @@ fn a_partial_comparison_waits_for_the_owner_with_temper_at_either_tip() {
             }
             assert!(!matches!(request, Request::Call { op: Op::Read(Read::File { .. }), .. }));
         }
-        let (owner, evidence) = review.expect("known presence and an incomplete comparison require mapped reviews");
+        let (owner, evidence) = review.expect("known presence and an incomplete walk require mapped reviews");
         assert_eq!(evidence.temper_dir, TemperDirEvidence { check: TemperDirCheck::Uncovered, sign_off: true });
         let mut out = Queue::uncapped();
         d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
@@ -283,7 +309,7 @@ fn temper_dir_waits_to_read_until_the_queue_update_and_invalidates_a_moved_base(
     let mut d = fixture(first(), Way::Queue, b"main");
     gather(&mut d, BASE, Status::Failed);
     good_probe(&mut d, BASE);
-    let compared = compare(&mut d, BASE, WAYS, true);
+    let compared = walk_change(&mut d, BASE, WAYS, true);
     let (effect, evidence) = decision(&compared);
     assert_eq!(effect, Decision::Effect(Effect::Update { head: HEAD, base: BASE }));
     assert_eq!(evidence.expect("update evidence").temper_dir.check, TemperDirCheck::Pending);
@@ -292,14 +318,14 @@ fn temper_dir_waits_to_read_until_the_queue_update_and_invalidates_a_moved_base(
     let mut d = fixture(gating(), Way::Turn, b"main");
     gather(&mut d, BASE, Status::Passed);
     good_probe(&mut d, BASE);
-    compare(&mut d, BASE, WAYS, true);
+    walk_change(&mut d, BASE, WAYS, true);
     assert_eq!(decision(&good_tree(&mut d)).0, Decision::Ready);
     let row = d.changes.get_mut(&CHANGE).expect("ready change");
     row.change.state = first();
     row.change.way = Way::Queue;
     gather(&mut d, MOVED, Status::Passed);
     good_probe(&mut d, MOVED);
-    compare(&mut d, MOVED, WAYS, true);
+    walk_change(&mut d, MOVED, WAYS, true);
     // The head stayed the same; a pass at the old base cannot authorize this merge.
     let approved = good_tree(&mut d);
     merged(&approved, MOVED, TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence::default() });
@@ -323,7 +349,7 @@ fn temper_dir_landing_repairs_a_charter_with_unknown_settings() {
         gather(&mut d, BASE, Status::Passed);
         directory(&mut d, HEAD, b".temper", b"charters", EntryKind::Directory);
         directory(&mut d, BASE, b".temper", b"charters", EntryKind::Directory);
-        compare(&mut d, BASE, CHARTER, true);
+        walk_change(&mut d, BASE, CHARTER, true);
         directory(&mut d, HEAD, b".temper/charters", b"careful.md", EntryKind::File);
         let red = file_read(
             &mut d,
@@ -372,7 +398,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     assert_eq!(d.change(CHANGE).expect("waiting change").change.repairs, 0);
     gather(&mut d, BASE, Status::Failed);
     good_probe(&mut d, BASE);
-    compare(&mut d, BASE, WAYS, true);
+    walk_change(&mut d, BASE, WAYS, true);
     assert_eq!(decision(&good_tree(&mut d)).0, Decision::Ready);
 
     for (way, state) in [(Way::Turn, gating()), (Way::Queue, first())] {
@@ -380,7 +406,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
         gather(&mut d, BASE, Status::Passed);
         directory(&mut d, HEAD, b".temper", b"ways.toml", EntryKind::File);
         file_read(&mut d, BASE, b".temper", Err(Error::Missing));
-        compare(&mut d, BASE, WAYS, true);
+        walk_change(&mut d, BASE, WAYS, true);
         let fault = offers(&mut d, b"offer = [\"pair\"]\n");
         let why = Repair::TemperDir { head: HEAD };
         assert_eq!(decision(&fault).0, Decision::Delegate(Delegate::Repair(why)));
@@ -399,7 +425,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     gather(&mut bounded, BASE, Status::Passed);
     directory(&mut bounded, HEAD, b".temper", b"ways.toml", EntryKind::File);
     file_read(&mut bounded, BASE, b".temper", Err(Error::Missing));
-    compare(&mut bounded, BASE, WAYS, true);
+    walk_change(&mut bounded, BASE, WAYS, true);
     offers(&mut bounded, b"offer = [\"pair\"]\na=0\nb=0\nc=0\nd=0\ne=0\nf=0\ng=0\nh=0\ni=0\nj=0\nk=0\nl=0\nm=0\nn=0\no=0\np=0\nq=0\nr=0\ns=0\nt=0\n");
     let reason = bounded.change(CHANGE).expect("repairing change").temper_dir_fault.as_deref().expect("fault text");
     assert!(reason.ends_with(b"\nand 5 more"));
@@ -420,7 +446,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     gather(&mut d, BASE, Status::Passed);
     directory(&mut d, HEAD, b".temper", b"charters", EntryKind::Directory);
     file_read(&mut d, BASE, b".temper", Err(Error::Missing));
-    compare(&mut d, BASE, b".temper/charters/intro.md", true);
+    walk_change(&mut d, BASE, b".temper/charters/intro.md", true);
     let done = file_read(
         &mut d,
         HEAD,
@@ -462,16 +488,8 @@ fn judge_own_head(
         }
         let (call, op) = fixtures::next_call(d);
         let Op::Read(read) = op else { panic!("judgement only reads, got {op:?}") };
-        let answer = if unknown && matches!(read, Read::Compare { before, after } if before == base && after == head) {
-            Ok(Answer::Compare {
-                base: None,
-                before: base,
-                after: head,
-                changed: 1,
-                files: Box::new([]),
-                ahead: 1,
-                behind: 0,
-            })
+        let answer = if unknown && matches!(read, Read::Tree { object, .. } if object == base) {
+            Err(Error::TooLarge(skein_forge::api::Excess::unnamed()))
         } else {
             // Root listings are coverage probes; the offers file proves which trees were judged.
             if let Read::File { head, ref path, .. } = read
@@ -619,14 +637,130 @@ fn before_a_turn_a_change_repairs_its_own_fault_but_holds_an_inherited_one() {
 const CI: &[u8] = b".temper/ci.toml";
 const GOOD_CI: &[u8] = b"format = 1\n";
 
-fn ci_roots(d: &mut Domain, base_ci: bool, head_ci: bool) {
-    for (at, holds_ci) in [(HEAD, head_ci), (BASE, base_ci)] {
-        if holds_ci {
-            directory(d, at, b".temper", b"ci.toml", EntryKind::File);
-        } else {
-            file_read(d, at, b".temper", Err(Error::Missing));
+fn large_ci_trees(base_ci: bool, head_ci: bool, path: &[u8]) -> Trees {
+    let mut trees = Trees::new();
+    let hooks = trees.intern(Box::new([blob(b"finish", 1, 0o100_644)]));
+    for (tip, holds) in [(BASE, base_ci), (HEAD, head_ci)] {
+        let mut temper = vec![folder(b"hooks", hooks)];
+        if holds {
+            let id = if tip == HEAD && path == CI { 3 } else { 2 };
+            temper.push(blob(b"ci.toml", id, 0o100_644));
         }
+        let mut src = Vec::new();
+        for n in 0_u32..547 {
+            src.push(blob(format!("file{n:03}").as_bytes(), if tip == BASE { 1 } else { 2 }, 0o100_644));
+        }
+        let mut root = vec![
+            folder(b".temper", trees.intern(temper.into_boxed_slice())),
+            folder(b"src", trees.intern(src.into_boxed_slice())),
+        ];
+        if tip == HEAD && path == b"config/ci.toml" {
+            root.push(nest(&mut trees, path, 2));
+        }
+        trees.put(tip, root.into_boxed_slice());
     }
+    trees
+}
+
+#[test]
+fn the_rule_budget_does_not_spend_temper_completeness() {
+    for (reads, temper_whole) in [(6, true), (5, false)] {
+        let mut d = fixture(first(), Way::Queue, b"main");
+        standing::set_path_class(&mut d, b"docs/**");
+        let mut rule = standing::rule();
+        rule.sets = Box::new([1]);
+        rule.enforce = false;
+        standing::keep(&mut d, 5, 2, rule);
+        let mut trees = Trees::new();
+        for (tip, mode_change) in [(BASE, 1_u8), (HEAD, 2_u8)] {
+            let hooks = trees.intern(Box::new([blob(b"finish", mode_change, 0o100_644)]));
+            let dot = trees.intern(Box::new([folder(b"hooks", hooks), blob(b"ci.toml", 3, 0o100_644)]));
+            let docs = nest(&mut trees, b"docs/a.md", mode_change);
+            trees.put(tip, Box::new([folder(b".temper", dot), docs]));
+        }
+        // Choose the walk's configured budget when the review page starts it.
+        let mut clock = env();
+        clock.limits.tree_reads = reads;
+        let row = d.change(CHANGE).expect("change");
+        let pull = skein_forge::api::Pull { base: row.base.clone(), ..fixtures::open_pull() };
+        fixtures::step_change(&mut d);
+        fixtures::answer_next(&mut d, Ok(Answer::Commit(HEAD)));
+        fixtures::answer_next(&mut d, Ok(Answer::Commit(BASE)));
+        fixtures::answer_next(&mut d, Ok(Answer::Pull(pull)));
+        fixtures::finish_open(&mut d);
+        let (call, op) = fixtures::next_at(&mut d, &clock);
+        assert_eq!(op, Op::Read(Read::Reviews { number: 1, page: 1, skip: 0 }));
+        fixtures::answer_at(
+            &mut d,
+            &clock,
+            call,
+            Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }),
+        );
+        for _ in 0..reads {
+            let (call, op) = fixtures::next_at(&mut d, &clock);
+            let Op::Read(read @ Read::Tree { .. }) = op else { panic!("tree read, got {op:?}") };
+            fixtures::answer_at(&mut d, &clock, call, Ok(trees.answer(&read, Pages::Whole)));
+        }
+        let requests = ci_roots(&mut d, true, true);
+        let evidence = if temper_whole {
+            merged(&requests, BASE, TemperDirCheck::Uncovered);
+            decision(&requests).1.expect("merge evidence")
+        } else {
+            let requests = read_ci_file(&mut d);
+            assert_eq!(
+                owner_check(&requests).1,
+                TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: true } }
+            );
+            assert_eq!(d.change_touched(CHANGE), Touched::UNKNOWN);
+            continue;
+        };
+        assert_eq!(evidence.touched, Touched::UNKNOWN);
+    }
+}
+
+#[test]
+fn a_failed_walk_does_not_decide_and_the_next_step_walks_again() {
+    let mut d = fixture(first(), Way::Queue, b"main");
+    gather(&mut d, BASE, Status::Passed);
+    ci_roots(&mut d, true, true);
+    let (call, op) = fixtures::next_call(&mut d);
+    assert_eq!(op, Op::Read(Read::Tree { object: BASE, page: 1 }));
+    let requests = fixtures::answer(&mut d, call, Err(Error::Forbidden));
+    assert!(matches!(decision(&requests), (Decision::Wait { .. }, None)));
+    assert_eq!(d.change_touched(CHANGE), Touched::UNKNOWN);
+    assert!(d.steps.is_empty());
+    gather(&mut d, BASE, Status::Passed);
+    let trees = large_ci_trees(true, true, b"src/file");
+    let (requests, roots) = tree_reads(&mut d, BASE, &trees, true);
+    assert_eq!(roots.len(), 2);
+    merged(&requests, BASE, TemperDirCheck::Uncovered);
+}
+
+#[test]
+fn a_large_change_outside_temper_does_not_wait_for_an_owner() {
+    let mut d = fixture(first(), Way::Queue, b"main");
+    let mut signers = skein_lib::Set::with_capacity(1);
+    signers.insert((5, REPO.forge)).expect("the project has an owner");
+    d.take_temper_dir_owner_signers(signers);
+    gather(&mut d, BASE, Status::Passed);
+    ci_roots(&mut d, true, true);
+    let trees = large_ci_trees(true, true, b"src/file");
+    let (requests, reads) = tree_reads(&mut d, BASE, &trees, true);
+    assert_eq!(reads, [Read::Tree { object: BASE, page: 1 }, Read::Tree { object: HEAD, page: 1 }]);
+    merged(&requests, BASE, TemperDirCheck::Uncovered);
+    assert!(!decision(&requests).1.expect("merge evidence").temper_dir.sign_off);
+}
+
+fn ci_roots(d: &mut Domain, base_ci: bool, head_ci: bool) -> Box<[Request]> {
+    let mut requests: Box<[Request]> = Box::new([]);
+    for (at, holds_ci) in [(HEAD, head_ci), (BASE, base_ci)] {
+        requests = if holds_ci {
+            directory(d, at, b".temper", b"ci.toml", EntryKind::File)
+        } else {
+            file_read(d, at, b".temper", Err(Error::Missing))
+        };
+    }
+    requests
 }
 
 fn read_ci_file(d: &mut Domain) -> Box<[Request]> {
@@ -664,7 +798,8 @@ fn methodless_ci_changes_wait_for_an_owner_even_with_sign_off_off() {
         d.repositories.get_mut(&REPO).expect("adopted").home = false;
         gather(&mut d, BASE, Status::Passed);
         ci_roots(&mut d, base_ci, head_ci);
-        let mut requests = compare(&mut d, BASE, path, whole);
+        let trees = large_ci_trees(base_ci, head_ci, path);
+        let mut requests = tree_reads(&mut d, BASE, &trees, whole).0;
         if head_ci {
             requests = read_ci_file(&mut d);
         }
@@ -704,8 +839,9 @@ fn ci_additions_and_removals_wait_even_without_an_owner_on_the_forge() {
         assert!(!d.temper_dir_sign_off_in_force(temper_revision::PROJECT, REPO.forge));
         gather(&mut d, BASE, Status::Passed);
         ci_roots(&mut d, base_ci, head_ci);
-        let compared = compare(&mut d, BASE, CI, true);
-        let requests = if head_ci { read_ci_file(&mut d) } else { compared };
+        let trees = large_ci_trees(base_ci, head_ci, CI);
+        let walked = tree_reads(&mut d, BASE, &trees, true).0;
+        let requests = if head_ci { read_ci_file(&mut d) } else { walked };
         let (owner, evidence) = owner_check(&requests);
         assert_eq!(evidence, TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: head_ci } });
         let mut out = Queue::uncapped();
@@ -749,7 +885,7 @@ fn signed_in_temper(d: &mut Domain) -> SignOff {
 fn ci_owner_check(d: &mut Domain) -> Token {
     gather(d, BASE, Status::Passed);
     ci_roots(d, false, true);
-    compare(d, BASE, CI, true);
+    walk_change(d, BASE, CI, true);
     owner_check(&read_ci_file(d)).0
 }
 

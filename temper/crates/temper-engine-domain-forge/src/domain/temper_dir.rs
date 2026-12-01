@@ -89,12 +89,11 @@ pub(crate) struct Probed {
     pub(crate) head: Tip,
     pub(crate) base: Tip,
     goal: Option<GoalPair>,
-    pub(crate) touch: Option<Touch>,
 }
 
 impl Probed {
     pub(crate) const fn new(head: Commit, base: Commit, head_tip: Tip, base_tip: Tip) -> Self {
-        Self { pair: Pair { head, base }, head: head_tip, base: base_tip, goal: None, touch: None }
+        Self { pair: Pair { head, base }, head: head_tip, base: base_tip, goal: None }
     }
 
     pub(crate) const fn check_possible(self) -> bool {
@@ -105,7 +104,7 @@ impl Probed {
         self.head.temper || self.base.temper
     }
 
-    const fn needs_comparison(self, sign_off: bool) -> bool {
+    pub(crate) const fn needs_walk(self, sign_off: bool) -> bool {
         self.check_possible() || (sign_off && self.has_temper())
     }
 
@@ -119,9 +118,8 @@ impl Probed {
 }
 
 pub(crate) fn ci_touch(touch: Touch, whole: bool, head: Tip, base: Tip) -> Touch {
-    let removed = base.ci && !head.ci;
     let may_touch_ci = !whole && (head.ci || base.ci);
-    if removed || may_touch_ci { Touch::Ci } else { touch }
+    if may_touch_ci { Touch::Ci } else { touch }
 }
 
 #[derive(Hash, Debug)]
@@ -133,9 +131,10 @@ enum Probe {
 #[derive(Hash, Debug)]
 pub(crate) struct Check {
     pub(super) touch: Touch,
-    pub(super) compared: bool,
+    sign_off: bool,
     started: bool,
     probe: Option<Box<Probe>>,
+    probed: Option<Probed>,
     head_listing: Option<Box<Reading>>,
     base_listing: Option<Box<Reading>>,
     fact: change::TemperDir,
@@ -150,6 +149,10 @@ impl Check {
         self.started && self.fact == change::TemperDir::Pending
     }
 
+    pub(super) fn wait_for_walk(&mut self) {
+        self.fact = change::TemperDir::Pending;
+    }
+
     pub(super) fn probing_goal(&self) -> bool {
         match self.probe.as_deref() {
             Some(Probe::Goal { .. }) => true,
@@ -160,9 +163,10 @@ impl Check {
     pub(crate) const fn new() -> Self {
         Self {
             touch: Touch::Unknown,
-            compared: false,
+            sign_off: false,
             started: false,
             probe: None,
+            probed: None,
             head_listing: None,
             base_listing: None,
             fact: change::TemperDir::Uncovered,
@@ -175,7 +179,7 @@ impl Check {
 }
 
 /// A projected landing head can establish coverage for a `.temper/`-only change;
-/// a partial comparison can also use the method at the base tip.
+/// an incomplete walk can also use the method at the base tip.
 pub(crate) fn covered(touch: Touch, head_method: bool, base_method: bool) -> bool {
     match touch {
         Touch::Ci | Touch::Method => true,
@@ -267,7 +271,7 @@ pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decis
     let Some(repository) = d.repository(row.repository) else { return false };
     // A complete probe can establish Uncovered for both the check and sign-off.
     if let Some(probed) = probed(d, row.task, pair.head, pair.base)
-        && !probed.needs_comparison(in_force(d, repository))
+        && !probed.needs_walk(in_force(d, repository))
         && goal_owner(d, row).is_none()
     {
         return false;
@@ -504,17 +508,14 @@ fn probed_pair(
             }
         }
     }
+    pending.temper_dir.probed = Some(probed);
     let Some(repository) = d.repository(row.repository) else { return };
-    if !probed.needs_comparison(in_force(d, repository)) {
+    if !probed.needs_walk(in_force(d, repository)) {
         without_temper(d, env, owner, pending, probed, out);
-    } else if pending.temper_dir.compared {
-        after_paths(d, env, owner, pending, out);
-    } else if let Some(touch) = probed.touch {
-        pending.temper_dir.touch = touch;
-        after_paths(d, env, owner, pending, out);
+    } else if pending.walked.is_some() {
+        after_walk(d, env, owner, pending, out);
     } else {
-        let Pair { head: after, base: before } = probed.pair;
-        ask(d, env, owner, pending, StepStage::Paths, Read::Compare { before, after }, out);
+        super::start_step_walk(d, env, owner, pending, out);
     }
 }
 
@@ -545,16 +546,6 @@ pub(crate) fn keep_temper_probe(d: &mut Domain, task: u64, probed: Probed) {
 
 pub(crate) fn in_force(d: &Domain, repository: &Repository) -> bool {
     d.temper_dir_sign_off_in_force(repository.project, repository.provider.forge)
-}
-
-fn sign_off_covered(d: &Domain, row: &ChangeRow, step: &PendingStep) -> bool {
-    let Some(repository) = d.repository(row.repository) else { return false };
-    if !eligible(d, row, repository) {
-        return false;
-    }
-    let Some(pair) = Pair::at(step) else { return false };
-    let Some(probed) = probed(d, row.task, pair.head, pair.base) else { return false };
-    if let Some(touch) = probed.touch { probed.sign_off(touch) } else { false }
 }
 
 pub(super) fn unread(d: &Domain, row: &ChangeRow) -> TemperDirEvidence {
@@ -588,10 +579,10 @@ pub(super) fn evidence(d: &Domain, row: &ChangeRow, step: &PendingStep) -> Tempe
     } else {
         TemperDirCheck::Pending
     };
-    TemperDirEvidence { check, sign_off: sign_off_covered(d, row, step) }
+    TemperDirEvidence { check, sign_off: step.temper_dir.sign_off && unread(d, row) != TemperDirEvidence::UNCOVERED }
 }
 
-pub(super) fn after_paths(
+pub(super) fn after_walk(
     d: &mut Domain,
     env: &Env<Limits>,
     owner: Token,
@@ -604,15 +595,16 @@ pub(super) fn after_paths(
         finish_step(d, env, pending, out);
         return;
     }
-    let pair = Pair::at(&pending).expect("comparison has endpoints");
-    let stored_probe = d.temper_dir_probes.get_mut(&pending.task).expect("comparison follows the probe");
-    let mut touch = pending.temper_dir.touch;
-    if pending.temper_dir.compared {
-        touch = ci_touch(touch, pending.paths_whole, stored_probe.head, stored_probe.base);
-    }
+    let pair = Pair::at(&pending).expect("walk has endpoints");
+    let probed = pending.temper_dir.probed.expect("walk follows the pinned probe");
+    let Some(walked) = (if let Some(id) = pending.walked { d.tree_walks.result(id) } else { None }) else {
+        super::walk_failed(d, env, pending, out);
+        return;
+    };
+    let touch = walked.touch;
+    pending.temper_dir.sign_off = probed.sign_off(touch);
+    let touch = ci_touch(touch, walked.temper_whole, probed.head, probed.base);
     pending.temper_dir.touch = touch;
-    stored_probe.touch = Some(touch);
-    let probed = *stored_probe;
     let base_method = probed.base.method;
     // Before a queue update the base's method could enter the head that will land.
     let head_method = probed.head.method
@@ -848,7 +840,7 @@ fn without_temper(
     let Some(row) = d.changes.get(&pending.task) else { return };
     let Some(repository) = d.repository(row.repository) else { return };
     let goal = probed.goal.is_some();
-    if goal || (in_force(d, repository) && sign_off_covered(d, row, &pending)) {
+    if goal || (in_force(d, repository) && pending.temper_dir.sign_off) {
         let pair = probed.pair;
         keep_pass(
             d,

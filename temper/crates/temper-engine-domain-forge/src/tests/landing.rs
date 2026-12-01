@@ -1104,11 +1104,22 @@ fn ordinary_turn_paths(d: &mut Domain, requests: Box<[Request]>) -> Box<[Request
     }
     while checking_temper_dir(d) {
         let (call, op) = fixtures::next_call(d);
-        let answer = if let Op::Read(Read::Compare { before, after }) = op {
-            Ok(Answer::Compare { base: None, before, after, ahead: 1, behind: 0, files: Box::new([]), changed: 0 })
-        } else {
-            assert!(matches!(&op, Op::Read(Read::File { path, .. }) if path.as_ref() == b".temper"), "{op:?}");
-            Err(Error::Missing)
+        let answer = match &op {
+            Op::Read(Read::Tree { .. }) => Ok(Answer::Tree { entries: Box::new([]), more: false }),
+            Op::Read(Read::Compare { before, after }) => Ok(Answer::Compare {
+                base: None,
+                before: *before,
+                after: *after,
+                ahead: 1,
+                behind: 0,
+                files: Box::new([]),
+                changed: 0,
+            }),
+            Op::Read(Read::Branch { .. }) => Ok(Answer::Commit(fixtures::BASE)),
+            Op::Read(_) | Op::Write(_) => {
+                assert!(matches!(&op, Op::Read(Read::File { path, .. }) if path.as_ref() == b".temper"), "{op:?}");
+                Err(Error::Missing)
+            }
         };
         for request in fixtures::answer(d, call, answer) {
             out.push(request);
@@ -1341,21 +1352,11 @@ fn the_turn_reads_paths_only_for_a_branch_rule_naming_sets() {
                     panic!("comparison must precede the decision");
                 }
             }
-            let (call, op) = fixtures::next_call(&mut d);
-            assert_eq!(op, Op::Read(Read::Compare { before: fixtures::BASE, after: fixtures::HEAD }));
-            fixtures::answer(
-                &mut d,
-                call,
-                Ok(Answer::Compare {
-                    base: None,
-                    before: fixtures::BASE,
-                    after: fixtures::HEAD,
-                    ahead: 1,
-                    behind: 0,
-                    changed: 0,
-                    files: Box::new([]),
-                }),
-            );
+            for object in [fixtures::BASE, fixtures::HEAD] {
+                let (call, op) = fixtures::next_call(&mut d);
+                assert_eq!(op, Op::Read(Read::Tree { object, page: 1 }));
+                fixtures::answer(&mut d, call, Ok(Answer::Tree { entries: Box::new([]), more: false }));
+            }
         }
         let requests = answer_open_round(&mut d);
         let evidence = merge_evidence(&requests);
@@ -1365,17 +1366,76 @@ fn the_turn_reads_paths_only_for_a_branch_rule_naming_sets() {
 }
 
 #[test]
-fn the_turn_judges_path_approvals_from_its_complete_candidate_comparison() {
+fn a_step_and_turn_join_the_same_walk() {
+    use skein_forge::api::{Answer, Op, Read};
+    let landing = turn_fixture().landing(61).expect("landing fixture").clone();
+    let mut d = standing::queued_fixture();
+    d.repositories.get_mut(&REPO).expect("fixture repository").home = false;
+    let (review, op) = standing::gather_rule_paths(&mut d, None, false);
+    assert!(matches!(op, Op::Read(Read::Reviews { .. })));
+    fixtures::answer(&mut d, review, Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }));
+    let (base, op) = fixtures::next_call(&mut d);
+    assert_eq!(op, Op::Read(Read::Tree { object: fixtures::BASE, page: 1 }));
+    assert!(d.project_landing(
+        5,
+        temper_engine_domain_forge_change::Way::Turn,
+        Box::new([]),
+        policy::Project::DEFAULT,
+        AfterLanding {
+            wait: temper_engine_domain_forge_change::Wait::Cleared,
+            verdict: temper_engine_domain_forge_tiers::Settings {
+                retries: 2,
+                suspects: temper_engine_domain_forge_tiers::Suspects::Bisect,
+            },
+            bound: Duration::from_secs(7200)
+        }
+    ));
+    outputs(&mut d, Event::Landing { row: landing });
+    turn_reviews(&mut d);
+    let requests = ready(&mut d);
+    for request in &requests {
+        assert!(
+            !matches!(request, Request::Call { op: Op::Read(Read::Tree { .. }), .. }),
+            "the turn should wait for the in-flight walk"
+        );
+    }
+    let tree = Answer::Tree { entries: Box::new([]), more: false };
+    fixtures::answer(&mut d, base, Ok(tree.clone()));
+    let (head, op) = fixtures::next_call(&mut d);
+    assert_eq!(op, Op::Read(Read::Tree { object: fixtures::HEAD, page: 1 }));
+    fixtures::answer(&mut d, head, Ok(tree));
+    assert!(d.change_touched(fixtures::CHANGE).whole);
+    for _ in 0_u32..10 {
+        let (call, op) = fixtures::next_call(&mut d);
+        let answer = match op {
+            Op::Read(Read::Pull { number: 2, ci: false }) => Ok(Answer::Pull(open_round_pull(fixtures::BASE))),
+            Op::Read(Read::File { ref path, .. }) if path.as_ref() == b".temper" => {
+                Err(skein_forge::api::Error::Missing)
+            }
+            Op::Read(Read::Branch { .. }) => Ok(Answer::Commit(fixtures::BASE)),
+            Op::Read(_) | Op::Write(_) => panic!("expected probes and the turn pull, got {op:?}"),
+        };
+        let requests = fixtures::answer(&mut d, call, answer);
+        for request in &requests {
+            if let Request::LandingDecision { evidence: Some(evidence), .. } = request {
+                assert!(evidence[0].facts.touched.whole);
+                return;
+            }
+        }
+    }
+    panic!("both readers used the walk, but the turn did not decide");
+}
+
+#[test]
+fn the_turn_judges_path_approvals_from_its_candidate_walk() {
+    use super::walk::{Pages, Trees};
     use crate::settings::{Asked, Edit, SizedValue, Value};
-    use skein_forge::api::{Answer, Error, Op, Read, Verdict};
+    use skein_forge::api::{Error, Op, Read, Verdict};
     use temper_protocol_reaches::{Classes, PathSet};
-    for (path, before, after, changed, refused, covered, whole) in [
-        (b"src/lib.rs".as_slice(), fixtures::BASE, fixtures::HEAD, 1, false, true, true),
-        (b"docs/a.md".as_slice(), fixtures::BASE, fixtures::HEAD, 1, false, false, true),
-        (b"docs/a.md".as_slice(), fixtures::BASE, fixtures::HEAD, 2, false, true, false),
-        (b"docs/a.md".as_slice(), fixtures::HEAD, fixtures::HEAD, 1, false, true, false),
-        (b"docs/a.md".as_slice(), fixtures::BASE, fixtures::BASE, 1, false, true, false),
-        (b"docs/a.md".as_slice(), fixtures::BASE, fixtures::HEAD, 1, true, true, false),
+    for (path, whole, covered) in [
+        (b"src/lib.rs".as_slice(), true, true),
+        (b"docs/a.md".as_slice(), true, false),
+        (b"docs/a.md".as_slice(), false, true),
     ] {
         let mut d = turn_fixture();
         turn_rule(&mut d, b"main", &[1], true);
@@ -1404,22 +1464,26 @@ fn the_turn_judges_path_approvals_from_its_complete_candidate_comparison() {
             &mut Queue::uncapped(),
         );
         turn_reviews(&mut d);
-        let (call, op) = fixtures::next_call(&mut d);
-        assert_eq!(op, Op::Read(Read::Compare { before: fixtures::BASE, after: fixtures::HEAD }));
-        let answer = if refused {
-            Err(Error::Missing)
-        } else {
-            Ok(Answer::Compare {
-                base: None,
-                before,
-                after,
-                ahead: 1,
-                behind: 0,
-                changed,
-                files: Box::new([path.into()]),
-            })
-        };
-        fixtures::answer(&mut d, call, answer);
+        let mut trees = Trees::new();
+        trees.put(fixtures::BASE, Box::new([]));
+        let root = check_temper_dir::nest(&mut trees, path, 1);
+        let folder = root.object;
+        trees.put(fixtures::HEAD, Box::new([root]));
+        for object in [fixtures::BASE, fixtures::HEAD]
+            .into_iter()
+            .take(if whole { 2 } else { 1 })
+            .chain((whole && covered).then_some(folder))
+        {
+            let (call, op) = fixtures::next_call(&mut d);
+            let read = Read::Tree { object, page: 1 };
+            assert_eq!(op, Op::Read(read.clone()));
+            let answer = if whole {
+                Ok(trees.answer(&read, Pages::Whole))
+            } else {
+                Err(Error::TooLarge(skein_forge::api::Excess::unnamed()))
+            };
+            fixtures::answer(&mut d, call, answer);
+        }
         let requests = answer_open_round(&mut d);
         let evidence = merge_evidence(&requests);
         assert_eq!(evidence.first().expect("single member").change, fixtures::CHANGE);
@@ -1464,7 +1528,7 @@ fn the_turn_judges_path_approvals_from_its_complete_candidate_comparison() {
                     (&reviewers, None)
                 ),
                 Some(expected),
-                "{path:?}, before {before:?}, after {after:?}, changed {changed}, refused {refused}"
+                "{path:?}, complete {whole}"
             );
         }
     }
@@ -2229,8 +2293,12 @@ fn step_departed_change(d: &mut Domain, head: [u8; 32], cancelled: bool) -> Box<
             Op::Read(Read::Reviews { .. }) => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
             Op::Read(Read::Checks { .. }) => fixtures::checks(skein_forge::api::Check::Passed),
             Op::Read(Read::Compare { before, after }) => {
-                assert_eq!((before, after), (fixtures::HEAD, head), "comparison of the admitted push");
+                assert_eq!((before, after), (fixtures::HEAD, head), "merge-base hint for the admitted push");
                 Answer::Compare { base: None, before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }
+            }
+            Op::Read(Read::Tree { object, page: 1 }) => {
+                assert!([fixtures::HEAD, head].contains(&object), "walk of the admitted push");
+                Answer::Tree { entries: Box::new([]), more: false }
             }
             Op::Read(_) | Op::Write(_) => panic!("unexpected departed change read {op:?}"),
         };

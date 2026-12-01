@@ -134,10 +134,10 @@ fn an_update_does_not_touch_protocol_edits_inherited_from_the_base() {
 }
 
 #[test]
-fn a_refused_comparison_counts_as_touching_every_set() {
+fn a_refused_comparison_does_not_cover_an_untouching_change() {
     let mut world = fixture(b"docs/a.md");
     world.reject_comparisons();
-    asks_gate(&mut world, 1);
+    lands_without_gate(&mut world, 1);
 }
 
 #[test]

@@ -425,28 +425,33 @@ pub fn settle_home_reads(d: &mut Domain, clock: &Env<Limits>, tip: skein_forge::
     }
 }
 
-/// Finish a change's path comparison in a fixture that changes no `.temper/` path.
-pub fn ordinary_paths(d: &mut Domain, clock: &Env<Limits>, mut out: Queue<Request>) -> Queue<Request> {
+pub fn walking_paths(d: &Domain) -> bool {
     for (_, step) in &d.steps {
-        if step.comparing_paths() {
-            let (call, op) = next_at(d, clock);
-            let skein_forge::api::Op::Read(skein_forge::api::Read::Compare { before, after }) = op else {
-                panic!("expected the change's comparison, got {op:?}");
-            };
-            let paths = skein_forge::api::Answer::Compare {
-                base: None,
-                before,
-                after,
-                ahead: 1,
-                behind: 0,
-                changed: 0,
-                files: Box::new([]),
-            };
-            let mut finished = answer_at(d, clock, call, Ok(paths));
-            while let Some(request) = finished.pop() {
-                out.push(request);
-            }
+        if step.walking_paths() {
+            return true;
+        }
+    }
+    false
+}
+
+/// Finish a change's walk in a fixture that changes no paths.
+pub fn ordinary_paths(d: &mut Domain, clock: &Env<Limits>, mut out: Queue<Request>) -> Queue<Request> {
+    use skein_forge::api::{Answer, Op, Read};
+    for _ in 0_u32..3 {
+        if !walking_paths(d) {
             break;
+        }
+        let (call, op) = next_at(d, clock);
+        let paths = match op {
+            Op::Read(Read::Compare { before, after }) => {
+                Answer::Compare { base: None, before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }
+            }
+            Op::Read(Read::Tree { page: 1, .. }) => Answer::Tree { entries: Box::new([]), more: false },
+            Op::Read(_) | Op::Write(_) => panic!("expected a walk read, got {op:?}"),
+        };
+        let mut finished = answer_at(d, clock, call, Ok(paths));
+        while let Some(request) = finished.pop() {
+            out.push(request);
         }
     }
     out

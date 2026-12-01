@@ -132,34 +132,39 @@ fn gather_step(d: &mut Domain, check: Check) -> Queue<Request> {
     fixtures::answer_at(d, &env(), call, Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }))
 }
 
-fn compare_step(d: &mut Domain, paths: Option<&[&[u8]]>) {
-    gather_step(d, Check::Pending);
-    let (call, op) = fixtures::next_call(d);
-    assert_eq!(op, Op::Read(Read::Compare { before: fixtures::BASE, after: HEAD }));
-    let answer = if let Some(paths) = paths {
-        let changed = u32::try_from(paths.len()).unwrap();
-        let mut files = skein_lib::List::with_capacity(changed);
-        for path in paths {
-            files.push((*path).into()).unwrap();
-        }
-        Ok(Answer::Compare {
-            base: None,
-            before: fixtures::BASE,
-            after: HEAD,
-            ahead: 1,
-            behind: 0,
-            files: files.into_boxed(),
-            changed: u64::from(changed),
-        })
-    } else {
-        Err(Error::Missing)
+fn walk_step(d: &mut Domain, paths: Option<&[&[u8]]>) {
+    use crate::tests::{
+        check_temper_dir::nest,
+        walk::{Pages, Trees},
     };
-    let requests = fixtures::answer_at(d, &env(), call, answer);
-    fixtures::ordinary_method_probes(d, &env(), requests);
+    gather_step(d, Check::Pending);
+    let mut trees = Trees::new();
+    trees.put(fixtures::BASE, Box::new([]));
+    let mut root = skein_lib::List::with_capacity(2);
+    if let Some(paths) = paths {
+        for path in paths {
+            root.push(nest(&mut trees, path, 1)).unwrap();
+        }
+    }
+    trees.put(HEAD, root.into_boxed());
+    for _ in 0_u32..6 {
+        if !fixtures::walking_paths(d) {
+            break;
+        }
+        let (call, op) = fixtures::next_call(d);
+        let Op::Read(read @ Read::Tree { .. }) = op else { panic!("a tree read: {op:?}") };
+        let answer = if paths.is_some() {
+            Ok(trees.answer(&read, Pages::Whole))
+        } else {
+            Err(Error::TooLarge(skein_forge::api::Excess::unnamed()))
+        };
+        let requests = fixtures::answer_at(d, &env(), call, answer);
+        fixtures::ordinary_method_probes(d, &env(), requests);
+    }
 }
 
 #[test]
-fn way_defaults_add_ci_and_select_path_only_gates_at_the_compared_head() {
+fn way_defaults_add_ci_and_select_path_only_gates_at_the_walked_head() {
     for (path, known, path_only, covered, gate_runs) in [
         (b"docs/a.md".as_slice(), true, true, true, true),
         (b"src/a.rs".as_slice(), true, true, false, false),
@@ -188,7 +193,7 @@ fn way_defaults_add_ci_and_select_path_only_gates_at_the_compared_head() {
         }]);
         d.changes.get_mut(&CHANGE).unwrap().way_policy = Some(Box::new(way));
         let paths = [path];
-        compare_step(&mut d, if known { Some(&paths) } else { None });
+        walk_step(&mut d, if known { Some(&paths) } else { None });
         let row = d.change(CHANGE).unwrap();
         let panel = d.panel(CHANGE, ApplicationScope::Project(5), env().wall, &LIMITS).unwrap();
         assert_eq!(panel.ci_required, covered);
@@ -242,7 +247,7 @@ fn unless_only_defaults_add_ci_only_on_outside_or_unknown_paths() {
             unless_only: true,
         }]);
         d.changes.get_mut(&CHANGE).unwrap().way_policy = Some(Box::new(way));
-        compare_step(&mut d, paths);
+        walk_step(&mut d, paths);
         let row = d.change(CHANGE).unwrap();
         let touched = d.change_touched(CHANGE);
         assert_eq!(d.change_requires(row, &adopted(), touched).ci, covered, "{paths:?}");

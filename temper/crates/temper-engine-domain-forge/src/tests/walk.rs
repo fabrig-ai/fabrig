@@ -49,12 +49,13 @@ impl Trees {
                 return *id;
             }
         }
-        let id = [u8::try_from(self.0.len().saturating_add(3)).expect("small fixture"); 32];
+        let mut id = [0; 32];
+        id[0] = u8::try_from(self.0.len().saturating_add(3)).expect("small fixture");
         assert!(self.0.insert(id, entries).is_none());
         id
     }
 
-    fn answer(&self, read: &Read, pages: Pages) -> Answer {
+    pub(crate) fn answer(&self, read: &Read, pages: Pages) -> Answer {
         let Read::Tree { object, page } = *read else {
             unreachable!("only tree reads, got {read:?}");
         };

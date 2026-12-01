@@ -2,7 +2,7 @@
 //! (temper/docs/design/protocol/configuration/settings.md, 3;
 //! temper/docs/design/domain/forge/change/gates.md, 2).
 use alloc::boxed::Box;
-use skein_lib::List;
+use skein_lib::{List, Set, Token};
 use temper_engine_domain_forge_change as change;
 
 use crate::{
@@ -37,19 +37,46 @@ impl Domain {
         requires
     }
 
-    /// Whether landing rules need a base-to-head comparison on this change.
-    pub(crate) fn compares_paths(&self, row: &ChangeRow, repository: &Repository) -> bool {
-        if let Some(way) = &row.way_policy
-            && !way.rules.is_empty()
-        {
-            return true;
-        }
-        for held in self.landing_rules(repository.project) {
-            if !held.rule.sets.is_empty() && crate::covers_branch(&held.rule.pattern, repository, &row.base) {
-                return true;
+    /// The patterns needed to compute both sets of bits. An `unless_only`
+    /// rule also needs paths outside its patterns, so it prunes nothing.
+    pub(crate) fn path_patterns(&self, row: &ChangeRow, patterns: &mut Set<Box<[u8]>>) -> bool {
+        let Some(repository) = self.repositories.get(&row.repository) else { return false };
+        let mut needed = false;
+        if let Some(way) = &row.way_policy {
+            for rule in &way.rules {
+                needed = true;
+                if rule.unless_only {
+                    patterns.insert(b"**".as_slice().into()).expect("way patterns are bounded");
+                }
+                for pattern in &rule.patterns {
+                    patterns.insert(pattern.clone()).expect("way patterns are bounded");
+                }
             }
         }
-        false
+        for held in self.landing_rules(repository.project) {
+            needed |= !held.rule.sets.is_empty() && crate::covers_branch(&held.rule.pattern, repository, &row.base);
+        }
+        if needed {
+            for set in self.project_classes(repository.project).sets {
+                for pattern in set.patterns {
+                    patterns.insert(pattern).expect("class patterns are bounded");
+                }
+            }
+        }
+        needed
+    }
+
+    pub(crate) fn walked_touched(&self, row: &ChangeRow, walked: Option<Token>) -> Touched {
+        let Some(walked) = walked else { return Touched::UNKNOWN };
+        let mut patterns = Set::with_capacity(u32::MAX);
+        let needed = self.path_patterns(row, &mut patterns);
+        let Some(walked) = self.tree_walks.for_patterns(walked, &crate::tree_reads::patterns(patterns)) else {
+            return Touched::UNKNOWN;
+        };
+        if !needed || !walked.whole {
+            return Touched::UNKNOWN;
+        }
+        self.touched_paths(row, &walked.paths(), true)
     }
 
     pub(crate) fn touched_paths(&self, row: &ChangeRow, paths: &[Box<[u8]>], whole: bool) -> Touched {

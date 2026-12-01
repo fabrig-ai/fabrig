@@ -271,6 +271,12 @@ impl Domain {
         }
     }
 
+    /// One tree read can wake several independent gathers.
+    #[must_use]
+    pub fn inspection_shared_read(&self, owner: Token, task: u64) -> bool {
+        self.tree_walks.serves(self, owner, task)
+    }
+
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub fn inspection_access_wait(&self, task: u64) -> Option<&Wall> {

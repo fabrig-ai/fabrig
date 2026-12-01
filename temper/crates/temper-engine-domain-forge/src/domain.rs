@@ -17,7 +17,7 @@ use crate::{
     RecordKind, ReleaseEnding, ReleaseRow, Repository, Request, RestartStage, Role, Stored, Subscriber, Topic, What,
     Writer,
 };
-use crate::{adoption, brief, held, topics};
+use crate::{adoption, brief, held, topics, tree_reads};
 
 pub(crate) mod admission;
 #[path = "catching_up.rs"]
@@ -125,6 +125,7 @@ enum StepStage {
     CatchUp,
     Reviews(u32),
     FollowCheck(crate::follow_check::ReadKind),
+    WalkBase,
     Paths,
     TemperProbe,
     TemperDir,
@@ -168,8 +169,7 @@ pub(crate) struct PendingStep {
     contains_catch_up: change::Status,
     reviews: Box<[skein_forge::api::Review]>,
     reviews_complete: bool,
-    paths: Box<[Box<[u8]>]>,
-    paths_whole: bool,
+    walked: Option<Token>,
     temper_dir: temper_dir::Check,
     woken: bool,
     retry_at: Option<skein_lib::Time>,
@@ -178,8 +178,8 @@ pub(crate) struct PendingStep {
 }
 #[cfg(test)]
 impl PendingStep {
-    pub(crate) fn comparing_paths(&self) -> bool {
-        self.stage == StepStage::Paths
+    pub(crate) fn walking_paths(&self) -> bool {
+        (self.stage == StepStage::Paths && self.walked.is_none()) || self.stage == StepStage::WalkBase
     }
 
     pub(crate) fn method_probe(&self) -> Option<&skein_forge::api::Read> {
@@ -408,6 +408,7 @@ pub struct Domain {
     /// Progress parts awaiting the restore fit barrier.
     pub(crate) change_hot: Map<u64, crate::ChangeHot>,
     pub(crate) steps: Map<Token, PendingStep>,
+    pub(crate) tree_walks: tree_reads::Walks,
     /// Last-step queue merges withheld by the operator
     /// (temper/docs/design/testing/engine-checks.md, 2.2).
     merge_withheld: Set<u64>,
@@ -1288,6 +1289,7 @@ impl Domain {
             change_cold: Map::with_capacity(l.changes),
             change_hot: Map::with_capacity(l.changes),
             steps: Map::with_capacity(l.changes),
+            tree_walks: tree_reads::Walks::new(l),
             merge_withheld: Set::with_capacity(l.changes),
             stall_words: Map::with_capacity(
                 l.changes
@@ -3470,6 +3472,8 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     crate::follows::answered(d, env, owner, result, out);
                 } else if d.tier_ops.reads.contains_key(&owner) {
                     crate::tiers::answered(d, env, owner, result, out);
+                } else if d.tree_walks.reading(owner) {
+                    tree_reads::answered(d, env, owner, result, out);
                 } else if d.landing.pending.contains_key(&owner) {
                     crate::landing::answered(d, env, owner, result, out);
                 } else if d.capabilities.contains_key(&owner) {
@@ -5652,8 +5656,7 @@ fn step_change(d: &mut Domain, env: &Env<Limits>, input: StepInput, out: &mut Qu
         contains_catch_up: change::Status::Pending,
         reviews: Box::new([]),
         reviews_complete: true,
-        paths: Box::new([]),
-        paths_whole: false,
+        walked: None,
         temper_dir: temper_dir::Check::new(),
         woken: false,
         retry_at: None,
@@ -5802,8 +5805,7 @@ fn step_verified(
         contains_catch_up: change::Status::Pending,
         reviews: Box::new([]),
         reviews_complete: true,
-        paths: Box::new([]),
-        paths_whole: false,
+        walked: None,
         temper_dir: temper_dir::Check::new(),
         woken: false,
         retry_at: None,
@@ -5890,25 +5892,18 @@ pub(crate) fn ancestry_status(result: Result<skein_forge::api::Answer, skein_for
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "one bounded fresh-read chain preserves its stage and facts")]
-fn step_read(
-    d: &mut Domain,
-    env: &Env<Limits>,
-    owner: Token,
-    result: Result<skein_forge::api::Answer, skein_forge::api::Error>,
-    out: &mut Queue<Request>,
-) {
-    let Some(mut pending) = d.steps.remove(&owner) else { return };
+fn step_read_live(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, out: &mut Queue<Request>) -> bool {
     if d.stopping {
-        return;
+        return false;
     }
-    let Some(row) = d.changes.get(&pending.task) else { return };
+    let Some(row) = d.changes.get(&pending.task) else { return false };
     if !d.repositories.contains_key(&row.repository) {
-        return;
+        return false;
     }
-    arm_gather(d, env, &pending, out);
+    arm_gather(d, env, pending, out);
     let row = d.changes.get(&pending.task).expect("held change");
     if row.frozen() {
+        d.tree_walks.drop(tree_reads::Scope::Change(pending.task));
         d.read_sessions.remove(&pending.task);
         if let Some(decision) = change_terminal(row) {
             emit(
@@ -5925,8 +5920,24 @@ fn step_read(
         } else if let Some(merge) = landed_commit(&row.change.state) {
             step_verified(d, env, pending.task, merge, pending.heard, out);
         }
+        return false;
+    }
+    true
+}
+
+#[expect(clippy::too_many_lines, reason = "one bounded fresh-read chain preserves its stage and facts")]
+fn step_read(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    result: Result<skein_forge::api::Answer, skein_forge::api::Error>,
+    out: &mut Queue<Request>,
+) {
+    let Some(mut pending) = d.steps.remove(&owner) else { return };
+    if !step_read_live(d, env, &pending, out) {
         return;
     }
+    let row = d.changes.get(&pending.task).expect("live gather");
     if result == Err(skein_forge::api::Error::NotConnected) {
         connection_wait::wait(d, env, pending.task, out);
         return;
@@ -5987,7 +5998,7 @@ fn step_read(
         drive_check(d, env, row, pending, action, out);
         return;
     }
-    if pending.stage != StepStage::Paths && result == Err(skein_forge::api::Error::Busy) {
+    if pending.stage != StepStage::WalkBase && result == Err(skein_forge::api::Error::Busy) {
         pending.retry_at = Some(env.now.saturating_add(Duration::from_secs(1)));
         d.steps.insert(owner, pending).expect("capacity retry keeps the gather");
         return;
@@ -6423,20 +6434,11 @@ fn step_read(
                 return;
             }
         }
-        StepStage::Paths => {
-            if let Ok(skein_forge::api::Answer::Compare { before, after, files, changed, .. }) = result {
-                pending.paths_whole = Some(before) == pending.base_tip
-                    && Some(after) == pending.branch
-                    && skein_lib::len_u64(files.len()) == changed;
-                if Some(before) == pending.base_tip && Some(after) == pending.branch {
-                    pending.temper_dir.touch = temper_protocol_temper_dir::touched(&files, pending.paths_whole);
-                }
-                pending.paths = files;
-            }
-            pending.temper_dir.compared = true;
-            temper_dir::after_paths(d, env, owner, pending, out);
+        StepStage::WalkBase => {
+            walk_step(d, env, owner, pending, result.ok().as_ref(), out);
             return;
         }
+        StepStage::Paths => unreachable!("tree walk owns its forge reads"),
         StepStage::Reviews(page) => match result {
             Ok(skein_forge::api::Answer::Reviews { reviews, more, .. }) => {
                 let Some(total) = pending.reviews.len().checked_add(reviews.len()) else {
@@ -6561,27 +6563,125 @@ fn prepared_checks(
     gather_read(d, env, owner, repository, skein_forge::api::Read::Checks { commit }, out);
 }
 
-fn step_paths(d: &mut Domain, env: &Env<Limits>, owner: Token, mut pending: PendingStep, out: &mut Queue<Request>) {
+fn step_paths(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: PendingStep, out: &mut Queue<Request>) {
+    if let Some(row) = d.changes.get(&pending.task)
+        && !pending.woken
+        && step_pair(row, &pending).is_some()
+        && let Some(pull) = &pending.pull
+        && pull.state == skein_forge::api::State::Open
+        && Some(pull.commit) == pending.branch
+        && d.path_patterns(row, &mut Set::with_capacity(u32::MAX))
+    {
+        start_step_walk(d, env, owner, pending, out);
+    } else {
+        finish_step(d, env, pending, out);
+    }
+}
+
+fn step_pair(row: &ChangeRow, pending: &PendingStep) -> Option<tree_reads::Pair> {
+    Some(tree_reads::Pair { repository: row.repository, before: pending.base_tip?, after: pending.branch? })
+}
+
+fn contains_walk_base(row: &ChangeRow, pending: &PendingStep, pair: tree_reads::Pair) -> bool {
+    let checked = updating_base(&row.change.state).unwrap_or(pair.before);
+    pair.before == pair.after || (checked == pair.before && pending.contains_base == change::Status::Passed)
+}
+
+fn start_step_walk(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    mut pending: PendingStep,
+    out: &mut Queue<Request>,
+) {
+    let Some(row) = d.changes.get(&pending.task) else { return };
+    let pair = step_pair(row, &pending).expect("walk has both endpoints");
+    if contains_walk_base(row, &pending, pair) {
+        walk_step(d, env, owner, pending, None, out);
+    } else {
+        pending.stage = StepStage::WalkBase;
+        d.steps.insert(owner, pending).expect("one step per change");
+        gather_read(d, env, owner, pair.repository, pair.comparison(), out);
+    }
+}
+
+fn walk_step(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    mut pending: PendingStep,
+    comparison: Option<&skein_forge::api::Answer>,
+    out: &mut Queue<Request>,
+) {
     if pending.woken {
         finish_step(d, env, pending, out);
         return;
     }
     let Some(row) = d.changes.get(&pending.task) else { return };
-    if let (Some(before), Some(after), Some(repository)) =
-        (pending.base_tip, pending.branch, d.repositories.get(&row.repository))
-        && d.compares_paths(row, repository)
-    {
-        pending.stage = StepStage::Paths;
-        let repository = row.repository;
-        d.steps.insert(owner, pending).expect("replaces step");
-        gather_read(d, env, owner, repository, skein_forge::api::Read::Compare { before, after }, out);
+    let tip = step_pair(row, &pending).expect("walk has both endpoints");
+    let pair = if contains_walk_base(row, &pending, tip) {
+        tip
+    } else {
+        tip.with_merge_base(comparison, tree_reads::pull_base(pending.pull.as_ref(), tip.after))
+    };
+    let mut patterns = Set::with_capacity(u32::MAX);
+    d.path_patterns(row, &mut patterns);
+    pending.stage = StepStage::Paths;
+    pending.read = None;
+    let scope = tree_reads::Scope::Change(pending.task);
+    d.steps.insert(owner, pending).expect("one step per change");
+    tree_reads::start(d, env, owner, scope, pair, tree_reads::patterns(patterns), out);
+}
+
+pub(crate) fn step_walked(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    result: Result<Token, skein_forge::api::Error>,
+    out: &mut Queue<Request>,
+) {
+    let Some(mut pending) = d.steps.remove(&owner) else { return };
+    if !step_read_live(d, env, &pending, out) {
         return;
     }
-    finish_step(d, env, pending, out);
+    if pending.woken {
+        finish_step(d, env, pending, out);
+        return;
+    }
+    if let Ok(walked) = result {
+        pending.walked = Some(walked);
+        if pending.temper_dir.in_flight() {
+            temper_dir::after_walk(d, env, owner, pending, out);
+        } else {
+            finish_step(d, env, pending, out);
+        }
+    } else {
+        walk_failed(d, env, pending, out);
+    }
+}
+
+fn walk_failed(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out: &mut Queue<Request>) {
+    let Some(row) = d.changes.get(&pending.task) else { return };
+    let row = row.clone();
+    d.keep_touched(pending.task, pending.branch, crate::Touched::UNKNOWN);
+    pending.temper_dir.wait_for_walk();
+    // The panel may show the conservative approval requirements; do not make
+    // a change decision (including a repair or write) from the failed read.
+    if reads_approvals(&row) {
+        emit(
+            out,
+            Request::Reviewed {
+                task: pending.task,
+                evidence: step_evidence(d, &row, &pending, row.change.clone()),
+                temper_dir: None,
+            },
+        );
+    }
+    wait_for_forge(d, env, &pending, Some(change_reads::retry_at(env)), out);
 }
 
 // A prefix is judged against the scope of the whole candidate it will land in.
-// The source branch's comparison still supplies its procedure waits and panel approvals.
+// The source branch's walk still supplies its procedure waits and panel approvals.
 fn gate_touched(d: &Domain, row: &ChangeRow, source: crate::Touched) -> crate::Touched {
     if row.way_policy.is_none() {
         return source;
@@ -6607,7 +6707,7 @@ fn gate_touched(d: &Domain, row: &ChangeRow, source: crate::Touched) -> crate::T
 }
 
 fn step_touched(d: &Domain, row: &ChangeRow, pending: &PendingStep) -> crate::Touched {
-    d.touched_paths(row, &pending.paths, pending.paths_whole)
+    d.walked_touched(row, pending.walked)
 }
 
 /// Reverse ancestry is asked only when the head lacks the tip, once per pair
@@ -10607,10 +10707,12 @@ fn committed(d: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Req
         if merge {
             let direct = d.changes.contains_key(&task);
             if direct {
+                d.tree_walks.drop(tree_reads::Scope::Change(task));
                 clear_merge_reviews(&mut d.review_facts, &mut d.review_heads, task, out);
             } else if let Some(row) = d.landing.rows.get(&task) {
                 for member in &row.landing.members {
                     if d.landing_of(member.change) == Some(task) {
+                        d.tree_walks.drop(tree_reads::Scope::Change(member.change));
                         clear_merge_reviews(&mut d.review_facts, &mut d.review_heads, member.change, out);
                     }
                 }
@@ -12507,6 +12609,7 @@ fn retain_terminal_ci(d: &mut Domain, row: &mut ChangeRow) {
     d.temper_dir_passes.remove(&row.task);
     d.temper_dir_probes.remove(&row.task);
     d.review_heads.remove(&row.task);
+    d.tree_walks.drop(tree_reads::Scope::Change(row.task));
     let read = match d.panel_ci.get(&row.task) {
         Some(read) if Some(read.head) == row.change.last_head => Some(*read),
         Some(_) | None => row.ci,

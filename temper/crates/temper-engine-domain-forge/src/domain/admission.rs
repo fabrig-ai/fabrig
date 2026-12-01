@@ -415,6 +415,7 @@ pub(super) fn read_failed(
         | StepStage::PreparedPaths
         | StepStage::PreparedParents(_)
         | StepStage::PreparedContains
+        | StepStage::WalkBase
         | StepStage::Paths => {
             return false;
         }

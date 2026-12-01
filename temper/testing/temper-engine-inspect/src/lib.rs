@@ -81,7 +81,7 @@ struct View<'a> {
 struct Call {
     number: u64,
     task: Option<u64>,
-    read: bool,
+    read: Option<skein_lib::Token>,
     answered: bool,
 }
 
@@ -100,7 +100,8 @@ impl<'a> View<'a> {
                     CallOwner::Entry(entry) => forge.inspection_entry(*entry).map(|entry| entry.task),
                     CallOwner::Resource(_) | CallOwner::Repository(_) => None,
                 };
-                Call { number, task, read: matches!(owner, CallOwner::Read(_)), answered }
+                let read = if let CallOwner::Read(owner) = owner { Some(*owner) } else { None };
+                Call { number, task, read, answered }
             })
             .collect();
         Self { forge, root, calls }
@@ -155,7 +156,10 @@ impl<'a> View<'a> {
     fn read_wakes(&self, task: u64) -> Vec<Wake> {
         let mut wakes = Vec::new();
         for call in &self.calls {
-            if call.read && !call.answered && call.task == Some(task) {
+            if let Some(owner) = call.read
+                && !call.answered
+                && (call.task == Some(task) || self.forge.inspection_shared_read(owner, task))
+            {
                 wakes.push(Wake::Party(format!("forge: call {}", call.number)));
             }
         }

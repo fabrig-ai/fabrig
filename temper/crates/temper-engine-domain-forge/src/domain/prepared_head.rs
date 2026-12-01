@@ -107,6 +107,7 @@ pub(super) fn answered(
         | StepStage::CatchUp
         | StepStage::Reviews(_)
         | StepStage::FollowCheck(_)
+        | StepStage::WalkBase
         | StepStage::Paths
         | StepStage::TemperProbe
         | StepStage::TemperDir => unreachable!("a prepared-head read"),

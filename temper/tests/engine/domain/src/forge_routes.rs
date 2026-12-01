@@ -234,6 +234,7 @@ pub struct World {
     period_budget: u64,
     pub fail_job_reads: bool,
     comparisons_too_large: bool,
+    fail_tree_reads: bool,
     /// Refuse the named section reads while a repair is preparing.
     pub fail_brief_reads: Option<(bool, bool, skein_forge::api::Error)>,
     /// Lose access on each repair brief's item read and reconnect before other reads.
@@ -2015,6 +2016,7 @@ impl World {
             period_budget,
             fail_job_reads: false,
             comparisons_too_large: false,
+            fail_tree_reads: false,
             fail_brief_reads: None,
             interrupt_repair_briefs: false,
             slow_brief_reads: false,
@@ -2971,6 +2973,10 @@ impl World {
         self.comparisons_too_large = true;
     }
 
+    pub fn refuse_tree_reads(&mut self, refused: bool) {
+        self.fail_tree_reads = refused;
+    }
+
     pub fn external(&mut self, user: u64, op: raw::Op) -> raw::Answer {
         self.external_at(b"org/repo", user, op)
     }
@@ -3107,7 +3113,8 @@ impl World {
                                     && matches!((&holder.call, &op),
                                         (skein_forge_client::Holding::Read(held), skein_forge::api::Op::Read(read)) if held == read)
                                     && matches!(holder.owner, skein_forge_client::CallOwner::Read(owner)
-                                        if self.root.forge().inspection_read_task(owner) == Some(task))
+                                        if self.root.forge().inspection_read_task(owner) == Some(task)
+                                            || self.root.forge().inspection_shared_read(owner, task))
                             }),
                             None => self.hold_reads_at_any_step || self.store.rows.values().any(|row| matches!(row,
                                 Record::Forge { row, .. } if matches!(row.as_ref(), forge_top::Stored::ChangeHot(row)
@@ -3288,6 +3295,20 @@ impl World {
                                 call,
                                 cost: 1,
                                 result: Err(skein_forge::api::Error::TooLarge(skein_forge::api::Excess::unnamed())),
+                            },
+                        ))));
+                        continue;
+                    }
+                    if self.fail_tree_reads
+                        && matches!(op, skein_forge::api::Op::Read(skein_forge::api::Read::Tree { .. }))
+                    {
+                        self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Client(
+                            skein_forge_client::Event::Answered {
+                                free: 0,
+                                rate: None,
+                                call,
+                                cost: 1,
+                                result: Err(skein_forge::api::Error::Forbidden),
                             },
                         ))));
                         continue;
