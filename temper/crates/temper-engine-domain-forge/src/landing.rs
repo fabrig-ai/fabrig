@@ -68,7 +68,6 @@ pub(crate) struct State {
     pub(crate) projects: Map<u32, ProjectLanding>,
     file_checks: Map<api::Repository, file_checks::Checks>,
     pub(crate) settings: Map<u32, crate::settings::ProjectLanding>,
-    owner_signers: Set<(u32, u16)>,
     repairs: Map<u32, Result<crate::settings::Repairs, &'static [u8]>>,
     pub(crate) held: bool,
     pub(crate) pending: Map<Token, Pending>,
@@ -308,7 +307,6 @@ impl State {
             projects: Map::with_capacity(l.judge_projects),
             file_checks: Map::with_capacity(l.repositories),
             settings: Map::with_capacity(l.judge_projects),
-            owner_signers: Set::with_capacity(l.repositories),
             repairs: Map::with_capacity(l.judge_projects),
             held: false,
             pending: Map::with_capacity(l.landings),
@@ -422,16 +420,9 @@ impl Domain {
     pub fn landing_settings(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
         self.landing.settings.get(&project)
     }
-    /// The project and forge pairs the root judged signable at the start (domain/forge/temper-dir.md, 5).
-    pub fn take_temper_dir_owner_signers(&mut self, signers: Set<(u32, u16)>) {
-        self.landing.owner_signers = signers;
-    }
-    /// Kind 4's sign-off and the forge's eligibility are both held from the start.
+    /// Kind 4's sign-off is taken at start and applies on every forge.
     #[must_use]
-    pub fn temper_dir_sign_off_in_force(&self, project: u32, forge: u16) -> bool {
-        if !self.landing.owner_signers.contains(&(project, forge)) {
-            return false;
-        }
+    pub fn temper_dir_sign_off_in_force(&self, project: u32) -> bool {
         match self.landing_settings(project) {
             Some(settings) => settings.temper_dir_sign_off,
             None => crate::settings::SIGN_OFF_DEFAULT,

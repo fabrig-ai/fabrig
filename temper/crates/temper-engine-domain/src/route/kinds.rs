@@ -246,18 +246,6 @@ fn project_refusal(domain: &Domain, asked: &settings::Asked, check_file_held_gat
     project_settings::refusal(core, forge, asked, standing_owner, check_file_held_gates)
 }
 
-pub(super) fn restored_temper_dir_owner_signers(domain: &mut Domain) {
-    let pairs = domain.forge.writable_forge_pairs();
-    let gaps = forge_people::signer_gaps(domain.core(), &domain.forge, &pairs);
-    let mut signers = skein_lib::Set::with_capacity(pairs.len());
-    for (pair, _) in &pairs {
-        if !gaps.contains(pair) {
-            signers.insert(*pair).expect("one entry per writable forge");
-        }
-    }
-    domain.forge.take_temper_dir_owner_signers(signers);
-}
-
 pub(super) fn restored_repairs(domain: &mut Domain, spec_bytes: u32) {
     project_settings::restored_repairs(
         domain.engine.core(),

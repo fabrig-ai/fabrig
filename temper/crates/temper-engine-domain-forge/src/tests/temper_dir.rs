@@ -12,6 +12,8 @@ mod goal;
 
 const MOVED: Commit = [14; 32];
 const WAYS: &[u8] = b".temper/ways.toml";
+const HOOK: &[u8] = b".temper/hooks/deliver";
+pub(super) const FORGE_MODES: [Mode; 2] = [Mode::Fake, Mode::Connected];
 
 fn fixture(state: policy::State, way: Way, base: &[u8]) -> Domain {
     let mut d = fixtures::adopted_domain();
@@ -26,6 +28,30 @@ fn fixture(state: policy::State, way: Way, base: &[u8]) -> Domain {
     outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
     standing::keep(&mut d, 5, 1, standing::rule());
     d
+}
+
+pub(super) fn on_forge(d: &mut Domain, mode: Mode) {
+    d.configured.get_mut(&REPO.forge).expect("configured forge").mode = mode;
+}
+
+pub(super) fn turn_off_sign_off(d: &mut Domain) {
+    d.landing
+        .settings
+        .insert(
+            temper_revision::PROJECT,
+            crate::settings::ProjectLanding { temper_dir_sign_off: false, ..Default::default() },
+        )
+        .unwrap();
+}
+
+// Model the root returning a sign-off already recorded on this head.
+fn ready_after_owner_signed(d: &mut Domain, requests: &[Request], head: Commit) -> Box<[Request]> {
+    let (review, _) = owner_check(requests);
+    let signed = SignOff { person: SIGNER, head, at: env().wall };
+    d.changes.get_mut(&CHANGE).unwrap().owner_signed = Some(signed);
+    let mut out = Queue::uncapped();
+    d.temper_dir_reviewed(&env(), review, (&[], Some(signed)), &mut out);
+    collected(out)
 }
 
 fn first() -> policy::State {
@@ -244,7 +270,6 @@ fn merged(requests: &[Request], base: Commit, expected: TemperDirCheck) {
 fn temper_dir_coverage_controls_the_reads_and_merge_evidence() {
     for (path, whole, expected) in [
         (b"src/main.rs".as_slice(), true, TemperDirCheck::Uncovered),
-        (b".temper/hooks/config.toml".as_slice(), true, TemperDirCheck::Uncovered),
         (b"src/main.rs".as_slice(), false, TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence::default() }),
         (WAYS, true, TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence::default() }),
     ] {
@@ -253,14 +278,13 @@ fn temper_dir_coverage_controls_the_reads_and_merge_evidence() {
         let done = if !whole {
             file_read(&mut d, HEAD, b".temper", Err(Error::Missing));
             directory(&mut d, BASE, b".temper", b"ways.toml", EntryKind::File);
-            walk_change(&mut d, BASE, path, whole)
+            let requests = walk_change(&mut d, BASE, path, whole);
+            ready_after_owner_signed(&mut d, &requests, HEAD)
         } else if path == WAYS {
             good_probe(&mut d, BASE);
             walk_change(&mut d, BASE, path, whole);
-            good_tree(&mut d)
-        } else if path.starts_with(b".temper/") {
-            directory(&mut d, HEAD, b".temper", b"hooks", EntryKind::Directory);
-            file_read(&mut d, BASE, b".temper", Err(Error::Missing))
+            let requests = good_tree(&mut d);
+            ready_after_owner_signed(&mut d, &requests, HEAD)
         } else {
             good_probe(&mut d, BASE);
             walk_change(&mut d, BASE, path, whole)
@@ -278,9 +302,6 @@ fn temper_dir_coverage_controls_the_reads_and_merge_evidence() {
 fn an_incomplete_walk_waits_for_the_owner_with_temper_at_either_tip() {
     for present in [HEAD, BASE] {
         let mut d = fixture(first(), Way::Queue, b"main");
-        let mut signers = skein_lib::Set::with_capacity(1);
-        signers.insert((temper_revision::PROJECT, REPO.forge)).expect("test project has an owner");
-        d.take_temper_dir_owner_signers(signers);
         gather(&mut d, BASE, Status::Passed);
         for tip in [HEAD, BASE] {
             if tip == present {
@@ -323,7 +344,8 @@ fn temper_dir_waits_to_read_until_the_queue_update_and_invalidates_a_moved_base(
     gather(&mut d, BASE, Status::Passed);
     good_probe(&mut d, BASE);
     walk_change(&mut d, BASE, WAYS, true);
-    assert_eq!(decision(&good_tree(&mut d)).0, Decision::Ready);
+    let requests = good_tree(&mut d);
+    assert_eq!(decision(&ready_after_owner_signed(&mut d, &requests, HEAD)).0, Decision::Ready);
     let row = d.changes.get_mut(&CHANGE).expect("ready change");
     row.change.state = first();
     row.change.way = Way::Queue;
@@ -331,7 +353,8 @@ fn temper_dir_waits_to_read_until_the_queue_update_and_invalidates_a_moved_base(
     good_probe(&mut d, MOVED);
     walk_change(&mut d, MOVED, WAYS, true);
     // The head stayed the same; a pass at the old base cannot authorize this merge.
-    let approved = good_tree(&mut d);
+    let requests = good_tree(&mut d);
+    let approved = ready_after_owner_signed(&mut d, &requests, HEAD);
     merged(&approved, MOVED, TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence::default() });
 }
 
@@ -403,7 +426,8 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     gather(&mut d, BASE, Status::Failed);
     good_probe(&mut d, BASE);
     walk_change(&mut d, BASE, WAYS, true);
-    assert_eq!(decision(&good_tree(&mut d)).0, Decision::Ready);
+    let requests = good_tree(&mut d);
+    assert_eq!(decision(&ready_after_owner_signed(&mut d, &requests, HEAD)).0, Decision::Ready);
 
     for (way, state) in [(Way::Turn, gating()), (Way::Queue, first())] {
         let mut d = fixture(state, way, b"main");
@@ -487,6 +511,9 @@ fn judge_own_head(
     let mut requests = gather_head(d, head, base, Status::Passed);
     let mut files = Vec::new();
     for _ in 0_u32..16 {
+        if owner_review(&requests).is_some() {
+            requests = ready_after_owner_signed(d, &requests, head);
+        }
         if decided(&requests) {
             return (requests, files);
         }
@@ -706,9 +733,10 @@ fn the_rule_budget_does_not_spend_temper_completeness() {
             fixtures::answer_at(&mut d, &clock, call, Ok(trees.answer(&read, Pages::Whole)));
         }
         let requests = ci_roots(&mut d, true, true);
-        let evidence = if temper_whole {
+        if temper_whole {
+            let requests = ready_after_owner_signed(&mut d, &requests, HEAD);
             merged(&requests, BASE, TemperDirCheck::Uncovered);
-            decision(&requests).1.expect("merge evidence")
+            assert_eq!(decision(&requests).1.expect("merge evidence").touched, Touched::UNKNOWN);
         } else {
             let requests = read_ci_file(&mut d);
             assert_eq!(
@@ -716,9 +744,7 @@ fn the_rule_budget_does_not_spend_temper_completeness() {
                 TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: true } }
             );
             assert_eq!(d.change_touched(CHANGE), Touched::UNKNOWN);
-            continue;
-        };
-        assert_eq!(evidence.touched, Touched::UNKNOWN);
+        }
     }
 }
 
@@ -743,9 +769,6 @@ fn a_failed_walk_does_not_decide_and_the_next_step_walks_again() {
 #[test]
 fn a_large_change_outside_temper_does_not_wait_for_an_owner() {
     let mut d = fixture(first(), Way::Queue, b"main");
-    let mut signers = skein_lib::Set::with_capacity(1);
-    signers.insert((5, REPO.forge)).expect("the project has an owner");
-    d.take_temper_dir_owner_signers(signers);
     gather(&mut d, BASE, Status::Passed);
     ci_roots(&mut d, true, true);
     let trees = large_ci_trees(true, true, b"src/file");
@@ -779,12 +802,17 @@ fn read_ci_file(d: &mut Domain) -> Box<[Request]> {
 }
 
 fn owner_check(requests: &[Request]) -> (Token, TemperDirCheck) {
+    let Some(review) = owner_review(requests) else { panic!("the check must ask for owner sign-off: {requests:?}") };
+    review
+}
+
+fn owner_review(requests: &[Request]) -> Option<(Token, TemperDirCheck)> {
     for request in requests {
         if let Request::Reviewed { evidence, temper_dir: Some(owner), .. } = request {
-            return (*owner, evidence.temper_dir.check);
+            return Some((*owner, evidence.temper_dir.check));
         }
     }
-    panic!("the check must ask for owner sign-off: {requests:?}");
+    None
 }
 
 #[test]
@@ -799,6 +827,7 @@ fn methodless_ci_changes_wait_for_an_owner_even_with_sign_off_off() {
         (true, true, b".temper/hooks/close", false),
     ] {
         let mut d = fixture(first(), Way::Queue, b"main");
+        turn_off_sign_off(&mut d);
         d.repositories.get_mut(&REPO).expect("adopted").home = false;
         gather(&mut d, BASE, Status::Passed);
         ci_roots(&mut d, base_ci, head_ci);
@@ -831,29 +860,85 @@ fn methodless_ci_changes_wait_for_an_owner_even_with_sign_off_off() {
 }
 
 #[test]
-fn ci_additions_and_removals_wait_even_without_an_owner_on_the_forge() {
-    for (mode, base_ci, head_ci) in [
-        (Mode::Fake, false, true),
-        (Mode::Fake, true, false),
-        (Mode::Connected, false, true),
-        (Mode::Connected, true, false),
-    ] {
-        let mut d = fixture(first(), Way::Queue, b"main");
-        d.configured.get_mut(&REPO.forge).expect("configured forge").mode = mode;
-        assert!(!d.temper_dir_sign_off_in_force(temper_revision::PROJECT, REPO.forge));
-        gather(&mut d, BASE, Status::Passed);
-        ci_roots(&mut d, base_ci, head_ci);
-        let trees = large_ci_trees(base_ci, head_ci, CI);
-        let walked = tree_reads(&mut d, BASE, &trees, true).0;
-        let requests = if head_ci { read_ci_file(&mut d) } else { walked };
-        let (owner, evidence) = owner_check(&requests);
-        assert_eq!(evidence, TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: head_ci } });
-        let mut out = Queue::uncapped();
-        d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
-        let requests = collected(out);
-        assert!(matches!(decision(&requests).0, Decision::Wait { .. }), "{mode:?}, adding: {head_ci}");
-        assert_owner_wait(&requests, b".temper/ci.toml, which decides the project's gates and tiers");
-        assert!(d.temper_dir_owner_short(d.change(CHANGE).expect("fixture change")));
+fn ci_changes_ask_on_every_forge_with_sign_off_on_or_off() {
+    for mode in FORGE_MODES {
+        for enabled in [true, false] {
+            for (base_ci, head_ci) in [(false, true), (true, true), (true, false)] {
+                let mut d = fixture(first(), Way::Queue, b"main");
+                on_forge(&mut d, mode);
+                if !enabled {
+                    turn_off_sign_off(&mut d);
+                }
+                gather(&mut d, BASE, Status::Passed);
+                ci_roots(&mut d, base_ci, head_ci);
+                let trees = large_ci_trees(base_ci, head_ci, CI);
+                let walked = tree_reads(&mut d, BASE, &trees, true).0;
+                let requests = if head_ci { read_ci_file(&mut d) } else { walked };
+                let (owner, evidence) = owner_check(&requests);
+                assert_eq!(
+                    evidence,
+                    TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: head_ci } }
+                );
+                let mut out = Queue::uncapped();
+                d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
+                let requests = collected(out);
+                assert_owner_wait(&requests, b".temper/ci.toml, which decides the project's gates and tiers");
+                assert!(d.temper_dir_owner_short(d.change(CHANGE).expect("fixture change")));
+            }
+        }
+    }
+}
+
+fn change_temper_dir(d: &mut Domain, path: &[u8]) -> Box<[Request]> {
+    gather(d, BASE, Status::Passed);
+    if path == WAYS {
+        good_probe(d, BASE);
+        walk_change(d, BASE, path, true);
+        good_tree(d)
+    } else {
+        directory(d, HEAD, b".temper", b"hooks", EntryKind::Directory);
+        let probes = file_read(d, BASE, b".temper", Err(Error::Missing));
+        if decided(&probes) { probes } else { walk_change(d, BASE, path, true) }
+    }
+}
+
+#[test]
+fn hooks_and_method_ask_owners_on_every_forge() {
+    for mode in FORGE_MODES {
+        for (way, state) in [(Way::Queue, first()), (Way::Turn, gating())] {
+            for (path, what) in [
+                (HOOK, b".temper/: .temper/hooks/deliver".as_slice()),
+                (WAYS, b"temper's method in .temper/: .temper/ways.toml"),
+            ] {
+                let mut d = fixture(state.clone(), way, b"main");
+                on_forge(&mut d, mode);
+                let requests = change_temper_dir(&mut d, path);
+                let (owner, _) = owner_check(&requests);
+                let mut out = Queue::uncapped();
+                d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
+                assert_owner_wait(&collected(out), what);
+                assert!(d.temper_dir_owner_short(d.change(CHANGE).unwrap()));
+            }
+        }
+    }
+}
+
+#[test]
+fn hooks_and_method_land_unasked_with_sign_off_off() {
+    for mode in FORGE_MODES {
+        for (path, expected) in [
+            (HOOK, TemperDirCheck::Uncovered),
+            (WAYS, TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence::default() }),
+        ] {
+            let mut d = fixture(first(), Way::Queue, b"main");
+            on_forge(&mut d, mode);
+            turn_off_sign_off(&mut d);
+            let requests = change_temper_dir(&mut d, path);
+            merged(&requests, BASE, expected);
+            for request in &requests {
+                assert!(!matches!(request, Request::OwnerApproval { .. }));
+            }
+        }
     }
 }
 
@@ -1023,9 +1108,6 @@ fn the_owners_ask_names_the_hooks_or_first_three_sorted_temper_paths() {
         ),
     ] {
         let mut d = fixture(first(), Way::Queue, b"main");
-        let mut signers = skein_lib::Set::with_capacity(1);
-        signers.insert((temper_revision::PROJECT, REPO.forge)).unwrap();
-        d.take_temper_dir_owner_signers(signers);
         gather(&mut d, BASE, Status::Passed);
         let mut trees = Trees::new();
         trees.put(BASE, Box::new([]));

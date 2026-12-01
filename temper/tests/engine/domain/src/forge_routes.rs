@@ -5051,6 +5051,86 @@ impl World {
         panic!("party read did not finish");
     }
 
+    /// Approve the change's current owner ask as the signed-in project owner.
+    pub fn approve_temper_dir(&mut self, change: u64) {
+        use jig_domain_contract::ops::Op;
+        let ask = (0..STEPS)
+            .find_map(|_| {
+                self.tick();
+                self.store.change(change)?.owner_ask
+            })
+            .unwrap_or_else(|| panic!("no owner ask for T{change}: {:?}", self.store.change(change)));
+        let Some(row) = self.store.change(change) else { panic!("change T{change}") };
+        assert_eq!(row.change.last_head, Some(ask.head));
+        let project = self.root.core().tasks.task(change).expect("live change task").project;
+        self.owner_ask_act(
+            project,
+            ask.task,
+            Op::TakePerson { task: ask.task },
+            &people::Outcome::PersonTaken { task: ask.task },
+            1,
+        );
+        let jig_domain_core::reads::Answer::Document(document) =
+            self.party_read(jig_domain_core::reads::Read::Task { task: ask.task })
+        else {
+            panic!("no task page for the owner's ask T{}", ask.task)
+        };
+        let documents::Document::Task(page) = *document else { panic!("expected a task page") };
+        assert_eq!(page.requester, tasks::Party::Task(change));
+        let documents::ContractLine::Approval { state, .. } = page.contract else {
+            panic!("expected an approval contract")
+        };
+        let revision = page.person_revision.expect("the taken ask's answer revision");
+        self.owner_ask_act(
+            project,
+            ask.task,
+            Op::AnswerPerson {
+                task: ask.task,
+                revision,
+                result: people::PersonResult::Approved { state, words: None },
+            },
+            &people::Outcome::PersonAnswered { task: ask.task },
+            2,
+        );
+    }
+
+    fn owner_ask_act(
+        &mut self,
+        project: u32,
+        task: u64,
+        op: jig_domain_contract::ops::Op,
+        expected: &people::Outcome,
+        tag: u64,
+    ) {
+        use jig_domain_contract::ops::{Act, Actor};
+        let before = self.web_replies.len();
+        let key = (u128::from(task) << 64 | u128::from(tag)).to_be_bytes();
+        self.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(Act::one(
+                Actor::Party {
+                    reply: ReplyTo::new(Token::new(task)),
+                    sign_in: self.signed_in.expect("owner signed in"),
+                    key,
+                },
+                people::ApplicationScope::Project(project),
+                op,
+            )),
+            carrying: None,
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }));
+        for _ in 0..STEPS {
+            self.tick();
+            if self.web_replies[before..]
+                .iter()
+                .any(|reply| matches!(reply, people::Reply::Outcome(outcome) if outcome == expected))
+            {
+                return;
+            }
+        }
+        panic!("owner act on T{task} did not yield {expected:?}: {:?}", &self.web_replies[before..]);
+    }
+
     /// Join the copy record through the same authenticated read as ctl's task details.
     pub fn party_copy(&mut self, project: u32, task: u64) -> Option<Box<forge_top::CopyView>> {
         const REPLY: Token = Token::new(0x4e32);

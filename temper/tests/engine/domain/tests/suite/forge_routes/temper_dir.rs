@@ -6,6 +6,7 @@ use super::light_rules::{change_row, pushed_path_change_after_adoption, pushed_p
 use super::*;
 use skein_forge::api::{Commit, Read};
 use temper_engine_domain_forge_change::{Repair, State};
+use temper_engine_domain_world::kinds;
 
 // Exercise sign-off on a method that passes the judgement (temper/docs/design/protocol/way-file.md, 2 and 9).
 pub(super) const METHOD: &[(&[u8], &[u8])] = &[
@@ -280,29 +281,62 @@ fn a_covered_change_waits_for_its_linked_owners_sign_off() {
     world.close();
 }
 
+const FORGE_MODES: [forge_top::Mode; 2] = [forge_top::Mode::Connected, forge_top::Mode::Fake];
+
+fn no_forge_account(mode: forge_top::Mode, files: &[(&[u8], &[u8])]) -> World {
+    let owner = box_owner();
+    let limits = StoryLimits { person_executor: true, ..StoryLimits::default() };
+    let mut world = before_adoption_sized(&owner, mode, None, files, limits);
+    adopt_with_identity(&mut world, owner);
+    restore_adoption(world)
+}
+
 #[test]
-fn default_sign_off_waits_only_on_a_signable_forge_and_owners_can_turn_it_off() {
-    use forge_top::Mode::{Connected, Fake};
-    for (mode, sign_off, waits) in [(Connected, None, true), (Fake, None, false), (Connected, Some(false), false)] {
-        let world = world(mode, sign_off);
-        if sign_off.is_none() {
-            assert!(!world.store.rows.values().any(|record| matches!(
-                record,
-                Record::Forge { row } if matches!(row.as_ref(), forge_top::Stored::Setting(row) if row.key.kind == 4)
-            )));
-        }
+fn default_sign_off_waits_on_every_forge() {
+    for mode in FORGE_MODES {
+        let world = no_forge_account(mode, &[]);
+        assert!(!world.store.rows.values().any(|record| matches!(
+            record,
+            Record::Forge { row } if matches!(row.as_ref(), forge_top::Stored::Setting(row) if row.key.kind == 4)
+        )));
+        let (mut world, task, head, _) = pushed_path_change_after_adoption(world, b"main", METHOD, None);
+        settle(&mut world);
+        let row = change_row(&world, task);
+        assert!(matches!(row.change.state, State::Queued { .. }), "{mode:?}: {:?}", row.change);
+        assert!(!row.change.owns_turn);
+        assert_eq!(world.merges, 0);
+        let owner =
+            world.root.core().people.sign_in_person(world.signed_in.expect("owner session")).expect("signed-in owner");
+        world.approve_temper_dir(task);
+        settle(&mut world);
+        assert_landed(&world, task);
+        assert!(
+            change_row(&world, task)
+                .signed
+                .iter()
+                .any(|sign| sign.person == owner && sign.head == translate::commit(head))
+        );
+        world.close();
+    }
+}
+
+#[test]
+fn owners_can_turn_off_sign_off_on_every_forge() {
+    for mode in FORGE_MODES {
+        let mut world = no_forge_account(mode, &[]);
+        let before = kinds::revision(&world.store.rows);
+        let settings = forge_top::settings::ProjectLanding { temper_dir_sign_off: false, ..Default::default() };
+        let off = kinds::item(4, 1, 1, &forge_top::settings::Value::Landing(settings));
+        world.send(kinds::change(world.signed_in.expect("owner signed in"), before, 94, Box::new([off])));
+        settle(&mut world);
+        assert_eq!(kinds::revision(&world.store.rows), before + 1, "{:?}", world.web_replies);
+        let world = restore_adoption(world);
         let (mut world, task, _, _) = pushed_path_change_after_adoption(world, b"main", METHOD, None);
         settle(&mut world);
-        if waits {
-            assert_eq!(world.merges, 0, "a signable forge waits by default");
-            let row = change_row(&world, task);
-            assert!(matches!(row.change.state, State::Queued { .. }), "{:?}", row.change);
-            assert!(!row.change.owns_turn);
-            post_approval_read(&mut world, task, 7);
-            settle(&mut world);
-        }
-        assert_eq!(world.merges, 1, "{mode:?}, {sign_off:?}: {:?}", change_row(&world, task).change);
-        assert!(matches!(change_row(&world, task).change.state, State::Landed { .. }));
+        assert_landed(&world, task);
+        let row = change_row(&world, task);
+        assert!(row.owner_ask.is_none());
+        assert!(row.signed.is_empty());
         world.close();
     }
 }
@@ -378,9 +412,8 @@ fn assert_landed(world: &World, task: u64) {
 
 #[test]
 fn hooks_land_without_a_walk_where_sign_off_is_not_in_force() {
-    use forge_top::Mode::{Connected, Fake};
-    for (mode, sign_off) in [(Fake, None), (Connected, Some(false))] {
-        let (mut world, task, head, base) = change_on_main(hooks_world(mode, sign_off), HOOK_EDIT);
+    for mode in FORGE_MODES {
+        let (mut world, task, head, base) = change_on_main(hooks_world(mode, Some(false)), HOOK_EDIT);
         settle(&mut world);
         assert_landed(&world, task);
         assert_methodless_reads(&world, head, base, 0);
@@ -390,17 +423,20 @@ fn hooks_land_without_a_walk_where_sign_off_is_not_in_force() {
 
 #[test]
 fn hooks_without_method_wait_for_an_owners_approval() {
-    let (mut world, task, head, base) = change_on_main(hooks_world(forge_top::Mode::Connected, None), HOOK_EDIT);
-    settle(&mut world);
-    let row = change_row(&world, task);
-    assert!(matches!(row.change.state, State::Queued { .. }));
-    assert!(!row.change.owns_turn);
-    assert_eq!(world.merges, 0);
-    post_approval_read(&mut world, task, 7);
-    settle(&mut world);
-    assert_landed(&world, task);
-    assert_methodless_reads(&world, head, base, 1);
-    world.close();
+    for mode in FORGE_MODES {
+        let world = no_forge_account(mode, &[(DELIVER, b"#!/bin/sh\n")]);
+        let (mut world, task, head, base) = change_on_main(world, HOOK_EDIT);
+        settle(&mut world);
+        let row = change_row(&world, task);
+        assert!(matches!(row.change.state, State::Queued { .. }));
+        assert!(!row.change.owns_turn);
+        assert_eq!(world.merges, 0);
+        world.approve_temper_dir(task);
+        settle(&mut world);
+        assert_landed(&world, task);
+        assert_methodless_reads(&world, head, base, 1);
+        world.close();
+    }
 }
 
 #[test]
@@ -432,6 +468,7 @@ fn a_change_beyond_the_comparison_cap_waits_for_an_owner_only_if_it_edits_ci() {
             None,
             &[(DELIVER, b"#!/bin/sh\n"), (CI, b"format = 1\n")],
             StoryLimits {
+                person_executor: true,
                 forge_files: Some(FILES.saturating_add(4)),
                 forge_commits: Some(32),
                 forge_rows: Some(8),
@@ -462,7 +499,7 @@ fn a_change_beyond_the_comparison_cap_waits_for_an_owner_only_if_it_edits_ci() {
             let row = change_row(&world, task);
             assert!(matches!(row.change.state, State::Queued { .. }) && !row.change.owns_turn, "{:?}", row.change);
             assert_eq!(world.merges, 0);
-            post_approval_read(&mut world, task, 7);
+            world.approve_temper_dir(task);
             settle(&mut world);
         }
         assert_landed(&world, task);

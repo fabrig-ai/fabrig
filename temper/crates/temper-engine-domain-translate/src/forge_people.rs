@@ -3,7 +3,7 @@
 use alloc::boxed::Box;
 use jig_domain_core::Core;
 use jig_domain_people as people;
-use skein_lib::{Decimal, List, Map};
+use skein_lib::{Decimal, List};
 use temper_engine_domain_forge::{self as forge, settings};
 
 /// Who a forge's user is in a project: the one lookup, by forge and user
@@ -244,22 +244,4 @@ fn fake_approval_words(project: u32) -> Box<[u8]> {
         }
     }
     words.into_boxed()
-}
-
-/// The writable pairs without a forge owner approval when taking kind 4 at start.
-#[must_use]
-pub fn signer_gaps(
-    core: &Core,
-    connector: &forge::Domain,
-    pairs: &Map<(u32, u16), &[u8]>,
-) -> skein_lib::Set<(u32, u16)> {
-    let mut gaps = skein_lib::Set::with_capacity(pairs.len());
-    for (&(project, forge), _) in pairs {
-        if fake_forge(connector, forge)
-            || eligible_people(&core.people, connector, project, forge, people::Role::Owner.number()) == 0
-        {
-            gaps.insert((project, forge)).expect("one entry per writable forge");
-        }
-    }
-    gaps
 }

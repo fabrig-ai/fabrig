@@ -1,7 +1,7 @@
 //! Forge records and the machine's places (temper/docs/design/protocol/forge/engine.md, 1; temper/docs/design/domain/forge/adoption-connection.md, 1).
 use crate::{
     Bot, Configured, Domain, FirstIntent, ForgeRecord, ForgeState, Key, Kind, Machine, Mode, Owned, Place, Request,
-    Role, Stored,
+    Stored,
 };
 use alloc::boxed::Box;
 use skein_lib::{Map, Queue};
@@ -26,19 +26,6 @@ impl Domain {
             ForgeState::Kept => record.person,
             ForgeState::Ended { .. } => None,
         }
-    }
-
-    /// The project and forge pairs whose repositories can take a landing.
-    #[must_use]
-    pub fn writable_forge_pairs(&self) -> Map<(u32, u16), &[u8]> {
-        let mut pairs = Map::with_capacity(self.repositories.len());
-        for (_, row) in &self.repositories {
-            let forge = row.provider.forge;
-            if row.role != Role::Context && row.kinds.push && !self.forge_ended(forge) {
-                pairs.insert((row.project, forge), row.host.as_ref()).expect("one pair per writable repository");
-            }
-        }
-        pairs
     }
 
     /// Ended at removal's decision, or absent (temper/docs/design/domain/forge/adoption-connection.md, 1).

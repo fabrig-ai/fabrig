@@ -565,12 +565,6 @@ fn the_turn_checks_the_stack_tree_not_the_members_own_head() {
     turn.merge(91);
 }
 
-fn enable_sign_off(turn: &mut Turn) {
-    let mut signers = skein_lib::Set::with_capacity(1);
-    signers.insert((PROJECT, REPO.forge)).unwrap();
-    turn.d.take_temper_dir_owner_signers(signers);
-}
-
 fn owner_at(head: Commit) -> Reviewer {
     Reviewer {
         person: 8,
@@ -584,7 +578,6 @@ fn owner_at(head: Commit) -> Reviewer {
 #[test]
 fn the_turns_owner_sign_off_judges_each_covered_prefix() {
     let mut turn = Turn::new(false, true, false);
-    enable_sign_off(&mut turn);
     let requests = turn.step(91, ReadFault::None);
     let members = evidence(&requests, 91);
     let prefix = members[0].facts.head.unwrap();
@@ -616,7 +609,6 @@ fn the_turns_owner_sign_off_judges_each_covered_prefix() {
 #[test]
 fn the_turn_counts_a_temper_sign_off_at_the_members_head() {
     let mut turn = Turn::new(false, true, false);
-    enable_sign_off(&mut turn);
     let signed = SignOff { person: 8, head: turn.head, at: env().wall };
     turn.d.changes.get_mut(&FIRST).unwrap().owner_signed = Some(signed);
     let requests = turn.step(91, ReadFault::None);
@@ -637,7 +629,6 @@ fn the_turn_counts_a_temper_sign_off_at_the_members_head() {
 fn the_turn_requires_sign_off_without_judging_a_hooks_only_tree() {
     const ENTRY: u64 = 91;
     let mut turn = Turn::with_path(false, b".temper/hooks/deliver", false, &[]);
-    enable_sign_off(&mut turn);
     let requests = turn.step(ENTRY, ReadFault::None);
     let members = evidence(&requests, ENTRY);
     let judge = |member: &LandingEvidence, reviewers: &[Reviewer]| {
@@ -653,9 +644,30 @@ fn the_turn_requires_sign_off_without_judging_a_hooks_only_tree() {
 }
 
 #[test]
+fn a_turn_lands_hooks_and_method_unasked_with_sign_off_off() {
+    const ENTRY: u64 = 91;
+    for mode in check_temper_dir::FORGE_MODES {
+        for path in [METHOD, b".temper/hooks/deliver"] {
+            let mut turn = Turn::with_path(false, path, false, &[]);
+            check_temper_dir::on_forge(&mut turn.d, mode);
+            check_temper_dir::turn_off_sign_off(&mut turn.d);
+            let requests = turn.step(ENTRY, ReadFault::None);
+            let facts = &evidence(&requests, ENTRY)[0].facts;
+            assert_eq!(
+                turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, facts.head.unwrap(), facts, (&[], None)),
+                Some(JudgeVerdict::Met),
+            );
+            assert!(!requests.iter().any(|request| matches!(request, Request::OwnerApproval { .. })));
+            turn.merge(ENTRY);
+        }
+    }
+}
+
+#[test]
 fn the_turn_requires_an_owner_for_ci_even_with_sign_off_off() {
     const CI: &[u8] = b".temper/ci.toml";
     let mut turn = Turn::with_method(false, false, false, &[file(CI, b"format = 1\n")]);
+    check_temper_dir::turn_off_sign_off(&mut turn.d);
     let requests = turn.step(91, ReadFault::None);
     let members = evidence(&requests, 91);
     assert_eq!(

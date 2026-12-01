@@ -362,9 +362,7 @@ impl Domain {
             TemperDirCheck::Passed { ci, .. } | TemperDirCheck::GoalPassed { ci, .. } => ci.touched,
             TemperDirCheck::Pending | TemperDirCheck::Uncovered => false,
         };
-        let project = repository.project;
-        let forge = repository.provider.forge;
-        let needs_owner = ci || (evidence.sign_off && self.temper_dir_sign_off_in_force(project, forge));
+        let needs_owner = ci || (evidence.sign_off && self.temper_dir_sign_off_in_force(repository.project));
         if needs_owner { Some(Criterion::TemperDirOwner) } else { None }
     }
 

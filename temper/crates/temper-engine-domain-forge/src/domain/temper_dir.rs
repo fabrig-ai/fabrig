@@ -545,7 +545,7 @@ pub(crate) fn keep_temper_probe(d: &mut Domain, task: u64, probed: Probed) {
 }
 
 pub(crate) fn in_force(d: &Domain, repository: &Repository) -> bool {
-    d.temper_dir_sign_off_in_force(repository.project, repository.provider.forge)
+    d.temper_dir_sign_off_in_force(repository.project)
 }
 
 pub(super) fn unread(d: &Domain, row: &ChangeRow) -> TemperDirEvidence {
