@@ -255,6 +255,8 @@ fn fetch_contents(s: &Started) {
     command(
         s,
         &[
+            b"-c",
+            b"fetch.negotiationAlgorithm=noop",
             b"fetch",
             b"origin",
             b"--filter=blob:none",
