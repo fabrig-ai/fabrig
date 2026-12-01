@@ -1,6 +1,47 @@
 //! Fixtures for dependency direction and restricted packages.
 
-use fabrig_boundary::direction::{Member, breaches, package_breaches, read};
+use fabrig_boundary::direction::{Member, breaches, package_breaches, read, step_dependency_breaches};
+use serde_json::{Value, json};
+
+fn step_metadata(extra_dependency: Option<Value>) -> String {
+    let kit = ["jig-boundary", "skein-codec", "skein-codegen", "skein-scratch", "skein-shell"];
+    let product = json!({"name": "temper-x", "path": "/workspace/temper-x", "kind": null, "target": null});
+    let mut dependencies = kit
+        .iter()
+        .map(|name| json!({"name": name, "path": format!("/workspace/{name}"), "kind": null, "target": null}))
+        .collect::<Vec<_>>();
+    // Third-party dependencies may include a registry crate with a member's name.
+    dependencies.push(json!({"name": "serde_json", "path": null, "kind": null, "target": null}));
+    dependencies.push(json!({"name": "temper-x", "path": null, "kind": null, "target": null}));
+    dependencies.extend(extra_dependency);
+
+    let members = ["fabrig-boundary", "temper-x"].into_iter().chain(kit).collect::<Vec<_>>();
+    let packages = members.iter().map(|name| {
+        let dependencies = match *name {
+            "fabrig-boundary" => dependencies.clone(),
+            "skein-codegen" => vec![product.clone()],
+            _ => Vec::new(),
+        };
+        json!({"id": name, "name": name, "manifest_path": format!("/workspace/{name}/Cargo.toml"), "dependencies": dependencies})
+    }).collect::<Vec<_>>();
+    json!({"workspace_members": members, "packages": packages}).to_string()
+}
+
+#[test]
+fn the_step_may_name_only_kit_members_directly() {
+    let allowed = step_metadata(None);
+    assert_eq!(step_dependency_breaches(&allowed).expect("allowed metadata reads"), Vec::<String>::new());
+
+    for (kind, target) in [(None, None), (Some("dev"), None), (Some("build"), Some("cfg(windows)"))] {
+        let metadata = step_metadata(Some(json!({
+            "name": "temper-x", "rename": "alias", "path": "/workspace/temper-x", "kind": kind, "target": target
+        })));
+        assert_eq!(
+            step_dependency_breaches(&metadata).expect("disallowed metadata reads"),
+            ["fabrig-boundary depends on temper-x, outside its kit (tools/repository-step/design.md, 3)"],
+        );
+    }
+}
 
 const ROOT: &str = r#"
 [workspace]

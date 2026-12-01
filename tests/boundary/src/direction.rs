@@ -1,6 +1,9 @@
 //! Dependency direction and restricted packages (AGENTS.md, 1; temper/docs/design/release.md, 3).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use serde_json::Value;
 
 /// The trees, and the trees each one's packages may name besides its own:
 /// skein to temper in a line, and hearth on skein alone, which nothing names.
@@ -157,6 +160,56 @@ where
 {
     let inherited = inherited(root)?;
     members(root)?.iter().map(|directory| member(directory, manifest(directory)?.as_ref(), &inherited)).collect()
+}
+
+/// Direct workspace dependencies outside the repository step's kit
+/// (tools/repository-step/design.md, 3), including every kind and target.
+///
+/// # Errors
+/// Returns a diagnostic for unreadable Cargo metadata or a missing step package.
+pub fn step_dependency_breaches(metadata: &str) -> Result<Vec<String>, String> {
+    const STEP: &str = "fabrig-boundary";
+    const KIT: [&str; 5] = ["jig-boundary", "skein-codec", "skein-codegen", "skein-scratch", "skein-shell"];
+
+    let metadata: Value = serde_json::from_str(metadata).map_err(|why| format!("metadata: {why}"))?;
+    let members = metadata["workspace_members"].as_array().ok_or("metadata: no workspace_members array")?;
+    let mut missing = members
+        .iter()
+        .map(|member| member.as_str().ok_or("metadata: invalid workspace member"))
+        .collect::<Result<BTreeSet<_>, _>>()?;
+    let mut directories = BTreeMap::new();
+    let mut step = None;
+    for package in metadata["packages"].as_array().ok_or("metadata: no packages array")? {
+        let id = package["id"].as_str().ok_or("metadata: no package id")?;
+        if !missing.remove(id) {
+            continue;
+        }
+        let name = package["name"].as_str().ok_or("metadata: no package name")?;
+        let manifest = package["manifest_path"].as_str().ok_or_else(|| format!("{name}: no manifest_path"))?;
+        let directory = Path::new(manifest).parent().ok_or_else(|| format!("{name}: no manifest directory"))?;
+        directories.insert(directory, name);
+        if name == STEP {
+            step = Some(package);
+        }
+    }
+
+    if !missing.is_empty() {
+        return Err("metadata: workspace member missing from packages".to_owned());
+    }
+    let step = step.ok_or("metadata: fabrig-boundary is not a workspace member")?;
+    let dependencies = step["dependencies"].as_array().ok_or("fabrig-boundary: no dependencies array")?;
+    let mut breaches = BTreeSet::new();
+    for dependency in dependencies {
+        // A registry or git crate may share a member's name. Only a path
+        // to the member's directory is a dependency on that member.
+        if let Some(path) = dependency["path"].as_str()
+            && let Some(&name) = directories.get(Path::new(path))
+            && !KIT.contains(&name)
+        {
+            breaches.insert(format!("{STEP} depends on {name}, outside its kit (tools/repository-step/design.md, 3)"));
+        }
+    }
+    Ok(breaches.into_iter().collect())
 }
 
 /// Each dependency on another tree's package that its row does not name.

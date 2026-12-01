@@ -11,7 +11,9 @@
 
 use std::path::Path;
 
-use fabrig_boundary::direction::{Member, PACKAGE_DIRECTORIES, TREES, breaches, package_breaches, read, tree};
+use fabrig_boundary::direction::{
+    Member, PACKAGE_DIRECTORIES, TREES, breaches, package_breaches, read, step_dependency_breaches, tree,
+};
 
 use crate::support::snapshot;
 
@@ -66,4 +68,11 @@ fn restricted_packages_are_named_only_under_their_directory() {
     }
     let breaches = package_breaches(&members);
     assert!(breaches.is_empty(), "dependencies outside their permitted directories:\n{}", breaches.join("\n"));
+}
+
+#[test]
+fn the_step_links_no_product_crate() {
+    let metadata = snapshot().metadata().unwrap_or_else(|why| panic!("{why}"));
+    let breaches = step_dependency_breaches(metadata).expect("workspace metadata reads");
+    assert!(breaches.is_empty(), "{}", breaches.join("\n"));
 }

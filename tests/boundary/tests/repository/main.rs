@@ -20,7 +20,6 @@ mod hearth;
 mod host_tools;
 mod jig;
 mod journey_walk;
-mod journeys;
 mod layers;
 mod lints;
 mod merge_codecs;
