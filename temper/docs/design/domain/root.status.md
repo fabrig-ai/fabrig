@@ -15,6 +15,7 @@
 - **Not yet:** 2: the copies' idle bound kept by jig, the forge's sweep gone. [in flight: change 27339]
 - **Not yet:** 2: trials and the playground reading through the parties' port. [in flight: change 27349]
 - **Not yet:** 2: Home's status agent reading its project's tasks itself, the forge's words for it from its own records. [in flight: change 27350]
+- **Not yet:** 2: the root split into children so that it fits the library size bound (`tools/crates/design.md`, 3.1), with each new child named in the crate tree. [in flight: change 28268]
 
 
 
