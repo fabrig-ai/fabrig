@@ -2,6 +2,8 @@
 
 2026-12-01. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
 
+- **Not yet:** 4.1: no batch is judged before it's written [in flight:
+  change 29622].
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.
 

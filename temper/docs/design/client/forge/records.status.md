@@ -9,6 +9,12 @@
 - **Not yet:** 13, *A project's ways, the subject `ways`*: no `offered`
   rows, no `WayRow`, and no mark at a save of the home's `.temper/`
   revision [in flight: change 29613].
+- **Not yet:** 13, *A path, `BranchPath`*: no `Card` carries a `line`
+  on the wire [in flight: change 29619].
+- **Not yet:** 13, *A project's ways, the subject `ways`*: no `gallery`
+  rows and no `GalleryRow` [in flight: change 29621].
+- **Not yet:** 13, *A batch of ways drawn, the read `WaysBatch`*: no
+  such read or answer on the wire [in flight: change 29622].
 
 
 

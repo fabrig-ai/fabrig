@@ -1,5 +1,6 @@
 # way-file: status
 
-2026-11-30. Where temper's code lags or departs from [way-file.md](way-file.md).
+2026-12-01. Where temper's code lags or departs from [way-file.md](way-file.md).
 
-No gap.
+- **Not yet:** 9: a batch drawn before it's written isn't judged, its
+  nested paths among it [in flight: change 29622].
