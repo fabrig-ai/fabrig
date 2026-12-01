@@ -17,9 +17,29 @@ use temper_client_domain::{
 };
 use temper_client_view_words::words::Word;
 
-fn flush(run: &mut shared::Run<'_>, entries: &mut List<Entry>, words: &Words) {
-    if let Some(line) = run.line(None, false, words.view()) {
-        entries.push(Entry::Run(line)).expect("conversation entries fit memory");
+struct Reading<'a> {
+    run: shared::Run<'a>,
+    entries: List<Entry>,
+    whole: bool,
+    words: &'a Words,
+}
+impl Reading<'_> {
+    fn push(&mut self, entry: Entry) {
+        self.entries.push(entry).expect("conversation entries fit memory");
+    }
+    fn flush(&mut self, current: Option<&c::CurrentCall>, running: bool) {
+        if let Some(line) = self.run.line(current, running, self.whole, self.words.view()) {
+            if self.whole {
+                for call in line.calls {
+                    self.push(Entry::Call(call));
+                }
+            } else {
+                self.push(Entry::Run(line));
+            }
+        }
+    }
+    fn end_run(&mut self) {
+        self.flush(None, false);
     }
 }
 fn at(line: &Line<'_>) -> Option<Wall> {
@@ -54,24 +74,21 @@ fn card_call(root: &Domain, chat: &Chat, call: &c::Call) -> bool {
     }
     false
 }
-#[expect(clippy::too_many_arguments, reason = "the ordered block walk shares its run, time and card context")]
 fn committed<'a>(
     root: &Domain,
     chat: &Chat,
     turn: &'a c::Turn,
     at: Wall,
     mut since: Option<Wall>,
-    run: &mut shared::Run<'a>,
-    entries: &mut List<Entry>,
-    words: &Words,
+    reading: &mut Reading<'a>,
 ) {
     for message in &turn.messages {
         for block in &message.blocks {
             match block {
                 c::Block::Text(text) => {
                     if message.speaker == c::Speaker::Assistant && !text.bytes().is_empty() {
-                        flush(run, entries, words);
-                        entries.push(agent(text.bytes(), chat)).expect("conversation entries fit memory");
+                        reading.end_run();
+                        reading.push(agent(text.bytes(), chat));
                     }
                 }
                 c::Block::Call(call) => {
@@ -79,20 +96,20 @@ fn committed<'a>(
                         continue;
                     }
                     if document_write(call) || card_call(root, chat, call) {
-                        flush(run, entries, words);
+                        reading.end_run();
                     } else {
-                        run.call(call, at, since.take());
+                        reading.run.call(call, at, since.take());
                     }
                 }
                 c::Block::Result { call, summary, .. } => {
-                    if run.has_call(*call) {
-                        run.result(*call, summary);
+                    if reading.run.has_call(*call) {
+                        reading.run.result(*call, summary);
                     } else {
                         let mut tasks = List::uncapped();
                         delegation::results(summary.bytes(), &mut tasks);
                         for task in &tasks {
                             if chat.delegation(root.client(), *task).is_some() {
-                                flush(run, entries, words);
+                                reading.end_run();
                                 break;
                             }
                         }
@@ -325,17 +342,21 @@ pub(crate) fn proposal(card: &temper_client_domain::pages::inbox::Card) -> Optio
     Some(Entry::Proposal(shared::proposal_title(card)?))
 }
 
-pub(super) fn entries(root: &Domain, words: &Words) -> Box<[Entry]> {
+pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]> {
     let chat = root.pages().chat().expect("chat page");
-    let mut entries = List::uncapped();
+    let rows = root.client().domain_limits().rows;
+    let mut reading = Reading {
+        run: shared::Run::with_capacity(rows.saturating_mul(rows).saturating_mul(chat.thread.limits.lines)),
+        entries: List::uncapped(),
+        whole,
+        words,
+    };
     if chat.thread.lines.edges.after == Edge::End
         && let Some((request, _whole)) = chat.request(root.client())
         && !request.is_empty()
     {
-        entries.push(Entry::Said(request.into())).expect("conversation entries fit memory");
+        reading.push(Entry::Said(request.into()));
     }
-    let rows = root.client().domain_limits().rows;
-    let mut run = shared::Run::with_capacity(rows.saturating_mul(rows).saturating_mul(chat.thread.limits.lines));
     let lines = talk_lines(chat);
     let mut before = None;
     for line in lines.into_boxed() {
@@ -344,60 +365,54 @@ pub(super) fn entries(root: &Domain, words: &Words) -> Box<[Entry]> {
             before = Some(at);
         }
         match line {
-            Line::Turn { turn, at, .. } => committed(root, chat, turn, at, since, &mut run, &mut entries, words),
+            Line::Turn { turn, at, .. } => committed(root, chat, turn, at, since, &mut reading),
             Line::Words { words: bytes, .. } => {
-                flush(&mut run, &mut entries, words);
-                entries.push(Entry::Said(bytes.into())).expect("conversation entries fit memory");
+                reading.end_run();
+                reading.push(Entry::Said(bytes.into()));
             }
             Line::Provisional { text, .. } => {
                 if !text.is_empty() {
-                    flush(&mut run, &mut entries, words);
-                    entries
-                        .push(Entry::Agent { words: text.into(), growing: true })
-                        .expect("conversation entries fit memory");
+                    reading.end_run();
+                    reading.push(Entry::Agent { words: text.into(), growing: true });
                 }
             }
             Line::Activity { line } => {
                 if let Some(entry) = owner(root, chat, &line.source.line, words) {
-                    flush(&mut run, &mut entries, words);
-                    entries.push(entry).expect("conversation entries fit memory");
+                    reading.end_run();
+                    reading.push(entry);
                 } else if let Some(task) = delegation::heard(&line.source.line)
                     && chat.delegation(root.client(), task).is_some()
                 {
-                    flush(&mut run, &mut entries, words);
+                    reading.end_run();
                 }
             }
             Line::Undecoded { .. } => {
-                flush(&mut run, &mut entries, words);
-                entries
-                    .push(Entry::Agent { words: words.view().say(Word::UnreadTurn, &[]), growing: false })
-                    .expect("conversation entries fit memory");
+                reading.end_run();
+                reading.push(Entry::Agent { words: words.view().say(Word::UnreadTurn, &[]), growing: false });
             }
         }
     }
     if let Some(talk) = chat.talk()
         && talk.open().is_none()
     {
-        return entries.into_boxed();
+        return reading.entries.into_boxed();
     }
     let working = shared::working(root, words.view());
     let current = if working { chat.current_call() } else { None };
-    let running = working && (!run.is_empty() || current.is_some());
-    if let Some(line) = run.line(current, running, words.view()) {
-        entries.push(Entry::Run(line)).expect("conversation entries fit memory");
-    }
+    let running = working && (!reading.run.is_empty() || current.is_some());
+    reading.flush(current, running);
     if working && !running {
-        entries.push(Entry::Dots).expect("conversation entries fit memory");
+        reading.push(Entry::Dots);
     }
     for delegation in &chat.delegations {
         if let Some(task) = chat.delegation(root.client(), delegation.task) {
-            entries.push(delegated(task, words)).expect("conversation entries fit memory");
+            reading.push(delegated(task, words));
         }
     }
     for card in &chat.cards {
         if let Some(entry) = proposal(card) {
-            entries.push(entry).expect("conversation entries fit memory");
+            reading.push(entry);
         }
     }
-    entries.into_boxed()
+    reading.entries.into_boxed()
 }

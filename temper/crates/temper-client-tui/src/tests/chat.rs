@@ -439,6 +439,26 @@ fn root(input: &Input) -> Domain {
                         down:
                             Down::Open {
                                 watch,
+                                subject: jig_client::Watchable::Jig(c::Subject::Task { task: DELEGATE }),
+                                ..
+                            },
+                    },
+            } => {
+                let mut delegate = task.clone();
+                delegate.chip.task = DELEGATE;
+                delegate.chip.title = c::DocumentText::complete(text(b"Check the records"));
+                delegate.requester = c::Requester::Task(TASK);
+                Some(jig_client::Up::Watched {
+                    watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(delegate))),
+                })
+            }
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down:
+                            Down::Open {
+                                watch,
                                 subject: jig_client::Watchable::Jig(c::Subject::Run { task: TASK, .. }),
                                 ..
                             },
@@ -1143,6 +1163,7 @@ fn the_chats_are_their_goldens() {
                 running: false,
                 call: None,
                 began: None,
+                calls: Box::default(),
             }))
             .unwrap();
         entries
@@ -1517,6 +1538,7 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
             running: false,
             call: None,
             began: None,
+            calls: Box::default(),
         }),
         Entry::Agent { words: PANE_QUESTION.into(), growing: false },
     ]);
@@ -1851,5 +1873,197 @@ fn the_failed_runs_description_keeps_its_signal_paint() {
     assert_eq!(words.strip_prefix(prefix), Some(expected));
     for cell in &cells[start..end] {
         assert_eq!(cell.paint.fore, Some(palette[4].1));
+    }
+}
+
+fn result(call: u64, summary: &str, failed: bool) -> c::Block {
+    c::Block::Result { call, summary: text(summary.as_bytes()), failed }
+}
+
+#[expect(clippy::disallowed_methods, reason = "the frame's validated text is compared a row at a time")]
+fn frame_rows(frame: &[u8], start: &str, expected: &[&str]) {
+    let (row, _) = frame_row(frame, start);
+    let words = core::str::from_utf8(frame).unwrap();
+    let mut rows = words.lines().skip(usize::from(row));
+    for expected in expected {
+        assert_eq!(rows.next(), Some(*expected));
+    }
+}
+
+#[test]
+fn toggling_calls_shows_the_whole_see_result_then_the_run_line_again() {
+    let root = ended_run(&[
+        call(1, b"see", br#"{"address":"task 28860"}"#, false),
+        result(
+            1,
+            "task 28860 · waiting to retry\nrequested by: task 28859, jig's core children become private to the engine\nexecutor: a job, kind 6\ndelegates: 0 live\nsee: task 28860 activity · task 28860 tree\n",
+            false,
+        ),
+        c::Block::Text(text(b"There are five goals in flight.")),
+    ]);
+    let mut tui = run_tui();
+    tui.step(Told::Calls);
+    let mut view = view();
+    let frame = run_frame(&mut view, &tui, &root, RUN_BEGAN);
+    let printed = frame.text();
+    let expected = [
+        "▸ see task 28860",
+        "  └  task 28860 · waiting to retry",
+        "     requested by: task 28859, jig's core children become private to the engine",
+        "     executor: a job, kind 6",
+        "     delegates: 0 live",
+        "",
+        "✦ There are five goals in flight.",
+    ];
+    frame_rows(&printed, "▸ see", &expected);
+    assert_eq!(f::find(view.tree(), Role::Text, b"see").styles.as_slice(), &[look::NAME]);
+    assert_eq!(f::find(view.tree(), Role::Text, "└".as_bytes()).styles.as_slice(), &[look::FAINT]);
+    let (row, _) = frame_row(&printed, "waiting to retry");
+    let dim = crate::theme::palette(Scheme::Dark)[2].1;
+    for (offset, line) in expected[1..5].iter().enumerate() {
+        for cell in &frame.row(row + u16::try_from(offset).unwrap()).unwrap()[5..line.chars().count()] {
+            assert_eq!(cell.paint.fore, Some(dim));
+        }
+    }
+
+    tui.step(Told::Calls);
+    let frame = run_frame(&mut view, &tui, &root, RUN_BEGAN);
+    frame_rows(&frame.text(), "▸ Read task", &["▸ Read task 28860  8 s", "", "✦ There are five goals in flight."]);
+    assert_eq!(skein_lib::bytes::find(&frame.text(), "└".as_bytes()), None);
+}
+
+#[test]
+fn shown_calls_keep_order_outcomes_and_failed_result_lines() {
+    let mut absent = call(2, b"list", br#"{"path":"src"}"#, false);
+    if let c::Block::Call(call) = &mut absent {
+        call.outcome = None;
+    }
+    let root = ended_run(&[
+        call(1, b"read", br#"{"path":"src/lib.rs"}"#, false),
+        result(1, "src/lib.rs: lines 1–3\n\nsee: literal text from the file\n\n", false),
+        absent,
+        call(3, b"settings", b"{}", true),
+        result(3, "not permitted\nask an administrator\n\n", true),
+        call(4, b"read_docs", br#"{"topic":"index"}"#, false),
+        c::Block::Text(text(b"Those are the results.")),
+    ]);
+    let mut tui = run_tui();
+    tui.step(Told::Calls);
+    let mut view = view();
+    let frame = run_frame(&mut view, &tui, &root, RUN_BEGAN);
+    frame_rows(
+        &frame.text(),
+        "▸ read src",
+        &[
+            "▸ read src/lib.rs",
+            "  └  src/lib.rs: lines 1–3",
+            "",
+            "     see: literal text from the file",
+            "",
+            "▸ list src",
+            "",
+            "▸ settings the inventory",
+            "  └  failed: not permitted",
+            "     ask an administrator",
+            "",
+            "▸ read_docs index",
+            "  └  denied",
+            "     private details",
+            "",
+            "✦ Those are the results.",
+        ],
+    );
+    for words in [b"  failed: not permitted".as_slice(), b"   ask an administrator"] {
+        assert_eq!(f::find(view.tree(), Role::Text, words).styles.as_slice(), &[look::RUN_FAILED]);
+    }
+}
+
+#[test]
+fn only_the_shown_call_under_way_blinks() {
+    let root = root(&Input {
+        working: true,
+        rows: Box::new([turn(&[
+            call(1, b"see", br#"{"address":"task 2"}"#, false),
+            result(1, "task 2 · done\nfinished earlier", false),
+        ])]),
+        current: Some(current_call(b"see", br#"{"address":"task 3"}"#, Some(Wall::EPOCH))),
+        ..Input::empty()
+    });
+    let mut tui = run_tui();
+    tui.step(Told::Calls);
+    let mut view = view();
+    for (millis, mark, style, next) in
+        [(599, "▸ see task 3", look::RUN, 600), (600, "  see task 3", look::RUN_OFF, 1200)]
+    {
+        let frame = run_frame(&mut view, &tui, &root, after_run_began(millis));
+        let printed = frame.text();
+        frame_rows(
+            &printed,
+            "▸ see task 2",
+            &["▸ see task 2", "  └  task 2 · done", "     finished earlier", "", mark],
+        );
+        assert_eq!(f::find(view.tree(), Role::Item, b"see task 3").styles.as_slice(), &[style]);
+        let (row, _) = frame_row(&printed, mark);
+        assert_eq!(frame_row(&printed, "└").0 + 3, row);
+        assert_eq!(skein_lib::bytes::count(&printed, "└".as_bytes(), 2), 1);
+        assert_eq!(skein_lib::bytes::find(&printed, b"Reading"), None);
+        assert_eq!(view.tick(), Some(after_run_began(next)));
+    }
+}
+
+#[test]
+fn shown_calls_leave_an_accepted_finish_as_the_reply() {
+    let root = ended_run(&[c::Block::Text(text(b"The change is ready.")), result(1, "accepted", false)]);
+    let mut tui = run_tui();
+    tui.step(Told::Calls);
+    let printed = run_frame(&mut view(), &tui, &root, RUN_BEGAN).text();
+    assert_eq!(frame_row(&printed, "ready").1, "✦ The change is ready.");
+    for absent in ["▸", "└", "finish", "accepted"] {
+        assert_eq!(skein_lib::bytes::find(&printed, absent.as_bytes()), None);
+    }
+}
+
+#[test]
+fn showing_calls_keeps_cards_and_text_but_not_their_calls_or_document_writes() {
+    let key = c::ProposalKey { proposer: c::Proposer::Task(TASK), number: 13 };
+    let mut delegated = call(1, b"delegate", br#"{"title":"Check the records"}"#, false);
+    if let c::Block::Call(call) = &mut delegated {
+        call.objects = List::from_boxed(Box::new([c::ObjectKey::Task(DELEGATE)]));
+    }
+    let mut proposed = call(2, b"propose", br#"{"reason":"Use plain conditions"}"#, false);
+    if let c::Block::Call(call) = &mut proposed {
+        call.objects = List::from_boxed(Box::new([c::ObjectKey::Proposal(key)]));
+    }
+    let root = root(&Input {
+        proposal: true,
+        rows: Box::new([
+            turn(&[
+                delegated,
+                proposed,
+                note_call(b"document", "Note 1 revision 1 written · 7 lines".as_bytes(), false),
+                c::Block::Text(text(b"Please review the proposal.")),
+            ]),
+            line(
+                2,
+                c::Activity::Decided {
+                    revision: 1,
+                    proposal: Some(c::DecidedProposal { number: key.number, made: true }),
+                },
+            ),
+        ]),
+        ..Input::empty()
+    });
+    let mut view = view();
+    let mut tui = run_tui();
+    let folded = run_frame(&mut view, &tui, &root, RUN_BEGAN).text();
+    tui.step(Told::Calls);
+    let opened = run_frame(&mut view, &tui, &root, RUN_BEGAN).text();
+    for words in ["Please review the proposal.", "Check the records", "Use plain conditions"] {
+        let (folded_row, folded_words) = frame_row(&folded, words);
+        assert!(folded_words.starts_with("✦ "));
+        assert_eq!(frame_row(&opened, words), (folded_row, folded_words));
+    }
+    for absent in ["▸", "└", "Note 1 revision 1 written"] {
+        assert_eq!(skein_lib::bytes::find(&opened, absent.as_bytes()), None);
     }
 }

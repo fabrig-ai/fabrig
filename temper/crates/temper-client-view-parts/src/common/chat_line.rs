@@ -1,7 +1,7 @@
 //! A run of calls and its rows (temper/docs/design/client/pages/README.md).
 use crate::{
     look,
-    shared::{RunCount, RunLine},
+    shared::{RunCall, RunCount, RunLine},
     words::{Shell, Word, Words},
 };
 use alloc::boxed::Box;
@@ -36,6 +36,15 @@ impl<'a> Call<'a> {
             Some(outcome) => Some(outcome.bytes()),
             None => None,
         }
+    }
+    fn whole(&self, words: &Words) -> RunCall {
+        let under_way = self.number.is_none();
+        let (tool, argument) = row_words(self.tool, &self.touched, words);
+        let result = match self.summary.or(self.outcome) {
+            Some(result) => Some(whole_result(self.tool, result.bytes()).into()),
+            None => None,
+        };
+        RunCall { tool, argument, result, failed: self.failed, under_way }
     }
 }
 /// A run of calls (temper/docs/design/client/pages/README.md, its calls).
@@ -96,7 +105,13 @@ impl<'a> Run<'a> {
         self.calls.is_empty()
     }
     /// The TUI's run line, emptied after reading (temper/docs/design/client/tui/pages/chat.md, 1).
-    pub fn line(&mut self, current: Option<&c::CurrentCall>, running: bool, words: &Words) -> Option<RunLine> {
+    pub fn line(
+        &mut self,
+        current: Option<&c::CurrentCall>,
+        running: bool,
+        whole: bool,
+        words: &Words,
+    ) -> Option<RunLine> {
         let current = if running { current } else { None };
         let live = match current {
             Some(call) => Some(Call::current(call)),
@@ -117,7 +132,7 @@ impl<'a> Run<'a> {
         } else {
             bounded_description(false, None, true, failed, failure, self.duration(words), words)
         };
-        let call = match live {
+        let call = match live.as_ref() {
             Some(call) => {
                 let argument = argument(&call.touched, words);
                 if argument.is_empty() { None } else { Some(cut(&argument, 160)) }
@@ -128,8 +143,23 @@ impl<'a> Run<'a> {
             Some(call) => call.began,
             None => None,
         };
+        let mut calls = List::uncapped();
+        if whole {
+            for call in self.calls.iter().chain(live.as_ref()) {
+                calls.push(call.whole(words)).expect("the run's calls fit memory");
+            }
+        }
         self.clear();
-        Some(RunLine { name, counts: counts.into_boxed(), description, failed, running, call, began })
+        Some(RunLine {
+            name,
+            counts: counts.into_boxed(),
+            description,
+            failed,
+            running,
+            call,
+            began,
+            calls: calls.into_boxed(),
+        })
     }
     fn failures(&self) -> (u64, Option<&[u8]>) {
         let mut failed = 0_u64;
@@ -595,10 +625,40 @@ fn argument(touched: &Touched, words: &Words) -> Box<[u8]> {
         Touched::Other { argument } => argument.clone().unwrap_or_default(),
     }
 }
-fn row(b: &mut Builder, tool: &[u8], touched: &Touched, outcome: Option<&[u8]>, failed: bool, words: &Words) {
+fn trim_result(bytes: &[u8]) -> &[u8] {
+    let mut end = bytes.len();
+    for byte in bytes.iter().rev() {
+        if *byte != b'\n' {
+            break;
+        }
+        end = end.saturating_sub(1);
+    }
+    bytes.get(..end).expect("result without trailing newlines")
+}
+fn whole_result<'a>(tool: &[u8], bytes: &'a [u8]) -> &'a [u8] {
+    let bytes = trim_result(bytes);
+    if tool == b"see" {
+        let mut start = bytes.len();
+        for byte in bytes.iter().rev() {
+            if *byte == b'\n' {
+                break;
+            }
+            start = start.saturating_sub(1);
+        }
+        if bytes.get(start..).expect("result's last line").starts_with(b"see: ") {
+            return trim_result(bytes.get(..start.saturating_sub(1)).expect("result before the see footer"));
+        }
+    }
+    bytes
+}
+fn row_words(tool: &[u8], touched: &Touched, words: &Words) -> (Box<[u8]>, Box<[u8]>) {
     let tool = cut(tool, 160);
     let argument = argument(touched, words);
     let argument = cut(&argument, 160_usize.saturating_sub(tool.len()).saturating_sub(1));
+    (tool, argument)
+}
+fn row(b: &mut Builder, tool: &[u8], touched: &Touched, outcome: Option<&[u8]>, failed: bool, words: &Words) {
+    let (tool, argument) = row_words(tool, touched, words);
     let used = tool
         .len()
         .checked_add(argument.len())

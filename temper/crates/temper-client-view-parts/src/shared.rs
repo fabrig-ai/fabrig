@@ -20,9 +20,9 @@ pub use question::{Question, QuestionChoice, question};
 pub use refusal::{Feedback, answer_feedback, composer_refusals, live_tasks_words, outcome_feedback};
 pub use refusal::{outcome_refusal, refusal, start_goal_refusal};
 pub use words::{
-    NeedKind, NeedLine, Run, RunCount, RunLine, TerminalWord, after_title, all_home_headline, chat_state, closed_line,
-    description, heading, hold_sentence, home_headline, joined_brief, need_line, note, offered, only_title, row_title,
-    running, say,
+    NeedKind, NeedLine, Run, RunCall, RunCount, RunLine, TerminalWord, after_title, all_home_headline, chat_state,
+    closed_line, description, heading, hold_sentence, home_headline, joined_brief, need_line, note, offered,
+    only_title, row_title, running, say,
 };
 
 /// Ready's first usable ACCOUNT and whether its source is a program

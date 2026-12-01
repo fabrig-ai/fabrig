@@ -79,6 +79,17 @@ pub struct RunLine {
     pub running: bool,
     pub call: Option<Box<[u8]>>,
     pub began: Option<Wall>,
+    /// With every call shown, the run's calls in order, the call under way last.
+    pub calls: Box<[RunCall]>,
+}
+/// A call shown whole in the TUI (temper/docs/design/client/tui/pages/chat.md, 1).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct RunCall {
+    pub tool: Box<[u8]>,
+    pub argument: Box<[u8]>,
+    pub result: Option<Box<[u8]>>,
+    pub failed: bool,
+    pub under_way: bool,
 }
 /// A count's digits in a run's name, at byte offsets with an exclusive end.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

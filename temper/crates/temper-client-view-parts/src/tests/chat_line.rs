@@ -498,7 +498,75 @@ fn tui_line(calls: &[c::Call], current: Option<&c::CurrentCall>, running: bool) 
     for call in calls {
         run.call(call, EIGHT_SECONDS, Some(Wall::EPOCH));
     }
-    run.line(current, running, &fixtures::words()).unwrap()
+    run.line(current, running, false, &fixtures::words()).unwrap()
+}
+
+#[test]
+fn a_whole_run_keeps_the_opened_rows_and_their_results() {
+    use crate::shared::RunCall;
+    let long = [b'x'; 200];
+    let long_input = skein_lib::bytes::concat(&[br#"{"path":""#, &long, br#""}"#]);
+    let mut calls = [
+        call(1, b"see", TASK_19177, Some(b"outcome")),
+        call(2, b"read_docs", br#"{"topic":"chat","from":12}"#, Some(b"fallback\nsee: literal\n\n")),
+        call(3, b"read", &long_input, None),
+        call(4, &long, br#"{"path":"no room"}"#, None),
+    ];
+    calls[1].failed = true;
+    let summary = f::text(b"first\nsee: a line to keep\n\nsecond\n\nsee: task 19177 tree\n\n");
+    let current = live(b"read", br#"{"path":"unfinished"#);
+    let words = fixtures::words();
+    let mut run = Run::with_capacity(CALLS);
+    for whole in [false, true] {
+        for call in &calls {
+            run.call(call, EIGHT_SECONDS, Some(Wall::EPOCH));
+        }
+        run.result(1, &summary);
+        let line = run.line(Some(&current), true, whole, &words).unwrap();
+        assert!(run.is_empty());
+        if whole {
+            let expected = [
+                RunCall {
+                    tool: b"see".as_slice().into(),
+                    argument: b"task 19177 activity".as_slice().into(),
+                    result: Some(b"first\nsee: a line to keep\n\nsecond".as_slice().into()),
+                    failed: false,
+                    under_way: false,
+                },
+                RunCall {
+                    tool: b"read_docs".as_slice().into(),
+                    argument: b"chat, from 12".as_slice().into(),
+                    result: Some(b"fallback\nsee: literal".as_slice().into()),
+                    failed: true,
+                    under_way: false,
+                },
+                RunCall {
+                    tool: b"read".as_slice().into(),
+                    argument: skein_lib::bytes::concat(&[&[b'x'; 152], "…".as_bytes()]),
+                    result: None,
+                    failed: false,
+                    under_way: false,
+                },
+                RunCall {
+                    tool: skein_lib::bytes::concat(&[&[b'x'; 157], "…".as_bytes()]),
+                    argument: Box::default(),
+                    result: None,
+                    failed: false,
+                    under_way: false,
+                },
+                RunCall {
+                    tool: b"read".as_slice().into(),
+                    argument: Box::default(),
+                    result: None,
+                    failed: false,
+                    under_way: true,
+                },
+            ];
+            assert_eq!(line.calls.as_ref(), &expected);
+        } else {
+            assert!(line.calls.is_empty());
+        }
+    }
 }
 
 #[test]
@@ -526,6 +594,7 @@ fn a_live_run_counts_the_current_call_by_argument() {
                 running: true,
                 call: Some(argument.into()),
                 began: Some(EIGHT_SECONDS),
+                calls: Box::default(),
             }
         );
     }

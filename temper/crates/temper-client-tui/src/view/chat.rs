@@ -12,9 +12,9 @@ use crate::{
 };
 use alloc::boxed::Box;
 use skein_lib::{Wall, Writer};
-use skein_ui::{Builder, Role, phrases::Hole};
+use skein_ui::{Builder, Role, Run as TextRun, Style, phrases::Hole};
 use temper_client_domain::{Domain, pages::chat::document::Mode};
-use temper_client_view_parts::shared::{self, RunLine};
+use temper_client_view_parts::shared::{self, RunCall, RunLine, TerminalWord};
 use temper_client_view_words::words::Word as Shared;
 
 pub(crate) mod read;
@@ -39,20 +39,21 @@ impl Chat {
             return None;
         }
         for entry in &self.entries {
-            match entry {
-                Entry::Run(line) if line.running => {
-                    let elapsed = self.wall.as_nanos().rem_euclid(BLINK.as_nanos());
-                    let until = BLINK.as_nanos().checked_sub(elapsed).expect("elapsed within the blink period");
-                    return Some(Wall::from_nanos(self.wall.as_nanos().checked_add(until)?));
-                }
+            let blinking = match entry {
+                Entry::Run(line) => line.running,
+                Entry::Call(call) => call.under_way,
                 Entry::Said(_)
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
-                | Entry::Run(_)
                 | Entry::Dots
                 | Entry::Delegation { .. }
-                | Entry::Proposal(_) => {}
+                | Entry::Proposal(_) => false,
+            };
+            if blinking {
+                let elapsed = self.wall.as_nanos().rem_euclid(BLINK.as_nanos());
+                let until = BLINK.as_nanos().checked_sub(elapsed).expect("elapsed within the blink period");
+                return Some(Wall::from_nanos(self.wall.as_nanos().checked_add(until)?));
             }
         }
         None
@@ -65,6 +66,7 @@ pub(crate) enum Entry {
     Agent { words: Box<[u8]>, growing: bool },
     Viewed(Box<[Piece]>),
     Run(RunLine),
+    Call(RunCall),
     Dots,
     Delegation { title: Box<[u8]>, state: Box<[u8]> },
     Proposal(Box<[u8]>),
@@ -86,7 +88,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
     if let Some(chat) = root.pages().chat() {
         part.to_end = chat.to_end();
         part.pane = pane::read(chat, tui.columns());
-        part.entries = read::entries(root, words);
+        part.entries = read::entries(root, tui.calls_shown(), words);
     }
     part
 }
@@ -171,9 +173,12 @@ fn call_time(began: Wall, wall: Wall, words: &Words) -> Option<Box<[u8]>> {
         if seconds < 60 { (Shared::WorkSeconds, seconds) } else { (Shared::WorkMinutes, seconds.div_euclid(60)) };
     Some(words.view().say(word, &[Hole::Number(count)]))
 }
-fn run_line(b: &mut Builder, line: &RunLine, words: &Words, wall: Wall) {
+fn run_style(running: bool, wall: Wall) -> Style {
     let period = wall.as_nanos().div_euclid(BLINK.as_nanos());
-    b.style(if line.running && period.rem_euclid(2) != 0 { look::RUN_OFF } else { look::RUN });
+    if running && period.rem_euclid(2) != 0 { look::RUN_OFF } else { look::RUN }
+}
+fn run_line(b: &mut Builder, line: &RunLine, words: &Words, wall: Wall) {
+    b.style(run_style(line.running, wall));
     b.open(Role::Paragraph);
     run_name(b, line);
     if line.running {
@@ -196,6 +201,47 @@ fn run_line(b: &mut Builder, line: &RunLine, words: &Words, wall: Wall) {
         }
         b.close();
     }
+}
+fn shown_call(b: &mut Builder, call: &RunCall, words: &Words, wall: Wall) {
+    b.style(run_style(call.under_way, wall));
+    b.open(Role::Paragraph);
+    text(b, Role::Text, &call.tool, Some(look::NAME));
+    if !call.argument.is_empty() {
+        b.text(TextRun::Plain, b" ");
+        b.text(TextRun::Plain, &call.argument);
+    }
+    b.close();
+    if let Some(result) = &call.result {
+        let paint = if call.failed { Some(look::RUN_FAILED) } else { None };
+        let mut start = 0;
+        for (at, byte) in result.iter().chain(core::iter::once(&b'\n')).enumerate() {
+            if *byte == b'\n' {
+                result_line(b, result.get(start..at).expect("result line"), start == 0, paint, words);
+                start = at.saturating_add(1);
+            }
+        }
+    }
+}
+fn result_line(b: &mut Builder, line: &[u8], first: bool, paint: Option<Style>, words: &Words) {
+    b.open(Role::Paragraph);
+    if first {
+        text(b, Role::Text, "└".as_bytes(), Some(look::FAINT));
+    }
+    // One text leaf per nonempty line, leaving empty paragraphs unpadded:
+    // the window's bound prices two nodes and twice the text per input byte.
+    if first || !line.is_empty() {
+        b.open(Role::Text);
+        if let Some(paint) = paint {
+            b.style(paint);
+        }
+        b.run(TextRun::Plain, if first { b"  " } else { b"   " });
+        if first && paint.is_some() {
+            b.run(TextRun::Plain, &shared::say(words.view(), TerminalWord::Failed));
+        }
+        b.run(TextRun::Plain, line);
+        b.close();
+    }
+    b.close();
 }
 fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
     b.open(Role::Item);
@@ -234,6 +280,7 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
             b.close();
         }
         Entry::Run(line) => run_line(b, line, words, wall),
+        Entry::Call(call) => shown_call(b, call, words, wall),
         Entry::Dots => {
             b.style(look::DOTS);
             text(b, Role::Paragraph, &words.say(Word::Dots, &[]), None);
