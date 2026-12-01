@@ -484,18 +484,20 @@ fn disk_capacity_queues_before_checkout_and_preserves_operator_pause() {
     assert!(requested(&git(&mut h, admitted, false)), "the admitted job continues under disk pressure");
 }
 
-fn job_with_admission(kind: JobKind) -> Event {
-    let Event::AssignJob { mut job, items: Ok(mut items), spec } = assignment(true, true) else {
+fn job_with_admission(kind: JobKind, command: &[u8]) -> Event {
+    let Event::AssignJob { mut job, items: Ok(mut items), spec: Ok(mut spec) } = assignment(true, true) else {
         panic!("decoded job with items")
     };
     job.kind = kind;
     items.repositories[1].admit = true;
-    Event::AssignJob { job, items: Ok(items), spec }
+    spec.command = command.into();
+    Event::AssignJob { job, items: Ok(items), spec: Ok(spec) }
 }
 
 #[test]
 fn merge_and_close_jobs_wait_for_admission_before_delivering() {
-    for number in [3, 4] {
+    for (number, command) in [(3, b"work/.temper/hooks/merge".as_slice()), (4, b"work/.temper/hooks/close".as_slice())]
+    {
         for admitted in [false, true] {
             let mut h = harness(true);
             let job_kind = JobKind(number);
@@ -505,7 +507,7 @@ fn merge_and_close_jobs_wait_for_admission_before_delivering() {
             h.env.limits.host.application_answer_bytes = 16;
             h.domain = Domain::new(&h.env.limits, Box::new([declared]));
             h.step(Event::Ready);
-            let owner = running_assignment(&mut h, job_with_admission(job_kind));
+            let owner = running_assignment(&mut h, job_with_admission(job_kind, command));
             let rows = result(&mut h, owner);
             let [Request::Io { owner: hold, op: Op::Commit { .. }, .. }] = rows.as_ref() else {
                 panic!("the job commits before asking: {rows:?}")
