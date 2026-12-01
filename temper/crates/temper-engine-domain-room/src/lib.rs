@@ -6,12 +6,16 @@
 extern crate alloc;
 
 use alloc::boxed::Box;
-use jig_domain_core_vocabulary::{Charter, ToolFamilies};
-use jig_domain_tasks::Reasons;
+use jig_domain_core::settings::charter_room::DeclarationOverride;
+use jig_domain_core::tasks::Reasons;
+use jig_domain_core::{Charter, ToolFamilies};
 use skein_lib::{Decimal, Writer};
 
 mod settings;
-pub use settings::{LimitChange, ModelLimits, RUN_BYTES_SETTING, carried_charter, journal_run_bytes, settings_refusal};
+pub use settings::{
+    LimitChange, ModelLimits, RUN_BYTES_SETTING, carried_charter, journal_run_bytes, next_start_refusal,
+    preview_refusal, settings_refusal,
+};
 #[cfg(test)]
 mod tests;
 mod wake;
@@ -69,6 +73,8 @@ pub struct HostPart {
     pub asking: Cost,
     /// The asking form of `propose_settings`.
     pub asking_settings: Cost,
+    /// Measured declarations in place of one charter's family offers.
+    pub declaration_override: Option<DeclarationOverride>,
     /// Smith's rendered families, paid where the policy turns them on.
     pub inspect: u64,
     pub modify: u64,
@@ -134,6 +140,7 @@ impl HostPart {
         copy_answer: Cost::ZERO,
         asking: Cost::ZERO,
         asking_settings: Cost::ZERO,
+        declaration_override: None,
         inspect: 0,
         modify: 0,
         shell: 0,
@@ -189,6 +196,11 @@ impl HostPart {
 
     /// Costs offered at the widest authority, without instructions or models.
     fn declarations(&self, charter: &Charter) -> Cost {
+        if let Some(offer) = self.declaration_override
+            && let Some(cost) = offer.for_charter(charter)
+        {
+            return Cost { rendered: cost.rendered, owned: cost.owned, encoded: cost.encoded };
+        }
         if asking(charter.policy.tools) {
             return if charter.policy.tools.0 & ToolFamilies::JIG.settings != 0 {
                 self.asking.plus(self.asking_settings)
@@ -315,10 +327,17 @@ impl Short {
     /// Name the charter, its room and bound, with thousands' commas.
     #[must_use]
     pub fn words(&self) -> Box<[u8]> {
+        self.words_with_minimum(BRIEF_ROOM)
+    }
+
+    /// The rendered-room diagnostic for the engine's configured brief floor.
+    #[must_use]
+    pub fn words_with_minimum(&self, least_brief: u64) -> Box<[u8]> {
         let charter = Decimal::of(u64::from(self.charter));
         let room = Decimal::of(self.room);
         let bound = Decimal::of(self.bound);
-        let parts: [&[u8]; 9] = [
+        let minimum = Decimal::of(least_brief);
+        let parts: [&[u8]; 10] = [
             b"charter ",
             charter.as_bytes(),
             b" on a ",
@@ -327,9 +346,10 @@ impl Short {
             room.as_bytes(),
             b" bytes of its host part's ",
             bound.as_bytes(),
-            b"; it needs at least 2,048",
+            b"; it needs at least ",
+            minimum.as_bytes(),
         ];
-        words(&parts, &[1, 5, 7])
+        words(&parts, &[1, 5, 7, 9])
     }
 }
 
@@ -412,7 +432,7 @@ fn words(parts: &[&[u8]], figures: &[usize]) -> Box<[u8]> {
 /// Whether a charter offers only the asking family's tools and optional settings
 /// (temper/docs/design/domain/agent/tools.md).
 #[must_use]
-pub fn asking(tools: jig_domain_tasks::Tools) -> bool {
+pub fn asking(tools: jig_domain_core::tasks::Tools) -> bool {
     let families = ToolFamilies::JIG;
     tools.0 & families.ask.0 != 0 && tools.0 & !(families.ask.0 | families.settings) == 0
 }

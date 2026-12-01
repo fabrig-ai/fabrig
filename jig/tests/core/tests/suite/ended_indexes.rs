@@ -264,11 +264,11 @@ const COUNTED_INBOX_BYTES: u32 = 2048;
 
 fn counts_world(seed: u64) -> jig_core_world::world::World {
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
-    limits.core.documents.rows = DOCUMENT_ROWS;
-    limits.core.tasks.tree_tasks = COUNTED_TASKS;
-    limits.core.tasks.inbox_messages = COUNTED_TASKS;
-    limits.core.tasks.inbox_bytes = COUNTED_INBOX_BYTES;
-    limits.core.call_records = COUNTED_TASKS;
+    limits.engine.documents.rows = DOCUMENT_ROWS;
+    limits.engine.tasks.tree_tasks = COUNTED_TASKS;
+    limits.engine.tasks.inbox_messages = COUNTED_TASKS;
+    limits.engine.tasks.inbox_bytes = COUNTED_INBOX_BYTES;
+    limits.engine.call_records = COUNTED_TASKS;
     configuration.core.defaults.rules.ceiling.delegation.tasks = COUNTED_TASKS;
     let policy = &mut configuration.core.seed_projects[0].policy.policy;
     policy.ceiling.delegation.tasks = COUNTED_TASKS;

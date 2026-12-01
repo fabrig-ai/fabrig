@@ -4,7 +4,7 @@ use crate::{Limits, ProviderAnswer, Reply, Request, exchange::Exchange, routes, 
 use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_people as people;
+use jig_domain_core_vocabulary::people;
 use skein_lib::{Decimal, Duration, Env, Map, Queue, Reader, ReplyTo, Secret, Time, Token, Writer, bytes, sha256};
 use skein_oauth_issuer::{Authorization, Email, Person, Refusal, TokenError};
 

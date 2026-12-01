@@ -146,7 +146,7 @@ fn the_deployments_compound_refuses_any_other_operation_or_project_whole() {
         (
             "release",
             Party::Deployment { project: PROJECT },
-            Operation::Release(Release { task: CHILD, again: None, message: None }),
+            Operation::Release(Release { task: CHILD, revision: None, again: None, message: None }),
             PROJECT,
         ),
         (

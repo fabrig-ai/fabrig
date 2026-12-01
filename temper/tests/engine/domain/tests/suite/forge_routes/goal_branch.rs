@@ -144,7 +144,11 @@ fn the_stock_template_four_starts_on_the_configured_forge() {
     assert_eq!(assigned.charter, 5);
     let mut held = resource(&branch);
     held.connector = 1;
-    assert!(live_task(&world, goal).holdings.contains(&tasks::Holding::Write { resource: held, kind: 1 }));
+    assert!(live_task(&world, goal).holdings.contains(&tasks::Holding::Write {
+        resource: held,
+        kind: 1,
+        idle_bound: None
+    }));
     assert_eq!(forge_hold(&world, &branch).expect("exclusive forge hold").task, goal);
     assert_eq!(branch_tip(&mut world, &branch), branch_tip(&mut world, b"main"));
     world.close();
@@ -347,7 +351,7 @@ fn a_tracked_goal_naming_its_own_goal_branch_holds_it_made_at_mains_tip() {
     let row = live_task(&world, goal.task);
     assert_eq!(row.root, goal.task);
     assert_eq!(row.tracked, Some(0));
-    assert!(row.holdings.contains(&tasks::Holding::Write { resource: resource(&branch), kind: 1 }));
+    assert!(row.holdings.contains(&tasks::Holding::Write { resource: resource(&branch), kind: 1, idle_bound: None }));
     assert!(matches!(row.phase, tasks::Phase::Active(tasks::Active::Claimed { .. } | tasks::Active::Running { .. })));
     assert_eq!(world.assigned[FIRST_RUN].task, goal.task);
     let main = branch_tip(&mut world, b"main");
@@ -540,9 +544,11 @@ fn a_change_into_a_goal_branch_from_outside_its_goal_is_refused_naming_it() {
     let engine::CallAnswer::DelegationRefused(problem) = answer else { panic!("refused change: {answer:?}") };
     assert_eq!(problem.why, tasks::Refusal::HoldTaken);
     assert_eq!(problem.blocked_by.as_deref(), Some([goal.task].as_slice()));
-    assert!(
-        live_task(&world, goal.task).holdings.contains(&tasks::Holding::Write { resource: resource(&branch), kind: 1 })
-    );
+    assert!(live_task(&world, goal.task).holdings.contains(&tasks::Holding::Write {
+        resource: resource(&branch),
+        kind: 1,
+        idle_bound: None
+    }));
     assert!(!world.store.rows.keys().any(|key| matches!(key, Key::Forge(forge_top::Key::ChangeHot(_)))));
     world.close();
 }

@@ -90,7 +90,7 @@ pub(crate) fn renew(domain: &mut Domain, env: &Env<Limits>, number: u64, period:
                 &crate::compound::Staged::new(0),
                 env,
                 task.requester,
-                crate::Release { task: number, again: None, message: None },
+                crate::Release { task: number, revision: None, again: None, message: None },
             ) {
                 Ok(plan) => Some((task.requester, plan)),
                 Err(_) => return,

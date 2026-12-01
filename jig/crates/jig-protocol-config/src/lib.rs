@@ -64,10 +64,10 @@ pub struct Engine {
     /// With `Passed`, the four settings fields are empty until `pass` gives them.
     pub defaults: Defaults,
     pub deployment: Deployment,
-    pub owners: Box<[jig_domain_people::InitialOwner]>,
-    pub acts: Box<[jig_domain_people::ActGrant]>,
+    pub owners: Box<[jig_domain_core_vocabulary::people::InitialOwner]>,
+    pub acts: Box<[jig_domain_core_vocabulary::people::ActGrant]>,
     pub providers: Box<[IdentityProvider]>,
-    pub rules: jig_domain_authority::Rules,
+    pub rules: jig_domain_core_vocabulary::authority::Rules,
     pub projects: Box<[Project]>,
     /// Policy numbers awaiting defaults, by seed index; empty once the copy is resolved.
     pub seed_policies: Box<[Option<u32>]>,
@@ -79,7 +79,7 @@ pub struct Engine {
     pub llm: Llm,
     pub provider_defaults: Option<Box<[ProviderSetting]>>,
     /// Given by `pass` only; there is no document member for brought delegation.
-    pub brought: Box<[jig_domain_authority::Executor]>,
+    pub brought: Box<[jig_domain_core_vocabulary::authority::Executor]>,
     pub fixed_llm_providers: Box<[ProviderSetting]>,
     pub hosts: Hosts,
     pub clients: Clients,

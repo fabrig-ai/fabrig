@@ -450,13 +450,13 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::Flight { task, entry } => Key::Flight { task: *task, entry: *entry },
     }
 }
-fn llm_bytes(value: Option<&jig_domain_tasks::LlmChoice>) -> Option<u64> {
+fn llm_bytes(value: Option<&jig_domain_core_vocabulary::tasks::LlmChoice>) -> Option<u64> {
     let Some(choice) = value else { return Some(0) };
     let mut count = skein_lib::len_u64(choice.subagents.len());
     if let Some(later) = &choice.later {
         count = count.checked_add(skein_lib::len_u64(later.subagents.len()))?;
     }
-    count.checked_mul(u64::try_from(size_of::<jig_domain_tasks::ModelEffort>()).ok()?)
+    count.checked_mul(u64::try_from(size_of::<jig_domain_core_vocabulary::tasks::ModelEffort>()).ok()?)
 }
 
 /// Checked payload bytes of one connector record for its parent's store page.

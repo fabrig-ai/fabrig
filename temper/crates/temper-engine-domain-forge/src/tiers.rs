@@ -977,7 +977,7 @@ fn held(d: &mut Domain, env: &Env<Limits>, row: &TierRow, out: &mut Queue<Reques
         return;
     }
     let base = held_words(row, &hold_reason(d, row));
-    let words = d.ci_stall_words(task, &base, jig_domain_tasks::HOLD_ACCOUNT_BYTES);
+    let words = d.ci_stall_words(task, &base, jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES);
     decision(task, crate::TierDecision::Held { words }, None, out);
 }
 
@@ -2059,14 +2059,14 @@ pub(crate) fn restart(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request
 }
 impl Domain {
     /// Drop restored runs whose task is absent (temper/docs/design/domain/after-landing-runs.md, 2).
-    pub fn link_tiers(&mut self, tasks: &jig_domain_tasks::Domain, limits: &Limits) {
+    pub fn link_tiers(&mut self, tasks: &Set<u64>, limits: &Limits) {
         if self.restore_fit_failure().is_some() {
             return;
         }
         let mut absent = List::with_capacity(self.tiers.capacity());
         for (key, row) in &self.tiers {
             if let Some(task) = row.task
-                && tasks.task(task).is_none()
+                && !tasks.contains(&task)
             {
                 absent.push(key.clone()).expect("bounded restored tiers");
             }

@@ -5,6 +5,7 @@
 use super::goal_branch::{assert_design_home, branch_tip, forge_hold, goal_request, writer};
 use super::goal_landing::{assert_goal_holds, ended, finish_run, land_into_goal, row, status};
 use super::*;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change::State;
 use temper_engine_service_stock::stock::ASK_INSTRUCTIONS;
 
@@ -795,7 +796,7 @@ contract = 'change'
     ];
     let raw = work::unadopted().with_landing_deployment(Box::new([]));
     let mut world = work::method_world(raw, METHOD);
-    let run_spend = world.root.core().authority.rules().maximum_run_spend;
+    let run_spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, CHANNEL, 0, run_spend, Box::new([]));
     let mut request = work::call(engine::WorkCommand::Goal, Some(WAY));
     request.values.budget = Some(tasks::TemplateBudget::Amount(3 * run_spend));

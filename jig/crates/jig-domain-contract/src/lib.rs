@@ -28,6 +28,7 @@ pub struct Connector(pub u16);
 
 /// What a connector declares to the engine at construction (jig/docs/design/domain/connectors.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "each optional connector capability is independent")]
 pub struct Declaration {
     pub connector: Connector,
     pub resources: Box<[ResourceKind]>,
@@ -35,6 +36,12 @@ pub struct Declaration {
     pub projects_goals: bool,
     /// Whether this connector plans a run's brief sections or workspace.
     pub plans: bool,
+    /// Whether this connector follows every settings revision, even without a settings kind.
+    pub settings_revisions: bool,
+    /// Whether the application judges settings edits and party role holdings at their entrances.
+    pub judges_entrances: bool,
+    /// Maximum unfinished party keys this connector keeps fenced.
+    pub held_keys: u32,
 }
 
 /// Why the engine refuses construction (jig/docs/design/domain/engine/vocabulary.md, 2.1).
@@ -52,7 +59,16 @@ pub enum StartProblem {
 impl Declaration {
     #[must_use]
     pub fn empty(connector: Connector) -> Declaration {
-        Self { connector, resources: Box::new([]), effects: Box::new([]), projects_goals: false, plans: false }
+        Self {
+            connector,
+            resources: Box::new([]),
+            effects: Box::new([]),
+            projects_goals: false,
+            plans: false,
+            settings_revisions: false,
+            judges_entrances: false,
+            held_keys: 0,
+        }
     }
 }
 

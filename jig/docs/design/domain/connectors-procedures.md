@@ -227,3 +227,41 @@ is a wait. What counts as new is the connector's to say, for each
 procedure, as part of the procedure's own design. A procedure
 already waiting for nothing of its own is idle at once. A drain lifted
 before it is idle leaves it as it was.
+
+### 1.8 What its connector is told
+
+A connector reads nothing of jig's state (`engine/peers.md`, 5.2): what
+it knows of its procedures' tasks, jig tells it, by the procedures'
+asks, each with the task's context (`RunContext`) as the decision that
+tells it finds it:
+
+- **its lifecycle:** a procedure task made, its step offered (`Start`,
+  1.2), a message let through to it, held and why, released from a
+  hold, closing, and ended with its result, each once, in the order the
+  core makes them, within the decision that makes them;
+- **its delegates' moves:** a delegate of a procedure task moving from
+  one phase to another (waiting, active, held with the phase it held,
+  closing, ended), told within the decision that moves it with the
+  procedure task's context as the decision leaves it: once per
+  procedure and decision however many of its delegates moved, and not
+  at all where that decision's lifecycle notice or step outcome already
+  carries the final context. The context carries each live delegate's
+  phase; an ended one is gone from it and counted among its ended
+  delegates. A move inside a phase (an active run parked or running) is
+  not told, so what the context's delegates say of their phases stays
+  current;
+- **each step's outcome:** made, with what it made (the tasks and their
+  numbers, each question's credit, the spec revisions), or refused, with
+  why (1.3);
+- **at its restoration,** the context of each of its live procedure
+  tasks, after its own records are loaded and before it is asked
+  anything else (`connectors.md`, 14).
+
+Notifications all: none is answered. The connector keeps what it needs
+of them under the task's number, beside its procedure's state, and
+decides from that, from its own records and from its system's facts. A
+decision the core no longer takes (a step no longer offered, a hold's
+or a spec's revision moved, a task gone) is refused with why, as today,
+so a connector deciding from what it was last told decides nothing
+stale. What a connector keeps of a context is in memory, made again at
+its restoration: none of it is stored.

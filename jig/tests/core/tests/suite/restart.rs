@@ -627,11 +627,11 @@ fn a_restart_between_a_window_turn_and_its_resume_sends_the_window() {
 
 fn census_world(seed: u64) -> World {
     let (configuration, mut limits) = jig_core_world::world::fixture(seed, false);
-    limits.core.people.inbox_entries = 8;
-    limits.core.tasks.inbox_messages = 8;
-    limits.core.tasks.run_inbox = 8;
-    limits.core.documents.rows = 2;
-    let room = limits.core.routes;
+    limits.engine.people.inbox_entries = 8;
+    limits.engine.tasks.inbox_messages = 8;
+    limits.engine.tasks.run_inbox = 8;
+    limits.engine.documents.rows = 2;
+    let room = limits.engine.routes;
     let connectors = connector::OUTPUTS_BOUND * 2;
     limits.journal.commits = 2;
     limits.watermark = root::default_watermark(&limits.journal);
@@ -765,9 +765,9 @@ fn both_kinds_engine_fixture(seed: u64) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = jig_core_world::world::fixture(seed, false);
     config.core.defaults.charters[0].hosts = fleet::Kinds::Both;
     jig_core_world::peers::own_worker(&mut config, 2);
-    limits.core.fleet.engine_slots = 2;
-    limits.core.fleet.workers = 2;
-    limits.core.fleet.slots = 1;
+    limits.engine.fleet.engine_slots = 2;
+    limits.engine.fleet.workers = 2;
+    limits.engine.fleet.slots = 1;
     (config, limits)
 }
 
@@ -934,7 +934,7 @@ fn restart_header(world: &World) -> core::Deployment {
 
 fn held_restart_world(seed: u64) -> World {
     let mut setup = Setup { seed, ..Setup::default() };
-    setup.limits.core.fleet.grace = Duration::from_secs(360);
+    setup.limits.engine.fleet.grace = Duration::from_secs(360);
     let mut world = World::new(setup);
     world.turn(1, 0, None, b"work kept before the restart");
     world
@@ -981,7 +981,7 @@ fn only_a_settled_stop_with_outliving_workers_and_a_wait_says_restart() {
     for (settled, in_process, wait) in [(false, false, 1200), (true, true, 1200), (true, false, 0)] {
         let mut setup =
             Setup { seed: 2402, configuration: Some(worker_configuration(2402, in_process)), ..Setup::default() };
-        setup.limits.core.fleet.restart_wait = Duration::from_secs(wait);
+        setup.limits.engine.fleet.restart_wait = Duration::from_secs(wait);
         let mut world = World::new(setup);
         if settled {
             world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Settling)));
@@ -1048,8 +1048,8 @@ fn repeated_restarts_and_a_crash_never_shorten_the_longest_word() {
     world.advance(Duration::from_secs(500));
     // A crash during adoption leaves the kept word for another start.
     let mut limits = Setup::default().limits;
-    limits.core.fleet.grace = Duration::from_secs(360);
-    limits.core.fleet.restart_wait = Duration::from_secs(10);
+    limits.engine.fleet.grace = Duration::from_secs(360);
+    limits.engine.fleet.restart_wait = Duration::from_secs(10);
     world.restart_with_limits(worker_configuration(2405, false), limits);
     world.stop_deliveries.clear();
     say_restart(&mut world);

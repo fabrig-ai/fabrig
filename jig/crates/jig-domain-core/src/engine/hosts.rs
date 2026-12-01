@@ -10,7 +10,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{Ask, requests};
 use jig_domain_fleet as fleet;
 use jig_domain_link as wire;
-use skein_lib::{Map, Queue, ReplyTo, Token};
+use skein_lib::{Env, Map, Queue, ReplyTo, Token};
 
 pub(super) mod calls;
 mod down;
@@ -32,6 +32,10 @@ impl State {
 
     pub(crate) const fn transcript_bytes(&self) -> u64 {
         self.port.bytes
+    }
+
+    pub(crate) const fn pieces_dropped(&self) -> u64 {
+        self.port.pieces_dropped
     }
 }
 
@@ -64,10 +68,6 @@ impl Link {
             // The start script numbers its continuations up from one.
             next_resume: RESUME_START,
         }
-    }
-
-    pub(super) const fn pieces_dropped(&self) -> u64 {
-        self.pieces_dropped
     }
 
     fn connected(&self, channel: Token) -> bool {
@@ -175,18 +175,51 @@ pub(super) fn assembled(link: &mut Link, input: Assembled) -> CoreEvent {
 }
 
 /// Fence the decoded ask without retaining a call or making a decision.
-pub(super) fn ask(core: &mut Core, channel: Channel, ask: super::host::Ask, out: &mut Queue<Request>) {
+pub(super) fn ask(
+    core: &mut Core,
+    env: &Env<Limits>,
+    channel: Channel,
+    ask: super::host::Ask,
+    out: &mut Queue<Request>,
+) {
     use super::host::Asked;
+    let limits = &env.limits;
 
     core.start_input();
     let super::host::Ask { run, attempt, number, decoded } = ask;
     if core.start_failure().is_none() && core.fleet.owns_attempt(channel.0, run, attempt) {
         match decoded {
-            Asked::Staged { connector, owner } => {
-                out.push(Request::Ask(
-                    connector,
-                    Ask::Requests(requests::Ask::Asked { owner, channel: channel.0, run, attempt, number }),
-                ));
+            Asked::Staged { connector, owner, named_tasks, workspace } => {
+                if core.current_proof(run.raw(), attempt.raw())
+                    && crate::request_context::fits(limits, &named_tasks)
+                    && let Some(caller) = calls::caller(core, limits, run.raw())
+                {
+                    let named_tasks = crate::request_context::read(core, &named_tasks);
+                    let workspace = if workspace {
+                        match crate::routing::run::briefs::reattached(core, env, run.raw(), attempt.raw()) {
+                            Some(preparation) => Some(Box::new(preparation)),
+                            None => None,
+                        }
+                    } else {
+                        None
+                    };
+                    out.push(Request::Ask(
+                        connector,
+                        Ask::Requests(requests::Ask::Asked {
+                            owner,
+                            channel: channel.0,
+                            run,
+                            attempt,
+                            number,
+                            caller,
+                            named_tasks,
+                            workspace,
+                        }),
+                    ));
+                } else {
+                    send_asked(channel, run, attempt, number, wire::AskAnswer::Refused, out);
+                    out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
+                }
             }
             Asked::Answered(answer) => send_asked(channel, run, attempt, number, answer, out),
         }
@@ -194,7 +227,7 @@ pub(super) fn ask(core: &mut Core, channel: Channel, ask: super::host::Ask, out:
     }
     send_asked(channel, run, attempt, number, wire::AskAnswer::Refused, out);
     match decoded {
-        Asked::Staged { connector, owner } => {
+        Asked::Staged { connector, owner, .. } => {
             out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
         }
         Asked::Answered(_) => {}
@@ -209,7 +242,10 @@ fn send_asked(
     answer: wire::AskAnswer,
     out: &mut Queue<Request>,
 ) {
-    out.push(Request::Now(Peer::Host(channel, Down::Link(wire::LinkDown::Asked { run, attempt, number, answer }))));
+    out.push(Request::Now(Peer::Host(
+        channel,
+        Down::Link(wire::LinkDown::Asked { run, attempt, number, answer }, None),
+    )));
 }
 
 pub(crate) use down::{HostWork, emit};

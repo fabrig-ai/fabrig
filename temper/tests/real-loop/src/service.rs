@@ -2,6 +2,7 @@
 mod cue;
 mod driven;
 pub(crate) use driven::Driven;
+use jig_domain_core::test_access;
 mod watch;
 use crate::fixtures;
 pub use cue::Cue;
@@ -588,8 +589,8 @@ fn record_tries(
 ) {
     use jig_domain_tasks::{Ending, Executor, Party, Phase, Was};
     if let Some(engine) = service.engine_domain() {
-        for row in &engine.tasks().view_tasks() {
-            let task = engine.tasks().task(row.number).expect("view task");
+        for row in &test_access::core(engine.test_engine()).tasks.view_tasks() {
+            let task = test_access::core(engine.test_engine()).tasks.task(row.number).expect("view task");
             history.tasks.entry(row.number).or_insert_with(|| crate::cancel_kills::Task {
                 requester: match task.requester {
                     Party::Task(number) => Some(number),

@@ -64,11 +64,11 @@ impl Driver {
     fn start(seed: u64, read_slots: Option<u32>, check_store: bool) -> Self {
         let (configuration, mut limits) = conformance::config::root(seed);
         if let Some(slots) = read_slots {
-            limits.core.load_slots = slots;
+            limits.engine.load_slots = slots;
             // The order story signs in each reader and a separate commit writer.
             let parties = slots.checked_add(1).expect("readers and one writer");
-            limits.core.people.people = parties;
-            limits.core.people.sign_ins = parties;
+            limits.engine.people.people = parties;
+            limits.engine.people.sign_ins = parties;
         }
         let start_rows = store::account_rows(&configuration.core.settings.llm_providers);
         let committed_store = check_store.then(|| {

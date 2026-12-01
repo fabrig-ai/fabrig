@@ -44,6 +44,7 @@ impl Joint {
         batch[0].tracked = Some(0);
         batch[0].flags.conversation = false;
         batch[0].authority.tools = 1 | 2 | 4 | 512;
+        let assigned_before = self.assignments.len();
         self.engine.send(engine::Event::Party(engine::PartyInput::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
@@ -58,8 +59,13 @@ impl Joint {
             models: Box::new([]),
             kinds: Box::new([]),
         }));
+        // Deliver the create outcome and watches, then take the worker assignment
+        // that may have arrived while routing those deliveries.
         self.drain();
-        let task = self.assignments.last().expect("goal assigned").task;
+        if self.assignments.len() == assigned_before {
+            self.drain();
+        }
+        let task = self.assignments.get(assigned_before).expect("goal assigned").task;
         assert!(self.engine.task(task).expect("live goal").tracked.is_some());
         task
     }

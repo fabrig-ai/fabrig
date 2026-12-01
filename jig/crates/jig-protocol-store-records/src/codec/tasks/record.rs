@@ -4,7 +4,7 @@ use super::{phase, state, value};
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as wire;
 use alloc::boxed::Box;
-use jig_domain_tasks::{self as domain, MessageKind};
+use jig_domain_core_vocabulary::tasks::{self as domain, MessageKind};
 use skein_lib::{List, Wall, usize_of};
 
 fn optional_grace(source: Option<&domain::Grace>) -> Option<wire::Grace> {

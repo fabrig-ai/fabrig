@@ -5,7 +5,7 @@ use crate::{MilestoneTotals, generated::client_wire::milestone_totals_to_record}
 use alloc::boxed::Box;
 
 use jig_domain_core_vocabulary::documents::TaskLine;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, Wall};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};

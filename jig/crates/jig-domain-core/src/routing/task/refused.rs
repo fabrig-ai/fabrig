@@ -191,13 +191,17 @@ fn refuse_flight(
         Flight::Internal(Internal::Answer { task, attempt }) => {
             answer_refused(core, env, task, attempt, problem, pending);
         }
+        Flight::Internal(Internal::PersonQuestion(making)) => {
+            super::super::connectors::questions::refused(core, out, making, problem);
+        }
         Flight::Internal(Internal::Admission) => {
             out.push(Output::Port(Request::Now(Peer::Application(application::Out::RequestRefused {
                 request: token,
                 problem,
             }))));
         }
-        Flight::Party { .. }
+        Flight::Internal(Internal::MoveStanding)
+        | Flight::Party { .. }
         | Flight::PartyPart { .. }
         | Flight::EndedMark { .. }
         | Flight::Key { .. }
@@ -227,9 +231,15 @@ fn call_refused(
     out: &mut Queue<Output>,
 ) {
     if let Some((connector, owner)) = effect {
+        let RoutedCall::Propose { key, .. } = route else { unreachable!("staged effect belongs to its proposal") };
+        let project = match core.tasks.task(key.task) {
+            Some(row) => Some(row.project),
+            None => None,
+        };
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Effects(contract::effects::Ask::Drop {
+                roster: crate::effects::effect_roster(core, project),
                 owner,
                 answer: authority::Answer::Refuse,
                 findings: Box::new([]),

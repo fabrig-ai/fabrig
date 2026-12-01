@@ -3,11 +3,12 @@
 
 pub(crate) mod pools;
 
-use crate::{Core, Limits};
+use crate::engine::{Peer, Request, application};
+use crate::{Core, Limits, Output};
 use jig_domain_authority as authority;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::List;
+use skein_lib::{List, Queue};
 
 /// A changed spend keeps everything already spent or reserved (domain/authority-budgets.md, 1).
 pub(crate) fn resized(spend: u64, numbers: tasks::Numbers) -> Option<u64> {
@@ -111,6 +112,43 @@ impl Core {
         }
         current
     }
+    pub(crate) fn tell_funding_period_change(
+        &self,
+        project: u32,
+        number: u64,
+        before: Option<tasks::PeriodTimes>,
+        out: &mut Queue<Output>,
+    ) {
+        let Some(row) = self.tasks.funding(tasks::Funder::Period { project, period: number }) else { return };
+        let Some(times) = row.period else { return };
+        if before != Some(times)
+            && let Some(period_spend) = self.funding_policy(project)
+        {
+            let period = application::FundingPeriod { number, began: times.began, next: times.next, period_spend };
+            out.push(Output::Port(Request::Now(Peer::Application(application::Out::FundingPeriod {
+                project,
+                period,
+            }))));
+        }
+    }
+
+    pub(crate) fn funding_policy(&self, project: u32) -> Option<u64> {
+        if project == people::DEPLOYMENT {
+            return Some(self.authority.rules().period_spend);
+        }
+        Some(self.authority.policy(project)?.period_spend)
+    }
+
+    pub(crate) fn tell_funding_policy_change(&self, project: u32, before: Option<u64>, out: &mut Queue<Output>) {
+        let period_spend = self.funding_policy(project);
+        if before != period_spend {
+            out.push(Output::Port(Request::Now(Peer::Application(application::Out::FundingPolicy {
+                project,
+                period_spend,
+            }))));
+        }
+    }
+
     pub(crate) fn period_budget(&self, project: u32) -> u64 {
         match self.tasks.funding(tasks::Funder::Period { project, period: self.period(project) }) {
             Some(row) => row.numbers.budget,

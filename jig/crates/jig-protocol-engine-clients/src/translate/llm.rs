@@ -6,9 +6,9 @@ use crate::Model;
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_authority::Models;
-use jig_domain_people as p;
-use jig_domain_tasks as t;
+use jig_domain_core_vocabulary::authority::Models;
+use jig_domain_core_vocabulary::people as p;
+use jig_domain_core_vocabulary::tasks as t;
 use skein_lib::{List, Reader, bytes};
 
 /// The current catalogue in numbered positions, including empty rows for holes

@@ -54,19 +54,19 @@ fn procedure_with_delegation(
 ) -> (World, u64) {
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
     if let Some(batch) = batch {
-        limits.core.tasks.batch = batch;
-        limits.core.authority.batch = batch;
+        limits.engine.tasks.batch = batch;
+        limits.engine.authority.batch = batch;
     }
-    limits.core.tasks.delegates = limits.core.tasks.delegates.max(delegates);
+    limits.engine.tasks.delegates = limits.engine.tasks.delegates.max(delegates);
     // The root and the procedure are live alongside the delegates, before any cancellation.
     let live = delegates + 2;
-    limits.core.tasks.tasks = limits.core.tasks.tasks.max(live);
-    limits.core.tasks.project_tasks = limits.core.tasks.project_tasks.max(live);
-    limits.core.tasks.tree_tasks = limits.core.tasks.tree_tasks.max(live);
+    limits.engine.tasks.tasks = limits.engine.tasks.tasks.max(live);
+    limits.engine.tasks.project_tasks = limits.engine.tasks.project_tasks.max(live);
+    limits.engine.tasks.tree_tasks = limits.engine.tasks.tree_tasks.max(live);
     // Keep room for the simultaneous result and proposal credits.
     if delegates > 1 {
-        limits.core.tasks.inbox_messages = 10;
-        limits.core.tasks.inbox_bytes = 1024;
+        limits.engine.tasks.inbox_messages = 10;
+        limits.engine.tasks.inbox_bytes = 1024;
     }
     let role = &mut configuration.core.seed_projects[0].policy.policy.roles[0].authority;
     role.delegation.tasks = role.delegation.tasks.max(live);
@@ -649,7 +649,7 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
     assert_eq!(live_row(&world, procedure).spec.words.as_ref(), b"execution identity");
     let before = live_row(&world, procedure).clone();
     let (_, limits) = jig_core_world::faults::plan_fixture(SEED);
-    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: world.wall_time(), limits: limits.core };
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: world.wall_time(), limits: limits.engine };
     let mut amendment = unchanged(b"remove prerequisite");
     amendment.dependencies = Some(Box::new([]));
     // Inspect the task refusal before the engine resolves it against the retained host payloads.

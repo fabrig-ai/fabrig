@@ -16,11 +16,7 @@ skein-push.workspace = true
 jig-domain-contract.workspace = true
 jig-domain-core.workspace = true
 jig-domain-core-vocabulary.workspace = true
-jig-domain-people.workspace = true
-jig-domain-tasks.workspace = true
-jig-domain-notes.workspace = true
 jig-domain-host.workspace = true
-jig-domain-authority.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-limits.workspace = true
 temper-engine-domain-forge-change.workspace = true
@@ -33,6 +29,7 @@ temper-protocol-ways.workspace = true
 temper-protocol-worker-wire.workspace = true
 temper-protocol-member-message.workspace = true
 [dev-dependencies]
+jig-domain-tasks.workspace = true
 temper-engine-forge-world = { path = "../../tests/engine/forge" }
 jig-tasks-kit.workspace = true
 

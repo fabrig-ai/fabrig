@@ -9,7 +9,7 @@ use crate::way_stock::stock_chat;
 use crate::way_toml::{File, line, name_words, unknown};
 use crate::{Command, Defaults, Fault, Name, WAYS, WAYS_TOML, Way, WaysToml};
 use alloc::boxed::Box;
-use jig_domain_people::settings::is_name;
+use jig_domain_contract::recipes::is_name;
 use skein_lib::{List, Set, bytes};
 use skein_toml::Value;
 

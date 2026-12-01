@@ -77,7 +77,7 @@ fn event_in(
                     scope,
                     connector: number,
                     read: token,
-                    window: core::documents::Window { rows: env.limits.core.documents.rows, after: None },
+                    window: core::documents::Window { rows: env.limits.engine.documents.rows, after: None },
                 },
             })));
         }
@@ -87,13 +87,13 @@ fn event_in(
             work.push(Work::Engine(core::Event::Party(party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
-                    jig_domain_people::ApplicationScope::Project(project),
+                    jig_domain_core::people::ApplicationScope::Project(project),
                     jig_domain_contract::ops::Op::Application {
                         connector: jig_ops_domain_connectors::number(Connector::Infrastructure),
                         digest,
                     },
                 )),
-                carrying: Some(core::Carrying::Application { owner, carried: None }),
+                carrying: Some(core::Carrying::Application { owner, carried: None, named_tasks: Box::new([]) }),
                 models: Box::new([]),
             })));
         }
@@ -132,9 +132,11 @@ fn event_in(
         },
         Event::StagedCall { channel, call } => {
             let crate::StagedCall { key, name, tool, deadline, body } = *call;
-            let (connector, writes, read) = match &body {
-                CallBody::Read { description, .. } => (Connector::Observability, false, Some(description.clone())),
-                CallBody::Effect { .. } => (Connector::Infrastructure, true, None),
+            let (connector, writes, checks): (_, _, Box<[host::CallCheck]>) = match &body {
+                CallBody::Read { description, .. } => {
+                    (Connector::Observability, false, Box::new([host::CallCheck::Read(Box::new(description.clone()))]))
+                }
+                CallBody::Effect { .. } => (Connector::Infrastructure, true, Box::new([])),
             };
             let owner = domain.token();
             domain.staged_calls.insert(owner, (tool.clone(), body)).expect("one call staged for its fence");
@@ -152,7 +154,10 @@ fn event_in(
                         position: key.position,
                         connector: jig::Connector(jig_ops_domain_connectors::number(connector)),
                         owner,
-                        read,
+                        recorded: writes,
+                        checks,
+                        named_tasks: Box::new([]),
+                        answers: None,
                     },
                 })),
             )));
@@ -185,7 +190,7 @@ fn event_in(
         }
         Event::Timer(timer) => {
             let mut out = Queue::uncapped();
-            engine::fire(domain.engine_at(env), &env.with(env.limits.core), timer, &mut out);
+            engine::fire(domain.engine_at(env), &env.with(env.limits.engine), timer, &mut out);
             engine_out(domain, env, decision, out, work);
         }
         Event::Continue => unreachable!("the root takes its own continuation"),
@@ -217,6 +222,7 @@ pub(crate) fn engine_out(
 ) {
     for _ in 0..out.len() {
         match out.pop().expect("engine output count") {
+            core::Request::AskApplication(_) => unreachable!("this application does not judge party acts"),
             core::Request::Write(write) => store_write(domain, decision, write),
             core::Request::Now(Peer::Application(report)) => match report {
                 application::Out::Numbered { commits } => domain.restored_commits = Some(commits),
@@ -238,6 +244,15 @@ pub(crate) fn engine_out(
                 application::Out::BriefFailed { .. }
                 | application::Out::Workers(_)
                 | application::Out::Providers(_)
+                | application::Out::SettingsRestored { .. }
+                | application::Out::SettingsBrought(_)
+                | application::Out::RunSettingsRefused { .. }
+                | application::Out::SettingsHead { .. }
+                | application::Out::CaughtUp { .. }
+                | application::Out::FundingPolicy { .. }
+                | application::Out::SoleOwner { .. }
+                | application::Out::FundingPeriod { .. }
+                | application::Out::Status { .. }
                 | application::Out::Catalogue { .. }
                 | application::Out::RequestRefused { .. } => {}
                 other @ (application::Out::Indexed { .. }
@@ -247,6 +262,9 @@ pub(crate) fn engine_out(
                 | application::Out::ChartersRefused { .. }) => now(domain, Output::EngineApplication(other)),
                 application::Out::ProjectMade { .. }
                 | application::Out::Acted { .. }
+                | application::Out::Read { .. }
+                | application::Out::Facts { .. }
+                | application::Out::TaskWatch(_)
                 | application::Out::Drained
                 | application::Out::Restarting { .. } => {
                     unreachable!("application output is held")
@@ -270,7 +288,8 @@ pub(crate) fn engine_out(
                 unreachable!("engine port output mark")
             }
             core::Request::Held(Peer::Resume(resume)) => child(decision, Released::Resume(resume)),
-            core::Request::Ask(_, jig::Ask::Requests(jig::requests::Ask::Call { owner, to, key, deadline })) => {
+            core::Request::Ask(_, jig::Ask::Requests(jig::requests::Ask::Call { owner, to, key, deadline, .. }))
+            | core::Request::AskDecided(_, jig::requests::Ask::Call { owner, to, key, deadline, .. }, _) => {
                 let (tool, body) = domain.staged_calls.remove(&owner).expect("the engine takes up one staged call");
                 if domain.stopping || domain.settling {
                     work.push(Work::Engine(core::Event::Hosting(Hosting::Answered { to, answer: None })));
@@ -285,6 +304,7 @@ pub(crate) fn engine_out(
                     }
                 }
             }
+            core::Request::AskDecided(..) => unreachable!("typed parts accompany call asks"),
             core::Request::Ask(_, jig::Ask::Requests(jig::requests::Ask::Drop { owner }))
                 if domain.staged_calls.remove(&owner).is_some() => {}
             core::Request::Ask(number, ask) => match jig_ops_domain_connectors::connector(number.0) {
@@ -305,27 +325,45 @@ fn hosting_held(decision: &mut Decision<Write, Output>, value: Assemble) {
         Assemble::Claimed(claimed) => child(decision, Released::Hosting(crate::assemble::assemble(*claimed))),
         Assemble::Answer { .. } => held(decision, Output::Assemble(value)),
         Assemble::Dropped { .. }
+        | Assemble::ProofRestored { .. }
+        | Assemble::ProofDropped { .. }
         | Assemble::Read { .. }
         | Assemble::Effect { .. }
+        | Assemble::CharterRoom { .. }
         | Assemble::Refused { .. }
+        | Assemble::CallRoomRefused { .. }
+        | Assemble::LoadedNote { .. }
         | Assemble::NoteBusy { .. } => unreachable!("host output is now"),
     }
 }
 
 fn hosting_now(domain: &mut Domain, value: Assemble) {
     match value {
-        Assemble::Dropped { .. } => {}
-        Assemble::Read { .. } | Assemble::Effect { .. } | Assemble::Refused { .. } | Assemble::NoteBusy { .. } => {
+        Assemble::Dropped { .. }
+        | Assemble::ProofRestored { .. }
+        | Assemble::ProofDropped { .. }
+        | Assemble::CallRoomRefused { .. } => {}
+        Assemble::Read { .. }
+        | Assemble::Effect { .. }
+        | Assemble::Refused { .. }
+        | Assemble::NoteBusy { .. }
+        | Assemble::CharterRoom { .. } => {
             now(domain, Output::Assemble(value));
         }
+        Assemble::LoadedNote { .. } => unreachable!("this root does not check loaded notes"),
         Assemble::Claimed(_) | Assemble::Answer { .. } => unreachable!("host output is held"),
     }
 }
 
 fn application_held(decision: &mut Decision<Write, Output>, value: application::Out) {
     match value {
-        application::Out::ProjectMade { project } => held(decision, Output::ProjectMade { project }),
-        other @ (application::Out::Drained | application::Out::Restarting { .. } | application::Out::Acted { .. }) => {
+        application::Out::FundingPolicy { .. } | application::Out::SoleOwner { .. } => {}
+        application::Out::Facts { .. } | application::Out::TaskWatch(_) => unreachable!("no in-process consumer"),
+        application::Out::ProjectMade { project, period } => held(decision, Output::ProjectMade { project, period }),
+        other @ (application::Out::Drained
+        | application::Out::Restarting { .. }
+        | application::Out::Acted { .. }
+        | application::Out::Read { .. }) => {
             held(decision, Output::EngineApplication(other));
         }
         application::Out::Numbered { .. }
@@ -336,6 +374,13 @@ fn application_held(decision: &mut Decision<Write, Output>, value: application::
         | application::Out::BriefFailed { .. }
         | application::Out::Workers(_)
         | application::Out::Providers(_)
+        | application::Out::SettingsRestored { .. }
+        | application::Out::SettingsBrought(_)
+        | application::Out::RunSettingsRefused { .. }
+        | application::Out::SettingsHead { .. }
+        | application::Out::CaughtUp { .. }
+        | application::Out::FundingPeriod { .. }
+        | application::Out::Status { .. }
         | application::Out::Catalogue { .. }
         | application::Out::Indexed { .. }
         | application::Out::Recalled { .. }

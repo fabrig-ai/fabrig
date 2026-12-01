@@ -29,14 +29,14 @@ fn fixture_with_commits(commits: u32) -> (Domain, Env<Limits>) {
 }
 
 pub(crate) fn fixture_configuration(commits: u32) -> (Config, Limits) {
-    let mut core_limits = jig_test_profile::limits().core;
+    let mut core_limits = jig_test_profile::limits().engine;
     core_limits.fleet.engine_slots = 1;
     core_limits.tasks.hold_kinds = 3;
     let policy = crate::Policy::reference();
     core_limits.brief.gather = policy.brief_timeout;
     let limits = Limits {
         policy,
-        core: core_limits,
+        engine: core_limits,
         infrastructure: fixtures::infrastructure_limits(),
         observability: fixtures::limits(),
         charter_bytes: 65536,
@@ -161,9 +161,17 @@ fn admission_precedes_a_connectors_change_and_its_outputs_wait_for_the_commit() 
     assert!(!writes.is_empty(), "the retried decision retains its writes");
 }
 
+fn held_project_made(project: u32) -> core::Request {
+    core::Request::Held(core::engine::Peer::Application(application::Out::ProjectMade {
+        project,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    }))
+}
+
 #[test]
+#[expect(clippy::too_many_lines, reason = "the fixture follows a single load across its held delivery")]
 fn a_resumed_core_load_leaves_once_in_held_order() {
-    use core::engine::{self, Peer, store};
+    use core::engine::{self, store};
     use jig_domain_contract::{ops, requests::ApplicationScope};
     use jig_domain_notes as notes;
     use jig_domain_people as people;
@@ -226,7 +234,7 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let Some(scan) = scan else { panic!("project deletion scans for ended tasks first: {deletion:?}") };
 
     let mut full = env.with(env.limits);
-    full.limits.core.load_slots = 0;
+    full.limits.engine.load_slots = 0;
     step(
         &mut domain,
         &full,
@@ -242,9 +250,9 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut decision = domain.journal.decide();
     let mut out = Queue::uncapped();
     out.push(core::Request::Write(store::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
-    engine::fire(&mut domain.engine, &env.with(env.limits.core), core::Timer::Advance, &mut out);
-    out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
+    out.push(held_project_made(2));
+    engine::fire(&mut domain.engine, &env.with(env.limits.engine), core::Timer::Advance, &mut out);
+    out.push(held_project_made(3));
     crate::route::engine_out(&mut domain, &env, &mut decision, out, &mut Queue::uncapped());
     domain.journal.accept(decision);
 
@@ -255,12 +263,18 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     step(&mut domain, &env, Event::Store(Store::Committed { number: *number, fill: 0 }));
     let released = take(&mut domain, &env);
     let [
-        Output::ProjectMade { project: 2 },
+        Output::ProjectMade {
+            project: 2,
+            period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+        },
         Output::Store(store::Out::Load {
             range: store::Range::Notes(notes::Range::Project { project: PROJECT, after: None }),
             ..
         }),
-        Output::ProjectMade { project: 3 },
+        Output::ProjectMade {
+            project: 3,
+            period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+        },
     ] = released.as_ref()
     else {
         panic!("one held load at its place: {released:?}");
@@ -654,7 +668,7 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
         &env,
         Event::Party(core::engine::party::In::Act {
             act: Box::new({
-                let intent = chat_request(&env.limits.core, b"find the incident");
+                let intent = chat_request(&env.limits.engine, b"find the incident");
                 jig_domain_contract::ops::Act {
                     by: jig_domain_contract::ops::Actor::Party {
                         reply: skein_lib::ReplyTo::new(Token::new(102)),
@@ -745,7 +759,7 @@ fn an_unencodable_charter_ends_the_claimed_attempt_as_invalid() {
         }
     }
     settle(&mut domain, &env);
-    let row = domain.engine.core().tasks.task(1).expect("claimed chat");
+    let row = test_access::core(&domain.engine).tasks.task(1).expect("claimed chat");
     assert!(row.attempt > 0, "a charter encoding error does not refuse the preparation");
     assert_eq!(row.tries.invalid, 1);
     assert_eq!(row.refusals, 0);
@@ -778,7 +792,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
         let mut initial = Queue::uncapped();
         people::step(
             &mut test_access::core_mut(&mut domain.engine).people,
-            &env.with(env.limits.core.people),
+            &env.with(env.limits.engine.people),
             people::Event::Restore { record },
             &mut initial,
         );
@@ -786,7 +800,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
         let initial = settle(&mut domain, &env);
         assert!(initial.is_empty(), "restore root outputs: {initial:?}");
     }
-    let people_env = env.with(env.limits.core.people);
+    let people_env = env.with(env.limits.engine.people);
     assert!(test_access::core_mut(&mut domain.engine).people.start_link());
     test_access::core_mut(&mut domain.engine).people.start_sweep();
     assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&people_env));
@@ -1004,9 +1018,7 @@ fn a_new_task_timer_stays_due_at_the_watermark() {
     const ONCE: usize = 1;
     let (mut domain, mut env, assignment) = started_chat();
     let kind = tasks::SubscriptionKind::Timer { at: Wall::from_nanos(DUE), period: None };
-    let subscribe = domain
-        .engine
-        .core()
+    let subscribe = test_access::core(&domain.engine)
         .run_act(
             core::CallKey { task: CHAT, attempt: assignment.attempt.raw(), completion: 1, position: 0 },
             ReplyTo::new(Token::new(77)),
@@ -1017,7 +1029,7 @@ fn a_new_task_timer_stays_due_at_the_watermark() {
     step(&mut domain, &env, Event::Engine(core::Event::Hosting(subscribe)));
     settle(&mut domain, &env);
     let mut subscription = None;
-    let chat = domain.engine.core().tasks.task(CHAT).expect("live chat");
+    let chat = test_access::core(&domain.engine).tasks.task(CHAT).expect("live chat");
     for sub in &chat.subscriptions {
         if sub.kind == kind {
             assert!(subscription.replace(sub.number).is_none(), "one timer");
@@ -1028,15 +1040,19 @@ fn a_new_task_timer_stays_due_at_the_watermark() {
     env.wall = Wall::from_nanos(DUE);
     let mut commits = fill_to_watermark(&mut domain, &env);
     crate::fire(&mut domain, &env, crate::Timer::Core(core::Timer::Tasks));
-    assert_eq!(domain.engine.core().tasks.next_deadline(), Some(Time::from_nanos(DUE)), "refusal leaves the timer due");
+    assert_eq!(
+        test_access::core(&domain.engine).tasks.next_deadline(),
+        Some(Time::from_nanos(DUE)),
+        "refusal leaves the timer due"
+    );
     assert!(take(&mut domain, &env).is_empty(), "a refused timer changes nothing");
     while let Some(number) = commits.pop() {
         step(&mut domain, &env, Event::Store(Store::Committed { number, fill: 0 }));
     }
     settle(&mut domain, &env);
     crate::fire(&mut domain, &env, crate::Timer::Core(core::Timer::Tasks));
-    assert_eq!(domain.engine.core().tasks.next_deadline(), None);
-    let task = domain.engine.core().tasks.task(CHAT).expect("chat remains live");
+    assert_eq!(test_access::core(&domain.engine).tasks.next_deadline(), None);
+    let task = test_access::core(&domain.engine).tasks.task(CHAT).expect("chat remains live");
     let mut fired = 0;
     for word in &task.inbox {
         if let tasks::MessageKind::Timer { subscription: fired_subscription } = word.kind

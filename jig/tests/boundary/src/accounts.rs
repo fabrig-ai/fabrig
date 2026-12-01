@@ -1,4 +1,4 @@
-//! The accounts component links its child, store, configuration and skein's drivers.
+//! The accounts component links its vocabulary, store, configuration and skein's drivers.
 
 pub(crate) fn breaches(source: &str) -> Vec<String> {
     let manifest = crate::manifest::parse_manifest("jig-protocol-accounts/Cargo.toml".into(), source);
@@ -14,7 +14,7 @@ pub(crate) fn breaches(source: &str) -> Vec<String> {
                 "skein-oauth-accounts",
                 "skein-io",
                 "jig-protocol-accounts-codec",
-                "jig-domain-accounts",
+                "jig-domain-core-vocabulary",
                 "jig-domain-link",
                 "jig-protocol-store",
                 "jig-protocol-config",
@@ -37,7 +37,7 @@ fn accounts_fixture_checks_each_normal_dependency_form() {
         assert_eq!(breaches(&source), ["jig-domain-core"], "{dependency}");
     }
     let source = "[package]\nname = \"jig-protocol-accounts\"\n[dependencies]\n\
-                  jig-domain-accounts = { path = \"x\" }\n[dev-dependencies]\n\
+                  jig-domain-core-vocabulary = { path = \"x\" }\n[dev-dependencies]\n\
                   jig-domain-core = { path = \"x\" }\n";
     assert_eq!(breaches(source).len(), 0);
 }

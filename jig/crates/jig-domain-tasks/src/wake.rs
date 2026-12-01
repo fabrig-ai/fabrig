@@ -241,7 +241,20 @@ pub(crate) fn met(
     task.record.inbox = prepared.inbox;
     crate::activity::message(&mut task.record, &prepared.activity_word, env.limits.inbox_messages, out);
     publish(domain, env, number, out);
-    after_message(domain, env, number, prepared.previous, prepared.word, out);
+    received(domain, env, number, prepared.previous, prepared.word, out);
+}
+
+/// A newly admitted word, not the later wake's recheck of one already in the inbox.
+pub(crate) fn received(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    number: u64,
+    previous: Option<u64>,
+    word: Word,
+    out: &mut Queue<Request>,
+) {
+    crate::context::messaged(domain, number, &word, out);
+    after_message(domain, env, number, previous, word, out);
 }
 
 #[expect(clippy::too_many_lines, reason = "one message applies its wake policy and live phase together")]

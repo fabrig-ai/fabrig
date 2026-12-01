@@ -550,6 +550,9 @@ impl World {
             Request::Timer { task, subscription } => self.route_timer(*task, *subscription),
             Request::Taken { .. }
             | Request::Waiting { .. }
+            | Request::HoldReleased { .. }
+            | Request::WriterTaken { .. }
+            | Request::WriterFreed { .. }
             | Request::WriterWaiting { .. }
             | Request::EndTopic { .. }
             | Request::ResolveUncertain { .. }
@@ -569,6 +572,9 @@ impl World {
             | Request::ProposalStalled { .. }
             | Request::EscalationStalled { .. }
             | Request::Made { .. }
+            | Request::ProcedureNotice { .. }
+            | Request::ResourceNotice { .. }
+            | Request::ProcedureQuestions { .. }
             | Request::ProcedureRefused { .. }
             | Request::CompoundRefused { .. }
             | Request::Refused { .. }
@@ -685,6 +691,7 @@ impl World {
             | Event::Hold { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
+            | Event::IdleBound { .. }
             | Event::Retained { .. }
             | Event::Settled { .. }
             | Event::Restore { .. }
@@ -823,6 +830,7 @@ impl World {
             | Event::Hold { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
+            | Event::IdleBound { .. }
             | Event::Retained { .. }
             | Event::Settled { .. }
             | Event::Restore { .. }
@@ -987,8 +995,14 @@ impl World {
                 }
                 Request::Taken { .. }
                 | Request::Waiting { .. }
+                | Request::HoldReleased { .. }
+                | Request::WriterTaken { .. }
+                | Request::WriterFreed { .. }
                 | Request::Made { .. }
                 | Request::RecurringDue { .. }
+                | Request::ProcedureNotice { .. }
+                | Request::ResourceNotice { .. }
+                | Request::ProcedureQuestions { .. }
                 | Request::ProcedureRefused { .. }
                 | Request::CompoundRefused { .. }
                 | Request::Refused { .. }
@@ -1114,6 +1128,9 @@ impl World {
             match request {
                 Request::Taken { .. }
                 | Request::Waiting { .. }
+                | Request::HoldReleased { .. }
+                | Request::WriterTaken { .. }
+                | Request::WriterFreed { .. }
                 | Request::Save { .. }
                 | Request::RecurringDue { .. }
                 | Request::Erase { .. }
@@ -1137,6 +1154,9 @@ impl World {
                 | Request::MovedToNewest { .. }
                 | Request::Released { .. }
                 | Request::ReleasedProjectCharters { .. }
+                | Request::ProcedureNotice { .. }
+                | Request::ResourceNotice { .. }
+                | Request::ProcedureQuestions { .. }
                 | Request::Release { .. } => {}
                 Request::EndTopic { task, subscription, connector } => {
                     self.ended_topics.push((task, subscription, connector));

@@ -85,7 +85,7 @@ pub fn after(world: &Story, span: Duration) -> Time {
 #[must_use]
 pub fn two_clients(seed: u64) -> (Story, ClientId) {
     let mut limits = fixtures::owner_limits();
-    limits.core.views.watchers = 8;
+    limits.engine.views.watchers = 8;
     let mut world = World::new(Settings { seed, ..Settings::default() }, Protocol::bounded(seed, &limits));
     let client = world.client(1, stories::conversation());
     world.person(client, start());

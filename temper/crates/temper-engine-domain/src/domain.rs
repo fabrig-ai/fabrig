@@ -2,17 +2,19 @@
 
 use crate::boundary::{BriefConnector, Event, Fact, Read, Released, Request, Work};
 use crate::limits::{Limits, backlog, core_limits, environment_core, run_policy_bound, valid};
-use crate::route::{forge_route, host_route, policy_translate, route_engine_requests, route_into, step_routed};
+use crate::route::{forge_route, policy_translate, route_engine_requests, route_into, step_routed};
 use crate::store_route::request_load;
 use crate::translate::{Config, RootConfig, environment_forge, forge_declaration};
 use crate::{CallKey, Decision, Delivery, Journal, JournalOutput as Output, Range, Write, loads};
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
 use jig_domain_contract::{StartProblem, Up, requests};
-use jig_domain_core::engine::{self, Admit, Engine};
-use jig_domain_core::{Core, Timer};
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core::Timer;
+use jig_domain_core::engine::{self, Admit, Engine, application::FundingPeriod};
+use jig_domain_core::settings::{CatalogueModel, Setting, catalogue};
+use jig_domain_core::start::{Failure, Linked};
+use jig_domain_core_vocabulary::authority;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Env, List, Map, Queue, ReplyTo, Slab, Time, Token, Wall};
 use temper_engine_domain_calendar as calendar;
 use temper_engine_domain_forge as forge;
@@ -21,7 +23,7 @@ use temper_engine_domain_forge as forge;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum StartStop {
     /// jig's start refused a fit at this phase (jig/docs/design/domain/engine/restart.md).
-    Core { phase: Option<jig_domain_core::start::Phase>, failure: jig_domain_core::start::Failure },
+    Core { phase: Option<jig_domain_core::start::Phase>, failure: Failure },
     /// A restored charter does not fit (temper/docs/design/domain/agent/room.md, 4.1).
     Room(crate::room::Refusal),
     /// A startup page could not be read.
@@ -44,16 +46,37 @@ pub enum StartStop {
 /// The core owns policy and current proofs; the forge owns connector payloads
 /// and timer decisions. Every outbound envelope passes through the journal
 /// (jig's domain/root.md, sections 2–4).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub(crate) struct AdoptionRestore {
+    pub request: Token,
+    pub previous: Option<forge::Repository>,
+    pub permission_roles: Box<[jig_domain_contract::ops::party::PermissionRole]>,
+}
+
 #[derive(Hash, Debug)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the journal door, header, pending switch and opened milestone are independent"
 )]
 pub struct Domain {
-    pub(crate) host_part: crate::room::HostPart,
+    /// Keep the measured table out of line so moving the root carries only its handle.
+    pub(crate) host_part: Box<crate::room::HostPart>,
     pub(crate) stock_model_limits: crate::room::ModelLimits,
     revision: u64,
     held_bytes: u64,
+    status: crate::engine::Status,
+    pub(crate) settings_head: u32,
+    pub(crate) settings_brought: jig_domain_core_vocabulary::settings::Brought,
+    pub(crate) area_tasks: Map<u64, u32>,
+    pub(crate) work_settings: crate::route::work_settings::WorkSettings,
+    pub(crate) limit_revision: Option<u32>,
+    pub(crate) settings_kept: Box<[Setting]>,
+    pub(crate) settings_unnamed: Box<[Setting]>,
+    pub(crate) caught_up: skein_lib::Set<u16>,
+    pub(crate) catalogue: Box<[CatalogueModel]>,
+    pub(crate) models: Box<[jig_domain_core::Model]>,
+    pub(crate) funding_periods: Map<u32, FundingPeriod>,
+    pub(crate) period_spend: Map<u32, u64>,
     /// Retired M1 reset marker; readiness never reads it. Keeping the marker
     /// needs no clock pair beside the retained restore failure.
     pub(crate) settled: Option<()>,
@@ -69,14 +92,13 @@ pub struct Domain {
     /// Step/fire scratch, empty between calls.
     scratch: Queue<Request>,
     pub(crate) config: RootConfig,
-    pub(crate) engine: Engine,
+    /// Keep the core's state out of line when the root moves.
+    pub(crate) engine: Box<Engine>,
     pub(crate) calendar: calendar::Calendar,
     pub(crate) trials: temper_engine_domain_trials::Trials,
-    pub(crate) trial_waits: Map<u64, Option<jig_domain_core::documents::TaskRunWait>>,
+    pub(crate) trial_waits: Map<u64, jig_domain_core::documents::TaskRunWait>,
     pub(crate) parts: temper_engine_domain_views::parts::Memory,
-    pub(crate) copy_marks: temper_engine_domain_translate::copy_marks::Memory,
-    pub(crate) changes_from: temper_engine_domain_views::changes_from::Memory,
-    pub(crate) decided: temper_engine_domain_views::decided::Memory,
+    pub(crate) page_tasks: crate::route::page_reads::Tasks,
     pub(crate) journal: Journal,
     pub(crate) journal_stop: Option<crate::JournalStop>,
     /// Store credit: sent and cumulatively answered commit numbers.
@@ -99,20 +121,24 @@ pub struct Domain {
     pub(crate) opened: bool,
     pub(crate) start_pending: bool,
     pub(crate) convert_branch_writes: bool,
+    pub(crate) restore_live: Option<skein_lib::Set<u64>>,
+    pub(crate) sole_owner: Option<u64>,
     pub(crate) rehearsal: Option<bool>,
     pub(crate) core_header_loaded: bool,
     pub(crate) restored_commits: Option<u64>,
     pub(crate) brief_connectors: Map<Token, BriefConnector>,
     pub(crate) brief_document_titles: Map<u64, Box<[Box<[u8]>]>>,
-    pub(crate) run_workspaces: Map<(u64, Token), forge_route::RunWorkspace>,
+    pub(crate) run_workspaces: Map<(u64, Token), forge_route::WorkspacePlan>,
     pub(crate) waiting_workspaces: Map<u64, Box<jig_domain_contract::parts::Preparation>>,
+    pub(crate) worker_admissions: Map<Token, crate::link::Worker>,
+    pub(crate) claimed_runs: Map<u64, crate::link::Run>,
     pub(crate) job_workspaces: Map<u64, crate::boundary::JobWorkspace>,
     pub(crate) push_claims: Map<u64, forge_route::push_admission::Claim>,
     pub(crate) forge: forge::Domain,
-    pub(crate) forge_limit_holds: Map<u64, forge_route::limit_holds::Waiting>,
-    /// Last saved unavailable phase, without retaining ended tasks (domain/landing-liveness.md, 4).
-    pub(crate) landing_unavailable: Map<u64, forge_route::LandingUnavailable>,
+    pub(crate) forge_limit_holds: temper_engine_domain_procedures::limit_holds::Holds,
+    pub(crate) landing: temper_engine_domain_procedures::landing::Flights,
     pub(crate) application: Option<(Token, crate::Application)>,
+    pub(crate) handed_made: Map<u64, Token>,
     pub(crate) moving_work: Option<(u64, Token)>,
     pub(crate) kinds: Box<[crate::KindValue]>,
     pub(crate) settings_parts: Map<u64, crate::route::settings_parts::Held>,
@@ -123,49 +149,45 @@ pub struct Domain {
     pub(crate) milestone_replies: skein_lib::Set<Token>,
     pub(crate) application_carried: Option<jig_domain_core::Carried>,
     pub(crate) application_playground: Option<crate::route::playground::Context>,
-    pub(crate) playground_contexts: Map<Token, crate::route::playground::Context>,
-    pub(crate) playground_start: Option<crate::route::playground::Start>,
+    pub(crate) playground_calls: temper_engine_domain_settings::playground::Calls,
     pub(crate) history_reads: Map<u64, (ReplyTo, u64, forge::history::Query)>,
     pub(crate) next_history_read: u64,
-    pub(crate) revision_reads: Map<Token, crate::ForgeRead>,
+    pub(crate) revision_reads: Map<Token, (Token, crate::ForgeRead)>,
+    pub(crate) public_setting_revision: Option<u32>,
+    pub(crate) decided_reads: Map<Token, crate::decided::Pending>,
+    pub(crate) copy_reads: Map<Token, crate::route::copy_read::Pending>,
     pub(crate) documents_admitting: Map<Token, crate::route::documents_read::Admission>,
     pub(crate) documents_reading: Map<Token, crate::route::documents_read::Reading>,
-    pub(crate) view_reads: Map<Token, crate::route::ways::view::Flight>,
-    pub(crate) playground_replies: Map<Token, (Option<Token>, crate::route::playground::Reply)>,
-    pub(crate) next_playground_reply: u64,
+    pub(crate) approval_signers: Map<u32, List<u64>>,
+    pub(crate) ways_drawn: skein_lib::Set<u32>,
+    pub(crate) view_reads: temper_engine_domain_reporting::way_pages::Views,
     pub(crate) playground_provider: Option<u32>,
+    pub(crate) playground_chat_grace: Option<skein_lib::Duration>,
     pub(crate) playground_policy: Option<u32>,
     pub(crate) next_application_owner: u64,
     pub(crate) follow_tool_calls: u64,
     pub(crate) checkpoints: crate::route::checkpoints::State,
     pub(crate) try_answers: Map<Token, (crate::TryAnswer, Time, Wall)>,
-    pub(crate) adoption_restore: Map<Token, (Token, Option<forge::Repository>)>,
+    pub(crate) adoption_restore: Map<Token, AdoptionRestore>,
     pub(crate) making_replies: Map<Token, forge::MakingKey>,
     pub(crate) forge_subscribing: Map<Token, forge::Subscriber>,
     next_subscription_request: u64,
     pub(crate) forge_reading:
         Map<Token, (ReplyTo, CallKey, skein_forge::api::Repository, Option<skein_forge::api::Commit>)>,
-    pub(crate) catch_up_making: Map<u64, forge_route::way_catch_up::Target>,
-    pub(crate) catch_up_reading: Map<Token, forge_route::way_catch_up::Reading>,
-    pub(crate) status_reading: Map<Token, forge_route::status_route::Reading>,
-    pub(crate) next_status_owner: u32,
+    pub(crate) catch_up: temper_engine_domain_procedures::catch_up::Flights,
+    pub(crate) status_reading: temper_engine_domain_procedures::status::Reads,
     pub(crate) forge_left: Map<(u64, u64), Box<[forge::Pushed]>>,
-    pub(crate) forge_effecting: Map<u64, (ReplyTo, CallKey)>,
-    pub(crate) forge_effects: Map<Token, forge_route::EffectFlight>,
+    pub(crate) forge_effects: temper_engine_domain_procedures::effects::Flights,
     pub(crate) next_effect_request: u64,
     pub(crate) next_effect_owner: u64,
     pub(crate) next_entry_request: u64,
     pub(crate) entry_review_owed: bool,
-    pub(crate) follow_steps: Map<(u64, u64), forge_route::follow_route::Pending>,
-    pub(crate) closer_reports: Map<u64, forge_route::goal_report::Observation>,
-    pub(crate) closer_steps: Map<(u64, u64), forge_route::CloserStep>,
+    pub(crate) follow_steps: temper_engine_domain_procedures::follow::Flights,
+    pub(crate) closer_reports: temper_engine_domain_procedures::goal_report::Reports,
+    pub(crate) closer_steps: temper_engine_domain_procedures::closer::Flights,
     pub(crate) forge_delegating: Map<(u64, u64), forge_route::ChangeStep>,
-    /// One forming drains its make before admission (domain/landing-forming.md, 2).
-    pub(crate) forge_forming: Option<(u64, Option<jig_domain_tasks::Refusal>)>,
-    /// The last quiet forming pass consumes retries at or before its wall time.
-    pub(crate) forming_judged: Option<Wall>,
     pub(crate) loads: loads::Loads,
-    next_part: u64,
+    pub(crate) parts_names: temper_engine_domain_boundary::routing::PartNames,
     next_seed_request: u64,
     pub(crate) assignment_parts: Map<u64, crate::boundary::AssignmentParts>,
     pub(crate) answer_parts: Map<Token, crate::link::AnswerPart>,
@@ -175,11 +197,10 @@ pub struct Domain {
     /// Ended tasks wait for archive and load room, in the core's read-flight bound (domain/root.md, 7).
     /// Read loads' answers that waited for journal room (jig's `domain/root.md`, 3).
     pub(crate) store_answers: Queue<Event>,
-    pub(crate) staged_calls: Map<Token, host_route::Staged>,
-    pub(crate) staged_asks: Map<Token, Box<crate::wire::Ask>>,
-    pub(crate) call_renders: Map<Token, host_route::Flight>,
-    pub(crate) jig_calls: Map<CallKey, host_route::JigCall>,
+    pub(crate) host_calls: temper_engine_domain_reporting::calls::Calls,
     pub(crate) work: Queue<Work>,
+    #[cfg(test)]
+    pub(crate) fixture_tasks: Slab<Option<jig_domain_tasks::Event>>,
     pub(crate) openings: Queue<crate::WorkerOpening>,
     pub(crate) facts: Queue<Fact>,
     pub(crate) startup_warnings: Queue<Box<[u8]>>,
@@ -211,7 +232,11 @@ impl Domain {
     /// Whether this child's contract pushes for its change (testing/engine-checks.md, 2.2).
     #[must_use]
     pub fn inspection_pushing_child(&self, child: u64) -> bool {
-        forge_route::change_pushing_child(self, child)
+        temper_engine_domain_procedures::delegates::change_pushing_child(
+            &self.forge,
+            self.config.forge_connector,
+            child,
+        )
     }
 
     #[must_use]
@@ -237,14 +262,33 @@ impl Domain {
 
     /// First unmade core run-proof link before startup can open.
     #[must_use]
+    #[expect(clippy::wildcard_enum_match_arm, reason = "only a run-proof refusal is reported here")]
     pub fn core_missing_proof_link(&self) -> Option<(jig_domain_core::Key, jig_domain_core::Key)> {
-        self.engine.core().missing_proof_link()
+        match self.start_stop.as_ref()? {
+            StartStop::Core {
+                failure:
+                    Failure::Link {
+                        record,
+                        linked:
+                            Linked::Record(linked @ jig_domain_core::Key::Core(jig_domain_core::CoreKey::RunProof(_))),
+                    },
+                ..
+            } => Some((record.clone(), linked.clone())),
+            _ => None,
+        }
     }
 
     /// First task's charter absent from its held settings at startup.
     #[must_use]
+    #[expect(clippy::wildcard_enum_match_arm, reason = "only a charter-link refusal is reported here")]
     pub fn core_missing_charter_link(&self) -> Option<(jig_domain_core::Key, u32, u32)> {
-        self.engine.core().missing_charter_link()
+        match self.start_stop.as_ref()? {
+            StartStop::Core {
+                failure: Failure::Link { record, linked: Linked::Charter { charter, revision } },
+                ..
+            } => Some((record.clone(), *charter, *revision)),
+            _ => None,
+        }
     }
 
     /// The start's stop, kept until the service reports it.
@@ -253,15 +297,20 @@ impl Domain {
         self.start_stop.clone()
     }
 
-    /// The transcript and turn bytes the root and its core hold now
-    /// (domain/root.md, 4.1): the root's running total and the core's
-    /// `transcript_bytes`, including a preparation's allowance while its
-    /// store answers pass through the answer queue.
+    /// Transcript and turn bytes at the root's decision boundary (domain/root.md, 4.1).
+    /// The root adds its live charge to the engine's last status, which includes
+    /// the allowance for preparations awaiting store answers.
     #[must_use]
     pub fn held_bytes(&self) -> u64 {
-        self.held_bytes
-            .checked_add(self.engine.core().transcript_bytes())
-            .expect("held transcript and turn bytes fit u64")
+        self.held_with(self.status.transcript_bytes)
+    }
+
+    pub(crate) fn refresh_status(&mut self, env: &Env<Limits>) {
+        self.status = crate::engine::status(&mut self.engine, env);
+    }
+
+    pub(crate) fn held_with(&self, transcript_bytes: u64) -> u64 {
+        self.held_bytes.checked_add(transcript_bytes).expect("held transcript and turn bytes fit u64")
     }
 
     pub(crate) fn subscription_request(&mut self) -> Token {
@@ -272,9 +321,7 @@ impl Domain {
     }
 
     pub(crate) fn fresh_part(&mut self) -> Token {
-        let token = Token::new(self.next_part);
-        self.next_part = self.next_part.checked_add(1).expect("root part token room");
-        token
+        self.parts_names.fresh()
     }
 
     pub(crate) fn fresh_seed_request(&mut self) -> Token {
@@ -294,41 +341,26 @@ impl Domain {
     /// Deployment models in the order settings authority and model choices use.
     #[must_use]
     pub fn models(&self) -> &[jig_domain_core::Model] {
-        &self.engine.core().settings.models
+        &self.models
     }
 
     /// The task project's readable repositories, as its inventory names them;
     /// empty for a task with no project (temper/docs/design/domain/agent/agents.md, 1, and temper/docs/design/domain/agent/ask-temper.md, 2).
     #[must_use]
-    pub fn repository_identities(&self, task: u64) -> Box<[crate::RepositoryIdentity]> {
-        let Some(context) = self.engine.core().tasks.delegation(task) else { return Box::new([]) };
-        let repositories = self.forge.readable_repositories(context.project);
-        let mut identities = List::with_capacity(u32::try_from(repositories.len()).expect("bounded repositories"));
-        for repository in &repositories {
-            identities
-                .push(crate::RepositoryIdentity {
-                    host: repository.host.clone(),
-                    owner: repository.owner.clone(),
-                    name: repository.name.clone(),
-                    landing: repository.landing.clone(),
-                })
-                .expect("one identity per readable repository");
-        }
-        identities.into_boxed()
+    pub fn repository_identities(&self, task: u64, attempt: u64) -> Box<[crate::RepositoryIdentity]> {
+        let Some(run) = self.claimed_run(task, attempt) else { return Box::new([]) };
+        temper_engine_domain_see::forge::repositories(&self.forge, run.project)
+    }
+
+    pub(crate) fn claimed_run(&self, task: u64, attempt: u64) -> Option<&crate::link::Run> {
+        let facts = self.claimed_runs.get(&task)?;
+        if facts.attempt == attempt { Some(facts) } else { None }
     }
 
     /// Whole current model settings (jig/docs/design/domain/engine/settings-catalogue.md, 1).
     #[must_use]
-    pub fn catalogue(&self) -> Box<[jig_domain_core::settings::CatalogueModel]> {
-        let mut rows = List::with_capacity(jig_domain_tasks::MODELS);
-        for number in 1..=jig_domain_tasks::MODELS {
-            if let Some(value) = self.engine.core().current.value(jig_domain_core::settings::Setting::Model(number))
-                && let jig_domain_core::settings::Value::Model(model) = value
-            {
-                rows.push(*model.clone()).expect("catalogue bound");
-            }
-        }
-        rows.into_boxed()
+    pub fn catalogue(&self) -> Box<[CatalogueModel]> {
+        self.catalogue.clone()
     }
 
     /// The reply bound of the agent running `key`'s attempt
@@ -336,13 +368,31 @@ impl Domain {
     /// names, else the local agent's; `None` where neither names one.
     #[must_use]
     pub fn reply_bound(&self, key: CallKey) -> Option<u32> {
-        self.attempt_reply_bound(Token::new(key.task), Token::new(key.attempt))
+        if let Some(flight) = self.host_calls.rendering_for(key) {
+            return flight.reply_bound;
+        }
+        if let Some(run) = self.claimed_run(key.task, key.attempt)
+            && let Some(channel) = run.channel
+        {
+            return self.attempt_reply_bound(channel);
+        }
+        self.limits.host_reply_bytes
     }
 
     /// The receiving agent's configured reply bound, available before decoding its call.
     #[must_use]
-    pub fn attempt_reply_bound(&self, run: Token, attempt: Token) -> Option<u32> {
-        self.engine.core().fleet.reply_bound(run, attempt).or(self.limits.host_reply_bytes)
+    pub fn attempt_reply_bound(&self, channel: Token) -> Option<u32> {
+        let reply_bound = match self.worker_admissions.get(&channel) {
+            Some(worker) => worker.reply_bound,
+            None => None,
+        };
+        reply_bound.or(self.limits.host_reply_bytes)
+    }
+
+    /// The bound taken with this exact reply's render flight.
+    #[must_use]
+    pub fn render_reply_bound(&self, right: Token) -> Option<u32> {
+        self.host_calls.render(&right)?.reply_bound
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
@@ -351,16 +401,11 @@ impl Domain {
         &self.forge
     }
 
-    /// Jig's core, for a world to inspect between iterations.
+    /// The engine for worlds using Jig's test-only access between iterations.
+    #[doc(hidden)]
     #[must_use]
-    pub fn core(&self) -> &Core {
-        self.engine.core()
-    }
-
-    /// The live task arena, for a world to inspect between iterations.
-    #[must_use]
-    pub fn tasks(&self) -> &tasks::Domain {
-        &self.engine.core().tasks
+    pub const fn test_engine(&self) -> &Engine {
+        &self.engine
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
@@ -379,11 +424,12 @@ impl Domain {
     /// The run channel admitted at this worker's configured position.
     #[must_use]
     pub fn worker_channel(&self, position: u32) -> Option<Token> {
-        self.worker_fleet().worker_channel(position)
-    }
-
-    pub(crate) fn worker_fleet(&self) -> &jig_domain_fleet::Domain {
-        &self.engine.core().fleet
+        for (&channel, worker) in &self.worker_admissions {
+            if worker.position == position {
+                return Some(channel);
+            }
+        }
+        None
     }
 
     /// Tasks whose prepared assignment has not yet been handed to a worker.
@@ -405,12 +451,21 @@ impl Domain {
     /// Retained live conversation source, without copying provisional text or calls.
     /// A new attempt and every retained source change have distinct positions.
     #[must_use]
-    pub fn live_text_revision(&self, task: u64) -> Option<(u64, u64)> {
-        let token = Token::new(task);
-        Some((
-            jig_domain_views::retained_attempt(&self.engine.core().views, token)?,
-            jig_domain_views::revision(&self.engine.core().views, token)?,
-        ))
+    pub fn live_text_revision(&mut self, env: &Env<Limits>, party: u64, task: u64) -> Option<(u64, u64)> {
+        use jig_domain_core::engine::{Peer, application::Out, party::In};
+        use jig_domain_core::reads::{Answer, Read, Reader};
+        if !self.ready() {
+            return None;
+        }
+        let token = Token::new(0);
+        let reader = Reader::Application { reply: ReplyTo::new(token), party };
+        let input = jig_domain_core::Event::Party(In::Read { reader, read: Read::RunText { task } });
+        let mut out = crate::engine::step(&mut self.engine, env, input);
+        let Some(engine::Request::Held(Peer::Application(Out::Read { reply, answer, .. }))) = out.pop() else {
+            unreachable!("live text positions read no store and do not advance work")
+        };
+        assert!(reply == ReplyTo::new(token) && out.is_empty(), "one terminal for the in-process read");
+        if let Answer::RunText(position) = *answer { position } else { None }
     }
 
     /// Conservative mutation revision, including refused inputs, empty probes,
@@ -461,25 +516,6 @@ impl Domain {
         self.forge.home(project)
     }
 
-    /// A work's way over a repository of its project.
-    #[must_use]
-    pub fn work_path(&self, root: u64, party: u64, repository: Option<&[u8]>) -> Option<crate::ways::Path> {
-        let work = self.tasks().work_record(root)?;
-        if work.root != root {
-            return None;
-        }
-        let reviewer = self.core().charter(self.forge.charters().review);
-        let set = self.core().project_charter_set(work.project, work.charters);
-        let start = crate::ways::way_start(&work.recipes, &work.start, reviewer, set)?;
-        let repository = match repository {
-            Some(name) => Some(forge_route::named_repository(self, work.project, Some(name)).ok()?),
-            None => None,
-        };
-        let mut inputs = crate::route::ways::inputs(self, work.project, party, &[], repository.as_ref(), None);
-        inputs.start = crate::ways::Start::Way(Box::new(start));
-        Some(crate::ways::derive(&inputs))
-    }
-
     /// The connector's retained method revision for a project.
     #[must_use]
     pub fn project_temper_revision(&self, project: u32) -> Option<&forge::DotTemperRevision> {
@@ -488,7 +524,7 @@ impl Domain {
     /// The restored settings head; service admission keeps this revision with its lists.
     #[must_use]
     pub fn settings_revision(&self) -> u32 {
-        self.engine.core().current.newest()
+        self.settings_head
     }
 
     /// The deployment's current welcome (protocol/configuration/settings-kinds.md, 1).
@@ -702,6 +738,8 @@ impl Domain {
             finish_kind,
             head_kind,
             forge_connector,
+            deployment_id: config.core.deployment,
+            tool_families: config.core.settings.tools,
             ways_stock: config.ways_stock,
         };
         config.core.kept_starts = Box::new([
@@ -715,26 +753,54 @@ impl Domain {
                 break;
             }
         }
-        let declarations = [forge_declaration(forge_connector)];
+        let declarations = [forge_declaration(forge_connector, limits.forge.tasks)];
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
         config.core.person_answers = true;
-        let engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
-        let reviewer = forge.charters().review;
-        forge.give_deployment_charters(crate::deployment_charters::snapshot(
-            engine.core(),
-            reviewer,
-            limits,
+        config.core.charter_admission = Some(crate::room::engine_terms(&config.host_part));
+        let model_catalogue = if config.core.defaults.models.is_empty() {
+            catalogue::defaults(&config.core.settings)
+        } else {
+            ordered_catalogue(&config.core.defaults.models)
+        };
+        let models = catalogue::rows(&model_catalogue);
+        let connectors = u32::try_from(config.core.connectors.len()).expect("bounded connectors");
+        let work_settings = crate::route::work_settings::WorkSettings::new(&config.core.defaults);
+        let configured = jig_domain_core_vocabulary::settings::preview::PreviewValues::configured_charters(
+            &config.core.defaults.charters,
+            &model_catalogue,
+            config.core.charter_capabilities,
+        );
+        let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
+        let status = crate::engine::status(&mut engine, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits });
+        forge.give_deployment_charters(crate::deployment_charters::snapshot_preview(
+            configured.preview(),
+            forge.charters().review,
+            &core_limits(limits),
             &config.host_part,
+            &[],
         ));
         Ok(Domain {
             rehearsal: None,
-            host_part: config.host_part,
+            host_part: Box::new(config.host_part),
             stock_model_limits: crate::room::ModelLimits {
                 alternatives: limits.settings.alternatives,
                 run_bytes: limits.journal.run_bytes,
             },
             revision: 0,
             held_bytes: 0,
+            status,
+            settings_head: 0,
+            settings_brought: jig_domain_core_vocabulary::settings::Brought::default(),
+            area_tasks: Map::uncapped(),
+            work_settings,
+            limit_revision: None,
+            settings_kept: Box::default(),
+            settings_unnamed: Box::default(),
+            caught_up: skein_lib::Set::with_capacity(connectors),
+            catalogue: model_catalogue,
+            models,
+            funding_periods: Map::with_capacity(limits.people.projects),
+            period_spend: Map::with_capacity(limits.people.projects),
             calendar: calendar::Calendar::new(
                 &calendar::Limits { projects: limits.authority.projects },
                 config.period_span,
@@ -770,17 +836,22 @@ impl Domain {
             opened: false,
             start_pending: false,
             convert_branch_writes: false,
+            restore_live: None,
+            sole_owner: None,
             core_header_loaded: false,
             restored_commits: None,
-            engine,
+            engine: Box::new(engine),
             brief_connectors: Map::uncapped(),
             brief_document_titles: Map::with_capacity(limits.tasks.tasks),
             run_workspaces: Map::with_capacity(limits.tasks.tasks),
             waiting_workspaces: Map::with_capacity(limits.tasks.tasks),
+            worker_admissions: Map::with_capacity(limits.fleet.workers),
+            claimed_runs: Map::with_capacity(limits.tasks.tasks),
             job_workspaces: Map::with_capacity(limits.tasks.tasks),
             push_claims: Map::with_capacity(limits.tasks.tasks),
             forge,
             application: None,
+            handed_made: Map::uncapped(),
             moving_work: None,
             kinds: Box::default(),
             settings_parts: Map::with_capacity(limits.tasks.tasks),
@@ -791,17 +862,20 @@ impl Domain {
             milestone_replies: skein_lib::Set::with_capacity(limits.forge.adoptions),
             application_carried: None,
             application_playground: None,
-            playground_contexts: Map::with_capacity(limits.forge.applications),
-            playground_start: None,
+            playground_calls: temper_engine_domain_settings::playground::Calls::new(limits.forge.applications),
             history_reads: Map::with_capacity(limits.fleet.calls),
             next_history_read: 0,
+            public_setting_revision: None,
             revision_reads: Map::with_capacity(limits.loads.loads),
+            decided_reads: Map::with_capacity(limits.loads.loads),
+            copy_reads: Map::with_capacity(limits.loads.loads),
             documents_admitting: Map::with_capacity(limits.loads.loads),
             documents_reading: Map::with_capacity(limits.fleet.calls),
-            view_reads: Map::with_capacity(limits.loads.loads),
-            playground_replies: Map::with_capacity(limits.forge.applications),
-            next_playground_reply: u64::MAX,
+            approval_signers: Map::with_capacity(limits.people.projects),
+            ways_drawn: skein_lib::Set::with_capacity(limits.people.projects),
+            view_reads: temper_engine_domain_reporting::way_pages::Views::new(limits.loads.loads),
             playground_provider,
+            playground_chat_grace: None,
             playground_policy,
             next_application_owner: 1,
             follow_tool_calls: 0,
@@ -810,49 +884,42 @@ impl Domain {
             trials: temper_engine_domain_trials::Trials::new(&crate::limits::trial_limits(limits)),
             trial_waits: Map::with_capacity(crate::limits::trial_limits(limits).rows),
             parts: temper_engine_domain_views::parts::Memory::new(),
-            copy_marks: temper_engine_domain_translate::copy_marks::Memory::empty(),
-            changes_from: temper_engine_domain_views::changes_from::Memory::new(),
-            decided: temper_engine_domain_views::decided::Memory::new(),
+            page_tasks: crate::route::page_reads::Tasks::new(limits.loads.loads),
             adoption_restore: Map::with_capacity(limits.forge.adoptions),
             making_replies: Map::with_capacity(limits.forge.makings),
             forge_subscribing: Map::with_capacity(limits.fleet.calls),
             next_subscription_request: 1,
             forge_reading: Map::with_capacity(limits.fleet.calls),
-            catch_up_making: Map::uncapped(),
-            catch_up_reading: Map::uncapped(),
-            status_reading: Map::uncapped(),
-            next_status_owner: 0,
-            forge_limit_holds: Map::with_capacity(limits.tasks.tasks),
-            landing_unavailable: Map::with_capacity(limits.tasks.tasks),
+            catch_up: temper_engine_domain_procedures::catch_up::Flights::default(),
+            status_reading: temper_engine_domain_procedures::status::Reads::default(),
+            forge_limit_holds: temper_engine_domain_procedures::limit_holds::Holds::new(limits.tasks.tasks),
+            landing: temper_engine_domain_procedures::landing::Flights::new(limits.tasks.tasks),
             forge_left: Map::with_capacity(limits.tasks.tasks),
-            forge_effecting: Map::with_capacity(limits.fleet.calls),
-            forge_effects: Map::with_capacity(
+            forge_effects: temper_engine_domain_procedures::effects::Flights::new(
                 limits.call_records.checked_add(limits.tasks.tasks).expect("effect handoff capacity"),
+                limits.fleet.calls,
             ),
             next_effect_request: 1,
             next_effect_owner: 1,
             next_entry_request: 1,
             entry_review_owed: false,
-            follow_steps: Map::with_capacity(
+            follow_steps: temper_engine_domain_procedures::follow::Flights::new(
                 limits.forge.judge_projects.checked_mul(limits.forge.follows).expect("follow capacity"),
             ),
             forge_delegating: Map::with_capacity(limits.forge.changes),
-            forge_forming: None,
-            forming_judged: None,
-            closer_reports: Map::uncapped(),
-            closer_steps: Map::with_capacity(limits.tasks.tasks),
+            closer_reports: temper_engine_domain_procedures::goal_report::Reports::default(),
+            closer_steps: temper_engine_domain_procedures::closer::Flights::new(limits.tasks.tasks),
             loads: loads::Loads::new(&limits.loads),
-            next_part: 1,
+            parts_names: temper_engine_domain_boundary::routing::PartNames::default(),
             next_seed_request: 1,
             assignment_parts: Map::with_capacity(limits.tasks.tasks),
             answer_parts: Map::uncapped(),
             archive_reads: Slab::with_capacity(limits.loads.loads),
             store_answers: Queue::with_capacity(limits.loads.loads.saturating_mul(3).saturating_add(2)),
-            staged_calls: Map::uncapped(),
-            staged_asks: Map::uncapped(),
-            call_renders: Map::with_capacity(limits.fleet.calls),
-            jig_calls: Map::with_capacity(limits.fleet.calls),
+            host_calls: temper_engine_domain_reporting::calls::Calls::new(limits.fleet.calls),
             work: Queue::uncapped(),
+            #[cfg(test)]
+            fixture_tasks: Slab::with_capacity(limits.tasks.tasks),
             facts: Queue::with_capacity(crate::limits::FACTS),
             // At most one warning per restored repository, taken once by the service.
             startup_warnings: Queue::uncapped(),
@@ -866,12 +933,18 @@ impl Domain {
     /// First connector-owned configured-fit refusal during startup.
     #[must_use]
     pub fn forge_fit_failure(&self) -> Option<&forge::RestoreFit> {
-        self.forge.restore_fit_failure()
+        match &self.start_stop {
+            Some(StartStop::ForgeFit { failure, .. }) => Some(failure),
+            _ => None,
+        }
     }
     /// First unmade connector link before startup reconciliation.
     #[must_use]
     pub fn forge_missing_link(&self) -> Option<forge::MissingLink> {
-        self.forge.missing_link(&self.engine.core().tasks)
+        match &self.start_stop {
+            Some(StartStop::ForgeLink { link, .. }) => Some(link.clone()),
+            _ => None,
+        }
     }
     /// Why the journal stopped, when the root stopped it or refused an answer;
     /// a failed commit is the store's own stop (domain/root.md, section 4).
@@ -910,19 +983,19 @@ impl Domain {
 
     /// Own values kept at stock numbers after start (jig/docs/design/domain/engine/settings-store.md, 1).
     #[must_use]
-    pub fn settings_kept(&self) -> Box<[jig_domain_core::settings::Setting]> {
-        self.engine.core().settings_kept()
+    pub fn settings_kept(&self) -> Box<[Setting]> {
+        self.settings_kept.clone()
     }
 
     /// Delegation gains and omissions from the completed start.
     #[must_use]
     pub fn settings_brought(&self) -> &jig_domain_core::settings::Brought {
-        self.engine.settings_brought()
+        &self.settings_brought
     }
 
     #[must_use]
-    pub fn settings_unnamed(&self) -> &[jig_domain_core::settings::Setting] {
-        self.engine.core().settings_unnamed()
+    pub fn settings_unnamed(&self) -> &[Setting] {
+        &self.settings_unnamed
     }
 
     /// Decisions open and the journal is not stopped (temper/docs/design/domain/root-restart.md, 1.1).
@@ -934,7 +1007,7 @@ impl Domain {
     /// Both halves of this connector's catching up have reported to the core.
     #[must_use]
     pub fn caught_up(&self, connector: u16) -> bool {
-        self.engine.core().caught_up(connector)
+        self.caught_up.contains(&connector)
     }
 
     /// Whether the durable Wires continuation has entered runtime.
@@ -954,24 +1027,6 @@ impl Domain {
             Some(Phase::AdoptRuns | Phase::Open) => true,
             None => self.opened,
         }
-    }
-
-    /// Check fixed parts and rendered room after `LoadCore` restores settings, before jig
-    /// switches to stored defaults for the held-version plan. An overlay is judged
-    /// over the supplied default its runs will read after the release links
-    /// (temper/docs/design/domain/agent/room.md, 4.1).
-    pub(crate) fn check_room(&self) -> Result<(), crate::room::Refusal> {
-        let current = &self.engine.core().current;
-        let limits = core_limits(&self.limits);
-        let models = jig_domain_core::settings::catalogue::entries(current);
-        for number in current.offered_charters() {
-            if let Some(charter) = current.made_charter(number, false, &[])
-                && let Some(charter) = jig_domain_core::settings::charters::resolved(&charter, &models, &limits)
-            {
-                self.host_part.check(&charter)?;
-            }
-        }
-        Ok(())
     }
 
     /// Keep the configured bases of the two model resolution limits, so a change
@@ -1014,14 +1069,12 @@ impl Domain {
             && self.making_replies.is_empty()
             && self.forge_subscribing.is_empty()
             && self.forge_reading.is_empty()
-            && self.catch_up_reading.is_empty()
-            && self.catch_up_making.is_empty()
+            && self.catch_up.is_empty()
             && self.status_reading.is_empty()
             && self.forge.briefs_idle()
-            && self.call_renders.is_empty()
-            && self.jig_calls.is_empty()
-            && self.forge_effecting.is_empty()
-            && self.forge_effects.is_empty()
+            && self.host_calls.renders_empty()
+            && self.host_calls.jig_empty()
+            && self.forge_effects.quiescent()
             && self.brief_connectors.is_empty()
             && self.brief_document_titles.is_empty()
             && !self.forge_work_ready()
@@ -1050,7 +1103,7 @@ impl Domain {
         !self.milestone_restores.is_empty()
             && self.ready()
             && !self.settling.active()
-            && !self.engine.core().stopping()
+            && !self.stopping
             && self.milestone_replies.len() < self.milestone_replies.capacity()
     }
 
@@ -1058,7 +1111,7 @@ impl Domain {
     /// store durability. Exposes neither children nor owned handoff bodies and emits no effect.
     #[must_use]
     pub fn deployment(&self) -> crate::Deployment {
-        self.engine.core().counters.deployment()
+        self.status.deployment
     }
 
     /// Retired IO/body/child slots are reclaimed at iteration end, after every event and ready
@@ -1115,11 +1168,12 @@ impl Domain {
         self.facts.pop()
     }
 
+    #[cfg(test)]
     /// Live pieces dropped for an unkept kind or an offset beyond the views' u32
     /// (jig's `domain/hosts/hub.md`, 5; `jig/docs/design/domain/engine/views.md`).
     #[must_use]
     pub const fn pieces_dropped(&self) -> u64 {
-        self.engine.host_pieces_dropped()
+        engine::host_pieces_dropped(&self.engine)
     }
 
     /// How many of the root's own facts were dropped for want of room.
@@ -1127,6 +1181,19 @@ impl Domain {
     pub const fn facts_lost(&self) -> u64 {
         self.facts_lost
     }
+}
+
+fn ordered_catalogue(given: &[CatalogueModel]) -> Box<[CatalogueModel]> {
+    let mut rows = List::with_capacity(tasks::MODELS);
+    for number in 1..=tasks::MODELS {
+        for row in given {
+            if row.number == number {
+                rows.push(row.clone()).expect("catalogue bound");
+                break;
+            }
+        }
+    }
+    rows.into_boxed()
 }
 
 pub(crate) fn internal(number: u64) -> ReplyTo {
@@ -1167,7 +1234,7 @@ pub(crate) fn timer_admit(domain: &Domain, limits: &Limits) -> Admit {
 
 pub(crate) fn admits(domain: &Domain, limits: &Limits) -> bool {
     backlog(domain) < u64::from(limits.watermark)
-        && domain.engine.core().counters.deployment().messages
+        && domain.status.deployment.messages
             <= u64::MAX.checked_sub(u64::from(limits.tasks.tasks)).expect("task count fits u64")
         && domain.work.is_empty()
 }
@@ -1189,18 +1256,32 @@ fn finish_close(
         out.push(Request::Stop);
         return false;
     }
-    let mut outputs = Queue::uncapped();
-    if domain.start_runtime() {
-        engine::finish(&mut domain.engine, &environment_core(env), &mut outputs);
-    }
-    let finished = outputs.is_empty();
-    route_engine_requests(domain, env, &mut decision, outputs);
     route_into(domain, env, &mut decision);
-    domain.kinds = Box::default();
-    if finishing_only && !decision.overrun() {
-        assert!(decision.write_free() && !domain.engine.core().counters.dirty(), "stopping finishing makes no commit");
+    let mut finished = true;
+    while domain.start_runtime() && domain.start_stop.is_none() {
+        let mut outputs = Queue::uncapped();
+        engine::finish(&mut domain.engine, &environment_core(env), &mut outputs);
+        if outputs.is_empty() {
+            break;
+        }
+        finished = false;
+        route_engine_requests(domain, env, &mut decision, outputs);
+        route_into(domain, env, &mut decision);
+        if domain.stopping {
+            break;
+        }
     }
-    let header = seal_header(&mut domain.engine, &decision, domain.core_header_loaded);
+    if domain.start_stop.is_some() {
+        domain.kinds = Box::default();
+        out.push(Request::Stop);
+        return false;
+    }
+    domain.kinds = Box::default();
+    domain.refresh_status(env);
+    if finishing_only && !decision.overrun() {
+        assert!(decision.write_free() && !domain.status.header_pending, "stopping finishing makes no commit");
+    }
+    let header = seal_header(domain, &decision, domain.core_header_loaded);
     let empty = finished
         && decision.empty()
         && header == Ok(None)
@@ -1231,20 +1312,20 @@ fn finish_close(
 /// Preflight the reserved header slot and commit number before `seal` numbers the decision.
 /// Read-only load terminals do not persist dirty numbers on their own.
 pub(crate) fn seal_header(
-    engine: &mut Engine,
+    domain: &mut Domain,
     decision: &Decision,
     persist_header: bool,
 ) -> Result<Option<crate::Deployment>, crate::JournalStop> {
     let wrote = !decision.write_free();
-    let writing = wrote || (persist_header && engine.core().counters.dirty());
-    if let Some(stop) = decision.stop_reason(writing, engine.core().counters.deployment().commits) {
+    let writing = wrote || (persist_header && domain.status.header_pending);
+    if let Some(stop) = decision.stop_reason(writing, domain.status.deployment.commits) {
         return Err(stop);
     }
     if !writing {
         return Ok(None);
     }
     let mut outputs = Queue::with_capacity(1);
-    engine::seal(engine, wrote, &mut outputs);
+    engine::seal(&mut domain.engine, wrote, &mut outputs);
     let Some(engine::Request::Write(engine::store::Write::Save(jig_domain_core::Record::Core(
         jig_domain_core::CoreRecord::Deployment(header),
     )))) = outputs.pop()
@@ -1252,6 +1333,8 @@ pub(crate) fn seal_header(
         unreachable!("seal saves the deployment for a writing decision");
     };
     assert!(outputs.is_empty(), "one deployment header per writing decision");
+    domain.status.deployment = header;
+    domain.status.header_pending = false;
     Ok(Some(header))
 }
 
@@ -1594,9 +1677,6 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
             crate::route::calendar::route(domain, env, calendar::Event::Due, None);
             route_into(domain, env, &mut decision);
         }
-        if !domain.engine_settling {
-            forge_route::copy_idle::sweep(domain, env, &mut decision);
-        }
     }
     close(domain, env, decision, out);
 }
@@ -1645,25 +1725,21 @@ fn released_into(
                 Up::Lifecycle(jig_domain_contract::lifecycle::Up::Released { project }),
             ));
         }
-        Delivery::MoveStanding { project, owner } => crate::route::standing::move_roles(domain, project, owner),
         Delivery::FindingsOwned { project, task, words } => {
             crate::route::findings::tell_owner(domain, env, decision, project, task, words);
         }
         Delivery::ProjectMade { project } => {
-            if let Some(row) = domain.engine.core().tasks.funding(tasks::Funder::Period { project, period: 1 })
-                && let Some(times) = row.period
+            // Start the calendar only after the project-making decision is durable.
+            if let Some(period) = domain.funding_periods.get(&project).copied()
+                && period.number == 1
             {
                 crate::route::calendar::route(
                     domain,
                     env,
-                    calendar::Event::Began { project, period: 1, began: times.began },
+                    calendar::Event::Began { project, period: period.number, began: period.began },
                     None,
                 );
             }
-            // jig's domain/engine/README.md, "a project made": the root hears it after commit.
-            // The forge holds optional project rules; deployment rules cover new projects.
-            // Repositories and homes arise on adoption, panels on watching.
-            // None needs an empty-project row.
         }
         Delivery::TakeForgeAdoption { repository, request } => {
             domain.work.push(Work::Forge(forge::Event::TakeAdoption { repository, request }));

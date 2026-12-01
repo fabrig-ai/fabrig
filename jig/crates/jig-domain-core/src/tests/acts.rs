@@ -366,6 +366,7 @@ fn an_observers_core_role_refusals_match_their_offers() {
             let mut saved = 0;
             for row in &out {
                 match row {
+                    Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
                     Output::Port(Request::Held(held)) => {
                         if let Peer::Party(crate::engine::party::Out::Reply { reply, .. }) = held {
                             replied |= *reply == people::Reply::Outcome(outcome.clone());
@@ -379,7 +380,8 @@ fn an_observers_core_role_refusals_match_their_offers() {
                         saved += 1;
                     }
                     Output::Port(Request::Write(Write::Save(Record::Tasks(_)))) => panic!("refused act wrote a task"),
-                    Output::Port(Request::Write(_) | Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
+                    Output::Port(Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Now(_))
+                    | Output::Host(_) => {}
                 }
             }
             assert!(replied, "index {index}, replay {replay}: {out:?}");
@@ -1406,7 +1408,7 @@ fn measure_lifts_the_named_hold_and_replays_only_the_kept_answer() {
             tasks::Event::Release {
                 reply_to: ReplyTo::new(Token::new(120)),
                 by: tasks::Party::Person(1),
-                operation: tasks::Release { task: 7, again: None, message: None },
+                operation: tasks::Release { task: 7, revision: None, again: None, message: None },
             },
         );
         send_task(&mut core, &limits, tasks::Event::Hold { task: 7, why: tasks::Hold::Procedure });
@@ -1716,9 +1718,10 @@ fn assert_point_reply(out: &mut Queue<crate::engine::Request>, expected: people:
     let mut replies = List::with_capacity(1);
     while let Some(output) = out.pop() {
         match output {
+            Request::AskApplication(_) => unreachable!("this fixture does not judge party acts"),
             Request::Held(Peer::Party(party::Out::Reply { reply, .. })) => replies.push(reply).unwrap(),
             Request::Held(_) => panic!("answer {expected:?} must not issue another load"),
-            Request::Write(_) | Request::Ask(..) => {}
+            Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) => {}
             Request::Now(_) => panic!("only port writes and no start are driven"),
         }
     }

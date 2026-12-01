@@ -443,10 +443,10 @@ mod tests {
         use skein_fake_person::{Find, Step};
         use skein_ui::Role;
         let mut limits = jig_test_profile::limits();
-        limits.core.documents.rows = 2;
-        limits.core.documents.lines = 2;
-        limits.core.documents.chips = 2;
-        limits.core.documents.text_bytes = 32;
+        limits.engine.documents.rows = 2;
+        limits.engine.documents.lines = 2;
+        limits.engine.documents.chips = 2;
+        limits.engine.documents.text_bytes = 32;
         let mut front = front_with_limits(&limits);
         front.unsigned_on_bind();
         let original_rows = front.session.driver.world.store.rows.clone();
@@ -538,8 +538,8 @@ mod tests {
     fn a_real_busy_front_uses_scripted_capacity_and_recovers_the_same_unsaved_key_after_owner_expiry() {
         use skein_lib::{Duration, RequestEnvelope};
         let mut owner_limits = jig_test_profile::limits();
-        owner_limits.core.people.requests = 1;
-        owner_limits.core.people.request_retention = Duration::from_secs(1);
+        owner_limits.engine.people.requests = 1;
+        owner_limits.engine.people.request_retention = Duration::from_secs(1);
         let mut front = front_with_limits(&owner_limits);
         Front::<Test>::bind(&mut front, ClientId(0), 1);
         let initial = take_signed_in(ClientId(0), poll(&mut front, Time::ZERO, clock(Time::ZERO)));

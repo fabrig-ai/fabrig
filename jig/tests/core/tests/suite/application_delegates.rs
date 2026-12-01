@@ -50,7 +50,7 @@ pub(crate) fn make_work(world: &mut World, agent: core::Delegate, recipes: tasks
     let env = world.env();
     let seed = request_seed(
         world.domain.engine_mut(),
-        &env.with(env.limits.core),
+        &env.with(env.limits.engine),
         CONNECTOR,
         jig::procedures::SeedAsk::Repair { project: PROJECT },
     )
@@ -87,7 +87,7 @@ pub(crate) fn make_work(world: &mut World, agent: core::Delegate, recipes: tasks
             tracked: None,
         }]),
     };
-    assert_eq!(world.domain.core().check_make(&env.limits.core, &make), Ok(()));
+    assert_eq!(world.domain.core().check_make(&env.limits.engine, &make), Ok(()));
     world.send(root::Event::connector_up(CONNECTOR, jig::Up::Procedures(make)));
     assert_eq!(live_row(world, number).work, number);
     number
@@ -138,7 +138,7 @@ fn a_root_made_delegate_uses_no_edge_but_the_runs_delegation_still_does() {
     let env = world.env();
     let seed = request_seed(
         world.domain.engine_mut(),
-        &env.with(env.limits.core),
+        &env.with(env.limits.engine),
         CONNECTOR,
         jig::procedures::SeedAsk::Repair { project: PROJECT },
     )
@@ -148,7 +148,7 @@ fn a_root_made_delegate_uses_no_edge_but_the_runs_delegation_still_does() {
     let child = member(&world, PROCEDURE, b"the application's own delegate");
     let mut make =
         seed.delegate(parent, &context, CONNECTOR, CODE, child.spec, child.contract).expect("a funded delegate");
-    let limits = world.env().limits.core;
+    let limits = world.env().limits.engine;
     assert_eq!(world.domain.core().check_make(&limits, &make), Ok(()));
     let jig::procedures::Up::MakeApplicationDelegate { reply, .. } = &mut make else { panic!("one seeded delegate") };
     *reply = None;

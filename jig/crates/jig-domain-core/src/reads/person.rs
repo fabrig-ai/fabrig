@@ -6,7 +6,7 @@ use crate::engine::{Peer, Request};
 use crate::{CallKey, Core, Limits, Output, ToolKind};
 use alloc::boxed::Box;
 use jig_domain_people::{ApplicationScope, Proposer};
-use jig_domain_tasks::Party;
+use jig_domain_tasks::{Executor, Funder, Party};
 use skein_lib::{Env, Queue, ReplyTo, Token};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -22,10 +22,12 @@ pub(crate) fn admitted(read: &Read, project: u32) -> Admission {
         Read::Tasks { query, .. } => query.project,
         Read::Inbox { filter, .. } => filter.project,
         Read::ScopedNotes { scope, .. } => match scope {
-            crate::notes::Scope::Project { project } | crate::notes::Scope::Goal { project, .. } => Some(*project),
-            crate::notes::Scope::Party { .. }
-            | crate::notes::Scope::Deployment
-            | crate::notes::Scope::Resources { .. } => None,
+            jig_domain_notes::Scope::Project { project } | jig_domain_notes::Scope::Goal { project, .. } => {
+                Some(*project)
+            }
+            jig_domain_notes::Scope::Party { .. }
+            | jig_domain_notes::Scope::Deployment
+            | jig_domain_notes::Scope::Resources { .. } => None,
         },
         Read::Application { scope, .. } => match scope {
             ApplicationScope::Project(project) => Some(*project),
@@ -45,7 +47,8 @@ pub(crate) fn admitted(read: &Read, project: u32) -> Admission {
         | Read::Escalation { task }
         | Read::PersonTask { task }
         | Read::Proposal { proposer: Proposer::Task(task), .. } => return Admission::Task(*task),
-        Read::RelatedTaskText { .. }
+        Read::RunText { .. }
+        | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::Frame
         | Read::Waits { .. }
@@ -71,15 +74,9 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey,
         out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
         return out;
     }
-    let task = core.tasks.task(key.task).expect("authorized run's task");
-    let party = match task.requester {
-        Party::Person(party) => party,
-        Party::Task(_) | Party::Deployment { .. } => return unknown(to, key),
-    };
-    let project = task.project;
-    if !valid(core, key, project, party) {
+    let Some((project, party)) = reader(core, key) else {
         return unknown(to, key);
-    }
+    };
     let mut owner = None;
     match admitted(&read, project) {
         Admission::Project => {}
@@ -117,14 +114,46 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey,
     super::start_jig(core, env, destination, 0, party, read, false)
 }
 
-pub(super) fn valid(core: &Core, key: CallKey, project: u32, party: u64) -> bool {
-    core.current_proof(key.task, key.attempt)
-        && match core.tasks.task(key.task) {
-            Some(task) => task.project == project && task.requester == Party::Person(party),
-            None => false,
+// Only the immediate requester can supply a person, either directly or through
+// a deployment procedure's own funding record.
+fn reader(core: &Core, key: CallKey) -> Option<(u32, u64)> {
+    if !core.current_proof(key.task, key.attempt) {
+        return None;
+    }
+    let task = core.tasks.task(key.task)?;
+    let project = task.project;
+    let party = match task.requester {
+        Party::Person(person) => person,
+        Party::Task(requester) => {
+            let procedure = core.tasks.task(requester)?;
+            if procedure.project != project || procedure.requester != (Party::Deployment { project }) {
+                return None;
+            }
+            match procedure.executor {
+                Executor::Procedure { .. } => {}
+                Executor::Agent { .. } | Executor::Person(_) | Executor::Job { .. } => return None,
+            }
+            match procedure.funder {
+                Funder::Pool { project: pool_project, person, .. } => {
+                    if pool_project != project {
+                        return None;
+                    }
+                    person
+                }
+                Funder::Task(_) | Funder::Recurring { .. } | Funder::Period { .. } => return None,
+            }
         }
-        && core.open_project(project)
-        && core.people.role(party, project).is_some()
+        Party::Deployment { .. } => return None,
+    };
+    if !core.open_project(project) {
+        return None;
+    }
+    core.people.role(party, project)?;
+    Some((project, party))
+}
+
+pub(super) fn valid(core: &Core, key: CallKey, project: u32, party: u64) -> bool {
+    reader(core, key) == Some((project, party))
 }
 
 pub(super) fn answer(to: ReplyTo, key: CallKey, answer: Answer) -> Queue<Output> {

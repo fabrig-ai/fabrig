@@ -1,0 +1,547 @@
+//! Workspaces and writable resources selected before a worker claim.
+use alloc::boxed::Box;
+use forge::routing::{
+    branch_what, effect_access, hub_name, include_repository, resource_name, saved_tags, tree_branch,
+    workspace_repository,
+};
+use jig_domain_contract::parts;
+use jig_domain_core_vocabulary::{authority, tasks};
+use skein_lib::{Env, List};
+use temper_engine_domain_boundary::{ForgeRepository, ForgeStart, ForgeWorkspace};
+use temper_engine_domain_forge as forge;
+use temper_engine_domain_forge_change as forge_change;
+use temper_engine_domain_limits::Limits;
+pub mod documents;
+
+fn inspect_only(repository: &mut ForgeRepository) {
+    // A design writer may merge a saved run head into g. An inspector just reads g
+    // (or the explicitly selected saved branch).
+    if repository.delivers
+        && let ForgeStart::Base(_) | ForgeStart::Merge { .. } = repository.start
+    {
+        let branch = repository.landing.take().expect("design delivery lands into its goal branch");
+        repository.start = ForgeStart::Branch(branch);
+    }
+    repository.delivers = false;
+    repository.push = None;
+    repository.save = None;
+    repository.landing = None;
+    repository.pin = None;
+}
+
+/// Resolve a run's repository tags and change ancestry before asking policy
+/// or taking the connector writer slot.
+#[expect(clippy::too_many_lines, reason = "one claim translates and checks all repository writes and holds")]
+#[must_use]
+#[expect(clippy::manual_map, reason = "step code matches optional documents without a closure")]
+pub fn run_workspace(
+    forge: &forge::Domain,
+    connector: u16,
+    env: &Env<Limits>,
+    context: &parts::Preparation,
+) -> Option<WorkspacePlan> {
+    if context.executor == (tasks::Executor::Job { kind: forge::FINISH_KIND }) {
+        let tasks::Party::Task(parent) = context.requester else { return None };
+        let item = forge.finish_item(parent, context.task)?;
+        let size = u32::try_from(item.bytes).ok()?;
+        if size > env.limits.journal.run_bytes {
+            return None;
+        }
+        let push = item.push.clone();
+        let mut repository = workspace_repository(item, push, Box::new([]))?;
+        let mut writes: Box<[authority::Write]> = Box::new([]);
+        let mut names: Box<[forge::Name]> = Box::new([]);
+        if let Some(update) = forge.change(parent)?.copy_update.as_ref() {
+            repository.expected = Some(update.head);
+            repository.save = None;
+            let adopted = forge.repository(repository.provider)?.for_project(context.project)?;
+            let name = forge::Name {
+                forge: repository.provider.forge,
+                repository: repository.provider.repository,
+                what: branch_what(repository.push.as_deref()?, env.limits.forge.name_bytes)?,
+            };
+            if workspace_holder(forge, connector, &env.limits, &name) != Some(parent) {
+                return None;
+            }
+            writes = Box::new([authority::Write {
+                effect: workspace_effect(connector, &env.limits, &adopted, &name.what)?,
+                held: authority::Writer::Ancestor,
+            }]);
+            names = Box::new([name]);
+        }
+        return Some(WorkspacePlan::required(RunWorkspace {
+            size,
+            workspace: ForgeWorkspace {
+                documents: None,
+                rerun: rerun_bound(forge, context.project),
+                hook_timeout_max_seconds: hook_timeout_max_seconds(forge, context.project),
+                repositories: Box::new([repository]),
+            },
+            workstream: parent,
+            writes,
+            names,
+            designs: Box::new([]),
+            own_holds: Box::new([]),
+        }));
+    }
+    let root = context.root;
+    let may_write = context.write_verdict == authority::Answer::Allow;
+    let parent = match context.requester {
+        tasks::Party::Task(task) => Some(task),
+        tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
+    };
+    let change = match parent {
+        Some(task) => forge.change(task),
+        None => None,
+    };
+    let inherited = match change {
+        Some(row) => match row.delegate {
+            Some((child, kind)) if child == context.task => Some((row, kind)),
+            Some(_) | None => None,
+        },
+        None => None,
+    };
+    let modify = if let Some(policy) = context.workspace_policy {
+        if workspace_disabled(policy) {
+            return documents_only_workspace(forge, env, context, inherited);
+        }
+        policy.modify
+    } else {
+        false
+    };
+    let head_before = match inherited {
+        Some((_, forge_change::Delegate::Head { before })) => Some(before),
+        Some(_) | None => None,
+    };
+    if context.executor == (tasks::Executor::Job { kind: forge::HEAD_KIND }) && head_before.is_none() {
+        return None;
+    }
+    let adopted = match inherited {
+        Some((row, _)) => forge.repository(row.repository),
+        None => forge.home(context.project),
+    };
+    if head_before.is_some() && adopted.is_none() {
+        return None;
+    }
+    let mut selected = List::with_capacity(env.limits.forge.resources_per_task);
+    if let Some(repository) = adopted {
+        include_repository(&mut selected, repository)?;
+    }
+    let saved = saved_tags(&context.saved, connector)?;
+    if inherited.is_none() {
+        for parameter in &context.spec.parameters {
+            match parameter {
+                tasks::Parameter::Resource { connector: reported, resource, .. } if *reported == connector => {
+                    let repository = forge.repository_tag(context.project, *resource)?;
+                    include_repository(&mut selected, &repository)?;
+                }
+                tasks::Parameter::Resource { .. }
+                | tasks::Parameter::Number { .. }
+                | tasks::Parameter::Bytes { .. } => {}
+            }
+        }
+        for tag in &saved {
+            let Some(repository) = forge.repository_tag(context.project, *tag) else {
+                if adopted.is_some() {
+                    return None;
+                }
+                continue;
+            };
+            include_repository(&mut selected, &repository)?;
+        }
+    }
+    // The head job checks out its change's repository alone (worker/jobs.md, 2).
+    if head_before.is_none() {
+        let context_repositories = forge.context_repositories(context.project, env.limits.forge.resources_per_task)?;
+        for provider in &context_repositories {
+            let repository = forge.repository(*provider)?.for_project(context.project)?;
+            include_repository(&mut selected, &repository)?;
+        }
+    }
+    let mut workspace_bytes = 0_u64;
+    let mut repositories = List::with_capacity(env.limits.forge.resources_per_task);
+    let mut writes = List::with_capacity(env.limits.authority.writes);
+    let mut names = List::with_capacity(env.limits.forge.resources_per_task);
+    let mut designs = List::with_capacity(env.limits.forge.resources_per_task);
+    let mut own_holds = List::with_capacity(env.limits.forge.resources_per_task);
+    let mut optional_writes = List::with_capacity(env.limits.authority.writes);
+    let mut pushes = List::with_capacity(env.limits.forge.resources_per_task);
+    let mut key = context.task;
+    for repository in &selected {
+        let saved = saved.contains(&forge::tag(repository.provider.forge, repository.provider.repository));
+        let run_branch = tree_branch(repository, root, b'r', context.task, None, env.limits.forge.name_bytes)?;
+        let save = if let Some(copy) = forge.copy(context.task)
+            && copy.repository == forge::tag(repository.provider.forge, repository.provider.repository)
+        {
+            tree_branch(repository, root, b'p', context.task, None, env.limits.forge.name_bytes)?
+        } else {
+            tree_branch(repository, root, b's', context.task, None, env.limits.forge.name_bytes)?
+        };
+        let saved_branch = if saved { Some(save.clone()) } else { None };
+        let seed = forge::items::Seed {
+            project: context.project,
+            modify: modify && may_write,
+            task: context.task,
+            parent,
+            repository: repository.provider,
+            run_branch,
+            saved_branch,
+        };
+        let mut item = forge.workspace_item(seed)?;
+        // Change delegates and copies need their branch to do their work.
+        let skippable = inherited.is_none() && item.copy.is_none();
+        let mut push = item.push.take();
+        let holder = item.holder;
+        if let Some((row, _)) = inherited {
+            key = row.task;
+        }
+        // Charge the per-repository save destination beside the selected item.
+        workspace_bytes = workspace_bytes
+            .checked_add(item.bytes)?
+            .checked_add(skein_lib::len_u64(save.len()))?
+            .checked_add(u64::try_from(size_of::<Option<Box<[u8]>>>()).ok()?)?;
+        if workspace_bytes > u64::from(env.limits.journal.run_bytes) {
+            return None;
+        }
+        if skippable && !(modify && may_write) {
+            push = None;
+        }
+        if let Some(branch) = &push {
+            let name = forge::Name {
+                forge: repository.provider.forge,
+                repository: repository.provider.repository,
+                what: branch_what(branch, env.limits.forge.name_bytes)?,
+            };
+            let mut take_hold = false;
+            let held = if holder.is_none()
+                && !item.delivers
+                && unheld_run_branch(forge, connector, &env.limits, root, context.task, repository)?
+            {
+                push = None;
+                None
+            } else {
+                let owner = holder.unwrap_or(context.task);
+                let resource = hub_name(connector, &name, &env.limits.tasks)?;
+                if forge.resource_holder(&resource) != Some(owner) {
+                    return None;
+                }
+                if holder.is_some() {
+                    Some(if item.copy.is_some() { authority::Writer::Task } else { authority::Writer::Ancestor })
+                } else {
+                    if let Some(existing) = forge.hold(&name) {
+                        if existing.task != context.task {
+                            return None;
+                        }
+                    } else {
+                        take_hold = true;
+                    }
+                    Some(authority::Writer::Task)
+                }
+            };
+            if let Some(held) = held {
+                let Some(effect) = workspace_effect(connector, &env.limits, repository, &name.what) else {
+                    if !skippable {
+                        return None;
+                    }
+                    // A push the authority name cannot fit cannot be offered. The checkout still fits.
+                    let mut checkout = workspace_repository(item, push, save)?;
+                    inspect_only(&mut checkout);
+                    repositories.push(checkout).ok()?;
+                    continue;
+                };
+                let write = authority::Write { effect, held };
+                let design = item.landing.as_ref() == push.as_ref();
+                if skippable {
+                    // A goal's design writers are kept beside its exclusive writer slot.
+                    let slot = if design { None } else { Some(hub_name(connector, &name, &env.limits.tasks)?) };
+                    optional_writes.push(parts::OptionalWrite { write, hold: slot }).ok()?;
+                    pushes
+                        .push(OptionalPush { repository: repositories.len(), name: name.clone(), own_hold: take_hold })
+                        .ok()?;
+                } else {
+                    writes.push(write).ok()?;
+                    if take_hold {
+                        own_holds.push(name.clone()).ok()?;
+                    }
+                }
+                if design {
+                    designs.push(name).ok()?;
+                } else if !skippable {
+                    names.push(name).ok()?;
+                }
+            }
+        }
+        if let Some(copy) = &item.copy {
+            if push.is_none() || !may_write {
+                return None;
+            }
+            let name = forge::Name {
+                forge: repository.provider.forge,
+                repository: repository.provider.repository,
+                what: branch_what(&copy.offer, env.limits.forge.name_bytes)?,
+            };
+            if workspace_holder(forge, connector, &env.limits, &name) != Some(context.task) {
+                return None;
+            }
+            let effect = workspace_effect(connector, &env.limits, repository, &name.what)?;
+            writes.push(authority::Write { effect, held: authority::Writer::Task }).ok()?;
+            names.push(name).ok()?;
+        }
+        let mut checkout = workspace_repository(item, push, save)?;
+        if let Some(before) = head_before {
+            checkout.push.as_ref()?;
+            checkout.expected = Some(before);
+            checkout.save = None;
+        }
+        repositories.push(checkout).ok()?;
+    }
+    let documents =
+        documents::workspace(forge, env, context, root, inherited, designs.as_slice(), repositories.as_slice());
+    if let Some(item) = &documents {
+        workspace_bytes = workspace_bytes.checked_add(documents::item_bytes(item)?)?;
+        if workspace_bytes > u64::from(env.limits.journal.run_bytes) {
+            return None;
+        }
+    }
+    let run = RunWorkspace {
+        size: u32::try_from(workspace_bytes).ok()?,
+        workspace: ForgeWorkspace {
+            documents: match documents {
+                Some(item) => Some(Box::new(item)),
+                None => None,
+            },
+            rerun: rerun_bound(forge, context.project),
+            hook_timeout_max_seconds: hook_timeout_max_seconds(forge, context.project),
+            repositories: repositories.into_boxed(),
+        },
+        workstream: key,
+        writes: writes.into_boxed(),
+        names: names.into_boxed(),
+        designs: designs.into_boxed(),
+        own_holds: own_holds.into_boxed(),
+    };
+    Some(WorkspacePlan {
+        run,
+        optional_writes: optional_writes.into_boxed(),
+        pushes: pushes.into_boxed(),
+        dropped_design: false,
+    })
+}
+
+// Taking documents never grants a repository checkout to a charter without one.
+fn documents_only_workspace(
+    forge: &forge::Domain,
+    env: &Env<Limits>,
+    context: &parts::Preparation,
+    inherited: Option<(&forge::ChangeRow, forge_change::Delegate)>,
+) -> Option<WorkspacePlan> {
+    let mut run = crate::status::workspace(forge, context.project, context.task);
+    let offered = match inherited {
+        Some((row, _)) => row.handed_documents.is_some(),
+        None => documents::owns_plain_documents(forge, context.task),
+    };
+    if offered && let Some(item) = documents::workspace(forge, env, context, context.root, inherited, &[], &[]) {
+        run.size = u32::try_from(documents::item_bytes(&item)?).ok()?;
+        if run.size > env.limits.journal.run_bytes {
+            return None;
+        }
+        run.workspace.documents = Some(Box::new(item));
+        if let Some((row, _)) = inherited {
+            run.workstream = row.task;
+        }
+    }
+    Some(WorkspacePlan::required(run))
+}
+
+#[must_use]
+pub fn workspace_disabled(policy: parts::WorkspacePolicy) -> bool {
+    temper_engine_domain_room::asking(policy.tools) || !(policy.inspect || policy.modify || policy.shell)
+}
+
+#[must_use]
+pub fn workspace_effect(
+    connector: u16,
+    limits: &Limits,
+    repository: &forge::Repository,
+    what: &forge::What,
+) -> Option<authority::Effect> {
+    Some(authority::Effect {
+        connector,
+        kind: 2,
+        name: resource_name(repository, what, limits.authority.segments)?,
+        state: [0; 32],
+        price: None,
+        access: effect_access(repository, what, 2),
+        additional: Box::new([]),
+        guards: Box::new([]),
+    })
+}
+
+#[must_use]
+pub fn hook_timeout_max_seconds(forge: &forge::Domain, project: u32) -> u32 {
+    temper_engine_domain_translate::change_delegate::hook_timeout_max_seconds(forge, project)
+}
+
+/// The run or job takes its project's bound from the settings built at restore.
+#[must_use]
+pub fn rerun_bound(forge: &forge::Domain, project: u32) -> Option<u32> {
+    use forge::settings::Flakes;
+    match forge.landing_settings(project)?.flakes {
+        Some(Flakes::Never) => Some(0),
+        Some(Flakes::Rerun(processes)) => Some(processes),
+        None => None,
+    }
+}
+
+#[expect(clippy::type_complexity, reason = "the connector claim carries paired bounded names and ancestor holders")]
+#[must_use]
+pub fn claimed_writes(
+    forge: &forge::Domain,
+    connector: u16,
+    env: &Env<Limits>,
+    task: u64,
+    workspace: &ForgeWorkspace,
+) -> Option<(Box<[forge::Name]>, Box<[forge::Name]>, Box<[u64]>)> {
+    let mut writes = List::with_capacity(env.limits.forge.resources_per_task);
+    let mut designs = List::with_capacity(env.limits.forge.resources_per_task);
+    let mut holders = List::with_capacity(env.limits.forge.resources_per_task);
+    for repository in &workspace.repositories {
+        let mut branches = List::with_capacity(env.limits.forge.resources_per_task);
+        if let Some(push) = &repository.push {
+            branches.push(push.clone()).ok()?;
+        }
+        for prefix in &repository.prefixes {
+            branches.push(prefix.clone()).ok()?;
+        }
+        if let Some(copy) = &repository.copy {
+            branches.push(copy.offer.clone()).ok()?;
+        }
+        for push in &branches {
+            let name = forge::Name {
+                forge: repository.provider.forge,
+                repository: repository.provider.repository,
+                what: branch_what(push, env.limits.forge.name_bytes)?,
+            };
+            let holder = forge.resource_holder(&hub_name(connector, &name, &env.limits.tasks)?)?;
+            if holder != task {
+                holders.push(holder).ok()?;
+            }
+            if repository.landing.as_ref() == Some(push) {
+                designs.push(name).ok()?;
+            } else {
+                writes.push(name).ok()?;
+            }
+        }
+    }
+    Some((writes.into_boxed(), designs.into_boxed(), holders.into_boxed()))
+}
+
+#[must_use]
+pub fn workspace_holder(forge: &forge::Domain, connector: u16, limits: &Limits, name: &forge::Name) -> Option<u64> {
+    let resource = hub_name(connector, name, &limits.tasks)?;
+    forge.resource_holder(&resource)
+}
+
+#[derive(Hash, Debug)]
+pub struct RunWorkspace {
+    pub size: u32,
+    pub workspace: ForgeWorkspace,
+    /// The task holding the workspace: this one, or the change whose branch it inherits.
+    pub workstream: u64,
+    pub writes: Box<[authority::Write]>,
+    pub names: Box<[forge::Name]>,
+    pub designs: Box<[forge::Name]>,
+    pub own_holds: Box<[forge::Name]>,
+}
+
+/// One retained workspace and its skippable branch pushes (jig/docs/design/domain/engine/preparation.md, 3–4).
+#[derive(Hash, Debug)]
+#[expect(clippy::partial_pub_fields, reason = "only the forge claim route applies the pending choices")]
+pub struct WorkspacePlan {
+    pub run: RunWorkspace,
+    pub optional_writes: Box<[parts::OptionalWrite]>,
+    pushes: Box<[OptionalPush]>,
+    pub dropped_design: bool,
+}
+
+#[derive(Hash, Debug)]
+struct OptionalPush {
+    repository: u32,
+    name: forge::Name,
+    own_hold: bool,
+}
+
+impl WorkspacePlan {
+    #[must_use]
+    pub fn required(run: RunWorkspace) -> Self {
+        Self { run, optional_writes: Box::new([]), pushes: Box::new([]), dropped_design: false }
+    }
+
+    pub fn select_pushes(&mut self, resources: u32, optional: &[bool]) -> Option<()> {
+        if self.pushes.len() != optional.len() {
+            return None;
+        }
+        if optional.is_empty() {
+            return Some(());
+        }
+        let mut names = List::from_boxed(core::mem::replace(&mut self.run.names, Box::new([])));
+        names.raise(resources);
+        let mut own_holds = List::from_boxed(core::mem::replace(&mut self.run.own_holds, Box::new([])));
+        own_holds.raise(resources);
+        let mut dropped_designs = List::with_capacity(resources);
+        for (choice, keep) in core::mem::replace(&mut self.pushes, Box::new([])).into_iter().zip(optional) {
+            let repository = self.run.workspace.repositories.get_mut(skein_lib::usize_of(choice.repository))?;
+            if *keep {
+                if choice.own_hold {
+                    own_holds.push(choice.name.clone()).ok()?;
+                }
+                if !self.run.designs.contains(&choice.name) {
+                    names.push(choice.name).ok()?;
+                }
+            } else {
+                if self.run.designs.contains(&choice.name) {
+                    dropped_designs.push(choice.name).ok()?;
+                    if let Some(documents) = &self.run.workspace.documents
+                        && documents.writable
+                        && documents.provider == repository.provider
+                    {
+                        self.run.workspace.documents = None;
+                    }
+                }
+                inspect_only(repository);
+            }
+        }
+        self.run.names = names.into_boxed();
+        self.run.own_holds = own_holds.into_boxed();
+        if !dropped_designs.is_empty() {
+            let mut designs = List::with_capacity(resources);
+            for name in core::mem::replace(&mut self.run.designs, Box::new([])) {
+                if !dropped_designs.as_slice().contains(&name) {
+                    designs.push(name).ok()?;
+                }
+            }
+            self.dropped_design = designs.is_empty();
+            self.run.designs = designs.into_boxed();
+        }
+        Some(())
+    }
+}
+
+/// An older task can read a newly adopted repository without acquiring its run branch.
+#[must_use]
+pub fn unheld_run_branch(
+    forge: &forge::Domain,
+    connector: u16,
+    limits: &Limits,
+    root: u64,
+    task: u64,
+    repository: &forge::Repository,
+) -> Option<bool> {
+    let branch = tree_branch(repository, root, b'r', task, None, limits.forge.name_bytes)?;
+    let name = forge::Name {
+        forge: repository.provider.forge,
+        repository: repository.provider.repository,
+        what: branch_what(&branch, limits.forge.name_bytes)?,
+    };
+    Some(forge.resource_holder(&hub_name(connector, &name, &limits.tasks)?).is_none())
+}

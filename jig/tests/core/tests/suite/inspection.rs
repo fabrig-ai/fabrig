@@ -248,7 +248,7 @@ fn drain_and_finish_return_quiet_point_findings() {
     let task = world.task();
     let (at, wall) = world.clocks();
     world.set_clock(at, wall);
-    let env = skein_lib::Env { now: at, wall, limits: jig_core_world::faults::plan_fixture(seed).1.core.tasks };
+    let env = skein_lib::Env { now: at, wall, limits: jig_core_world::faults::plan_fixture(seed).1.engine.tasks };
     // Drop the child's outputs deliberately: the root never routes its escalation.
     // This malformed fixture has a wait no timer can repair.
     tasks::step(
@@ -317,7 +317,7 @@ fn a_lone_parked_watcher_records_news() {
 fn conversation(seed: u64) -> World {
     use jig_domain_people as people;
     let (configuration, limits) = jig_core_world::world::fixture(seed, false);
-    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
+    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.engine.tasks.tree_tasks);
     let mut initial = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"a chat".as_slice().into());
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
         initial.ops.get_mut(0)
@@ -379,10 +379,10 @@ fn the_first_start_floors_old_waits_and_later_starts_keep_the_floor() {
     const T1: Wall = Wall::from_nanos(12_000_000_000);
     const T2: Wall = Wall::from_nanos(13_000_000_000);
     let (configuration, mut limits) = jig_core_world::faults::plan_fixture(SEED);
-    limits.core.tasks.delegates = 4;
+    limits.engine.tasks.delegates = 4;
     // Four result reservations and the question share the requester's inbox.
-    limits.core.tasks.inbox_messages = 16;
-    limits.core.tasks.inbox_bytes = 2048;
+    limits.engine.tasks.inbox_messages = 16;
+    limits.engine.tasks.inbox_bytes = 2048;
     let mut world = World::new(Setup {
         seed: SEED,
         configuration: Some(configuration),
@@ -409,6 +409,7 @@ fn the_first_start_floors_old_waits_and_later_starts_keep_the_floor() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task: held,
             why: tasks::Hold::Budget,
             source: None,
@@ -416,9 +417,9 @@ fn the_first_start_floors_old_waits_and_later_starts_keep_the_floor() {
     )));
 
     let waits = [
-        (asking, core::WaitKind::Question, limits.core.waits.question),
-        (held, core::WaitKind::Party, limits.core.tasks.escalation_stall),
-        (queued, core::WaitKind::Resource, limits.core.tasks.hold_wait),
+        (asking, core::WaitKind::Question, limits.engine.waits.question),
+        (held, core::WaitKind::Party, limits.engine.tasks.escalation_stall),
+        (queued, core::WaitKind::Resource, limits.engine.tasks.hold_wait),
     ];
     world.clear_wait_floors_for_upgrade();
     assert_floors(&world, None);
@@ -438,12 +439,13 @@ fn the_first_start_floors_old_waits_and_later_starts_keep_the_floor() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task: asking,
             why: tasks::Hold::Budget,
             source: None,
         }),
     )));
-    assert_wait_clock(&world, asking, core::WaitKind::Party, T2, limits.core.tasks.escalation_stall);
+    assert_wait_clock(&world, asking, core::WaitKind::Party, T2, limits.engine.tasks.escalation_stall);
 }
 
 fn assert_floors(world: &World, at: Option<Wall>) {
@@ -489,7 +491,7 @@ fn a_timer_subscription_is_pending_until_its_armed_time() {
     for table in inspection.tables().iter().filter(|table| table.name == "subscriptions") {
         assert_eq!(
             table.capacity,
-            u64::from(jig_core_world::faults::plan_fixture(11731).1.core.tasks.subscriptions) + 1
+            u64::from(jig_core_world::faults::plan_fixture(11731).1.engine.tasks.subscriptions) + 1
         );
     }
     let entry = inspection
@@ -516,6 +518,7 @@ fn a_held_task_wakes_its_escalation_holder() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Budget,
             source: None,
@@ -574,9 +577,9 @@ fn closing_names_the_cores_host_and_the_tasks_own_words() {
 fn a_person_task_wakes_its_person() {
     let mut world = jig_core_world::stories::offers::world_with_policy(11733, None, |limits, rules, policy| {
         jig_test_profile::admit_person_reports(limits, 1);
-        limits.core.tasks.executor_kinds = 3;
-        limits.core.authority.executors = 3;
-        limits.core.documents.executors = 3;
+        limits.engine.tasks.executor_kinds = 3;
+        limits.engine.authority.executors = 3;
+        limits.engine.documents.executors = 3;
         let kinds = Box::new([
             jig_domain_authority::Executor::Charter(1),
             jig_domain_authority::Executor::Procedure(1),
@@ -620,7 +623,7 @@ fn answers_are_kept_until_the_core_clock_reaches_their_expiry() {
     let env = skein_lib::Env {
         now: expiry,
         wall: Wall::from_nanos(wall.as_nanos() + expiry.as_nanos() - now.as_nanos()),
-        limits: jig_core_world::faults::plan_fixture(11735).1.core,
+        limits: jig_core_world::faults::plan_fixture(11735).1.engine,
     };
     // Step an unrelated owner: people's expiration input has not run yet.
     let mut out = Queue::uncapped();
@@ -663,7 +666,7 @@ fn answers_are_kept_until_the_core_clock_reaches_their_expiry() {
 #[test]
 fn a_parked_batch_waits_for_the_missing_connectors_report() {
     let (configuration, mut limits) = jig_core_world::faults::plan_fixture(11734);
-    limits.core.tasks.resource_reports = 2;
+    limits.engine.tasks.resource_reports = 2;
     let mut world = World::new(jig_core_world::world::Setup {
         seed: 11734,
         configuration: Some(configuration),
@@ -711,7 +714,7 @@ fn a_parked_batch_waits_for_the_missing_connectors_report() {
         .expect("parked batch");
     assert!(wait.waiter.starts_with("batch "));
     assert!(wait.wakes.contains(&Wake::Party("connector 1".into())));
-    assert_eq!(wait.bound, Some(parked.saturating_add(limits.core.tasks.hold_wait)));
+    assert_eq!(wait.bound, Some(parked.saturating_add(limits.engine.tasks.hold_wait)));
     assert!(wait.wakes.contains(&Wake::Timer(wait.bound.expect("batch deadline"))));
     let reports = inspection.tables().iter().find(|table| table.name == "creation reports").expect("reports");
     let entry =

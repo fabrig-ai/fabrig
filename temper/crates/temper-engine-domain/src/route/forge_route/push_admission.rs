@@ -99,6 +99,7 @@ pub(crate) fn ask(
     env: &Env<Limits>,
     decision: &mut Decision,
     asking: Asking,
+    context: &jig_domain_contract::ops::RunContext,
     tag: u64,
     branch: &[u8],
     expected: Option<Commit>,
@@ -107,6 +108,7 @@ pub(crate) fn ask(
     goals: goals::Delivery,
     change: Option<forge::DocumentsChange>,
     documents_parent: Option<Commit>,
+    workspace: Option<&jig_domain_contract::parts::Preparation>,
 ) {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
@@ -147,7 +149,7 @@ pub(crate) fn ask(
         if let Some(facts) = &copy.offer
             && domain.forge.is_copy_offer(&name)
         {
-            match offer_exit(domain, env, decision, asking, facts, goals) {
+            match offer_exit(domain, env, decision, context, asking, facts, goals, workspace) {
                 Ok(exit) => copy.exit = exit,
                 Err(words) => {
                     let words = forge::text::fit(&words, skein_lib::usize_of(forge::EFFECT_ACCOUNT_BYTES), b"...");
@@ -195,9 +197,6 @@ fn admit_documents(
 ) -> Answer {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
-    if !super::super::current_proof(domain, task, attempt) {
-        return unadmitted(b"this is not the task's live attempt");
-    }
     let Some(name) = destination else {
         return unadmitted(b"this task's attempt has no writable documents assignment");
     };
@@ -229,7 +228,13 @@ pub(crate) fn documents_destination(domain: &Domain, task: u64, attempt: u64) ->
     match domain.push_claims.get(&task) {
         Some(claim) if claim.attempt == attempt => claim.documents.clone(),
         Some(_) => None,
-        None => documents::reattached(&domain.forge, domain.tasks(), domain.limits.forge.name_bytes, task, attempt),
+        None => documents::reattached(
+            &domain.forge,
+            domain.claimed_run(task, attempt)?.project,
+            task,
+            domain.limits.forge.name_bytes,
+            attempt,
+        ),
     }
 }
 
@@ -243,9 +248,7 @@ pub(crate) fn told_documents(
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
     let mut out = Queue::uncapped();
-    let answer = if super::super::current_proof(domain, task, attempt)
-        && let Some(name) = documents_destination(domain, task, attempt)
-    {
+    let answer = if let Some(name) = documents_destination(domain, task, attempt) {
         match domain.forge.tell_documents_push(
             env.wall,
             &name,
@@ -276,21 +279,23 @@ fn answer_ask(decision: &mut Decision, env: &Env<Limits>, asking: Asking, answer
     emit(decision, &env.limits, Delivery::Host(Box::new(crate::HostDelivery::Asked { asking, answer })));
 }
 
+#[expect(clippy::too_many_arguments, reason = "the offer takes the admitted ask and its workspace facts")]
 fn offer_exit(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
+    context: &jig_domain_contract::ops::RunContext,
     asking: Asking,
     facts: &forge::OfferFacts,
     goals: goals::Delivery,
+    workspace: Option<&jig_domain_contract::parts::Preparation>,
 ) -> Result<Option<Box<forge::OfferExit>>, Box<[u8]>> {
-    let task = asking.run.raw();
-    let Some(record) = domain.tasks().work(task) else { return Ok(None) };
+    let task = context.task;
+    let Some(record) = &context.recipes else { return Ok(None) };
     if record.name.as_ref() != b"chat" {
         return Ok(None); // The old Pair's work keeps its own offers recipe.
     }
-    let Some(holder) = domain.tasks().task(task) else { return Ok(None) };
-    let project = holder.project;
+    let project = context.project;
     let catalogue = match work::catalog(domain, project) {
         Ok(catalogue) => catalogue,
         Err(Refusal::Unread) => return Err(b"this project's `.temper/` has not been read yet".as_slice().into()),
@@ -300,12 +305,12 @@ fn offer_exit(
         Ok(way) => way,
         Err(why) => return Err(tool_refusal_words(why)),
     };
-    let Some(person) = super::super::decided::person(domain, task) else {
+    let Some(person) = super::super::decided::person(domain.config.forge_connector, context) else {
         return Err(b"this chat has no person requester".as_slice().into());
     };
     let start = find(&way.tasks, &way.start).expect("an exit names its start");
     let goals = if start.executor == Executor::Gathering {
-        let directory = documents_directory(domain, env, task, asking.attempt.raw());
+        let directory = documents_directory(domain, env, task, asking.attempt.raw(), workspace);
         let name = start.gathers.as_deref().expect("a gathering names its goal recipe");
         let budget = find(&way.tasks, name).expect("a judged gathering names a recipe in its way").budget;
         milestone_goals(&way, &facts.title, &directory, goals, budget)?
@@ -318,17 +323,26 @@ fn offer_exit(
     }
 }
 
-fn documents_directory(domain: &Domain, env: &Env<Limits>, task: u64, attempt: u64) -> Box<[u8]> {
+pub(crate) fn has_claim(domain: &Domain, task: u64, attempt: u64) -> bool {
+    if let Some(claim) = domain.push_claims.get(&task) { claim.attempt == attempt } else { false }
+}
+
+fn documents_directory(
+    domain: &Domain,
+    env: &Env<Limits>,
+    task: u64,
+    attempt: u64,
+    workspace: Option<&jig_domain_contract::parts::Preparation>,
+) -> Box<[u8]> {
     if let Some(claim) = domain.push_claims.get(&task)
         && claim.attempt == attempt
     {
         return if let Some(directory) = &claim.documents_directory { directory.clone() } else { default_directory() };
     }
-    // Reattached attempts do not claim a second workspace.
-    if let Some(context) = domain.tasks().run_context(task)
-        && let Some(root) = domain.tasks().root(task)
-        && let Some(run) = super::run_workspace(domain, env, &context, root)
-        && let Some(item) = run.workspace.documents
+    // A surviving attempt's documents directory is named by the same repository order.
+    if let Some(preparation) = workspace
+        && let Some(run) = super::run_workspace(domain, env, preparation)
+        && let Some(item) = run.run.workspace.documents
     {
         return item.name;
     }
@@ -427,7 +441,13 @@ mod tests {
             (core::slice::from_ref(&first), b"documents-2".as_slice()),
             ([second, first.clone()].as_slice(), b"documents-3".as_slice()),
         ] {
-            assert_eq!(forge::routing::documents_directory(documents::directory_index(repositories)).as_ref(), name);
+            assert_eq!(
+                forge::routing::documents_directory(
+                    temper_engine_domain_procedures::workspace::documents::directory_index(repositories)
+                )
+                .as_ref(),
+                name
+            );
         }
     }
 

@@ -151,7 +151,8 @@ application root            routes between the core and every connector
   // jig-domain-contract: the crate's root, `resources` and `effects`
   pub struct Declaration { pub connector: Connector, pub resources: Box<[ResourceKind]>,
                            pub effects: Box<[EffectKind]>, pub projects_goals: bool,
-                           pub plans: bool }      // plans a run's sections and workspace (engine/preparation.md, 3)
+                           pub plans: bool,      // plans a run's sections and workspace (engine/preparation.md, 3)
+                           pub settings_revisions: bool } // follows each settings revision's facts
   pub struct ResourceKind { pub kind: u16, pub hold: Rule }
   pub enum Rule { Shared, Exclusive { taken: Taken }, Pooled { taken: Taken } }
   pub enum Taken { Refuses, Waits }
@@ -186,10 +187,13 @@ application root            routes between the core and every connector
     that projects goals says so (section 8), as one that plans a run's
     brief sections or its workspace does (sections 9 and 10): the engine asks a goal's projection,
     a brief's plan, or anything else it asks of every connector, only of
-    those that declare the capability (engine/vocabulary.md, 2.5). Of the
-    capabilities whose kinds are not yet declared here (topics, parts,
-    procedures, settings, requests), a connector is asked only about the
-    subjects that are its own (engine/vocabulary.md, 3).
+    those that declare the capability (engine/vocabulary.md, 2.5). A
+    connector that consumes settings revisions declares `settings_revisions`
+    and is told each revision's facts whether or not it owns a settings kind.
+    Kind owners are told too, with each connector told once. Of the other
+    capabilities whose kinds are not declared here (topics, parts,
+    procedures, settings judgements, requests), a connector is asked only
+    about the subjects that are its own (engine/vocabulary.md, 3).
   - **Said and judged per instance, as before:** a resource's role and
     hold in a project, said up (3.2, 3.3), which wins over its kind's
     rule; a batch member's holdings, its symbols resolved, judged by the
@@ -281,6 +285,20 @@ connector says what they apply to, by its kinds in its declaration
   waiting batch names, refuses a batch whose reports its table cannot
   hold, and refuses one whose reports have not all come within
   `tasks.hold_wait`, without asking again (tasks/holds.md, 2).
+
+The core tells the connector each hold taken and released on one of
+its resources, and each writer slot taken and freed, naming the task
+and the resource, in the decision that makes it, and at its
+restoration each one standing (section 14), so the connector knows its
+resources' holders without reading the core (`engine/peers.md`, 5.2).
+A holdings ask carries what the judgement reads of the batch member's
+tree (its parent's lineage); a resource's holder the connector knows.
+Whether a writer slot is ready is the core's to judge when the
+connector asks for it. A task the connector holds through its own
+account is told alike: the hold's revision as it begins or moves, its
+end, and at its restoration each one standing; its taking may name the
+revision it replaces and its release the revision it lifts, each
+refused at any other, so the connector judges none of the task's phase.
 
 Shared resources take no hold: writing into them is ordered by the
 connector's own mechanics, such as a landing queue. A held resource may

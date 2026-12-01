@@ -19,6 +19,8 @@ use jig_domain_views as views;
 use skein_lib::{Env, List, Queue, ReplyTo};
 
 /// Numbering is synchronous bookkeeping: it neither drains sibling work nor wakes any loads.
+pub(super) mod questions;
+
 pub(crate) fn entry_numbers(core: &mut Core, source: u16, up: effects::EntryNumbers, out: &mut Queue<Output>) {
     let (request, entry) = match up {
         effects::EntryNumbers::Reserve { request } => {
@@ -74,6 +76,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             }
         },
         Up::Resources(up) => match up {
+            resources::Up::TaskContexts { .. } => unreachable!("task contexts are answered by the engine port"),
             resources::Up::Holdings { request, holdings, refused } => {
                 core.judgements.answered(source, Subject::Holdings(request));
                 party::holdings::route_holdings(core, env, work, request, source, holdings, refused)
@@ -101,6 +104,12 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 crate::effects::resource(core, &env.limits, work, project, name, role, hold);
                 stopping::empty()
             }
+            resources::Up::IdleBound { task, resource, bound } => {
+                if resource.connector != source {
+                    return stopping::empty();
+                }
+                task_operation(core, env, work, tasks::Event::IdleBound { task, resource, bound })
+            }
             resources::Up::PoolSlots { name, slots } => {
                 work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Slots { pool: name, slots })));
                 stopping::empty()
@@ -116,8 +125,15 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             resources::Up::ReadAfresh { resource } => {
                 task_event(core, env, work, tasks::Event::ReadAfresh { resource })
             }
-            resources::Up::Hold { task, why, source } => {
-                let event = match source {
+            resources::Up::Hold { task, why, source: hold_source, fence } => {
+                if let Some(fence) = fence
+                    && let Err(why) = core.tasks.fence_hold(task, fence)
+                {
+                    let mut out = Queue::uncapped();
+                    task::terminals::resource_notice(&mut out, source, resources::Ask::TaskHoldRefused { task, why });
+                    return out;
+                }
+                let event = match hold_source {
                     Some(source) => tasks::Event::HoldFrom { task, why, source },
                     None => tasks::Event::Hold { task, why },
                 };
@@ -130,7 +146,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 task_operation(core, env, work, tasks::Event::EffectInFlight { reply_to: reply, task, resource, entry })
             }
             resources::Up::WriterFreed { resource, entry } => {
-                task_operation(core, env, work, tasks::Event::EffectSettled { resource, entry })
+                task_operation(core, env, work, tasks::Event::EffectSettled { resource, entry, task: None })
             }
         },
         Up::Effects(up) => crate::effects::up(core, env, work, source, up),
@@ -201,6 +217,10 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 view::part_marks::records(core, source, &tasks);
                 stopping::empty()
             }
+            parts::Up::Signers { project, persons } => {
+                view::signers::replace(core, source, project, persons, env.limits.people.holdings);
+                stopping::empty()
+            }
         },
         Up::Procedures(up) => match up {
             procedures::Up::Seed { .. } | procedures::Up::SeedPerson { .. } => {
@@ -243,22 +263,10 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                     tasks::Event::MakeApplicationDelegate { reply_to, reads_project: false, task, batch },
                 )
             }
+            procedures::Up::MakePersonQuestion(question) => questions::make(core, env, work, source, *question),
+            procedures::Up::MakePersonApproval(approval) => questions::approval(core, env, work, source, *approval),
             procedures::Up::MakePartyPerson(made) => {
-                let procedures::PartyPerson { reply, person, member, opens: (period, pool) } = *made;
-                if let Some(open) = period {
-                    work.push(Work::Event(crate::CoreEvent::Tasks(crate::funding::pools::open_period(open))));
-                }
-                if let Some(open) = pool {
-                    work.push(Work::Event(crate::CoreEvent::Tasks(crate::funding::pools::carve_pool(open))));
-                }
-                work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Make {
-                    reads_project: false,
-                    maker: Some(person),
-                    places: Box::new([]),
-                    reply_to: reply,
-                    creator: tasks::Party::Person(person),
-                    batch: Box::new([member]),
-                })));
+                questions::make_party_person(work, *made);
                 Queue::uncapped()
             }
             // Repair is finishing work, also while stopping. Each queued child event
@@ -289,6 +297,17 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
         },
         Up::Requests(up) => match up {
             requests::Up::Reserve { .. } => unreachable!("call reservations are answered by the engine port"),
+            requests::Up::KeyHeld { party, key, digest } => {
+                application_routes::hold_key(core, source, party, key, digest);
+                stopping::empty()
+            }
+            requests::Up::KeyFreed { party, key } => {
+                application_routes::free_key(core, source, party, key);
+                stopping::empty()
+            }
+            requests::Up::Continue { request, named } => {
+                application_routes::continued(core, env, source, request, &named)
+            }
             // An admitted party's part can finish while the engine drains.
             requests::Up::Part { request, intent } => application_routes::part(core, env, work, request, intent),
             requests::Up::Decided { request, outcome } => {

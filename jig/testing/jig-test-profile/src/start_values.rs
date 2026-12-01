@@ -43,6 +43,7 @@ fn initial_owner() -> people::InitialOwner {
 }
 
 #[must_use]
+#[expect(clippy::too_many_lines, reason = "the fixture configures one complete core")]
 pub fn core_config(seed: u64, projects: u32) -> jig_domain_core::Config {
     let ceiling = authority_value(1000, Box::new([authority::Executor::Charter(1)]));
     let rules = authority::Rules {
@@ -83,6 +84,7 @@ pub fn core_config(seed: u64, projects: u32) -> jig_domain_core::Config {
         jobs: Box::new([]),
         charter_capabilities: None,
         charter_room: None,
+        charter_admission: None,
         kept_starts: Box::new([]),
         procedure_takes: Box::new([]),
         person_answers: false,

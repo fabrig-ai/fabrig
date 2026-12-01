@@ -17,11 +17,11 @@ fn a_documents_whole_body_reads_back() {
     // Standard and a box's smaller generic text bound both carry the note whole.
     for text_bytes in [standard.documents.text_bytes, BOX_TEXT_BYTES] {
         let mut setup = note_setup(129);
-        setup.limits.core.notes.body_bytes = standard.notes.body_bytes;
-        setup.limits.core.notes.description_bytes = standard.notes.description_bytes;
-        setup.limits.core.call_answer_bytes = standard.call_answer_bytes;
-        setup.limits.core.load_bytes = standard.load_bytes;
-        setup.limits.core.documents.text_bytes = text_bytes;
+        setup.limits.engine.notes.body_bytes = standard.notes.body_bytes;
+        setup.limits.engine.notes.description_bytes = standard.notes.description_bytes;
+        setup.limits.engine.call_answer_bytes = standard.call_answer_bytes;
+        setup.limits.engine.load_bytes = standard.load_bytes;
+        setup.limits.engine.documents.text_bytes = text_bytes;
         let mut world = World::new(setup);
         world.reads = Some(Parties::new(world.store.applied));
         let key = world.call_key(1);
@@ -78,10 +78,10 @@ fn a_note_built_in_parts_is_recalled_and_read_whole() {
     const PART_BYTES: usize = 8192;
     let standard = jig_protocol_config::stock().core;
     let mut setup = note_setup(130);
-    setup.limits.core.call_records = 4;
-    setup.limits.core.notes.body_bytes = standard.notes.body_bytes;
-    setup.limits.core.call_answer_bytes = standard.call_answer_bytes;
-    setup.limits.core.load_bytes = standard.load_bytes;
+    setup.limits.engine.call_records = 4;
+    setup.limits.engine.notes.body_bytes = standard.notes.body_bytes;
+    setup.limits.engine.call_answer_bytes = standard.call_answer_bytes;
+    setup.limits.engine.load_bytes = standard.load_bytes;
     let mut world = World::new(setup);
     world.reads = Some(Parties::new(world.store.applied));
     let mut body = Vec::new();

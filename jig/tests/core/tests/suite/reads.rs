@@ -390,6 +390,7 @@ fn an_escalation_read_shows_its_latest_decision_and_its_hold() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Stalled,
             source: None,
@@ -429,7 +430,7 @@ fn an_escalation_at_the_last_holder_keeps_its_overdue_bound_and_can_be_decided()
     const SEED: u64 = 817;
     let (configuration, mut limits) = jig_core_world::faults::plan_fixture(SEED);
     let stall = Duration::from_secs(2);
-    limits.core.tasks.escalation_stall = stall;
+    limits.engine.tasks.escalation_stall = stall;
     let mut world = jig_core_world::world::World::new(Setup {
         seed: SEED,
         configuration: Some(configuration),
@@ -441,6 +442,7 @@ fn an_escalation_at_the_last_holder_keeps_its_overdue_bound_and_can_be_decided()
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Stalled,
             source: None,
@@ -583,14 +585,14 @@ fn question_world_with_obligation(
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
     configuration.core.person_answers = enabled;
     if let Some(party_wait) = party_wait {
-        limits.core.waits.party = party_wait;
+        limits.engine.waits.party = party_wait;
     }
     if let Some(text) = text {
-        limits.core.documents.text_bytes = text;
+        limits.engine.documents.text_bytes = text;
     }
     if let Some(bound) = bound {
-        limits.core.tasks.inbox_messages = bound;
-        limits.core.tasks.run_inbox = bound;
+        limits.engine.tasks.inbox_messages = bound;
+        limits.engine.tasks.run_inbox = bound;
     }
     jig_core_world::peers::journal(&mut limits);
     let mut world = jig_core_world::world::World::new(Setup {
@@ -1024,10 +1026,10 @@ fn project_inbox(world: &mut jig_core_world::world::World) -> documents::Inbox {
     let env = world.env();
     let documents::Document::Inbox(inbox) = documents::make(
         domain_test::core_mut(&mut world.domain),
-        &env.limits.core,
+        &env.limits.engine,
         1,
         &documents::Subject::Inbox { party: 1, project: Some(1), parts: skein_lib::List::with_capacity(0) },
-        &documents::Window { rows: env.limits.core.documents.rows, after: None },
+        &documents::Window { rows: env.limits.engine.documents.rows, after: None },
         env.wall,
     )
     .expect("visible inbox") else {
@@ -1101,7 +1103,7 @@ fn a_question_to_a_persons_tracked_task_is_the_tasks_to_answer() {
     let seed = 815;
     let (mut configuration, limits) = jig_core_world::faults::plan_fixture(seed);
     configuration.core.person_answers = true;
-    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
+    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.engine.tasks.tree_tasks);
     let intent = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"coordinate work".as_slice().into());
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
@@ -1215,7 +1217,7 @@ fn an_application_answers_as_the_conversation_even_across_restart() {
     let request = skein_lib::Token::new(51_000);
     let event = core::Event::Connector(connector, jig::Up::Requests(jig::requests::Up::Reserve { request, key }));
     let mut out = skein_lib::Queue::uncapped();
-    core::engine::step(world.domain.engine_mut(), &env.with(env.limits.core), event, &mut out);
+    core::engine::step(world.domain.engine_mut(), &env.with(env.limits.engine), event, &mut out);
     assert!(matches!(
         out.pop(),
         Some(core::Request::Ask(source, jig::Ask::Requests(jig::requests::Ask::Reserved { request: got, reserved: true })))

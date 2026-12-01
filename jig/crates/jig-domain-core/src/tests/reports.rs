@@ -47,7 +47,7 @@ fn with_live_names(live: u8) -> (Core, Env<Limits>) {
     let mut holdings = List::with_capacity(env.limits.tasks.holdings);
     for number in 1..=live {
         drop(report(&mut core, &env, b'z', number));
-        holdings.push(tasks::Holding::Write { resource: name(b'z', number), kind: 1 }).unwrap();
+        holdings.push(tasks::Holding::Write { resource: name(b'z', number), kind: 1, idle_bound: None }).unwrap();
     }
     parent.holdings = holdings.into_boxed();
     fixtures::make_batch(&mut core, &env.limits, tasks::Party::Person(1), Box::new([parent]));
@@ -145,7 +145,9 @@ fn answer(core: &mut Core, env: &Env<Limits>, request: Token, count: u8) -> Queu
 fn answer_names(core: &mut Core, env: &Env<Limits>, request: Token, prefix: u8, count: u8) -> Queue<Output> {
     let mut holdings = List::with_capacity(env.limits.tasks.batch);
     for number in 1..=count {
-        holdings.push(Box::from([tasks::Holding::Write { resource: name(prefix, number), kind: 1 }])).unwrap();
+        holdings
+            .push(Box::from([tasks::Holding::Write { resource: name(prefix, number), kind: 1, idle_bound: None }]))
+            .unwrap();
     }
     let holdings = holdings.into_boxed();
     connector_step(
@@ -373,8 +375,8 @@ fn overlapping_pins_count_names_once_and_retries_and_releases_are_idempotent() {
     let (mut core, env) = with_live_names(7);
     let mut first = new_row(&core, 2, tasks::Funder::Task(1), None);
     first.holdings = Box::new([
-        tasks::Holding::Write { resource: name(b'z', 1), kind: 1 },
-        tasks::Holding::Write { resource: name(b'c', 1), kind: 1 },
+        tasks::Holding::Write { resource: name(b'z', 1), kind: 1, idle_bound: None },
+        tasks::Holding::Write { resource: name(b'c', 1), kind: 1, idle_bound: None },
     ]);
     let mut second = new_row(&core, 3, tasks::Funder::Task(1), None);
     second.holdings = Box::new([tasks::Holding::Slot { pool: name(b'c', 1), kind: 2 }]);

@@ -1,5 +1,6 @@
 //! Jig keeps the task's failure while the forge ends its landing as cancelled (temper/docs/design/domain/landing-liveness.md, 5).
 use super::*;
+use jig_domain_core::test_access;
 use skein_lib::Queue;
 use temper_engine_domain_forge_change as change;
 
@@ -101,7 +102,7 @@ fn jigs_failed_landing_releases_its_branch_and_the_next_lands() {
         tasks::Phase::Ended(tasks::Ending::Failed { reason: REASON.into() })
     );
     let [tasks::Holding::Write { resource, .. }] = holdings.as_ref() else { panic!("one round branch holding") };
-    assert_eq!(world.root.tasks().holder(resource), None);
+    assert_eq!(test_access::core(world.root.test_engine()).tasks.holder(resource), None);
     let successor = landing_rows(&world)
         .into_iter()
         .find(|row| row.landing.task != failed && row.landing.members.iter().any(|member| member.change == change))

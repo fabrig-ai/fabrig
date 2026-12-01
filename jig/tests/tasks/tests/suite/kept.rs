@@ -74,7 +74,7 @@ fn a_held_kept_agent_releases_idle_without_a_claim() {
     response(&mut world, |reply_to| Event::Release {
         reply_to,
         by: PERSON_PARTY,
-        operation: Release { task: KEPT, again: None, message: None },
+        operation: Release { task: KEPT, revision: None, again: None, message: None },
     });
     unclaimable(&mut world);
 }
@@ -104,7 +104,9 @@ fn a_compound_amendment_then_release_keeps_the_agent_idle() {
             amendment: Box::new(amendment(&world, false)),
         }))
         .expect("amendment fixture");
-    operations.push(Operation::Release(Release { task: KEPT, again: None, message: None })).expect("release fixture");
+    operations
+        .push(Operation::Release(Release { task: KEPT, revision: None, again: None, message: None }))
+        .expect("release fixture");
     assert_eq!(
         response(&mut world, |reply_to| Event::Compound {
             reply_to,
@@ -155,7 +157,8 @@ fn an_escalation_release_reholds_a_circle_and_keeps_its_queue_place() {
     const PREREQUISITE: u64 = 5;
     let mut world = World::new(SEED, LIMITS);
     world.configure_holds(1, vec![ResourceKind { kind: 1, hold: HoldKind::Exclusive { taken: Taken::Waits } }]);
-    let holding = Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([1])]) }, kind: 1 };
+    let holding =
+        Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([1])]) }, kind: 1, idle_bound: None };
     let mut holder = task(KEPT, &[]);
     holder.holdings = Box::new([holding.clone()]);
     world.make(PERSON_PARTY, vec![holder, task(DEPENDENCY, &[])]);

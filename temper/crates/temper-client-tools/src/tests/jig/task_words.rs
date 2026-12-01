@@ -1,5 +1,6 @@
 use crate::tests::fixtures as f;
 use jig_client::contract as c;
+use jig_domain_core::test_access;
 use skein_lib::{List, Wall};
 const FORGE: u16 = temper_client_protocol_wire::number(temper_client_protocol_wire::Owner::Forge);
 const DELEGATE: u64 = 2;
@@ -895,7 +896,7 @@ fn an_items_hold_names_the_call_declaration_and_other_bounds_keep_their_way_out(
 fn core_cut_task_words_offer_reads_and_preserve_the_failure_suffix() {
     let words = FAILURE_BRIEF;
     let (engine, limits, row) = f::source_task(words);
-    let summary = f::source_summary(engine.core(), &limits, &row);
+    let summary = f::source_summary(test_access::core(&engine), &limits, &row);
     assert!(summary.spec.specification.words.cut);
     assert!(summary.instructions.as_ref().unwrap().cut);
     for argv in [&["task", "show", "1"][..], &["task", "show", "1", "--json"][..]] {
@@ -910,7 +911,7 @@ fn core_cut_task_words_offer_reads_and_preserve_the_failure_suffix() {
     ] {
         let mut whole = skein_lib::Writer::new(words.len());
         for (offset, from) in [("0", 0), ("127", 127)] {
-            let page = f::source_chunk(engine.core(), &limits, &row, field, from);
+            let page = f::source_chunk(test_access::core(&engine), &limits, &row, field, from);
             let (mut root, call) = f::read_call(&["task", "text", "1", "--field", name, "--from", offset]);
             root.limits.tools.part = u32::try_from(page.text.bytes().len()).unwrap();
             root.serve(call, c::ReadResult::Value(c::ReadValue::TaskText(Box::new(page.clone()))));
@@ -934,7 +935,13 @@ fn core_cut_task_words_offer_reads_and_preserve_the_failure_suffix() {
 fn core_task_text_json_keeps_utf8_suffix_and_terminal_offset() {
     let words = FAILURE_BRIEF;
     let (engine, limits, row) = f::source_task(words);
-    let page = f::source_chunk(engine.core(), &limits, &row, jig_domain_core::reads::TaskTextField::Specification, 127);
+    let page = f::source_chunk(
+        test_access::core(&engine),
+        &limits,
+        &row,
+        jig_domain_core::reads::TaskTextField::Specification,
+        127,
+    );
     let answer = f::read_answer(
         &["task", "text", "1", "--field", "specification", "--from", "127", "--json"],
         c::ReadResult::Value(c::ReadValue::TaskText(Box::new(page))),
@@ -967,8 +974,13 @@ fn task_text_render_cuts_at_its_own_window_and_never_repeats_an_offset() {
         let mut root = f::signed_in(f::PARTY);
         root.limits.tools.part = part;
         let call = root.submit(&["task", "text", "1"]);
-        let page =
-            f::source_chunk(engine.core(), &limits, &row, jig_domain_core::reads::TaskTextField::Specification, 0);
+        let page = f::source_chunk(
+            test_access::core(&engine),
+            &limits,
+            &row,
+            jig_domain_core::reads::TaskTextField::Specification,
+            0,
+        );
         root.serve(call, c::ReadResult::Value(c::ReadValue::TaskText(Box::new(page))));
         let answer = root.answer(call).unwrap();
         assert_eq!(answer.status, status);
@@ -1144,7 +1156,9 @@ fn task_result_document_cut_and_ctl_json_budget_are_independent() {
     }));
     for upstream_bound in [128, 4096] {
         limits.documents.text_bytes = upstream_bound;
-        let result = jig_domain_core::documents::result_from_row(engine.core(), &limits, 1, &row, Wall::EPOCH).unwrap();
+        let result =
+            jig_domain_core::documents::result_from_row(test_access::core(&engine), &limits, 1, &row, Wall::EPOCH)
+                .unwrap();
         let jig_domain_core::documents::Ending::Done(jig_domain_core::documents::ResultValue::Change { words, .. }) =
             result.ending
         else {
@@ -1208,7 +1222,7 @@ fn ended_report_is_readable_beyond_task_show_preview() {
         words: Box::from(KEPT_REPORT),
     }));
     row.ended_at = Some(Wall::EPOCH);
-    let summary = f::source_summary(engine.core(), &limits, &row);
+    let summary = f::source_summary(test_access::core(&engine), &limits, &row);
     let Some(c::TaskResult::Ending(ending)) = summary.result.clone() else { panic!("kept report ending") };
     let c::ChipEnding::Done(c::ResultValue::Report(preview)) = ending.as_ref() else { panic!("typed report") };
     assert_eq!(preview.bytes().len(), 128);
@@ -1223,7 +1237,7 @@ fn ended_report_is_readable_beyond_task_show_preview() {
             assert!(f::has(&printed, b"\"cut\":true"));
         }
     }
-    assert_eq!(report_chunks(engine.core(), &limits, &row).as_ref(), KEPT_REPORT);
+    assert_eq!(report_chunks(test_access::core(&engine), &limits, &row).as_ref(), KEPT_REPORT);
 }
 
 #[expect(clippy::disallowed_methods, reason = "test argv converts decimal bytes into command arguments")]

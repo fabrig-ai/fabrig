@@ -311,7 +311,7 @@ impl skein_world::Machine for Machine {
 fn document() -> Vec<u8> {
     let limits = fixtures::public_service_limits();
     let figures = limits.clients.public;
-    let index = limits.root.core.public;
+    let index = limits.root.engine.public;
     let extra = format!(
         "\"clients_http.public_calls\":2,\"clients.public.reads\":{},\"clients.public.rate\":{},\"clients.public.rate_burst\":{},\"clients.public.bytes\":{},\"clients.public.bytes_burst\":{},\"clients.public.answer_bytes\":{},\"clients.public.max_age\":{},\"core.public.goals\":{},\"core.public.ended\":{},\"core.public.lines\":{},\"core.public.depth\":{},",
         figures.reads,

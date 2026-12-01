@@ -142,13 +142,18 @@ fn host_resume(out: Queue<core::Request>) -> core::engine::Resume {
     let mut resume = None;
     for output in out.into_boxed() {
         match output {
+            core::Request::AskApplication(_) => unreachable!("a host acknowledgement does not judge an act"),
             core::Request::Held(Peer::Resume(value)) => {
                 assert!(resume.replace(value).is_none(), "one host continuation");
             }
             core::Request::Held(Peer::Host(..)) | core::Request::Now(Peer::Host(..)) => {
                 panic!("host reply before durability: {output:?}")
             }
-            core::Request::Write(_) | core::Request::Ask(..) | core::Request::Held(_) | core::Request::Now(_) => {}
+            core::Request::Write(_)
+            | core::Request::Ask(..)
+            | core::Request::AskDecided(..)
+            | core::Request::Held(_)
+            | core::Request::Now(_) => {}
         }
     }
     resume.expect("the host acknowledgement is held")
@@ -162,7 +167,15 @@ fn keep_assignment(domain: &mut Domain, assignment: crate::Assignment) {
         .assignment_parts
         .insert(
             task,
-            crate::boundary::AssignmentParts { sections, saved, workstream, workspace, answered, transcript_bytes },
+            crate::boundary::AssignmentParts {
+                check_timeout: None,
+                sections,
+                saved,
+                workstream,
+                workspace,
+                answered,
+                transcript_bytes,
+            },
         )
         .unwrap();
 }
@@ -173,6 +186,7 @@ fn dropped_and_refused_turn_payloads_release_their_bodies() {
         let (mut domain, env) = turn_root(&resume_fixture::limits());
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         pending_turn(&mut domain, &env, read);
+        domain.refresh_status(&env);
         assert_eq!(domain.held_bytes(), 9);
         let out = if read.is_some() {
             adopt_turn(&mut domain, &env, 0)
@@ -184,6 +198,7 @@ fn dropped_and_refused_turn_payloads_release_their_bodies() {
             )
         };
         crate::route::route_engine_requests(&mut domain, &env, &mut decision, out);
+        domain.refresh_status(&env);
         assert_eq!(domain.held_bytes(), 0);
         domain.reclaim();
         assert_eq!(domain.held_bytes(), 0, "slot reclamation changes no body ownership");
@@ -314,9 +329,30 @@ pub(super) fn turn_root(limits: &Limits) -> (Domain, Env<Limits>) {
         tasks::step(&mut test_access::core_mut(&mut domain.engine).tasks, &task_env, event, &mut out);
         while out.pop().is_some() {}
     }
-    assert!(domain.engine.core().tasks.task(1).is_some());
+    assert!(test_access::core(&domain.engine).tasks.task(1).is_some());
     crate::tests::place_run_proof(&mut domain, 1, None, 1, Token::new(7));
     (domain, env)
+}
+
+#[test]
+fn status_keeps_the_allocated_numbers_and_both_transcript_charges() {
+    const ROOT_BYTES: u64 = 7;
+    const ENGINE_BYTES: u64 = 9;
+    let (mut domain, env) = turn_root(&resume_fixture::limits());
+    let before = domain.deployment();
+    let messages = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message)
+        .expect("message room");
+    pending_turn(&mut domain, &env, None);
+    domain.hold_bytes(ROOT_BYTES);
+    let decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+
+    let told = domain.deployment();
+    assert_eq!(told, test_access::core(&domain.engine).counters.deployment());
+    assert_eq!(told.messages, messages);
+    assert_eq!(told.commits, before.commits + 1);
+    assert_eq!(domain.held_bytes(), ROOT_BYTES + ENGINE_BYTES);
+    assert_eq!(domain.held_bytes(), ROOT_BYTES + test_access::core(&domain.engine).transcript_bytes());
 }
 
 #[test]
@@ -325,9 +361,13 @@ fn accepted_new_turns_move_the_charge_to_a_write_and_already_turns_release_it() 
         let (mut domain, env) = turn_root(&resume_fixture::limits());
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         pending_turn(&mut domain, &env, None);
-        assert_eq!(domain.engine.core().transcript_bytes(), 9, "the engine holds the body up to the write");
+        assert_eq!(
+            test_access::core(&domain.engine).transcript_bytes(),
+            9,
+            "the engine holds the body up to the write"
+        );
         let routed = adopt_turn(&mut domain, &env, kept);
-        assert_eq!(domain.engine.core().transcript_bytes(), 0, "the engine no longer owns the body");
+        assert_eq!(test_access::core(&domain.engine).transcript_bytes(), 0, "the engine no longer owns the body");
         crate::route::route_engine_requests(&mut domain, &env, &mut decision, routed);
         assert_eq!(domain.held_bytes(), expected);
         crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);

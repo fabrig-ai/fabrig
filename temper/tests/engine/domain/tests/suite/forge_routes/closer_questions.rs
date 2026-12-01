@@ -1,5 +1,6 @@
 //! The goal answers its closer's live change (temper/docs/design/domain/forge/branches-closer.md, 1).
 use super::*;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_closer::relay::{FALLBACK, Held, Stands};
 const QUESTION: &[u8] = b"Two reds remain: known reds, or change the golden test's policy?";
 const ANSWER: &[u8] = b"Use known reds.";
@@ -229,7 +230,10 @@ fn a_closers_landing_amends_its_live_ci_repair_without_a_producer() {
     assert!(
         !world.assigned.iter().any(|run| {
             run.task != repair.task
-                && world.root.tasks().task(run.task).is_some_and(|task| task.requester == tasks::Party::Task(landing))
+                && test_access::core(world.root.test_engine())
+                    .tasks
+                    .task(run.task)
+                    .is_some_and(|task| task.requester == tasks::Party::Task(landing))
         }),
         "the closer's landing has no producer"
     );

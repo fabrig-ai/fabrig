@@ -7,6 +7,7 @@
 )]
 mod pool_seed;
 
+use crate::test_access;
 use crate::tests::{
     documents::accounts_document::{account, fixture, source},
     *,
@@ -122,7 +123,7 @@ fn a_pool_seeds_work_is_its_persons_and_their_plan_pays_in_a_shared_project() {
     assert_eq!(seed.authority, expected, "only the ceiling's spend is narrowed");
     let mut engine = Engine::from_core(core);
     drop(repair(&mut engine, &env, seed));
-    let core = engine.core();
+    let core = test_access::core(&engine);
     let row = core.tasks.task(number).expect("procedure made from the pool seed");
     assert_eq!(row.funder, POOL);
     assert_eq!(row.requester, tasks::Party::Deployment { project: POOL_PROJECT });

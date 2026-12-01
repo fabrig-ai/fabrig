@@ -176,7 +176,10 @@ fn hold(w: &mut World) {
 }
 
 fn release(w: &mut World) {
-    assert_eq!(control(w, Operation::Release(Release { task: 1, again: None, message: None })), Reply::Done);
+    assert_eq!(
+        control(w, Operation::Release(Release { task: 1, revision: None, again: None, message: None })),
+        Reply::Done
+    );
 }
 
 #[test]
@@ -321,7 +324,7 @@ fn staged_release(w: &mut World) {
     compound(
         w,
         vec![
-            Operation::Release(Release { task: CHAT, again: None, message: None }),
+            Operation::Release(Release { task: CHAT, revision: None, again: None, message: None }),
             Operation::Amend(tasks::Amend {
                 funder: None,
                 task: CHAT,

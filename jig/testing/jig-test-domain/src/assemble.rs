@@ -10,7 +10,7 @@ use jig_domain_core::{Claimed, ClaimedRun};
 use skein_lib::Writer;
 
 pub(crate) fn assemble(domain: &mut Domain, claimed: Claimed) -> Assembled {
-    let Claimed { task, attempt, workspace, run } = claimed;
+    let Claimed { task, attempt, workspace, run, .. } = claimed;
     let items = take_workspace(domain, task, &workspace);
     match run {
         ClaimedRun::Agent { mut assignment, kinds, version, .. } => {

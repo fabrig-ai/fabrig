@@ -2,9 +2,9 @@
 //! already decoded history and mounts; no encoding or file access occurs here.
 
 use alloc::boxed::Box;
-use jig_domain_brief as brief;
+use jig_domain_core::brief;
+use jig_domain_core::tasks;
 use jig_domain_link::{Form, GrantTable, Scheme};
-use jig_domain_tasks as tasks;
 use skein_lib::{List, ReplyTo, Token, Writer, bytes};
 use smith_domain as smith;
 use smith_domain_run as run;
@@ -149,11 +149,12 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
     let declarations = if stock_copy_chat(assignment) {
         crate::calls::copy_chat_tools(policy.call_timeout, policy.tools, assignment.run.authority.tools)
     } else {
-        crate::calls::tools_for(
+        crate::calls::tools_for_charter(
+            assignment.charter,
             policy.call_timeout,
             policy.tools,
             assignment.run.authority.tools,
-            assignment.run.ended_by == jig_domain_tasks::EndedBy::Standing,
+            assignment.run.ended_by == tasks::EndedBy::Standing,
         )
     };
     let mut tools = List::with_capacity(u32::try_from(declarations.len()).expect("bounded host tools"));

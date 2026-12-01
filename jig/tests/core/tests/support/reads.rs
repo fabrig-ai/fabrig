@@ -51,25 +51,25 @@ fn read_world(
 ) -> World {
     let (configuration, mut limits) = jig_core_world::world::fixture(seed, false);
     if let Some(bound) = reply_bound {
-        limits.core.tasks.inbox_messages = bound;
-        limits.core.tasks.run_inbox = bound;
-        limits.core.people.inbox_entries = bound;
+        limits.engine.tasks.inbox_messages = bound;
+        limits.engine.tasks.run_inbox = bound;
+        limits.engine.people.inbox_entries = bound;
     }
     if large_turn {
-        limits.core.load_bytes = u64::from(TURN_READ_BYTES);
-        limits.core.run_bytes = LARGE_TURN_BYTES;
+        limits.engine.load_bytes = u64::from(TURN_READ_BYTES);
+        limits.engine.run_bytes = LARGE_TURN_BYTES;
     }
-    limits.core.documents.rows = rows;
+    limits.engine.documents.rows = rows;
     if reply_bound.is_none() {
-        limits.core.people.inbox_entries = 1;
+        limits.engine.people.inbox_entries = 1;
     }
-    limits.core.load_slots = 1;
-    limits.core.tasks.resource_reports = 4;
-    limits.core.people.requests = 8;
-    limits.core.views.watchers = 1;
-    limits.core.views.watchers_per_party = 1;
-    limits.core.views.subjects_per_change = 1;
-    let room = limits.core.routes;
+    limits.engine.load_slots = 1;
+    limits.engine.tasks.resource_reports = 4;
+    limits.engine.people.requests = 8;
+    limits.engine.views.watchers = 1;
+    limits.engine.views.watchers_per_party = 1;
+    limits.engine.views.subjects_per_change = 1;
+    let room = limits.engine.routes;
     let connectors = jig_test_connector::OUTPUTS_BOUND * 2;
     limits.journal.commits = 2;
     limits.watermark = root::default_watermark(&limits.journal);

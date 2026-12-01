@@ -98,7 +98,10 @@ fn whole(world: &mut World, call: forge_top::AcceptOffer) -> (u64, Box<[u64]>) {
             let row = live_task(world, task);
             assert_eq!(row.concluded.expect("the milestone is whole").by, 1);
             assert_eq!(row.requester, tasks::Party::Task(call.task));
-            assert_eq!(row.funder, world.root.core().person_pool(PROJECT, 1).0);
+            assert_eq!(
+                row.funder,
+                jig_domain_core::test_access::core(world.root.test_engine()).person_pool(PROJECT, 1).0
+            );
             assert_eq!(row.spec.words.as_ref(), b"The chat's edit\n\nChecked changes");
             assert_eq!(row.numbers.budget, BUDGET);
             return (task, row.delegates.clone());
@@ -287,7 +290,8 @@ fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
         live_task(&world, call.task).inbox.iter().any(|word| word.number == message && word.words.as_ref() == question)
     );
     assert!(live_task(&world, task).inbox.is_empty());
-    let needs = world.root.core().people.inbox_needs(1).expect("person's inbox");
+    let needs =
+        jig_domain_core::test_access::core(world.root.test_engine()).people.inbox_needs(1).expect("person's inbox");
     assert!(
         needs.iter().any(|entry| entry.task == call.task && entry.kind == (people::EntryKind::Question { message }))
     );
@@ -376,6 +380,13 @@ fn a_signed_out_milestone_accept_waits_for_its_persons_same_key_retry() {
     let other = forge_top::AcceptOffer { budget: forge_top::OpenBudget::Amount(BUDGET + 1), ..call };
     send(&mut world, other);
     world.drain_cut();
+    // Jig's refusal leaves through the journal's one-output release.
+    for _ in 0..BOUND {
+        if world.web_replies.contains(&people::Reply::Refused(people::Refusal::KeyConflict)) {
+            break;
+        }
+        world.tick();
+    }
     assert!(world.web_replies.contains(&people::Reply::Refused(people::Refusal::KeyConflict)));
     assert_eq!(copy(&world, call.task).milestone_start(call.offer), Some(&first));
     let answer = application(&mut world, ACCEPT, 191, Application::AcceptOffer(call));

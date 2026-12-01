@@ -34,15 +34,18 @@ fn hold(domain: &mut Domain, env: &Env<Limits>, task: u64, branch: &[u8]) {
     );
 }
 fn fixture(base: &[u8]) -> (Domain, Env<Limits>) {
+    // Seven live tasks and one stray engine proof for the nonlive test.
+    const TASK_ROOM: u32 = 8;
     let (mut domain, mut env, context) = change_start_fixture();
-    env.limits.tasks.tasks = 8;
-    env.limits.tasks.project_tasks = 8;
-    env.limits.tasks.tree_tasks = 8;
-    env.limits.tasks.delegates = 8;
+    env.limits.tasks.tasks = TASK_ROOM;
+    env.limits.tasks.project_tasks = TASK_ROOM;
+    env.limits.tasks.tree_tasks = TASK_ROOM;
+    env.limits.tasks.delegates = TASK_ROOM;
     env.limits.tasks.depth = 3;
-    test_access::core_mut(&mut domain.engine).proofs = skein_lib::Map::with_capacity(8);
-    let template = domain.engine.core().tasks.task(context.task).unwrap().clone();
-    let ledger = *domain.engine.core().tasks.funding(template.funder).unwrap();
+    test_access::core_mut(&mut domain.engine).proofs = skein_lib::Map::with_capacity(TASK_ROOM);
+    domain.claimed_runs = skein_lib::Map::with_capacity(TASK_ROOM);
+    let template = test_access::core(&domain.engine).tasks.task(context.task).unwrap().clone();
+    let ledger = *test_access::core(&domain.engine).tasks.funding(template.funder).unwrap();
     super::reset_tasks_for_restore(&mut domain, &env, 7);
     for (number, parent, depth) in [
         (7, None, 0),
@@ -63,17 +66,17 @@ fn fixture(base: &[u8]) -> (Domain, Env<Limits>) {
         }
         task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(row)) });
         assert!(
-            domain.engine.core().tasks.task(number).is_some(),
+            test_access::core(&domain.engine).tasks.task(number).is_some(),
             "task {number}: {:?}",
-            domain.engine.core().tasks.restore_failure()
+            test_access::core(&domain.engine).tasks.restore_failure()
         );
         proof(&mut domain, number);
     }
     task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) });
     task_event(&mut domain, &env, tasks::Event::Check);
-    assert_eq!(domain.engine.core().tasks.restore_failure(), None);
+    assert_eq!(test_access::core(&domain.engine).tasks.restore_failure(), None);
     task_event(&mut domain, &env, tasks::Event::Restored);
-    assert_eq!(domain.engine.core().tasks.restore_failure(), None);
+    assert_eq!(test_access::core(&domain.engine).tasks.restore_failure(), None);
     hold(&mut domain, &env, 7, b"temper/8/g7");
     hold(&mut domain, &env, 8, b"temper/8/g8");
     for (goal, key, byte) in [(7, b"z", 3), (8, b"a", 8), (7, b"a", 4)] {
@@ -110,7 +113,7 @@ fn expected() -> Box<[RunRed]> {
 fn change_producer_repair_and_resolution_read_the_goal_holding_their_changes_base() {
     let (domain, _) = fixture(b"temper/8/g7");
     for task in [20, 21, 22, 23, 24] {
-        assert_eq!(reds_for_run(&domain, task, 1), expected(), "task {task}");
+        assert_eq!(reds_for_run(&domain, &context_of(&domain, task)), expected(), "task {task}");
     }
 }
 #[test]
@@ -119,22 +122,22 @@ fn a_goals_own_run_reads_its_own_reds_even_when_its_change_lands_in_main() {
     let mut change = task_change_row(7, None);
     change.repository = adopted(1).provider;
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(change)));
-    assert_eq!(reds_for_run(&domain, 7, 1), expected());
+    assert_eq!(reds_for_run(&domain, &context_of(&domain, 7)), expected());
     assert_eq!(
-        reds_for_run(&domain, 8, 1).as_ref(),
+        reds_for_run(&domain, &context_of(&domain, 8)).as_ref(),
         &[RunRed { key: b"a".as_slice().into(), head: Box::new([8; 20]) }]
     );
 }
 #[test]
-fn reads_for_main_nonlive_and_stale_attempts_are_empty() {
+fn a_main_branch_holder_does_not_supply_goal_reds() {
     let (mut domain, env) = fixture(b"main");
     // A holder of main who also holds a goal branch is not main's goal.
     hold(&mut domain, &env, 8, b"main");
-    assert!(reds_for_run(&domain, 22, 1).is_empty());
-    proof(&mut domain, 999);
-    assert!(reds_for_run(&domain, 999, 1).is_empty());
-    assert!(reds_for_run(&domain, 7, 2).is_empty());
-    assert!(reds_for_run(&domain, 500, 1).is_empty());
+    assert!(reds_for_run(&domain, &context_of(&domain, 22)).is_empty());
+}
+
+fn context_of(domain: &Domain, task: u64) -> Box<tasks::RunContext> {
+    test_access::core(&domain.engine).tasks.run_context(task).expect("the test owns the calling task")
 }
 
 fn tool_call(
@@ -144,16 +147,32 @@ fn tool_call(
     position: u32,
     call: crate::RedCall,
 ) -> (crate::CallAnswer, Box<[crate::Write]>) {
+    tool_call_with_part(domain, env, task, position, call, None)
+}
+
+fn tool_call_with_part(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    position: u32,
+    call: crate::RedCall,
+    decided: Option<Box<jig_domain_core::CallPart>>,
+) -> (crate::CallAnswer, Box<[crate::Write]>) {
     use crate::route::host_route::{self, Staged};
     use crate::{Decision, JournalOutput, Request, WorkerRequest};
+    use contract::requests::Disposition;
     let right = Token::new(99);
     let owner = Token::new(98);
     domain.limits = env.limits;
     domain
-        .staged_calls
-        .insert(
+        .host_calls
+        .stage(
             owner,
             Staged {
+                task,
+                attempt: 1,
+                reply_bound: None,
+                first_read_check: 0,
                 name: Box::new([u8::try_from(position).unwrap()]),
                 tool: b"red".as_slice().into(),
                 body: crate::Call { completion: 1, position, tool: crate::Tool::Red(call) },
@@ -161,13 +180,31 @@ fn tool_call(
         )
         .unwrap();
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let caller = jig_domain_contract::requests::Caller {
+        context: test_access::core(&domain.engine).tasks.run_context(task).unwrap(),
+        delegation: test_access::core(&domain.engine).tasks.delegation(task).unwrap(),
+        project_open: true,
+        tools: jig_domain_tasks::Tools(0),
+        tool_families: jig_domain_core::ToolFamilies::JIG,
+        creating_offer: None,
+        roster: jig_domain_contract::settings::Roster { scope: 1, members: Box::new([]) },
+        tail_priority: 0,
+    };
     host_route::take_up(
         domain,
         env,
         &mut decision,
-        owner,
-        skein_lib::ReplyTo::new(right),
-        crate::CallKey { task, attempt: 1, completion: 1, position },
+        jig_domain_contract::requests::Ask::Call {
+            owner,
+            to: skein_lib::ReplyTo::new(right),
+            key: crate::CallKey { task, attempt: 1, completion: 1, position },
+            deadline: env.wall,
+            caller: Box::new(caller),
+            disposition: if decided.is_some() { Disposition::Decided } else { Disposition::Fresh },
+            named_tasks: Box::new([]),
+            answering: None,
+        },
+        decided,
     );
     crate::route::route_into(domain, env, &mut decision);
     assert!(domain.start_stop().is_none(), "route start failure: {:?}", domain.start_stop());
@@ -198,7 +235,7 @@ fn tool_call(
             }
         }
     }
-    drop(domain.call_renders.remove(&right));
+    drop(domain.host_calls.take_render(&right));
     (answer.expect("red host answer"), writes)
 }
 fn record(key: &[u8], byte: u8) -> crate::RedCall {
@@ -220,29 +257,28 @@ fn a_goals_red_call_keeps_its_answer_with_its_record_and_replays_once() {
         && red.by == forge::Recorder::Task(7)
         && red.at == env.wall.as_nanos()));
     assert!(writes.iter().filter_map(saved_reply).any(|kept| kept == reply));
-    assert!(writes.iter().any(|write| {
-        if let crate::Write::Save(crate::Record::Core(jig_domain_core::Record::Core(
-            jig_domain_core::CoreRecord::Call(_),
-        ))) = write
-        {
-            true
-        } else {
-            false
-        }
-    }));
-    // Restoring the connector snapshot leaves the core call's unsettled replay unchanged.
-    let payload =
-        domain.forge.named_answer(forge::NamedCall { task: 7, attempt: 1, completion: 1, position: 1 }).unwrap();
-    domain.forge.forget_named_answer(forge::NamedCall { task: 7, attempt: 1, completion: 1, position: 1 });
-    restore_forge(
-        &mut domain,
-        &env,
-        forge::Stored::Call {
-            key: forge::NamedCall { task: 7, attempt: 1, completion: 1, position: 1 },
-            answer: payload,
-        },
-    );
-    let (repeated, writes) = tool_call(&mut domain, &env, 7, 1, record(b"new", 10));
+    let key = forge::NamedCall { task: 7, attempt: 1, completion: 1, position: 1 };
+    let kept = writes
+        .iter()
+        .find_map(|write| {
+            if let crate::Write::Save(crate::Record::Core(jig_domain_core::Record::Core(
+                jig_domain_core::CoreRecord::Call(kept),
+            ))) = write
+            {
+                Some(kept)
+            } else {
+                None
+            }
+        })
+        .expect("the same decision keeps a core call record");
+    assert_eq!(kept.key, crate::translate::core_call(key));
+    assert_eq!(kept.settled, None);
+    // An unsettled replay carries the core's retained part beside the ask.
+    let payload = domain.forge.named_answer(key).unwrap();
+    domain.forge.forget_named_answer(key);
+    restore_forge(&mut domain, &env, forge::Stored::Call { key, answer: payload });
+    let (repeated, writes) =
+        tool_call_with_part(&mut domain, &env, 7, 1, record(b"new", 10), Some(Box::new(kept.part.clone())));
     assert_eq!(repeated, answer);
     assert!(writes.is_empty(), "replay records nothing");
     assert_eq!(domain.forge.reds(7).find(|(_, row)| row.key.as_ref() == b"new").unwrap().1.generation, generation);
@@ -284,7 +320,7 @@ fn red_end_keeps_the_ended_snapshot_and_refuses_missing_and_nongoals_without_hol
                 }
             }));
         }
-        assert!(!held(domain.engine.core().tasks.task(task).unwrap()));
+        assert!(!held(test_access::core(&domain.engine).tasks.task(task).unwrap()));
     }
 }
 #[test]
@@ -293,10 +329,7 @@ fn red_list_is_a_fresh_goal_local_read_with_no_call_record() {
         let (mut domain, env) = fixture(b"main");
         let (answer, writes) = tool_call(&mut domain, &env, task, 1, crate::RedCall::List);
         assert!(writes.is_empty());
-        assert!(
-            crate::route::call_answer(&domain, crate::CallKey { task, attempt: 1, completion: 1, position: 1 })
-                .is_none()
-        );
+        assert!(super::call_answer(&domain, crate::CallKey { task, attempt: 1, completion: 1, position: 1 }).is_none());
         let crate::CallAnswer::Red(reply) = answer else { panic!("red list") };
         if task == 7 {
             let crate::RedToolAnswer::List { goal, bound, reds } = *reply else { panic!("list") };
@@ -316,7 +349,7 @@ fn a_red_past_the_bound_holds_the_goal_in_the_refusals_decision() {
     let crate::RedToolAnswer::Write(reply) = *reply else { panic!("write") };
     assert_eq!(reply.result, Err(forge::RedRefusal::Full { bound: 2 }));
     assert_eq!(domain.forge.reds(7).count(), 2);
-    let task = domain.engine.core().tasks.task(7).unwrap();
+    let task = test_access::core(&domain.engine).tasks.task(7).unwrap();
     let tasks::Phase::Held { source: Some(source), .. } = &task.phase else {
         panic!("held red goal: {:?}", task.phase)
     };
@@ -411,7 +444,11 @@ fn decide_report(
 ) -> Box<[crate::Write]> {
     domain.limits = env.limits;
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
-    super::super::reds::check_results(domain, env, &mut decision, task, attempt, results);
+    if test_access::core(&domain.engine).current_proof(task, attempt)
+        && let Some(context) = test_access::core(&domain.engine).tasks.run_context(task)
+    {
+        super::super::reds::check_results(domain, env, &mut decision, &context, attempt, results);
+    }
     crate::route::route_into(domain, env, &mut decision);
     assert!(domain.start_stop().is_none(), "{:?}", domain.start_stop());
     assert!(domain.work.is_empty());
@@ -600,7 +637,7 @@ fn reports_without_a_passed_current_run_and_matching_changes_goal_keep_no_passes
                     operation: tasks::Cancel { task, reason: b"ended".as_slice().into(), grace: None, message: None },
                 },
             );
-            assert!(match domain.engine.core().tasks.task(task).unwrap().phase {
+            assert!(match test_access::core(&domain.engine).tasks.task(task).unwrap().phase {
                 tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => true,
                 tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => false,
             });
@@ -611,7 +648,7 @@ fn reports_without_a_passed_current_run_and_matching_changes_goal_keep_no_passes
         if other {
             let mut repository = adopted(1);
             repository.provider.repository = 2;
-            repository.project = domain.engine.core().tasks.task(20).unwrap().project;
+            repository.project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
             restore_forge(&mut domain, &env, forge::Stored::Repository(repository));
             results.tag = forge::tag(1, 2);
         }
@@ -620,7 +657,7 @@ fn reports_without_a_passed_current_run_and_matching_changes_goal_keep_no_passes
     }
 }
 fn triager(domain: &mut Domain, env: &Env<Limits>) {
-    let project = domain.engine.core().tasks.task(20).unwrap().project;
+    let project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
     domain.forge.keep_settings(
         &crate::route::environment_forge(env),
         1,
@@ -638,6 +675,9 @@ fn triager(domain: &mut Domain, env: &Env<Limits>) {
         }],
         &mut Queue::uncapped(),
     );
+    // The test installs the setting directly; give the route its task facts too.
+    let facts = crate::tests::settings_facts(domain);
+    crate::route::findings::keep_areas(domain, &facts);
 }
 #[test]
 fn check_flakes_file_with_the_triager_and_count_silently_even_when_refused() {
@@ -645,7 +685,7 @@ fn check_flakes_file_with_the_triager_and_count_silently_even_when_refused() {
     env.limits.tasks.message_bytes = 512;
     env.limits.tasks.inbox_bytes = 2048;
     triager(&mut domain, &env);
-    let project = domain.engine.core().tasks.task(20).unwrap().project;
+    let project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
     let mut results = report();
     results.flakes = Box::new([flake()]);
     let writes = decide_report(&mut domain, &env, 20, 1, results);
@@ -669,11 +709,15 @@ fn check_flakes_file_with_the_triager_and_count_silently_even_when_refused() {
     let subscription =
         domain.forge.topic_subscriber(8, &forge::Topic::Findings { project }).expect("triager subscribed");
     assert!(
-        domain.engine.core().tasks.task(8).unwrap().subscriptions.iter().any(|row| row.number == subscription.number)
+        test_access::core(&domain.engine)
+            .tasks
+            .task(8)
+            .unwrap()
+            .subscriptions
+            .iter()
+            .any(|row| row.number == subscription.number)
     );
-    let news = domain
-        .engine
-        .core()
+    let news = test_access::core(&domain.engine)
         .tasks
         .task(8)
         .unwrap()
@@ -731,7 +775,7 @@ fn report_with_two_flakes() -> crate::wire::CheckResults {
 fn a_project_without_flakes_keeps_red_bookkeeping_but_skips_findings() {
     use forge::settings::{Edit, Flakes, ProjectLanding, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
     let (mut domain, env) = fixture(b"temper/8/g7");
-    let project = domain.engine.core().tasks.task(20).unwrap().project;
+    let project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
     let previous = domain
         .forge
         .prepare_check_flake(
@@ -785,7 +829,7 @@ fn a_project_without_flakes_keeps_red_bookkeeping_but_skips_findings() {
 fn a_full_findings_project_drops_only_the_refused_flake() {
     let (mut domain, mut env) = fixture(b"temper/8/g7");
     env.limits.forge.findings_per_project = 1;
-    let project = domain.engine.core().tasks.task(20).unwrap().project;
+    let project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
     let mut results = report();
     results.flakes = Box::new([flake()]);
     decide_report(&mut domain, &env, 20, 1, results);
@@ -800,7 +844,7 @@ fn a_full_findings_project_drops_only_the_refused_flake() {
 #[expect(clippy::disallowed_macros, reason = "assertions construct expected UTF-8 words")]
 fn flake_words_cut_at_character_boundaries_and_name_unnamed_repositories_by_number() {
     let (mut domain, env) = fixture(b"temper/8/g7");
-    let project = domain.engine.core().tasks.task(20).unwrap().project;
+    let project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
     let mut repository = domain.forge.repository_tag(project, forge::tag(1, 1)).unwrap();
     repository.owner = Box::new([]);
     restore_forge(&mut domain, &env, forge::Stored::Repository(repository.clone()));
@@ -826,17 +870,17 @@ fn flake_words_cut_at_character_boundaries_and_name_unnamed_repositories_by_numb
 fn landed_reads_require_a_recorded_head_and_keep_landed_verification_states() {
     use crate::wire::{Answer, Ask, answer};
     use temper_engine_domain_forge_change as change;
-    let (mut domain, env, context) = change_start_fixture();
+    let (mut domain, env, mut context) = change_start_fixture();
+    let attempt = 2;
+    context.phase = tasks::Phase::Active(tasks::Active::Running { attempt });
     let task = context.task;
-    let attempt = 1;
-    proof(&mut domain, task);
     let head = [37; 32];
-    assert_eq!(answer(&domain, task, attempt, Ask::Landed { head }), Answer::Unlanded);
+    assert_eq!(answer(&domain, &context, attempt, Ask::Landed { head }), Answer::Unlanded);
     let dependency = 78;
     let mut asking = task_change_row(task, None);
     asking.change.early = change::Early::Spent(Box::new([change::StartedFrom { task: dependency, head }]));
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(asking)));
-    assert_eq!(answer(&domain, task, attempt, Ask::Landed { head }), Answer::Unlanded, "missing dependency row");
+    assert_eq!(answer(&domain, &context, attempt, Ask::Landed { head }), Answer::Unlanded, "missing dependency row");
     for (state, expected) in [
         (change::State::Producing { requested: true }, Answer::Unlanded),
         (
@@ -855,9 +899,30 @@ fn landed_reads_require_a_recorded_head_and_keep_landed_verification_states() {
         let mut row = task_change_row(dependency, None);
         row.change.state = state;
         restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-        assert_eq!(answer(&domain, task, attempt, Ask::Landed { head }), expected);
+        assert_eq!(answer(&domain, &context, attempt, Ask::Landed { head }), expected);
     }
     let asking = task_change_row(task, None);
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(asking)));
-    assert_eq!(answer(&domain, task, attempt, Ask::Landed { head }), Answer::Unlanded, "no early start");
+    assert_eq!(answer(&domain, &context, attempt, Ask::Landed { head }), Answer::Unlanded, "no early start");
+}
+
+#[test]
+fn a_landed_ask_cannot_use_the_context_of_a_newer_attempt() {
+    use crate::wire::{Answer, Ask, answer};
+    use temper_engine_domain_forge_change as change;
+    let (mut domain, env, mut context) = change_start_fixture();
+    let head = [37; 32];
+    let dependency = 78;
+    let mut asking = task_change_row(context.task, None);
+    asking.change.early = change::Early::Started(Box::new([change::StartedFrom { task: dependency, head }]));
+    let mut upstream = task_change_row(dependency, None);
+    upstream.change.state = change::State::Landed { merge: [38; 32], since: skein_lib::Wall::EPOCH };
+    for row in [asking, upstream] {
+        restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
+    }
+    context.phase = tasks::Phase::Active(tasks::Active::Running { attempt: 2 });
+    assert_eq!(answer(&domain, &context, 2, Ask::Landed { head }), Answer::Landed);
+    assert_eq!(answer(&domain, &context, 1, Ask::Landed { head }), Answer::Unlanded);
+    context.phase = tasks::Phase::Active(tasks::Active::Idle);
+    assert_eq!(answer(&domain, &context, 2, Ask::Landed { head }), Answer::Unlanded);
 }

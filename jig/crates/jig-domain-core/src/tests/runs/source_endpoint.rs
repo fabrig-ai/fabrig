@@ -207,6 +207,7 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
             task,
             sections: Box::new([]),
             workspace: parts::Workspace::Items(parts::Items {
+                optional: Box::new([]),
                 token: part,
                 size: 0,
                 writes: Box::new([]),
@@ -220,7 +221,7 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
         for request in &planned {
             if let Output::Port(Request::Ask(
                 jig_domain_contract::Connector(source),
-                contract::Ask::Parts(parts::Ask::Claim { task: owner, attempt: issued, part: item }),
+                contract::Ask::Parts(parts::Ask::Claim { task: owner, attempt: issued, part: item, .. }),
             )) = request
             {
                 assert_eq!((*source, *owner, *issued, *item), (connector, task, attempt, part));
@@ -239,6 +240,7 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
     let mut assigned = None;
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(held)) => {
                 if let Peer::Hosting(Assemble::Claimed(claimed)) = held
                     && let ClaimedRun::Agent { assignment, .. } = claimed.run
@@ -248,7 +250,7 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
                 }
             }
             write @ Output::Port(Request::Write(_)) => writes.push(write).unwrap(),
-            Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Now(_)) | Output::Host(_) => {}
         }
     }
     assert!(core.claim_bindings_usable(task, attempt));

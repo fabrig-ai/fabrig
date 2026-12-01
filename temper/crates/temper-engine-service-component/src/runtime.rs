@@ -558,6 +558,11 @@ impl engine::Engine {
     pub fn domain(&self) -> &temper_engine_domain::Domain {
         &self.domain
     }
+    /// The observed live-text position for a numbered party in a world.
+    #[must_use]
+    pub fn live_text_revision(&mut self, party: u64, task: u64) -> Option<(u64, u64)> {
+        self.domain.live_text_revision(&self.env, party, task)
+    }
     pub fn shutdown(&mut self) {
         if let Some(state) = &mut self.checkpoint {
             state.shutdown(io::kernel::ServiceSignal::Terminate);
@@ -581,9 +586,11 @@ impl engine::Engine {
     pub fn ready_for_worker(&self) -> bool {
         self.store.opened && self.workers.host.opened() && self.clients.opened()
     }
-    #[must_use]
-    pub fn stopping(&self) -> bool {
-        self.drain.is_some() || self.end.is_some()
+    /// A sibling's refusal starts a drain, but never repeats a human's shutdown signal.
+    pub fn stop_for_worker_refusal(&mut self) {
+        if self.drain.is_none() && self.end.is_none() {
+            self.shutdown();
+        }
     }
     pub fn complete(&mut self, complete: io::kernel::Complete) -> Result<(), io::kernel::Complete> {
         if store::owns(complete.op) {

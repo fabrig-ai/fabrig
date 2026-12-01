@@ -54,13 +54,21 @@ pub(super) fn begin(
     mut claim: Pending,
 ) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    let workspace = &core.brief_workspaces.get(&task).expect("checked workspace").parts;
-    claim.remaining = List::with_capacity(u32::try_from(workspace.len()).expect("bounded workspace connectors"));
-    for &part in workspace {
+    let workspace = core.brief_workspaces.get(&task).expect("checked workspace");
+    claim.remaining = List::with_capacity(u32::try_from(workspace.parts.len()).expect("bounded workspace connectors"));
+    let row = core.tasks.task(task).expect("claiming task");
+    for &part in &workspace.parts {
         claim.remaining.push(part).expect("counted workspace");
         out.push(Output::Port(Request::Ask(
             contract::Connector(part.connector),
-            contract::Ask::Parts(parts::Ask::Claim { task, attempt: claim.attempt, part: part.part }),
+            contract::Ask::Parts(parts::Ask::Claim {
+                task,
+                attempt: claim.attempt,
+                part: part.part,
+                requester: row.requester,
+                executor: row.executor,
+                optional: Box::from(workspace.optional.selected_for(part.connector)),
+            }),
         )));
     }
     let ready = claim.remaining.is_empty();
@@ -144,8 +152,9 @@ fn check(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) 
     let claim = core.claiming.get(&task).expect("pending claim");
     let Some(reasons) = current(core, env, task, &claim.run) else {
         drop(core.claiming.remove(&task));
-        core.restore_replaced_proof(task);
-        return super::preparation::wait_for_preparation(core, work, task);
+        let mut out = super::preparation::wait_for_preparation(core, work, task);
+        core.restore_replaced_proof(task, &mut out);
+        return out;
     };
     let proof = core.proofs.get(&task).expect("prepared claim proof");
     let turned = core.tasks.task(task).expect("current preparation").ever_turned;
@@ -201,7 +210,7 @@ pub(crate) fn fits(core: &Core, task: u64, attempt: u64) -> bool {
 pub(crate) fn discard(core: &mut Core, task: u64, out: &mut Queue<Output>) -> bool {
     if core.claiming.remove(&task).is_some() {
         super::preparation::clear_failed_preparation(core, task, out);
-        core.restore_replaced_proof(task);
+        core.restore_replaced_proof(task, out);
         return true;
     }
     false
@@ -226,12 +235,14 @@ pub(crate) fn refused(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Que
 
 pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
     let Some(Pending { attempt, mut run, .. }) = core.claiming.remove(&task) else { return };
-    drop(core.replaced.remove(&task));
+    if let Some(previous) = core.replaced.remove(&task) {
+        crate::runs::proofs::tell_dropped(&previous, out);
+    }
     let proof = core.proofs.get(&task).expect("claim proof pre-reserved");
     out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
     let _attempt = core.preparation_attempts.remove(&task);
-    let workspace = core.brief_workspaces.remove(&task).expect("claimed workspace").parts;
-    if let ClaimedRun::Agent { assignment, unrendered, .. } = &mut run {
+    let workspace = core.brief_workspaces.remove(&task).expect("claimed workspace");
+    if let ClaimedRun::Agent { assignment, settled_parts, unrendered, .. } = &mut run {
         if core.tasks.quiet_wake(task).is_some() {
             for word in &assignment.messages {
                 if !tasks::own_timer(task, word) {
@@ -242,18 +253,29 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
         }
         assignment.brief = super::briefs::take_complete(core, task);
         assignment.answered = core.settled_calls(task, attempt);
+        *settled_parts = core.settled_parts(&assignment.answered);
         *unrendered = core.unrendered_calls(task, attempt);
     }
-    for part in &workspace {
+    let row = core.tasks.task(task).expect("claimed task");
+    for part in &workspace.parts {
         out.push(Output::Port(Request::Ask(
             contract::Connector(part.connector),
-            contract::Ask::Parts(parts::Ask::Claimed { task, attempt, part: part.part }),
+            contract::Ask::Parts(parts::Ask::Claimed {
+                task,
+                attempt,
+                part: part.part,
+                requester: row.requester,
+                executor: row.executor,
+                optional: Box::from(workspace.optional.selected_for(part.connector)),
+            }),
         )));
     }
     out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Claimed(Box::new(Claimed {
         task,
         attempt,
-        workspace,
+        project: row.project,
+        workspace: workspace.parts,
+        requester: row.requester,
         run,
     }))))));
 }

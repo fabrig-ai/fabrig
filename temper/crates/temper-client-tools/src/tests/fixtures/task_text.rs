@@ -8,7 +8,7 @@ use skein_lib::{Env, Queue, Time, Wall};
 
 /// A synthetic stored task projected with a small 128-byte text window.
 pub(crate) fn source_task(words: &[u8]) -> (core::engine::Engine, core::Limits, tasks::TaskRecord) {
-    let mut limits = jig_test_profile::limits().core;
+    let mut limits = jig_test_profile::limits().engine;
     limits.documents.text_bytes = 128;
     limits.tasks.spec_bytes = 4096;
     let configuration = jig_test_profile::config(17);
@@ -188,7 +188,7 @@ pub(crate) fn source_show(
     json: bool,
 ) -> (crate::jig::Printed, skein_lib::List<u64>) {
     let (engine, limits, row) = source_task(words);
-    let core = engine.core();
+    let core = test_access::core(&engine);
     let mut root = super::signed_in(super::PARTY);
     root.limits.tools = *tools;
     let argv = if json { &["task", "show", "1", "--json"][..] } else { &["task", "show", "1"][..] };

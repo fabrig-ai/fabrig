@@ -49,7 +49,7 @@ fn every_cause_names_its_object_since_and_way_out() {
     let mut h = Harness::new();
     let name = resource();
     h.send(Event::Resource { name: name.clone(), hold: crate::HoldKind::Exclusive { taken: crate::Taken::Waits } });
-    let holding = Holding::Write { resource: name.clone(), kind: 1 };
+    let holding = Holding::Write { resource: name.clone(), kind: 1, idle_bound: None };
     let mut blocker = task(20, &[]);
     blocker.holdings = Box::new([holding.clone()]);
     h.make([task(1, &[]), blocker].into());

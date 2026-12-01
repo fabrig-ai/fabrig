@@ -60,6 +60,7 @@ fn records(mut out: Queue<Output>) -> Vec<Record> {
     let mut records = Vec::new();
     while let Some(request) = out.pop() {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Write(Write::Save(record))) => records.push(record),
             Output::Port(
                 Request::Write(
@@ -71,6 +72,7 @@ fn records(mut out: Queue<Output>) -> Vec<Record> {
                 )
                 | Request::Now(_)
                 | Request::Ask(..)
+                | Request::AskDecided(..)
                 | Request::Held(_),
             )
             | Output::Host(_) => {}

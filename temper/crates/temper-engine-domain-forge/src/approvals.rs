@@ -142,3 +142,37 @@ impl Domain {
         rows.into_boxed()
     }
 }
+
+impl Domain {
+    /// Counted reviewer numbers in approval panel order.
+    #[must_use]
+    pub fn approval_signers(&self) -> Map<u32, List<u64>> {
+        let mut ordered = Map::with_capacity(self.changes.capacity());
+        for (task, row) in &self.changes {
+            if let Some(since) = self.review_since(*task) {
+                ordered.insert((since, *task), row).expect("one position per reviewed change");
+            }
+        }
+        let mut projects = Map::<u32, List<u64>>::uncapped();
+        for (_, row) in &ordered {
+            let Some(repository) = self.repositories.get(&row.repository) else { continue };
+            for approval in self.panel_approvals(row) {
+                if approval.counted.is_empty() {
+                    continue;
+                }
+                if !projects.contains_key(&repository.project) {
+                    projects
+                        .insert(repository.project, List::uncapped())
+                        .expect("one set per project's reviewed changes");
+                }
+                let people = projects.get_mut(&repository.project).expect("the project's signers");
+                for review in &approval.counted {
+                    if !people.as_slice().contains(&review.person) {
+                        people.push(review.person).expect("bounded counted people");
+                    }
+                }
+            }
+        }
+        projects
+    }
+}

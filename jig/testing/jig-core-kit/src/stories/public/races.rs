@@ -37,7 +37,7 @@ fn step(world: &mut World, input: core::Event) -> Queue<core::Request> {
     world.public_rule_input(&mut event);
     let jig_test_domain::Event::Engine(input) = event else { unreachable!() };
     let mut out = Queue::uncapped();
-    engine::step(world.domain.engine_mut(), &env.with(env.limits.core), input, &mut out);
+    engine::step(world.domain.engine_mut(), &env.with(env.limits.engine), input, &mut out);
     let mut checked = Queue::uncapped();
     while let Some(output) = out.pop() {
         if let core::Request::Held(core::engine::Peer::Party(held @ core::engine::party::Out::PublicRead { .. })) =

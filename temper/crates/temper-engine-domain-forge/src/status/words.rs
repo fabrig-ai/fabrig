@@ -5,6 +5,8 @@ use skein_lib::{Decimal, List, Map};
 use temper_engine_domain_forge_tiers::Failures;
 use temper_engine_domain_forge_vocabulary::findings::{FindingKind, Severity};
 
+mod milestones;
+
 fn kind_word(kind: FindingKind) -> &'static [u8] {
     match kind {
         FindingKind::Qa => b"qa",
@@ -186,5 +188,6 @@ pub(super) fn specification(
         }
         append(&mut words, b"\n");
     }
+    milestones::append_ended(d, row.project, since, &mut words);
     (words.into_boxed(), signers.into_boxed())
 }

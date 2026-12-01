@@ -25,7 +25,11 @@ fn name() -> Name {
 }
 
 fn holding(pooled: bool) -> Holding {
-    if pooled { Holding::Slot { pool: name(), kind: KIND } } else { Holding::Write { resource: name(), kind: KIND } }
+    if pooled {
+        Holding::Slot { pool: name(), kind: KIND }
+    } else {
+        Holding::Write { resource: name(), kind: KIND, idle_bound: None }
+    }
 }
 
 fn configured(limits: &Limits, pooled: bool) -> World {
@@ -83,7 +87,7 @@ fn release(world: &mut World, number: u64) {
     world.send(Event::Release {
         reply_to,
         by: PERSON_PARTY,
-        operation: Release { task: number, again: None, message: None },
+        operation: Release { task: number, revision: None, again: None, message: None },
     });
 }
 
@@ -352,7 +356,7 @@ fn a_compound_release_exposes_its_waiters_queue_to_later_dependencies() {
     world.send(Event::Hold { task: WAITER, why: Hold::Budget });
     let before = world.records.clone();
     let operations = vec![
-        Operation::Release(Release { task: WAITER, again: None, message: None }),
+        Operation::Release(Release { task: WAITER, revision: None, again: None, message: None }),
         amendment(&world, HOLDER, &[REQUESTER]),
     ];
     assert!(matches!(compound(&mut world, operations), Reply::Refused(problem)
@@ -400,7 +404,7 @@ fn a_compound_reheld_release_does_not_restore_a_circling_queue_edge() {
     let mut world = delayed(false, &LIMITS);
     finish_prerequisite(&mut world);
     let operations = vec![
-        Operation::Release(Release { task: WAITER, again: None, message: None }),
+        Operation::Release(Release { task: WAITER, revision: None, again: None, message: None }),
         amendment(&world, HOLDER, &[REQUESTER]),
     ];
     assert_eq!(compound(&mut world, operations), Reply::Done);
@@ -779,7 +783,7 @@ fn a_hand_down_uses_the_resource_name_despite_a_different_declared_kind() {
     creator.holdings = Box::new([holding(false)]);
     assert_eq!(world.make(PERSON_PARTY, vec![creator]), Reply::Made(vec![ROOT]));
     let mut member = task(WAITER, &[]);
-    member.holdings = Box::new([Holding::Write { resource: name(), kind: OTHER_KIND }]);
+    member.holdings = Box::new([Holding::Write { resource: name(), kind: OTHER_KIND, idle_bound: None }]);
     assert_eq!(world.make(Party::Task(ROOT), vec![member]), Reply::Made(vec![WAITER]));
     assert!(world.record(ROOT).holdings.is_empty());
     assert!(world.record(WAITER).holds_taken);

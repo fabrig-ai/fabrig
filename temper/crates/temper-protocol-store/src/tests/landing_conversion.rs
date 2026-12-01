@@ -3,7 +3,6 @@
 use super::{dev_layouts::Dev, fixtures};
 use crate::{keys, records};
 use alloc::collections::BTreeMap;
-use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, Time, Wall};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change::{Ask, Handed, Judgement, State};
@@ -58,23 +57,10 @@ fn forge() -> forge::Domain {
     domain
 }
 
-fn task_store(live: &[u64]) -> tasks::Domain {
-    let mut tasks = jig_tasks_kit::domain(&jig_tasks_kit::LIMITS, 71);
-    if !live.is_empty() {
-        let mut world = jig_tasks_kit::World::new(71, jig_tasks_kit::LIMITS);
-        let mut created = Vec::new();
-        for number in live {
-            created.push(jig_tasks_kit::task(*number, &[]));
-        }
-        assert_eq!(world.make(jig_tasks_kit::PERSON_PARTY, created), jig_tasks_kit::Reply::Made(Vec::from(live)));
-        for task in live {
-            tasks::step(
-                &mut tasks,
-                &world.env,
-                tasks::Event::Restore { record: tasks::Stored::Live(Box::new(world.record(*task).clone())) },
-                &mut Queue::uncapped(),
-            );
-        }
+fn task_store(live: &[u64]) -> skein_lib::Set<u64> {
+    let mut tasks = skein_lib::Set::with_capacity(u32::try_from(live.len()).unwrap());
+    for &task in live {
+        tasks.insert(task).unwrap();
     }
     tasks
 }

@@ -38,7 +38,7 @@ pub(crate) fn make_task(
     make_task_with_budget(domain, env, tracked, executor, creator, super::held_assignment().run.authority, 1)
 }
 
-pub(super) fn make_task_with_budget(
+pub(crate) fn make_task_with_budget(
     domain: &mut crate::Domain,
     env: &Env<crate::Limits>,
     tracked: Option<u32>,
@@ -57,7 +57,7 @@ pub(super) fn make_task_with_budget(
     new.numbers.budget = budget;
     new.spec.words = b"live goal".as_slice().into();
     start_task(domain, env, creator, [ReplyTo::new(Token::new(2)), ReplyTo::new(Token::new(3))], true, new);
-    assert_eq!(domain.engine.core().tasks.task(goal).expect("live goal").tracked, tracked);
+    assert_eq!(test_access::core(&domain.engine).tasks.task(goal).expect("live goal").tracked, tracked);
     goal
 }
 
@@ -90,6 +90,7 @@ pub(super) fn start_task(
         tasks::step(&mut test_access::core_mut(&mut domain.engine).tasks, &task_env, event, &mut out);
         while out.pop().is_some() {}
     }
+    super::fixture_procedures(domain);
 }
 
 fn terminal(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64) -> core::Event {
@@ -97,7 +98,7 @@ fn terminal(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64) -> 
     assert_eq!(domain.forge.next_wall_deadline(), None);
     domain.forge.projection_after(goal, when);
     assert_eq!(domain.forge.next_wall_deadline(), Some(when));
-    assert!(domain.engine.core().tasks.task(goal).is_some(), "terminal arrives while task is live");
+    assert!(test_access::core(&domain.engine).tasks.task(goal).is_some(), "terminal arrives while task is live");
     let mut out = Queue::uncapped();
     out.push(forge::Request::Up(contract::Up::Projections(contract::projections::Up::Settled { goal })));
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -124,7 +125,7 @@ fn a_live_tracked_goal_forwards_its_explicit_terminal_and_cancels_its_timer() {
     engine::step(&mut domain.engine, &crate::limits::environment_core(&env), event, &mut out);
     assert!(out.is_empty());
 
-    assert!(domain.engine.core().tasks.task(goal).is_some());
+    assert!(test_access::core(&domain.engine).tasks.task(goal).is_some());
 }
 
 fn closing_projection() -> (crate::Domain, Env<crate::Limits>, core::ProjectionGoal) {
@@ -136,8 +137,8 @@ fn closing_projection() -> (crate::Domain, Env<crate::Limits>, core::ProjectionG
         words: b"live goal".as_slice().into(),
         phase: tasks::Phase::Waiting,
     };
-    let task = domain.engine.core().tasks.task(goal).unwrap().clone();
-    let funding = *domain.engine.core().tasks.funding(task.funder).unwrap();
+    let task = test_access::core(&domain.engine).tasks.task(goal).unwrap().clone();
+    let funding = *test_access::core(&domain.engine).tasks.funding(task.funder).unwrap();
     let records = [
         crate::Record::Core(core::Record::Core(core::CoreRecord::Projection(core::ProjectionRecord::GoalWords {
             goal,
@@ -198,7 +199,7 @@ fn assert_forgotten(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: 
     assert_eq!(connector.0, domain.config.forge_connector);
     assert!(out.is_empty());
 
-    assert_eq!(domain.engine.core().tasks.task(goal).expect("untracking keeps task live").tracked, None);
+    assert_eq!(test_access::core(&domain.engine).tasks.task(goal).expect("untracking keeps task live").tracked, None);
 }
 
 #[test]
@@ -213,9 +214,8 @@ fn a_closing_projection_without_a_home_forgets_its_last_feed() {
     let (mut domain, env, projection) = closing_projection();
     let goal = projection.number;
     assert!(domain.forge.home(projection.project).is_none());
-    let decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     let feed = core::ProjectionFeed { goal: projection, plan: Box::new([]), milestones: Box::new([]), closing: true };
-    crate::route::forge_route::project_goal(&mut domain, &env, &feed, &decision);
+    crate::route::forge_route::project_goal(&mut domain, &env, &feed, None);
     let Some(crate::Work::Connector(
         connector,
         up @ contract::Up::Projections(contract::projections::Up::Settled { .. }),

@@ -64,7 +64,7 @@ pub fn batch_config(seed: u64) -> jig_test_domain::Config {
     let mut config = jig_test_profile::config(seed);
     let current = &config.core.defaults.rules;
     let policy = config.core.seed_projects[0].policy.policy.clone();
-    let mut bounds = jig_test_profile::limits().core.authority;
+    let mut bounds = jig_test_profile::limits().engine.authority;
     bounds.batch = 2;
     let mut authority = a::Domain::new(current.clone(), bounds).expect("two-member authority");
     let mut out = skein_lib::Queue::uncapped();
@@ -89,7 +89,7 @@ mod tests {
     #[test]
     fn the_create_story_authority_admits_both_members() {
         let config = super::batch_config(super::super::SEED);
-        let mut bounds = jig_test_profile::limits().core.authority;
+        let mut bounds = jig_test_profile::limits().engine.authority;
         bounds.batch = 2;
         let mut authority =
             a::Domain::new(config.core.defaults.rules.clone(), bounds).expect("fixture authority bounds");

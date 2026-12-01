@@ -48,6 +48,7 @@ fn a_required_child_section_keeps_its_failure_and_releases_preparation() {
             contract::Up::Parts(parts::Up::Planned {
                 task: 1,
                 workspace: parts::Workspace::Items(parts::Items {
+                    optional: Box::new([]),
                     guide_limit: 0,
                     token: workspace,
                     size: 1,

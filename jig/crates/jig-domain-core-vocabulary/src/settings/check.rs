@@ -9,18 +9,6 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::length::len_u64;
 
-// Both passes borrow the same two maps. The flag selects one view; no values
-// or borrowed generic wrapper are materialised.
-fn base_value(current: &Current, defaults: bool, setting: Setting) -> Option<&Value> {
-    if defaults {
-        match current.defaults.get(&setting) {
-            Some(default) => Some(&default.value),
-            None => None,
-        }
-    } else {
-        current.value(setting)
-    }
-}
 #[must_use]
 pub fn edit(items: &[Item], setting: Setting) -> Option<&Edit> {
     for item in items {
@@ -38,44 +26,11 @@ pub fn overlay_value<'a>(
     items: &'a [Item],
     setting: Setting,
 ) -> Option<&'a Value> {
-    match edit(items, setting) {
-        Some(Edit::Set(value)) => Some(value),
-        Some(Edit::Removed) => None,
-        Some(Edit::Reset) => base_value(current, true, setting),
-        None => base_value(current, defaults, setting),
-    }
+    super::preview::Preview::new(current).overlay_value(defaults, items, setting)
 }
 #[must_use]
 pub fn offered(current: &Current, defaults: bool, items: &[Item]) -> skein_lib::List<Setting> {
-    let count = current
-        .defaults
-        .capacity()
-        .checked_add(current.changes.capacity())
-        .expect("settings union")
-        .checked_add(u32::try_from(items.len()).expect("bounded items"))
-        .expect("overlay names");
-    let mut names = skein_lib::Map::with_capacity(count);
-    for (&setting, _) in &current.defaults {
-        names.insert(setting, ()).expect("default names");
-    }
-    if !defaults {
-        for (&setting, _) in &current.changes {
-            names.insert(setting, ()).expect("change names");
-        }
-        for item in items {
-            if !super::application::is_application(item.setting) {
-                names.insert(item.setting, ()).expect("overlay names");
-            }
-        }
-    }
-    let mut result = skein_lib::List::with_capacity(names.len());
-    for (&setting, ()) in &names {
-        let offered = overlay_value(current, defaults, items, setting);
-        if offered.is_some() {
-            result.push(setting).expect("offered names");
-        }
-    }
-    result
+    super::preview::Preview::new(current).offered_values(defaults, items)
 }
 /// One constructor for every range refusal (domain/engine/settings.md, 1).
 #[must_use]

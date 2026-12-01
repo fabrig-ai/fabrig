@@ -2,7 +2,7 @@
 use crate::{AcceptAnswer, Answered, Ask, ConnectAnswer, Connection, Domain, ForgeRefusal, InstallAnswer, Request};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::Carried;
-use jig_domain_people::Role;
+use jig_domain_core_vocabulary::people::Role;
 use skein_lib::{Map, Queue, Token};
 
 /// The run's admission determines its end (temper/docs/design/protocol/forge/engine.md, 2).

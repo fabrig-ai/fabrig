@@ -30,8 +30,8 @@ struct Story {
 impl Story {
     fn new() -> Self {
         let mut owner_limits = jig_test_profile::limits();
-        owner_limits.core.accounts.accounts = 2;
-        owner_limits.core.accounts.move_deadline = MOVE_DEADLINE;
+        owner_limits.engine.accounts.accounts = 2;
+        owner_limits.engine.accounts.move_deadline = MOVE_DEADLINE;
         jig_core_kit::peers::journal(&mut owner_limits);
         let now = Time::ZERO;
         let driver = Driver::new(configuration(), owner_limits, Peers::new(Vec::new(), Vec::new()), now, clock(now));

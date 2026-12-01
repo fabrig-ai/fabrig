@@ -51,34 +51,7 @@ pub(crate) use jig_domain_link::{Grant, GrantTable, Hello, Hosting, Phase};
 
 use skein_lib::{Duration, ReplyTo, Token};
 
-/// The kinds a run's charter permits.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Kinds {
-    /// Only workers may host the run.
-    Workers,
-    /// Only the engine may host the run.
-    Engine,
-    /// Either kind may host the run.
-    Both,
-}
-
-impl Kinds {
-    /// Whether a host kind is allowed by the charter.
-    #[must_use]
-    pub const fn allows(self, kind: HostKind) -> bool {
-        match self {
-            Kinds::Workers => match kind {
-                HostKind::Worker => true,
-                HostKind::Engine => false,
-            },
-            Kinds::Engine => match kind {
-                HostKind::Worker => false,
-                HostKind::Engine => true,
-            },
-            Kinds::Both => true,
-        }
-    }
-}
+pub use jig_domain_contract::settings::HostKinds as Kinds;
 
 /// A credential's name, independent of its current generation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -389,6 +362,13 @@ pub enum Event {
     },
 }
 
+/// The newly admitted worker at this channel's position, with its advertised reply bound.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct WorkerAdmission {
+    pub worker: u32,
+    pub reply_bound: Option<u32>,
+}
+
 /// fleet -> parent
 #[derive(PartialEq, Eq, Debug)]
 pub enum Request {
@@ -441,6 +421,7 @@ pub enum Request {
     Sources {
         channel: Token,
         sources: Box<[crate::SourceName]>,
+        admission: Option<WorkerAdmission>,
     },
     Check {
         channel: Token,

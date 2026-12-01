@@ -63,7 +63,7 @@ fn first_fit_failure_prevents_translation_linking_and_repeated_journal_release()
         d.start_stop(),
         Some(crate::StartStop::ForgeFit { phase: Some(Phase::RestoreConnector { connector: 0 }), failure })
     );
-    assert_eq!(d.engine.core().start_failure(), None);
+    assert_eq!(test_access::core(&d.engine).start_failure(), None);
     let mut out = Queue::uncapped();
     crate::release(&mut d, &env, &mut out);
     assert_eq!(out.pop(), Some(Request::Stop));
@@ -82,22 +82,23 @@ fn derived_fit_refuses_before_missing_links_at_the_restore_terminal() {
     let mut limits = super::resume_fixture::limits();
     limits.forge.client.resources = limits.forge.resources_per_task - 1;
     limits.forge.holds = limits.forge.client.resources;
-    let (mut d, env) = super::resume::at_phase_with_limits(false, Phase::RestoreConnector { connector: 0 }, &limits);
+    let (mut store, mut env) = super::resume::restored_start_store();
+    env.limits = limits;
     let (source, _, task) = super::projection_settled::live_goal(None);
-    jig_domain_tasks::step(
-        &mut test_access::core_mut(&mut d.engine).tasks,
-        &env.with(env.limits.tasks),
-        jig_domain_tasks::Event::Restore {
-            record: jig_domain_tasks::Stored::Live(Box::new(source.tasks().task(task).unwrap().clone())),
-        },
-        &mut Queue::uncapped(),
-    );
+    let row = test_access::core(&source.engine).tasks.task(task).unwrap().clone();
+    let funding = *test_access::core(&source.engine).tasks.funding(row.funder).unwrap();
+    super::resume::stored_deployment(&mut store).tasks = task;
+    store.keep(RootRecord::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(row)))));
+    store.keep(RootRecord::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Ledger(funding))));
+    let mut d = Domain::new(super::resume_fixture::config(7), &limits).unwrap();
+    crate::step(&mut d, &env, Event::Restart { pending: true });
     let l = env.limits.forge;
     let mut resources = skein_lib::List::with_capacity(l.resources_per_task);
     for number in 0..=l.client.resources {
         resources.push(forge::Name { forge: 1, repository: 999, what: forge::What::Pull(u64::from(number)) }).unwrap();
     }
-    forge_page(&mut d, &env, forge::Stored::Names { task, resources: resources.into_boxed() });
+    store.keep(RootRecord::Forge { row: Box::new(forge::Stored::Names { task, resources: resources.into_boxed() }) });
+    store.advance(&mut d, &env, Until::Open);
     assert_eq!(
         d.forge_fit_failure(),
         Some(&forge::RestoreFit {
@@ -154,7 +155,7 @@ fn an_unloaded_startup_page_keeps_its_load_cause_and_never_stops_the_journal() {
     assert_eq!(domain.start_stop(), expected);
     assert_eq!(domain.start_phase(), Some(Phase::LoadCore));
     assert!(!domain.journal.stopped());
-    assert_eq!(domain.engine.core().start_failure(), None);
+    assert_eq!(test_access::core(&domain.engine).start_failure(), None);
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
     assert_eq!(out.pop(), Some(Request::Stop));
@@ -198,7 +199,7 @@ fn a_cut_startup_page_stops_as_load_bytes_before_restoring_its_prefix() {
             failure: crate::loads::Failure::Bytes,
         }))
     );
-    assert_eq!(domain.engine.core().start_failure(), None);
+    assert_eq!(test_access::core(&domain.engine).start_failure(), None);
     assert!(!domain.journal.stopped());
     assert!(!domain.ready());
 }
@@ -241,7 +242,7 @@ fn a_task_correlation_past_its_limit_records_the_row_entrance_fit() {
     use jig_domain_core::{Key, Record};
     use jig_domain_tasks as tasks;
     let (source, _, goal) = super::projection_settled::live_goal(None);
-    let mut task = source.tasks().task(goal).unwrap().clone();
+    let mut task = test_access::core(&source.engine).tasks.task(goal).unwrap().clone();
     task.executor = tasks::Executor::Agent { charter: 1 };
     task.attempt = 1;
     let (mut domain, env) = starting();
@@ -268,12 +269,48 @@ fn a_task_correlation_past_its_limit_records_the_row_entrance_fit() {
 }
 
 #[test]
+fn the_root_reports_a_missing_charter_at_link() {
+    use jig_domain_core::{CoreRecord, Key, Linked, Record, start::Failure};
+    use jig_domain_tasks as tasks;
+    const MISSING: u32 = 99;
+    let (source, _, number) = super::projection_settled::live_goal(None);
+    let mut task = test_access::core(&source.engine).tasks.task(number).unwrap().clone();
+    task.executor = tasks::Executor::Agent { charter: MISSING };
+    let revision = task.settings.task;
+    let funding = *test_access::core(&source.engine).tasks.funding(task.funder).unwrap();
+
+    let (mut domain, env) = starting();
+    let mut store = StartStore::new();
+    for mut row in jig_test_profile::fixtures::seeded_project_rows(&super::resume_fixture::config(7).core) {
+        if let Record::Core(CoreRecord::Deployment(header)) = &mut row {
+            header.tasks = number;
+        }
+        store.keep(RootRecord::Core(row));
+    }
+    store.keep(RootRecord::Core(Record::Tasks(tasks::Stored::Live(Box::new(task)))));
+    store.keep(RootRecord::Core(Record::Tasks(tasks::Stored::Ledger(funding))));
+    store.advance(&mut domain, &env, Until::Open);
+
+    let record = Key::Tasks(tasks::Key::Live(number));
+    assert_eq!(domain.core_missing_charter_link(), Some((record.clone(), MISSING, revision)));
+    assert_eq!(
+        domain.start_stop(),
+        Some(crate::StartStop::Core {
+            phase: Some(Phase::Link),
+            failure: Failure::Link { record, linked: Linked::Charter { charter: MISSING, revision } },
+        })
+    );
+    assert!(!domain.ready());
+    assert_eq!(store.switches, 0, "the link stops the start before switching");
+}
+
+#[test]
 fn link_preserves_committed_waiting_escalations() {
     use jig_domain_core::Record;
     use jig_domain_people as people;
     use jig_domain_tasks as tasks;
     let (source, _, goal) = super::projection_settled::live_goal(None);
-    let mut task = source.tasks().task(goal).unwrap().clone();
+    let mut task = test_access::core(&source.engine).tasks.task(goal).unwrap().clone();
     task.requester = tasks::Party::Person(1);
     task.phase =
         tasks::Phase::Held { was: tasks::Was::Active(tasks::Active::Due), why: tasks::Hold::Budget, source: None };
@@ -282,7 +319,9 @@ fn link_preserves_committed_waiting_escalations() {
         task.escalation = tasks::Escalation::Waiting { revision: 1, holder, entry: 1, since: Wall::EPOCH };
         let records = [
             crate::Record::Core(Record::Tasks(tasks::Stored::Live(Box::new(task.clone())))),
-            crate::Record::Core(Record::Tasks(tasks::Stored::Ledger(*source.tasks().funding(task.funder).unwrap()))),
+            crate::Record::Core(Record::Tasks(tasks::Stored::Ledger(
+                *test_access::core(&source.engine).tasks.funding(task.funder).unwrap(),
+            ))),
             crate::Record::Core(Record::People(people::Stored::Person {
                 number: 1,
                 identity: people::Identity {
@@ -297,8 +336,8 @@ fn link_preserves_committed_waiting_escalations() {
             &super::resume_fixture::limits(),
             &records,
         );
-        assert_eq!(restored.tasks().task(goal).unwrap().escalation, task.escalation);
-        assert_eq!(restored.engine.core().start_failure(), None);
+        assert_eq!(test_access::core(&restored.engine).tasks.task(goal).unwrap().escalation, task.escalation);
+        assert_eq!(test_access::core(&restored.engine).start_failure(), None);
     }
 }
 
@@ -337,6 +376,9 @@ fn a_lone_change_part_stops_the_root_as_an_unreadable_row_before_linking() {
             report: Box::new([]),
         })),
     );
+    // The final page reports loaded rows; link validation runs at the switch handoff.
+    let mut store = StartStore::new();
+    store.advance(&mut d, &env, Until::Open);
     assert_eq!(d.start_stop(), Some(crate::StartStop::ForgeRow(forge::Key::ChangeCold(task))));
     assert!(!d.ready());
 }

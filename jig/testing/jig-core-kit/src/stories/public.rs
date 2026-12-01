@@ -38,9 +38,9 @@ pub fn bounded_world(seed: u64, conversation: bool, watermark: u32) -> World {
     config.core.defaults.charters[0].policy.instructions = b"hidden-instructions-marker".as_slice().into();
     config.core.seed_projects[0].name = PROJECT_NAME.into();
     config.core.grants = Box::new([people::ActGrant { connector: 1, may: Box::new([people::ActKind::RemoveProject]) }]);
-    limits.core.public = core::PublicIndexLimits { goals: 2, ended: 2, lines: 4, depth: 2 };
+    limits.engine.public = core::PublicIndexLimits { goals: 2, ended: 2, lines: 4, depth: 2 };
     limits.public_watermark = watermark;
-    let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
+    let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.engine.tasks.tree_tasks);
     let words: &[u8] = if conversation {
         b"hidden-conversation"
     } else {

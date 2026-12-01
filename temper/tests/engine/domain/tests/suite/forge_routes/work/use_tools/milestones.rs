@@ -1,5 +1,6 @@
 //! A standing role's gathering belongs to the person who accepts it (domain/ways/README.md, 10).
 use super::*;
+use jig_domain_core::test_access;
 use jig_domain_core::{documents, reads};
 
 const GRANT: &[u8] = b"Watch\n\nWays: milestone\n";
@@ -109,7 +110,7 @@ fn a_role_proposes_its_named_milestone_to_its_person() {
     assert_eq!(member.spec.words.as_ref(), WORDS);
     assert_eq!(member.recipe.as_deref(), Some(GATHER));
     assert_eq!(member.recipes.as_ref().expect("work's recipes").name.as_ref(), GATHER);
-    assert!(world.root.core().tasks.task(member.number).is_none(), "only proposed");
+    assert!(test_access::core(world.root.test_engine()).tasks.task(member.number).is_none(), "only proposed");
     world.oracle_settle();
 }
 
@@ -118,7 +119,7 @@ fn accepting_a_roles_milestone_makes_work_from_its_recipes() {
     let (mut world, role, _) = own_milestone();
     let (proposal, _) = propose(&mut world, &role, WORDS);
     let person = person(&world, role.task);
-    let engine_core = world.root.core();
+    let engine_core = test_access::core(world.root.test_engine());
     let (funder, pool) = engine_core.person_pool(PROJECT, person);
     let held = engine_core.people.role(person, PROJECT).expect("project role");
     let ceiling = engine_core.authority.role(PROJECT, held.number()).expect("role policy").authority.budget.spend;
@@ -164,7 +165,7 @@ fn rejecting_a_roles_milestone_tells_it_and_makes_nothing() {
     assert!(row.inbox.iter().any(|word| {
         word.kind == tasks::MessageKind::ProposalDecision { proposal, accepted: false } && word.words.as_ref() == reason
     }));
-    assert!(world.root.core().tasks.task(milestone).is_none());
+    assert!(test_access::core(world.root.test_engine()).tasks.task(milestone).is_none());
     world.oracle_settle();
 }
 

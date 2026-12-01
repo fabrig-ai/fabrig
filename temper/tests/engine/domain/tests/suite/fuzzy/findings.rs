@@ -1,6 +1,8 @@
 //! A seed replays owner changes, standing, filings, hand-offs and triage (domain/areas.md, 8).
 use crate::findings as f;
+use crate::findings::{finding_read, findings_document};
 use f::home;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Rng, Token};
@@ -48,7 +50,7 @@ fn roles(driver: &mut Driver, party: u64, present: bool) {
     );
 }
 fn is_live(driver: &Driver, task: u64) -> bool {
-    let Some(row) = driver.root.tasks().task(task) else { return false };
+    let Some(row) = test_access::core(driver.root.test_engine()).tasks.task(task) else { return false };
     row.project == 1
         && matches!(
             row.phase,
@@ -69,13 +71,12 @@ fn stands(driver: &Driver, owner: &s::AreaOwner) -> Option<forge::Holder> {
                 None
             }
         }
-        s::AreaOwner::Charter(charter) => driver
-            .root
-            .tasks()
+        s::AreaOwner::Charter(charter) => test_access::core(driver.root.test_engine())
+            .tasks
             .view_tasks()
             .iter()
             .filter_map(|view| {
-                let row = driver.root.tasks().task(view.number)?;
+                let row = test_access::core(driver.root.test_engine()).tasks.task(view.number)?;
                 (is_live(driver, row.number)
                     && row.label == 3
                     && row.executor == tasks::Executor::Agent { charter: *charter })
@@ -84,7 +85,7 @@ fn stands(driver: &Driver, owner: &s::AreaOwner) -> Option<forge::Holder> {
             .min()
             .map(forge::Holder::Task),
         s::AreaOwner::CharterNamed(name) => {
-            let charter = driver.root.core().charter_named(name)?;
+            let charter = test_access::core(driver.root.test_engine()).charter_named(name)?;
             stands(driver, &s::AreaOwner::Charter(charter))
         }
     }
@@ -102,11 +103,11 @@ fn check(
     sent: &mut Vec<(u64, u64, Box<[u8]>)>,
     before_save: Option<&forge::Findings>,
 ) {
-    let doc = engine::findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false });
+    let doc = findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false });
     let mut numbers = BTreeSet::new();
     for row in &doc.rows {
         assert!(numbers.insert(row.number), "a finding has one row and one holder");
-        let value = engine::finding_read(&driver.root, 1, row.number).expect("listed finding");
+        let value = finding_read(&driver.root, 1, row.number).expect("listed finding");
         let Some(Record::Forge { row: saved }) =
             driver.store.rows.get(&Key::Forge(forge::Key::Finding { project: 1, number: row.number }))
         else {
@@ -117,8 +118,8 @@ fn check(
         assert_eq!(value.row, *row);
     }
     let mut saved_news = BTreeSet::new();
-    for view in driver.root.tasks().view_tasks() {
-        let Some(task) = driver.root.tasks().task(view.number) else { continue };
+    for view in test_access::core(driver.root.test_engine()).tasks.view_tasks() {
+        let Some(task) = test_access::core(driver.root.test_engine()).tasks.task(view.number) else { continue };
         for word in &task.inbox {
             if !matches!(word.kind, tasks::MessageKind::News { .. })
                 || !heard.insert((word.number, word.hits, word.words.clone()))
@@ -157,7 +158,7 @@ fn check(
             }
             let address = text.strip_prefix("Finding 1/").expect("finding news");
             let number: u32 = address.split(' ').next().expect("number").parse().expect("decimal finding number");
-            let finding = engine::finding_read(&driver.root, 1, number).expect("news names a finding");
+            let finding = finding_read(&driver.root, 1, number).expect("news names a finding");
             if address.contains(" for you:") {
                 assert_eq!(finding.row.goal, Some(task.number));
             } else {
@@ -217,13 +218,24 @@ pub(super) fn scenario() -> (Driver, engine::Assignment, u64, u64) {
         jig_test_profile::fixtures::Goal { budget: 1, deadline: None, priority: 1 },
     );
     ask(&mut driver, goal_ask);
-    let goal = driver.root.tasks().view_tasks().iter().find(|task| task.number != run.task).expect("goal").number;
+    let goal = test_access::core(driver.root.test_engine())
+        .tasks
+        .view_tasks()
+        .iter()
+        .find(|task| task.number != run.task)
+        .expect("goal")
+        .number;
     (driver, run, goal, party)
 }
 fn move_areas(driver: &mut Driver, has_tests: &mut bool) {
     *has_tests = !*has_tests;
     home::change_file(driver, if *has_tests { home::TESTS } else { home::CORE });
-    let doc = engine::findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false });
+    let doc = crate::findings::findings_document(
+        &driver.root,
+        1,
+        1,
+        forge::FindingsFilter::Triage { state: None, mine: false },
+    );
     assert_eq!(doc.areas[0].name.as_ref(), if *has_tests { b"tests".as_slice() } else { b"core" });
 }
 fn run(seed: u64) -> Replay {
@@ -248,9 +260,8 @@ fn run(seed: u64) -> Replay {
             _ => s::AreaOwner::Charter(1),
         };
         let step = rng.below(10);
-        let before_save = (step == 0 || step == 1 || step == 9).then(|| {
-            engine::findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false })
-        });
+        let before_save = (step == 0 || step == 1 || step == 9)
+            .then(|| findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false }));
         match step {
             0 => f::settings(
                 &mut driver,
@@ -283,12 +294,8 @@ fn run(seed: u64) -> Replay {
                 );
             }
             _ => {
-                let doc = engine::findings_document(
-                    &driver.root,
-                    1,
-                    1,
-                    forge::FindingsFilter::Triage { state: None, mine: false },
-                );
+                let doc =
+                    findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false });
                 if !doc.rows.is_empty() {
                     let row = &doc.rows[usize::try_from(rng.below(u64::try_from(doc.rows.len()).expect("row count")))
                         .expect("row index")];
@@ -316,12 +323,12 @@ fn run(seed: u64) -> Replay {
         }
         check(&driver, &mut heard, &mut sent, before_save.as_ref());
     }
-    let doc = engine::findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false });
+    let doc = findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false });
     Replay {
         findings: doc
             .rows
             .iter()
-            .map(|row| (row.number, engine::finding_read(&driver.root, 1, row.number).expect("final finding")))
+            .map(|row| (row.number, finding_read(&driver.root, 1, row.number).expect("final finding")))
             .collect(),
         news: sent,
     }

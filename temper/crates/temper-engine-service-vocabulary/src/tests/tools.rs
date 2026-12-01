@@ -1,4 +1,4 @@
-use jig_domain_core as core;
+use jig_domain_core::{self as core, notes, tasks};
 use jig_domain_host as host;
 use skein_lib::{ReplyTo, Token};
 use smith_channel::Record;
@@ -88,9 +88,9 @@ fn a_decided_answer_is_rendered_as_smiths_text() {
 #[test]
 fn a_result_that_does_not_decode_fails_its_attempt_invalid() {
     for (bytes, expected) in [
-        (b"".as_slice(), jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid)),
-        (b"not a result", jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid)),
-        (&[0, 0, 0, 99], jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid)),
+        (b"".as_slice(), tasks::End::Failed(tasks::Class::Invalid)),
+        (b"not a result", tasks::End::Failed(tasks::Class::Invalid)),
+        (&[0, 0, 0, 99], tasks::End::Failed(tasks::Class::Invalid)),
     ] {
         let end = crate::tools::result(bytes, None);
         assert_eq!(end, expected, "{bytes:?}");
@@ -147,8 +147,8 @@ fn a_report_result_keeps_its_words() {
 
     assert_eq!(
         end,
-        jig_domain_tasks::End::Finished {
-            result: jig_domain_tasks::TaskResult::Report { words: b"finished".as_slice().into() },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { words: b"finished".as_slice().into() },
             cancel_delegates: false,
         }
     );
@@ -159,7 +159,7 @@ fn a_change_result_without_settled_resource_is_invalid() {
         smith_domain_run::outcome::Declared::Change(smith_domain_run::outcome::Change { fields: Box::new([]) });
     let bytes = smith_protocol_channel::encode_result(&change, &smith_charter::CEILINGS).unwrap();
     let end = crate::tools::result(&bytes, None);
-    assert_eq!(end, jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid));
+    assert_eq!(end, tasks::End::Failed(tasks::Class::Invalid));
 }
 
 #[test]
@@ -176,9 +176,9 @@ fn a_change_result_keeps_the_settled_resource() {
 
     assert_eq!(
         end,
-        jig_domain_tasks::End::Finished {
-            result: jig_domain_tasks::TaskResult::Change {
-                title: jig_domain_tasks::ChangeTitle::new(b"Change".as_slice().into()),
+        tasks::End::Finished {
+            result: tasks::TaskResult::Change {
+                title: tasks::ChangeTitle::new(b"Change".as_slice().into()),
                 connector: 1,
                 kind: 2,
                 resource: 42,
@@ -284,7 +284,7 @@ fn stateless_calls_decode_to_run_operations() {
         Op, Proposed,
         party::{EscalationDecision, ProposalDecision, Proposer},
     };
-    use jig_domain_tasks::{MessageKind, ProposalAction, SubscriptionKind};
+    use tasks::{MessageKind, ProposalAction, SubscriptionKind};
 
     let reason: &[u8] = b"Ready";
     let rows: &[(&[u8], &[u8], Op)] = &[
@@ -303,18 +303,18 @@ fn stateless_calls_decode_to_run_operations() {
             Op::Propose { proposed: Proposed::Task(ProposalAction::ReleasePlaced { task: 5, hold: 6, revision: 8 }), reason: reason.into(), as_holder: true }),
         (b"propose", br#"{"action":"amend","task":5,"revision":8,"reason":"Ready","amendment":{"reason":"Edit"}}"#,
             Op::Propose {
-                proposed: Proposed::Task(ProposalAction::Amend { task: 5, revision: 8, amendment: jig_domain_tasks::Amendment {
+                proposed: Proposed::Task(ProposalAction::Amend { task: 5, revision: 8, amendment: tasks::Amendment {
                     tracked: None, addressed: None, instructions: None, release: None, spec: None, wake: None,
                     dependencies: None, authority: None, llm: None, reason: b"Edit".as_slice().into(),
                 } }), reason: reason.into(), as_holder: false,
             }),
         (b"propose", br#"{"action":"widen","task":5,"reason":"Ready","authority":{"tools":1,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":6},"notes":0}}"#,
             Op::Propose {
-                proposed: Proposed::Task(ProposalAction::Widen { task: 5, authority: jig_domain_tasks::Authority {
-                    tools: jig_domain_tasks::Tools(1), models: jig_domain_tasks::Models::NONE, grants: Box::new([]),
-                    delegation: jig_domain_tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
-                    budget: jig_domain_tasks::Budget { spend: 6, deadline: None },
-                    notes: jig_domain_tasks::Scopes(0), note_resources: Box::new([]),
+                proposed: Proposed::Task(ProposalAction::Widen { task: 5, authority: tasks::Authority {
+                    tools: tasks::Tools(1), models: tasks::Models::NONE, grants: Box::new([]),
+                    delegation: tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
+                    budget: tasks::Budget { spend: 6, deadline: None },
+                    notes: tasks::Scopes(0), note_resources: Box::new([]),
                 } }), reason: reason.into(), as_holder: false,
             }),
         (b"subscribe", br#"{"kind":"task","target":5,"held":true}"#,
@@ -341,7 +341,6 @@ fn assert_operation(tool: &[u8], input: &[u8], expected: &jig_domain_contract::o
 #[test]
 fn note_writes_name_the_records_and_line_range_in_the_operation() {
     use jig_domain_contract::ops::Op;
-    use jig_domain_notes as notes;
     let entry = notes::New {
         name: 0,
         scope: notes::Scope::Project { project: 2 },
@@ -386,7 +385,7 @@ fn jig_reads_decode_with_their_room_and_render_offset() {
         (
             b"recall",
             br#"{"kind":"name","name":9,"page":2}"#,
-            Read::Recall { by: jig_domain_notes::Recall::Name { name: 9 }, page: 2 },
+            Read::Recall { by: notes::Recall::Name { name: 9 }, page: 2 },
             0,
         ),
     ];

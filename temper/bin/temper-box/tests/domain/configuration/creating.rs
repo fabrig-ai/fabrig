@@ -1,5 +1,6 @@
 //! Stock creation offers fit their receivers (jig/docs/design/client/domain/contract/documents.md, 3).
 use jig_client_protocol_wire::Record as _;
+use jig_domain_core::test_access;
 use jig_domain_core::{
     Record,
     documents::{self, Document, Frame},
@@ -68,7 +69,7 @@ fn stock_frame(engine: &jig_protocol_config::Engine) -> Frame {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     temper_engine_step_kit::start::start_engine(&mut jig, &env, rows, false);
     let document = documents::make(
-        jig.core(),
+        test_access::core(&jig),
         &limits,
         1,
         &documents::Subject::Frame { party: 1 },

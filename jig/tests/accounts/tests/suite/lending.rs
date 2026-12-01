@@ -33,10 +33,10 @@ fn fixture() -> World {
 fn fixture_with_names(names: u32) -> World {
     let config = configuration();
     let (_, mut limits) = jig_core_kit::world::fixture(SEED, false);
-    limits.core.accounts = accounts::Limits { program_names: names, ..LIMITS };
-    limits.core.views.watchers = 16;
-    limits.core.people.requests = 32;
-    limits.core.people.sign_ins = 4;
+    limits.engine.accounts = accounts::Limits { program_names: names, ..LIMITS };
+    limits.engine.views.watchers = 16;
+    limits.engine.people.requests = 32;
+    limits.engine.people.sign_ins = 4;
     let mut world = World::new(Setup {
         seed: SEED,
         configuration: Some(config),

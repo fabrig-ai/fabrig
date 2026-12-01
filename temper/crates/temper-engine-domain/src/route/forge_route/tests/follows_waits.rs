@@ -89,7 +89,7 @@ fn a_released_follow_applies_the_skip_kept_while_held() {
     forge_request(&mut domain, &env, forge::Request::FollowStalled { task, words: Box::from(WORDS) });
     route(&mut domain, &env);
     let tasks::Phase::Held { why: tasks::Hold::Stalled, source: Some(source), .. } =
-        &domain.engine.core().tasks.task(task).unwrap().phase
+        &jig_domain_core::test_access::core(&domain.engine).tasks.task(task).unwrap().phase
     else {
         panic!("the stalled source read holds its procedure task")
     };
@@ -110,15 +110,18 @@ fn a_released_follow_applies_the_skip_kept_while_held() {
     let row = domain.forge.follow_task(task).expect("held follow");
     assert_eq!(row.pending.as_ref(), Some(&act));
     assert_eq!(row.queue.len(), 1);
-    crate::tests::drive_task(
+    let notices = crate::tests::drive_task(
         &mut domain,
         &env,
-        tasks::Event::Release {
+        jig_domain_tasks::Event::Release {
             reply_to: ReplyTo::new(request),
             by: tasks::Party::Person(OPERATOR),
-            operation: tasks::Release { task, again: None, message: None },
+            operation: jig_domain_tasks::Release { task, revision: None, again: None, message: None },
         },
     );
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, notices);
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
     offer_procedure(&mut domain, &env, task);
     route(&mut domain, &env);
     let row = domain.forge.follow_task(task).expect("released follow");

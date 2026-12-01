@@ -1,5 +1,6 @@
 //! Calls answered at decode, as errors or successes, leave no commit and
 //! no record (domain/routing.md, 2; protocol/documentation.md, 5).
+use jig_domain_core::test_access;
 use jig_domain_host as host;
 use jig_domain_link::EndpointBound;
 use jig_domain_tasks as tasks;
@@ -87,7 +88,7 @@ fn a_standing_run_files_reads_hands_on_and_triages_named_findings_once() {
     let mut bounds = fixture::limits();
     bounds.call_records = 16;
     let (mut driver, run) = fixture::driver_with_limits(&bounds);
-    assert_eq!(driver.root.tasks().task(run.task).unwrap().label, 3);
+    assert_eq!(test_access::core(driver.root.test_engine()).tasks.task(run.task).unwrap().label, 3);
     fixture::settings(&mut driver, Some(fixture::area(AreaOwner::Party(1))), Some(AreaOwner::Task(run.task)));
     let file = br#"{"act":"file","kind":"red","severity":"high","title":"boot flake","body":"reproduce"}"#;
     driver.protocol.defer_render = true;
@@ -169,7 +170,13 @@ fn a_standing_run_files_reads_hands_on_and_triages_named_findings_once() {
         kinds: Box::new([]),
     }));
     driver.settle();
-    let goal = driver.root.tasks().view_tasks().iter().find(|task| task.number != run.task).expect("live goal").number;
+    let goal = test_access::core(driver.root.test_engine())
+        .tasks
+        .view_tasks()
+        .iter()
+        .find(|task| task.number != run.task)
+        .expect("live goal")
+        .number;
     let input = format!(r#"{{"act":"route","number":3,"goal":{goal}}}"#);
     decoded_task_call(&mut driver, &run, 40, b"finding", input.as_bytes());
     assert_eq!(fixture::row(&driver, 3).goal, Some(goal));
@@ -860,7 +867,10 @@ fn a_goal_reads_its_changes_running_and_retained_coding_agent() {
     assert!(text.contains("active"), "{text}");
     let report = "Done: descendant read covered.\n## Left\n- no further work\n";
     implementation_land(&mut world, change, &producer, report.as_bytes());
-    assert!(world.root.tasks().task(producer.task).is_none(), "producer retained outside the core");
+    assert!(
+        test_access::core(world.root.test_engine()).tasks.task(producer.task).is_none(),
+        "producer retained outside the core"
+    );
     let (read, _) = implementation_report(&mut world, &goal, producer.task);
     assert_eq!(read, report);
     settle_implementation(&mut world);
@@ -1039,7 +1049,10 @@ fn implementation_change(
         world.tick();
         if let Some(run) = world.assigned.iter().rev().find(|run| {
             run.charter == charter
-                && world.root.tasks().task(run.task).is_some_and(|row| row.requester == tasks::Party::Task(change))
+                && test_access::core(world.root.test_engine())
+                    .tasks
+                    .task(run.task)
+                    .is_some_and(|row| row.requester == tasks::Party::Task(change))
         }) && world.store.pending.is_empty()
         {
             return (change, run.clone());
@@ -1050,7 +1063,7 @@ fn implementation_change(
 
 fn person_end(world: &mut PersonWorld, run: &engine::Assignment, end: tasks::End) {
     world.scripted_read_inbox(run);
-    let turns = world.root.tasks().task(run.task).expect("finishing run").turn;
+    let turns = test_access::core(world.root.test_engine()).tasks.task(run.task).expect("finishing run").turn;
     let mut event = world.protocol.answer(Token::new(7), run.task, run.attempt, 0, end, engine::Parts::none());
     let engine::Event::Worker(engine::WorkerInput::Link {
         link: engine::Link::Up { up: host::LinkUp::Answer { answer, .. }, .. },
@@ -1407,9 +1420,10 @@ fn reference_person_world(missing: &str) -> (PersonWorld, engine::Assignment) {
 
 fn reference_existing_policy(world: &mut PersonWorld, policy: jig_domain_core::ConfiguredPolicy) {
     use jig_domain_core::settings as s;
+    let against = world.root.settings_revision();
     world.send(engine::Event::Party({
         let change = Box::new(s::Change {
-            against: 1,
+            against,
             running: s::Running::Stays,
             items: Box::new([s::Item {
                 setting: s::Setting::ProjectPolicy { project: 1 },
@@ -1439,7 +1453,8 @@ fn reference_existing_policy(world: &mut PersonWorld, policy: jig_domain_core::C
     assert!(
         world.web_replies.iter().any(|reply| matches!(
             reply,
-            jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::SettingsChanged { revision: 2 })
+            jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::SettingsChanged { revision })
+                if *revision == against + 1
         )),
         "existing project updated: {:?}",
         world.web_replies
@@ -1634,9 +1649,8 @@ fn reference_person_escalation(world: &mut PersonWorld, goal: &engine::Assignmen
     person_park(world, &producer);
     for _ in 0..200 {
         world.tick();
-        if let Some(question) = world
-            .root
-            .tasks()
+        if let Some(question) = test_access::core(world.root.test_engine())
+            .tasks
             .task(goal.task)
             .expect("goal")
             .inbox
@@ -1649,12 +1663,21 @@ fn reference_person_escalation(world: &mut PersonWorld, goal: &engine::Assignmen
                     .contains("Choose 1: keep the design, or 2: widen it. Recommend 1.")
             );
             assert!(
-                world.root.tasks().task(producer.task).expect("producer").questions.iter().any(|q| q.number == message)
+                test_access::core(world.root.test_engine())
+                    .tasks
+                    .task(producer.task)
+                    .expect("producer")
+                    .questions
+                    .iter()
+                    .any(|q| q.number == message)
             );
             return (producer, change, question.number);
         }
     }
-    panic!("question reaches coordinator: {:?}", world.root.tasks().task(goal.task).expect("goal").inbox);
+    panic!(
+        "question reaches coordinator: {:?}",
+        test_access::core(world.root.test_engine()).tasks.task(goal.task).expect("goal").inbox
+    );
 }
 
 fn person_assignment(world: &mut PersonWorld, charter: u32, after: Option<&engine::Assignment>) -> engine::Assignment {
@@ -1667,7 +1690,7 @@ fn person_assignment(world: &mut PersonWorld, charter: u32, after: Option<&engin
             return run.clone();
         }
     }
-    let row = after.and_then(|run| world.root.tasks().task(run.task));
+    let row = after.and_then(|run| test_access::core(world.root.test_engine()).tasks.task(run.task));
     panic!(
         "charter {charter} assigned; phase/numbers {:?}; runs {:?}; replies {:?}",
         row.map(|row| (&row.phase, &row.numbers, &row.inbox)),
@@ -1726,7 +1749,9 @@ fn reference_person_answer(
             && word.words.as_ref() == b"Keep the design."),
         "change relays the person's answer to producer"
     );
-    assert!(world.root.tasks().task(producer.task).expect("producer").questions.is_empty());
+    assert!(
+        test_access::core(world.root.test_engine()).tasks.task(producer.task).expect("producer").questions.is_empty()
+    );
 }
 
 fn person_fallback_refusals(world: &mut PersonWorld, goal: &engine::Assignment) {
@@ -1738,7 +1763,9 @@ fn person_fallback_refusals(world: &mut PersonWorld, goal: &engine::Assignment) 
     let call = person_tool(goal, 74, b"propose", &input);
     let text = settled_host_refusal(world, goal, 74, b"propose", call);
     assert!(text.contains("tool family propose"), "proposal family refusal: {text}");
-    let tasks::Party::Person(requester) = world.root.tasks().task(goal.task).expect("goal").requester else {
+    let tasks::Party::Person(requester) =
+        test_access::core(world.root.test_engine()).tasks.task(goal.task).expect("goal").requester
+    else {
         panic!("person requester")
     };
     let input = format!(r#"{{"target":{requester},"form":"question","words":"Keep or widen?"}}"#);

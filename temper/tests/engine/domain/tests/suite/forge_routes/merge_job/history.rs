@@ -1,6 +1,7 @@
 //! Each job attempt ends by its cause (domain/landing-history.md, 2.2).
 use super::*;
 use forge_top::history as h;
+use jig_domain_core::test_access;
 
 fn events(world: &World, task: u64) -> Vec<h::Event> {
     world
@@ -251,7 +252,7 @@ fn a_merge_attempt_end_restarts_before_readback_and_is_written_once() {
         Some(h::JobOutcome::Failed { class: h::JobFailure::Undelivered }),
         "kept {kept:?}, events {:?}, child {:?}, pending store {}, API {}",
         events(&world, task),
-        world.root.tasks().task(first.run.raw()).map(|row| &row.phase),
+        test_access::core(world.root.test_engine()).tasks.task(first.run.raw()).map(|row| &row.phase),
         world.store.pending.len(),
         world.pending.len()
     );

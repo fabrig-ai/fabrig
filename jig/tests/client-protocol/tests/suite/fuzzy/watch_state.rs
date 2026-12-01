@@ -79,9 +79,9 @@ struct World {
 impl World {
     fn start(seed: u64) -> Self {
         let mut story = Story::person_parts(seed, |limits| {
-            limits.core.people.requests = COMMITS;
-            limits.core.tasks.result_bytes = REPORT_MAX;
-            limits.core.views.watchers_per_party = 2 * u32::try_from(HANDLES.len()).expect("watch count");
+            limits.engine.people.requests = COMMITS;
+            limits.engine.tasks.result_bytes = REPORT_MAX;
+            limits.engine.views.watchers_per_party = 2 * u32::try_from(HANDLES.len()).expect("watch count");
         });
         story.fragments_up_to(WIRE_FRAGMENT);
         story.trace_watches(Box::new(HANDLES));
@@ -269,7 +269,7 @@ impl World {
 
     fn core_busy(&mut self) {
         let mut held = Vec::new();
-        for slot in 0..fixtures::owner_limits().core.load_slots {
+        for slot in 0..fixtures::owner_limits().engine.load_slots {
             self.story.read(
                 handle(10 + u64::from(slot)),
                 Readable::Jig(c::Read::Tasks { query: query(), live: None, ended: None }),

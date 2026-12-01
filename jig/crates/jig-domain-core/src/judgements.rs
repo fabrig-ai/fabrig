@@ -61,6 +61,7 @@ impl Pending {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "exhaustive classification of connector judgements and notifications")]
 fn subject(ask: &contract::Ask) -> Option<Subject> {
     match ask {
         contract::Ask::Resources(ask) => match ask {
@@ -71,6 +72,16 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             }
             resources::Ask::Unname { .. }
             | resources::Ask::Hold { .. }
+            | resources::Ask::HoldTaken { .. }
+            | resources::Ask::HoldReleased { .. }
+            | resources::Ask::TaskContexts { .. }
+            | resources::Ask::HoldClaimed { .. }
+            | resources::Ask::HolderMoved { .. }
+            | resources::Ask::HolderWorkMoved { .. }
+            | resources::Ask::TaskHold { .. }
+            | resources::Ask::TaskHoldRefused { .. }
+            | resources::Ask::WriterTaken { .. }
+            | resources::Ask::WriterFreed { .. }
             | resources::Ask::Left { .. }
             | resources::Ask::Forget { .. }
             | resources::Ask::Lost { .. }
@@ -82,7 +93,9 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
                 Some(Subject::Describe(*owner))
             }
             effects::Ask::Judge { owner, judge, .. } => Some(Subject::Verdict(*owner, *judge)),
-            effects::Ask::EntryNumbered { .. }
+            effects::Ask::ProjectRoster { .. }
+            | effects::Ask::CharterHolder { .. }
+            | effects::Ask::EntryNumbered { .. }
             | effects::Ask::EntryCandidateCeiling { .. }
             | effects::Ask::Owner { .. }
             | effects::Ask::Keep { .. }
@@ -97,12 +110,13 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             settings::Ask::Judge { owner, .. } => Some(Subject::SettingsJudge(*owner)),
             settings::Ask::Restore { owner, .. } => Some(Subject::SettingsRestore(*owner)),
             settings::Ask::Keep { .. }
+            | settings::Ask::Revision { .. }
             | settings::Ask::KeepProposal { .. }
             | settings::Ask::DropProposal { .. }
             | settings::Ask::ForgetReplaced { .. }
             | settings::Ask::SaveDefaults { .. } => None,
         },
-        contract::Ask::Parts(parts::Ask::Claim { task, attempt, part }) => {
+        contract::Ask::Parts(parts::Ask::Claim { task, attempt, part, .. }) => {
             Some(Subject::Claim { task: *task, attempt: *attempt, part: *part })
         }
         contract::Ask::Parts(
@@ -123,6 +137,7 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | requests::Ask::Call { .. }
             | requests::Ask::Asked { .. }
             | requests::Ask::Drop { .. }
+            | requests::Ask::Continued { .. }
             | requests::Ask::PartAnswered { .. }
             | requests::Ask::Kept { .. }
             | requests::Ask::Reserved { .. },
@@ -147,8 +162,18 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             procedures::Ask::Seeded { .. }
             | procedures::Ask::PersonSeeded { .. }
             | procedures::Ask::Start { .. }
+            | procedures::Ask::Made { .. }
+            | procedures::Ask::Messaged { .. }
+            | procedures::Ask::Held { .. }
+            | procedures::Ask::Released { .. }
+            | procedures::Ask::Closing { .. }
+            | procedures::Ask::Ended { .. }
+            | procedures::Ask::DelegateMoved { .. }
+            | procedures::Ask::Restored { .. }
             | procedures::Ask::StepMade { .. }
             | procedures::Ask::StepRefused { .. }
+            | procedures::Ask::PersonQuestionMade { .. }
+            | procedures::Ask::WaitsChanged { .. }
             | procedures::Ask::WaitsRefused { .. },
         )
         | contract::Ask::Projections(projections::Ask::Project { .. } | projections::Ask::Forget { .. }) => None,

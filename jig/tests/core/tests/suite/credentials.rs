@@ -146,10 +146,10 @@ fn signing_configuration(seed: u64) -> (root::Config, root::Limits) {
         roles.push(role);
     }
     policy.roles = roles.into_boxed_slice();
-    limits.core.authority.roles = 4;
-    limits.core.accounts.accounts = 2;
+    limits.engine.authority.roles = 4;
+    limits.engine.accounts.accounts = 2;
     // The accounts story also opens the deployment watch, beside the project role.
-    limits.core.people.projects = 2;
+    limits.engine.people.projects = 2;
     jig_core_world::peers::journal(&mut limits);
     config.core.defaults.providers = jig_test_profile::fixtures::provider_references(&config.core.settings);
     (config, limits)
@@ -714,7 +714,7 @@ fn a_carried_llm_key_is_returned_unused_while_stopping() {
 fn own_key_run(seed: u64) -> (World, u32, u32) {
     let (config, limits) = signing_configuration(seed);
     let initial = jig_test_profile::fixtures::create_chat(
-        &jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks),
+        &jig_test_profile::fixtures::Creating::new(&config.core, limits.engine.tasks.tree_tasks),
         1,
         0,
         b"make an effect".as_slice().into(),
@@ -861,7 +861,7 @@ pub(super) fn program_configuration(seed: u64) -> (root::Config, root::Limits) {
     config.core.defaults.charters[0].policy.model.program = Some(b"claude_code".as_slice().into());
     config.core.settings.llm_providers.providers[0].offers.programs = Box::new([b"claude_code".as_slice().into()]);
     // The program's name and model cache lifetime fit in the stored charter's policy room.
-    limits.core.run_bytes = limits.core.run_bytes.max(
+    limits.engine.run_bytes = limits.engine.run_bytes.max(
         u32::try_from(core::charter_owned_bytes(&config.core.defaults.charters[0]).expect("program charter size"))
             .expect("fixture policy fits u32"),
     );
@@ -877,7 +877,7 @@ fn program_run(seed: u64) -> World {
 fn program_run_setup(seed: u64) -> Setup {
     let (config, limits) = program_configuration(seed);
     let initial = jig_test_profile::fixtures::create_chat(
-        &jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks),
+        &jig_test_profile::fixtures::Creating::new(&config.core, limits.engine.tasks.tree_tasks),
         1,
         0,
         b"make an effect".as_slice().into(),
@@ -1187,7 +1187,7 @@ fn rate_only_reports_mark_the_holders_accounts_once_per_five_minutes_without_wri
                 }
             }
         }
-        setup.limits.core.people.sign_in_lifetime = Duration::from_secs(3600);
+        setup.limits.engine.people.sign_in_lifetime = Duration::from_secs(3600);
         let mut world = World::new(setup);
         let signed = world.sign_in.expect("signed in");
         world.client_peer = Some(jig_core_world::client_peer::ClientPeer::default());

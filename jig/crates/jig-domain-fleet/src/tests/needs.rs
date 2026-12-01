@@ -143,7 +143,14 @@ fn a_hello_waits_for_restored_needs_then_adopts_its_listed_run_once() {
     step(&mut h.domain, &h.env, Event::Needs(restored), &mut h.out);
     assert_eq!(h.out.len(), 2);
     assert_eq!(h.out.pop(), Some(Request::Placed { run: R1, attempt: A1 }));
-    assert_eq!(h.out.pop(), Some(Request::Sources { channel: C1, sources: Box::new([]) }));
+    assert_eq!(
+        h.out.pop(),
+        Some(Request::Sources {
+            channel: C1,
+            sources: Box::new([]),
+            admission: Some(crate::WorkerAdmission { worker: 0, reply_bound: None })
+        })
+    );
     assert_eq!(h.domain.workers(), 1);
     let mut answered = false;
     for request in h.answer(C1, R1, A1, Answer::Parked, 1) {
@@ -166,8 +173,22 @@ fn held_hellos_keep_arrival_order_and_lost_channels_are_dropped() {
     }
     step(&mut h.domain, &h.env, Event::Needs(needs_window(8192)), &mut h.out);
     assert_eq!(h.out.len(), 2);
-    assert_eq!(h.out.pop(), Some(Request::Sources { channel: C2, sources: Box::new([]) }));
-    assert_eq!(h.out.pop(), Some(Request::Sources { channel: C1, sources: Box::new([]) }));
+    assert_eq!(
+        h.out.pop(),
+        Some(Request::Sources {
+            channel: C2,
+            sources: Box::new([]),
+            admission: Some(crate::WorkerAdmission { worker: 0, reply_bound: None })
+        })
+    );
+    assert_eq!(
+        h.out.pop(),
+        Some(Request::Sources {
+            channel: C1,
+            sources: Box::new([]),
+            admission: Some(crate::WorkerAdmission { worker: 1, reply_bound: None })
+        })
+    );
     assert_eq!(h.domain.workers(), 2);
     for host in &h.domain.host_views() {
         assert_eq!(host.kind, HostKind::Worker);

@@ -41,7 +41,31 @@ pub(crate) fn report(
     }
     core.wait_alarms.changed(task);
     core.touch_task_number(&env.limits, task);
+    tell(core, connector, task, &mut out);
     out
+}
+
+/// The same sign-off report is visible only while its procedure is idle.
+/// A task save can change that, or change the deadline a report uses.
+pub(crate) fn task_saved(core: &Core, task: u64, out: &mut Queue<Output>) {
+    let Some(report) = core.reported_waits.get(&task) else { return };
+    let Some(row) = core.tasks.task(task) else { return };
+    let tasks::Executor::Procedure { connector, .. } = row.executor else { return };
+    for wait in report {
+        if wait.kind == WaitKind::SignOff {
+            tell(core, connector, task, out);
+            return;
+        }
+    }
+}
+
+fn tell(core: &Core, connector: u16, task: u64, out: &mut Queue<Output>) {
+    let row = core.tasks.task(task).expect("the report names its live procedure");
+    let waits = core.inspection_wait_facts(row);
+    out.push(Output::Port(Request::Ask(
+        contract::Connector(connector),
+        contract::Ask::Procedures(contract::procedures::Ask::WaitsChanged { task, waits }),
+    )));
 }
 
 fn admit(core: &Core, connector: u16, task: u64, waits: &[Reported]) -> Result<(), ReportRefusal> {

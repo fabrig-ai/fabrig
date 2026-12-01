@@ -38,9 +38,40 @@ pub(crate) struct Workspace {
     pub parts: Box<[parts::PartRef]>,
     pub writes: Box<[effects::Write]>,
     pub holds: Box<[resources::Name]>,
+    pub optional: OptionalWrites,
     pub credentials: Box<[u32]>,
     pub guide_limit: u32,
     pub unprepared: bool,
+}
+
+#[derive(Hash, Debug)]
+pub(crate) enum OptionalWrites {
+    Planned(Box<[OptionalPart]>),
+    Selected(Box<[OptionalSelection]>),
+}
+
+#[derive(Hash, Debug)]
+pub(crate) struct OptionalPart {
+    pub connector: u16,
+    pub writes: Box<[parts::OptionalWrite]>,
+}
+
+#[derive(Hash, Debug)]
+pub(crate) struct OptionalSelection {
+    pub connector: u16,
+    pub kept: Box<[bool]>,
+}
+
+impl OptionalWrites {
+    pub(super) fn selected_for(&self, connector: u16) -> &[bool] {
+        let Self::Selected(parts) = self else { unreachable!("admission precedes claim") };
+        for part in parts {
+            if part.connector == connector {
+                return &part.kept;
+            }
+        }
+        &[]
+    }
 }
 
 pub(super) fn plan(
@@ -86,6 +117,18 @@ pub(super) fn plan(
             brief::Planned::Connector { .. } => unreachable!("the engine plans its own text first"),
         }
     }
+    let workspace_policy = if job {
+        None
+    } else {
+        let policy = &core.charter_of(task).policy;
+        Some(parts::WorkspacePolicy {
+            tools: policy.tools,
+            inspect: policy.inspect,
+            modify: policy.modify,
+            shell: policy.shell,
+        })
+    };
+    let write_verdict = write_verdict(core, env, run, workspace_policy);
     let context = parts::Preparation {
         task,
         project: row.project,
@@ -93,6 +136,8 @@ pub(super) fn plan(
         root: row.root,
         attempt,
         executor: run.executor,
+        workspace_policy,
+        write_verdict,
         spec: run.spec.clone(),
         saved: run.saved.clone(),
         documents: documents.into_boxed(),
@@ -120,6 +165,59 @@ pub(super) fn plan(
         "one brief per preparation"
     );
     out
+}
+
+/// Read just the workspace inputs of a surviving attempt, without planning another brief.
+pub(crate) fn reattached(core: &Core, env: &Env<Limits>, task: u64, attempt: u64) -> Option<parts::Preparation> {
+    let run = core.tasks.run_context(task)?;
+    let workspace_policy = match run.executor {
+        ops::Executor::Agent { .. } => {
+            let policy = &core.charter_of(task).policy;
+            Some(parts::WorkspacePolicy {
+                tools: policy.tools,
+                inspect: policy.inspect,
+                modify: policy.modify,
+                shell: policy.shell,
+            })
+        }
+        ops::Executor::Job { .. } => None,
+        ops::Executor::Procedure { .. } | ops::Executor::Person(_) => return None,
+    };
+    let write_verdict = write_verdict(core, env, &run, workspace_policy);
+    Some(parts::Preparation {
+        task,
+        project: run.project,
+        requester: run.requester,
+        root: run.root,
+        attempt,
+        executor: run.executor,
+        workspace_policy,
+        write_verdict,
+        spec: run.spec,
+        saved: run.saved,
+        documents: Box::new([]),
+        core: Box::new([]),
+        slots: 0,
+        budget: 0,
+    })
+}
+
+fn write_verdict(
+    core: &Core,
+    env: &Env<Limits>,
+    run: &ops::RunContext,
+    policy: Option<parts::WorkspacePolicy>,
+) -> effects::Answer {
+    match policy {
+        Some(policy) if !policy.modify => effects::Answer::Refuse,
+        Some(_) => core.run_write_preflight(run.task, None, env.wall, &mut Queue::uncapped()),
+        None => match super::jobs::admission_at(core, run, (env.now, env.wall), Box::new([])) {
+            Ok(()) => effects::Answer::Allow,
+            Err(crate::RunAdmission::Wait(_)) => effects::Answer::Wait,
+            Err(crate::RunAdmission::Hold(_)) => effects::Answer::Refuse,
+            Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
+        },
+    }
 }
 
 pub(crate) fn planned(
@@ -180,11 +278,13 @@ fn joined(
 ) -> Queue<Output> {
     let mut plans = List::with_capacity(plan.answers.len());
     let mut parts = List::with_capacity(plan.answers.len());
+    let mut optional = List::with_capacity(plan.answers.len());
     let mut writes = List::with_capacity(core.authority.limits().writes);
     let mut holds = List::with_capacity(env.limits.tasks.holdings);
     let mut credentials = List::with_capacity(env.limits.accounts.credentials);
     let mut bytes = 0_u64;
     let mut guide_limit = 0_u32;
+    let mut optional_count = 0_u64;
     let mut hold_count = 0_u64;
     let mut credential_count = 0_u64;
     let mut unprepared = false;
@@ -204,6 +304,15 @@ fn joined(
                     unprepared |= writes.push(write).is_err();
                 }
                 hold_count = hold_count.saturating_add(skein_lib::len_u64(items.holds.len()));
+                optional_count = optional_count.saturating_add(skein_lib::len_u64(items.optional.len()));
+                if optional_count > u64::from(writes.capacity()) {
+                    unprepared = true;
+                } else if !items.optional.is_empty() {
+                    for choice in &items.optional {
+                        hold_count = hold_count.saturating_add(u64::from(choice.hold.is_some()));
+                    }
+                    optional.push(OptionalPart { connector, writes: items.optional }).expect("one part per plan");
+                }
                 credential_count = credential_count.saturating_add(skein_lib::len_u64(items.credentials.len()));
                 for hold in items.holds {
                     if !holds.as_slice().contains(&hold) {
@@ -223,13 +332,15 @@ fn joined(
             plans.push(brief::ConnectorPlan { connector, sections }).expect("one answer per connector");
         }
     }
-    unprepared |= hold_count > u64::from(env.limits.tasks.holdings)
+    unprepared |= u64::from(writes.len()).saturating_add(optional_count) > u64::from(writes.capacity())
+        || hold_count > u64::from(env.limits.tasks.holdings)
         || credential_count > u64::from(env.limits.accounts.credentials)
         || plan.job && bytes > u64::from(env.limits.run_bytes);
     let workspace = Workspace {
         parts: parts.into_boxed(),
         writes: writes.into_boxed(),
         holds: holds.into_boxed(),
+        optional: OptionalWrites::Planned(optional.into_boxed()),
         credentials: credentials.into_boxed(),
         guide_limit,
         unprepared,

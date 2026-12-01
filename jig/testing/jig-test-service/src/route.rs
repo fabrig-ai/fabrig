@@ -55,13 +55,25 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
             | ApplicationOut::Drained
             | ApplicationOut::Restarting { .. }
             | ApplicationOut::Acted { .. }
+            | ApplicationOut::Read { .. }
             | ApplicationOut::Numbered { .. }
             | ApplicationOut::RequestRefused { .. }
             | ApplicationOut::BriefFailed { .. }
             | ApplicationOut::RestoreRefused
             | ApplicationOut::Workers(_)
             | ApplicationOut::Providers(_)
-            | ApplicationOut::Catalogue { .. } => {
+            | ApplicationOut::SettingsRestored { .. }
+            | ApplicationOut::SettingsBrought(_)
+            | ApplicationOut::RunSettingsRefused { .. }
+            | ApplicationOut::SettingsHead { .. }
+            | ApplicationOut::CaughtUp { .. }
+            | ApplicationOut::FundingPolicy { .. }
+            | ApplicationOut::SoleOwner { .. }
+            | ApplicationOut::FundingPeriod { .. }
+            | ApplicationOut::Status { .. }
+            | ApplicationOut::Catalogue { .. }
+            | ApplicationOut::Facts { .. }
+            | ApplicationOut::TaskWatch(_) => {
                 unreachable!("the test root routes these outputs itself")
             }
         },
@@ -242,11 +254,14 @@ pub(super) fn system(engine: &mut Engine, number: u16) -> &mut crate::system::Sy
 fn application_held(engine: &mut Engine, out: ApplicationOut) {
     match out {
         ApplicationOut::Drained => stop::drained(engine),
-        ApplicationOut::Restarting { .. } => {}
-        acted @ ApplicationOut::Acted { .. } => {
+        ApplicationOut::FundingPolicy { .. } | ApplicationOut::SoleOwner { .. } | ApplicationOut::Restarting { .. } => {
+        }
+        acted @ (ApplicationOut::Acted { .. } | ApplicationOut::Read { .. }) => {
             engine.outputs.push(PartyOutput::Held(root::Delivery::EngineApplication(acted)));
         }
         ApplicationOut::ProjectMade { .. }
+        | ApplicationOut::Facts { .. }
+        | ApplicationOut::TaskWatch(_)
         | ApplicationOut::Numbered { .. }
         | ApplicationOut::Start { .. }
         | ApplicationOut::Refused { .. }
@@ -255,6 +270,13 @@ fn application_held(engine: &mut Engine, out: ApplicationOut) {
         | ApplicationOut::RestoreRefused
         | ApplicationOut::Workers(_)
         | ApplicationOut::Providers(_)
+        | ApplicationOut::SettingsRestored { .. }
+        | ApplicationOut::SettingsBrought(_)
+        | ApplicationOut::RunSettingsRefused { .. }
+        | ApplicationOut::SettingsHead { .. }
+        | ApplicationOut::CaughtUp { .. }
+        | ApplicationOut::FundingPeriod { .. }
+        | ApplicationOut::Status { .. }
         | ApplicationOut::Catalogue { .. }
         | ApplicationOut::Indexed { .. }
         | ApplicationOut::Recalled { .. }
@@ -268,7 +290,7 @@ fn application_held(engine: &mut Engine, out: ApplicationOut) {
 
 fn assemble(engine: &mut Engine, value: Assemble) {
     match value {
-        Assemble::Answer { to, key, part } => {
+        Assemble::Answer { to, key, part, .. } => {
             if let Some(event) = engine.tools.render(to, key, &part, true) {
                 engine.events.push(event);
             }
@@ -276,7 +298,7 @@ fn assemble(engine: &mut Engine, value: Assemble) {
         value @ Assemble::Read { kind: core::reads::RunReadKind::Requester, .. } => {
             engine.outputs.push(PartyOutput::Assemble(value));
         }
-        Assemble::Read { to, key, kind, answer } => match kind {
+        Assemble::Read { to, key, kind, answer, .. } => match kind {
             core::reads::RunReadKind::Settings => {
                 let answer = core::SettingsAnswer::from_read(*answer).expect("settings answer");
                 if let Some(event) = engine.tools.settings_answer(to, key, &answer) {
@@ -298,7 +320,14 @@ fn assemble(engine: &mut Engine, value: Assemble) {
             }
         }
         Assemble::NoteBusy { key, .. } | Assemble::Refused { key, .. } => engine.tools.forget(key),
+        Assemble::CallRoomRefused { .. } | Assemble::LoadedNote { .. } => {
+            unreachable!("this root does not check loaded notes")
+        }
+        Assemble::CharterRoom { .. } => unreachable!("this root supplies no measured host-part costs"),
         Assemble::Claimed(_) | Assemble::Dropped { .. } => unreachable!("the root owns assignment assembly"),
+        Assemble::ProofRestored { .. } | Assemble::ProofDropped { .. } => {
+            unreachable!("proof notices stay at the root")
+        }
     }
 }
 
@@ -310,7 +339,7 @@ fn host_notice(engine: &mut Engine, channel: core::engine::host::Channel, down: 
         Down::PartBusy { run, attempt, part } => Worker::PartBusy { channel, run, attempt, part },
         Down::TurnBusy { run, attempt, turn } => Worker::TurnBusy { channel, run, attempt, turn },
         Down::Refuse { .. } => Worker::NotAdmitted { channel, text: b"not admitted".as_slice().into() },
-        Down::Link(_) | Down::Assign(_) | Down::AssignJob(_) | Down::Message { .. } | Down::Relayed { .. } => {
+        Down::Link(..) | Down::Assign(_) | Down::AssignJob(_) | Down::Message { .. } | Down::Relayed { .. } => {
             unreachable!("only host notices below the link records")
         }
     };
@@ -351,7 +380,10 @@ fn party_held(engine: &mut Engine, value: party::Out) {
         | party::Out::ApplicationWatchEnded { .. } => {
             stop::invalid_restore(engine);
         }
-        party::Out::SignInRefused { .. } | party::Out::WatchRefused { .. } | party::Out::RunText { .. } => {
+        party::Out::SignInRefused { .. }
+        | party::Out::WatchRefused { .. }
+        | party::Out::RunText { .. }
+        | party::Out::CharterRoom { .. } => {
             unreachable!("immediate party output must not be held");
         }
     }

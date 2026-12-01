@@ -45,6 +45,7 @@ pub(super) fn start(
     offer: forge::HandedOffer,
     after: Option<u64>,
     exit: work::DelegateExit,
+    creating: Option<&work::CreatingOffer>,
     out: &mut Queue<forge::Request>,
 ) {
     let judge = crate::translate::environment_forge(env);
@@ -82,8 +83,16 @@ pub(super) fn start(
     };
     let words = bytes::concat(&[&offer.offer.title, b"\n\n", &offer.offer.body]);
     let call_start = work_start(call.project, Command::Milestone, None, words);
-    let member =
-        work::delegate_exit_member(domain, env.wall, person, &call_start, &repository, exit, offer.offer.commit);
+    let member = work::delegate_exit_member(
+        domain,
+        env.wall,
+        person,
+        creating,
+        &call_start,
+        &repository,
+        exit,
+        offer.offer.commit,
+    );
     let member = match member {
         Ok(work::Member { mut delegate, symbols, .. }) => {
             // The offer's acceptance, not the recipe's default, supplies the gathering's funding.
@@ -195,18 +204,11 @@ fn request_for(holder: u64, start: &forge::MilestoneStart) -> forge::AcceptOffer
     forge::AcceptOffer { project: start.project, task: holder, offer: start.offer, budget }
 }
 
-fn signed_in(domain: &Domain, env: &Env<Limits>, start: &forge::MilestoneStart) -> bool {
-    domain.core().people.person(start.sign_in, env.now, env.wall) == Some(start.person)
-}
-
 /// Called for one stored checkpoint at a time, after Jig has opened its restored sessions.
-pub(crate) fn restore(domain: &mut Domain, env: &Env<Limits>, holder: u64, offer: u32) {
-    let Some(start) = checkpoint_ref(domain, holder, offer) else { return };
-    if !signed_in(domain, env, start) {
-        return;
-    }
-    let call = request_for(holder, start);
-    let token = Token::new(domain.next_playground_reply);
+pub(crate) fn restore(domain: &mut Domain, _env: &Env<Limits>, holder: u64, offer: u32) {
+    let Some(start) = checkpoint(domain, holder, offer) else { return };
+    let call = request_for(holder, &start);
+    let token = domain.fresh_part();
     let admission = super::super::applications::Admission {
         reply_to: ReplyTo::new(token),
         sign_in: start.sign_in,
@@ -215,7 +217,6 @@ pub(crate) fn restore(domain: &mut Domain, env: &Env<Limits>, holder: u64, offer
         scope: ApplicationScope::Project(start.project),
         carried: None,
     };
-    domain.next_playground_reply = domain.next_playground_reply.checked_sub(1).expect("internal reply sequence");
     assert!(domain.milestone_replies.insert(token).expect("bounded restoring accepts"), "fresh internal reply");
     super::super::applications::start(domain, admission, crate::Application::AcceptOffer(call));
 }
@@ -245,21 +246,42 @@ pub(crate) fn next(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
     if place(&start) != expected {
         return;
     }
-    if domain.core().stopping() || domain.settling.active() || !signed_in(domain, env, &start) {
+    if domain.stopping || domain.settling.active() {
         again(domain, env, decision, request, people::Again::Busy);
         return;
     }
+    super::super::forge_up(
+        domain,
+        Up::Requests(requests::Up::Continue { request, named: Box::new([start.milestone]) }),
+    );
+}
+
+pub(crate) fn continued(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    request: Token,
+    facts: Option<&requests::PartyFacts>,
+    named_tasks: &[requests::NamedTask],
+) {
+    let Some(opening) = domain.forge.opening_milestone(request) else { return };
+    let (holder, offer) = (opening.holder, opening.offer);
+    let start = checkpoint(domain, holder, offer).expect("continued a milestone checkpoint");
+    let Some(facts) = facts else {
+        again(domain, env, decision, request, people::Again::Busy);
+        return;
+    };
     let task = start.milestone;
     let op = if let Some(words) = &start.refusal {
-        if gone(domain, task) {
-            complete_refusal(domain, env, decision, request, holder, start);
-            return;
-        }
         let text = bytes::utf8_replaced(words);
         let reason = bytes::copy_of(bytes::utf8_prefix(&text, skein_lib::usize_of(env.limits.tasks.result_bytes)));
         Op::Cancel { task, reason, grace: None }
     } else if let Some(goal) = start.goals.get(start.made.len()) {
-        match goal_member(domain, env, holder, &start, goal) {
+        let Some(parent) = work::named(named_tasks, task) else {
+            again(domain, env, decision, request, people::Again::Busy);
+            return;
+        };
+        match goal_member(domain, env, holder, &start, goal, parent, facts.creating_offer.as_deref()) {
             Ok(member) => Op::Delegate { task, batch: Box::new([member]) },
             Err(GoalError::Refused(why)) => {
                 failed(domain, env, decision, request, holder, start, why);
@@ -284,14 +306,6 @@ fn checkpoint_ref(domain: &Domain, holder: u64, offer: u32) -> Option<&forge::Mi
     domain.forge.copy(holder)?.milestone_start(offer)
 }
 
-fn gone(domain: &Domain, task: u64) -> bool {
-    let Some(row) = domain.tasks().task(task) else { return true };
-    match row.phase {
-        tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => true,
-        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => false,
-    }
-}
-
 enum GoalError {
     Busy,
     Refused(Box<[u8]>),
@@ -303,6 +317,8 @@ fn goal_member(
     holder: u64,
     start: &forge::MilestoneStart,
     goal: &forge::OfferGoal,
+    parent: &tasks::RunContext,
+    creating: Option<&work::CreatingOffer>,
 ) -> Result<people::Member, GoalError> {
     if start.documents.is_some()
         && let Some(task) = domain.deployment().tasks.checked_add(1)
@@ -312,8 +328,9 @@ fn goal_member(
     }
     let words = bytes::concat(&[&goal.title, b"\n\n", &goal.words]);
     let call = work_start(start.project, Command::Goal, Some(start.milestone), words);
-    let making = work::Making { call: &call, requester: work::Requester::Person(start.person) };
-    let work::Member { mut delegate, symbols, .. } = match work::make(domain, env.wall, start.milestone, None, making) {
+    let making =
+        work::Making { call: &call, requester: work::Requester::Person(start.person), offer: creating, caller: None };
+    let work::Member { mut delegate, symbols, .. } = match work::make(domain, env.wall, parent, None, making) {
         Ok(member) => member,
         Err(why) => return Err(GoalError::Refused(work_refusal(why))),
     };
@@ -344,6 +361,7 @@ pub(crate) fn answered(
     decision: &mut Decision,
     request: Token,
     outcome: &people::Outcome,
+    closed: bool,
 ) -> bool {
     let Some(opening) = domain.forge.opening_milestone(request) else { return false };
     let (holder, offer) = (opening.holder, opening.offer);
@@ -370,8 +388,7 @@ pub(crate) fn answered(
     }
     let start = checkpoint(domain, holder, offer).expect("the part's live checkpoint");
     if start.refusal.is_some() {
-        let cancelled =
-            if let people::Outcome::Cancelled { .. } = outcome { true } else { gone(domain, start.milestone) };
+        let cancelled = if let people::Outcome::Cancelled { .. } = outcome { true } else { closed };
         if cancelled {
             complete_refusal(domain, env, decision, request, holder, start);
         } else {

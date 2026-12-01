@@ -81,6 +81,7 @@ pub enum Delivery {
     /// The root heard this project made after its commit.
     ProjectMade {
         project: u32,
+        period: application::FundingPeriod,
     },
     /// A typed hub record for a worker channel.
     Link {
@@ -336,7 +337,10 @@ impl Event {
     /// A test connector reports a hold without a resource source.
     #[must_use]
     pub fn connector_hold(number: u16, task: u64, why: tasks::Hold) -> Self {
-        Self::connector_up(number, jig::Up::Resources(jig::resources::Up::Hold { task, why, source: None }))
+        Self::connector_up(
+            number,
+            jig::Up::Resources(jig::resources::Up::Hold { fence: None, task, why, source: None }),
+        )
     }
 }
 
@@ -357,7 +361,7 @@ pub struct JournalSizes {
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     /// The core's bounded state and route buffers.
-    pub core: core::Limits,
+    pub engine: core::Limits,
     /// Each test connector's bounded state and output.
     pub connector: connector::Limits,
     /// Journal release pacing and capacities used for conservative pricing.
@@ -557,10 +561,10 @@ impl Domain {
         &mut self.engine
     }
 
-    /// The composed core, for access not yet provided by the engine's functions.
+    /// Inspect the testing root through the core's test-access gate.
     #[must_use]
     pub fn core(&self) -> &core::Core {
-        self.engine.core()
+        core::test_access::core(&self.engine)
     }
 
     /// Let a world supply connector release answers (jig/docs/design/domain/people/acts.md, 2).
@@ -580,7 +584,7 @@ impl Domain {
     /// Borrow the core's settings; the testing root only translates this lookup.
     #[must_use]
     pub fn settings(&self) -> &core::settings::Current {
-        &self.engine.core().current
+        &core::test_access::core(&self.engine).current
     }
 
     /// Read the newest value through its owning connector (connectors.md, 17).
@@ -666,13 +670,13 @@ impl Domain {
     /// The accounts child, for a world that reads what a restart restored.
     #[must_use]
     pub fn accounts(&self) -> &jig_domain_accounts::Domain {
-        &self.engine.core().accounts
+        &core::test_access::core(&self.engine).accounts
     }
 
     /// Pieces whose kind or offset the core cannot keep (domain/engine/views.md).
     #[must_use]
     pub const fn pieces_dropped(&self) -> u64 {
-        self.engine.host_pieces_dropped()
+        core::test_access::host_pieces_dropped(&self.engine)
     }
 
     /// Build the testing application without issuing a store request.
@@ -690,7 +694,7 @@ impl Domain {
                 _ => {} // Engine configuration checks the owners.
             }
         }
-        let engine = Engine::new(config.core, &declarations, &limits.core).expect("fixture core configuration");
+        let engine = Engine::new(config.core, &declarations, &limits.engine).expect("fixture core configuration");
         Domain {
             brief_failures: Queue::uncapped(),
             next_token: 1,
@@ -750,7 +754,9 @@ impl Domain {
                 | application::In::PersonTask { .. }
                 | application::In::Period { .. }
                 | application::In::Index { .. }
-                | application::In::Recall { .. },
+                | application::In::Recall { .. }
+                | application::In::Status { .. }
+                | application::In::EntranceJudged { .. },
             )
             | core::Event::Account(_)
             | core::Event::Connector(..)
@@ -760,7 +766,7 @@ impl Domain {
             | core::Event::Resume(_)
             | core::Event::Store(_) => {}
         }
-        core::step(self.engine_at(env), &env.with(env.limits.core), input, out);
+        core::step(self.engine_at(env), &env.with(env.limits.engine), input, out);
     }
 
     /// Engine timers use the same admission as new inputs.
@@ -957,7 +963,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 break;
             }
             let mut out = Queue::uncapped();
-            core::finish(&mut domain.engine, &env.with(env.limits.core), &mut out);
+            core::finish(&mut domain.engine, &env.with(env.limits.engine), &mut out);
             let done = out.is_empty();
             route_engine(domain, &mut decision, out, &mut work);
             if done && work.is_empty() {
@@ -999,7 +1005,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                         scope,
                         jig_domain_contract::ops::Op::Application { connector: number, digest },
                     )),
-                    carrying: Some(core::Carrying::Application { owner, carried }),
+                    carrying: Some(core::Carrying::Application { owner, carried, named_tasks: Box::new([]) }),
                     models: Box::new([]),
                 })));
             }
@@ -1037,7 +1043,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             }
             Work::Timer(timer) => {
                 let mut out = Queue::uncapped();
-                core::fire(domain.engine_at(env), &env.with(env.limits.core), timer, &mut out);
+                core::fire(domain.engine_at(env), &env.with(env.limits.engine), timer, &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
             Work::Engine(core::Event::Party(party::In::PublicRead { reply, read })) => {
@@ -1045,7 +1051,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             }
             Work::CoreForTest(event) => {
                 let mut out = Queue::uncapped();
-                test_support::step_core_for_test(domain.engine_at(env), &env.with(env.limits.core), event, &mut out);
+                test_support::step_core_for_test(domain.engine_at(env), &env.with(env.limits.engine), event, &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
             Work::Engine(input) => routes::step_engine(domain, env, &mut decision, input, &mut work),

@@ -176,7 +176,8 @@ pub fn read_head(answer: &CallAnswer) -> Option<api::Commit> {
     }
 }
 
-pub(crate) fn repositories(forge: &Domain, project: u32) -> Box<[RepositoryIdentity]> {
+#[must_use]
+pub fn repositories(forge: &Domain, project: u32) -> Box<[RepositoryIdentity]> {
     let repositories = forge.readable_repositories(project);
     let mut identities = List::with_capacity(u32::try_from(repositories.len()).expect("bounded repositories"));
     for repository in &repositories {

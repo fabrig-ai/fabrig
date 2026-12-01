@@ -15,6 +15,7 @@ const CI: &[u8] = b".temper/ci.toml, which decides the project's gates and tiers
 const HEAD: [u8; 32] =
     [0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
+#[expect(clippy::manual_map, reason = "the fixture copies the project name into its admitted settings facts")]
 fn fixture(kind: people::Kind) -> (Domain, Env<Limits>) {
     let mut config = crate::tests::resume_fixture::config(7);
     let mut limits = crate::tests::resume_fixture::limits();
@@ -25,6 +26,14 @@ fn fixture(kind: people::Kind) -> (Domain, Env<Limits>) {
     config.core.seed_projects[0].policy.policy.ceiling.delegation.kinds = kinds;
     let (mut domain, env) = crate::tests::resume_fixture::root_with_config_and_limits(config, &limits);
     super::owner_answer::roster(&mut domain, &env, people::Role::Owner, kind);
+    let mut settings = crate::tests::settings_facts(&domain);
+    for project in &mut settings.projects {
+        project.name = match jig_domain_core::test_access::core(&domain.engine).project_name(project.number) {
+            Some(name) => Some(Box::from(name)),
+            None => None,
+        };
+    }
+    domain.work_settings.revision(&settings);
     task_event(
         &mut domain,
         &env,
@@ -55,7 +64,9 @@ fn fixture(kind: people::Kind) -> (Domain, Env<Limits>) {
     // Catch-up starts with no change work; only the routed owner-wait decision is under test.
     fresh_procedure_forge(&mut domain, &env);
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-    assert!(domain.tasks().procedure_due(TASK).is_some());
+    let context = jig_domain_core::test_access::core(&domain.engine).tasks.task_context(TASK).unwrap();
+    domain.forge.keep_procedure_context(context);
+    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.procedure_due(TASK).is_some());
     (domain, env)
 }
 
@@ -77,10 +88,11 @@ fn wait(domain: &mut Domain, env: &Env<Limits>, copies: u32) {
 
 fn again(domain: &mut Domain, env: &Env<Limits>) {
     task_event(domain, env, tasks::Event::WakeProcedure { task: TASK });
-    assert!(domain.tasks().procedure_due(TASK).is_some());
+    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.procedure_due(TASK).is_some());
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the assertion selects the new child in Jig’s notice")]
 fn one_step_links_an_approval_without_delegation_to_owners() {
     let (mut domain, mut env) = fixture(people::Kind::Person);
     let since = Wall::from_nanos(123);
@@ -88,8 +100,11 @@ fn one_step_links_an_approval_without_delegation_to_owners() {
     wait(&mut domain, &env, 2);
     let row = domain.forge.change(TASK).unwrap();
     let ask = row.owner_ask.expect("the creating decision links the ask");
-    let child = domain.tasks().task(ask.task).unwrap();
+    let child = jig_domain_core::test_access::core(&domain.engine).tasks.task(ask.task).unwrap();
     assert_eq!((ask.revision, ask.head, ask.since), (child.revisions.person, HEAD, since));
+    let context = domain.forge.procedure_context(TASK).expect("Jig's moved procedure context");
+    let told = context.delegates.iter().find(|row| row.task == ask.task).expect("Jig told the new delegate");
+    assert_eq!(ask.revision, told.revisions.person);
     assert_eq!(child.requester, tasks::Party::Task(TASK));
     assert_eq!(child.executor, tasks::Executor::Person(tasks::PersonAddress::Role(0)));
     assert_eq!(child.numbers.budget, 0);
@@ -115,7 +130,7 @@ fn one_step_links_an_approval_without_delegation_to_owners() {
             key: tasks::PartKey::Number(TASK)
         }
     );
-    let waits = domain.core().waits(TASK);
+    let waits = jig_domain_core::test_access::core(&domain.engine).waits(TASK);
     assert_eq!(waits.own.len(), 2);
     assert_eq!(waits.own.get(0).unwrap().kind, WaitKind::SignOff);
     assert_eq!(waits.own.get(1).unwrap().kind, WaitKind::Delegate);
@@ -123,7 +138,10 @@ fn one_step_links_an_approval_without_delegation_to_owners() {
     env.wall = Wall::from_nanos(124);
     wait(&mut domain, &env, 1);
     assert_eq!(domain.forge.change(TASK).unwrap().owner_ask, Some(ask));
-    assert_eq!(domain.tasks().task(TASK).unwrap().delegates.as_ref(), [ask.task]);
+    assert_eq!(
+        jig_domain_core::test_access::core(&domain.engine).tasks.task(TASK).unwrap().delegates.as_ref(),
+        [ask.task]
+    );
 }
 
 #[test]
@@ -138,7 +156,10 @@ fn a_live_approval_is_relinked_instead_of_making_another() {
     env.wall = Wall::from_nanos(124);
     wait(&mut domain, &env, 1);
     assert_eq!(domain.forge.change(TASK).unwrap().owner_ask, Some(forge::OwnerAsk { since: env.wall, ..original }));
-    assert_eq!(domain.tasks().task(TASK).unwrap().delegates.as_ref(), [original.task]);
+    assert_eq!(
+        jig_domain_core::test_access::core(&domain.engine).tasks.task(TASK).unwrap().delegates.as_ref(),
+        [original.task]
+    );
 }
 
 #[test]
@@ -159,7 +180,7 @@ fn an_owner_service_cannot_keep_an_ask_open() {
         assert!(row.owner_ask.is_none());
         let State::Held { hold, .. } = &row.change.state else { panic!("missing person holds the change") };
         assert_eq!(hold.cause, Cause::Failed);
-        let name = domain.core().project_name(PROJECT).unwrap();
+        let name = jig_domain_core::test_access::core(&domain.engine).project_name(PROJECT).unwrap();
         let words = skein_lib::bytes::concat(&[
             b"no person owns project ",
             name.as_bytes(),
@@ -168,7 +189,7 @@ fn an_owner_service_cannot_keep_an_ask_open() {
             b"; make a person its owner, then release",
         ]);
         assert_eq!(hold.words, words);
-        assert!(domain.tasks().task(TASK).unwrap().delegates.is_empty());
+        assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(TASK).unwrap().delegates.is_empty());
         if let Some(ask) = ask {
             let phase = &decision.ended_task(ask.task).expect("the hold decision cancels the ask").phase;
             let tasks::Phase::Ended(tasks::Ending::Cancelled { reason, .. }) = phase else {
@@ -178,4 +199,26 @@ fn an_owner_service_cannot_keep_an_ask_open() {
         }
         crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
     }
+}
+
+#[test]
+fn a_closed_owner_approval_is_not_cancelled_again() {
+    let (mut domain, env) = fixture(people::Kind::Person);
+    wait(&mut domain, &env, 1);
+    let ask = domain.forge.change(TASK).unwrap().owner_ask.unwrap();
+    super::super::owner_ask::cancel(&mut domain, &env, TASK, ask.task, b"head moved");
+    assert!(!domain.work.is_empty(), "the open delegate can be cancelled");
+    let mut terminal = domain.forge.procedure_context(TASK).unwrap().clone();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::route::route_into(&mut domain, &env, &mut decision);
+    crate::tests::accept_step(&mut domain, &env, decision);
+    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ask.task).is_none());
+    super::super::owner_ask::cancel(&mut domain, &env, TASK, ask.task, b"head moved again");
+    assert!(domain.work.is_empty(), "no cancellation of an ended delegate");
+    let child = terminal.delegates.first_mut().expect("the approval's last notice");
+    assert_eq!(child.task, ask.task);
+    child.phase = tasks::Phase::Ended(tasks::Ending::Failed { reason: Box::new([]) });
+    domain.forge.keep_procedure_context(Box::new(terminal));
+    super::super::owner_ask::cancel(&mut domain, &env, TASK, ask.task, b"head moved again");
+    assert!(domain.work.is_empty(), "a named terminal delegate also cannot be cancelled");
 }

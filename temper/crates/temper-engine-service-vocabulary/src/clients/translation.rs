@@ -3,7 +3,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::ops::Actor;
 use jig_domain_core as core;
 use jig_domain_core::engine::party;
-use jig_domain_people as people;
+use jig_domain_core::people;
 use jig_protocol_engine_clients as kit;
 use temper_engine_domain as root;
 
@@ -53,7 +53,12 @@ pub fn to_root(event: party::In) -> Result<root::PartyInput, Box<kit::Event>> {
         party::In::Unwatch { watcher } => root::PartyInput::Unwatch { watcher },
         party::In::Delivered { watcher } => root::PartyInput::Delivered { watcher },
         party::In::StreamDelivered { watcher } => root::PartyInput::StreamDelivered { watcher },
-        party::In::Read { reader: core::reads::Reader::Run { .. }, .. } => return Err(Box::new(kit::Event::Abort)),
+        party::In::Read {
+            reader: core::reads::Reader::Run { .. } | core::reads::Reader::Application { .. }, ..
+        }
+        | party::In::ReadFacts { .. }
+        | party::In::WatchTaskForApplication { .. }
+        | party::In::UnwatchTaskForApplication { .. } => return Err(Box::new(kit::Event::Abort)),
     };
     Ok(value)
 }
@@ -147,7 +152,6 @@ fn delivered(delivery: root::Delivery) -> Option<kit::Event> {
         | root::Delivery::Link { .. }
         | root::Delivery::ProjectMade { .. }
         | root::Delivery::ProjectReleased { .. }
-        | root::Delivery::MoveStanding { .. }
         | root::Delivery::FindingsOwned { .. }
         | root::Delivery::ForgeCommitted { .. }
         | root::Delivery::MilestoneNext { .. }

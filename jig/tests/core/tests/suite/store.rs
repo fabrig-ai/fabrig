@@ -192,7 +192,7 @@ fn start_chat(world: &mut World, number: u8) {
 
 fn filled_chat(seed: u64) -> World {
     let mut world = World::new(Setup { seed, ..Setup::default() });
-    world.fill = jig_test_profile::limits().core.fill_mark + 1;
+    world.fill = jig_test_profile::limits().engine.fill_mark + 1;
     world.turn(1, 1, None, b"fill reported with this commit");
     world
 }
@@ -215,7 +215,7 @@ fn a_running_chat_goes_on_above_the_fill_mark() {
 #[test]
 fn a_fill_below_the_mark_admits_a_chat_again() {
     let mut world = filled_chat(131);
-    world.fill = jig_test_profile::limits().core.fill_mark - 1;
+    world.fill = jig_test_profile::limits().engine.fill_mark - 1;
     finish_chat(&mut world, 1, b"finished chat");
     start_chat(&mut world, 81);
     assert!(
@@ -256,6 +256,7 @@ fn a_ended_escalation_is_read_through_the_store() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Stalled,
             source: None,

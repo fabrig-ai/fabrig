@@ -107,6 +107,18 @@ pub(crate) fn goal_with_budget(
     words: &[u8],
     budget: u64,
 ) -> engine::Assignment {
+    goal_with_room(world, key, milestone, own_branch, words, budget, 10)
+}
+
+pub(super) fn goal_with_room(
+    world: &mut World,
+    key: u8,
+    milestone: u64,
+    own_branch: bool,
+    words: &[u8],
+    budget: u64,
+    room: u32,
+) -> engine::Assignment {
     let intent = goal_branch::goal_request(world, true);
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
@@ -119,7 +131,7 @@ pub(crate) fn goal_with_budget(
     }
     batch[0].words = words.into();
     batch[0].authority.delegation.depth = 2;
-    batch[0].authority.delegation.tasks = 10;
+    batch[0].authority.delegation.tasks = room;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(budget) };
     let task = created(&ask(
         world,

@@ -1,64 +1,49 @@
 //! Joins the trials child to the core; holds each running row's last wait (temper/docs/design/domain/trial.md, 4 and 5).
 use crate::{Domain, Limits, TryAnswer, boundary::Work};
 use alloc::boxed::Box;
-use jig_domain_accounts::{Holder, State as AccountState};
+use jig_domain_contract::parts::ChipWork;
 use jig_domain_contract::{Up, procedures, requests};
 use jig_domain_core as core;
-use jig_domain_core::documents::{TaskRunWait, TaskSourceState, TaskWaitWhy};
-use jig_domain_core::engine::application;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core::documents::{Task, TaskRunWait, TaskSourceState, TaskWaitWhy};
+use jig_domain_core::engine::{
+    application::{self, AccountChoice, AccountLimit, Facts, Read, TaskWatch},
+    party,
+};
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Env, List, Queue, Token};
 use temper_engine_domain_trials as trials;
 
 pub(crate) const TRIAL_CHARTER: u32 = 10;
 
-enum Choice {
-    First,
-    Held(tasks::LlmChoice),
-    Unserved,
-}
-
-/// The trial's choice (temper/docs/design/domain/trial.md, 2): none for the person's first usable
-/// account; for a later one, `Core::account_llm` for it, or refused where it serves no model.
-fn choice(core: &core::Core, person: u64, account: u32) -> Choice {
-    // A person seed takes its models from the deployment ceiling without narrowing them.
-    let ceiling = core.authority.rules().ceiling.models;
-    let models = tasks::Models::from_parts(ceiling.bits(), ceiling.is_all());
-    let payer = tasks::Payer::Party(person);
-    for offered in &core.offer(payer, people::DEPLOYMENT, models) {
-        for other in &offered.accounts {
-            if *other != account {
-                return match core.account_llm(TRIAL_CHARTER, models, payer, people::DEPLOYMENT, account) {
-                    Some(llm) => Choice::Held(llm),
-                    None => Choice::Unserved,
-                };
-            }
-        }
-    }
-    Choice::First
-}
-
 pub(crate) fn asked(domain: &mut Domain, env: &Env<Limits>, person: u64, account: u32, again: bool) -> TryAnswer {
-    let Some(row) = domain.engine.core().accounts.account(account) else { return TryAnswer::NotTheirs };
-    if row.holder() != Holder::Party(person) {
+    let Facts::PersonAccount(choice) =
+        super::application::facts(domain, env, Read::PersonAccount { party: person, account, charter: TRIAL_CHARTER })
+    else {
+        unreachable!("one choice per account read")
+    };
+    if let AccountChoice::NotTheirs = choice {
         return TryAnswer::NotTheirs;
     }
-    route(domain, env, trials::Event::Try { account, person, again });
+    route_with_choice(domain, env, trials::Event::Try { account, person, again }, choice);
     TryAnswer::Tried
 }
 
 pub(crate) fn route(domain: &mut Domain, env: &Env<Limits>, event: trials::Event) {
+    route_with_choice(domain, env, event, AccountChoice::NotTheirs);
+}
+
+fn route_with_choice(domain: &mut Domain, env: &Env<Limits>, event: trials::Event, mut choice: AccountChoice) {
     let mut out = Queue::uncapped();
     trials::step(&mut domain.trials, &env.with(crate::limits::trial_limits(&env.limits)), event, &mut out);
     // A Make can answer Refused once; all other requests terminate here.
     while let Some(request) = out.pop() {
         match request {
             trials::Request::Make { account, person } => {
-                let llm = match choice(domain.engine.core(), person, account) {
-                    Choice::First => None,
-                    Choice::Held(llm) => Some(llm),
-                    Choice::Unserved => {
+                let llm = match ::core::mem::replace(&mut choice, AccountChoice::NotTheirs) {
+                    AccountChoice::Default => None,
+                    AccountChoice::Held(llm) => Some(llm),
+                    AccountChoice::NotTheirs => unreachable!("a make follows an admitted try"),
+                    AccountChoice::Unserved => {
                         trials::step(
                             &mut domain.trials,
                             &env.with(crate::limits::trial_limits(&env.limits)),
@@ -70,20 +55,27 @@ pub(crate) fn route(domain: &mut Domain, env: &Env<Limits>, event: trials::Event
                 };
                 super::seeds::trial(domain, env, account, person, llm, &mut out);
             }
-            trials::Request::Cancel { task } => cancel(domain, task),
-            trials::Request::Changed { person: _ } => {
-                let mut subjects = List::with_capacity(1);
-                subjects.push(Token::new(trials::TRIALS_SUBJECT)).expect("one trials subject");
-                crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
+            trials::Request::Cancel { task } => {
+                let _prior = domain.trial_waits.remove(&task);
+                domain.work.push(Work::Engine(core::Event::Party(party::In::UnwatchTaskForApplication { task })));
+                cancel(domain, task);
             }
+            trials::Request::Changed { person: _ } => mark(domain),
         }
     }
+}
+
+fn mark(domain: &mut Domain) {
+    let mut subjects = List::with_capacity(1);
+    subjects.push(Token::new(trials::TRIALS_SUBJECT)).expect("one trials subject");
+    crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
 }
 
 pub(super) fn seeded(
     domain: &mut Domain,
     env: &Env<Limits>,
     account: u32,
+    person: u64,
     llm: Option<tasks::LlmChoice>,
     seed: Option<Box<procedures::PersonSeed>>,
     out: &mut Queue<trials::Request>,
@@ -104,6 +96,11 @@ pub(super) fn seeded(
                 },
                 contract: tasks::Contract::Report { words: 64 },
             })));
+            domain.work.push(Work::Engine(core::Event::Party(party::In::WatchTaskForApplication {
+                task,
+                party: person,
+                account,
+            })));
             trials::Event::Made { account, task }
         }
         None => trials::Event::Refused { account },
@@ -113,29 +110,20 @@ pub(super) fn seeded(
 
 pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, record: &core::Record) {
     let core::Record::Tasks(tasks::Stored::Activity(row)) = record else { return };
-    let Some(trial) = domain.trials.running_row(row.task) else { return };
+    if domain.trials.running_row(row.task).is_none() {
+        return;
+    }
     let event = match row.line {
         tasks::Line::Turn { .. } => trials::Event::Turn { task: row.task },
-        tasks::Line::RunEnded { end, .. } => {
-            let core = domain.engine.core();
-            let took = match task_row(core, row.task) {
-                Some(task) => task.kept_account,
-                None => None,
-            };
-            let state = if end == tasks::EndKind::Refused {
-                core.accounts.account_state(took.unwrap_or(trial.account))
-            } else {
-                None
-            };
-            let Some(event) = run_ended(row.task, end, state) else { return };
-            if let trials::Event::RunLimited { .. } = event
-                && trial.took.is_none()
-                && took.is_some()
-            {
-                route(domain, env, trials::Event::Observed { task: row.task, past_starting: true, took });
-            }
-            event
-        }
+        tasks::Line::RunEnded { end, .. } => match end {
+            tasks::EndKind::Finished => trials::Event::Finished { task: row.task },
+            tasks::EndKind::Failed { class: why, .. } => trials::Event::RunFailed { task: row.task, class: class(why) },
+            // Refusal comes with the account facts of this same line, through the watch.
+            tasks::EndKind::Refused
+            | tasks::EndKind::Parked
+            | tasks::EndKind::Cancelled
+            | tasks::EndKind::Suspended { .. } => return,
+        },
         tasks::Line::Words { .. }
         | tasks::Line::Heard(_)
         | tasks::Line::Notified { .. }
@@ -152,38 +140,11 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, record: &core::Recor
     route(domain, env, event);
 }
 
-fn task_row(core: &core::Core, task: u64) -> Option<&tasks::TaskRecord> {
-    core.tasks.task(task)
-}
-
-fn run_ended(task: u64, end: tasks::EndKind, state: Option<AccountState>) -> Option<trials::Event> {
-    Some(match end {
-        tasks::EndKind::Finished => trials::Event::Finished { task },
-        tasks::EndKind::Failed { class: why, .. } => trials::Event::RunFailed { task, class: class(why) },
-        tasks::EndKind::Refused => match state {
-            Some(AccountState::Limited { until }) => trials::Event::RunLimited {
-                task,
-                reset: match until {
-                    Some(until) => Some(until.wall),
-                    None => None,
-                },
-            },
-            Some(
-                AccountState::Asking
-                | AccountState::Granted
-                | AccountState::Later { .. }
-                | AccountState::Refused
-                | AccountState::NeedsSignIn
-                | AccountState::Misconfigured
-                | AccountState::Unloaded { .. }
-                | AccountState::Cancelled
-                | AccountState::Closing
-                | AccountState::Moving,
-            )
-            | None => trials::Event::RunFailed { task, class: trials::Class::Refused },
-        },
-        tasks::EndKind::Parked | tasks::EndKind::Cancelled | tasks::EndKind::Suspended { .. } => return None,
-    })
+fn refused(task: u64, limit: Option<AccountLimit>) -> trials::Event {
+    match limit {
+        Some(limit) => trials::Event::RunLimited { task, reset: limit.until },
+        None => trials::Event::RunFailed { task, class: trials::Class::Refused },
+    }
 }
 
 fn wait_limited(task: u64, wait: Option<TaskRunWait>) -> Option<trials::Event> {
@@ -206,50 +167,62 @@ fn class(class: tasks::Class) -> trials::Class {
     }
 }
 
-pub(crate) fn observe(domain: &mut Domain, env: &Env<Limits>) {
-    let mut moved = Queue::uncapped();
-    let mut waits = skein_lib::Map::with_capacity(crate::limits::trial_limits(&env.limits).rows);
-    let mut changed = false;
-    for task in domain.trials.running() {
-        let past_starting = domain.engine.core().run_past_starting(task);
-        let Some(held) = task_row(domain.engine.core(), task) else { continue };
-        let wait = core::documents::run_wait(domain.engine.core(), held);
-        let limited = wait_limited(task, wait);
-        if limited.is_none() && domain.trial_waits.get(&task).copied().flatten() != wait {
-            changed = true;
+pub(super) fn watched(domain: &mut Domain, env: &Env<Limits>, value: TaskWatch) {
+    match value {
+        TaskWatch::Document(document) => updated(domain, env, &document),
+        TaskWatch::RunRefused { task, took, limit } => {
+            let Some(row) = domain.trials.running_row(task) else { return };
+            if limit.is_some() && row.took.is_none() && took.is_some() {
+                route(domain, env, trials::Event::Observed { task, past_starting: true, took });
+            }
+            route(domain, env, refused(task, limit));
         }
-        let took = held.kept_account;
-        let row = domain.trials.running_row(task).expect("observing a running row");
-        if (row.step == trials::Step::Starts && past_starting) || (row.took.is_none() && took.is_some()) {
-            moved.push(trials::Event::Observed { task, past_starting, took });
+        TaskWatch::Ended { task } => {
+            if domain.trial_waits.remove(&task).is_some() {
+                mark(domain);
+            }
         }
-        if let Some(event) = limited {
-            moved.push(event);
-        } else {
-            waits.insert(task, wait).expect("one wait per running trial");
-        }
-    }
-    domain.trial_waits = waits;
-    if changed {
-        let mut subjects = List::with_capacity(1);
-        subjects.push(Token::new(trials::TRIALS_SUBJECT)).expect("one trials subject");
-        crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
-    }
-    for _ in 0..moved.len() {
-        route(domain, env, moved.pop().expect("observation count"));
     }
 }
 
-pub(crate) fn restarted(domain: &mut Domain) {
-    let mut tasks = Queue::uncapped();
-    for candidate in domain.engine.core().tasks.view_tasks() {
-        let Some(row) = task_row(domain.engine.core(), candidate.number) else { continue };
-        if row.executor == (tasks::Executor::Agent { charter: TRIAL_CHARTER }) {
-            tasks.push(row.number);
+fn updated(domain: &mut Domain, env: &Env<Limits>, document: &Task) {
+    let task = document.chip.number;
+    let Some(row) = domain.trials.running_row(task) else { return };
+    let past_starting = row.step == trials::Step::Starts && past_starting(document);
+    let took = if row.took.is_none() { document.kept_account } else { None };
+    let wait = document.run_wait;
+    if domain.trial_waits.get(&task).copied() != wait {
+        if let Some(wait) = wait {
+            let _prior = domain.trial_waits.insert(task, wait).expect("one wait per running trial");
+        } else {
+            let _prior = domain.trial_waits.remove(&task);
         }
+        mark(domain);
     }
-    for _ in 0..tasks.len() {
-        cancel(domain, tasks.pop().expect("restored trial count"));
+    if past_starting || took.is_some() {
+        route(domain, env, trials::Event::Observed { task, past_starting, took });
+    }
+    if let Some(event) = wait_limited(task, wait) {
+        route(domain, env, event);
+    }
+}
+
+fn past_starting(document: &Task) -> bool {
+    let Some(observation) = &document.chip.details.observation else { return false };
+    match observation.work {
+        ChipWork::Preparing | ChipWork::Starting => false,
+        ChipWork::Active | ChipWork::Writing | ChipWork::Tool { .. } | ChipWork::Waiting | ChipWork::Ending => true,
+    }
+}
+
+pub(super) fn restarted(domain: &mut Domain, env: &Env<Limits>) {
+    let Facts::ProjectlessTasks(tasks) =
+        super::application::facts(domain, env, Read::ProjectlessTasks { charter: TRIAL_CHARTER })
+    else {
+        unreachable!("one task list per deployment read")
+    };
+    for &task in &tasks {
+        cancel(domain, task);
     }
 }
 
@@ -272,33 +245,15 @@ fn cancel(domain: &mut Domain, task: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jig_domain_accounts::Deadline;
-    use skein_lib::{Time, Wall};
+    use skein_lib::Wall;
 
     #[test]
     fn a_refused_run_is_limited_only_when_the_account_is_held_by_its_limit() {
         let task = 7;
-        let wall = Wall::from_nanos(300);
-        let at = Time::from_nanos(14);
-        for until in [None, Some(Deadline { at, wall })] {
-            let state = Some(AccountState::Limited { until });
-            let reset = match until {
-                Some(until) => Some(until.wall),
-                None => None,
-            };
-            assert_eq!(
-                run_ended(task, tasks::EndKind::Refused, state),
-                Some(trials::Event::RunLimited { task, reset })
-            );
-            let end = tasks::EndKind::Failed { class: tasks::Class::Run, invalid_result: None };
-            assert_eq!(run_ended(task, end, state), Some(trials::Event::RunFailed { task, class: trials::Class::Run }));
+        for until in [None, Some(Wall::from_nanos(300))] {
+            assert_eq!(refused(task, Some(AccountLimit { until })), trials::Event::RunLimited { task, reset: until });
         }
-        for state in [None, Some(AccountState::Granted), Some(AccountState::Later { until: Deadline { at, wall } })] {
-            assert_eq!(
-                run_ended(task, tasks::EndKind::Refused, state),
-                Some(trials::Event::RunFailed { task, class: trials::Class::Refused }),
-            );
-        }
+        assert_eq!(refused(task, None), trials::Event::RunFailed { task, class: trials::Class::Refused });
     }
 
     #[test]

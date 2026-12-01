@@ -10,7 +10,7 @@ fn writer_with_hold(writer: u64, holder: u64) -> (World, jig_domain_tasks::Name)
     let mut w = World::new(51, LIMITS);
     w.configure_holds(1, vec![ResourceKind { kind: 1, hold: HoldKind::Exclusive { taken: Taken::Waits } }]);
     let resource = Name { connector: 1, path: Box::new([b"held".as_slice().into()]) };
-    let held = Holding::Write { resource: resource.clone(), kind: 1 };
+    let held = Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None };
     let mut parent = task(1, &[]);
     parent.holdings = Box::new([held.clone()]);
     parent.numbers.budget = 300;
@@ -60,7 +60,10 @@ fn a_cancelled_lost_writer_survives_two_restarts() {
             if slot.resource == resource && slot.lost)));
         let reply_to = w.to();
         w.send(Event::EffectInFlight { reply_to, task: holder, resource: resource.clone(), entry: 99 });
-        assert_eq!(w.replies.last_key_value().expect("writer fence reply").1, &Reply::WriterWaiting(resource.clone()));
+        assert_eq!(
+            w.replies.last_key_value().expect("writer fence reply").1,
+            &Reply::Refused(tasks::Problem::new(Some(holder), Refusal::HoldTaken))
+        );
         w.send(Event::ReadAfresh { resource });
         assert!(!w.records.values().any(|row| matches!(row, Stored::Writer(_))));
         while let Some(task) = w.closing.iter().next().copied() {

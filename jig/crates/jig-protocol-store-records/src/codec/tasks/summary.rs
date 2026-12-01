@@ -2,7 +2,7 @@
 use super::value;
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as w;
-use jig_domain_tasks as d;
+use jig_domain_core_vocabulary::tasks as d;
 use skein_lib::Wall;
 
 fn result(row: &d::SummaryResult) -> w::SummaryResult {

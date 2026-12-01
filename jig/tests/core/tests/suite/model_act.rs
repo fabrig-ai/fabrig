@@ -16,7 +16,7 @@ use skein_lib::{ReplyTo, Token};
 
 fn configured(count: u32) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = configuration();
-    limits.core.settings.alternatives = 63;
+    limits.engine.settings.alternatives = 63;
     config.core.defaults.charters[0].rest = true;
     let first = config.core.defaults.models[0].clone();
     config.core.defaults.models = (1..=count)

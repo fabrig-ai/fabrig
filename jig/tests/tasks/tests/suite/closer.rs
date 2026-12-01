@@ -89,7 +89,7 @@ fn a_delegates_closer_must_be_named_by_its_own_delegation() {
     let mut member = fixtures::member(&world, Executor::Agent { charter: 1 }, b"close");
     member.flags.ended_by = EndedBy::Closer(tasks::Closer { connector: 1, code: 6 });
     let key = world.call_key(1);
-    let limits = world.env().limits.core;
+    let limits = world.env().limits.engine;
     let findings = Box::new([jig_domain_authority::Finding::Executor {
         source: jig_domain_authority::Source::Task,
         executor: Some(tasks::AuthorityExecutor::Procedure(6)),
@@ -571,7 +571,7 @@ fn release_hold(world: &mut World, task: u64) {
         jig_tasks_world::response(world, |reply_to| tasks::Event::Release {
             reply_to,
             by: jig_tasks_world::PERSON_PARTY,
-            operation: tasks::Release { task, again: None, message: None },
+            operation: tasks::Release { task, revision: None, again: None, message: None },
         }),
         Reply::Done
     );

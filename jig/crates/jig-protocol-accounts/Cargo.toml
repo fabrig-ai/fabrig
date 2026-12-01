@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+jig-domain-core-vocabulary.workspace = true
 jig-protocol-accounts-codec.workspace = true
 jig-protocol-config.workspace = true
 skein-kv.workspace = true
@@ -17,10 +18,10 @@ skein-lib.workspace = true
 skein-codec.workspace = true
 skein-oauth.workspace = true
 skein-oauth-accounts.workspace = true
-jig-domain-accounts.workspace = true
 jig-domain-link.workspace = true
 
 [dev-dependencies]
+jig-domain-accounts.workspace = true
 skein-tls-fixtures.workspace = true
 jig-protocol-config-fixtures.workspace = true
 skein-http.workspace = true

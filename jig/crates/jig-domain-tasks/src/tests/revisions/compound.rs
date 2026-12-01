@@ -40,7 +40,7 @@ fn a_refused_operation_leaves_the_operations_before_it_unmade() {
     let before = test.stored.clone();
     let out = compound(
         &mut test,
-        vec![cancel(FIRST), Operation::Release(Release { task: SECOND, again: None, message: None })],
+        vec![cancel(FIRST), Operation::Release(Release { task: SECOND, revision: None, again: None, message: None })],
         1_000,
     );
     refused(out, 1, SECOND, Refusal::State);
@@ -153,7 +153,7 @@ fn an_amendment_then_a_release_of_one_held_task_are_made_together() {
                 stop_run: false,
                 amendment: Box::new(change),
             }),
-            Operation::Release(Release { task: FIRST, again: None, message: None }),
+            Operation::Release(Release { task: FIRST, revision: None, again: None, message: None }),
         ],
         1_000,
     );
@@ -182,7 +182,7 @@ fn words_then_a_stop_release_in_one_request_wake_the_task() {
         &mut test,
         vec![
             Operation::Message(crate::Message { task: FIRST, word }),
-            Operation::Release(Release { task: FIRST, again: None, message: None }),
+            Operation::Release(Release { task: FIRST, revision: None, again: None, message: None }),
         ],
         1_000,
     );
@@ -323,7 +323,7 @@ fn a_compound_that_changes_a_tasks_placed_hold_twice_is_refused_naming_the_secon
         &mut test,
         vec![
             Operation::Stop { task: ROOT, hold: 100, reason: Box::from(b"Parking the task".as_slice()) },
-            Operation::Release(Release { task: ROOT, again: None, message: None }),
+            Operation::Release(Release { task: ROOT, revision: None, again: None, message: None }),
         ],
         1_000,
     );
@@ -336,7 +336,7 @@ fn a_compound_that_changes_a_tasks_placed_hold_twice_is_refused_naming_the_secon
         &mut test,
         vec![
             Operation::Stop { task: ROOT, hold: 100, reason: Box::from(b"Parking the task".as_slice()) },
-            Operation::Release(Release { task: 7, again: None, message: None }),
+            Operation::Release(Release { task: 7, revision: None, again: None, message: None }),
         ],
         1_000,
     );

@@ -1,5 +1,6 @@
 //! Parameter 19 starts without a producer (temper/docs/design/domain/forge/change/opened.md, 3.1).
 use super::super::{self as route, forge, forge_change as change, tasks};
+use jig_domain_core::test_access;
 
 fn start(text: &[u8], beside: Option<tasks::Parameter>) -> (bool, route::Domain, u64) {
     let (mut domain, env, mut context) = super::change_start_fixture();
@@ -35,7 +36,7 @@ fn a_source_starts_taking_on_its_own_held_branch_at_either_commit_width() {
         assert_eq!(row.title.as_ref(), b"The title");
         assert_eq!(row.body.as_ref(), b"Make the fix");
         assert!(row.delegate.is_none());
-        let root = domain.engine.core().tasks.root(task).unwrap();
+        let root = test_access::core(&domain.engine).tasks.root(task).unwrap();
         let mut expected = skein_lib::List::uncapped();
         for bytes in [b"temper/".as_slice(), &route::decimal(root), b"/c", &route::decimal(task)] {
             route::append(&mut expected, bytes);
@@ -45,7 +46,10 @@ fn a_source_starts_taking_on_its_own_held_branch_at_either_commit_width() {
         for work in &domain.work {
             if let route::Work::Forge(forge::Event::Hold { task: holder, resource, .. }) = work {
                 assert_eq!(*holder, task);
-                assert_eq!(resource.what, forge::What::Branch(route::branch_parts(&row.branch, 4096).unwrap()));
+                assert_eq!(
+                    resource.what,
+                    forge::What::Branch(temper_engine_domain_forge::routing::branch_parts(&row.branch, 4096).unwrap())
+                );
                 held = true;
             }
         }
@@ -116,8 +120,8 @@ fn a_run_cannot_hand_in_a_copy_or_offer_branch() {
     ] {
         let mut call = crate::ChangeCall::words(b"Hand in a branch".as_slice().into(), None);
         call.branch = Some(crate::ChangeBranch::Named(branch.into()));
-        let Err(route::ChangeRefused::Words(refusal)) =
-            route::change_inputs(&domain, &env.limits).change_branch(context.task, repository, &call, &[])
+        let Err(temper_engine_domain_translate::change_plan::ChangeRefused::Words(refusal)) =
+            super::change_inputs(&domain, &env.limits).change_branch(context.task, repository, &call, &[])
         else {
             panic!("named source refusal")
         };

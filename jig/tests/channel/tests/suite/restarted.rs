@@ -24,9 +24,9 @@ fn ended(world: &World, task: u64, attempt: u64) -> Option<tasks::EndKind> {
 fn a_new_worker_process_suspends_two_attempts_but_a_reconnect_keeps_their_grace() {
     for fresh in [false, true] {
         let (config, mut limits) = jig_core_kit::peers::fixture(470, 0);
-        limits.core.fleet.slots = 2;
-        let grace = limits.core.fleet.grace;
-        let window = limits.core.fleet.restart_wait;
+        limits.engine.fleet.slots = 2;
+        let grace = limits.engine.fleet.grace;
+        let window = limits.engine.fleet.restart_wait;
         let mut world = World::new(Setup { seed: 470, configuration: Some(config), limits, ..Setup::default() });
         let sign_in = world.sign_in.expect("signed in");
         let ask = fixtures::chat(&world, 1, b"a second run".as_slice().into());

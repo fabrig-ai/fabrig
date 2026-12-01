@@ -1,9 +1,9 @@
 //! Deployment rules and seeded project policies (protocol/configuration-engine.md, 1; authority.md, 6).
 use crate::{Path, Problems, What, check, domain, read};
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
 use jig_domain_core_vocabulary::Model;
-use jig_domain_people::PermissionRole;
+use jig_domain_core_vocabulary::authority;
+use jig_domain_core_vocabulary::people::PermissionRole;
 use skein_json::Document;
 use skein_lib::{Decimal, List, Wall, Writer};
 
@@ -12,7 +12,7 @@ pub struct Project {
     pub number: u32,
     pub name: Box<str>,
     pub roles: Box<[PermissionRole]>,
-    pub templates: Box<[jig_domain_people::TemplateOverride]>,
+    pub templates: Box<[jig_domain_core_vocabulary::people::TemplateOverride]>,
     pub policy: authority::Policy,
 }
 
@@ -22,7 +22,7 @@ pub struct Policy {
     pub name: Option<Box<[u8]>>,
     pub number: u32,
     pub roles: Box<[PermissionRole]>,
-    pub templates: Box<[jig_domain_people::TemplateOverride]>,
+    pub templates: Box<[jig_domain_core_vocabulary::people::TemplateOverride]>,
     pub policy: authority::Policy,
 }
 
@@ -102,11 +102,15 @@ pub(crate) fn rules(
         implies: implies?,
         requirements: requirements?,
     };
-    if authority::Domain::new(rules.clone(), *limits).is_none() {
+    if !rules_fit(&rules, limits) {
         problems.push(path.clone(), What::Bound);
     }
     Some(rules)
 }
+pub(crate) fn rules_fit(rules: &authority::Rules, limits: &authority::Limits) -> bool {
+    authority::stored_finding_limit(limits).is_some() && authority::valid_rules(rules, limits)
+}
+
 pub(crate) struct Projects {
     pub values: Box<[Project]>,
     pub policies: Box<[Option<u32>]>,
@@ -159,7 +163,7 @@ pub(crate) fn projects(
             && let Some(policy) = policy
             && let Some(name) = name
         {
-            if number == jig_domain_people::DEPLOYMENT {
+            if number == jig_domain_core_vocabulary::people::DEPLOYMENT {
                 problems.push(path.member(b"number"), What::Bound);
                 continue;
             }
@@ -179,7 +183,7 @@ pub(crate) fn projects(
     }
     for (index, project) in projects.iter().enumerate() {
         for previous in projects.iter().take(index) {
-            if jig_domain_people::same_name(&previous.name, &project.name) {
+            if jig_domain_core_vocabulary::people::same_name(&previous.name, &project.name) {
                 let index = u32::try_from(index).expect("bounded project index");
                 problems.push(name_paths.get(index).expect("one path per project").clone(), What::Unique);
                 break;
@@ -191,7 +195,7 @@ pub(crate) fn projects(
 struct ProjectPolicy {
     value: authority::Policy,
     roles: Box<[PermissionRole]>,
-    templates: Box<[jig_domain_people::TemplateOverride]>,
+    templates: Box<[jig_domain_core_vocabulary::people::TemplateOverride]>,
     number: Option<u32>,
 }
 fn project_policy(
@@ -250,7 +254,7 @@ fn project_name(
         }
         let bytes = document.text(token).expect("JSON string bytes");
         let name = core::str::from_utf8(bytes).expect("JSON strings are UTF-8");
-        if jig_domain_people::name_rule(name).is_some() {
+        if jig_domain_core_vocabulary::people::name_rule(name).is_some() {
             problems.push(path.clone(), What::Form);
             return None;
         }
@@ -306,7 +310,7 @@ fn policy(
     limits: &crate::Limits,
     configured: &[Model],
     problems: &mut Problems,
-) -> Option<(authority::Policy, Box<[jig_domain_people::TemplateOverride]>)> {
+) -> Option<(authority::Policy, Box<[jig_domain_core_vocabulary::people::TemplateOverride]>)> {
     let mut object = check::object(document, at?, path, problems, "policy")?;
     let at = object.required(document, b"templates", path, problems);
     let templates =

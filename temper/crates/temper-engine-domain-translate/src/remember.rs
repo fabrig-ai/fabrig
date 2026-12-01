@@ -1,7 +1,7 @@
 //! The loaded list joins jig's durable write answer (temper/docs/design/domain/agent/ask-temper.md, 4).
 use crate::RememberAction;
 use alloc::boxed::Box;
-use jig_domain_notes as notes;
+use jig_domain_core_vocabulary::notes;
 use skein_lib::List;
 use temper_engine_domain_store::{CallAnswer, RememberDid, RememberRefusal, Remembered};
 

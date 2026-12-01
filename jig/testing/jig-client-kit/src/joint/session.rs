@@ -858,13 +858,13 @@ mod tests {
     ) -> (Session, Time, Wall) {
         let now = Time::from_nanos(17);
         let wall = Wall::from_nanos(1_000_000_000_000);
-        owner_limits.core.tasks.batch = owner_limits.core.tasks.batch.max(owner_limits.core.authority.batch);
+        owner_limits.engine.tasks.batch = owner_limits.engine.tasks.batch.max(owner_limits.engine.authority.batch);
         for charter in &configuration.core.defaults.charters {
             let bytes = core::policy_owned_bytes(&charter.policy).expect("fixture run policy size");
-            owner_limits.core.run_bytes =
-                owner_limits.core.run_bytes.max(u32::try_from(bytes).expect("fixture run bound"));
+            owner_limits.engine.run_bytes =
+                owner_limits.engine.run_bytes.max(u32::try_from(bytes).expect("fixture run bound"));
         }
-        let room = owner_limits.core.routes;
+        let room = owner_limits.engine.routes;
         let connectors = jig_test_connector::OUTPUTS_BOUND.checked_mul(2).expect("two fixture connectors");
         owner_limits.journal.writes =
             owner_limits.journal.writes.max(room.checked_add(connectors).expect("fixture writes"));

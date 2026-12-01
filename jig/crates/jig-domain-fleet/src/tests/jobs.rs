@@ -116,7 +116,14 @@ fn a_job_needs_no_run_models_or_login_inventory() {
         hosting: Box::new([]),
     };
     step(&mut h.domain, &h.env, Event::Hello { channel: C1, worker: 0, hello }, &mut h.out);
-    assert_eq!(h.out.pop(), Some(Request::Sources { channel: C1, sources: Box::new([]) }));
+    assert_eq!(
+        h.out.pop(),
+        Some(Request::Sources {
+            channel: C1,
+            sources: Box::new([]),
+            admission: Some(crate::WorkerAdmission { worker: 0, reply_bound: None })
+        })
+    );
     assert!(h.out.is_empty());
     h.step(job(R1, A1, JOB, false));
     assert!(h.settle().contains(&Request::AssignJob { channel: C1, run: R1, attempt: A1 }));

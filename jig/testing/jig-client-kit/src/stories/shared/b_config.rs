@@ -15,7 +15,7 @@ pub fn setup(
         let mut rules = configuration.core.defaults.rules.clone();
         rules.maximum_run_spend = 5;
         let mut authority =
-            jig_domain_authority::Domain::new(rules, limits.core.authority).expect("conversation run allowance");
+            jig_domain_authority::Domain::new(rules, limits.engine.authority).expect("conversation run allowance");
         let mut out = skein_lib::Queue::uncapped();
         jig_domain_authority::step(
             &mut authority,
@@ -28,18 +28,18 @@ pub fn setup(
         assert_eq!(out.pop(), Some(jig_domain_authority::PolicyFact::Added { project: 1 }));
         configuration.core.seed_projects[0].policy.policy = authority.policy(1).expect("seed policy").clone();
         configuration.core.defaults.rules = authority.rules().clone();
-        limits.core.people.sign_ins = super::b_conversations::CHAT_SIGN_INS;
-        limits.core.people.operations = 3;
-        limits.core.tasks.tasks = 3;
-        limits.core.tasks.project_tasks = 3;
-        limits.core.tasks.tree_tasks = 3;
-        limits.core.tasks.delegates = 2;
-        limits.core.fleet.calls = 2;
-        limits.core.tasks.inbox_messages = 8;
-        limits.core.tasks.inbox_bytes = 512;
+        limits.engine.people.sign_ins = super::b_conversations::CHAT_SIGN_INS;
+        limits.engine.people.operations = 3;
+        limits.engine.tasks.tasks = 3;
+        limits.engine.tasks.project_tasks = 3;
+        limits.engine.tasks.tree_tasks = 3;
+        limits.engine.tasks.delegates = 2;
+        limits.engine.fleet.calls = 2;
+        limits.engine.tasks.inbox_messages = 8;
+        limits.engine.tasks.inbox_bytes = 512;
     }
     match facts {
-        Facts::OwnChats => limits.core.people.sign_ins = super::b_conversations::CHAT_SIGN_INS,
+        Facts::OwnChats => limits.engine.people.sign_ins = super::b_conversations::CHAT_SIGN_INS,
         Facts::NoChatTemplate => {
             configuration.core.defaults.templates = configuration
                 .core
@@ -65,7 +65,7 @@ pub fn setup(
                 }
                 let mut rules = configuration.core.defaults.rules.clone();
                 rules.ceiling.delegation.kinds = kinds;
-                configuration.core.defaults.rules = jig_domain_authority::Domain::new(rules, limits.core.authority)
+                configuration.core.defaults.rules = jig_domain_authority::Domain::new(rules, limits.engine.authority)
                     .expect("procedure policy")
                     .rules()
                     .clone();
@@ -75,8 +75,8 @@ pub fn setup(
             }
         }
         Facts::InboxOrder => {
-            limits.core.tasks.tasks = super::b_inbox::CONVERSATIONS;
-            limits.core.tasks.project_tasks = super::b_inbox::CONVERSATIONS;
+            limits.engine.tasks.tasks = super::b_inbox::CONVERSATIONS;
+            limits.engine.tasks.project_tasks = super::b_inbox::CONVERSATIONS;
         }
         Facts::Goals | Facts::HeldConversation | Facts::FamilyResource | Facts::ProposedGoal | Facts::Delegates => {}
     }

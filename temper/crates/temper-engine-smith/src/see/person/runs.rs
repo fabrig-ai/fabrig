@@ -2,7 +2,7 @@
 use super::{count, join, words};
 use alloc::boxed::Box;
 use jig_domain_core::reads::{Answer, EndedValue, PageRow, PageTurn, Why};
-use jig_domain_tasks as t;
+use jig_domain_core::tasks as t;
 use jig_protocol_transcript as c;
 use skein_lib::{List, bytes};
 use temper_engine_domain::SeeNames;
@@ -250,6 +250,7 @@ pub(super) fn turn(task: u64, attempt: u64, turn: u32, answer: &Answer, lines: &
         | Answer::Revisions(_)
         | Answer::Tasks(_)
         | Answer::Waits(_)
+        | Answer::RunText(_)
         | Answer::RelatedTaskText(_)
         | Answer::Recalled { .. }
         | Answer::Page(_) => None,

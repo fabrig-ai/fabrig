@@ -403,12 +403,12 @@ fn point(routes: &mut Routes, name: LoadName, range: engine_store::Range) -> Res
     Ok(request)
 }
 
-fn notes(routes: &mut Routes, load: Token, range: jig_domain_notes::Range) -> Result<store::Request, Refusal> {
+fn notes(routes: &mut Routes, load: Token, range: jig_domain_core::notes::Range) -> Result<store::Request, Refusal> {
     let name = LoadName { kind: LoadKind::Notes, load, task: super::task::notes(&range) };
     let owner = name.token(routes)?;
     let single = match &range {
-        jig_domain_notes::Range::Entry { .. } => true,
-        jig_domain_notes::Range::Lines { .. } | jig_domain_notes::Range::Project { .. } => false,
+        jig_domain_core::notes::Range::Entry { .. } => true,
+        jig_domain_core::notes::Range::Lines { .. } | jig_domain_core::notes::Range::Project { .. } => false,
     };
     let rows = if single { 1 } else { routes.note_rows };
     let page = NotePage { owner, load, rows, single };

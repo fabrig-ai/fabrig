@@ -141,7 +141,7 @@ fn mixed_procedure_operations_make_one_decision_regardless_of_the_order_of_kinds
 pub(super) fn assert_refused(world: &mut World, task: u64, offset: u64, decision: core::ProcedureStep, why: Why) {
     let (step, connector, code, _) = *world.procedure_inputs.last().expect("due step");
     let step = step + offset;
-    let env = world.env().with(world.env().limits.core);
+    let env = world.env().with(world.env().limits.engine);
     let actual = answer_connector(
         world.domain.engine_mut(),
         &env,
@@ -149,19 +149,21 @@ pub(super) fn assert_refused(world: &mut World, task: u64, offset: u64, decision
         jig::Up::Procedures(jig::procedures::Up::Step { task, step, code: u32::from(code), decision }),
     );
     let actual: Vec<_> = actual.iter().collect();
-    let expected = core::Request::Ask(
-        jig_domain_contract::Connector(connector),
-        jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task, step, why: Refused { at: None, why } }),
-    );
-    assert_eq!(actual.len(), 1, "the only output is the connector refusal: {actual:?}");
-    assert!(
-        matches!(
-            (&expected, actual[0]),
-            (core::Request::Ask(jig_domain_contract::Connector(wanted), want),
-             core::Request::Ask(jig_domain_contract::Connector(got), got_ask)) if wanted == got && want == got_ask
+    let [
+        core::Request::Ask(
+            jig_domain_contract::Connector(got),
+            jig::Ask::Procedures(jig::procedures::Ask::StepRefused {
+                task: refused_task,
+                step: refused_step,
+                why: refused,
+                ..
+            }),
         ),
-        "expected {expected:?}, got {actual:?}"
-    );
+    ] = actual.as_slice()
+    else {
+        panic!("the only output is the connector refusal: {actual:?}");
+    };
+    assert_eq!((*got, *refused_task, *refused_step, refused), (connector, task, step, &Refused { at: None, why }));
 }
 
 #[test]
@@ -179,7 +181,7 @@ fn an_unoffered_operation_refuses_the_step_before_its_checks() {
         Op::Propose { proposed: Proposed::Batch(Batch::Tasks(Box::new([]))), as_holder: false, reason: Box::new([]) },
         propose(proposed_batch(&world, task), true),
     ];
-    let world_spec_bound = world.env().limits.core.tasks.spec_bytes as usize;
+    let world_spec_bound = world.env().limits.engine.tasks.spec_bytes as usize;
     for op in rejected {
         for offset in [0, 1] {
             assert_refused(

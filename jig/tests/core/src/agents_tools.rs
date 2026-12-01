@@ -115,7 +115,7 @@ fn reconnect(world: &mut World, key: core::CallKey) {
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: Duration::from_millis(100),
-                slots: jig_test_profile::limits().core.fleet.slots,
+                slots: jig_test_profile::limits().engine.fleet.slots,
                 workstreams: Box::new([]),
                 hosting: Box::new([Hosting {
                     run: Token::new(key.task),
@@ -142,6 +142,7 @@ fn release_moved(world: &mut World, cut: Option<Cut>) -> u64 {
         world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+                fence: None,
                 task: CHILD,
                 why,
                 source: None,
@@ -194,6 +195,7 @@ fn held_notice(world: &mut World, cut: Option<Cut>) -> u64 {
     world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task: CHILD,
             why: tasks::Hold::Budget,
             source: None,
@@ -207,6 +209,7 @@ fn held_notice(world: &mut World, cut: Option<Cut>) -> u64 {
         world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+                fence: None,
                 task: CHILD,
                 why: tasks::Hold::Budget,
                 source: None,

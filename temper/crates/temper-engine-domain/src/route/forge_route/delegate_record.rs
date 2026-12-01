@@ -6,6 +6,7 @@ use super::{
 };
 use crate::boundary::Read;
 use alloc::boxed::Box;
+use jig_domain_contract::ops::DueReason;
 use jig_domain_core as core;
 
 /// A repair can end after the current step's inbox was fenced. Its verdict
@@ -17,8 +18,8 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     else {
         return;
     };
-    let Some(owner) = domain.tasks().task(task) else { return };
-    if owner.placed.is_some() || !domain.tasks().procedure_pending(task) {
+    let Some(owner) = domain.forge.procedure_context(task) else { return };
+    if owner.placed.is_some() || !domain.forge.procedure_pending(task) {
         return;
     }
     let Some(row) = domain.forge.change(task) else { return };
@@ -40,12 +41,12 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     }
 }
 
-pub(super) fn release_reason(why: tasks::Why) -> bool {
-    why == tasks::Why::Released || why == tasks::Why::Measured
+pub(super) fn release_reason(why: DueReason) -> bool {
+    why == DueReason::Released || why == DueReason::Measured
 }
 
 pub(super) fn is_release(domain: &Domain, task: u64) -> bool {
-    let Some(record) = domain.engine.core().tasks.task(task) else { return false };
+    let Some(record) = domain.forge.procedure_context(task) else { return false };
     let Some(row) = domain.forge.change(task) else { return false };
     if !release_reason(record.due_reason) {
         return false;
@@ -59,33 +60,43 @@ pub(super) fn is_release(domain: &Domain, task: u64) -> bool {
 
 /// Save the connector's release in the task release decision, before any activation
 /// (temper/docs/design/domain/root.md, 4.1).
-pub(super) fn release(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64) -> bool {
+pub(in crate::route) fn release(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64) -> bool {
     if !is_release(domain, task) {
         return false;
     }
-    let record = domain.engine.core().tasks.task(task).expect("released task");
+    let record = domain.forge.procedure_context(task).expect("released task");
     let release = forge::TaskRelease {
         revision: record.revisions.hold,
         at: record.phase_since,
-        measure: record.due_reason == tasks::Why::Measured,
+        measure: record.due_reason == DueReason::Measured,
     };
     super::close::retire_on_release(domain, env, decision, task);
-    if let Some((_, _, step)) = domain.engine.core().tasks.procedure_due(task) {
-        let key = (task, step);
-        if let Some(pending) = domain.forge_delegating.get_mut(&key) {
-            pending.released = true;
-        } else {
-            domain
-                .forge_delegating
-                .insert(
-                    key,
-                    super::ChangeStep { delegate: None, relayed: None, refusal: None, released: true, passing: None },
-                )
-                .expect("one release per change step");
-        }
+    if let Some((_, _, step)) = domain.forge.offered_step(task) {
+        mark_released(domain, task, step);
     }
     super::super::forge_event(domain, env, decision, forge::Event::ReleaseChange { task, release: Some(release) });
     true
+}
+
+fn mark_released(domain: &mut Domain, task: u64, step: u64) {
+    let key = (task, step);
+    if let Some(pending) = domain.forge_delegating.get_mut(&key) {
+        pending.released = true;
+    } else {
+        domain
+            .forge_delegating
+            .insert(
+                key,
+                super::ChangeStep { delegate: None, relayed: None, refusal: None, released: true, passing: None },
+            )
+            .expect("one release per change step");
+    }
+}
+
+fn starts_from_release(context: &tasks::RunContext, release: &forge::TaskRelease) -> bool {
+    release_reason(context.due_reason)
+        && context.revisions.hold == release.revision
+        && context.phase_since == release.at
 }
 
 /// Defer this activation only while its historical terminal is being read.
@@ -96,12 +107,20 @@ pub(crate) fn start(
     context: &tasks::RunContext,
 ) -> bool {
     let task = context.task;
-    let Some((_, _, step)) = domain.engine.core().tasks.procedure_due(task) else { return false };
-    let released = release(domain, env, decision, task)
-        || match domain.forge_delegating.get(&(task, step)) {
-            Some(pending) => pending.released,
-            None => false,
-        };
+    let Some((_, _, step)) = domain.forge.offered_step(task) else { return false };
+    let _saved = release(domain, env, decision, task);
+    // Released can arrive before Start. The release fences reads as soon as it
+    // is told, but the matching offer still needs it for relay and recovery.
+    if let Some(row) = domain.forge.change(task)
+        && let Some(release) = &row.task_release
+        && starts_from_release(context, release)
+    {
+        mark_released(domain, task, step);
+    }
+    let released = match domain.forge_delegating.get(&(task, step)) {
+        Some(pending) => pending.released,
+        None => false,
+    };
     let Some(row) = domain.forge.change(task) else { return false };
     let Some((child, kind)) = row.delegate else { return false };
     let mut stale_question = false;
@@ -117,12 +136,16 @@ pub(crate) fn start(
             return false;
         }
     }
-    if domain.engine.core().tasks.task(child).is_some()
-        || (!released && row.delegate_status != forge_change::Status::Unknown && !stale_question)
-    {
+    let live = match super::relay::delegate_phase(context, child) {
+        Some(
+            tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } | tasks::Phase::Closing(_),
+        ) => true,
+        Some(tasks::Phase::Ended(_)) | None => false,
+    };
+    if live || (!released && row.delegate_status != forge_change::Status::Unknown && !stale_question) {
         return false;
     }
-    let revision = domain.engine.core().tasks.task(task).expect("due change").revisions.hold;
+    let revision = context.revisions.hold;
     let read = Read::ChangeDelegate { task, child, step, revision };
     match domain.archive_reads.insert(Some(read)) {
         Ok(waiter) => emit(
@@ -145,7 +168,7 @@ fn retry(domain: &mut Domain, env: &Env<Limits>, task: u64, step: u64) {
             row.change.since.as_nanos().saturating_add(env.limits.forge.change_policy.stall.as_nanos()),
         );
         if env.wall >= bound {
-            if let Some(context) = domain.engine.core().tasks.run_context(task)
+            if let Some(context) = domain.forge.procedure_context(task).cloned()
                 && !super::start_change(domain, env, &context)
             {
                 super::start_refused(domain, task);
@@ -175,8 +198,8 @@ pub(crate) fn loaded(
         return;
     };
     domain.archive_reads.retire(skein_lib::Id::from_token(waiter));
-    let Some(record) = domain.engine.core().tasks.task(task) else { return };
-    let Some((_, _, due)) = domain.engine.core().tasks.procedure_due(task) else { return };
+    let Some(record) = domain.forge.procedure_context(task) else { return };
+    let Some((_, _, due)) = domain.forge.offered_step(task) else { return };
     let Some(row) = domain.forge.change(task) else { return };
     let Some((expected, kind)) = row.delegate else { return };
     let released_at = match &row.task_release {
@@ -222,7 +245,7 @@ pub(crate) fn loaded(
         (None, Some(_)) => None,
     };
     super::super::forge_event(domain, env, decision, result_event(task, child, kind, ending, ended_at));
-    if let Some(context) = domain.engine.core().tasks.run_context(task)
+    if let Some(context) = domain.forge.procedure_context(task).cloned()
         && !super::start_recovered_change(domain, env, &context, Some((child, ended_at)))
     {
         super::start_refused(domain, task);

@@ -29,8 +29,9 @@ pub(crate) use temper_engine_step_kit::change_row;
 mod checkpoints;
 mod decided_facts;
 mod dismiss;
-mod documents;
+pub(crate) mod documents;
 mod forge_route;
+mod forge_task_facts;
 pub(crate) mod guides;
 mod history;
 mod looked;
@@ -39,8 +40,10 @@ mod projection_room;
 mod projection_settled;
 mod public;
 mod remember;
-pub(crate) use projection_settled::{funded_task, live_task, make_task, plain_task_batch};
+pub(crate) use projection_settled::{funded_task, live_task, make_task, make_task_with_budget, plain_task_batch};
+pub(crate) mod host_ports;
 mod kinds;
+pub(crate) use kinds::facts as settings_facts;
 mod release;
 mod removal;
 mod restore_fit;
@@ -62,7 +65,9 @@ pub(crate) fn accept_test_decision(
     decision: Decision,
     persist_header: bool,
 ) {
-    let header = crate::domain::seal_header(&mut domain.engine, &decision, persist_header);
+    let env = Env { now: skein_lib::Time::ZERO, wall: Wall::EPOCH, limits: domain.limits };
+    domain.refresh_status(&env);
+    let header = crate::domain::seal_header(domain, &decision, persist_header);
     accept_routed(&mut domain.journal, limits, decision, header).unwrap();
 }
 
@@ -133,7 +138,7 @@ fn a_sign_in_cap_routes_from_the_party_input_to_the_core() {
             until: Some(cap),
         }),
     );
-    assert_eq!(domain.engine.core().people.next_wall_expiry(), Some(cap));
+    assert_eq!(test_access::core(&domain.engine).people.next_wall_expiry(), Some(cap));
 }
 
 #[test]
@@ -411,6 +416,8 @@ pub(crate) fn brief_plan(
         root,
         attempt: 1,
         executor: jig_domain_contract::ops::Executor::Agent { charter: 1 },
+        workspace_policy: None,
+        write_verdict: jig_domain_contract::effects::Answer::Wait,
         spec: jig_domain_contract::ops::Spec {
             job: None,
             words: Box::new([]),
@@ -441,7 +448,8 @@ fn keep_run_workspace(
         designs: Box::new([]),
         own_holds: Box::new([]),
     };
-    domain.run_workspaces.insert((task, part), workspace).unwrap();
+    let plan = crate::route::forge_route::WorkspacePlan::required(workspace);
+    domain.run_workspaces.insert((task, part), plan).unwrap();
     parts::PartRef { connector: domain.config.forge_connector, part, size: 0 }
 }
 
@@ -471,11 +479,14 @@ fn agent_claim(
     core::Claimed {
         task: assignment.task,
         attempt: assignment.attempt,
+        project: 1,
         workspace,
+        requester: jig_domain_tasks::Party::Person(1),
         run: core::ClaimedRun::Agent {
             version: jig_domain_fleet::Version { charter: assignment.charter, revision: assignment.run.revision },
             assignment: Box::new(assignment),
             saved: Box::new([]),
+            settled_parts: Box::new([]),
             unrendered,
             kinds: jig_domain_fleet::Kinds::Workers,
         },
@@ -534,7 +545,9 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
     core.call_parts.insert(unrendered, pending.clone()).unwrap();
     core.call_settled.insert(rendered, call.clone()).unwrap();
     assignment.answered = core.settled_calls(task, assignment.attempt);
-    let claim = agent_claim(assignment, Box::new([]), Box::new([(unrendered, pending)]));
+    let mut claim = agent_claim(assignment, Box::new([]), Box::new([(unrendered, pending)]));
+    let core::ClaimedRun::Agent { settled_parts, .. } = &mut claim.run else { panic!("agent claim") };
+    *settled_parts = Box::new([(rendered, core::CallPart::Unavailable)]);
     let core::engine::host::Assembled::Run { assignment, .. } = crate::assemble::assemble(&mut domain, claim) else {
         panic!("the replacement agent starts");
     };
@@ -567,6 +580,7 @@ fn a_refused_settlement_returns_a_busy_error_to_its_host() {
         key: core::CallKey { task: 3, attempt: 9, completion: 1, position: 0 },
         name: address.into(),
         tool: b"read".as_slice().into(),
+        admission: None,
     })));
     route_requests_for_test(&mut domain, &env, &mut decision, requests);
     accept_step(&mut domain, &env, decision);
@@ -579,7 +593,13 @@ fn a_refused_settlement_returns_a_busy_error_to_its_host() {
         &mut domain,
         &env,
         Channel(Token::new(7)),
-        Down::Relayed { run: Token::new(3), attempt: Token::new(9), call: address.into(), answer },
+        Down::Relayed {
+            run: Token::new(3),
+            attempt: Token::new(9),
+            call: address.into(),
+            answer,
+            source: core::engine::host::RelaySource::Owned { revision: None },
+        },
     );
     assert_eq!(
         delivery,
@@ -715,6 +735,28 @@ pub(crate) fn restore_people(
 }
 
 pub(crate) fn place_run_proof(domain: &mut Domain, task: u64, worker: Option<u32>, attempt: u64, placement: Token) {
+    if let Some(row) = test_access::core(&domain.engine).tasks.task(task) {
+        let facts = crate::link::Run {
+            channel: None,
+            attempt,
+            project: row.project,
+            requester: row.requester,
+            executor: row.executor,
+            contract: row.contract.clone(),
+        };
+        crate::link::keep_run(domain, task, facts);
+    }
+    place_core_run_proof(domain, task, worker, attempt, placement);
+}
+
+/// Place only the engine's proof when the root receives its facts through the host port.
+pub(crate) fn place_core_run_proof(
+    domain: &mut Domain,
+    task: u64,
+    worker: Option<u32>,
+    attempt: u64,
+    placement: Token,
+) {
     let proof = core::RunProof {
         kept_part: 0,
         worker,
@@ -736,6 +778,30 @@ pub(crate) fn place_run_proof(domain: &mut Domain, task: u64, worker: Option<u32
         terminal: None,
     };
     test_access::core_mut(&mut domain.engine).proofs.insert(task, proof).unwrap();
+}
+
+/// A fixture that writes directly to the tasks child bypasses the connector port.
+/// Supply the live procedure facts (and the fences of callbacks it will invoke).
+pub(crate) fn fixture_procedures(domain: &mut Domain) {
+    for row in test_access::core(&domain.engine).tasks.view_tasks() {
+        fixture_procedure(domain, row.number);
+    }
+}
+
+pub(crate) fn fixture_procedure(domain: &mut Domain, task: u64) {
+    let Some(context) = test_access::core(&domain.engine).tasks.run_context(task) else { return };
+    if let jig_domain_tasks::Executor::Procedure { connector, .. } = context.executor
+        && connector == domain.config.forge_connector
+    {
+        if let Some((connector, code, step)) = test_access::core(&domain.engine).tasks.procedure_due(task) {
+            domain.forge.offer_procedure_step(connector, code, step, context);
+        } else {
+            if let Some((_, _, step)) = domain.forge.offered_step(task) {
+                domain.forge.answer_procedure_step(task, step);
+            }
+            domain.forge.keep_procedure_context(context);
+        }
+    }
 }
 
 mod internal_drive {
@@ -772,8 +838,10 @@ pub(crate) fn drive_task(
     use jig_domain_contract::{Connector, Up, procedures, resources};
     use jig_domain_tasks::Event;
     let up = match event {
-        Event::Hold { task, why } => Up::Resources(resources::Up::Hold { task, why, source: None }),
-        Event::HoldFrom { task, why, source } => Up::Resources(resources::Up::Hold { task, why, source: Some(source) }),
+        Event::Hold { task, why } => Up::Resources(resources::Up::Hold { fence: None, task, why, source: None }),
+        Event::HoldFrom { task, why, source } => {
+            Up::Resources(resources::Up::Hold { fence: None, task, why, source: Some(source) })
+        }
         Event::Release { reply_to, by, operation } => Up::Procedures(procedures::Up::Control {
             reply: reply_to,
             by,
@@ -797,6 +865,18 @@ pub(crate) fn drive_task(
         unsupported => panic!("no test drive for {unsupported:?}"),
     };
     crate::engine::step(&mut domain.engine, env, core::Event::Connector(Connector(domain.config.forge_connector), up))
+}
+
+pub(crate) fn queue_task(domain: &mut Domain, event: jig_domain_tasks::Event) {
+    let slot = domain.fixture_tasks.insert(Some(event)).expect("fixture task slot");
+    domain.work.push(crate::Work::FixtureTask(slot.token()));
+}
+
+pub(crate) fn take_task(domain: &mut Domain, slot: Token) -> jig_domain_tasks::Event {
+    let id = skein_lib::Id::from_token(slot);
+    let event = domain.fixture_tasks.get_mut(id).expect("queued fixture slot").take().expect("queued fixture event");
+    domain.fixture_tasks.retire(id);
+    event
 }
 
 pub(crate) fn step_tasks_for_test(

@@ -38,10 +38,11 @@ pub(crate) fn immediate(now: party::Out, admission: &mut Option<Token>) -> Optio
             }
             Some(kit::Event::WatchRefused { watcher, why })
         }
-        party::Out::RunText { watcher, turn, from, to, text, cut, call, writing } => {
+        party::Out::RunText { watcher, turn, from, to, text, cut, call, writing, .. } => {
             Some(kit::Event::RunText { watcher, turn, from, to, text, cut, call, writing })
         }
         party::Out::Reply { .. }
+        | party::Out::CharterRoom { .. }
         | party::Out::PublicRead { .. }
         | party::Out::Read { .. }
         | party::Out::Delivery { .. }

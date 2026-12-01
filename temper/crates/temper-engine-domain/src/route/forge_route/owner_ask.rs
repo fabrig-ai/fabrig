@@ -1,9 +1,10 @@
 //! Ask a project's owners at the change's head (temper/docs/design/domain/forge/temper-dir.md, 5.1–5.2).
-use super::{CHANGE_CODE, Domain, Env, Limits, forge, people, tasks};
+use super::{CHANGE_CODE, Domain, Env, Limits, forge, tasks};
 use alloc::boxed::Box;
-use jig_domain_contract::{Connector, Up, procedures};
+use jig_domain_contract::{Ask, Connector, Up, procedures, settings::PartyKind};
+use jig_domain_core::{Event, Request};
 use skein_forge::api::{Commit, Repository};
-use skein_lib::{Decimal, ReplyTo, Wall, bytes::concat};
+use skein_lib::{Decimal, Queue, ReplyTo, Token, Wall, bytes::concat};
 
 const STATE_KIND: &[u8] = b"t-owner1\0";
 
@@ -25,24 +26,38 @@ fn part(domain: &Domain, change: u64) -> tasks::Part {
     }
 }
 
-fn read_ask(domain: &Domain, change: u64, child: u64, since: Wall) -> Option<forge::OwnerAsk> {
-    let row = domain.forge.change(change)?;
-    let project = domain.forge.repository(row.repository)?.project;
-    let task = domain.tasks().task(child)?;
-    if task.project != project || task.requester != tasks::Party::Task(change) || !open(task) {
-        return None;
+#[expect(clippy::manual_find, reason = "the step walks the bounded delegates without a closure")]
+fn delegate(parent: &tasks::RunContext, task: u64) -> Option<&tasks::DelegateState> {
+    for child in &parent.delegates {
+        if child.task == task {
+            return Some(child);
+        }
     }
-    let tasks::Executor::Person(_) = task.executor else { return None };
-    let tasks::Contract::Approval { state, part: about } = &task.contract else { return None };
-    if *about != part(domain, change) {
-        return None;
-    }
-    let head = state.strip_prefix(identity(project, row.repository, change).as_ref())?.try_into().ok()?;
-    Some(forge::OwnerAsk { task: child, revision: task.revisions.person, head, since })
+    None
 }
 
-fn open(task: &tasks::TaskRecord) -> bool {
-    match task.phase {
+fn read_ask(
+    domain: &Domain,
+    parent: &tasks::RunContext,
+    child: &tasks::DelegateState,
+    since: Wall,
+) -> Option<forge::OwnerAsk> {
+    let row = domain.forge.change(parent.task)?;
+    let project = domain.forge.repository(row.repository)?.project;
+    if parent.project != project || !open(&child.phase) {
+        return None;
+    }
+    let tasks::Executor::Person(_) = child.executor else { return None };
+    let tasks::Contract::Approval { state, part: about } = &child.contract else { return None };
+    if *about != part(domain, parent.task) {
+        return None;
+    }
+    let head = state.strip_prefix(identity(project, row.repository, parent.task).as_ref())?.try_into().ok()?;
+    Some(forge::OwnerAsk { task: child.task, revision: child.revisions.person, head, since })
+}
+
+fn open(phase: &tasks::Phase) -> bool {
+    match phase {
         tasks::Phase::Waiting
         | tasks::Phase::Active(_)
         | tasks::Phase::Held { was: tasks::Was::Waiting | tasks::Was::Active(_), .. } => true,
@@ -59,10 +74,10 @@ pub(in crate::route) fn recover(domain: &mut Domain, env: &Env<Limits>, decision
         return;
     }
     let head = row.change.last_head;
-    let Some(parent) = domain.tasks().task(change) else { return };
+    let Some(parent) = domain.forge.procedure_context(change) else { return };
     let mut found = None;
     for child in &parent.delegates {
-        if let Some(ask) = read_ask(domain, change, *child, env.wall) {
+        if let Some(ask) = read_ask(domain, parent, child, env.wall) {
             found = Some(ask);
             break;
         }
@@ -76,11 +91,11 @@ pub(in crate::route) fn recover(domain: &mut Domain, env: &Env<Limits>, decision
     }
 }
 
-fn has_person(domain: &Domain, project: u32) -> bool {
-    let people = &domain.core().people;
-    let Some(members) = people.project_members(project) else { return false };
-    for member in members {
-        if member.role == people::Role::Owner && people.kind(member.person) == Some(people::Kind::Person) {
+fn has_person(domain: &mut Domain, env: &Env<Limits>, project: u32) -> bool {
+    let connector = Connector(domain.config.forge_connector);
+    let Some(roster) = super::project_roster(&mut domain.engine, env, connector, project) else { return false };
+    for member in &roster.members {
+        if member.role == jig_domain_contract::ops::Role::Owner && member.kind == PartyKind::Person {
             return true;
         }
     }
@@ -114,8 +129,9 @@ pub(super) fn step(
     what: &[u8],
     until: Wall,
 ) {
-    let Some((connector, code, _)) = domain.tasks().procedure_due(task) else { return };
-    if (connector, code) != (domain.config.forge_connector, CHANGE_CODE) {
+    let Some(context) = domain.forge.procedure_context(task) else { return };
+    if context.executor != (tasks::Executor::Procedure { connector: domain.config.forge_connector, code: CHANGE_CODE })
+    {
         return;
     }
     recover(domain, env, decision, task);
@@ -126,10 +142,10 @@ pub(super) fn step(
         return;
     }
     let project = repository.project;
-    if !has_person(domain, project) {
+    if !has_person(domain, env, project) {
         let number = Decimal::of(u64::from(project));
-        let name = match domain.core().project_name(project) {
-            Some(name) => name.as_bytes(),
+        let name = match domain.work_settings.project_name(project) {
+            Some(name) => name,
             None => number.as_bytes(),
         };
         let words = concat(&[
@@ -142,20 +158,14 @@ pub(super) fn step(
         super::super::forge_event(domain, env, decision, forge::Event::OwnerAskUnavailable { task, words });
         return;
     }
+    let row = domain.forge.change(task).expect("the roster exchange changed no work");
     if row.owner_ask.is_none() {
         let words = words(&row.title, head, pull, what);
-        let spec = tasks::Spec {
-            words: forge::text::fit(&words, skein_lib::usize_of(env.limits.tasks.spec_bytes), "…".as_bytes()),
-            job: None,
-            asks: false,
-            parameters: Box::new([]),
-            inputs: Box::new([]),
-        };
-        let contract = tasks::Contract::Approval {
-            state: concat(&[&identity(project, row.repository, task), &head]),
-            part: part(domain, task),
-        };
-        make(domain, env, decision, task, spec, contract);
+        let words = forge::text::fit(&words, skein_lib::usize_of(env.limits.tasks.spec_bytes), "…".as_bytes());
+        let state = concat(&[&identity(project, row.repository, task), &head]);
+        if !make(domain, env, decision, task, words, state) {
+            return;
+        }
     }
     super::change_decision(domain, env, task, super::forge_change::Decision::Wait { until: Some(until) });
 }
@@ -167,32 +177,46 @@ fn make(
     env: &Env<Limits>,
     decision: &mut super::Decision,
     change: u64,
-    spec: tasks::Spec,
-    contract: tasks::Contract,
-) {
-    let Some(context) = domain.engine.task_delegation(change) else { return };
-    let Some(seed) =
-        super::super::seeds::forge_reply(domain, env, procedures::SeedAsk::ApplicationDelegate { task: change })
-    else {
-        return;
-    };
-    let child = seed.number();
-    let Ok(make) = seed.person(change, &context, tasks::PersonAddress::Role(0), spec, contract) else { return };
-    if domain.engine.check_make(&crate::core_limits(&env.limits), &make).is_err() {
-        return;
-    }
+    words: Box<[u8]>,
+    state: Box<[u8]>,
+) -> bool {
+    const REQUEST: Token = Token::new(0);
     let connector = Connector(domain.config.forge_connector);
-    let input = jig_domain_core::Event::Connector(connector, Up::Procedures(make));
-    let routed = super::step_engine(domain, env, input);
-    super::super::route_engine_requests(domain, env, decision, routed);
-    if let Some(ask) = read_ask(domain, change, child, env.wall) {
-        super::super::forge_event(domain, env, decision, forge::Event::OwnerAskLinked { change, ask });
+    let up = Up::Procedures(procedures::Up::MakePersonApproval(Box::new(procedures::PersonApproval {
+        request: REQUEST,
+        task: change,
+        address: tasks::PersonAddress::Role(0),
+        words,
+        state,
+        part: part(domain, change),
+    })));
+    let mut outputs = super::step_engine(domain, env, Event::Connector(connector, up));
+    let mut routed = Queue::uncapped();
+    let mut result = None;
+    for _ in 0..outputs.len() {
+        let output = outputs.pop().expect("approval make output count");
+        if let Request::Ask(source, Ask::Procedures(procedures::Ask::PersonQuestionMade { request: REQUEST, made })) =
+            output
+        {
+            assert_eq!(source, connector, "approval request's connector");
+            assert!(result.replace(made).is_none(), "one approval terminal");
+        } else {
+            routed.push(output);
+        }
     }
+    super::super::route_engine_requests(domain, env, decision, routed);
+    let Ok(child) = result.expect("the procedures port answers an approval make") else { return false };
+    let parent = domain.forge.procedure_context(change).expect("Jig told the procedure of its made delegate");
+    let child = delegate(parent, child).expect("the made approval is in its requester context");
+    let Some(ask) = read_ask(domain, parent, child, env.wall) else { return false };
+    super::super::forge_event(domain, env, decision, forge::Event::OwnerAskLinked { change, ask });
+    true
 }
 
 pub(super) fn cancel(domain: &mut Domain, env: &Env<Limits>, change: u64, task: u64, reason: &[u8]) {
-    let Some(child) = domain.tasks().task(task) else { return };
-    if child.requester != tasks::Party::Task(change) || !open(child) {
+    let Some(parent) = domain.forge.procedure_context(change) else { return };
+    let Some(child) = delegate(parent, task) else { return };
+    if !open(&child.phase) {
         return;
     }
     let by = tasks::Party::Task(change);
@@ -200,7 +224,7 @@ pub(super) fn cancel(domain: &mut Domain, env: &Env<Limits>, change: u64, task: 
     super::super::forge_procedure(
         domain,
         procedures::Up::Control {
-            reply: ReplyTo::new(skein_lib::Token::new(u64::MAX)),
+            reply: ReplyTo::new(Token::new(u64::MAX)),
             by,
             control: procedures::Control::Cancel(tasks::Cancel { task, reason, grace: None, message: None }),
         },

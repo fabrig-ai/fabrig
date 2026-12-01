@@ -45,7 +45,7 @@ fn an_undeclared_default_speed_is_refused_as_shape_across_the_wire() {
     use skein_lib::Reader;
 
     let mut setup = Setup { seed: 6002, require_assignment: false, ..Setup::default() };
-    setup.limits.core.run_bytes = 1024;
+    setup.limits.engine.run_bytes = 1024;
     let mut world = World::new(setup);
     assert!(world.domain.ready(), "start: {:?}", world.domain.start_failure());
     let owner = world.sign_in.expect("owner sign-in");

@@ -4,6 +4,8 @@ use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_contract as contract;
+#[path = "person_task/application_reads.rs"]
+mod application_reads;
 
 const PERSON: u64 = 1;
 const OTHER: u64 = 2;

@@ -1,8 +1,8 @@
 //! Stateless host tools and fenced results (protocol/llm.md, 4 and 5).
 use alloc::boxed::Box;
 use jig_domain_core as core;
+use jig_domain_core::tasks;
 use jig_domain_host as host;
-use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token, Writer};
 use smith_domain_run as run;
 use temper_engine_domain as engine;

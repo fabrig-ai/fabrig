@@ -1,6 +1,6 @@
 use super::fixtures;
 use crate::family;
-use jig_domain_people as people;
+use jig_domain_core::people;
 use jig_protocol_engine_clients as kit;
 use skein_lib::{List, Reader, ReplyTo, Token};
 use temper_client_protocol_wire::v1::Record;

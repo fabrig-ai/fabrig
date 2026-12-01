@@ -121,7 +121,7 @@ pub(crate) fn setup(
         d.setup_answers.remove(&token);
     }
     if d.setup_pending.len().saturating_add(d.setup_answers.len()) >= env.limits.applications {
-        out.push(Request::ApplicationAgain { request, why: jig_domain_people::Again::Busy });
+        out.push(Request::ApplicationAgain { request, why: jig_domain_core_vocabulary::people::Again::Busy });
         return;
     }
     d.setup_pending.insert(request, (token, retention)).expect("setup answer room checked");

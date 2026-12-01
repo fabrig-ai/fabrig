@@ -1,4 +1,5 @@
 //! Durable outcomes in logical names (`temper/docs/design/testing/workloads.md`, 7).
+use jig_domain_core::test_access;
 use std::collections::{BTreeMap, BTreeSet};
 
 use jig_domain_core as core;
@@ -166,7 +167,9 @@ impl Deadlines {
         let mut armed = BTreeSet::new();
         for record in store.rows.values() {
             if let Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) = record
-                && let Some(at) = root.tasks().deadline(row.number, skein_lib::Wall::from_nanos(now.as_nanos()))
+                && let Some(at) = test_access::core(root.test_engine())
+                    .tasks
+                    .deadline(row.number, skein_lib::Wall::from_nanos(now.as_nanos()))
                 && at.as_nanos() >= now.as_nanos()
             {
                 armed.insert((row.number, Time::from_nanos(at.as_nanos())));

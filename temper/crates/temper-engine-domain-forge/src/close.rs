@@ -16,7 +16,7 @@ const LOST: &[u8] = b"the close check's runner was lost and didn't judge the goa
 const AGAIN: &[u8] = b"; its release runs it again.";
 const FINISHED: &[u8] = b"it finished with ";
 const RESULT_PREFIX_BYTES: usize = 64;
-const HOLD_BYTES: u32 = jig_domain_tasks::HOLD_ACCOUNT_BYTES;
+const HOLD_BYTES: u32 = jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES;
 
 pub(crate) fn judged(row: &mut ChangeRow, pushed: bool) -> Option<Box<[u8]>> {
     let (_, kind) = row.delegate?;

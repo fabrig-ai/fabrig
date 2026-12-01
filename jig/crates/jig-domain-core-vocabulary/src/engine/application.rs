@@ -3,12 +3,16 @@
 use super::Class;
 use crate::{
     Carrying,
-    settings::{CatalogueModel, ProviderSetting, WorkerSetting},
+    numbers::Deployment,
+    settings::{Brought, CatalogueModel, Item, ProviderSetting, Setting, WorkerSetting, preview::PreviewValues},
     start::{Failure, Phase},
 };
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
-use jig_domain_contract::ops;
+use jig_domain_contract::{
+    ops,
+    settings::{CharterFacts, Member, Roster},
+};
 use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -17,6 +21,15 @@ use skein_lib::{Duration, List, ReplyTo, Token, Wall};
 /// An input from the application.
 #[derive(Hash, Debug)]
 pub enum In {
+    /// Read the allocated numbers and held transcript bytes without advancing work.
+    Status {
+        request: Token,
+    },
+    /// Answer the act's synchronous entrance judgement.
+    EntranceJudged {
+        reply: ReplyTo,
+        verdict: ActVerdict,
+    },
     /// Install the application's new project charter set.
     Charters {
         set: crate::ProjectCharters,
@@ -82,13 +95,103 @@ impl In {
             | Self::StartRecurring { .. }
             | Self::Index { .. }
             | Self::Recall { .. } => Class::New,
-            Self::Charters { .. }
+            Self::Status { .. }
+            | Self::EntranceJudged { .. }
+            | Self::Charters { .. }
             | Self::MoveRecipes { .. }
             | Self::PersonTask { .. }
             | Self::Stopping
             | Self::Settling => Class::Taken,
         }
     }
+}
+
+/// A same-decision hand-off before the engine's own charter room and act admission.
+#[derive(Hash, Debug)]
+pub struct JudgeEntrance {
+    pub reply: ReplyTo,
+    pub roles: Option<Box<RoleChange>>,
+    pub settings: Option<Box<SettingsEntrance>>,
+}
+
+/// The current roster and the known parties named by the act, in holding order.
+/// A proposed member's role is the requested role, not the role they have now.
+#[derive(Hash, Debug)]
+pub struct RoleChange {
+    pub roster: Roster,
+    pub proposed: Box<[Member]>,
+}
+
+#[derive(Hash, Debug)]
+pub struct SettingsEntrance {
+    pub items: Box<[Item]>,
+    /// Charter, model and limit values (and their defaults) at the base revision.
+    pub values: PreviewValues,
+    /// The kept names of the projects whose application methods may be affected.
+    pub names: Box<[(u32, Box<str>)]>,
+}
+
+#[derive(Hash, Debug)]
+pub enum ActVerdict {
+    Accept,
+    NotAPerson { party: u64 },
+    Refused { at: u32, setting: Setting, words: Box<[u8]> },
+}
+
+/// The latest funding period's boundaries and the policy's spend for a period.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct FundingPeriod {
+    pub number: u64,
+    pub began: Wall,
+    pub next: Option<Wall>,
+    pub period_spend: u64,
+}
+
+/// In-process reads for the application's own decisions (peers.md, 1).
+#[derive(Hash, Debug)]
+pub enum Read {
+    /// As the named payer in no project. A missing or foreign account answers `NotTheirs`.
+    PersonAccount { party: u64, account: u32, charter: u32 },
+    /// As the deployment, read the live projectless tasks of one charter at Open.
+    ProjectlessTasks { charter: u32 },
+    /// As the deployment, find its held account for one provider.
+    DeploymentAccount { provider: u32 },
+}
+
+#[derive(Hash, Debug)]
+pub enum Facts {
+    PersonAccount(AccountChoice),
+    ProjectlessTasks(List<u64>),
+    DeploymentAccount(Option<u32>),
+}
+
+#[derive(Hash, Debug)]
+pub enum AccountChoice {
+    NotTheirs,
+    Default,
+    Held(tasks::LlmChoice),
+    Unserved,
+}
+
+/// Delivery on the application's Task watch, under the payer's visibility.
+#[derive(Hash, Debug)]
+pub enum TaskWatch {
+    Document(Box<crate::documents::Task>),
+    /// Kept at the refused attempt's activity line, not at a later watch construction.
+    RunRefused {
+        task: u64,
+        took: Option<u32>,
+        limit: Option<AccountLimit>,
+    },
+    Ended {
+        task: u64,
+    },
+}
+
+/// A limit may be held without a known reset wall.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct AccountLimit {
+    pub until: Option<Wall>,
 }
 
 /// An output to the application, under the mark the engine gives it.
@@ -107,6 +210,47 @@ pub enum Out {
         phase: Phase,
         failure: Failure,
     },
+    /// The settings ready to use after the start's Link pass.
+    SettingsRestored {
+        revision: u32,
+        kept: Box<[Setting]>,
+        unnamed: Box<[Setting]>,
+        /// The revision's charter facts, with offers resolved at the live limits, for `judges_entrances`.
+        charters: Box<[CharterFacts]>,
+    },
+    /// What delegation the start brought, told once as it opens.
+    SettingsBrought(Box<Brought>),
+    /// Both halves of the connector's catch-up have reported.
+    CaughtUp {
+        connector: u16,
+    },
+    /// The deployment's sole owner at startup and whenever that answer changes.
+    SoleOwner {
+        person: Option<u64>,
+    },
+    /// A project's spend per period; `None` removes it. Held with `ProjectMade`, now otherwise.
+    FundingPolicy {
+        project: u32,
+        period_spend: Option<u64>,
+    },
+    /// A project's latest timed period at startup or when the application opens or updates it.
+    FundingPeriod {
+        project: u32,
+        period: FundingPeriod,
+    },
+    /// A read-only snapshot; allocated numbers can be ahead of durable ones.
+    Status {
+        request: Token,
+        deployment: Box<Deployment>,
+        transcript_bytes: u64,
+        /// Whether the deployment header still needs to be sealed.
+        header_pending: bool,
+    },
+    /// The application's early refusal of a run's proposal; render it through the staged call as usual.
+    RunSettingsRefused {
+        to: ReplyTo,
+        words: Box<[u8]>,
+    },
     /// A task request was refused and has no retained host payload.
     RequestRefused {
         request: Token,
@@ -115,11 +259,19 @@ pub enum Out {
     /// A new project; the root holds this notification until the decision commits.
     ProjectMade {
         project: u32,
+        period: FundingPeriod,
     },
     /// Replace the admission table whole (domain/engine/workers.md, 4).
     Workers(Box<[WorkerSetting]>),
     /// Keep current providers for the next start (domain/engine/llm-providers.md, 5).
     Providers(Box<[ProviderSetting]>),
+    /// The accepted head of a live settings decision, including non-model edits.
+    SettingsHead {
+        revision: u32,
+        /// The revision's charter facts, with offers resolved at the live limits, for `judges_entrances`.
+        charters: Box<[CharterFacts]>,
+    },
+    /// Whole current catalogue, in ascending model-number order.
     Catalogue {
         models: Box<[CatalogueModel]>,
     },
@@ -128,6 +280,18 @@ pub enum Out {
         to: ReplyTo,
         outcome: people::Outcome,
     },
+    /// A read for a numbered party, released like the party's own read (peers.md, 1).
+    Read {
+        reply: ReplyTo,
+        answer: Box<crate::reads::Answer>,
+        facts: Option<Box<crate::reads::ApplicationFacts>>,
+    },
+    /// An in-process facts read, ordered with the decision's other held answers.
+    Facts {
+        reply: ReplyTo,
+        facts: Facts,
+    },
+    TaskWatch(TaskWatch),
     /// Every earlier commit is durable when the journal releases this terminal.
     Drained,
     /// A settled stop has durably kept its restart word (domain/engine/restart.md, 5).

@@ -6,6 +6,7 @@ use crate::forge_routes::{
 };
 use engine::ways::Step;
 use forge_top::settings::{Kind, Value};
+use jig_domain_core::test_access;
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::{State, Status};
 use temper_protocol_reaches::{Classes, PathSet, Way};
@@ -31,7 +32,7 @@ const SECOND_START: u8 = 103;
 
 fn working_world(entry: &[u8]) -> World {
     let mut world = gallery_world(entry);
-    let spend = world.root.core().authority.rules().maximum_run_spend;
+    let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, WORKER, 0, spend, Box::new([]));
     world
 }
@@ -39,7 +40,10 @@ fn working_world(entry: &[u8]) -> World {
 fn start(world: &mut World, key: u8, source_prefix: &[u8]) -> (u64, u64) {
     const BUDGET: u64 = 95_000; // Room for Hand it over's producer and reviewer, as in hand_it_over.rs.
     world.sign_in();
-    let party = world.root.core().people.sign_in_person(world.signed_in.expect("owner session")).expect("owner");
+    let party = test_access::core(world.root.test_engine())
+        .people
+        .sign_in_person(world.signed_in.expect("owner session"))
+        .expect("owner");
     let request = ways::start_request(wire::Command::Change, BUDGET, b"Improve the example");
     assert!(request.way.is_none());
     let outcome = ways::application(world, key, wire::Request::StartWork(request));
@@ -62,7 +66,7 @@ fn review(world: &mut World, task: u64, next: usize, words: &[u8]) {
 }
 
 fn assert_landing_path(world: &World, task: u64, party: u64, step: &Step, over: &[u8]) {
-    let path = world.root.work_path(task, party, None).expect("gallery work path");
+    let path = world.work_path(task, party, None).expect("gallery work path");
     let drawn = path.stops.iter().find(|stop| &stop.step == step).expect("the path draws its conditional stop");
     assert_eq!(drawn.over.as_ref(), over);
     assert_taken(world, task, party, &[task]);
@@ -115,9 +119,7 @@ fn sensitive_paths_only_asks_owners_for_auth_changes() {
     assert!(matches!(project_setting(&world, Kind::ProjectClasses, CLASSES), Value::Classes(classes)
         if classes.sets.iter().any(|set| set.number == AUTH_SET && set.name.as_ref() == b"auth")));
     let mut owners = [AUTHOR, OTHER_OWNER].map(|user| {
-        let (person, role) = world
-            .root
-            .core()
+        let (person, role) = test_access::core(world.root.test_engine())
             .people
             .role_for_identity(forge_top::user_key(FORGE, user), PROJECT)
             .expect("the project's owner roster");

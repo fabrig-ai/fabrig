@@ -2,19 +2,23 @@
 use super::WorkLlm;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, Name, bytes};
 
+mod offered;
 mod recipe;
 
+pub use offered::{Offer, Offers, View};
+
+pub(super) use recipe::offered_choice;
 pub use recipe::{recipe_choice, recorded_models, start_recipe_choice};
 
 type Ignored = Box<[Box<[u8]>]>;
 
 #[must_use]
 pub fn choice(
-    charter: Option<&core::Charter>,
+    charter: Option<Offer<'_>>,
     models: &[core::Model],
     executor: tasks::Executor,
     named: Option<&WorkLlm>,
@@ -33,10 +37,10 @@ pub fn choice(
         return (None, ignored.into_boxed());
     };
     let Some(charter) = charter else { return (None, Box::new([])) };
-    let mut selected = &charter.policy.model;
+    let mut selected = charter.model();
     let mut used = false;
     if let Some(name) = &named.model {
-        if let Some(model) = offered(charter, name) {
+        if let Some(model) = charter.model_named(name) {
             selected = model;
             used = true;
         } else {
@@ -79,23 +83,10 @@ fn flags(value: &WorkLlm) -> [(&'static [u8], Option<&[u8]>); 3] {
     [(b"--model", value.model.as_deref()), (b"--effort", value.effort.as_deref()), (b"--speed", value.speed.as_deref())]
 }
 
-fn ignore(out: &mut List<Box<[u8]>>, charter: &core::Charter, flag: &[u8], value: &[u8], what: &[u8]) {
-    let name = charter.name.as_deref().unwrap_or(b"unnamed");
+fn ignore(out: &mut List<Box<[u8]>>, charter: Offer<'_>, flag: &[u8], value: &[u8], what: &[u8]) {
+    let name = charter.name().unwrap_or(b"unnamed");
     out.push(bytes::concat(&[flag, b" ", value, b": charter ", name, b"'s settings offer no such ", what]))
         .expect("one line per model flag");
-}
-
-#[expect(clippy::manual_find, reason = "step code reads the charter alternatives without a closure")]
-fn offered<'a>(charter: &'a core::Charter, name: &[u8]) -> Option<&'a core::Model> {
-    if charter.policy.model.name.as_ref() == name {
-        return Some(&charter.policy.model);
-    }
-    for model in &charter.policy.alternatives {
-        if model.name.as_ref() == name {
-            return Some(model);
-        }
-    }
-    None
 }
 
 fn model_index(models: &[core::Model], name: &[u8]) -> Option<u8> {
@@ -154,17 +145,17 @@ fn model(value: tasks::ModelEffort) -> people::ModelEffort {
     people::ModelEffort { model: value.model, effort: value.effort, speed: value.speed }
 }
 
+/// Drop a change's role choice if the supplied charter, catalogue or authority refuses it.
 pub fn filter_change_choice(
-    tasks: &tasks::Domain,
+    charter: Option<Offer<'_>>,
     catalogue: &[core::Model],
     models: tasks::Models,
-    charter: u32,
     role: &[u8],
     choice: &mut Option<tasks::LlmChoice>,
     ignored: &mut List<Box<[u8]>>,
 ) {
     let Some(named) = choice.as_ref() else { return };
-    let Err(tasks::Refusal::Llm { model, why }) = tasks.check_llm(charter, models, named) else { return };
+    let Some((model, why)) = check_change_choice(charter, catalogue, models, named) else { return };
     let number = skein_lib::Decimal::of(u64::from(model));
     let name = match catalogue.get(usize::from(model)) {
         Some(configured) if !configured.is_hole() => configured.name.as_ref(),
@@ -189,3 +180,81 @@ pub fn filter_change_choice(
         .expect("one notice per change role");
     *choice = None;
 }
+
+fn check_change_choice(
+    charter: Option<Offer<'_>>,
+    catalogue: &[core::Model],
+    allowed: tasks::Models,
+    choice: &tasks::LlmChoice,
+) -> Option<(u8, tasks::LlmFault)> {
+    if let Some(fault) = check_change_models(charter, catalogue, allowed, choice.main, &choice.subagents) {
+        return Some(fault);
+    }
+    let later = choice.later.as_ref()?;
+    if let Some(charter) = charter
+        && charter.resume()
+    {
+        return Some((later.main.model, tasks::LlmFault::Charter));
+    }
+    check_change_models(charter, catalogue, allowed, later.main, &later.subagents)
+}
+
+fn check_change_models(
+    charter: Option<Offer<'_>>,
+    catalogue: &[core::Model],
+    allowed: tasks::Models,
+    main: tasks::ModelEffort,
+    subagents: &[tasks::ModelEffort],
+) -> Option<(u8, tasks::LlmFault)> {
+    if let Some(why) = change_model_fault(charter, catalogue, allowed, main) {
+        return Some((main.model, why));
+    }
+    for (at, chosen) in subagents.iter().enumerate() {
+        for earlier in subagents.iter().take(at) {
+            if earlier.model == chosen.model {
+                return Some((chosen.model, tasks::LlmFault::Repeated));
+            }
+        }
+        if let Some(why) = change_model_fault(charter, catalogue, allowed, *chosen) {
+            return Some((chosen.model, why));
+        }
+    }
+    None
+}
+
+fn change_model_fault(
+    charter: Option<Offer<'_>>,
+    catalogue: &[core::Model],
+    allowed: tasks::Models,
+    chosen: tasks::ModelEffort,
+) -> Option<tasks::LlmFault> {
+    let Some(row) = catalogue.get(usize::from(chosen.model)) else { return Some(tasks::LlmFault::Unconfigured) };
+    if row.is_hole() {
+        return Some(tasks::LlmFault::Unconfigured);
+    }
+    // Effort positions are catalogue-wide; declared speeds are from the supplied charter version.
+    let effort_ok = match chosen.effort {
+        Some(effort) => usize::from(effort) < row.efforts.len(),
+        None => row.efforts.is_empty(),
+    };
+    if !effort_ok {
+        return Some(tasks::LlmFault::Effort);
+    }
+    let Some(charter) = charter else { return Some(tasks::LlmFault::Charter) };
+    let Some(model) = charter.model_named(&row.name) else { return Some(tasks::LlmFault::Charter) };
+    if let Some(speed) = chosen.speed
+        && !speed_offered(model, speed.as_bytes())
+    {
+        return Some(tasks::LlmFault::Speed);
+    }
+    if let Some(bit) = 1_u64.checked_shl(u32::from(chosen.model))
+        && allowed.bits() & bit != 0
+    {
+        None
+    } else {
+        Some(tasks::LlmFault::Authority)
+    }
+}
+
+#[cfg(test)]
+mod change_tests;

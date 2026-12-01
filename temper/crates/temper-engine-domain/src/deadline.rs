@@ -101,7 +101,6 @@ impl Domain {
             if self.has_milestone_restore() {
                 next = earliest(next, Some(env.now));
             }
-            next = earliest(next, wall_deadline(self.forge.copy_idle_deadline(), env.now, env.wall));
             next = earliest(
                 next,
                 wall_deadline(crate::route::forge_route::landing_refusal_deadline(self), env.now, env.wall),

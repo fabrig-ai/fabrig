@@ -8,6 +8,7 @@ use jig_domain_authority as authority;
 use jig_domain_contract::{Connector, ops};
 use jig_domain_fleet as fleet;
 use jig_domain_link as link;
+use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, ReplyTo, Token};
 
@@ -100,11 +101,56 @@ pub enum Decoded {
         position: u32,
         connector: Connector,
         owner: Token,
-        /// A connector read's authority description, supplied by the decoder.
-        read: Option<authority::Effect>,
+        /// Whether this tool uses a named call record, rather than reading afresh.
+        recorded: bool,
+        /// The jig checks whose operands the decoder could name.
+        checks: Box<[CallCheck]>,
+        /// Task numbers read by the connector, bounded by `tasks.references`.
+        named_tasks: Box<[u64]>,
+        /// The question the call names as one it answers on behalf of its calling task.
+        answers: Option<u64>,
     },
     /// The protocol layer answered the call itself, including decode errors.
     Answered(SettledAnswer),
+}
+
+/// An engine judgement over a staged call, in jig's vocabulary rather than the connector's.
+#[derive(Hash, Debug)]
+pub enum CallCheck {
+    Tool(crate::ToolKind),
+    /// A named charter may substitute an offered family, or must offer the ordinary one.
+    CharterTool {
+        charter: u32,
+        tool: crate::ToolKind,
+        instead: Option<crate::ToolKind>,
+    },
+    Note(ops::notes::Scope),
+    Read(Box<authority::Effect>),
+    RunWrite(Box<authority::Effect>),
+    Choice {
+        charter: u32,
+        choice: tasks::LlmChoice,
+    },
+    Delegate(Box<[authority::Delegate]>),
+}
+
+/// The check that stopped a call, including facts a renderer cannot recover from the verdict.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct AdmissionRefusal {
+    /// Zero-based position in `Decoded::Staged::checks`.
+    pub check_position: usize,
+    pub refused: ops::Refused,
+    pub detail: AdmissionDetail,
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum AdmissionDetail {
+    Tool(crate::ToolFamily),
+    Note(ops::notes::Scope),
+    Read,
+    RunWrite,
+    Choice { charter: u32, speed: Option<skein_lib::Name<32>> },
+    Delegation(Box<[authority::ExecutorFinding]>),
 }
 
 /// A host application ask decoded on arrival, ready for the fleet's fence.
@@ -119,7 +165,14 @@ pub struct Ask {
 #[derive(Hash, Debug)]
 pub enum Asked {
     /// The root keeps the typed ask under `owner` until take-up or drop.
-    Staged { connector: Connector, owner: Token },
+    Staged {
+        connector: Connector,
+        owner: Token,
+        /// Task numbers read by the connector, bounded by `tasks.references`.
+        named_tasks: Box<[u64]>,
+        /// The connector needs workspace inputs to finish a surviving attempt's work.
+        workspace: bool,
+    },
     /// The protocol layer answered the ask itself, including decode errors.
     Answered(link::AskAnswer),
 }
@@ -178,6 +231,15 @@ pub enum Hosting {
         key: CallKey,
         part: CallPart,
     },
+    /// Check a bounded entry already loaded for a call, after take-up.
+    RecallLoadedNote {
+        to: ReplyTo,
+        task: u64,
+        attempt: u64,
+        name: u64,
+        revision: u32,
+        entry: Option<Box<notes::Entry>>,
+    },
     /// Subscribe to an offered connector topic after checking every read resource.
     Subscribe {
         to: ReplyTo,
@@ -205,6 +267,7 @@ impl Hosting {
             | Self::Answered { .. }
             | Self::Rendered { .. }
             | Self::Asked { .. }
+            | Self::RecallLoadedNote { .. }
             | Self::Decided { .. }
             | Self::ApplicationAnswer { .. }
             | Self::ConnectorDecided { .. } => Class::Taken,
@@ -216,11 +279,28 @@ impl Hosting {
 #[derive(Hash, Debug)]
 pub enum Assemble {
     Claimed(Box<Claimed>),
+    /// A proof standing at startup, before the restored runs can make calls.
+    ProofRestored {
+        task: u64,
+        attempt: u64,
+        tools: tasks::Tools,
+        project: u32,
+        requester: tasks::Party,
+        executor: tasks::Executor,
+        contract: tasks::Contract,
+    },
+    /// The engine no longer keeps this attempt's proof.
+    ProofDropped {
+        task: u64,
+        attempt: u64,
+    },
     /// A named core call answer, assembled and delivered after its decision commits.
     Answer {
         to: ReplyTo,
         key: CallKey,
         part: CallPart,
+        /// Named executor findings of a fresh delegation refusal, in check order. Never recorded.
+        executors: Box<[authority::ExecutorFinding]>,
     },
     /// An unrecorded run read leaves immediately (domain/engine/executors-tools.md, 1).
     Read {
@@ -228,6 +308,7 @@ pub enum Assemble {
         key: CallKey,
         kind: crate::reads::RunReadKind,
         answer: Box<crate::reads::Answer>,
+        settings: Option<Box<SettingsFacts>>,
     },
     /// An effect wait or capacity refusal changed no durable state.
     Effect {
@@ -235,12 +316,30 @@ pub enum Assemble {
         key: CallKey,
         part: CallPart,
     },
-    /// A settled answer exceeded its bounded record or no retained call owns it.
+    /// An unrecorded settings proposal refusal, for the host to render.
+    CharterRoom {
+        to: ReplyTo,
+        key: CallKey,
+        failure: crate::settings::charter_room::Refusal,
+    },
+    /// The named call could not take a record place. Its busy reply is separate; no answer to this notice.
+    CallRoomRefused {
+        key: CallKey,
+        tool: Box<[u8]>,
+    },
+    /// The call failed admission, or its rendered answer could not be kept.
     Refused {
         to: ReplyTo,
         key: CallKey,
         name: Box<[u8]>,
         tool: Box<[u8]>,
+        /// Absent for a failure to keep a rendered answer.
+        admission: Option<Box<AdmissionRefusal>>,
+    },
+    /// The checked result of `Hosting::RecallLoadedNote`, in the same step.
+    LoadedNote {
+        to: ReplyTo,
+        recall: LoadedNote,
     },
     /// The notes child could not serve this named call yet; the host retries its name.
     NoteBusy {
@@ -251,6 +350,54 @@ pub enum Assemble {
     Dropped {
         task: u64,
     },
+}
+
+/// The result of checking a note for its calling run.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum LoadedNote {
+    Missing,
+    Inaccessible,
+    Moved { revision: u32 },
+    Entry(Box<notes::Entry>),
+}
+
+/// Facts a root needs when rendering settings or selecting an application-owned value.
+#[derive(Hash, Debug)]
+pub enum SettingsFacts {
+    Inventory(SettingsInventory),
+    Setting {
+        project: u32,
+        head: u32,
+        /// Whether the application's addressed scope is a known project.
+        scope_exists: bool,
+    },
+}
+
+/// The caller's facts beside an authorized settings inventory. Its head is
+/// `documents::Settings::newest` in the accompanying answer.
+#[derive(Hash, Debug)]
+pub struct SettingsInventory {
+    pub project: u32,
+    pub members: Box<[SettingsMember]>,
+    pub payer: Option<tasks::Payer>,
+    pub models: Box<[OfferedModel]>,
+}
+
+#[derive(Hash, Debug)]
+pub struct SettingsMember {
+    pub person: u64,
+    pub role: jig_domain_people::Role,
+    pub kind: jig_domain_people::Kind,
+    pub identity: jig_domain_people::Identity,
+}
+
+/// Model names and effort choices in the caller's offer, in catalogue order.
+#[derive(Hash, Debug)]
+pub struct OfferedModel {
+    pub name: Box<[u8]>,
+    pub provider: Box<[u8]>,
+    pub efforts: Box<[Box<[u8]>]>,
+    pub effort: Option<Box<[u8]>>,
 }
 
 #[derive(PartialEq, Eq, Hash, Debug)]
@@ -275,12 +422,43 @@ pub struct Job {
 
 #[derive(Hash, Debug)]
 pub enum Down {
-    Link(link::LinkDown),
+    /// The initial sources record carries the worker's admission; later messages do not.
+    Link(link::LinkDown, Option<fleet::WorkerAdmission>),
     Assign(Box<Assignment>),
     AssignJob(Box<Job>),
-    Message { run: Token, attempt: Token, word: tasks::Word },
-    Relayed { run: Token, attempt: Token, call: Box<[u8]>, answer: Option<SettledCall> },
-    TurnBusy { run: Token, attempt: Token, turn: u32 },
-    PartBusy { run: Token, attempt: Token, part: u32 },
-    Refuse { hello: Option<fleet::HelloRefused> },
+    Message {
+        run: Token,
+        attempt: Token,
+        word: tasks::Word,
+    },
+    Relayed {
+        run: Token,
+        attempt: Token,
+        call: Box<[u8]>,
+        answer: Option<SettledCall>,
+        source: RelaySource,
+    },
+    TurnBusy {
+        run: Token,
+        attempt: Token,
+        turn: u32,
+    },
+    PartBusy {
+        run: Token,
+        attempt: Token,
+        part: u32,
+    },
+    Refuse {
+        hello: Option<fleet::HelloRefused>,
+    },
+}
+
+/// Ownership of the relay's attempt on its channel when the engine gave it back.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum RelaySource {
+    /// The retained live revision, where this attempt has provisional content.
+    Owned {
+        revision: Option<u64>,
+    },
+    Unowned,
 }

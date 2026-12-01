@@ -2,6 +2,7 @@
 //! temper/docs/design/domain/landing-liveness.md, 4; landing-preparing.md, 2.
 use super::*;
 use crate::forge_routes::landing::wakes::{answer_stopped_prepare, cancel, stop, waiting_prepare};
+use jig_domain_core::test_access;
 
 // One durable cancellation and the landing's next decisions, without waiting
 // for the prepare's 600-second deadline, must settle within 200 world ticks.
@@ -13,16 +14,19 @@ const CANCEL_PREPARE: u8 = 97;
 fn a_landing_without_its_prepare_task_moves() {
     let (mut world, member, landing, child) = waiting_prepare();
     stop(&mut world, STOP_MEMBER, member);
-    assert!(matches!(world.root.tasks().task(member).expect("member").phase, tasks::Phase::Held { .. }));
     assert!(matches!(
-        world.root.tasks().task(child).expect("outstanding prepare").phase,
+        test_access::core(world.root.test_engine()).tasks.task(member).expect("member").phase,
+        tasks::Phase::Held { .. }
+    ));
+    assert!(matches!(
+        test_access::core(world.root.test_engine()).tasks.task(child).expect("outstanding prepare").phase,
         tasks::Phase::Active(tasks::Active::Running { .. })
     ));
     cancel(&mut world, CANCEL_PREPARE, child);
     answer_stopped_prepare(&mut world, child);
     // Only the member has a person's hold. The landing has not ended at this cut.
     assert!(matches!(
-        world.root.tasks().task(landing).expect("live landing at the cut").phase,
+        test_access::core(world.root.test_engine()).tasks.task(landing).expect("live landing at the cut").phase,
         tasks::Phase::Active(_)
     ));
     world.advance_ticks(SETTLE_TICKS);

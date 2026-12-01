@@ -22,7 +22,7 @@ fn make_below(core: &mut Core, limits: &Limits, parent: u64, number: u64, tracke
     assert!(core.tasks.task(number).is_some(), "made delegate {number}");
 }
 
-fn notes_tree() -> (Core, Limits) {
+pub(in crate::tests) fn notes_tree() -> (Core, Limits) {
     let (mut core, limits) = tree_core();
     let mut rules = core.authority.rules().clone();
     rules.ceiling.notes = authority::Scopes::GOAL;
@@ -174,6 +174,7 @@ fn a_goal_writes_only_its_own() {
         let mut answered = false;
         for request in out {
             match request {
+                Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
                 Output::Port(Request::Held(held)) => {
                     let Peer::Hosting(Assemble::Answer { key: got, part: got_part, .. }) = &held else {
                         panic!("no notes load or other held effect")
@@ -187,7 +188,7 @@ fn a_goal_writes_only_its_own() {
                 }
                 Output::Port(Request::Write(write)) => panic!("store changed by refused deletion: {write:?}"),
                 Output::Port(Request::Now(now)) => panic!("unexpected immediate answer: {now:?}"),
-                other @ (Output::Port(Request::Ask(..)) | Output::Host(_)) => {
+                other @ (Output::Port(Request::Ask(..) | Request::AskDecided(..)) | Output::Host(_)) => {
                     panic!("unexpected deletion request: {other:?}");
                 }
             }

@@ -23,12 +23,12 @@ impl Stand {
         Self {
             limits: protocol::Limits {
                 input_bytes: 65536,
-                words: limits.core.tasks.message_bytes,
-                batch: limits.core.tasks.batch,
+                words: limits.engine.tasks.message_bytes,
+                batch: limits.engine.tasks.batch,
                 depth: 16,
             },
             observability: limits.observability.vocabulary,
-            name_bytes: limits.core.fleet.call_name_bytes,
+            name_bytes: limits.engine.fleet.call_name_bytes,
             calls: BTreeMap::new(),
         }
     }
@@ -202,9 +202,10 @@ impl Stand {
         answered(to, tool, true, b"busy".as_slice().into())
     }
 
-    pub fn refused(&mut self, to: ReplyTo, key: core::CallKey, tool: Box<[u8]>) -> root::Event {
+    pub fn refused(&mut self, to: ReplyTo, key: core::CallKey, tool: Box<[u8]>, admission: bool) -> root::Event {
         self.calls.remove(&key);
-        answered(to, tool, true, b"unavailable".as_slice().into())
+        let words = if admission { b"refused".as_slice() } else { b"unavailable".as_slice() };
+        answered(to, tool, true, words.into())
     }
 }
 

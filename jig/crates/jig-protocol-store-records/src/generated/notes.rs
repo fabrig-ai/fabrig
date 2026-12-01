@@ -2,67 +2,67 @@
 // Translation pairs (skein/docs/design/data/codec/maps.md, 4).
 
 #[must_use]
-pub fn last_to_record(value: &jig_domain_notes::Last) -> crate::notes_v1::Last {
+pub fn last_to_record(value: &jig_domain_core_vocabulary::notes::Last) -> crate::notes_v1::Last {
     match value {
-        jig_domain_notes::Last::Exact(held) => crate::notes_v1::Last::Exact(crate::notes_v1::Segment { bytes: held.clone() }),
-        jig_domain_notes::Last::Open(held) => crate::notes_v1::Last::Open(crate::notes_v1::Segment { bytes: held.clone() }),
+        jig_domain_core_vocabulary::notes::Last::Exact(held) => crate::notes_v1::Last::Exact(crate::notes_v1::Segment { bytes: held.clone() }),
+        jig_domain_core_vocabulary::notes::Last::Open(held) => crate::notes_v1::Last::Open(crate::notes_v1::Segment { bytes: held.clone() }),
     }
 }
 
 #[must_use]
-pub fn last_to_domain(record: crate::notes_v1::Last) -> jig_domain_notes::Last {
+pub fn last_to_domain(record: crate::notes_v1::Last) -> jig_domain_core_vocabulary::notes::Last {
     match record {
-        crate::notes_v1::Last::Exact(held) => jig_domain_notes::Last::Exact({
+        crate::notes_v1::Last::Exact(held) => jig_domain_core_vocabulary::notes::Last::Exact({
             let crate::notes_v1::Segment { bytes: held } = held;
             held
         }),
-        crate::notes_v1::Last::Open(held) => jig_domain_notes::Last::Open({
+        crate::notes_v1::Last::Open(held) => jig_domain_core_vocabulary::notes::Last::Open({
             let crate::notes_v1::Segment { bytes: held } = held;
             held
         }),
     }
 }
 
-pub fn scope_to_record(value: &jig_domain_notes::Scope, context: &crate::notes_v1::Limits) -> Result<crate::notes_v1::Scope, crate::notes_v1::Problem> {
+pub fn scope_to_record(value: &jig_domain_core_vocabulary::notes::Scope, context: &crate::notes_v1::Limits) -> Result<crate::notes_v1::Scope, crate::notes_v1::Problem> {
     Ok(match value {
-        jig_domain_notes::Scope::Deployment => crate::notes_v1::Scope::Deployment,
-        jig_domain_notes::Scope::Project { project: field_000000 } => crate::notes_v1::Scope::Project(crate::notes_v1::Project {
+        jig_domain_core_vocabulary::notes::Scope::Deployment => crate::notes_v1::Scope::Deployment,
+        jig_domain_core_vocabulary::notes::Scope::Project { project: field_000000 } => crate::notes_v1::Scope::Project(crate::notes_v1::Project {
             project: *field_000000
         }),
-        jig_domain_notes::Scope::Goal { project: field_000000, goal: field_000001 } => crate::notes_v1::Scope::Goal(crate::notes_v1::Goal {
+        jig_domain_core_vocabulary::notes::Scope::Goal { project: field_000000, goal: field_000001 } => crate::notes_v1::Scope::Goal(crate::notes_v1::Goal {
             project: *field_000000,
             goal: *field_000001
         }),
-        jig_domain_notes::Scope::Resources { project: field_000000, connector: field_000001, pattern: field_000002 } => crate::notes_v1::Scope::Resources(crate::notes_v1::Resources {
+        jig_domain_core_vocabulary::notes::Scope::Resources { project: field_000000, connector: field_000001, pattern: field_000002 } => crate::notes_v1::Scope::Resources(crate::notes_v1::Resources {
             project: *field_000000,
             connector: *field_000001,
             pattern: crate::codec::notes::pattern_to_record(field_000002, context)?
         }),
-        jig_domain_notes::Scope::Party { party: field_000000 } => crate::notes_v1::Scope::Party(crate::notes_v1::Party {
+        jig_domain_core_vocabulary::notes::Scope::Party { party: field_000000 } => crate::notes_v1::Scope::Party(crate::notes_v1::Party {
             party: *field_000000
         }),
     })
 }
 
-pub fn scope_to_domain(record: crate::notes_v1::Scope, context: &crate::notes_v1::Limits) -> Result<jig_domain_notes::Scope, crate::notes_v1::Problem> {
+pub fn scope_to_domain(record: crate::notes_v1::Scope, context: &crate::notes_v1::Limits) -> Result<jig_domain_core_vocabulary::notes::Scope, crate::notes_v1::Problem> {
     Ok(match record {
-        crate::notes_v1::Scope::Deployment => jig_domain_notes::Scope::Deployment,
+        crate::notes_v1::Scope::Deployment => jig_domain_core_vocabulary::notes::Scope::Deployment,
         crate::notes_v1::Scope::Project(held) => {
             let crate::notes_v1::Project { project: field_000000 } = held;
-            jig_domain_notes::Scope::Project {
+            jig_domain_core_vocabulary::notes::Scope::Project {
                 project: field_000000
             }
         },
         crate::notes_v1::Scope::Goal(held) => {
             let crate::notes_v1::Goal { project: field_000000, goal: field_000001 } = held;
-            jig_domain_notes::Scope::Goal {
+            jig_domain_core_vocabulary::notes::Scope::Goal {
                 project: field_000000,
                 goal: field_000001
             }
         },
         crate::notes_v1::Scope::Resources(held) => {
             let crate::notes_v1::Resources { project: field_000000, connector: field_000001, pattern: field_000002 } = held;
-            jig_domain_notes::Scope::Resources {
+            jig_domain_core_vocabulary::notes::Scope::Resources {
                 project: field_000000,
                 connector: field_000001,
                 pattern: crate::codec::notes::pattern_to_domain(field_000002, context)?
@@ -70,7 +70,7 @@ pub fn scope_to_domain(record: crate::notes_v1::Scope, context: &crate::notes_v1
         },
         crate::notes_v1::Scope::Party(held) => {
             let crate::notes_v1::Party { party: field_000000 } = held;
-            jig_domain_notes::Scope::Party {
+            jig_domain_core_vocabulary::notes::Scope::Party {
                 party: field_000000
             }
         },
@@ -78,12 +78,12 @@ pub fn scope_to_domain(record: crate::notes_v1::Scope, context: &crate::notes_v1
 }
 
 #[must_use]
-pub fn author_to_record(value: &jig_domain_notes::Author) -> crate::notes_v1::Author {
+pub fn author_to_record(value: &jig_domain_core_vocabulary::notes::Author) -> crate::notes_v1::Author {
     match value {
-        jig_domain_notes::Author::Party { party: field_000000 } => crate::notes_v1::Author::Party(crate::notes_v1::Party {
+        jig_domain_core_vocabulary::notes::Author::Party { party: field_000000 } => crate::notes_v1::Author::Party(crate::notes_v1::Party {
             party: *field_000000
         }),
-        jig_domain_notes::Author::Task { task: field_000000, attempt: field_000001 } => crate::notes_v1::Author::Task(crate::notes_v1::Task {
+        jig_domain_core_vocabulary::notes::Author::Task { task: field_000000, attempt: field_000001 } => crate::notes_v1::Author::Task(crate::notes_v1::Task {
             task: *field_000000,
             attempt: *field_000001
         }),
@@ -91,17 +91,17 @@ pub fn author_to_record(value: &jig_domain_notes::Author) -> crate::notes_v1::Au
 }
 
 #[must_use]
-pub fn author_to_domain(record: crate::notes_v1::Author) -> jig_domain_notes::Author {
+pub fn author_to_domain(record: crate::notes_v1::Author) -> jig_domain_core_vocabulary::notes::Author {
     match record {
         crate::notes_v1::Author::Party(held) => {
             let crate::notes_v1::Party { party: field_000000 } = held;
-            jig_domain_notes::Author::Party {
+            jig_domain_core_vocabulary::notes::Author::Party {
                 party: field_000000
             }
         },
         crate::notes_v1::Author::Task(held) => {
             let crate::notes_v1::Task { task: field_000000, attempt: field_000001 } = held;
-            jig_domain_notes::Author::Task {
+            jig_domain_core_vocabulary::notes::Author::Task {
                 task: field_000000,
                 attempt: field_000001
             }
@@ -109,8 +109,8 @@ pub fn author_to_domain(record: crate::notes_v1::Author) -> jig_domain_notes::Au
     }
 }
 
-pub fn entry_to_record(value: &jig_domain_notes::Entry, context: &crate::notes_v1::Limits) -> Result<crate::notes_v1::Entry, crate::notes_v1::Problem> {
-    let jig_domain_notes::Entry { name: field_000000, scope: field_000001, description: field_000002, body: field_000003, references: field_000004, author: field_000005, revision: field_000006, changed: field_000007 } = value;
+pub fn entry_to_record(value: &jig_domain_core_vocabulary::notes::Entry, context: &crate::notes_v1::Limits) -> Result<crate::notes_v1::Entry, crate::notes_v1::Problem> {
+    let jig_domain_core_vocabulary::notes::Entry { name: field_000000, scope: field_000001, description: field_000002, body: field_000003, references: field_000004, author: field_000005, revision: field_000006, changed: field_000007 } = value;
     Ok(crate::notes_v1::Entry {
         name: *field_000000,
         scope: scope_to_record(field_000001, context)?,
@@ -132,9 +132,9 @@ pub fn entry_to_record(value: &jig_domain_notes::Entry, context: &crate::notes_v
     })
 }
 
-pub fn entry_to_domain(record: crate::notes_v1::Entry, context: &crate::notes_v1::Limits) -> Result<jig_domain_notes::Entry, crate::notes_v1::Problem> {
+pub fn entry_to_domain(record: crate::notes_v1::Entry, context: &crate::notes_v1::Limits) -> Result<jig_domain_core_vocabulary::notes::Entry, crate::notes_v1::Problem> {
     let crate::notes_v1::Entry { name: field_000000, scope: field_000001, description: field_000002, body: field_000003, references: field_000004, author: field_000005, revision: field_000006, changed: field_000007 } = record;
-    Ok(jig_domain_notes::Entry {
+    Ok(jig_domain_core_vocabulary::notes::Entry {
         name: field_000000,
         scope: scope_to_domain(field_000001, context)?,
         description: field_000002,
@@ -158,8 +158,8 @@ pub fn entry_to_domain(record: crate::notes_v1::Entry, context: &crate::notes_v1
     })
 }
 
-pub fn line_to_record(value: &jig_domain_notes::Line, context: &crate::notes_v1::Limits) -> Result<crate::notes_v1::Line, crate::notes_v1::Problem> {
-    let jig_domain_notes::Line { scope: field_000000, name: field_000001, description: field_000002, revision: field_000003 } = value;
+pub fn line_to_record(value: &jig_domain_core_vocabulary::notes::Line, context: &crate::notes_v1::Limits) -> Result<crate::notes_v1::Line, crate::notes_v1::Problem> {
+    let jig_domain_core_vocabulary::notes::Line { scope: field_000000, name: field_000001, description: field_000002, revision: field_000003 } = value;
     Ok(crate::notes_v1::Line {
         scope: scope_to_record(field_000000, context)?,
         name: *field_000001,
@@ -168,9 +168,9 @@ pub fn line_to_record(value: &jig_domain_notes::Line, context: &crate::notes_v1:
     })
 }
 
-pub fn line_to_domain(record: crate::notes_v1::Line, context: &crate::notes_v1::Limits) -> Result<jig_domain_notes::Line, crate::notes_v1::Problem> {
+pub fn line_to_domain(record: crate::notes_v1::Line, context: &crate::notes_v1::Limits) -> Result<jig_domain_core_vocabulary::notes::Line, crate::notes_v1::Problem> {
     let crate::notes_v1::Line { scope: field_000000, name: field_000001, description: field_000002, revision: field_000003 } = record;
-    Ok(jig_domain_notes::Line {
+    Ok(jig_domain_core_vocabulary::notes::Line {
         scope: scope_to_domain(field_000000, context)?,
         name: field_000001,
         description: field_000002,
@@ -178,17 +178,17 @@ pub fn line_to_domain(record: crate::notes_v1::Line, context: &crate::notes_v1::
     })
 }
 
-pub fn value_to_record(value: &jig_domain_notes::Record, context: &crate::notes_v1::Limits) -> Result<crate::notes_v1::Value, crate::notes_v1::Problem> {
+pub fn value_to_record(value: &jig_domain_core_vocabulary::notes::Record, context: &crate::notes_v1::Limits) -> Result<crate::notes_v1::Value, crate::notes_v1::Problem> {
     Ok(match value {
-        jig_domain_notes::Record::Entry(held) => crate::notes_v1::Value::Entry(entry_to_record(held, context)?),
-        jig_domain_notes::Record::Line(held) => crate::notes_v1::Value::Line(line_to_record(held, context)?),
+        jig_domain_core_vocabulary::notes::Record::Entry(held) => crate::notes_v1::Value::Entry(entry_to_record(held, context)?),
+        jig_domain_core_vocabulary::notes::Record::Line(held) => crate::notes_v1::Value::Line(line_to_record(held, context)?),
     })
 }
 
-pub fn value_to_domain(record: crate::notes_v1::Value, context: &crate::notes_v1::Limits) -> Result<jig_domain_notes::Record, crate::notes_v1::Problem> {
+pub fn value_to_domain(record: crate::notes_v1::Value, context: &crate::notes_v1::Limits) -> Result<jig_domain_core_vocabulary::notes::Record, crate::notes_v1::Problem> {
     Ok(match record {
-        crate::notes_v1::Value::Entry(held) => jig_domain_notes::Record::Entry(entry_to_domain(held, context)?),
-        crate::notes_v1::Value::Line(held) => jig_domain_notes::Record::Line(line_to_domain(held, context)?),
+        crate::notes_v1::Value::Entry(held) => jig_domain_core_vocabulary::notes::Record::Entry(entry_to_domain(held, context)?),
+        crate::notes_v1::Value::Line(held) => jig_domain_core_vocabulary::notes::Record::Line(line_to_domain(held, context)?),
     })
 }
 

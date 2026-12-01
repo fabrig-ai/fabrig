@@ -4,21 +4,21 @@
 use alloc::boxed::Box;
 
 #[must_use]
-pub fn proposer_to_record(value: &jig_domain_people::Proposer) -> crate::cursor_v2::Proposer {
+pub fn proposer_to_record(value: &jig_domain_core_vocabulary::people::Proposer) -> crate::cursor_v2::Proposer {
     match value {
-        jig_domain_people::Proposer::Task(held) => crate::cursor_v2::Proposer::Task(crate::cursor_v2::Number { value: *held }),
-        jig_domain_people::Proposer::Party(held) => crate::cursor_v2::Proposer::Party(crate::cursor_v2::Number { value: *held }),
+        jig_domain_core_vocabulary::people::Proposer::Task(held) => crate::cursor_v2::Proposer::Task(crate::cursor_v2::Number { value: *held }),
+        jig_domain_core_vocabulary::people::Proposer::Party(held) => crate::cursor_v2::Proposer::Party(crate::cursor_v2::Number { value: *held }),
     }
 }
 
 #[must_use]
-pub fn proposer_to_domain(record: crate::cursor_v2::Proposer) -> jig_domain_people::Proposer {
+pub fn proposer_to_domain(record: crate::cursor_v2::Proposer) -> jig_domain_core_vocabulary::people::Proposer {
     match record {
-        crate::cursor_v2::Proposer::Task(held) => jig_domain_people::Proposer::Task({
+        crate::cursor_v2::Proposer::Task(held) => jig_domain_core_vocabulary::people::Proposer::Task({
             let crate::cursor_v2::Number { value: held } = held;
             held
         }),
-        crate::cursor_v2::Proposer::Party(held) => jig_domain_people::Proposer::Party({
+        crate::cursor_v2::Proposer::Party(held) => jig_domain_core_vocabulary::people::Proposer::Party({
             let crate::cursor_v2::Number { value: held } = held;
             held
         }),
@@ -253,29 +253,29 @@ pub fn filter_to_domain(record: crate::cursor_v2::Filter) -> jig_domain_core_voc
 }
 
 #[must_use]
-pub fn last_to_record(value: &jig_domain_notes::Last) -> crate::cursor_v2::Last {
+pub fn last_to_record(value: &jig_domain_core_vocabulary::notes::Last) -> crate::cursor_v2::Last {
     match value {
-        jig_domain_notes::Last::Exact(held) => crate::cursor_v2::Last::Exact(crate::cursor_v2::Blob { value: held.clone() }),
-        jig_domain_notes::Last::Open(held) => crate::cursor_v2::Last::Open(crate::cursor_v2::Blob { value: held.clone() }),
+        jig_domain_core_vocabulary::notes::Last::Exact(held) => crate::cursor_v2::Last::Exact(crate::cursor_v2::Blob { value: held.clone() }),
+        jig_domain_core_vocabulary::notes::Last::Open(held) => crate::cursor_v2::Last::Open(crate::cursor_v2::Blob { value: held.clone() }),
     }
 }
 
 #[must_use]
-pub fn last_to_domain(record: crate::cursor_v2::Last) -> jig_domain_notes::Last {
+pub fn last_to_domain(record: crate::cursor_v2::Last) -> jig_domain_core_vocabulary::notes::Last {
     match record {
-        crate::cursor_v2::Last::Exact(held) => jig_domain_notes::Last::Exact({
+        crate::cursor_v2::Last::Exact(held) => jig_domain_core_vocabulary::notes::Last::Exact({
             let crate::cursor_v2::Blob { value: held } = held;
             held
         }),
-        crate::cursor_v2::Last::Open(held) => jig_domain_notes::Last::Open({
+        crate::cursor_v2::Last::Open(held) => jig_domain_core_vocabulary::notes::Last::Open({
             let crate::cursor_v2::Blob { value: held } = held;
             held
         }),
     }
 }
 
-pub fn pattern_to_record(value: &jig_domain_notes::Pattern) -> Result<crate::cursor_v2::Pattern, crate::cursor_v2::Problem> {
-    let jig_domain_notes::Pattern { segments: field_000000, last: field_000001 } = value;
+pub fn pattern_to_record(value: &jig_domain_core_vocabulary::notes::Pattern) -> Result<crate::cursor_v2::Pattern, crate::cursor_v2::Problem> {
+    let jig_domain_core_vocabulary::notes::Pattern { segments: field_000000, last: field_000001 } = value;
     Ok(crate::cursor_v2::Pattern {
         segments: {
             let source = field_000000;
@@ -292,9 +292,9 @@ pub fn pattern_to_record(value: &jig_domain_notes::Pattern) -> Result<crate::cur
 }
 
 #[must_use]
-pub fn pattern_to_domain(record: crate::cursor_v2::Pattern) -> jig_domain_notes::Pattern {
+pub fn pattern_to_domain(record: crate::cursor_v2::Pattern) -> jig_domain_core_vocabulary::notes::Pattern {
     let crate::cursor_v2::Pattern { segments: field_000000, last: field_000001 } = record;
-    jig_domain_notes::Pattern {
+    jig_domain_core_vocabulary::notes::Pattern {
         segments: {
             let source = field_000000;
             let count = source.len();
@@ -309,47 +309,47 @@ pub fn pattern_to_domain(record: crate::cursor_v2::Pattern) -> jig_domain_notes:
     }
 }
 
-pub fn note_scope_to_record(value: &jig_domain_notes::Scope) -> Result<crate::cursor_v2::NoteScope, crate::cursor_v2::Problem> {
+pub fn note_scope_to_record(value: &jig_domain_core_vocabulary::notes::Scope) -> Result<crate::cursor_v2::NoteScope, crate::cursor_v2::Problem> {
     Ok(match value {
-        jig_domain_notes::Scope::Deployment => crate::cursor_v2::NoteScope::Deployment,
-        jig_domain_notes::Scope::Project { project: field_000000 } => crate::cursor_v2::NoteScope::Project(crate::cursor_v2::Project {
+        jig_domain_core_vocabulary::notes::Scope::Deployment => crate::cursor_v2::NoteScope::Deployment,
+        jig_domain_core_vocabulary::notes::Scope::Project { project: field_000000 } => crate::cursor_v2::NoteScope::Project(crate::cursor_v2::Project {
             value: *field_000000
         }),
-        jig_domain_notes::Scope::Goal { project: field_000000, goal: field_000001 } => crate::cursor_v2::NoteScope::Goal(crate::cursor_v2::Goal {
+        jig_domain_core_vocabulary::notes::Scope::Goal { project: field_000000, goal: field_000001 } => crate::cursor_v2::NoteScope::Goal(crate::cursor_v2::Goal {
             project: *field_000000,
             goal: *field_000001
         }),
-        jig_domain_notes::Scope::Resources { project: field_000000, connector: field_000001, pattern: field_000002 } => crate::cursor_v2::NoteScope::Resources(crate::cursor_v2::Resources {
+        jig_domain_core_vocabulary::notes::Scope::Resources { project: field_000000, connector: field_000001, pattern: field_000002 } => crate::cursor_v2::NoteScope::Resources(crate::cursor_v2::Resources {
             project: *field_000000,
             connector: *field_000001,
             pattern: pattern_to_record(field_000002)?
         }),
-        jig_domain_notes::Scope::Party { party: field_000000 } => crate::cursor_v2::NoteScope::Party(crate::cursor_v2::NoteScopeParty {
+        jig_domain_core_vocabulary::notes::Scope::Party { party: field_000000 } => crate::cursor_v2::NoteScope::Party(crate::cursor_v2::NoteScopeParty {
             party: *field_000000
         }),
     })
 }
 
 #[must_use]
-pub fn note_scope_to_domain(record: crate::cursor_v2::NoteScope) -> jig_domain_notes::Scope {
+pub fn note_scope_to_domain(record: crate::cursor_v2::NoteScope) -> jig_domain_core_vocabulary::notes::Scope {
     match record {
-        crate::cursor_v2::NoteScope::Deployment => jig_domain_notes::Scope::Deployment,
+        crate::cursor_v2::NoteScope::Deployment => jig_domain_core_vocabulary::notes::Scope::Deployment,
         crate::cursor_v2::NoteScope::Project(held) => {
             let crate::cursor_v2::Project { value: field_000000 } = held;
-            jig_domain_notes::Scope::Project {
+            jig_domain_core_vocabulary::notes::Scope::Project {
                 project: field_000000
             }
         },
         crate::cursor_v2::NoteScope::Goal(held) => {
             let crate::cursor_v2::Goal { project: field_000000, goal: field_000001 } = held;
-            jig_domain_notes::Scope::Goal {
+            jig_domain_core_vocabulary::notes::Scope::Goal {
                 project: field_000000,
                 goal: field_000001
             }
         },
         crate::cursor_v2::NoteScope::Resources(held) => {
             let crate::cursor_v2::Resources { project: field_000000, connector: field_000001, pattern: field_000002 } = held;
-            jig_domain_notes::Scope::Resources {
+            jig_domain_core_vocabulary::notes::Scope::Resources {
                 project: field_000000,
                 connector: field_000001,
                 pattern: pattern_to_domain(field_000002)
@@ -357,7 +357,7 @@ pub fn note_scope_to_domain(record: crate::cursor_v2::NoteScope) -> jig_domain_n
         },
         crate::cursor_v2::NoteScope::Party(held) => {
             let crate::cursor_v2::NoteScopeParty { party: field_000000 } = held;
-            jig_domain_notes::Scope::Party {
+            jig_domain_core_vocabulary::notes::Scope::Party {
                 party: field_000000
             }
         },

@@ -1,0 +1,119 @@
+//! The in-process reads of projectless work (jig/docs/design/domain/engine/peers.md, 1).
+use super::*;
+use crate::engine::{self, Engine, Event, party};
+use application::{AccountChoice, AccountLimit, Facts, Read, TaskWatch};
+
+fn party_input(engine: &mut Engine, env: &Env<Limits>, input: party::In) -> Queue<Request> {
+    let mut out = Queue::uncapped();
+    engine::step(engine, env, Event::Party(input), &mut out);
+    out
+}
+
+fn held_facts(engine: &mut Engine, env: &Env<Limits>, read: Read) -> Facts {
+    let to = Token::new(32);
+    let mut out = party_input(engine, env, party::In::ReadFacts { reply: ReplyTo::new(to), read });
+    let Some(Request::Held(Peer::Application(application::Out::Facts { reply, facts }))) = out.pop() else {
+        panic!("read's held answer: {out:?}");
+    };
+    assert_eq!(reply.into_token(), to);
+    assert!(out.is_empty(), "a read advances no work");
+    facts
+}
+
+#[test]
+fn application_facts_distinguish_person_and_deployment_reads() {
+    let (mut core, env) = fixture();
+    person_account(&mut core, &env, 1, 1, accounts::Kind::Key, None);
+    person_account(&mut core, &env, 2, 2, accounts::Kind::Key, None);
+    host_accounts(&mut core, &env, &[1, 2]);
+    let task = make_person(&mut core, &env);
+    core.opened = true;
+    let mut engine = Engine::from_core(core);
+    let Facts::PersonAccount(AccountChoice::NotTheirs) =
+        held_facts(&mut engine, &env, Read::PersonAccount { party: OTHER, account: 2, charter: 1 })
+    else {
+        panic!("another party's account must be refused");
+    };
+    let Facts::PersonAccount(AccountChoice::Held(choice)) =
+        held_facts(&mut engine, &env, Read::PersonAccount { party: PERSON, account: 2, charter: 1 })
+    else {
+        panic!("payer's read holds a later account");
+    };
+    assert_eq!((choice.account, choice.main.model), (Some(2), 1));
+    let Facts::DeploymentAccount(account) = held_facts(&mut engine, &env, Read::DeploymentAccount { provider: 2 })
+    else {
+        panic!("deployment account answer");
+    };
+    assert_eq!(account, None, "a person's account is not held by the deployment");
+    for (charter, expected) in [(1, &[task][..]), (2, &[][..])] {
+        let Facts::ProjectlessTasks(tasks) = held_facts(&mut engine, &env, Read::ProjectlessTasks { charter }) else {
+            panic!("deployment task numbers");
+        };
+        assert_eq!(tasks.as_slice(), expected);
+    }
+}
+
+#[test]
+fn application_task_watch_is_payer_scoped_and_carries_the_refused_runs_limit() {
+    let (mut core, env) = fixture();
+    person_account(&mut core, &env, 1, 1, accounts::Kind::Key, None);
+    host_accounts(&mut core, &env, &[1]);
+    let task = make_person(&mut core, &env);
+    let mut engine = Engine::from_core(core);
+    let mut out = party_input(&mut engine, &env, party::In::WatchTaskForApplication { task, party: OTHER, account: 1 });
+    finish(&mut engine, &env, &mut out);
+    let Some(Request::Held(Peer::Application(application::Out::TaskWatch(TaskWatch::Ended { task: ended })))) =
+        out.pop()
+    else {
+        panic!("another party's watch must end without a document");
+    };
+    assert_eq!(ended, task);
+    assert!(out.is_empty(), "no document reaches the other party");
+
+    let mut out =
+        party_input(&mut engine, &env, party::In::WatchTaskForApplication { task, party: PERSON, account: 1 });
+    finish(&mut engine, &env, &mut out);
+    let Some(Request::Held(Peer::Application(application::Out::TaskWatch(TaskWatch::Document(doc))))) = out.pop()
+    else {
+        panic!("the payer's initial Task document");
+    };
+    assert_eq!((doc.chip.number, doc.kept_account), (task, None));
+    claim(&mut engine.core, &env, task, Some(1));
+    let limit = Wall::from_nanos(900);
+    account(&mut engine.core, &env.limits, accounts::Event::Limited { account: 1, reset: Some(Time::from_nanos(900)) });
+    let mut out = Queue::uncapped();
+    engine::core_event(
+        &mut engine.core,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Activation {
+            reads_project: false,
+            reply_to: ReplyTo::new(Token::new(1)),
+            task,
+            attempt: 1,
+            end: tasks::End::Refused,
+            saved: None,
+            cause: tasks::Cause::Unpriced,
+        }),
+        &mut out,
+    );
+    let mut refused = None;
+    for request in &out {
+        if let Request::Held(Peer::Application(application::Out::TaskWatch(TaskWatch::RunRefused {
+            task,
+            took,
+            limit,
+        }))) = request
+        {
+            assert!(refused.replace((*task, *took, *limit)).is_none(), "one refused attempt");
+        }
+    }
+    assert_eq!(refused, Some((task, Some(1), Some(AccountLimit { until: Some(limit) }))));
+    let mut out = party_input(&mut engine, &env, party::In::UnwatchTaskForApplication { task });
+    engine.core.touch_task_number(&env.limits, task);
+    finish(&mut engine, &env, &mut out);
+    for request in &out {
+        if let Request::Held(Peer::Application(application::Out::TaskWatch(_))) = request {
+            panic!("an unwatched task delivers nothing");
+        }
+    }
+}

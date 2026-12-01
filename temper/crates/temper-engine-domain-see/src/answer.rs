@@ -64,6 +64,10 @@ pub enum SeeRead {
     /// `Read::Tasks` of the project's tracked tasks (`tracked: Some(true)`), live by
     /// `Priority`, or ended (`phase: Some(Ended)`, `order: Ended`); then `Read::Notes { project }`.
     Goals { ended: bool, goals: Answer, reports: Answer },
+    /// The status agent's live goal and milestone rows, without a notes read.
+    StatusGoals { goals: Answer },
+    /// A status task discloses only its already authorized document, without notes.
+    StatusTask { number: u64, task: Answer },
     /// `Read::Tasks` of the project, `order: Activity`, live group.
     Tasks { tasks: Answer },
     /// `Read::Task { task }`; then, for a tracked task, `Read::ScopedNotes` of its goal scope.

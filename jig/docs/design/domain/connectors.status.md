@@ -2,6 +2,7 @@
 
 2026-11-30. Where jig's code lags or departs from [connectors.md](connectors.md).
 
+- **Design departs:** 3.3: at a connector's restoration, a restored effect's writer slot is told by its entry alone, with no task, where the section has each standing slot told with its task. Why: the store's effect slot keeps its entry and not the writing task, and the connector owns the outbox row for that entry, keyed by jig's task numbers (`temper/docs/design/draft/jig-domain-api.md`, 6.7); storing the task in the slot is a later layout addition. Decided by goal 19176's requester, 2026-11-30.
 - **Not yet:**
   11: `ops`'s connectors' settlements and news apart, each connector
   keeping the observation its news is judged against.

@@ -8,10 +8,10 @@ const FIRST_RETRY: Duration = Duration::from_millis(10);
 const MOST_RETRY: Duration = Duration::from_millis(80);
 fn front() -> Joint {
     let mut owner = jig_test_profile::limits();
-    owner.core.documents.rows = 2;
-    owner.core.documents.lines = 2;
-    owner.core.documents.chips = 2;
-    owner.core.documents.text_bytes = 32;
+    owner.engine.documents.rows = 2;
+    owner.engine.documents.lines = 2;
+    owner.engine.documents.chips = 2;
+    owner.engine.documents.text_bytes = 32;
     jig_client_world::joint::front::fixture(&owner)
 }
 fn limits() -> jig_client::Limits {

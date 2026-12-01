@@ -9,11 +9,12 @@ use temper_engine_domain_forge_change as change;
 
 #[test]
 fn a_release_room_ask_takes_a_fresh_number_unless_cleanup_is_held() {
-    use crate::{Work, route::forge_route::tasks};
+    use crate::Work;
+    use jig_domain_tasks as tasks;
     for held in [false, true] {
         let (mut domain, env, context) = change_start_fixture();
         let task = context.task;
-        let mut record = domain.engine.core().tasks.task(task).unwrap().clone();
+        let mut record = test_access::core(&domain.engine).tasks.task(task).unwrap().clone();
         let closing = tasks::Closing {
             stage: tasks::Stage::Releases,
             ending: tasks::Ending::Failed { reason: b"failed".as_slice().into() },
@@ -91,6 +92,7 @@ fn kept(count: u32) -> (crate::Domain, Env<crate::Limits>, Box<jig_domain_tasks:
     domain.forge =
         forge::Domain::new(&env.limits.forge, 4, config.forge, &config.identities, &config.forges, false).unwrap();
     domain.forge.restore_begin(env.wall);
+    crate::tests::fixture_procedure(&mut domain, context.task);
     let mut repository = super::adopted(1);
     repository.project = context.project;
     super::restore_forge(&mut domain, &env, forge::Stored::Repository(repository.clone()));
@@ -251,7 +253,7 @@ fn pin_goal(
     explicit: bool,
 ) {
     use jig_domain_tasks as tasks;
-    let mut goal = domain.engine.core().tasks.task(context.task).unwrap().clone();
+    let mut goal = test_access::core(&domain.engine).tasks.task(context.task).unwrap().clone();
     let mut fresh = crate::Domain::new(crate::tests::resume_fixture::config(7), &env.limits).unwrap();
     ::core::mem::swap(
         &mut test_access::core_mut(&mut domain.engine).tasks,
@@ -264,6 +266,7 @@ fn pin_goal(
     if !explicit {
         goal.number = number;
         goal.tracked = None;
+        goal.depth = 1;
         goal.requester = tasks::Party::Task(context.task);
         super::task_event(domain, env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(goal)) });
     }
@@ -360,7 +363,8 @@ fn a_full_pinned_table_holds_with_the_named_limit_and_release_registers_after_un
     }
     run_start(&mut domain, &env, &context);
     assert!(domain.forge.change(context.task).is_none());
-    let tasks::Phase::Held { source: Some(source), .. } = &domain.engine.core().tasks.task(context.task).unwrap().phase
+    let tasks::Phase::Held { source: Some(source), .. } =
+        &test_access::core(&domain.engine).tasks.task(context.task).unwrap().phase
     else {
         panic!("the new change is held")
     };
@@ -375,10 +379,10 @@ fn a_full_pinned_table_holds_with_the_named_limit_and_release_registers_after_un
         tasks::Event::Release {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(999)),
             by: tasks::Party::Person(1),
-            operation: tasks::Release { task: context.task, again: None, message: None },
+            operation: tasks::Release { task: context.task, revision: None, again: None, message: None },
         },
     );
-    assert_eq!(domain.engine.core().tasks.task(context.task).unwrap().due_reason, tasks::Why::Released);
+    assert_eq!(test_access::core(&domain.engine).tasks.task(context.task).unwrap().due_reason, tasks::Why::Released);
     run_start(&mut domain, &env, &context);
     assert!(domain.forge.change(context.task).is_some());
     assert!(domain.forge.change(FIRST).is_none());

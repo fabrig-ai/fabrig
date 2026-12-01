@@ -1,5 +1,5 @@
 //! Formatting the standing role's words notice (domain/forge/follows.md, 4).
-use super::end_words;
+use temper_engine_domain_procedures::follow::end_words;
 
 #[test]
 fn a_role_end_message_cuts_only_the_reason() {

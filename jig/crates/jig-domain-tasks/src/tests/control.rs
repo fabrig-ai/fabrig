@@ -85,7 +85,7 @@ fn a_deployment_releases_a_procedure_from_its_own_hold() {
         let out = test.send(Event::Release {
             reply_to: to(),
             by,
-            operation: Release { task: CONTROLLED, again: None, message: None },
+            operation: Release { task: CONTROLLED, revision: None, again: None, message: None },
         });
         let Some(Request::Done { .. }) = out.last() else { panic!("{why:?}: {out:?}") };
         let row = test.domain.task(CONTROLLED).expect("released procedure");
@@ -117,7 +117,7 @@ fn a_deployment_releases_an_agents_connector_resource_account() {
     let out = test.send(Event::Release {
         reply_to: to(),
         by,
-        operation: Release { task: CONTROLLED, again: None, message: None },
+        operation: Release { task: CONTROLLED, revision: None, again: None, message: None },
     });
     let Some(Request::Done { .. }) = out.last() else { panic!("{out:?}") };
     let row = test.domain.task(CONTROLLED).unwrap();
@@ -188,7 +188,7 @@ fn check_controlled_release(test: &mut Harness, after: Active) {
     let out = test.send(Event::Release {
         reply_to: to(),
         by: Party::Person(PERSON),
-        operation: Release { task: CONTROLLED, again: None, message: None },
+        operation: Release { task: CONTROLLED, revision: None, again: None, message: None },
     });
     let Some(Request::Done { .. }) = out.last() else { panic!("{out:?}") };
     assert_eq!(test.domain.task(CONTROLLED).expect("controlled task live").phase, Phase::Active(after));
@@ -233,7 +233,7 @@ fn connector_resource_release_does_not_cross_project_placed_reason_or_source_gua
         let out = test.send(Event::Release {
             reply_to: to(),
             by: Party::Deployment { project },
-            operation: Release { task: CONTROLLED, again: None, message: None },
+            operation: Release { task: CONTROLLED, revision: None, again: None, message: None },
         });
         let [Request::Refused { problem, .. }] = out.as_slice() else {
             panic!("{project}, placed={placed}, {why:?}, account={account}: {out:?}")
@@ -289,7 +289,7 @@ fn a_deployment_releases_nothing_else() {
         let out = test.send(Event::Release {
             reply_to: to(),
             by,
-            operation: Release { task: CONTROLLED, again: None, message: None },
+            operation: Release { task: CONTROLLED, revision: None, again: None, message: None },
         });
         let [Request::Refused { problem, .. }] = out.as_slice() else {
             panic!("{executor:?}, {why:?}, placed={placed}, project={project}: {out:?}");
@@ -306,8 +306,8 @@ fn a_deployment_cancels_a_task_of_its_project_and_no_other() {
     for (project, control, accepted) in [
         (1, Operation::Cancel(Cancel { task: 1, reason: Box::new([]), grace: None, message: None }), true),
         (2, Operation::Cancel(Cancel { task: 1, reason: Box::new([]), grace: None, message: None }), false),
-        (1, Operation::Release(Release { task: 1, again: None, message: None }), false),
-        (2, Operation::Release(Release { task: 1, again: None, message: None }), false),
+        (1, Operation::Release(Release { task: 1, revision: None, again: None, message: None }), false),
+        (2, Operation::Release(Release { task: 1, revision: None, again: None, message: None }), false),
     ] {
         let mut test = Harness::new();
         test.send(Event::Make {

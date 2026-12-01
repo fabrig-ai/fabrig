@@ -4,9 +4,9 @@ use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::documents as d;
-use jig_domain_fleet as fleet;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::fleet;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, Writer};
 pub(super) fn host_kind(value: fleet::HostKind) -> w::HostKind {
     mapped::host_kind_to_record(&value)

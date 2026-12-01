@@ -1,5 +1,6 @@
 //! Green CI ends an idle repair through jig (temper/docs/design/domain/forge/change/repairs.md).
 use super::*;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change::{Repair, State};
 
 const STEPS: u32 = 300; // The world's 100 ms ticks give each durable conversation 30 seconds.
@@ -198,7 +199,7 @@ fn a_retry_after_green_is_found_within_a_poll() {
     assert!(
         ended(&world, repair.task).is_some(),
         "retry found within poll: phase={:?}, poll={:?}, now={:?}, deadline={:?}",
-        world.root.tasks().task(repair.task).map(|row| &row.phase),
+        test_access::core(world.root.test_engine()).tasks.task(repair.task).map(|row| &row.phase),
         world.env.limits.forge.client.poll,
         world.env.now,
         deadline

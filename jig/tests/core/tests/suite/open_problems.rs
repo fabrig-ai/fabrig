@@ -60,7 +60,7 @@ fn made(world: &World) -> u64 {
 fn a_coordinator_watching_its_asker_is_woken() {
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(SEED);
     configuration.core.defaults.charters[0].policy.resume = false;
-    limits.core.tasks.inbox_bytes = 2048;
+    limits.engine.tasks.inbox_bytes = 2048;
     let mut world = World::new(Setup { seed: SEED, configuration: Some(configuration), limits, ..Setup::default() });
     finish_chat(&mut world, 0, b"done");
     let create = goal(

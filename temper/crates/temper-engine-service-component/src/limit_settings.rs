@@ -401,6 +401,7 @@ fn core_fit(failure: &core::start::Failure) -> Option<(&'static [u8], u64, u64)>
             *limit,
         )),
         Failure::Settings { .. }
+        | Failure::CharterRoom(_)
         | Failure::Numbers { .. }
         | Failure::Taken { .. }
         | Failure::Application { .. }
@@ -411,8 +412,8 @@ fn core_fit(failure: &core::start::Failure) -> Option<(&'static [u8], u64, u64)>
         | Failure::Link { .. } => None,
     }
 }
-fn task_bound(bound: &jig_domain_tasks::RestoreBound) -> Option<&'static [u8]> {
-    use jig_domain_tasks::RestoreBound as B;
+fn task_bound(bound: &jig_domain_core::tasks::RestoreBound) -> Option<&'static [u8]> {
+    use jig_domain_core::tasks::RestoreBound as B;
     match bound {
         B::Stubs
         | B::Writers
@@ -464,8 +465,8 @@ fn task_bound(bound: &jig_domain_tasks::RestoreBound) -> Option<&'static [u8]> {
         B::SavedResources => Some(b"tasks.saved_resources".as_slice()),
     }
 }
-fn people_bound(bound: &jig_domain_people::RestoreBound) -> Option<&'static [u8]> {
-    use jig_domain_people::RestoreBound as B;
+fn people_bound(bound: &jig_domain_core::people::RestoreBound) -> Option<&'static [u8]> {
+    use jig_domain_core::people::RestoreBound as B;
     match bound {
         B::Roles
         | B::ReadResults

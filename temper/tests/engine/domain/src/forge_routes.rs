@@ -5,6 +5,7 @@ use crate::journal_limits as journal;
 use jig_domain_authority as authority;
 use jig_domain_core::documents;
 use jig_domain_core::engine::store as engine_store;
+use jig_domain_core::test_access;
 use jig_domain_host as host;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -22,6 +23,7 @@ use temper_protocol_worker_wire::v1::{self as worker_wire, Record as WorkerRecor
 
 #[path = "restarts.rs"]
 pub mod restarts;
+mod work_path;
 
 // The world models one reconnecting peer. Its declaration survives the engine,
 // but its hosted attempts are taken from the current cut, not the old hello.
@@ -1630,7 +1632,7 @@ impl World {
         };
         let mut runtime = crate::oracle::config::copy(&bootstrap);
         if kinds || timing.settings_owner.is_some() {
-            runtime.core.kinds = temper_engine_service_stock::stock::kinds(&limits, runtime.core.connectors[0]);
+            declare_forge_settings(&mut runtime, &limits);
         }
         if let Some(room) = timing.goal_question_room {
             configure_question_room(&mut runtime, &mut limits, room);
@@ -1918,6 +1920,7 @@ impl World {
             // The head-job fixture opens from the same configuration as its cold root.
             bootstrap = crate::oracle::config::copy(&config);
         }
+        crate::oracle::config::size_landing_stock(&mut config.kinds_stock);
         let deployment = stock.and_then(|(_, _, deployment)| deployment);
         let store_limits = Self::store_limits(&limits, timing, stock.is_some(), deployment);
         let store = if stock.is_some() {
@@ -1926,6 +1929,9 @@ impl World {
             Self::plain_store(&store_limits, with_read, with_change)
         };
         let store = crate::fixtures::restored_over(store, bootstrap, &limits);
+        if with_change {
+            declare_forge_settings(&mut config, &limits);
+        }
         if landing_members == Some(0) {
             config.landing_held = true;
         }
@@ -2131,6 +2137,17 @@ impl World {
         self
     }
 
+    /// Let Jig send the deployment's settings facts to the forge before catch-up.
+    pub fn declare_settings_kinds(&mut self) {
+        assert_eq!(self.env.now, Time::ZERO, "settings kinds precede startup");
+        assert!(!self.root.ready(), "settings kinds precede startup");
+        if self.restart_config.core.kinds.is_empty() {
+            declare_forge_settings(&mut self.restart_config, &self.env.limits);
+            self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
+                .expect("valid settings kinds");
+        }
+    }
+
     /// Choose the settings owner's identity and admit settings kinds before the world's first input.
     #[must_use]
     pub fn with_settings_owner(self, identity: &people::IdentityKey) -> Self {
@@ -2207,7 +2224,7 @@ impl World {
         config.core.defaults.providers = jig_test_profile::fixtures::provider_references(&config.core.settings);
         self.store = crate::fixtures::first_start_over(
             Store::with_limits(&self.env.limits),
-            crate::oracle::config::copy(config),
+            forge_bootstrap(config),
             &self.env.limits,
         );
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
@@ -2529,8 +2546,8 @@ impl World {
     pub fn with_finish_job(mut self) -> Self {
         assert_eq!(self.env.now, Time::ZERO);
         self.restart_config.core.jobs = Box::new([temper_engine_service_vocabulary::limits::finish_bound()]);
-        let config = crate::oracle::config::copy(&self.restart_config);
-        self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), config, &self.env.limits);
+        let bootstrap = forge_bootstrap(&self.restart_config);
+        self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), bootstrap, &self.env.limits);
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("valid finish job configuration");
@@ -2544,7 +2561,7 @@ impl World {
         crate::oracle::config::landing(&mut self.restart_config, 1).landing_attempts = bound;
         self.store = crate::fixtures::restored_over(
             Store::with_limits(&self.env.limits),
-            crate::oracle::config::copy(&self.restart_config),
+            forge_bootstrap(&self.restart_config),
             &self.env.limits,
         );
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
@@ -2654,7 +2671,8 @@ impl World {
         for _ in 0..self.env.limits.tasks.tasks {
             if (self.forge_resume_on_tick && self.root.forge_work_ready())
                 || self.events.iter().any(|event| matches!(event, engine::Event::Released(_)))
-                || self.root.core().due(self.env.now, self.env.wall) != Some(jig_domain_core::Timer::Activate)
+                || test_access::core(self.root.test_engine()).due(self.env.now, self.env.wall)
+                    != Some(jig_domain_core::Timer::Activate)
             {
                 break;
             }
@@ -2715,7 +2733,7 @@ impl World {
     pub fn restart_with_charter(&mut self, with_read: bool, with_change: bool, forge_charter: Option<u32>) {
         assert!(self.store.pending.is_empty(), "the chosen cut resolves store uncertainty first");
         assert!(self.pending.is_empty(), "old API terminals are drained at this cut");
-        let [_bootstrap, (config, _limits)] = Self::configurations(
+        let [_bootstrap, (mut config, _limits)] = Self::configurations(
             with_read,
             with_change,
             self.gate,
@@ -2731,6 +2749,9 @@ impl World {
             None,
             &[],
         );
+        if with_change {
+            declare_forge_settings(&mut config, &self.env.limits);
+        }
         self.restart_domain(config, with_change);
     }
 
@@ -2789,6 +2810,12 @@ impl World {
     pub fn restart_with_change_wait(&mut self, wait: temper_engine_domain_forge_change::Wait) {
         crate::oracle::config::landing(&mut self.restart_config, 1).wait = wait;
         self.restart_same();
+    }
+
+    /// The fixture's deployed configuration, for a story that moves its store to a different driver.
+    #[must_use]
+    pub fn restart_configuration(&self) -> engine::Config {
+        crate::oracle::config::copy(&self.restart_config)
     }
 
     pub fn restart_same(&mut self) {
@@ -3934,7 +3961,10 @@ impl World {
         self.check_ends()?;
         // A surviving job can use its link again only after the new engine
         // has adopted the worker's hello, not merely opened its store.
-        if self.auto_prepare && self.root.ready() && self.root.core().fleet.channel_worker(Token::new(7)).is_some() {
+        if self.auto_prepare
+            && self.root.ready()
+            && test_access::core(self.root.test_engine()).fleet.channel_worker(Token::new(7)).is_some()
+        {
             self.complete_prepare();
         }
         Ok(())
@@ -4376,7 +4406,21 @@ fn settings_owner(config: &mut engine::Config, limits: &engine::Limits, identity
     for owner in &mut config.core.owners {
         owner.identity = identity.clone();
     }
-    config.core.kinds = temper_engine_service_stock::stock::kinds(limits, config.core.connectors[0]);
+    declare_forge_settings(config, limits);
+}
+
+fn forge_bootstrap(config: &engine::Config) -> engine::Config {
+    // The fixture seeds first-start rows, then the live root installs application defaults.
+    let mut bootstrap = crate::oracle::config::copy(config);
+    bootstrap.core.kinds = Box::new([]);
+    bootstrap
+}
+
+fn declare_forge_settings(config: &mut engine::Config, limits: &engine::Limits) {
+    // Like a deployment, the forge must own settings kinds to receive Revision.
+    if config.core.kinds.is_empty() {
+        config.core.kinds = temper_engine_service_stock::stock::kinds(limits, config.core.connectors[0]);
+    }
 }
 
 #[must_use]
@@ -4820,20 +4864,34 @@ impl World {
         }
         // Start the cold open before draining its terminals and the queued reconnects.
         self.send(engine::Event::Restart { pending: self.store.pending_generation });
+        // Restoration and the newly opened root's peer exchanges are separate phases.
+        for _ in 0..STEPS {
+            if self.root.ready() {
+                break;
+            }
+            self.tick();
+        }
+        assert!(self.root.ready(), "restart oracle opens the cold root");
         self.oracle_settle();
         let delegation = crate::oracle::RestartDelegation::from_config(&self.restart_config, &self.env.limits);
         snapshot.compare_rows_after_restart(&self.store.rows, delegation).unwrap_or_else(|finding| panic!("{finding}"));
         crate::oracle::compare_forges(forges, self.root.forges()).unwrap_or_else(|finding| panic!("{finding}"));
         for (index, (sign_in, read)) in snapshot.queries.iter().enumerate() {
+            let wall = self.env.wall;
             let answer = self.oracle_read(*sign_in, read.clone());
             let delegation = crate::oracle::RestartDelegation::from_config(&self.restart_config, &self.env.limits);
-            snapshot
-                .compare_answer_after_restart(index, answer, delegation)
-                .unwrap_or_else(|finding| panic!("{finding}"));
+            let checked = if snapshot.session_expired(*sign_in, wall) {
+                snapshot.compare_answer_at(index, answer, wall)
+            } else {
+                snapshot.compare_answer_after_restart(index, answer, delegation)
+            };
+            checked.unwrap_or_else(|finding| panic!("{finding}"));
         }
         for ((sign_in, project, subject), before) in subjects.iter().zip(documents) {
+            let expired = snapshot.session_expired(*sign_in, self.env.wall);
             let after = self.oracle_document(*sign_in, *project, *subject);
-            crate::oracle::compare_forge(*project, *subject, before, after)
+            let expected = if expired { None } else { before };
+            crate::oracle::compare_forge(*project, *subject, expected, after)
                 .unwrap_or_else(|finding| panic!("{finding}"));
         }
         self.oracle_settle();
@@ -4926,6 +4984,8 @@ impl World {
         self.oracle_watcher = self.oracle_watcher.checked_add(1).expect("fixture watch identities");
         self.oracle_documents.clear();
         self.panels.retain(|(watcher, _)| *watcher != watch);
+        let tapped = self.watch_ends.is_some();
+        self.watch_ends.get_or_insert_with(Vec::new);
         self.send(engine::Event::Party(engine::PartyInput::Watch {
             watcher: watch,
             sign_in,
@@ -4937,6 +4997,22 @@ impl World {
             window: documents::Window { rows: self.env.limits.documents.rows, after: None },
         }));
         self.oracle_settle();
+        // A quiet root can still have a watch due on the next document pass.
+        // A story can advance that timer; the restart oracle freezes its clock.
+        if !self.oracle_running {
+            for _ in 0..STEPS {
+                if self.oracle_documents.iter().any(|(watcher, _)| *watcher == watch)
+                    || self.panels.iter().any(|(watcher, _)| *watcher == watch)
+                    || self.watch_ends.as_ref().is_some_and(|ends| ends.iter().any(|(watcher, _)| *watcher == watch))
+                {
+                    break;
+                }
+                self.tick();
+            }
+        }
+        if !tapped {
+            self.watch_ends = None;
+        }
         let mut answer = self
             .oracle_documents
             .iter()
@@ -4996,7 +5072,11 @@ impl World {
             .unwrap_or_else(|| panic!("no owner ask for T{change}: {:?}", self.store.change(change)));
         let Some(row) = self.store.change(change) else { panic!("change T{change}") };
         assert_eq!(row.change.last_head, Some(ask.head));
-        let project = self.root.core().tasks.task(change).expect("live change task").project;
+        let project = jig_domain_core::test_access::core(self.root.test_engine())
+            .tasks
+            .task(change)
+            .expect("live change task")
+            .project;
         self.owner_ask_act(
             project,
             ask.task,

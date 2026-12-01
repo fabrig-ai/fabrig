@@ -4,7 +4,7 @@ use super::{Decision, Delivery, Domain, Env, Limits, Work, forge_route};
 use crate::HostDelivery;
 use crate::wire::{self, Answer, Ask, Asking};
 use alloc::boxed::Box;
-use jig_domain_contract::Connector;
+use jig_domain_contract::{Connector, ops::RunContext};
 use jig_domain_core::engine::host;
 use jig_domain_link::AskAnswer;
 use skein_lib::Token;
@@ -20,8 +20,13 @@ pub(super) fn arrival(
         Some(ask) => {
             let owner = domain.fresh_part();
             let connector = Connector(domain.config.forge_connector);
-            domain.staged_asks.insert(owner, ask).expect("the staged ask lives only through its fence");
-            host::Asked::Staged { owner, connector }
+            let workspace = if let Ask::Admit { copy, .. } = ask.as_ref() {
+                copy.offer.is_some() && !forge_route::push_admission::has_claim(domain, run.raw(), attempt.raw())
+            } else {
+                false
+            };
+            domain.host_calls.stage_ask(owner, ask).expect("the staged ask lives only through its fence");
+            host::Asked::Staged { owner, connector, named_tasks: Box::new([]), workspace }
         }
         None => host::Asked::Answered(AskAnswer::Refused),
     };
@@ -33,9 +38,16 @@ pub(super) fn arrival(
     super::route_engine_requests(domain, env, decision, outputs);
 }
 
-pub(super) fn take_up(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, owner: Token, asking: Asking) {
-    let ask = domain.staged_asks.remove(&owner).expect("take up the one staged ask");
-    let task = asking.run.raw();
+pub(super) fn take_up(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    owner: Token,
+    asking: Asking,
+    context: &RunContext,
+    workspace: Option<&jig_domain_contract::parts::Preparation>,
+) {
+    let ask = domain.host_calls.take_ask(&owner).expect("take up the one staged ask");
     let attempt = asking.attempt.raw();
     let answer = match *ask {
         Ask::Admit { tag, branch, expected, commit, copy, goals, documents, documents_parent } => {
@@ -44,6 +56,7 @@ pub(super) fn take_up(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
                 env,
                 decision,
                 asking,
+                context,
                 tag,
                 &branch,
                 expected,
@@ -52,6 +65,7 @@ pub(super) fn take_up(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
                 goals,
                 documents,
                 documents_parent,
+                workspace,
             );
             return;
         }
@@ -60,10 +74,10 @@ pub(super) fn take_up(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
             return;
         }
         Ask::Results(results) => {
-            forge_route::reds::check_results(domain, env, decision, task, attempt, results);
+            forge_route::reds::check_results(domain, env, decision, context, attempt, results);
             Answer::Kept
         }
-        ask @ (Ask::Reds | Ask::Landed { .. }) => wire::answer(domain, task, attempt, ask),
+        ask @ (Ask::Reds | Ask::Landed { .. }) => wire::answer(domain, context, attempt, ask),
     };
     let delivery = Delivery::Host(Box::new(HostDelivery::Asked { asking, answer }));
     let _sent = crate::domain::now(domain, crate::boundary::delivery_output(delivery));
@@ -75,31 +89,4 @@ pub(super) fn answered(domain: &mut Domain, Asking { channel, run, attempt, numb
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{Request, WorkerRequest};
-    use skein_lib::Queue;
-    use temper_engine_domain_forge::CopyLanding;
-
-    #[test]
-    fn a_documents_end_without_a_push_answers_without_a_decision() {
-        const ASKING: Asking = Asking { channel: Token::new(7), run: Token::new(1), attempt: Token::new(1), number: 1 };
-        let (mut domain, env) = crate::tests::resume_fixture::root();
-        let owner = domain.fresh_part();
-        domain.staged_asks.insert(owner, Box::new(Ask::Documents(CopyLanding::Landed { commit: [5; 32] }))).unwrap();
-        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        take_up(&mut domain, &env, &mut decision, owner, ASKING);
-
-        let mut out = Queue::uncapped();
-        assert!(crate::domain::close(&mut domain, &env, decision, &mut out), "the answer makes no decision");
-        crate::release(&mut domain, &env, &mut out);
-        assert_eq!(
-            out.pop(),
-            Some(Request::Worker(WorkerRequest::Deliver(Delivery::Host(Box::new(HostDelivery::Asked {
-                asking: ASKING,
-                answer: Answer::Unadmitted { words: b"no documents push awaits its end".as_slice().into() },
-            })))))
-        );
-        assert!(out.is_empty());
-    }
-}
+mod tests;

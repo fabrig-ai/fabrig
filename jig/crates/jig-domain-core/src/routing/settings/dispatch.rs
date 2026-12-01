@@ -1,7 +1,7 @@
 //! Owner settings decisions, atomic with their keyed answer (domain/engine/settings.md, 2).
 mod project_policy;
 
-use crate::engine::Request;
+use crate::engine::{Peer, Request, application};
 use crate::{
     Core, CoreEvent, Limits, Output,
     routing::{
@@ -141,7 +141,12 @@ pub(crate) fn admitted(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, 
                 if let Err(why) = preflight(core, env, &change, None) {
                     people::Outcome::refused(why)
                 } else {
-                    s::application::start(core, routed, request, person, *change, room, None);
+                    s::application::start(
+                        core,
+                        routed,
+                        &env.limits,
+                        s::application::Decision { request, person, change: *change, room, proposal: None },
+                    );
                     return;
                 }
             } else {
@@ -401,6 +406,15 @@ fn decide_with(
             .push(s::RevisionItem { setting: item.setting, edit: item.edit.clone(), replaced })
             .expect("revision items");
     }
+    let proposal_number = match proposal {
+        Some(key) => core.settings_proposals.get(&key).expect("accepted proposal set").key,
+        None => None,
+    };
+    let facts = if !kept.is_empty() || proposal_number.is_some() {
+        Some(s::facts::settings(core, &change.items, &env.limits))
+    } else {
+        None
+    };
     let mut writes = s::apply(&mut core.current, &change.items, number);
     let mut implicit = skein_lib::List::with_capacity(env.limits.tasks.charters);
     for item in version_items {
@@ -418,12 +432,12 @@ fn decide_with(
     }
     core.current.head =
         s::Head { number, against: previous, at: env.wall, by, proposal, moved: change.running == s::Running::Moves };
+    routed.out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsHead {
+        revision: number,
+        charters: s::facts::preview_charters(core, &env.limits),
+    }))));
     let application_writes = u32::try_from(kept.len()).expect("bounded application writes");
-    let proposal_number = match proposal {
-        Some(key) => core.settings_proposals.get(&key).expect("accepted proposal set").key,
-        None => None,
-    };
-    let applications = s::application::keep(core, &mut routed.out, kept, number, proposal_number);
+    let applications = s::application::keep(core, &mut routed.out, kept, number, proposal_number, facts);
     let revision = s::Revision { head: core.current.head.clone(), items: items.into_boxed(), applications };
     let (writes, oldest) = s::restart::revision_writes_with_hold(
         Some(revision),
@@ -453,7 +467,9 @@ fn decide_with(
     if workers {
         core.tell_workers(&env.limits, &mut routed.out);
     }
+    let deployment_spend = core.funding_policy(people::DEPLOYMENT);
     core.tell_replaced_settings(env, rules, charters || models);
+    core.tell_funding_policy_change(people::DEPLOYMENT, deployment_spend, &mut routed.out);
     project_policy::commit(core, env, routed, &change.items);
     if moves {
         move_tasks(core, env, &mut routed.out, None);
@@ -463,6 +479,7 @@ fn decide_with(
         core.touch_run_waits();
     }
     crate::routing::view::marks::settings_revised(core, &mut routed.work, templates || charters || rules || models);
+    s::facts::revision(core, &env.limits, &mut routed.out);
     Ok(number)
 }
 
@@ -857,6 +874,13 @@ pub(crate) fn propose_run(
 ) -> Queue<Output> {
     use jig_domain_tasks as tasks;
     let s::Proposed { against, items, reason } = change;
+    if let Some((_, _, failure)) = core.charter_room_edit(&env.limits, &items) {
+        use crate::engine::{Peer, Request, host::Assemble};
+        core.release_pending_call(key);
+        let mut out = Queue::uncapped();
+        out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::CharterRoom { to, key, failure }))));
+        return out;
+    }
     let checked = run_proposal_set(core, env, against, items, &reason);
     let (next, number, set) = match checked {
         Ok(value) => value,
@@ -922,7 +946,12 @@ pub(crate) fn accept(
     let change = s::application::proposal_change(core, set, running)?;
     if has_application(&change.items) {
         preflight(core, env, &change, Some(key))?;
-        s::application::start(core, routed, request, person, change, room, Some(key));
+        s::application::start(
+            core,
+            routed,
+            &env.limits,
+            s::application::Decision { request, person, change, room, proposal: Some(key) },
+        );
         return Ok(None);
     }
     let revision = decide(core, env, routed, s::Decider::Party(person), Some(key), change, room)?;

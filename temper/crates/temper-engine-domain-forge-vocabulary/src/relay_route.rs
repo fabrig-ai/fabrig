@@ -4,7 +4,7 @@ use crate as forge;
 use crate::routing::{append, takes_no_messages};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Op;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge_change as change;
 

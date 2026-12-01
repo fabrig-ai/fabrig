@@ -31,12 +31,12 @@ fn release(domain: &mut Domain, env: &Env<Limits>) -> Queue<Request> {
 #[test]
 fn a_forge_kind_is_asked_of_the_forge_with_its_public_tasks() {
     let (mut domain, env, task) = projection_settled::live_goal(Some(1));
-    let public = public::public_tasks(&domain, &[task, u64::MAX]);
+    let public = public::public_tasks(&[task, u64::MAX], &[task, task]);
     assert_eq!(
         public.as_ref(),
         &[
             temper_engine_domain_forge::PublicTask { task, goal: Some(task) },
-            temper_engine_domain_forge::PublicTask { task: u64::MAX, goal: None }
+            temper_engine_domain_forge::PublicTask { task: u64::MAX, goal: Some(task) }
         ]
     );
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -51,6 +51,7 @@ fn a_forge_kind_is_asked_of_the_forge_with_its_public_tasks() {
                 project: 1,
                 task: None,
                 public: Box::new([task]),
+                goals: Box::new([task]),
             }),
         ));
         crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
@@ -79,11 +80,11 @@ fn a_public_read_past_the_public_watermark_is_busy() {
         crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message).expect("counter");
         crate::try_step(&mut domain, &env, Event::Resume).expect("header");
     }
-    let before = domain.engine.core().counters.deployment();
+    let before = test_access::core(&domain.engine).counters.deployment();
     crate::try_step(&mut domain, &env, read(0)).expect("busy is consumed");
     let out = release(&mut domain, &env);
     assert_eq!(public_answer(&out), Some(&core::PublicAnswer::Busy), "{out:?}");
-    assert_eq!(domain.engine.core().counters.deployment(), before);
+    assert_eq!(test_access::core(&domain.engine).counters.deployment(), before);
 }
 fn public_answer(out: &Queue<Request>) -> Option<&core::PublicAnswer> {
     for request in out {
@@ -96,7 +97,7 @@ fn public_answer(out: &Queue<Request>) -> Option<&core::PublicAnswer> {
 #[test]
 fn a_public_goal_is_the_outermost_tracked_task() {
     let (domain, env, goal) = projection_settled::live_goal(Some(1));
-    let mut parent = domain.engine.core().tasks.task(goal).expect("goal").clone();
+    let mut parent = test_access::core(&domain.engine).tasks.task(goal).expect("goal").clone();
     parent.number = goal.checked_add(1).expect("fixture number");
     let mut milestone = parent.clone();
     milestone.number = parent.number.checked_add(1).unwrap();
@@ -105,11 +106,11 @@ fn a_public_goal_is_the_outermost_tracked_task() {
     milestone.depth = 0;
     parent.requester = tasks::Party::Task(milestone.number);
     parent.depth = 1;
-    let mut child = domain.engine.core().tasks.task(goal).expect("goal").clone();
+    let mut child = test_access::core(&domain.engine).tasks.task(goal).expect("goal").clone();
     child.requester = tasks::Party::Task(parent.number);
     child.depth = 2;
     child.tracked = None;
-    let funding = *domain.engine.core().tasks.funding(parent.funder).expect("funding");
+    let funding = *test_access::core(&domain.engine).tasks.funding(parent.funder).expect("funding");
     let records = [
         crate::Record::Core(core::Record::Tasks(tasks::Stored::Ledger(funding))),
         crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(milestone)))),
@@ -124,9 +125,8 @@ fn a_public_goal_is_the_outermost_tracked_task() {
     limits.people.inbox_tasks = 6;
     let (domain, _) = resume_fixture::root_with_records(resume_fixture::config(7), &limits, &records);
     assert_eq!(
-        domain.engine.core().goal_of(domain.engine.core().tasks.task(goal).expect("child")),
+        test_access::core(&domain.engine).goal_of(test_access::core(&domain.engine).tasks.task(goal).expect("child")),
         Some(parent.number)
     );
-    assert_eq!(temper_engine_domain_views::public_goal(domain.core(), goal), Some(parent.number));
-    assert_eq!(temper_engine_domain_views::public_goal(domain.core(), u64::MAX), None);
+    assert_eq!(public::public_tasks(&[goal], &[parent.number])[0].goal, Some(parent.number));
 }

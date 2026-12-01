@@ -6,9 +6,9 @@ use crate::{CallAnswer, CoreRange, Key, Range, Record, RememberAction, RememberR
 use alloc::boxed::Box;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
-use jig_domain_notes as notes;
+use jig_domain_core_vocabulary::notes;
 use skein_lib::{Id, List, Queue, ReplyTo, Token};
-use temper_engine_domain_translate::remember::RememberFlight;
+use temper_engine_domain_reporting::calls::RememberFlight;
 
 /// A remember call loading its person's whole index and, for a change, its entry.
 #[derive(Hash, Debug)]
@@ -36,13 +36,15 @@ pub(crate) fn call(
     action: RememberAction,
 ) {
     let right = to.into_token();
-    let Some(context) = domain.engine.core().tasks.delegation(key.task) else {
+    let requester = if let Some(flight) = domain.host_calls.render(&right) { flight.requester } else { None };
+    let Some(requester) = requester else {
         refused(domain, right, RememberRefusal::Unread);
         return;
     };
-    let party = match context.requester {
-        jig_domain_tasks::Party::Person(party) => party,
-        jig_domain_tasks::Party::Task(_) | jig_domain_tasks::Party::Deployment { .. } => {
+    let party = match requester {
+        jig_domain_core_vocabulary::tasks::Party::Person(party) => party,
+        jig_domain_core_vocabulary::tasks::Party::Task(_)
+        | jig_domain_core_vocabulary::tasks::Party::Deployment { .. } => {
             refused(domain, right, RememberRefusal::NoPerson);
             return;
         }
@@ -63,7 +65,6 @@ pub(crate) fn call(
         Err(
             Some(
                 Read::Parts(_)
-                | Read::TaskFacts(_)
                 | Read::GoalWords(_)
                 | Read::ChangeDelegate { .. }
                 | Read::LandHolder(_)
@@ -78,7 +79,7 @@ pub(crate) fn call(
 }
 
 fn refused(domain: &mut Domain, to: Token, why: RememberRefusal) {
-    if domain.call_renders.contains_key(&to) {
+    if domain.host_calls.has_render(&to) {
         super::host_route::read(domain, ReplyTo::new(to), CallAnswer::Remember(Box::new(Remembered::Refused(why))));
     }
 }
@@ -104,7 +105,7 @@ pub(crate) fn loaded(
         return;
     }
     let Some(Read::Remember(mut read)) = crate::archive::take_read(domain, waiter) else { return };
-    if !domain.call_renders.contains_key(&read.to) {
+    if !domain.host_calls.has_render(&read.to) {
         domain.archive_reads.retire(Id::from_token(waiter));
         return;
     }
@@ -284,7 +285,7 @@ fn write(domain: &mut Domain, read: &RememberRead, entry: Option<notes::Entry>) 
             )
         }
     };
-    let flight = domain.call_renders.get_mut(&read.to).expect("remember flight");
+    let flight = domain.host_calls.render_mut(&read.to).expect("remember flight");
     flight.render = super::host_route::FlightRender::Remember(Box::new(RememberFlight::new(
         &read.action,
         line,

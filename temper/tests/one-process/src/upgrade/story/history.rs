@@ -9,6 +9,10 @@ use jig_protocol_store::{codec, keys, tasks_v13 as wire};
 use skein_lib::Reader;
 use wire::Record as _;
 /// Every key is compared; exceptions are enumerated and checked, never removed silently.
+#[expect(
+    clippy::too_many_lines,
+    reason = "history reports every permitted source-to-target difference in one comparison"
+)]
 pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delegation: &RestartDelegation) {
     assert_eq!(after.active, before.active + 1, "one whole copied generation");
     assert_eq!(before.secrets, after.secrets, "every secret record preserved");
@@ -17,7 +21,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     let keys: std::collections::BTreeSet<_> = before.store.keys().chain(after.store.keys()).collect();
     let mut source = MapReader::new(&before.store);
     let mut target = MapReader::new(&after.store);
-    let mut release = chat_release(before, after, &mut source, &mut target, upgrade_started);
+    let mut release = stock_release(before, after, &mut source, &mut target, upgrade_started);
     let mut allowed = Vec::new();
     for key in keys {
         let old = before.store.get(key);
@@ -26,7 +30,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             continue;
         }
         if release.remove(key) {
-            allowed.push("the stock copy chat's release");
+            allowed.push("the stock status and copy-chat release");
             continue;
         }
         if registry.contains(key) {
@@ -98,8 +102,13 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             } else if matches!(own, Some(jig_protocol_store::keys::Own::Opening(_))) {
                 assert!(old.is_some() && new.is_none(), "the start's wires clear the previous worker opening");
                 allowed.push("wires cleared the previous worker opening");
+            } else if matches!(named, Some(Key::Tasks(_)))
+                && tasks_relayout(before, after, key, &registry)
+                && serving_task(&mut source, key) == serving_task(&mut target, key)
+            {
+                allowed.push("a tasks row rewritten at the current tasks layout, its value unchanged");
             } else if let Some(Key::Tasks(tasks::Key::LiveCold(task))) = named
-                && delegation.brought_row(&mut source, task, old.map(Vec::as_slice), new.map(Vec::as_slice))
+                && delegation.brought_row(before, after, &mut source, &mut target, key, &registry, task)
             {
                 allowed.push("startup appended release-brought executors to a live task's cold authority");
             } else {
@@ -159,8 +168,8 @@ fn live_layout(
     true
 }
 
-/// Release the new stock instructions, holding the source's charter for live tasks.
-fn chat_release(
+/// Release the stock status agent and copy chat, holding both source charters for live tasks.
+fn stock_release(
     before: &Maps,
     after: &Maps,
     source: &mut MapReader<'_>,
@@ -168,65 +177,24 @@ fn chat_release(
     upgrade_started: Wall,
 ) -> std::collections::BTreeSet<Vec<u8>> {
     use jig_domain_core::{CoreKey, Key, settings};
-    use jig_protocol_store::{keys, settings_v3 as wire};
+    use jig_protocol_store::{codec, keys, settings_v3 as wire};
     use skein_codec::Record;
     use skein_lib::Reader;
-    let charter_number = temper_engine_domain::room::COPY_CHAT_CHARTER;
+    const STATUS: u32 = 9;
+    const CHAT: u32 = temper_engine_domain::room::COPY_CHAT_CHARTER;
     let key = |setting| keys::encode(&Key::Core(CoreKey::Settings(setting)), 64).expect("settings key").into_vec();
-    let default = key(settings::Key::Default(settings::Setting::Charter(charter_number)));
-    if before.store.get(&default) == after.store.get(&default) {
+    let default_key = |number| key(settings::Key::Default(settings::Setting::Charter(number)));
+    if [STATUS, CHAT]
+        .iter()
+        .map(|&number| default_key(number))
+        .all(|key| before.store.get(&key) == after.store.get(&key))
+    {
         return std::collections::BTreeSet::new();
     }
-    let old = source.serving(&default).expect("stock release row");
-    let mut expected = wire::Default::decode(&wire::CEILINGS, &mut Reader::new(&old)).expect("stock charter default");
-    let previous = expected.revision;
+    let read_default =
+        |bytes: &[u8]| wire::Default::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("stock charter default");
+    let previous = read_default(&source.serving(&default_key(CHAT)).expect("stock release row")).revision;
     let newest = previous.checked_add(1).expect("one release revision");
-    let wire::Value::Charter(charter) = &mut expected.value else { panic!("charter default") };
-    assert_eq!(charter.number, charter_number);
-    let engine = temper_playground::documents::settings::configuration(&temper_playground::stories::A.configuration());
-    let stock = temper_engine_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
-    let copy_chat = stock.charters.iter().find(|charter| charter.number == charter_number).expect("stock copy chat");
-    let instructions = &copy_chat.policy.instructions;
-    assert_ne!(&charter.policy.instructions, instructions);
-    charter.policy.instructions.clone_from(instructions);
-    expected.revision = newest;
-    let bytes = target.serving(&default).expect("stock release row");
-    assert!(
-        wire::Default::decode(&wire::CEILINGS, &mut Reader::new(&bytes)).expect("released charter default") == expected,
-        "only the stock copy chat's instructions and revision change"
-    );
-
-    let kept = key(settings::Key::Charter { charter: charter_number, revision: previous });
-    assert!(!before.store.contains_key(&kept), "the prior default was not archived yet");
-    let limits = crate::stories::playground::codec();
-    let names = jig_protocol_store::codec::names(&engine.llm.models());
-    let settings::Record::Default { default: old, .. } = jig_protocol_store::codec::settings::decode(
-        &settings::Key::Default(settings::Setting::Charter(charter_number)),
-        &old,
-        &limits.settings,
-        &names,
-    )
-    .expect("the source charter decodes") else {
-        panic!("source charter default")
-    };
-    let settings::Value::Charter(old) = old.value else { panic!("source charter") };
-    let models = source_models(before, source, &limits.settings, &names);
-    let resolved = settings::charters::resolved(&old, &models, &engine.limits.core).expect("resolved source charter");
-    let bytes = target.serving(&kept).expect("stock release row");
-    let settings::Record::Charter { value, .. } = jig_protocol_store::codec::settings::decode(
-        &settings::Key::Charter { charter: charter_number, revision: previous },
-        &bytes,
-        &limits.settings,
-        &names,
-    )
-    .expect("the prior charter version decodes") else {
-        panic!("archived charter version")
-    };
-    assert!(
-        value.overlay.is_none() && value.charter.as_deref() == Some(&resolved),
-        "the old resolved charter is kept whole"
-    );
-
     let held = key(settings::Key::Held(newest));
     assert!(!before.store.contains_key(&held), "the release is a new head");
     let bytes = target.serving(&held).expect("stock release row");
@@ -235,20 +203,78 @@ fn chat_release(
     assert_eq!(revision.head.by, wire::Decider::Release);
     assert!(revision.head.at >= upgrade_started.as_nanos(), "released during startup");
     assert!(revision.head.proposal.is_none() && !revision.head.moved);
-    let settings::Record::Revision { revision: recorded, .. } =
-        jig_protocol_store::codec::settings::decode(&settings::Key::Held(newest), &bytes, &limits.settings, &names)
-            .expect("structured release revision")
-    else {
+
+    let engine = temper_playground::documents::settings::configuration(&temper_playground::stories::A.configuration());
+    let stock = temper_engine_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
+    let limits = crate::stories::playground::codec();
+    let names = codec::names(&engine.llm.models());
+    let models = source_models(before, source, &limits.settings, &names);
+    let decode = |key, bytes: &[u8]| {
+        codec::settings::decode(&key, bytes, &limits.settings, &names).expect("stock release record decodes")
+    };
+    let settings::Record::Revision { revision: recorded, .. } = decode(settings::Key::Held(newest), &bytes) else {
         panic!("release revision")
     };
-    let [item] = recorded.items.as_ref() else { panic!("the stock chat is the only release item") };
-    assert_eq!(item.setting, settings::Setting::Charter(charter_number));
-    let mut new = old;
-    new.policy.instructions.clone_from(instructions);
-    assert!(item.edit == settings::Edit::Set(settings::Value::Charter(new)), "release records the new stock chat");
-    assert_eq!(item.replaced, settings::Replaced::Default);
+    let [status, chat] = recorded.items.as_ref() else {
+        panic!("the stock status and copy chat are the only release items")
+    };
     assert!(recorded.applications.is_empty(), "no application overrides change");
-    std::collections::BTreeSet::from([default, kept, held])
+    let mut changed = std::collections::BTreeSet::from([held]);
+    for (number, item) in [(STATUS, status), (CHAT, chat)] {
+        let setting = settings::Setting::Charter(number);
+        assert_eq!(item.setting, setting);
+        assert_eq!(item.replaced, settings::Replaced::Default);
+        let stock = stock.charters.iter().find(|charter| charter.number == number).expect("stock charter");
+        let default = default_key(number);
+        let bytes = source.serving(&default).expect("stock release row");
+        let mut expected = read_default(&bytes);
+        let prior = expected.revision;
+        let wire::Value::Charter(charter) = &mut expected.value else { panic!("charter default") };
+        assert_eq!(charter.number, number);
+        assert_ne!(charter.policy.instructions, stock.policy.instructions);
+        charter.policy.instructions.clone_from(&stock.policy.instructions);
+        if number == STATUS {
+            // The status agent reads its project's live work itself (temper/docs/design/domain/forge/attention.md, 3).
+            assert_eq!(charter.policy.tools, 0);
+            assert_eq!(stock.policy.tools.0, jig_domain_core::ToolFamilies::JIG.ask.0);
+            charter.policy.tools = stock.policy.tools.0;
+        }
+        expected.revision = newest;
+        assert!(
+            read_default(&target.serving(&default).expect("stock release row")) == expected,
+            "only the named stock fields change for {number}"
+        );
+
+        let settings::Record::Default { default: old, .. } = decode(settings::Key::Default(setting), &bytes) else {
+            panic!("source charter default")
+        };
+        let settings::Value::Charter(mut old) = old.value else { panic!("source charter") };
+        let resolved =
+            settings::charters::resolved(&old, &models, &engine.limits.core).expect("resolved source charter");
+        let kept_setting = settings::Key::Charter { charter: number, revision: prior };
+        let kept = key(kept_setting);
+        assert!(!before.store.contains_key(&kept), "the prior default was not archived yet");
+        let settings::Record::Charter { value, .. } =
+            decode(kept_setting, &target.serving(&kept).expect("stock release row"))
+        else {
+            panic!("archived charter version")
+        };
+        assert!(
+            value.overlay.is_none() && value.charter.as_deref() == Some(&resolved),
+            "the old resolved charter is kept whole"
+        );
+
+        old.policy.instructions.clone_from(&stock.policy.instructions);
+        if number == STATUS {
+            old.policy.tools = stock.policy.tools;
+        }
+        assert!(
+            item.edit == settings::Edit::Set(settings::Value::Charter(old)),
+            "release records the stock charter {number}"
+        );
+        changed.extend([default, kept]);
+    }
+    changed
 }
 
 fn source_models(
@@ -295,6 +321,41 @@ fn source_models(
     defaults.into_values().collect()
 }
 
+/// A tasks row may move from its source layout to the current registered layout
+/// (jig/docs/design/protocol/store/layouts.md, 5).
+fn tasks_relayout(before: &Maps, after: &Maps, key: &[u8], registry: &std::collections::BTreeSet<Vec<u8>>) -> bool {
+    let Some(old) = before.store.get(key).and_then(|bytes| Reader::new(bytes).u16()) else { return false };
+    let Some(new) = after.store.get(key).and_then(|bytes| Reader::new(bytes).u16()) else { return false };
+    if old == new {
+        return false;
+    }
+    let family = crate::upgrade::CURRENT_SETS
+        .sets
+        .iter()
+        .flat_map(|owner| owner.families)
+        .find(|family| family.name == "jig-store-tasks")
+        .expect("tasks family");
+    let Some(ty) = family.types.iter().find(|ty| ty.keys.iter().any(|range| range.from <= key && key < range.to))
+    else {
+        return false;
+    };
+    let layout = |id| {
+        keys::encode_own(&keys::Own::Layout { family: family.name.into(), number: ty.number, id }, 1024)
+            .expect("tasks layout key")
+    };
+    let source = layout(old);
+    let target = layout(new);
+    // registry_upgrade verifies that a newly registered tasks layout names the current fingerprint.
+    before.store.contains_key(source.as_ref())
+        && !before.store.contains_key(target.as_ref())
+        && after.store.contains_key(target.as_ref())
+        && registry.contains(target.as_ref())
+}
+
+fn serving_task(reader: &mut MapReader<'_>, key: &[u8]) -> Box<[u8]> {
+    reader.serving(key).expect("tasks row converts through its generation's registry")
+}
+
 /// The startup allowance for live delegation (jig/docs/design/domain/engine/settings-store.md, 1).
 pub(super) struct RestartDelegation {
     brought: Box<[wire::AuthorityExecutor]>,
@@ -317,15 +378,34 @@ impl RestartDelegation {
         Self { brought, limits }
     }
 
-    fn brought_row(&self, source: &mut MapReader<'_>, task: u64, old: Option<&[u8]>, new: Option<&[u8]>) -> bool {
-        let (Some(old), Some(new)) = (old, new) else { return false };
-        if !self.brought_cold_row(old, new) {
+    #[expect(clippy::too_many_arguments, reason = "both generation maps and their readers verify each rewritten task")]
+    fn brought_row(
+        &self,
+        before: &Maps,
+        after: &Maps,
+        source: &mut MapReader<'_>,
+        target: &mut MapReader<'_>,
+        key: &[u8],
+        registry: &std::collections::BTreeSet<Vec<u8>>,
+        task: u64,
+    ) -> bool {
+        let (Some(old), Some(new)) = (before.store.get(key), after.store.get(key)) else { return false };
+        if old.get(..2) != new.get(..2) && !tasks_relayout(before, after, key, registry) {
             return false;
         }
-        // Authority lives entirely in the cold part. The hot part's fields
-        // are checked separately; its source project and phase qualify this task.
+        if !self.brought_cold_row(
+            &source.serving(key).expect("source cold task converts"),
+            &target.serving(key).expect("target cold task converts"),
+        ) {
+            return false;
+        }
+        // Authority lives entirely in the cold part. The hot value must still
+        // compare byte for byte, and its project and phase qualify this task.
         let hot = keys::encode(&Key::Tasks(tasks::Key::Live(task)), 64).expect("live task key");
-        let bytes = source.serving(&hot).expect("source live task converts");
+        if !before.store.contains_key(hot.as_ref()) {
+            return false;
+        }
+        let bytes = serving_task(source, &hot);
         let Ok(wire::Row { value: wire::Value::LiveHot(hot), .. }) =
             wire::Row::decode(&self.limits, &mut Reader::new(&bytes))
         else {
@@ -337,8 +417,7 @@ impl RestartDelegation {
     }
 
     fn brought_cold_row(&self, before: &[u8], after: &[u8]) -> bool {
-        // Both builds keep the same cold layout. Compare wire rows to retain
-        // even the stored model-name table.
+        // Compare serving bytes in the current layout to retain even the stored model-name table.
         let (Ok(mut old), Ok(new)) = (
             wire::Row::decode(&self.limits, &mut Reader::new(before)),
             wire::Row::decode(&self.limits, &mut Reader::new(after)),

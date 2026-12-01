@@ -58,7 +58,11 @@ fn usage_waits_for_a_ready_undrained_capable_login_without_a_slot_or_endpoint() 
         assert!(world.send(read(1)).is_empty(), "{label}: held while disconnected");
         assert_eq!(
             world.send(hello(FIRST, capable)),
-            [Request::Sources { channel: FIRST, sources: Box::new([source()]) }]
+            [Request::Sources {
+                channel: FIRST,
+                sources: Box::new([source()]),
+                admission: Some(jig_domain_fleet::WorkerAdmission { worker: 0, reply_bound: None })
+            }]
         );
         if drained {
             assert_eq!(world.send(Event::Draining { channel: FIRST }), []);

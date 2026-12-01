@@ -5,8 +5,8 @@
 //! history or inspect git.
 
 use alloc::boxed::Box;
+use jig_domain_core::tasks;
 use jig_domain_host as host;
-use jig_domain_tasks as tasks;
 use skein_lib::List;
 use smith_domain as smith;
 use smith_domain_run as run;
@@ -140,7 +140,7 @@ fn change_result(declared: run::outcome::Change, change: Option<ChangeResource>)
         connector: resource.connector,
         kind: resource.kind,
         resource: resource.resource,
-        title: jig_domain_tasks::ChangeTitle::new(title.ok_or(Problem::Missing(b"title"))?),
+        title: tasks::ChangeTitle::new(title.ok_or(Problem::Missing(b"title"))?),
         words: words.ok_or(Problem::Missing(b"body"))?,
     })
 }

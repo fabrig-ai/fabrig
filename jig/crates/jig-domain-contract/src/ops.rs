@@ -8,9 +8,9 @@ pub mod party;
 mod waits;
 
 pub use activation::{
-    Added, CallKey, Carried, DelegateState, Endings, EscalationDecider, EscalationHolder, InvalidResult, Mode, Payer,
-    PersonOffer, PersonStallNotice, PersonWait, REASON_NAMES, Reasons, RetryNotice, Revisions, RunContext, Scope,
-    Tries,
+    Added, AncestorContext, CallKey, Carried, ChatContext, DelegateState, DueReason, Endings, EscalationDecider,
+    EscalationHolder, GoalContext, InvalidResult, LiveRoom, Mode, Payer, PersonOffer, PersonStallNotice, PersonWait,
+    QuestionContext, REASON_NAMES, Reasons, RetryNotice, Revisions, RunContext, Scope, Tries, WorkBinding,
 };
 pub use acts::{Act, Actor, Amending, Batch, NotePlace, Op, Proposed};
 pub use admission::{

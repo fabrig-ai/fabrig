@@ -79,7 +79,7 @@ fn world() -> World {
     // The full close tree holds the method, main's new file and the close job's status.
     world.fake_env.limits.limits.files = u32::try_from(FILES.len() + 2).expect("close tree size");
     let mut world = work::method_world(world, FILES);
-    let spend = world.root.core().authority.rules().maximum_run_spend;
+    let spend = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(
         &mut world,
         CHANNEL,
@@ -95,7 +95,7 @@ fn without_unused(held: &mut authority::Authority) {
 }
 
 fn narrow(world: &mut World) {
-    let core = world.root.core();
+    let core = jig_domain_core::test_access::core(world.root.test_engine());
     let live = core.authority.policy(1).expect("live policy");
     let mut rules = core.authority.rules().clone();
     let mut policy = core.current.policy(1).expect("configured policy").clone();
@@ -124,7 +124,7 @@ fn narrow(world: &mut World) {
     ));
     world.until(Until::Ready);
     assert_eq!(kinds::revision(&world.store.rows), prior + 1, "{:?}", world.web_replies);
-    let domain = &world.root.core().authority;
+    let domain = &jig_domain_core::test_access::core(world.root.test_engine()).authority;
     assert!(!domain.rules().ceiling.delegation.kinds.contains(&AUTH_KIND));
     let live = domain.policy(1).expect("live policy");
     assert!(!live.ceiling.delegation.kinds.contains(&AUTH_KIND));
@@ -132,7 +132,14 @@ fn narrow(world: &mut World) {
 }
 
 fn holds_unused(world: &World, task: u64) -> bool {
-    world.root.core().tasks.task(task).expect("task").authority.delegation.kinds.contains(&TASK_KIND)
+    jig_domain_core::test_access::core(world.root.test_engine())
+        .tasks
+        .task(task)
+        .expect("task")
+        .authority
+        .delegation
+        .kinds
+        .contains(&TASK_KIND)
 }
 
 fn explicit_delegate_refused(world: &mut World, goal: &engine::Assignment) {

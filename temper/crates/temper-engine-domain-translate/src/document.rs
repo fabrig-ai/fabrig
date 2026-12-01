@@ -17,7 +17,7 @@ pub fn made(
     read: Option<(&[u8], &[u8])>,
     action: DocumentAction,
     body: &[u8],
-    limits: &jig_domain_notes::Limits,
+    limits: &jig_domain_core_vocabulary::notes::Limits,
 ) -> Result<Made, DocumentRefusal> {
     let (description, body) = match action {
         DocumentAction::Write => {
@@ -170,7 +170,7 @@ fn joined_append(
     before: &[u8],
     separator: &[u8],
     body: &[u8],
-    limits: &jig_domain_notes::Limits,
+    limits: &jig_domain_core_vocabulary::notes::Limits,
 ) -> Result<Box<[u8]>, DocumentRefusal> {
     let size = before.len().saturating_add(separator.len());
     let mut prefix = Writer::new(size);
@@ -182,7 +182,7 @@ fn joined(
     before: &[u8],
     body: &[u8],
     after: &[u8],
-    limits: &jig_domain_notes::Limits,
+    limits: &jig_domain_core_vocabulary::notes::Limits,
 ) -> Result<Box<[u8]>, DocumentRefusal> {
     let tail = if after.is_empty() { trim_newlines(body) } else { body };
     let after = trim_newlines(after);
@@ -215,14 +215,17 @@ impl DocumentFlight {
                 DocumentOutcome::Written { name, revision, lines, added, removed, first }
             }
             CallAnswer::NoteRefused(why) => DocumentOutcome::Refused(match why {
-                jig_domain_notes::Refusal::Moved { .. } | jig_domain_notes::Refusal::Missing => DocumentRefusal::Moved,
-                jig_domain_notes::Refusal::Busy => DocumentRefusal::Busy,
-                jig_domain_notes::Refusal::PastBound { bytes, bound } => DocumentRefusal::PastBound { bytes, bound },
-                jig_domain_notes::Refusal::Oversized
-                | jig_domain_notes::Refusal::Full
-                | jig_domain_notes::Refusal::Exists
-                | jig_domain_notes::Refusal::RevisionExhausted
-                | jig_domain_notes::Refusal::PastEnd { .. } => DocumentRefusal::Note(why),
+                jig_domain_core_vocabulary::notes::Refusal::Moved { .. }
+                | jig_domain_core_vocabulary::notes::Refusal::Missing => DocumentRefusal::Moved,
+                jig_domain_core_vocabulary::notes::Refusal::Busy => DocumentRefusal::Busy,
+                jig_domain_core_vocabulary::notes::Refusal::PastBound { bytes, bound } => {
+                    DocumentRefusal::PastBound { bytes, bound }
+                }
+                jig_domain_core_vocabulary::notes::Refusal::Oversized
+                | jig_domain_core_vocabulary::notes::Refusal::Full
+                | jig_domain_core_vocabulary::notes::Refusal::Exists
+                | jig_domain_core_vocabulary::notes::Refusal::RevisionExhausted
+                | jig_domain_core_vocabulary::notes::Refusal::PastEnd { .. } => DocumentRefusal::Note(why),
             }),
             CallAnswer::ToolDenied { answer, findings } => match self.checked {
                 Some(family) => DocumentOutcome::Refused(DocumentRefusal::Denied { family, answer, findings }),

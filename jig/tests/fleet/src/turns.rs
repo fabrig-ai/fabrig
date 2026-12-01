@@ -208,7 +208,7 @@ impl World {
         while let Some(request) = self.out.pop() {
             self.report.trace.push(format!("{} {request:?}", self.tick));
             match request {
-                Request::Sources { channel, sources } => {
+                Request::Sources { channel, sources, .. } => {
                     assert!(sources.is_empty(), "turn fixture has no program sources");
                     fleet::step(
                         &mut self.domain,

@@ -201,7 +201,7 @@ fn check(
                 return Err(people::Refusal::Authority { proposable: None, lacking: people::Lack::Again { required } });
             }
             let message = if again == Some(false) { Some(0) } else { None };
-            Ok(tasks::Operation::Release(tasks::Release { task, again, message }))
+            Ok(tasks::Operation::Release(tasks::Release { task, revision: None, again, message }))
         }
         Op::Move { reason, .. } => {
             core.move_admit(route.task(task), env.limits.tasks.tree_tasks, env.limits.tasks.depth, admission)?;

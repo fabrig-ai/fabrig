@@ -1,5 +1,6 @@
 //! Milestone messages and report-only testers (testing/reference-case.md).
 use super::*;
+use jig_domain_core::test_access;
 
 const M1: &[u8] = b"M1 ended.\nDesign followed.\nChanges landed.\nCI green.\nReviews passed.\nSTATUS updated.\nNo blocker.\nM2 may start.\nQA follows.\nA1 stays live.";
 const TESTER_SPEC: &[u8] = b"Report test path and content from the named M1 input.";
@@ -216,5 +217,5 @@ fn finished_subtree_documents_keep_parents_results_and_complete_activity() {
             Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Terminal(end)))
                 if end.task == task && matches!(end.end, tasks::End::Finished { .. }))));
     }
-    assert!(driver.root.tasks().view_tasks().is_empty(), "no live roots or delegates");
+    assert!(test_access::core(driver.root.test_engine()).tasks.view_tasks().is_empty(), "no live roots or delegates");
 }

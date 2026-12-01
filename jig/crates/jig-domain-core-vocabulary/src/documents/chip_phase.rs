@@ -22,7 +22,7 @@ pub fn from_row(
     if needs_resources {
         for holding in row.holdings.iter().take(skein_lib::length::usize_of(limits.documents.lines)) {
             let (name, kind, part_kind) = match holding {
-                tasks::Holding::Write { resource, kind } => (resource, *kind, PartKind::Resource),
+                tasks::Holding::Write { resource, kind, .. } => (resource, *kind, PartKind::Resource),
                 tasks::Holding::Slot { pool, kind } => (pool, *kind, PartKind::Pool),
             };
             resources

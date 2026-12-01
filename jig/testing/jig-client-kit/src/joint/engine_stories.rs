@@ -1,5 +1,6 @@
 //! Genuine engine acts feed the root; the person's corrections use the view
 //! (domain/engine/world.md, 1; client/domain/testing.md, 5).
+use super::super::offered_acts;
 use super::*;
 use jig_domain_people::operations as ops;
 
@@ -21,7 +22,7 @@ struct LongTextStory {
 impl LongTextStory {
     fn new(field_text: u32) -> Self {
         let (mut configuration, mut limits) = jig_core_kit::peers::fixture(8530, 0);
-        limits.core = jig_protocol_config::stock().core;
+        limits.engine = jig_protocol_config::stock().core;
         jig_core_kit::peers::journal(&mut limits);
         configuration.core.defaults.rules.ceiling.notes = jig_domain_authority::Scopes::PROJECT;
         let policy = &mut configuration.core.seed_projects[0].policy.policy;
@@ -278,7 +279,8 @@ fn a_note_written_corrected_by_a_person_and_recalled() {
         let mut policy = configuration.core.seed_projects[0].policy.policy.clone();
         policy.ceiling.notes = jig_domain_authority::Scopes::PROJECT;
         policy.roles[2].authority.notes = jig_domain_authority::Scopes::PROJECT;
-        let mut checked = jig_domain_authority::Domain::new(rules, owner.core.authority).expect("bounded note policy");
+        let mut checked =
+            jig_domain_authority::Domain::new(rules, owner.engine.authority).expect("bounded note policy");
         let mut out = skein_lib::Queue::uncapped();
         jig_domain_authority::step(&mut checked, jig_domain_authority::Event::Policy { project: 1, policy }, &mut out);
         assert_eq!(out.pop(), Some(jig_domain_authority::PolicyFact::Added { project: 1 }));
@@ -322,12 +324,7 @@ fn a_note_written_corrected_by_a_person_and_recalled() {
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, skein_world::domain::Verdict::Passed);
     assert!(outcome.judged.0 > 0);
-    super::super::offered_acts::card(
-        &mut world,
-        member,
-        client::ObjectKey::Note { project: 1, note: name },
-        b"original",
-    );
+    offered_acts::card(&mut world, member, client::ObjectKey::Note { project: 1, note: name }, b"original");
     world.person(
         member,
         vec![
@@ -515,7 +512,7 @@ fn a_delegate_held_past_its_tries_is_escalated_to_a_person_and_released() {
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, skein_world::domain::Verdict::Passed);
     assert!(outcome.judged.0 > 0);
-    super::super::offered_acts::card(&mut world, member, client::ObjectKey::Escalation(child), b"Escalation");
+    offered_acts::card(&mut world, member, client::ObjectKey::Escalation(child), b"Escalation");
     world.person(
         member,
         vec![

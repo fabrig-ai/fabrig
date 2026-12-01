@@ -9,7 +9,7 @@ use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary as core;
-use jig_domain_people as people;
+use jig_domain_core_vocabulary::people;
 use skein_lib::{CryptoRng, Env, Map, Queue, ReplyTo, Time, Token};
 #[path = "approval.rs"]
 mod approval;
@@ -315,7 +315,7 @@ impl Component {
                 self.run_text(
                     env,
                     watcher,
-                    jig_domain_views::Writing { turn, from, to, text, cut, call, writing },
+                    jig_domain_core_vocabulary::views::Writing { turn, from, to, text, cut, call, writing },
                     out,
                 );
             }

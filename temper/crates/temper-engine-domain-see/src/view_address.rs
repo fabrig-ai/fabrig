@@ -1,7 +1,7 @@
 //! View addresses use ASCII spaces (temper/docs/design/client/pages/chat/conversation.md, 3).
 use crate::{Address as SeeAddress, address as see_address};
 use alloc::boxed::Box;
-use jig_domain_people::Proposer;
+use jig_domain_core_vocabulary::people::Proposer;
 use skein_lib::{List, bytes};
 
 /// One address from a chat reply's `view` block.

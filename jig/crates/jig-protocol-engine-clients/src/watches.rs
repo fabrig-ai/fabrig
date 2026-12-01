@@ -305,7 +305,7 @@ impl Component {
             self.streams.get_mut(&owner).expect("watch stream").watches.get_mut(&watcher).expect("new watch").unwatch =
                 true;
             self.watch_answer(watcher, None);
-            self.watch_ended(env, watcher, jig_domain_views::End::Stopping, out);
+            self.watch_ended(env, watcher, jig_domain_core_vocabulary::views::End::Stopping, out);
         } else {
             out.push(request);
         }
@@ -519,7 +519,7 @@ impl Component {
         &mut self,
         env: &Env<Limits>,
         watcher: Token,
-        writing: jig_domain_views::Writing,
+        writing: jig_domain_core_vocabulary::views::Writing,
         out: &mut Queue<Request>,
     ) {
         let Some(owner) = self.watcher_owner(watcher) else {
@@ -543,7 +543,7 @@ impl Component {
         &mut self,
         env: &Env<Limits>,
         watcher: Token,
-        why: jig_domain_views::End,
+        why: jig_domain_core_vocabulary::views::End,
         out: &mut Queue<Request>,
     ) {
         let Some(owner) = self.watcher_owner(watcher) else {
@@ -559,8 +559,11 @@ impl Component {
         if stream.me == Some(watcher) {
             if !stream.closing() {
                 stream.phase = stream::Phase::Closing;
-                stream.ending =
-                    if why == jig_domain_views::End::SignedOut { crate::Ended::SignedOut } else { crate::Ended::Busy };
+                stream.ending = if why == jig_domain_core_vocabulary::views::End::SignedOut {
+                    crate::Ended::SignedOut
+                } else {
+                    crate::Ended::Busy
+                };
             }
             return;
         }
@@ -572,13 +575,13 @@ impl Component {
             && *wanted == watcher
         {
             self.pending.exchanges.remove(&exchange);
-            self.respond(exchange, routes::close_answer(why == jig_domain_views::End::SignedOut));
+            self.respond(exchange, routes::close_answer(why == jig_domain_core_vocabulary::views::End::SignedOut));
         }
         self.queue_packet(
             env,
             watcher,
             Ok(translate::end_packet(why, name)),
-            Taken::Ended { watcher, signed_out: why == jig_domain_views::End::SignedOut },
+            Taken::Ended { watcher, signed_out: why == jig_domain_core_vocabulary::views::End::SignedOut },
             out,
         );
     }

@@ -276,7 +276,7 @@ fn a_window_read_reaches_the_root_as_transcript_pages() {
 fn writer_admitted_rows_restore_above_the_ordinary_read_allowance() {
     let mut component = fixtures::component();
     let mut limits = fixtures::root_limits();
-    limits.core.load_bytes = 1;
+    limits.engine.load_bytes = 1;
     let mut routes = route::Routes::new(1);
     routes.configure(&limits);
     routes.configure_restore(&component.limits).expect("restart page bounds fit");
@@ -298,7 +298,7 @@ fn writer_admitted_rows_restore_above_the_ordinary_read_allowance() {
 #[test]
 fn restart_configuration_preserves_the_ordinary_read_allowance() {
     let mut limits = fixtures::root_limits();
-    limits.core.load_bytes = 7;
+    limits.engine.load_bytes = 7;
     let mut routes = fixtures::routes();
     routes.configure(&limits);
     let request = fixtures::down(
@@ -495,7 +495,7 @@ fn a_notes_page_reports_more_and_fails_when_no_record_fits() {
     use jig_domain_notes as notes;
     let mut component = fixtures::component();
     let mut limits = fixtures::root_limits();
-    limits.core.notes.load_rows = 1;
+    limits.engine.notes.load_rows = 1;
     let mut routes = fixtures::routes();
     routes.configure(&limits);
     let line = |name| {
@@ -531,7 +531,7 @@ fn a_notes_page_reports_more_and_fails_when_no_record_fits() {
     assert_eq!(*answered, load);
     assert_eq!(records.as_ref(), [line(1)]);
     assert!(routes.idle());
-    limits.core.load_bytes = 1;
+    limits.engine.load_bytes = 1;
     routes.configure(&limits);
     let out =
         fixtures::routed(&mut component, &mut routes, StoreOut::Engine(Out::Load { load, range: Range::Notes(range) }));

@@ -61,6 +61,7 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
     let mut refused = 0_u32;
     while let Some(request) = out.pop() {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row))))) if row.number == 1 => {
                 assert_eq!(row.room_wait, Some(wait));
                 assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
@@ -68,14 +69,23 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
             }
             Output::Port(Request::Ask(
                 contract::Connector(1),
-                contract::Ask::Procedures(contract::procedures::Ask::StepRefused { task: 1, step, why }),
+                contract::Ask::Procedures(contract::procedures::Ask::StepRefused {
+                    task: 1,
+                    step,
+                    why,
+                    context: Some(context),
+                }),
             )) => {
-                assert_eq!(step, step_number);
+                assert_eq!((step, context.task), (step_number, 1));
+                assert_eq!(context.phase, tasks::Phase::Active(tasks::Active::Idle));
+                assert_eq!(context.waiting_for_room, Some(wait.room));
                 let Refused { at: None, why: Why::Problem(problem) } = why else { panic!("task refusal") };
                 assert_eq!(tasks::freeing_count(&problem), Some(tasks::LiveRoom::Deployment));
                 refused = refused.checked_add(1).unwrap();
             }
-            Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_))
+            Output::Port(
+                Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_),
+            )
             | Output::Host(_) => {}
         }
     }
@@ -117,7 +127,16 @@ fn ending_a_procedure_releases_its_memory_only_wait_report() {
             waits: List::from_boxed(Box::new([report])),
         }),
     );
-    assert!(out.is_empty());
+    let out = out.into_boxed();
+    let [
+        Output::Port(Request::Ask(
+            contract::Connector(1),
+            contract::Ask::Procedures(contract::procedures::Ask::WaitsChanged { task: 1, .. }),
+        )),
+    ] = out.as_ref()
+    else {
+        panic!("one admitted report notice: {out:?}")
+    };
     assert!(core.reported_waits.contains_key(&1));
     drop(step(
         &mut core,

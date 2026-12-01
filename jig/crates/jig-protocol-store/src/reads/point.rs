@@ -3,9 +3,9 @@ use super::{Failure, Spent, empty, joins};
 use crate::{Below, Event, Get, Row, Store, TranscriptRead, gets, transcripts::read};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::engine::store as engine_store;
+use jig_domain_core_vocabulary::people::Proposer;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{self as core, reads};
-use jig_domain_people::Proposer;
-use jig_domain_tasks as tasks;
 use skein_lib::{Queue, Token, length::len_u64};
 
 pub(super) fn record(store: &mut Store, key: &core::Key) -> Result<Option<core::Record>, Failure> {
@@ -26,7 +26,7 @@ pub(super) fn task(
     if spent.rows == 0 {
         return Ok(empty());
     }
-    for key in [jig_domain_tasks::Key::Live(task), jig_domain_tasks::Key::Ended(task)] {
+    for key in [tasks::Key::Live(task), tasks::Key::Ended(task)] {
         let key = core::Key::Tasks(key);
         let Some(value) = record(store, &key)? else { continue };
         let position = reads::Position::Owner(key);

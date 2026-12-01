@@ -53,7 +53,7 @@ fn name(value: u8) -> Name {
     Name { connector: 1, path: Box::new([Box::new([value])]) }
 }
 fn write(value: u8, kind: u16) -> Holding {
-    Holding::Write { resource: name(value), kind }
+    Holding::Write { resource: name(value), kind, idle_bound: None }
 }
 fn slot() -> Holding {
     Holding::Slot { pool: name(2), kind: 2 }
@@ -238,7 +238,12 @@ fn draw(world: &World, random: &mut Rng) -> Operation {
                         }),
                     }));
                 } else {
-                    operations.push(TaskOperation::Release(Release { task: number, again: None, message: None }));
+                    operations.push(TaskOperation::Release(Release {
+                        task: number,
+                        revision: None,
+                        again: None,
+                        message: None,
+                    }));
                 }
             }
             Operation::Compound(operations)
@@ -453,7 +458,7 @@ fn apply(world: &mut World, operation: Operation, seen: &mut BTreeSet<Reached>, 
             world.send(Event::Hold { task, why: Hold::Budget });
             drain(world);
             if world.records.contains_key(&Key::Live(task)) {
-                control(world, TaskOperation::Release(Release { task, again: None, message: None }));
+                control(world, TaskOperation::Release(Release { task, revision: None, again: None, message: None }));
             }
         }
         Operation::Claim { task } => {

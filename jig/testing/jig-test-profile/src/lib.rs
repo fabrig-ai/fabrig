@@ -25,7 +25,7 @@ pub fn limits() -> root::Limits {
 
 /// Give this fixture room for person reports and preserve the inbox room beyond its result reservations.
 pub fn admit_person_reports(limits: &mut root::Limits, simultaneous_delegates: u32) {
-    let tasks = &mut limits.core.tasks;
+    let tasks = &mut limits.engine.tasks;
     let extra = jig_domain_tasks::REPORT_FLOOR.saturating_sub(tasks.result_bytes);
     tasks.result_bytes += extra;
     tasks.inbox_bytes += simultaneous_delegates * extra;
@@ -150,7 +150,7 @@ fn profile() -> root::Limits {
         watermark: root::default_watermark(&journal),
         public_watermark: root::default_watermark(&journal).checked_div(2).expect("half the watermark"),
         connector: connector::LIMITS,
-        core: core::Limits {
+        engine: core::Limits {
             retention: core::RetentionLimits {
                 turns: Duration::from_secs(14 * 86_400),
                 records: Duration::from_secs(30 * 86_400),
@@ -264,7 +264,7 @@ fn profile() -> root::Limits {
             },
         },
     };
-    let room = limits.core.routes;
+    let room = limits.engine.routes;
     let connectors = jig_test_connector::OUTPUTS_BOUND.checked_mul(2).expect("two connectors");
     limits.journal.writes = limits.journal.writes.max(room.checked_add(connectors).expect("fixture writes"));
     limits
@@ -382,6 +382,7 @@ pub fn config(seed: u64) -> root::Config {
             jobs: Box::new([]),
             charter_capabilities: None,
             charter_room: None,
+            charter_admission: None,
             kept_starts: Box::new([]),
             procedure_takes: Box::new([]),
             person_answers: false,
@@ -574,7 +575,7 @@ pub fn effect_fixture(seed: u64, requirement: bool) -> (root::Config, root::Limi
             must_be_guarded: false,
         }]);
     }
-    let mut domain = authority::Domain::new(rules, limits.core.authority).expect("bounded effect rules");
+    let mut domain = authority::Domain::new(rules, limits.engine.authority).expect("bounded effect rules");
     let mut out = skein_lib::Queue::uncapped();
     authority::step(&mut domain, authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));
@@ -604,8 +605,8 @@ pub fn effect_fixture(seed: u64, requirement: bool) -> (root::Config, root::Limi
 
 fn effect_limits() -> root::Limits {
     let mut limits = crate::limits();
-    limits.core.authority.segments = 2;
-    limits.core.people.requests = 16;
+    limits.engine.authority.segments = 2;
+    limits.engine.people.requests = 16;
     limits.connector.write_lifetime = Duration::from_secs(1);
     limits
 }

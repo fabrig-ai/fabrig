@@ -2,36 +2,26 @@
 //! (domain/routing.md, 2; jig's `domain/engine/executors-tools.md`, 1).
 use super::work::role_control;
 use super::{
-    Decision, Delegate, Domain, Env, Limits, MessageForm, ProposedAction, ReplyTo, Tool, Work, call_answer,
-    delegate_call, forge_route, relay_call, tool_kind,
+    Decision, Delegate, Domain, Env, Limits, MessageForm, ProposedAction, ReplyTo, Tool, Work, delegate_call,
+    forge_route, relay_call,
 };
 use alloc::boxed::Box;
-use jig_domain_contract::ops;
+use jig_domain_contract::{ops, requests::Disposition};
 use jig_domain_core as core;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
+use skein_lib::Token;
 
 /// Resolve a read's project repository before either read is admitted.
 fn read_repository(
     domain: &mut Domain,
-    right: skein_lib::Token,
-    key: crate::CallKey,
+    right: Token,
     repository: Option<Box<[u8]>>,
 ) -> Option<temper_engine_domain_forge::Repository> {
-    let project = match domain.engine.core().tasks.delegation(key.task) {
-        Some(context) => Some(context.project),
-        None => None,
-    };
-    let resolved = match project {
-        Some(project) => forge_route::named_repository(domain, project, repository.as_deref()),
-        None => Err(tasks::Refusal::Unknown),
-    };
-    match resolved {
+    let project = domain.host_calls.render(&right)?.project?;
+    match temper_engine_domain_procedures::change::named_repository(&domain.forge, project, repository.as_deref()) {
         Ok(adopted) => Some(adopted),
         Err(_) => {
-            let repositories = match project {
-                Some(project) => forge_route::read_repositories(domain, project),
-                None => Box::new([]),
-            };
+            let repositories = temper_engine_domain_procedures::change::read_repositories(&domain.forge, project);
             super::host_route::read(
                 domain,
                 ReplyTo::new(right),
@@ -42,9 +32,57 @@ fn read_repository(
     }
 }
 
+/// Resume the engine's unsettled decision without taking up the tool again.
+pub(super) fn resume_call(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    right: Token,
+    key: crate::CallKey,
+    disposition: Disposition,
+    decided: Option<Box<core::CallPart>>,
+) -> bool {
+    use core::effects::connector::OutboxOutcome;
+    let part = match disposition {
+        Disposition::Fresh => return false,
+        Disposition::Decided => *decided.expect("decided call carries its typed part"),
+        Disposition::Effect { connector, entry, deadline, outcome } => {
+            core::CallPart::Effect { connector, entry, deadline, outcome }
+        }
+    };
+    let answer = forge_route::effect_answer(domain, key, &part);
+    super::host_route::kept(domain, right, &answer, Box::new([]));
+    if let Disposition::Effect {
+        deadline,
+        outcome: None | Some(OutboxOutcome::Uncertain | OutboxOutcome::Held { .. }),
+        ..
+    } = disposition
+        && env.wall < deadline
+    {
+        let start = forge_route::prepare_effect_start(
+            domain,
+            env,
+            decision,
+            None,
+            core::EffectOrigin::Call { to: ReplyTo::new(right), key, deadline },
+        );
+        super::forge_up(domain, start);
+        return true;
+    }
+    relay_call(domain, &env.limits, decision, ReplyTo::new(right), answer);
+    true
+}
+
+pub(crate) struct CallFacts<'a> {
+    pub caller: &'a jig_domain_contract::requests::Caller,
+    pub named: &'a [jig_domain_contract::requests::NamedTask],
+    pub answering: Option<&'a jig_domain_contract::requests::Answering>,
+}
+
 #[expect(
     clippy::too_many_lines,
-    reason = "the root translates every temper host tool into core or connector vocabulary"
+    clippy::too_many_arguments,
+    reason = "the root translates each admitted tool with its call facts"
 )]
 pub(crate) fn relay_payload(
     domain: &mut Domain,
@@ -53,278 +91,258 @@ pub(crate) fn relay_payload(
     reply_to: ReplyTo,
     key: crate::CallKey,
     body: crate::Call,
+    caller: Option<&super::settings_parts::Caller>,
+    facts: Option<CallFacts<'_>>,
 ) {
-    if let Some(core::CallPart::Effect {
-        deadline,
-        outcome:
-            None
-            | Some(
-                core::effects::connector::OutboxOutcome::Uncertain
-                | core::effects::connector::OutboxOutcome::Held { .. },
-            ),
-        ..
-    }) = domain.engine.core().call_parts.get(&key)
-        && env.wall < *deadline
-    {
-        let deadline = *deadline;
-        let start = forge_route::prepare_effect_start(
+    let right = reply_to.into_token();
+    if let Tool::ReadBranchFile { repository, mut branch, path, mut max_bytes } = body.tool {
+        let Some(adopted) = read_repository(domain, right, repository) else { return };
+        if branch.is_empty() {
+            branch = adopted.settings.default_branch;
+        }
+        if max_bytes == 0 {
+            max_bytes = env.limits.forge.client.answer_bytes;
+        }
+        let read = skein_forge::api::Read::Branch { branch: branch.clone() };
+        domain.host_calls.render_mut(&right).expect("decoded branch-file flight").render =
+            super::host_route::FlightRender::BranchFile { repository: adopted.provider, branch, path, max_bytes };
+        Domain::read_forge_call(domain, &env.limits, ReplyTo::new(right), key, adopted.provider, read);
+        return;
+    }
+    let tool = if let Tool::ReadNamed { repository, mut read } = body.tool {
+        let Some(adopted) = read_repository(domain, right, repository) else { return };
+        if let skein_forge::api::Read::Branch { branch } | skein_forge::api::Read::Protection { branch } = &mut read
+            && branch.is_empty()
+        {
+            *branch = adopted.settings.default_branch;
+        }
+        if let skein_forge::api::Read::File { max_bytes, .. } | skein_forge::api::Read::Job { max_bytes, .. } =
+            &mut read
+            && *max_bytes == 0
+        {
+            *max_bytes = env.limits.forge.client.answer_bytes;
+        }
+        domain.host_calls.render_mut(&right).expect("decoded named read").render =
+            super::host_route::FlightRender::ForgeRead(Box::new(read.clone()));
+        Tool::ReadForge { repository: adopted.provider, read }
+    } else {
+        body.tool
+    };
+    let reply_to = ReplyTo::new(right);
+    match tool {
+        Tool::See { line, from } => super::see::call(domain, env, decision, reply_to, key, line, from),
+        Tool::Document { action, body } => {
+            super::document::call(domain, env, decision, reply_to, key, action, body);
+        }
+        Tool::Remember { action } => super::remember::call(domain, env, decision, reply_to, key, action),
+        Tool::Red(call) => super::red_tool::call(domain, env, decision, reply_to, key, call),
+        Tool::Finding(call) => {
+            let facts = facts.expect("finding caller");
+            super::finding_tool::call(domain, env, decision, reply_to, key, call, (facts.caller, facts.named));
+        }
+        Tool::Follow(call) => super::follow_tool::call(
             domain,
             env,
             decision,
-            None,
-            core::EffectOrigin::Call { to: reply_to, key, deadline },
-        );
-        super::forge_up(domain, start);
-        return;
-    }
-    let reading = crate::translate::is_core_read(&body.tool);
-    let replay = if reading { None } else { call_answer(domain, key) };
-    match replay {
-        Some(answer) => relay_call(domain, &env.limits, decision, reply_to, answer),
-        None => {
-            let denied = if let Tool::Decided(call) = &body.tool {
-                super::decided::denied(domain, key, call.answers)
-            } else if let Some(kind) = tool_kind(&body.tool) {
-                domain.engine.core().authorize_tool(key, kind)
+            reply_to,
+            key,
+            call,
+            facts.expect("follow caller").caller.context.project,
+        ),
+        Tool::Decided(call) => {
+            let facts = facts.expect("decided caller");
+            super::decided::call(domain, env, decision, reply_to, key, call, &facts.caller.context, facts.answering);
+        }
+        tool @ Tool::ProposeSettingsNote { .. } => {
+            super::host_route::settings_note(
+                domain,
+                env,
+                decision,
+                reply_to,
+                crate::Call { completion: body.completion, position: body.position, tool },
+            );
+        }
+        tool @ Tool::ProposeSettings { .. } => super::settings_parts::call(
+            domain,
+            reply_to,
+            key,
+            tool,
+            caller.expect("settings proposal carried by an admitted call"),
+        ),
+        Tool::ReadNamed { .. } | Tool::ReadBranchFile { .. } => {
+            unreachable!("named reads resolved before deciding")
+        }
+        Tool::Change { changes } => {
+            work_tool(
+                domain,
+                env,
+                decision,
+                reply_to,
+                key,
+                facts.expect("work tool call context").caller,
+                WorkTool::Change(changes),
+            );
+        }
+        Tool::Goal { words, recipe, work, advisor, agree } => {
+            let goal = GoalTool { words, recipe, work, advisor, agree };
+            work_tool(
+                domain,
+                env,
+                decision,
+                reply_to,
+                key,
+                facts.expect("work tool call context").caller,
+                WorkTool::Goal(goal),
+            );
+        }
+        Tool::Unavailable => named_answer(domain, reply_to, key, core::CallPart::Unavailable),
+        Tool::RejectedNote(why) => named_answer(domain, reply_to, key, core::CallPart::NoteRefused(why)),
+        Tool::Rejected(why) => {
+            named_answer(domain, reply_to, key, core::CallPart::DelegationRefused(tasks::Problem::new(None, why)));
+        }
+        Tool::RejectedMessage(why) => {
+            named_answer(domain, reply_to, key, core::CallPart::MessageRefused(tasks::Problem::new(None, why)));
+        }
+        Tool::RejectedControl(why) => {
+            named_answer(domain, reply_to, key, core::CallPart::ControlRefused(tasks::Problem::new(None, why)));
+        }
+        Tool::RejectedProposal(why) => {
+            named_answer(domain, reply_to, key, core::CallPart::ProposalRefused(tasks::Problem::new(None, why)));
+        }
+        Tool::Delegate { batch } => {
+            if let Some(words) = role_control::batch(domain, &facts.expect("delegate caller").caller.context, &batch) {
+                refuse_role_call(domain, reply_to, words.into());
             } else {
-                None
-            };
-            if let Some(part) = denied {
-                if reading {
-                    super::host_route::read(
-                        domain,
-                        reply_to,
-                        super::CallAnswer::from_core(&part).expect("core tool authorization answer"),
-                    );
-                } else {
-                    named_answer(domain, reply_to, key, part);
-                }
-                return;
-            }
-            let right = reply_to.into_token();
-            if let Tool::ReadBranchFile { repository, mut branch, path, mut max_bytes } = body.tool {
-                let Some(adopted) = read_repository(domain, right, key, repository) else { return };
-                if branch.is_empty() {
-                    branch = adopted.settings.default_branch;
-                }
-                if max_bytes == 0 {
-                    max_bytes = env.limits.forge.client.answer_bytes;
-                }
-                let read = skein_forge::api::Read::Branch { branch: branch.clone() };
-                domain.call_renders.get_mut(&right).expect("decoded branch-file flight").render =
-                    super::host_route::FlightRender::BranchFile {
-                        repository: adopted.provider,
-                        branch,
-                        path,
-                        max_bytes,
-                    };
-                Domain::read_forge_call(domain, &env.limits, ReplyTo::new(right), key, adopted.provider, read);
-                return;
-            }
-            let tool = if let Tool::ReadNamed { repository, mut read } = body.tool {
-                let Some(adopted) = read_repository(domain, right, key, repository) else { return };
-                if let skein_forge::api::Read::Branch { branch } | skein_forge::api::Read::Protection { branch } =
-                    &mut read
-                    && branch.is_empty()
-                {
-                    *branch = adopted.settings.default_branch;
-                }
-                if let skein_forge::api::Read::File { max_bytes, .. } | skein_forge::api::Read::Job { max_bytes, .. } =
-                    &mut read
-                    && *max_bytes == 0
-                {
-                    *max_bytes = env.limits.forge.client.answer_bytes;
-                }
-                domain.call_renders.get_mut(&right).expect("decoded named read").render =
-                    super::host_route::FlightRender::ForgeRead(Box::new(read.clone()));
-                Tool::ReadForge { repository: adopted.provider, read }
-            } else {
-                body.tool
-            };
-            let reply_to = ReplyTo::new(right);
-            match tool {
-                Tool::See { line, from } => super::see::call(domain, env, decision, reply_to, key, line, from),
-                Tool::Document { action, body } => {
-                    super::document::call(domain, env, decision, reply_to, key, action, body);
-                }
-                Tool::Remember { action } => super::remember::call(domain, env, decision, reply_to, key, action),
-                Tool::Red(call) => super::red_tool::call(domain, env, decision, reply_to, key, call),
-                Tool::Finding(call) => super::finding_tool::call(domain, env, decision, reply_to, key, call),
-                Tool::Follow(call) => super::follow_tool::call(domain, env, decision, reply_to, key, call),
-                Tool::Decided(call) => super::decided::call(domain, env, decision, reply_to, key, call),
-                tool @ Tool::ProposeSettingsNote { .. } => {
-                    super::host_route::settings_note(
-                        domain,
-                        env,
-                        decision,
-                        reply_to,
-                        crate::Call { completion: body.completion, position: body.position, tool },
-                    );
-                }
-                tool @ Tool::ProposeSettings { .. } => super::settings_parts::call(domain, reply_to, key, tool),
-                Tool::ReadNamed { .. } | Tool::ReadBranchFile { .. } => {
-                    unreachable!("named reads resolved before deciding")
-                }
-                Tool::Change { changes } => {
-                    work_tool(domain, env, decision, reply_to, key, WorkTool::Change(changes));
-                }
-                Tool::Goal { words, recipe, work, advisor, agree } => {
-                    let goal = GoalTool { words, recipe, work, advisor, agree };
-                    work_tool(domain, env, decision, reply_to, key, WorkTool::Goal(goal));
-                }
-                Tool::Unavailable => named_answer(domain, reply_to, key, core::CallPart::Unavailable),
-                Tool::RejectedNote(why) => named_answer(domain, reply_to, key, core::CallPart::NoteRefused(why)),
-                Tool::Rejected(why) => {
-                    named_answer(
-                        domain,
-                        reply_to,
-                        key,
-                        core::CallPart::DelegationRefused(tasks::Problem::new(None, why)),
-                    );
-                }
-                Tool::RejectedMessage(why) => {
-                    named_answer(domain, reply_to, key, core::CallPart::MessageRefused(tasks::Problem::new(None, why)));
-                }
-                Tool::RejectedControl(why) => {
-                    named_answer(domain, reply_to, key, core::CallPart::ControlRefused(tasks::Problem::new(None, why)));
-                }
-                Tool::RejectedProposal(why) => {
-                    named_answer(
-                        domain,
-                        reply_to,
-                        key,
-                        core::CallPart::ProposalRefused(tasks::Problem::new(None, why)),
-                    );
-                }
-                Tool::Delegate { batch } => {
-                    if let Some(words) = role_control::batch(domain, key.task, &batch) {
-                        refuse_role_call(domain, reply_to, words.into());
-                    } else {
-                        delegate_call(domain, env, reply_to, key, batch);
-                    }
-                }
-                Tool::Propose { action, reason, as_holder } => match action {
-                    ProposedAction::Effect { repository, resource, write } => forge_route::effect_call(
-                        domain,
-                        env,
-                        decision,
-                        reply_to,
-                        key,
-                        repository,
-                        resource,
-                        *write,
-                        Some((reason, as_holder)),
-                    ),
-                    ProposedAction::Batch(batch) => {
-                        propose_batch(domain, reply_to, key, batch, reason, as_holder);
-                    }
-                    ProposedAction::Amend { .. } | ProposedAction::Widen { .. } | ProposedAction::Release { .. } => {
-                        unreachable!("task action proposals are decoded into operations")
-                    }
-                },
-                Tool::Amend { keep_parameters, target, revision, amendment } => {
-                    if let Some(words) = role_control::amendment(domain, key.task, target, &amendment) {
-                        refuse_role_call(domain, reply_to, words);
-                        return;
-                    }
-                    super::run_act(
-                        domain,
-                        reply_to,
-                        key,
-                        ops::Op::Amend {
-                            task: target,
-                            revision,
-                            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters },
-                        },
-                        None,
-                    );
-                }
-                Tool::Message { target, form, words } => {
-                    let kind = match form {
-                        MessageForm::Words => {
-                            if let Some(words) = forge_route::own_agents_words(domain, key.task, target) {
-                                super::host_route::rendered(
-                                    domain,
-                                    reply_to,
-                                    core::SettledAnswer::Host { error: true, body: words.into() },
-                                );
-                                return;
-                            }
-                            tasks::MessageKind::Words
-                        }
-                        MessageForm::Question | MessageForm::Defer { .. } => {
-                            unreachable!("questions and deferrals are decoded into operations")
-                        }
-                        MessageForm::Answer { question } => {
-                            if let Some(words) = forge_route::refused_answer(
-                                domain,
-                                key.task,
-                                target,
-                                question,
-                                env.limits.tasks.message_bytes,
-                            ) {
-                                super::host_route::rendered(
-                                    domain,
-                                    reply_to,
-                                    core::SettledAnswer::Host { error: true, body: words },
-                                );
-                                return;
-                            }
-                            tasks::MessageKind::Answer { question }
-                        }
-                    };
-                    super::run_act(domain, reply_to, key, ops::Op::Message { task: target, kind, words }, None);
-                }
-                Tool::SubscribeNamedForge { repository, topic, own_change, paths } => {
-                    forge_route::subscribe_named_call(
-                        domain, env, decision, reply_to, key, repository, topic, own_change, paths,
-                    );
-                }
-                Tool::SubscribeForge { topic, own_change, paths } => {
-                    forge_route::subscribe_call(domain, env, decision, reply_to, key, topic, own_change, paths);
-                }
-                Tool::ReadForge { repository, read } => {
-                    forge_route::read_call(domain, env, decision, reply_to, key, repository, read);
-                }
-                Tool::EffectForge { repository, resource, write } => {
-                    forge_route::effect_call(domain, env, decision, reply_to, key, repository, resource, *write, None);
-                }
-                Tool::ReadTask { .. }
-                | Tool::Settings { .. }
-                | Tool::Recall { .. }
-                | Tool::Introduce { .. }
-                | Tool::MarkRead { .. }
-                | Tool::Note { .. }
-                | Tool::NoteLines { .. }
-                | Tool::Cancel { .. }
-                | Tool::Release { .. }
-                | Tool::Measure { .. }
-                | Tool::Decide { .. }
-                | Tool::DecideEscalation { .. }
-                | Tool::Withdraw { .. }
-                | Tool::Subscribe { .. }
-                | Tool::Unsubscribe { .. } => unreachable!("the protocol translates jig's tool before staging"),
+                delegate_call(domain, env, reply_to, key, batch);
             }
         }
+        Tool::Propose { action, reason, as_holder } => match action {
+            ProposedAction::Effect { repository, resource, write } => {
+                let deadline = effect_deadline(domain, right);
+                forge_route::effect_call(
+                    domain,
+                    env,
+                    decision,
+                    reply_to,
+                    key,
+                    repository,
+                    resource,
+                    *write,
+                    Some((reason, as_holder)),
+                    deadline,
+                );
+            }
+            ProposedAction::Batch(batch) => {
+                propose_batch(
+                    domain,
+                    &facts.expect("proposal caller").caller.context,
+                    reply_to,
+                    key,
+                    batch,
+                    reason,
+                    as_holder,
+                );
+            }
+            ProposedAction::Amend { .. } | ProposedAction::Widen { .. } | ProposedAction::Release { .. } => {
+                unreachable!("task action proposals are decoded into operations")
+            }
+        },
+        Tool::Amend { keep_parameters, target, revision, amendment } => {
+            if let Some(words) = role_control::amendment(
+                &facts.as_ref().expect("amend caller").caller.context,
+                super::work::named(facts.expect("amend facts").named, target),
+                &amendment,
+            ) {
+                refuse_role_call(domain, reply_to, words);
+                return;
+            }
+            super::run_act(
+                domain,
+                reply_to,
+                key,
+                ops::Op::Amend {
+                    task: target,
+                    revision,
+                    change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters },
+                },
+                None,
+            );
+        }
+        Tool::Message { target, form, words } => {
+            let kind = match form {
+                MessageForm::Words => {
+                    if let Some(words) =
+                        temper_engine_domain_procedures::relay::own_agents_words(&domain.forge, key.task, target)
+                    {
+                        super::host_route::rendered(
+                            domain,
+                            reply_to,
+                            core::SettledAnswer::Host { error: true, body: words.into() },
+                        );
+                        return;
+                    }
+                    tasks::MessageKind::Words
+                }
+                MessageForm::Question | MessageForm::Defer { .. } => {
+                    unreachable!("questions and deferrals are decoded into operations")
+                }
+                MessageForm::Answer { question } => {
+                    if let Some(words) = temper_engine_domain_procedures::relay::refused_answer(
+                        &domain.forge,
+                        key.task,
+                        target,
+                        question,
+                        env.limits.tasks.message_bytes,
+                    ) {
+                        super::host_route::rendered(
+                            domain,
+                            reply_to,
+                            core::SettledAnswer::Host { error: true, body: words },
+                        );
+                        return;
+                    }
+                    tasks::MessageKind::Answer { question }
+                }
+            };
+            super::run_act(domain, reply_to, key, ops::Op::Message { task: target, kind, words }, None);
+        }
+        Tool::SubscribeNamedForge { repository, topic, own_change, paths } => {
+            forge_route::subscribe_named_call(
+                domain, env, decision, reply_to, key, repository, topic, own_change, paths,
+            );
+        }
+        Tool::SubscribeForge { topic, own_change, paths } => {
+            forge_route::subscribe_call(domain, env, decision, reply_to, key, topic, own_change, paths);
+        }
+        Tool::ReadForge { repository, read } => {
+            forge_route::read_call(domain, env, decision, reply_to, key, repository, read);
+        }
+        Tool::EffectForge { repository, resource, write } => {
+            let deadline = effect_deadline(domain, right);
+            forge_route::effect_call(
+                domain, env, decision, reply_to, key, repository, resource, *write, None, deadline,
+            );
+        }
+        Tool::ReadTask { .. }
+        | Tool::Settings { .. }
+        | Tool::Recall { .. }
+        | Tool::Introduce { .. }
+        | Tool::MarkRead { .. }
+        | Tool::Note { .. }
+        | Tool::NoteLines { .. }
+        | Tool::Cancel { .. }
+        | Tool::Release { .. }
+        | Tool::Measure { .. }
+        | Tool::Decide { .. }
+        | Tool::DecideEscalation { .. }
+        | Tool::Withdraw { .. }
+        | Tool::Subscribe { .. }
+        | Tool::Unsubscribe { .. } => unreachable!("the protocol translates jig's tool before staging"),
     }
 }
 
 fn named_answer(domain: &mut Domain, to: ReplyTo, key: crate::CallKey, part: core::CallPart) {
     domain.work.push(Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Decided { to, key, part })));
-}
-
-/// The core's successful newest-revision read supplies the document and family check;
-/// the connector supplies only its own value (jig's domain/engine/settings-application.md, 1).
-pub(super) fn settings_value(
-    domain: &Domain,
-    answer: &core::SettingsAnswer,
-) -> Option<temper_engine_domain_forge::settings::SizedValue> {
-    let core::SettingsAnswer::Setting(document) = answer else { return None };
-    let core::settings::Setting::Application { kind, scope, number } = document.setting else { return None };
-    if document.revision != domain.engine.core().current.newest() {
-        return None;
-    }
-    domain.forge.setting(kind, scope, number).cloned()
 }
 
 enum WorkTool {
@@ -340,70 +358,79 @@ pub(super) struct GoalTool {
     pub(super) agree: bool,
 }
 
+fn effect_deadline(domain: &Domain, right: Token) -> skein_lib::Wall {
+    domain.host_calls.render(&right).expect("taken up effect call").deadline.expect("the engine's call deadline")
+}
+
 fn work_tool(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     to: ReplyTo,
     key: crate::CallKey,
+    caller: &jig_domain_contract::requests::Caller,
     tool: WorkTool,
 ) {
     let right = to.into_token();
     let to = ReplyTo::new(right);
-    let expanded = match domain.engine.handed_down(key.task) {
-        Some(context) => {
-            let role = super::work::tool::role(domain, key.task);
-            match tool {
-                WorkTool::Change(changes) => {
-                    let plan = if role {
-                        forge_route::work_change::standing(domain, env, decision, key.task, &context, &changes)
-                    } else {
-                        forge_route::change_batch(domain, env, key.task, &context, &changes)
-                    };
-                    match plan {
-                        Ok(plan) => {
-                            super::host_route::change_ignored(domain, right, plan.ignored);
-                            Ok(plan.batch)
+    let context = &caller.delegation;
+    let role = super::work::tool::role(&caller.context);
+    let expanded = match tool {
+        WorkTool::Change(changes) => {
+            let plan = if role {
+                forge_route::work_change::standing(domain, env, decision, caller, &changes)
+            } else {
+                forge_route::change_batch(domain, env, caller, &changes)
+            };
+            match plan {
+                Ok(plan) => {
+                    super::host_route::change_ignored(domain, right, plan.ignored);
+                    Ok(plan.batch)
+                }
+                Err(why) => Err(why),
+            }
+        }
+        WorkTool::Goal(goal) => {
+            let named = super::work::tool::member(&goal.work);
+            let starts_way = role
+                && (!goal.advisor || named.is_some())
+                && super::work::tool::starts_way(domain, context.project, &goal.work);
+            match goal_grant(&caller.context, role, starts_way, &goal) {
+                Err(why) => Err(why),
+                Ok(grant) if starts_way => {
+                    match super::goal::standing(domain, env, decision, caller, goal, grant.as_ref()) {
+                        Ok(super::goal::Standing::Delegate(member)) => one_member(Ok(*member)),
+                        Ok(super::goal::Standing::Propose { batch, reason }) => {
+                            propose_batch(domain, &caller.context, to, key, batch, reason, true);
+                            return;
                         }
                         Err(why) => Err(why),
                     }
                 }
-                WorkTool::Goal(goal) => {
-                    let named = super::work::tool::member(&goal.work);
-                    let starts_way = role
-                        && (!goal.advisor || named.is_some())
-                        && super::work::tool::starts_way(domain, context.project, &goal.work);
-                    match goal_grant(domain, key.task, role, starts_way, &goal) {
-                        Err(why) => Err(why),
-                        Ok(grant) if starts_way => {
-                            match super::goal::standing(domain, env, decision, key.task, &context, goal, grant.as_ref())
-                            {
-                                Ok(super::goal::Standing::Delegate(member)) => one_member(Ok(*member)),
-                                Ok(super::goal::Standing::Propose { batch, reason }) => {
-                                    propose_batch(domain, to, key, batch, reason, true);
-                                    return;
-                                }
-                                Err(why) => Err(why),
-                            }
-                        }
-                        Ok(_) if goal.agree => {
-                            super::goal::request_words(domain, env, decision, to, key, goal.words, goal.recipe);
-                            return;
-                        }
-                        Ok(_) => {
-                            let goal = super::goal::Goal {
-                                words: goal.words,
-                                recipe: goal.recipe.as_deref(),
-                                advisor: goal.advisor,
-                                person_words: None,
-                            };
-                            one_member(super::goal::member(domain, env, key.task, &context, goal))
-                        }
-                    }
+                Ok(_) if goal.agree => {
+                    super::goal::request_words(
+                        domain,
+                        env,
+                        decision,
+                        to,
+                        key,
+                        goal.words,
+                        goal.recipe,
+                        super::goal::Facts::of(caller),
+                    );
+                    return;
+                }
+                Ok(_) => {
+                    let goal = super::goal::Goal {
+                        words: goal.words,
+                        recipe: goal.recipe.as_deref(),
+                        advisor: goal.advisor,
+                        person_words: None,
+                    };
+                    one_member(super::goal::member(domain, env, &super::goal::Facts::of(caller), goal))
                 }
             }
         }
-        None => Err(forge_route::ChangeRefused::Refusal(tasks::Refusal::Unknown)),
     };
     let tool = match expanded {
         Ok(batch) => Tool::Delegate { batch },
@@ -433,8 +460,7 @@ fn one_member(
 }
 
 fn goal_grant(
-    domain: &Domain,
-    task: u64,
+    task: &tasks::RunContext,
     role: bool,
     starts_way: bool,
     goal: &GoalTool,
@@ -442,7 +468,7 @@ fn goal_grant(
     use super::work::tool;
     let recipe = goal.recipe.as_deref();
     let grant = if starts_way {
-        let grant = tool::grant(domain, task)?;
+        let grant = tool::grant(task)?;
         tool::check_grant(grant.as_ref(), &goal.work, recipe.is_some(), None)?;
         if goal.advisor {
             return Err(tool::ask_person(&[b"an advisor is a leaf and starts no way"]));
@@ -453,10 +479,10 @@ fn goal_grant(
         if role && recipe.is_some() {
             return Err(tool::ask_person(&[b"recipe: a standing role has no work with a way; use way"]));
         }
-        super::goal::select(domain, task, recipe, goal.advisor)?;
+        super::goal::select(task, recipe, goal.advisor)?;
         None
     };
-    if let Some(words) = super::goal::refusal(domain, task, goal.advisor, goal.agree) {
+    if let Some(words) = super::goal::refusal(task, goal.advisor, goal.agree) {
         return Err(forge_route::ChangeRefused::Words(words.into()));
     }
     Ok(grant)
@@ -468,13 +494,14 @@ fn refuse_role_call(domain: &mut Domain, to: ReplyTo, body: Box<[u8]>) {
 
 fn propose_batch(
     domain: &mut Domain,
+    caller: &tasks::RunContext,
     to: ReplyTo,
     key: core::CallKey,
     batch: Box<[Delegate]>,
     reason: Box<[u8]>,
     as_holder: bool,
 ) {
-    if let Some(words) = role_control::batch(domain, key.task, &batch) {
+    if let Some(words) = role_control::batch(domain, caller, &batch) {
         refuse_role_call(domain, to, words.into());
         return;
     }

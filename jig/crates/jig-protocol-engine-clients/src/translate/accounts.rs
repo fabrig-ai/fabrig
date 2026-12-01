@@ -3,7 +3,7 @@ use super::{owner, pieces, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_accounts as a;
+use jig_domain_core_vocabulary::accounts as a;
 use jig_domain_core_vocabulary::documents as d;
 use skein_lib::{List, Writer};
 #[must_use]

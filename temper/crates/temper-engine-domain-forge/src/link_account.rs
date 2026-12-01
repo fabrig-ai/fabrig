@@ -4,7 +4,7 @@ use crate::{
     LinkNote, LinkRefusal, LinkStart, LinkStartAddress, Linking, Mode, Request,
 };
 use alloc::boxed::Box;
-use jig_domain_people::Role;
+use jig_domain_core_vocabulary::people::Role;
 use skein_lib::{Queue, Token, Wall};
 
 #[derive(Clone, Copy, Hash, Debug)]

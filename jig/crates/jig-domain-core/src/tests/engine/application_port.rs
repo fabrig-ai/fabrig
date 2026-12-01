@@ -2,7 +2,7 @@
 
 use super::{Engine, Event, Request, SEED, application, config, engine, environment, fixtures, fresh_engine};
 use crate::engine::{Peer, party};
-use crate::{Limits, ProjectCharters, ProjectChartersFault, Record, Write};
+use crate::{Deployment, Limits, ProjectCharters, ProjectChartersFault, Record, Write};
 use jig_domain_contract::{
     Connector,
     ops::{Act, Actor, Op},
@@ -28,6 +28,7 @@ fn project_creation_and_period_keep_distinct_decisions() {
     const REPLY: Token = Token::new(31);
     const BUDGET: u64 = 50;
     let mut env = environment();
+    env.wall = Wall::from_nanos(10);
     env.limits.authority.projects = 2;
     env.limits.people.projects = 3;
     let mut cfg = config(SEED);
@@ -35,6 +36,7 @@ fn project_creation_and_period_keep_distinct_decisions() {
     cfg.defaults.policies = skein_lib::Map::with_capacity(1);
     let mut policy = cfg.seed_projects.first().expect("seed project").policy.clone();
     policy.permissions = Box::new([]);
+    let period_spend = policy.policy.period_spend;
     cfg.defaults.policies.insert(POLICY, policy).expect("one configured policy");
     let owner = fixtures::newcomer();
     cfg.owners = Box::new([people::InitialOwner { project: people::DEPLOYMENT, identity: owner.key.clone() }]);
@@ -53,8 +55,18 @@ fn project_creation_and_period_keep_distinct_decisions() {
         enter(&mut engine, &env, application::In::Act { act: Box::new(act), carrying: None, models: Box::new([]) });
     let mut projects = 0_u32;
     let mut acted = 0_u32;
+    let mut policies = 0_u32;
     for output in &made {
-        if let Request::Held(Peer::Application(application::Out::ProjectMade { project: PROJECT })) = output {
+        if let Request::Held(Peer::Application(application::Out::FundingPolicy {
+            project: PROJECT,
+            period_spend: spend,
+        })) = output
+        {
+            assert_eq!(*spend, Some(period_spend));
+            policies = policies.checked_add(1).expect("one funding policy");
+        }
+        if let Request::Held(Peer::Application(application::Out::ProjectMade { project: PROJECT, period })) = output {
+            assert_eq!(*period, application::FundingPeriod { number: 1, began: env.wall, next: None, period_spend },);
             projects = projects.checked_add(1).expect("one project");
         }
         if let Request::Held(Peer::Application(application::Out::Acted {
@@ -67,6 +79,7 @@ fn project_creation_and_period_keep_distinct_decisions() {
         }
     }
     assert_eq!(projects, 1, "project notification is held: {made:?}");
+    assert_eq!(policies, 1, "the funding policy is held beside ProjectMade: {made:?}");
     assert_eq!(acted, 1, "deployment answer is held at the application's reply: {made:?}");
 
     let next = Wall::from_nanos(90);
@@ -77,6 +90,7 @@ fn project_creation_and_period_keep_distinct_decisions() {
     );
     let mut renewed = false;
     let mut retired = false;
+    let mut periods = 0_u32;
     for output in &out {
         if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ledger(row)))) = output
             && row.funder == (tasks::Funder::Period { project: PROJECT, period: 2 })
@@ -92,12 +106,104 @@ fn project_creation_and_period_keep_distinct_decisions() {
         {
             retired = true;
         }
-        if let Request::Held(Peer::Application(_)) | Request::Now(Peer::Application(_)) = output {
-            panic!("period changes funding, not projects: {output:?}");
+        match output {
+            Request::Now(Peer::Application(application::Out::FundingPeriod { project: PROJECT, period })) => {
+                assert_eq!(
+                    *period,
+                    application::FundingPeriod { number: 2, began: env.wall, next: Some(next), period_spend }
+                );
+                periods = periods.checked_add(1).expect("one renewed period");
+            }
+            Request::Held(Peer::Application(_)) | Request::Now(Peer::Application(_)) => {
+                panic!("period changes funding, not projects: {output:?}");
+            }
+            Request::Write(_)
+            | Request::Ask(..)
+            | Request::AskApplication(_)
+            | Request::AskDecided(..)
+            | Request::Held(_)
+            | Request::Now(_) => {}
         }
     }
     assert!(renewed, "the new period and its next boundary are written: {out:?}");
     assert!(retired, "renewing retires the previous period: {out:?}");
+    assert_eq!(periods, 1, "the new period is told once: {out:?}");
+}
+
+#[test]
+fn a_period_above_policy_spend_is_not_reported() {
+    const PROJECT: u32 = 1;
+    const PERIOD: u64 = 2;
+    // The seed project's policy allows 1,000 per period.
+    const OVER_POLICY: u64 = 1_001;
+    let env = environment();
+    let mut engine = fresh_engine(&env.limits);
+    fixtures::open_core(&mut engine.core, &env);
+    let out = enter(
+        &mut engine,
+        &env,
+        application::In::Period { project: PROJECT, period: PERIOD, budget: OVER_POLICY, next: None },
+    );
+    for output in &out {
+        if let Request::Now(Peer::Application(application::Out::FundingPeriod { .. }))
+        | Request::Held(Peer::Application(application::Out::FundingPeriod { .. })) = output
+        {
+            panic!("a refused period cannot be told: {output:?}");
+        }
+    }
+}
+
+fn status(engine: &mut Engine, env: &Env<Limits>) -> (Deployment, u64, bool) {
+    const REQUEST: Token = Token::new(78);
+    let mut out = enter(engine, env, application::In::Status { request: REQUEST });
+    let Some(Request::Now(Peer::Application(application::Out::Status {
+        request,
+        deployment,
+        transcript_bytes,
+        header_pending,
+    }))) = out.pop()
+    else {
+        panic!("status answers now");
+    };
+    assert_eq!(request, REQUEST);
+    assert!(out.is_empty(), "the snapshot advances no work");
+    (*deployment, transcript_bytes, header_pending)
+}
+
+pub(super) fn assert_header_pending(engine: &mut Engine, env: &Env<Limits>, expected: bool) {
+    assert_eq!(status(engine, env).2, expected);
+    assert_eq!(engine.core.counters.dirty(), expected);
+}
+
+#[test]
+fn status_follows_the_header_through_seal_and_allocation() {
+    let env = environment();
+    let mut engine = fresh_engine(&env.limits);
+    fixtures::open_core(&mut engine.core, &env);
+    assert_header_pending(&mut engine, &env, true);
+    let mut out = Queue::uncapped();
+    engine::seal(&mut engine, false, &mut out);
+    let Some(Request::Write(Write::Save(Record::Core(crate::CoreRecord::Deployment(_))))) = out.pop() else {
+        panic!("the first seal writes the header");
+    };
+    assert_header_pending(&mut engine, &env, false);
+    engine::step(&mut engine, &env, Event::Party(super::sign_in()), &mut out);
+    assert_header_pending(&mut engine, &env, true);
+}
+
+#[test]
+fn status_answers_with_allocated_numbers_and_held_transcript_bytes() {
+    let env = environment();
+    let mut engine = fresh_engine(&env.limits);
+    fixtures::open_core(&mut engine.core, &env);
+    let commits = engine.core.counters.deployment().commits + 1;
+    engine::seal(&mut engine, true, &mut Queue::uncapped());
+    let messages = crate::fresh(&mut engine.core.counters, crate::Family::Message).expect("allocate a message");
+    engine.core.begin_transcript(1, 1, None);
+    let allowance = u64::from(engine.core.settings.resume_bytes) + u64::from(engine.core.settings.tail_bytes);
+
+    let (deployment, transcript_bytes, _) = status(&mut engine, &env);
+    assert_eq!((deployment.messages, deployment.commits, transcript_bytes), (messages, commits, allowance));
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! Task replies preserve their caller and choose one continuation.
 use crate::engine::Peer;
 use crate::engine::host::Assemble;
+use crate::test_access;
 use crate::{
     engine::{self, Class, Engine, Event, Request},
     routing::flight::{Flight, Internal},
@@ -126,7 +127,7 @@ fn a_stale_reply_cannot_continue_the_flight_that_reuses_its_slot() {
     let mut out = outputs(&mut core, &limits, tasks::Request::Done { reply_to: ReplyTo::new(current) });
     assert_eq!(kept_call(&mut out).part, CallPart::Introduced);
     let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("named answer") };
-    let Peer::Hosting(Assemble::Answer { to, key: named, part }) = held else { panic!("call continuation") };
+    let Peer::Hosting(Assemble::Answer { to, key: named, part, .. }) = held else { panic!("call continuation") };
     assert_eq!(to, ReplyTo::new(Token::new(99)));
     assert_eq!(named, key());
     assert_eq!(part, CallPart::Introduced);
@@ -443,20 +444,30 @@ fn admit_application(core: &mut Core, env: &Env<Limits>, scope: requests::Applic
                 scope,
                 ops::Op::Application { connector: 1, digest: [3; 32] },
             )),
-            carrying: Some(Carrying::Application { owner: Token::new(92), carried: None }),
+            carrying: Some(Carrying::Application { owner: Token::new(92), carried: None, named_tasks: Box::new([]) }),
             models: Box::new([]),
         },
     );
     let mut admitted = None;
     while let Some(row) = out.pop() {
-        if let Output::Port(Request::Ask(_, contract::Ask::Requests(requests::Ask::Decide { request, token, .. }))) =
-            row
+        if let Output::Port(Request::Ask(
+            _,
+            contract::Ask::Requests(requests::Ask::Decide {
+                request, token, person, scope: actual_scope, facts, ..
+            }),
+        )) = row
         {
+            assert_eq!((person, actual_scope), (1, scope));
+            assert_eq!(facts.login, core.people.identity(person).unwrap().login);
+            assert_eq!(facts.kind, requests::PartyKind::Person);
+            assert_eq!(facts.deployment_role, core.people.role(person, people::DEPLOYMENT));
             admitted = Some((request, token));
         }
     }
     admitted.expect("application admitted")
 }
+
+mod connector_requests;
 
 fn part_input(request: Token, intent: requests::PartyIntent) -> Event {
     Event::Connector(APPLICATION_CONNECTOR, contract::Up::Requests(requests::Up::Part { request, intent }))
@@ -480,15 +491,19 @@ fn an_application_part_uses_the_people_childs_request_when_its_core_handle_diffe
         engine::step(&mut engine, &env, part_input(request, seen_intent(seen)), &mut part);
         let Some(Request::Ask(
             APPLICATION_CONNECTOR,
-            contract::Ask::Requests(requests::Ask::PartAnswered { request: found, outcome }),
+            contract::Ask::Requests(requests::Ask::PartAnswered { request: found, outcome, closed }),
         )) = part.pop()
         else {
             panic!("application part answer")
         };
         assert_eq!(found, request);
+        assert!(!closed, "Seen is not compensation");
         assert_eq!(outcome, people::Outcome::MarkedSeen { seen });
         assert!(part.is_empty());
-        assert!(engine.core().judgements.outstanding().is_none(), "the application asked its core part first");
+        assert!(
+            test_access::core(&engine).judgements.outstanding().is_none(),
+            "the application asked its core part first"
+        );
         drop(finish_decision(&mut engine.core, &env));
     }
     let mut out = Queue::uncapped();
@@ -521,7 +536,7 @@ fn an_admitted_application_can_take_its_part_while_stopping() {
     let mut engine = Engine::from_core(core);
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, Event::Application(application::In::Stopping), &mut out);
-    assert!(engine.core().stopping());
+    assert!(test_access::core(&engine).stopping());
     out.clear();
 
     let seen = people::Seen::Results { through: 0 };
@@ -530,7 +545,7 @@ fn an_admitted_application_can_take_its_part_while_stopping() {
     engine::step(&mut engine, &env, input, &mut out);
     let Some(Request::Ask(
         APPLICATION_CONNECTOR,
-        contract::Ask::Requests(requests::Ask::PartAnswered { request: found, outcome }),
+        contract::Ask::Requests(requests::Ask::PartAnswered { request: found, outcome, .. }),
     )) = out.pop()
     else {
         panic!("the drain still answers the admitted part")
@@ -542,6 +557,13 @@ fn an_admitted_application_can_take_its_part_while_stopping() {
 #[test]
 fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     let (mut core, limits) = core();
+    let wanted = [
+        people::PermissionRole { connector: APPLICATION_CONNECTOR.0, permission: 1, role: 3 },
+        people::PermissionRole { connector: APPLICATION_CONNECTOR.0, permission: 3, role: 1 },
+    ];
+    core.permission_roles
+        .insert(1, Box::new([wanted[0], people::PermissionRole { connector: 2, permission: 2, role: 2 }, wanted[1]]))
+        .unwrap();
     let waiting = pending(&mut core, &limits);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let scope = requests::ApplicationScope::Project(1);
@@ -572,17 +594,25 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     let first = out.pop();
     let Some(Request::Ask(
         APPLICATION_CONNECTOR,
-        contract::Ask::Lifecycle(lifecycle::Ask::Adopt { request, project: 1, .. }),
+        contract::Ask::Lifecycle(lifecycle::Ask::Adopt {
+            request,
+            application: parent,
+            project: 1,
+            permission_roles,
+            ..
+        }),
     )) = first
     else {
         panic!("adoption part: {first:?}; {out:?}")
     };
     let core = &mut engine.core;
     assert_ne!(request, application);
+    assert_eq!(parent, Some(application));
+    assert_eq!(permission_roles.as_ref(), wanted);
     assert_eq!(core.application_part_request(request), Some(application));
     assert_eq!(core.application_part_request(application), None);
     assert_eq!(core.application_part_request(waiting), None);
-    assert!(core.application_mut(application).expect("live application").1.part);
+    assert!(core.application_mut(application).expect("live application").1.part.is_some());
     assert!(out.is_empty());
     let outcome = people::Outcome::Adopted { project: 1 };
     let decided = Event::Connector(
@@ -597,15 +627,15 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     engine::step(&mut engine, &env, decided, &mut out);
     let Some(Request::Ask(
         APPLICATION_CONNECTOR,
-        contract::Ask::Requests(requests::Ask::PartAnswered { request: parent, outcome }),
+        contract::Ask::Requests(requests::Ask::PartAnswered { request: parent, outcome, .. }),
     )) = out.pop()
     else {
         panic!("part answer names its application")
     };
     assert_eq!(parent, application);
     assert_eq!(outcome, people::Outcome::Adopted { project: 1 });
-    assert_eq!(engine.core().application_part_request(request), None);
-    assert!(!engine.core.application_mut(application).expect("live application").1.part);
+    assert_eq!(test_access::core(&engine).application_part_request(request), None);
+    assert!(engine.core.application_mut(application).expect("live application").1.part.is_none());
     assert!(out.is_empty());
     engine::step(
         &mut engine,

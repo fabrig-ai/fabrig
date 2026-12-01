@@ -2,6 +2,7 @@
 use super::goal_branch::{branch_tip, forge_hold, goal_request};
 use super::goal_landing::{ended, finish_run, mine, row, status};
 use super::*;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_closer as closer;
 
@@ -832,7 +833,10 @@ fn a_goal_reads_the_resolution_under_its_closers_conflicting_landing() {
         },
     );
     wait_ended(&mut world, resolver.task);
-    assert!(world.root.tasks().task(resolver.task).is_none(), "resolver retained outside the core");
+    assert!(
+        test_access::core(world.root.test_engine()).tasks.task(resolver.task).is_none(),
+        "resolver retained outside the core"
+    );
     let text = scripted_task_read(&mut world, &goal, 97, resolver.task, true);
     assert!(text.contains("Done: resolved the closer landing conflict."), "{text}");
     // The result is readable before its admitted landing follow-up has finished.

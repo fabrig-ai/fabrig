@@ -26,6 +26,8 @@ pub(crate) struct RootConfig {
     pub(crate) finish_kind: Option<JobBound>,
     pub(crate) head_kind: Option<JobBound>,
     pub(crate) forge_connector: u16,
+    pub(crate) deployment_id: [u8; 16],
+    pub(crate) tool_families: jig_domain_contract::settings::ToolFamilies,
 }
 
 /// The goal closer's attempts (temper/docs/design/protocol/configuration/engine.md).
@@ -53,6 +55,7 @@ pub(crate) fn relay_call(
     host_route::render(domain, limits, decision, to, answer);
 }
 
+#[cfg(test)]
 pub(crate) fn connector_answer(domain: &Domain, key: crate::CallKey) -> Option<CallAnswer> {
     let payload = domain.forge.named_answer(named_call(key))?;
     Some(call_payload_answer(payload))
@@ -77,7 +80,7 @@ mod proposal_tests {
     use super::checked_call;
     use crate::{Call, ProposedAction, Tool};
     use alloc::boxed::Box;
-    use jig_domain_tasks as tasks;
+    use jig_domain_core_vocabulary::tasks;
 
     fn proposal_refusal(action: ProposedAction, reason: &[u8], limits: &crate::Limits) -> Option<tasks::Refusal> {
         let body = Call {

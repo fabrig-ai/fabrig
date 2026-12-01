@@ -56,7 +56,7 @@ fn application(project: u32) -> CoreEvent {
             ApplicationScope::Project(project),
             jig_domain_contract::ops::Op::Application { connector: 1, digest: [8; 32] },
         )),
-        carrying: Some(Carrying::Application { carried: None, owner: Token::new(500) }),
+        carrying: Some(Carrying::Application { carried: None, owner: Token::new(500), named_tasks: Box::new([]) }),
         models: Box::new([]),
     }
 }

@@ -2,16 +2,16 @@
 //! Counts cover twice fabrig's own development (2026-11-16), retaining higher stock figures.
 use super::{Limits, Link};
 use jig_client_protocol_wire::Record as _;
-use jig_domain_accounts as accounts;
-use jig_domain_authority as authority;
-use jig_domain_brief as brief;
 use jig_domain_core_vocabulary as core;
-use jig_domain_fleet as fleet;
+use jig_domain_core_vocabulary::accounts;
+use jig_domain_core_vocabulary::authority;
+use jig_domain_core_vocabulary::brief;
+use jig_domain_core_vocabulary::fleet;
+use jig_domain_core_vocabulary::notes;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
+use jig_domain_core_vocabulary::views;
 use jig_domain_host as host;
-use jig_domain_notes as notes;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
-use jig_domain_views as views;
 use skein_lib::Duration;
 pub(super) const TASKS: tasks::Limits = tasks::Limits {
     // Twice fabrig's own development's 256 placed holds (2026-11-16).
@@ -345,7 +345,7 @@ pub(super) const LIMITS: Limits = Limits {
             scope_bytes: 4096,
             state_bytes: 64,
             code_bytes: 4096,
-            url_bytes: jig_domain_accounts::ADDRESS,
+            url_bytes: accounts::ADDRESS,
             request_bytes: 65536,
             // Account sign-in terms (skein skein/docs/design/oauth/README.md, 5, skein/docs/design/oauth/accounts.md, 7): host id 17 + 45,
             // agent_name_hint 15 + up to 256 bytes.

@@ -12,8 +12,8 @@ pub(super) fn forge(
     ask: procedures::SeedAsk,
     draft: forge_route::SeedDraft,
 ) -> bool {
-    let seed = forge_reply(domain, env, ask);
-    forge_route::seeded(domain, env, draft, seed)
+    let (seed, delegation) = seed_reply(domain, env, ask);
+    forge_route::seeded(domain, env, draft, seed, delegation.as_deref())
 }
 
 pub(super) fn finding(
@@ -41,7 +41,7 @@ pub(super) fn trial(
         unreachable!("the person seed request answers on the procedures port")
     };
     assert!(answered == request, "the reply names this person seed request");
-    trials::seeded(domain, env, account, llm, seed, out);
+    trials::seeded(domain, env, account, person, llm, seed, out);
 }
 
 pub(crate) fn forge_reply(
@@ -49,13 +49,21 @@ pub(crate) fn forge_reply(
     env: &Env<Limits>,
     ask: procedures::SeedAsk,
 ) -> Option<Box<procedures::RepairSeed>> {
+    seed_reply(domain, env, ask).0
+}
+
+fn seed_reply(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    ask: procedures::SeedAsk,
+) -> (Option<Box<procedures::RepairSeed>>, Option<Box<procedures::DelegationContext>>) {
     let request = domain.fresh_seed_request();
     let answer = reply(domain, env, procedures::Up::Seed { request, ask });
-    let procedures::Ask::Seeded { request: answered, seed } = answer else {
+    let procedures::Ask::Seeded { request: answered, seed, delegation } = answer else {
         unreachable!("the seed request answers on the procedures port")
     };
     assert!(answered == request, "the reply names this seed request");
-    seed
+    (seed, delegation)
 }
 
 fn reply(domain: &mut Domain, env: &Env<Limits>, up: procedures::Up) -> procedures::Ask {

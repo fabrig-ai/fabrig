@@ -53,6 +53,11 @@ pub(super) fn text(person: &SeePerson, catalogue: &[jig_domain_core::settings::C
         SeeRead::Task { number, task, report } => {
             task_text(*number, task, report.as_ref(), names, catalogue, &mut lines);
         }
+        SeeRead::StatusGoals { goals } => status_goals(goals, names, &mut lines),
+        SeeRead::StatusTask { number, task } => {
+            task_text(*number, task, None, names, catalogue, &mut lines);
+            status_questions(task, &mut lines);
+        }
         SeeRead::Tree { number, live, ended } => tree(*number, live, ended, names, catalogue, &mut lines),
         SeeRead::Inbox { needs, words } => inbox(needs, words, names, &mut lines),
         SeeRead::Activity { number, activity } => runs::activity(*number, activity, names, &mut lines),
@@ -113,26 +118,26 @@ fn me(
         .expect("person heading");
     let current_period = match &project.current_period {
         Some(ledger) => match ledger.source {
-            jig_domain_tasks::Funder::Period { period, .. } => Some(period),
-            jig_domain_tasks::Funder::Task(_)
-            | jig_domain_tasks::Funder::Pool { .. }
-            | jig_domain_tasks::Funder::Recurring { .. } => None,
+            jig_domain_core::tasks::Funder::Period { period, .. } => Some(period),
+            jig_domain_core::tasks::Funder::Task(_)
+            | jig_domain_core::tasks::Funder::Pool { .. }
+            | jig_domain_core::tasks::Funder::Recurring { .. } => None,
         },
         None => None,
     };
     let mut pool = None;
     for ledger in &project.pools {
         match ledger.source {
-            jig_domain_tasks::Funder::Pool { person: owner, period, .. }
+            jig_domain_core::tasks::Funder::Pool { person: owner, period, .. }
                 if owner == person && Some(period) == current_period && !ledger.closed =>
             {
                 pool = Some(ledger);
                 break;
             }
-            jig_domain_tasks::Funder::Pool { .. }
-            | jig_domain_tasks::Funder::Task(_)
-            | jig_domain_tasks::Funder::Recurring { .. }
-            | jig_domain_tasks::Funder::Period { .. } => {}
+            jig_domain_core::tasks::Funder::Pool { .. }
+            | jig_domain_core::tasks::Funder::Task(_)
+            | jig_domain_core::tasks::Funder::Recurring { .. }
+            | jig_domain_core::tasks::Funder::Period { .. } => {}
         }
     }
     let pool_text = match pool {
@@ -221,10 +226,10 @@ fn project_text(
     match &project.current_period {
         Some(period) => {
             let period_number = match period.source {
-                jig_domain_tasks::Funder::Period { period, .. } => number(period),
-                jig_domain_tasks::Funder::Pool { .. }
-                | jig_domain_tasks::Funder::Task(_)
-                | jig_domain_tasks::Funder::Recurring { .. } => b"not read".as_slice().into(),
+                jig_domain_core::tasks::Funder::Period { period, .. } => number(period),
+                jig_domain_core::tasks::Funder::Pool { .. }
+                | jig_domain_core::tasks::Funder::Task(_)
+                | jig_domain_core::tasks::Funder::Recurring { .. } => b"not read".as_slice().into(),
             };
             let began = match period.began {
                 Some(wall) => time(wall),
@@ -315,6 +320,7 @@ fn goals_text(ended: bool, goals: &Answer, reports: &Answer, names: &SeeNames, l
             | Answer::Waits(_)
             | Answer::Document(_)
             | Answer::Ended(_)
+            | Answer::RunText(_)
             | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::Page(_) => {}
@@ -338,6 +344,53 @@ fn goals_text(ended: bool, goals: &Answer, reports: &Answer, names: &SeeNames, l
             .expect("goal row");
     }
 }
+fn status_goals(goals: &Answer, names: &SeeNames, lines: &mut List<Box<[u8]>>) {
+    let Some((rows, more)) = task_rows(goals, false) else {
+        lines.push(b"goals: not read\n".as_slice().into()).expect("unread goals");
+        return;
+    };
+    lines
+        .push(join(&[
+            b"goals of ",
+            &project_name(names),
+            b": ",
+            &count(u32::try_from(rows.len()).expect("bounded rows"), more),
+            b" live goals and milestones\n",
+        ]))
+        .expect("goal heading");
+    for row in rows {
+        let milestone = jig_domain_core::tasks::gathering::executor(row.chip.details.executor);
+        lines
+            .push(join(&[
+                &task_name(if milestone { b"milestone" } else { b"goal" }, &row.chip),
+                b": ",
+                &number(u64::from(row.delegates_done)),
+                b" of ",
+                &number(u64::from(row.delegates_total)),
+                if milestone { b" goals done; " } else { b" parts done; " },
+                &state(&row.chip, &row.waits_on, names),
+                b"\n",
+            ]))
+            .expect("goal progress");
+    }
+}
+
+fn status_questions(answer: &Answer, lines: &mut List<Box<[u8]>>) {
+    let Some(task) = task_document(answer) else { return };
+    let mut questions = 0_u32;
+    for delegate in &task.delegates {
+        if delegate.chip.executor == d::ExecutorKind::Person {
+            questions = questions.checked_add(1).expect("bounded delegates");
+        }
+    }
+    lines
+        .push(join(&[
+            &number(u64::from(questions)),
+            if questions == 1 { b" question open to a person\n" } else { b" questions open to a person\n" },
+        ]))
+        .expect("questions open to a person");
+}
+
 fn goal_note(answer: &Answer, task: u64, project: u64) -> Option<&d::Note> {
     let Answer::Page(page) = answer else { return None };
     let mut newest: Option<&d::Note> = None;
@@ -378,6 +431,7 @@ fn report_head(task: u64, reports: &Answer, project: u64) -> Box<[u8]> {
         | Answer::Waits(_)
         | Answer::Document(_)
         | Answer::Ended(_)
+        | Answer::RunText(_)
         | Answer::RelatedTaskText(_)
         | Answer::Recalled { .. }
         | Answer::Page(_) => {}
@@ -395,6 +449,7 @@ fn report_head(task: u64, reports: &Answer, project: u64) -> Box<[u8]> {
             | Answer::Waits(_)
             | Answer::Document(_)
             | Answer::Ended(_)
+            | Answer::RunText(_)
             | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::None(_) => b"no report yet".as_slice().into(),
@@ -557,6 +612,7 @@ fn inbox_words(entry: &d::InboxEntry, words: &[SeeWords]) -> Option<Box<[u8]>> {
             | Answer::Revisions(_)
             | Answer::Tasks(_)
             | Answer::Waits(_)
+            | Answer::RunText(_)
             | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::Page(_)
@@ -623,6 +679,7 @@ fn task_document(answer: &Answer) -> Option<&d::Task> {
         | Answer::Revisions(_)
         | Answer::Tasks(_)
         | Answer::Waits(_)
+        | Answer::RunText(_)
         | Answer::RelatedTaskText(_)
         | Answer::Recalled { .. }
         | Answer::Page(_)
@@ -660,8 +717,8 @@ fn task_text(
         | d::PhaseLine::Ended => {}
     }
     let requester = match task.requester {
-        jig_domain_tasks::Party::Person(n) => words::person(n, names),
-        jig_domain_tasks::Party::Task(n) => {
+        jig_domain_core::tasks::Party::Person(n) => words::person(n, names),
+        jig_domain_core::tasks::Party::Task(n) => {
             let mut label = join(&[b"task ", &number(n)]);
             for chip in &task.lineage {
                 if chip.number == n {
@@ -671,7 +728,7 @@ fn task_text(
             }
             label
         }
-        jig_domain_tasks::Party::Deployment { .. } => b"the deployment".as_slice().into(),
+        jig_domain_core::tasks::Party::Deployment { .. } => b"the deployment".as_slice().into(),
     };
     lines
         .push(join(&[
@@ -723,6 +780,7 @@ fn task_text(
         | Answer::Revisions(_)
         | Answer::Tasks(_)
         | Answer::Waits(_)
+        | Answer::RunText(_)
         | Answer::RelatedTaskText(_)
         | Answer::Recalled { .. }
         | Answer::Page(_)

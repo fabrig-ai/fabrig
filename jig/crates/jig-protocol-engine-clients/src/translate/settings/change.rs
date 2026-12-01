@@ -3,10 +3,10 @@ use super::super::{Untranslatable, asks, operations, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_authority as a;
+use jig_domain_core_vocabulary::authority as a;
+use jig_domain_core_vocabulary::people as p;
+use jig_domain_core_vocabulary::tasks as t;
 use jig_domain_core_vocabulary::{self as c, settings as s};
-use jig_domain_people as p;
-use jig_domain_tasks as t;
 use skein_lib::{List, Reader};
 fn bad() -> Untranslatable {
     Untranslatable { path: w::paths::CHANGE_SETTINGS_ITEMS }
@@ -278,7 +278,7 @@ pub(crate) fn template_from_record(
     let mut resources = List::with_capacity(v.resources.len());
     for symbol in v.resources.into_boxed() {
         resources
-            .push(jig_domain_people::Symbol { connector: symbol.connector, symbol: symbol.symbol })
+            .push(jig_domain_core_vocabulary::people::Symbol { connector: symbol.connector, symbol: symbol.symbol })
             .expect("same capacity");
     }
     Ok(c::Template {

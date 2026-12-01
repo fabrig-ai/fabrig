@@ -5,12 +5,7 @@ use crate::{
 };
 use skein_lib::{Env, Queue};
 
-/// The live-task count a procedure batch waits for (domain/connectors-procedures.md, 1.2).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum LiveRoom {
-    Deployment,
-    Project(u32),
-}
+pub use jig_domain_contract::ops::LiveRoom;
 
 /// A durable live-room condition in global refusal order.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

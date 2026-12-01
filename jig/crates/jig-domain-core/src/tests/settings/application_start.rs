@@ -168,6 +168,11 @@ fn first_start_sizes_the_default_in_revision_one_and_saves_it_once() {
         }]
     );
     assert_eq!(saved(&out).as_ref(), &[(2, Some(1))]);
+    let facts = super::application::committed_facts(&out, 2, 1);
+    assert_eq!(
+        facts.applications.as_ref(),
+        &[contract::settings::Application { kind: 1, scope: 0, number: 1, follows: app::Follows::Default }]
+    );
 }
 
 #[test]
@@ -204,6 +209,7 @@ fn a_changed_default_makes_a_release_revision_with_its_size_and_save() {
         }]
     );
     assert_eq!(saved(&out).as_ref(), &[(2, Some(2))]);
+    assert_eq!(super::application::committed_facts(&out, 2, 2).applications.len(), 1);
 }
 
 #[test]
@@ -422,6 +428,7 @@ fn project_deletion_erases_its_states_with_release_project_and_preserves_other_s
     let mut released = List::with_capacity(2);
     while let Some(request) = pending.pop() {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(held)) => {
                 if let Peer::Store(engine_store::Out::Load { load: owner, range: engine_store::Range::Notes(_) }) = held
                 {
@@ -442,7 +449,8 @@ fn project_deletion_erases_its_states_with_release_project_and_preserves_other_s
                 assert!(!core.current.applications.contains_key(&setting(2, 1, 2)));
                 released.push(connector).unwrap();
             }
-            Output::Port(Request::Write(_) | Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Now(_))
+            | Output::Host(_) => {}
         }
     }
     assert_eq!(erased.as_slice(), &[setting(2, 1, 1), setting(2, 1, 2)]);

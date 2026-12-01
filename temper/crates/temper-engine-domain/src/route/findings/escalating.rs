@@ -1,34 +1,43 @@
 //! Make a finding holder's question in the decision that links its findings (domain/escalations.md, 2–3).
-use super::{Decision, Domain, Env, Filer, FindingRefusal, Limits, Work, append, class, forge, forge_route, tasks};
+use super::{Decision, Domain, Env, Filer, FindingRefusal, Limits, Work, class, forge, forge_route, tasks};
 use alloc::boxed::Box;
-use jig_domain_contract::procedures;
+use jig_domain_contract::{
+    Ask, Connector, Up,
+    procedures::{self, PersonQuestion, PersonQuestionRefused, QuestionBy},
+    settings::Roster,
+};
 use skein_lib::{Decimal, List, Queue};
+use temper_engine_domain_reporting::findings;
 
 const REPORT_BYTES: u32 = 4096;
 
+#[expect(clippy::too_many_arguments, reason = "the admitted caller and decision accompany the escalation")]
 pub(super) fn escalate(
     domain: &mut Domain,
     env: &Env<Limits>,
+    decision: &mut Decision,
     by: Filer,
     project: u32,
     number: u32,
     act: &forge::EscalateAct,
+    roster: Option<&Roster>,
+    caller: Option<&tasks::RunContext>,
 ) -> Result<u64, FindingRefusal> {
     if let Some(member) = act.malformed(number) {
         return Err(FindingRefusal::Words(member.into()));
     }
     let mut numbers = List::with_capacity(16);
     for &number in core::slice::from_ref(&number).iter().chain(&act.more) {
-        if !super::holds(domain, project, number, by)? {
+        if !super::holds(domain, project, number, by, roster)? {
             let row = domain.forge.finding(project, number).expect("finding holder checked");
-            let why = FindingRefusal::NotYours(super::holder(domain, project, row.area.as_deref()));
+            let why = FindingRefusal::NotYours(super::holder(domain, project, row.area.as_deref(), roster));
             return Err(FindingRefusal::Words(why.words(project, number, b"")));
         }
         numbers.push(number).expect("bounded escalation findings");
     }
     domain.forge.check_escalation(project, numbers.as_slice())?;
     let asked = match (by, act.because) {
-        (Filer::Task(task), forge::Because::Class) => match class::for_task(domain, env, project, task) {
+        (Filer::Task(task), forge::Because::Class) => match class::for_task(domain, env, project, caller) {
             Some(judged) if judged.decides() => return Err(class::refusal(project, number, &act.more, true)),
             Some(judged) if judged.room => Some(judged.row(project, task, env.wall, act.question.clone())),
             Some(_) | None => None,
@@ -38,7 +47,10 @@ pub(super) fn escalate(
     };
     let culprit = person_address(culprit(&domain.forge, project, numbers.as_slice()));
     let fallback = match by {
-        Filer::Task(task) => person_address(crate::route::decided::person(domain, task)),
+        Filer::Task(_) => match caller {
+            Some(row) => person_address(crate::route::decided::person(domain.config.forge_connector, row)),
+            None => None,
+        },
         Filer::Party(_) => Some(tasks::PersonAddress::Role(0)),
     };
     let Some(first) = culprit.or(fallback) else {
@@ -50,12 +62,12 @@ pub(super) fn escalate(
         ])));
     };
     let words = question(project, numbers.as_slice(), act);
-    let (task, made) = match make(domain, env, by, project, first, words.clone()) {
+    let task = match make(domain, env, decision, by, project, first, words.clone()) {
         Err(_)
             if let Some(other) = fallback
                 && other != first =>
         {
-            make(domain, env, by, project, other, words)?
+            make(domain, env, decision, by, project, other, words)?
         }
         result => result?,
     };
@@ -63,7 +75,6 @@ pub(super) fn escalate(
         Some(place) => act.choices.get(usize::from(place)).cloned(),
         None => None,
     };
-    crate::route::forge_procedure(domain, made);
     domain.work.push(Work::EscalateFindings(forge::Escalation {
         task,
         project,
@@ -81,41 +92,48 @@ pub(super) fn escalate(
 fn make(
     domain: &mut Domain,
     env: &Env<Limits>,
+    decision: &mut Decision,
     by: Filer,
     project: u32,
     address: tasks::PersonAddress,
     words: Box<[u8]>,
-) -> Result<(u64, procedures::Up), FindingRefusal> {
-    let limits = crate::core_limits(&env.limits);
-    let task = match by {
-        Filer::Task(task) => task,
-        Filer::Party(person) => {
-            return match domain.engine.prepare_party_person(
-                &env.with(limits),
-                project,
-                person,
-                address,
-                words,
-                REPORT_BYTES,
-            ) {
-                Ok(made) => Ok(made),
-                Err(why) => Err(party_refused(why)),
-            };
+) -> Result<u64, FindingRefusal> {
+    let by = match by {
+        Filer::Task(task) => QuestionBy::Task(task),
+        Filer::Party(party) => QuestionBy::Party(party),
+    };
+    // The pending question belongs to this token until jig's same-decision answer.
+    let request = domain.fresh_part();
+    let connector = Connector(domain.config.forge_connector);
+    let up = Up::Procedures(procedures::Up::MakePersonQuestion(Box::new(PersonQuestion {
+        request,
+        by,
+        project,
+        address,
+        words,
+        report: REPORT_BYTES,
+    })));
+    let mut outputs = forge_route::step_engine(domain, env, jig_domain_core::Event::Connector(connector, up));
+    let mut forward = Queue::uncapped();
+    let mut result = None;
+    while let Some(output) = outputs.pop() {
+        if let jig_domain_core::Request::Ask(
+            source,
+            Ask::Procedures(procedures::Ask::PersonQuestionMade { request: answered, made }),
+        ) = output
+        {
+            assert_eq!((source, answered), (connector, request), "the pending question's answer");
+            assert!(result.replace(made).is_none(), "one terminal for the question");
+        } else {
+            forward.push(output);
         }
-    };
-    let context = domain.engine.task_delegation(task).ok_or(refused(tasks::Refusal::Tree))?;
-    let seed = super::super::seeds::forge_reply(domain, env, procedures::SeedAsk::ApplicationDelegate { task })
-        .ok_or(refused(tasks::Refusal::Tree))?;
-    let number = seed.number();
-    let spec = tasks::Spec { words, job: None, asks: false, parameters: Box::new([]), inputs: Box::new([]) };
-    let made = match seed.person(task, &context, address, spec, tasks::Contract::Report { words: REPORT_BYTES }) {
-        Ok(made) => made,
-        Err(why) => return Err(refused(why)),
-    };
-    if let Err(why) = domain.engine.core().check_make(&limits, &made) {
-        return Err(refused(why));
     }
-    Ok((number, made))
+    crate::route::route_engine_requests(domain, env, decision, forward);
+    match result.expect("the procedures port answers a question make") {
+        Ok(number) => Ok(number),
+        Err(PersonQuestionRefused::Task(why)) => Err(refused(why)),
+        Err(PersonQuestionRefused::Party(why)) => Err(party_refused(why)),
+    }
 }
 
 fn person_address(person: Option<u64>) -> Option<tasks::PersonAddress> {
@@ -126,57 +144,11 @@ fn person_address(person: Option<u64>) -> Option<tasks::PersonAddress> {
 }
 
 fn culprit(domain: &forge::Domain, project: u32, numbers: &[u32]) -> Option<u64> {
-    let mut person = None;
-    for &number in numbers {
-        let blame = domain.finding(project, number)?.blame.as_ref()?;
-        let mut found = None;
-        for landing in &blame.landings {
-            for goal in &landing.goals {
-                if let Some(named) = goal.person {
-                    if person.is_some() && person != Some(named) {
-                        return None;
-                    }
-                    found = Some(named);
-                    person = found;
-                }
-            }
-        }
-        found?;
-    }
-    person
+    findings::culprit(domain, project, numbers)
 }
 
 fn question(project: u32, numbers: &[u32], act: &forge::EscalateAct) -> Box<[u8]> {
-    let mut text = List::uncapped();
-    append(&mut text, &act.question);
-    append(&mut text, b"\n\n");
-    if !act.context.is_empty() {
-        append(&mut text, &act.context);
-        append(&mut text, b"\n\n");
-    }
-    for (at, choice) in act.choices.iter().enumerate() {
-        append(&mut text, b"Choice: ");
-        append(&mut text, choice);
-        if at == 0 {
-            append(&mut text, b" (recommended)");
-        }
-        append(&mut text, b"\n");
-    }
-    append(&mut text, b"Findings:");
-    let project = Decimal::of(u64::from(project));
-    for &number in numbers {
-        append(&mut text, b" ");
-        append(&mut text, project.as_bytes());
-        append(&mut text, b"/");
-        append(&mut text, Decimal::of(u64::from(number)).as_bytes());
-    }
-    append(&mut text, b"\nGroup: ");
-    append(&mut text, &act.noun);
-    if !act.phrase.is_empty() {
-        append(&mut text, " · ".as_bytes());
-        append(&mut text, &act.phrase);
-    }
-    text.into_boxed()
+    findings::question(project, numbers, act)
 }
 
 fn refused(why: tasks::Refusal) -> FindingRefusal {
@@ -195,45 +167,6 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     forge_route::outputs(domain, env, decision, &mut out);
 }
 
-fn party_refused(why: jig_domain_people::Refusal) -> FindingRefusal {
-    use jig_domain_people::{LimitKind, Refusal};
-    let why: &[u8] = match why {
-        Refusal::Judged { why, .. } | Refusal::Recipe { words: why } => return FindingRefusal::Words(why),
-        Refusal::Unknown => b"unknown",
-        Refusal::Role { .. } => b"role",
-        Refusal::Authority { .. } => b"outside authority",
-        Refusal::NoEscalationHolder => b"no escalation holder",
-        Refusal::NotOffered => b"not offered",
-        Refusal::NotWellFormed { .. } => b"not well formed",
-        Refusal::Limit { which: LimitKind::Spec } => b"spec",
-        Refusal::Limit { which: LimitKind::Contract } => b"contract",
-        Refusal::Limit { .. } => b"limit",
-        Refusal::Full { .. } => b"full",
-        Refusal::Ended { .. } => b"ended",
-        Refusal::Kept { .. } => b"kept",
-        Refusal::Forgotten { .. } | Refusal::Stale { .. } | Refusal::Moved { .. } => b"moved",
-        Refusal::Taken { .. } => b"taken",
-        Refusal::NameTaken => b"name taken",
-        Refusal::Circle { .. } => b"dependency circle",
-        Refusal::Dependency { .. } => b"dependency",
-        Refusal::Llm { .. }
-        | Refusal::Provider
-        | Refusal::Account { .. }
-        | Refusal::AccountMove { .. }
-        | Refusal::LoginUnderWay
-        | Refusal::ProgramNameReserved
-        | Refusal::NoTerminal
-        | Refusal::NotLending
-        | Refusal::SignInRedirect { .. }
-        | Refusal::Unlinked { .. }
-        | Refusal::NotRequester { .. }
-        | Refusal::NotWaiting
-        | Refusal::NoFurther
-        | Refusal::QuestionAnswered { .. }
-        | Refusal::Concluded { .. }
-        | Refusal::KeyConflict
-        | Refusal::LiveTasks { .. }
-        | Refusal::NotAPerson { .. } => unreachable!("making a person task in a project"),
-    };
-    FindingRefusal::Words(skein_lib::bytes::concat(&[b"Refused: ", why]))
+fn party_refused(why: jig_domain_core_vocabulary::people::Refusal) -> FindingRefusal {
+    findings::party_refused(why)
 }

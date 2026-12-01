@@ -1,8 +1,8 @@
-//! Make the forge's whole document in the decision that asked (domain/routing.md, 1).
+//! Make the forge's whole document from its records and the watcher's reads (domain/routing.md, 1).
 use super::{Decision, Delivery, Domain, Env, Limits, Queue, Token, core, emit};
 use alloc::boxed::Box;
-use jig_domain_people::ApplicationScope;
-use jig_domain_views as views;
+use jig_domain_core_vocabulary::people::ApplicationScope;
+use jig_domain_core_vocabulary::views;
 use temper_engine_domain_forge::{self as forge, Document};
 
 mod approvals;
@@ -18,14 +18,38 @@ pub(crate) fn document(
     scope: ApplicationScope,
     subject: Token,
     party: u64,
+    rosters: &[jig_domain_contract::settings::Roster],
+    signers: &[jig_domain_contract::parts::Signer],
 ) {
+    if connector == domain.config.forge_connector
+        && let Some(task) = forge::copy_task(subject.raw())
+    {
+        let scope = if scope == ApplicationScope::Own { ApplicationScope::Deployment } else { scope };
+        return super::copy_read::start(
+            domain,
+            env,
+            decision,
+            Some(party),
+            scope,
+            task,
+            super::copy_read::Destination::Panel { watcher, connector, subject },
+        );
+    }
+    if connector == domain.config.forge_connector
+        && subject == Token::new(forge::OFFERS_SUBJECT)
+        && scope == ApplicationScope::Own
+    {
+        return super::copy_read::offers(domain, env, decision, party, watcher, connector, subject);
+    }
     let mut ways = match scope {
         ApplicationScope::Project(project)
-            if connector == domain.config.forge_connector
-                && subject == Token::new(crate::ways::subject(project))
-                && domain.engine.core().people.role(party, project).is_some() =>
+            if connector == domain.config.forge_connector && subject == Token::new(crate::ways::subject(project)) =>
         {
-            Some(super::ways::document(domain, project, party))
+            let document = super::ways::read_document(domain, env, decision, project, party);
+            if document.is_some() {
+                domain.ways_drawn.insert(project).expect("one subject per project");
+            }
+            document
         }
         ApplicationScope::Project(_) | ApplicationScope::Own | ApplicationScope::Deployment => None,
     };
@@ -33,7 +57,7 @@ pub(crate) fn document(
         && scope == ApplicationScope::Own
         && subject == Token::new(crate::APPROVALS_SUBJECT)
     {
-        Some(approvals::document(domain, env, party))
+        Some(approvals::document(domain, env, decision, party, rosters, signers))
     } else {
         None
     };
@@ -53,20 +77,17 @@ pub(crate) fn document(
     } else {
         None
     };
-    let (mut panel, why) = match panel(domain, env, connector, scope, subject.raw(), party) {
-        Ok(panel) => (panel, views::End::Gone),
-        Err(why) => (None, why),
-    };
+    let mut panel = panel(domain, env, connector, scope, subject.raw(), party, rosters);
     if let Some(Document::Changes(view)) = &mut panel {
-        crate::changes_from::fill(domain, env, decision, view);
+        crate::changes_from::fill(domain, env, decision, party, view);
     }
-    if let Some(Document::Decisions(view)) = &mut panel {
-        crate::decided::fill(domain, env, decision, view);
+    if let Some(Document::Decisions(view)) = panel {
+        return crate::decided::start(domain, env, decision, party, watcher, connector, subject, view);
     }
     let outcome = if panel.is_some() || forges.is_some() || trials.is_some() || approvals.is_some() || ways.is_some() {
         views::Made::Ready
     } else {
-        views::Made::Gone { why }
+        views::Made::Gone { why: views::End::Gone }
     };
     let mut requests = crate::engine::step(
         &mut domain.engine,
@@ -130,6 +151,46 @@ pub(crate) fn document(
     );
 }
 
+/// Complete a connector document after its party reads finish.
+pub(crate) fn completed(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    watcher: Token,
+    connector: u16,
+    subject: Token,
+    result: Result<Document, views::End>,
+) {
+    let (outcome, mut document) = match result {
+        Ok(document) => (views::Made::Ready, Some(document)),
+        Err(why) => (views::Made::Gone { why }, None),
+    };
+    let mut out = crate::engine::step(
+        &mut domain.engine,
+        env,
+        core::Event::Connector(
+            jig_domain_contract::Connector(connector),
+            jig_domain_contract::Up::Parts(jig_domain_contract::parts::Up::Made { watcher, outcome }),
+        ),
+    );
+    while let Some(request) = out.pop() {
+        if let core::Request::Held(core::engine::Peer::Party(core::engine::party::Out::ApplicationDelivery {
+            watcher,
+            connector: owner,
+            subject: named,
+        })) = request
+        {
+            assert!(owner == connector && named == subject, "document keeps its subject");
+            let document = document.take().expect("one whole document");
+            emit(decision, &env.limits, Delivery::ForgeDocument { watcher, document: Box::new(document) });
+        } else {
+            let mut route = Queue::with_capacity(1);
+            route.push(request);
+            super::route_engine_requests(domain, env, decision, route);
+        }
+    }
+}
+
 fn panel(
     domain: &Domain,
     env: &Env<Limits>,
@@ -137,26 +198,24 @@ fn panel(
     scope: ApplicationScope,
     subject: u64,
     party: u64,
-) -> Result<Option<Document>, views::End> {
+    rosters: &[jig_domain_contract::settings::Roster],
+) -> Option<Document> {
     if connector != domain.config.forge_connector {
-        return Ok(None);
-    }
-    if subject == forge::OFFERS_SUBJECT && scope == ApplicationScope::Own {
-        return Ok(Some(Document::Offers(super::copy_read::offers(domain, env.wall, party))));
-    }
-    if let Some(task) = forge::copy_task(subject) {
-        // Deployment copy watches use the party's own scope; the holder supplies the project.
-        let scope = if scope == ApplicationScope::Own { ApplicationScope::Deployment } else { scope };
-        let copy = super::copy_read::document(domain, env, scope, task, party)?;
-        return Ok(Some(Document::Copy(copy)));
+        return None;
     }
     if let ApplicationScope::Project(project) = scope
-        && domain.engine.core().people.role(party, project).is_some()
         && let Some(filter) = forge::findings::findings_filter(subject, project)
     {
-        return Ok(Some(Document::Findings(super::findings::document(domain, project, party, filter))));
+        let mut roster = None;
+        for candidate in rosters {
+            if candidate.scope == project {
+                roster = Some(candidate);
+                break;
+            }
+        }
+        return Some(Document::Findings(super::findings::document(domain, project, party, filter, roster)));
     }
-    Ok(domain.forge.document(subject, scope, party, env.wall, &env.limits.forge))
+    domain.forge.document(subject, scope, party, env.wall, &env.limits.forge)
 }
 
 fn trial_rows(domain: &Domain, limits: &Limits, person: u64) -> Box<[crate::TrialRow]> {
@@ -172,7 +231,7 @@ fn trial_rows(domain: &Domain, limits: &Limits, person: u64) -> Box<[crate::Tria
             task: row.task,
             run_wait: if row.state == temper_engine_domain_trials::State::Running {
                 match row.task {
-                    Some(task) => domain.trial_waits.get(&task).copied().flatten(),
+                    Some(task) => domain.trial_waits.get(&task).copied(),
                     None => None,
                 }
             } else {

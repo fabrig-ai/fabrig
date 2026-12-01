@@ -22,8 +22,23 @@ fn inventory() -> &'static Inventory<'static> {
 }
 
 #[test]
+fn production_manifests_do_not_link_core_children() {
+    repository::children::production_manifests_do_not_link_core_children(&files_under(""));
+}
+
+#[test]
 fn the_kit_inherits_from_the_workspace_manifest_above_it() {
     repository::the_kit_inherits_from_the_workspace_manifest_above_it(inventory());
+}
+
+#[test]
+fn production_source_does_not_read_through_engine_core() {
+    repository::engine_surface::production_source_does_not_read_through_engine_core(&files_under(""));
+}
+
+#[test]
+fn production_engine_exposes_only_its_constructor() {
+    repository::engine_surface::production_engine_exposes_only_its_constructor(&files_under(""));
 }
 
 #[test]
@@ -71,8 +86,8 @@ mod accounts {
     use jig_boundary::repository::accounts;
 
     #[test]
-    fn the_accounts_part_links_only_its_child_store_configuration_and_skein() {
-        accounts::the_accounts_part_links_only_its_child_store_configuration_and_skein(inventory());
+    fn the_accounts_part_links_only_its_vocabulary_store_configuration_and_skein() {
+        accounts::the_accounts_part_links_only_its_vocabulary_store_configuration_and_skein(inventory());
     }
 }
 

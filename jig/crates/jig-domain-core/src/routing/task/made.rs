@@ -21,6 +21,11 @@ pub(crate) fn made(
 ) {
     let request = reply_to.into_token();
     let flight = core.land_task(request);
+    if let Some(Flight::Internal(crate::routing::flight::Internal::PersonQuestion(making))) = flight {
+        assert_eq!(tasks.as_ref(), &[making.task], "one made question");
+        super::super::connectors::questions::answer(out, making.connector, making.request, Ok(making.task));
+        return;
+    }
     if let Some(Flight::PersonProposal(PersonProposalRoute::Accepting { person, proposer, proposal, .. })) = &flight {
         let first = *tasks.first().expect("an accepted batch made tasks");
         let last = *tasks.last().expect("an accepted batch made tasks");

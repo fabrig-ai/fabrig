@@ -44,7 +44,8 @@ impl SettingsAnswer {
             Answer::Revision(value) => Self::Revision(*value),
             Answer::Revisions(value) => Self::Revisions(*value),
             Answer::None(_) => Self::Unknown,
-            Answer::RelatedTaskText(_)
+            Answer::RunText(_)
+            | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Tasks(_)
@@ -79,7 +80,8 @@ impl ProposalRead {
             }
             Answer::Ended(value) => Self::Decided(*value),
             Answer::None(_) => Self::Unknown,
-            Answer::RelatedTaskText(_)
+            Answer::RunText(_)
+            | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Setting(_)

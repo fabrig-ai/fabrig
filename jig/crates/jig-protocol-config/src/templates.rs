@@ -1,9 +1,9 @@
 //! Configured defaults for client shapes of work (jig/docs/design/protocol/configuration-templates.md, 1 and 3).
 use crate::{Limits, Path, Problems, What, check, read};
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::people::{Symbol, TemplateBudget, TemplateDeadline, TemplateExecutor};
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{Charter, Model, Template};
-use jig_domain_people::{Symbol, TemplateBudget, TemplateDeadline, TemplateExecutor};
-use jig_domain_tasks as tasks;
 use skein_json::{Document, document::Kind};
 use skein_lib::{Duration, List};
 
@@ -55,7 +55,7 @@ pub(crate) fn templates(
 /// Validate the retained choice after applying each project's executor override.
 pub(crate) fn check_overrides(
     engine: &crate::Engine,
-    overrides: &[jig_domain_people::TemplateOverride],
+    overrides: &[jig_domain_core_vocabulary::people::TemplateOverride],
     path: &Path,
     problems: &mut Problems,
 ) {
@@ -653,9 +653,9 @@ pub(crate) fn overrides(
     path: &Path,
     limit: u32,
     problems: &mut Problems,
-) -> Option<Box<[jig_domain_people::TemplateOverride]>> {
+) -> Option<Box<[jig_domain_core_vocabulary::people::TemplateOverride]>> {
     let items = report_list(read::list(document, at, limit), path, problems)?;
-    let mut entries = List::<jig_domain_people::TemplateOverride>::with_capacity(items.len());
+    let mut entries = List::<jig_domain_core_vocabulary::people::TemplateOverride>::with_capacity(items.len());
     for (index, at) in items.iter().enumerate() {
         let path = check::index(path, index);
         let mut object = check::object(document, *at, &path, problems, "template-override")?;
@@ -690,7 +690,13 @@ pub(crate) fn overrides(
         };
         object.finish(document, &path, problems);
         entries
-            .push(jig_domain_people::TemplateOverride { template: template?, executor, budget, deadline, priority })
+            .push(jig_domain_core_vocabulary::people::TemplateOverride {
+                template: template?,
+                executor,
+                budget,
+                deadline,
+                priority,
+            })
             .expect("bounded overrides");
     }
     Some(entries.into_boxed())

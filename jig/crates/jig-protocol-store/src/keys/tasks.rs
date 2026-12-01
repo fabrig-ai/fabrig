@@ -1,5 +1,5 @@
 //! Task and funding addresses (protocol/store/keys.md, section 1.1).
-use jig_domain_tasks::{Funder, Key, Newest, RetentionStage, UpdateObject};
+use jig_domain_core_vocabulary::tasks::{Funder, Key, Newest, RetentionStage, UpdateObject};
 use skein_kv::{KeyReader, KeyWriter};
 use skein_lib::Wall;
 #[expect(clippy::too_many_lines, reason = "one arm per durable tasks key keeps their tags together")]

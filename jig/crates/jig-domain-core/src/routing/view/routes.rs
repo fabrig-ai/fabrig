@@ -139,6 +139,27 @@ pub(crate) fn route_view(core: &mut Core, env: &Env<Limits>, event: views::Event
 }
 pub(crate) use super::marks::{touch_number, touch_people_row, touch_task};
 
+fn document_rosters(
+    core: &Core,
+    scope: contract::requests::ApplicationScope,
+    party: u64,
+) -> Box<[contract::settings::Roster]> {
+    use crate::settings::facts::roster;
+    use contract::requests::ApplicationScope;
+    match scope {
+        ApplicationScope::Project(project) => Box::new([roster(core, project)]),
+        ApplicationScope::Deployment => Box::new([]),
+        ApplicationScope::Own => {
+            let Some(roles) = core.people.project_roles(party) else { return Box::new([]) };
+            let mut rosters = List::with_capacity(roles.len());
+            for role in &roles {
+                rosters.push(roster(core, role.project)).expect("one roster per project role");
+            }
+            rosters.into_boxed()
+        }
+    }
+}
+
 // Construct and move each document into the decision that asked for it.
 #[expect(clippy::too_many_lines, reason = "watch construction and delivery share one bounded scratch")]
 pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<views::Request>) -> Queue<Output> {
@@ -151,9 +172,19 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 if let Some((connector, subject, scope, party, window)) = application_subject(core, watcher)
                     && !watch_closed(core, watcher)
                 {
+                    let rosters = document_rosters(core, scope, party);
+                    let signers = super::signers::document(core, connector, &rosters);
                     out.push(Output::Port(Request::Ask(
                         contract::Connector(connector),
-                        contract::Ask::Parts(contract::parts::Ask::Document { watcher, scope, subject, party, window }),
+                        contract::Ask::Parts(contract::parts::Ask::Document {
+                            watcher,
+                            scope,
+                            subject,
+                            party,
+                            window,
+                            rosters,
+                            signers,
+                        }),
                     )));
                     continue;
                 }
@@ -234,7 +265,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                     why,
                 }))));
             }
-            views::Request::Stream { watcher, turn, from, to, text, cut, mut call, mut writing } => {
+            views::Request::Stream { watcher, turn, revision, from, to, text, cut, mut call, mut writing } => {
                 let binding = core.watch_binding(watcher).expect("stream has a bound watcher");
                 let subject = &core.view_names.get(binding.subject).expect("bound stream subject").subject;
                 let Subject::Run { task } = subject else { unreachable!("only runs stream text") };
@@ -242,6 +273,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 out.push(Output::Port(Request::Now(Peer::Party(crate::engine::party::Out::RunText {
                     watcher: core.watcher(watcher).expect("bound watcher"),
                     turn,
+                    revision,
                     from,
                     to,
                     text,
@@ -487,7 +519,7 @@ fn named_subject(subject: Watched, party: u64) -> Subject {
     }
 }
 
-fn application_subject(
+pub(super) fn application_subject(
     core: &Core,
     watcher: Token,
 ) -> Option<(u16, Token, jig_domain_people::ApplicationScope, u64, Window)> {
@@ -528,7 +560,7 @@ fn withdraw_terminal(core: &mut Core, watcher: Token) {
     }
 }
 fn forget_watch(core: &mut Core, watcher: Token) {
-    let _marked = core.watch_part_marks.remove(&watcher);
+    let _marked = core.changed_watches.remove(&watcher);
     withdraw_terminal(core, watcher);
     let Some(crate::routing::flight::Flight::Watch { binding, .. }) =
         core.land_kind(watcher, crate::routing::flight::Kind::Watch)

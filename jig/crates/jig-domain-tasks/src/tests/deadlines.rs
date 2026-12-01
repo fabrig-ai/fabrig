@@ -63,7 +63,7 @@ fn deadlines(first: TimerOwner) -> Harness {
         match case.owner {
             TimerOwner::Retry => {
                 row.phase = Phase::Active(Active::BackingOff { until: at });
-                row.holdings = Box::new([Holding::Write { resource: name.clone(), kind: 1 }]);
+                row.holdings = Box::new([Holding::Write { resource: name.clone(), kind: 1, idle_bound: None }]);
                 row.refusals = 1;
                 row.retry_notice = Some(RetryNotice::Refused { count: 1, reason: None });
             }
@@ -122,7 +122,7 @@ fn deadlines(first: TimerOwner) -> Harness {
                 row.phase = Phase::Waiting;
                 row.holds_taken = false;
                 row.hold_wait_since = Some(h.env.wall);
-                row.holdings = Box::new([Holding::Write { resource: name.clone(), kind: 1 }]);
+                row.holdings = Box::new([Holding::Write { resource: name.clone(), kind: 1, idle_bound: None }]);
             }
         }
         h.stored.insert(Key::Live(number), Stored::Live(Box::new(row)));

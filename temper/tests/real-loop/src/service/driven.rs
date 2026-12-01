@@ -55,6 +55,13 @@ impl Driven {
             Service::Worker(_) => None,
         }
     }
+    pub(crate) fn engine_component(&mut self) -> Option<&mut temper_engine_service::Engine> {
+        match &mut self.service {
+            Service::Joined(service) => Some(service.engine_component()),
+            Service::Engine(service) => Some(service.engine_component()),
+            Service::Worker(_) => None,
+        }
+    }
     pub(crate) fn log_descriptors(&mut self) -> &[Fd] {
         match &mut self.service {
             Service::Joined(service) => service.engine_component().store().log_descriptors(),

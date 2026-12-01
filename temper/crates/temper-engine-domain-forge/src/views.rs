@@ -1,7 +1,7 @@
 //! Forge documents from retained facts (domain/landing.md, 14; domain/forge/attention.md, 1).
 use crate::{Check, DISMISSED_SUBJECT, Domain, Limits, ReceiptKey};
+use jig_domain_core_vocabulary::people::ApplicationScope;
 use jig_domain_core_vocabulary::waits::{Bound, ReportedBound};
-use jig_domain_people::ApplicationScope;
 use skein_lib::List;
 use temper_engine_domain_forge_landing as policy;
 pub use temper_engine_domain_forge_vocabulary::views::*;

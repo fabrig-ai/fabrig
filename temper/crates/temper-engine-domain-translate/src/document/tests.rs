@@ -1,9 +1,10 @@
 //! Section writes follow temper/docs/design/domain/agent/ask-temper.md, 3.
 use super::{DocumentFlight, heading, made};
+use jig_domain_core_vocabulary::{authority, notes};
 use temper_engine_domain_store::{DocumentAction as A, DocumentRefusal as R};
 
-fn limits() -> jig_domain_notes::Limits {
-    jig_domain_notes::Limits {
+fn limits() -> notes::Limits {
+    notes::Limits {
         scopes: 1,
         entries_per_scope: 1,
         party_entries: 1,
@@ -179,7 +180,7 @@ fn a_document_is_made_by_section() {
 
 #[test]
 fn the_document_flight_joins_the_note_result() {
-    use jig_domain_notes::Refusal as N;
+    use notes::Refusal as N;
     use temper_engine_domain_store::{CallAnswer as C, DocumentOutcome as O, Documented, NoteFamily};
     let written = O::Written { name: 1, revision: 2, lines: 3, added: 1, removed: 1, first: 3 };
     let rows = [
@@ -208,26 +209,20 @@ fn the_document_flight_joins_the_note_result() {
         (None, C::NoteRefused(N::Full), O::Refused(R::Note(N::Full))),
         (
             Some(NoteFamily::Note),
-            C::ToolDenied {
-                answer: jig_domain_authority::Answer::Propose,
-                findings: Box::new([jig_domain_authority::Finding::Tool]),
-            },
+            C::ToolDenied { answer: authority::Answer::Propose, findings: Box::new([authority::Finding::Tool]) },
             O::Refused(R::Denied {
                 family: NoteFamily::Note,
-                answer: jig_domain_authority::Answer::Propose,
-                findings: Box::new([jig_domain_authority::Finding::Tool]),
+                answer: authority::Answer::Propose,
+                findings: Box::new([authority::Finding::Tool]),
             }),
         ),
         (
             Some(NoteFamily::Recall),
-            C::ToolDenied {
-                answer: jig_domain_authority::Answer::Propose,
-                findings: Box::new([jig_domain_authority::Finding::Tool]),
-            },
+            C::ToolDenied { answer: authority::Answer::Propose, findings: Box::new([authority::Finding::Tool]) },
             O::Refused(R::Denied {
                 family: NoteFamily::Recall,
-                answer: jig_domain_authority::Answer::Propose,
-                findings: Box::new([jig_domain_authority::Finding::Tool]),
+                answer: authority::Answer::Propose,
+                findings: Box::new([authority::Finding::Tool]),
             }),
         ),
     ];
@@ -239,9 +234,6 @@ fn the_document_flight_joins_the_note_result() {
         );
     }
     let flight = DocumentFlight { action: A::Write, heading: b"Title".as_slice().into(), checked: None };
-    let denied = C::ToolDenied {
-        answer: jig_domain_authority::Answer::Refuse,
-        findings: Box::new([jig_domain_authority::Finding::Tool]),
-    };
+    let denied = C::ToolDenied { answer: authority::Answer::Refuse, findings: Box::new([authority::Finding::Tool]) };
     assert_eq!(flight.join(denied.clone()), denied, "the asking family's denial passes unchanged");
 }

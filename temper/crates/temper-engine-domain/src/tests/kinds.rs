@@ -83,6 +83,76 @@ fn ask(domain: &mut Domain, env: &Env<RootLimits>, decision: &mut Decision, ask:
     route_requests_for_test(domain, env, decision, requests);
 }
 
+// Structural tests step the root at a handoff; copy its fixture's facts into that handoff.
+#[expect(clippy::manual_map, reason = "fixture boxes optional charter facts without closures")]
+pub(crate) fn facts(domain: &Domain) -> Box<jig_domain_contract::settings::Facts> {
+    use jig_domain_contract::settings::{CharterFacts, Facts, Member, Project, Roster};
+    let core = test_access::core(&domain.engine);
+    let mut facts = Facts::rules_only(core.current.newest(), core.current.rules().clone());
+    let mut projects = List::with_capacity(core.projects.len());
+    for &number in &core.projects {
+        projects
+            .push(Project {
+                number,
+                name: None,
+                open: core.open_project(number),
+                template_overrides: Box::default(),
+                staged_template_overrides: None,
+                charter_set: None,
+                older_charter_sets: Box::new([]),
+            })
+            .unwrap();
+    }
+    facts.projects = projects.into_boxed();
+    let mut scopes = skein_lib::Set::with_capacity(
+        core.projects.len().checked_add(u32::try_from(domain.kinds.len()).unwrap()).unwrap().checked_add(1).unwrap(),
+    );
+    for scope in ::core::iter::once(0).chain(core.projects.iter().copied()) {
+        scopes.insert(scope).unwrap();
+    }
+    // Some structural fixtures seed a people roster without a core project.
+    for item in &domain.kinds {
+        scopes.insert(item.scope).unwrap();
+    }
+    let mut rosters = List::with_capacity(scopes.len());
+    for &scope in &scopes {
+        let mut members = List::uncapped();
+        for holder in core.people.project_members(scope).unwrap_or_default() {
+            members
+                .push(Member {
+                    number: holder.person,
+                    kind: core.people.kind(holder.person).unwrap(),
+                    role: holder.role,
+                    identity: core.people.identity(holder.person).unwrap().key.clone(),
+                })
+                .unwrap();
+        }
+        rosters.push(Roster { scope, members: members.into_boxed() }).unwrap();
+    }
+    facts.rosters = rosters.into_boxed();
+    facts.tasks = core.tasks.settings_tasks(&scopes);
+    facts.current.templates = core.project_templates(0);
+    facts.current.catalogue = jig_domain_core::settings::catalogue::entries(&core.current);
+    let mut charters = List::uncapped();
+    for number in core.current.offered_charters() {
+        charters
+            .push(CharterFacts {
+                made: core.current.made_charter(number, false, &[]).unwrap(),
+                offered: match core.charter(number) {
+                    Some(charter) => Some(Box::new(charter.clone())),
+                    None => None,
+                },
+                overlay: match core.current.overlay(jig_domain_core::settings::Setting::Charter(number)) {
+                    Some(overlay) => Some(Box::new(overlay.clone())),
+                    None => None,
+                },
+            })
+            .unwrap();
+    }
+    facts.current.charters = charters.into_boxed();
+    Box::new(facts)
+}
+
 fn judge(
     domain: &mut Domain,
     env: &Env<RootLimits>,
@@ -94,7 +164,7 @@ fn judge(
         domain,
         env,
         decision,
-        jig_domain_contract::settings::Ask::Judge { owner: OWNER, revision: 2, proposal, items },
+        jig_domain_contract::settings::Ask::Judge { facts: facts(domain), owner: OWNER, revision: 2, proposal, items },
     );
 }
 
@@ -119,6 +189,7 @@ fn keep_project_rule(domain: &mut Domain, env: &Env<RootLimits>) -> Decision {
         env,
         &mut decision,
         jig_domain_contract::settings::Ask::Keep {
+            facts: facts(domain),
             revision: 2,
             proposal: None,
             items: Box::new([project_rule(application::Edit::Set(Box::default()))]),
@@ -138,7 +209,12 @@ fn restore_proposal(
     owner: Token,
     items: Box<[application::Restored]>,
 ) {
-    ask(domain, env, decision, jig_domain_contract::settings::Ask::Restore { owner, proposal: PROPOSAL, items });
+    ask(
+        domain,
+        env,
+        decision,
+        jig_domain_contract::settings::Ask::Restore { facts: facts(domain), owner, proposal: PROPOSAL, items },
+    );
 }
 
 fn restored_answer(domain: &mut Domain, expected_owner: Token) -> Box<[connector::Judged]> {
@@ -205,7 +281,7 @@ fn a_refusal_carries_the_forges_words() {
 fn a_named_charter_owner_is_judged_by_form_not_existence() {
     use settings::{Area, AreaOwner, ProjectAreas, ProjectTriager};
     let (mut domain, env) = root();
-    assert_eq!(domain.engine.core().charter_named(b"nobody"), None);
+    assert_eq!(test_access::core(&domain.engine).charter_named(b"nobody"), None);
     for (owner, owner_bytes, refused) in [
         (AreaOwner::CharterNamed(b"Triager".as_slice().into()), 1 + 4 + 7, Some("charter Triager")),
         (AreaOwner::Charter(65), 1 + 4, Some("charter 65")),
@@ -315,11 +391,12 @@ fn a_proposal_is_kept_judged_from_its_kept_values_and_dropped() {
             connector::Judged::Same,
         ]
     );
+    let facts = facts(&domain);
     ask(
         &mut domain,
         &env,
         &mut decision,
-        jig_domain_contract::settings::Ask::Keep { revision: 2, proposal: Some(PROPOSAL), items },
+        jig_domain_contract::settings::Ask::Keep { facts, revision: 2, proposal: Some(PROPOSAL), items },
     );
     let writes = committed_writes(&mut domain, &env, decision);
     assert!(writes.contains(&saved(settings::SettingSlot::Change, settings::Edit::Set(rule(false)))));
@@ -638,7 +715,7 @@ fn the_rules_default_carries_the_standing_requirements() {
     supplied.push(standing[0].clone()).unwrap();
     config.core.defaults.rules.requirements = supplied.into_boxed();
     let (domain, _) = resume_fixture::root_with_config_and_limits(config, &limits);
-    let requirements = &domain.engine.core().current.rules().requirements;
+    let requirements = &test_access::core(&domain.engine).current.rules().requirements;
     assert_eq!(requirements.len(), base.len() + 2);
     for (number, guard, must_be_guarded) in [
         (5, authority::Guard::Guarded, true),
@@ -946,7 +1023,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
     use jig_domain_people::{ApplicationScope, Role};
     for has_value in [false, true] {
         let (mut domain, env) = reader_in(Some(Role::Member), PROJECT);
-        let revision = domain.engine.core().current.newest();
+        let revision = test_access::core(&domain.engine).current.newest();
         domain.forge.keep_settings(
             &crate::translate::environment_forge(&env),
             u64::from(revision),
@@ -955,7 +1032,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             &mut Queue::uncapped(),
         );
         let record = s::Revision {
-            head: domain.engine.core().current.newest_head().clone(),
+            head: test_access::core(&domain.engine).current.newest_head().clone(),
             items: Box::new([]),
             applications: if has_value {
                 Box::from([a::RevisionRecorded {
@@ -1027,7 +1104,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
     let setting = s::Setting::Application { kind: 7, scope: PROJECT, number: 1 };
     let query = crate::ForgeRead::Setting { kind: 7, scope: PROJECT, number: 1 };
     let read = |domain: &mut Domain, expected, revision| {
-        let inventory = jig_domain_core::documents::settings_inventory(domain.engine.core());
+        let inventory = jig_domain_core::documents::settings_inventory(test_access::core(&domain.engine));
         let mut found = None;
         for line in &inventory.settings {
             if line.setting == setting {
@@ -1079,7 +1156,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
             settings::Edit::Set(value) => Box::from([KindValue { kind, scope: PROJECT, number: 1, value }]),
             settings::Edit::Remove | settings::Edit::Reset => Box::from([]),
         };
-        let against = domain.engine.core().current.newest();
+        let against = test_access::core(&domain.engine).current.newest();
         assert_eq!(
             room_checks::settled(&mut domain, &env, {
                 let change = Box::new(s::Change {
@@ -1596,7 +1673,7 @@ fn make_follow_owner_task(
 fn a_follow_task_owner_must_be_a_live_standing_role_of_its_project() {
     use jig_domain_tasks as tasks;
     let (source, _, task) = live_task(None, tasks::Executor::Agent { charter: 1 });
-    let standing = source.tasks().task(task).unwrap().clone();
+    let standing = test_access::core(&source.engine).tasks.task(task).unwrap().clone();
     let refusal = "follow 1: its owner task 52 is not a live standing role of project 2";
     for (project, label, present, ended, expected) in [
         (2, 3, true, false, None),
@@ -1608,7 +1685,7 @@ fn a_follow_task_owner_must_be_a_live_standing_role_of_its_project() {
         let (mut domain, env) = follow_root();
         if present {
             make_follow_owner_task(&mut domain, &env, project, label, &standing);
-            assert!(domain.engine.core().tasks.task(52).is_some());
+            assert!(test_access::core(&domain.engine).tasks.task(52).is_some());
             if ended {
                 for event in [
                     tasks::Event::Cancel {
@@ -1626,7 +1703,7 @@ fn a_follow_task_owner_must_be_a_live_standing_role_of_its_project() {
                         &mut Queue::uncapped(),
                     );
                 }
-                assert!(domain.engine.core().tasks.task(52).is_none(), "the standing role ended");
+                assert!(test_access::core(&domain.engine).tasks.task(52).is_none(), "the standing role ended");
             }
         }
         let mut value = follow_value();
@@ -1668,12 +1745,21 @@ fn a_task_owned_follows_hold_is_admitted_only_for_a_project_owner() {
         requests.push(jig_domain_core::Request::Ask(
             jig_domain_contract::Connector(domain.config.forge_connector),
             jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Decide {
+                named_tasks: Box::new([]),
                 request: Token::new(21),
                 token: Token::new(22),
                 owner: OWNER,
                 person: 1,
                 scope: ApplicationScope::Project(2),
                 role: Some(role),
+                facts: jig_domain_contract::requests::PartyFacts {
+                    login: Box::new([]),
+                    kind: jig_domain_contract::requests::PartyKind::Person,
+                    deployment_role: None,
+                    project_roles: Box::new([]),
+                    creating_offer: None,
+                    roster: None,
+                },
                 retention: skein_lib::Duration::from_secs(60),
             }),
         ));
@@ -1799,6 +1885,20 @@ fn follows_refuse_copy_and_offer_refs_by_name() {
     }
 }
 
+fn follow_reader(role: Option<jig_domain_people::Role>) -> (Domain, Env<RootLimits>) {
+    // The application read resolves membership only for a project that exists in jig.
+    let mut config = resume_fixture::config_with_project_room(7, 2);
+    let first = config.core.seed_projects.first().unwrap().clone();
+    let second = jig_domain_core::SeedProject { number: 2, name: "Project 2".into(), policy: first.policy.clone() };
+    config.core.seed_projects = Box::new([first, second]);
+    let mut limits = resume_fixture::limits();
+    limits.people.projects = 3;
+    limits.authority.projects = 2;
+    let root = root_with_config(config, limits);
+    let key = jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() };
+    ready_reader(root, role, 2, key)
+}
+
 #[test]
 fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
     use jig_domain_people::{ApplicationScope, Role};
@@ -1823,11 +1923,13 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
         value: settings::SizedValue { value: settings::Value::Follow(value), size: 1 },
     }]);
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let facts = facts(&domain);
     ask(
         &mut domain,
         &env,
         &mut decision,
         jig_domain_contract::settings::Ask::Keep {
+            facts,
             revision: 2,
             proposal: None,
             items: Box::new([application::Item {
@@ -1849,7 +1951,7 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
         })
     );
     for role in [Some(Role::Observer), Some(Role::Member), None] {
-        let (mut reader, read_env) = reader_in(role, 2);
+        let (mut reader, read_env) = follow_reader(role);
         reader.forge.keep_settings(
             &read_env.with(read_env.limits.forge),
             2,
@@ -1918,7 +2020,7 @@ fn restoring_a_retired_setting_names_it_and_keeps_current_settings() {
             &mut Queue::uncapped(),
         );
         let before = domain.forge.setting(3, 0, 1).cloned();
-        let current = domain.engine.core().current.newest();
+        let current = test_access::core(&domain.engine).current.newest();
         restore_proposal(
             &mut domain,
             &env,
@@ -1934,8 +2036,67 @@ fn restoring_a_retired_setting_names_it_and_keeps_current_settings() {
         let judged = restored_answer(&mut domain, RESTORE_OWNER);
         assert_eq!(judged.as_ref(), &[connector::Judged::Refuse { why: words.into() }]);
         assert_eq!(domain.forge.setting(3, 0, 1).cloned(), before);
-        assert_eq!(domain.engine.core().current.newest(), current);
+        assert_eq!(test_access::core(&domain.engine).current.newest(), current);
         assert!(domain.forge.proposal_settings(PROPOSAL).is_empty());
+    }
+}
+
+#[test]
+fn a_dependency_cannot_name_a_closed_project() {
+    const CLOSED: u32 = 2;
+    let (mut domain, env) = root();
+    let mut facts = facts(&domain);
+    let mut closed = jig_domain_contract::settings::Project {
+        number: CLOSED,
+        name: None,
+        open: false,
+        template_overrides: Box::default(),
+        staged_template_overrides: None,
+        charter_set: None,
+        older_charter_sets: Box::new([]),
+    };
+    for open in [false, true] {
+        domain.kinds = Box::new([KindValue {
+            kind: 13,
+            scope: PROJECT,
+            number: 1,
+            value: settings::SizedValue {
+                value: settings::Value::Dependency(settings::Dependency { project: CLOSED }),
+                size: 4,
+            },
+        }]);
+        closed.open = open;
+        facts.projects = Box::new([closed.clone()]);
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        ask(
+            &mut domain,
+            &env,
+            &mut decision,
+            jig_domain_contract::settings::Ask::Judge {
+                owner: OWNER,
+                revision: 2,
+                proposal: None,
+                items: Box::new([application::Item {
+                    kind: 13,
+                    scope: PROJECT,
+                    number: 1,
+                    edit: application::Edit::Set(Box::default()),
+                }]),
+                facts: facts.clone(),
+            },
+        );
+        let result = answer(&mut domain);
+        if open {
+            let [connector::Judged::Accept { .. }] = result.as_ref() else { panic!("open target: {result:?}") };
+        } else {
+            assert_eq!(
+                result.as_ref(),
+                &[connector::Judged::Refuse {
+                    why: b"dependency 1: project 2 is not a project of this deployment".as_slice().into(),
+                }]
+            );
+        }
+        crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
     }
 }
 
@@ -1993,6 +2154,7 @@ fn dependency_structural_refusals_name_the_dependency_and_restore_rechecks_the_t
 
 #[test]
 fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
+    use jig_domain_contract::requests::ProjectRole;
     use jig_domain_people::{ApplicationScope, Role};
     for (role, scope_project, admitted) in [
         (Role::Owner, 2, true),
@@ -2013,12 +2175,25 @@ fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
         requests.push(jig_domain_core::Request::Ask(
             jig_domain_contract::Connector(domain.config.forge_connector),
             jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Decide {
+                named_tasks: Box::new([]),
                 request: Token::new(21),
                 token: Token::new(22),
                 owner: OWNER,
                 person: 1,
                 scope: ApplicationScope::Own,
                 role: Some(role),
+                facts: jig_domain_contract::requests::PartyFacts {
+                    login: Box::new([]),
+                    kind: jig_domain_contract::requests::PartyKind::Person,
+                    deployment_role: if scope_project == 0 { Some(role) } else { None },
+                    project_roles: if scope_project == 0 {
+                        Box::new([])
+                    } else {
+                        Box::new([ProjectRole { project: scope_project, role }])
+                    },
+                    creating_offer: None,
+                    roster: None,
+                },
                 retention: skein_lib::Duration::from_secs(60),
             }),
         ));
@@ -2307,7 +2482,7 @@ fn only_current_project_landing_and_gates_reads_carry_the_ways_files() {
         jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
     );
     crate::route::ways::tests::file_rows_fixture(&mut domain, &env);
-    let expected = crate::route::ways::document(&domain, PROJECT, 1).files;
+    let expected = temper_engine_domain_translate::project_ways::repository_files(&domain.forge, PROJECT);
     assert_eq!(expected.len(), 3);
     for kind in [4, 5, 7] {
         let answer = read_forge(
@@ -2363,7 +2538,7 @@ fn only_current_landing_settings_show_the_held_combine() {
         jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
     );
     let latest = crate::ForgeRead::Setting { kind: KIND_LANDING, scope: PROJECT, number: 1 };
-    let newest = domain.engine.core().current.newest_head().clone();
+    let newest = jig_domain_core::test_access::core(&domain.engine).current.newest_head().clone();
     let record = jig_domain_core::settings::Revision {
         head: newest.clone(),
         items: Box::default(),
@@ -2435,7 +2610,7 @@ fn only_current_project_areas_show_the_home_file() {
         revision: AREAS_REVISION,
         names: Box::new([b"store".as_slice().into(), b"ci".as_slice().into()]),
     };
-    let newest = domain.engine.core().current.newest_head().clone();
+    let newest = jig_domain_core::test_access::core(&domain.engine).current.newest_head().clone();
     let revision = jig_domain_core::settings::Revision {
         head: newest.clone(),
         items: Box::default(),
@@ -2634,7 +2809,17 @@ fn start_with_landing(landing: Option<settings::ProjectLanding>, spec: u32) -> (
     limits.loads.transcript_bytes = limits.loads.transcript_bytes.max(65_536);
     limits.loads.bytes = limits.loads.bytes.max(65_536);
     limits.loads.reply_bytes = limits.loads.reply_bytes.max(limits.loads.bytes);
-    let mut domain = Domain::new(repairs_config(), &limits).unwrap();
+    let mut config = repairs_config();
+    config.core.kinds = Box::new([jig_domain_core::settings::Kind {
+        number: 4,
+        scope: jig_domain_core::settings::KindScope::Project,
+        connector: config.core.connectors[0],
+        value_bytes: 4_096,
+        per_scope: 1,
+        charters: 0,
+    }]);
+    config.kinds_stock = Box::default();
+    let mut domain = Domain::new(config, &limits).unwrap();
     let env = Env { now: skein_lib::Time::ZERO, wall: Wall::EPOCH, limits };
     let mut store = resume_fixture::StartStore::new();
     if let Some(landing) = landing {
@@ -2714,6 +2899,7 @@ fn start_for_sign_off(store: &mut resume_fixture::StartStore, env: &Env<RootLimi
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the fixture checks that the swapped roster has no owners")]
 fn temper_dir_sign_off_is_taken_only_at_start_without_a_forge_link() {
     let (mut store, env) = resume::restored_start_store();
     let forge = 1;
@@ -2736,6 +2922,14 @@ fn temper_dir_sign_off_is_taken_only_at_start_without_a_forge_link() {
     assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
     assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT));
 
+    let (mut unlinked, _) = reader_in(None, PROJECT);
+    ::core::mem::swap(
+        &mut test_access::core_mut(&mut restarted.engine).people,
+        &mut test_access::core_mut(&mut unlinked.engine).people,
+    );
+    let roster = test_access::project_roster(&restarted.engine, PROJECT);
+    assert!(!roster.members.iter().any(|member| member.role == jig_domain_people::Role::Owner));
+    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT), "a live signer gap does not change sign-off");
     store.keep(stored_landing(settings::ProjectLanding { temper_dir_sign_off: false, ..Default::default() }));
     let restarted = start_for_sign_off(&mut store, &env);
     assert!(!restarted.forge.temper_dir_sign_off_in_force(PROJECT));

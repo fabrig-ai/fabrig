@@ -14,27 +14,80 @@ use skein_lib::{ReplyTo, Token, Wall};
 #[expect(clippy::large_enum_variant, reason = "the read keeps both bounded owner cursors inline")]
 pub enum In {
     /// Allocate the person and session named by a new party sign-in.
-    SignIn { reply_to: ReplyTo, identity: people::Identity, held: Option<u64>, until: Option<Wall> },
+    SignIn {
+        reply_to: ReplyTo,
+        identity: people::Identity,
+        held: Option<u64>,
+        until: Option<Wall>,
+    },
     /// Check which identity holds a live sign-in.
-    Whose { reply_to: ReplyTo, sign_in: u64 },
+    Whose {
+        reply_to: ReplyTo,
+        sign_in: u64,
+    },
     /// End one sign-in.
-    SignOut { reply_to: ReplyTo, sign_in: u64 },
+    SignOut {
+        reply_to: ReplyTo,
+        sign_in: u64,
+    },
     /// A keyed act from a party.
-    Act { act: Box<ops::Act>, carrying: Option<Carrying>, models: Box<[Box<[u8]>]> },
+    Act {
+        act: Box<ops::Act>,
+        carrying: Option<Carrying>,
+        models: Box<[Box<[u8]>]>,
+    },
     /// An unkeyed one-shot read on the supplied live sign-in.
-    Read { reader: reads::Reader, read: reads::Read },
+    Read {
+        reader: reads::Reader,
+        read: reads::Read,
+    },
+    /// An application-only read; there is no client wire form.
+    ReadFacts {
+        reply: ReplyTo,
+        read: super::application::Read,
+    },
+    /// Watch a projectless person's Task document as its payer. `account` is
+    /// the payer's fallback when a refused run has not kept an account.
+    WatchTaskForApplication {
+        task: u64,
+        party: u64,
+        account: u32,
+    },
+    UnwatchTaskForApplication {
+        task: u64,
+    },
     /// Admit a visible subject on a live sign-in, without a request key.
-    Watch { watcher: Token, sign_in: u64, subject: crate::documents::Watched, window: crate::documents::Window },
+    Watch {
+        watcher: Token,
+        sign_in: u64,
+        subject: crate::documents::Watched,
+        window: crate::documents::Window,
+    },
     /// Follow a task's live run from the client's acknowledged turn and offset.
-    WatchRun { watcher: Token, sign_in: u64, task: u64, turn: Option<views::TurnName>, offset: u32 },
+    WatchRun {
+        watcher: Token,
+        sign_in: u64,
+        task: u64,
+        turn: Option<views::TurnName>,
+        offset: u32,
+    },
     /// The client leaves one volatile watch.
-    Unwatch { watcher: Token },
+    Unwatch {
+        watcher: Token,
+    },
     /// The protocol took a watch's held document.
-    Delivered { watcher: Token },
+    Delivered {
+        watcher: Token,
+    },
     /// The protocol took one provisional stream delivery.
-    StreamDelivered { watcher: Token },
+    StreamDelivered {
+        watcher: Token,
+    },
     /// An unsigned public read (jig/docs/design/protocol/client/public-reads.md).
-    PublicRead { reply: ReplyTo, read: crate::PublicRead },
+    PublicRead {
+        reply: ReplyTo,
+        read: crate::PublicRead,
+    },
 }
 
 impl In {
@@ -47,10 +100,15 @@ impl In {
             | Self::SignOut { .. }
             | Self::Act { .. }
             | Self::Read { .. }
+            | Self::ReadFacts { .. }
+            | Self::WatchTaskForApplication { .. }
             | Self::Watch { .. }
             | Self::WatchRun { .. } => Class::New,
             Self::PublicRead { .. } => Class::Public,
-            Self::Unwatch { .. } | Self::Delivered { .. } | Self::StreamDelivered { .. } => Class::Taken,
+            Self::Unwatch { .. }
+            | Self::UnwatchTaskForApplication { .. }
+            | Self::Delivered { .. }
+            | Self::StreamDelivered { .. } => Class::Taken,
         }
     }
 }
@@ -60,6 +118,13 @@ impl In {
 pub enum Out {
     /// A party's keyed terminal, released after its decision is durable.
     Reply { to: ReplyTo, reply: people::Reply },
+    /// A settings item refused before making a decision or writing a reply record.
+    CharterRoom {
+        to: ReplyTo,
+        at: u32,
+        setting: crate::settings::Setting,
+        failure: crate::settings::charter_room::Refusal,
+    },
     /// One authenticated read answer after every preceding commit is durable.
     Read { reply: ReplyTo, answer: reads::Answer },
     /// Current subject document, held until every preceding commit is durable.
@@ -74,6 +139,7 @@ pub enum Out {
     RunText {
         watcher: Token,
         turn: views::TurnName,
+        revision: u64,
         from: u32,
         to: u32,
         text: Box<[u8]>,
@@ -85,7 +151,7 @@ pub enum Out {
     Result { person: u64, task: u64, words: Box<[u8]> },
     /// A task-derived need reached this party, released after its decision is durable
     /// (domain/people/README.md, section 8). The application's use is its own.
-    NeedArrived { party: u64, project: u32, task: u64, needs: u32 },
+    NeedArrived { party: u64, project: u32, project_name: Option<Box<str>>, task: u64, needs: u32 },
     /// A request's carried value went unused (refused, sent again, joined
     /// or stopped): the clients' component erases it, if its own decode
     /// kept it, before the request's answer (`protocol/store/secrets.md`).

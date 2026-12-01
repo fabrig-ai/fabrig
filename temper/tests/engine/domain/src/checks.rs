@@ -1,6 +1,7 @@
 //! The root world's quiet-point invariants and bounded-wait referee
 //! (temper/docs/design/testing/engine-checks.md, 3).
 
+use jig_domain_core::test_access;
 use skein_lib::{Time, Wall};
 use skein_world::inspect::{Inspection, Moment, check_tables, check_waits};
 
@@ -59,7 +60,7 @@ impl Checks {
         inspection.reset();
         temper_engine_inspect::inspect(root, inspection);
         let moment = Moment { seed: self.seed, at, iteration };
-        let core = root.core();
+        let core = test_access::core(root.test_engine());
         self.observe_wall(core.inspection_wall());
         let result = if let Some((task, why)) = root.forge().inspection_wait_refusal() {
             Err(inspection.finding(moment, &format!("task {task}"), &format!("wait report refused: {why:?}")))

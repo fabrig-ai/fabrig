@@ -7,7 +7,7 @@ use crate::{
     table::Table,
 };
 use alloc::boxed::Box;
-use jig_domain_accounts as domain;
+use jig_domain_core_vocabulary::accounts as domain;
 use jig_protocol_config::{self as config, Path, Problems, What};
 use jig_protocol_store as store;
 use skein_io as io;

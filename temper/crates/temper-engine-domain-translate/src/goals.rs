@@ -1,7 +1,7 @@
 //! Pure goal shape and repair-row translations (domain/agent/tools-goal.md, 1; domain/red-repairs.md, 4.3–4.4).
 use alloc::boxed::Box;
 use forge::FindingRefusal;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;
 
@@ -41,13 +41,14 @@ pub fn goal_authority(
 }
 
 pub fn repair_goal_template(
-    core: &jig_domain_core::Core,
+    template: Option<&jig_domain_contract::settings::Template>,
+    closer_template: Option<&jig_domain_contract::settings::Template>,
     forge_connector: u16,
 ) -> Result<(u32, tasks::Flags), FindingRefusal> {
-    let template = core.current.template(2).ok_or(FindingRefusal::NoGoal)?;
+    let template = template.ok_or(FindingRefusal::NoGoal)?;
     let mut flags = template.flags;
     let fallback = tasks::Closer { connector: forge_connector, code: crate::GOAL_CLOSER_CODE };
-    let closer = match core.current.template(4) {
+    let closer = match closer_template {
         Some(template) => match template.flags.ended_by {
             tasks::EndedBy::Closer(closer) => closer,
             tasks::EndedBy::Result | tasks::EndedBy::Requester | tasks::EndedBy::Standing => fallback,

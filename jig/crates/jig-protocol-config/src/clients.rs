@@ -64,7 +64,7 @@ pub fn models(llm: &crate::Llm) -> Box<[jig_protocol_engine_clients::Model]> {
 /// What an application adds to the clients' settings (protocol/service-parts.md, 1.6).
 #[derive(Debug)]
 pub struct Application {
-    pub link: Option<jig_domain_people::Identity>,
+    pub link: Option<jig_domain_core_vocabulary::people::Identity>,
     pub served: List<kit::Served>,
     /// Its own public kinds, after jig's.
     pub public: List<kit::PublicKind>,
@@ -92,7 +92,7 @@ pub fn invalid(what: crate::What) -> Problems {
 /// The owner the printed link signs in, the first with an identity at `provider`.
 #[must_use]
 #[expect(clippy::manual_find, reason = "step code uses no closures (programming-model.md, 10.3)")]
-pub fn link_owner(config: &crate::Engine, provider: u16) -> Option<&jig_domain_people::InitialOwner> {
+pub fn link_owner(config: &crate::Engine, provider: u16) -> Option<&jig_domain_core_vocabulary::people::InitialOwner> {
     for owner in &config.owners {
         if owner.identity.provider == provider {
             return Some(owner);
@@ -206,7 +206,7 @@ pub(crate) fn check_settings(limits: &crate::Limits, problems: &mut Problems) {
     // New interests of every kind share one room; the store keeps restored interests past it.
     let subscriptions_ceiling =
         wire.subscriptions_entries.min(jig_protocol_store::tasks_v13::CEILINGS.task_interests_subscriptions);
-    if match jig_domain_tasks::subscription_capacity(&core.tasks) {
+    if match jig_domain_core_vocabulary::tasks::subscription_capacity(&core.tasks) {
         Some(count) => count > subscriptions_ceiling,
         None => true,
     } {
@@ -248,7 +248,7 @@ pub(crate) fn check_settings(limits: &crate::Limits, problems: &mut Problems) {
 fn inventory_settings(count: u32, workers: u32) -> Option<u32> {
     count
         .checked_mul(2)?
-        .checked_sub(jig_domain_tasks::MODELS)?
+        .checked_sub(jig_domain_core_vocabulary::tasks::MODELS)?
         .checked_sub(workers)?
         .checked_sub(jig_domain_core_vocabulary::settings::PROVIDERS)
 }

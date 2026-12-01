@@ -13,7 +13,7 @@ fn a_person_task_inbox_card_follows_its_specification_and_continues_its_words() 
     const BOUND: u32 = 16;
     const NEW_WORDS: &[u8] = b"check the longer updated report";
     let (configuration, mut limits) = person_world_fixture(SEED);
-    limits.core.documents.text_bytes = BOUND;
+    limits.engine.documents.text_bytes = BOUND;
     let mut world = World::new(Setup { seed: SEED, configuration: Some(configuration), limits, ..Setup::default() });
     world.reads = Some(Parties::new(world.store.applied));
     let parent = world.assignments[0];
@@ -185,6 +185,7 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
     w.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Stalled,
             source: None,
@@ -240,6 +241,7 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
     w.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Budget,
             source: None,

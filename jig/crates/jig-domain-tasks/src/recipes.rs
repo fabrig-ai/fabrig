@@ -107,6 +107,13 @@ impl Domain {
         row.recipes = recipes;
         row.charters = after;
         out.push(Request::Save { record: crate::Stored::Work(Box::new(row.clone())) });
+        let mut covered = skein_lib::Set::with_capacity(u32::MAX);
+        for (&number, _) in &self.names {
+            let task = record(self, number).expect("live name indexes its task");
+            if task.work == root {
+                crate::holds::holder_moved(self, task, &mut covered, out);
+            }
+        }
         Ok(revision)
     }
 }

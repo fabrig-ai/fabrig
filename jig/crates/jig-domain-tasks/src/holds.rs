@@ -5,13 +5,14 @@
     clippy::result_large_err,
     reason = "bounded owner refusal keeps exact revision and capacity facts inline instead of allocating on refusal"
 )]
-use crate::domain::{Domain, publish, record, task_mut};
+use crate::domain::{Domain, Task, publish, record, task_mut};
 use crate::{
-    HoldKind, Holding, Limits, Name, New, Party, Phase, PoolSlots, Problem, Refusal, Request, ResourceKind, Stored,
-    Taken, TaskRecord, Was,
+    HoldKind, Holding, IdleBound, Limits, Name, New, Party, Phase, PoolSlots, Problem, Refusal, Request, ResourceKind,
+    Stored, Taken, TaskRecord, Was,
 };
 use alloc::boxed::Box;
-use skein_lib::{Env, List, Queue, Set, Token};
+use jig_domain_contract::resources::Ask;
+use skein_lib::{Env, List, Map, Queue, Set, Token};
 
 /// Key for one connector-defined resource kind.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -402,6 +403,11 @@ pub(crate) fn check_batch(domain: &Domain, limits: &Limits, creator: Party, batc
             if !shape(limits, name(needed)) {
                 return Err(Problem::new(Some(new.number), Refusal::Holds));
             }
+            if let Holding::Write { idle_bound: Some(bound), .. } = needed
+                && !valid_idle_bound(bound)
+            {
+                return Err(Problem::new(Some(new.number), Refusal::Holds));
+            }
             if available_access(domain, new.project, name(needed)) == crate::ResourceAccess::Unavailable {
                 return Err(Problem::new(Some(new.number), Refusal::ResourceUnavailable));
             }
@@ -702,8 +708,208 @@ pub(crate) fn expire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
 }
 
 /// Forget a settled task's whole hold set before the next readiness pass.
-pub(crate) fn release(domain: &mut Domain, number: u64) {
-    domain.hold_alarms.cancel(number);
+pub(crate) fn release(domain: &mut Domain, row: &TaskRecord, out: &mut Queue<Request>) {
+    domain.hold_alarms.cancel(row.number);
+    for holding in &row.holdings {
+        if row.holds_taken || claimed(domain, holding) {
+            released(domain, row.number, holding, out);
+        }
+    }
+}
+
+pub(crate) fn released(domain: &Domain, task: u64, holding: &Holding, out: &mut Queue<Request>) {
+    if rule(domain, holding) != Some(HoldKind::Shared) {
+        out.push(Request::HoldReleased { task, resource: name(holding).clone() });
+    }
+}
+
+pub(crate) fn claimed(domain: &Domain, holding: &Holding) -> bool {
+    if let Holding::Write { .. } = holding { rule(domain, holding) != Some(HoldKind::Shared) } else { false }
+}
+
+fn told(domain: &Domain, row: &TaskRecord, holding: &Holding) -> bool {
+    if row.holds_taken { rule(domain, holding) != Some(HoldKind::Shared) } else { claimed(domain, holding) }
+}
+
+pub(crate) fn claim(domain: &Domain, task: u64, out: &mut Queue<Request>) {
+    let row = record(domain, task).expect("made task live");
+    if row.holds_taken {
+        return;
+    }
+    for holding in &row.holdings {
+        if claimed(domain, holding) {
+            let resource = name(holding).clone();
+            let context = domain.task_context(task).expect("claim has its admitted task facts");
+            out.push(Request::ResourceNotice {
+                connector: resource.connector,
+                ask: Ask::HoldClaimed { task, resource, context },
+            });
+        }
+    }
+}
+
+/// Replay declarations not yet represented by a restored taking.
+pub(crate) fn restored_claims(domain: &Domain, connector: u16) -> Box<[Ask]> {
+    let mut claims = List::uncapped();
+    for (task, _) in &domain.names {
+        let row = record(domain, *task).expect("live task");
+        if row.holds_taken {
+            continue;
+        }
+        for holding in &row.holdings {
+            let resource = name(holding);
+            if resource.connector == connector
+                && claimed(domain, holding)
+                && let Some(context) = domain.task_context(*task)
+            {
+                claims
+                    .push(Ask::HoldClaimed { task: *task, resource: resource.clone(), context })
+                    .expect("one claim per declared hold");
+            }
+        }
+    }
+    claims.into_boxed()
+}
+
+/// The first published holder facts changed in a task decision. A hold's owner is
+/// fixed by its placement number, so comparing `placed` covers `placed_person` too.
+#[derive(Hash, Debug)]
+pub(crate) struct HolderFacts {
+    phase: Phase,
+    in_grace: bool,
+    requester: Party,
+    milestone: u64,
+    placed: Option<u64>,
+    closer: Option<u64>,
+}
+
+pub(crate) fn observe_move(changed: &mut Map<u64, HolderFacts>, live: &Task) {
+    let Some(before) = live.published.as_deref() else { return };
+    let row = &live.record;
+    if row.holdings.is_empty()
+        || (before.phase == row.phase
+            && before.placed == row.placed
+            && before.closer == row.closer
+            && before.grace.is_some() == row.grace.is_some()
+            && before.requester == row.requester
+            && before.milestone == row.milestone)
+        || changed.contains_key(&row.number)
+    {
+        return;
+    }
+    let facts = HolderFacts {
+        phase: before.phase.clone(),
+        in_grace: before.grace.is_some(),
+        requester: before.requester,
+        milestone: before.milestone,
+        placed: before.placed,
+        closer: before.closer,
+    };
+    changed.insert(row.number, facts).expect("one baseline per changed holder");
+}
+
+pub(crate) fn flush_moves(domain: &mut Domain, was_ready: bool, output_start: u32, out: &mut Queue<Request>) {
+    if domain.holder_changes.is_empty() {
+        return;
+    }
+    let changed = core::mem::replace(&mut domain.holder_changes, Map::uncapped());
+    if !was_ready {
+        return;
+    }
+    // A taking gets the final context when routed. A release must not be followed
+    // by a refresh, even if the same connector owns another resource of the task.
+    let mut covered = Set::with_capacity(u32::MAX);
+    for request in out.iter().skip(skein_lib::usize_of(output_start)) {
+        if let Request::Taken { task, holdings } = request {
+            for holding in holdings {
+                cover(&changed, &mut covered, *task, name(holding).connector);
+            }
+        } else if let Request::HoldReleased { task, resource } = request {
+            cover(&changed, &mut covered, *task, resource.connector);
+        }
+    }
+    for (&task, before) in &changed {
+        if let Some(row) = record(domain, task)
+            && (before.phase != row.phase
+                || before.placed != row.placed
+                || before.closer != row.closer
+                || before.in_grace != row.grace.is_some()
+                || before.requester != row.requester
+                || before.milestone != row.milestone)
+        {
+            holder_moved(domain, row, &mut covered, out);
+        }
+    }
+}
+
+fn cover(changed: &Map<u64, HolderFacts>, covered: &mut Set<(u64, u16)>, task: u64, connector: u16) {
+    if changed.contains_key(&task) {
+        covered.insert((task, connector)).expect("subset of this decision's connector notices");
+    }
+}
+
+pub(crate) fn holder_moved(domain: &Domain, row: &TaskRecord, covered: &mut Set<(u64, u16)>, out: &mut Queue<Request>) {
+    let task = row.number;
+    for holding in &row.holdings {
+        let connector = name(holding).connector;
+        if told(domain, row, holding) && covered.insert((task, connector)).expect("at most one entry per hold") {
+            let context = domain.task_context(task).expect("moved holder is live");
+            out.push(Request::ResourceNotice { connector, ask: Ask::HolderMoved { task, context } });
+        }
+    }
+}
+
+pub(crate) fn standing(domain: &Domain, connector: u16) -> Box<[(u64, Name)]> {
+    let mut holds = List::with_capacity(domain.waits.holders.capacity());
+    for (number, _) in &domain.names {
+        let row = record(domain, *number).expect("live task");
+        if row.holds_taken {
+            for holding in &row.holdings {
+                if name(holding).connector == connector && rule(domain, holding) != Some(HoldKind::Shared) {
+                    holds.push((*number, name(holding).clone())).expect("subset of bounded live holds");
+                }
+            }
+        }
+    }
+    holds.into_boxed()
+}
+
+fn valid_idle_bound(bound: &IdleBound) -> bool {
+    // Leave room for `Idle since YYYY-MM-DDTHH:MMZ: ` in a 512-byte hold account.
+    bound.span.as_nanos() != 0 && bound.words.len() <= 482 && skein_lib::bytes::is_utf8(&bound.words)
+}
+
+pub(crate) fn idle_bound(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    name: &Name,
+    bound: Option<IdleBound>,
+    out: &mut Queue<Request>,
+) {
+    if !domain.ready() {
+        return;
+    }
+    if let Some(bound) = &bound
+        && !valid_idle_bound(bound)
+    {
+        return;
+    }
+    let Some(row) = task_mut(domain, task) else { return };
+    if !row.record.holds_taken {
+        return;
+    }
+    for holding in &mut row.record.holdings {
+        if let Holding::Write { resource, idle_bound, .. } = holding
+            && resource == name
+        {
+            if *idle_bound != bound {
+                *idle_bound = bound;
+                publish(domain, env, task, out);
+            }
+            return;
+        }
+    }
 }
 
 /// A connector's failed-resource cleanup can leave its resource for the tree root.
@@ -748,17 +954,17 @@ pub(crate) fn retained(
         return;
     }
     let mut kept = List::with_capacity(capacity);
-    let mut found = false;
+    let mut found = None;
     for held in &child.holdings {
         if same(held, holding) {
-            found = true;
+            found = Some(held);
         } else {
             kept.push(held.clone()).expect("child holds bounded");
         }
     }
-    if !found {
-        return;
-    }
+    let Some(held) = found else { return };
+    // Keep the existing bound, not a new policy from the transfer's selector.
+    let holding = held.clone();
     let mut owned = List::with_capacity(capacity);
     for held in &parent.holdings {
         owned.push(held.clone()).expect("root holds bounded");
@@ -768,8 +974,11 @@ pub(crate) fn retained(
     task_mut(domain, root).expect("retaining root live").record.holdings = owned.into_boxed();
     publish(domain, env, task, out);
     publish(domain, env, root, out);
-    out.push(Request::Taken { task: root, holdings: Box::new([holding.clone()]) });
-    check_waiters(domain, env, name(holding), out);
+    if rule(domain, &holding) != Some(HoldKind::Shared) {
+        released(domain, task, &holding, out);
+        out.push(Request::Taken { task: root, holdings: Box::new([holding.clone()]) });
+    }
+    check_waiters(domain, env, name(&holding), out);
 }
 
 /// Rebuild the wall-projected wait timers after all live rows were restored.
@@ -839,7 +1048,7 @@ pub(crate) fn access(
         if access != crate::ResourceAccess::Writable
             && let Some(slot) = domain.writers.get(&name)
         {
-            match slot.writer {
+            match slot.saved.writer {
                 crate::Writer::Run { task, .. } => forbidden = task == *number,
                 crate::Writer::Effect { .. } => {}
             }

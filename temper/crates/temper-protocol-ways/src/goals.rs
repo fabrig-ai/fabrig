@@ -3,7 +3,7 @@ use crate::Name;
 use crate::way_recipe::amount;
 use crate::way_toml::{control_free, name_words};
 use alloc::boxed::Box;
-use jig_domain_people::settings::is_name;
+use jig_domain_contract::recipes::is_name;
 use skein_lib::{List, bytes};
 
 /// Name within a chat's documents directory.

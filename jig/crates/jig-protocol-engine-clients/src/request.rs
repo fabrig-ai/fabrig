@@ -2,7 +2,7 @@
 use super::{Box, Component, Env, Limits, Queue, ReplyTo, Request, Token, Waiting, core, people, routes, sign_in, w};
 use crate::sign_in::CarriedRequest;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_people::{
+use jig_domain_core_vocabulary::people::{
     ApplicationScope,
     operations::{Act, Actor, Op, Proposed},
 };

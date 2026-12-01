@@ -2,6 +2,7 @@
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
 use crate::{CallHolder, CallKey, CallPart, Core, CoreEvent, Family, Limits, Output, RoutedCall, fresh, routing::Work};
+use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract::topics;
 use jig_domain_tasks as tasks;
@@ -38,7 +39,12 @@ pub(crate) fn subscribe(
         return out;
     }
     if let Some(record) = core.call_record(key) {
-        out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer { to, key, part: record.part }))));
+        out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer {
+            to,
+            key,
+            part: record.part,
+            executors: Box::new([]),
+        }))));
         return out;
     }
     if core.counters.deployment().calls == u64::MAX || !core.reserve_call(key, CallHolder::Routed) {

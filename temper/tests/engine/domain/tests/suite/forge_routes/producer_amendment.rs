@@ -3,6 +3,7 @@ use super::questions::{
     answer, ask, call, finish_producing, make_change, next_producer, plan_world_with_limits, replies, row, wait_answer,
 };
 use super::*;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change::{Stands, State};
 use temper_engine_domain_world::fixtures::task_amendment;
 
@@ -90,7 +91,10 @@ fn assert_spec(world: &World, producer: u64, original: &tasks::Spec, words: &[u8
     context.push_str("\nIts current spec is your spec's words above.");
     expected.words = [words, SCOPE, context.as_bytes()].concat().into_boxed_slice();
     assert_eq!(live_task(world, producer).spec, expected, "only the producer's words change");
-    assert_eq!(world.root.tasks().task(producer).expect("producer in the core").spec, expected);
+    assert_eq!(
+        test_access::core(world.root.test_engine()).tasks.task(producer).expect("producer in the core").spec,
+        expected
+    );
 }
 
 fn assert_offered(run: &engine::Assignment, amendment: &tasks::Word, words: &[u8]) {

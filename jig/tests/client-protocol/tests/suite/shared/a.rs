@@ -74,8 +74,8 @@ fn signing_out() {
 
 fn a_proposals_world() -> jig_client_kit::World<jig_client_kit::Test, jig_client_protocol_world::Protocol> {
     let mut limits = jig_client_protocol_world::fixtures::owner_limits();
-    limits.core.people.sign_ins = 3;
-    limits.core.views.watchers = 12;
+    limits.engine.people.sign_ins = 3;
+    limits.engine.views.watchers = 12;
     jig_client_kit::World::new(
         jig_client_kit::Settings { seed: 8510, ..jig_client_kit::Settings::default() },
         jig_client_protocol_world::Protocol::bounded(8510, &limits),

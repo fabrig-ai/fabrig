@@ -61,6 +61,7 @@
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 extern crate alloc;
+mod account_holds;
 mod activity;
 mod admission;
 mod attempts;
@@ -74,7 +75,9 @@ mod closer;
 mod closing;
 pub use closer::CLOSER_WORDS;
 mod compound;
+mod context;
 mod control;
+mod delegate_moves;
 pub use compound::{CompoundAdmission, CompoundContext, CompoundTask, Operation};
 mod domain;
 mod payer;
@@ -174,14 +177,14 @@ pub const REPORT_FLOOR: u32 = 256;
 pub use boundary::{
     Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline,
     DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource, Holding,
-    HoldingEntry, HoldingEntryKind, InvalidResult, JobSpec, KeptStart, Key, Message, MessageKind, Name, New, NewsClass,
-    NewsWait, NoticeState, NumberedEntry, Parameter, Party, Passed, PersonAddress, PersonAnswer, PersonOffer,
-    PersonStallNotice, PersonWait, Phase, PoolSlots, Problem, ProcedureDecision, ProcedureInput, ProcedureMessage,
-    ProcedureTakes, QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer, QuestionRelay, RecurringOverlap,
-    RecurringState, RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess, ResultField, ResultFollowups,
-    ResultKind, ResultsWake, Revisions, RunContext, SavedResource, SettingsRevision, Spec, Stage, Status, StepEnd,
-    Stored, Stub, Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension, TaskRecord, TaskResult, Verdict,
-    WakePolicy, WakeRule, Was, Word, Writer, WriterSlot,
+    HoldingEntry, HoldingEntryKind, IdleBound, InvalidResult, JobSpec, KeptStart, Key, Message, MessageKind, Name, New,
+    NewsClass, NewsWait, NoticeState, NumberedEntry, Parameter, Party, Passed, PersonAddress, PersonAnswer,
+    PersonOffer, PersonStallNotice, PersonWait, Phase, PoolSlots, Problem, ProcedureDecision, ProcedureInput,
+    ProcedureMessage, ProcedureTakes, QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer, QuestionRelay,
+    RecurringOverlap, RecurringState, RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess, ResultField,
+    ResultFollowups, ResultKind, ResultsWake, Revisions, RunContext, SavedResource, SettingsRevision, Spec, Stage,
+    Status, StepEnd, Stored, Stub, Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension, TaskRecord,
+    TaskResult, Verdict, WakePolicy, WakeRule, Was, Word, Writer, WriterSlot,
 };
 pub use boundary::{
     Hint, MessageFamily, Separate, Slot, Spoken, WAIT_WORDS, finish_requested, message_family, procedure_input,
@@ -195,6 +198,8 @@ pub use control::{
     DependencyPlace, Fail, GUIDE_TEXT_BYTES, GUIDES, Guide, Held, History, HoldRow, OpenAttempt, Release, RunSources,
     Settings, Tracking, address_admit, instruction_admit,
 };
+mod work_moves;
+
 pub use domain::{Domain, ViewTask, deadline, fire, step, step_with_charters, view_phase};
 pub use escalation::{
     Escalation, EscalationContext, EscalationDecider, EscalationDecision, EscalationHolder, EscalationOutcome,
@@ -206,7 +211,8 @@ pub use grace::Grace;
 pub use holds::{Report as ResourceReport, valid_name};
 pub use limits::{Limits, VERDICT_FIELDS, valid};
 pub use llm::{
-    AccountWhy, CharterModels, DeclaredSpeed, LlmChoice, LlmFault, LlmLater, MODELS, ModelEffort, STANDARD_SPEED,
+    AccountWhy, CharterModels, ChoiceRefusal, DeclaredSpeed, LlmChoice, LlmFault, LlmLater, MODELS, ModelEffort,
+    STANDARD_SPEED,
 };
 pub use moving::Move;
 pub use owned::{batch_bytes, phase_bound, phase_bytes, stored_bytes, task_bytes, terminal_bytes};

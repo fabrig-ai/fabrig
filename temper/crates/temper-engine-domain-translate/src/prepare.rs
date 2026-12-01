@@ -1,7 +1,7 @@
 //! The landing's prepare job spec and result translation (temper/docs/design/domain/worker/jobs.md, 2;
 //! temper/docs/design/protocol/tooling.md, 4).
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_forge::api;
 use skein_json::writer::{Encoder, Limits};
 use skein_lib::List;

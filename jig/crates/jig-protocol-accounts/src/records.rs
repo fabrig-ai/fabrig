@@ -5,7 +5,7 @@
 //! goes to the store stating the digest of the one it replaces, and the
 //! driver hears `Kept` only once the store answers that it is durable.
 use crate::translate::{self, Up};
-use jig_domain_accounts as accounts;
+use jig_domain_core_vocabulary::accounts;
 use skein_lib::{Map, Secret, Time, sha256};
 use skein_oauth as oauth;
 use skein_oauth_accounts as driver;

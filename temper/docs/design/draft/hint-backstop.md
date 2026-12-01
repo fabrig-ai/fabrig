@@ -8,8 +8,8 @@ Draft, 2026-12-01, on the user's word, revised the same day after its review rou
 2. **Heard, an exact fact** (4): a holding is heard when a committed fence of its holder's run took an offer naming it, at its version. Only what the offer named counts. jig gives the owner the receipt in the fence's decision.
 3. **Three states** (5): **settled**, the owner sees it handled; **deferred**, the holder said not now, why and until what; **owed**, heard and neither.
 4. **The holder sees what it holds** (6): every run's brief lists its owed and unheard holdings from the owners' records, a bounded page oldest first, as a run sees its open questions today. Inbox news only wakes it.
-5. **Reminded** (7): an owed holding wakes its holder once at the park after it was heard, then once a day while it stays owed. A met deferral wakes it too.
-6. **The backstop** (8): every 30 minutes, the same for every holder, each owner signals again what it handed out and no run has heard, and records a delivery it couldn't make.
+5. **Reminded** (7): an owed holding wakes its holder at the park after it was heard, then every 30 minutes while it stays owed, the backstop's pace. A met deferral wakes it too.
+6. **The backstop** (8): every 30 minutes, the same for every holder, each owner signals again what it handed out and no run has heard, and records a delivery it couldn't make. After six hours unheard, it stops trying and the holding reaches a person.
 7. **Questions come first** (9): deferred-questions' seen fact, deferral and reminder move onto the shared holding, with the question's bound and pass-up kept as its own.
 8. **Where it applies** (10): findings, direct reds, a copy's repair approvals and failed saves, questions, proposals and escalations are holdings; landing steps, forge topics, watches, timers and amendments stay hints; a person's inbox stays out (11).
 
@@ -41,7 +41,7 @@ Draft, 2026-12-01, on the user's word, revised the same day after its review rou
 ## 5. Settled, deferred, owed
 
 - **Settled,** by the owner's own act on the work, in one decision that also retires the holding's pending signals and reminders: a finding the triager routed, repaired, backlogged, dropped or handed on; a finding routed to a goal, when the goal ends and its tier judges it, or the goal hands it on; a question answered; a proposal decided. A fence that commits after a settle completes its offer and reopens nothing; a settle after a receipt still ends the holding.
-- **Deferred,** by the holder: the work, why, and until what, as `deferred-questions.md`, 4 defers a question: an answer it asked for, a task's end, or a time, within the owner's bound. A finding's `defer` is the `finding` tool's act; a question's stays `message`'s `defer` form. Met, it wakes the holder with "your deferral of 2/174 is met"; dead, the holding is owed again. A triager's queue of findings it means to group becomes deferrals with their reason, "grouping with 2/162 and 2/163", instead of silence.
+- **Deferred,** by the holder: the work, why, and until what, as `deferred-questions.md`, 4 defers a question: an answer it asked for, a task's end, or a time, at most six hours ahead (the user, 2026-12-01); a deferral reaching six hours ends and the holding is owed again. A finding's `defer` is the `finding` tool's act; a question's stays `message`'s `defer` form. Met, it wakes the holder with "your deferral of 2/174 is met"; dead, the holding is owed again. A triager's queue of findings it means to group becomes deferrals with their reason, "grouping with 2/162 and 2/163", instead of silence.
 - **Owed:** heard, neither settled nor deferred. So for every holding the owner can say which: unheard, blocked, owed, deferred until what, or settled.
 
 ## 6. What the holder sees
@@ -53,14 +53,15 @@ Draft, 2026-12-01, on the user's word, revised the same day after its review rou
 ## 7. Reminded
 
 - **Once at the park after it was heard,** a holding left owed gives one numbered entry, always offered: "You heard finding 2/174 and left it: settle it or defer it." As the question's reminder (`jig/docs/design/domain/tasks/stuck.md`, 5), with no try spent, but for any holder, standing roles and chats included, by this age rule rather than the stuck walk.
-- **Then once a day** while it stays owed, coalesced: one wake carries every reminder due to that holder. A deferral silences them until it is met or dies.
-- **Questions keep their bound** instead of the daily reminder: one reminder, then the bound passes the question up (9).
+- **Then every 30 minutes** while it stays owed (the user, 2026-12-01), the backstop's pace, coalesced: one wake carries every reminder due to that holder. A deferral silences them until it is met or dies, so a holder that means to come back later says so once rather than being woken each half hour.
+- **A question's bound is a different thing:** a reminder asks the same holder again, while a question's bound, 2 hours at a task and 8 at a person, moves it to the next holder up (`bounded-waits.md`, 4.2). Questions take the 30-minute reminder like every holding, and keep their bound beside it (9).
 
 ## 8. The backstop
 
 - **Every 30 minutes, for every holder** (the user, 2026-12-01): each owner's alarm takes its holdings delivered and not heard, blocked, or never delivered, older than one pace, and signals each holder again, its due time `since + 30 min` on the holding's own clock. After a restart, what is overdue is due at once.
 - **A repeat costs nothing where the first still waits:** an owner's repeat signal of a delivery already waiting changes neither its hits, age, wake eligibility nor number. Recovering a lost one may make the holder due: that is the point.
 - **Bounded:** one alarm decision takes a page of due holdings, oldest first, and leaves the rest due for the next, under the decision's own write bound.
+- **Six hours, then a person:** a holding still unheard six hours after it started stops being signalled; the owner raises it to the project's people as a need, naming the holder, the work and why it was never heard (blocked, or offered and never taken), and the holder's next brief still lists it.
 - **Hints for speed, the record for truth:** as a connector keeps its working set up by reading what changed, sooner when a hint arrives, with polling behind it (`jig/docs/design/domain/connectors-facts.md`, 1.1), an owner keeps its holders up the same way.
 
 ## 9. Questions, ported
@@ -69,7 +70,7 @@ Draft, 2026-12-01, on the user's word, revised the same day after its review rou
 
 - **Their seen fact** becomes a question holding's heard receipt, at its first holder and at each holder it passes up to, each a generation.
 - **Their deferral** becomes the shared deferral record, the `message` tool's `defer` form unchanged.
-- **Their reminder** becomes the shared reminder, keeping its once a holding and no try spent.
+- **Their reminder** becomes the shared reminder, no try spent, at the shared 30-minute pace instead of once.
 - **Kept as theirs:** who may answer, the asker's credit, the room an answer keeps, the bound and pass-up (`bounded-waits.md`, 4.2), and the stuck walk's edges.
 
 So the code is one holding record in jig's task domain, used first by questions (`jig/crates/jig-domain-tasks/src/questions/holdings.rs`, `jig/crates/jig-domain-tasks/src/deferrals.rs`, `jig/crates/jig-domain-tasks/src/stuck.rs`), then by each owner as it joins, rather than a second mechanism beside the first.
@@ -82,7 +83,7 @@ Ranked by the harm a lost or forgotten one does today, from the survey of 12-01.
 |---|---|---|---|
 | A finding held by the triager or an area's owner | temper's findings (`temper/crates/temper-engine-domain/src/route/findings.rs`) | it leaves `new`, or is handed on | holding |
 | A finding routed to a goal, a repair goal's among them | temper's findings | the goal ends and its tier judges it, or the goal hands it on | holding |
-| A red after landing sent straight to a goal (`temper/crates/temper-engine-domain-forge/src/tiers/red.rs`) | temper's tiers | its finding's settlement | holding |
+| A red after landing whose culprit goal is live (`temper/crates/temper-engine-domain-forge/src/tiers/red.rs`) | temper's findings: every red is filed as a finding, held first by its live goal, else by the triager | as any routed finding: the goal's end, judged by its tier, sends it back to the triager if it still fails (`temper/docs/design/domain/red-repairs.md`, 5) | holding |
 | A copy's repair approval and a failed documents save (`temper/crates/temper-engine-domain-forge/src/domain/copy_repair.rs`; `temper/docs/design/domain/documents/README.md`) | temper's copies | the copy acts on it | holding |
 | A question asked of a task | jig | answered, or passed up | holding (9) |
 | A proposal or escalation to decide (`jig/docs/design/domain/tasks/proposals.md`) | jig | decided, or passed up | holding: its own authority, verdicts and stall alarm kept, the receipt and reminder shared |
@@ -106,13 +107,11 @@ Once a thing is confirmed in a person's inbox, the person owns it (the user, 202
 Focused and fuzzy suites only.
 
 - **The incident, red first:** two findings filed at once both reach the triager's next run; with one forced outside the offer, only that one is signalled again within a pace, and the heard one isn't.
-- **In jig's tasks world** (`jig/tests/tasks/`): a page past its budget leaves the rest unheard; an offer whose entry changes before its fence credits only what it named; a stale receipt or settle of an earlier generation is ignored; a settle racing a fence reopens nothing; a reminder once at park, then daily, silenced by a deferral and back when it dies.
+- **In jig's tasks world** (`jig/tests/tasks/`): a page past its budget leaves the rest unheard; an offer whose entry changes before its fence credits only what it named; a stale receipt or settle of an earlier generation is ignored; a settle racing a fence reopens nothing; a reminder at park, then every 30 minutes, silenced by a deferral and back when it dies; a deferral past six hours refused or ended; a holding unheard for six hours raised to a person.
 - **In temper's engine domain world:** holdings started by filing, routing and hand-off, including a refused subscription; settled on each of the owner's acts; the backstop's due times, page and restart; `finding defer`, its met and dead ends.
 - **Questions:** deferred-questions' own tests pass unchanged on the shared record.
 - **A fuzzy check across restores and full inboxes:** every holding is heard, deferred, settled or blocked-and-retried within one pace of becoming due, and no receipt is invented.
 
 ## 14. Open questions
 
-- **The reminder's pace after the first:** daily, the draft's default, or longer for low-severity holdings.
-- **A deferral's longest span:** the owner's bound, such as seven days, after which the holding is owed again.
-- **A red sent straight to a goal:** a holding of its own, or only its finding's.
+None. A red after landing told straight to its live goal, today filed only when no goal was told, is filed as a finding every time, routed to that goal and held by it first, its message only the wake (10; the user, 2026-12-01): one owner and one record for every red, with the triager holding it once the goal ends with it still failing.

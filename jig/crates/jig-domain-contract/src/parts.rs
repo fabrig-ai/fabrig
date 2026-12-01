@@ -138,6 +138,80 @@ pub enum MadePart {
     Nothing,
 }
 
+/// A current hold, with its own wall rather than the task's last change.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct TaskHold {
+    pub why: ops::Hold,
+    pub since: Wall,
+}
+
+/// A task in a requester chain or among direct delegates.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RelatedTask {
+    pub number: u64,
+    pub title: Text,
+    pub executor: ops::Executor,
+    pub tracked: Option<u32>,
+    pub hold: Option<TaskHold>,
+    pub ended_at: Option<Wall>,
+    pub status: Option<ops::Status>,
+}
+
+/// Counts kept independently of the retained delegate records.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct EndedCounts {
+    pub done: u32,
+    pub failed: u32,
+    /// Absent once the owner has shrunk to a summary.
+    pub cancelled: Option<u32>,
+}
+
+/// How many of a gathering's delegates a parts ask can show as task lines.
+pub const DELEGATE_LINES: usize = 16;
+
+/// The in-process facts alongside a task line. They are not in the client line
+/// (jig/docs/design/domain/engine/peers.md, 5.2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TaskFacts {
+    pub task: u64,
+    /// Absent if the owner left memory while its live line was waiting on history.
+    pub root: Option<u64>,
+    pub executor: ops::Executor,
+    pub hold: Option<TaskHold>,
+    /// Nonempty account or wait words, verbatim from the current hold.
+    pub hold_words: Option<Box<[u8]>>,
+    pub requester_name: Option<Box<[u8]>>,
+    /// Nearest requester first, within the visible project.
+    pub requester_chain: List<RelatedTask>,
+    /// Kept ancestry, even where retention left no words for an ancestor.
+    pub requester_numbers: Box<[u64]>,
+    pub goal: Option<u64>,
+    pub milestone: Option<u64>,
+    pub concluded_at: Option<Wall>,
+    /// Exact waiting-on task numbers in engine order, independent of the visible line limit.
+    pub pending: Box<[u64]>,
+    /// Live delegates in tracked order (number breaks ties), then retained
+    /// ended delegates in decreasing end wall (number breaks ties).
+    pub delegates: List<RelatedTask>,
+    /// In a gathering's parts ask only: renderable lines for the first
+    /// `DELEGATE_LINES` entries of `delegates`, in that order.
+    pub delegate_lines: List<TaskLine>,
+    /// The retained ended delegate load was incomplete or not asked for.
+    pub delegates_cut: bool,
+    pub live_delegates: u32,
+    pub ended: EndedCounts,
+    /// Owner expense including posted descendant spend and live direct delegates.
+    pub spent: u64,
+    /// Current descendants and their holds, in requester order, for subtree attention.
+    pub descendants: List<Descendant>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Descendant {
+    pub task: u64,
+    pub hold: Option<TaskHold>,
+}
+
 /// Row-major request; each row's kinds retain the query's order.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PartsAsk {
@@ -145,6 +219,17 @@ pub struct PartsAsk {
     pub party: u64,
     pub kinds: List<PartAsk>,
     pub rows: List<TaskLine>,
+    /// One entry per row, in the same order.
+    pub facts: List<TaskFacts>,
+}
+
+/// The charter's workspace permissions. An application job has no charter.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct WorkspacePolicy {
+    pub tools: ops::Tools,
+    pub inspect: bool,
+    pub modify: bool,
+    pub shell: bool,
 }
 
 /// The context of a run's brief and workspace (jig/docs/design/domain/engine/preparation.md, 3).
@@ -157,6 +242,9 @@ pub struct Preparation {
     pub root: u64,
     pub attempt: u64,
     pub executor: ops::Executor,
+    pub workspace_policy: Option<WorkspacePolicy>,
+    /// Run-wide preflight; it does not admit any particular write.
+    pub write_verdict: effects::Answer,
     pub spec: ops::Spec,
     pub saved: Box<[resources::SavedResource]>,
     /// The charter's documents with slots, in charter order.
@@ -183,10 +271,19 @@ pub struct Items {
     /// Most bytes handed over for the assignment.
     pub size: u32,
     pub writes: Box<[effects::Write]>,
+    /// Writes the run can go without, in this connector's preferred order.
+    pub optional: Box<[OptionalWrite]>,
     pub holds: Box<[resources::Name]>,
     pub credentials: Box<[u32]>,
     /// Number of workspace directories eligible to supply a guide.
     pub guide_limit: u32,
+}
+
+/// One skippable write. Its writer slot is taken only if the write is kept.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct OptionalWrite {
+    pub write: effects::Write,
+    pub hold: Option<resources::Name>,
 }
 
 /// A workspace kept at its connector.
@@ -275,11 +372,30 @@ impl Failure {
 /// A charter document section's priority (domain/engine/settings.md, 9).
 pub const DOCUMENT_PRIORITY: u16 = 5;
 
+/// Display identity of a person counted by a connector in a project's document.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Signer {
+    pub project: u32,
+    pub person: u64,
+    pub login: Box<[u8]>,
+    pub name: Box<[u8]>,
+}
+
 /// What the engine asks of a document and parts connector.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Judgement: make the party's document, answered by `Up::Made`.
-    Document { watcher: Token, scope: ApplicationScope, subject: Token, party: u64, window: Window },
+    Document {
+        watcher: Token,
+        scope: ApplicationScope,
+        subject: Token,
+        party: u64,
+        window: Window,
+        /// Project rosters the watcher belongs to, within the document's scope.
+        rosters: Box<[crate::settings::Roster]>,
+        /// This connector's counted people in those projects, including former members.
+        signers: Box<[Signer]>,
+    },
     /// Notification: drop the subject's binding; no answer.
     DropDocument { subject: Token },
     /// Notification: answer the party's read with the connector's own held output, not an `Up`.
@@ -287,7 +403,16 @@ pub enum Ask {
     /// Judgement: make application parts for task lines, answered by `Up::Lines`.
     Lines(PartsAsk),
     /// Judgement: make a public document, answered by `Up::Public`.
-    Public { reply: ReplyTo, kind: u16, version: u16, project: u32, task: Option<u64>, public: Box<[u64]> },
+    Public {
+        reply: ReplyTo,
+        kind: u16,
+        version: u16,
+        project: u32,
+        task: Option<u64>,
+        public: Box<[u64]>,
+        /// The admitted goal for each task in `public`, in the same order.
+        goals: Box<[u64]>,
+    },
     /// Plan this connector's sections and workspace, answered by `Up::Planned`.
     Plan(Box<Preparation>),
     /// Forget a plan still being made; no answer.
@@ -297,9 +422,25 @@ pub enum Ask {
     /// Cut a held section, answered by `Up::Sized` or `Up::Failed`.
     Cut { task: u64, section: Token, size: u32 },
     /// Judgement: take what the workspace holds, answered by `Up::Claim`.
-    Claim { task: u64, attempt: u64, part: Token },
+    Claim {
+        task: u64,
+        attempt: u64,
+        part: Token,
+        requester: ops::Party,
+        executor: ops::Executor,
+        /// Which optional writes to take, in the workspace plan's order.
+        optional: Box<[bool]>,
+    },
     /// Notification: record the claimed attempt as writer of the workspace.
-    Claimed { task: u64, attempt: u64, part: Token },
+    Claimed {
+        task: u64,
+        attempt: u64,
+        part: Token,
+        requester: ops::Party,
+        executor: ops::Executor,
+        /// Which optional writes were taken, in the workspace plan's order.
+        optional: Box<[bool]>,
+    },
     /// Release a section or workspace, planned or held; no answer.
     Drop { task: u64, part: Token },
 }
@@ -327,6 +468,11 @@ pub enum Up {
     /// Unasked: the tasks whose parts changed.
     Marked {
         tasks: List<u64>,
+    },
+    /// Unasked: replace the people counted in this project, or clear them when empty. No answer.
+    Signers {
+        project: u32,
+        persons: Box<[u64]>,
     },
     Planned {
         task: u64,

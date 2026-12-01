@@ -13,13 +13,13 @@ mod ways;
 pub use ways::ways;
 
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
+use jig_domain_core::authority;
+use jig_domain_core::people::{TemplateBudget, TemplateDeadline, TemplateExecutor};
+use jig_domain_core::tasks::{Contract, EndedBy, Flags, Reasons, ResultsWake, Retention, WakePolicy, WakeRule};
 use jig_domain_core::{
     Charter, CharterPart, ConfiguredPolicy, Model, RunPolicy, Speed, Template, ToolFamilies,
     settings::{CatalogueModel, Defaults, ModelSource, Setting},
 };
-use jig_domain_people::{TemplateBudget, TemplateDeadline, TemplateExecutor};
-use jig_domain_tasks::{Contract, EndedBy, Flags, Reasons, ResultsWake, Retention, WakePolicy, WakeRule};
 use skein_lib::{Duration, List, Map, bytes};
 
 /// Settings defaults supplied at a start (protocol/configuration/stock.md).
@@ -457,15 +457,15 @@ pub const PERIOD_SPAN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const CHAT_TOOLS: authority::Tools =
     authority::Tools(1 | 2 | 4 | ToolFamilies::JIG.subscribe.0 | 128 | 256 | 512 | 1024 | ToolFamilies::JIG.ask.0);
 
-const CHAT_CHARTER_TOOLS: jig_domain_tasks::Tools = jig_domain_tasks::Tools(1023);
+const CHAT_CHARTER_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(1023);
 // A chat's families without delegate (temper/docs/design/protocol/configuration/stock.md).
-const DRAFTER_TOOLS: jig_domain_tasks::Tools = jig_domain_tasks::Tools(1022);
-const CODING_TOOLS: jig_domain_tasks::Tools = jig_domain_tasks::Tools(514);
-const ASK_TOOLS: jig_domain_tasks::Tools =
-    jig_domain_tasks::Tools(ToolFamilies::JIG.ask.0 | ToolFamilies::JIG.settings);
-const REVIEWING_TOOLS: jig_domain_tasks::Tools = jig_domain_tasks::Tools(512);
-const STATUS_TOOLS: jig_domain_tasks::Tools = jig_domain_tasks::Tools(0);
-const TRIAL_TOOLS: jig_domain_tasks::Tools = jig_domain_tasks::Tools(0);
+const DRAFTER_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(1022);
+const CODING_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(514);
+const ASK_TOOLS: jig_domain_core::tasks::Tools =
+    jig_domain_core::tasks::Tools(ToolFamilies::JIG.ask.0 | ToolFamilies::JIG.settings);
+const REVIEWING_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(512);
+const STATUS_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(ToolFamilies::JIG.ask.0);
+const TRIAL_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(0);
 
 /// One stock value past a limit the document set (protocol/configuration/stock.md).
 /// `limit` is its override name under `engine.limits`; `setting` needs `needed`.
@@ -510,7 +510,7 @@ pub fn floors(defaults: &Defaults, limits: &jig_protocol_config::Limits) -> Resu
         floor(b"core.run_bytes", u64::from(core.run_bytes), needed, setting)?;
         floor(
             b"core.settings.alternatives",
-            u64::from(core.settings.alternatives.min(jig_domain_tasks::MODELS)),
+            u64::from(core.settings.alternatives.min(jig_domain_core::tasks::MODELS)),
             count(charter.policy.alternatives.len()),
             setting,
         )?;
@@ -536,7 +536,7 @@ pub fn floors(defaults: &Defaults, limits: &jig_protocol_config::Limits) -> Resu
         let setting = Setting::Policy(number);
         let snapshot = jig_domain_core::policy_snapshot(&policy.policy, &policy.permissions, &policy.templates)
             .expect("stock policy snapshot");
-        let needed = jig_domain_people::policy_bytes(&snapshot).expect("bounded stock policy encoding");
+        let needed = jig_domain_core::people::policy_bytes(&snapshot).expect("bounded stock policy encoding");
         floor(b"core.policy_bytes", core.policy_bytes, needed, setting)?;
         floor(
             b"core.settings.permissions",
@@ -699,9 +699,9 @@ fn project_policy(period_spend: u64, pool_spend: u64, task_spend: u64) -> Config
             requirements: Box::default(),
         },
         permissions: Box::new([
-            jig_domain_people::PermissionRole { connector: FORGE, permission: 3, role: 1 },
-            jig_domain_people::PermissionRole { connector: FORGE, permission: 2, role: 2 },
-            jig_domain_people::PermissionRole { connector: FORGE, permission: 1, role: 3 },
+            jig_domain_core::people::PermissionRole { connector: FORGE, permission: 3, role: 1 },
+            jig_domain_core::people::PermissionRole { connector: FORGE, permission: 2, role: 2 },
+            jig_domain_core::people::PermissionRole { connector: FORGE, permission: 1, role: 3 },
         ]),
         templates: Box::default(),
     }
@@ -803,7 +803,7 @@ fn charter(
         wake: WakePolicy::DEFAULT,
         documents: Box::new([]),
         number,
-        hosts: jig_domain_fleet::Kinds::Workers,
+        hosts: jig_domain_core::fleet::Kinds::Workers,
         spend: 0,
         policy: RunPolicy {
             instructions: bytes::copy_of(instructions),
@@ -833,7 +833,7 @@ fn charter(
                 10 => TRIAL_TOOLS,
                 11 => ASK_TOOLS,
                 12 => DRAFTER_TOOLS,
-                13..=16 => jig_domain_tasks::Tools(2047),
+                13..=16 => jig_domain_core::tasks::Tools(2047),
                 _ => unreachable!("stock charter number"),
             },
         },
@@ -1085,9 +1085,9 @@ fn draft_goal(result_bytes: u32) -> Template {
         name: Some(bytes::copy_of(b"draft-goal")),
         shown: bytes::copy_of(b"goal landed whole"),
         executor: TemplateExecutor::Charter(5),
-        resources: Box::new([jig_domain_people::Symbol { connector: 1, symbol: 1 }]),
+        resources: Box::new([jig_domain_core::people::Symbol { connector: 1, symbol: 1 }]),
         flags: Flags {
-            ended_by: EndedBy::Closer(jig_domain_tasks::Closer { connector: 1, code: 6 }),
+            ended_by: EndedBy::Closer(jig_domain_core::tasks::Closer { connector: 1, code: 6 }),
             ..goal(result_bytes).flags
         },
         ..goal(result_bytes)

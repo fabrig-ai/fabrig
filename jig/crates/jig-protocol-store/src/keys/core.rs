@@ -1,6 +1,6 @@
 //! Core-owned address fields (protocol/store/keys.md, section 1.1).
+use jig_domain_core_vocabulary::people::Proposer;
 use jig_domain_core_vocabulary::{CallKey, CoreKey, PartKey, ProjectionKey};
-use jig_domain_people::Proposer;
 use skein_kv::{KeyReader, KeyWriter};
 pub(super) fn write(writer: &mut KeyWriter, key: &CoreKey) {
     match key {

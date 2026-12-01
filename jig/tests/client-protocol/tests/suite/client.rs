@@ -547,11 +547,11 @@ fn a_left_off_proposal_is_read_whole_with_another_read() {
     client.ask_bytes = u64::from(fixtures::MESSAGE_BYTES);
     client.requests.bytes = 1_048_576;
     let mut story = Story::live_batch_with_client(fixtures::SEED, true, client, |_, limits| {
-        limits.core.documents.text_bytes = u32::try_from(WORDS).unwrap();
-        limits.core.tasks.spec_bytes = 40_000;
-        limits.core.people.spec_bytes = 40_000;
-        limits.core.people.amendment_bytes = 50_000;
-        limits.core.tasks.batch_bytes = 100_000;
+        limits.engine.documents.text_bytes = u32::try_from(WORDS).unwrap();
+        limits.engine.tasks.spec_bytes = 40_000;
+        limits.engine.people.spec_bytes = 40_000;
+        limits.engine.people.amendment_bytes = 50_000;
+        limits.engine.tasks.batch_bytes = 100_000;
     });
     let mut tasks = fixtures::proposed_tasks();
     for task in tasks.iter_mut() {

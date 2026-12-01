@@ -40,8 +40,8 @@ const COPY_SUBJECT_BIT: u64 = 1 << 63;
 
 /// A chat stops accepting offers and following work at the start of its close.
 #[must_use]
-pub const fn copy_closed(phase: &jig_domain_tasks::Phase, grace: bool) -> bool {
-    use jig_domain_tasks::{Phase, Was};
+pub const fn copy_closed(phase: &jig_domain_core_vocabulary::tasks::Phase, grace: bool) -> bool {
+    use jig_domain_core_vocabulary::tasks::{Phase, Was};
     grace
         || match phase {
             Phase::Closing(_) | Phase::Held { was: Was::Closing(_), .. } | Phase::Ended(_) => true,
@@ -257,6 +257,7 @@ pub struct CopyRecord {
     pub change: Option<CopyChange>,
     pub due: Option<CopyDue>,
     pub conflicts: Box<[Box<[u8]>]>,
+    /// Kept in the stored layout; copy views read jig's holds instead.
     pub asks: Box<[u64]>,
     pub saves_after: u32,
     pub turn: Option<CopyTurn>,
@@ -269,6 +270,12 @@ pub const COPY_OFFER_HISTORY: u32 = 256;
 
 /// Bound the unfinished accepts retained by one copy, including superseded offers.
 pub const COPY_MILESTONE_LIMIT: u32 = COPY_EXIT_LIMIT;
+
+/// The bound of the forge's unfinished accepts and their keys told to jig.
+#[must_use]
+pub const fn milestone_key_capacity(tasks: u32) -> u32 {
+    tasks.saturating_mul(COPY_MILESTONE_LIMIT)
+}
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyExitOffer {

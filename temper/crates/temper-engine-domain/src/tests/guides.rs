@@ -22,7 +22,13 @@ fn claimed() -> (Domain, Env<Limits>, u64) {
 }
 
 pub(crate) fn claimed_in(phase: link::Phase) -> (Domain, Env<Limits>, u64) {
-    let (mut root, env, task) = live_task(None, tasks::Executor::Agent { charter: 1 });
+    place_claim(phase, live_task(None, tasks::Executor::Agent { charter: 1 }))
+}
+
+pub(super) fn place_claim(
+    phase: link::Phase,
+    (mut root, env, task): (Domain, Env<Limits>, u64),
+) -> (Domain, Env<Limits>, u64) {
     let mut tasks_out = Queue::uncapped();
     for event in [
         tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(task)), task },
@@ -53,7 +59,8 @@ pub(crate) fn claimed_in(phase: link::Phase) -> (Domain, Env<Limits>, u64) {
             &mut tasks_out,
         );
     }
-    let open = root.engine.core().tasks.task(task).unwrap().open_attempt.as_ref().expect("an open attempt");
+    let open =
+        test_access::core(&root.engine).tasks.task(task).unwrap().open_attempt.as_ref().expect("an open attempt");
     assert_eq!(open.sources.as_ref().unwrap().guides, None);
     crate::tests::place_run_proof(&mut root, task, Some(0), ATTEMPT, CHANNEL);
     let run = Token::new(task);
@@ -89,7 +96,10 @@ pub(crate) fn claimed_in(phase: link::Phase) -> (Domain, Env<Limits>, u64) {
     ] {
         fleet::step(&mut test_access::core_mut(&mut root.engine).fleet, &env.with(env.limits.fleet), event, &mut out);
     }
-    assert!(root.engine.core().fleet.owns_attempt(CHANNEL, run, attempt), "worker adopted the hosted answer: {out:?}");
+    assert!(
+        test_access::core(&root.engine).fleet.owns_attempt(CHANNEL, run, attempt),
+        "worker adopted the hosted answer: {out:?}"
+    );
     (root, env, task)
 }
 
@@ -177,7 +187,7 @@ fn a_guides_replay_after_the_attempt_closed_is_dropped() {
         &mut test_access::core_mut(&mut root.engine).fleet,
         &mut test_access::core_mut(&mut before.engine).fleet,
     );
-    assert!(root.engine.core().fleet.owns_attempt(CHANNEL, Token::new(task), Token::new(ATTEMPT)));
+    assert!(test_access::core(&root.engine).fleet.owns_attempt(CHANNEL, Token::new(task), Token::new(ATTEMPT)));
     assert!(send_guides(&mut root, &env, task, CHANNEL).is_none(), "the late report cannot write an attempt row");
 }
 
@@ -204,14 +214,13 @@ fn call(task: u64, attempt: u64, completion: u32) -> Event {
 fn a_staged_call_leaves_no_staging_and_only_take_up_makes_a_render_flight() {
     let (mut root, env, task) = claimed_in(link::Phase::Active);
     crate::try_step(&mut root, &env, call(task, ATTEMPT + 1, 1)).expect("stale envelope handled");
-    assert!(root.staged_calls.is_empty());
-    assert!(root.call_renders.is_empty(), "a stale call was not taken up");
+    assert!(root.host_calls.staged_empty());
+    assert!(root.host_calls.renders_empty(), "a stale call was not taken up");
     crate::try_step(&mut root, &env, call(task, ATTEMPT, 1)).expect("live envelope handled");
-    assert!(root.staged_calls.is_empty());
-    assert_eq!(root.call_renders.len(), 1, "one render flight");
-    for (_, flight) in &root.call_renders {
-        assert_eq!(flight.key, Some(crate::CallKey { task, attempt: ATTEMPT, completion: 1, position: 0 }));
-    }
+    assert!(root.host_calls.staged_empty());
+    assert_eq!(root.host_calls.renders_len(), 1, "one render flight");
+    let key = crate::CallKey { task, attempt: ATTEMPT, completion: 1, position: 0 };
+    assert_eq!(root.host_calls.rendering_for(key).expect("the one render flight").key, Some(key));
     let calls = env.limits.fleet.calls;
     for completion in 2..=calls {
         let _to = fleet::admit_call(
@@ -226,8 +235,8 @@ fn a_staged_call_leaves_no_staging_and_only_take_up_makes_a_render_flight() {
         .expect("fill remaining call room");
     }
     crate::try_step(&mut root, &env, call(task, ATTEMPT, calls + 1)).expect("busy envelope handled");
-    assert!(root.staged_calls.is_empty());
-    assert_eq!(root.call_renders.len(), 1, "busy call never became a render flight");
+    assert!(root.host_calls.staged_empty());
+    assert_eq!(root.host_calls.renders_len(), 1, "busy call never became a render flight");
 }
 
 #[test]
@@ -245,7 +254,7 @@ fn staged_asks_leave_no_payload_after_drop_or_take_up() {
             Event::Worker(WorkerInput::Ask { asking, decoded: Some(Box::new(Ask::Reds)) }),
         )
         .expect("ask handled");
-        assert!(root.staged_asks.is_empty(), "ask {number} staging is only for the fence");
+        assert!(root.host_calls.asks_empty(), "ask {number} staging is only for the fence");
         let mut out = Queue::uncapped();
         crate::release(&mut root, &env, &mut out);
         crate::release(&mut root, &env, &mut out);
@@ -254,7 +263,7 @@ fn staged_asks_leave_no_payload_after_drop_or_take_up() {
                 panic!("the admitted ask has an immediate typed answer: {out:?}")
             };
             assert_eq!(*delivery, HostDelivery::Asked { asking, answer: Answer::Reds { reds: Box::new([]) } });
-            assert!(root.staged_asks.is_empty(), "the answered ask no longer owns a staged payload");
+            assert!(root.host_calls.asks_empty(), "the answered ask no longer owns a staged payload");
         } else {
             assert_eq!(
                 out.pop(),
@@ -271,4 +280,114 @@ fn staged_asks_leave_no_payload_after_drop_or_take_up() {
         }
         assert!(out.is_empty(), "only the ask's answer: {out:?}");
     }
+}
+
+#[test]
+fn a_held_jig_call_replay_needs_no_render_context() {
+    use crate::{Delivery, WorkerRequest};
+    use core::engine::host::{Decoded, Hosting};
+
+    use super::{projection_settled::make_task, resume_fixture as fixture};
+    let mut limits = fixture::limits();
+    limits.fleet.calls = 2;
+    let (mut root, env) = fixture::root_with_config_and_limits(fixture::config(7), &limits);
+    fixture::settle_runtime(&mut root, &env);
+    let task = make_task(
+        &mut root,
+        &env,
+        None,
+        tasks::Executor::Agent { charter: 1 },
+        tasks::Party::Deployment { project: 1 },
+    );
+    let (mut root, env, task) = place_claim(link::Phase::Active, (root, env, task));
+    let run = Token::new(task);
+    let attempt = Token::new(ATTEMPT);
+    let key = core::CallKey { task, attempt: ATTEMPT, completion: 1, position: 0 };
+    let name = b"one call".as_slice();
+    let tool = b"mark_read".as_slice();
+    let words = b"the first rendered answer".as_slice();
+    let deployment = root.deployment();
+    let state = test_access::core_mut(&mut root.engine);
+    state.counters = core::Counters::new(deployment);
+    state.call_parts.insert(key, core::CallPart::Unavailable).unwrap();
+    let to =
+        fleet::admit_call(&mut state.fleet, &env.limits.fleet, CHANNEL, (run, attempt), name, false, true).unwrap();
+    let delivery = Delivery::Hosting(Box::new(Hosting::Rendered {
+        to,
+        key,
+        call: core::SettledCall {
+            serial: 0,
+            tool: tool.into(),
+            answer: core::SettledAnswer::Host { error: false, body: words.into() },
+        },
+    }));
+    let Request::ToChild(released) = temper_engine_domain_boundary::delivery_output(delivery) else {
+        panic!("settlement is a child continuation");
+    };
+    crate::try_step(&mut root, &env, Event::Released(released)).unwrap();
+
+    let arrive = Event::Worker(WorkerInput::Call {
+        channel: CHANNEL,
+        call: Box::new(crate::IncomingCall {
+            run,
+            attempt,
+            name: name.into(),
+            tool: tool.into(),
+            writes: false,
+            deadline: Duration::from_secs(1),
+            decoded: crate::CallInput::Jig {
+                from: 0,
+                decoded: Decoded::Act {
+                    completion: 1,
+                    position: 0,
+                    carrying: None,
+                    op: Box::new(jig_domain_contract::ops::Op::MarkRead { messages: Box::new([]) }),
+                },
+            },
+        }),
+    });
+    crate::try_step(&mut root, &env, arrive).unwrap();
+    assert!(root.host_calls.jig_empty(), "replay must not wait for a render that won't be requested");
+    assert!(root.host_calls.renders_empty());
+
+    let mut out = Queue::uncapped();
+    crate::release(&mut root, &env, &mut out);
+    let Some(Request::Store(StoreRequest::Commit { number, .. })) = out.pop() else { panic!("settlement is written") };
+    assert!(out.is_empty(), "no reply before the first answer's commit");
+    crate::release(&mut root, &env, &mut out);
+    assert!(out.is_empty(), "the retry waits for durability too");
+    crate::try_step(&mut root, &env, Event::Store(crate::StoreInput::Committed { number, fill: 0 })).unwrap();
+    // A taken event can leave one empty door pass before a held output.
+    for _ in 0_u32..2 {
+        let Request::ToChild(resume) = release_replay(&mut root, &env) else {
+            panic!("each reply has an engine continuation");
+        };
+        crate::try_step(&mut root, &env, Event::Released(resume)).unwrap();
+        assert_eq!(
+            release_replay(&mut root, &env),
+            Request::Worker(WorkerRequest::Deliver(Delivery::Host(Box::new(crate::HostDelivery::Answer {
+                channel: CHANNEL,
+                task,
+                attempt: ATTEMPT,
+                name: name.into(),
+                call: core::SettledCall {
+                    serial: 1,
+                    tool: tool.into(),
+                    answer: core::SettledAnswer::Host { error: false, body: words.into() },
+                },
+            }))))
+        );
+    }
+}
+
+fn release_replay(root: &mut Domain, env: &Env<Limits>) -> Request {
+    let mut out = Queue::uncapped();
+    for _ in 0_u32..2 {
+        crate::release(root, env, &mut out);
+        if let Some(request) = out.pop() {
+            assert!(out.is_empty(), "release one replay output");
+            return request;
+        }
+    }
+    panic!("the replay output is due");
 }

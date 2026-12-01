@@ -217,14 +217,9 @@ fn both_phases_of_a_branch_file_read_require_resource_authority() {
     world.until(Until::Read);
     assert_eq!(world.answers, vec![engine::CallAnswer::ForgeRead(Box::new(Ok(Answer::Commit(head))))]);
     no_record(&world, &chat, 93);
-    for (completion, branch, expected_reads, rendered) in [
-        (
-            94,
-            b"".as_slice(),
-            vec![Read::Branch { branch: b"main".as_slice().into() }],
-            Read::File { head, path: b"file".as_slice().into(), max_bytes: world.env.limits.forge.client.answer_bytes },
-        ),
-        (95, b"other".as_slice(), vec![], Read::Branch { branch: b"other".as_slice().into() }),
+    for (completion, branch, rendered) in [
+        (94, b"".as_slice(), None),
+        (95, b"other".as_slice(), Some(Read::Branch { branch: b"other".as_slice().into() })),
     ] {
         world.answers.clear();
         world.forge_reads = Some(Vec::new());
@@ -242,9 +237,9 @@ fn both_phases_of_a_branch_file_read_require_resource_authority() {
         );
         let reads: Vec<_> =
             world.forge_reads.as_ref().expect("record reads").iter().map(|(_, read)| read.clone()).collect();
-        assert_eq!(reads, expected_reads, "neither denied phase reaches the forge");
+        assert!(reads.is_empty(), "both reads are judged before the branch query");
         let name: Box<[u8]> = u64::from(completion).to_be_bytes().into();
-        assert_eq!(world.protocol.read_forms.get(&name), Some(&rendered));
+        assert_eq!(world.protocol.read_forms.get(&name), rendered.as_ref());
         no_record(&world, &chat, completion);
     }
     world.close();

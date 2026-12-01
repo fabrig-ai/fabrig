@@ -4,7 +4,7 @@ use crate::{Range, Write};
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_core::engine::host::{self, Assembled, Channel, Hosting};
-use jig_domain_fleet as fleet;
+use jig_domain_core::fleet;
 use jig_domain_link::LinkDown;
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
@@ -61,7 +61,7 @@ pub enum Event {
     WatchApplication {
         watcher: Token,
         sign_in: u64,
-        scope: jig_domain_people::ApplicationScope,
+        scope: jig_domain_core::people::ApplicationScope,
         subject: ClientSubject,
         window: core::documents::Window,
     },
@@ -69,7 +69,7 @@ pub enum Event {
     ReadApplication {
         reply: ReplyTo,
         sign_in: u64,
-        scope: jig_domain_people::ApplicationScope,
+        scope: jig_domain_core::people::ApplicationScope,
         subject: ClientSubject,
     },
     /// A decoded infrastructure request with its protocol encoding's digest.
@@ -167,7 +167,7 @@ pub enum Timer {
 #[derive(Debug)]
 pub enum Output {
     /// A made project, released after its commit.
-    ProjectMade { project: u32 },
+    ProjectMade { project: u32, period: core::engine::application::FundingPeriod },
     /// One whole connector-owned document held behind the journal's barrier.
     ApplicationDocument { watcher: Token, document: ClientDocument },
     /// One connector-owned read terminal after all reflected commits are durable.
@@ -191,7 +191,7 @@ pub enum Output {
     /// A report for the application, released at the engine's mark.
     EngineApplication(core::engine::application::Out),
     /// An immediate request to the accounts component.
-    Account(jig_domain_accounts::Request),
+    Account(jig_domain_core::accounts::Request),
     /// One request to the shared production's observability API.
     Observability(observability::SystemRequest),
     /// One request to the shared production's infrastructure API.

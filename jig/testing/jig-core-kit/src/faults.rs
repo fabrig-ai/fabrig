@@ -113,7 +113,7 @@ pub fn restart(world: &mut World, seed: u64, engine: bool) {
 #[must_use]
 pub fn plan_fixture_with_document_rows(seed: u64, rows: u32) -> (jig_test_domain::Config, jig_test_domain::Limits) {
     let (configuration, mut limits) = plan_fixture(seed);
-    limits.core.documents.rows = rows;
+    limits.engine.documents.rows = rows;
     (configuration, limits)
 }
 
@@ -122,20 +122,20 @@ pub fn plan_fixture_with_document_rows(seed: u64, rows: u32) -> (jig_test_domain
 pub fn plan_fixture(seed: u64) -> (jig_test_domain::Config, jig_test_domain::Limits) {
     let (mut configuration, mut limits) = crate::world::fixture(seed, false);
     configuration.resource_kinds[0] = jig_test_profile::resource_kinds();
-    limits.core.tasks.tasks = 5;
-    limits.core.tasks.project_tasks = 5;
-    limits.core.tasks.tree_tasks = 5;
-    limits.core.tasks.depth = 2;
-    limits.core.tasks.delegates = 3;
-    limits.core.tasks.funders = 16;
-    limits.core.tasks.inbox_bytes = 512;
-    limits.core.tasks.inbox_messages = 7;
-    limits.core.views.runs = 5;
-    limits.core.fleet.slots = 3;
-    limits.core.fleet.attempts = 5;
-    limits.core.call_records = 8;
-    limits.core.people.amendment_bytes = 256;
-    limits.core.people.inbox_recipients = 21;
+    limits.engine.tasks.tasks = 5;
+    limits.engine.tasks.project_tasks = 5;
+    limits.engine.tasks.tree_tasks = 5;
+    limits.engine.tasks.depth = 2;
+    limits.engine.tasks.delegates = 3;
+    limits.engine.tasks.funders = 16;
+    limits.engine.tasks.inbox_bytes = 512;
+    limits.engine.tasks.inbox_messages = 7;
+    limits.engine.views.runs = 5;
+    limits.engine.fleet.slots = 3;
+    limits.engine.fleet.attempts = 5;
+    limits.engine.call_records = 8;
+    limits.engine.people.amendment_bytes = 256;
+    limits.engine.people.inbox_recipients = 21;
     crate::peers::journal(&mut limits);
     let mut rules = configuration.core.defaults.rules.clone();
     rules.ceiling.delegation.tasks = 6;
@@ -145,7 +145,7 @@ pub fn plan_fixture(seed: u64) -> (jig_test_domain::Config, jig_test_domain::Lim
     policy.ceiling.delegation = rules.ceiling.delegation.clone();
     policy.roles[0].authority.delegation =
         jig_domain_authority::Delegation { kinds: rules.ceiling.delegation.kinds.clone(), tasks: 5, depth: 3 };
-    let mut checked = jig_domain_authority::Domain::new(rules, limits.core.authority).expect("bounded plan policy");
+    let mut checked = jig_domain_authority::Domain::new(rules, limits.engine.authority).expect("bounded plan policy");
     let mut out = skein_lib::Queue::uncapped();
     jig_domain_authority::step(&mut checked, jig_domain_authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(jig_domain_authority::PolicyFact::Added { project: 1 }));

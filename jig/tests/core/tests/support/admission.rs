@@ -30,7 +30,7 @@ pub fn reconnecting_chat(seed: u64) -> World {
     // The current run and the stale listing each occupy one host slot.
     const HOSTED: u32 = 2;
     let mut limits = jig_test_profile::limits();
-    limits.core.fleet.slots = HOSTED;
+    limits.engine.fleet.slots = HOSTED;
     configured_chat(jig_test_profile::config(seed), &limits)
 }
 
@@ -40,11 +40,11 @@ pub fn project_maker(seed: u64) -> World {
     // The seed plus two makes; the people's rosters also include deployment roles.
     const PROJECTS: u32 = 3;
     let mut limits = jig_test_profile::limits();
-    limits.core.authority.projects = PROJECTS;
-    limits.core.people.projects = PROJECTS + 1;
+    limits.engine.authority.projects = PROJECTS;
+    limits.engine.people.projects = PROJECTS + 1;
     let mut configuration = jig_test_profile::config(seed);
     configuration.core.defaults.rules =
-        authority::Domain::new(configuration.core.defaults.rules.clone(), limits.core.authority)
+        authority::Domain::new(configuration.core.defaults.rules.clone(), limits.engine.authority)
             .expect("project room")
             .rules()
             .clone();

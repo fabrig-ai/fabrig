@@ -38,6 +38,7 @@ pub(super) fn read_frame(answer: &core::reads::Answer) -> Option<&Frame> {
         | core::reads::Answer::Waits(_)
         | core::reads::Answer::Ended(_)
         | core::reads::Answer::Page(_)
+        | core::reads::Answer::RunText(_)
         | core::reads::Answer::RelatedTaskText(_)
         | core::reads::Answer::Recalled { .. }
         | core::reads::Answer::None(_) => None,

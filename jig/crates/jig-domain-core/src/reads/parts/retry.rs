@@ -36,7 +36,7 @@ pub(crate) fn freed(core: &mut Core, source: u16) {
         let Some(binding) = core.watch_binding(id.token()) else { continue };
         match &binding.parts {
             Wait::Connectors(sources) if sources.as_slice().contains(&source) && !core.views.is_closing(id.token()) => {
-                let _new = core.watch_part_marks.insert(id.token()).expect("bounded watch marks");
+                let _new = core.changed_watches.insert(id.token()).expect("bounded watch marks");
             }
             Wait::None | Wait::Slots | Wait::Connectors(_) => {}
         }
@@ -52,7 +52,7 @@ pub(crate) fn reclaimed(core: &mut Core) {
     for (id, _) in &core.flights {
         let Some(binding) = core.watch_binding(id.token()) else { continue };
         if binding.parts == Wait::Slots && !core.views.is_closing(id.token()) {
-            let _new = core.watch_part_marks.insert(id.token()).expect("bounded watch marks");
+            let _new = core.changed_watches.insert(id.token()).expect("bounded watch marks");
         }
     }
 }

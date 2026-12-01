@@ -127,14 +127,14 @@ fn cases(repository: Repository, other: Repository) -> [Case; 9] {
     ]
 }
 fn assert_rows(domain: &Domain, cases: &[Case], removed: bool) {
-    let listed = document(domain, PROJECT, 0, FILTER);
+    let listed = document(domain, PROJECT, 0, FILTER, None);
     assert_eq!(listed.rows.len(), cases.len());
     for ((finding, [before, after]), row) in cases.iter().rev().zip(&listed.rows) {
         let expected = if removed { *after } else { *before };
         assert_eq!(row.number, finding.number);
         assert_eq!(row.no_longer_run.as_deref(), expected, "finding {}", row.number);
         assert_eq!(row.holder, TRIAGER);
-        assert_eq!(read(domain, PROJECT, finding.number).unwrap().row, *row);
+        assert_eq!(read(domain, PROJECT, finding.number, None).unwrap().row, *row);
         assert_eq!(domain.forge.finding(PROJECT, finding.number), Some(finding));
     }
 }

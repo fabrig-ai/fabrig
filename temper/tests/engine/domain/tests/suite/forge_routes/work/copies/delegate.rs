@@ -53,7 +53,7 @@ fn stock_handover_keeps_the_party_funded_work_and_answer_across_restart() {
     reply(&mut world, &third, engine::Parts::none());
     let chat_before = live_task(&world, chat).numbers;
     assert_eq!(live_task(&world, chat).authority.delegation.depth, 0);
-    let (pool, before) = world.root.core().person_pool(PROJECT, 1);
+    let (pool, before) = jig_domain_core::test_access::core(world.root.test_engine()).person_pool(PROJECT, 1);
 
     let answer = accept(&mut world, 183, chat, 2);
     let change = work_task(&answer, None);
@@ -63,7 +63,10 @@ fn stock_handover_keeps_the_party_funded_work_and_answer_across_restart() {
     assert_eq!(row.spec.words.as_ref(), WORDS);
     assert!(row.dependencies.is_empty());
     assert_eq!(live_task(&world, chat).numbers, chat_before);
-    assert_eq!(world.root.core().person_pool(PROJECT, 1).1.reserved, before.reserved + BUDGET);
+    assert_eq!(
+        jig_domain_core::test_access::core(world.root.test_engine()).person_pool(PROJECT, 1).1.reserved,
+        before.reserved + BUDGET
+    );
     assert!(
         row.spec.parameters.contains(&tasks::Parameter::Bytes {
             name: forge_top::routing::HANDED_DOCUMENTS,
@@ -72,7 +75,7 @@ fn stock_handover_keeps_the_party_funded_work_and_answer_across_restart() {
                 .into_boxed_slice(),
         })
     );
-    assert_eq!(world.root.core().work(change).unwrap().name.as_ref(), HAND);
+    assert_eq!(jig_domain_core::test_access::core(world.root.test_engine()).work(change).unwrap().name.as_ref(), HAND);
     let opened = world.store.change(change).expect("registered change");
     assert_eq!(forge_top::tag(opened.repository.forge, opened.repository.repository), copy(&world, chat).repository);
     assert_eq!(opened.base.as_ref(), b"main");
@@ -142,7 +145,7 @@ fn agent_accept_reads_the_newest_recipes_and_starts_at_the_offered_documents() {
         let row = live_task(&world, goal);
         assert_eq!((row.root, row.work, row.requester), (chat, goal, tasks::Party::Task(chat)));
         assert_eq!(row.spec.words.as_ref(), expected);
-        let work = world.root.core().work(goal).expect("goal's work");
+        let work = jig_domain_core::test_access::core(world.root.test_engine()).work(goal).expect("goal's work");
         assert_eq!((work.name.as_ref(), work.revision), (GOAL_WAY, revision));
         let digest = skein_lib::state_digest(&(row.recipe.as_ref().unwrap(), &work.parameters, &work.recipes));
         assert_eq!(offered.recipe_digest, Some(digest));
@@ -304,7 +307,7 @@ fn a_pool_tightened_after_delivery_refuses_the_whole_handover() {
     let mut world = world();
     let (chat, run) = chat(&mut world);
     deliver_exit(&mut world, &run, HAND, b"Proposed change");
-    let (_, pool) = world.root.core().person_pool(PROJECT, 1);
+    let (_, pool) = jig_domain_core::test_access::core(world.root.test_engine()).person_pool(PROJECT, 1);
     let allocated = world.root.deployment().tasks;
     let offer = copy(&world, chat).offer(1).unwrap().clone();
     let left = BUDGET - 1;
@@ -373,7 +376,8 @@ fn handover_with_question() -> (World, u64, u64, engine::Assignment, u64) {
 #[test]
 fn the_handover_producers_question_waits_with_the_chat_for_its_person() {
     let (mut world, chat, change, _, message) = handover_with_question();
-    let needs = world.root.core().people.inbox_needs(1).expect("person's inbox");
+    let needs =
+        jig_domain_core::test_access::core(world.root.test_engine()).people.inbox_needs(1).expect("person's inbox");
     assert!(needs.iter().any(|entry| entry.task == chat && entry.kind == (people::EntryKind::Question { message })));
     let view = world.party_copy(PROJECT, chat).expect("chat copy");
     let [work] = view.started.as_ref() else { panic!("one handover") };
@@ -460,7 +464,8 @@ fn task_cancel_keeps_the_handover_and_its_question_until_it_lands() {
         (after.requester, after.root, after.numbers, after.funder),
         (tasks::Party::Person(1), change, numbers, funder)
     );
-    let needs = world.root.core().people.inbox_needs(1).expect("person's inbox");
+    let needs =
+        jig_domain_core::test_access::core(world.root.test_engine()).people.inbox_needs(1).expect("person's inbox");
     assert!(
         needs
             .iter()
@@ -558,7 +563,11 @@ fn task_cancel_keeps_the_handover_and_its_question_until_it_lands() {
     assert!(
         goal_landing::ended(&world, resumed.task).is_some(),
         "producer's finish: live={:?}, decision={:?}",
-        world.root.tasks().task(resumed.task).map(|row| (&row.phase, &row.questions, &row.inbox)),
+        jig_domain_core::test_access::core(world.root.test_engine()).tasks.task(resumed.task).map(|row| (
+            &row.phase,
+            &row.questions,
+            &row.inbox
+        )),
         world.store.change(change).map(|row| row.change.state),
     );
     goal_landing::status(&mut world, head, raw::Check::Passed);
@@ -824,7 +833,8 @@ fn next_chat(world: &mut World, chat: u64, after: u64) -> engine::Assignment {
 
 fn open_question(world: &mut World, chat: u64, asker: u64) -> u64 {
     world.drain_cut();
-    let needs = world.root.core().people.inbox_needs(1).expect("person's inbox");
+    let needs =
+        jig_domain_core::test_access::core(world.root.test_engine()).people.inbox_needs(1).expect("person's inbox");
     let [question] = needs
         .iter()
         .filter_map(|entry| match entry.kind {
@@ -834,7 +844,14 @@ fn open_question(world: &mut World, chat: u64, asker: u64) -> u64 {
         .collect::<Vec<_>>()
         .try_into()
         .expect("one open question in the person's inbox");
-    assert_eq!(world.root.core().tasks.question_ticket(chat, question).expect("open ticket").asker, asker);
+    assert_eq!(
+        jig_domain_core::test_access::core(world.root.test_engine())
+            .tasks
+            .question_ticket(chat, question)
+            .expect("open ticket")
+            .asker,
+        asker
+    );
     question
 }
 
@@ -890,7 +907,10 @@ pub(super) fn person_answers(world: &mut World, chat: u64, question: u64) {
         kinds: Box::new([]),
     }));
     world.drain_cut();
-    assert_eq!(world.root.core().people.question_person(chat, question), None);
+    assert_eq!(
+        jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat, question),
+        None
+    );
 }
 
 #[test]
@@ -909,7 +929,10 @@ fn a_copy_chat_answers_its_handover_in_one_commit_and_replays() {
     );
     assert!(matches!(asked, engine::CallAnswer::MessageRefused(problem)
         if problem.why == tasks::Refusal::PersonAnswers { question }));
-    assert_eq!(world.root.core().people.question_person(chat.task, question), Some(1));
+    assert_eq!(
+        jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, question),
+        Some(1)
+    );
     let body = engine::Call {
         completion: live_task(&world, chat.task).turn + 1,
         position: 1,
@@ -956,8 +979,14 @@ fn a_copy_chat_answers_its_handover_in_one_commit_and_replays() {
     assert_eq!(row.answered, Some(forge_top::DecisionAnswer { asker: change, question, head }));
     assert!(row.answered.expect("linked decision").head.is_some());
     assert!(row.suggestion.is_none());
-    assert_eq!(world.root.core().people.question_person(chat.task, question), None);
-    let ticket = world.root.core().tasks.question_ticket(chat.task, question).expect("settled ticket");
+    assert_eq!(
+        jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, question),
+        None
+    );
+    let ticket = jig_domain_core::test_access::core(world.root.test_engine())
+        .tasks
+        .question_ticket(chat.task, question)
+        .expect("settled ticket");
     assert_eq!(ticket.by, Some(tasks::QuestionAnswerer::Task(chat.task)));
     let view = world.party_copy(PROJECT, chat.task).expect("chat copy");
     let [work] = view.started.as_ref() else { panic!("one handover") };
@@ -1022,7 +1051,10 @@ fn a_copy_chat_keeps_its_suggestion_and_does_not_judge_an_open_question_twice() 
         Some(forge_top::Suggestion { options: input.options, took: input.took, why: input.why })
     );
     assert_eq!(row.took, None);
-    assert_eq!(world.root.core().people.question_person(chat.task, question), Some(1));
+    assert_eq!(
+        jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, question),
+        Some(1)
+    );
     let view = world.party_copy(PROJECT, chat.task).expect("chat copy");
     let [work] = view.started.as_ref() else { panic!("one handover") };
     assert_eq!(work.answered, 0, "a suggestion did not answer the question");
@@ -1096,7 +1128,11 @@ fn a_person_who_answers_first_leaves_the_late_decided_row_without_another_answer
     let [row] = decided::rows(&world).try_into().expect("the late decision row stays");
     assert_eq!(row.took, Some(0));
     assert_eq!(
-        world.root.core().tasks.question_ticket(chat.task, question).expect("settled ticket").by,
+        jig_domain_core::test_access::core(world.root.test_engine())
+            .tasks
+            .question_ticket(chat.task, question)
+            .expect("settled ticket")
+            .by,
         Some(tasks::QuestionAnswerer::Person(1))
     );
     world.close();
@@ -1120,7 +1156,10 @@ fn a_question_without_a_started_offer_is_not_of_the_chats_work() {
     let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
     decided::assert_feedback(&answer, &format!("answers: question {question} is not from your work"), true);
     assert_eq!(decided::rows(&world), []);
-    assert_eq!(world.root.core().people.question_person(chat.task, question), Some(1));
+    assert_eq!(
+        jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, question),
+        Some(1)
+    );
     world.close();
 }
 
@@ -1152,7 +1191,10 @@ fn a_full_list_does_not_reply_or_keep_a_suggestion_for_the_next_question() {
             .starts_with("Not decided: your person's decided list is full for today.")
     );
     assert_eq!(decided::rows(&world), [row]);
-    assert_eq!(world.root.core().people.question_person(chat.task, next), Some(1));
+    assert_eq!(
+        jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, next),
+        Some(1)
+    );
     world.close();
 }
 

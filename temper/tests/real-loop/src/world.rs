@@ -2,6 +2,7 @@
 pub(crate) mod diagnostics;
 mod lifecycle;
 use crate::{agent, calls::Caller, fixtures, forge, llm, service::ServiceHost};
+use jig_domain_core::test_access;
 use lifecycle::{Hosts, Lifecycle};
 use skein_fake_peers::llm::Observation::{Answered, Query};
 use skein_io::kernel::{Complete, Exit, ServiceSignal, Submit};
@@ -36,7 +37,7 @@ impl Proc {
     pub(crate) fn observed_engine(&self) -> Option<(u64, &jig_domain_tasks::Domain, &diagnostics::Operations)> {
         let Kind::Service(host) = &self.kind else { return None };
         let engine = host.service.as_ref()?.engine_domain()?;
-        Some((engine.revision(), engine.tasks(), &self.diagnostics))
+        Some((engine.revision(), &test_access::core(engine.test_engine()).tasks, &self.diagnostics))
     }
     pub(crate) fn code_exchanges(&self) -> usize {
         let Kind::Issuer(peer) = &self.kind else { panic!("issuer process") };
@@ -846,6 +847,11 @@ impl Judge {
 }
 impl Referee<Proc> for Judge {
     fn act(&mut self, now: Time, procs: &mut [Proc]) {
+        if let [_, Proc { kind: Kind::Service(service), .. }, Proc { kind: Kind::Caller(caller), .. }, ..] = procs
+            && let Some(engine) = service.service.as_mut().and_then(crate::service::Driven::engine_component)
+        {
+            caller.observe_read_version(engine);
+        }
         let context = diagnostics::Context {
             lifecycle: self.lifecycle,
             failure: self.failure.as_ref(),
@@ -873,9 +879,6 @@ impl Referee<Proc> for Judge {
         else {
             return Err("root admission order".into());
         };
-        if let Some(engine) = service.service.as_ref().and_then(crate::service::Driven::engine_domain) {
-            caller.observe_read_version(engine);
-        }
         let caller_end = 3;
         let (workers, children) = procs[caller_end..].split_at(self.workers.len());
         let mut workers_changed = false;

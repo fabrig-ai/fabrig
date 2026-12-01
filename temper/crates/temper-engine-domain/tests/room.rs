@@ -20,6 +20,7 @@ const TABLE: HostPart = HostPart {
     families: [ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, Cost { rendered: 300, ..ZERO }, ZERO],
     asking: ZERO,
     asking_settings: ZERO,
+    declaration_override: None,
     inspect: 10,
     modify: 20,
     shell: 30,

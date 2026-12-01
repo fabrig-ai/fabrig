@@ -1,6 +1,7 @@
 //! Task creation through the child boundary for a project with no charter set.
 use super::step_project_fixture::{World, old_store, start};
 use crate::{Domain, Limits};
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_lib::Env;
 use temper_engine_step_kit::{project_charters::*, start::limits};
@@ -30,6 +31,6 @@ fn assert_zero_stamp(root: &mut Domain, env: &Env<Limits>) {
         tasks::Executor::Agent { charter: 1 },
         tasks::Party::Deployment { project: PROJECT },
     );
-    assert_eq!(root.core().project_charters(PROJECT), 0);
-    assert_eq!(root.tasks().task(task).unwrap().charters, 0);
+    assert_eq!(test_access::core(&root.engine).project_charters(PROJECT), 0);
+    assert_eq!(test_access::core(&root.engine).tasks.task(task).unwrap().charters, 0);
 }

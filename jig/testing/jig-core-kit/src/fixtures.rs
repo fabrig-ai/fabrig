@@ -92,7 +92,7 @@ pub fn live_row(world: &crate::world::World, task: u64) -> &jig_domain_tasks::Ta
 #[must_use]
 pub fn notices_world(seed: u64) -> crate::world::World {
     let (config, mut limits) = crate::world::fixture(seed, false);
-    limits.core.tasks.inbox_bytes = 256;
+    limits.engine.tasks.inbox_bytes = 256;
     crate::world::World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() })
 }
 
@@ -256,7 +256,7 @@ pub fn job(world: &crate::world::World, kind: u32, bytes: Box<[u8]>, deadline: s
 pub fn run_with_deadline(seed: u64, deadline: Option<skein_lib::Wall>) -> crate::world::World {
     let (config, limits) = crate::faults::plan_fixture(seed);
     let intent =
-        create_chat(&Creating::new(&config.core, limits.core.tasks.tree_tasks), 1, 0, b"caller".as_slice().into());
+        create_chat(&Creating::new(&config.core, limits.engine.tasks.tree_tasks), 1, 0, b"caller".as_slice().into());
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
         intent.ops.into_boxed().into_iter().next()
@@ -308,14 +308,14 @@ pub fn delegate(world: &mut crate::world::World, run: (u64, u64), completion: u3
 pub fn two_projects(seed: u64) -> (root::Config, root::Limits) {
     let mut config = jig_test_profile::config(seed);
     let mut limits = jig_test_profile::limits();
-    limits.core.authority.projects = 2;
-    limits.core.tasks.funders = 8;
+    limits.engine.authority.projects = 2;
+    limits.engine.tasks.funders = 8;
     // Both configured projects and the deployment's roles.
-    limits.core.people.projects = 3;
-    limits.core.people.initial_owners = 2;
+    limits.engine.people.projects = 3;
+    limits.engine.people.initial_owners = 2;
     crate::peers::journal(&mut limits);
     let policy = config.core.seed_projects[0].policy.policy.clone();
-    config.core.defaults.rules = (authority::Domain::new(config.core.defaults.rules.clone(), limits.core.authority)
+    config.core.defaults.rules = (authority::Domain::new(config.core.defaults.rules.clone(), limits.engine.authority)
         .expect("two projects"))
     .rules()
     .clone();
@@ -413,10 +413,10 @@ pub fn second_party(world: &mut crate::world::World, subject: &[u8], role: jig_d
 #[must_use]
 pub fn long_resource_world(seed: u64) -> (crate::world::World, u64, jig_test_connector::Path) {
     let (mut configuration, mut limits) = crate::world::fixture(seed, false);
-    limits.core.documents.lines = 2;
-    limits.core.fleet.slots = 2;
-    limits.connector.path_segments = limits.core.tasks.hold_segments;
-    let mut path = skein_lib::List::with_capacity(limits.core.tasks.hold_segments);
+    limits.engine.documents.lines = 2;
+    limits.engine.fleet.slots = 2;
+    limits.connector.path_segments = limits.engine.tasks.hold_segments;
+    let mut path = skein_lib::List::with_capacity(limits.engine.tasks.hold_segments);
     for segment in jig_test_connector_kit::path(1, 1).segments() {
         path.push(segment.clone()).expect("prefix fits");
     }
@@ -531,7 +531,7 @@ pub fn configured_sources(
     rows: Box<[root::Record]>,
 ) -> crate::world::World {
     let initial = create_chat(
-        &Creating::new(&config.core, limits.core.tasks.tree_tasks),
+        &Creating::new(&config.core, limits.engine.tasks.tree_tasks),
         1,
         0,
         b"make an effect".as_slice().into(),
@@ -575,7 +575,7 @@ pub fn configure_resources(world: &mut crate::world::World) {
 #[must_use]
 pub fn job_world(seed: u64, ceiling: bool) -> (crate::world::World, u64) {
     let (mut configuration, mut limits) = crate::faults::plan_fixture(seed);
-    limits.core.fleet.workers = 3;
+    limits.engine.fleet.workers = 3;
     configuration.core.defaults.workers = [
         Box::<[u8]>::from(b"caller".as_slice()),
         Box::<[u8]>::from(b"first-job-worker".as_slice()),
@@ -591,9 +591,9 @@ pub fn job_world(seed: u64, ceiling: bool) -> (crate::world::World, u64) {
         withdrawn: false,
     })
     .collect();
-    limits.core.authority.executors = 3;
-    limits.core.tasks.executor_kinds = 3;
-    limits.core.documents.executors = 3;
+    limits.engine.authority.executors = 3;
+    limits.engine.tasks.executor_kinds = 3;
+    limits.engine.documents.executors = 3;
     configuration.core.jobs =
         Box::new([JobBound { kind: JobKind(7), spec: 64, result: 32, deadline: skein_lib::Duration::from_secs(60) }]);
     let kinds: Box<[authority::Executor]> =
@@ -623,12 +623,12 @@ pub fn job_world(seed: u64, ceiling: bool) -> (crate::world::World, u64) {
 #[must_use]
 pub fn opened_before_catch_up(seed: u64) -> Engine {
     let (config, limits) = crate::world::fixture(seed, false);
-    let env = Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: limits.core };
+    let env = Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: limits.engine };
     let connectors = config.declarations();
     let engine = Engine::new(config.core, &connectors, &env.limits).expect("configured engine");
     let mut start = start::Start::new(engine, env, false);
     start.open();
-    let core = start.engine.core();
+    let core = test_access::core(&start.engine);
     assert!(core.ready() && core.start_opened());
     for &connector in &core.connectors {
         assert!(!core.caught_up(connector));

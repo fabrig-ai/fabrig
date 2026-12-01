@@ -119,9 +119,9 @@ it, through the root or past it where a story races the root, and ask
 its timers by the engine's functions, under the admission the driver
 keeps (`engine/vocabulary.md`, 2.1). They give the engine only its
 ports' inputs, the start's from the store's open; what they read of the
-core's state they read through `Engine::core` (`engine/vocabulary.md`,
-2.3). Outside `jig-domain-core`'s own tests, none calls the core's
-entrances.
+core's state they read through the tests' access below, since the
+engine has no read of its own (`engine/vocabulary.md`, 2.3). Outside
+`jig-domain-core`'s own tests, none calls the core's entrances.
 
 **The tests' access.** The module `jig_domain_core::test_access`
 gives kits and worlds the core exclusively. `core_mut(engine: &mut
@@ -147,8 +147,12 @@ in `jig-domain-core`'s `lib.rs` and `test_access.rs`, in a test kit or
 world (a package under a tree's `testing/` or `tests/`), or in a test
 file (under a `tests/` directory, `src/tests/` among them, or named
 `tests.rs`). So a root's non-test source never reaches the module.
-Setting these up by the ports and seeded stored records instead is a
-later pass (`engine/vocabulary.md`, 3; `engine/vocabulary.status.md`).
+`jig-boundary` also refuses a production manifest anywhere in the
+workspace that lists a core child's crate among its normal dependencies,
+except the core's, its vocabulary's, the contract's and the children's own
+(`engine/README.md`, 3); development dependencies, test kits and worlds
+are outside this rule. Setting these up by the ports and seeded stored
+records instead is a later pass (`engine/vocabulary.md`, 3; `engine/vocabulary.status.md`).
 
 Its stories are engine/world.md, section 1's; its referee is `testing.md`, section 6's.
 Beside the referee, the documents the core delivers are held to a

@@ -29,12 +29,12 @@ fn batch_world_with(seed: u64, initial: Option<fn(people::PartyIntent) -> people
         seed,
         Some(people::Role::Member),
         |limits, _, _| {
-            limits.core.tasks.batch = 2;
-            limits.core.authority.batch = 2;
-            limits.core.people.batch = 2;
-            limits.core.tasks.dependencies = 3;
-            limits.core.tasks.tasks = 8;
-            limits.core.tasks.project_tasks = 8;
+            limits.engine.tasks.batch = 2;
+            limits.engine.authority.batch = 2;
+            limits.engine.people.batch = 2;
+            limits.engine.tasks.dependencies = 3;
+            limits.engine.tasks.tasks = 8;
+            limits.engine.tasks.project_tasks = 8;
         },
         initial,
         false,
@@ -162,14 +162,14 @@ fn person_world_with_procedure(seed: u64, procedure: u32) -> World {
 fn person_world_with_procedure_role(seed: u64, procedure: u32, role: people::Role) -> World {
     jig_core_world::stories::offers::world_with_policy(seed, Some(role), |limits, rules, policy| {
         jig_test_profile::admit_person_reports(limits, 2);
-        limits.core.people.batch = 2;
-        limits.core.tasks.batch = 2;
-        limits.core.authority.batch = 2;
-        limits.core.tasks.tasks = 8;
-        limits.core.tasks.project_tasks = 8;
-        limits.core.tasks.executor_kinds = 3;
-        limits.core.authority.executors = 3;
-        limits.core.documents.executors = 3;
+        limits.engine.people.batch = 2;
+        limits.engine.tasks.batch = 2;
+        limits.engine.authority.batch = 2;
+        limits.engine.tasks.tasks = 8;
+        limits.engine.tasks.project_tasks = 8;
+        limits.engine.tasks.executor_kinds = 3;
+        limits.engine.authority.executors = 3;
+        limits.engine.documents.executors = 3;
         let kinds: Box<[jig_domain_authority::Executor]> = Box::new([
             jig_domain_authority::Executor::Charter(CHARTER),
             jig_domain_authority::Executor::Procedure(procedure),
@@ -328,8 +328,8 @@ fn a_members_input_outside_their_tree_is_unknown() {
 #[test]
 fn a_maintainers_dependency_on_any_project_task_is_made() {
     let mut world = world_with(315, Some(people::Role::Maintainer), |limits| {
-        limits.core.tasks.tasks = 8;
-        limits.core.tasks.project_tasks = 8;
+        limits.engine.tasks.tasks = 8;
+        limits.engine.tasks.project_tasks = 8;
     });
     other_party(&mut world, people::Role::Maintainer);
     let mut task = people_member(b"dependent", 0);
@@ -490,8 +490,8 @@ fn a_partys_new_batch_refuses_a_failed_or_cancelled_dependency_without_making_an
 fn a_partys_ended_dependency_is_reached_on_its_stored_place_not_its_stub() {
     for role in [people::Role::Member, people::Role::Maintainer] {
         let mut world = world_with(347, Some(role), |limits| {
-            limits.core.tasks.tasks = 8;
-            limits.core.tasks.project_tasks = 8;
+            limits.engine.tasks.tasks = 8;
+            limits.engine.tasks.project_tasks = 8;
         });
         finish(&mut world);
         create(&mut world, Box::new([people_member(b"prerequisite", 10)]));

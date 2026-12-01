@@ -5,7 +5,7 @@ use jig_domain_core::{
     self as core, documents,
     reads::{Answer, Read, Why},
 };
-use jig_domain_people::ApplicationScope;
+use jig_domain_core_vocabulary::people::ApplicationScope;
 use skein_lib::{List, Token};
 use temper_engine_domain_forge as forge;
 
@@ -89,7 +89,8 @@ fn goal_rows(mut part: Part) -> Part {
             }
         }
         Part::Jig(
-            Answer::RelatedTaskText(_)
+            Answer::RunText(_)
+            | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Waits(_)
@@ -109,7 +110,7 @@ fn goal_rows(mut part: Part) -> Part {
 fn keep_goals(rows: &mut List<documents::TaskLine>) {
     let all = ::core::mem::replace(rows, List::uncapped());
     for row in all.into_boxed() {
-        if !jig_domain_tasks::gathering::executor(row.chip.details.executor) {
+        if !jig_domain_core_vocabulary::tasks::gathering::executor(row.chip.details.executor) {
             rows.push(row).expect("filtered goal rows fit");
         }
     }
@@ -137,7 +138,7 @@ pub fn next(address: &Address, project: u32, gathered: &Gathered) -> Step {
             }
             Address::Goals { .. } => Step::Read(Read::Notes { project, from: None }),
             Address::Task { number } if tracked(first) => Step::Read(Read::ScopedNotes {
-                scope: jig_domain_notes::Scope::Goal { project, goal: *number },
+                scope: jig_domain_core_vocabulary::notes::Scope::Goal { project, goal: *number },
                 description: None,
                 from: None,
             }),
@@ -199,6 +200,27 @@ pub fn next(address: &Address, project: u32, gathered: &Gathered) -> Step {
     })
 }
 
+/// The status charter can read task addresses, but not their optional note reports.
+#[must_use]
+#[expect(clippy::match_like_matches_macro, reason = "step code selects task addresses without matches!")]
+pub fn task_address(address: &Address) -> bool {
+    if let Address::Goals { ended: false } | Address::Tasks | Address::Task { .. } | Address::Tree { .. } = address {
+        true
+    } else {
+        false
+    }
+}
+
+#[must_use]
+pub fn next_task(address: &Address, project: u32, gathered: &Gathered) -> Step {
+    if let Some(first) = &gathered.first
+        && let Address::Goals { .. } | Address::Task { .. } = address
+    {
+        return Step::Deliver(refused(first));
+    }
+    next(address, project, gathered)
+}
+
 /// Select only questions from the answered page, skipping the word reads already gathered.
 fn question(address: &Address, gathered: &Gathered) -> Option<(u64, u64)> {
     let part = match address {
@@ -229,7 +251,8 @@ fn question(address: &Address, gathered: &Gathered) -> Option<(u64, u64)> {
     let page = match part? {
         Part::Jig(Answer::Page(page)) => page,
         Part::Jig(
-            Answer::RelatedTaskText(_)
+            Answer::RunText(_)
+            | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Setting(_)
@@ -283,6 +306,7 @@ fn refused(part: &Part) -> Option<SeeNotRead> {
         Part::Jig(Answer::None(Why::Busy)) => Some(SeeNotRead::Busy),
         Part::Jig(
             Answer::None(Why::Gone | Why::TooLarge { .. } | Why::TooLinked { .. } | Why::Malformed | Why::SignedOut)
+            | Answer::RunText(_)
             | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
@@ -335,7 +359,8 @@ fn tracked(part: &Part) -> bool {
             | core::reads::EndedValue::WithheldTurn(_) => false,
         },
         Part::Jig(
-            Answer::RelatedTaskText(_)
+            Answer::RunText(_)
+            | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Setting(_)
@@ -407,7 +432,8 @@ fn forge(part: Option<Part>) -> Option<Box<forge::Document>> {
         Part::Forge(document) => document,
         Part::Jig(Answer::None(_)) => None,
         Part::Jig(
-            Answer::RelatedTaskText(_)
+            Answer::RunText(_)
+            | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Setting(_)
@@ -465,15 +491,40 @@ fn record(connector: &forge::Domain, address: Address, person: u64, project: u32
 /// Finish a person read with its answers and the display names they need.
 #[must_use]
 pub fn answer(
-    core: &core::Core,
+    mut names: crate::SeeNames,
     connector: &forge::Domain,
     address: Address,
     person: u64,
     project: u32,
     gathered: Gathered,
 ) -> SeePerson {
-    let names = names::make(core, project, &gathered);
+    if let Some(Part::Jig(Answer::Document(document))) = &gathered.first
+        && let documents::Document::Project(row) = document.as_ref()
+    {
+        names.project.name.clone_from(&row.name.bytes);
+    }
     SeePerson { read: record(connector, address, person, project, gathered), names }
 }
 
+/// Render status's task addresses without any supplementary note reads.
+#[must_use]
+pub fn status_answer(
+    names: crate::SeeNames,
+    connector: &forge::Domain,
+    address: Address,
+    person: u64,
+    project: u32,
+    gathered: Gathered,
+) -> SeePerson {
+    let read = if let Address::Goals { .. } = address {
+        SeeRead::StatusGoals { goals: jig(gathered.first) }
+    } else if let Address::Task { number } = address {
+        SeeRead::StatusTask { number, task: jig(gathered.first) }
+    } else {
+        record(connector, address, person, project, gathered)
+    };
+    SeePerson { read, names }
+}
+
 mod names;
+pub use names::make as names;

@@ -32,7 +32,7 @@ fn release_from(w: &mut World, by: Party, task: u64) -> Reply {
     let reply_to = w.to();
     let call = reply_to.into_token().raw();
     let reply_to = skein_lib::ReplyTo::new(skein_lib::Token::new(call));
-    w.send(Event::Release { reply_to, by, operation: Release { task, again: None, message: None } });
+    w.send(Event::Release { reply_to, by, operation: Release { task, revision: None, again: None, message: None } });
     w.replies[&call].clone()
 }
 
@@ -412,7 +412,11 @@ fn stopped_procedures() -> World {
 }
 
 fn release_event(w: &mut World, task: u64) -> Event {
-    Event::Release { reply_to: w.to(), by: PROCEDURE_OWNER, operation: Release { task, again: None, message: None } }
+    Event::Release {
+        reply_to: w.to(),
+        by: PROCEDURE_OWNER,
+        operation: Release { task, revision: None, again: None, message: None },
+    }
 }
 
 fn steps_in_commit(w: &mut World, event: Event, procedures: &[u64]) {
@@ -641,7 +645,7 @@ fn a_compound_cannot_stop_and_release_the_same_subtree_in_one_decision() {
         .push(tasks::Operation::Stop { task: 1, hold: STOP_HOLD, reason: Box::from(b"Parking the task".as_slice()) })
         .expect("placed test setup");
     operations
-        .push(tasks::Operation::Release(tasks::Release { task: 1, again: None, message: None }))
+        .push(tasks::Operation::Release(tasks::Release { task: 1, revision: None, again: None, message: None }))
         .expect("placed test setup");
     operations
         .push(tasks::Operation::Stop { task: 2, hold: 101, reason: Box::from(b"Parking the task".as_slice()) })
@@ -726,8 +730,11 @@ fn inheriting_a_procedures_resource_under_a_stop_starts_no_activation() {
         1,
         vec![tasks::ResourceKind { kind: 1, hold: tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits } }],
     );
-    let resource =
-        tasks::Holding::Write { resource: tasks::Name { connector: 1, path: Box::new([Box::new([1])]) }, kind: 1 };
+    let resource = tasks::Holding::Write {
+        resource: tasks::Name { connector: 1, path: Box::new([Box::new([1])]) },
+        kind: 1,
+        idle_bound: None,
+    };
     let mut procedure = task(1, &[]);
     procedure.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
     procedure.holdings = Box::new([resource.clone()]);

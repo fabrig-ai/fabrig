@@ -25,6 +25,9 @@ pub(crate) fn declarations(backend: infrastructure::Backend, limits: &crate::Lim
             }]),
             projects_goals: false,
             plans: false,
+            settings_revisions: false,
+            judges_entrances: false,
+            held_keys: 0,
         },
         Declaration {
             connector: ContractConnector(number(Connector::Infrastructure)),
@@ -32,6 +35,9 @@ pub(crate) fn declarations(backend: infrastructure::Backend, limits: &crate::Lim
             effects: effect_kinds(infrastructure, backend),
             projects_goals: false,
             plans: false,
+            settings_revisions: false,
+            judges_entrances: false,
+            held_keys: 0,
         },
     ]
 }

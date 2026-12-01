@@ -1,4 +1,5 @@
 //! Milestone words and report-only QA at the model boundary (testing/reference-case.md).
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Part, Query, Script};
 use skein_lib::{ReplyTo, Token};
@@ -142,8 +143,8 @@ fn a_milestone_message_starts_m2_and_reaches_the_director_once() {
     assert_eq!(M1.lines().count(), 10);
     assert_eq!(owner_agent.prompts().len(), 3, "delegate, relay and wait only");
     assert!(
-        root.root
-            .tasks()
+        test_access::core(root.root.test_engine())
+            .tasks
             .view_tasks()
             .iter()
             .any(|row| row.number != director.task && row.number != owner.task && row.number != subowner.task),

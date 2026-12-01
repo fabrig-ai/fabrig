@@ -1,7 +1,7 @@
 //! Translate task-owned forge holdings without routing reports (domain/forge/branches.md, 1, and domain/forge/branches-closer.md, 1).
 use alloc::boxed::Box;
 use forge::routing::{branch_what, hub_name, include_repository, tree_branch, write_holding};
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;
 
@@ -12,7 +12,6 @@ pub const GOAL_CLOSER_CODE: u32 = 6;
 #[derive(Debug)]
 pub struct Holdings<'a> {
     pub forge: &'a forge::Domain,
-    pub tasks: &'a tasks::Domain,
     pub connector: u16,
     pub forge_limits: &'a forge::Limits,
     pub task_limits: &'a tasks::Limits,
@@ -42,7 +41,7 @@ impl Holdings<'_> {
         number: u64,
         executor: tasks::Executor,
         spec: &tasks::Spec,
-        parent: Option<u64>,
+        parent_lineage: &[u64],
         tracked: bool,
         symbols: &[u16],
         names: &mut List<forge::Name>,
@@ -51,11 +50,11 @@ impl Holdings<'_> {
         let mut reports = List::with_capacity(self.task_limits.holdings);
         for &symbol in symbols {
             let refused = Some(jig_domain_core::HoldingsRefusal::Symbol { symbol });
-            let (home, markers) = match symbol {
-                GOAL_BRANCH_SYMBOL if tracked => (self.forge.home(project).ok_or(refused)?, b"g".as_slice()),
+            let (home, markers, idle_bound) = match symbol {
+                GOAL_BRANCH_SYMBOL if tracked => (self.forge.home(project).ok_or(refused)?, b"g".as_slice(), None),
                 COPY_SYMBOL => {
                     let Ok(home) = copy_home(self.forge, project) else { return Err(refused) };
-                    (home, b"po".as_slice())
+                    (home, b"po".as_slice(), Some(self.forge.copy_idle_bound(project)))
                 }
                 _ => return Err(refused),
             };
@@ -66,12 +65,13 @@ impl Holdings<'_> {
                     repository: home.provider.repository,
                     what: branch_what(&branch, self.forge_limits.name_bytes).ok_or(None)?,
                 };
-                let holding = write_holding(self.connector, &name, self.task_limits).ok_or(None)?;
+                let resource = hub_name(self.connector, &name, self.task_limits).ok_or(None)?;
+                let holding = tasks::Holding::Write { resource, kind: 1, idle_bound: idle_bound.clone() };
                 holdings.push(holding).ok().ok_or(None)?;
                 reports.push(name).ok().ok_or(None)?;
             }
         }
-        let implicit = self.implicit_task_holdings(project, root, number, executor, spec, parent, names)?;
+        let implicit = self.implicit_task_holdings(project, root, number, executor, spec, parent_lineage, names)?;
         for holding in implicit {
             holdings.push(holding).ok().ok_or(None)?;
         }
@@ -92,11 +92,11 @@ impl Holdings<'_> {
         number: u64,
         executor: tasks::Executor,
         spec: &tasks::Spec,
-        parent: Option<u64>,
+        parent_lineage: &[u64],
         names: &mut List<forge::Name>,
     ) -> Result<Box<[tasks::Holding]>, Option<jig_domain_core::HoldingsRefusal>> {
-        let child_of_change = match parent {
-            Some(task) => self.forge.change(task).is_some(),
+        let child_of_change = match parent_lineage.first() {
+            Some(task) => self.forge.change(*task).is_some(),
             None => false,
         };
         let eligible = match executor {
@@ -134,7 +134,7 @@ impl Holdings<'_> {
             }
             let repository = repository.ok_or(None)?;
             if let Some(base) = base {
-                self.check_landing_holder(&repository, base, parent)?;
+                self.check_landing_holder(&repository, base, parent_lineage)?;
             }
             if requester_branch || (way && chosen.is_some()) {
                 return Ok(Box::new([]));
@@ -191,7 +191,7 @@ impl Holdings<'_> {
         &self,
         repository: &forge::Repository,
         base: &[u8],
-        parent: Option<u64>,
+        parent_lineage: &[u64],
     ) -> Result<(), Option<jig_domain_core::HoldingsRefusal>> {
         let name = forge::Name {
             forge: repository.provider.forge,
@@ -199,35 +199,11 @@ impl Holdings<'_> {
             what: branch_what(base, self.forge_limits.name_bytes).ok_or(None)?,
         };
         let resource = hub_name(self.connector, &name, self.task_limits).ok_or(None)?;
-        if let Some(holder) = self.tasks.holder(&resource) {
-            let inside = match parent {
-                Some(requester) if requester == holder => true,
-                Some(requester) => match self.tasks.task(requester) {
-                    Some(task) => in_subtree(self.tasks, task, holder),
-                    None => false,
-                },
-                None => false,
-            };
-            if !inside {
-                return Err(Some(jig_domain_core::HoldingsRefusal::Held { holder }));
-            }
+        if let Some(holder) = self.forge.resource_holder(&resource)
+            && !parent_lineage.contains(&holder)
+        {
+            return Err(Some(jig_domain_core::HoldingsRefusal::Held { holder }));
         }
         Ok(())
     }
-}
-
-/// Whether `task` is in `goal`'s subtree below it: its requesters, task by
-/// task, reach `goal` (temper/docs/design/domain/forge/topics.md, 1.2).
-#[must_use]
-pub fn in_subtree(tasks: &tasks::Domain, task: &tasks::TaskRecord, goal: u64) -> bool {
-    let mut current = task;
-    for _ in 0..task.depth {
-        let tasks::Party::Task(number) = current.requester else { return false };
-        if number == goal {
-            return true;
-        }
-        let Some(parent) = tasks.task(number) else { return false };
-        current = parent;
-    }
-    false
 }

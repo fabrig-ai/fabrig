@@ -56,7 +56,7 @@ fn a_slow_watcher_of_a_tree_sees_fewer_deliveries_and_the_last_state() {
 fn a_tree_window_past_the_rows_is_clamped_and_cut() {
     let seed = 706;
     let (configuration, mut limits) = jig_core_world::faults::plan_fixture_with_document_rows(seed, 2);
-    limits.core.tasks.delegates = 4;
+    limits.engine.tasks.delegates = 4;
     jig_core_world::peers::journal(&mut limits);
     let mut world = jig_core_world::world::World::new(Setup {
         seed,
@@ -183,15 +183,15 @@ fn inbox_across_projects_stories() {
     use jig_domain_authority as authority;
     use jig_domain_people as people;
     let (mut config, mut limits) = super::amendment_world_fixture(788);
-    limits.core.tasks.tasks = 4;
+    limits.engine.tasks.tasks = 4;
     // Both configured projects and the deployment's roles.
-    limits.core.people.projects = 3;
-    limits.core.people.initial_owners = 2;
-    limits.core.authority.projects = 2;
+    limits.engine.people.projects = 3;
+    limits.engine.people.initial_owners = 2;
+    limits.engine.authority.projects = 2;
     let policy = config.core.seed_projects[0].policy.policy.clone();
     let rules = config.core.defaults.rules.clone();
     config.core.defaults.rules =
-        (authority::Domain::new(rules, limits.core.authority).expect("two policies")).rules().clone();
+        (authority::Domain::new(rules, limits.engine.authority).expect("two policies")).rules().clone();
     let first = config.core.owners[0].clone();
     config.core.owners = Box::new([first.clone(), people::InitialOwner { project: 2, identity: first.identity }]);
     config.core.seed_projects = [1, 2]
@@ -207,12 +207,12 @@ fn inbox_across_projects_stories() {
             },
         })
         .collect();
-    limits.core.people.amendment_bytes = 256;
-    limits.core.people.inbox_recipients = 16;
-    limits.core.people.requests = 8;
-    limits.core.people.people = 8;
-    limits.core.people.sign_ins = 8;
-    limits.core.people.holdings = 8;
+    limits.engine.people.amendment_bytes = 256;
+    limits.engine.people.inbox_recipients = 16;
+    limits.engine.people.requests = 8;
+    limits.engine.people.people = 8;
+    limits.engine.people.sign_ins = 8;
+    limits.engine.people.holdings = 8;
     jig_core_world::peers::journal(&mut limits);
     let mut world =
         jig_core_world::world::World::new(Setup { configuration: Some(config), limits, ..Setup::default() });

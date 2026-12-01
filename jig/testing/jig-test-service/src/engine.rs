@@ -64,7 +64,7 @@ impl Engine {
             clients,
             admission: None,
             values,
-            tools: crate::tools::Tools::new(&limits.core),
+            tools: crate::tools::Tools::new(&limits.engine),
             charter_room: charter_room.into_sizing(),
             check_restored_room: Some(()),
             aborted: None,
@@ -82,7 +82,7 @@ impl Engine {
             blocked: false,
             held: Queue::uncapped(),
             ready: true,
-            first_periods: skein_lib::List::with_capacity(limits.core.authority.projects),
+            first_periods: skein_lib::List::with_capacity(limits.engine.authority.projects),
             root_steps: 0,
         }
     }
@@ -348,7 +348,7 @@ pub fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
             wall,
             &mut engine.events,
             &engine.env.limits.connector,
-            engine.env.limits.core.documents.rows,
+            engine.env.limits.engine.documents.rows,
             &mut engine.accounts,
         );
     }
@@ -428,7 +428,7 @@ fn clients_pass(engine: &mut Engine) {
         clients.advance(
             &mut engine.events,
             &engine.env.limits.connector,
-            engine.env.limits.core.documents.rows,
+            engine.env.limits.engine.documents.rows,
             &mut engine.accounts,
         );
         if engine.end.is_none() {
@@ -437,7 +437,7 @@ fn clients_pass(engine: &mut Engine) {
         clients.advance(
             &mut engine.events,
             &engine.env.limits.connector,
-            engine.env.limits.core.documents.rows,
+            engine.env.limits.engine.documents.rows,
             &mut engine.accounts,
         );
     }

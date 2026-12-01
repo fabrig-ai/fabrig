@@ -1,7 +1,9 @@
 //! Cohort enrollment belongs to a release, not to being due (domain/landing-turn.md, 2).
-use super::super::{Domain, Limits, Work, forge, forge_change as change, tasks};
+use super::super::{Domain, Limits, Work, forge, forge_change as change};
 use super::due_ready::{members, ready_changes, wake};
 use alloc::boxed::Box;
+use jig_domain_core::test_access;
+use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue};
 
 const WAITER: u64 = 7;
@@ -15,18 +17,16 @@ fn restore(domain: &mut Domain, env: &Env<Limits>, row: forge::ChangeRow) {
 }
 
 fn restore_task(domain: &mut Domain, env: &Env<Limits>, changed: tasks::TaskRecord) {
-    let period = *domain
-        .engine
-        .core()
+    let period = *test_access::core(&domain.engine)
         .tasks
-        .funding(tasks::Funder::Period { project: 1, period: domain.engine.core().period(1) })
+        .funding(tasks::Funder::Period { project: 1, period: test_access::core(&domain.engine).period(1) })
         .expect("the fixture's open period");
     let mut rows = skein_lib::List::with_capacity(env.limits.tasks.tasks);
-    for view in domain.engine.core().tasks.view_tasks() {
+    for view in test_access::core(&domain.engine).tasks.view_tasks() {
         let row = if view.number == changed.number {
             changed.clone()
         } else {
-            domain.engine.core().tasks.task(view.number).unwrap().clone()
+            test_access::core(&domain.engine).tasks.task(view.number).unwrap().clone()
         };
         rows.push(row).unwrap();
     }
@@ -61,7 +61,7 @@ fn only_waiter_forms(domain: &mut Domain, env: &Env<Limits>) {
     let formed = domain.forge.landing_of(WAITER).expect("the settled waiter forms at this judgement");
     assert_eq!(members(domain, formed).as_ref(), [WAITER]);
     assert_eq!(domain.forge.landing_of(CANDIDATE), None);
-    assert!(domain.engine.core().tasks.procedure_due(CANDIDATE).is_some());
+    assert!(test_access::core(&domain.engine).tasks.procedure_due(CANDIDATE).is_some());
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn release_gate(
     let mut row = domain.forge.change(CANDIDATE).unwrap().clone();
     row.delegate = Some((current, change::Delegate::Gate { number: 1, head }));
     restore(domain, env, row);
-    let mut ended = domain.engine.core().tasks.task(CANDIDATE).unwrap().clone();
+    let mut ended = test_access::core(&domain.engine).tasks.task(CANDIDATE).unwrap().clone();
     ended.number = sender;
     ended.requester = tasks::Party::Task(CANDIDATE);
     ended.phase = tasks::Phase::Ended(tasks::Ending::Failed { reason: b"Gate failed".as_slice().into() });
@@ -200,7 +200,7 @@ fn a_held_closing_or_ended_candidate_leaves_its_cohort() {
         tasks::Phase::Ended(ending),
     ] {
         let (mut domain, env) = gate_released_with_a_waiter();
-        let mut task = domain.engine.core().tasks.task(CANDIDATE).unwrap().clone();
+        let mut task = test_access::core(&domain.engine).tasks.task(CANDIDATE).unwrap().clone();
         task.phase = phase;
         candidate_left(&mut domain, &env, &task);
     }
@@ -209,7 +209,7 @@ fn a_held_closing_or_ended_candidate_leaves_its_cohort() {
 #[test]
 fn a_new_pending_dependency_removes_a_candidate_from_its_cohort() {
     let (mut domain, env) = gate_released_with_a_waiter();
-    let mut task = domain.engine.core().tasks.task(CANDIDATE).unwrap().clone();
+    let mut task = test_access::core(&domain.engine).tasks.task(CANDIDATE).unwrap().clone();
     task.dependencies = Box::new([DEPENDENCY]);
     task.waiting_on = Box::new([DEPENDENCY]);
     restore_task(&mut domain, &env, task.clone());

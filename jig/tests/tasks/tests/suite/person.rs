@@ -294,7 +294,7 @@ fn a_persons_wait_starts_after_dependencies_and_notifies_its_requester_once_acro
         response(&mut world, |reply_to| Event::Release {
             reply_to,
             by: PERSON_PARTY,
-            operation: tasks::Release { task: 2, again: None, message: None }
+            operation: tasks::Release { task: 2, revision: None, again: None, message: None }
         }),
         Reply::Done
     );

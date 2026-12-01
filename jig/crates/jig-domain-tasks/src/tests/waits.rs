@@ -9,7 +9,11 @@ const CONNECTOR: u16 = 1;
 const KIND: u16 = 1;
 
 fn holding() -> Holding {
-    Holding::Write { resource: Name { connector: CONNECTOR, path: Box::new([Box::new([1])]) }, kind: KIND }
+    Holding::Write {
+        resource: Name { connector: CONNECTOR, path: Box::new([Box::new([1])]) },
+        kind: KIND,
+        idle_bound: None,
+    }
 }
 
 #[test]

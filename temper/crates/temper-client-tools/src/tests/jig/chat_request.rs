@@ -2,6 +2,7 @@
 //! (temper/docs/design/client/ctl/tools-reads.md, 1).
 use crate::{jig, tests::fixtures as f};
 use jig_client::contract as c;
+use jig_domain_core::test_access;
 use serde_json::{Value, json};
 use skein_lib::{List, Wall, bytes::find};
 
@@ -127,7 +128,7 @@ fn cut_chat_asked_words_fill_through_the_first_omitted_byte() {
     let prefix = [b'x'; UTF8_AT];
     let words = skein_lib::bytes::concat(&[&prefix, TRAILER]);
     let (engine, bounds, row) = f::source_task(&words);
-    let core = engine.core();
+    let core = test_access::core(&engine);
     let mut limits = crate::limits::tools();
     limits.part = PART;
     for json in [false, true] {

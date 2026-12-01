@@ -29,6 +29,7 @@ fn sign_in(core: &mut Core, limits: &Limits, party: u8) -> (u64, Box<[Record]>) 
     let mut records = List::with_capacity(u32::try_from(out.len()).expect("bounded sign-in outputs"));
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Write(Write::Save(record))) => records.push(record).expect("decision records"),
             Output::Port(Request::Held(value)) => {
                 if let Peer::Party(crate::engine::party::Out::Reply {
@@ -48,6 +49,7 @@ fn sign_in(core: &mut Core, limits: &Limits, party: u8) -> (u64, Box<[Record]>) 
                     | Write::DropTranscript { .. },
                 )
                 | Request::Ask(..)
+                | Request::AskDecided(..)
                 | Request::Now(_),
             )
             | Output::Host(_) => {}
@@ -396,6 +398,7 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
     let mut replies = 0_u32;
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(value)) => {
                 if let Peer::Party(crate::engine::party::Out::Reply {
                     to: destination,
@@ -408,7 +411,7 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
                 }
             }
             Output::Port(Request::Write(_)) => panic!("Whose writes nothing"),
-            Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Now(_)) | Output::Host(_) => {}
         }
     }
     assert_eq!(replies, 1);
@@ -421,6 +424,7 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
     let mut answered = false;
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(value)) => {
                 if let Peer::Party(crate::engine::party::Out::Reply { to: destination, reply }) = value {
                     assert_eq!(destination.into_token(), to);
@@ -429,7 +433,7 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
                 }
             }
             Output::Port(Request::Write(_)) => panic!("Whose writes nothing while stopping"),
-            Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Now(_)) | Output::Host(_) => {}
         }
     }
     assert!(answered);
@@ -472,7 +476,7 @@ fn an_application_wait_permits_idle_while_its_effect_is_unanswered() {
                 people::ApplicationScope::Own,
                 ops::Op::Application { connector: 1, digest: [3; 32] },
             )),
-            carrying: Some(Carrying::Application { owner: Token::new(92), carried: None }),
+            carrying: Some(Carrying::Application { owner: Token::new(92), carried: None, named_tasks: Box::new([]) }),
             models: Box::new([]),
         },
     );

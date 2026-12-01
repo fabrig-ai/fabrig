@@ -153,6 +153,14 @@ impl Core {
         })
     }
 
+    /// Prefer a funded repair, falling back to a procedure that needs no spend.
+    pub(crate) fn repair_or_procedure_seed(&mut self, project: u32) -> Option<RepairSeed> {
+        match self.repair_seed(project) {
+            Some(seed) => Some(seed),
+            None => self.procedure_seed(project),
+        }
+    }
+
     /// Allocate an application-made delegate without opening project funding.
     pub(crate) fn application_delegate_seed(&mut self, task: u64) -> Option<RepairSeed> {
         self.start_input();
@@ -305,16 +313,17 @@ impl Core {
     }
 
     /// Decide whether a connector's settled write holds or wakes its task.
-    #[must_use]
-    pub fn connector_outbox(
+    pub(super) fn outbox_outcome(
         &self,
         task: u64,
         connector: u16,
         entry: u64,
         outcome: OutboxOutcome,
         procedure: bool,
+        account: Option<Box<[u8]>>,
     ) -> Option<Up> {
-        let cancelling = match self.tasks.task(task) {
+        let row = self.tasks.task(task);
+        let cancelling = match row {
             Some(row) => match &row.phase {
                 tasks::Phase::Closing(closing) | tasks::Phase::Held { was: tasks::Was::Closing(closing), .. } => {
                     match &closing.ending {
@@ -329,48 +338,51 @@ impl Core {
             },
             None => false,
         };
-        if let Some(row) = self.tasks.task(task)
+        if let Some(row) = row
             && let tasks::Phase::Held { why, source: Some(source), .. } = &row.phase
-            && let tasks::HoldSource::Account { connector: owner, entry: Some(number), .. } = &**source
-            && *owner == connector
-            && *number == entry
         {
-            let retained = match outcome {
+            let same_entry = match source.as_ref() {
+                tasks::HoldSource::Account { connector: owner, entry: Some(number), .. } => {
+                    *owner == connector && *number == entry
+                }
+                tasks::HoldSource::Effect { connector: owner, entry: number } => {
+                    account.is_some() && *owner == connector && *number == entry
+                }
+                tasks::HoldSource::Account { entry: None, .. }
+                | tasks::HoldSource::Preparation { .. }
+                | tasks::HoldSource::Resource(_)
+                | tasks::HoldSource::Circle(_)
+                | tasks::HoldSource::Wait { .. } => false,
+            };
+            let same_why = match outcome {
                 OutboxOutcome::Failed | OutboxOutcome::Withdrawn => *why == tasks::Hold::EffectFailed,
                 OutboxOutcome::Held { entry } => *why == (tasks::Hold::Uncertain { entry }),
                 OutboxOutcome::Made | OutboxOutcome::NotMade | OutboxOutcome::Uncertain => false,
             };
-            if retained {
+            if same_entry && same_why {
                 return None;
             }
         }
-        match outcome {
-            OutboxOutcome::Held { entry } => Some(Up::Resources(resources::Up::Hold {
-                task,
-                why: tasks::Hold::Uncertain { entry },
-                source: Some(Box::new(tasks::HoldSource::Effect { connector, entry })),
-            })),
-            OutboxOutcome::Failed if !procedure => Some(Up::Resources(resources::Up::Hold {
-                task,
-                why: tasks::Hold::EffectFailed,
-                source: Some(Box::new(tasks::HoldSource::Effect { connector, entry })),
-            })),
-            OutboxOutcome::Withdrawn if !cancelling && !procedure => Some(Up::Resources(resources::Up::Hold {
-                task,
-                why: tasks::Hold::EffectFailed,
-                source: Some(Box::new(tasks::HoldSource::Effect { connector, entry })),
-            })),
+        let (why, hold_entry) = match outcome {
+            OutboxOutcome::Held { entry } => (tasks::Hold::Uncertain { entry }, entry),
+            OutboxOutcome::Failed if !procedure => (tasks::Hold::EffectFailed, entry),
+            OutboxOutcome::Withdrawn if !cancelling && !procedure => (tasks::Hold::EffectFailed, entry),
             OutboxOutcome::Made | OutboxOutcome::Failed | OutboxOutcome::Withdrawn | OutboxOutcome::NotMade
                 if procedure =>
             {
-                Some(Up::Procedures(procedures::Up::Wake { task }))
+                return Some(Up::Procedures(procedures::Up::Wake { task }));
             }
             OutboxOutcome::Made
             | OutboxOutcome::Failed
             | OutboxOutcome::Withdrawn
             | OutboxOutcome::NotMade
-            | OutboxOutcome::Uncertain => None,
-        }
+            | OutboxOutcome::Uncertain => return None,
+        };
+        let source = match account {
+            Some(words) => tasks::HoldSource::Account { connector, entry: Some(hold_entry), words },
+            None => tasks::HoldSource::Effect { connector, entry: hold_entry },
+        };
+        Some(Up::Resources(resources::Up::Hold { fence: None, task, why, source: Some(Box::new(source)) }))
     }
 
     /// Decide a whole child batch from an agent or connector procedure.
@@ -434,14 +446,51 @@ impl Core {
         now: Wall,
         findings: &mut Queue<authority::Finding>,
     ) -> authority::Answer {
-        let Some(current) = self.tasks.run_context(context.task) else { return authority::Answer::Wait };
+        self.run_write_preflight(context.task, Some(effect), now, findings)
+    }
+
+    pub(crate) fn run_write_preflight(
+        &self,
+        task: u64,
+        effect: Option<authority::Effect>,
+        now: Wall,
+        findings: &mut Queue<authority::Finding>,
+    ) -> authority::Answer {
+        let Some(current) = self.tasks.run_context(task) else { return authority::Answer::Wait };
+        let Ok(choice) = self.run_choice(task) else { return authority::Answer::Wait };
+        self.run_write_with_bindings(&current, effect, now, &choice.accounts, findings)
+    }
+
+    /// An admitted call uses the bindings of its running attempt, not a new placement probe.
+    pub(crate) fn connector_call_write_admit(
+        &self,
+        key: crate::CallKey,
+        context: &tasks::RunContext,
+        effect: authority::Effect,
+        now: Wall,
+        findings: &mut Queue<authority::Finding>,
+    ) -> authority::Answer {
+        let Some(proof) = self.proofs.get(&key.task) else { return authority::Answer::Wait };
+        if proof.attempt != key.attempt {
+            return authority::Answer::Wait;
+        }
+        self.run_write_with_bindings(context, Some(effect), now, &proof.accounts, findings)
+    }
+
+    fn run_write_with_bindings(
+        &self,
+        current: &tasks::RunContext,
+        effect: Option<authority::Effect>,
+        now: Wall,
+        bindings: &[authority::AccountBinding],
+        findings: &mut Queue<authority::Finding>,
+    ) -> authority::Answer {
         let numbers = translate::authority_numbers(current.numbers);
         let mut authority = translate::tasks_authority(&current.authority);
         authority.budget.deadline = self.tasks.deadline(current.task, now);
         let budget = authority::run_spend(self.authority.rules(), &authority, numbers);
-        let Ok(choice) = self.run_choice(context.task) else { return authority::Answer::Wait };
         let mut accounts = List::with_capacity(tasks::MODELS);
-        for binding in &choice.accounts {
+        for binding in bindings {
             accounts
                 .push(authority::AccountCheck { binding: *binding, usable: true, host_eligible: true })
                 .expect("checked providers");
@@ -453,15 +502,21 @@ impl Core {
                 authority,
                 numbers,
                 budget,
-                reserve: self.run_reserve(context.task),
+                reserve: self.run_reserve(current.task),
                 wall: now,
-                main_provider: choice.accounts.first().expect("choice includes main provider").provider,
+                main_provider: match bindings.first() {
+                    Some(binding) => binding.provider,
+                    None => 0,
+                },
                 accounts: accounts.into_boxed(),
-                credentials: self.run_credentials_check(context.task, self.run_now),
-                writes: Box::new([authority::Write {
-                    effect: super::resources::effect(self, current.project, effect),
-                    held: authority::Writer::Task,
-                }]),
+                credentials: self.run_credentials_check(current.task, self.run_now),
+                writes: match effect {
+                    Some(effect) => Box::new([authority::Write {
+                        effect: super::resources::effect(self, current.project, effect),
+                        held: authority::Writer::Task,
+                    }]),
+                    None => Box::new([]),
+                },
             },
             findings,
         )

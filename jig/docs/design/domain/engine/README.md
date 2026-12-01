@@ -173,6 +173,27 @@ The core's vocabulary is a crate of its own, below the core
   compiles the core beside the store's crate, not before it.
 - **Its tests** are the step tests of its items that build without `Core`. Those that drive `Core`
   stay in the core and reach the items through its re-exports.
+- **The children are the core's alone** (`temper/docs/design/draft/jig-domain-api.md`, 10 and
+  14.3). No production crate but `jig-domain-core`, its vocabulary, `jig-domain-contract` and the
+  children themselves lists a child's crate among its dependencies. A child's own test kit and
+  world step it, as its world must (`../testing.md`, 3), and other crates' tests and kits may name
+  a child's crate among their development dependencies.
+- **A child's values through the vocabulary:** the vocabulary has one module per child, named for
+  it (`jig_domain_core_vocabulary::tasks`, `::people`, `::fleet`, `::accounts`, `::authority`,
+  `::brief`, `::notes`, `::views`), re-exporting each by name, never by a glob, the child's values
+  that a crate outside the core names, along the child's own module paths
+  (`tasks::gathering::executor`). The core re-exports each module whole, so
+  `jig_domain_core::tasks::TaskRecord` is `jig_domain_tasks::TaskRecord`, and a dependent moves
+  by path alone.
+- **What a module re-exports:** values and their own operations
+  (`skein/docs/foundation/programming-model.md`, 4.6), and a child's checks of one value against
+  the limits that bound it, or of its encoded size, which read no state and decide nothing but
+  that value's validity, so the protocol layer checks what it decodes as it does today. A child's
+  state, its step, its restore and a function that decides with them are never re-exported: a
+  crate that built or stepped a child to judge a value (the configuration's check of a project's
+  policy) judges it by the child's check of that value, with the same refusal.
+- **`jig-boundary` checks it** (`../testing.md`, 4): every manifest in the workspace, jig's and
+  each application's, its normal dependencies apart from its development ones.
 
 The tree follows skein/docs/foundation/programming-model.md, 4.5: each child domain has its
 own vocabulary, limits and world; a parent owns its children's state and

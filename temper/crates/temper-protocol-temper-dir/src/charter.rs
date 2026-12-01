@@ -2,8 +2,8 @@
 use crate::{FILE_BYTES, judge::Report};
 use alloc::boxed::Box;
 use alloc::string::ToString;
+use jig_domain_core_vocabulary::tasks::{REASON_NAMES, Reasons};
 use jig_domain_core_vocabulary::{CharterPart, ProjectCharter, limits::parts_owned_bytes};
-use jig_domain_tasks::{REASON_NAMES, Reasons};
 use skein_lib::{Decimal, List, Writer, bytes, len_u64};
 use temper_charter_set::FormatFault;
 use temper_engine_domain_room::WakeRoom;

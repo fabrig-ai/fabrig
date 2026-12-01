@@ -110,6 +110,7 @@ pub(crate) fn holdings(number: u16, values: Option<Box<[crate::Holding]>>) -> Op
                 crate::Holding::Write { resource, kind } => jig::resources::Holding::Write {
                     resource: jig::resources::Name { connector: number, path: resource.segments() },
                     kind,
+                    idle_bound: None,
                 },
                 crate::Holding::Slot { pool, kind } => jig::resources::Holding::Slot {
                     pool: jig::resources::Name { connector: number, path: crate::Resource::Pool(pool).segments() },

@@ -10,7 +10,8 @@ mod waits;
 pub use waits::{ReportRefusal, Reported, ReportedBound};
 
 use crate::ops::{
-    CharterScope, Funder, Models, Numbers, Party, Refusal as TaskRefusal, RunContext, SeededGoal, Status,
+    CharterScope, Funder, Models, Numbers, Party, QuestionContext, Refusal as TaskRefusal, RunContext, SeededGoal,
+    Status, Word,
 };
 use crate::resources::Holding;
 use skein_lib::{List, ReplyTo, Token};
@@ -144,28 +145,128 @@ pub enum Budget {
 /// What the connector needs to make a task (jig/docs/design/domain/engine/peers.md, 5.1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SeedAsk {
-    Repair { project: u32 },
-    Procedure { project: u32 },
-    RepairOrProcedure { project: u32 },
-    Pool { project: u32, person: u64 },
-    ApplicationDelegate { task: u64 },
+    Repair {
+        project: u32,
+    },
+    Procedure {
+        project: u32,
+    },
+    RepairOrProcedure {
+        project: u32,
+    },
+    /// A repair or procedure seed with the named live task's delegation.
+    Delegate {
+        project: u32,
+        owner: u64,
+    },
+    Pool {
+        project: u32,
+        person: u64,
+    },
 }
 
 /// What the engine asks of a procedure connector.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Notification: the seed or its refusal, in the same step; no answer.
-    Seeded { request: Token, seed: Option<Box<RepairSeed>> },
+    Seeded {
+        request: Token,
+        seed: Option<Box<RepairSeed>>,
+        /// The named owner's delegation for a `Delegate` ask, when the owner has one.
+        delegation: Option<Box<DelegationContext>>,
+    },
     /// Notification: a seed in the person's deployment pool, or its refusal; no answer.
     PersonSeeded { request: Token, seed: Option<Box<PersonSeed>> },
     /// Notification: start a procedure task with this context; no answer.
     Start { context: Box<RunContext>, step: u64, chat: Option<u64> },
-    /// Notification: the step committed with these spec revisions; no answer.
-    StepMade { task: u64, step: u64, first: Option<u64>, revisions: Box<[(u64, u64)]>, passed: Box<[(u32, Party)]> },
+    /// Notification: the task was made; no answer.
+    Made { context: Box<RunContext> },
+    /// Notification: a message was admitted to the task; no answer.
+    Messaged { context: Box<RunContext>, word: Box<Word> },
+    /// Notification: the task took a hold, its hold revision moved, or its placement moved
+    /// while it stayed held. `context.phase` names why.
+    Held { context: Box<RunContext> },
+    /// Notification: the task was released from its hold; no answer.
+    Released { context: Box<RunContext> },
+    /// Notification: the task began closing; `context.phase` carries the pending ending.
+    Closing { context: Box<RunContext> },
+    /// Notification: the task ended; `context.phase` carries the ending and any result.
+    Ended { context: Box<RunContext> },
+    /// Notification: a delegate of this procedure task moved between phases; no answer
+    /// (jig/docs/design/domain/connectors-procedures.md, 1.8).
+    DelegateMoved { task: u64, context: Box<RunContext> },
+    /// Notification: a live task after this connector's restore; no answer.
+    Restored { context: Box<RunContext> },
+    /// Notification: the step committed with these new tasks, question credits and spec revisions.
+    StepMade {
+        task: u64,
+        step: u64,
+        first: Option<u64>,
+        tasks: Box<[u64]>,
+        /// New tasks whose run waits for an account and names none, in `tasks` order.
+        no_account: Box<[u64]>,
+        questions: Box<[QuestionContext]>,
+        /// Positions and readers of ordinary messages passed up to a task that can read them.
+        passed: Box<[(u32, Party)]>,
+        revisions: Box<[(u64, u64)]>,
+        /// The stepping task after the decision, if it still exists.
+        context: Option<Box<RunContext>>,
+    },
     /// Notification: no part of the step committed; no answer.
-    StepRefused { task: u64, step: u64, why: Refused },
+    StepRefused {
+        task: u64,
+        step: u64,
+        why: Refused,
+        /// The stepping task after the decision, if it still exists.
+        context: Option<Box<RunContext>>,
+    },
+    /// Notification: the question was made or refused in this decision.
+    PersonQuestionMade { request: Token, made: Result<u64, PersonQuestionRefused> },
+    /// The task’s admitted waits after a change to its report or standing.
+    WaitsChanged { task: u64, waits: Box<[crate::parts::Wait]> },
     /// Notification: the waits report was refused independently of the step; no answer.
     WaitsRefused { task: u64, why: ReportRefusal },
+}
+
+impl Ask {
+    /// Whether this and the preceding notices cover a delegate move. A late
+    /// notice with old phases can replace the connector's previously kept copy.
+    #[must_use]
+    pub fn covers_delegate_moves(&self, current: &RunContext, covered: bool) -> bool {
+        let (told, covers) = match self {
+            Self::Start { context, .. }
+            | Self::Held { context }
+            | Self::Released { context }
+            | Self::Closing { context }
+            | Self::Ended { context } => (Some(context.as_ref()), true),
+            Self::StepMade { context, .. } | Self::StepRefused { context, .. } => (context.as_deref(), true),
+            Self::Made { context } | Self::Messaged { context, .. } | Self::Restored { context } => {
+                (Some(context.as_ref()), covered)
+            }
+            Self::Seeded { .. }
+            | Self::PersonSeeded { .. }
+            | Self::PersonQuestionMade { .. }
+            | Self::DelegateMoved { .. }
+            | Self::WaitsChanged { .. }
+            | Self::WaitsRefused { .. } => {
+                return covered;
+            }
+        };
+        let Some(told) = told else { return covered };
+        if told.task != current.task {
+            return covered;
+        }
+        if !covers || told.ended_delegates != current.ended_delegates || told.delegates.len() != current.delegates.len()
+        {
+            return false;
+        }
+        for (before, after) in told.delegates.iter().zip(&current.delegates) {
+            if before.task != after.task || before.phase != after.phase {
+                return false;
+            }
+        }
+        true
+    }
 }
 
 /// A connector's inputs on the procedures port.
@@ -193,6 +294,10 @@ pub enum Up {
         creator: Party,
         batch: Box<[New]>,
     },
+    /// Make a person question and tell the connector its outcome.
+    MakePersonQuestion(Box<PersonQuestion>),
+    /// A procedure task’s approval question. The report request cannot make one.
+    MakePersonApproval(Box<PersonApproval>),
     /// Make a procedure or person delegate chosen by the application.
     MakeApplicationDelegate {
         /// As with Make, the reply may be left to the engine's admission route.
@@ -204,6 +309,40 @@ pub enum Up {
     MakePartyPerson(Box<PartyPerson>),
     /// Make connector work with a seed allocated by the core.
     Repair(Box<Repair>),
+}
+
+/// A connector's question, made as the calling task or admitted party.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct PersonQuestion {
+    pub request: Token,
+    pub by: QuestionBy,
+    pub project: u32,
+    pub address: crate::ops::PersonAddress,
+    pub words: Box<[u8]>,
+    pub report: u32,
+}
+
+/// A task’s approval about its own procedure part.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct PersonApproval {
+    pub request: Token,
+    pub task: u64,
+    pub address: crate::ops::PersonAddress,
+    pub words: Box<[u8]>,
+    pub state: Box<[u8]>,
+    pub part: crate::parts::Part,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum QuestionBy {
+    Task(u64),
+    Party(u64),
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum PersonQuestionRefused {
+    Task(TaskRefusal),
+    Party(crate::ops::party::Refusal),
 }
 
 /// A party's zero-spend person task, admitted with the opens its creation needs.
@@ -235,6 +374,8 @@ pub struct Fail {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Release {
     pub task: u64,
+    /// Lift only this standing hold revision. `None` leaves the release unfenced.
+    pub revision: Option<u64>,
     pub again: Option<bool>,
     pub message: Option<u64>,
 }
@@ -280,7 +421,7 @@ pub struct Move {
 }
 
 /// Authority and accounting view for a run's delegation call.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DelegationContext {
     pub project: u32,
     pub requester: Party,

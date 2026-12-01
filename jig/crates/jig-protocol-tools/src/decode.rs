@@ -1,11 +1,11 @@
 use crate::{Decoded, Limits, Problem, Why, json, nested, notes};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
-use jig_domain_people::operations::{
+use jig_domain_core_vocabulary::people::operations::{
     Amending, Batch, Op, Proposed,
     party::{EscalationDecision, ProposalDecision, Proposer},
 };
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::Wall;
 
 #[must_use]
@@ -137,7 +137,7 @@ fn delegates(value: json::Node<'_>, limits: &Limits) -> Result<Box<[core::Delega
     let batch = nested::delegates(value)?;
     let mut allowed = false;
     for member in &batch {
-        if let jig_domain_people::Budget::AsAllowed { .. } = member.budget {
+        if let jig_domain_core_vocabulary::people::Budget::AsAllowed { .. } = member.budget {
             if allowed {
                 return Err(Problem { field: b"budget", why: Why::Malformed });
             }

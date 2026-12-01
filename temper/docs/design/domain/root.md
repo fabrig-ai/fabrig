@@ -63,6 +63,9 @@ temper-engine-domain                       the root: the journal, routing, trans
 │   └── temper-engine-domain-forge-issues  the goals' issues
 ├── temper-engine-domain-see               addresses, read order and answers for `see` (agent/ask-temper.md, 1)
 ├── temper-engine-domain-views             row parts, milestone reads, Changes provenance and status words
+├── temper-engine-domain-procedures        work and procedure decisions; procedure, effect and status flights
+├── temper-engine-domain-settings          typed setting judgements, work settings and playground flights
+├── temper-engine-domain-reporting         read projections, host calls and proposal views
 ├── temper-engine-domain-calendar          each project's funding period, renewed on a span (5.7)
 └── temper-engine-domain-trials            a model's trials (trial.md)
 ```
@@ -86,31 +89,51 @@ temper-engine-domain                       the root: the journal, routing, trans
   in-process hosts' listener), and a restart settles their claims at once
   (jig's `domain/engine/restart.md`). temper's domain worlds run their
   workers apart.
-- **Its state:** its children's; the journal; what it keeps of its
-  configuration (the forge's number); its facts
-  waiting to be drained; and the values in flight between a hand-off and
-  its answer, each bounded (section 9): a worker's record until the
-  fleet takes it, a run's brief sections and workspace while its claim is
-  prepared, its assignment until the claim's decision, the loads it makes
-  for the core, host calls staged under their tokens, taken up and
-  rendered, an answer's parts until the engine says they are kept or
-  dropped, and the forge's
-  reads, effects, subscriptions and adoptions in flight; the calendar's
-  record per project and its one deadline (`routing.md`, 7). None of it is stored.
-  History reads past `fleet.calls`, revision and ways-proposal reads past
-  their respective `root.loads.loads` rooms, and adoptions past the
-  `forge.adoptions` rollback room are answered busy.
+- **Its state:** its children and the journal; the configuration it keeps
+  (including the forge's number); facts waiting to drain; and the root's
+  own bounded hand-offs: worker records until the fleet takes them, brief
+  sections and workspaces while a claim is prepared, assignments until
+  the claim's decision, archive and other loads, answer parts awaiting a
+  keep or drop, and the forge reads, subscriptions and adoptions not
+  routed through a child flight. The calendar keeps each project's
+  period and its one deadline (`routing.md`, 7).
+- **Child flights** are private to their owners. Procedures keep the
+  followed and closer steps, closer report observations and cursors,
+  landing formation and unavailable phases, status role reads, way
+  catch-up reads and makes, effect descriptions and entry admissions,
+  and the volatile observations and release marks of durable limit holds.
+  Settings keeps playground start, reset and reply bindings. Reporting
+  keeps staged host calls and asks, keyed and rendering replies, and ways
+  proposal reads. The root still admits and orders every hand-off (section
+  4); the child returns typed work or values for the root to route. Each
+  flight keeps the same room and busy answer (section 9). The moved
+  flights are not stored.
 - **Siblings share no types.** The core never names the forge's types,
   nor the forge the core's; the forge's top names jig's people child's
   outcomes alone, for its keyed adoptions (forge/adoption.md).
 
 `temper-engine-domain-see` parses addresses in the chat's project, selects
 successive reads as its person, and puts their answers together for the host
-renderer. The root keeps the call's flight and routes each read and answer
+renderer. Reporting keeps the call's flight and the root routes each read and answer
 (`routing.md`, 1); it re-exports the answer types for its host boundary.
 
+- **It reads nothing of jig's state** (jig's `domain/engine/peers.md`, 5.2).
+  The forge keeps, under each task's number, what jig tells it of its
+  procedure tasks, each with the task's context, of the holds and claims on
+  its resources, each with its holder's context, and of each project
+  charter's live holder of label 3, standing or not (jig's `domain/connectors-procedures.md`,
+  1.8, and `domain/connectors.md`, 3.3), in memory, made again at its
+  restoration;
+  what the root hands the forge or decides for it comes from those, from
+  the ask it is handling and from the forge's own records. What is jig's
+  to judge (a tool's, a note's or a read's authority, a run's proof, a
+  call's replay, an LLM choice, delegation room) the root leaves to the
+  engine and renders its refusal. A page shows jig's state from a party's
+  read and the facts a parts' ask carries.
+
 `temper-engine-domain-views` is the root's read-side implementation, not
-another step machine. It reads the core and forge without changing them,
+another step machine. It reads the parts' asks, the parties' answers and
+the forge's records without changing them,
 combining their facts into row parts and attention (`../client/forge/parts.md`, 4),
 Changes provenance (`../client/forge/records.md`, 9), and milestone totals
 and status words (`milestones.md`, 7 and 9). The root owns its caches and
@@ -572,6 +595,8 @@ Startup also checks the seed policy after enforced landing requirements are join
   it and joining a landing rule's approvals to the core's identities
   and roles (`routing.md`, 6);
 - give the core a type of the forge's, or the forge one of the core's;
+- read jig's state but from the ports' values, or name a core child's
+  crate (jig's `domain/engine/README.md`, 3);
 - route by content beyond the variant and the approval eligibility
   check of `routing.md`, section 6;
 - price a forge effect, or grant the forge's API token, App key or
@@ -653,8 +678,9 @@ testing-strategy.md, 6).
   room, so one person's admitted tabs can each hold their watches.
 - **What the root keeps between steps** (section 2). jig's root keeps
   nothing between steps but its children and the journal (jig's
-  `domain/root.md`, section 7). Whether each value in flight moves to its
-  owner. Default: kept, each bounded.
+  `domain/root.md`, section 7). The child flights named in section 2
+  belong to their owners. Whether the remaining values move too.
+  Default: the root keeps them, each bounded.
 - **The store's fill mark and a read's bytes** (section 9): taken from
   `engine.limits` as the core's other limits are, or kept as the root's
   constants. Default: constants.

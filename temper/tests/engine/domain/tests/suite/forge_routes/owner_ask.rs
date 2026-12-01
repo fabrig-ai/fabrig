@@ -376,7 +376,10 @@ fn a_maintainer_cannot_take_the_ask_and_the_owners_refusal_repairs() {
             people::Holding { person: sam, role: people::Role::Maintainer },
         ]),
     );
-    assert_eq!(world.root.core().people.role(sam, PROJECT), Some(people::Role::Maintainer));
+    assert_eq!(
+        jig_domain_core::test_access::core(world.root.test_engine()).people.role(sam, PROJECT),
+        Some(people::Role::Maintainer)
+    );
     let (mut world, change, head) = ci_change(world, CI_AFTER);
     let form = needs(&mut world, change, head);
     let task = form.task.number;
@@ -467,7 +470,8 @@ fn a_project_without_an_owner_holds_until_a_person_owns_it_and_releases() {
     settle(&mut world);
     let row = change_row(&world, change);
     let State::Held { hold, .. } = row.change.state else { panic!("hold instead of an ask: {row:?}") };
-    let name = world.root.core().project_name(PROJECT).expect("project name");
+    let name =
+        jig_domain_core::test_access::core(world.root.test_engine()).project_name(PROJECT).expect("project name");
     assert_eq!(hold.words.as_ref(), format!(
         "no person owns project {name}, so no one can sign this change's landing, which touches {CI_WHAT}; make a person its owner, then release"
     ).as_bytes());

@@ -17,7 +17,8 @@ pub(crate) fn load_decision(domain: &mut Domain, limits: &Limits) -> Decision {
 
 pub(crate) fn accept_load(domain: &mut Domain, env: &Env<Limits>, decision: Option<Decision>) {
     if let Some(decision) = decision {
-        let header = seal_header(&mut domain.engine, &decision, false);
+        domain.refresh_status(env);
+        let header = seal_header(domain, &decision, false);
         crate::decision::accept_routed(&mut domain.journal, &env.limits.journal, decision, header)
             .expect("read-only store terminal was admitted before changing its owner");
     }
@@ -47,7 +48,7 @@ pub(crate) fn request_load(
             crate::CoreRange::Deployment
             | crate::CoreRange::RequesterWord { .. }
             | crate::CoreRange::TaskResult { .. }
-            | crate::CoreRange::ApplicationNotes(jig_domain_notes::Range::Entry { .. }),
+            | crate::CoreRange::ApplicationNotes(jig_domain_core_vocabulary::notes::Range::Entry { .. }),
         ) => 1,
         Range::Core(
             crate::CoreRange::Calls
@@ -62,14 +63,11 @@ pub(crate) fn request_load(
         | Range::Census(_)
         | Range::Forge => domain.limits.loads.rows,
         Range::Core(crate::CoreRange::ApplicationNotes(
-            jig_domain_notes::Range::Lines { .. } | jig_domain_notes::Range::Project { .. },
+            jig_domain_core_vocabulary::notes::Range::Lines { .. }
+            | jig_domain_core_vocabulary::notes::Range::Project { .. },
         )) => domain.limits.loads.rows.min(domain.limits.notes.load_rows),
     };
     if loads::begin(&mut domain.loads, waiter, range.clone(), after, most, &mut load_out).is_none() {
-        if waiting(domain, waiter) == Some(Waiting::TaskFacts) {
-            crate::archive::task_facts_loaded(domain, waiter, None);
-            return;
-        }
         if waiting(domain, waiter) == Some(Waiting::Parts) {
             let why = if domain.loads.has_room() {
                 jig_domain_core::PartFailure::Unreadable
@@ -158,18 +156,11 @@ pub(crate) fn load_outputs(
                         crate::route::forge_route::goal_report::loaded(domain, waiter, rows, next, cut, out);
                     }
                     Some(Waiting::Remember) => crate::route::remember::loaded(domain, waiter, rows, next, cut, out),
-                    Some(Waiting::SettingsNote) => settings_note_loaded(domain, waiter, rows, next, cut),
+                    Some(Waiting::SettingsNote) => settings_note_loaded(domain, env, waiter, rows, next, cut),
                     Some(Waiting::GoalWords) if cut.is_none() && next.is_none() => {
                         goal_loaded(domain, waiter, rows, out);
                     }
                     Some(Waiting::GoalWords) => goal_failed(domain, waiter),
-                    Some(Waiting::TaskFacts) => {
-                        crate::archive::task_facts_loaded(
-                            domain,
-                            waiter,
-                            if cut.is_none() && next.is_none() { Some(rows) } else { None },
-                        );
-                    }
                     None => {}
                 }
             }
@@ -205,7 +196,6 @@ pub(crate) fn load_outputs(
                     Some(Waiting::Remember) => crate::route::remember::failed(domain, waiter),
                     Some(Waiting::SettingsNote | Waiting::CloserReport) => note_failed(domain, waiter),
                     Some(Waiting::GoalWords) => goal_failed(domain, waiter),
-                    Some(Waiting::TaskFacts) => crate::archive::task_facts_loaded(domain, waiter, None),
                     None => {}
                 }
             }
@@ -320,16 +310,22 @@ fn restored(
 
 pub(crate) fn observe_row(domain: &mut Domain, env: &Env<Limits>, row: &jig_domain_core::Record) {
     use jig_domain_core::{CoreRecord, Record};
+    use jig_domain_core_vocabulary::settings;
+
+    // Forge restoration checks the held set before the settings Revision notice at open.
+    if let Record::Core(CoreRecord::Settings(settings::Record::ProjectCharters(set))) = row {
+        domain.work_settings.keep(set.clone());
+    }
     if let Record::Core(CoreRecord::Deployment(deployment)) = row
         && !domain.forge.bind_deployment(deployment.id, &env.limits.forge)
     {
         domain.stop_start(crate::StartStop::Binding);
     }
     // Seed the phase comparison without replaying a lifecycle wake on restore.
-    if let Record::Tasks(jig_domain_tasks::Stored::Live(task)) = row
+    if let Record::Tasks(jig_domain_core_vocabulary::tasks::Stored::Live(task)) = row
         && let Some(phase) = crate::route::forge_route::LandingUnavailable::of(&task.phase)
     {
-        domain.landing_unavailable.insert(task.number, phase).expect("one phase per restored live task");
+        domain.landing.restore_phase(task.number, phase);
     }
 }
 

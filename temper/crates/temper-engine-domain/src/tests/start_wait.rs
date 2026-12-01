@@ -33,6 +33,21 @@ fn repository() -> forge::Repository {
     repository
 }
 #[test]
+fn root_keeps_the_catch_up_only_after_both_reports() {
+    use jig_domain_contract::{
+        Connector, Up,
+        lifecycle::{RestartStage, Up as LifecycleUp},
+    };
+    let (mut domain, env) = super::resume_fixture::root();
+    let connector = domain.config.forge_connector;
+    for (stage, caught_up) in [(RestartStage::ReadAfresh, false), (RestartStage::Settled, true)] {
+        domain.work.push(crate::Work::Connector(Connector(connector), Up::Lifecycle(LifecycleUp::Done { stage })));
+        crate::step(&mut domain, &env, Event::Resume);
+        assert_eq!(domain.caught_up(connector), caught_up);
+    }
+}
+
+#[test]
 fn catching_up_reports_after_opening_and_ends_without_another_start_step() {
     let (mut domain, mut env) = super::resume_fixture::root();
     assert!(domain.ready());

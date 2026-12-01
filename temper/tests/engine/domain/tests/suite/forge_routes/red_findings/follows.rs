@@ -319,7 +319,7 @@ fn judged(world: &mut World, commit: Commit, area: Option<&[u8]>, holder: Holder
     assert_eq!(finding.area.as_deref(), area);
     assert_eq!(finding.kind, forge_top::FindingKind::Red);
     assert_eq!(finding.severity, forge_top::Severity::High);
-    assert_eq!(engine::finding_holder(&world.root, PROJECT, finding.area.as_deref()), holder);
+    assert_eq!(crate::findings::finding_holder(&world.root, PROJECT, finding.area.as_deref()), holder);
     let body = String::from_utf8_lossy(&finding.body);
     if let Some(blame) = &finding.blame {
         let short = &forge_top::commit_text(&commit)[..12];

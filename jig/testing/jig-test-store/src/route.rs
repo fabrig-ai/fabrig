@@ -150,8 +150,8 @@ pub fn down(routes: &mut Routes, out: StoreOut, generation_pending: bool, into: 
                 owner,
                 range: store::Load::Notes(range),
                 after: None,
-                rows: limits.core.notes.load_rows,
-                bytes: limits.core.load_bytes,
+                rows: limits.engine.notes.load_rows,
+                bytes: limits.engine.load_bytes,
             }
         }
     })
@@ -188,7 +188,7 @@ fn transcript(routes: &Routes, owner: Token, after: Option<u64>) -> Option<Reque
             limits: Some(store::WindowPage { row_bytes: u32::MAX, bytes: u32::MAX, turn_overhead: 0 }),
         },
         rows: 2,
-        bytes: u64::from(limits.core.resume_bytes),
+        bytes: u64::from(limits.engine.resume_bytes),
     })
 }
 /// Translate a terminal, preserving pages and requesting their continuations.

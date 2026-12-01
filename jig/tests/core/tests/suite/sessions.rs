@@ -656,7 +656,7 @@ fn a_talk_lapses_at_a_wake_and_a_settings_move_keeps_the_talk_not_the_session() 
     let talk_record = live_row(&world, run.0).talk;
     let document = core::documents::task_from_row(
         world.domain.core(),
-        &setup().limits.core,
+        &setup().limits.engine,
         1,
         live_row(&world, run.0),
         world.wall_time(),

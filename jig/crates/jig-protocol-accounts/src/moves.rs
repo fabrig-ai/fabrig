@@ -2,7 +2,7 @@
 //! protocol/store/secrets.md). Owners route the steps without inspecting values.
 use crate::moved;
 use alloc::boxed::Box;
-use jig_domain_accounts as child;
+use jig_domain_core_vocabulary::accounts as child;
 use skein_lib::{Map, Secret, Wall, sha256};
 use skein_oauth as oauth;
 use skein_oauth_accounts as driver;

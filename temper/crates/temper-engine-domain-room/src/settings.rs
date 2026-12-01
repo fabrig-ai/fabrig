@@ -3,7 +3,7 @@
 use crate::{HostPart, Refusal};
 use jig_domain_core_vocabulary::{
     Charter, Limits,
-    settings::{self, Current, Edit, Item, Setting, Value, check},
+    settings::{self, Current, Edit, Item, Setting, Value, check, preview::Preview},
 };
 use skein_lib::List;
 
@@ -11,9 +11,7 @@ use skein_lib::List;
 /// inheritance. The supplied limits are the ones the prospective charter will meet.
 #[must_use]
 pub fn carried_charter(current: &Current, number: u32, items: &[Item], limits: &Limits) -> Option<Charter> {
-    let charter = current.made_charter(number, false, items)?;
-    let models = settings::catalogue::overlay(current, false, items);
-    settings::charters::resolved(&charter, &models, limits)
+    Preview::new(current).charter(number, items, limits)
 }
 
 /// The two figures that can move jig's resolution of models.
@@ -36,9 +34,9 @@ pub struct LimitChange {
 impl LimitChange {
     /// Jig's limits as they would be at the next start.
     #[must_use]
-    pub fn after(&self, current: &Current, items: &[Item], in_force: &Limits) -> Limits {
+    pub fn after(&self, current: Preview<'_>, items: &[Item], in_force: &Limits) -> Limits {
         let mut limits = *in_force;
-        let jig = check::overlay_value(current, false, items, Setting::Limits);
+        let jig = current.value(items, Setting::Limits);
         limits.settings.alternatives = if let Some(Value::Limits(overrides)) = jig {
             figure(overrides, b"core.settings.alternatives", self.stock.alternatives)
         } else {
@@ -78,6 +76,17 @@ pub fn settings_refusal(
     limits: &Limits,
     change: &LimitChange,
 ) -> Option<(usize, Refusal)> {
+    preview_refusal(Preview::new(current), host, items, limits, change)
+}
+
+#[must_use]
+pub fn preview_refusal(
+    current: Preview<'_>,
+    host: &HostPart,
+    items: &[Item],
+    limits: &Limits,
+    change: &LimitChange,
+) -> Option<(usize, Refusal)> {
     let next = change.after(current, items, limits);
     let mut found = room_in(current, host, items, &next, change, true);
     if (next.settings.alternatives != limits.settings.alternatives || next.run_bytes != limits.run_bytes)
@@ -90,8 +99,24 @@ pub fn settings_refusal(
     found
 }
 
+/// Check only the bounds that take effect at the next start.
+#[must_use]
+pub fn next_start_refusal(
+    current: Preview<'_>,
+    host: &HostPart,
+    items: &[Item],
+    limits: &Limits,
+    change: &LimitChange,
+) -> Option<(usize, Refusal)> {
+    let next = change.after(current, items, limits);
+    if next.run_bytes == limits.run_bytes && next.settings.alternatives == limits.settings.alternatives {
+        return None;
+    }
+    room_in(current, host, items, &next, change, true)
+}
+
 fn room_in(
-    current: &Current,
+    current: Preview<'_>,
     host: &HostPart,
     items: &[Item],
     limits: &Limits,
@@ -103,23 +128,23 @@ fn room_in(
     for (index, item) in items.iter().enumerate() {
         if let Setting::Charter(number) = item.setting {
             if let Edit::Set(_) = &item.edit
-                && let Some(charter) = carried_charter(current, number, items, limits)
+                && let Some(charter) = current.charter(number, items, limits)
                 && let Err(short) = host.check(&charter)
             {
                 return Some((index, short));
             }
-            if let Some(link) = current.charter_capabilities
+            if let Some(link) = current.charter_capabilities()
                 && (number == link.source || number == link.target)
-                && let Some(charter) = carried_charter(current, link.target, items, limits)
+                && let Some(charter) = current.charter(link.target, items, limits)
                 && let Err(short) = host.check(&charter)
             {
                 return Some((index, short));
             }
         } else if !indirect_checked && moves_models(item.setting) {
             indirect_checked = true;
-            for setting in check::offered(current, false, items).into_boxed() {
+            for setting in current.offered(items).into_boxed() {
                 let Setting::Charter(number) = setting else { continue };
-                if let Some(charter) = carried_charter(current, number, items, limits)
+                if let Some(charter) = current.charter(number, items, limits)
                     && let Err(short) = host.check(&charter)
                     && let Some(at) = indirect_cause(current, &charter, items, limits, change, prospective)
                     && earlier(at, first)
@@ -153,7 +178,7 @@ fn limit_item(setting: Setting) -> bool {
 }
 
 fn indirect_cause(
-    current: &Current,
+    current: Preview<'_>,
     charter: &Charter,
     items: &[Item],
     limits: &Limits,
@@ -174,7 +199,7 @@ fn indirect_cause(
         }
         let without = without.as_slice();
         let limits = if limit_item(item.setting) { change.after(current, without, limits) } else { *limits };
-        if carried_charter(current, charter.number, without, &limits).as_ref() != Some(charter) {
+        if current.charter(charter.number, without, &limits).as_ref() != Some(charter) {
             return Some(index);
         }
     }

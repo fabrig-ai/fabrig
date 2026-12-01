@@ -58,7 +58,7 @@ pub fn models() -> Box<[jig_protocol_engine_clients::Model]> {
     }])
 }
 
-#[expect(clippy::too_many_lines, reason = "one complete receiving configuration for the core fixture")]
+#[expect(clippy::too_many_lines, reason = "the receiving fixture configures the whole engine")]
 fn configuration(limits: &core::Limits) -> core::Config {
     let rules = authority::Rules {
         ceiling: authority::Authority {
@@ -82,6 +82,7 @@ fn configuration(limits: &core::Limits) -> core::Config {
         jobs: Box::new([]),
         charter_capabilities: None,
         charter_room: None,
+        charter_admission: None,
         kept_starts: Box::new([]),
         procedure_takes: Box::new([]),
         person_answers: false,
@@ -170,40 +171,47 @@ pub fn signed_small_engine() -> (Engine, Env<core::Limits>, u64) {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: jig_protocol_config_fixtures::small().core };
     let mut engine = Engine::new(configuration(&env.limits), &[], &env.limits).expect("fixture core configuration");
     let mut out = Queue::uncapped();
-    engine::step(&mut engine, &env, core::Event::Store(store::In::Opened { pending: false }), &mut out);
+    let mut next = Some(core::Event::Store(store::In::Opened { pending: false }));
     let mut opened = false;
+    // Bound the exchanges, not the writes and notices a decision emits.
     for _ in 0_u16..32 {
-        let Some(request) = out.pop() else { break };
-        let input = match request {
-            core::Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Start { .. } })) => {
-                core::Event::Store(store::In::Loaded {
-                    load,
-                    result: store::Answer::Rows(store::Rows::Start { items: Box::new([]), next: None }),
-                })
-            }
-            core::Request::Held(Peer::Store(store::Out::Switch)) => core::Event::Store(store::In::Switched),
-            core::Request::Held(Peer::Resume(resume)) => core::Event::Resume(resume),
-            core::Request::Now(Peer::Application(application::Out::Start { phase: None })) => {
-                opened = true;
-                continue;
-            }
-            core::Request::Write(_)
-            | core::Request::Now(
-                Peer::Application(
-                    application::Out::Start { phase: Some(_) }
-                    | application::Out::Workers(_)
-                    | application::Out::Providers(_)
-                    | application::Out::Catalogue { .. },
-                )
-                | Peer::Account(jig_domain_accounts::Request::Signing(jig_domain_accounts::Signing::Restored)),
-            ) => {
-                continue;
-            }
-            other => panic!("unexpected empty store start output: {other:?}"),
-        };
+        let Some(input) = next.take() else { break };
         engine::step(&mut engine, &env, input, &mut out);
+        while let Some(request) = out.pop() {
+            let answer = match request {
+                core::Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Start { .. } })) => {
+                    core::Event::Store(store::In::Loaded {
+                        load,
+                        result: store::Answer::Rows(store::Rows::Start { items: Box::new([]), next: None }),
+                    })
+                }
+                core::Request::Held(Peer::Store(store::Out::Switch)) => core::Event::Store(store::In::Switched),
+                core::Request::Held(Peer::Resume(resume)) => core::Event::Resume(resume),
+                core::Request::Now(Peer::Application(application::Out::Start { phase: None })) => {
+                    opened = true;
+                    continue;
+                }
+                core::Request::Write(_)
+                | core::Request::Now(
+                    Peer::Application(
+                        application::Out::Start { phase: Some(_) }
+                        | application::Out::Workers(_)
+                        | application::Out::Providers(_)
+                        | application::Out::Catalogue { .. }
+                        | application::Out::FundingPolicy { .. }
+                        | application::Out::SoleOwner { .. }
+                        | application::Out::FundingPeriod { .. }
+                        | application::Out::SettingsRestored { .. }
+                        | application::Out::SettingsBrought(_),
+                    )
+                    | Peer::Account(jig_domain_accounts::Request::Signing(jig_domain_accounts::Signing::Restored)),
+                ) => continue,
+                other => panic!("unexpected empty store start output: {other:?}"),
+            };
+            assert!(next.replace(answer).is_none(), "start has one outstanding exchange");
+        }
     }
-    assert!(opened && out.is_empty(), "fixture start opens and drains its outputs");
+    assert!(opened && next.is_none() && out.is_empty(), "fixture start opens and drains its outputs");
     engine::step(
         &mut engine,
         &env,

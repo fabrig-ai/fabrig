@@ -1,7 +1,7 @@
 //! A moved record's file (protocol/llm.md, 5.6): one account, opaque and versioned.
 use crate::v1;
 use alloc::boxed::Box;
-use jig_domain_accounts::{DISPLAY, SUBJECT};
+use jig_domain_core_vocabulary::accounts::{DISPLAY, SUBJECT};
 use skein_codec::{Reason, Record};
 use skein_lib::{Reader, Secret, bytes, length::len_u64};
 use skein_oauth::{Limits, SavedToken};

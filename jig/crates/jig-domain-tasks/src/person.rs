@@ -285,7 +285,7 @@ pub(crate) fn stalled(
             parent_row.record.inbox = prepared.inbox;
             crate::activity::message(&mut parent_row.record, &prepared.activity_word, env.limits.inbox_messages, out);
             publish(domain, env, parent, out);
-            crate::wake::after_message(domain, env, parent, prepared.previous, prepared.word, out);
+            crate::wake::received(domain, env, parent, prepared.previous, prepared.word, out);
         }
         crate::Party::Person(_) | crate::Party::Deployment { .. } => {}
     }

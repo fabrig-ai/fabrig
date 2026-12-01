@@ -1,7 +1,6 @@
 //! Both maximal wakes and the charter's boundaries (temper/docs/design/domain/agent/room.md, 4.2–4.3).
 use super::{Cost, HostPart, WAKES, Wake};
-use jig_domain_core_vocabulary::{Charter, CharterPart};
-use jig_domain_tasks::Reasons;
+use jig_domain_core_vocabulary::{Charter, CharterPart, tasks::Reasons};
 use jig_test_profile::start_values::charter;
 
 // A synthetic host part isolates the admission boundary from smith's measured table.

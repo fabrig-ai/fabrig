@@ -49,8 +49,11 @@ pub struct Lines {
 
 #[must_use]
 pub fn document_bound(limits: &DocumentLimits) -> Option<u64> {
-    List::<TaskLine>::price(limits.rows)?.checked_add(
-        u64::from(limits.rows)
-            .checked_mul(super::chip_heap_bound(limits)?.checked_add(List::<u64>::price(limits.lines)?)?)?,
-    )
+    List::<TaskLine>::price(limits.rows)?.checked_add(u64::from(limits.rows).checked_mul(line_heap_bound(limits)?)?)
+}
+
+/// The heap owned by a task line before a connector fills any part slots.
+#[must_use]
+pub(crate) fn line_heap_bound(limits: &DocumentLimits) -> Option<u64> {
+    super::chip_heap_bound(limits)?.checked_add(List::<u64>::price(limits.lines)?)
 }

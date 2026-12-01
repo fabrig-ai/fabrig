@@ -1,5 +1,6 @@
 //! A scripted store and connector restore peer for engine step fixtures (jig/docs/design/domain/testing.md, 4).
 use jig_domain_contract::{Ask, Connector, Up, lifecycle};
+use jig_domain_core::test_access;
 use jig_domain_core::{
     Limits, Record,
     engine::{self, Engine, Peer, Resume, application, store},
@@ -103,7 +104,7 @@ impl Start {
         self.advance();
         self.assert_phase(Phase::LoadInbox);
         self.advance();
-        for connector in self.engine.core().connectors.clone() {
+        for connector in test_access::core(&self.engine).connectors.clone() {
             self.assert_phase(Phase::RestoreConnector { connector });
             assert!(matches!(self.next, Some(Exchange::Restore(found)) if found == Connector(connector)));
             self.advance();

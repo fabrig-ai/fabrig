@@ -61,6 +61,7 @@ fn chip_resource_keys_are_whole_and_oversized_keys_refuse_the_document() {
     row.holdings = Box::new([tasks::Holding::Write {
         resource: tasks::Name { connector: 1, path: Box::new([Box::from(&b"whole"[..])]) },
         kind: 2,
+        idle_bound: None,
     }]);
     let chip = chip_from_row(&limits, &row).unwrap();
     let PartKey::Path(path) = &chip.details.resources.get(0).unwrap().part.key else { panic!("literal key") };

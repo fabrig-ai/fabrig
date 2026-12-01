@@ -2,7 +2,7 @@
 use crate as kit;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as domain;
-use jig_domain_people as people;
+use jig_domain_core_vocabulary::people;
 use jig_protocol_store as store;
 use skein_lib::{List, Map, Token, Wall};
 

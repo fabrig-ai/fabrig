@@ -24,17 +24,17 @@ fn party(world: &mut World, subject: u64) -> Party {
 
 fn configuration(seed: u64) -> (root::Config, root::Limits) {
     let (mut configuration, mut limits) = person_world_fixture(seed);
-    limits.core.tasks.person_stall = STALL;
+    limits.engine.tasks.person_stall = STALL;
     // One role for each party and one permitted executor per role plus the worker's charter.
-    limits.core.authority.roles = 3;
-    limits.core.documents.roles = 3;
-    limits.core.authority.executors = 4;
-    limits.core.tasks.executor_kinds = 4;
-    limits.core.documents.executors = 4;
-    limits.core.people.inbox_recipients = 2 * limits.core.tasks.inbox_messages + limits.core.authority.roles + 5;
-    limits.core.people.people = 3;
-    limits.core.people.sign_ins = 3;
-    limits.core.people.holdings = 3;
+    limits.engine.authority.roles = 3;
+    limits.engine.documents.roles = 3;
+    limits.engine.authority.executors = 4;
+    limits.engine.tasks.executor_kinds = 4;
+    limits.engine.documents.executors = 4;
+    limits.engine.people.inbox_recipients = 2 * limits.engine.tasks.inbox_messages + limits.engine.authority.roles + 5;
+    limits.engine.people.people = 3;
+    limits.engine.people.sign_ins = 3;
+    limits.engine.people.holdings = 3;
     let kinds = [
         authority::Executor::Charter(1),
         authority::Executor::Role(0),

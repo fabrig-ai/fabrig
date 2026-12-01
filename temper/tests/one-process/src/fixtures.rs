@@ -203,7 +203,7 @@ pub(crate) fn adoption_codec() -> jig_protocol_store::codec::View {
 }
 pub(crate) fn codec() -> jig_protocol_store::codec::View {
     let limits = jig_test_service_limits(&engine().limits);
-    jig_protocol_store::codec::limits(&limits.root.core).expect("codec")
+    jig_protocol_store::codec::limits(&limits.root.engine).expect("codec")
 }
 /// The configured models' names the people records name models by (jig's protocol/store/records.md, 1).
 pub(crate) fn store_names() -> &'static [jig_domain_core::settings::ModelName] {

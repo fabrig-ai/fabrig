@@ -1,12 +1,22 @@
 //! A milestone's totals (temper/docs/design/domain/milestones.md, 7 and 8).
-use jig_domain_core::Core;
-use jig_domain_tasks as tasks;
-use temper_engine_domain_forge as forge;
-use temper_engine_domain_forge::MilestoneTotals;
+use jig_domain_contract::parts::TaskFacts;
+use jig_domain_core_vocabulary::tasks;
+use skein_lib::Wall;
+use temper_engine_domain_forge::{self as forge, MilestoneTotals};
 
 #[must_use]
-pub fn read(core: &Core, forge: &forge::Domain, project: u32, task: u64) -> Option<MilestoneTotals> {
+pub fn read(
+    forge: &forge::Domain,
+    project: u32,
+    task: u64,
+    ended_at: Option<Wall>,
+    facts: &TaskFacts,
+) -> Option<MilestoneTotals> {
+    if facts.task != task || !tasks::gathering::executor(facts.executor) {
+        return None;
+    }
     let row = forge.milestone(task);
+    let reds = forge.reds_owed(project, task);
     if let Some(row) = row {
         if row.project != project {
             return None;
@@ -21,32 +31,22 @@ pub fn read(core: &Core, forge: &forge::Domain, project: u32, task: u64) -> Opti
                 ended: Some(end.at),
                 last_landing: row.last_landing.clone(),
                 spent: end.spent,
-                reds: forge.reds_owed(row.project, task),
+                reds,
             });
         }
     }
-    let record = core.tasks.task(task)?;
-    if record.project != project || !tasks::gathering::executor(record.executor) {
-        return None;
-    }
-    let mut spent = record.numbers.spent.checked_add(record.numbers.spent_below).expect("task accounting fits");
-    for goal in &record.delegates {
-        let goal = core.tasks.task(*goal).expect("live delegate has a task record");
-        spent = spent.checked_add(goal.numbers.spent).expect("task accounting fits");
-        spent = spent.checked_add(goal.numbers.spent_below).expect("task accounting fits");
-    }
     Some(MilestoneTotals {
         task,
-        done: record.ended_delegates.done,
-        failed: record.ended_delegates.failed,
-        closed: record.ended_delegates.cancelled,
-        live: core.tasks.live_delegate_count(record),
-        ended: record.ended_at,
+        done: facts.ended.done,
+        failed: facts.ended.failed,
+        closed: facts.ended.cancelled?,
+        live: facts.live_delegates,
+        ended: ended_at,
         last_landing: match row {
             Some(row) => row.last_landing.clone(),
             None => None,
         },
-        spent,
-        reds: forge.reds_owed(record.project, task),
+        spent: facts.spent,
+        reds,
     })
 }

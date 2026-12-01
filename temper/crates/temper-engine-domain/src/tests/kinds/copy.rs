@@ -45,7 +45,7 @@ fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project
         assert_eq!(copy.state, forge::CopyState::AsksYou);
         assert_eq!(copy.asks.len(), 2);
         for (ask, (task, words)) in copy.asks.iter().zip([(holder, IDLE), (change, REPAIR)]) {
-            assert_eq!((ask.task, ask.revision, ask.words.as_ref()), (task, domain.tasks().task(task).expect("live held task").revisions.hold, words));
+            assert_eq!((ask.task, ask.revision, ask.words.as_ref()), (task, test_access::core(&domain.engine).tasks.task(task).expect("live held task").revisions.hold, words));
         }
 
         for (task, sign_in, scope) in [
@@ -125,7 +125,8 @@ fn a_copy_watch_refuses_a_scope_naming_another_project() {
     let mut limits = copy_limits(IMMEDIATE);
     limits.authority.projects = 2;
     limits.people.projects = 3;
-    let (mut domain, env, holder, _) = paired_in(root_with_config(config, limits), Some(Role::Observer), IMMEDIATE);
+    let (mut domain, env, holder, _) =
+        paired_in(root_with_config(copy_roles(config), limits), Some(Role::Observer), IMMEDIATE);
     jig_domain_people::step(
         &mut test_access::core_mut(&mut domain.engine).people,
         &env.with(env.limits.people),
@@ -150,13 +151,33 @@ fn assert_copy_watch_refused(domain: &mut Domain, env: &Env<RootLimits>, task: u
 
 fn copy_limits(text: &[u8]) -> RootLimits {
     let mut limits = resume_fixture::limits();
+    limits.authority.roles = limits.authority.roles.max(3);
+    limits.documents.roles = limits.documents.roles.max(limits.authority.roles);
     let recipe_bytes = CHANGE_TEXT.len().checked_add(text.len()).expect("fixture text length");
     limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(u32::try_from(recipe_bytes).expect("fixture text length"));
     limits
 }
 
 fn paired(role: Option<Role>, text: &[u8]) -> (Domain, Env<RootLimits>, u64, u64) {
-    paired_in(root_with_limits(&copy_limits(text)), role, text)
+    paired_in(root_with_config(copy_roles(resume_fixture::config(7)), copy_limits(text)), role, text)
+}
+
+fn copy_roles(mut config: crate::Config) -> crate::Config {
+    for seed in &mut config.core.seed_projects {
+        let mut roles = List::uncapped();
+        let mut has_observer = false;
+        for role in &seed.policy.policy.roles {
+            has_observer |= role.number == Role::Observer.number();
+            roles.push(role.clone()).unwrap();
+        }
+        if !has_observer {
+            let mut observer = roles.as_slice().first().expect("configured copy project").clone();
+            observer.number = Role::Observer.number();
+            roles.push(observer).unwrap();
+            seed.policy.policy.roles = roles.into_boxed();
+        }
+    }
+    config
 }
 
 fn paired_in(root: (Domain, Env<RootLimits>), role: Option<Role>, text: &[u8]) -> (Domain, Env<RootLimits>, u64, u64) {
@@ -188,6 +209,11 @@ fn paired_in(root: (Domain, Env<RootLimits>), role: Option<Role>, text: &[u8]) -
             &mut Queue::uncapped(),
         );
     }
+    let context = test_access::core(&domain.engine).tasks.run_context(holder).unwrap();
+    domain.forge.resource_claimed(
+        jig_domain_contract::resources::Name { connector: 1, path: Box::new([Box::from(b"copy-branch".as_slice())]) },
+        context,
+    );
     let mut repository = owned_repository(1);
     repository.project = PROJECT;
     let tag = forge::tag(repository.provider.forge, repository.provider.repository);
@@ -265,6 +291,6 @@ fn make_pair(domain: &mut Domain, env: &Env<RootLimits>, text: &[u8]) -> u64 {
     new.recipes = Some(Box::new(recipes));
     new.contract = template.contract;
     start_task(domain, env, tasks::Party::Deployment { project: PROJECT }, [READ_REPLY, READ_REPLY], true, new);
-    assert!(domain.tasks().task(task).is_some(), "copy holder fixture starts");
+    assert!(test_access::core(&domain.engine).tasks.task(task).is_some(), "copy holder fixture starts");
     task
 }

@@ -80,7 +80,7 @@ pub use untooled::Untooled;
 
 pub use boundary::{
     Answer, Assignment, AttemptState, AttemptView, Event, GrantName, HostKind, HostView, Kinds, Message, Outcome,
-    Placement, PlacementConstraint, Refusal, Request, Terminal, Turned, Undelivered, Withdrawal,
+    Placement, PlacementConstraint, Refusal, Request, Terminal, Turned, Undelivered, Withdrawal, WorkerAdmission,
 };
 pub use call::{CallRefused, CallRoute, admit_call, answer_call, pending_call_name};
 pub use channel::{JobRefusal, JobShort, JobShortfall, job_short};

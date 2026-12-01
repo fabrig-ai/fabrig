@@ -6,6 +6,7 @@ use super::{
 };
 use jig_domain_accounts as accounts;
 use jig_domain_accounts::{Holder, Kind, Stored};
+use jig_domain_core::test_access;
 use skein_fake_llm_domain::api::{Query, Strike};
 use skein_lib::Duration;
 use skein_world::faults::{Counter, FaultLedger, Injection, Struck};
@@ -70,7 +71,10 @@ impl World {
     pub fn until_account_held(&mut self) {
         for _ in 0..10000 {
             self.tick();
-            if self.root.tasks().task(2).is_some_and(|task| task.phase == tasks::Phase::Active(tasks::Active::Due))
+            if test_access::core(self.root.test_engine())
+                .tasks
+                .task(2)
+                .is_some_and(|task| task.phase == tasks::Phase::Active(tasks::Active::Due))
                 && self.observed.gone >= 2
                 && self.store.rows.values().any(|row| {
                     matches!(

@@ -2506,7 +2506,7 @@ fn a_chat_made_before_its_home_was_adopted_reads_the_home_and_says_why() {
     let task = live_task(&world, assignment.task);
     let branch = format!("temper/{}/r{}", task.root, task.number).into_bytes();
     assert!(task.holdings.iter().any(|holding| matches!(holding,
-    tasks::Holding::Write { resource, kind: 1 }
+    tasks::Holding::Write { resource, kind: 1, idle_bound: None }
         if resource.connector == 0 && resource.path.as_ref() == [
             Box::from(forge_world::REPO.forge.to_be_bytes()),
             Box::from(forge_world::REPO.repository.to_be_bytes()),
@@ -3084,7 +3084,13 @@ fn forge_subscription_rooms_name_their_limits() {
             format!(r#"{{"topic":{{"kind":"landings","branch":"{branch}"}},"paths":{paths}}}"#)
         };
         let answer = subscription_json(&mut world, &goal, tool, 95, input.as_bytes());
-        subscription_feedback(&answer, expected);
+        let rendered = temper_engine_smith::answer_for_tool(
+            &answer,
+            tool,
+            world.env.limits.call_answer_bytes,
+            temper_engine_smith::ForgeReadBounds::STOCK,
+        );
+        assert_subscription_feedback(&rendered, expected);
         world.close();
     }
 }
@@ -3181,7 +3187,10 @@ fn subscription_repository_feedback() {
 }
 
 fn subscription_feedback(answer: &engine::CallAnswer, expected: &str) {
-    let rendered = temper_engine_smith::answer(answer);
+    assert_subscription_feedback(&temper_engine_smith::answer(answer), expected);
+}
+
+fn assert_subscription_feedback(rendered: &smith_domain_run::HostAnswer, expected: &str) {
     let words = std::str::from_utf8(rendered.text()).expect("UTF-8 feedback");
     assert!(rendered.error(), "subscription must be refused for {expected}: {words}");
     assert!(words.contains(expected), "expected {expected}: {words}");

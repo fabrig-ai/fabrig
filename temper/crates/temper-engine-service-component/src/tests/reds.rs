@@ -1,6 +1,7 @@
 //! Application asks use the admitted run (temper/docs/design/domain/forge/reds.md, 5.1 and 5.4;
 //! temper/docs/design/domain/forge/writes.md, 2).
 use super::fixtures;
+use jig_domain_core::test_access;
 use jig_domain_host as host;
 use skein_lib::{Queue, Token};
 use temper_engine_domain as root;
@@ -337,7 +338,10 @@ fn an_admitted_landed_ask_answers_from_the_domain_without_a_commit() {
         assert_eq!(
             root::wire::answer(
                 &service.engine.as_ref().unwrap().domain,
-                run.task,
+                &test_access::core(service.engine.as_ref().unwrap().domain.test_engine())
+                    .tasks
+                    .run_context(run.task)
+                    .unwrap(),
                 run.attempt,
                 root::wire::Ask::Landed { head }
             ),

@@ -4,7 +4,7 @@ use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_people as p;
+use jig_domain_core_vocabulary::people as p;
 use skein_lib::Writer;
 pub(crate) fn answer(
     reply: &p::Reply,

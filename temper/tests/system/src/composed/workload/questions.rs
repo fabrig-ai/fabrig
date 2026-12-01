@@ -1,5 +1,6 @@
 //! The producer's person task is answered by that goal's party, at once.
 use super::{Party, Token, World, engine, people, tasks};
+use jig_domain_core::test_access;
 
 impl World {
     pub(super) fn prepare_workload_questions(&mut self) {
@@ -8,7 +9,7 @@ impl World {
         for goal in &story.workload.goals {
             if let Some(task) = story.names.task(&goal.name)
                 && (goal.train || self.waits_for_branch_room(task))
-                && let Some(row) = self.root.tasks().task(task)
+                && let Some(row) = test_access::core(self.root.test_engine()).tasks.task(task)
                 && !story.widened.contains(&task)
             {
                 let mut authority = person_authority(row);
@@ -28,7 +29,7 @@ impl World {
                 else {
                     continue;
                 };
-                let Some(row) = self.root.tasks().task(task) else { continue };
+                let Some(row) = test_access::core(self.root.test_engine()).tasks.task(task) else { continue };
                 if (!change.asks && !self.workload_parks(task))
                     || story.widened.contains(&task)
                     || row.authority.delegation.tasks != 0
@@ -121,7 +122,7 @@ impl World {
                 if cross.is_empty() {
                     continue;
                 }
-                let row = self.root.tasks().task(task).expect("new change");
+                let row = test_access::core(self.root.test_engine()).tasks.task(task).expect("new change");
                 let mut dependencies = row.dependencies.to_vec();
                 dependencies.extend(cross);
                 amendments.push((goal.party, task, row.revisions.spec, dependencies));
@@ -174,7 +175,7 @@ impl World {
             if self.workload.as_ref().expect("workload").latched.contains(&task) {
                 continue;
             }
-            let row = self.root.tasks().task(task).expect("live train member");
+            let row = test_access::core(self.root.test_engine()).tasks.task(task).expect("live train member");
             let revision = row.revisions.spec;
             let mut dependencies = row.dependencies.to_vec();
             dependencies.push(latch);
@@ -210,7 +211,7 @@ impl World {
                 .and_then(|task| self.store.change_hot(task).map(|row| (task, row)))
                 .is_some_and(|(task, row)| {
                     matches!(row.change.state, temper_engine_domain_forge_change::State::Gating { .. })
-                        && self.root.tasks().procedure_due(task).is_none()
+                        && test_access::core(self.root.test_engine()).tasks.procedure_due(task).is_none()
                 })
         });
         if ready && self.workload.as_mut().expect("workload").answered.insert(latch) {

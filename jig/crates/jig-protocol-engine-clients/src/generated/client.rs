@@ -4,23 +4,23 @@
 use alloc::boxed::Box;
 
 #[must_use]
-pub fn full_table_to_record(value: &jig_domain_people::FullTable) -> jig_client_protocol_wire::v44::FullTable {
+pub fn full_table_to_record(value: &jig_domain_core_vocabulary::people::FullTable) -> jig_client_protocol_wire::v44::FullTable {
     match value {
-        jig_domain_people::FullTable::SignInExchanges => jig_client_protocol_wire::v44::FullTable::SignInExchanges,
-        jig_domain_people::FullTable::Exchanges => jig_client_protocol_wire::v44::FullTable::Exchanges,
-        jig_domain_people::FullTable::Carried => jig_client_protocol_wire::v44::FullTable::Carried,
-        jig_domain_people::FullTable::Mints => jig_client_protocol_wire::v44::FullTable::Mints,
-        jig_domain_people::FullTable::PendingKeys => jig_client_protocol_wire::v44::FullTable::PendingKeys,
-        jig_domain_people::FullTable::CreationFlights => jig_client_protocol_wire::v44::FullTable::CreationFlights,
-        jig_domain_people::FullTable::Waiters => jig_client_protocol_wire::v44::FullTable::Waiters,
-        jig_domain_people::FullTable::KeySources => jig_client_protocol_wire::v44::FullTable::KeySources,
-        jig_domain_people::FullTable::KeyAdoptions => jig_client_protocol_wire::v44::FullTable::KeyAdoptions,
+        jig_domain_core_vocabulary::people::FullTable::SignInExchanges => jig_client_protocol_wire::v44::FullTable::SignInExchanges,
+        jig_domain_core_vocabulary::people::FullTable::Exchanges => jig_client_protocol_wire::v44::FullTable::Exchanges,
+        jig_domain_core_vocabulary::people::FullTable::Carried => jig_client_protocol_wire::v44::FullTable::Carried,
+        jig_domain_core_vocabulary::people::FullTable::Mints => jig_client_protocol_wire::v44::FullTable::Mints,
+        jig_domain_core_vocabulary::people::FullTable::PendingKeys => jig_client_protocol_wire::v44::FullTable::PendingKeys,
+        jig_domain_core_vocabulary::people::FullTable::CreationFlights => jig_client_protocol_wire::v44::FullTable::CreationFlights,
+        jig_domain_core_vocabulary::people::FullTable::Waiters => jig_client_protocol_wire::v44::FullTable::Waiters,
+        jig_domain_core_vocabulary::people::FullTable::KeySources => jig_client_protocol_wire::v44::FullTable::KeySources,
+        jig_domain_core_vocabulary::people::FullTable::KeyAdoptions => jig_client_protocol_wire::v44::FullTable::KeyAdoptions,
     }
 }
 
 #[must_use]
-pub fn table_full_to_record(value: &jig_domain_people::TableFull) -> jig_client_protocol_wire::v44::TableFull {
-    let jig_domain_people::TableFull { table: field_000000, figure: field_000001 } = value;
+pub fn table_full_to_record(value: &jig_domain_core_vocabulary::people::TableFull) -> jig_client_protocol_wire::v44::TableFull {
+    let jig_domain_core_vocabulary::people::TableFull { table: field_000000, figure: field_000001 } = value;
     jig_client_protocol_wire::v44::TableFull {
         table: full_table_to_record(field_000000),
         figure: *field_000001
@@ -37,39 +37,39 @@ pub fn document_text_to_record(value: &jig_domain_core_vocabulary::documents::Te
 }
 
 #[must_use]
-pub fn run_stage_to_record(value: &jig_domain_tasks::Active) -> jig_client_protocol_wire::v44::RunStage {
+pub fn run_stage_to_record(value: &jig_domain_core_vocabulary::tasks::Active) -> jig_client_protocol_wire::v44::RunStage {
     match value {
-        jig_domain_tasks::Active::Idle => jig_client_protocol_wire::v44::RunStage::Idle,
-        jig_domain_tasks::Active::Due => jig_client_protocol_wire::v44::RunStage::Due,
-        jig_domain_tasks::Active::Preparing => jig_client_protocol_wire::v44::RunStage::Preparing,
-        jig_domain_tasks::Active::Claimed { attempt: field_000000 } => jig_client_protocol_wire::v44::RunStage::Claimed(jig_client_protocol_wire::v44::RunStageClaimed {
+        jig_domain_core_vocabulary::tasks::Active::Idle => jig_client_protocol_wire::v44::RunStage::Idle,
+        jig_domain_core_vocabulary::tasks::Active::Due => jig_client_protocol_wire::v44::RunStage::Due,
+        jig_domain_core_vocabulary::tasks::Active::Preparing => jig_client_protocol_wire::v44::RunStage::Preparing,
+        jig_domain_core_vocabulary::tasks::Active::Claimed { attempt: field_000000 } => jig_client_protocol_wire::v44::RunStage::Claimed(jig_client_protocol_wire::v44::RunStageClaimed {
             attempt: *field_000000
         }),
-        jig_domain_tasks::Active::Running { attempt: field_000000 } => jig_client_protocol_wire::v44::RunStage::Running(jig_client_protocol_wire::v44::RunStageRunning {
+        jig_domain_core_vocabulary::tasks::Active::Running { attempt: field_000000 } => jig_client_protocol_wire::v44::RunStage::Running(jig_client_protocol_wire::v44::RunStageRunning {
             attempt: *field_000000
         }),
-        jig_domain_tasks::Active::BackingOff { until: field_000000 } => jig_client_protocol_wire::v44::RunStage::BackingOff(jig_client_protocol_wire::v44::RunStageBackingOff {
+        jig_domain_core_vocabulary::tasks::Active::BackingOff { until: field_000000 } => jig_client_protocol_wire::v44::RunStage::BackingOff(jig_client_protocol_wire::v44::RunStageBackingOff {
             until: skein_codec::convert::wall_to_record(field_000000)
         }),
     }
 }
 
 #[must_use]
-pub fn person_address_to_record(value: &jig_domain_tasks::PersonAddress) -> jig_client_protocol_wire::v44::PersonAddress {
+pub fn person_address_to_record(value: &jig_domain_core_vocabulary::tasks::PersonAddress) -> jig_client_protocol_wire::v44::PersonAddress {
     match value {
-        jig_domain_tasks::PersonAddress::Person(held) => jig_client_protocol_wire::v44::PersonAddress::Party(jig_client_protocol_wire::v44::PersonAddressParty { value: *held }),
-        jig_domain_tasks::PersonAddress::Role(held) => jig_client_protocol_wire::v44::PersonAddress::Role(jig_client_protocol_wire::v44::PersonAddressRole { value: *held }),
+        jig_domain_core_vocabulary::tasks::PersonAddress::Person(held) => jig_client_protocol_wire::v44::PersonAddress::Party(jig_client_protocol_wire::v44::PersonAddressParty { value: *held }),
+        jig_domain_core_vocabulary::tasks::PersonAddress::Role(held) => jig_client_protocol_wire::v44::PersonAddress::Role(jig_client_protocol_wire::v44::PersonAddressRole { value: *held }),
     }
 }
 
 #[must_use]
-pub fn person_address_to_domain(record: jig_client_protocol_wire::v44::PersonAddress) -> jig_domain_people::PersonAddress {
+pub fn person_address_to_domain(record: jig_client_protocol_wire::v44::PersonAddress) -> jig_domain_core_vocabulary::people::PersonAddress {
     match record {
-        jig_client_protocol_wire::v44::PersonAddress::Party(held) => jig_domain_people::PersonAddress::Person({
+        jig_client_protocol_wire::v44::PersonAddress::Party(held) => jig_domain_core_vocabulary::people::PersonAddress::Person({
             let jig_client_protocol_wire::v44::PersonAddressParty { value: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::PersonAddress::Role(held) => jig_domain_people::PersonAddress::Role({
+        jig_client_protocol_wire::v44::PersonAddress::Role(held) => jig_domain_core_vocabulary::people::PersonAddress::Role({
             let jig_client_protocol_wire::v44::PersonAddressRole { value: held } = held;
             held
         }),
@@ -77,49 +77,49 @@ pub fn person_address_to_domain(record: jig_client_protocol_wire::v44::PersonAdd
 }
 
 #[must_use]
-pub fn closing_stage_to_record(value: &jig_domain_tasks::Stage) -> jig_client_protocol_wire::v44::ClosingStage {
+pub fn closing_stage_to_record(value: &jig_domain_core_vocabulary::tasks::Stage) -> jig_client_protocol_wire::v44::ClosingStage {
     match value {
-        jig_domain_tasks::Stage::Run { attempt: field_000000 } => jig_client_protocol_wire::v44::ClosingStage::Run(jig_client_protocol_wire::v44::ClosingStageRun {
+        jig_domain_core_vocabulary::tasks::Stage::Run { attempt: field_000000 } => jig_client_protocol_wire::v44::ClosingStage::Run(jig_client_protocol_wire::v44::ClosingStageRun {
             attempt: *field_000000
         }),
-        jig_domain_tasks::Stage::Delegates => jig_client_protocol_wire::v44::ClosingStage::Delegates,
-        jig_domain_tasks::Stage::Effects => jig_client_protocol_wire::v44::ClosingStage::Effects,
-        jig_domain_tasks::Stage::Releases => jig_client_protocol_wire::v44::ClosingStage::Releases,
-        jig_domain_tasks::Stage::Settled => jig_client_protocol_wire::v44::ClosingStage::Settled,
+        jig_domain_core_vocabulary::tasks::Stage::Delegates => jig_client_protocol_wire::v44::ClosingStage::Delegates,
+        jig_domain_core_vocabulary::tasks::Stage::Effects => jig_client_protocol_wire::v44::ClosingStage::Effects,
+        jig_domain_core_vocabulary::tasks::Stage::Releases => jig_client_protocol_wire::v44::ClosingStage::Releases,
+        jig_domain_core_vocabulary::tasks::Stage::Settled => jig_client_protocol_wire::v44::ClosingStage::Settled,
     }
 }
 
 #[must_use]
-pub fn hold_failure_to_record(value: &jig_domain_tasks::Class) -> jig_client_protocol_wire::v44::HoldFailure {
+pub fn hold_failure_to_record(value: &jig_domain_core_vocabulary::tasks::Class) -> jig_client_protocol_wire::v44::HoldFailure {
     match value {
-        jig_domain_tasks::Class::Transient => jig_client_protocol_wire::v44::HoldFailure::Transient,
-        jig_domain_tasks::Class::Permanent => jig_client_protocol_wire::v44::HoldFailure::Permanent,
-        jig_domain_tasks::Class::Run => jig_client_protocol_wire::v44::HoldFailure::Run,
-        jig_domain_tasks::Class::Agent => jig_client_protocol_wire::v44::HoldFailure::Agent,
-        jig_domain_tasks::Class::Lost => jig_client_protocol_wire::v44::HoldFailure::Lost,
-        jig_domain_tasks::Class::Invalid => jig_client_protocol_wire::v44::HoldFailure::Invalid,
-        jig_domain_tasks::Class::Infrastructure => jig_client_protocol_wire::v44::HoldFailure::Infrastructure,
+        jig_domain_core_vocabulary::tasks::Class::Transient => jig_client_protocol_wire::v44::HoldFailure::Transient,
+        jig_domain_core_vocabulary::tasks::Class::Permanent => jig_client_protocol_wire::v44::HoldFailure::Permanent,
+        jig_domain_core_vocabulary::tasks::Class::Run => jig_client_protocol_wire::v44::HoldFailure::Run,
+        jig_domain_core_vocabulary::tasks::Class::Agent => jig_client_protocol_wire::v44::HoldFailure::Agent,
+        jig_domain_core_vocabulary::tasks::Class::Lost => jig_client_protocol_wire::v44::HoldFailure::Lost,
+        jig_domain_core_vocabulary::tasks::Class::Invalid => jig_client_protocol_wire::v44::HoldFailure::Invalid,
+        jig_domain_core_vocabulary::tasks::Class::Infrastructure => jig_client_protocol_wire::v44::HoldFailure::Infrastructure,
     }
 }
 
 #[must_use]
-pub fn bound_to_record(value: &jig_domain_tasks::Bound) -> jig_client_protocol_wire::v44::Bound {
+pub fn bound_to_record(value: &jig_domain_core_vocabulary::tasks::Bound) -> jig_client_protocol_wire::v44::Bound {
     match value {
-        jig_domain_tasks::Bound::Reasoning => jig_client_protocol_wire::v44::Bound::Reasoning,
-        jig_domain_tasks::Bound::Metadata => jig_client_protocol_wire::v44::Bound::Metadata,
-        jig_domain_tasks::Bound::Items => jig_client_protocol_wire::v44::Bound::Items,
-        jig_domain_tasks::Bound::Answer => jig_client_protocol_wire::v44::Bound::Answer,
-        jig_domain_tasks::Bound::Tools => jig_client_protocol_wire::v44::Bound::Tools,
-        jig_domain_tasks::Bound::HistoryItems => jig_client_protocol_wire::v44::Bound::HistoryItems,
-        jig_domain_tasks::Bound::History => jig_client_protocol_wire::v44::Bound::History,
-        jig_domain_tasks::Bound::Window => jig_client_protocol_wire::v44::Bound::Window,
-        jig_domain_tasks::Bound::Output => jig_client_protocol_wire::v44::Bound::Output,
+        jig_domain_core_vocabulary::tasks::Bound::Reasoning => jig_client_protocol_wire::v44::Bound::Reasoning,
+        jig_domain_core_vocabulary::tasks::Bound::Metadata => jig_client_protocol_wire::v44::Bound::Metadata,
+        jig_domain_core_vocabulary::tasks::Bound::Items => jig_client_protocol_wire::v44::Bound::Items,
+        jig_domain_core_vocabulary::tasks::Bound::Answer => jig_client_protocol_wire::v44::Bound::Answer,
+        jig_domain_core_vocabulary::tasks::Bound::Tools => jig_client_protocol_wire::v44::Bound::Tools,
+        jig_domain_core_vocabulary::tasks::Bound::HistoryItems => jig_client_protocol_wire::v44::Bound::HistoryItems,
+        jig_domain_core_vocabulary::tasks::Bound::History => jig_client_protocol_wire::v44::Bound::History,
+        jig_domain_core_vocabulary::tasks::Bound::Window => jig_client_protocol_wire::v44::Bound::Window,
+        jig_domain_core_vocabulary::tasks::Bound::Output => jig_client_protocol_wire::v44::Bound::Output,
     }
 }
 
 #[must_use]
-pub fn exceeded_to_record(value: &jig_domain_tasks::Exceeded) -> jig_client_protocol_wire::v44::Exceeded {
-    let jig_domain_tasks::Exceeded { bound: field_000000, value: field_000001 } = value;
+pub fn exceeded_to_record(value: &jig_domain_core_vocabulary::tasks::Exceeded) -> jig_client_protocol_wire::v44::Exceeded {
+    let jig_domain_core_vocabulary::tasks::Exceeded { bound: field_000000, value: field_000001 } = value;
     jig_client_protocol_wire::v44::Exceeded {
         bound: bound_to_record(field_000000),
         value: *field_000001
@@ -127,33 +127,33 @@ pub fn exceeded_to_record(value: &jig_domain_tasks::Exceeded) -> jig_client_prot
 }
 
 #[must_use]
-pub fn hold_category_to_record(value: &jig_domain_tasks::Hold) -> jig_client_protocol_wire::v44::HoldCategory {
+pub fn hold_category_to_record(value: &jig_domain_core_vocabulary::tasks::Hold) -> jig_client_protocol_wire::v44::HoldCategory {
     match value {
-        jig_domain_tasks::Hold::Failures(held) => jig_client_protocol_wire::v44::HoldCategory::Failures(jig_client_protocol_wire::v44::HoldCategoryFailures { class: hold_failure_to_record(held) }),
-        jig_domain_tasks::Hold::Stalled => jig_client_protocol_wire::v44::HoldCategory::Stalled,
-        jig_domain_tasks::Hold::Dependency(held) => jig_client_protocol_wire::v44::HoldCategory::Dependency(jig_client_protocol_wire::v44::HoldCategoryDependency { task: *held }),
-        jig_domain_tasks::Hold::Stopped => jig_client_protocol_wire::v44::HoldCategory::Stopped,
-        jig_domain_tasks::Hold::Placed { hold: field_000000 } => jig_client_protocol_wire::v44::HoldCategory::Placed(jig_client_protocol_wire::v44::HoldCategoryPlaced {
+        jig_domain_core_vocabulary::tasks::Hold::Failures(held) => jig_client_protocol_wire::v44::HoldCategory::Failures(jig_client_protocol_wire::v44::HoldCategoryFailures { class: hold_failure_to_record(held) }),
+        jig_domain_core_vocabulary::tasks::Hold::Stalled => jig_client_protocol_wire::v44::HoldCategory::Stalled,
+        jig_domain_core_vocabulary::tasks::Hold::Dependency(held) => jig_client_protocol_wire::v44::HoldCategory::Dependency(jig_client_protocol_wire::v44::HoldCategoryDependency { task: *held }),
+        jig_domain_core_vocabulary::tasks::Hold::Stopped => jig_client_protocol_wire::v44::HoldCategory::Stopped,
+        jig_domain_core_vocabulary::tasks::Hold::Placed { hold: field_000000 } => jig_client_protocol_wire::v44::HoldCategory::Placed(jig_client_protocol_wire::v44::HoldCategoryPlaced {
             hold: *field_000000
         }),
-        jig_domain_tasks::Hold::Drift => jig_client_protocol_wire::v44::HoldCategory::Drift,
-        jig_domain_tasks::Hold::Effects => jig_client_protocol_wire::v44::HoldCategory::Effects,
-        jig_domain_tasks::Hold::EffectFailed => jig_client_protocol_wire::v44::HoldCategory::EffectFailed,
-        jig_domain_tasks::Hold::Uncertain { entry: field_000000 } => jig_client_protocol_wire::v44::HoldCategory::Uncertain(jig_client_protocol_wire::v44::HoldCategoryUncertain {
+        jig_domain_core_vocabulary::tasks::Hold::Drift => jig_client_protocol_wire::v44::HoldCategory::Drift,
+        jig_domain_core_vocabulary::tasks::Hold::Effects => jig_client_protocol_wire::v44::HoldCategory::Effects,
+        jig_domain_core_vocabulary::tasks::Hold::EffectFailed => jig_client_protocol_wire::v44::HoldCategory::EffectFailed,
+        jig_domain_core_vocabulary::tasks::Hold::Uncertain { entry: field_000000 } => jig_client_protocol_wire::v44::HoldCategory::Uncertain(jig_client_protocol_wire::v44::HoldCategoryUncertain {
             entry: *field_000000
         }),
-        jig_domain_tasks::Hold::Budget => jig_client_protocol_wire::v44::HoldCategory::Budget,
-        jig_domain_tasks::Hold::Deadline => jig_client_protocol_wire::v44::HoldCategory::Deadline,
-        jig_domain_tasks::Hold::HoldsWaited => jig_client_protocol_wire::v44::HoldCategory::HoldsWaited,
-        jig_domain_tasks::Hold::ResourceUnavailable => jig_client_protocol_wire::v44::HoldCategory::ResourceUnavailable,
-        jig_domain_tasks::Hold::ResourceAccess => jig_client_protocol_wire::v44::HoldCategory::ResourceAccess,
-        jig_domain_tasks::Hold::PoolLost { pool: field_000000 } => jig_client_protocol_wire::v44::HoldCategory::PoolLost(jig_client_protocol_wire::v44::HoldCategoryPoolLost {
+        jig_domain_core_vocabulary::tasks::Hold::Budget => jig_client_protocol_wire::v44::HoldCategory::Budget,
+        jig_domain_core_vocabulary::tasks::Hold::Deadline => jig_client_protocol_wire::v44::HoldCategory::Deadline,
+        jig_domain_core_vocabulary::tasks::Hold::HoldsWaited => jig_client_protocol_wire::v44::HoldCategory::HoldsWaited,
+        jig_domain_core_vocabulary::tasks::Hold::ResourceUnavailable => jig_client_protocol_wire::v44::HoldCategory::ResourceUnavailable,
+        jig_domain_core_vocabulary::tasks::Hold::ResourceAccess => jig_client_protocol_wire::v44::HoldCategory::ResourceAccess,
+        jig_domain_core_vocabulary::tasks::Hold::PoolLost { pool: field_000000 } => jig_client_protocol_wire::v44::HoldCategory::PoolLost(jig_client_protocol_wire::v44::HoldCategoryPoolLost {
             pool: *field_000000
         }),
-        jig_domain_tasks::Hold::Procedure => jig_client_protocol_wire::v44::HoldCategory::Procedure,
-        jig_domain_tasks::Hold::Circle => jig_client_protocol_wire::v44::HoldCategory::Circle,
-        jig_domain_tasks::Hold::Exceeded(held) => jig_client_protocol_wire::v44::HoldCategory::Exceeded(exceeded_to_record(held)),
-        jig_domain_tasks::Hold::Waited => jig_client_protocol_wire::v44::HoldCategory::Waited,
+        jig_domain_core_vocabulary::tasks::Hold::Procedure => jig_client_protocol_wire::v44::HoldCategory::Procedure,
+        jig_domain_core_vocabulary::tasks::Hold::Circle => jig_client_protocol_wire::v44::HoldCategory::Circle,
+        jig_domain_core_vocabulary::tasks::Hold::Exceeded(held) => jig_client_protocol_wire::v44::HoldCategory::Exceeded(exceeded_to_record(held)),
+        jig_domain_core_vocabulary::tasks::Hold::Waited => jig_client_protocol_wire::v44::HoldCategory::Waited,
     }
 }
 
@@ -193,8 +193,8 @@ pub fn chip_phase_to_record(value: &jig_domain_core_vocabulary::documents::Phase
 }
 
 #[must_use]
-pub fn call_identity_to_record(value: &jig_domain_views::CallIdentity) -> jig_client_protocol_wire::v44::CallIdentity {
-    let jig_domain_views::CallIdentity { owner: field_000000, sequence: field_000001, retry: field_000002, id: field_000003 } = value;
+pub fn call_identity_to_record(value: &jig_domain_core_vocabulary::views::CallIdentity) -> jig_client_protocol_wire::v44::CallIdentity {
+    let jig_domain_core_vocabulary::views::CallIdentity { owner: field_000000, sequence: field_000001, retry: field_000002, id: field_000003 } = value;
     jig_client_protocol_wire::v44::CallIdentity {
         owner: skein_codec::convert::token_to_record(field_000000),
         sequence: *field_000001,
@@ -204,21 +204,21 @@ pub fn call_identity_to_record(value: &jig_domain_views::CallIdentity) -> jig_cl
 }
 
 #[must_use]
-pub fn proposer_to_record(value: &jig_domain_people::Proposer) -> jig_client_protocol_wire::v44::Proposer {
+pub fn proposer_to_record(value: &jig_domain_core_vocabulary::people::Proposer) -> jig_client_protocol_wire::v44::Proposer {
     match value {
-        jig_domain_people::Proposer::Task(held) => jig_client_protocol_wire::v44::Proposer::Task(jig_client_protocol_wire::v44::ProposerTask { value: *held }),
-        jig_domain_people::Proposer::Party(held) => jig_client_protocol_wire::v44::Proposer::Party(jig_client_protocol_wire::v44::ProposerParty { value: *held }),
+        jig_domain_core_vocabulary::people::Proposer::Task(held) => jig_client_protocol_wire::v44::Proposer::Task(jig_client_protocol_wire::v44::ProposerTask { value: *held }),
+        jig_domain_core_vocabulary::people::Proposer::Party(held) => jig_client_protocol_wire::v44::Proposer::Party(jig_client_protocol_wire::v44::ProposerParty { value: *held }),
     }
 }
 
 #[must_use]
-pub fn proposer_to_domain(record: jig_client_protocol_wire::v44::Proposer) -> jig_domain_people::Proposer {
+pub fn proposer_to_domain(record: jig_client_protocol_wire::v44::Proposer) -> jig_domain_core_vocabulary::people::Proposer {
     match record {
-        jig_client_protocol_wire::v44::Proposer::Task(held) => jig_domain_people::Proposer::Task({
+        jig_client_protocol_wire::v44::Proposer::Task(held) => jig_domain_core_vocabulary::people::Proposer::Task({
             let jig_client_protocol_wire::v44::ProposerTask { value: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::Proposer::Party(held) => jig_domain_people::Proposer::Party({
+        jig_client_protocol_wire::v44::Proposer::Party(held) => jig_domain_core_vocabulary::people::Proposer::Party({
             let jig_client_protocol_wire::v44::ProposerParty { value: held } = held;
             held
         }),
@@ -251,43 +251,43 @@ pub fn recipient_to_record(value: &jig_domain_core_vocabulary::acts::Recipient) 
 }
 
 #[must_use]
-pub fn party_kind_to_record(value: &jig_domain_people::Kind) -> jig_client_protocol_wire::v44::PartyKind {
+pub fn party_kind_to_record(value: &jig_domain_core_vocabulary::people::Kind) -> jig_client_protocol_wire::v44::PartyKind {
     match value {
-        jig_domain_people::Kind::Person => jig_client_protocol_wire::v44::PartyKind::Person,
-        jig_domain_people::Kind::Service => jig_client_protocol_wire::v44::PartyKind::Service,
+        jig_domain_core_vocabulary::people::Kind::Person => jig_client_protocol_wire::v44::PartyKind::Person,
+        jig_domain_core_vocabulary::people::Kind::Service => jig_client_protocol_wire::v44::PartyKind::Service,
     }
 }
 
 #[must_use]
-pub fn wake_rule_to_record(value: &jig_domain_tasks::WakeRule) -> jig_client_protocol_wire::v44::WakeRule {
+pub fn wake_rule_to_record(value: &jig_domain_core_vocabulary::tasks::WakeRule) -> jig_client_protocol_wire::v44::WakeRule {
     match value {
-        jig_domain_tasks::WakeRule::Never => jig_client_protocol_wire::v44::WakeRule::Never,
-        jig_domain_tasks::WakeRule::Immediate => jig_client_protocol_wire::v44::WakeRule::Immediate,
-        jig_domain_tasks::WakeRule::Batch { count: field_000000, age: field_000001 } => jig_client_protocol_wire::v44::WakeRule::Batch(jig_client_protocol_wire::v44::WakeRuleBatch {
+        jig_domain_core_vocabulary::tasks::WakeRule::Never => jig_client_protocol_wire::v44::WakeRule::Never,
+        jig_domain_core_vocabulary::tasks::WakeRule::Immediate => jig_client_protocol_wire::v44::WakeRule::Immediate,
+        jig_domain_core_vocabulary::tasks::WakeRule::Batch { count: field_000000, age: field_000001 } => jig_client_protocol_wire::v44::WakeRule::Batch(jig_client_protocol_wire::v44::WakeRuleBatch {
             count: *field_000000,
             age: *field_000001
         }),
-        jig_domain_tasks::WakeRule::Paced { span: field_000000 } => jig_client_protocol_wire::v44::WakeRule::Paced(jig_client_protocol_wire::v44::WakeRulePaced {
+        jig_domain_core_vocabulary::tasks::WakeRule::Paced { span: field_000000 } => jig_client_protocol_wire::v44::WakeRule::Paced(jig_client_protocol_wire::v44::WakeRulePaced {
             span: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn wake_rule_to_domain(record: jig_client_protocol_wire::v44::WakeRule) -> jig_domain_people::WakeRule {
+pub fn wake_rule_to_domain(record: jig_client_protocol_wire::v44::WakeRule) -> jig_domain_core_vocabulary::people::WakeRule {
     match record {
-        jig_client_protocol_wire::v44::WakeRule::Never => jig_domain_people::WakeRule::Never,
-        jig_client_protocol_wire::v44::WakeRule::Immediate => jig_domain_people::WakeRule::Immediate,
+        jig_client_protocol_wire::v44::WakeRule::Never => jig_domain_core_vocabulary::people::WakeRule::Never,
+        jig_client_protocol_wire::v44::WakeRule::Immediate => jig_domain_core_vocabulary::people::WakeRule::Immediate,
         jig_client_protocol_wire::v44::WakeRule::Batch(held) => {
             let jig_client_protocol_wire::v44::WakeRuleBatch { count: field_000000, age: field_000001 } = held;
-            jig_domain_people::WakeRule::Batch {
+            jig_domain_core_vocabulary::people::WakeRule::Batch {
                 count: field_000000,
                 age: field_000001
             }
         },
         jig_client_protocol_wire::v44::WakeRule::Paced(held) => {
             let jig_client_protocol_wire::v44::WakeRulePaced { span: field_000000 } = held;
-            jig_domain_people::WakeRule::Paced {
+            jig_domain_core_vocabulary::people::WakeRule::Paced {
                 span: field_000000
             }
         },
@@ -295,26 +295,26 @@ pub fn wake_rule_to_domain(record: jig_client_protocol_wire::v44::WakeRule) -> j
 }
 
 #[must_use]
-pub fn results_wake_to_record(value: &jig_domain_tasks::ResultsWake) -> jig_client_protocol_wire::v44::ResultsWake {
+pub fn results_wake_to_record(value: &jig_domain_core_vocabulary::tasks::ResultsWake) -> jig_client_protocol_wire::v44::ResultsWake {
     match value {
-        jig_domain_tasks::ResultsWake::Never => jig_client_protocol_wire::v44::ResultsWake::Never,
-        jig_domain_tasks::ResultsWake::Each => jig_client_protocol_wire::v44::ResultsWake::Each,
-        jig_domain_tasks::ResultsWake::LastOrFailure => jig_client_protocol_wire::v44::ResultsWake::LastOrFailure,
+        jig_domain_core_vocabulary::tasks::ResultsWake::Never => jig_client_protocol_wire::v44::ResultsWake::Never,
+        jig_domain_core_vocabulary::tasks::ResultsWake::Each => jig_client_protocol_wire::v44::ResultsWake::Each,
+        jig_domain_core_vocabulary::tasks::ResultsWake::LastOrFailure => jig_client_protocol_wire::v44::ResultsWake::LastOrFailure,
     }
 }
 
 #[must_use]
-pub fn results_wake_to_domain(record: jig_client_protocol_wire::v44::ResultsWake) -> jig_domain_people::ResultsWake {
+pub fn results_wake_to_domain(record: jig_client_protocol_wire::v44::ResultsWake) -> jig_domain_core_vocabulary::people::ResultsWake {
     match record {
-        jig_client_protocol_wire::v44::ResultsWake::Never => jig_domain_people::ResultsWake::Never,
-        jig_client_protocol_wire::v44::ResultsWake::Each => jig_domain_people::ResultsWake::Each,
-        jig_client_protocol_wire::v44::ResultsWake::LastOrFailure => jig_domain_people::ResultsWake::LastOrFailure,
+        jig_client_protocol_wire::v44::ResultsWake::Never => jig_domain_core_vocabulary::people::ResultsWake::Never,
+        jig_client_protocol_wire::v44::ResultsWake::Each => jig_domain_core_vocabulary::people::ResultsWake::Each,
+        jig_client_protocol_wire::v44::ResultsWake::LastOrFailure => jig_domain_core_vocabulary::people::ResultsWake::LastOrFailure,
     }
 }
 
 #[must_use]
-pub fn wake_policy_to_record(value: &jig_domain_tasks::WakePolicy) -> jig_client_protocol_wire::v44::WakePolicy {
-    let jig_domain_tasks::WakePolicy { words: field_000000, notices: field_000001, news: field_000002, results: field_000003, questions: field_000004, answers: field_000005, timers: field_000006 } = value;
+pub fn wake_policy_to_record(value: &jig_domain_core_vocabulary::tasks::WakePolicy) -> jig_client_protocol_wire::v44::WakePolicy {
+    let jig_domain_core_vocabulary::tasks::WakePolicy { words: field_000000, notices: field_000001, news: field_000002, results: field_000003, questions: field_000004, answers: field_000005, timers: field_000006 } = value;
     jig_client_protocol_wire::v44::WakePolicy {
         words: wake_rule_to_record(field_000000),
         notices: wake_rule_to_record(field_000001),
@@ -327,9 +327,9 @@ pub fn wake_policy_to_record(value: &jig_domain_tasks::WakePolicy) -> jig_client
 }
 
 #[must_use]
-pub fn wake_policy_to_domain(record: jig_client_protocol_wire::v44::WakePolicy) -> jig_domain_people::WakePolicy {
+pub fn wake_policy_to_domain(record: jig_client_protocol_wire::v44::WakePolicy) -> jig_domain_core_vocabulary::people::WakePolicy {
     let jig_client_protocol_wire::v44::WakePolicy { words: field_000000, notices: field_000001, news: field_000002, results: field_000003, questions: field_000004, answers: field_000005, timers: field_000006 } = record;
-    jig_domain_people::WakePolicy {
+    jig_domain_core_vocabulary::people::WakePolicy {
         words: wake_rule_to_domain(field_000000),
         notices: wake_rule_to_domain(field_000001),
         news: wake_rule_to_domain(field_000002),
@@ -341,8 +341,8 @@ pub fn wake_policy_to_domain(record: jig_client_protocol_wire::v44::WakePolicy) 
 }
 
 #[must_use]
-pub fn person_stall_notice_to_record(value: &jig_domain_tasks::PersonStallNotice) -> jig_client_protocol_wire::v44::PersonStallNotice {
-    let jig_domain_tasks::PersonStallNotice { message: field_000000, at: field_000001, activity: field_000002 } = value;
+pub fn person_stall_notice_to_record(value: &jig_domain_core_vocabulary::tasks::PersonStallNotice) -> jig_client_protocol_wire::v44::PersonStallNotice {
+    let jig_domain_core_vocabulary::tasks::PersonStallNotice { message: field_000000, at: field_000001, activity: field_000002 } = value;
     jig_client_protocol_wire::v44::PersonStallNotice {
         message: *field_000000,
         at: skein_codec::convert::wall_to_record(field_000001),
@@ -351,47 +351,47 @@ pub fn person_stall_notice_to_record(value: &jig_domain_tasks::PersonStallNotice
 }
 
 #[must_use]
-pub fn part_kind_to_record(value: &jig_domain_tasks::PartKind) -> jig_client_protocol_wire::v44::PartKind {
+pub fn part_kind_to_record(value: &jig_domain_core_vocabulary::tasks::PartKind) -> jig_client_protocol_wire::v44::PartKind {
     match value {
-        jig_domain_tasks::PartKind::Resource => jig_client_protocol_wire::v44::PartKind::Resource,
-        jig_domain_tasks::PartKind::Pool => jig_client_protocol_wire::v44::PartKind::Pool,
-        jig_domain_tasks::PartKind::Result => jig_client_protocol_wire::v44::PartKind::Result,
-        jig_domain_tasks::PartKind::Procedure => jig_client_protocol_wire::v44::PartKind::Procedure,
-        jig_domain_tasks::PartKind::Effect => jig_client_protocol_wire::v44::PartKind::Effect,
-        jig_domain_tasks::PartKind::Outbox => jig_client_protocol_wire::v44::PartKind::Outbox,
-        jig_domain_tasks::PartKind::Hold => jig_client_protocol_wire::v44::PartKind::Hold,
+        jig_domain_core_vocabulary::tasks::PartKind::Resource => jig_client_protocol_wire::v44::PartKind::Resource,
+        jig_domain_core_vocabulary::tasks::PartKind::Pool => jig_client_protocol_wire::v44::PartKind::Pool,
+        jig_domain_core_vocabulary::tasks::PartKind::Result => jig_client_protocol_wire::v44::PartKind::Result,
+        jig_domain_core_vocabulary::tasks::PartKind::Procedure => jig_client_protocol_wire::v44::PartKind::Procedure,
+        jig_domain_core_vocabulary::tasks::PartKind::Effect => jig_client_protocol_wire::v44::PartKind::Effect,
+        jig_domain_core_vocabulary::tasks::PartKind::Outbox => jig_client_protocol_wire::v44::PartKind::Outbox,
+        jig_domain_core_vocabulary::tasks::PartKind::Hold => jig_client_protocol_wire::v44::PartKind::Hold,
     }
 }
 
 #[must_use]
-pub fn part_kind_to_domain(record: jig_client_protocol_wire::v44::PartKind) -> jig_domain_tasks::PartKind {
+pub fn part_kind_to_domain(record: jig_client_protocol_wire::v44::PartKind) -> jig_domain_core_vocabulary::tasks::PartKind {
     match record {
-        jig_client_protocol_wire::v44::PartKind::Resource => jig_domain_tasks::PartKind::Resource,
-        jig_client_protocol_wire::v44::PartKind::Pool => jig_domain_tasks::PartKind::Pool,
-        jig_client_protocol_wire::v44::PartKind::Result => jig_domain_tasks::PartKind::Result,
-        jig_client_protocol_wire::v44::PartKind::Procedure => jig_domain_tasks::PartKind::Procedure,
-        jig_client_protocol_wire::v44::PartKind::Effect => jig_domain_tasks::PartKind::Effect,
-        jig_client_protocol_wire::v44::PartKind::Outbox => jig_domain_tasks::PartKind::Outbox,
-        jig_client_protocol_wire::v44::PartKind::Hold => jig_domain_tasks::PartKind::Hold,
+        jig_client_protocol_wire::v44::PartKind::Resource => jig_domain_core_vocabulary::tasks::PartKind::Resource,
+        jig_client_protocol_wire::v44::PartKind::Pool => jig_domain_core_vocabulary::tasks::PartKind::Pool,
+        jig_client_protocol_wire::v44::PartKind::Result => jig_domain_core_vocabulary::tasks::PartKind::Result,
+        jig_client_protocol_wire::v44::PartKind::Procedure => jig_domain_core_vocabulary::tasks::PartKind::Procedure,
+        jig_client_protocol_wire::v44::PartKind::Effect => jig_domain_core_vocabulary::tasks::PartKind::Effect,
+        jig_client_protocol_wire::v44::PartKind::Outbox => jig_domain_core_vocabulary::tasks::PartKind::Outbox,
+        jig_client_protocol_wire::v44::PartKind::Hold => jig_domain_core_vocabulary::tasks::PartKind::Hold,
     }
 }
 
 #[must_use]
-pub fn part_key_to_record(value: &jig_domain_tasks::PartKey) -> jig_client_protocol_wire::v44::PartKey {
+pub fn part_key_to_record(value: &jig_domain_core_vocabulary::tasks::PartKey) -> jig_client_protocol_wire::v44::PartKey {
     match value {
-        jig_domain_tasks::PartKey::Path(held) => jig_client_protocol_wire::v44::PartKey::Path(jig_client_protocol_wire::v44::PartKeyPath { value: held.clone() }),
-        jig_domain_tasks::PartKey::Number(held) => jig_client_protocol_wire::v44::PartKey::Number(jig_client_protocol_wire::v44::PartKeyNumber { value: *held }),
+        jig_domain_core_vocabulary::tasks::PartKey::Path(held) => jig_client_protocol_wire::v44::PartKey::Path(jig_client_protocol_wire::v44::PartKeyPath { value: held.clone() }),
+        jig_domain_core_vocabulary::tasks::PartKey::Number(held) => jig_client_protocol_wire::v44::PartKey::Number(jig_client_protocol_wire::v44::PartKeyNumber { value: *held }),
     }
 }
 
 #[must_use]
-pub fn part_key_to_domain(record: jig_client_protocol_wire::v44::PartKey) -> jig_domain_tasks::PartKey {
+pub fn part_key_to_domain(record: jig_client_protocol_wire::v44::PartKey) -> jig_domain_core_vocabulary::tasks::PartKey {
     match record {
-        jig_client_protocol_wire::v44::PartKey::Path(held) => jig_domain_tasks::PartKey::Path({
+        jig_client_protocol_wire::v44::PartKey::Path(held) => jig_domain_core_vocabulary::tasks::PartKey::Path({
             let jig_client_protocol_wire::v44::PartKeyPath { value: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::PartKey::Number(held) => jig_domain_tasks::PartKey::Number({
+        jig_client_protocol_wire::v44::PartKey::Number(held) => jig_domain_core_vocabulary::tasks::PartKey::Number({
             let jig_client_protocol_wire::v44::PartKeyNumber { value: held } = held;
             held
         }),
@@ -399,8 +399,8 @@ pub fn part_key_to_domain(record: jig_client_protocol_wire::v44::PartKey) -> jig
 }
 
 #[must_use]
-pub fn part_to_record(value: &jig_domain_tasks::Part) -> jig_client_protocol_wire::v44::Part {
-    let jig_domain_tasks::Part { connector: field_000000, kind: field_000001, key: field_000002 } = value;
+pub fn part_to_record(value: &jig_domain_core_vocabulary::tasks::Part) -> jig_client_protocol_wire::v44::Part {
+    let jig_domain_core_vocabulary::tasks::Part { connector: field_000000, kind: field_000001, key: field_000002 } = value;
     jig_client_protocol_wire::v44::Part {
         connector: *field_000000,
         kind: part_kind_to_record(field_000001),
@@ -409,9 +409,9 @@ pub fn part_to_record(value: &jig_domain_tasks::Part) -> jig_client_protocol_wir
 }
 
 #[must_use]
-pub fn part_to_domain(record: jig_client_protocol_wire::v44::Part) -> jig_domain_tasks::Part {
+pub fn part_to_domain(record: jig_client_protocol_wire::v44::Part) -> jig_domain_core_vocabulary::tasks::Part {
     let jig_client_protocol_wire::v44::Part { connector: field_000000, kind: field_000001, key: field_000002 } = record;
-    jig_domain_tasks::Part {
+    jig_domain_core_vocabulary::tasks::Part {
         connector: field_000000,
         kind: part_kind_to_domain(field_000001),
         key: part_key_to_domain(field_000002)
@@ -428,11 +428,11 @@ pub fn prior_phase_to_record(value: &jig_domain_core_vocabulary::documents::Prio
 }
 
 #[must_use]
-pub fn escalation_holder_to_record(value: &jig_domain_tasks::EscalationHolder) -> jig_client_protocol_wire::v44::EscalationHolder {
+pub fn escalation_holder_to_record(value: &jig_domain_core_vocabulary::tasks::EscalationHolder) -> jig_client_protocol_wire::v44::EscalationHolder {
     match value {
-        jig_domain_tasks::EscalationHolder::Task(held) => jig_client_protocol_wire::v44::EscalationHolder::Task(jig_client_protocol_wire::v44::EscalationHolderTask { value: *held }),
-        jig_domain_tasks::EscalationHolder::Person(held) => jig_client_protocol_wire::v44::EscalationHolder::Person(jig_client_protocol_wire::v44::EscalationHolderPerson { value: *held }),
-        jig_domain_tasks::EscalationHolder::Role { project: field_000000, role: field_000001 } => jig_client_protocol_wire::v44::EscalationHolder::Role(jig_client_protocol_wire::v44::EscalationHolderRole {
+        jig_domain_core_vocabulary::tasks::EscalationHolder::Task(held) => jig_client_protocol_wire::v44::EscalationHolder::Task(jig_client_protocol_wire::v44::EscalationHolderTask { value: *held }),
+        jig_domain_core_vocabulary::tasks::EscalationHolder::Person(held) => jig_client_protocol_wire::v44::EscalationHolder::Person(jig_client_protocol_wire::v44::EscalationHolderPerson { value: *held }),
+        jig_domain_core_vocabulary::tasks::EscalationHolder::Role { project: field_000000, role: field_000001 } => jig_client_protocol_wire::v44::EscalationHolder::Role(jig_client_protocol_wire::v44::EscalationHolderRole {
             project: *field_000000,
             role: *field_000001
         }),
@@ -440,8 +440,8 @@ pub fn escalation_holder_to_record(value: &jig_domain_tasks::EscalationHolder) -
 }
 
 #[must_use]
-pub fn failure_tries_to_record(value: &jig_domain_tasks::Tries) -> jig_client_protocol_wire::v44::FailureTries {
-    let jig_domain_tasks::Tries { transient: field_000000, permanent: field_000001, run: field_000002, agent: field_000003, lost: field_000004, invalid: field_000005, infrastructure: field_000006 } = value;
+pub fn failure_tries_to_record(value: &jig_domain_core_vocabulary::tasks::Tries) -> jig_client_protocol_wire::v44::FailureTries {
+    let jig_domain_core_vocabulary::tasks::Tries { transient: field_000000, permanent: field_000001, run: field_000002, agent: field_000003, lost: field_000004, invalid: field_000005, infrastructure: field_000006 } = value;
     jig_client_protocol_wire::v44::FailureTries {
         transient: *field_000000,
         permanent: *field_000001,
@@ -454,22 +454,22 @@ pub fn failure_tries_to_record(value: &jig_domain_tasks::Tries) -> jig_client_pr
 }
 
 #[must_use]
-pub fn requester_to_record(value: &jig_domain_tasks::Party) -> jig_client_protocol_wire::v44::Requester {
+pub fn requester_to_record(value: &jig_domain_core_vocabulary::tasks::Party) -> jig_client_protocol_wire::v44::Requester {
     match value {
-        jig_domain_tasks::Party::Task(held) => jig_client_protocol_wire::v44::Requester::Task(jig_client_protocol_wire::v44::RequesterTask { value: *held }),
-        jig_domain_tasks::Party::Person(held) => jig_client_protocol_wire::v44::Requester::Person(jig_client_protocol_wire::v44::RequesterPerson { value: *held }),
-        jig_domain_tasks::Party::Deployment { project: field_000000 } => jig_client_protocol_wire::v44::Requester::Deployment(jig_client_protocol_wire::v44::RequesterDeployment {
+        jig_domain_core_vocabulary::tasks::Party::Task(held) => jig_client_protocol_wire::v44::Requester::Task(jig_client_protocol_wire::v44::RequesterTask { value: *held }),
+        jig_domain_core_vocabulary::tasks::Party::Person(held) => jig_client_protocol_wire::v44::Requester::Person(jig_client_protocol_wire::v44::RequesterPerson { value: *held }),
+        jig_domain_core_vocabulary::tasks::Party::Deployment { project: field_000000 } => jig_client_protocol_wire::v44::Requester::Deployment(jig_client_protocol_wire::v44::RequesterDeployment {
             project: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn task_status_to_record(value: &jig_domain_tasks::Status) -> jig_client_protocol_wire::v44::TaskStatus {
+pub fn task_status_to_record(value: &jig_domain_core_vocabulary::tasks::Status) -> jig_client_protocol_wire::v44::TaskStatus {
     match value {
-        jig_domain_tasks::Status::Done => jig_client_protocol_wire::v44::TaskStatus::Done,
-        jig_domain_tasks::Status::Failed => jig_client_protocol_wire::v44::TaskStatus::Failed,
-        jig_domain_tasks::Status::Cancelled => jig_client_protocol_wire::v44::TaskStatus::Cancelled,
+        jig_domain_core_vocabulary::tasks::Status::Done => jig_client_protocol_wire::v44::TaskStatus::Done,
+        jig_domain_core_vocabulary::tasks::Status::Failed => jig_client_protocol_wire::v44::TaskStatus::Failed,
+        jig_domain_core_vocabulary::tasks::Status::Cancelled => jig_client_protocol_wire::v44::TaskStatus::Cancelled,
     }
 }
 
@@ -498,32 +498,32 @@ pub fn dependency_to_record(value: &jig_domain_core_vocabulary::documents::Depen
 }
 
 #[must_use]
-pub fn hold_owner_to_record(value: &jig_domain_people::HoldOwner) -> jig_client_protocol_wire::v44::HoldOwner {
+pub fn hold_owner_to_record(value: &jig_domain_core_vocabulary::people::HoldOwner) -> jig_client_protocol_wire::v44::HoldOwner {
     match value {
-        jig_domain_people::HoldOwner::Party { person: field_000000 } => jig_client_protocol_wire::v44::HoldOwner::Party(jig_client_protocol_wire::v44::HoldOwnerParty {
+        jig_domain_core_vocabulary::people::HoldOwner::Party { person: field_000000 } => jig_client_protocol_wire::v44::HoldOwner::Party(jig_client_protocol_wire::v44::HoldOwnerParty {
             person: *field_000000
         }),
-        jig_domain_people::HoldOwner::Task { task: field_000000 } => jig_client_protocol_wire::v44::HoldOwner::Task(jig_client_protocol_wire::v44::HoldOwnerTask {
+        jig_domain_core_vocabulary::people::HoldOwner::Task { task: field_000000 } => jig_client_protocol_wire::v44::HoldOwner::Task(jig_client_protocol_wire::v44::HoldOwnerTask {
             task: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn hold_mode_to_record(value: &jig_domain_tasks::Mode) -> jig_client_protocol_wire::v44::HoldMode {
+pub fn hold_mode_to_record(value: &jig_domain_core_vocabulary::tasks::Mode) -> jig_client_protocol_wire::v44::HoldMode {
     match value {
-        jig_domain_tasks::Mode::Stop => jig_client_protocol_wire::v44::HoldMode::Stop,
-        jig_domain_tasks::Mode::Drain => jig_client_protocol_wire::v44::HoldMode::Drain,
+        jig_domain_core_vocabulary::tasks::Mode::Stop => jig_client_protocol_wire::v44::HoldMode::Stop,
+        jig_domain_core_vocabulary::tasks::Mode::Drain => jig_client_protocol_wire::v44::HoldMode::Drain,
     }
 }
 
 #[must_use]
-pub fn hold_scope_to_record(value: &jig_domain_tasks::Scope) -> jig_client_protocol_wire::v44::HoldScope {
+pub fn hold_scope_to_record(value: &jig_domain_core_vocabulary::tasks::Scope) -> jig_client_protocol_wire::v44::HoldScope {
     match value {
-        jig_domain_tasks::Scope::Subtree { task: field_000000 } => jig_client_protocol_wire::v44::HoldScope::Subtree(jig_client_protocol_wire::v44::HoldScopeSubtree {
+        jig_domain_core_vocabulary::tasks::Scope::Subtree { task: field_000000 } => jig_client_protocol_wire::v44::HoldScope::Subtree(jig_client_protocol_wire::v44::HoldScopeSubtree {
             task: *field_000000
         }),
-        jig_domain_tasks::Scope::Project => jig_client_protocol_wire::v44::HoldScope::Project,
+        jig_domain_core_vocabulary::tasks::Scope::Project => jig_client_protocol_wire::v44::HoldScope::Project,
     }
 }
 
@@ -604,8 +604,8 @@ pub fn chip_hold_to_record(value: &jig_domain_core_vocabulary::documents::HoldPh
 }
 
 #[must_use]
-pub fn numbers_to_record(value: &jig_domain_tasks::Numbers) -> jig_client_protocol_wire::v44::Numbers {
-    let jig_domain_tasks::Numbers { budget: field_000000, spent: field_000001, spent_below: field_000002, reserved: field_000003 } = value;
+pub fn numbers_to_record(value: &jig_domain_core_vocabulary::tasks::Numbers) -> jig_client_protocol_wire::v44::Numbers {
+    let jig_domain_core_vocabulary::tasks::Numbers { budget: field_000000, spent: field_000001, spent_below: field_000002, reserved: field_000003 } = value;
     jig_client_protocol_wire::v44::Numbers {
         budget: *field_000000,
         spent: *field_000001,
@@ -615,20 +615,20 @@ pub fn numbers_to_record(value: &jig_domain_tasks::Numbers) -> jig_client_protoc
 }
 
 #[must_use]
-pub fn funder_to_record(value: &jig_domain_tasks::Funder) -> jig_client_protocol_wire::v44::Funder {
+pub fn funder_to_record(value: &jig_domain_core_vocabulary::tasks::Funder) -> jig_client_protocol_wire::v44::Funder {
     match value {
-        jig_domain_tasks::Funder::Task(held) => jig_client_protocol_wire::v44::Funder::Task(jig_client_protocol_wire::v44::FunderTask { value: *held }),
-        jig_domain_tasks::Funder::Pool { project: field_000000, person: field_000001, period: field_000002 } => jig_client_protocol_wire::v44::Funder::Pool(jig_client_protocol_wire::v44::FunderPool {
+        jig_domain_core_vocabulary::tasks::Funder::Task(held) => jig_client_protocol_wire::v44::Funder::Task(jig_client_protocol_wire::v44::FunderTask { value: *held }),
+        jig_domain_core_vocabulary::tasks::Funder::Pool { project: field_000000, person: field_000001, period: field_000002 } => jig_client_protocol_wire::v44::Funder::Pool(jig_client_protocol_wire::v44::FunderPool {
             project: *field_000000,
             person: *field_000001,
             period: *field_000002
         }),
-        jig_domain_tasks::Funder::Recurring { project: field_000000, task: field_000001, period: field_000002 } => jig_client_protocol_wire::v44::Funder::Recurring(jig_client_protocol_wire::v44::FunderRecurring {
+        jig_domain_core_vocabulary::tasks::Funder::Recurring { project: field_000000, task: field_000001, period: field_000002 } => jig_client_protocol_wire::v44::Funder::Recurring(jig_client_protocol_wire::v44::FunderRecurring {
             project: *field_000000,
             task: *field_000001,
             period: *field_000002
         }),
-        jig_domain_tasks::Funder::Period { project: field_000000, period: field_000001 } => jig_client_protocol_wire::v44::Funder::Period(jig_client_protocol_wire::v44::FunderPeriod {
+        jig_domain_core_vocabulary::tasks::Funder::Period { project: field_000000, period: field_000001 } => jig_client_protocol_wire::v44::Funder::Period(jig_client_protocol_wire::v44::FunderPeriod {
             project: *field_000000,
             period: *field_000001
         }),
@@ -653,13 +653,13 @@ pub fn budget_to_record(value: &jig_domain_core_vocabulary::documents::BudgetLin
 }
 
 #[must_use]
-pub fn resource_writer_to_record(value: &jig_domain_tasks::Writer) -> jig_client_protocol_wire::v44::ResourceWriter {
+pub fn resource_writer_to_record(value: &jig_domain_core_vocabulary::tasks::Writer) -> jig_client_protocol_wire::v44::ResourceWriter {
     match value {
-        jig_domain_tasks::Writer::Run { task: field_000000, attempt: field_000001 } => jig_client_protocol_wire::v44::ResourceWriter::Run(jig_client_protocol_wire::v44::ResourceWriterRun {
+        jig_domain_core_vocabulary::tasks::Writer::Run { task: field_000000, attempt: field_000001 } => jig_client_protocol_wire::v44::ResourceWriter::Run(jig_client_protocol_wire::v44::ResourceWriterRun {
             task: *field_000000,
             attempt: *field_000001
         }),
-        jig_domain_tasks::Writer::Effect { entry: field_000000 } => jig_client_protocol_wire::v44::ResourceWriter::Effect(jig_client_protocol_wire::v44::ResourceWriterEffect {
+        jig_domain_core_vocabulary::tasks::Writer::Effect { entry: field_000000 } => jig_client_protocol_wire::v44::ResourceWriter::Effect(jig_client_protocol_wire::v44::ResourceWriterEffect {
             entry: *field_000000
         }),
     }
@@ -725,8 +725,8 @@ pub fn chip_observation_to_record(value: &jig_domain_core_vocabulary::documents:
 }
 
 #[must_use]
-pub fn result_field_to_record(value: &jig_domain_tasks::ResultField) -> jig_client_protocol_wire::v44::ResultField {
-    let jig_domain_tasks::ResultField { name: field_000000, value: field_000001 } = value;
+pub fn result_field_to_record(value: &jig_domain_core_vocabulary::tasks::ResultField) -> jig_client_protocol_wire::v44::ResultField {
+    let jig_domain_core_vocabulary::tasks::ResultField { name: field_000000, value: field_000001 } = value;
     jig_client_protocol_wire::v44::ResultField {
         name: field_000000.clone(),
         value: field_000001.clone()
@@ -734,18 +734,18 @@ pub fn result_field_to_record(value: &jig_domain_tasks::ResultField) -> jig_clie
 }
 
 #[must_use]
-pub fn person_answer_to_domain(record: jig_client_protocol_wire::v44::PersonAnswer) -> jig_domain_people::PersonResult {
+pub fn person_answer_to_domain(record: jig_client_protocol_wire::v44::PersonAnswer) -> jig_domain_core_vocabulary::people::PersonResult {
     match record {
         jig_client_protocol_wire::v44::PersonAnswer::Choice(held) => {
             let jig_client_protocol_wire::v44::PersonAnswerChoice { option: field_000000, reason: field_000001 } = held;
-            jig_domain_people::PersonResult::Verdict {
+            jig_domain_core_vocabulary::people::PersonResult::Verdict {
                 code: field_000000,
                 words: field_000001
             }
         },
         jig_client_protocol_wire::v44::PersonAnswer::Approved(held) => {
             let jig_client_protocol_wire::v44::PersonAnswerApproved { state: field_000000, words: field_000001 } = held;
-            jig_domain_people::PersonResult::Approved {
+            jig_domain_core_vocabulary::people::PersonResult::Approved {
                 state: field_000000,
                 words: match field_000001 {
                     Some(item) => {
@@ -758,13 +758,13 @@ pub fn person_answer_to_domain(record: jig_client_protocol_wire::v44::PersonAnsw
         },
         jig_client_protocol_wire::v44::PersonAnswer::Words(held) => {
             let jig_client_protocol_wire::v44::PersonAnswerWords { value: field_000000 } = held;
-            jig_domain_people::PersonResult::Report {
+            jig_domain_core_vocabulary::people::PersonResult::Report {
                 words: field_000000
             }
         },
         jig_client_protocol_wire::v44::PersonAnswer::Cannot(held) => {
             let jig_client_protocol_wire::v44::PersonAnswerCannot { reason: field_000000 } = held;
-            jig_domain_people::PersonResult::Failure {
+            jig_domain_core_vocabulary::people::PersonResult::Failure {
                 reason: field_000000
             }
         },
@@ -772,8 +772,8 @@ pub fn person_answer_to_domain(record: jig_client_protocol_wire::v44::PersonAnsw
 }
 
 #[must_use]
-pub fn address_change_to_record(value: &jig_domain_tasks::AddressChange) -> jig_client_protocol_wire::v44::AddressChange {
-    let jig_domain_tasks::AddressChange { revision: field_000000, address: field_000001 } = value;
+pub fn address_change_to_record(value: &jig_domain_core_vocabulary::tasks::AddressChange) -> jig_client_protocol_wire::v44::AddressChange {
+    let jig_domain_core_vocabulary::tasks::AddressChange { revision: field_000000, address: field_000001 } = value;
     jig_client_protocol_wire::v44::AddressChange {
         revision: jig_client_protocol_wire::v44::Revision { value: *field_000000 },
         address: person_address_to_record(field_000001)
@@ -781,9 +781,9 @@ pub fn address_change_to_record(value: &jig_domain_tasks::AddressChange) -> jig_
 }
 
 #[must_use]
-pub fn address_change_to_domain(record: jig_client_protocol_wire::v44::AddressChange) -> jig_domain_people::AddressChange {
+pub fn address_change_to_domain(record: jig_client_protocol_wire::v44::AddressChange) -> jig_domain_core_vocabulary::people::AddressChange {
     let jig_client_protocol_wire::v44::AddressChange { revision: field_000000, address: field_000001 } = record;
-    jig_domain_people::AddressChange {
+    jig_domain_core_vocabulary::people::AddressChange {
         revision: {
             let jig_client_protocol_wire::v44::Revision { value: held } = field_000000;
             held
@@ -793,17 +793,17 @@ pub fn address_change_to_domain(record: jig_client_protocol_wire::v44::AddressCh
 }
 
 #[must_use]
-pub fn parameter_to_record(value: &jig_domain_tasks::Parameter) -> jig_client_protocol_wire::v44::Parameter {
+pub fn parameter_to_record(value: &jig_domain_core_vocabulary::tasks::Parameter) -> jig_client_protocol_wire::v44::Parameter {
     match value {
-        jig_domain_tasks::Parameter::Number { name: field_000000, value: field_000001 } => jig_client_protocol_wire::v44::Parameter::Number(jig_client_protocol_wire::v44::ParameterNumber {
+        jig_domain_core_vocabulary::tasks::Parameter::Number { name: field_000000, value: field_000001 } => jig_client_protocol_wire::v44::Parameter::Number(jig_client_protocol_wire::v44::ParameterNumber {
             name: *field_000000,
             value: *field_000001
         }),
-        jig_domain_tasks::Parameter::Bytes { name: field_000000, value: field_000001 } => jig_client_protocol_wire::v44::Parameter::Bytes(jig_client_protocol_wire::v44::ParameterBytes {
+        jig_domain_core_vocabulary::tasks::Parameter::Bytes { name: field_000000, value: field_000001 } => jig_client_protocol_wire::v44::Parameter::Bytes(jig_client_protocol_wire::v44::ParameterBytes {
             name: *field_000000,
             value: field_000001.clone()
         }),
-        jig_domain_tasks::Parameter::Resource { name: field_000000, connector: field_000001, resource: field_000002 } => jig_client_protocol_wire::v44::Parameter::Resource(jig_client_protocol_wire::v44::ParameterResource {
+        jig_domain_core_vocabulary::tasks::Parameter::Resource { name: field_000000, connector: field_000001, resource: field_000002 } => jig_client_protocol_wire::v44::Parameter::Resource(jig_client_protocol_wire::v44::ParameterResource {
             name: *field_000000,
             connector: *field_000001,
             resource: *field_000002
@@ -812,25 +812,25 @@ pub fn parameter_to_record(value: &jig_domain_tasks::Parameter) -> jig_client_pr
 }
 
 #[must_use]
-pub fn parameter_to_domain(record: jig_client_protocol_wire::v44::Parameter) -> jig_domain_people::Parameter {
+pub fn parameter_to_domain(record: jig_client_protocol_wire::v44::Parameter) -> jig_domain_core_vocabulary::people::Parameter {
     match record {
         jig_client_protocol_wire::v44::Parameter::Number(held) => {
             let jig_client_protocol_wire::v44::ParameterNumber { name: field_000000, value: field_000001 } = held;
-            jig_domain_people::Parameter::Number {
+            jig_domain_core_vocabulary::people::Parameter::Number {
                 name: field_000000,
                 value: field_000001
             }
         },
         jig_client_protocol_wire::v44::Parameter::Bytes(held) => {
             let jig_client_protocol_wire::v44::ParameterBytes { name: field_000000, value: field_000001 } = held;
-            jig_domain_people::Parameter::Bytes {
+            jig_domain_core_vocabulary::people::Parameter::Bytes {
                 name: field_000000,
                 value: field_000001
             }
         },
         jig_client_protocol_wire::v44::Parameter::Resource(held) => {
             let jig_client_protocol_wire::v44::ParameterResource { name: field_000000, connector: field_000001, resource: field_000002 } = held;
-            jig_domain_people::Parameter::Resource {
+            jig_domain_core_vocabulary::people::Parameter::Resource {
                 name: field_000000,
                 connector: field_000001,
                 resource: field_000002
@@ -840,9 +840,9 @@ pub fn parameter_to_domain(record: jig_client_protocol_wire::v44::Parameter) -> 
 }
 
 #[must_use]
-pub fn specification_to_domain(record: jig_client_protocol_wire::v44::Specification) -> jig_domain_people::Spec {
+pub fn specification_to_domain(record: jig_client_protocol_wire::v44::Specification) -> jig_domain_core_vocabulary::people::Spec {
     let jig_client_protocol_wire::v44::Specification { words: field_000000, parameters: field_000001, inputs: field_000002, asks: field_000003 } = record;
-    jig_domain_people::Spec {
+    jig_domain_core_vocabulary::people::Spec {
         words: field_000000,
         parameters: {
             let source = field_000001;
@@ -869,29 +869,29 @@ pub fn specification_to_domain(record: jig_client_protocol_wire::v44::Specificat
 }
 
 #[must_use]
-pub fn pattern_end_to_record(value: &jig_domain_tasks::Last) -> jig_client_protocol_wire::v44::PatternEnd {
+pub fn pattern_end_to_record(value: &jig_domain_core_vocabulary::tasks::Last) -> jig_client_protocol_wire::v44::PatternEnd {
     match value {
-        jig_domain_tasks::Last::Exact(held) => jig_client_protocol_wire::v44::PatternEnd::Exact(jig_client_protocol_wire::v44::PatternEndExact { value: held.clone() }),
-        jig_domain_tasks::Last::Open(held) => jig_client_protocol_wire::v44::PatternEnd::Open(jig_client_protocol_wire::v44::PatternEndOpen { value: held.clone() }),
+        jig_domain_core_vocabulary::tasks::Last::Exact(held) => jig_client_protocol_wire::v44::PatternEnd::Exact(jig_client_protocol_wire::v44::PatternEndExact { value: held.clone() }),
+        jig_domain_core_vocabulary::tasks::Last::Open(held) => jig_client_protocol_wire::v44::PatternEnd::Open(jig_client_protocol_wire::v44::PatternEndOpen { value: held.clone() }),
     }
 }
 
 #[must_use]
-pub fn pattern_end_to_domain(record: jig_client_protocol_wire::v44::PatternEnd) -> jig_domain_people::Last {
+pub fn pattern_end_to_domain(record: jig_client_protocol_wire::v44::PatternEnd) -> jig_domain_core_vocabulary::people::Last {
     match record {
-        jig_client_protocol_wire::v44::PatternEnd::Exact(held) => jig_domain_people::Last::Exact({
+        jig_client_protocol_wire::v44::PatternEnd::Exact(held) => jig_domain_core_vocabulary::people::Last::Exact({
             let jig_client_protocol_wire::v44::PatternEndExact { value: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::PatternEnd::Open(held) => jig_domain_people::Last::Open({
+        jig_client_protocol_wire::v44::PatternEnd::Open(held) => jig_domain_core_vocabulary::people::Last::Open({
             let jig_client_protocol_wire::v44::PatternEndOpen { value: held } = held;
             held
         }),
     }
 }
 
-pub fn pattern_to_record(value: &jig_domain_tasks::Pattern) -> Result<jig_client_protocol_wire::v44::Pattern, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_tasks::Pattern { segments: field_000000, last: field_000001 } = value;
+pub fn pattern_to_record(value: &jig_domain_core_vocabulary::tasks::Pattern) -> Result<jig_client_protocol_wire::v44::Pattern, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_core_vocabulary::tasks::Pattern { segments: field_000000, last: field_000001 } = value;
     Ok(jig_client_protocol_wire::v44::Pattern {
         segments: {
             let source = field_000000;
@@ -908,9 +908,9 @@ pub fn pattern_to_record(value: &jig_domain_tasks::Pattern) -> Result<jig_client
 }
 
 #[must_use]
-pub fn pattern_to_domain(record: jig_client_protocol_wire::v44::Pattern) -> jig_domain_people::Pattern {
+pub fn pattern_to_domain(record: jig_client_protocol_wire::v44::Pattern) -> jig_domain_core_vocabulary::people::Pattern {
     let jig_client_protocol_wire::v44::Pattern { segments: field_000000, last: field_000001 } = record;
-    jig_domain_people::Pattern {
+    jig_domain_core_vocabulary::people::Pattern {
         segments: {
             let source = field_000000;
             let count = source.len();
@@ -925,8 +925,8 @@ pub fn pattern_to_domain(record: jig_client_protocol_wire::v44::Pattern) -> jig_
     }
 }
 
-pub fn grant_to_record(value: &jig_domain_tasks::Grant) -> Result<jig_client_protocol_wire::v44::Grant, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_tasks::Grant { connector: field_000000, kind: field_000001, pattern: field_000002 } = value;
+pub fn grant_to_record(value: &jig_domain_core_vocabulary::tasks::Grant) -> Result<jig_client_protocol_wire::v44::Grant, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_core_vocabulary::tasks::Grant { connector: field_000000, kind: field_000001, pattern: field_000002 } = value;
     Ok(jig_client_protocol_wire::v44::Grant {
         connector: *field_000000,
         kind: *field_000001,
@@ -935,9 +935,9 @@ pub fn grant_to_record(value: &jig_domain_tasks::Grant) -> Result<jig_client_pro
 }
 
 #[must_use]
-pub fn grant_to_domain(record: jig_client_protocol_wire::v44::Grant) -> jig_domain_people::Grant {
+pub fn grant_to_domain(record: jig_client_protocol_wire::v44::Grant) -> jig_domain_core_vocabulary::people::Grant {
     let jig_client_protocol_wire::v44::Grant { connector: field_000000, kind: field_000001, pattern: field_000002 } = record;
-    jig_domain_people::Grant {
+    jig_domain_core_vocabulary::people::Grant {
         connector: field_000000,
         kind: field_000001,
         pattern: pattern_to_domain(field_000002)
@@ -945,39 +945,39 @@ pub fn grant_to_domain(record: jig_client_protocol_wire::v44::Grant) -> jig_doma
 }
 
 #[must_use]
-pub fn authority_executor_to_record(value: &jig_domain_tasks::AuthorityExecutor) -> jig_client_protocol_wire::v44::AuthorityExecutor {
+pub fn authority_executor_to_record(value: &jig_domain_core_vocabulary::tasks::AuthorityExecutor) -> jig_client_protocol_wire::v44::AuthorityExecutor {
     match value {
-        jig_domain_tasks::AuthorityExecutor::Charter(held) => jig_client_protocol_wire::v44::AuthorityExecutor::Charter(jig_client_protocol_wire::v44::AuthorityExecutorCharter { value: *held }),
-        jig_domain_tasks::AuthorityExecutor::Procedure(held) => jig_client_protocol_wire::v44::AuthorityExecutor::Procedure(jig_client_protocol_wire::v44::AuthorityExecutorProcedure { value: *held }),
-        jig_domain_tasks::AuthorityExecutor::Role(held) => jig_client_protocol_wire::v44::AuthorityExecutor::Role(jig_client_protocol_wire::v44::AuthorityExecutorRole { value: *held }),
-        jig_domain_tasks::AuthorityExecutor::Job(held) => jig_client_protocol_wire::v44::AuthorityExecutor::Job(jig_client_protocol_wire::v44::AuthorityExecutorJob { value: *held }),
+        jig_domain_core_vocabulary::tasks::AuthorityExecutor::Charter(held) => jig_client_protocol_wire::v44::AuthorityExecutor::Charter(jig_client_protocol_wire::v44::AuthorityExecutorCharter { value: *held }),
+        jig_domain_core_vocabulary::tasks::AuthorityExecutor::Procedure(held) => jig_client_protocol_wire::v44::AuthorityExecutor::Procedure(jig_client_protocol_wire::v44::AuthorityExecutorProcedure { value: *held }),
+        jig_domain_core_vocabulary::tasks::AuthorityExecutor::Role(held) => jig_client_protocol_wire::v44::AuthorityExecutor::Role(jig_client_protocol_wire::v44::AuthorityExecutorRole { value: *held }),
+        jig_domain_core_vocabulary::tasks::AuthorityExecutor::Job(held) => jig_client_protocol_wire::v44::AuthorityExecutor::Job(jig_client_protocol_wire::v44::AuthorityExecutorJob { value: *held }),
     }
 }
 
 #[must_use]
-pub fn authority_executor_to_domain(record: jig_client_protocol_wire::v44::AuthorityExecutor) -> jig_domain_people::Executor {
+pub fn authority_executor_to_domain(record: jig_client_protocol_wire::v44::AuthorityExecutor) -> jig_domain_core_vocabulary::people::Executor {
     match record {
-        jig_client_protocol_wire::v44::AuthorityExecutor::Charter(held) => jig_domain_people::Executor::Charter({
+        jig_client_protocol_wire::v44::AuthorityExecutor::Charter(held) => jig_domain_core_vocabulary::people::Executor::Charter({
             let jig_client_protocol_wire::v44::AuthorityExecutorCharter { value: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::AuthorityExecutor::Procedure(held) => jig_domain_people::Executor::Procedure({
+        jig_client_protocol_wire::v44::AuthorityExecutor::Procedure(held) => jig_domain_core_vocabulary::people::Executor::Procedure({
             let jig_client_protocol_wire::v44::AuthorityExecutorProcedure { value: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::AuthorityExecutor::Role(held) => jig_domain_people::Executor::Role({
+        jig_client_protocol_wire::v44::AuthorityExecutor::Role(held) => jig_domain_core_vocabulary::people::Executor::Role({
             let jig_client_protocol_wire::v44::AuthorityExecutorRole { value: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::AuthorityExecutor::Job(held) => jig_domain_people::Executor::Job({
+        jig_client_protocol_wire::v44::AuthorityExecutor::Job(held) => jig_domain_core_vocabulary::people::Executor::Job({
             let jig_client_protocol_wire::v44::AuthorityExecutorJob { value: held } = held;
             held
         }),
     }
 }
 
-pub fn delegation_to_record(value: &jig_domain_tasks::Delegation) -> Result<jig_client_protocol_wire::v44::Delegation, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_tasks::Delegation { kinds: field_000000, tasks: field_000001, depth: field_000002 } = value;
+pub fn delegation_to_record(value: &jig_domain_core_vocabulary::tasks::Delegation) -> Result<jig_client_protocol_wire::v44::Delegation, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_core_vocabulary::tasks::Delegation { kinds: field_000000, tasks: field_000001, depth: field_000002 } = value;
     Ok(jig_client_protocol_wire::v44::Delegation {
         kinds: {
             let source = field_000000;
@@ -995,9 +995,9 @@ pub fn delegation_to_record(value: &jig_domain_tasks::Delegation) -> Result<jig_
 }
 
 #[must_use]
-pub fn delegation_to_domain(record: jig_client_protocol_wire::v44::Delegation) -> jig_domain_people::Delegation {
+pub fn delegation_to_domain(record: jig_client_protocol_wire::v44::Delegation) -> jig_domain_core_vocabulary::people::Delegation {
     let jig_client_protocol_wire::v44::Delegation { kinds: field_000000, tasks: field_000001, depth: field_000002 } = record;
-    jig_domain_people::Delegation {
+    jig_domain_core_vocabulary::people::Delegation {
         kinds: {
             let source = field_000000;
             let count = source.len();
@@ -1013,8 +1013,8 @@ pub fn delegation_to_domain(record: jig_client_protocol_wire::v44::Delegation) -
     }
 }
 
-pub fn resource_scope_to_record(value: &jig_domain_tasks::ResourceScope) -> Result<jig_client_protocol_wire::v44::ResourceScope, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_tasks::ResourceScope { connector: field_000000, pattern: field_000001 } = value;
+pub fn resource_scope_to_record(value: &jig_domain_core_vocabulary::tasks::ResourceScope) -> Result<jig_client_protocol_wire::v44::ResourceScope, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_core_vocabulary::tasks::ResourceScope { connector: field_000000, pattern: field_000001 } = value;
     Ok(jig_client_protocol_wire::v44::ResourceScope {
         connector: *field_000000,
         pattern: pattern_to_record(field_000001)?
@@ -1022,38 +1022,38 @@ pub fn resource_scope_to_record(value: &jig_domain_tasks::ResourceScope) -> Resu
 }
 
 #[must_use]
-pub fn resource_scope_to_domain(record: jig_client_protocol_wire::v44::ResourceScope) -> jig_domain_people::ResourceScope {
+pub fn resource_scope_to_domain(record: jig_client_protocol_wire::v44::ResourceScope) -> jig_domain_core_vocabulary::people::ResourceScope {
     let jig_client_protocol_wire::v44::ResourceScope { connector: field_000000, pattern: field_000001 } = record;
-    jig_domain_people::ResourceScope {
+    jig_domain_core_vocabulary::people::ResourceScope {
         connector: field_000000,
         pattern: pattern_to_domain(field_000001)
     }
 }
 
 #[must_use]
-pub fn tracking_to_domain(record: jig_client_protocol_wire::v44::Tracking) -> jig_domain_people::Tracking {
+pub fn tracking_to_domain(record: jig_client_protocol_wire::v44::Tracking) -> jig_domain_core_vocabulary::people::Tracking {
     match record {
         jig_client_protocol_wire::v44::Tracking::Tracked(held) => {
             let jig_client_protocol_wire::v44::TrackingTracked { priority: field_000000 } = held;
-            jig_domain_people::Tracking::Tracked {
+            jig_domain_core_vocabulary::people::Tracking::Tracked {
                 priority: field_000000
             }
         },
-        jig_client_protocol_wire::v44::Tracking::Untracked => jig_domain_people::Tracking::Untracked,
+        jig_client_protocol_wire::v44::Tracking::Untracked => jig_domain_core_vocabulary::people::Tracking::Untracked,
     }
 }
 
 #[must_use]
-pub fn seen_through_to_record(value: &jig_domain_people::Seen) -> jig_client_protocol_wire::v44::SeenThrough {
+pub fn seen_through_to_record(value: &jig_domain_core_vocabulary::people::Seen) -> jig_client_protocol_wire::v44::SeenThrough {
     match value {
-        jig_domain_people::Seen::Results { through: field_000000 } => jig_client_protocol_wire::v44::SeenThrough::Results(jig_client_protocol_wire::v44::SeenResults {
+        jig_domain_core_vocabulary::people::Seen::Results { through: field_000000 } => jig_client_protocol_wire::v44::SeenThrough::Results(jig_client_protocol_wire::v44::SeenResults {
             through: *field_000000
         }),
-        jig_domain_people::Seen::Conversation { task: field_000000, through: field_000001 } => jig_client_protocol_wire::v44::SeenThrough::Conversation(jig_client_protocol_wire::v44::SeenConversation {
+        jig_domain_core_vocabulary::people::Seen::Conversation { task: field_000000, through: field_000001 } => jig_client_protocol_wire::v44::SeenThrough::Conversation(jig_client_protocol_wire::v44::SeenConversation {
             task: *field_000000,
             through: *field_000001
         }),
-        jig_domain_people::Seen::Words { task: field_000000, through: field_000001 } => jig_client_protocol_wire::v44::SeenThrough::Words(jig_client_protocol_wire::v44::SeenWords {
+        jig_domain_core_vocabulary::people::Seen::Words { task: field_000000, through: field_000001 } => jig_client_protocol_wire::v44::SeenThrough::Words(jig_client_protocol_wire::v44::SeenWords {
             task: *field_000000,
             through: *field_000001
         }),
@@ -1061,24 +1061,24 @@ pub fn seen_through_to_record(value: &jig_domain_people::Seen) -> jig_client_pro
 }
 
 #[must_use]
-pub fn seen_through_to_domain(record: jig_client_protocol_wire::v44::SeenThrough) -> jig_domain_people::Seen {
+pub fn seen_through_to_domain(record: jig_client_protocol_wire::v44::SeenThrough) -> jig_domain_core_vocabulary::people::Seen {
     match record {
         jig_client_protocol_wire::v44::SeenThrough::Results(held) => {
             let jig_client_protocol_wire::v44::SeenResults { through: field_000000 } = held;
-            jig_domain_people::Seen::Results {
+            jig_domain_core_vocabulary::people::Seen::Results {
                 through: field_000000
             }
         },
         jig_client_protocol_wire::v44::SeenThrough::Conversation(held) => {
             let jig_client_protocol_wire::v44::SeenConversation { task: field_000000, through: field_000001 } = held;
-            jig_domain_people::Seen::Conversation {
+            jig_domain_core_vocabulary::people::Seen::Conversation {
                 task: field_000000,
                 through: field_000001
             }
         },
         jig_client_protocol_wire::v44::SeenThrough::Words(held) => {
             let jig_client_protocol_wire::v44::SeenWords { task: field_000000, through: field_000001 } = held;
-            jig_domain_people::Seen::Words {
+            jig_domain_core_vocabulary::people::Seen::Words {
                 task: field_000000,
                 through: field_000001
             }
@@ -1087,8 +1087,8 @@ pub fn seen_through_to_domain(record: jig_client_protocol_wire::v44::SeenThrough
 }
 
 #[must_use]
-pub fn policy_judge_to_record(value: &jig_domain_authority::Judge) -> jig_client_protocol_wire::v44::PolicyJudge {
-    let jig_domain_authority::Judge { connector: field_000000, requirement: field_000001, parameters: field_000002 } = value;
+pub fn policy_judge_to_record(value: &jig_domain_core_vocabulary::authority::Judge) -> jig_client_protocol_wire::v44::PolicyJudge {
+    let jig_domain_core_vocabulary::authority::Judge { connector: field_000000, requirement: field_000001, parameters: field_000002 } = value;
     jig_client_protocol_wire::v44::PolicyJudge {
         connector: *field_000000,
         requirement: *field_000001,
@@ -1097,9 +1097,9 @@ pub fn policy_judge_to_record(value: &jig_domain_authority::Judge) -> jig_client
 }
 
 #[must_use]
-pub fn policy_judge_to_domain(record: jig_client_protocol_wire::v44::PolicyJudge) -> jig_domain_people::Judge {
+pub fn policy_judge_to_domain(record: jig_client_protocol_wire::v44::PolicyJudge) -> jig_domain_core_vocabulary::people::Judge {
     let jig_client_protocol_wire::v44::PolicyJudge { connector: field_000000, requirement: field_000001, parameters: field_000002 } = record;
-    jig_domain_people::Judge {
+    jig_domain_core_vocabulary::people::Judge {
         connector: field_000000,
         requirement: field_000001,
         parameters: field_000002
@@ -1107,22 +1107,22 @@ pub fn policy_judge_to_domain(record: jig_client_protocol_wire::v44::PolicyJudge
 }
 
 #[must_use]
-pub fn policy_guard_to_record(value: &jig_domain_authority::Guard) -> jig_client_protocol_wire::v44::PolicyGuard {
+pub fn policy_guard_to_record(value: &jig_domain_core_vocabulary::authority::Guard) -> jig_client_protocol_wire::v44::PolicyGuard {
     match value {
-        jig_domain_authority::Guard::Guarded => jig_client_protocol_wire::v44::PolicyGuard::Guarded,
-        jig_domain_authority::Guard::Observed { freshness: field_000000 } => jig_client_protocol_wire::v44::PolicyGuard::Observed(jig_client_protocol_wire::v44::PolicyGuardObserved {
+        jig_domain_core_vocabulary::authority::Guard::Guarded => jig_client_protocol_wire::v44::PolicyGuard::Guarded,
+        jig_domain_core_vocabulary::authority::Guard::Observed { freshness: field_000000 } => jig_client_protocol_wire::v44::PolicyGuard::Observed(jig_client_protocol_wire::v44::PolicyGuardObserved {
             freshness: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn policy_guard_to_domain(record: jig_client_protocol_wire::v44::PolicyGuard) -> jig_domain_people::Guard {
+pub fn policy_guard_to_domain(record: jig_client_protocol_wire::v44::PolicyGuard) -> jig_domain_core_vocabulary::people::Guard {
     match record {
-        jig_client_protocol_wire::v44::PolicyGuard::Guarded => jig_domain_people::Guard::Guarded,
+        jig_client_protocol_wire::v44::PolicyGuard::Guarded => jig_domain_core_vocabulary::people::Guard::Guarded,
         jig_client_protocol_wire::v44::PolicyGuard::Observed(held) => {
             let jig_client_protocol_wire::v44::PolicyGuardObserved { freshness: field_000000 } = held;
-            jig_domain_people::Guard::Observed {
+            jig_domain_core_vocabulary::people::Guard::Observed {
                 freshness: field_000000
             }
         },
@@ -1130,9 +1130,9 @@ pub fn policy_guard_to_domain(record: jig_client_protocol_wire::v44::PolicyGuard
 }
 
 #[must_use]
-pub fn policy_requirement_to_domain(record: jig_client_protocol_wire::v44::PolicyRequirement) -> jig_domain_people::Requirement {
+pub fn policy_requirement_to_domain(record: jig_client_protocol_wire::v44::PolicyRequirement) -> jig_domain_core_vocabulary::people::Requirement {
     let jig_client_protocol_wire::v44::PolicyRequirement { connector: field_000000, kind: field_000001, pattern: field_000002, judge: field_000003, guard: field_000004, must_be_guarded: field_000005 } = record;
-    jig_domain_people::Requirement {
+    jig_domain_core_vocabulary::people::Requirement {
         connector: field_000000,
         kind: field_000001,
         pattern: pattern_to_domain(field_000002),
@@ -1143,8 +1143,8 @@ pub fn policy_requirement_to_domain(record: jig_client_protocol_wire::v44::Polic
 }
 
 #[must_use]
-pub fn policy_permission_to_record(value: &jig_domain_people::PermissionRole) -> jig_client_protocol_wire::v44::PolicyPermission {
-    let jig_domain_people::PermissionRole { connector: field_000000, permission: field_000001, role: field_000002 } = value;
+pub fn policy_permission_to_record(value: &jig_domain_core_vocabulary::people::PermissionRole) -> jig_client_protocol_wire::v44::PolicyPermission {
+    let jig_domain_core_vocabulary::people::PermissionRole { connector: field_000000, permission: field_000001, role: field_000002 } = value;
     jig_client_protocol_wire::v44::PolicyPermission {
         connector: *field_000000,
         permission: *field_000001,
@@ -1153,9 +1153,9 @@ pub fn policy_permission_to_record(value: &jig_domain_people::PermissionRole) ->
 }
 
 #[must_use]
-pub fn policy_permission_to_domain(record: jig_client_protocol_wire::v44::PolicyPermission) -> jig_domain_people::PermissionRole {
+pub fn policy_permission_to_domain(record: jig_client_protocol_wire::v44::PolicyPermission) -> jig_domain_core_vocabulary::people::PermissionRole {
     let jig_client_protocol_wire::v44::PolicyPermission { connector: field_000000, permission: field_000001, role: field_000002 } = record;
-    jig_domain_people::PermissionRole {
+    jig_domain_core_vocabulary::people::PermissionRole {
         connector: field_000000,
         permission: field_000001,
         role: field_000002
@@ -1163,29 +1163,29 @@ pub fn policy_permission_to_domain(record: jig_client_protocol_wire::v44::Policy
 }
 
 #[must_use]
-pub fn template_executor_to_record(value: &jig_domain_people::TemplateExecutor) -> jig_client_protocol_wire::v44::TemplateExecutor {
+pub fn template_executor_to_record(value: &jig_domain_core_vocabulary::people::TemplateExecutor) -> jig_client_protocol_wire::v44::TemplateExecutor {
     match value {
-        jig_domain_people::TemplateExecutor::Charter(held) => jig_client_protocol_wire::v44::TemplateExecutor::Charter(jig_client_protocol_wire::v44::TemplateCharter { value: *held }),
-        jig_domain_people::TemplateExecutor::Chosen => jig_client_protocol_wire::v44::TemplateExecutor::Chosen,
+        jig_domain_core_vocabulary::people::TemplateExecutor::Charter(held) => jig_client_protocol_wire::v44::TemplateExecutor::Charter(jig_client_protocol_wire::v44::TemplateCharter { value: *held }),
+        jig_domain_core_vocabulary::people::TemplateExecutor::Chosen => jig_client_protocol_wire::v44::TemplateExecutor::Chosen,
     }
 }
 
 #[must_use]
-pub fn template_executor_to_domain(record: jig_client_protocol_wire::v44::TemplateExecutor) -> jig_domain_people::TemplateExecutor {
+pub fn template_executor_to_domain(record: jig_client_protocol_wire::v44::TemplateExecutor) -> jig_domain_core_vocabulary::people::TemplateExecutor {
     match record {
-        jig_client_protocol_wire::v44::TemplateExecutor::Charter(held) => jig_domain_people::TemplateExecutor::Charter({
+        jig_client_protocol_wire::v44::TemplateExecutor::Charter(held) => jig_domain_core_vocabulary::people::TemplateExecutor::Charter({
             let jig_client_protocol_wire::v44::TemplateCharter { value: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::TemplateExecutor::Chosen => jig_domain_people::TemplateExecutor::Chosen,
+        jig_client_protocol_wire::v44::TemplateExecutor::Chosen => jig_domain_core_vocabulary::people::TemplateExecutor::Chosen,
     }
 }
 
 #[must_use]
-pub fn template_budget_to_record(value: &jig_domain_people::TemplateBudget) -> jig_client_protocol_wire::v44::TemplateBudget {
+pub fn template_budget_to_record(value: &jig_domain_core_vocabulary::people::TemplateBudget) -> jig_client_protocol_wire::v44::TemplateBudget {
     match value {
-        jig_domain_people::TemplateBudget::Amount(held) => jig_client_protocol_wire::v44::TemplateBudget::Amount(jig_client_protocol_wire::v44::TemplateAmount { value: *held }),
-        jig_domain_people::TemplateBudget::AsAllowed { cap: field_000000 } => jig_client_protocol_wire::v44::TemplateBudget::AsAllowed(jig_client_protocol_wire::v44::TemplateAsAllowed {
+        jig_domain_core_vocabulary::people::TemplateBudget::Amount(held) => jig_client_protocol_wire::v44::TemplateBudget::Amount(jig_client_protocol_wire::v44::TemplateAmount { value: *held }),
+        jig_domain_core_vocabulary::people::TemplateBudget::AsAllowed { cap: field_000000 } => jig_client_protocol_wire::v44::TemplateBudget::AsAllowed(jig_client_protocol_wire::v44::TemplateAsAllowed {
             cap: match field_000000 {
                 Some(item) => {
                     let converted = *item;
@@ -1194,20 +1194,20 @@ pub fn template_budget_to_record(value: &jig_domain_people::TemplateBudget) -> j
                 None => None,
             }
         }),
-        jig_domain_people::TemplateBudget::Given => jig_client_protocol_wire::v44::TemplateBudget::Given,
+        jig_domain_core_vocabulary::people::TemplateBudget::Given => jig_client_protocol_wire::v44::TemplateBudget::Given,
     }
 }
 
 #[must_use]
-pub fn template_budget_to_domain(record: jig_client_protocol_wire::v44::TemplateBudget) -> jig_domain_people::TemplateBudget {
+pub fn template_budget_to_domain(record: jig_client_protocol_wire::v44::TemplateBudget) -> jig_domain_core_vocabulary::people::TemplateBudget {
     match record {
-        jig_client_protocol_wire::v44::TemplateBudget::Amount(held) => jig_domain_people::TemplateBudget::Amount({
+        jig_client_protocol_wire::v44::TemplateBudget::Amount(held) => jig_domain_core_vocabulary::people::TemplateBudget::Amount({
             let jig_client_protocol_wire::v44::TemplateAmount { value: held } = held;
             held
         }),
         jig_client_protocol_wire::v44::TemplateBudget::AsAllowed(held) => {
             let jig_client_protocol_wire::v44::TemplateAsAllowed { cap: field_000000 } = held;
-            jig_domain_people::TemplateBudget::AsAllowed {
+            jig_domain_core_vocabulary::people::TemplateBudget::AsAllowed {
                 cap: match field_000000 {
                     Some(item) => {
                         let converted = item;
@@ -1217,34 +1217,34 @@ pub fn template_budget_to_domain(record: jig_client_protocol_wire::v44::Template
                 }
             }
         },
-        jig_client_protocol_wire::v44::TemplateBudget::Given => jig_domain_people::TemplateBudget::Given,
+        jig_client_protocol_wire::v44::TemplateBudget::Given => jig_domain_core_vocabulary::people::TemplateBudget::Given,
     }
 }
 
 #[must_use]
-pub fn template_deadline_to_record(value: &jig_domain_people::TemplateDeadline) -> jig_client_protocol_wire::v44::TemplateDeadline {
+pub fn template_deadline_to_record(value: &jig_domain_core_vocabulary::people::TemplateDeadline) -> jig_client_protocol_wire::v44::TemplateDeadline {
     match value {
-        jig_domain_people::TemplateDeadline::None => jig_client_protocol_wire::v44::TemplateDeadline::None,
-        jig_domain_people::TemplateDeadline::Span(held) => jig_client_protocol_wire::v44::TemplateDeadline::Span(jig_client_protocol_wire::v44::TemplateSpan { value: *held }),
-        jig_domain_people::TemplateDeadline::Given => jig_client_protocol_wire::v44::TemplateDeadline::Given,
+        jig_domain_core_vocabulary::people::TemplateDeadline::None => jig_client_protocol_wire::v44::TemplateDeadline::None,
+        jig_domain_core_vocabulary::people::TemplateDeadline::Span(held) => jig_client_protocol_wire::v44::TemplateDeadline::Span(jig_client_protocol_wire::v44::TemplateSpan { value: *held }),
+        jig_domain_core_vocabulary::people::TemplateDeadline::Given => jig_client_protocol_wire::v44::TemplateDeadline::Given,
     }
 }
 
 #[must_use]
-pub fn template_deadline_to_domain(record: jig_client_protocol_wire::v44::TemplateDeadline) -> jig_domain_people::TemplateDeadline {
+pub fn template_deadline_to_domain(record: jig_client_protocol_wire::v44::TemplateDeadline) -> jig_domain_core_vocabulary::people::TemplateDeadline {
     match record {
-        jig_client_protocol_wire::v44::TemplateDeadline::None => jig_domain_people::TemplateDeadline::None,
-        jig_client_protocol_wire::v44::TemplateDeadline::Span(held) => jig_domain_people::TemplateDeadline::Span({
+        jig_client_protocol_wire::v44::TemplateDeadline::None => jig_domain_core_vocabulary::people::TemplateDeadline::None,
+        jig_client_protocol_wire::v44::TemplateDeadline::Span(held) => jig_domain_core_vocabulary::people::TemplateDeadline::Span({
             let jig_client_protocol_wire::v44::TemplateSpan { value: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::TemplateDeadline::Given => jig_domain_people::TemplateDeadline::Given,
+        jig_client_protocol_wire::v44::TemplateDeadline::Given => jig_domain_core_vocabulary::people::TemplateDeadline::Given,
     }
 }
 
 #[must_use]
-pub fn template_override_to_record(value: &jig_domain_people::TemplateOverride) -> jig_client_protocol_wire::v44::TemplateOverride {
-    let jig_domain_people::TemplateOverride { template: field_000000, executor: field_000001, budget: field_000002, deadline: field_000003, priority: field_000004 } = value;
+pub fn template_override_to_record(value: &jig_domain_core_vocabulary::people::TemplateOverride) -> jig_client_protocol_wire::v44::TemplateOverride {
+    let jig_domain_core_vocabulary::people::TemplateOverride { template: field_000000, executor: field_000001, budget: field_000002, deadline: field_000003, priority: field_000004 } = value;
     jig_client_protocol_wire::v44::TemplateOverride {
         template: *field_000000,
         executor: match field_000001 {
@@ -1279,9 +1279,9 @@ pub fn template_override_to_record(value: &jig_domain_people::TemplateOverride) 
 }
 
 #[must_use]
-pub fn template_override_to_domain(record: jig_client_protocol_wire::v44::TemplateOverride) -> jig_domain_people::TemplateOverride {
+pub fn template_override_to_domain(record: jig_client_protocol_wire::v44::TemplateOverride) -> jig_domain_core_vocabulary::people::TemplateOverride {
     let jig_client_protocol_wire::v44::TemplateOverride { template: field_000000, executor: field_000001, budget: field_000002, deadline: field_000003, priority: field_000004 } = record;
-    jig_domain_people::TemplateOverride {
+    jig_domain_core_vocabulary::people::TemplateOverride {
         template: field_000000,
         executor: match field_000001 {
             Some(item) => {
@@ -1315,28 +1315,28 @@ pub fn template_override_to_domain(record: jig_client_protocol_wire::v44::Templa
 }
 
 #[must_use]
-pub fn held_role_to_record(value: &jig_domain_people::Role) -> jig_client_protocol_wire::v44::HeldRole {
+pub fn held_role_to_record(value: &jig_domain_core_vocabulary::people::Role) -> jig_client_protocol_wire::v44::HeldRole {
     match value {
-        jig_domain_people::Role::Owner => jig_client_protocol_wire::v44::HeldRole::Owner,
-        jig_domain_people::Role::Maintainer => jig_client_protocol_wire::v44::HeldRole::Maintainer,
-        jig_domain_people::Role::Member => jig_client_protocol_wire::v44::HeldRole::Member,
-        jig_domain_people::Role::Observer => jig_client_protocol_wire::v44::HeldRole::Observer,
-        jig_domain_people::Role::Policy { role: field_000000 } => jig_client_protocol_wire::v44::HeldRole::Policy(jig_client_protocol_wire::v44::HeldRolePolicy {
+        jig_domain_core_vocabulary::people::Role::Owner => jig_client_protocol_wire::v44::HeldRole::Owner,
+        jig_domain_core_vocabulary::people::Role::Maintainer => jig_client_protocol_wire::v44::HeldRole::Maintainer,
+        jig_domain_core_vocabulary::people::Role::Member => jig_client_protocol_wire::v44::HeldRole::Member,
+        jig_domain_core_vocabulary::people::Role::Observer => jig_client_protocol_wire::v44::HeldRole::Observer,
+        jig_domain_core_vocabulary::people::Role::Policy { role: field_000000 } => jig_client_protocol_wire::v44::HeldRole::Policy(jig_client_protocol_wire::v44::HeldRolePolicy {
             role: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn held_role_to_domain(record: jig_client_protocol_wire::v44::HeldRole) -> jig_domain_people::Role {
+pub fn held_role_to_domain(record: jig_client_protocol_wire::v44::HeldRole) -> jig_domain_core_vocabulary::people::Role {
     match record {
-        jig_client_protocol_wire::v44::HeldRole::Owner => jig_domain_people::Role::Owner,
-        jig_client_protocol_wire::v44::HeldRole::Maintainer => jig_domain_people::Role::Maintainer,
-        jig_client_protocol_wire::v44::HeldRole::Member => jig_domain_people::Role::Member,
-        jig_client_protocol_wire::v44::HeldRole::Observer => jig_domain_people::Role::Observer,
+        jig_client_protocol_wire::v44::HeldRole::Owner => jig_domain_core_vocabulary::people::Role::Owner,
+        jig_client_protocol_wire::v44::HeldRole::Maintainer => jig_domain_core_vocabulary::people::Role::Maintainer,
+        jig_client_protocol_wire::v44::HeldRole::Member => jig_domain_core_vocabulary::people::Role::Member,
+        jig_client_protocol_wire::v44::HeldRole::Observer => jig_domain_core_vocabulary::people::Role::Observer,
         jig_client_protocol_wire::v44::HeldRole::Policy(held) => {
             let jig_client_protocol_wire::v44::HeldRolePolicy { role: field_000000 } = held;
-            jig_domain_people::Role::Policy {
+            jig_domain_core_vocabulary::people::Role::Policy {
                 role: field_000000
             }
         },
@@ -1344,25 +1344,25 @@ pub fn held_role_to_domain(record: jig_client_protocol_wire::v44::HeldRole) -> j
 }
 
 #[must_use]
-pub fn holding_to_domain(record: jig_client_protocol_wire::v44::Holding) -> jig_domain_people::Holding {
+pub fn holding_to_domain(record: jig_client_protocol_wire::v44::Holding) -> jig_domain_core_vocabulary::people::Holding {
     let jig_client_protocol_wire::v44::Holding { party: field_000000, role: field_000001 } = record;
-    jig_domain_people::Holding {
+    jig_domain_core_vocabulary::people::Holding {
         person: field_000000,
         role: held_role_to_domain(field_000001)
     }
 }
 
 #[must_use]
-pub fn running_to_domain(record: jig_client_protocol_wire::v44::Running) -> jig_domain_people::Running {
+pub fn running_to_domain(record: jig_client_protocol_wire::v44::Running) -> jig_domain_core_vocabulary::people::Running {
     match record {
-        jig_client_protocol_wire::v44::Running::Stays => jig_domain_people::Running::Stays,
-        jig_client_protocol_wire::v44::Running::Moves => jig_domain_people::Running::Moves,
+        jig_client_protocol_wire::v44::Running::Stays => jig_domain_core_vocabulary::people::Running::Stays,
+        jig_client_protocol_wire::v44::Running::Moves => jig_domain_core_vocabulary::people::Running::Moves,
     }
 }
 
 #[must_use]
-pub fn concluded_to_record(value: &jig_domain_tasks::Concluded) -> jig_client_protocol_wire::v44::Concluded {
-    let jig_domain_tasks::Concluded { by: field_000000, at: field_000001 } = value;
+pub fn concluded_to_record(value: &jig_domain_core_vocabulary::tasks::Concluded) -> jig_client_protocol_wire::v44::Concluded {
+    let jig_domain_core_vocabulary::tasks::Concluded { by: field_000000, at: field_000001 } = value;
     jig_client_protocol_wire::v44::Concluded {
         by: *field_000000,
         at: skein_codec::convert::wall_to_record(field_000001)
@@ -1370,8 +1370,8 @@ pub fn concluded_to_record(value: &jig_domain_tasks::Concluded) -> jig_client_pr
 }
 
 #[must_use]
-pub fn field_rule_to_record(value: &jig_domain_tasks::FieldRule) -> jig_client_protocol_wire::v44::FieldRule {
-    let jig_domain_tasks::FieldRule { name: field_000000, max: field_000001 } = value;
+pub fn field_rule_to_record(value: &jig_domain_core_vocabulary::tasks::FieldRule) -> jig_client_protocol_wire::v44::FieldRule {
+    let jig_domain_core_vocabulary::tasks::FieldRule { name: field_000000, max: field_000001 } = value;
     jig_client_protocol_wire::v44::FieldRule {
         name: field_000000.clone(),
         max: *field_000001
@@ -1379,16 +1379,16 @@ pub fn field_rule_to_record(value: &jig_domain_tasks::FieldRule) -> jig_client_p
 }
 
 #[must_use]
-pub fn field_rule_to_domain(record: jig_client_protocol_wire::v44::FieldRule) -> jig_domain_people::FieldRule {
+pub fn field_rule_to_domain(record: jig_client_protocol_wire::v44::FieldRule) -> jig_domain_core_vocabulary::people::FieldRule {
     let jig_client_protocol_wire::v44::FieldRule { name: field_000000, max: field_000001 } = record;
-    jig_domain_people::FieldRule {
+    jig_domain_core_vocabulary::people::FieldRule {
         name: field_000000,
         max: field_000001
     }
 }
 
-pub fn verdict_choice_to_record(value: &jig_domain_tasks::Verdict) -> Result<jig_client_protocol_wire::v44::VerdictChoice, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_tasks::Verdict { code: field_000000, words: field_000001, followups: field_000002, fields: field_000003 } = value;
+pub fn verdict_choice_to_record(value: &jig_domain_core_vocabulary::tasks::Verdict) -> Result<jig_client_protocol_wire::v44::VerdictChoice, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_core_vocabulary::tasks::Verdict { code: field_000000, words: field_000001, followups: field_000002, fields: field_000003 } = value;
     Ok(jig_client_protocol_wire::v44::VerdictChoice {
         code: *field_000000,
         words: *field_000001,
@@ -1407,9 +1407,9 @@ pub fn verdict_choice_to_record(value: &jig_domain_tasks::Verdict) -> Result<jig
 }
 
 #[must_use]
-pub fn verdict_choice_to_domain(record: jig_client_protocol_wire::v44::VerdictChoice) -> jig_domain_people::Verdict {
+pub fn verdict_choice_to_domain(record: jig_client_protocol_wire::v44::VerdictChoice) -> jig_domain_core_vocabulary::people::Verdict {
     let jig_client_protocol_wire::v44::VerdictChoice { code: field_000000, words: field_000001, followups: field_000002, fields: field_000003 } = record;
-    jig_domain_people::Verdict {
+    jig_domain_core_vocabulary::people::Verdict {
         code: field_000000,
         words: field_000001,
         followups: field_000002,
@@ -1427,13 +1427,13 @@ pub fn verdict_choice_to_domain(record: jig_client_protocol_wire::v44::VerdictCh
 }
 
 #[must_use]
-pub fn task_ref_to_domain(record: jig_client_protocol_wire::v44::TaskRef) -> jig_domain_people::Dependency {
+pub fn task_ref_to_domain(record: jig_client_protocol_wire::v44::TaskRef) -> jig_domain_core_vocabulary::people::Dependency {
     match record {
-        jig_client_protocol_wire::v44::TaskRef::Member(held) => jig_domain_people::Dependency::Batch({
+        jig_client_protocol_wire::v44::TaskRef::Member(held) => jig_domain_core_vocabulary::people::Dependency::Batch({
             let jig_client_protocol_wire::v44::TaskRefMember { value: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::TaskRef::Task(held) => jig_domain_people::Dependency::Existing({
+        jig_client_protocol_wire::v44::TaskRef::Task(held) => jig_domain_core_vocabulary::people::Dependency::Existing({
             let jig_client_protocol_wire::v44::TaskRefTask { value: held } = held;
             held
         }),
@@ -1441,17 +1441,17 @@ pub fn task_ref_to_domain(record: jig_client_protocol_wire::v44::TaskRef) -> jig
 }
 
 #[must_use]
-pub fn new_contract_to_domain(record: jig_client_protocol_wire::v44::NewContract) -> jig_domain_people::Contract {
+pub fn new_contract_to_domain(record: jig_client_protocol_wire::v44::NewContract) -> jig_domain_core_vocabulary::people::Contract {
     match record {
         jig_client_protocol_wire::v44::NewContract::Report(held) => {
             let jig_client_protocol_wire::v44::ContractReport { words: field_000000 } = held;
-            jig_domain_people::Contract::Report {
+            jig_domain_core_vocabulary::people::Contract::Report {
                 words: field_000000
             }
         },
         jig_client_protocol_wire::v44::NewContract::Verdict(held) => {
             let jig_client_protocol_wire::v44::ContractVerdict { choices: field_000000 } = held;
-            jig_domain_people::Contract::Verdict {
+            jig_domain_core_vocabulary::people::Contract::Verdict {
                 choices: {
                     let source = field_000000;
                     let count = source.len();
@@ -1466,7 +1466,7 @@ pub fn new_contract_to_domain(record: jig_client_protocol_wire::v44::NewContract
         },
         jig_client_protocol_wire::v44::NewContract::Change(held) => {
             let jig_client_protocol_wire::v44::ContractChange { connector: field_000000, kind: field_000001, words: field_000002 } = held;
-            jig_domain_people::Contract::Change {
+            jig_domain_core_vocabulary::people::Contract::Change {
                 connector: field_000000,
                 kind: field_000001,
                 words: field_000002
@@ -1476,12 +1476,12 @@ pub fn new_contract_to_domain(record: jig_client_protocol_wire::v44::NewContract
 }
 
 #[must_use]
-pub fn new_budget_to_domain(record: jig_client_protocol_wire::v44::NewBudget) -> jig_domain_people::Budget {
+pub fn new_budget_to_domain(record: jig_client_protocol_wire::v44::NewBudget) -> jig_domain_core_vocabulary::people::Budget {
     match record {
-        jig_client_protocol_wire::v44::NewBudget::Named => jig_domain_people::Budget::Named,
+        jig_client_protocol_wire::v44::NewBudget::Named => jig_domain_core_vocabulary::people::Budget::Named,
         jig_client_protocol_wire::v44::NewBudget::AsAllowed(held) => {
             let jig_client_protocol_wire::v44::BudgetAsAllowed { cap: field_000000 } = held;
-            jig_domain_people::Budget::AsAllowed {
+            jig_domain_core_vocabulary::people::Budget::AsAllowed {
                 cap: match field_000000 {
                     Some(item) => {
                         let converted = item;
@@ -1495,24 +1495,24 @@ pub fn new_budget_to_domain(record: jig_client_protocol_wire::v44::NewBudget) ->
 }
 
 #[must_use]
-pub fn retention_to_record(value: &jig_domain_tasks::Retention) -> jig_client_protocol_wire::v44::Retention {
+pub fn retention_to_record(value: &jig_domain_core_vocabulary::tasks::Retention) -> jig_client_protocol_wire::v44::Retention {
     match value {
-        jig_domain_tasks::Retention::Kept => jig_client_protocol_wire::v44::Retention::Kept,
-        jig_domain_tasks::Retention::ForgottenOnceRead => jig_client_protocol_wire::v44::Retention::ForgottenOnceRead,
+        jig_domain_core_vocabulary::tasks::Retention::Kept => jig_client_protocol_wire::v44::Retention::Kept,
+        jig_domain_core_vocabulary::tasks::Retention::ForgottenOnceRead => jig_client_protocol_wire::v44::Retention::ForgottenOnceRead,
     }
 }
 
 #[must_use]
-pub fn retention_to_domain(record: jig_client_protocol_wire::v44::Retention) -> jig_domain_people::Retention {
+pub fn retention_to_domain(record: jig_client_protocol_wire::v44::Retention) -> jig_domain_core_vocabulary::people::Retention {
     match record {
-        jig_client_protocol_wire::v44::Retention::Kept => jig_domain_people::Retention::Kept,
-        jig_client_protocol_wire::v44::Retention::ForgottenOnceRead => jig_domain_people::Retention::ForgottenOnceRead,
+        jig_client_protocol_wire::v44::Retention::Kept => jig_domain_core_vocabulary::people::Retention::Kept,
+        jig_client_protocol_wire::v44::Retention::ForgottenOnceRead => jig_domain_core_vocabulary::people::Retention::ForgottenOnceRead,
     }
 }
 
 #[must_use]
-pub fn closer_to_record(value: &jig_domain_tasks::Closer) -> jig_client_protocol_wire::v44::Closer {
-    let jig_domain_tasks::Closer { connector: field_000000, code: field_000001 } = value;
+pub fn closer_to_record(value: &jig_domain_core_vocabulary::tasks::Closer) -> jig_client_protocol_wire::v44::Closer {
+    let jig_domain_core_vocabulary::tasks::Closer { connector: field_000000, code: field_000001 } = value;
     jig_client_protocol_wire::v44::Closer {
         connector: *field_000000,
         code: *field_000001
@@ -1520,37 +1520,37 @@ pub fn closer_to_record(value: &jig_domain_tasks::Closer) -> jig_client_protocol
 }
 
 #[must_use]
-pub fn closer_to_domain(record: jig_client_protocol_wire::v44::Closer) -> jig_domain_people::Closer {
+pub fn closer_to_domain(record: jig_client_protocol_wire::v44::Closer) -> jig_domain_core_vocabulary::people::Closer {
     let jig_client_protocol_wire::v44::Closer { connector: field_000000, code: field_000001 } = record;
-    jig_domain_people::Closer {
+    jig_domain_core_vocabulary::people::Closer {
         connector: field_000000,
         code: field_000001
     }
 }
 
 #[must_use]
-pub fn ended_by_to_record(value: &jig_domain_tasks::EndedBy) -> jig_client_protocol_wire::v44::EndedBy {
+pub fn ended_by_to_record(value: &jig_domain_core_vocabulary::tasks::EndedBy) -> jig_client_protocol_wire::v44::EndedBy {
     match value {
-        jig_domain_tasks::EndedBy::Result => jig_client_protocol_wire::v44::EndedBy::Result,
-        jig_domain_tasks::EndedBy::Requester => jig_client_protocol_wire::v44::EndedBy::Requester,
-        jig_domain_tasks::EndedBy::Closer(held) => jig_client_protocol_wire::v44::EndedBy::Closer(closer_to_record(held)),
-        jig_domain_tasks::EndedBy::Standing => jig_client_protocol_wire::v44::EndedBy::Standing,
+        jig_domain_core_vocabulary::tasks::EndedBy::Result => jig_client_protocol_wire::v44::EndedBy::Result,
+        jig_domain_core_vocabulary::tasks::EndedBy::Requester => jig_client_protocol_wire::v44::EndedBy::Requester,
+        jig_domain_core_vocabulary::tasks::EndedBy::Closer(held) => jig_client_protocol_wire::v44::EndedBy::Closer(closer_to_record(held)),
+        jig_domain_core_vocabulary::tasks::EndedBy::Standing => jig_client_protocol_wire::v44::EndedBy::Standing,
     }
 }
 
 #[must_use]
-pub fn ended_by_to_domain(record: jig_client_protocol_wire::v44::EndedBy) -> jig_domain_people::EndedBy {
+pub fn ended_by_to_domain(record: jig_client_protocol_wire::v44::EndedBy) -> jig_domain_core_vocabulary::people::EndedBy {
     match record {
-        jig_client_protocol_wire::v44::EndedBy::Result => jig_domain_people::EndedBy::Result,
-        jig_client_protocol_wire::v44::EndedBy::Requester => jig_domain_people::EndedBy::Requester,
-        jig_client_protocol_wire::v44::EndedBy::Closer(held) => jig_domain_people::EndedBy::Closer(closer_to_domain(held)),
-        jig_client_protocol_wire::v44::EndedBy::Standing => jig_domain_people::EndedBy::Standing,
+        jig_client_protocol_wire::v44::EndedBy::Result => jig_domain_core_vocabulary::people::EndedBy::Result,
+        jig_client_protocol_wire::v44::EndedBy::Requester => jig_domain_core_vocabulary::people::EndedBy::Requester,
+        jig_client_protocol_wire::v44::EndedBy::Closer(held) => jig_domain_core_vocabulary::people::EndedBy::Closer(closer_to_domain(held)),
+        jig_client_protocol_wire::v44::EndedBy::Standing => jig_domain_core_vocabulary::people::EndedBy::Standing,
     }
 }
 
 #[must_use]
-pub fn task_flags_to_record(value: &jig_domain_tasks::Flags) -> jig_client_protocol_wire::v44::TaskFlags {
-    let jig_domain_tasks::Flags { conversation: field_000000, listed: field_000001, retention: field_000002, ended_by: field_000003 } = value;
+pub fn task_flags_to_record(value: &jig_domain_core_vocabulary::tasks::Flags) -> jig_client_protocol_wire::v44::TaskFlags {
+    let jig_domain_core_vocabulary::tasks::Flags { conversation: field_000000, listed: field_000001, retention: field_000002, ended_by: field_000003 } = value;
     jig_client_protocol_wire::v44::TaskFlags {
         conversation: *field_000000,
         listed: *field_000001,
@@ -1560,9 +1560,9 @@ pub fn task_flags_to_record(value: &jig_domain_tasks::Flags) -> jig_client_proto
 }
 
 #[must_use]
-pub fn task_flags_to_domain(record: jig_client_protocol_wire::v44::TaskFlags) -> jig_domain_people::Flags {
+pub fn task_flags_to_domain(record: jig_client_protocol_wire::v44::TaskFlags) -> jig_domain_core_vocabulary::people::Flags {
     let jig_client_protocol_wire::v44::TaskFlags { conversation: field_000000, listed: field_000001, retention: field_000002, ended_by: field_000003 } = record;
-    jig_domain_people::Flags {
+    jig_domain_core_vocabulary::people::Flags {
         conversation: field_000000,
         listed: field_000001,
         retention: retention_to_domain(field_000002),
@@ -1571,10 +1571,10 @@ pub fn task_flags_to_domain(record: jig_client_protocol_wire::v44::TaskFlags) ->
 }
 
 #[must_use]
-pub fn new_deadline_to_domain(record: jig_client_protocol_wire::v44::NewDeadline) -> jig_domain_people::Deadline {
+pub fn new_deadline_to_domain(record: jig_client_protocol_wire::v44::NewDeadline) -> jig_domain_core_vocabulary::people::Deadline {
     match record {
-        jig_client_protocol_wire::v44::NewDeadline::Named => jig_domain_people::Deadline::Named,
-        jig_client_protocol_wire::v44::NewDeadline::Span(held) => jig_domain_people::Deadline::Span({
+        jig_client_protocol_wire::v44::NewDeadline::Named => jig_domain_core_vocabulary::people::Deadline::Named,
+        jig_client_protocol_wire::v44::NewDeadline::Span(held) => jig_domain_core_vocabulary::people::Deadline::Span({
             let jig_client_protocol_wire::v44::DeadlineSpan { value: held } = held;
             held
         }),
@@ -1582,8 +1582,8 @@ pub fn new_deadline_to_domain(record: jig_client_protocol_wire::v44::NewDeadline
 }
 
 #[must_use]
-pub fn symbol_to_record(value: &jig_domain_people::Symbol) -> jig_client_protocol_wire::v44::Symbol {
-    let jig_domain_people::Symbol { connector: field_000000, symbol: field_000001 } = value;
+pub fn symbol_to_record(value: &jig_domain_core_vocabulary::people::Symbol) -> jig_client_protocol_wire::v44::Symbol {
+    let jig_domain_core_vocabulary::people::Symbol { connector: field_000000, symbol: field_000001 } = value;
     jig_client_protocol_wire::v44::Symbol {
         connector: *field_000000,
         symbol: *field_000001
@@ -1591,45 +1591,45 @@ pub fn symbol_to_record(value: &jig_domain_people::Symbol) -> jig_client_protoco
 }
 
 #[must_use]
-pub fn symbol_to_domain(record: jig_client_protocol_wire::v44::Symbol) -> jig_domain_people::Symbol {
+pub fn symbol_to_domain(record: jig_client_protocol_wire::v44::Symbol) -> jig_domain_core_vocabulary::people::Symbol {
     let jig_client_protocol_wire::v44::Symbol { connector: field_000000, symbol: field_000001 } = record;
-    jig_domain_people::Symbol {
+    jig_domain_core_vocabulary::people::Symbol {
         connector: field_000000,
         symbol: field_000001
     }
 }
 
 #[must_use]
-pub fn ask_account_holder_to_domain(record: jig_client_protocol_wire::v44::AskAccountHolder) -> jig_domain_people::AccountHolder {
+pub fn ask_account_holder_to_domain(record: jig_client_protocol_wire::v44::AskAccountHolder) -> jig_domain_core_vocabulary::people::AccountHolder {
     match record {
-        jig_client_protocol_wire::v44::AskAccountHolder::Own => jig_domain_people::AccountHolder::Own,
-        jig_client_protocol_wire::v44::AskAccountHolder::Deployment => jig_domain_people::AccountHolder::Deployment,
+        jig_client_protocol_wire::v44::AskAccountHolder::Own => jig_domain_core_vocabulary::people::AccountHolder::Own,
+        jig_client_protocol_wire::v44::AskAccountHolder::Deployment => jig_domain_core_vocabulary::people::AccountHolder::Deployment,
     }
 }
 
 #[must_use]
-pub fn proposal_choice_to_record(value: &jig_domain_people::ProposalChoice) -> jig_client_protocol_wire::v44::ProposalChoice {
+pub fn proposal_choice_to_record(value: &jig_domain_core_vocabulary::people::ProposalChoice) -> jig_client_protocol_wire::v44::ProposalChoice {
     match value {
-        jig_domain_people::ProposalChoice::Accepted => jig_client_protocol_wire::v44::ProposalChoice::Accepted,
-        jig_domain_people::ProposalChoice::Rejected => jig_client_protocol_wire::v44::ProposalChoice::Rejected,
-        jig_domain_people::ProposalChoice::Passed => jig_client_protocol_wire::v44::ProposalChoice::Passed,
-        jig_domain_people::ProposalChoice::Withdrawn => jig_client_protocol_wire::v44::ProposalChoice::Withdrawn,
-        jig_domain_people::ProposalChoice::Stale => jig_client_protocol_wire::v44::ProposalChoice::Stale,
+        jig_domain_core_vocabulary::people::ProposalChoice::Accepted => jig_client_protocol_wire::v44::ProposalChoice::Accepted,
+        jig_domain_core_vocabulary::people::ProposalChoice::Rejected => jig_client_protocol_wire::v44::ProposalChoice::Rejected,
+        jig_domain_core_vocabulary::people::ProposalChoice::Passed => jig_client_protocol_wire::v44::ProposalChoice::Passed,
+        jig_domain_core_vocabulary::people::ProposalChoice::Withdrawn => jig_client_protocol_wire::v44::ProposalChoice::Withdrawn,
+        jig_domain_core_vocabulary::people::ProposalChoice::Stale => jig_client_protocol_wire::v44::ProposalChoice::Stale,
     }
 }
 
 #[must_use]
-pub fn escalation_choice_to_record(value: &jig_domain_people::EscalationChoice) -> jig_client_protocol_wire::v44::EscalationChoice {
+pub fn escalation_choice_to_record(value: &jig_domain_core_vocabulary::people::EscalationChoice) -> jig_client_protocol_wire::v44::EscalationChoice {
     match value {
-        jig_domain_people::EscalationChoice::Released => jig_client_protocol_wire::v44::EscalationChoice::Released,
-        jig_domain_people::EscalationChoice::Rejected => jig_client_protocol_wire::v44::EscalationChoice::Rejected,
-        jig_domain_people::EscalationChoice::Passed => jig_client_protocol_wire::v44::EscalationChoice::Passed,
+        jig_domain_core_vocabulary::people::EscalationChoice::Released => jig_client_protocol_wire::v44::EscalationChoice::Released,
+        jig_domain_core_vocabulary::people::EscalationChoice::Rejected => jig_client_protocol_wire::v44::EscalationChoice::Rejected,
+        jig_domain_core_vocabulary::people::EscalationChoice::Passed => jig_client_protocol_wire::v44::EscalationChoice::Passed,
     }
 }
 
 #[must_use]
-pub fn created_given_to_record(value: &jig_domain_people::Given) -> jig_client_protocol_wire::v44::CreatedGiven {
-    let jig_domain_people::Given { task: field_000000, amount: field_000001 } = value;
+pub fn created_given_to_record(value: &jig_domain_core_vocabulary::people::Given) -> jig_client_protocol_wire::v44::CreatedGiven {
+    let jig_domain_core_vocabulary::people::Given { task: field_000000, amount: field_000001 } = value;
     jig_client_protocol_wire::v44::CreatedGiven {
         task: *field_000000,
         amount: *field_000001
@@ -1637,17 +1637,17 @@ pub fn created_given_to_record(value: &jig_domain_people::Given) -> jig_client_p
 }
 
 #[must_use]
-pub fn account_host_why_to_record(value: &jig_domain_people::AccountHostWhy) -> jig_client_protocol_wire::v44::AccountHostWhy {
+pub fn account_host_why_to_record(value: &jig_domain_core_vocabulary::people::AccountHostWhy) -> jig_client_protocol_wire::v44::AccountHostWhy {
     match value {
-        jig_domain_people::AccountHostWhy::NotInContact => jig_client_protocol_wire::v44::AccountHostWhy::NotInContact,
-        jig_domain_people::AccountHostWhy::Lost => jig_client_protocol_wire::v44::AccountHostWhy::Lost,
-        jig_domain_people::AccountHostWhy::Failed => jig_client_protocol_wire::v44::AccountHostWhy::Failed,
+        jig_domain_core_vocabulary::people::AccountHostWhy::NotInContact => jig_client_protocol_wire::v44::AccountHostWhy::NotInContact,
+        jig_domain_core_vocabulary::people::AccountHostWhy::Lost => jig_client_protocol_wire::v44::AccountHostWhy::Lost,
+        jig_domain_core_vocabulary::people::AccountHostWhy::Failed => jig_client_protocol_wire::v44::AccountHostWhy::Failed,
     }
 }
 
 #[must_use]
-pub fn account_host_failure_to_record(value: &jig_domain_people::AccountHostFailure) -> jig_client_protocol_wire::v44::AccountHostFailure {
-    let jig_domain_people::AccountHostFailure { name: field_000000, why: field_000001 } = value;
+pub fn account_host_failure_to_record(value: &jig_domain_core_vocabulary::people::AccountHostFailure) -> jig_client_protocol_wire::v44::AccountHostFailure {
+    let jig_domain_core_vocabulary::people::AccountHostFailure { name: field_000000, why: field_000001 } = value;
     jig_client_protocol_wire::v44::AccountHostFailure {
         name: field_000000.clone(),
         why: account_host_why_to_record(field_000001)
@@ -1655,122 +1655,122 @@ pub fn account_host_failure_to_record(value: &jig_domain_people::AccountHostFail
 }
 
 #[must_use]
-pub fn ceiling_holder_to_record(value: &jig_domain_people::CeilingHolder) -> jig_client_protocol_wire::v44::CeilingHolder {
+pub fn ceiling_holder_to_record(value: &jig_domain_core_vocabulary::people::CeilingHolder) -> jig_client_protocol_wire::v44::CeilingHolder {
     match value {
-        jig_domain_people::CeilingHolder::Rules => jig_client_protocol_wire::v44::CeilingHolder::Rules,
-        jig_domain_people::CeilingHolder::Policy => jig_client_protocol_wire::v44::CeilingHolder::Policy,
-        jig_domain_people::CeilingHolder::Role(held) => jig_client_protocol_wire::v44::CeilingHolder::Role(jig_client_protocol_wire::v44::CeilingRole { role: *held }),
+        jig_domain_core_vocabulary::people::CeilingHolder::Rules => jig_client_protocol_wire::v44::CeilingHolder::Rules,
+        jig_domain_core_vocabulary::people::CeilingHolder::Policy => jig_client_protocol_wire::v44::CeilingHolder::Policy,
+        jig_domain_core_vocabulary::people::CeilingHolder::Role(held) => jig_client_protocol_wire::v44::CeilingHolder::Role(jig_client_protocol_wire::v44::CeilingRole { role: *held }),
     }
 }
 
 #[must_use]
-pub fn ceiling_dimension_to_record(value: &jig_domain_people::CeilingDimension) -> jig_client_protocol_wire::v44::CeilingDimension {
+pub fn ceiling_dimension_to_record(value: &jig_domain_core_vocabulary::people::CeilingDimension) -> jig_client_protocol_wire::v44::CeilingDimension {
     match value {
-        jig_domain_people::CeilingDimension::PeriodSpend => jig_client_protocol_wire::v44::CeilingDimension::PeriodSpend,
-        jig_domain_people::CeilingDimension::Spend => jig_client_protocol_wire::v44::CeilingDimension::Spend,
-        jig_domain_people::CeilingDimension::Tools => jig_client_protocol_wire::v44::CeilingDimension::Tools,
-        jig_domain_people::CeilingDimension::Tasks => jig_client_protocol_wire::v44::CeilingDimension::Tasks,
-        jig_domain_people::CeilingDimension::Depth => jig_client_protocol_wire::v44::CeilingDimension::Depth,
-        jig_domain_people::CeilingDimension::Executors => jig_client_protocol_wire::v44::CeilingDimension::Executors,
-        jig_domain_people::CeilingDimension::Grants => jig_client_protocol_wire::v44::CeilingDimension::Grants,
-        jig_domain_people::CeilingDimension::Deadline => jig_client_protocol_wire::v44::CeilingDimension::Deadline,
-        jig_domain_people::CeilingDimension::Notes => jig_client_protocol_wire::v44::CeilingDimension::Notes,
+        jig_domain_core_vocabulary::people::CeilingDimension::PeriodSpend => jig_client_protocol_wire::v44::CeilingDimension::PeriodSpend,
+        jig_domain_core_vocabulary::people::CeilingDimension::Spend => jig_client_protocol_wire::v44::CeilingDimension::Spend,
+        jig_domain_core_vocabulary::people::CeilingDimension::Tools => jig_client_protocol_wire::v44::CeilingDimension::Tools,
+        jig_domain_core_vocabulary::people::CeilingDimension::Tasks => jig_client_protocol_wire::v44::CeilingDimension::Tasks,
+        jig_domain_core_vocabulary::people::CeilingDimension::Depth => jig_client_protocol_wire::v44::CeilingDimension::Depth,
+        jig_domain_core_vocabulary::people::CeilingDimension::Executors => jig_client_protocol_wire::v44::CeilingDimension::Executors,
+        jig_domain_core_vocabulary::people::CeilingDimension::Grants => jig_client_protocol_wire::v44::CeilingDimension::Grants,
+        jig_domain_core_vocabulary::people::CeilingDimension::Deadline => jig_client_protocol_wire::v44::CeilingDimension::Deadline,
+        jig_domain_core_vocabulary::people::CeilingDimension::Notes => jig_client_protocol_wire::v44::CeilingDimension::Notes,
     }
 }
 
 #[must_use]
-pub fn admission_limit_to_record(value: &jig_domain_people::LimitKind) -> jig_client_protocol_wire::v44::AdmissionLimit {
+pub fn admission_limit_to_record(value: &jig_domain_core_vocabulary::people::LimitKind) -> jig_client_protocol_wire::v44::AdmissionLimit {
     match value {
-        jig_domain_people::LimitKind::Goals => jig_client_protocol_wire::v44::AdmissionLimit::Goals,
-        jig_domain_people::LimitKind::Operations => jig_client_protocol_wire::v44::AdmissionLimit::Operations,
-        jig_domain_people::LimitKind::Grace => jig_client_protocol_wire::v44::AdmissionLimit::Grace,
-        jig_domain_people::LimitKind::Words => jig_client_protocol_wire::v44::AdmissionLimit::Words,
-        jig_domain_people::LimitKind::Identity => jig_client_protocol_wire::v44::AdmissionLimit::Identity,
-        jig_domain_people::LimitKind::Roles => jig_client_protocol_wire::v44::AdmissionLimit::Roles,
-        jig_domain_people::LimitKind::Arithmetic => jig_client_protocol_wire::v44::AdmissionLimit::Arithmetic,
-        jig_domain_people::LimitKind::Duplicate => jig_client_protocol_wire::v44::AdmissionLimit::Duplicate,
-        jig_domain_people::LimitKind::Empty => jig_client_protocol_wire::v44::AdmissionLimit::Empty,
-        jig_domain_people::LimitKind::Batch => jig_client_protocol_wire::v44::AdmissionLimit::Batch,
-        jig_domain_people::LimitKind::ProjectLiveTasks => jig_client_protocol_wire::v44::AdmissionLimit::ProjectLiveTasks,
-        jig_domain_people::LimitKind::LiveTasks => jig_client_protocol_wire::v44::AdmissionLimit::LiveTasks,
-        jig_domain_people::LimitKind::Tree => jig_client_protocol_wire::v44::AdmissionLimit::Tree,
-        jig_domain_people::LimitKind::Depth => jig_client_protocol_wire::v44::AdmissionLimit::Depth,
-        jig_domain_people::LimitKind::Delegates => jig_client_protocol_wire::v44::AdmissionLimit::Delegates,
-        jig_domain_people::LimitKind::Subscription => jig_client_protocol_wire::v44::AdmissionLimit::Subscription,
-        jig_domain_people::LimitKind::Dependencies => jig_client_protocol_wire::v44::AdmissionLimit::Dependencies,
-        jig_domain_people::LimitKind::Cycle => jig_client_protocol_wire::v44::AdmissionLimit::Cycle,
-        jig_domain_people::LimitKind::Spec => jig_client_protocol_wire::v44::AdmissionLimit::Spec,
-        jig_domain_people::LimitKind::Contract => jig_client_protocol_wire::v44::AdmissionLimit::Contract,
-        jig_domain_people::LimitKind::Authority => jig_client_protocol_wire::v44::AdmissionLimit::Authority,
-        jig_domain_people::LimitKind::Inputs => jig_client_protocol_wire::v44::AdmissionLimit::Inputs,
-        jig_domain_people::LimitKind::Attempts => jig_client_protocol_wire::v44::AdmissionLimit::Attempts,
-        jig_domain_people::LimitKind::LiveDelegates => jig_client_protocol_wire::v44::AdmissionLimit::LiveDelegates,
-        jig_domain_people::LimitKind::Restore => jig_client_protocol_wire::v44::AdmissionLimit::Restore,
-        jig_domain_people::LimitKind::Read => jig_client_protocol_wire::v44::AdmissionLimit::Read,
-        jig_domain_people::LimitKind::Turn => jig_client_protocol_wire::v44::AdmissionLimit::Turn,
-        jig_domain_people::LimitKind::HoldKind => jig_client_protocol_wire::v44::AdmissionLimit::HoldKind,
-        jig_domain_people::LimitKind::HoldTaken => jig_client_protocol_wire::v44::AdmissionLimit::HoldTaken,
-        jig_domain_people::LimitKind::Holds => jig_client_protocol_wire::v44::AdmissionLimit::Holds,
-        jig_domain_people::LimitKind::InboxFull => jig_client_protocol_wire::v44::AdmissionLimit::InboxFull,
-        jig_domain_people::LimitKind::Notes => jig_client_protocol_wire::v44::AdmissionLimit::Notes,
-        jig_domain_people::LimitKind::Revision => jig_client_protocol_wire::v44::AdmissionLimit::Revision,
-        jig_domain_people::LimitKind::Question => jig_client_protocol_wire::v44::AdmissionLimit::Question,
-        jig_domain_people::LimitKind::Priority => jig_client_protocol_wire::v44::AdmissionLimit::Priority,
-        jig_domain_people::LimitKind::Policy => jig_client_protocol_wire::v44::AdmissionLimit::Policy,
-        jig_domain_people::LimitKind::Resource => jig_client_protocol_wire::v44::AdmissionLimit::Resource,
-        jig_domain_people::LimitKind::Service => jig_client_protocol_wire::v44::AdmissionLimit::Service,
-        jig_domain_people::LimitKind::Accounts => jig_client_protocol_wire::v44::AdmissionLimit::Accounts,
-        jig_domain_people::LimitKind::HolderAccounts => jig_client_protocol_wire::v44::AdmissionLimit::HolderAccounts,
-        jig_domain_people::LimitKind::Sources => jig_client_protocol_wire::v44::AdmissionLimit::Sources,
-        jig_domain_people::LimitKind::SignIns => jig_client_protocol_wire::v44::AdmissionLimit::SignIns,
-        jig_domain_people::LimitKind::Projects => jig_client_protocol_wire::v44::AdmissionLimit::Projects,
-        jig_domain_people::LimitKind::SettingsProposals => jig_client_protocol_wire::v44::AdmissionLimit::SettingsProposals,
-        jig_domain_people::LimitKind::PlacedHolds => jig_client_protocol_wire::v44::AdmissionLimit::PlacedHolds,
-        jig_domain_people::LimitKind::ProjectPlacedHolds => jig_client_protocol_wire::v44::AdmissionLimit::ProjectPlacedHolds,
-        jig_domain_people::LimitKind::PartyPlacedHolds => jig_client_protocol_wire::v44::AdmissionLimit::PartyPlacedHolds,
-        jig_domain_people::LimitKind::Exemptions => jig_client_protocol_wire::v44::AdmissionLimit::Exemptions,
+        jig_domain_core_vocabulary::people::LimitKind::Goals => jig_client_protocol_wire::v44::AdmissionLimit::Goals,
+        jig_domain_core_vocabulary::people::LimitKind::Operations => jig_client_protocol_wire::v44::AdmissionLimit::Operations,
+        jig_domain_core_vocabulary::people::LimitKind::Grace => jig_client_protocol_wire::v44::AdmissionLimit::Grace,
+        jig_domain_core_vocabulary::people::LimitKind::Words => jig_client_protocol_wire::v44::AdmissionLimit::Words,
+        jig_domain_core_vocabulary::people::LimitKind::Identity => jig_client_protocol_wire::v44::AdmissionLimit::Identity,
+        jig_domain_core_vocabulary::people::LimitKind::Roles => jig_client_protocol_wire::v44::AdmissionLimit::Roles,
+        jig_domain_core_vocabulary::people::LimitKind::Arithmetic => jig_client_protocol_wire::v44::AdmissionLimit::Arithmetic,
+        jig_domain_core_vocabulary::people::LimitKind::Duplicate => jig_client_protocol_wire::v44::AdmissionLimit::Duplicate,
+        jig_domain_core_vocabulary::people::LimitKind::Empty => jig_client_protocol_wire::v44::AdmissionLimit::Empty,
+        jig_domain_core_vocabulary::people::LimitKind::Batch => jig_client_protocol_wire::v44::AdmissionLimit::Batch,
+        jig_domain_core_vocabulary::people::LimitKind::ProjectLiveTasks => jig_client_protocol_wire::v44::AdmissionLimit::ProjectLiveTasks,
+        jig_domain_core_vocabulary::people::LimitKind::LiveTasks => jig_client_protocol_wire::v44::AdmissionLimit::LiveTasks,
+        jig_domain_core_vocabulary::people::LimitKind::Tree => jig_client_protocol_wire::v44::AdmissionLimit::Tree,
+        jig_domain_core_vocabulary::people::LimitKind::Depth => jig_client_protocol_wire::v44::AdmissionLimit::Depth,
+        jig_domain_core_vocabulary::people::LimitKind::Delegates => jig_client_protocol_wire::v44::AdmissionLimit::Delegates,
+        jig_domain_core_vocabulary::people::LimitKind::Subscription => jig_client_protocol_wire::v44::AdmissionLimit::Subscription,
+        jig_domain_core_vocabulary::people::LimitKind::Dependencies => jig_client_protocol_wire::v44::AdmissionLimit::Dependencies,
+        jig_domain_core_vocabulary::people::LimitKind::Cycle => jig_client_protocol_wire::v44::AdmissionLimit::Cycle,
+        jig_domain_core_vocabulary::people::LimitKind::Spec => jig_client_protocol_wire::v44::AdmissionLimit::Spec,
+        jig_domain_core_vocabulary::people::LimitKind::Contract => jig_client_protocol_wire::v44::AdmissionLimit::Contract,
+        jig_domain_core_vocabulary::people::LimitKind::Authority => jig_client_protocol_wire::v44::AdmissionLimit::Authority,
+        jig_domain_core_vocabulary::people::LimitKind::Inputs => jig_client_protocol_wire::v44::AdmissionLimit::Inputs,
+        jig_domain_core_vocabulary::people::LimitKind::Attempts => jig_client_protocol_wire::v44::AdmissionLimit::Attempts,
+        jig_domain_core_vocabulary::people::LimitKind::LiveDelegates => jig_client_protocol_wire::v44::AdmissionLimit::LiveDelegates,
+        jig_domain_core_vocabulary::people::LimitKind::Restore => jig_client_protocol_wire::v44::AdmissionLimit::Restore,
+        jig_domain_core_vocabulary::people::LimitKind::Read => jig_client_protocol_wire::v44::AdmissionLimit::Read,
+        jig_domain_core_vocabulary::people::LimitKind::Turn => jig_client_protocol_wire::v44::AdmissionLimit::Turn,
+        jig_domain_core_vocabulary::people::LimitKind::HoldKind => jig_client_protocol_wire::v44::AdmissionLimit::HoldKind,
+        jig_domain_core_vocabulary::people::LimitKind::HoldTaken => jig_client_protocol_wire::v44::AdmissionLimit::HoldTaken,
+        jig_domain_core_vocabulary::people::LimitKind::Holds => jig_client_protocol_wire::v44::AdmissionLimit::Holds,
+        jig_domain_core_vocabulary::people::LimitKind::InboxFull => jig_client_protocol_wire::v44::AdmissionLimit::InboxFull,
+        jig_domain_core_vocabulary::people::LimitKind::Notes => jig_client_protocol_wire::v44::AdmissionLimit::Notes,
+        jig_domain_core_vocabulary::people::LimitKind::Revision => jig_client_protocol_wire::v44::AdmissionLimit::Revision,
+        jig_domain_core_vocabulary::people::LimitKind::Question => jig_client_protocol_wire::v44::AdmissionLimit::Question,
+        jig_domain_core_vocabulary::people::LimitKind::Priority => jig_client_protocol_wire::v44::AdmissionLimit::Priority,
+        jig_domain_core_vocabulary::people::LimitKind::Policy => jig_client_protocol_wire::v44::AdmissionLimit::Policy,
+        jig_domain_core_vocabulary::people::LimitKind::Resource => jig_client_protocol_wire::v44::AdmissionLimit::Resource,
+        jig_domain_core_vocabulary::people::LimitKind::Service => jig_client_protocol_wire::v44::AdmissionLimit::Service,
+        jig_domain_core_vocabulary::people::LimitKind::Accounts => jig_client_protocol_wire::v44::AdmissionLimit::Accounts,
+        jig_domain_core_vocabulary::people::LimitKind::HolderAccounts => jig_client_protocol_wire::v44::AdmissionLimit::HolderAccounts,
+        jig_domain_core_vocabulary::people::LimitKind::Sources => jig_client_protocol_wire::v44::AdmissionLimit::Sources,
+        jig_domain_core_vocabulary::people::LimitKind::SignIns => jig_client_protocol_wire::v44::AdmissionLimit::SignIns,
+        jig_domain_core_vocabulary::people::LimitKind::Projects => jig_client_protocol_wire::v44::AdmissionLimit::Projects,
+        jig_domain_core_vocabulary::people::LimitKind::SettingsProposals => jig_client_protocol_wire::v44::AdmissionLimit::SettingsProposals,
+        jig_domain_core_vocabulary::people::LimitKind::PlacedHolds => jig_client_protocol_wire::v44::AdmissionLimit::PlacedHolds,
+        jig_domain_core_vocabulary::people::LimitKind::ProjectPlacedHolds => jig_client_protocol_wire::v44::AdmissionLimit::ProjectPlacedHolds,
+        jig_domain_core_vocabulary::people::LimitKind::PartyPlacedHolds => jig_client_protocol_wire::v44::AdmissionLimit::PartyPlacedHolds,
+        jig_domain_core_vocabulary::people::LimitKind::Exemptions => jig_client_protocol_wire::v44::AdmissionLimit::Exemptions,
     }
 }
 
 #[must_use]
-pub fn name_rule_to_record(value: &jig_domain_people::NameRule) -> jig_client_protocol_wire::v44::NameRule {
+pub fn name_rule_to_record(value: &jig_domain_core_vocabulary::people::NameRule) -> jig_client_protocol_wire::v44::NameRule {
     match value {
-        jig_domain_people::NameRule::Empty => jig_client_protocol_wire::v44::NameRule::Empty,
-        jig_domain_people::NameRule::Long => jig_client_protocol_wire::v44::NameRule::Long,
-        jig_domain_people::NameRule::Control => jig_client_protocol_wire::v44::NameRule::Control,
-        jig_domain_people::NameRule::Space => jig_client_protocol_wire::v44::NameRule::Space,
-        jig_domain_people::NameRule::Digits => jig_client_protocol_wire::v44::NameRule::Digits,
+        jig_domain_core_vocabulary::people::NameRule::Empty => jig_client_protocol_wire::v44::NameRule::Empty,
+        jig_domain_core_vocabulary::people::NameRule::Long => jig_client_protocol_wire::v44::NameRule::Long,
+        jig_domain_core_vocabulary::people::NameRule::Control => jig_client_protocol_wire::v44::NameRule::Control,
+        jig_domain_core_vocabulary::people::NameRule::Space => jig_client_protocol_wire::v44::NameRule::Space,
+        jig_domain_core_vocabulary::people::NameRule::Digits => jig_client_protocol_wire::v44::NameRule::Digits,
     }
 }
 
 #[must_use]
-pub fn account_why_to_record(value: &jig_domain_people::AccountWhy) -> jig_client_protocol_wire::v44::AccountWhy {
+pub fn account_why_to_record(value: &jig_domain_core_vocabulary::people::AccountWhy) -> jig_client_protocol_wire::v44::AccountWhy {
     match value {
-        jig_domain_people::AccountWhy::Unknown => jig_client_protocol_wire::v44::AccountWhy::Unknown,
-        jig_domain_people::AccountWhy::Provider => jig_client_protocol_wire::v44::AccountWhy::Provider,
-        jig_domain_people::AccountWhy::Uses => jig_client_protocol_wire::v44::AccountWhy::Uses,
-        jig_domain_people::AccountWhy::Limited => jig_client_protocol_wire::v44::AccountWhy::Limited,
+        jig_domain_core_vocabulary::people::AccountWhy::Unknown => jig_client_protocol_wire::v44::AccountWhy::Unknown,
+        jig_domain_core_vocabulary::people::AccountWhy::Provider => jig_client_protocol_wire::v44::AccountWhy::Provider,
+        jig_domain_core_vocabulary::people::AccountWhy::Uses => jig_client_protocol_wire::v44::AccountWhy::Uses,
+        jig_domain_core_vocabulary::people::AccountWhy::Limited => jig_client_protocol_wire::v44::AccountWhy::Limited,
     }
 }
 
 #[must_use]
-pub fn sign_in_redirect_why_to_record(value: &jig_domain_people::SignInRedirectWhy) -> jig_client_protocol_wire::v44::SignInRedirectWhy {
+pub fn sign_in_redirect_why_to_record(value: &jig_domain_core_vocabulary::people::SignInRedirectWhy) -> jig_client_protocol_wire::v44::SignInRedirectWhy {
     match value {
-        jig_domain_people::SignInRedirectWhy::NotWaiting => jig_client_protocol_wire::v44::SignInRedirectWhy::NotWaiting,
-        jig_domain_people::SignInRedirectWhy::Address => jig_client_protocol_wire::v44::SignInRedirectWhy::Address,
-        jig_domain_people::SignInRedirectWhy::State => jig_client_protocol_wire::v44::SignInRedirectWhy::State,
-        jig_domain_people::SignInRedirectWhy::TooMany => jig_client_protocol_wire::v44::SignInRedirectWhy::TooMany,
+        jig_domain_core_vocabulary::people::SignInRedirectWhy::NotWaiting => jig_client_protocol_wire::v44::SignInRedirectWhy::NotWaiting,
+        jig_domain_core_vocabulary::people::SignInRedirectWhy::Address => jig_client_protocol_wire::v44::SignInRedirectWhy::Address,
+        jig_domain_core_vocabulary::people::SignInRedirectWhy::State => jig_client_protocol_wire::v44::SignInRedirectWhy::State,
+        jig_domain_core_vocabulary::people::SignInRedirectWhy::TooMany => jig_client_protocol_wire::v44::SignInRedirectWhy::TooMany,
     }
 }
 
 #[must_use]
-pub fn account_move_why_to_record(value: &jig_domain_people::AccountMoveWhy) -> jig_client_protocol_wire::v44::AccountMoveWhy {
+pub fn account_move_why_to_record(value: &jig_domain_core_vocabulary::people::AccountMoveWhy) -> jig_client_protocol_wire::v44::AccountMoveWhy {
     match value {
-        jig_domain_people::AccountMoveWhy::NotSignedIn => jig_client_protocol_wire::v44::AccountMoveWhy::NotSignedIn,
-        jig_domain_people::AccountMoveWhy::NotOurs => jig_client_protocol_wire::v44::AccountMoveWhy::NotOurs,
-        jig_domain_people::AccountMoveWhy::Held => jig_client_protocol_wire::v44::AccountMoveWhy::Held,
-        jig_domain_people::AccountMoveWhy::Cancelled => jig_client_protocol_wire::v44::AccountMoveWhy::Cancelled,
-        jig_domain_people::AccountMoveWhy::Moving => jig_client_protocol_wire::v44::AccountMoveWhy::Moving,
+        jig_domain_core_vocabulary::people::AccountMoveWhy::NotSignedIn => jig_client_protocol_wire::v44::AccountMoveWhy::NotSignedIn,
+        jig_domain_core_vocabulary::people::AccountMoveWhy::NotOurs => jig_client_protocol_wire::v44::AccountMoveWhy::NotOurs,
+        jig_domain_core_vocabulary::people::AccountMoveWhy::Held => jig_client_protocol_wire::v44::AccountMoveWhy::Held,
+        jig_domain_core_vocabulary::people::AccountMoveWhy::Cancelled => jig_client_protocol_wire::v44::AccountMoveWhy::Cancelled,
+        jig_domain_core_vocabulary::people::AccountMoveWhy::Moving => jig_client_protocol_wire::v44::AccountMoveWhy::Moving,
     }
 }
 
@@ -1828,8 +1828,8 @@ pub fn part_ask_to_domain(record: jig_client_protocol_wire::v44::PartAsk) -> jig
 }
 
 #[must_use]
-pub fn period_times_to_record(value: &jig_domain_tasks::PeriodTimes) -> jig_client_protocol_wire::v44::PeriodTimes {
-    let jig_domain_tasks::PeriodTimes { began: field_000000, next: field_000001 } = value;
+pub fn period_times_to_record(value: &jig_domain_core_vocabulary::tasks::PeriodTimes) -> jig_client_protocol_wire::v44::PeriodTimes {
+    let jig_domain_core_vocabulary::tasks::PeriodTimes { began: field_000000, next: field_000001 } = value;
     jig_client_protocol_wire::v44::PeriodTimes {
         began: skein_codec::convert::wall_to_record(field_000000),
         next: match field_000001 {
@@ -1843,8 +1843,8 @@ pub fn period_times_to_record(value: &jig_domain_tasks::PeriodTimes) -> jig_clie
 }
 
 #[must_use]
-pub fn funding_record_to_record(value: &jig_domain_tasks::FundingRecord) -> jig_client_protocol_wire::v44::FundingRecord {
-    let jig_domain_tasks::FundingRecord { period: field_000000, funder: field_000001, parent: field_000002, numbers: field_000003, made: field_000004, closed: field_000005 } = value;
+pub fn funding_record_to_record(value: &jig_domain_core_vocabulary::tasks::FundingRecord) -> jig_client_protocol_wire::v44::FundingRecord {
+    let jig_domain_core_vocabulary::tasks::FundingRecord { period: field_000000, funder: field_000001, parent: field_000002, numbers: field_000003, made: field_000004, closed: field_000005 } = value;
     jig_client_protocol_wire::v44::FundingRecord {
         period: match field_000000 {
             Some(item) => {
@@ -1868,61 +1868,61 @@ pub fn funding_record_to_record(value: &jig_domain_tasks::FundingRecord) -> jig_
 }
 
 #[must_use]
-pub fn message_proposal_kind_to_record(value: &jig_domain_tasks::ProposalKind) -> jig_client_protocol_wire::v44::MessageProposalKind {
+pub fn message_proposal_kind_to_record(value: &jig_domain_core_vocabulary::tasks::ProposalKind) -> jig_client_protocol_wire::v44::MessageProposalKind {
     match value {
-        jig_domain_tasks::ProposalKind::Batch => jig_client_protocol_wire::v44::MessageProposalKind::Batch,
-        jig_domain_tasks::ProposalKind::Effect => jig_client_protocol_wire::v44::MessageProposalKind::Effect,
-        jig_domain_tasks::ProposalKind::Amend => jig_client_protocol_wire::v44::MessageProposalKind::Amend,
-        jig_domain_tasks::ProposalKind::Widen => jig_client_protocol_wire::v44::MessageProposalKind::Widen,
-        jig_domain_tasks::ProposalKind::Release => jig_client_protocol_wire::v44::MessageProposalKind::Release,
-        jig_domain_tasks::ProposalKind::Settings => jig_client_protocol_wire::v44::MessageProposalKind::Settings,
+        jig_domain_core_vocabulary::tasks::ProposalKind::Batch => jig_client_protocol_wire::v44::MessageProposalKind::Batch,
+        jig_domain_core_vocabulary::tasks::ProposalKind::Effect => jig_client_protocol_wire::v44::MessageProposalKind::Effect,
+        jig_domain_core_vocabulary::tasks::ProposalKind::Amend => jig_client_protocol_wire::v44::MessageProposalKind::Amend,
+        jig_domain_core_vocabulary::tasks::ProposalKind::Widen => jig_client_protocol_wire::v44::MessageProposalKind::Widen,
+        jig_domain_core_vocabulary::tasks::ProposalKind::Release => jig_client_protocol_wire::v44::MessageProposalKind::Release,
+        jig_domain_core_vocabulary::tasks::ProposalKind::Settings => jig_client_protocol_wire::v44::MessageProposalKind::Settings,
     }
 }
 
 #[must_use]
-pub fn news_class_to_record(value: &jig_domain_tasks::NewsClass) -> jig_client_protocol_wire::v44::NewsClass {
+pub fn news_class_to_record(value: &jig_domain_core_vocabulary::tasks::NewsClass) -> jig_client_protocol_wire::v44::NewsClass {
     match value {
-        jig_domain_tasks::NewsClass::Wakes => jig_client_protocol_wire::v44::NewsClass::Wakes,
-        jig_domain_tasks::NewsClass::Kept => jig_client_protocol_wire::v44::NewsClass::Kept,
-        jig_domain_tasks::NewsClass::Dropped => jig_client_protocol_wire::v44::NewsClass::Dropped,
+        jig_domain_core_vocabulary::tasks::NewsClass::Wakes => jig_client_protocol_wire::v44::NewsClass::Wakes,
+        jig_domain_core_vocabulary::tasks::NewsClass::Kept => jig_client_protocol_wire::v44::NewsClass::Kept,
+        jig_domain_core_vocabulary::tasks::NewsClass::Dropped => jig_client_protocol_wire::v44::NewsClass::Dropped,
     }
 }
 
 #[must_use]
-pub fn settings_outcome_to_record(value: &jig_domain_tasks::SettingsOutcome) -> jig_client_protocol_wire::v44::SettingsOutcome {
+pub fn settings_outcome_to_record(value: &jig_domain_core_vocabulary::tasks::SettingsOutcome) -> jig_client_protocol_wire::v44::SettingsOutcome {
     match value {
-        jig_domain_tasks::SettingsOutcome::Accepted { revision: field_000000 } => jig_client_protocol_wire::v44::SettingsOutcome::Accepted(jig_client_protocol_wire::v44::SettingsAccepted {
+        jig_domain_core_vocabulary::tasks::SettingsOutcome::Accepted { revision: field_000000 } => jig_client_protocol_wire::v44::SettingsOutcome::Accepted(jig_client_protocol_wire::v44::SettingsAccepted {
             revision: *field_000000
         }),
-        jig_domain_tasks::SettingsOutcome::Rejected => jig_client_protocol_wire::v44::SettingsOutcome::Rejected,
-        jig_domain_tasks::SettingsOutcome::Stale { newest: field_000000 } => jig_client_protocol_wire::v44::SettingsOutcome::Stale(jig_client_protocol_wire::v44::SettingsStale {
+        jig_domain_core_vocabulary::tasks::SettingsOutcome::Rejected => jig_client_protocol_wire::v44::SettingsOutcome::Rejected,
+        jig_domain_core_vocabulary::tasks::SettingsOutcome::Stale { newest: field_000000 } => jig_client_protocol_wire::v44::SettingsOutcome::Stale(jig_client_protocol_wire::v44::SettingsStale {
             newest: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn suspend_why_to_record(value: &jig_domain_tasks::SuspendWhy) -> jig_client_protocol_wire::v44::SuspendWhy {
+pub fn suspend_why_to_record(value: &jig_domain_core_vocabulary::tasks::SuspendWhy) -> jig_client_protocol_wire::v44::SuspendWhy {
     match value {
-        jig_domain_tasks::SuspendWhy::Stopped => jig_client_protocol_wire::v44::SuspendWhy::Stopped,
-        jig_domain_tasks::SuspendWhy::Restarted => jig_client_protocol_wire::v44::SuspendWhy::Restarted,
+        jig_domain_core_vocabulary::tasks::SuspendWhy::Stopped => jig_client_protocol_wire::v44::SuspendWhy::Stopped,
+        jig_domain_core_vocabulary::tasks::SuspendWhy::Restarted => jig_client_protocol_wire::v44::SuspendWhy::Restarted,
     }
 }
 
 #[must_use]
-pub fn run_fresh_to_record(value: &jig_domain_tasks::Fresh) -> jig_client_protocol_wire::v44::RunFresh {
+pub fn run_fresh_to_record(value: &jig_domain_core_vocabulary::tasks::Fresh) -> jig_client_protocol_wire::v44::RunFresh {
     match value {
-        jig_domain_tasks::Fresh::Moved => jig_client_protocol_wire::v44::RunFresh::Moved,
-        jig_domain_tasks::Fresh::Closed => jig_client_protocol_wire::v44::RunFresh::Closed,
-        jig_domain_tasks::Fresh::Cut => jig_client_protocol_wire::v44::RunFresh::Cut,
-        jig_domain_tasks::Fresh::Limit => jig_client_protocol_wire::v44::RunFresh::Limit,
-        jig_domain_tasks::Fresh::Session => jig_client_protocol_wire::v44::RunFresh::Session,
+        jig_domain_core_vocabulary::tasks::Fresh::Moved => jig_client_protocol_wire::v44::RunFresh::Moved,
+        jig_domain_core_vocabulary::tasks::Fresh::Closed => jig_client_protocol_wire::v44::RunFresh::Closed,
+        jig_domain_core_vocabulary::tasks::Fresh::Cut => jig_client_protocol_wire::v44::RunFresh::Cut,
+        jig_domain_core_vocabulary::tasks::Fresh::Limit => jig_client_protocol_wire::v44::RunFresh::Limit,
+        jig_domain_core_vocabulary::tasks::Fresh::Session => jig_client_protocol_wire::v44::RunFresh::Session,
     }
 }
 
 #[must_use]
-pub fn activity_decided_proposal_to_record(value: &jig_domain_tasks::DecidedProposal) -> jig_client_protocol_wire::v44::ActivityDecidedProposal {
-    let jig_domain_tasks::DecidedProposal { number: field_000000, made: field_000001 } = value;
+pub fn activity_decided_proposal_to_record(value: &jig_domain_core_vocabulary::tasks::DecidedProposal) -> jig_client_protocol_wire::v44::ActivityDecidedProposal {
+    let jig_domain_core_vocabulary::tasks::DecidedProposal { number: field_000000, made: field_000001 } = value;
     jig_client_protocol_wire::v44::ActivityDecidedProposal {
         number: *field_000000,
         made: *field_000001
@@ -1930,21 +1930,21 @@ pub fn activity_decided_proposal_to_record(value: &jig_domain_tasks::DecidedProp
 }
 
 #[must_use]
-pub fn session_end_to_record(value: &jig_domain_tasks::SessionEnd) -> jig_client_protocol_wire::v44::SessionEnd {
+pub fn session_end_to_record(value: &jig_domain_core_vocabulary::tasks::SessionEnd) -> jig_client_protocol_wire::v44::SessionEnd {
     match value {
-        jig_domain_tasks::SessionEnd::Quiet => jig_client_protocol_wire::v44::SessionEnd::Quiet,
-        jig_domain_tasks::SessionEnd::Bound => jig_client_protocol_wire::v44::SessionEnd::Bound,
-        jig_domain_tasks::SessionEnd::Unoffered => jig_client_protocol_wire::v44::SessionEnd::Unoffered,
-        jig_domain_tasks::SessionEnd::Fresh => jig_client_protocol_wire::v44::SessionEnd::Fresh,
-        jig_domain_tasks::SessionEnd::Closed => jig_client_protocol_wire::v44::SessionEnd::Closed,
-        jig_domain_tasks::SessionEnd::Rules => jig_client_protocol_wire::v44::SessionEnd::Rules,
-        jig_domain_tasks::SessionEnd::Talk => jig_client_protocol_wire::v44::SessionEnd::Talk,
-        jig_domain_tasks::SessionEnd::Left => jig_client_protocol_wire::v44::SessionEnd::Left,
+        jig_domain_core_vocabulary::tasks::SessionEnd::Quiet => jig_client_protocol_wire::v44::SessionEnd::Quiet,
+        jig_domain_core_vocabulary::tasks::SessionEnd::Bound => jig_client_protocol_wire::v44::SessionEnd::Bound,
+        jig_domain_core_vocabulary::tasks::SessionEnd::Unoffered => jig_client_protocol_wire::v44::SessionEnd::Unoffered,
+        jig_domain_core_vocabulary::tasks::SessionEnd::Fresh => jig_client_protocol_wire::v44::SessionEnd::Fresh,
+        jig_domain_core_vocabulary::tasks::SessionEnd::Closed => jig_client_protocol_wire::v44::SessionEnd::Closed,
+        jig_domain_core_vocabulary::tasks::SessionEnd::Rules => jig_client_protocol_wire::v44::SessionEnd::Rules,
+        jig_domain_core_vocabulary::tasks::SessionEnd::Talk => jig_client_protocol_wire::v44::SessionEnd::Talk,
+        jig_domain_core_vocabulary::tasks::SessionEnd::Left => jig_client_protocol_wire::v44::SessionEnd::Left,
     }
 }
 
-pub fn activity_line_to_record(value: &jig_domain_tasks::ActivityLine) -> Result<jig_client_protocol_wire::v44::ActivityLine, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_tasks::ActivityLine { task: field_000000, position: field_000001, at: field_000002, line: field_000003 } = value;
+pub fn activity_line_to_record(value: &jig_domain_core_vocabulary::tasks::ActivityLine) -> Result<jig_client_protocol_wire::v44::ActivityLine, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_core_vocabulary::tasks::ActivityLine { task: field_000000, position: field_000001, at: field_000002, line: field_000003 } = value;
     Ok(jig_client_protocol_wire::v44::ActivityLine {
         task: *field_000000,
         position: *field_000001,
@@ -2022,8 +2022,8 @@ pub fn create_procedure_to_record(value: &jig_domain_core_vocabulary::acts::Crea
 }
 
 #[must_use]
-pub fn kind_implication_to_record(value: &jig_domain_authority::Implication) -> jig_client_protocol_wire::v44::KindImplication {
-    let jig_domain_authority::Implication { connector: field_000000, kind: field_000001, implies: field_000002 } = value;
+pub fn kind_implication_to_record(value: &jig_domain_core_vocabulary::authority::Implication) -> jig_client_protocol_wire::v44::KindImplication {
+    let jig_domain_core_vocabulary::authority::Implication { connector: field_000000, kind: field_000001, implies: field_000002 } = value;
     jig_client_protocol_wire::v44::KindImplication {
         connector: *field_000000,
         kind: *field_000001,
@@ -2062,19 +2062,19 @@ pub fn effect_to_record(value: &jig_domain_core_vocabulary::acts::Effect) -> jig
 }
 
 #[must_use]
-pub fn history_change_to_record(value: &jig_domain_tasks::Change) -> jig_client_protocol_wire::v44::HistoryChange {
+pub fn history_change_to_record(value: &jig_domain_core_vocabulary::tasks::Change) -> jig_client_protocol_wire::v44::HistoryChange {
     match value {
-        jig_domain_tasks::Change::Cancelled => jig_client_protocol_wire::v44::HistoryChange::Cancelled,
-        jig_domain_tasks::Change::Released => jig_client_protocol_wire::v44::HistoryChange::Released,
-        jig_domain_tasks::Change::Amended => jig_client_protocol_wire::v44::HistoryChange::Amended,
-        jig_domain_tasks::Change::Moved => jig_client_protocol_wire::v44::HistoryChange::Moved,
-        jig_domain_tasks::Change::Proposed => jig_client_protocol_wire::v44::HistoryChange::Proposed,
-        jig_domain_tasks::Change::ProposalPassed => jig_client_protocol_wire::v44::HistoryChange::ProposalPassed,
-        jig_domain_tasks::Change::ProposalAccepted => jig_client_protocol_wire::v44::HistoryChange::ProposalAccepted,
-        jig_domain_tasks::Change::ProposalRejected => jig_client_protocol_wire::v44::HistoryChange::ProposalRejected,
-        jig_domain_tasks::Change::ProposalWithdrawn => jig_client_protocol_wire::v44::HistoryChange::ProposalWithdrawn,
-        jig_domain_tasks::Change::Concluded => jig_client_protocol_wire::v44::HistoryChange::Concluded,
-        jig_domain_tasks::Change::Made => jig_client_protocol_wire::v44::HistoryChange::Made,
+        jig_domain_core_vocabulary::tasks::Change::Cancelled => jig_client_protocol_wire::v44::HistoryChange::Cancelled,
+        jig_domain_core_vocabulary::tasks::Change::Released => jig_client_protocol_wire::v44::HistoryChange::Released,
+        jig_domain_core_vocabulary::tasks::Change::Amended => jig_client_protocol_wire::v44::HistoryChange::Amended,
+        jig_domain_core_vocabulary::tasks::Change::Moved => jig_client_protocol_wire::v44::HistoryChange::Moved,
+        jig_domain_core_vocabulary::tasks::Change::Proposed => jig_client_protocol_wire::v44::HistoryChange::Proposed,
+        jig_domain_core_vocabulary::tasks::Change::ProposalPassed => jig_client_protocol_wire::v44::HistoryChange::ProposalPassed,
+        jig_domain_core_vocabulary::tasks::Change::ProposalAccepted => jig_client_protocol_wire::v44::HistoryChange::ProposalAccepted,
+        jig_domain_core_vocabulary::tasks::Change::ProposalRejected => jig_client_protocol_wire::v44::HistoryChange::ProposalRejected,
+        jig_domain_core_vocabulary::tasks::Change::ProposalWithdrawn => jig_client_protocol_wire::v44::HistoryChange::ProposalWithdrawn,
+        jig_domain_core_vocabulary::tasks::Change::Concluded => jig_client_protocol_wire::v44::HistoryChange::Concluded,
+        jig_domain_core_vocabulary::tasks::Change::Made => jig_client_protocol_wire::v44::HistoryChange::Made,
     }
 }
 
@@ -2136,46 +2136,46 @@ pub fn retained_amendment_to_record(value: &jig_domain_core_vocabulary::document
 }
 
 #[must_use]
-pub fn setting_to_record(value: &jig_domain_people::Setting) -> jig_client_protocol_wire::v44::Setting {
+pub fn setting_to_record(value: &jig_domain_core_vocabulary::people::Setting) -> jig_client_protocol_wire::v44::Setting {
     match value {
-        jig_domain_people::Setting::Charter(held) => jig_client_protocol_wire::v44::Setting::Charter(jig_client_protocol_wire::v44::SettingNumber { number: *held }),
-        jig_domain_people::Setting::Template(held) => jig_client_protocol_wire::v44::Setting::Template(jig_client_protocol_wire::v44::SettingNumber { number: *held }),
-        jig_domain_people::Setting::Policy(held) => jig_client_protocol_wire::v44::Setting::Policy(jig_client_protocol_wire::v44::SettingNumber { number: *held }),
-        jig_domain_people::Setting::Rules => jig_client_protocol_wire::v44::Setting::Rules,
-        jig_domain_people::Setting::Application { kind: field_000000, scope: field_000001, number: field_000002 } => jig_client_protocol_wire::v44::Setting::Application(jig_client_protocol_wire::v44::ApplicationSetting {
+        jig_domain_core_vocabulary::people::Setting::Charter(held) => jig_client_protocol_wire::v44::Setting::Charter(jig_client_protocol_wire::v44::SettingNumber { number: *held }),
+        jig_domain_core_vocabulary::people::Setting::Template(held) => jig_client_protocol_wire::v44::Setting::Template(jig_client_protocol_wire::v44::SettingNumber { number: *held }),
+        jig_domain_core_vocabulary::people::Setting::Policy(held) => jig_client_protocol_wire::v44::Setting::Policy(jig_client_protocol_wire::v44::SettingNumber { number: *held }),
+        jig_domain_core_vocabulary::people::Setting::Rules => jig_client_protocol_wire::v44::Setting::Rules,
+        jig_domain_core_vocabulary::people::Setting::Application { kind: field_000000, scope: field_000001, number: field_000002 } => jig_client_protocol_wire::v44::Setting::Application(jig_client_protocol_wire::v44::ApplicationSetting {
             kind: *field_000000,
             scope: *field_000001,
             number: *field_000002
         }),
-        jig_domain_people::Setting::ProjectPolicy { project: field_000000 } => jig_client_protocol_wire::v44::Setting::ProjectPolicy(jig_client_protocol_wire::v44::ProjectPolicySetting {
+        jig_domain_core_vocabulary::people::Setting::ProjectPolicy { project: field_000000 } => jig_client_protocol_wire::v44::Setting::ProjectPolicy(jig_client_protocol_wire::v44::ProjectPolicySetting {
             project: *field_000000
         }),
-        jig_domain_people::Setting::Model(held) => jig_client_protocol_wire::v44::Setting::Model(jig_client_protocol_wire::v44::SettingNumber { number: *held }),
-        jig_domain_people::Setting::Worker(held) => jig_client_protocol_wire::v44::Setting::Worker(jig_client_protocol_wire::v44::SettingNumber { number: *held }),
-        jig_domain_people::Setting::Provider(held) => jig_client_protocol_wire::v44::Setting::Provider(jig_client_protocol_wire::v44::SettingNumber { number: *held }),
-        jig_domain_people::Setting::Limits => jig_client_protocol_wire::v44::Setting::Limits,
+        jig_domain_core_vocabulary::people::Setting::Model(held) => jig_client_protocol_wire::v44::Setting::Model(jig_client_protocol_wire::v44::SettingNumber { number: *held }),
+        jig_domain_core_vocabulary::people::Setting::Worker(held) => jig_client_protocol_wire::v44::Setting::Worker(jig_client_protocol_wire::v44::SettingNumber { number: *held }),
+        jig_domain_core_vocabulary::people::Setting::Provider(held) => jig_client_protocol_wire::v44::Setting::Provider(jig_client_protocol_wire::v44::SettingNumber { number: *held }),
+        jig_domain_core_vocabulary::people::Setting::Limits => jig_client_protocol_wire::v44::Setting::Limits,
     }
 }
 
 #[must_use]
-pub fn setting_to_domain(record: jig_client_protocol_wire::v44::Setting) -> jig_domain_people::Setting {
+pub fn setting_to_domain(record: jig_client_protocol_wire::v44::Setting) -> jig_domain_core_vocabulary::people::Setting {
     match record {
-        jig_client_protocol_wire::v44::Setting::Charter(held) => jig_domain_people::Setting::Charter({
+        jig_client_protocol_wire::v44::Setting::Charter(held) => jig_domain_core_vocabulary::people::Setting::Charter({
             let jig_client_protocol_wire::v44::SettingNumber { number: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::Setting::Template(held) => jig_domain_people::Setting::Template({
+        jig_client_protocol_wire::v44::Setting::Template(held) => jig_domain_core_vocabulary::people::Setting::Template({
             let jig_client_protocol_wire::v44::SettingNumber { number: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::Setting::Policy(held) => jig_domain_people::Setting::Policy({
+        jig_client_protocol_wire::v44::Setting::Policy(held) => jig_domain_core_vocabulary::people::Setting::Policy({
             let jig_client_protocol_wire::v44::SettingNumber { number: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::Setting::Rules => jig_domain_people::Setting::Rules,
+        jig_client_protocol_wire::v44::Setting::Rules => jig_domain_core_vocabulary::people::Setting::Rules,
         jig_client_protocol_wire::v44::Setting::Application(held) => {
             let jig_client_protocol_wire::v44::ApplicationSetting { kind: field_000000, scope: field_000001, number: field_000002 } = held;
-            jig_domain_people::Setting::Application {
+            jig_domain_core_vocabulary::people::Setting::Application {
                 kind: field_000000,
                 scope: field_000001,
                 number: field_000002
@@ -2183,23 +2183,23 @@ pub fn setting_to_domain(record: jig_client_protocol_wire::v44::Setting) -> jig_
         },
         jig_client_protocol_wire::v44::Setting::ProjectPolicy(held) => {
             let jig_client_protocol_wire::v44::ProjectPolicySetting { project: field_000000 } = held;
-            jig_domain_people::Setting::ProjectPolicy {
+            jig_domain_core_vocabulary::people::Setting::ProjectPolicy {
                 project: field_000000
             }
         },
-        jig_client_protocol_wire::v44::Setting::Model(held) => jig_domain_people::Setting::Model({
+        jig_client_protocol_wire::v44::Setting::Model(held) => jig_domain_core_vocabulary::people::Setting::Model({
             let jig_client_protocol_wire::v44::SettingNumber { number: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::Setting::Worker(held) => jig_domain_people::Setting::Worker({
+        jig_client_protocol_wire::v44::Setting::Worker(held) => jig_domain_core_vocabulary::people::Setting::Worker({
             let jig_client_protocol_wire::v44::SettingNumber { number: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::Setting::Provider(held) => jig_domain_people::Setting::Provider({
+        jig_client_protocol_wire::v44::Setting::Provider(held) => jig_domain_core_vocabulary::people::Setting::Provider({
             let jig_client_protocol_wire::v44::SettingNumber { number: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::Setting::Limits => jig_domain_people::Setting::Limits,
+        jig_client_protocol_wire::v44::Setting::Limits => jig_domain_core_vocabulary::people::Setting::Limits,
     }
 }
 
@@ -2222,11 +2222,11 @@ pub fn revision_item_head_to_record(value: &jig_domain_core_vocabulary::reads::R
 }
 
 #[must_use]
-pub fn history_holder_to_record(value: &jig_domain_tasks::ProposalHolder) -> jig_client_protocol_wire::v44::HistoryHolder {
+pub fn history_holder_to_record(value: &jig_domain_core_vocabulary::tasks::ProposalHolder) -> jig_client_protocol_wire::v44::HistoryHolder {
     match value {
-        jig_domain_tasks::ProposalHolder::Task(held) => jig_client_protocol_wire::v44::HistoryHolder::Task(jig_client_protocol_wire::v44::HistoryHolderTask { value: *held }),
-        jig_domain_tasks::ProposalHolder::Person(held) => jig_client_protocol_wire::v44::HistoryHolder::Person(jig_client_protocol_wire::v44::HistoryHolderPerson { value: *held }),
-        jig_domain_tasks::ProposalHolder::Policy { project: field_000000, kind: field_000001 } => jig_client_protocol_wire::v44::HistoryHolder::Policy(jig_client_protocol_wire::v44::HistoryHolderPolicy {
+        jig_domain_core_vocabulary::tasks::ProposalHolder::Task(held) => jig_client_protocol_wire::v44::HistoryHolder::Task(jig_client_protocol_wire::v44::HistoryHolderTask { value: *held }),
+        jig_domain_core_vocabulary::tasks::ProposalHolder::Person(held) => jig_client_protocol_wire::v44::HistoryHolder::Person(jig_client_protocol_wire::v44::HistoryHolderPerson { value: *held }),
+        jig_domain_core_vocabulary::tasks::ProposalHolder::Policy { project: field_000000, kind: field_000001 } => jig_client_protocol_wire::v44::HistoryHolder::Policy(jig_client_protocol_wire::v44::HistoryHolderPolicy {
             project: *field_000000,
             kind: message_proposal_kind_to_record(field_000001)
         }),
@@ -2334,8 +2334,8 @@ pub fn history_line_to_record(value: &jig_domain_core_vocabulary::documents::His
 }
 
 #[must_use]
-pub fn guide_to_record(value: &jig_domain_tasks::Guide) -> jig_client_protocol_wire::v44::Guide {
-    let jig_domain_tasks::Guide { workspace: field_000000, commit: field_000001, path: field_000002, digest: field_000003, bytes: field_000004, whole: field_000005 } = value;
+pub fn guide_to_record(value: &jig_domain_core_vocabulary::tasks::Guide) -> jig_client_protocol_wire::v44::Guide {
+    let jig_domain_core_vocabulary::tasks::Guide { workspace: field_000000, commit: field_000001, path: field_000002, digest: field_000003, bytes: field_000004, whole: field_000005 } = value;
     jig_client_protocol_wire::v44::Guide {
         workspace: skein_codec::convert::text_to_record(field_000000),
         commit: skein_codec::convert::text_to_record(field_000001),
@@ -2346,8 +2346,8 @@ pub fn guide_to_record(value: &jig_domain_tasks::Guide) -> jig_client_protocol_w
     }
 }
 
-pub fn run_sources_to_record(value: &jig_domain_tasks::RunSources) -> Result<jig_client_protocol_wire::v44::RunSources, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_tasks::RunSources { build: field_000000, settings: field_000001, charters: field_000002, source: field_000003, guides: field_000004 } = value;
+pub fn run_sources_to_record(value: &jig_domain_core_vocabulary::tasks::RunSources) -> Result<jig_client_protocol_wire::v44::RunSources, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_core_vocabulary::tasks::RunSources { build: field_000000, settings: field_000001, charters: field_000002, source: field_000003, guides: field_000004 } = value;
     Ok(jig_client_protocol_wire::v44::RunSources {
         build: skein_codec::convert::text_to_record(field_000000),
         settings: *field_000001,
@@ -2448,10 +2448,10 @@ pub fn hold_line_to_record(value: &jig_domain_core_vocabulary::documents::HoldLi
 }
 
 #[must_use]
-pub fn whom_to_record(value: &jig_domain_people::Whom) -> jig_client_protocol_wire::v44::Whom {
+pub fn whom_to_record(value: &jig_domain_core_vocabulary::people::Whom) -> jig_client_protocol_wire::v44::Whom {
     match value {
-        jig_domain_people::Whom::Person(held) => jig_client_protocol_wire::v44::Whom::Person(jig_client_protocol_wire::v44::WhomPerson { value: *held }),
-        jig_domain_people::Whom::Role { project: field_000000, role: field_000001 } => jig_client_protocol_wire::v44::Whom::Role(jig_client_protocol_wire::v44::WhomRole {
+        jig_domain_core_vocabulary::people::Whom::Person(held) => jig_client_protocol_wire::v44::Whom::Person(jig_client_protocol_wire::v44::WhomPerson { value: *held }),
+        jig_domain_core_vocabulary::people::Whom::Role { project: field_000000, role: field_000001 } => jig_client_protocol_wire::v44::Whom::Role(jig_client_protocol_wire::v44::WhomRole {
             project: *field_000000,
             role: *field_000001
         }),
@@ -2515,21 +2515,21 @@ pub fn part_failure_to_record(value: &jig_domain_core_vocabulary::documents::Par
 }
 
 #[must_use]
-pub fn task_source_place_to_record(value: &jig_domain_accounts::Place) -> jig_client_protocol_wire::v44::TaskSourcePlace {
+pub fn task_source_place_to_record(value: &jig_domain_core_vocabulary::accounts::Place) -> jig_client_protocol_wire::v44::TaskSourcePlace {
     match value {
-        jig_domain_accounts::Place::Directory => jig_client_protocol_wire::v44::TaskSourcePlace::Directory,
-        jig_domain_accounts::Place::File => jig_client_protocol_wire::v44::TaskSourcePlace::File,
+        jig_domain_core_vocabulary::accounts::Place::Directory => jig_client_protocol_wire::v44::TaskSourcePlace::Directory,
+        jig_domain_core_vocabulary::accounts::Place::File => jig_client_protocol_wire::v44::TaskSourcePlace::File,
     }
 }
 
 #[must_use]
-pub fn task_source_unread_to_record(value: &jig_domain_accounts::Unread) -> jig_client_protocol_wire::v44::TaskSourceUnread {
+pub fn task_source_unread_to_record(value: &jig_domain_core_vocabulary::accounts::Unread) -> jig_client_protocol_wire::v44::TaskSourceUnread {
     match value {
-        jig_domain_accounts::Unread::Unreadable => jig_client_protocol_wire::v44::TaskSourceUnread::Unreadable,
-        jig_domain_accounts::Unread::Refused => jig_client_protocol_wire::v44::TaskSourceUnread::Refused,
-        jig_domain_accounts::Unread::Failed => jig_client_protocol_wire::v44::TaskSourceUnread::Failed,
-        jig_domain_accounts::Unread::Stalled => jig_client_protocol_wire::v44::TaskSourceUnread::Stalled,
-        jig_domain_accounts::Unread::TooLarge => jig_client_protocol_wire::v44::TaskSourceUnread::TooLarge,
+        jig_domain_core_vocabulary::accounts::Unread::Unreadable => jig_client_protocol_wire::v44::TaskSourceUnread::Unreadable,
+        jig_domain_core_vocabulary::accounts::Unread::Refused => jig_client_protocol_wire::v44::TaskSourceUnread::Refused,
+        jig_domain_core_vocabulary::accounts::Unread::Failed => jig_client_protocol_wire::v44::TaskSourceUnread::Failed,
+        jig_domain_core_vocabulary::accounts::Unread::Stalled => jig_client_protocol_wire::v44::TaskSourceUnread::Stalled,
+        jig_domain_core_vocabulary::accounts::Unread::TooLarge => jig_client_protocol_wire::v44::TaskSourceUnread::TooLarge,
     }
 }
 
@@ -2584,70 +2584,70 @@ pub fn task_wait_why_to_record(value: &jig_domain_core_vocabulary::documents::Ta
 }
 
 #[must_use]
-pub fn host_kind_to_record(value: &jig_domain_fleet::HostKind) -> jig_client_protocol_wire::v44::HostKind {
+pub fn host_kind_to_record(value: &jig_domain_core_vocabulary::fleet::HostKind) -> jig_client_protocol_wire::v44::HostKind {
     match value {
-        jig_domain_fleet::HostKind::Worker => jig_client_protocol_wire::v44::HostKind::Worker,
-        jig_domain_fleet::HostKind::Engine => jig_client_protocol_wire::v44::HostKind::Engine,
+        jig_domain_core_vocabulary::fleet::HostKind::Worker => jig_client_protocol_wire::v44::HostKind::Worker,
+        jig_domain_core_vocabulary::fleet::HostKind::Engine => jig_client_protocol_wire::v44::HostKind::Engine,
     }
 }
 
 #[must_use]
-pub fn agent_shortfall_to_record(value: &jig_domain_fleet::AgentShortfall) -> jig_client_protocol_wire::v44::AgentShortfall {
+pub fn agent_shortfall_to_record(value: &jig_domain_core_vocabulary::fleet::AgentShortfall) -> jig_client_protocol_wire::v44::AgentShortfall {
     match value {
-        jig_domain_fleet::AgentShortfall::Model { charter: field_000000, model: field_000001 } => jig_client_protocol_wire::v44::AgentShortfall::Model(jig_client_protocol_wire::v44::AgentShortfallModel {
+        jig_domain_core_vocabulary::fleet::AgentShortfall::Model { charter: field_000000, model: field_000001 } => jig_client_protocol_wire::v44::AgentShortfall::Model(jig_client_protocol_wire::v44::AgentShortfallModel {
             charter: *field_000000,
             model: *field_000001
         }),
-        jig_domain_fleet::AgentShortfall::Window { charter: field_000000, model: field_000001 } => jig_client_protocol_wire::v44::AgentShortfall::Window(jig_client_protocol_wire::v44::AgentShortfallWindow {
+        jig_domain_core_vocabulary::fleet::AgentShortfall::Window { charter: field_000000, model: field_000001 } => jig_client_protocol_wire::v44::AgentShortfall::Window(jig_client_protocol_wire::v44::AgentShortfallWindow {
             charter: *field_000000,
             model: *field_000001
         }),
-        jig_domain_fleet::AgentShortfall::Output { charter: field_000000, model: field_000001 } => jig_client_protocol_wire::v44::AgentShortfall::Output(jig_client_protocol_wire::v44::AgentShortfallOutput {
+        jig_domain_core_vocabulary::fleet::AgentShortfall::Output { charter: field_000000, model: field_000001 } => jig_client_protocol_wire::v44::AgentShortfall::Output(jig_client_protocol_wire::v44::AgentShortfallOutput {
             charter: *field_000000,
             model: *field_000001
         }),
-        jig_domain_fleet::AgentShortfall::Turns { charter: field_000000 } => jig_client_protocol_wire::v44::AgentShortfall::Turns(jig_client_protocol_wire::v44::AgentShortfallTurns {
+        jig_domain_core_vocabulary::fleet::AgentShortfall::Turns { charter: field_000000 } => jig_client_protocol_wire::v44::AgentShortfall::Turns(jig_client_protocol_wire::v44::AgentShortfallTurns {
             charter: *field_000000
         }),
-        jig_domain_fleet::AgentShortfall::Spend => jig_client_protocol_wire::v44::AgentShortfall::Spend,
-        jig_domain_fleet::AgentShortfall::Time { charter: field_000000 } => jig_client_protocol_wire::v44::AgentShortfall::Time(jig_client_protocol_wire::v44::AgentShortfallTime {
+        jig_domain_core_vocabulary::fleet::AgentShortfall::Spend => jig_client_protocol_wire::v44::AgentShortfall::Spend,
+        jig_domain_core_vocabulary::fleet::AgentShortfall::Time { charter: field_000000 } => jig_client_protocol_wire::v44::AgentShortfall::Time(jig_client_protocol_wire::v44::AgentShortfallTime {
             charter: *field_000000
         }),
-        jig_domain_fleet::AgentShortfall::Waiting { charter: field_000000 } => jig_client_protocol_wire::v44::AgentShortfall::Waiting(jig_client_protocol_wire::v44::AgentShortfallWaiting {
+        jig_domain_core_vocabulary::fleet::AgentShortfall::Waiting { charter: field_000000 } => jig_client_protocol_wire::v44::AgentShortfall::Waiting(jig_client_protocol_wire::v44::AgentShortfallWaiting {
             charter: *field_000000
         }),
-        jig_domain_fleet::AgentShortfall::Checks { charter: field_000000 } => jig_client_protocol_wire::v44::AgentShortfall::Checks(jig_client_protocol_wire::v44::AgentShortfallChecks {
+        jig_domain_core_vocabulary::fleet::AgentShortfall::Checks { charter: field_000000 } => jig_client_protocol_wire::v44::AgentShortfall::Checks(jig_client_protocol_wire::v44::AgentShortfallChecks {
             charter: *field_000000
         }),
-        jig_domain_fleet::AgentShortfall::Message => jig_client_protocol_wire::v44::AgentShortfall::Message,
-        jig_domain_fleet::AgentShortfall::Inbox => jig_client_protocol_wire::v44::AgentShortfall::Inbox,
-        jig_domain_fleet::AgentShortfall::Unacknowledged => jig_client_protocol_wire::v44::AgentShortfall::Unacknowledged,
+        jig_domain_core_vocabulary::fleet::AgentShortfall::Message => jig_client_protocol_wire::v44::AgentShortfall::Message,
+        jig_domain_core_vocabulary::fleet::AgentShortfall::Inbox => jig_client_protocol_wire::v44::AgentShortfall::Inbox,
+        jig_domain_core_vocabulary::fleet::AgentShortfall::Unacknowledged => jig_client_protocol_wire::v44::AgentShortfall::Unacknowledged,
     }
 }
 
 #[must_use]
-pub fn hello_refusal_to_record(value: &jig_domain_fleet::HelloRefusal) -> jig_client_protocol_wire::v44::HelloRefusal {
+pub fn hello_refusal_to_record(value: &jig_domain_core_vocabulary::fleet::HelloRefusal) -> jig_client_protocol_wire::v44::HelloRefusal {
     match value {
-        jig_domain_fleet::HelloRefusal::Agent { why: field_000000 } => jig_client_protocol_wire::v44::HelloRefusal::Agent(jig_client_protocol_wire::v44::HelloRefusalAgent {
+        jig_domain_core_vocabulary::fleet::HelloRefusal::Agent { why: field_000000 } => jig_client_protocol_wire::v44::HelloRefusal::Agent(jig_client_protocol_wire::v44::HelloRefusalAgent {
             why: agent_shortfall_to_record(field_000000)
         }),
-        jig_domain_fleet::HelloRefusal::ReservedChannel => jig_client_protocol_wire::v44::HelloRefusal::ReservedChannel,
-        jig_domain_fleet::HelloRefusal::Workers { limit: field_000000 } => jig_client_protocol_wire::v44::HelloRefusal::Workers(jig_client_protocol_wire::v44::HelloRefusalWorkers {
+        jig_domain_core_vocabulary::fleet::HelloRefusal::ReservedChannel => jig_client_protocol_wire::v44::HelloRefusal::ReservedChannel,
+        jig_domain_core_vocabulary::fleet::HelloRefusal::Workers { limit: field_000000 } => jig_client_protocol_wire::v44::HelloRefusal::Workers(jig_client_protocol_wire::v44::HelloRefusalWorkers {
             limit: *field_000000
         }),
-        jig_domain_fleet::HelloRefusal::StopBound { grace: field_000000 } => jig_client_protocol_wire::v44::HelloRefusal::StopBound(jig_client_protocol_wire::v44::HelloRefusalStopBound {
+        jig_domain_core_vocabulary::fleet::HelloRefusal::StopBound { grace: field_000000 } => jig_client_protocol_wire::v44::HelloRefusal::StopBound(jig_client_protocol_wire::v44::HelloRefusalStopBound {
             grace: *field_000000
         }),
-        jig_domain_fleet::HelloRefusal::Position { worker: field_000000 } => jig_client_protocol_wire::v44::HelloRefusal::Position(jig_client_protocol_wire::v44::HelloRefusalPosition {
+        jig_domain_core_vocabulary::fleet::HelloRefusal::Position { worker: field_000000 } => jig_client_protocol_wire::v44::HelloRefusal::Position(jig_client_protocol_wire::v44::HelloRefusalPosition {
             worker: *field_000000
         }),
-        jig_domain_fleet::HelloRefusal::JobKinds => jig_client_protocol_wire::v44::HelloRefusal::JobKinds,
+        jig_domain_core_vocabulary::fleet::HelloRefusal::JobKinds => jig_client_protocol_wire::v44::HelloRefusal::JobKinds,
     }
 }
 
 #[must_use]
-pub fn shortfall_figures_to_record(value: &jig_domain_fleet::Figures) -> jig_client_protocol_wire::v44::ShortfallFigures {
-    let jig_domain_fleet::Figures { required: field_000000, offered: field_000001 } = value;
+pub fn shortfall_figures_to_record(value: &jig_domain_core_vocabulary::fleet::Figures) -> jig_client_protocol_wire::v44::ShortfallFigures {
+    let jig_domain_core_vocabulary::fleet::Figures { required: field_000000, offered: field_000001 } = value;
     jig_client_protocol_wire::v44::ShortfallFigures {
         required: *field_000000,
         offered: *field_000001
@@ -2655,12 +2655,12 @@ pub fn shortfall_figures_to_record(value: &jig_domain_fleet::Figures) -> jig_cli
 }
 
 #[must_use]
-pub fn job_short_to_record(value: &jig_domain_fleet::JobShort) -> jig_client_protocol_wire::v44::JobShort {
+pub fn job_short_to_record(value: &jig_domain_core_vocabulary::fleet::JobShort) -> jig_client_protocol_wire::v44::JobShort {
     match value {
-        jig_domain_fleet::JobShort::Kind => jig_client_protocol_wire::v44::JobShort::Kind,
-        jig_domain_fleet::JobShort::Spec => jig_client_protocol_wire::v44::JobShort::Spec,
-        jig_domain_fleet::JobShort::Result => jig_client_protocol_wire::v44::JobShort::Result,
-        jig_domain_fleet::JobShort::Deadline => jig_client_protocol_wire::v44::JobShort::Deadline,
+        jig_domain_core_vocabulary::fleet::JobShort::Kind => jig_client_protocol_wire::v44::JobShort::Kind,
+        jig_domain_core_vocabulary::fleet::JobShort::Spec => jig_client_protocol_wire::v44::JobShort::Spec,
+        jig_domain_core_vocabulary::fleet::JobShort::Result => jig_client_protocol_wire::v44::JobShort::Result,
+        jig_domain_core_vocabulary::fleet::JobShort::Deadline => jig_client_protocol_wire::v44::JobShort::Deadline,
     }
 }
 
@@ -2730,8 +2730,8 @@ pub fn wait_kind_to_domain(record: jig_client_protocol_wire::v44::WaitKind) -> j
     }
 }
 
-pub fn wait_resource_name_to_record(value: &jig_domain_tasks::Name) -> Result<jig_client_protocol_wire::v44::WaitResourceName, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_tasks::Name { connector: field_000000, path: field_000001 } = value;
+pub fn wait_resource_name_to_record(value: &jig_domain_core_vocabulary::tasks::Name) -> Result<jig_client_protocol_wire::v44::WaitResourceName, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_core_vocabulary::tasks::Name { connector: field_000000, path: field_000001 } = value;
     Ok(jig_client_protocol_wire::v44::WaitResourceName {
         connector: *field_000000,
         path: {
@@ -2796,15 +2796,15 @@ pub fn wait_bound_to_record(value: &jig_domain_core_vocabulary::waits::Bound) ->
 }
 
 #[must_use]
-pub fn wait_until_to_record(value: &jig_domain_tasks::DeferUntil) -> jig_client_protocol_wire::v44::WaitUntil {
+pub fn wait_until_to_record(value: &jig_domain_core_vocabulary::tasks::DeferUntil) -> jig_client_protocol_wire::v44::WaitUntil {
     match value {
-        jig_domain_tasks::DeferUntil::Answer { question: field_000000 } => jig_client_protocol_wire::v44::WaitUntil::Answer(jig_client_protocol_wire::v44::WaitUntilAnswer {
+        jig_domain_core_vocabulary::tasks::DeferUntil::Answer { question: field_000000 } => jig_client_protocol_wire::v44::WaitUntil::Answer(jig_client_protocol_wire::v44::WaitUntilAnswer {
             question: *field_000000
         }),
-        jig_domain_tasks::DeferUntil::Task { task: field_000000 } => jig_client_protocol_wire::v44::WaitUntil::Task(jig_client_protocol_wire::v44::WaitUntilTask {
+        jig_domain_core_vocabulary::tasks::DeferUntil::Task { task: field_000000 } => jig_client_protocol_wire::v44::WaitUntil::Task(jig_client_protocol_wire::v44::WaitUntilTask {
             task: *field_000000
         }),
-        jig_domain_tasks::DeferUntil::At { at: field_000000 } => jig_client_protocol_wire::v44::WaitUntil::At(jig_client_protocol_wire::v44::WaitUntilAt {
+        jig_domain_core_vocabulary::tasks::DeferUntil::At { at: field_000000 } => jig_client_protocol_wire::v44::WaitUntil::At(jig_client_protocol_wire::v44::WaitUntilAt {
             at: skein_codec::convert::wall_to_record(field_000000)
         }),
     }
@@ -2831,12 +2831,12 @@ pub fn nearest_to_record(value: &jig_domain_core_vocabulary::waits::Nearest) -> 
 }
 
 #[must_use]
-pub fn note_author_to_record(value: &jig_domain_notes::Author) -> jig_client_protocol_wire::v44::NoteAuthor {
+pub fn note_author_to_record(value: &jig_domain_core_vocabulary::notes::Author) -> jig_client_protocol_wire::v44::NoteAuthor {
     match value {
-        jig_domain_notes::Author::Party { party: field_000000 } => jig_client_protocol_wire::v44::NoteAuthor::Party(jig_client_protocol_wire::v44::NoteAuthorParty {
+        jig_domain_core_vocabulary::notes::Author::Party { party: field_000000 } => jig_client_protocol_wire::v44::NoteAuthor::Party(jig_client_protocol_wire::v44::NoteAuthorParty {
             party: *field_000000
         }),
-        jig_domain_notes::Author::Task { task: field_000000, attempt: field_000001 } => jig_client_protocol_wire::v44::NoteAuthor::Task(jig_client_protocol_wire::v44::NoteAuthorTask {
+        jig_domain_core_vocabulary::notes::Author::Task { task: field_000000, attempt: field_000001 } => jig_client_protocol_wire::v44::NoteAuthor::Task(jig_client_protocol_wire::v44::NoteAuthorTask {
             task: *field_000000,
             attempt: *field_000001
         }),
@@ -2946,8 +2946,8 @@ pub fn pool_ledger_to_record(value: &jig_domain_core_vocabulary::documents::Ledg
 }
 
 #[must_use]
-pub fn needs_to_record(value: &jig_domain_people::Needs) -> jig_client_protocol_wire::v44::Needs {
-    let jig_domain_people::Needs { questions: field_000000, proposals: field_000001, escalations: field_000002, person_tasks: field_000003, words: field_000004 } = value;
+pub fn needs_to_record(value: &jig_domain_core_vocabulary::people::Needs) -> jig_client_protocol_wire::v44::Needs {
+    let jig_domain_core_vocabulary::people::Needs { questions: field_000000, proposals: field_000001, escalations: field_000002, person_tasks: field_000003, words: field_000004 } = value;
     jig_client_protocol_wire::v44::Needs {
         questions: *field_000000,
         proposals: *field_000001,
@@ -3098,14 +3098,14 @@ pub fn live_delegate_to_record(value: &jig_domain_core_vocabulary::documents::Li
 }
 
 #[must_use]
-pub fn subscription_kind_to_record(value: &jig_domain_tasks::SubscriptionKind) -> jig_client_protocol_wire::v44::SubscriptionKind {
+pub fn subscription_kind_to_record(value: &jig_domain_core_vocabulary::tasks::SubscriptionKind) -> jig_client_protocol_wire::v44::SubscriptionKind {
     match value {
-        jig_domain_tasks::SubscriptionKind::Task { target: field_000000, held: field_000001, result: field_000002 } => jig_client_protocol_wire::v44::SubscriptionKind::Task(jig_client_protocol_wire::v44::SubscriptionKindTask {
+        jig_domain_core_vocabulary::tasks::SubscriptionKind::Task { target: field_000000, held: field_000001, result: field_000002 } => jig_client_protocol_wire::v44::SubscriptionKind::Task(jig_client_protocol_wire::v44::SubscriptionKindTask {
             target: *field_000000,
             held: *field_000001,
             result: *field_000002
         }),
-        jig_domain_tasks::SubscriptionKind::Timer { at: field_000000, period: field_000001 } => jig_client_protocol_wire::v44::SubscriptionKind::Timer(jig_client_protocol_wire::v44::SubscriptionKindTimer {
+        jig_domain_core_vocabulary::tasks::SubscriptionKind::Timer { at: field_000000, period: field_000001 } => jig_client_protocol_wire::v44::SubscriptionKind::Timer(jig_client_protocol_wire::v44::SubscriptionKindTimer {
             at: skein_codec::convert::wall_to_record(field_000000),
             period: match field_000001 {
                 Some(item) => {
@@ -3115,7 +3115,7 @@ pub fn subscription_kind_to_record(value: &jig_domain_tasks::SubscriptionKind) -
                 None => None,
             }
         }),
-        jig_domain_tasks::SubscriptionKind::Topic { connector: field_000000, topic: field_000001 } => jig_client_protocol_wire::v44::SubscriptionKind::Topic(jig_client_protocol_wire::v44::SubscriptionKindTopic {
+        jig_domain_core_vocabulary::tasks::SubscriptionKind::Topic { connector: field_000000, topic: field_000001 } => jig_client_protocol_wire::v44::SubscriptionKind::Topic(jig_client_protocol_wire::v44::SubscriptionKindTopic {
             connector: *field_000000,
             topic: *field_000001
         }),
@@ -3123,8 +3123,8 @@ pub fn subscription_kind_to_record(value: &jig_domain_tasks::SubscriptionKind) -
 }
 
 #[must_use]
-pub fn subscription_to_record(value: &jig_domain_tasks::Subscription) -> jig_client_protocol_wire::v44::Subscription {
-    let jig_domain_tasks::Subscription { number: field_000000, kind: field_000001 } = value;
+pub fn subscription_to_record(value: &jig_domain_core_vocabulary::tasks::Subscription) -> jig_client_protocol_wire::v44::Subscription {
+    let jig_domain_core_vocabulary::tasks::Subscription { number: field_000000, kind: field_000001 } = value;
     jig_client_protocol_wire::v44::Subscription {
         number: *field_000000,
         kind: subscription_kind_to_record(field_000001)
@@ -3148,8 +3148,8 @@ pub fn task_settings_to_record(value: &jig_domain_core_vocabulary::documents::Ta
 }
 
 #[must_use]
-pub fn talk_to_record(value: &jig_domain_tasks::Talk) -> jig_client_protocol_wire::v44::Talk {
-    let jig_domain_tasks::Talk { party: field_000000, opened: field_000001, last: field_000002 } = value;
+pub fn talk_to_record(value: &jig_domain_core_vocabulary::tasks::Talk) -> jig_client_protocol_wire::v44::Talk {
+    let jig_domain_core_vocabulary::tasks::Talk { party: field_000000, opened: field_000001, last: field_000002 } = value;
     jig_client_protocol_wire::v44::Talk {
         party: *field_000000,
         opened: skein_codec::convert::wall_to_record(field_000001),
@@ -3158,8 +3158,8 @@ pub fn talk_to_record(value: &jig_domain_tasks::Talk) -> jig_client_protocol_wir
 }
 
 #[must_use]
-pub fn current_call_to_record(value: &jig_domain_views::Call) -> jig_client_protocol_wire::v44::CurrentCall {
-    let jig_domain_views::Call { identity: field_000000, tool: field_000001, input: field_000002, cut: field_000003, began: field_000004 } = value;
+pub fn current_call_to_record(value: &jig_domain_core_vocabulary::views::Call) -> jig_client_protocol_wire::v44::CurrentCall {
+    let jig_domain_core_vocabulary::views::Call { identity: field_000000, tool: field_000001, input: field_000002, cut: field_000003, began: field_000004 } = value;
     jig_client_protocol_wire::v44::CurrentCall {
         identity: call_identity_to_record(field_000000),
         tool: field_000001.clone(),
@@ -3176,8 +3176,8 @@ pub fn current_call_to_record(value: &jig_domain_views::Call) -> jig_client_prot
 }
 
 #[must_use]
-pub fn provisional_turn_name_to_record(value: &jig_domain_views::TurnName) -> jig_client_protocol_wire::v44::ProvisionalTurnName {
-    let jig_domain_views::TurnName { attempt: field_000000, turn: field_000001, retry: field_000002 } = value;
+pub fn provisional_turn_name_to_record(value: &jig_domain_core_vocabulary::views::TurnName) -> jig_client_protocol_wire::v44::ProvisionalTurnName {
+    let jig_domain_core_vocabulary::views::TurnName { attempt: field_000000, turn: field_000001, retry: field_000002 } = value;
     jig_client_protocol_wire::v44::ProvisionalTurnName {
         attempt: *field_000000,
         number: *field_000001,
@@ -3186,9 +3186,9 @@ pub fn provisional_turn_name_to_record(value: &jig_domain_views::TurnName) -> ji
 }
 
 #[must_use]
-pub fn provisional_turn_name_to_domain(record: jig_client_protocol_wire::v44::ProvisionalTurnName) -> jig_domain_views::TurnName {
+pub fn provisional_turn_name_to_domain(record: jig_client_protocol_wire::v44::ProvisionalTurnName) -> jig_domain_core_vocabulary::views::TurnName {
     let jig_client_protocol_wire::v44::ProvisionalTurnName { attempt: field_000000, number: field_000001, retry: field_000002 } = record;
-    jig_domain_views::TurnName {
+    jig_domain_core_vocabulary::views::TurnName {
         attempt: field_000000,
         turn: field_000001,
         retry: field_000002
@@ -3271,10 +3271,10 @@ pub fn shown_result_to_record(value: &jig_domain_core_vocabulary::documents::Sho
 }
 
 #[must_use]
-pub fn recurring_overlap_to_record(value: &jig_domain_tasks::RecurringOverlap) -> jig_client_protocol_wire::v44::RecurringOverlap {
+pub fn recurring_overlap_to_record(value: &jig_domain_core_vocabulary::tasks::RecurringOverlap) -> jig_client_protocol_wire::v44::RecurringOverlap {
     match value {
-        jig_domain_tasks::RecurringOverlap::Skip => jig_client_protocol_wire::v44::RecurringOverlap::Skip,
-        jig_domain_tasks::RecurringOverlap::Wait => jig_client_protocol_wire::v44::RecurringOverlap::Wait,
+        jig_domain_core_vocabulary::tasks::RecurringOverlap::Skip => jig_client_protocol_wire::v44::RecurringOverlap::Skip,
+        jig_domain_core_vocabulary::tasks::RecurringOverlap::Wait => jig_client_protocol_wire::v44::RecurringOverlap::Wait,
     }
 }
 
@@ -3353,13 +3353,13 @@ pub fn proposal_decision_to_record(value: &jig_domain_core_vocabulary::ProposalD
 }
 
 #[must_use]
-pub fn escalation_decision_to_record(value: &jig_domain_people::EscalationDecision) -> jig_client_protocol_wire::v44::EscalationDecision {
+pub fn escalation_decision_to_record(value: &jig_domain_core_vocabulary::people::EscalationDecision) -> jig_client_protocol_wire::v44::EscalationDecision {
     match value {
-        jig_domain_people::EscalationDecision::Release => jig_client_protocol_wire::v44::EscalationDecision::Release,
-        jig_domain_people::EscalationDecision::Reject { reason: field_000000 } => jig_client_protocol_wire::v44::EscalationDecision::Reject(jig_client_protocol_wire::v44::EscalationDecisionReject {
+        jig_domain_core_vocabulary::people::EscalationDecision::Release => jig_client_protocol_wire::v44::EscalationDecision::Release,
+        jig_domain_core_vocabulary::people::EscalationDecision::Reject { reason: field_000000 } => jig_client_protocol_wire::v44::EscalationDecision::Reject(jig_client_protocol_wire::v44::EscalationDecisionReject {
             reason: field_000000.clone()
         }),
-        jig_domain_people::EscalationDecision::Pass => jig_client_protocol_wire::v44::EscalationDecision::Pass,
+        jig_domain_core_vocabulary::people::EscalationDecision::Pass => jig_client_protocol_wire::v44::EscalationDecision::Pass,
     }
 }
 
@@ -3475,18 +3475,18 @@ pub fn project_capacity_to_record(value: &jig_domain_core_vocabulary::documents:
 }
 
 #[must_use]
-pub fn attempt_state_to_record(value: &jig_domain_fleet::AttemptState) -> jig_client_protocol_wire::v44::AttemptState {
+pub fn attempt_state_to_record(value: &jig_domain_core_vocabulary::fleet::AttemptState) -> jig_client_protocol_wire::v44::AttemptState {
     match value {
-        jig_domain_fleet::AttemptState::Waiting => jig_client_protocol_wire::v44::AttemptState::Waiting,
-        jig_domain_fleet::AttemptState::Adopted => jig_client_protocol_wire::v44::AttemptState::Adopted,
-        jig_domain_fleet::AttemptState::Claimed => jig_client_protocol_wire::v44::AttemptState::Claimed,
-        jig_domain_fleet::AttemptState::Cancelled => jig_client_protocol_wire::v44::AttemptState::Cancelled,
-        jig_domain_fleet::AttemptState::Handed => jig_client_protocol_wire::v44::AttemptState::Handed,
-        jig_domain_fleet::AttemptState::Acknowledged => jig_client_protocol_wire::v44::AttemptState::Acknowledged,
-        jig_domain_fleet::AttemptState::Stray => jig_client_protocol_wire::v44::AttemptState::Stray,
-        jig_domain_fleet::AttemptState::Kept => jig_client_protocol_wire::v44::AttemptState::Kept,
-        jig_domain_fleet::AttemptState::Fenced => jig_client_protocol_wire::v44::AttemptState::Fenced,
-        jig_domain_fleet::AttemptState::Closed => jig_client_protocol_wire::v44::AttemptState::Closed,
+        jig_domain_core_vocabulary::fleet::AttemptState::Waiting => jig_client_protocol_wire::v44::AttemptState::Waiting,
+        jig_domain_core_vocabulary::fleet::AttemptState::Adopted => jig_client_protocol_wire::v44::AttemptState::Adopted,
+        jig_domain_core_vocabulary::fleet::AttemptState::Claimed => jig_client_protocol_wire::v44::AttemptState::Claimed,
+        jig_domain_core_vocabulary::fleet::AttemptState::Cancelled => jig_client_protocol_wire::v44::AttemptState::Cancelled,
+        jig_domain_core_vocabulary::fleet::AttemptState::Handed => jig_client_protocol_wire::v44::AttemptState::Handed,
+        jig_domain_core_vocabulary::fleet::AttemptState::Acknowledged => jig_client_protocol_wire::v44::AttemptState::Acknowledged,
+        jig_domain_core_vocabulary::fleet::AttemptState::Stray => jig_client_protocol_wire::v44::AttemptState::Stray,
+        jig_domain_core_vocabulary::fleet::AttemptState::Kept => jig_client_protocol_wire::v44::AttemptState::Kept,
+        jig_domain_core_vocabulary::fleet::AttemptState::Fenced => jig_client_protocol_wire::v44::AttemptState::Fenced,
+        jig_domain_core_vocabulary::fleet::AttemptState::Closed => jig_client_protocol_wire::v44::AttemptState::Closed,
     }
 }
 
@@ -3627,8 +3627,8 @@ pub fn hello_refusal_line_to_record(value: &jig_domain_core_vocabulary::document
 }
 
 #[must_use]
-pub fn request_key_to_record(value: &jig_domain_people::RequestKey) -> jig_client_protocol_wire::v44::RequestKey {
-    let jig_domain_people::RequestKey { person: field_000000, key: field_000001 } = value;
+pub fn request_key_to_record(value: &jig_domain_core_vocabulary::people::RequestKey) -> jig_client_protocol_wire::v44::RequestKey {
+    let jig_domain_core_vocabulary::people::RequestKey { person: field_000000, key: field_000001 } = value;
     jig_client_protocol_wire::v44::RequestKey {
         person: *field_000000,
         key: *field_000001
@@ -3636,97 +3636,97 @@ pub fn request_key_to_record(value: &jig_domain_people::RequestKey) -> jig_clien
 }
 
 #[must_use]
-pub fn person_capacity_action_to_record(value: &jig_domain_people::CapacityAction) -> jig_client_protocol_wire::v44::PersonCapacityAction {
+pub fn person_capacity_action_to_record(value: &jig_domain_core_vocabulary::people::CapacityAction) -> jig_client_protocol_wire::v44::PersonCapacityAction {
     match value {
-        jig_domain_people::CapacityAction::Create => jig_client_protocol_wire::v44::PersonCapacityAction::Create,
-        jig_domain_people::CapacityAction::Compound => jig_client_protocol_wire::v44::PersonCapacityAction::Compound,
-        jig_domain_people::CapacityAction::Application { connector: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Application(jig_client_protocol_wire::v44::PersonCapacityActionApplication {
+        jig_domain_core_vocabulary::people::CapacityAction::Create => jig_client_protocol_wire::v44::PersonCapacityAction::Create,
+        jig_domain_core_vocabulary::people::CapacityAction::Compound => jig_client_protocol_wire::v44::PersonCapacityAction::Compound,
+        jig_domain_core_vocabulary::people::CapacityAction::Application { connector: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Application(jig_client_protocol_wire::v44::PersonCapacityActionApplication {
             connector: *field_000000
         }),
-        jig_domain_people::CapacityAction::Note { name: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Note(jig_client_protocol_wire::v44::PersonCapacityActionNote {
+        jig_domain_core_vocabulary::people::CapacityAction::Note { name: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Note(jig_client_protocol_wire::v44::PersonCapacityActionNote {
             name: *field_000000
         }),
-        jig_domain_people::CapacityAction::Service => jig_client_protocol_wire::v44::PersonCapacityAction::Service,
-        jig_domain_people::CapacityAction::Adoption => jig_client_protocol_wire::v44::PersonCapacityAction::Adoption,
-        jig_domain_people::CapacityAction::Roles => jig_client_protocol_wire::v44::PersonCapacityAction::Roles,
-        jig_domain_people::CapacityAction::Policy => jig_client_protocol_wire::v44::PersonCapacityAction::Policy,
-        jig_domain_people::CapacityAction::Pool { person: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Pool(jig_client_protocol_wire::v44::PersonCapacityActionPool {
+        jig_domain_core_vocabulary::people::CapacityAction::Service => jig_client_protocol_wire::v44::PersonCapacityAction::Service,
+        jig_domain_core_vocabulary::people::CapacityAction::Adoption => jig_client_protocol_wire::v44::PersonCapacityAction::Adoption,
+        jig_domain_core_vocabulary::people::CapacityAction::Roles => jig_client_protocol_wire::v44::PersonCapacityAction::Roles,
+        jig_domain_core_vocabulary::people::CapacityAction::Policy => jig_client_protocol_wire::v44::PersonCapacityAction::Policy,
+        jig_domain_core_vocabulary::people::CapacityAction::Pool { person: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Pool(jig_client_protocol_wire::v44::PersonCapacityActionPool {
             person: *field_000000
         }),
-        jig_domain_people::CapacityAction::Escalation { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Escalation(jig_client_protocol_wire::v44::PersonCapacityActionEscalation {
+        jig_domain_core_vocabulary::people::CapacityAction::Escalation { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Escalation(jig_client_protocol_wire::v44::PersonCapacityActionEscalation {
             task: *field_000000
         }),
-        jig_domain_people::CapacityAction::Proposal { proposer: field_000000, number: field_000001 } => jig_client_protocol_wire::v44::PersonCapacityAction::Proposal(jig_client_protocol_wire::v44::PersonCapacityActionProposal {
+        jig_domain_core_vocabulary::people::CapacityAction::Proposal { proposer: field_000000, number: field_000001 } => jig_client_protocol_wire::v44::PersonCapacityAction::Proposal(jig_client_protocol_wire::v44::PersonCapacityActionProposal {
             proposer: proposer_to_record(field_000000),
             number: *field_000001
         }),
-        jig_domain_people::CapacityAction::Words { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Words(jig_client_protocol_wire::v44::PersonCapacityActionWords {
+        jig_domain_core_vocabulary::people::CapacityAction::Words { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Words(jig_client_protocol_wire::v44::PersonCapacityActionWords {
             task: *field_000000
         }),
-        jig_domain_people::CapacityAction::Question { task: field_000000, question: field_000001 } => jig_client_protocol_wire::v44::PersonCapacityAction::Question(jig_client_protocol_wire::v44::PersonCapacityActionQuestion {
+        jig_domain_core_vocabulary::people::CapacityAction::Question { task: field_000000, question: field_000001 } => jig_client_protocol_wire::v44::PersonCapacityAction::Question(jig_client_protocol_wire::v44::PersonCapacityActionQuestion {
             task: *field_000000,
             question: *field_000001
         }),
-        jig_domain_people::CapacityAction::Amend { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Amend(jig_client_protocol_wire::v44::PersonCapacityActionAmend {
+        jig_domain_core_vocabulary::people::CapacityAction::Amend { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Amend(jig_client_protocol_wire::v44::PersonCapacityActionAmend {
             task: *field_000000
         }),
-        jig_domain_people::CapacityAction::Move { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::MoveTask(jig_client_protocol_wire::v44::PersonCapacityActionMove {
+        jig_domain_core_vocabulary::people::CapacityAction::Move { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::MoveTask(jig_client_protocol_wire::v44::PersonCapacityActionMove {
             task: *field_000000
         }),
-        jig_domain_people::CapacityAction::TakePerson { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::TakePerson(jig_client_protocol_wire::v44::PersonCapacityActionTakePerson {
+        jig_domain_core_vocabulary::people::CapacityAction::TakePerson { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::TakePerson(jig_client_protocol_wire::v44::PersonCapacityActionTakePerson {
             task: *field_000000
         }),
-        jig_domain_people::CapacityAction::HandBackPerson { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::HandBackPerson(jig_client_protocol_wire::v44::PersonCapacityActionHandBackPerson {
+        jig_domain_core_vocabulary::people::CapacityAction::HandBackPerson { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::HandBackPerson(jig_client_protocol_wire::v44::PersonCapacityActionHandBackPerson {
             task: *field_000000
         }),
-        jig_domain_people::CapacityAction::AnswerPerson { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::AnswerPerson(jig_client_protocol_wire::v44::PersonCapacityActionAnswerPerson {
+        jig_domain_core_vocabulary::people::CapacityAction::AnswerPerson { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::AnswerPerson(jig_client_protocol_wire::v44::PersonCapacityActionAnswerPerson {
             task: *field_000000
         }),
-        jig_domain_people::CapacityAction::Stop { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Stop(jig_client_protocol_wire::v44::PersonCapacityActionStop {
+        jig_domain_core_vocabulary::people::CapacityAction::Stop { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Stop(jig_client_protocol_wire::v44::PersonCapacityActionStop {
             task: *field_000000
         }),
-        jig_domain_people::CapacityAction::Cancel { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Cancel(jig_client_protocol_wire::v44::PersonCapacityActionCancel {
+        jig_domain_core_vocabulary::people::CapacityAction::Cancel { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Cancel(jig_client_protocol_wire::v44::PersonCapacityActionCancel {
             task: *field_000000
         }),
-        jig_domain_people::CapacityAction::Release { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Release(jig_client_protocol_wire::v44::PersonCapacityActionRelease {
+        jig_domain_core_vocabulary::people::CapacityAction::Release { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Release(jig_client_protocol_wire::v44::PersonCapacityActionRelease {
             task: *field_000000
         }),
-        jig_domain_people::CapacityAction::MarkSeen { seen: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::MarkSeen(jig_client_protocol_wire::v44::PersonCapacityActionMarkSeen {
+        jig_domain_core_vocabulary::people::CapacityAction::MarkSeen { seen: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::MarkSeen(jig_client_protocol_wire::v44::PersonCapacityActionMarkSeen {
             seen: seen_through_to_record(field_000000)
         }),
-        jig_domain_people::CapacityAction::AccountSignIn => jig_client_protocol_wire::v44::PersonCapacityAction::AccountSignIn,
-        jig_domain_people::CapacityAction::AccountSignOut => jig_client_protocol_wire::v44::PersonCapacityAction::AccountSignOut,
-        jig_domain_people::CapacityAction::AccountChange => jig_client_protocol_wire::v44::PersonCapacityAction::AccountChange,
-        jig_domain_people::CapacityAction::Lift { hold: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Lift(jig_client_protocol_wire::v44::PersonCapacityActionLift {
+        jig_domain_core_vocabulary::people::CapacityAction::AccountSignIn => jig_client_protocol_wire::v44::PersonCapacityAction::AccountSignIn,
+        jig_domain_core_vocabulary::people::CapacityAction::AccountSignOut => jig_client_protocol_wire::v44::PersonCapacityAction::AccountSignOut,
+        jig_domain_core_vocabulary::people::CapacityAction::AccountChange => jig_client_protocol_wire::v44::PersonCapacityAction::AccountChange,
+        jig_domain_core_vocabulary::people::CapacityAction::Lift { hold: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Lift(jig_client_protocol_wire::v44::PersonCapacityActionLift {
             hold: *field_000000
         }),
-        jig_domain_people::CapacityAction::Conclude { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Conclude(jig_client_protocol_wire::v44::PersonCapacityActionConclude {
+        jig_domain_core_vocabulary::people::CapacityAction::Conclude { task: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityAction::Conclude(jig_client_protocol_wire::v44::PersonCapacityActionConclude {
             task: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn person_capacity_cause_to_record(value: &jig_domain_people::CapacityCause) -> jig_client_protocol_wire::v44::PersonCapacityCause {
+pub fn person_capacity_cause_to_record(value: &jig_domain_core_vocabulary::people::CapacityCause) -> jig_client_protocol_wire::v44::PersonCapacityCause {
     match value {
-        jig_domain_people::CapacityCause::Requests { limit: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityCause::Requests(jig_client_protocol_wire::v44::PersonCapacityCauseRequests {
+        jig_domain_core_vocabulary::people::CapacityCause::Requests { limit: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityCause::Requests(jig_client_protocol_wire::v44::PersonCapacityCauseRequests {
             limit: *field_000000
         }),
-        jig_domain_people::CapacityCause::Pending { limit: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityCause::Pending(jig_client_protocol_wire::v44::PersonCapacityCausePending {
+        jig_domain_core_vocabulary::people::CapacityCause::Pending { limit: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityCause::Pending(jig_client_protocol_wire::v44::PersonCapacityCausePending {
             limit: *field_000000
         }),
-        jig_domain_people::CapacityCause::Waiters { limit: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityCause::Waiters(jig_client_protocol_wire::v44::PersonCapacityCauseWaiters {
+        jig_domain_core_vocabulary::people::CapacityCause::Waiters { limit: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityCause::Waiters(jig_client_protocol_wire::v44::PersonCapacityCauseWaiters {
             limit: *field_000000
         }),
-        jig_domain_people::CapacityCause::Limit { which: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityCause::Limit(jig_client_protocol_wire::v44::PersonCapacityCauseLimit {
+        jig_domain_core_vocabulary::people::CapacityCause::Limit { which: field_000000 } => jig_client_protocol_wire::v44::PersonCapacityCause::Limit(jig_client_protocol_wire::v44::PersonCapacityCauseLimit {
             which: admission_limit_to_record(field_000000)
         }),
     }
 }
 
 #[must_use]
-pub fn person_capacity_refusal_to_record(value: &jig_domain_people::CapacityRefusal) -> jig_client_protocol_wire::v44::PersonCapacityRefusal {
-    let jig_domain_people::CapacityRefusal { key: field_000000, project: field_000001, action: field_000002, at: field_000003, cause: field_000004 } = value;
+pub fn person_capacity_refusal_to_record(value: &jig_domain_core_vocabulary::people::CapacityRefusal) -> jig_client_protocol_wire::v44::PersonCapacityRefusal {
+    let jig_domain_core_vocabulary::people::CapacityRefusal { key: field_000000, project: field_000001, action: field_000002, at: field_000003, cause: field_000004 } = value;
     jig_client_protocol_wire::v44::PersonCapacityRefusal {
         key: request_key_to_record(field_000000),
         project: match field_000001 {
@@ -3743,9 +3743,9 @@ pub fn person_capacity_refusal_to_record(value: &jig_domain_people::CapacityRefu
 }
 
 #[must_use]
-pub fn task_capacity_action_to_record(value: &jig_domain_tasks::CapacityAction) -> jig_client_protocol_wire::v44::TaskCapacityAction {
+pub fn task_capacity_action_to_record(value: &jig_domain_core_vocabulary::tasks::CapacityAction) -> jig_client_protocol_wire::v44::TaskCapacityAction {
     match value {
-        jig_domain_tasks::CapacityAction::Batch { first: field_000000, members: field_000001 } => jig_client_protocol_wire::v44::TaskCapacityAction::Batch(jig_client_protocol_wire::v44::TaskCapacityActionBatch {
+        jig_domain_core_vocabulary::tasks::CapacityAction::Batch { first: field_000000, members: field_000001 } => jig_client_protocol_wire::v44::TaskCapacityAction::Batch(jig_client_protocol_wire::v44::TaskCapacityActionBatch {
             first: match field_000000 {
                 Some(item) => {
                     let converted = *item;
@@ -3755,105 +3755,105 @@ pub fn task_capacity_action_to_record(value: &jig_domain_tasks::CapacityAction) 
             },
             members: *field_000001
         }),
-        jig_domain_tasks::CapacityAction::Proposal { number: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::Proposal(jig_client_protocol_wire::v44::TaskCapacityActionProposal {
+        jig_domain_core_vocabulary::tasks::CapacityAction::Proposal { number: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::Proposal(jig_client_protocol_wire::v44::TaskCapacityActionProposal {
             number: *field_000000
         }),
-        jig_domain_tasks::CapacityAction::PersonProposal { number: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::PersonProposal(jig_client_protocol_wire::v44::TaskCapacityActionPersonProposal {
+        jig_domain_core_vocabulary::tasks::CapacityAction::PersonProposal { number: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::PersonProposal(jig_client_protocol_wire::v44::TaskCapacityActionPersonProposal {
             number: *field_000000
         }),
-        jig_domain_tasks::CapacityAction::Message { task: field_000000, number: field_000001 } => jig_client_protocol_wire::v44::TaskCapacityAction::Message(jig_client_protocol_wire::v44::TaskCapacityActionMessage {
+        jig_domain_core_vocabulary::tasks::CapacityAction::Message { task: field_000000, number: field_000001 } => jig_client_protocol_wire::v44::TaskCapacityAction::Message(jig_client_protocol_wire::v44::TaskCapacityActionMessage {
             task: *field_000000,
             number: *field_000001
         }),
-        jig_domain_tasks::CapacityAction::Source { funder: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::Source(jig_client_protocol_wire::v44::TaskCapacityActionSource {
+        jig_domain_core_vocabulary::tasks::CapacityAction::Source { funder: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::Source(jig_client_protocol_wire::v44::TaskCapacityActionSource {
             funder: funder_to_record(field_000000)
         }),
-        jig_domain_tasks::CapacityAction::Introduce { left: field_000000, right: field_000001 } => jig_client_protocol_wire::v44::TaskCapacityAction::Introduce(jig_client_protocol_wire::v44::TaskCapacityActionIntroduce {
+        jig_domain_core_vocabulary::tasks::CapacityAction::Introduce { left: field_000000, right: field_000001 } => jig_client_protocol_wire::v44::TaskCapacityAction::Introduce(jig_client_protocol_wire::v44::TaskCapacityActionIntroduce {
             left: *field_000000,
             right: *field_000001
         }),
-        jig_domain_tasks::CapacityAction::Subscription { number: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::Subscription(jig_client_protocol_wire::v44::TaskCapacityActionSubscription {
+        jig_domain_core_vocabulary::tasks::CapacityAction::Subscription { number: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::Subscription(jig_client_protocol_wire::v44::TaskCapacityActionSubscription {
             number: *field_000000
         }),
-        jig_domain_tasks::CapacityAction::Effect { entry: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::Effect(jig_client_protocol_wire::v44::TaskCapacityActionEffect {
+        jig_domain_core_vocabulary::tasks::CapacityAction::Effect { entry: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::Effect(jig_client_protocol_wire::v44::TaskCapacityActionEffect {
             entry: *field_000000
         }),
-        jig_domain_tasks::CapacityAction::Claim { attempt: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::Claim(jig_client_protocol_wire::v44::TaskCapacityActionClaim {
+        jig_domain_core_vocabulary::tasks::CapacityAction::Claim { attempt: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::Claim(jig_client_protocol_wire::v44::TaskCapacityActionClaim {
             attempt: *field_000000
         }),
-        jig_domain_tasks::CapacityAction::Release => jig_client_protocol_wire::v44::TaskCapacityAction::Release,
-        jig_domain_tasks::CapacityAction::Move => jig_client_protocol_wire::v44::TaskCapacityAction::MoveTask,
-        jig_domain_tasks::CapacityAction::Place { hold: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::Place(jig_client_protocol_wire::v44::TaskCapacityActionPlace {
+        jig_domain_core_vocabulary::tasks::CapacityAction::Release => jig_client_protocol_wire::v44::TaskCapacityAction::Release,
+        jig_domain_core_vocabulary::tasks::CapacityAction::Move => jig_client_protocol_wire::v44::TaskCapacityAction::MoveTask,
+        jig_domain_core_vocabulary::tasks::CapacityAction::Place { hold: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityAction::Place(jig_client_protocol_wire::v44::TaskCapacityActionPlace {
             hold: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn task_capacity_cause_to_record(value: &jig_domain_tasks::CapacityCause) -> jig_client_protocol_wire::v44::TaskCapacityCause {
+pub fn task_capacity_cause_to_record(value: &jig_domain_core_vocabulary::tasks::CapacityCause) -> jig_client_protocol_wire::v44::TaskCapacityCause {
     match value {
-        jig_domain_tasks::CapacityCause::Tasks { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Tasks(jig_client_protocol_wire::v44::TaskCapacityCauseTasks {
+        jig_domain_core_vocabulary::tasks::CapacityCause::Tasks { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Tasks(jig_client_protocol_wire::v44::TaskCapacityCauseTasks {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::CreationFlights { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::CreationFlights(jig_client_protocol_wire::v44::TaskCapacityCauseCreationFlights {
+        jig_domain_core_vocabulary::tasks::CapacityCause::CreationFlights { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::CreationFlights(jig_client_protocol_wire::v44::TaskCapacityCauseCreationFlights {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::ResourceReports { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::ResourceReports(jig_client_protocol_wire::v44::TaskCapacityCauseResourceReports {
+        jig_domain_core_vocabulary::tasks::CapacityCause::ResourceReports { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::ResourceReports(jig_client_protocol_wire::v44::TaskCapacityCauseResourceReports {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::ProjectTasks { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::ProjectTasks(jig_client_protocol_wire::v44::TaskCapacityCauseProjectTasks {
+        jig_domain_core_vocabulary::tasks::CapacityCause::ProjectTasks { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::ProjectTasks(jig_client_protocol_wire::v44::TaskCapacityCauseProjectTasks {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::Tree { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Tree(jig_client_protocol_wire::v44::TaskCapacityCauseTree {
+        jig_domain_core_vocabulary::tasks::CapacityCause::Tree { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Tree(jig_client_protocol_wire::v44::TaskCapacityCauseTree {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::Delegates { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Delegates(jig_client_protocol_wire::v44::TaskCapacityCauseDelegates {
+        jig_domain_core_vocabulary::tasks::CapacityCause::Delegates { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Delegates(jig_client_protocol_wire::v44::TaskCapacityCauseDelegates {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::Inbox { task: field_000000, messages: field_000001, bytes: field_000002 } => jig_client_protocol_wire::v44::TaskCapacityCause::Inbox(jig_client_protocol_wire::v44::TaskCapacityCauseInbox {
+        jig_domain_core_vocabulary::tasks::CapacityCause::Inbox { task: field_000000, messages: field_000001, bytes: field_000002 } => jig_client_protocol_wire::v44::TaskCapacityCause::Inbox(jig_client_protocol_wire::v44::TaskCapacityCauseInbox {
             task: *field_000000,
             messages: *field_000001,
             bytes: *field_000002
         }),
-        jig_domain_tasks::CapacityCause::Holdings { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Holdings(jig_client_protocol_wire::v44::TaskCapacityCauseHoldings {
+        jig_domain_core_vocabulary::tasks::CapacityCause::Holdings { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Holdings(jig_client_protocol_wire::v44::TaskCapacityCauseHoldings {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::HoldWaiters { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::HoldWaiters(jig_client_protocol_wire::v44::TaskCapacityCauseHoldWaiters {
+        jig_domain_core_vocabulary::tasks::CapacityCause::HoldWaiters { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::HoldWaiters(jig_client_protocol_wire::v44::TaskCapacityCauseHoldWaiters {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::Proposals { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Proposals(jig_client_protocol_wire::v44::TaskCapacityCauseProposals {
+        jig_domain_core_vocabulary::tasks::CapacityCause::Proposals { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Proposals(jig_client_protocol_wire::v44::TaskCapacityCauseProposals {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::References { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::References(jig_client_protocol_wire::v44::TaskCapacityCauseReferences {
+        jig_domain_core_vocabulary::tasks::CapacityCause::References { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::References(jig_client_protocol_wire::v44::TaskCapacityCauseReferences {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::Subscriptions { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Subscriptions(jig_client_protocol_wire::v44::TaskCapacityCauseSubscriptions {
+        jig_domain_core_vocabulary::tasks::CapacityCause::Subscriptions { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Subscriptions(jig_client_protocol_wire::v44::TaskCapacityCauseSubscriptions {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::Funders { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Funders(jig_client_protocol_wire::v44::TaskCapacityCauseFunders {
+        jig_domain_core_vocabulary::tasks::CapacityCause::Funders { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Funders(jig_client_protocol_wire::v44::TaskCapacityCauseFunders {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::Writers { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Writers(jig_client_protocol_wire::v44::TaskCapacityCauseWriters {
+        jig_domain_core_vocabulary::tasks::CapacityCause::Writers { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Writers(jig_client_protocol_wire::v44::TaskCapacityCauseWriters {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::PlacedHolds { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::PlacedHolds(jig_client_protocol_wire::v44::TaskCapacityCausePlacedHolds {
+        jig_domain_core_vocabulary::tasks::CapacityCause::PlacedHolds { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::PlacedHolds(jig_client_protocol_wire::v44::TaskCapacityCausePlacedHolds {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::ProjectPlacedHolds { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::ProjectPlacedHolds(jig_client_protocol_wire::v44::TaskCapacityCauseProjectPlacedHolds {
+        jig_domain_core_vocabulary::tasks::CapacityCause::ProjectPlacedHolds { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::ProjectPlacedHolds(jig_client_protocol_wire::v44::TaskCapacityCauseProjectPlacedHolds {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::PartyPlacedHolds { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::PartyPlacedHolds(jig_client_protocol_wire::v44::TaskCapacityCausePartyPlacedHolds {
+        jig_domain_core_vocabulary::tasks::CapacityCause::PartyPlacedHolds { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::PartyPlacedHolds(jig_client_protocol_wire::v44::TaskCapacityCausePartyPlacedHolds {
             limit: *field_000000
         }),
-        jig_domain_tasks::CapacityCause::Exemptions { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Exemptions(jig_client_protocol_wire::v44::TaskCapacityCauseExemptions {
+        jig_domain_core_vocabulary::tasks::CapacityCause::Exemptions { limit: field_000000 } => jig_client_protocol_wire::v44::TaskCapacityCause::Exemptions(jig_client_protocol_wire::v44::TaskCapacityCauseExemptions {
             limit: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn task_capacity_request_to_record(value: &jig_domain_tasks::Capacity) -> jig_client_protocol_wire::v44::TaskCapacityRequest {
-    let jig_domain_tasks::Capacity { project: field_000000, by: field_000001, action: field_000002, cause: field_000003 } = value;
+pub fn task_capacity_request_to_record(value: &jig_domain_core_vocabulary::tasks::Capacity) -> jig_client_protocol_wire::v44::TaskCapacityRequest {
+    let jig_domain_core_vocabulary::tasks::Capacity { project: field_000000, by: field_000001, action: field_000002, cause: field_000003 } = value;
     jig_client_protocol_wire::v44::TaskCapacityRequest {
         project: match field_000000 {
             Some(item) => {
@@ -3869,8 +3869,8 @@ pub fn task_capacity_request_to_record(value: &jig_domain_tasks::Capacity) -> ji
 }
 
 #[must_use]
-pub fn task_capacity_refusal_to_record(value: &jig_domain_tasks::CapacityRefusal) -> jig_client_protocol_wire::v44::TaskCapacityRefusal {
-    let jig_domain_tasks::CapacityRefusal { request: field_000000, at: field_000001 } = value;
+pub fn task_capacity_refusal_to_record(value: &jig_domain_core_vocabulary::tasks::CapacityRefusal) -> jig_client_protocol_wire::v44::TaskCapacityRefusal {
+    let jig_domain_core_vocabulary::tasks::CapacityRefusal { request: field_000000, at: field_000001 } = value;
     jig_client_protocol_wire::v44::TaskCapacityRefusal {
         request: task_capacity_request_to_record(field_000000),
         at: skein_codec::convert::wall_to_record(field_000001)
@@ -3888,21 +3888,21 @@ pub fn watch_refusal_to_record(value: &jig_domain_core_vocabulary::WatchRefusal)
 }
 
 #[must_use]
-pub fn account_place_to_record(value: &jig_domain_accounts::Place) -> jig_client_protocol_wire::v44::AccountPlace {
+pub fn account_place_to_record(value: &jig_domain_core_vocabulary::accounts::Place) -> jig_client_protocol_wire::v44::AccountPlace {
     match value {
-        jig_domain_accounts::Place::Directory => jig_client_protocol_wire::v44::AccountPlace::Directory,
-        jig_domain_accounts::Place::File => jig_client_protocol_wire::v44::AccountPlace::File,
+        jig_domain_core_vocabulary::accounts::Place::Directory => jig_client_protocol_wire::v44::AccountPlace::Directory,
+        jig_domain_core_vocabulary::accounts::Place::File => jig_client_protocol_wire::v44::AccountPlace::File,
     }
 }
 
 #[must_use]
-pub fn account_unread_to_record(value: &jig_domain_accounts::Unread) -> jig_client_protocol_wire::v44::AccountUnread {
+pub fn account_unread_to_record(value: &jig_domain_core_vocabulary::accounts::Unread) -> jig_client_protocol_wire::v44::AccountUnread {
     match value {
-        jig_domain_accounts::Unread::Unreadable => jig_client_protocol_wire::v44::AccountUnread::Unreadable,
-        jig_domain_accounts::Unread::Refused => jig_client_protocol_wire::v44::AccountUnread::Refused,
-        jig_domain_accounts::Unread::Failed => jig_client_protocol_wire::v44::AccountUnread::Failed,
-        jig_domain_accounts::Unread::Stalled => jig_client_protocol_wire::v44::AccountUnread::Stalled,
-        jig_domain_accounts::Unread::TooLarge => jig_client_protocol_wire::v44::AccountUnread::TooLarge,
+        jig_domain_core_vocabulary::accounts::Unread::Unreadable => jig_client_protocol_wire::v44::AccountUnread::Unreadable,
+        jig_domain_core_vocabulary::accounts::Unread::Refused => jig_client_protocol_wire::v44::AccountUnread::Refused,
+        jig_domain_core_vocabulary::accounts::Unread::Failed => jig_client_protocol_wire::v44::AccountUnread::Failed,
+        jig_domain_core_vocabulary::accounts::Unread::Stalled => jig_client_protocol_wire::v44::AccountUnread::Stalled,
+        jig_domain_core_vocabulary::accounts::Unread::TooLarge => jig_client_protocol_wire::v44::AccountUnread::TooLarge,
     }
 }
 
@@ -3933,21 +3933,21 @@ pub fn account_state_to_record(value: &jig_domain_core_vocabulary::documents::Ac
 }
 
 #[must_use]
-pub fn account_use_to_record(value: &jig_domain_accounts::Use) -> jig_client_protocol_wire::v44::AccountUse {
+pub fn account_use_to_record(value: &jig_domain_core_vocabulary::accounts::Use) -> jig_client_protocol_wire::v44::AccountUse {
     match value {
-        jig_domain_accounts::Use::Party(held) => jig_client_protocol_wire::v44::AccountUse::Party(jig_client_protocol_wire::v44::AccountUseParty { party: *held }),
-        jig_domain_accounts::Use::Project(held) => jig_client_protocol_wire::v44::AccountUse::Project(jig_client_protocol_wire::v44::AccountUseProject { project: *held }),
+        jig_domain_core_vocabulary::accounts::Use::Party(held) => jig_client_protocol_wire::v44::AccountUse::Party(jig_client_protocol_wire::v44::AccountUseParty { party: *held }),
+        jig_domain_core_vocabulary::accounts::Use::Project(held) => jig_client_protocol_wire::v44::AccountUse::Project(jig_client_protocol_wire::v44::AccountUseProject { project: *held }),
     }
 }
 
 #[must_use]
-pub fn account_use_to_domain(record: jig_client_protocol_wire::v44::AccountUse) -> jig_domain_people::Use {
+pub fn account_use_to_domain(record: jig_client_protocol_wire::v44::AccountUse) -> jig_domain_core_vocabulary::people::Use {
     match record {
-        jig_client_protocol_wire::v44::AccountUse::Party(held) => jig_domain_people::Use::Party({
+        jig_client_protocol_wire::v44::AccountUse::Party(held) => jig_domain_core_vocabulary::people::Use::Party({
             let jig_client_protocol_wire::v44::AccountUseParty { party: held } = held;
             held
         }),
-        jig_client_protocol_wire::v44::AccountUse::Project(held) => jig_domain_people::Use::Project({
+        jig_client_protocol_wire::v44::AccountUse::Project(held) => jig_domain_core_vocabulary::people::Use::Project({
             let jig_client_protocol_wire::v44::AccountUseProject { project: held } = held;
             held
         }),
@@ -3972,71 +3972,71 @@ pub fn payer_readiness_to_record(value: &jig_domain_core_vocabulary::documents::
 }
 
 #[must_use]
-pub fn login_exit_to_record(value: &jig_domain_accounts::LoginExit) -> jig_client_protocol_wire::v44::LoginExit {
+pub fn login_exit_to_record(value: &jig_domain_core_vocabulary::accounts::LoginExit) -> jig_client_protocol_wire::v44::LoginExit {
     match value {
-        jig_domain_accounts::LoginExit::Exited { code: field_000000 } => jig_client_protocol_wire::v44::LoginExit::Exited(jig_client_protocol_wire::v44::LoginExitExited {
+        jig_domain_core_vocabulary::accounts::LoginExit::Exited { code: field_000000 } => jig_client_protocol_wire::v44::LoginExit::Exited(jig_client_protocol_wire::v44::LoginExitExited {
             code: *field_000000
         }),
-        jig_domain_accounts::LoginExit::Killed { signal: field_000000 } => jig_client_protocol_wire::v44::LoginExit::Killed(jig_client_protocol_wire::v44::LoginExitKilled {
+        jig_domain_core_vocabulary::accounts::LoginExit::Killed { signal: field_000000 } => jig_client_protocol_wire::v44::LoginExit::Killed(jig_client_protocol_wire::v44::LoginExitKilled {
             signal: *field_000000
         }),
-        jig_domain_accounts::LoginExit::NotStarted => jig_client_protocol_wire::v44::LoginExit::NotStarted,
+        jig_domain_core_vocabulary::accounts::LoginExit::NotStarted => jig_client_protocol_wire::v44::LoginExit::NotStarted,
     }
 }
 
 #[must_use]
-pub fn login_exit_to_domain(record: jig_client_protocol_wire::v44::LoginExit) -> jig_domain_people::LoginExit {
+pub fn login_exit_to_domain(record: jig_client_protocol_wire::v44::LoginExit) -> jig_domain_core_vocabulary::people::LoginExit {
     match record {
         jig_client_protocol_wire::v44::LoginExit::Exited(held) => {
             let jig_client_protocol_wire::v44::LoginExitExited { code: field_000000 } = held;
-            jig_domain_people::LoginExit::Exited {
+            jig_domain_core_vocabulary::people::LoginExit::Exited {
                 code: field_000000
             }
         },
         jig_client_protocol_wire::v44::LoginExit::Killed(held) => {
             let jig_client_protocol_wire::v44::LoginExitKilled { signal: field_000000 } = held;
-            jig_domain_people::LoginExit::Killed {
+            jig_domain_core_vocabulary::people::LoginExit::Killed {
                 signal: field_000000
             }
         },
-        jig_client_protocol_wire::v44::LoginExit::NotStarted => jig_domain_people::LoginExit::NotStarted,
+        jig_client_protocol_wire::v44::LoginExit::NotStarted => jig_domain_core_vocabulary::people::LoginExit::NotStarted,
     }
 }
 
 #[must_use]
-pub fn account_holder_to_record(value: &jig_domain_accounts::Holder) -> jig_client_protocol_wire::v44::AccountHolder {
+pub fn account_holder_to_record(value: &jig_domain_core_vocabulary::accounts::Holder) -> jig_client_protocol_wire::v44::AccountHolder {
     match value {
-        jig_domain_accounts::Holder::Deployment => jig_client_protocol_wire::v44::AccountHolder::Deployment,
-        jig_domain_accounts::Holder::Party(held) => jig_client_protocol_wire::v44::AccountHolder::Party(jig_client_protocol_wire::v44::AccountHolderParty { party: *held }),
+        jig_domain_core_vocabulary::accounts::Holder::Deployment => jig_client_protocol_wire::v44::AccountHolder::Deployment,
+        jig_domain_core_vocabulary::accounts::Holder::Party(held) => jig_client_protocol_wire::v44::AccountHolder::Party(jig_client_protocol_wire::v44::AccountHolderParty { party: *held }),
     }
 }
 
 #[must_use]
-pub fn account_kind_to_record(value: &jig_domain_accounts::Kind) -> jig_client_protocol_wire::v44::AccountKind {
+pub fn account_kind_to_record(value: &jig_domain_core_vocabulary::accounts::Kind) -> jig_client_protocol_wire::v44::AccountKind {
     match value {
-        jig_domain_accounts::Kind::SignIn => jig_client_protocol_wire::v44::AccountKind::SignIn,
-        jig_domain_accounts::Kind::Key => jig_client_protocol_wire::v44::AccountKind::Key,
-        jig_domain_accounts::Kind::Program => jig_client_protocol_wire::v44::AccountKind::Program,
-        jig_domain_accounts::Kind::None => jig_client_protocol_wire::v44::AccountKind::None,
+        jig_domain_core_vocabulary::accounts::Kind::SignIn => jig_client_protocol_wire::v44::AccountKind::SignIn,
+        jig_domain_core_vocabulary::accounts::Kind::Key => jig_client_protocol_wire::v44::AccountKind::Key,
+        jig_domain_core_vocabulary::accounts::Kind::Program => jig_client_protocol_wire::v44::AccountKind::Program,
+        jig_domain_core_vocabulary::accounts::Kind::None => jig_client_protocol_wire::v44::AccountKind::None,
     }
 }
 
 #[must_use]
-pub fn account_bound_to_record(value: &jig_domain_accounts::Bound) -> jig_client_protocol_wire::v44::AccountBound {
+pub fn account_bound_to_record(value: &jig_domain_core_vocabulary::accounts::Bound) -> jig_client_protocol_wire::v44::AccountBound {
     match value {
-        jig_domain_accounts::Bound::Accounts => jig_client_protocol_wire::v44::AccountBound::Accounts,
-        jig_domain_accounts::Bound::HolderAccounts => jig_client_protocol_wire::v44::AccountBound::HolderAccounts,
-        jig_domain_accounts::Bound::Sources => jig_client_protocol_wire::v44::AccountBound::Sources,
-        jig_domain_accounts::Bound::SignIns => jig_client_protocol_wire::v44::AccountBound::SignIns,
+        jig_domain_core_vocabulary::accounts::Bound::Accounts => jig_client_protocol_wire::v44::AccountBound::Accounts,
+        jig_domain_core_vocabulary::accounts::Bound::HolderAccounts => jig_client_protocol_wire::v44::AccountBound::HolderAccounts,
+        jig_domain_core_vocabulary::accounts::Bound::Sources => jig_client_protocol_wire::v44::AccountBound::Sources,
+        jig_domain_core_vocabulary::accounts::Bound::SignIns => jig_client_protocol_wire::v44::AccountBound::SignIns,
     }
 }
 
 #[must_use]
-pub fn account_key_failure_to_record(value: &jig_domain_accounts::KeyFailure) -> jig_client_protocol_wire::v44::AccountKeyFailure {
+pub fn account_key_failure_to_record(value: &jig_domain_core_vocabulary::accounts::KeyFailure) -> jig_client_protocol_wire::v44::AccountKeyFailure {
     match value {
-        jig_domain_accounts::KeyFailure::TooLong => jig_client_protocol_wire::v44::AccountKeyFailure::TooLong,
-        jig_domain_accounts::KeyFailure::NotStored => jig_client_protocol_wire::v44::AccountKeyFailure::NotStored,
-        jig_domain_accounts::KeyFailure::Full(held) => jig_client_protocol_wire::v44::AccountKeyFailure::Full(table_full_to_record(held)),
+        jig_domain_core_vocabulary::accounts::KeyFailure::TooLong => jig_client_protocol_wire::v44::AccountKeyFailure::TooLong,
+        jig_domain_core_vocabulary::accounts::KeyFailure::NotStored => jig_client_protocol_wire::v44::AccountKeyFailure::NotStored,
+        jig_domain_core_vocabulary::accounts::KeyFailure::Full(held) => jig_client_protocol_wire::v44::AccountKeyFailure::Full(table_full_to_record(held)),
     }
 }
 
@@ -4060,9 +4060,9 @@ pub fn worker_pause_to_record(value: &jig_domain_link::PauseState) -> jig_client
 }
 
 #[must_use]
-pub fn account_failure_to_record(value: &jig_domain_accounts::Failure) -> jig_client_protocol_wire::v44::AccountFailure {
+pub fn account_failure_to_record(value: &jig_domain_core_vocabulary::accounts::Failure) -> jig_client_protocol_wire::v44::AccountFailure {
     match value {
-        jig_domain_accounts::Failure::Later { after: field_000000 } => jig_client_protocol_wire::v44::AccountFailure::Later(jig_client_protocol_wire::v44::AccountFailureLater {
+        jig_domain_core_vocabulary::accounts::Failure::Later { after: field_000000 } => jig_client_protocol_wire::v44::AccountFailure::Later(jig_client_protocol_wire::v44::AccountFailureLater {
             after: match field_000000 {
                 Some(item) => {
                     let converted = *item;
@@ -4071,34 +4071,34 @@ pub fn account_failure_to_record(value: &jig_domain_accounts::Failure) -> jig_cl
                 None => None,
             }
         }),
-        jig_domain_accounts::Failure::SignInAgain => jig_client_protocol_wire::v44::AccountFailure::SignInAgain,
-        jig_domain_accounts::Failure::MissingScope { scope: field_000000 } => jig_client_protocol_wire::v44::AccountFailure::MissingScope(jig_client_protocol_wire::v44::AccountFailureMissingScope {
+        jig_domain_core_vocabulary::accounts::Failure::SignInAgain => jig_client_protocol_wire::v44::AccountFailure::SignInAgain,
+        jig_domain_core_vocabulary::accounts::Failure::MissingScope { scope: field_000000 } => jig_client_protocol_wire::v44::AccountFailure::MissingScope(jig_client_protocol_wire::v44::AccountFailureMissingScope {
             scope: *field_000000
         }),
-        jig_domain_accounts::Failure::Misconfigured => jig_client_protocol_wire::v44::AccountFailure::Misconfigured,
-        jig_domain_accounts::Failure::Unloaded { at: field_000000, why: field_000001 } => jig_client_protocol_wire::v44::AccountFailure::Unloaded(jig_client_protocol_wire::v44::AccountFailureUnloaded {
+        jig_domain_core_vocabulary::accounts::Failure::Misconfigured => jig_client_protocol_wire::v44::AccountFailure::Misconfigured,
+        jig_domain_core_vocabulary::accounts::Failure::Unloaded { at: field_000000, why: field_000001 } => jig_client_protocol_wire::v44::AccountFailure::Unloaded(jig_client_protocol_wire::v44::AccountFailureUnloaded {
             at: account_place_to_record(field_000000),
             why: account_unread_to_record(field_000001)
         }),
-        jig_domain_accounts::Failure::Cancelled => jig_client_protocol_wire::v44::AccountFailure::Cancelled,
+        jig_domain_core_vocabulary::accounts::Failure::Cancelled => jig_client_protocol_wire::v44::AccountFailure::Cancelled,
     }
 }
 
 #[must_use]
-pub fn account_end_to_record(value: &jig_domain_accounts::End) -> jig_client_protocol_wire::v44::AccountEnd {
+pub fn account_end_to_record(value: &jig_domain_core_vocabulary::accounts::End) -> jig_client_protocol_wire::v44::AccountEnd {
     match value {
-        jig_domain_accounts::End::Made { account: field_000000, declined: field_000001 } => jig_client_protocol_wire::v44::AccountEnd::Made(jig_client_protocol_wire::v44::AccountEndMade {
+        jig_domain_core_vocabulary::accounts::End::Made { account: field_000000, declined: field_000001 } => jig_client_protocol_wire::v44::AccountEnd::Made(jig_client_protocol_wire::v44::AccountEndMade {
             account: *field_000000,
             declined: *field_000001
         }),
-        jig_domain_accounts::End::Renewed { account: field_000000, declined: field_000001 } => jig_client_protocol_wire::v44::AccountEnd::Renewed(jig_client_protocol_wire::v44::AccountEndRenewed {
+        jig_domain_core_vocabulary::accounts::End::Renewed { account: field_000000, declined: field_000001 } => jig_client_protocol_wire::v44::AccountEnd::Renewed(jig_client_protocol_wire::v44::AccountEndRenewed {
             account: *field_000000,
             declined: *field_000001
         }),
-        jig_domain_accounts::End::Refused { refusal: field_000000 } => jig_client_protocol_wire::v44::AccountEnd::Refused(jig_client_protocol_wire::v44::AccountEndRefused {
+        jig_domain_core_vocabulary::accounts::End::Refused { refusal: field_000000 } => jig_client_protocol_wire::v44::AccountEnd::Refused(jig_client_protocol_wire::v44::AccountEndRefused {
             refusal: crate::translate::client::account_refusal_to_record(field_000000)
         }),
-        jig_domain_accounts::End::Failed { failure: field_000000 } => jig_client_protocol_wire::v44::AccountEnd::Failed(jig_client_protocol_wire::v44::AccountEndFailed {
+        jig_domain_core_vocabulary::accounts::End::Failed { failure: field_000000 } => jig_client_protocol_wire::v44::AccountEnd::Failed(jig_client_protocol_wire::v44::AccountEndFailed {
             failure: account_failure_to_record(field_000000)
         }),
     }
@@ -4133,16 +4133,16 @@ pub fn account_source_to_record(value: &jig_domain_core_vocabulary::documents::S
 }
 
 #[must_use]
-pub fn account_list_failure_to_record(value: &jig_domain_accounts::ReadFailure) -> jig_client_protocol_wire::v44::AccountListFailure {
+pub fn account_list_failure_to_record(value: &jig_domain_core_vocabulary::accounts::ReadFailure) -> jig_client_protocol_wire::v44::AccountListFailure {
     match value {
-        jig_domain_accounts::ReadFailure::Refused { status: field_000000 } => jig_client_protocol_wire::v44::AccountListFailure::Refused(jig_client_protocol_wire::v44::AccountListRefused {
+        jig_domain_core_vocabulary::accounts::ReadFailure::Refused { status: field_000000 } => jig_client_protocol_wire::v44::AccountListFailure::Refused(jig_client_protocol_wire::v44::AccountListRefused {
             status: *field_000000
         }),
-        jig_domain_accounts::ReadFailure::Unreachable => jig_client_protocol_wire::v44::AccountListFailure::Unreachable,
-        jig_domain_accounts::ReadFailure::Unreadable => jig_client_protocol_wire::v44::AccountListFailure::Unreadable,
-        jig_domain_accounts::ReadFailure::Deadline => jig_client_protocol_wire::v44::AccountListFailure::Deadline,
-        jig_domain_accounts::ReadFailure::Agent => jig_client_protocol_wire::v44::AccountListFailure::Agent,
-        jig_domain_accounts::ReadFailure::Room => jig_client_protocol_wire::v44::AccountListFailure::Room,
+        jig_domain_core_vocabulary::accounts::ReadFailure::Unreachable => jig_client_protocol_wire::v44::AccountListFailure::Unreachable,
+        jig_domain_core_vocabulary::accounts::ReadFailure::Unreadable => jig_client_protocol_wire::v44::AccountListFailure::Unreadable,
+        jig_domain_core_vocabulary::accounts::ReadFailure::Deadline => jig_client_protocol_wire::v44::AccountListFailure::Deadline,
+        jig_domain_core_vocabulary::accounts::ReadFailure::Agent => jig_client_protocol_wire::v44::AccountListFailure::Agent,
+        jig_domain_core_vocabulary::accounts::ReadFailure::Room => jig_client_protocol_wire::v44::AccountListFailure::Room,
     }
 }
 
@@ -4195,8 +4195,8 @@ pub fn account_last_end_to_record(value: &jig_domain_core_vocabulary::documents:
 }
 
 #[must_use]
-pub fn terminal_login_to_record(value: &jig_domain_accounts::TerminalLogin) -> jig_client_protocol_wire::v44::TerminalLogin {
-    let jig_domain_accounts::TerminalLogin { number: field_000000, provider: field_000001, name: field_000002, cancelled: field_000003 } = value;
+pub fn terminal_login_to_record(value: &jig_domain_core_vocabulary::accounts::TerminalLogin) -> jig_client_protocol_wire::v44::TerminalLogin {
+    let jig_domain_core_vocabulary::accounts::TerminalLogin { number: field_000000, provider: field_000001, name: field_000002, cancelled: field_000003 } = value;
     jig_client_protocol_wire::v44::TerminalLogin {
         number: *field_000000,
         provider: *field_000001,
@@ -4206,12 +4206,12 @@ pub fn terminal_login_to_record(value: &jig_domain_accounts::TerminalLogin) -> j
 }
 
 #[must_use]
-pub fn login_end_to_record(value: &jig_domain_accounts::LoginEnd) -> jig_client_protocol_wire::v44::LoginEnd {
+pub fn login_end_to_record(value: &jig_domain_core_vocabulary::accounts::LoginEnd) -> jig_client_protocol_wire::v44::LoginEnd {
     match value {
-        jig_domain_accounts::LoginEnd::SignedIn { source: field_000000 } => jig_client_protocol_wire::v44::LoginEnd::SignedIn(jig_client_protocol_wire::v44::LoginEndSignedIn {
+        jig_domain_core_vocabulary::accounts::LoginEnd::SignedIn { source: field_000000 } => jig_client_protocol_wire::v44::LoginEnd::SignedIn(jig_client_protocol_wire::v44::LoginEndSignedIn {
             source: *field_000000
         }),
-        jig_domain_accounts::LoginEnd::NotFinished { exit: field_000000 } => jig_client_protocol_wire::v44::LoginEnd::NotFinished(jig_client_protocol_wire::v44::LoginEndNotFinished {
+        jig_domain_core_vocabulary::accounts::LoginEnd::NotFinished { exit: field_000000 } => jig_client_protocol_wire::v44::LoginEnd::NotFinished(jig_client_protocol_wire::v44::LoginEndNotFinished {
             exit: match field_000000 {
                 Some(item) => {
                     let converted = login_exit_to_record(item);
@@ -4220,24 +4220,24 @@ pub fn login_end_to_record(value: &jig_domain_accounts::LoginEnd) -> jig_client_
                 None => None,
             }
         }),
-        jig_domain_accounts::LoginEnd::Cancelled => jig_client_protocol_wire::v44::LoginEnd::Cancelled,
-        jig_domain_accounts::LoginEnd::Refused { refusal: field_000000 } => jig_client_protocol_wire::v44::LoginEnd::Refused(jig_client_protocol_wire::v44::LoginEndRefused {
+        jig_domain_core_vocabulary::accounts::LoginEnd::Cancelled => jig_client_protocol_wire::v44::LoginEnd::Cancelled,
+        jig_domain_core_vocabulary::accounts::LoginEnd::Refused { refusal: field_000000 } => jig_client_protocol_wire::v44::LoginEnd::Refused(jig_client_protocol_wire::v44::LoginEndRefused {
             refusal: crate::translate::client::account_refusal_to_record(field_000000)
         }),
     }
 }
 
 #[must_use]
-pub fn account_lent_end_to_record(value: &jig_domain_accounts::LentEnd) -> jig_client_protocol_wire::v44::AccountLentEnd {
-    let jig_domain_accounts::LentEnd { number: field_000000, end: field_000001 } = value;
+pub fn account_lent_end_to_record(value: &jig_domain_core_vocabulary::accounts::LentEnd) -> jig_client_protocol_wire::v44::AccountLentEnd {
+    let jig_domain_core_vocabulary::accounts::LentEnd { number: field_000000, end: field_000001 } = value;
     jig_client_protocol_wire::v44::AccountLentEnd {
         number: *field_000000,
         end: login_end_to_record(field_000001)
     }
 }
 
-pub fn provider_list_to_record(value: &jig_domain_accounts::ProviderList) -> Result<jig_client_protocol_wire::v44::ProviderList, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_accounts::ProviderList { keep: field_000000, drop: field_000001 } = value;
+pub fn provider_list_to_record(value: &jig_domain_core_vocabulary::accounts::ProviderList) -> Result<jig_client_protocol_wire::v44::ProviderList, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_core_vocabulary::accounts::ProviderList { keep: field_000000, drop: field_000001 } = value;
     Ok(jig_client_protocol_wire::v44::ProviderList {
         keep: {
             let source = field_000000;
@@ -4263,9 +4263,9 @@ pub fn provider_list_to_record(value: &jig_domain_accounts::ProviderList) -> Res
 }
 
 #[must_use]
-pub fn provider_list_to_domain(record: jig_client_protocol_wire::v44::ProviderList) -> jig_domain_accounts::ProviderList {
+pub fn provider_list_to_domain(record: jig_client_protocol_wire::v44::ProviderList) -> jig_domain_core_vocabulary::accounts::ProviderList {
     let jig_client_protocol_wire::v44::ProviderList { keep: field_000000, drop: field_000001 } = record;
-    jig_domain_accounts::ProviderList {
+    jig_domain_core_vocabulary::accounts::ProviderList {
         keep: {
             let source = field_000000;
             let count = source.len();
@@ -4757,20 +4757,20 @@ pub fn worker_state_to_record(value: &jig_domain_core_vocabulary::documents::Wor
 }
 
 #[must_use]
-pub fn setting_hosts_to_record(value: &jig_domain_fleet::Kinds) -> jig_client_protocol_wire::v44::SettingHosts {
+pub fn setting_hosts_to_record(value: &jig_domain_core_vocabulary::fleet::Kinds) -> jig_client_protocol_wire::v44::SettingHosts {
     match value {
-        jig_domain_fleet::Kinds::Workers => jig_client_protocol_wire::v44::SettingHosts::Workers,
-        jig_domain_fleet::Kinds::Engine => jig_client_protocol_wire::v44::SettingHosts::Engine,
-        jig_domain_fleet::Kinds::Both => jig_client_protocol_wire::v44::SettingHosts::Both,
+        jig_domain_core_vocabulary::fleet::Kinds::Workers => jig_client_protocol_wire::v44::SettingHosts::Workers,
+        jig_domain_core_vocabulary::fleet::Kinds::Engine => jig_client_protocol_wire::v44::SettingHosts::Engine,
+        jig_domain_core_vocabulary::fleet::Kinds::Both => jig_client_protocol_wire::v44::SettingHosts::Both,
     }
 }
 
 #[must_use]
-pub fn setting_hosts_to_domain(record: jig_client_protocol_wire::v44::SettingHosts) -> jig_domain_fleet::Kinds {
+pub fn setting_hosts_to_domain(record: jig_client_protocol_wire::v44::SettingHosts) -> jig_domain_core_vocabulary::fleet::Kinds {
     match record {
-        jig_client_protocol_wire::v44::SettingHosts::Workers => jig_domain_fleet::Kinds::Workers,
-        jig_client_protocol_wire::v44::SettingHosts::Engine => jig_domain_fleet::Kinds::Engine,
-        jig_client_protocol_wire::v44::SettingHosts::Both => jig_domain_fleet::Kinds::Both,
+        jig_client_protocol_wire::v44::SettingHosts::Workers => jig_domain_core_vocabulary::fleet::Kinds::Workers,
+        jig_client_protocol_wire::v44::SettingHosts::Engine => jig_domain_core_vocabulary::fleet::Kinds::Engine,
+        jig_client_protocol_wire::v44::SettingHosts::Both => jig_domain_core_vocabulary::fleet::Kinds::Both,
     }
 }
 
@@ -5231,48 +5231,48 @@ pub fn model_act_to_domain(record: jig_client_protocol_wire::v44::ModelAct) -> j
 }
 
 #[must_use]
-pub fn setting_fault_to_record(value: &jig_domain_people::SettingFault) -> jig_client_protocol_wire::v44::SettingFault {
+pub fn setting_fault_to_record(value: &jig_domain_core_vocabulary::people::SettingFault) -> jig_client_protocol_wire::v44::SettingFault {
     match value {
-        jig_domain_people::SettingFault::Shape => jig_client_protocol_wire::v44::SettingFault::Shape,
-        jig_domain_people::SettingFault::Count => jig_client_protocol_wire::v44::SettingFault::Count,
-        jig_domain_people::SettingFault::Reference => jig_client_protocol_wire::v44::SettingFault::Reference,
-        jig_domain_people::SettingFault::Rules => jig_client_protocol_wire::v44::SettingFault::Rules,
-        jig_domain_people::SettingFault::Budget => jig_client_protocol_wire::v44::SettingFault::Budget,
-        jig_domain_people::SettingFault::Grace => jig_client_protocol_wire::v44::SettingFault::Grace,
-        jig_domain_people::SettingFault::Owner => jig_client_protocol_wire::v44::SettingFault::Owner,
-        jig_domain_people::SettingFault::Judged => jig_client_protocol_wire::v44::SettingFault::Judged,
-        jig_domain_people::SettingFault::Linked => jig_client_protocol_wire::v44::SettingFault::Linked,
-        jig_domain_people::SettingFault::Accounts => jig_client_protocol_wire::v44::SettingFault::Accounts,
-        jig_domain_people::SettingFault::Range => jig_client_protocol_wire::v44::SettingFault::Range,
-        jig_domain_people::SettingFault::Name => jig_client_protocol_wire::v44::SettingFault::Name,
+        jig_domain_core_vocabulary::people::SettingFault::Shape => jig_client_protocol_wire::v44::SettingFault::Shape,
+        jig_domain_core_vocabulary::people::SettingFault::Count => jig_client_protocol_wire::v44::SettingFault::Count,
+        jig_domain_core_vocabulary::people::SettingFault::Reference => jig_client_protocol_wire::v44::SettingFault::Reference,
+        jig_domain_core_vocabulary::people::SettingFault::Rules => jig_client_protocol_wire::v44::SettingFault::Rules,
+        jig_domain_core_vocabulary::people::SettingFault::Budget => jig_client_protocol_wire::v44::SettingFault::Budget,
+        jig_domain_core_vocabulary::people::SettingFault::Grace => jig_client_protocol_wire::v44::SettingFault::Grace,
+        jig_domain_core_vocabulary::people::SettingFault::Owner => jig_client_protocol_wire::v44::SettingFault::Owner,
+        jig_domain_core_vocabulary::people::SettingFault::Judged => jig_client_protocol_wire::v44::SettingFault::Judged,
+        jig_domain_core_vocabulary::people::SettingFault::Linked => jig_client_protocol_wire::v44::SettingFault::Linked,
+        jig_domain_core_vocabulary::people::SettingFault::Accounts => jig_client_protocol_wire::v44::SettingFault::Accounts,
+        jig_domain_core_vocabulary::people::SettingFault::Range => jig_client_protocol_wire::v44::SettingFault::Range,
+        jig_domain_core_vocabulary::people::SettingFault::Name => jig_client_protocol_wire::v44::SettingFault::Name,
     }
 }
 
 #[must_use]
-pub fn setting_member_to_record(value: &jig_domain_people::SettingMember) -> jig_client_protocol_wire::v44::SettingMember {
+pub fn setting_member_to_record(value: &jig_domain_core_vocabulary::people::SettingMember) -> jig_client_protocol_wire::v44::SettingMember {
     match value {
-        jig_domain_people::SettingMember::Documents => jig_client_protocol_wire::v44::SettingMember::Documents,
-        jig_domain_people::SettingMember::NameSegments => jig_client_protocol_wire::v44::SettingMember::NameSegments,
-        jig_domain_people::SettingMember::NameSegmentBytes => jig_client_protocol_wire::v44::SettingMember::NameSegmentBytes,
-        jig_domain_people::SettingMember::Path => jig_client_protocol_wire::v44::SettingMember::Path,
-        jig_domain_people::SettingMember::Heading => jig_client_protocol_wire::v44::SettingMember::Heading,
-        jig_domain_people::SettingMember::Connector => jig_client_protocol_wire::v44::SettingMember::Connector,
-        jig_domain_people::SettingMember::StoredPolicy => jig_client_protocol_wire::v44::SettingMember::StoredPolicy,
+        jig_domain_core_vocabulary::people::SettingMember::Documents => jig_client_protocol_wire::v44::SettingMember::Documents,
+        jig_domain_core_vocabulary::people::SettingMember::NameSegments => jig_client_protocol_wire::v44::SettingMember::NameSegments,
+        jig_domain_core_vocabulary::people::SettingMember::NameSegmentBytes => jig_client_protocol_wire::v44::SettingMember::NameSegmentBytes,
+        jig_domain_core_vocabulary::people::SettingMember::Path => jig_client_protocol_wire::v44::SettingMember::Path,
+        jig_domain_core_vocabulary::people::SettingMember::Heading => jig_client_protocol_wire::v44::SettingMember::Heading,
+        jig_domain_core_vocabulary::people::SettingMember::Connector => jig_client_protocol_wire::v44::SettingMember::Connector,
+        jig_domain_core_vocabulary::people::SettingMember::StoredPolicy => jig_client_protocol_wire::v44::SettingMember::StoredPolicy,
     }
 }
 
 #[must_use]
-pub fn setting_rule_to_record(value: &jig_domain_people::SettingRule) -> jig_client_protocol_wire::v44::SettingRule {
+pub fn setting_rule_to_record(value: &jig_domain_core_vocabulary::people::SettingRule) -> jig_client_protocol_wire::v44::SettingRule {
     match value {
-        jig_domain_people::SettingRule::Maximum => jig_client_protocol_wire::v44::SettingRule::Maximum,
-        jig_domain_people::SettingRule::Minimum => jig_client_protocol_wire::v44::SettingRule::Minimum,
-        jig_domain_people::SettingRule::Registered => jig_client_protocol_wire::v44::SettingRule::Registered,
+        jig_domain_core_vocabulary::people::SettingRule::Maximum => jig_client_protocol_wire::v44::SettingRule::Maximum,
+        jig_domain_core_vocabulary::people::SettingRule::Minimum => jig_client_protocol_wire::v44::SettingRule::Minimum,
+        jig_domain_core_vocabulary::people::SettingRule::Registered => jig_client_protocol_wire::v44::SettingRule::Registered,
     }
 }
 
 #[must_use]
-pub fn setting_detail_to_record(value: &jig_domain_people::SettingDetail) -> jig_client_protocol_wire::v44::SettingDetail {
-    let jig_domain_people::SettingDetail { member: field_000000, document: field_000001, segment: field_000002, rule: field_000003, supplied: field_000004, bound: field_000005 } = value;
+pub fn setting_detail_to_record(value: &jig_domain_core_vocabulary::people::SettingDetail) -> jig_client_protocol_wire::v44::SettingDetail {
+    let jig_domain_core_vocabulary::people::SettingDetail { member: field_000000, document: field_000001, segment: field_000002, rule: field_000003, supplied: field_000004, bound: field_000005 } = value;
     jig_client_protocol_wire::v44::SettingDetail {
         member: setting_member_to_record(field_000000),
         document: *field_000001,

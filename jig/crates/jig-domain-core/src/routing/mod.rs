@@ -15,6 +15,7 @@ pub(crate) mod refusals;
 pub(crate) mod run;
 pub(crate) mod settings;
 pub(crate) mod sibling_routes;
+mod standing;
 pub(crate) mod step;
 pub(crate) mod stopping;
 pub(crate) mod task;
@@ -35,7 +36,9 @@ use crate::{
         run::{
             calls::route_named_answer,
             delegation::{route_period, route_start_recurring},
-            preparation::{plan_brief, route_activate, route_preparation_failed, start_brief, workspace_ready},
+            preparation::{
+                plan_brief, plan_preparation, route_activate, route_preparation_failed, start_brief, workspace_ready,
+            },
         },
         task::{route_person_task, route_tasks, tag_task_outputs},
         view::routes::{open, route_view},
@@ -302,23 +305,21 @@ impl Core {
         Some(CallPart::ToolDenied { answer, findings: findings.into_boxed() })
     }
 
-    fn tool_family(&self, kind: &ToolKind) -> authority::Tools {
-        match kind {
-            ToolKind::Delegate => self.settings.tools.delegate,
-            ToolKind::Message { .. }
-            | ToolKind::AnswerQuestion { .. }
-            | ToolKind::DeferQuestion { .. }
-            | ToolKind::MarkRead => self.settings.tools.message,
-            ToolKind::Control => self.settings.tools.control,
-            ToolKind::Decide => self.settings.tools.decide,
-            ToolKind::Propose => self.settings.tools.propose,
-            ToolKind::Subscribe => self.settings.tools.subscribe,
-            ToolKind::Effect => self.settings.tools.effect,
-            ToolKind::Note { .. } => self.settings.tools.note,
-            ToolKind::Recall { .. } => self.settings.tools.recall,
-            ToolKind::Read => self.settings.tools.read,
-            ToolKind::Settings => authority::Tools(self.settings.tools.settings),
-            ToolKind::Ask => self.settings.tools.ask,
+    pub(crate) fn tool_family(&self, kind: &ToolKind) -> authority::Tools {
+        use crate::ToolFamily;
+        match kind.family() {
+            ToolFamily::Delegate => self.settings.tools.delegate,
+            ToolFamily::Message => self.settings.tools.message,
+            ToolFamily::Control => self.settings.tools.control,
+            ToolFamily::Decide => self.settings.tools.decide,
+            ToolFamily::Propose => self.settings.tools.propose,
+            ToolFamily::Subscribe => self.settings.tools.subscribe,
+            ToolFamily::Effect => self.settings.tools.effect,
+            ToolFamily::Note => self.settings.tools.note,
+            ToolFamily::Recall => self.settings.tools.recall,
+            ToolFamily::Read => self.settings.tools.read,
+            ToolFamily::Settings => authority::Tools(self.settings.tools.settings),
+            ToolFamily::Ask => self.settings.tools.ask,
         }
     }
 
@@ -364,6 +365,16 @@ impl Core {
 
 /// Route one child event and each sibling continuation within one core decision.
 pub(crate) fn step(core: &mut Core, env: &Env<Limits>, event: CoreEvent) -> Queue<Output> {
+    if let CoreEvent::Application(application::In::Status { request }) = event {
+        let mut out = Queue::with_capacity(1);
+        out.push(Output::Port(Request::Now(Peer::Application(application::Out::Status {
+            request,
+            deployment: Box::new(core.counters.deployment()),
+            transcript_bytes: core.transcript_bytes(),
+            header_pending: core.counters.dirty(),
+        }))));
+        return out;
+    }
     core.start_input();
     let phase = core.start_phase();
     #[expect(clippy::wildcard_enum_match_arm, reason = "only restore entrances and kind installation need validation")]
@@ -442,13 +453,20 @@ pub(crate) fn step_connector(
             crate::effects::up(core, env, &mut Queue::uncapped(), connector, request)
         }
         Up::Lifecycle(lifecycle::Up::Done { stage }) => {
+            let mut out = Queue::uncapped();
             match stage {
                 lifecycle::RestartStage::Restored => {}
                 lifecycle::RestartStage::ReadAfresh | lifecycle::RestartStage::Settled => {
+                    let was_caught_up = core.caught_up(connector);
                     core.catch_up_done(connector, stage);
+                    if !was_caught_up && core.caught_up(connector) {
+                        out.push(Output::Port(Request::Now(Peer::Application(application::Out::CaughtUp {
+                            connector,
+                        }))));
+                    }
                 }
             }
-            Queue::uncapped()
+            out
         }
         Up::Topics(up) => {
             if !take_connector_input(core) {
@@ -582,7 +600,14 @@ pub(crate) fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Output>
             let request = out.pop().expect("bounded restored accounts output");
             match request {
                 Output::Port(Request::Write(_)) => writes.push(request),
-                Output::Port(Request::Ask(..) | Request::Held(_) | Request::Now(_)) | Output::Host(_) => {
+                Output::Port(
+                    Request::Ask(..)
+                    | Request::AskApplication(_)
+                    | Request::AskDecided(..)
+                    | Request::Held(_)
+                    | Request::Now(_),
+                )
+                | Output::Host(_) => {
                     core.start.held.push(request);
                 }
             }
@@ -649,7 +674,8 @@ pub(crate) fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Output> 
 
 fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Work>) -> Queue<Output> {
     match next {
-        Work::StartBrief { .. }
+        Work::PlanPreparation { .. }
+        | Work::StartBrief { .. }
         | Work::BriefNotes { .. }
         | Work::PreparationFailed { .. }
         | Work::WorkspaceReady { .. }
@@ -661,6 +687,15 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
             run::payloads::route_answer(core, &env.limits, work, run, attempt, *terminal, worker)
         }
         Work::Event(event) => step_one(core, env, event, work),
+        Work::ObserveFundingPeriod { project, period, next, before } => {
+            let event = CoreEvent::Tasks(tasks::Event::PeriodNext { project, period, next });
+            let mut out = step_one(core, env, event, work);
+            core.tell_funding_period_change(project, period, before, &mut out);
+            out
+        }
+        Work::MoveStanding { project, preferred, period } => {
+            standing::move_leavers(core, env, project, preferred, period)
+        }
         Work::Activate(context) => route_activate(core, env, work, context),
         Work::Connector(connector, up) => connectors::step(core, env, work, connector, up),
         Work::Store(event) => match event {
@@ -683,6 +718,7 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
             crate::admission::deletion::advance(core, env, &mut out);
             out
         }
+        Work::PlanPreparation { task, moved } => plan_preparation(core, env, work, task, moved),
         Work::WorkspaceReady { task } => workspace_ready(core, env, work, task),
         Work::StartBrief { task } => start_brief(core, env, work, task),
         Work::BriefNotes { task, lines, more } => plan_brief(core, env, work, task, lines, more),
@@ -735,6 +771,14 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
         CoreEvent::Read { reader, read }
         | CoreEvent::Party(PartyIn::Read { reader, read })
         | CoreEvent::Hosting(Hosting::Read { reader, read }) => crate::reads::start(core, env, work, reader, read),
+        CoreEvent::Party(PartyIn::ReadFacts { .. }) => unreachable!("facts are read without advancing work"),
+        CoreEvent::Party(PartyIn::WatchTaskForApplication { task, party, account }) => {
+            crate::reads::application_watch::open(core, task, party, account)
+        }
+        CoreEvent::Party(PartyIn::UnwatchTaskForApplication { task }) => {
+            core.application_watches.close(task);
+            Queue::uncapped()
+        }
         CoreEvent::Party(PartyIn::Watch { watcher, sign_in, subject, window }) => {
             open(core, env, watcher, sign_in, subject, window)
         }
@@ -798,6 +842,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             | Hosting::Answered { .. }
             | Hosting::Rendered { .. }
             | Hosting::Asked { .. }
+            | Hosting::RecallLoadedNote { .. }
             | Hosting::ConnectorDecided { .. },
         ) => {
             unreachable!("host continuations enter through the engine")
@@ -816,6 +861,7 @@ fn route_application(
 ) -> Queue<Output> {
     use application::In;
     match input {
+        In::Status { .. } | In::EntranceJudged { .. } => unreachable!("local port exchanges do not advance work"),
         In::MoveRecipes { root, recipes } => {
             let mut child = Queue::uncapped();
             let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);

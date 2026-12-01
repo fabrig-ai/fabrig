@@ -959,6 +959,42 @@ fn asks_run(out: Queue<Request>) -> Option<Box<[u8]>> {
     }
     None
 }
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test checks the status request's lines as text")]
+fn run_words_include_only_milestones_ended_in_the_span() {
+    use crate::{MilestoneEnd, MilestoneOutcome, MilestoneRow};
+    let mut d = restored();
+    d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(brief(after(60), 1));
+    for (task, name, at) in [
+        (10, b"Live".as_slice(), None),
+        (20, b"Old".as_slice(), Some(after(50))),
+        (30, b"Search".as_slice(), Some(after(121))),
+    ] {
+        restore(
+            &mut d,
+            &env(),
+            Stored::Milestone(MilestoneRow {
+                project: PROJECT,
+                task,
+                name: name.into(),
+                last_landing: None,
+                ended: at.map(|at| MilestoneEnd {
+                    at,
+                    outcome: MilestoneOutcome::Complete,
+                    done: 1,
+                    failed: 0,
+                    closed: 0,
+                    spent: 0,
+                }),
+            }),
+        );
+    }
+    let words = asks_run(look(&mut d, PARTY, after(7200))).expect("status run requested");
+    let words = core::str::from_utf8(&words).unwrap();
+    assert!(words.contains("Milestones:\n- Search: complete at 1970-01-01T02:48Z; 1 of 1 goals done\n"), "{words}");
+    assert!(!words.contains("Live") && !words.contains("Old"), "{words}");
+}
+
 fn brief(at: Wall, landed: u64) -> Brief {
     Brief { sentence: b"Earlier".as_slice().into(), lede: Box::new([]), at, landed, findings: None, main: landed }
 }

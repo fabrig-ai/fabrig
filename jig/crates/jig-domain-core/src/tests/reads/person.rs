@@ -121,6 +121,82 @@ fn admission_names_exactly_one_project_or_a_task_to_check() {
     assert_eq!(admitted(&reads::Read::Project { project: 0 }, 0), Admission::Refused);
 }
 
+#[test]
+fn only_the_immediate_same_project_pool_funded_procedure_supplies_a_reader() {
+    const PROCEDURE: u64 = 2;
+    const DELEGATE: u64 = 3;
+    const ROWS: u32 = 3; // Procedure, direct delegate and calling task.
+    const POOL: tasks::Funder = tasks::Funder::Pool { project: PROJECT, person: PERSON, period: 0 };
+    const DEPLOYMENT: tasks::Party = tasks::Party::Deployment { project: PROJECT };
+    const EXECUTOR: tasks::Executor = tasks::Executor::Procedure { connector: 1, code: 1 };
+    for (case, caller_requester, requester, executor, procedure_project, funder) in [
+        ("task funding", PROCEDURE, DEPLOYMENT, EXECUTOR, PROJECT, tasks::Funder::Task(DELEGATE)),
+        (
+            "project funding",
+            PROCEDURE,
+            DEPLOYMENT,
+            EXECUTOR,
+            PROJECT,
+            tasks::Funder::Period { project: PROJECT, period: 0 },
+        ),
+        (
+            "foreign pool",
+            PROCEDURE,
+            DEPLOYMENT,
+            EXECUTOR,
+            PROJECT,
+            tasks::Funder::Pool { project: OTHER_PROJECT, person: PERSON, period: 0 },
+        ),
+        ("foreign deployment", PROCEDURE, tasks::Party::Deployment { project: OTHER_PROJECT }, EXECUTOR, PROJECT, POOL),
+        ("foreign procedure", PROCEDURE, DEPLOYMENT, EXECUTOR, OTHER_PROJECT, POOL),
+        ("person requested procedure", PROCEDURE, tasks::Party::Person(PERSON), EXECUTOR, PROJECT, POOL),
+        ("ordinary agent", PROCEDURE, DEPLOYMENT, tasks::Executor::Agent { charter: 1 }, PROJECT, POOL),
+        ("grandchild", DELEGATE, DEPLOYMENT, EXECUTOR, PROJECT, POOL),
+    ] {
+        let (mut core, mut limits) = watch_core();
+        limits.tasks.tasks = ROWS;
+        core.settings.tools.ask = authority::Tools(1);
+        let mut caller = core.tasks.task(TASK).expect("asking run").clone();
+        let mut procedure = caller.clone();
+        procedure.number = PROCEDURE;
+        procedure.requester = requester;
+        procedure.project = procedure_project;
+        procedure.executor = executor;
+        procedure.funder = funder;
+        let mut delegate = caller.clone();
+        delegate.number = DELEGATE;
+        delegate.requester = tasks::Party::Task(PROCEDURE);
+        delegate.funder = tasks::Funder::Task(PROCEDURE);
+        caller.requester = tasks::Party::Task(caller_requester);
+        caller.funder = tasks::Funder::Task(caller_requester);
+        fixtures::restore(&mut core, &limits, Box::new([procedure, delegate, caller]));
+        let token = Token::new(500);
+        let mut out = reads::person::run(
+            &mut core,
+            &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+            ReplyTo::new(token),
+            KEY,
+            reads::Read::Project { project: PROJECT },
+        );
+        let Some(Output::Port(Request::Now(Peer::Hosting(Assemble::Read {
+            to: answered,
+            key,
+            kind: reads::RunReadKind::Requester,
+            answer,
+            ..
+        })))) = out.pop()
+        else {
+            panic!("person read answer: {case}")
+        };
+        assert_eq!(
+            (answered.into_token(), key, *answer),
+            (token, KEY, reads::Answer::None(reads::Why::Unknown)),
+            "{case}"
+        );
+        assert!(out.is_empty());
+    }
+}
+
 fn retained_row(core: &Core) -> reads::Row {
     let mut owner = core.tasks.task(TASK).expect("person's run").clone();
     owner.number = RETAINED;

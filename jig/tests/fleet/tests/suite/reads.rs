@@ -35,7 +35,11 @@ fn hello_endpoints(channel: Token, slots: u32, endpoints: &[u32]) -> Event {
     }
 }
 fn sources(channel: Token) -> Vec<Request> {
-    vec![Request::Sources { channel, sources: Box::new([]) }]
+    vec![Request::Sources {
+        channel,
+        sources: Box::new([]),
+        admission: Some(jig_domain_fleet::WorkerAdmission { worker: u32::from(channel == SECOND), reply_bound: None }),
+    }]
 }
 fn ready(channel: Token) -> Event {
     Event::Logins { channel, logins: Box::new([]) }
@@ -171,7 +175,14 @@ fn reads_wait_place_retry_and_answer_without_attempts() {
             "a kept login still permits a credential read",
             vec![
                 (Event::Sources { sources: Box::new([name]) }, vec![]),
-                (hello(FIRST, 1, ENDPOINT), vec![Request::Sources { channel: FIRST, sources: Box::new([name]) }]),
+                (
+                    hello(FIRST, 1, ENDPOINT),
+                    vec![Request::Sources {
+                        channel: FIRST,
+                        sources: Box::new([name]),
+                        admission: Some(jig_domain_fleet::WorkerAdmission { worker: 0, reply_bound: None }),
+                    }],
+                ),
                 (read(1, ANALYST), vec![]),
                 (
                     Event::Logins {

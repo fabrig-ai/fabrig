@@ -1,5 +1,6 @@
 //! Run adoption and decision opening (jig/docs/design/domain/engine/restart.md, jig/docs/design/domain/engine/fleet.md).
-use crate::{Core, fleet};
+use crate::Core;
+use jig_domain_fleet as fleet;
 
 impl Core {
     /// True once a start has opened decisions.

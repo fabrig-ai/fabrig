@@ -75,18 +75,18 @@ fn foreign(world: &mut World, number: u64) {
 
 fn world(seed: u64, capacity: u32, bound: u64) -> (World, root::Limits) {
     let (mut config, mut limits) = plan_fixture(seed);
-    limits.core.tasks.resource_reports = capacity;
-    limits.core.tasks.hold_wait = Duration::from_secs(1);
-    limits.core.tasks.tasks = 32;
-    limits.core.tasks.project_tasks = 32;
-    limits.core.tasks.tree_tasks = 32;
-    limits.core.tasks.delegates = 16;
-    limits.core.tasks.batch = u32::try_from(bound).expect("small batch bound");
-    limits.core.authority.batch = u32::try_from(bound).expect("small batch bound");
-    limits.core.tasks.inbox_messages = 32;
-    limits.core.tasks.inbox_bytes = 4096;
-    limits.core.views.runs = 32;
-    limits.core.fleet.attempts = 32;
+    limits.engine.tasks.resource_reports = capacity;
+    limits.engine.tasks.hold_wait = Duration::from_secs(1);
+    limits.engine.tasks.tasks = 32;
+    limits.engine.tasks.project_tasks = 32;
+    limits.engine.tasks.tree_tasks = 32;
+    limits.engine.tasks.delegates = 16;
+    limits.engine.tasks.batch = u32::try_from(bound).expect("small batch bound");
+    limits.engine.authority.batch = u32::try_from(bound).expect("small batch bound");
+    limits.engine.tasks.inbox_messages = 32;
+    limits.engine.tasks.inbox_bytes = 4096;
+    limits.engine.views.runs = 32;
+    limits.engine.fleet.attempts = 32;
     limits.connector.resources = 32;
     config.core.defaults.rules.ceiling.delegation.tasks = 32;
     config.core.seed_projects[0].policy.policy.ceiling.delegation.tasks = 32;
@@ -208,7 +208,7 @@ fn full_tables_and_interleaved_reports_never_leave_a_call_past_its_deadline() {
         let delayed = holding_reports(&mut world, &missing);
         let (now, wall) = world.clocks();
         let deadline = if world.domain.core().awaiting_resources_flights() == 1 {
-            let deadline = parked.saturating_add(limits.core.tasks.hold_wait);
+            let deadline = parked.saturating_add(limits.engine.tasks.hold_wait);
             assert!(
                 engine::next_deadline(world.domain.engine(), now, wall, Admit::All).expect("report deadline armed")
                     <= deadline

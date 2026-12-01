@@ -65,7 +65,7 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
         }),
         &mut removal,
     );
-    assert!(!domain.engine.core().open_project(PROJECT), "the removal closed the project: {removal:?}");
+    assert!(!test_access::core(&domain.engine).open_project(PROJECT), "the removal closed the project: {removal:?}");
     api::fire(&mut domain.engine, &core_env, core::Timer::Advance, &mut removal);
     let mut load = None;
     for output in removal.into_boxed() {
@@ -102,9 +102,15 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut requests = Queue::uncapped();
     requests
         .push(jig_domain_core::Request::Write(store::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(jig_domain_core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
+    requests.push(jig_domain_core::Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 2,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     api::fire(&mut domain.engine, &core_env, core::Timer::Advance, &mut requests);
-    requests.push(jig_domain_core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
+    requests.push(jig_domain_core::Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 3,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
     crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
 
@@ -252,7 +258,7 @@ fn a_runtime_commit_updates_the_cores_store_fill() {
     crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message).unwrap();
     let number = release_header_commit(&mut domain, &env);
     crate::try_step(&mut domain, &env, Event::Store(StoreInput::Committed { number, fill: REPORTED_FILL })).unwrap();
-    assert_eq!(domain.engine.core().fill, REPORTED_FILL);
+    assert_eq!(test_access::core(&domain.engine).fill, REPORTED_FILL);
 }
 
 fn release_header_commit(domain: &mut Domain, env: &Env<Limits>) -> u64 {
@@ -313,9 +319,12 @@ fn finishing_frees_retained_text_without_any_watcher() {
         },
         &mut out,
     );
-    let retained = domain.engine.core().views.retained_runs().len();
+    let retained = test_access::core(&domain.engine).views.retained_runs().len();
     resume(&mut domain, &env);
-    assert_eq!((retained, domain.engine.core().views.retained_runs().len(), domain.empty_resumes), (1, 0, 1));
+    assert_eq!(
+        (retained, test_access::core(&domain.engine).views.retained_runs().len(), domain.empty_resumes),
+        (1, 0, 1)
+    );
     assert!(out.is_empty());
 }
 
@@ -384,7 +393,8 @@ fn watched_goal(words: &[u8]) -> (Domain, Env<Limits>, crate::Decision, u64) {
     let (mut domain, env) = watched_root();
     let goal = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Task).unwrap();
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
-    let mut authority = jig_domain_core::task_authority(&domain.engine.core().authority.policy(1).unwrap().ceiling);
+    let mut authority =
+        jig_domain_core::task_authority(&test_access::core(&domain.engine).authority.policy(1).unwrap().ceiling);
     authority.budget.spend = 100;
     open_projection_period(&mut domain, &env, &mut decision);
     let mut new = super::funded_task(goal, 1, tasks::Executor::Agent { charter: 1 }, authority);
@@ -455,7 +465,7 @@ fn advancing_wall_time_ends_a_settled_watch() {
         })))
     );
     assert!(out.is_empty());
-    assert_eq!(domain.engine.core().people.sign_in_person(SIGN_IN), Some(1));
+    assert_eq!(test_access::core(&domain.engine).people.sign_in_person(SIGN_IN), Some(1));
     assert_eq!(domain.deployment().commits, 0);
     assert_eq!(domain.next_deadline(&env), Some(env.now));
 }
@@ -489,7 +499,7 @@ fn stop_from_settled_still_releases_the_drain_terminal() {
 fn stopping_continues_projection_deferred_finishing_without_new_commits() {
     use jig_domain_core as core;
     let (mut domain, env, mut decision, goal) = watched_goal(b"queued goal before Stop");
-    assert!(domain.engine.core().tasks.task(goal).is_some(), "real goal before Stop");
+    assert!(test_access::core(&domain.engine).tasks.task(goal).is_some(), "real goal before Stop");
     let requests = crate::engine::step(&mut domain.engine, &env, core::Event::Application(application::In::Stopping));
     // The inline engine stop bypasses the root's application route.
     domain.stopping = true;
@@ -497,7 +507,7 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
     crate::route::route_into(&mut domain, &env, &mut decision);
     let mut out = Queue::uncapped();
     crate::domain::close(&mut domain, &env, decision, &mut out);
-    assert!(domain.engine.core().finish_owed(), "projection defers watch finishing");
+    assert!(test_access::core(&domain.engine).finish_owed(), "projection defers watch finishing");
     crate::release(&mut domain, &env, &mut out);
     let Some(Request::Store(crate::StoreRequest::Commit { number, .. })) = out.pop() else {
         panic!("goal and projection commit")
@@ -562,7 +572,7 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
     }
     assert_eq!((endings, drains), (1, 1));
     assert_eq!(domain.deployment().commits, commits, "zero new commits");
-    assert!(!domain.engine.core().finish_owed());
+    assert!(!test_access::core(&domain.engine).finish_owed());
     resume(&mut domain, &env);
     crate::release(&mut domain, &env, &mut out);
     assert!(out.is_empty(), "repeated stopped Resume stays quiet");
@@ -584,11 +594,11 @@ fn ordinary_root_fire_expires_sign_ins_once_by_either_clock() {
         let (mut domain, mut env) = watched_root();
         env.now = Time::from_nanos(now);
         env.wall = Wall::from_nanos(wall);
-        assert_eq!(domain.engine.core().people.sign_in_person(SIGN_IN), Some(1));
+        assert_eq!(test_access::core(&domain.engine).people.sign_in_person(SIGN_IN), Some(1));
         assert_eq!(domain.next_deadline(&env), Some(env.now));
         crate::fire(&mut domain, &env);
-        assert_eq!(domain.engine.core().people.sign_in_person(SIGN_IN), None);
-        assert_eq!(domain.engine.core().people.next_wall_expiry(), None);
+        assert_eq!(test_access::core(&domain.engine).people.sign_in_person(SIGN_IN), None);
+        assert_eq!(test_access::core(&domain.engine).people.next_wall_expiry(), None);
         assert_eq!(domain.deployment().commits, 1);
         crate::fire(&mut domain, &env);
         resume(&mut domain, &env);
@@ -613,7 +623,7 @@ fn refused_people_timer_stays_due_without_child_mutation_until_room_returns() {
     resume(&mut domain, &env);
     assert_eq!(domain.deployment(), before);
     assert_eq!(domain.empty_resumes, empty);
-    assert_eq!(domain.engine.core().people.sign_in_person(SIGN_IN), Some(1));
+    assert_eq!(test_access::core(&domain.engine).people.sign_in_person(SIGN_IN), Some(1));
     assert_eq!(domain.next_deadline(&env), Some(env.now));
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
@@ -623,8 +633,8 @@ fn refused_people_timer_stays_due_without_child_mutation_until_room_returns() {
     crate::try_step(&mut domain, &env, Event::Store(StoreInput::Committed { number, fill: 0 })).unwrap();
     assert!(crate::domain::admits(&domain, &env.limits));
     crate::fire(&mut domain, &env);
-    assert_eq!(domain.engine.core().people.sign_in_person(SIGN_IN), None);
-    assert_eq!(domain.engine.core().people.next_wall_expiry(), None);
+    assert_eq!(test_access::core(&domain.engine).people.sign_in_person(SIGN_IN), None);
+    assert_eq!(test_access::core(&domain.engine).people.next_wall_expiry(), None);
     assert_eq!(domain.deployment().commits, before.commits + 1);
 }
 
@@ -693,7 +703,7 @@ pub(super) fn restored_start_store() -> (super::resume_fixture::StartStore, Env<
     (store, env)
 }
 
-fn stored_deployment(store: &mut super::resume_fixture::StartStore) -> &mut jig_domain_core::Deployment {
+pub(super) fn stored_deployment(store: &mut super::resume_fixture::StartStore) -> &mut jig_domain_core::Deployment {
     let header = crate::Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Deployment));
     let crate::Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(deployment))) =
         store.rows.get_mut(&header).unwrap()
@@ -707,8 +717,8 @@ fn stored_deployment(store: &mut super::resume_fixture::StartStore) -> &mut jig_
 fn a_project_live_task_and_forge_repository_open_together() {
     let (mut store, env) = restored_start_store();
     let (source, _, goal) = super::projection_settled::live_goal(None);
-    let task = source.tasks().task(goal).unwrap().clone();
-    let funding = *source.tasks().funding(task.funder).unwrap();
+    let task = test_access::core(&source.engine).tasks.task(goal).unwrap().clone();
+    let funding = *test_access::core(&source.engine).tasks.funding(task.funder).unwrap();
     let repo = repository();
     for row in [
         crate::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(task)))),
@@ -722,10 +732,63 @@ fn a_project_live_task_and_forge_repository_open_together() {
     crate::step(&mut domain, &env, Event::Restart { pending: true });
     store.run(&mut domain, &env, false);
     assert!(domain.ready());
-    assert!(domain.tasks().task(goal).is_some());
+    assert!(test_access::core(&domain.engine).tasks.task(goal).is_some());
     assert_eq!(domain.forge.repository(repo.provider), Some(&repo));
-    assert_eq!(domain.engine.core().projects.as_slice(), [1]);
+    assert_eq!(test_access::core(&domain.engine).projects.as_slice(), [1]);
     assert_eq!((store.switches, store.wires), (1, 2));
+}
+
+fn restore_names(live: bool, linked: bool, with_references: bool) -> (Domain, u64, u32) {
+    use jig_domain_tasks as tasks;
+    use temper_engine_domain_forge as forge;
+    let (mut store, mut env) = restored_start_store();
+    if !with_references {
+        env.limits.tasks.references = 0;
+    }
+    let (source, _, task) = super::projection_settled::live_task(None, tasks::Executor::Agent { charter: 1 });
+    let row = test_access::core(&source.engine).tasks.task(task).unwrap().clone();
+    let funding = *test_access::core(&source.engine).tasks.funding(row.funder).unwrap();
+    stored_deployment(&mut store).tasks = task;
+    if live {
+        store.keep(crate::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(row)))));
+        store.keep(crate::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ledger(funding))));
+    }
+    let repo = repository();
+    let name =
+        forge::Name { forge: repo.provider.forge, repository: repo.provider.repository, what: forge::What::Repository };
+    if linked {
+        store.keep(crate::Record::Forge { row: Box::new(forge::Stored::Repository(repo)) });
+    }
+    store.keep(crate::Record::Forge { row: Box::new(forge::Stored::Names { task, resources: Box::new([name]) }) });
+    let mut domain = Domain::new(super::resume_fixture::config(7), &env.limits).unwrap();
+    crate::step(&mut domain, &env, Event::Restart { pending: true });
+    store.advance(&mut domain, &env, super::resume_fixture::Until::Open);
+    (domain, task, store.switches)
+}
+
+#[test]
+fn a_restart_keeps_live_agents_names_without_a_hold() {
+    for with_references in [true, false] {
+        let (domain, task, _) = restore_names(true, true, with_references);
+        assert!(domain.forge.names(task).is_some());
+    }
+}
+
+#[test]
+fn a_restart_retires_names_of_a_gone_task() {
+    let (domain, task, _) = restore_names(false, true, true);
+    assert!(domain.forge.names(task).is_none());
+    assert!(domain.forge.kept_names(task).is_some());
+}
+
+#[test]
+fn a_bad_forge_link_stops_before_switching() {
+    let (domain, task, switches) = restore_names(true, false, true);
+    let Some(crate::StartStop::ForgeLink { link, .. }) = domain.start_stop() else {
+        panic!("the missing repository is a forge link refusal");
+    };
+    assert_eq!(link.key, temper_engine_domain_forge::Key::Names(task));
+    assert_eq!(switches, 0);
 }
 
 #[test]
@@ -810,14 +873,14 @@ fn a_crash_after_wires_commit_drops_its_delivery_and_cold_loads_the_same_state()
     store.run(&mut domain, &env, true);
     assert_eq!(domain.start_phase(), Some(jig_domain_core::start::Phase::Wires));
     assert!(!domain.ready());
-    let projects = domain.engine.core().projects.clone();
+    let projects = test_access::core(&domain.engine).projects.clone();
     let deployment = domain.deployment();
     drop(domain);
     let (mut domain, _) = cold();
     crate::step(&mut domain, &env, Event::Restart { pending: false });
     store.run(&mut domain, &env, false);
     assert!(domain.ready());
-    assert_eq!(domain.engine.core().projects, projects);
+    assert_eq!(test_access::core(&domain.engine).projects, projects);
     assert_eq!(domain.deployment().projects, deployment.projects);
     assert_eq!(domain.deployment().people, deployment.people);
     assert_eq!(domain.deployment().tasks, deployment.tasks);
@@ -923,7 +986,7 @@ fn a_start_without_pending_still_takes_switch_and_commits_wires_with_its_continu
     let number = wires_commit(&mut domain, &env);
     assert_eq!(domain.start_phase(), Some(Phase::Wires));
     crate::step(&mut domain, &env, Event::Store(StoreInput::Committed { number, fill: 23 }));
-    assert_eq!(domain.engine.core().fill, 0, "the engine keeps fill before adoption");
+    assert_eq!(test_access::core(&domain.engine).fill, 0, "the engine keeps fill before adoption");
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
     crate::release(&mut domain, &env, &mut out);
@@ -935,7 +998,7 @@ fn a_start_without_pending_still_takes_switch_and_commits_wires_with_its_continu
     };
     assert!(out.is_empty());
     crate::step(&mut domain, &env, Event::Released(released));
-    assert_eq!(domain.engine.core().fill, 23, "the engine applies fill as it adopts");
+    assert_eq!(test_access::core(&domain.engine).fill, 23, "the engine applies fill as it adopts");
 }
 
 #[test]
@@ -1170,7 +1233,7 @@ fn census_reader_rows() -> [crate::Record; 2] {
 fn deployment_census(domain: &Domain, env: &Env<Limits>) -> Option<Box<jig_domain_core::documents::StoreCensus>> {
     use jig_domain_core::documents::{Document, Subject, Window};
     let document = jig_domain_core::documents::make(
-        domain.engine.core(),
+        test_access::core(&domain.engine),
         &crate::limits::core_limits(&env.limits),
         1,
         &Subject::Deployment,
@@ -1211,11 +1274,11 @@ fn only_the_last_startup_census_is_handed_to_the_core_with_the_kept_fill() {
     store.fill = 24;
     store.run(&mut domain, &env, true);
     assert_eq!(domain.start_phase(), Some(jig_domain_core::start::Phase::Wires));
-    assert_eq!(domain.engine.core().fill, 0);
+    assert_eq!(test_access::core(&domain.engine).fill, 0);
     crate::try_step(&mut domain, &env, Event::Store(StoreInput::Census(census(12)))).unwrap();
     assert_eq!(deployment_census(&domain, &env), None);
     store.run(&mut domain, &env, false);
     assert!(domain.ready());
-    assert_eq!(domain.engine.core().fill, 24);
+    assert_eq!(test_access::core(&domain.engine).fill, 24);
     assert_eq!(deployment_census(&domain, &env), Some(census(12)));
 }

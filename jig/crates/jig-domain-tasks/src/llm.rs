@@ -111,7 +111,24 @@ pub(crate) fn check(
             return Err(Refusal::Llm { model: choice.main.model, why: LlmFault::Procedure });
         }
     };
-    check_agent(domain, charter, revision, authority.models, choice)
+    match check_agent(domain, charter, revision, authority.models, choice) {
+        Ok(()) => Ok(()),
+        Err(fault) => Err(fault.why),
+    }
+}
+
+/// A refusal of the exact model choice, including the unsupported speed when named.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChoiceRefusal {
+    pub why: Refusal,
+    pub speed: Option<Name<32>>,
+}
+
+fn choice_refusal(chosen: ModelEffort, why: LlmFault) -> ChoiceRefusal {
+    ChoiceRefusal {
+        why: Refusal::Llm { model: chosen.model, why },
+        speed: if why == LlmFault::Speed { chosen.speed } else { None },
+    }
 }
 
 fn check_agent(
@@ -120,14 +137,14 @@ fn check_agent(
     revision: u32,
     allowed: Models,
     choice: &LlmChoice,
-) -> Result<(), Refusal> {
+) -> Result<(), ChoiceRefusal> {
     let version = version(&domain.charters, charter, revision);
     check_models(domain, version, allowed, choice.main, &choice.subagents)?;
     if let Some(later) = &choice.later {
         if let Some(version) = version
             && version.resumes
         {
-            return Err(Refusal::Llm { model: later.main.model, why: LlmFault::Charter });
+            return Err(choice_refusal(later.main, LlmFault::Charter));
         }
         check_models(domain, version, allowed, later.main, &later.subagents)?;
     }
@@ -140,12 +157,12 @@ fn check_models(
     allowed: Models,
     main: ModelEffort,
     subagents: &[ModelEffort],
-) -> Result<(), Refusal> {
+) -> Result<(), ChoiceRefusal> {
     fits(domain, version, allowed, main)?;
     for (at, chosen) in subagents.iter().enumerate() {
         for earlier in subagents.iter().take(at) {
             if earlier.model == chosen.model {
-                return Err(Refusal::Llm { model: chosen.model, why: LlmFault::Repeated });
+                return Err(choice_refusal(*chosen, LlmFault::Repeated));
             }
         }
         // Each passing entry names another configured model, so the loop ends by `MODELS`.
@@ -154,28 +171,33 @@ fn check_models(
     Ok(())
 }
 
-fn fits(domain: &Domain, version: Option<&CharterModels>, allowed: Models, chosen: ModelEffort) -> Result<(), Refusal> {
+fn fits(
+    domain: &Domain,
+    version: Option<&CharterModels>,
+    allowed: Models,
+    chosen: ModelEffort,
+) -> Result<(), ChoiceRefusal> {
     let Some(declared) = domain.efforts.get(usize::from(chosen.model)) else {
-        return Err(Refusal::Llm { model: chosen.model, why: LlmFault::Unconfigured });
+        return Err(choice_refusal(chosen, LlmFault::Unconfigured));
     };
     let effort = match chosen.effort {
         Some(effort) => effort < *declared,
         None => *declared == 0,
     };
     if !effort {
-        return Err(Refusal::Llm { model: chosen.model, why: LlmFault::Effort });
+        return Err(choice_refusal(chosen, LlmFault::Effort));
     }
     let Some(version) = version else {
-        return Err(Refusal::Llm { model: chosen.model, why: LlmFault::Charter });
+        return Err(choice_refusal(chosen, LlmFault::Charter));
     };
     if !version.models.as_deref().unwrap_or(&[]).contains(&chosen.model) {
-        return Err(Refusal::Llm { model: chosen.model, why: LlmFault::Charter });
+        return Err(choice_refusal(chosen, LlmFault::Charter));
     }
     if !version.takes_speed(chosen) {
-        return Err(Refusal::Llm { model: chosen.model, why: LlmFault::Speed });
+        return Err(choice_refusal(chosen, LlmFault::Speed));
     }
     if !allows(allowed, chosen.model) {
-        return Err(Refusal::Llm { model: chosen.model, why: LlmFault::Authority });
+        return Err(choice_refusal(chosen, LlmFault::Authority));
     }
     Ok(())
 }
@@ -210,6 +232,14 @@ impl Domain {
     /// named once among the sub-agents, with an allowed effort and speed; each model one
     /// the charter allows and `models` allows. A refusal names the first model that fails.
     pub fn check_llm(&self, charter: u32, models: Models, choice: &LlmChoice) -> Result<(), Refusal> {
+        match self.check_llm_with_detail(charter, models, choice) {
+            Ok(()) => Ok(()),
+            Err(fault) => Err(fault.why),
+        }
+    }
+
+    /// The same judgement, carrying the exact speed that failed when the model appears more than once.
+    pub fn check_llm_with_detail(&self, charter: u32, models: Models, choice: &LlmChoice) -> Result<(), ChoiceRefusal> {
         check_agent(self, charter, self.newest(), models, choice)
     }
 

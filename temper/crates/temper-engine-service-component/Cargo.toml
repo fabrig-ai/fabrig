@@ -15,14 +15,9 @@ path = "tests/real/main.rs"
 jig-domain-contract.workspace = true
 skein-oauth-issuer.workspace = true
 jig-client-protocol-wire.workspace = true
-jig-domain-accounts.workspace = true
-jig-domain-authority.workspace = true
 jig-domain-core.workspace = true
-jig-domain-fleet.workspace = true
 jig-domain-host.workspace = true
 jig-domain-link.workspace = true
-jig-domain-people.workspace = true
-jig-domain-tasks.workspace = true
 jig-protocol-accounts.workspace = true
 jig-protocol-config.workspace = true
 jig-protocol-engine-clients.workspace = true
@@ -60,6 +55,11 @@ temper-protocol-worker-wire.workspace = true
 temper-service-core.workspace = true
 
 [dev-dependencies]
+jig-domain-accounts.workspace = true
+jig-domain-authority.workspace = true
+jig-domain-fleet.workspace = true
+jig-domain-people.workspace = true
+jig-domain-tasks.workspace = true
 skein-codegen.workspace = true
 temper-config-shell.workspace = true
 serde_json.workspace = true

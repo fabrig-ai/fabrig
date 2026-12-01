@@ -1,6 +1,7 @@
 //! Merge jobs precede resolutions (temper/docs/design/domain/forge/change/repairs.md).
 use super::light_rules::{change_row, pushed_change_in};
 use super::*;
+use jig_domain_core::test_access;
 use jig_domain_link::JobKind;
 use temper_engine_domain_forge_change as change;
 
@@ -87,7 +88,8 @@ pub(crate) fn next_job(world: &mut World, task: u64, optimistic: bool) -> host::
         world.tick();
     }
     let child = change_row(world, task).delegate.map(|(child, _)| child);
-    let phase = child.and_then(|child| world.root.tasks().task(child)).map(|row| &row.phase);
+    let phase =
+        child.and_then(|child| test_access::core(world.root.test_engine()).tasks.task(child)).map(|row| &row.phase);
     panic!(
         "merge job was not assigned: {:?}; child phase {:?}; errors {:?}",
         change_row(world, task),

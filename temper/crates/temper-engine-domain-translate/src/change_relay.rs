@@ -5,7 +5,7 @@ use forge::routing::{answer_refusal, append, takes_no_messages};
 use forge::text::fit;
 use jig_domain_contract::ops::Op;
 use jig_domain_core::StepNotice;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, Wall};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as change;
@@ -37,7 +37,8 @@ pub fn held_notice(target: u64, question: u64, blocked: change::Blocked) -> Step
 }
 
 #[must_use]
-pub fn live_producer(tasks: &tasks::Domain, delegate: Option<(u64, change::Delegate)>) -> Option<u64> {
+pub fn live_producer(core: &jig_domain_core::Core, delegate: Option<(u64, change::Delegate)>) -> Option<u64> {
+    let tasks = &core.tasks;
     let (child, change::Delegate::Produce) = delegate? else { return None };
     let record = tasks.task(child)?;
     match record.phase {
@@ -47,12 +48,13 @@ pub fn live_producer(tasks: &tasks::Domain, delegate: Option<(u64, change::Deleg
 }
 
 pub fn keep_refused_answer(
-    tasks: &tasks::Domain,
+    core: &jig_domain_core::Core,
     wall: Wall,
     task: u64,
     relayed: &change::Relayed,
     open: &mut [change::Open],
 ) -> Option<StepNotice> {
+    let tasks = &core.tasks;
     let first = open.first_mut()?;
     let offered = tasks.procedure_offered(task)?;
     let row = tasks.task(task)?;
@@ -79,7 +81,8 @@ pub fn keep_refused_answer(
     None
 }
 
-fn answer_word<'a>(
+#[must_use]
+pub fn answer_word<'a>(
     open: &change::Open,
     requester: tasks::Party,
     word: &'a tasks::Word,
@@ -252,12 +255,13 @@ fn open_to<'a>(row: &tasks::TaskRecord, questions: &'a change::Questions, from: 
 #[must_use]
 pub fn refused_answer(
     forge: &forge::Domain,
-    tasks: &tasks::Domain,
+    core: &jig_domain_core::Core,
     from: u64,
     target: u64,
     named: u64,
     bound: u32,
 ) -> Option<Box<[u8]>> {
+    let tasks = &core.tasks;
     let open = if let Some(change) = forge.change(target) {
         match tasks.task(target) {
             Some(row) => open_to(row, &change.questions, from),
@@ -294,7 +298,13 @@ pub fn own_agents_words(forge: &forge::Domain, task: u64, target: u64) -> Option
 
 /// Releasing a refused question keeps its still-live producing delegate.
 #[must_use]
-pub fn continuing_asker(forge: &forge::Domain, tasks: &tasks::Domain, task: u64, kind: change::Delegate) -> bool {
+pub fn continuing_asker(
+    forge: &forge::Domain,
+    core: &jig_domain_core::Core,
+    task: u64,
+    kind: change::Delegate,
+) -> bool {
+    let tasks = &core.tasks;
     let Some(row) = forge.change(task) else { return false };
     let Some((child, current)) = row.delegate else { return false };
     if kind != current {

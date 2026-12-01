@@ -20,7 +20,7 @@ pub struct Fixed {
     pub deployment: Option<Deployment>,
     pub providers: Option<Box<[IdentityProvider]>>,
     pub connectors: Option<Box<[u16]>>,
-    pub acts: Option<Box<[jig_domain_people::ActGrant]>>,
+    pub acts: Option<Box<[jig_domain_core_vocabulary::people::ActGrant]>>,
     pub projects: Option<Box<[Project]>>,
     pub clients: Option<FixedClients>,
 }

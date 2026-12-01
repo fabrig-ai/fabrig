@@ -1,5 +1,6 @@
 use crate::engine::application;
 use crate::engine::{self, Engine, Event, Peer, Request};
+use crate::test_access;
 use crate::tests::*;
 
 const PREPARING: u64 = 1;
@@ -166,8 +167,10 @@ fn two_preparations_share_one_load_slot_without_failing() {
     assert_both_preparing(&engine);
     engine::step(&mut engine, &env, Event::Store(ended_answer(first, Some(ended(DEPENDENCY)), false)), &mut out);
     let mut second = None;
+    let mut dropped = false;
     while let Some(output) = out.pop() {
         match output {
+            Request::AskApplication(_) => unreachable!("this fixture does not judge party acts"),
             Request::Held(Peer::Store(engine_store::Out::Load { load, range })) => {
                 assert_eq!(range, engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(INPUT))));
                 assert!(second.replace(load).is_none());
@@ -176,8 +179,16 @@ fn two_preparations_share_one_load_slot_without_failing() {
                 assert_no_failure(&report);
                 panic!("no start is driven: {report:?}");
             }
-            Request::Write(_) | Request::Ask(..) | Request::Held(Peer::Connector(..) | Peer::Hosting(_)) => {}
-            Request::Now(
+            Request::Now(Peer::Hosting(Assemble::ProofDropped { task, attempt })) => {
+                assert_eq!((task, attempt), (PREPARING, WINDOW.0));
+                assert!(!dropped, "the replaced proof is dropped once");
+                dropped = true;
+            }
+            Request::Write(_)
+            | Request::Ask(..)
+            | Request::AskDecided(..)
+            | Request::Held(Peer::Connector(..) | Peer::Hosting(_)) => {}
+            unexpected @ (Request::Now(
                 Peer::Account(_)
                 | Peer::Connector(..)
                 | Peer::Host(..)
@@ -193,11 +204,12 @@ fn two_preparations_share_one_load_slot_without_failing() {
                 | Peer::Resume(_)
                 | Peer::Store(engine_store::Out::Switch)
                 | Peer::Host(..),
-            ) => {
-                panic!("no start is driven")
+            )) => {
+                panic!("no start is driven: {unexpected:?}")
             }
         }
     }
+    assert!(dropped, "the first preparation replaces its old proof");
     engine::step(
         &mut engine,
         &env,
@@ -210,7 +222,7 @@ fn two_preparations_share_one_load_slot_without_failing() {
         }
     }
     for task in [PREPARING, SECOND] {
-        let row = engine.core().tasks.task(task).unwrap();
+        let row = test_access::core(&engine).tasks.task(task).unwrap();
         let tasks::Phase::Active(tasks::Active::Claimed { .. }) = row.phase else {
             panic!("both preparations can claim after the ordered reads");
         };
@@ -220,7 +232,10 @@ fn two_preparations_share_one_load_slot_without_failing() {
 
 fn assert_both_preparing(engine: &Engine) {
     for task in [PREPARING, SECOND] {
-        assert_eq!(engine.core().tasks.task(task).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
+        assert_eq!(
+            test_access::core(engine).tasks.task(task).unwrap().phase,
+            tasks::Phase::Active(tasks::Active::Preparing)
+        );
     }
 }
 

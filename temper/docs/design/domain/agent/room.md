@@ -151,13 +151,13 @@ the refusal says what didn't fit, never a bare "assignment cannot encode".
 
 ### 4.1 The entrances
 
-At start, and at temper's three entrances of a change of settings that
-touches a charter, a model or the limits (the engine's `ChangeSettings`
-and `ProposeSettings` routes and a run's `propose_settings`), temper
-checks each charter it is given, or that the change would move, twice:
-its rendered room (4.2) and its fixed part (4.3). The start, the
-entrances and the check of a project's words (4.6) judge by one measure:
-the same wakes, the same costs, the charter as its runs carry it.
+Jig's engine judges charter room at start and at the three settings
+entrances (`ChangeSettings`, `ProposeSettings`, and a run's
+`propose_settings`). It checks the rendered room (4.2) and fixed part
+(4.3), returning a typed refusal that temper renders. Temper checks the
+project files on retained revisions and pinned landing trees (4.6), and
+room under limits that will only take effect at the next start. Both
+judge the same wakes, costs, and models as the charter's runs carry.
 
 - **As its runs carry it:** a charter is judged with its models
   resolved as jig resolves a run's (jig's

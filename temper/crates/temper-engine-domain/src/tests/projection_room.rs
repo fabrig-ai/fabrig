@@ -137,6 +137,7 @@ fn a_projection_ending_without_an_entry_returns_its_reserved_room() {
                     answer: jig_domain_authority::Answer::Refuse,
                     findings: Box::new([]),
                     why: EffectRefusal::Authority,
+                    roster: None,
                 },
             );
         }

@@ -4,6 +4,7 @@ use crate::forge_routes::{
     Token, decided, engine, forge_top, goal_closes, light_rules::change_row, raw, reviews::producer_for, ways,
 };
 use engine::ways::{Opens, Step};
+use jig_domain_core::test_access;
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::Status;
 use temper_protocol_reaches::Kind;
@@ -11,7 +12,7 @@ use temper_protocol_reaches::Kind;
 #[test]
 fn hand_it_over_takes_its_drawn_stops() {
     let mut world = gallery_world(b"hand-it-over");
-    let spend = world.root.core().authority.rules().maximum_run_spend;
+    let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, Token::new(7), 0, spend, Box::new([]));
     let request = ways::start_request(wire::Command::Change, 95_000, b"Improve the first example");
     assert!(request.way.is_none());
@@ -21,9 +22,12 @@ fn hand_it_over_takes_its_drawn_stops() {
     };
     assert_eq!(way.as_ref(), b"hand-it-over");
     assert!(source.starts_with(b"stock at temper-engine ") && ignored.is_empty());
-    let owner = world.root.core().people.sign_in_person(world.signed_in.expect("owner sign-in")).expect("owner");
-    let path = world.root.work_path(change, owner, None).expect("the new work has its path");
-    assert_eq!(world.root.work_path(change, owner, Some(b"org/repo")), Some(path.clone()));
+    let owner = test_access::core(world.root.test_engine())
+        .people
+        .sign_in_person(world.signed_in.expect("owner sign-in"))
+        .expect("owner");
+    let path = world.work_path(change, owner, None).expect("the new work has its path");
+    assert_eq!(world.work_path(change, owner, Some(b"org/repo")), Some(path.clone()));
     assert_eq!(
         path.stops.iter().map(|stop| (stop.words.as_ref(), stop.needed)).collect::<Vec<_>>(),
         [

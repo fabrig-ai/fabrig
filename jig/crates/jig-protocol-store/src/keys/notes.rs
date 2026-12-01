@@ -1,6 +1,6 @@
 //! Scope patterns preserve each escaped segment (protocol/store/keys.md, 1.1).
 use alloc::boxed::Box;
-use jig_domain_notes::{Key, Last, Pattern, Scope};
+use jig_domain_core_vocabulary::notes::{Key, Last, Pattern, Scope};
 use skein_kv::{KeyReader, KeyWriter};
 use skein_lib::List;
 pub(super) fn write(writer: &mut KeyWriter, key: &Key) {

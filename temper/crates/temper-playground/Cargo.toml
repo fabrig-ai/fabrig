@@ -25,12 +25,8 @@ skein-sim.workspace = true
 skein-fake-machine.workspace = true
 serde_json.workspace = true
 serde.workspace = true
-jig-domain-authority.workspace = true
 jig-domain-core.workspace = true
-jig-domain-fleet.workspace = true
 jig-domain-link.workspace = true
-jig-domain-people.workspace = true
-jig-domain-tasks.workspace = true
 jig-protocol-config.workspace = true
 jig-protocol-store.workspace = true
 jig-protocol-worker-wire.workspace = true
@@ -72,6 +68,9 @@ temper-worker-protocol-git.workspace = true
 wasm-bindgen.workspace = true
 
 [dev-dependencies]
+jig-domain-tasks.workspace = true
+jig-domain-people.workspace = true
+jig-domain-authority.workspace = true
 temper-limits-fixtures.workspace = true
 jig-protocol-config-fixtures.workspace = true
 temper-worker-checkout-world.workspace = true

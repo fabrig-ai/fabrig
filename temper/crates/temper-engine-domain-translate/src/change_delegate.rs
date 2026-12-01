@@ -6,8 +6,8 @@ use forge::change_words::{
 };
 use forge::routing::{child_authority, gate_executor};
 use jig_domain_core::Delegate;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge::{self as forge, commit_text};
 use temper_engine_domain_forge_change as forge_change;
@@ -301,7 +301,7 @@ impl Inputs<'_> {
             tracked: None,
             label: 0,
             flags: tasks::Flags::PLAIN,
-            budget: jig_domain_people::Budget::Named,
+            budget: people::Budget::Named,
             executor,
             spec: tasks::Spec {
                 job: None,
@@ -374,7 +374,8 @@ fn hook_delegate(
 
 // A close job uses no model and reserves none of its change's spend
 // (temper/docs/design/domain/forge/change/repairs.md).
-fn close_authority(context: &tasks::DelegationContext) -> tasks::Authority {
+#[must_use]
+pub fn close_authority(context: &tasks::DelegationContext) -> tasks::Authority {
     let mut authority = context.authority.clone();
     authority.budget.spend = 0;
     authority.delegation.kinds = Box::new([]);
@@ -383,7 +384,8 @@ fn close_authority(context: &tasks::DelegationContext) -> tasks::Authority {
     authority
 }
 
-fn review_llm(row: &forge::ChangeRow, number: u64) -> Option<&tasks::LlmChoice> {
+#[must_use]
+pub fn review_llm(row: &forge::ChangeRow, number: u64) -> Option<&tasks::LlmChoice> {
     if let Some(choice) = &row.review_llm {
         return Some(choice);
     }

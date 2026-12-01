@@ -87,11 +87,11 @@ pub(super) fn seeded_world_with_receiving(
 ) -> World<Test, Joint> {
     let mut owner = jig_test_profile::limits();
     bounds(&mut owner);
-    owner.core.documents.rows = 2;
-    owner.core.documents.lines = 2;
-    owner.core.documents.chips = 2;
-    owner.core.documents.text_bytes = 32;
-    let room = owner.core.routes;
+    owner.engine.documents.rows = 2;
+    owner.engine.documents.lines = 2;
+    owner.engine.documents.chips = 2;
+    owner.engine.documents.text_bytes = 32;
+    let room = owner.engine.routes;
     let connectors = jig_test_connector::OUTPUTS_BOUND.checked_mul(2).expect("two connector routes");
     owner.journal.writes = owner.journal.writes.max(room.checked_add(connectors).expect("whole writes"));
     let worker = Worker::new(

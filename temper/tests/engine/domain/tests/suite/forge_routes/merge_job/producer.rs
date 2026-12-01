@@ -1,5 +1,6 @@
 //! A conflict waits for the producer's terminal (domain/forge/change/repairs.md).
 use super::*;
+use jig_domain_core::test_access;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
 const BRANCH: &[u8] = b"temper/handed";
@@ -312,7 +313,7 @@ fn a_turn_preparation_waits_for_its_producers_final_head() {
         "change={:?}; task={:?}; producer={:?}",
         change_row(&world, task),
         live_task(&world, task).phase,
-        world.root.tasks().task(producer.task)
+        test_access::core(world.root.test_engine()).tasks.task(producer.task)
     );
     let job = world.jobs.remove(0);
     assert_eq!(job.kind, jig_domain_link::JobKind(1));

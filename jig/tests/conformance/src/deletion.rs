@@ -138,6 +138,7 @@ fn core_rows(world: &mut World) {
     world.send_story(root::Event::connector_up(
         jig_core_kit::fixtures::CONNECTOR,
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Stalled,
             source: None,

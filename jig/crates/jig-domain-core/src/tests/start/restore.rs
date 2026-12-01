@@ -2,11 +2,12 @@
 use crate::engine::Request;
 use crate::tests::new_core;
 use crate::{
-    CoreRecord, Record, Restore, Write, accounts,
+    CoreRecord, Record, Restore, Write,
     tests::start::{
         Action, Core, Env, Output, Phase, Queue, SweepInput, Time, Wall, config, limits, people, step_phase, tasks,
     },
 };
+use jig_domain_accounts as accounts;
 
 fn loading() -> (Core, Env<crate::Limits>) {
     let limits = limits();
@@ -57,8 +58,8 @@ fn a_refused_family_keeps_its_failure_and_stops_later_rows() {
 #[test]
 fn notes_rows_keep_no_restored_state() {
     let (mut core, env) = loading();
-    let row = crate::notes::Record::Line(crate::notes::Line {
-        scope: crate::notes::Scope::Deployment,
+    let row = jig_domain_notes::Record::Line(jig_domain_notes::Line {
+        scope: jig_domain_notes::Scope::Deployment,
         name: 1,
         description: Box::new([]),
         revision: 1,
@@ -141,6 +142,7 @@ fn sweep_rows_wait_inside_the_core_for_their_decisions() {
     let mut out = Queue::uncapped();
     step_phase(core.start_begin(false, env.wall), Phase::LoadCore);
     super::through_link(&mut core, &env, &mut out);
+    super::expect_settings_restored(&core, &mut out);
     for number in [7, 8] {
         assert_eq!(
             core.restore(

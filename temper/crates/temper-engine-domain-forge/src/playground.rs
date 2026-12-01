@@ -58,7 +58,7 @@ fn answer_ends(d: &mut Domain, answer: EndAnswer, out: &mut Queue<Request>) {
 
 pub(crate) fn start(d: &mut Domain, now: Time, request: Token, token: Token, out: &mut Queue<Request>) {
     if d.playground_pending.len() == d.playground_pending.capacity() {
-        out.push(Request::ApplicationAgain { request, why: jig_domain_people::Again::Busy });
+        out.push(Request::ApplicationAgain { request, why: jig_domain_core_vocabulary::people::Again::Busy });
         return;
     }
     let first = d.playground_pending.is_empty();
@@ -195,7 +195,7 @@ pub(crate) fn expire(d: &mut Domain, now: Time, out: &mut Queue<Request>) {
 
 pub(crate) fn end(d: &mut Domain, request: Token, token: Token, out: &mut Queue<Request>) {
     if d.playground_ends.len() == d.playground_ends.capacity() {
-        out.push(Request::ApplicationAgain { request, why: jig_domain_people::Again::Busy });
+        out.push(Request::ApplicationAgain { request, why: jig_domain_core_vocabulary::people::Again::Busy });
         return;
     }
     let first = d.playground_ends.is_empty();
@@ -338,6 +338,6 @@ fn busy(d: &mut Domain, out: &mut Queue<Request>) {
     for _ in 0..d.playground_pending.len() {
         let request = *d.playground_pending.first().expect("pending start").0;
         d.playground_pending.remove(&request);
-        out.push(Request::ApplicationAgain { request, why: jig_domain_people::Again::Busy });
+        out.push(Request::ApplicationAgain { request, why: jig_domain_core_vocabulary::people::Again::Busy });
     }
 }

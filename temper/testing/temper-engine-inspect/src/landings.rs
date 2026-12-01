@@ -1,5 +1,6 @@
 //! The landing liveness finding (temper/docs/design/testing/engine-checks.md, 2.2).
 use crate::{View, landing_ended, task_name};
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_forge::api::Repository;
 use skein_world::inspect::Inspection;
@@ -27,7 +28,7 @@ pub(super) fn inspect(view: &View<'_>, into: &mut Inspection, due: impl Fn(u64) 
 fn blocked(view: &View<'_>, row: &LandingRow) -> Option<String> {
     let landing = &row.landing;
     if let Some(root) = view.root {
-        let task = root.tasks().task(landing.task);
+        let task = test_access::core(root.test_engine()).tasks.task(landing.task);
         if task.is_some_and(held) {
             return None;
         }
@@ -68,7 +69,7 @@ fn held(task: &tasks::TaskRecord) -> bool {
 
 fn member_blocked(view: &View<'_>, task: u64) -> Option<&'static str> {
     if let Some(root) = view.root {
-        return Some(match root.tasks().task(task) {
+        return Some(match test_access::core(root.test_engine()).tasks.task(task) {
             None => "missing",
             Some(row) => match row.phase {
                 tasks::Phase::Closing(_) => "closing",

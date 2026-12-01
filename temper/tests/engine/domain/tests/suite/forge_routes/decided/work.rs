@@ -1,6 +1,7 @@
 //! The named tool reads classes from the caller's durable work, not from the way file.
 use super::*;
 use jig_domain_contract::ops::Parameter;
+use jig_domain_core::test_access;
 
 const WAY: &[u8] = b"testing";
 const WORK_DECIDES: &[u8] = b"[reaches]\ntests = \"decide\"\n";
@@ -8,7 +9,7 @@ const WORK_ASKS: &[u8] = b"[reaches]\ntests = \"ask\"\n";
 
 fn restore_work(world: &mut World, task: u64, text: Option<&[u8]>) {
     world.drain_cut();
-    let revision = world.root.core().work(task).map_or(1, |work| work.revision + 1);
+    let revision = test_access::core(world.root.test_engine()).work(task).map_or(1, |work| work.revision + 1);
     let mut row = live_task(world, task).clone();
     let tasks::Executor::Agent { charter } = row.executor else { panic!("work's agent") };
     let recipe: Box<[u8]> = b"start".as_slice().into();
@@ -59,7 +60,7 @@ fn restore_work(world: &mut World, task: u64, text: Option<&[u8]>) {
     );
     world.restart_same();
     world.until(Until::Ready);
-    assert!(world.root.core().work(task).is_some(), "restored the caller's work");
+    assert!(test_access::core(world.root.test_engine()).work(task).is_some(), "restored the caller's work");
 }
 
 fn project_asks(world: &mut World) {

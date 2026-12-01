@@ -31,7 +31,7 @@ fn configured() -> (root::Config, root::Limits) {
     config.core.settings.endpoints[0].providers = Box::new([PROVIDER]);
     config.core.workers_in_process = false;
     config.core.defaults.charters[0].rest = true;
-    limits.core.settings.alternatives = 7;
+    limits.engine.settings.alternatives = 7;
     peers::journal(&mut limits);
     (config, limits)
 }
@@ -301,8 +301,8 @@ fn a_list_revision_keeps_running_work_on_its_resolution() {
 fn a_full_revision_budget_saves_room_without_a_revision() {
     for (revisions, versions, refused) in [(1, 2, true), (2, 1, true), (2, 2, false)] {
         let (config, mut limits) = configured();
-        limits.core.settings.revisions = revisions;
-        limits.core.settings.versions = versions;
+        limits.engine.settings.revisions = revisions;
+        limits.engine.settings.versions = versions;
         peers::journal(&mut limits);
         let (mut world, signed) = start(config, &limits);
         host(&mut world);

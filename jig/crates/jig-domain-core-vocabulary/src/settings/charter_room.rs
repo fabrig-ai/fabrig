@@ -3,6 +3,9 @@ use crate::{self as core, engine::party, settings};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, ReplyTo, len_u64};
 
+mod host_part;
+pub use host_part::{Cost, DeclarationOverride, Fixed, HostPart, Measure, Refusal, Rendered, RenderedText};
+
 /// Encoded parts and their ceilings, supplied by the application's charter protocol.
 #[derive(Clone, Hash, Debug)]
 pub struct Room {
@@ -233,6 +236,9 @@ impl Room {
             | party::In::Whose { .. }
             | party::In::SignOut { .. }
             | party::In::Read { .. }
+            | party::In::ReadFacts { .. }
+            | party::In::WatchTaskForApplication { .. }
+            | party::In::UnwatchTaskForApplication { .. }
             | party::In::Watch { .. }
             | party::In::WatchRun { .. }
             | party::In::Unwatch { .. }

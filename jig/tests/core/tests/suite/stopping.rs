@@ -391,7 +391,7 @@ fn settling_holds_a_procedure_wake_until_the_next_start() {
 #[test]
 fn a_placement_decided_before_settling_is_still_delivered() {
     let mut limits = jig_test_profile::limits();
-    limits.core.fleet.slots = 2;
+    limits.engine.fleet.slots = 2;
     let mut world = World::new(Setup { seed: 175, limits, ..Setup::default() });
     let assigned = world.assignments.len();
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });

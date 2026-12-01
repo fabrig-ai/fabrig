@@ -1,7 +1,7 @@
 //! Live messages and starting inboxes share one envelope (temper/docs/design/domain/agent/README.md, 4).
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_host as host;
-use jig_domain_tasks as tasks;
 use skein_lib::{Decimal, Token, Writer};
 
 /// One committed inbox word for its live host, its kind kept in its rendered line.

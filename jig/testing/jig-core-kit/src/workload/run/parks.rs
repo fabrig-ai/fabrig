@@ -459,10 +459,10 @@ mod tests {
         for seed in 0..128 {
             let streams = Streams::new(seed);
             let workload = Workload::draw(streams);
-            let (parks, shape) = draw(&workload, streams, &configured, &limits.core.tasks);
+            let (parks, shape) = draw(&workload, streams, &configured, &limits.engine.tasks);
             let Some(shape) = shape else { continue };
             let _ = streams.rng(Stream::Parties, "owner").next_u64();
-            assert_eq!(Some(&shape), draw(&workload, streams, &configured, &limits.core.tasks).1.as_ref());
+            assert_eq!(Some(&shape), draw(&workload, streams, &configured, &limits.engine.tasks).1.as_ref());
             assert!(parks.iter().all(|park| shape.expect(park.target).is_none()), "seed {seed}");
             match shape {
                 stuck::Draw::Circle(members) => {

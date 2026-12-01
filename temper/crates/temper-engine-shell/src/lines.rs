@@ -431,6 +431,7 @@ fn start_failure(failure: &jig_domain_core::start::Failure) -> String {
             let source = if *changed { "changed" } else { "default" };
             format!("{source} setting {:?}: {:?}", failure.setting, failure.fault)
         }
+        Failure::CharterRoom(_) => unreachable!("the root routes charter room as its own start refusal"),
         Failure::ProjectPolicy { project } => format!("project {project}: policy refused"),
         Failure::Application { kind, scope, number, why } => {
             format!("application setting {kind}/{scope}/{number}: {why:?}")

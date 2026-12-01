@@ -137,8 +137,8 @@ fn an_agents_failed_dependency_amendment_names_the_ended_task() {
 fn member_world(seed: u64) -> World {
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
     // The owner remains configured, alongside the member whose reach is its own tree.
-    limits.core.authority.roles = 2;
-    limits.core.tasks.dependencies = 2; // The retained outside task and one newly added inside task.
+    limits.engine.authority.roles = 2;
+    limits.engine.tasks.dependencies = 2; // The retained outside task and one newly added inside task.
     let rules = configuration.core.defaults.rules.clone();
     let mut policy = configuration.core.seed_projects[0].policy.policy.clone();
     let owner = policy.roles[0].clone();
@@ -147,7 +147,7 @@ fn member_world(seed: u64) -> World {
     // Amend is bit 8 (authority::Requests); Member still has no project-wide reach.
     member.requests = authority::Requests(8);
     policy.roles = Box::new([owner, member]);
-    let mut domain = authority::Domain::new(rules, limits.core.authority).expect("bounded member policy");
+    let mut domain = authority::Domain::new(rules, limits.engine.authority).expect("bounded member policy");
     let mut out = Queue::uncapped();
     authority::step(&mut domain, authority::Event::Policy { project: 1, policy }, &mut out);
     configuration.core.seed_projects[0].policy.policy = domain.policy(1).expect("checked seed policy").clone();

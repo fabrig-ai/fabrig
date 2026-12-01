@@ -395,7 +395,7 @@ fn check_files(parsed: &Parsed, files: &Files) -> Result<(), Problems> {
 /// The application's credential table: generation 1 from its file, room for two generations of each number.
 fn application(parsed: &Parsed, files: &Files) -> Result<skein_lib::Map<(u32, u64), skein_lib::Secret>, Problems> {
     let mut application = skein_lib::Map::with_capacity(
-        parsed.limits.root.core.accounts.credentials.checked_mul(2).expect("two application generations"),
+        parsed.limits.root.engine.accounts.credentials.checked_mul(2).expect("two application generations"),
     );
     let credential = files.contents(&parsed.credential).expect("credential file checked");
     if credential.len() > skein_lib::length::usize_of(parsed.limits.root.connector.value_bytes) {
@@ -482,7 +482,7 @@ pub(super) fn engine_startup(
     core.defaults.workers = parsed.worker_defaults;
     let root =
         root::Config { core, first: parsed.first, second: parsed.second, resource_kinds: [Box::new([]), Box::new([])] };
-    let mut first_periods = List::with_capacity(parsed.limits.root.core.authority.projects);
+    let mut first_periods = List::with_capacity(parsed.limits.root.engine.authority.projects);
     for project in &root.core.seed_projects {
         first_periods.push((project.number, project.policy.policy.period_spend)).expect("seed project bound");
     }

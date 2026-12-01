@@ -29,11 +29,11 @@ fn live(world: &World, number: u64) -> &tasks::TaskRecord {
 
 fn fixture_with_delegates() -> (World, root::Config, u64, [u64; 2]) {
     let (configuration, mut limits) = fixture(7074, 0);
-    limits.core.fleet.slots = 3;
-    limits.core.tasks.inbox_messages = 7;
-    limits.core.tasks.inbox_bytes = 512;
-    limits.core.tasks.contract_choices = 1;
-    limits.core.people.inbox_recipients = 24;
+    limits.engine.fleet.slots = 3;
+    limits.engine.tasks.inbox_messages = 7;
+    limits.engine.tasks.inbox_bytes = 512;
+    limits.engine.tasks.contract_choices = 1;
+    limits.engine.people.inbox_recipients = 24;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup {
         configuration: Some(fixture(7074, 0).0),

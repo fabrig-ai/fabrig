@@ -154,10 +154,11 @@ pub enum Standing {
     Requester,
 }
 
-/// A party's sign-in or an admitted run call supplies the reader.
+/// A sign-in, the application acting for a numbered party, or an admitted run call.
 #[derive(Hash, Debug, PartialEq, Eq)]
 pub enum Reader {
     Party { reply: ReplyTo, sign_in: u64 },
+    Application { reply: ReplyTo, party: u64 },
     Run { to: ReplyTo, key: crate::CallKey, standing: Standing },
 }
 
@@ -177,6 +178,10 @@ pub enum RunReadKind {
     reason = "the read carries two independent inline owner cursors, priced in the read bounds"
 )]
 pub enum Read {
+    /// Retained live text's position, read only by an application for a party.
+    RunText {
+        task: u64,
+    },
     /// A run's related task, with the room its application gives the answer.
     RelatedTaskText {
         task: u64,
@@ -558,6 +563,8 @@ pub enum EndedGroup {
 /// Exactly one terminal, held until its preceding decisions are durable.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Answer {
+    /// Retained live text's (attempt, revision), absent if no text is retained.
+    RunText(Option<(u64, u64)>),
     /// A run's source text with lifecycle and relationship facts.
     RelatedTaskText(Box<Result<super::run_task::TaskRead, tasks::Refusal>>),
     /// A run's bounded page of recalled entries, kept in its call record.
@@ -582,6 +589,72 @@ pub enum Answer {
     /// No value is available.
     None(Why),
 }
+/// Facts present only on an application's held read reply. The client still
+/// receives `Answer` alone (jig/docs/design/domain/engine/peers.md, 1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum ApplicationFacts {
+    Task(Box<jig_domain_contract::parts::TaskFacts>),
+    /// One entry per task in the two answer groups, live before ended.
+    Tasks(List<jig_domain_contract::parts::TaskFacts>),
+    Project(Box<ProjectFacts>),
+    /// A project's current addressed needs in census order, independent of the client page.
+    ProjectNeeds(List<NeedFacts>),
+    Settings(SettingsWindow),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct NeedFacts {
+    pub entry: jig_domain_people::Entry,
+    /// The task asking this question, only while the ticket is unanswered.
+    pub asker: Option<u64>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ProjectFacts {
+    pub role: jig_domain_people::Role,
+    /// The current roster, without the client document's line cut.
+    pub members: List<documents::Member>,
+    pub policy: jig_domain_authority::Policy,
+    pub templates: Box<[crate::Template]>,
+    pub charters: List<CharterFacts>,
+    /// Configured models, including withdrawn ones, in index order.
+    pub models: List<ModelFacts>,
+    pub offer: List<documents::Offered>,
+    pub settings: SettingsWindow,
+    /// Current revision marks of connector settings scoped to this project.
+    pub application_settings: List<(crate::settings::Setting, Option<u32>)>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CharterFacts {
+    pub number: u32,
+    pub name: Option<Box<[u8]>>,
+    pub workspace: jig_domain_contract::parts::WorkspacePolicy,
+    pub agents: bool,
+    /// Policy's leading sentence, in the document text bound.
+    pub instructions: documents::Text,
+    pub model: crate::Model,
+    pub alternatives: Box<[crate::Model]>,
+    pub rest: bool,
+    pub wake: tasks::WakePolicy,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ModelFacts {
+    /// Zero-based configured index, also the offer's model identity.
+    pub index: u8,
+    pub model: crate::Model,
+    pub shown: Option<Box<[u8]>>,
+    /// The current catalogue row is withdrawn.
+    pub withdrawn: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct SettingsWindow {
+    pub newest: u32,
+    pub oldest: u32,
+}
+
 /// Refusal facts which reveal no invisible object identity.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Why {

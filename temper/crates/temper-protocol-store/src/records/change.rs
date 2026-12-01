@@ -842,35 +842,35 @@ fn decode_gate_failures(values: List<w::GateFailure>) -> Box<[d::GateFailure]> {
     result.into_boxed()
 }
 
-fn encode_model_effort(value: jig_domain_tasks::ModelEffort) -> w::ModelEffort {
+fn encode_model_effort(value: jig_domain_core_vocabulary::tasks::ModelEffort) -> w::ModelEffort {
     let speed = match value.speed {
         Some(speed) => Some(skein_lib::bytes::copy_of(speed.as_bytes())),
         None => None,
     };
     w::ModelEffort { model: value.model, effort: value.effort, speed }
 }
-fn decode_model_effort(value: w::ModelEffort) -> jig_domain_tasks::ModelEffort {
+fn decode_model_effort(value: w::ModelEffort) -> jig_domain_core_vocabulary::tasks::ModelEffort {
     let speed = match value.speed {
         Some(speed) => Some(skein_lib::Name::from_checked(&speed).expect("stored speed fits the codec's bound")),
         None => None,
     };
-    jig_domain_tasks::ModelEffort { model: value.model, effort: value.effort, speed }
+    jig_domain_core_vocabulary::tasks::ModelEffort { model: value.model, effort: value.effort, speed }
 }
-pub(super) fn encode_llm(value: Option<&jig_domain_tasks::LlmChoice>) -> Option<w::LlmChoice> {
-    let jig_domain_tasks::LlmChoice { main, subagents, account, .. } = value?;
+pub(super) fn encode_llm(value: Option<&jig_domain_core_vocabulary::tasks::LlmChoice>) -> Option<w::LlmChoice> {
+    let jig_domain_core_vocabulary::tasks::LlmChoice { main, subagents, account, .. } = value?;
     let mut models = List::with_capacity(u32::try_from(subagents.len()).expect("admitted count"));
     for model in subagents {
         models.push(encode_model_effort(*model)).expect("same count");
     }
     Some(w::LlmChoice { main: encode_model_effort(*main), subagents: models, account: *account })
 }
-pub(super) fn decode_llm(value: Option<w::LlmChoice>) -> Option<jig_domain_tasks::LlmChoice> {
+pub(super) fn decode_llm(value: Option<w::LlmChoice>) -> Option<jig_domain_core_vocabulary::tasks::LlmChoice> {
     let w::LlmChoice { main, subagents, account } = value?;
     let mut models = List::with_capacity(subagents.len());
     for model in subagents.into_boxed() {
         models.push(decode_model_effort(model)).expect("same count");
     }
-    Some(jig_domain_tasks::LlmChoice {
+    Some(jig_domain_core_vocabulary::tasks::LlmChoice {
         later: None,
         main: decode_model_effort(main),
         subagents: models.into_boxed(),
@@ -918,12 +918,12 @@ pub fn landing_below_to_domain(value: w::LandingBelow) -> d::Below {
 }
 
 #[must_use]
-pub fn llm_choice_to_record(value: &jig_domain_tasks::LlmChoice) -> w::LlmChoice {
+pub fn llm_choice_to_record(value: &jig_domain_core_vocabulary::tasks::LlmChoice) -> w::LlmChoice {
     encode_llm(Some(value)).expect("present choice")
 }
 
 #[must_use]
-pub fn llm_choice_to_domain(value: w::LlmChoice) -> jig_domain_tasks::LlmChoice {
+pub fn llm_choice_to_domain(value: w::LlmChoice) -> jig_domain_core_vocabulary::tasks::LlmChoice {
     decode_llm(Some(value)).expect("present choice")
 }
 

@@ -22,11 +22,11 @@ pub fn world(seed: u64, parts: bool) -> World {
 pub fn setup(seed: u64, parts: bool) -> Setup {
     let (mut configuration, mut limits) = jig_test_profile::two_charters(seed);
     let (_, plan_limits) = crate::faults::plan_fixture(seed);
-    limits.core.tasks = tasks::Limits { charters: 2, executor_kinds: 3, ..plan_limits.core.tasks };
-    limits.core.fleet = plan_limits.core.fleet;
-    limits.core.views = plan_limits.core.views;
-    limits.core.call_records = plan_limits.core.call_records;
-    limits.core.run_bytes = 1024;
+    limits.engine.tasks = tasks::Limits { charters: 2, executor_kinds: 3, ..plan_limits.engine.tasks };
+    limits.engine.fleet = plan_limits.engine.fleet;
+    limits.engine.views = plan_limits.engine.views;
+    limits.engine.call_records = plan_limits.engine.call_records;
+    limits.engine.run_bytes = 1024;
     configuration.core.defaults.rules.maximum_run_spend = 10;
     configuration.core.defaults.rules.ceiling.delegation.tasks = 4;
     configuration.core.defaults.rules.ceiling.delegation.depth = 3;

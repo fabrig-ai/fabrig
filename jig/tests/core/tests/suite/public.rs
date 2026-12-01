@@ -172,10 +172,10 @@ fn another_public_projects_task_is_unknown_under_this_projects_identifier() {
     };
     let seed = story::SEEDS[0];
     let (mut config, mut limits) = faults::plan_fixture(seed);
-    limits.core.public = core::PublicIndexLimits { goals: 2, ended: 2, lines: 4, depth: 2 };
-    limits.core.authority.projects = 2;
-    limits.core.people.projects = 3;
-    limits.core.people.initial_owners = 2;
+    limits.engine.public = core::PublicIndexLimits { goals: 2, ended: 2, lines: 4, depth: 2 };
+    limits.engine.authority.projects = 2;
+    limits.engine.people.projects = 3;
+    limits.engine.people.initial_owners = 2;
     limits.public_watermark = 4;
     let first = config.core.seed_projects.into_vec().pop().expect("seed project");
     let second = core::SeedProject { number: 2, name: "Another public project".into(), policy: first.policy.clone() };
@@ -183,7 +183,7 @@ fn another_public_projects_task_is_unknown_under_this_projects_identifier() {
     let mut owner = config.core.owners[0].clone();
     owner.project = 2;
     config.core.owners = Box::new([config.core.owners[0].clone(), owner]);
-    let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
+    let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.engine.tasks.tree_tasks);
     let intent = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"Public goal".as_slice().into());
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =

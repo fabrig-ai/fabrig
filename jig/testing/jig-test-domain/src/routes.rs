@@ -41,6 +41,7 @@ pub(super) fn route_engine(
     route_engine_outputs(domain, decision, out, work, None);
 }
 
+#[expect(clippy::too_many_lines, reason = "keep the engine's exhaustive output and durability routing together")]
 fn route_engine_outputs(
     domain: &mut Domain,
     decision: &mut Decision<Write, Delivery>,
@@ -50,6 +51,7 @@ fn route_engine_outputs(
 ) {
     for _ in 0..out.len() {
         match out.pop().expect("engine output count") {
+            core::Request::AskApplication(_) => unreachable!("this application does not judge party acts"),
             core::Request::Held(Peer::Party(party::Out::ApplicationDelivery {
                 watcher, connector: number, ..
             })) => {
@@ -62,10 +64,17 @@ fn route_engine_outputs(
             core::Request::Write(write) => store_write(domain, decision, write),
             core::Request::Now(Peer::Application(report)) => application_now(domain, report),
             core::Request::Held(Peer::Application(value)) => match value {
-                application::Out::ProjectMade { project } => hold(decision, Delivery::ProjectMade { project }),
+                application::Out::FundingPolicy { .. } | application::Out::SoleOwner { .. } => {}
+                application::Out::Facts { .. } | application::Out::TaskWatch(_) => {
+                    unreachable!("no in-process consumer")
+                }
+                application::Out::ProjectMade { project, period } => {
+                    hold(decision, Delivery::ProjectMade { project, period });
+                }
                 other @ (application::Out::Drained
                 | application::Out::Restarting { .. }
-                | application::Out::Acted { .. }) => hold(decision, Delivery::EngineApplication(other)),
+                | application::Out::Acted { .. }
+                | application::Out::Read { .. }) => hold(decision, Delivery::EngineApplication(other)),
                 application::Out::Numbered { .. }
                 | application::Out::Start { .. }
                 | application::Out::Refused { .. }
@@ -74,6 +83,13 @@ fn route_engine_outputs(
                 | application::Out::BriefFailed { .. }
                 | application::Out::Workers(_)
                 | application::Out::Providers(_)
+                | application::Out::SettingsRestored { .. }
+                | application::Out::SettingsBrought(_)
+                | application::Out::RunSettingsRefused { .. }
+                | application::Out::SettingsHead { .. }
+                | application::Out::CaughtUp { .. }
+                | application::Out::FundingPeriod { .. }
+                | application::Out::Status { .. }
                 | application::Out::Catalogue { .. }
                 | application::Out::Indexed { .. }
                 | application::Out::Recalled { .. }
@@ -88,17 +104,33 @@ fn route_engine_outputs(
             core::Request::Held(Peer::Hosting(value @ Assemble::Answer { .. })) => {
                 hold(decision, Delivery::Assemble(value));
             }
-            core::Request::Now(Peer::Hosting(Assemble::Dropped { .. })) => {}
+            core::Request::Now(Peer::Hosting(
+                Assemble::Dropped { .. }
+                | Assemble::ProofRestored { .. }
+                | Assemble::ProofDropped { .. }
+                | Assemble::CallRoomRefused { .. },
+            )) => {}
             core::Request::Now(Peer::Hosting(Assemble::NoteBusy { to, .. })) => crate::stopping::call(to, work),
             core::Request::Now(Peer::Hosting(
-                value @ (Assemble::Read { .. } | Assemble::Effect { .. } | Assemble::Refused { .. }),
+                value @ (Assemble::Read { .. }
+                | Assemble::Effect { .. }
+                | Assemble::Refused { .. }
+                | Assemble::CharterRoom { .. }),
             )) => domain.now.push(crate::Request::Assemble(value)),
+            core::Request::Now(Peer::Hosting(Assemble::LoadedNote { .. })) => {
+                unreachable!("this root does not check loaded notes")
+            }
             core::Request::Now(Peer::Hosting(Assemble::Claimed(_) | Assemble::Answer { .. }))
             | core::Request::Held(Peer::Hosting(
                 Assemble::Dropped { .. }
+                | Assemble::ProofRestored { .. }
+                | Assemble::ProofDropped { .. }
                 | Assemble::Read { .. }
                 | Assemble::Effect { .. }
+                | Assemble::CharterRoom { .. }
                 | Assemble::Refused { .. }
+                | Assemble::CallRoomRefused { .. }
+                | Assemble::LoadedNote { .. }
                 | Assemble::NoteBusy { .. },
             )) => unreachable!("host assembly marks"),
             core::Request::Now(Peer::Account(request)) => domain.now.push(crate::Request::Account(request)),
@@ -116,9 +148,11 @@ fn route_engine_outputs(
             core::Request::Ask(
                 jig::Connector(0),
                 jig::Ask::Requests(ask @ (jig::requests::Ask::Call { .. } | jig::requests::Ask::Drop { .. })),
-            ) => {
+            )
+            | core::Request::AskDecided(jig::Connector(0), ask @ jig::requests::Ask::Call { .. }, _) => {
                 domain.now.push(crate::Request::Staged(ask));
             }
+            core::Request::AskDecided(..) => unreachable!("typed call parts go to the local connector"),
             core::Request::Ask(connector, ask) => {
                 let event = scripted_part_answer(domain, ask);
                 match connector.0 {
@@ -139,7 +173,7 @@ fn route_engine_outputs(
 // fake's existing application continuation to finish the keyed request.
 fn scripted_part_answer(domain: &mut Domain, ask: jig::Ask) -> connector::Event {
     use jig_domain_people::Outcome;
-    if let jig::Ask::Requests(jig::requests::Ask::PartAnswered { request, outcome }) = &ask
+    if let jig::Ask::Requests(jig::requests::Ask::PartAnswered { request, outcome, .. }) = &ask
         && let Some((expected, saved)) = &mut domain.scripted_part_reply
         && *expected == *request
     {
@@ -168,8 +202,18 @@ fn application_now(domain: &mut Domain, report: application::Out) {
             domain.now.push(crate::Request::ApplicationNow(application::Out::Refused { phase, failure }));
         }
         application::Out::Workers(workers) => domain.now.push(crate::Request::Workers(workers)),
-        application::Out::Providers(_) | application::Out::RestoreRefused | application::Out::RequestRefused { .. } => {
-        }
+        application::Out::Providers(_)
+        | application::Out::RestoreRefused
+        | application::Out::RequestRefused { .. }
+        | application::Out::SettingsRestored { .. }
+        | application::Out::SettingsBrought(_)
+        | application::Out::RunSettingsRefused { .. }
+        | application::Out::SettingsHead { .. }
+        | application::Out::CaughtUp { .. }
+        | application::Out::FundingPolicy { .. }
+        | application::Out::SoleOwner { .. }
+        | application::Out::FundingPeriod { .. }
+        | application::Out::Status { .. } => {}
         application::Out::Catalogue { models } => {
             domain.catalogue_pending = true;
             let names = core::settings::model_names(&core::settings::catalogue::rows(&models));
@@ -184,6 +228,9 @@ fn application_now(domain: &mut Domain, report: application::Out) {
         | application::Out::ChartersRefused { .. }) => domain.now.push(crate::Request::ApplicationNow(other)),
         application::Out::ProjectMade { .. }
         | application::Out::Acted { .. }
+        | application::Out::Read { .. }
+        | application::Out::Facts { .. }
+        | application::Out::TaskWatch(_)
         | application::Out::Drained
         | application::Out::Restarting { .. } => {
             unreachable!("application output is held")
@@ -328,6 +375,9 @@ pub(crate) fn declaration(
         effects: effects.into_boxed(),
         projects_goals: true,
         plans: true,
+        settings_revisions: false,
+        judges_entrances: false,
+        held_keys: 0,
     }
 }
 
@@ -387,7 +437,15 @@ mod tests {
                 .expect("four items");
         }
         let mut out = Queue::uncapped();
-        let ask = jig::Ask::Settings(jig::settings::Ask::Restore { owner, proposal: 12, items: items.into_boxed() });
+        let ask = jig::Ask::Settings(jig::settings::Ask::Restore {
+            owner,
+            proposal: 12,
+            items: items.into_boxed(),
+            facts: Box::new(jig::settings::Facts::rules_only(
+                domain.settings().newest(),
+                domain.settings().rules().clone(),
+            )),
+        });
         out.push(core::Request::Ask(jig::Connector(1), ask));
         let mut decision = domain.journal.decide();
         let mut work = fixtures::work();
@@ -396,8 +454,12 @@ mod tests {
             panic!("restore routes to connector");
         };
         assert_eq!(number, 1);
-        let connector::Event::Ask(jig::Ask::Settings(jig::settings::Ask::Restore { owner: asked, proposal, items })) =
-            &event
+        let connector::Event::Ask(jig::Ask::Settings(jig::settings::Ask::Restore {
+            owner: asked,
+            proposal,
+            items,
+            ..
+        })) = &event
         else {
             panic!("restore keeps its owner, proposal and edits");
         };

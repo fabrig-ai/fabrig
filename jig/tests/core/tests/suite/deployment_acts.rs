@@ -23,8 +23,8 @@ const GRACE: Duration = Duration::from_secs(5);
 const REASON: &[u8] = b"finished";
 fn configuration(seed: u64) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = jig_core_world::faults::plan_fixture(seed);
-    limits.core.people.operations = 4;
-    limits.core.accounts.accounts = 2;
+    limits.engine.people.operations = 4;
+    limits.engine.accounts.accounts = 2;
     config.core.grants = Box::new([people::ActGrant {
         connector: CONNECTOR,
         may: Box::new([
@@ -201,7 +201,7 @@ fn a_connector_removes_a_deployment_account_and_not_a_persons() {
 fn a_connector_adopts_its_own_resource_into_a_project() {
     // This story scripts the root at the connector boundary: it answers the routed Ask::Adopt.
     let (config, limits) = configuration(1804);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.engine };
     let declarations = config.declarations();
     let engine = Engine::new(config.core, &declarations, &env.limits).expect("configured fixture");
     let mut engine = jig_core_world::test_support::first::open_first(engine, &env);
@@ -221,10 +221,17 @@ fn a_connector_adopts_its_own_resource_into_a_project() {
     for next in out {
         if let core::Request::Ask(
             PORT,
-            jig::Ask::Lifecycle(jig::lifecycle::Ask::Adopt { request, project: PROJECT, adoption: kept }),
+            jig::Ask::Lifecycle(jig::lifecycle::Ask::Adopt {
+                request,
+                application,
+                project: PROJECT,
+                adoption: kept,
+                ..
+            }),
         ) = next
         {
             assert_eq!(kept, adoption);
+            assert_eq!(application, None);
             routed = Some(request);
         }
     }
@@ -359,7 +366,7 @@ fn a_failed_key_keep_returns_the_value_before_its_answer() {
 
 fn adoption_core(seed: u64) -> (core::engine::Engine, Env<core::Limits>) {
     let (config, limits) = configuration(seed);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.engine };
     let core = super::start_links::first(config.core, &env);
     (core, env)
 }
@@ -387,7 +394,10 @@ fn a_deployment_adoption_of_an_unknown_project_is_refused() {
     let mut answered = false;
     while let Some(next) = out.pop() {
         match next {
-            core::Request::Ask(_, _) => panic!("an unknown project never reaches the connector"),
+            core::Request::AskApplication(_) => panic!("this fixture does not judge party or run acts"),
+            core::Request::Ask(_, _) | core::Request::AskDecided(..) => {
+                panic!("an unknown project never reaches the connector")
+            }
             core::Request::Held(Peer::Application(application::Out::Acted {
                 outcome:
                     people::Outcome::Refused(people::Refused {
@@ -407,10 +417,10 @@ fn a_deployment_adoption_of_an_unknown_project_is_refused() {
 // The seed and one made project, plus deployment roles, fit both child capacities.
 fn project_configuration(granted: bool) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = configuration(1850);
-    limits.core.authority.projects = 2;
-    limits.core.people.projects = 3;
+    limits.engine.authority.projects = 2;
+    limits.engine.people.projects = 3;
     config.core.defaults.rules =
-        (jig_domain_authority::Domain::new(config.core.defaults.rules.clone(), limits.core.authority)
+        (jig_domain_authority::Domain::new(config.core.defaults.rules.clone(), limits.engine.authority)
             .expect("room past the seed"))
         .rules()
         .clone();
@@ -513,7 +523,7 @@ const MADE: people::Outcome = people::Outcome::ProjectMade { project: 2 };
 
 fn project_engine() -> (Engine, Env<core::Limits>) {
     let (config, limits) = project_configuration(true);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.engine };
     let declarations = config.declarations();
     let engine = Engine::new(config.core, &declarations, &env.limits).expect("configured fixture");
     let engine = jig_core_world::test_support::first::open_first(engine, &env);
@@ -653,9 +663,9 @@ fn mixed_close_world(seed: u64, no_holder: bool) -> (World, u64, u64, u64) {
     use jig_test_profile::fixtures::{Creating, create_chat, people_member};
     let (mut config, mut limits) = configuration(seed);
     config.core.person_answers = true;
-    limits.core.tasks.inbox_bytes = 2048;
+    limits.engine.tasks.inbox_bytes = 2048;
     if no_holder {
-        limits.core.authority.roles = 2;
+        limits.engine.authority.roles = 2;
         let policy = &mut config.core.seed_projects[0].policy.policy;
         let mut member = policy.roles[0].clone();
         member.number = people::Role::Member.number();
@@ -663,8 +673,12 @@ fn mixed_close_world(seed: u64, no_holder: bool) -> (World, u64, u64, u64) {
         policy.roles = Box::new([policy.roles[0].clone(), member]);
         policy.escalation_role = None;
     }
-    let mut initial =
-        create_chat(&Creating::new(&config.core, limits.core.tasks.tree_tasks), PROJECT, 0, b"chat".as_slice().into());
+    let mut initial = create_chat(
+        &Creating::new(&config.core, limits.engine.tasks.tree_tasks),
+        PROJECT,
+        0,
+        b"chat".as_slice().into(),
+    );
     let Op::Create { batch: jig::ops::Batch::People(batch) } = initial.ops.get_mut(0).expect("one chat") else {
         panic!("chat fixture")
     };
@@ -727,7 +741,7 @@ fn close_moves_party_funded_work_with_its_question_and_reroutes_its_escalation()
     let question = *message;
     world.send(root::Event::connector_up(
         CONNECTOR,
-        jig::Up::Resources(jig::resources::Up::Hold { task: work, why: tasks::Hold::Drift, source: None }),
+        jig::Up::Resources(jig::resources::Up::Hold { task: work, why: tasks::Hold::Drift, source: None, fence: None }),
     ));
     let row = live_row(&world, work);
     assert_eq!(row.questions[0].asked, tasks::Party::Task(chat));
@@ -773,7 +787,7 @@ fn close_moves_party_funded_work_with_its_question_and_reroutes_its_escalation()
     assert!(row.references.contains(&work));
     assert_eq!(row.grace.as_ref().expect("chat gets grace").reason.as_ref(), REASON);
     let row = live_row(&world, work);
-    assert!(world.domain.core().waiting_entries(&world.env().limits.core, row).iter().any(|entry| {
+    assert!(world.domain.core().waiting_entries(&world.env().limits.engine, row).iter().any(|entry| {
         entry.whom == people::Whom::Person(OWNER) && entry.kind == (people::EntryKind::Question { message: question })
     }));
 }

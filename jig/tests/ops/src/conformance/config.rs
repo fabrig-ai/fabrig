@@ -7,7 +7,7 @@ use skein_lib::Duration;
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "the fixture lists every child bound")]
 pub fn root_for(seed: u64, environment_chat: bool) -> (Config, Limits) {
-    let mut core_limits = jig_test_profile::limits().core;
+    let mut core_limits = jig_test_profile::limits().engine;
     core_limits.fleet.engine_slots = 1;
     core_limits.tasks.tasks = 8;
     core_limits.tasks.hold_kinds = 3;
@@ -61,7 +61,7 @@ pub fn root_for(seed: u64, environment_chat: bool) -> (Config, Limits) {
     core_limits.brief.gather = policy.brief_timeout;
     let mut limits = Limits {
         policy,
-        core: core_limits,
+        engine: core_limits,
         infrastructure: crate::infrastructure_limits(),
         observability: crate::limits(),
         charter_bytes: 65536,
@@ -99,7 +99,7 @@ pub fn root_for(seed: u64, environment_chat: bool) -> (Config, Limits) {
     limits.infrastructure.procedures = 8;
     config.core.grants =
         Box::new([jig_domain_people::ActGrant { connector: 2, may: Box::new([jig_domain_people::ActKind::Close]) }]);
-    let (domain, policy) = policy_domain(&limits.core.authority, environment_chat);
+    let (domain, policy) = policy_domain(&limits.engine.authority, environment_chat);
     config.core.defaults.rules = (domain).rules().clone();
     config.core.seed_projects[0].policy.policy = policy;
     if environment_chat {
@@ -111,7 +111,7 @@ pub fn root_for(seed: u64, environment_chat: bool) -> (Config, Limits) {
     if environment_chat {
         for template in &mut config.core.defaults.templates {
             if template.flags.conversation {
-                template.contract = jig_domain_tasks::Contract::Report { words: limits.core.tasks.result_bytes };
+                template.contract = jig_domain_tasks::Contract::Report { words: limits.engine.tasks.result_bytes };
                 template.grace = Some(Duration::from_secs(1));
             }
         }
@@ -130,7 +130,7 @@ pub(crate) fn own_worker_limits(limits: &Limits, turns: u32) -> host::Limits {
         drain_grace: jig_protocol_config::DEFAULT_DRAIN_GRACE,
         application_ask_bytes: 64,
         application_answer_bytes: 64,
-        slots: limits.core.fleet.engine_slots,
+        slots: limits.engine.fleet.engine_slots,
         accounts: 1,
         program_sources: 12,
         source_interval: skein_lib::Duration::from_secs(60),
@@ -357,6 +357,6 @@ pub fn chat(words: &[u8]) -> jig_domain_people::PartyIntent {
 }
 
 pub(super) fn chat_from(config: &Config, limits: &Limits, words: &[u8]) -> jig_domain_people::PartyIntent {
-    let members = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
+    let members = jig_test_profile::fixtures::Creating::new(&config.core, limits.engine.tasks.tree_tasks);
     jig_test_profile::fixtures::create_chat(&members, 1, 0, words.into())
 }

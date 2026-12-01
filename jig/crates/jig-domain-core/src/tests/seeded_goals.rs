@@ -1,6 +1,7 @@
 //! Application-made goals use their requester's money and identity (domain/authority.md, 6.3).
 use super::*;
 use crate::engine::{self, Class, Engine, Event, Peer, Request, application};
+use crate::test_access;
 use jig_domain_contract::{self as contract, Connector, procedures};
 
 const DECLARED: Connector = Connector(1);
@@ -80,7 +81,7 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
     let hold = tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits };
     send_task(&mut core, &limits, tasks::Event::Resource { name: resource.clone(), hold });
     let mut asked = goal(&context, BUDGET);
-    asked.holdings = Box::new([tasks::Holding::Write { resource, kind: 1 }]);
+    asked.holdings = Box::new([tasks::Holding::Write { resource, kind: 1, idle_bound: None }]);
     let spec = asked.spec.clone();
     let contract = asked.contract.clone();
     let llm = asked.llm.clone();
@@ -100,7 +101,7 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
             panic!("goal refused: {problem:?}");
         }
     }
-    let core = engine.core();
+    let core = test_access::core(&engine);
     let row = core.tasks.task(number).expect("agent goal admitted");
     assert_eq!(row.executor, tasks::Executor::Agent { charter: 1 });
     assert_eq!(row.requester, tasks::Party::Task(TASK));
@@ -172,8 +173,8 @@ fn check_make_refuses_the_same_model_as_the_making_without_changing_its_requeste
         }
     }
     assert!(refused, "the making refuses the preflighted model to the seed's reply: {out:?}");
-    assert_eq!(engine.core().tasks.task(TASK), Some(&before));
-    assert!(engine.core().tasks.task(number).is_none());
+    assert_eq!(test_access::core(&engine).tasks.task(TASK), Some(&before));
+    assert!(test_access::core(&engine).tasks.task(number).is_none());
 }
 
 #[test]
@@ -185,7 +186,7 @@ fn check_make_requires_the_resource_report_before_saying_a_goal_can_be_made() {
     let number = seed.number();
     let resource = tasks::Name { connector: 1, path: Box::new([Box::from(*b"g")]) };
     let mut asked = goal(&context, BUDGET);
-    asked.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1 }]);
+    asked.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None }]);
     let make = seed.goal(TASK, &context, asked).expect("fits the requester");
     assert_eq!(core.check_make(&env.limits, &make), Err(tasks::Refusal::Unreported));
     connector_step(
@@ -214,7 +215,7 @@ fn check_make_requires_the_resource_report_before_saying_a_goal_can_be_made() {
     assert_eq!(core.check_make(&env.limits, &make), Ok(()));
     let mut engine = Engine::from_core(core);
     make_goal(&mut engine, &env, make);
-    let row = engine.core().tasks.task(number).expect("reported making fits");
+    let row = test_access::core(&engine).tasks.task(number).expect("reported making fits");
     assert!(row.holdings.is_empty(), "both paths normalize shared resources");
 }
 
@@ -245,6 +246,7 @@ fn person_core() -> (Core, Limits) {
 
 fn approval_core(project_allows_owners: bool) -> (Core, Limits) {
     let (_, mut limits) = tree_core();
+    admit_person_reports(&mut limits);
     limits.authority.executors = limits.authority.executors.max(3);
     limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(3);
     let mut config = config(17);
@@ -294,7 +296,7 @@ fn a_seeded_person_task_uses_the_callers_tree_and_needs_its_persons_role() {
             let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
             let mut engine = Engine::from_core(core);
             make_goal(&mut engine, &env, made);
-            let row = engine.core().tasks.task(number).expect("person was made");
+            let row = crate::test_access::core(&engine).tasks.task(number).expect("person was made");
             assert_eq!(row.executor, tasks::Executor::Person(person));
             assert_eq!(row.requester, tasks::Party::Task(TASK));
             assert_eq!(row.funder, tasks::Funder::Task(TASK));
@@ -335,13 +337,14 @@ fn a_partys_question_preflights_an_unopened_pool_and_uses_create_authority() {
     assert!(core.tasks.task(number).is_none());
     let mut engine = Engine::from_core(core);
     make_goal(&mut engine, &env, made);
-    let row = engine.core().tasks.task(number).expect("question created with the newly opened pool");
+    let row =
+        crate::test_access::core(&engine).tasks.task(number).expect("question created with the newly opened pool");
     assert_eq!(row.requester, tasks::Party::Person(1));
     assert_eq!(row.executor, tasks::Executor::Person(address));
     assert_eq!(row.funder, pool);
     assert_eq!(row.numbers.budget, 0);
-    assert!(engine.core().tasks.funding(pool).is_some());
-    assert!(engine.core().tasks.funding(period).is_some());
+    assert!(crate::test_access::core(&engine).tasks.funding(pool).is_some());
+    assert!(crate::test_access::core(&engine).tasks.funding(period).is_some());
 }
 
 #[test]
@@ -361,7 +364,11 @@ fn a_seed_exchange_returns_the_same_project_seed_without_advancing_other_work() 
         let request = Token::new(42 + u64::try_from(index).expect("table index"));
         assert_engine_seed(&mut engine, &env, request, ask, seed.as_ref());
     }
-    assert_eq!(engine.core().counters.deployment, expected.counters.deployment, "unused seeds still take numbers");
+    assert_eq!(
+        test_access::core(&engine).counters.deployment,
+        expected.counters.deployment,
+        "unused seeds still take numbers"
+    );
 
     for core in [&mut expected, (&mut engine.core)] {
         send_task(
@@ -373,6 +380,41 @@ fn a_seed_exchange_returns_the_same_project_seed_without_advancing_other_work() 
     assert!(expected.repair_seed(1).is_none(), "the new period cannot fund a repair");
     let procedure = expected.procedure_seed(1).expect("a procedure needs no spend");
     assert_engine_seed(&mut engine, &env, Token::new(46), SeedAsk::RepairOrProcedure { project: 1 }, Some(&procedure));
+    let procedure = expected.procedure_seed(1).expect("the same fallback for a delegate seed");
+    assert_engine_seed(
+        &mut engine,
+        &env,
+        Token::new(47),
+        SeedAsk::Delegate { project: 1, owner: u64::MAX },
+        Some(&procedure),
+    );
+}
+
+#[test]
+fn a_delegate_seed_carries_its_live_owners_delegation() {
+    let (mut reference, _) = fixture();
+    let (core, limits) = fixture();
+    let stored = core.tasks.delegation(TASK).expect("live agent owner");
+    let mut expected = stored.clone();
+    // The owner's stored closer kind is outside the seed's current ceilings.
+    expected.authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(1)]);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let mut engine = Engine::from_core(core);
+    let (seed, delegation) =
+        exchange_seed(&mut engine, &env, Token::new(42), procedures::SeedAsk::Delegate { project: 1, owner: TASK });
+    let seed = seed.expect("funded repair seed");
+    assert_eq!(Some(seed.as_ref()), reference.repair_seed(1).as_ref());
+    assert_eq!(delegation.as_deref(), Some(&expected));
+    assert_eq!(test_access::core(&engine).tasks.delegation(TASK), Some(stored));
+    let delegation = delegation.expect("live owner's delegation");
+    let number = seed.number();
+    let asked = goal(&delegation, BUDGET);
+    let make = seed
+        .delegate(TASK, &delegation, DECLARED.0, CLOSER.code, asked.spec, asked.contract)
+        .expect("procedure delegate fits the returned delegation");
+    drop(make_goal(&mut engine, &env, make));
+    let row = test_access::core(&engine).tasks.task(number).expect("procedure delegate admitted");
+    assert_eq!(row.requester, tasks::Party::Task(TASK));
 }
 
 fn assert_engine_seed(
@@ -382,17 +424,31 @@ fn assert_engine_seed(
     ask: procedures::SeedAsk,
     expected: Option<&procedures::RepairSeed>,
 ) {
+    let (seed, delegation) = exchange_seed(engine, env, request, ask);
+    assert_eq!(seed.as_deref(), expected);
+    assert_eq!(delegation, None);
+}
+
+fn exchange_seed(
+    engine: &mut Engine,
+    env: &Env<Limits>,
+    request: Token,
+    ask: procedures::SeedAsk,
+) -> (Option<Box<procedures::RepairSeed>>, Option<Box<procedures::DelegationContext>>) {
     let input = Event::Connector(DECLARED, contract::Up::Procedures(procedures::Up::Seed { request, ask }));
     assert_eq!(engine::class(&input), Class::Taken);
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
     assert!(out.len() == 1, "the single reply leaves in this step: {out:?}");
-    let Some(Request::Ask(connector, contract::Ask::Procedures(procedures::Ask::Seeded { request: answered, seed }))) =
-        out.pop()
+    let Some(Request::Ask(
+        connector,
+        contract::Ask::Procedures(procedures::Ask::Seeded { request: answered, seed, delegation }),
+    )) = out.pop()
     else {
         panic!("seed notification")
     };
-    assert_eq!((connector, answered, seed.as_deref()), (DECLARED, request, expected));
+    assert_eq!((connector, answered), (DECLARED, request));
+    (seed, delegation)
 }
 
 #[test]
@@ -407,7 +463,7 @@ fn a_seeded_goal_binds_an_internal_admission_reply_when_the_engine_takes_make() 
     let make = seed.goal(TASK, &context, bad).expect("the goal fits before admission");
     let mut engine = Engine::from_core(core);
     let out = make_goal(&mut engine, &env, make);
-    assert!(engine.core().tasks.task(number).is_none(), "admission refused the model");
+    assert!(test_access::core(&engine).tasks.task(number).is_none(), "admission refused the model");
     let mut refused = false;
     for output in &out {
         if let Request::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = output {
@@ -417,6 +473,84 @@ fn a_seeded_goal_binds_an_internal_admission_reply_when_the_engine_takes_make() 
         }
     }
     assert!(refused, "the seeded goal has an admission reply: {out:?}");
+}
+
+fn question_outcome(
+    engine: &mut Engine,
+    env: &Env<Limits>,
+    by: procedures::QuestionBy,
+    address: tasks::PersonAddress,
+) -> Result<u64, procedures::PersonQuestionRefused> {
+    let request = Token::new(67);
+    let mut out = make_goal(
+        engine,
+        env,
+        procedures::Up::MakePersonQuestion(Box::new(procedures::PersonQuestion {
+            request,
+            by,
+            project: 1,
+            address,
+            words: question_spec().words,
+            report: tasks::REPORT_FLOOR,
+        })),
+    );
+    let mut answer = None;
+    while let Some(row) = out.pop() {
+        if let Request::Ask(
+            DECLARED,
+            contract::Ask::Procedures(procedures::Ask::PersonQuestionMade { request: answered, made }),
+        ) = row
+        {
+            assert_eq!(answered, request);
+            assert!(answer.replace(made).is_none());
+        }
+    }
+    answer.expect("one outcome for the question")
+}
+
+#[test]
+fn an_application_question_returns_the_made_task_or_the_tasks_refusal() {
+    for permits in [false, true] {
+        let (core, limits) = parent_fixture(person_core(), permits);
+        let mut engine = Engine::from_core(core);
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+        let address = tasks::PersonAddress::Person(1);
+        let outcome = question_outcome(&mut engine, &env, procedures::QuestionBy::Task(TASK), address);
+        if permits {
+            let number = outcome.expect("one question made for the run");
+            let row = engine.core.tasks.task(number).expect("the answer names the created question");
+            assert_eq!(
+                (row.requester, row.funder, row.executor, row.numbers.budget),
+                (tasks::Party::Task(TASK), tasks::Funder::Task(TASK), tasks::Executor::Person(address), 0)
+            );
+        } else {
+            assert_eq!(outcome, Err(procedures::PersonQuestionRefused::Task(tasks::Refusal::Executor)));
+            assert_eq!(engine.core.tasks.live_delegate_count(engine.core.tasks.task(TASK).unwrap()), 0);
+        }
+    }
+}
+
+#[test]
+fn a_party_question_opens_funding_only_when_it_is_made() {
+    let (core, limits) = person_core();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let (pool, _) = core.person_pool(1, 1);
+    let period = tasks::Funder::Period { project: 1, period: core.period(1) };
+    let mut engine = Engine::from_core(core);
+    let by = procedures::QuestionBy::Party(1);
+    let refused = question_outcome(&mut engine, &env, by, tasks::PersonAddress::Person(u64::MAX));
+    let Err(procedures::PersonQuestionRefused::Party(_)) = refused else { panic!("party refusal: {refused:?}") };
+    assert!(engine.core.tasks.funding(pool).is_none());
+    assert!(engine.core.tasks.funding(period).is_none());
+    let address = tasks::PersonAddress::Role(0);
+    let made = question_outcome(&mut engine, &env, by, address).expect("owner's question made");
+    let row = engine.core.tasks.task(made).unwrap();
+    assert_eq!(
+        (row.requester, row.funder, row.executor, row.numbers.budget),
+        (tasks::Party::Person(1), pool, tasks::Executor::Person(address), 0)
+    );
+    assert!(engine.core.tasks.funding(pool).is_some());
+    assert!(engine.core.tasks.funding(period).is_some());
 }
 
 fn approval_fixture(project_allows_owners: bool, executor: tasks::Executor, room: u32, depth: u32) -> (Core, Limits) {
@@ -466,14 +600,17 @@ fn check_approval(
     let mut engine = Engine::from_core(core);
     make_goal(&mut engine, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, made);
     if expected.is_ok() {
-        let made = engine.core().tasks.task(number).expect("admitted by the making");
+        let made = test_access::core(&engine).tasks.task(number).expect("admitted by the making");
         assert_eq!(made.requester, tasks::Party::Task(TASK));
         assert_eq!(made.executor, tasks::Executor::Person(tasks::PersonAddress::Role(0)));
         assert_eq!(made.contract, approval_contract());
     } else {
-        assert!(engine.core().tasks.task(number).is_none(), "refused by the making");
+        assert!(test_access::core(&engine).tasks.task(number).is_none(), "refused by the making");
     }
-    assert!(engine.core().tasks.task(TASK).unwrap().authority.delegation.kinds.is_empty(), "the parent gains no role");
+    assert!(
+        test_access::core(&engine).tasks.task(TASK).unwrap().authority.delegation.kinds.is_empty(),
+        "the parent gains no role"
+    );
 }
 
 #[test]
@@ -551,5 +688,52 @@ fn a_procedures_approval_still_needs_tree_room_and_a_level() {
         );
         let (number, made) = prepared_approval(&mut core, approval_contract());
         check_approval(core, &limits, number, made, Err(why));
+    }
+}
+
+#[test]
+fn a_task_approval_answers_its_preflight_and_tells_the_procedure_of_the_made_delegate() {
+    for allowed in [true, false] {
+        let (core, limits) = approval_fixture(allowed, PROCEDURE, 4, 2);
+        let mut engine = Engine::from_core(core);
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+        let tasks::Contract::Approval { state, part } = approval_contract() else { unreachable!() };
+        let request = Token::new(67);
+        let out = make_goal(
+            &mut engine,
+            &env,
+            procedures::Up::MakePersonApproval(Box::new(procedures::PersonApproval {
+                request,
+                task: TASK,
+                address: tasks::PersonAddress::Role(0),
+                words: question_spec().words,
+                state,
+                part,
+            })),
+        );
+        let mut answer = None;
+        let mut moved = None;
+        for output in &out {
+            if let Request::Ask(DECLARED, contract::Ask::Procedures(ask)) = output {
+                if let procedures::Ask::PersonQuestionMade { request: answered, made } = ask {
+                    assert_eq!(*answered, request);
+                    assert!(answer.replace(made).is_none());
+                } else if let procedures::Ask::DelegateMoved { task: TASK, context } = ask {
+                    assert!(moved.replace(context).is_none());
+                }
+            }
+        }
+        let tasks = &test_access::core(&engine).tasks;
+        if allowed {
+            let child = *answer.expect("the approval answers").as_ref().expect("approval admitted");
+            assert_eq!(tasks.task(child).unwrap().contract, approval_contract());
+            let moved = moved.expect("the made delegate tells its procedure in this decision");
+            assert_eq!(moved.delegates.first().unwrap().task, child);
+            assert_eq!(moved.delegates.first().unwrap().contract, approval_contract());
+        } else {
+            assert_eq!(answer, Some(&Err(procedures::PersonQuestionRefused::Task(tasks::Refusal::Executor))));
+            assert!(tasks.task(TASK).unwrap().delegates.is_empty());
+            assert!(moved.is_none());
+        }
     }
 }

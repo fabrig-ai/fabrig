@@ -39,11 +39,11 @@ fn entry(name: u64, scope: notes::Scope, description: &[u8]) -> notes::Entry {
 fn fixture(role: Option<people::Role>) -> (World, u64, u64, u64) {
     let (_, mut limits) = jig_core_world::world::fixture(SEED, false);
     let config = world_config();
-    limits.core.people.sign_ins = 4;
-    limits.core.people.people = 3;
-    limits.core.people.holdings = 3;
-    limits.core.people.requests = 16;
-    limits.core.documents.rows = 4;
+    limits.engine.people.sign_ins = 4;
+    limits.engine.people.people = 3;
+    limits.engine.people.holdings = 3;
+    limits.engine.people.requests = 16;
+    limits.engine.documents.rows = 4;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup {
         seed: SEED,
