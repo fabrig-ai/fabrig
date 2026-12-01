@@ -256,7 +256,7 @@ pub(in crate::tests) fn root(input: &Input) -> Domain {
         Some(row) => row.source.position,
         None => 0,
     };
-    if !input.working && task.result.is_none() {
+    if !input.working && task.result.is_none() && task.run_wait.is_none() {
         task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
         task.waits_on = c::WaitsOn::News;
     }

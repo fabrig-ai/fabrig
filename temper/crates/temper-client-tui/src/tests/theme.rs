@@ -143,7 +143,6 @@ fn the_themes_are_valid_and_name_every_look() {
                     false,
                     true,
                 ),
-                (16, "tui-dots", fore(faint), Align::Start, false, star, None, false, true),
                 (17, "tui-running", fore(dim), Align::Start, false, star, None, false, true),
                 (18, "tui-end", Paint { reverse: true, ..Paint::NONE }, Align::Start, false, None, None, false, true),
                 (19, "tui-field", Paint::NONE, Align::Start, false, None, None, false, false),

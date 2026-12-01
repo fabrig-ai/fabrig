@@ -1,5 +1,5 @@
 //! The composer, quiet line and lists (temper/docs/design/client/tui/pages/README.md, 1 and temper/docs/design/client/tui/box.md, The foot).
-use super::{Binds, chat as conversation, front, text};
+use super::{Binds, chat as conversation, front, text, working};
 use crate::{
     Event, Local, Tui, look,
     words::{Word, Words},
@@ -32,7 +32,7 @@ pub(crate) struct Foot {
     pub state: Box<[u8]>,
     pub style: Style,
     pub composer: Option<Composer>,
-    pub running: Option<Box<[u8]>>,
+    pub working: working::Row,
     pub project: Option<Box<[u8]>>,
     pub paused: bool,
     pub calls: Calls,
@@ -50,6 +50,11 @@ pub(crate) struct Foot {
     pub goal: Option<Box<[u8]>>,
     pub list: Option<Options>,
     pub reply: Box<[Event]>,
+}
+impl Foot {
+    pub(super) fn escape_pauses(&self) -> bool {
+        self.pause && self.list.is_none() && self.reply.is_empty()
+    }
 }
 #[derive(Debug)]
 pub(crate) enum Calls {
@@ -294,16 +299,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                 },
             })
         },
-        running: if place.is_none()
-            && chat.is_some()
-            && match talking {
-                Some(talking) => talking.open().is_some(),
-                None => true,
-            } {
-            shared::running(root, words.view())
-        } else {
-            None
-        },
+        working: working::Row::Empty,
         notice: match tui.notice() {
             Some(notice) => Some(words.notice(notice)),
             None => None,
@@ -621,14 +617,6 @@ pub(crate) fn draw(
         bottom(b, &part.state, part.style, words);
         return None;
     };
-    if let Some(running) = &part.running {
-        b.open(Role::Region);
-        b.region(look::WORKING);
-        b.open(Role::List);
-        text(b, Role::Item, running, Some(look::RUNNING));
-        b.close();
-        b.close();
-    }
     b.open(Role::Form);
     b.open(Role::Region);
     b.region(look::BOX);

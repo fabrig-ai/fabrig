@@ -19,7 +19,7 @@ Illustrative (the request's 03, with the look request
   csv-export's last task waits on you: whether the file separates its
   values with a comma or a▌
 
-✦ Working
+✦ Working · 23 s · Esc stops it
 ────────────────────────────────────────────── Hello / What landed… T2 on box ──
 ❯ Reply
 ────────────────────────────────────────────────────────────────────────────────
@@ -139,15 +139,28 @@ Illustrative (the request's 03, with the look request
     head bold (skein's `ui/screen.md`, 5.5), so that the chat reads as
     its mockups do (the user's request of 2026-12-01). The words being
     written are read inside the same group;
+    - *Its blocks stand apart* (the user's request of 2026-12-01: "the
+      spacing is often a bit tight"): the group carries `tui-spaced`
+      too, as the conversation's list does, so that one blank row stands
+      between each two of its children, each a paragraph, a heading, a
+      list, a table, a block of code or a printed view (*a view*,
+      below), and none inside one (skein's `ui/screen.md`, 5.3,
+      *Spaced*): a list's items, nested ones too, and a table's rows are
+      nodes under their block, and stand together. A paragraph holds
+      its lines up to the text's next blank line or block, so a line or
+      a heading standing alone is a block of its own. Where the
+      text's own blank line splits a list, skein's reader makes two
+      lists, with a blank row between them; it reads each `> ` line as a
+      quote of its own (skein's `ui/markdown.md`), so a quote's lines
+      stand apart too (section 3). The words being written keep their
+      end inside their last block, so the gaps stand as they will once
+      the turn commits;
   - *the words being written:* the turn being written, whole, read by
     `markdown::read_growing` (skein's `ui/markdown.md`), its end a
     small block after its last word, a reversed space (`tui-end`), in
     the browser's "▍" place. A closed block is read again to the same
     nodes and stays as it was; the committed turn draws the same blocks
     in the same place, and only the block goes;
-  - *the three dots:* while the chat works and the turn being written
-    has no word and no call yet, "✦" and "…" (`tui-dots`), as the
-    browser's dots stand;
   - *a card,* a paragraph each, after the conversation's lines in the
     order the page holds them, its title whole (the user's request of
     2026-11-18: "output is truncated, and perhaps we should not print
@@ -198,7 +211,9 @@ Illustrative (the request's 03, with the look request
     user, 2026-11-08): an agent's committed text is split at its `view`
     blocks by the domain's `views::parts`, as the browser's is (`../../pages/chat/conversation.md`, 3),
     its text parts read as Markdown and each view printed in its place,
-    inside the entry's group, as lines of the terminal's own text with no
+    inside the entry's group as one block of it (*Its blocks stand
+    apart*, above), its own rows as they stand below, so that no blank
+    row comes between a path's stops or a card's lines, as lines of the terminal's own text with no
     picture, from the chat page's read of its address
     (`Chat::view`, `../../pages/chat/conversation.md`, 3, *Read when shown*). The words being written are
     read as they are until the turn commits. `view::printed`, the one
@@ -353,7 +368,79 @@ Illustrative (the request's 03, with the look request
   chat's page reads as it opens: earlier pages are not read as the head
   nears, since skein's screen reports no log edge yet (its section 10),
   and there is no "Latest ↓" (`../../README.md`, section 5).
-- **The foot:** the running line, the box, "Reply, or ← to leave.", and the quiet line,
+- **The working row** (the user's request of 2026-12-01: "while
+  waiting for a response from the LLM, we should render "Working",
+  maybe in the bottom part of the screen so it doesn't move, like both
+  claude and codex, with an indication of how much time is elapsing",
+  and "leave a bit more blank between the last line of the agent and
+  the prompt input bar"): the region `tui-working`, two rows just above
+  the rule over the box, a blank one and under it the row. It stands on
+  every conversation the TUI draws, a chat's, a design session's and a
+  talk's, opened or not, whatever the chat's state, whether or not it
+  holds words, whatever list stands and whatever the pane shows, so
+  that the body keeps its rows and the conversation never moves for it;
+  its blank row keeps the conversation's last line off the box. The
+  launchpad and a place not yet started (`README.md`, section 2, *Not
+  yet started*) have none. It is the running line's place
+  (`README.md`, section 1), and says the first of these that holds:
+  - *While the agent works,* the chat active as Home's rows word it
+    (its status Starting, Writing, Tool or Working, where the browser's
+    running line says "Working" or "Using tool X", `shared::running`):
+    "✦" (`tui-running`'s mark, in the accent) and "Working" (the view's
+    `RunningWork`, `tui-running`), then " · " and its time, then " · Esc
+    stops it" (`tui-hint`). Illustrative:
+
+    ```
+    ▸ Listing goals, reading 6 tasks…
+
+    ✦ Working · 23 s · Esc stops it
+    ──────────────────────────── fabrig / can you print a… T29827 on dev.fabrig.ai ──
+    ❯ Reply, or ← to leave.
+    ```
+
+    - *Its time,* in the run's words for a time, from "0 s": whole
+      seconds under a minute, then whole minutes ("23 s", "2 min", the
+      view's `WorkSeconds` and `WorkMinutes`). It runs from the
+      person's words that started the run: the latest the thread
+      holds, a words line a person sent (`c::Activity::Words` by a
+      person, at its line's time) or, before any, the chat's request
+      at its task's `made`, where no run end (`c::Activity::RunEnded`)
+      follows them in the thread. Else, for a run no words of the
+      person's started (a delegate's news woke it) or words the thread
+      holds no line for yet, it runs from when this TUI first saw the
+      agent working, which the TUI's state keeps for the conversation
+      shown until the agent no longer works; nothing is stored.
+    - *Its tick:* while the row says "Working", the chat's view ticks
+      at the start of each whole second of its time, and at no other
+      time for it, so the time moves once a second; the blink keeps its
+      own ticks (*a run of calls*, *The blink*), the view ticking at the
+      earlier.
+    - *Esc stops it* stands where Esc stops the agent's turn (*Leaving
+      and stopping*, below): not on a talk, where `/pause` is not
+      offered, and not while a list or a reply's choices stand, where
+      Esc closes them first.
+    - *A narrow window:* where the row is wider than the window's
+      columns, " · Esc stops it" is left out first, then the time, so
+      that the row never wraps.
+  - *While the chat waits,* the agent not working but the browser's
+    running line standing (`shared::running`): "✦" and its words,
+    "waiting on 1 delegate", "Waiting for an account" (`tui-running`),
+    as the running line said them, with no time and no hint.
+  - *Once the reply has ended,* the agent not working and the thread
+    holding a run end after the person's latest words: "Worked for 1
+    min" (`tui-hint`, no mark), the whole time from those words to the
+    latest run end after them, in the run's words for a time, until the
+    next send: a words line being sent ends it, the row standing empty
+    until the agent works. No "✻", which is Claude Code's, and "Worked",
+    not its "Cooked" (the user, 2026-12-01).
+  - *Otherwise* the row is empty.
+  - *Its words* are the view's where the view has them, "✦",
+    "Working", a time's, the waiting words, and the TUI's own phrases
+    otherwise, "Worked for TIME" and "Esc stops it". This row alone says
+    the agent works (the decision of 2026-12-01): the conversation has no
+    indicator of its own, not even before the first word or call of a
+    turn; the browser keeps its three dots there.
+- **The foot:** the working row, the box, "Reply, or ← to leave.", and the quiet line,
   "paused · a message resumes it" on a chat the person paused. On a
   chat that has ended the box takes commands alone, its placeholder
   "/new starts another chat, or ← to leave.", and words that are
@@ -435,3 +522,8 @@ Answer csv-export's question with "Comma"?
   delegate's words*) while its card names no number (section 1, *a
   card*): whether they name their task otherwise, by its title, is
   open; the request of 2026-11-18 asked about the card alone.
+- **A quote's lines** stand apart, a blank row between each two (section
+  1, *Its blocks stand apart*), since skein's reader makes each `> `
+  line a quote of its own (skein's `ui/markdown.md`): whether a quote's
+  lines join one block is skein's reader's to decide, and the request of
+  2026-12-01 named none.

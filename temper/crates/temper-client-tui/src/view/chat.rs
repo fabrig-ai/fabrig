@@ -1,8 +1,8 @@
 //! The chat's ordered conversation (temper/docs/design/client/pages/README.md and temper/docs/design/client/tui/pages/README.md).
 use super::{
-    Binds, foot, pane,
+    foot, pane,
     printed::{self, Printed},
-    text,
+    text, working,
 };
 use crate::{
     Tui,
@@ -39,7 +39,6 @@ impl Chat {
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
                 | Entry::Call(_)
-                | Entry::Dots
                 | Entry::Delegation { .. }
                 | Entry::Proposal(_) => {}
             }
@@ -64,7 +63,6 @@ impl Chat {
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
-                | Entry::Dots
                 | Entry::Delegation { .. }
                 | Entry::Proposal(_) => false,
             };
@@ -85,7 +83,6 @@ pub(crate) enum Entry {
     Viewed(Box<[Piece]>),
     Run(RunLine),
     Call(RunCall),
-    Dots,
     Delegation { title: Box<[u8]>, state: Box<[u8]> },
     Proposal(Box<[u8]>),
 }
@@ -183,13 +180,11 @@ fn run_name(b: &mut Builder, line: &RunLine) {
     text(b, Role::Text, line.name.get(at..).expect("words after counts"), None);
 }
 fn call_time(began: Wall, wall: Wall, words: &Words) -> Option<Box<[u8]>> {
-    let seconds = wall.as_nanos().checked_sub(began.as_nanos())?.div_euclid(1_000_000_000);
+    let seconds = working::seconds(began, wall);
     if seconds < 2 {
         return None;
     }
-    let (word, count) =
-        if seconds < 60 { (Shared::WorkSeconds, seconds) } else { (Shared::WorkMinutes, seconds.div_euclid(60)) };
-    Some(words.view().say(word, &[Hole::Number(count)]))
+    Some(working::time(seconds, words))
 }
 fn run_style(running: bool, wall: Wall) -> Style {
     let period = wall.as_nanos().div_euclid(BLINK.as_nanos());
@@ -263,6 +258,12 @@ fn result_head(b: &mut Builder, line: &[u8], paint: Option<Style>, words: &Words
     b.run(TextRun::Plain, line);
     b.close();
 }
+fn open_agent_blocks(b: &mut Builder) {
+    b.style(look::AGENT);
+    b.open(Role::Group);
+    b.style(look::BULLETS);
+    b.style(look::SPACED);
+}
 fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
     b.open(Role::Item);
     match entry {
@@ -277,9 +278,7 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
             paragraphs(b, bytes, &prefix);
         }
         Entry::Agent { words: bytes, growing } => {
-            b.style(look::AGENT);
-            b.open(Role::Group);
-            b.style(look::BULLETS);
+            open_agent_blocks(b);
             if *growing {
                 skein_ui::markdown::read_growing(bytes, 2, |b| text(b, Role::Text, b" ", Some(look::END)), b);
             } else {
@@ -288,9 +287,7 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
             b.close();
         }
         Entry::Viewed(pieces) => {
-            b.style(look::AGENT);
-            b.open(Role::Group);
-            b.style(look::BULLETS);
+            open_agent_blocks(b);
             for piece in pieces {
                 match piece {
                     Piece::Text(bytes) => skein_ui::markdown::read(bytes, 2, b),
@@ -301,10 +298,6 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
         }
         Entry::Run(line) => run_line(b, line, words, wall),
         Entry::Call(call) => shown_call(b, call, words, wall),
-        Entry::Dots => {
-            b.style(look::DOTS);
-            text(b, Role::Paragraph, &words.say(Word::Dots, &[]), None);
-        }
         Entry::Delegation { title, state } => {
             b.style(look::AGENT);
             let separator = words.say(Word::Separator, &[]);
@@ -325,14 +318,12 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
     }
     b.close();
 }
-pub(crate) fn draw(b: &mut Builder, part: &Chat, words: &Words, _binds: &mut Binds) {
-    b.open(Role::Main);
+pub(super) fn draw(b: &mut Builder, part: &Chat, words: &Words) {
     if let Some(head) = &part.head {
         super::talk::draw(b, head, words);
     }
     if let Some(pane) = part.draft() {
         pane::draw(b, pane, words);
-        b.close();
         return;
     }
     b.open(Role::Log);
@@ -353,5 +344,4 @@ pub(crate) fn draw(b: &mut Builder, part: &Chat, words: &Words, _binds: &mut Bin
     {
         pane::draw(b, pane, words);
     }
-    b.close();
 }
