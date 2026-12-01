@@ -3,7 +3,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::Time;
 use skein_world::inspect::{Inspection, Wait, Wake};
 use temper_engine_domain_forge::{LandingRow, Operation};
-use temper_engine_domain_forge_change::State;
+use temper_engine_domain_forge_change::{State, Way};
 use temper_engine_domain_forge_landing::Awaited;
 
 pub(super) fn inspect(view: &View<'_>, into: &mut Inspection) {
@@ -481,6 +481,12 @@ fn bound(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) -> Option
                     .saturating_add(limits.stall.as_nanos().saturating_sub(counted)),
             };
             clock.at.as_nanos().saturating_add(remaining)
+        }
+        State::Gating { .. }
+            if row.change.way == Way::Turn && view.forge.inspection_temper_dir_owner_short(row.task) =>
+        {
+            // The owners' sign-off goes overdue; only an outstanding read can stall it.
+            return None;
         }
         State::Gating { .. } => {
             // The workflow's completing read can end after the last policy step.

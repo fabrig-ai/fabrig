@@ -40,6 +40,6 @@ workspace = true
 jig-domain-contract.workspace = true
 jig-protocol-worker-wire.workspace = true
 skein-rows.workspace = true
-jig-domain-core = { workspace = true, features = ["test-access"] }
+jig-domain-core.workspace = true
 skein-scratch.workspace = true
 tempfile.workspace = true

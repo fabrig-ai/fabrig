@@ -17,7 +17,7 @@ const GIVE: &[u8] = b"headline = 'Give it'\nstart = 'change'\n[tasks.change]\nex
 const GOAL_FILE: &str =
     "headline = 'Get it done'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
 const GOAL: &[u8] = GOAL_FILE.as_bytes();
-const GATHER: &[u8] = b"headline = 'Bring the pieces together'\nstart = 'milestone'\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+pub(super) const GATHER: &[u8] = b"headline = 'Bring the pieces together'\nstart = 'milestone'\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
 const BOUND: u64 = 256;
 const SHARE_WAY: &[u8] = b"share-batch";
 const SHARE_RECIPE_PRIORITY: u32 = 5;
@@ -834,7 +834,7 @@ fn a_milestone_refuses_a_goal_deadline_past_its_own() {
 }
 
 #[test]
-fn a_milestones_later_goal_does_not_take_start_overrides() {
+fn a_milestone_goal_keeps_its_dependency_and_inherits_its_deadline() {
     let mut world = method_world(unadopted_with(&bounded_defaults(ROLE_CEILING)), METHOD);
     let live = prerequisite(&mut world, 151);
     let mut milestone = call(Command::Milestone, Some(b"gather"));
@@ -847,7 +847,7 @@ fn a_milestones_later_goal_does_not_take_start_overrides() {
     child.after = Box::new([live]);
     let (task, _, _) = started(start(&mut world, 153, child), b"gather");
     let row = live_task(&world, task);
-    assert!(row.dependencies.is_empty());
+    assert_eq!(row.dependencies.as_ref(), &[live]);
     assert_eq!(row.authority.budget.deadline, Some(CEILING), "jig inherits the parent ceiling, not the override");
 }
 

@@ -105,7 +105,13 @@ answers to a run's reads.
   first page took. Parties' and runs' reads are admitted apart, under
   the same figure (`core.load_slots`), by the reads they hold, as their
   own room: a read that needs a flight at that bound is answered busy.
-  Neither waits on the other's room. With no work load free:
+  Neither waits on the other's room. Erasure's walks read past that
+  bound, in two more reads the lane keeps for them, so a retention or a
+  deletion never waits on parties' reads, and an erasure page answered
+  busy or failed is asked again at once. So the read lane holds
+  `load_slots` and those two, and a root that translates the engine's
+  reads for its store sizes its room to the whole lane, never to
+  `load_slots`. With no work load free:
   - **an agent's activation** that would load its window stays due, with
     no try spent, and runs once a load frees; a window begun loads
     whole, whatever else holds the loads (`briefs.md`, 1.1);

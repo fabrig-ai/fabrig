@@ -159,6 +159,7 @@ fn a_pull_seen_merged_is_logged() {
         paths_whole: false,
         temper_dir: temper_dir::Check::new(),
         woken: false,
+        released_gather: false,
         retry_at: None,
         read: None,
     };

@@ -11,6 +11,7 @@ mod goal;
 
 const MOVED: Commit = [14; 32];
 const WAYS: &[u8] = b".temper/ways.toml";
+const OWNER_ROLE: u32 = jig_domain_people::Role::Owner.number();
 
 fn fixture(state: policy::State, way: Way, base: &[u8]) -> Domain {
     let mut d = fixtures::adopted_domain();
@@ -248,18 +249,7 @@ fn temper_dir_coverage_controls_the_reads_and_merge_evidence() {
 fn a_partial_comparison_waits_for_the_owner_with_temper_at_either_tip() {
     for present in [HEAD, BASE] {
         let mut d = fixture(first(), Way::Queue, b"main");
-        let mut signers = skein_lib::Set::with_capacity(1);
-        signers.insert((temper_revision::PROJECT, REPO.forge)).expect("test project has an owner");
-        d.take_temper_dir_owner_signers(signers);
-        gather(&mut d, BASE, Status::Passed);
-        for tip in [HEAD, BASE] {
-            if tip == present {
-                directory(&mut d, tip, b".temper", b"hooks", EntryKind::Directory);
-            } else {
-                file_read(&mut d, tip, b".temper", Err(Error::Missing));
-            }
-        }
-        let requests = compare(&mut d, BASE, b"src/main.rs", false);
+        let requests = partial_comparison(&mut d, present);
         let mut review = None;
         for request in &requests {
             if let Request::Reviewed { task: CHANGE, temper_dir: Some(owner), evidence } = request {
@@ -275,6 +265,125 @@ fn a_partial_comparison_waits_for_the_owner_with_temper_at_either_tip() {
         assert!(matches!(decision(&requests).0, Decision::Wait { .. }));
         assert!(d.temper_dir_owner_short(d.change(CHANGE).expect("fixture change")));
     }
+}
+
+fn partial_comparison(d: &mut Domain, present: Commit) -> Box<[Request]> {
+    let mut signers = skein_lib::Set::with_capacity(1);
+    signers.insert((temper_revision::PROJECT, REPO.forge)).expect("test project has an owner");
+    d.take_temper_dir_owner_signers(signers);
+    gather(d, BASE, Status::Passed);
+    for tip in [HEAD, BASE] {
+        if tip == present {
+            directory(d, tip, b".temper", b"hooks", EntryKind::Directory);
+        } else {
+            file_read(d, tip, b".temper", Err(Error::Missing));
+        }
+    }
+    compare(d, BASE, b"src/main.rs", false)
+}
+
+fn owner_short(d: &mut Domain, requests: &[Request]) -> Box<[Request]> {
+    let (owner, _) = owner_check(requests);
+    let mut out = Queue::uncapped();
+    d.temper_dir_reviewed(&env(), owner, &[], &mut out);
+    waits::flush(d, &env(), &mut out);
+    collected(out)
+}
+
+fn owner_sign_off(step: u32, since: Wall, things: &[WaitThing]) -> WaitReport {
+    let mut wait =
+        step_wait(step, since, ReportedBound::Figure(jig_domain_core_vocabulary::waits::AtBound::Overdue), things);
+    wait.kind = WaitKind::SignOff;
+    wait
+}
+
+fn owner_things() -> [WaitThing; 2] {
+    use temper_client_protocol_wire::waits::{THING_OWNER_SIGN_OFF, THING_ROLE};
+    [
+        wait_thing(THING_OWNER_SIGN_OFF, u64::from(temper_revision::PROJECT)),
+        wait_thing(THING_ROLE, u64::from(OWNER_ROLE)),
+    ]
+}
+
+#[test]
+fn turn_owner_sign_off_reports_the_gating_origin_without_holding() {
+    use temper_client_protocol_wire::waits::CHANGE_GATING;
+    let mut d = fixture(gating(), Way::Turn, b"main");
+    assert!(d.project_landing(
+        temper_revision::PROJECT,
+        Way::Turn,
+        Box::new([]),
+        temper_engine_domain_forge_landing::Project::DEFAULT,
+        AfterLanding {
+            wait: policy::Wait::Cleared,
+            verdict: temper_engine_domain_forge_tiers::Settings {
+                retries: 2,
+                suspects: temper_engine_domain_forge_tiers::Suspects::Bisect,
+            },
+            bound: Duration::from_secs(7200),
+        },
+    ));
+    let row = d.changes.get_mut(&CHANGE).expect("change at gating");
+    row.change.ready_since = None;
+    let since = row.change.since;
+    let compared = partial_comparison(&mut d, BASE);
+    let reported = owner_short(&mut d, &compared);
+    let expected = owner_sign_off(CHANGE_GATING, since, &owner_things());
+    assert_eq!(wait_report(&reported, CHANGE), Some([expected].as_slice()));
+
+    let mut clock = env();
+    let overdue = fixtures::advance(&mut d, &mut clock, LIMITS.waits.sign_off.saturating_add(Duration::from_secs(1)));
+    let row = d.change(CHANGE).expect("waiting change");
+    assert_eq!((&row.change.state, row.change.ready_since, row.change.since), (&gating(), None, since));
+    for request in &collected(overdue) {
+        assert!(!matches!(request, Request::ChangeDecision { decision: Decision::Hold(_), .. }));
+    }
+}
+
+#[test]
+fn queue_owner_sign_off_reports_readiness() {
+    use temper_client_protocol_wire::waits::CHANGE_QUEUED;
+    const READY: Wall = Wall::from_nanos(95_000_000_000);
+    let mut d = fixture(first(), Way::Queue, b"main");
+    let row = d.changes.get_mut(&CHANGE).expect("first change");
+    row.change.state = policy::State::First { head: HEAD, ready_since: READY };
+    row.change.ready_since = Some(READY);
+    let compared = partial_comparison(&mut d, HEAD);
+    let reported = owner_short(&mut d, &compared);
+    let expected = owner_sign_off(CHANGE_QUEUED, READY, &owner_things());
+    assert_eq!(wait_report(&reported, CHANGE), Some([expected].as_slice()));
+}
+
+#[test]
+fn a_rule_and_owner_sign_off_share_four_things() {
+    use temper_client_protocol_wire::waits::{CHANGE_QUEUED, THING_ROLE, THING_RULE};
+    const RULE: u32 = 1;
+    const ROLES: [u32; 3] = [3, 4, 5]; // More distinct roles than fit alongside both sign-offs and the owner.
+    let mut d = fixture(first(), Way::Queue, b"main");
+    let mut rule = standing::rule();
+    rule.approvals =
+        ROLES.map(|role| crate::settings::RuleApproval { role, people: 1, freshness: JudgeFreshness::Exact }).into();
+    standing::keep(&mut d, temper_revision::PROJECT, RULE, rule);
+    let compared = partial_comparison(&mut d, HEAD);
+    d.keep_review_facts(
+        env().wall,
+        CHANGE,
+        ReviewFacts {
+            head: Some(HEAD),
+            size: None,
+            reviews_complete: true,
+            reviewers: Box::new([]),
+            unmapped: Box::new([]),
+        },
+    );
+    let reported = owner_short(&mut d, &compared);
+    let [sign_off, owner] = owner_things();
+    let expected = owner_sign_off(
+        CHANGE_QUEUED,
+        env().wall,
+        &[wait_thing(THING_RULE, u64::from(RULE)), sign_off, wait_thing(THING_ROLE, u64::from(ROLES[0])), owner],
+    );
+    assert_eq!(wait_report(&reported, CHANGE), Some([expected].as_slice()));
 }
 
 #[test]

@@ -236,7 +236,7 @@ fn a_store_answer_is_taken_at_the_backlog_watermark() {
     let Some(root::Request::Store(root::StoreRequest::Commit { number, writes })) = engine.requests.pop() else {
         panic!("commit")
     };
-    assert!(engine.store.down(root::StoreRequest::Commit { number, writes }));
+    engine.store.down(root::StoreRequest::Commit { number, writes }).expect("fixture store request admitted");
     crate::engine::iterate(engine, Time::from_nanos(1), skein_lib::Wall::from_nanos(1));
     for event in &engine.store.host.above {
         if let jig_protocol_store::Event::Committed { number: found, .. } = event {
@@ -586,7 +586,7 @@ fn startup_admission_keeps_no_forge() {
     assert!(engine.clients.starting.is_some());
     let mark = engine.store.held_mark.take().expect("held startup mark");
     engine.store.hold_mark = false;
-    assert!(engine.store.down(mark));
+    engine.store.down(mark).expect("fixture store request admitted");
     // The fixture kernel holds Connect completions, independently of the mark.
     for _ in 0..STARTUP_PASSES {
         fixtures::turn(&mut service);
@@ -758,7 +758,7 @@ fn nothing_leaves_before_the_mark() {
     );
     let mark = engine.store.held_mark.take().expect("held mark");
     engine.store.hold_mark = false;
-    assert!(engine.store.down(mark));
+    engine.store.down(mark).expect("fixture store request admitted");
     fixtures::restart(&mut service);
     let engine = service.engine.as_ref().expect("engine");
     assert!(engine.store.host.mark_durable());

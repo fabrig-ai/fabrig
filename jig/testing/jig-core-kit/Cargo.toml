@@ -25,7 +25,7 @@ jig-fake-parties.workspace = true
 jig-test-connector.workspace = true
 jig-test-connector-kit.workspace = true
 jig-test-system.workspace = true
-jig-domain-core = { workspace = true, features = ["test-access"] }
+jig-domain-core.workspace = true
 jig-domain-host.workspace = true
 jig-domain-tasks.workspace = true
 jig-domain-people.workspace = true
