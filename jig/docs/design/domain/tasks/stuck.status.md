@@ -1,5 +1,5 @@
 # stuck: status
 
-2026-11-30. Where the tree's code lags or departs from [stuck.md](stuck.md).
+2026-12-01. Where the tree's code lags or departs from [stuck.md](stuck.md).
 
-No gap.
+- **Not yet:** 5: a stuck question is reminded once and then waits for its bound, with no reminder at the pace.

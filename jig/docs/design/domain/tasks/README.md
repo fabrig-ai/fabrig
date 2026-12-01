@@ -17,7 +17,8 @@ is still open is listed in `README.md`, section 8.
 - [`lifecycle-holds.md`](lifecycle-holds.md): failures and placed holds.
 - [`lifecycle-endings.md`](lifecycle-endings.md): added dependencies and ending a task.
 - [`stuck.md`](stuck.md): a parked task whose every wake is dead, or that has none, judged when it parks.
-- [`deferrals.md`](deferrals.md): a question at each of its holders, seen or not, and deferred until what its run names.
+- [`holdings.md`](holdings.md): work an owner hands a task, a question or a connector's, offered by its entry, heard by a fence, settled, deferred or owed, and reminded every 30 minutes while owed.
+- [`deferrals.md`](deferrals.md): a holding deferred until what its holder names, six hours at most, and a question's holding at each of its holders, heard or not.
 - [`recipes.md`](recipes.md): a work's recipes on its root, each task's recipe, and creations admitted along an edge.
 
 ## 1. In one page
