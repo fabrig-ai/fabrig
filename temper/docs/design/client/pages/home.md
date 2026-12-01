@@ -329,7 +329,9 @@
       `temper-need-card` (the whole story's `home.html`, `.card.need`). A
       finding the person holds is a card of its own, drawn as 1,
       **Findings, drawn**, *A finding's own card* says; any other card has:
-      - *its from line,* mono: on Home on All projects (1) the
+      - *its from line,* mono and muted, its work's names in ink, as
+        *Needs you*'s card draws them (`needs-you.md`, 1, *The card*):
+        on Home on All projects (1) the
         project's chip, `temper-chip`, its name; the milestone and the
         goal it comes from, as *Needs you*'s from line names them
         (`needs-you.md`, 1, *The card*); the asked task's link as
@@ -473,8 +475,11 @@
       order, at most 16, then "N more in Work", a link to Work, N in number
       words to "Nine", digits after. A line is one link to its piece's
       page, a milestone's, a goal's or a change's `Task`, a chat's `Chat`,
-      laid out as the mockups' `pages.css` lays `.mock-glance` out, and
-      holds:
+      laid out as the mockups' `pages.css` lays `.mock-glance` out but for
+      its columns, 12 px apart: the mark's 18 px, the name the rest, the
+      strip's 100 px, the count's 52 px and the state's 96 px, which holds
+      "landed 19:05", so that in the one column (`../web/look.md`, 7) a
+      name of 60 characters holds one line. It holds:
       - *its mark,* mono: "!" in the signal colour where it needs
         attention; else "·" where it waits, a milestone's `waits`, a
         goal's waiting states (`work.md`, 1, *A goal's state*), a change

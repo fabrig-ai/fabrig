@@ -7,7 +7,7 @@
   beside it for what Pair and Team hold): `Work { project, filter }`, at
   `/projects/<project>/work`, one list of the project's work, under way and
   lately done, a project page in the rail's frame, a column as Home's, at
-  most 720 px wide and centred, its parts 60 px apart, 32 on a phone. Its
+  most the one column's width (`../web/look.md`, 7) and centred, its parts 60 px apart, 32 on a phone. Its
   filter, `WorkFilter`, All or Drafts, is in its address (`../web/addresses.md`,
   1). Goals and Changes are Work's filters at their own addresses,
   `Goals { project, filter }` and `Changes { project }` (1, *Goals*;
