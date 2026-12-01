@@ -369,13 +369,21 @@ impl Driver {
                 .rev()
                 .find(|assigned| assigned.task == number && assigned.attempt == current.attempt)
                 .expect("running assignment");
+            // Virtual entries are not in the stored inbox. Fence their offered
+            // numbers too, so a parked run does not leave a decision unheard.
             let entry_offers =
                 assigned.messages.iter().chain(world.inbound_runs.iter().zip(&world.inbound).filter_map(
                     |(&(task, attempt, _), word)| (task == number && attempt == current.attempt).then_some(word),
                 ));
             let entries: std::collections::BTreeSet<_> = entry_offers
                 .filter(|word| {
-                    (tasks::holding_entry(&word.kind) || matches!(word.kind, tasks::MessageKind::PassedQuestion { .. }))
+                    (tasks::holding_entry(&word.kind)
+                        || matches!(
+                            word.kind,
+                            tasks::MessageKind::PassedQuestion { .. }
+                                | tasks::MessageKind::Proposal { .. }
+                                | tasks::MessageKind::Escalation { .. }
+                        ))
                         && !self.reads.iter().any(|(task, _, read)| *task == number && *read == word.number)
                 })
                 .map(|word| word.number)

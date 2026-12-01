@@ -153,8 +153,8 @@ impl Driver {
             return Ok(false);
         }
         let child = self.stuck_row(world, pair.child).expect("delegate admitted");
-        // The delegate's hold can wake its requester to decide. Read that
-        // notice and park again without deciding the hold.
+        // Read the delegate's escalation and its park reminder, then park
+        // without deciding the hold.
         if !self.progress[pair.goal].parked || matches!(child.phase, tasks::Phase::Held { .. }) {
             if self.read_stuck_run(world, pair.goal)? {
                 return Ok(true);
