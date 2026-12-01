@@ -104,9 +104,9 @@ pub(crate) fn ended(
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
-    drop(core.reported_waits.remove(&task));
-    let _pending = core.pending_note_briefs.remove(&task);
-    let position = core.ending_positions.remove(&task).expect("ended row assigned its result position");
+    let _reported = core.waits.discard_report(task);
+    core.preparation.cancel_note_wait(task);
+    let position = core.runs.take_ending_position(task).expect("ended row assigned its result position");
     let mut ended = crate::routing::view::routes::route_view(
         core,
         env,
@@ -119,8 +119,8 @@ pub(crate) fn ended(
     for key in core.retire_calls(task, u64::MAX, u32::MAX, env.limits.call_records) {
         out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Call(key))))));
     }
-    core.retire_parts(task, None, out);
-    if let Some(proof) = core.proofs.remove(&task) {
+    core.calls.retire_parts(task, None, out);
+    if let Some(proof) = core.runs.take_proof(task) {
         crate::runs::proofs::tell_dropped(&proof, out);
     }
     out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::RunProof(task))))));
@@ -172,13 +172,13 @@ pub(crate) fn close(
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
-    if core.connector_recipients.effects.is_empty() {
+    if core.config.effect_recipients().is_empty() {
         super::follow(core, env, tasks::Event::EffectsSettled { task }, pending);
         return;
     }
     let ancestor_number = core.tasks.root(task).unwrap_or(task);
-    for &connector in core.connector_recipients.effects.as_ref() {
-        core.closing_connectors.insert((task, connector), ()).expect("bounded closing connectors");
+    for &connector in core.config.effect_recipients() {
+        core.effects.begin_close(task, connector);
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Effects(contract::effects::Ask::Close {
@@ -199,19 +199,19 @@ pub(crate) fn release(
     out: &mut Queue<Output>,
 ) {
     let ancestor_number = core.tasks.root(task).unwrap_or(task);
-    let count = u32::try_from(core.connector_recipients.effects.len()).expect("connector count fits u32");
+    let count = u32::try_from(core.config.effect_recipients().len()).expect("connector count fits u32");
     if count == 0 {
         super::follow(core, env, tasks::Event::Settled { task }, pending);
         return;
     }
     let mut entries = List::with_capacity(count);
-    for &connector in core.connector_recipients.effects.as_ref() {
+    for &connector in core.config.effect_recipients() {
         let Some(entry) = crate::fresh(&mut core.counters, crate::Family::ConnectorRow) else {
             let mut follow = Queue::uncapped();
             crate::routing::step::step_tasks(
                 core,
                 env,
-                tasks::Event::Hold { task, why: tasks::Hold::Budget },
+                tasks::Event::HoldTask { task, why: tasks::Hold::Budget },
                 &mut follow,
             );
             for _ in 0..follow.len() {
@@ -242,11 +242,9 @@ pub(crate) fn release(
 pub(crate) fn activate(core: &mut Core, task: u64) {
     // A suspension window can activate without publishing (domain/engine/executors.md, 6).
     if core.tasks.task(task).is_some() {
-        core.wait_alarms.changed(task);
+        core.waits.alarms_mut().changed(task);
     }
-    let needs_load = core.pending_note_briefs.get(&task) == Some(&crate::routing::NoteBrief::Activation);
-    if core.settling || needs_load {
-        let _pending = core.pending_note_briefs.remove(&task);
-    }
+    let settling = core.settling();
+    let needs_load = core.preparation.activate_note_wait(task, settling);
     crate::routing::children::remember_due(core, task, needs_load);
 }

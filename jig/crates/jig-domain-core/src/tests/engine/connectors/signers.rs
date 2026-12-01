@@ -208,7 +208,7 @@ fn notices_refresh_only_the_named_connectors_covering_watches() {
         world.acknowledge(connector, watcher, initial.watcher);
     }
     assert!(world.notice(DECLARER, UNKNOWN_PROJECT, &[member]).is_empty());
-    assert!(!world.engine.core.document_signers.contains_key(&(DECLARER.0, UNKNOWN_PROJECT)));
+    assert!(!world.engine.core.watches.signers().contains_key(&(DECLARER.0, UNKNOWN_PROJECT)));
 
     let counted = signer(PROJECT, member, &identity.login, &identity.name);
     let second = signer(PROJECT, owner, b"owner", b"Owner");
@@ -218,7 +218,7 @@ fn notices_refresh_only_the_named_connectors_covering_watches() {
         ([member, owner, UNKNOWN_PERSON], Box::from([counted, second])),
     ] {
         let updated = document(world.notice(DECLARER, PROJECT, &people), DECLARER);
-        assert_eq!(Some(updated.watcher), world.engine.core.watch_flight_id(WATCHER));
+        assert_eq!(Some(updated.watcher), world.engine.core.flights.watch_flight_id(WATCHER));
         assert_eq!(updated.signers, expected);
         world.acknowledge(DECLARER, WATCHER, updated.watcher);
     }
@@ -229,7 +229,7 @@ fn notices_refresh_only_the_named_connectors_covering_watches() {
     world.acknowledge(EMPTY, OTHER_WATCHER, updated.watcher);
 
     let cleared = document(world.notice(DECLARER, PROJECT, &[]), DECLARER);
-    assert_eq!(Some(cleared.watcher), world.engine.core.watch_flight_id(WATCHER));
+    assert_eq!(Some(cleared.watcher), world.engine.core.flights.watch_flight_id(WATCHER));
     assert!(cleared.signers.is_empty());
     world.acknowledge(DECLARER, WATCHER, cleared.watcher);
     assert!(world.notice(DECLARER, PROJECT, &[]).is_empty(), "the set was already clear");

@@ -43,30 +43,30 @@ impl State {
 pub(crate) fn stop(core: &mut Core) {
     if core.start_phase().is_some() {
         halt(core);
-        core.start.held.clear();
-        core.start.waiting_tasks.clear();
+        core.lifecycle.script_mut().held.clear();
+        core.lifecycle.script_mut().waiting_tasks.clear();
     }
 }
 
 fn halt(core: &mut Core) {
-    core.start.port.wait = Wait::Halted;
-    core.start.port.sweep = None;
-    core.start.port.ranges = None;
+    core.lifecycle.script_mut().port.wait = Wait::Halted;
+    core.lifecycle.script_mut().port.sweep = None;
+    core.lifecycle.script_mut().port.ranges = None;
     core.discard_start_resume();
-    core.start.census = None;
-    core.start.fill = None;
+    core.lifecycle.script_mut().census = None;
+    core.lifecycle.script_mut().fill = None;
 }
 
 pub(crate) fn store(core: &mut Core, env: &Env<Limits>, input: store::In, out: &mut Queue<Output>) {
     match input {
         store::In::Opened { pending } => {
-            if !core.stopping {
+            if !core.stopping() {
                 let action = core.start_begin(pending, env.wall);
                 drive(core, env, action, out);
             }
         }
-        store::In::Loaded { load, result } if core.start.port.wait == Wait::Load(load) => {
-            core.start.port.wait = Wait::Ready;
+        store::In::Loaded { load, result } if core.lifecycle.script().port.wait == Wait::Load(load) => {
+            core.lifecycle.script_mut().port.wait = Wait::Ready;
             match result {
                 store::Answer::Rows(store::Rows::Start { items, next }) => page(core, env, items, next, out),
                 store::Answer::Rows(
@@ -77,11 +77,11 @@ pub(crate) fn store(core: &mut Core, env: &Env<Limits>, input: store::In, out: &
             }
         }
         store::In::Switched => {
-            if core.start.port.wait == Wait::Switched {
+            if core.lifecycle.script().port.wait == Wait::Switched {
                 finish(core, env, Phase::Switch, out);
             }
         }
-        store::In::Fill { .. } | store::In::Census(..) if core.start.port.wait == Wait::Halted => {}
+        store::In::Fill { .. } | store::In::Census(..) if core.lifecycle.script().port.wait == Wait::Halted => {}
         input @ (store::In::Fill { .. } | store::In::Census(..) | store::In::Loaded { .. }) => {
             let requests = crate::routing::step_store(core, env, input);
             append_requests(requests, out);
@@ -90,7 +90,7 @@ pub(crate) fn store(core: &mut Core, env: &Env<Limits>, input: store::In, out: &
 }
 
 pub(crate) fn restoring(core: &Core, connector: Connector) -> bool {
-    core.start.port.wait == Wait::Restored(connector)
+    core.lifecycle.script().port.wait == Wait::Restored(connector)
 }
 
 pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, up: Up, out: &mut Queue<Output>) {
@@ -141,10 +141,10 @@ pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, u
         Up::Resources(resources::Up::Resource { .. })
         | Up::Lifecycle(lifecycle::Up::Adopted { .. })
         | Up::Settings(settings::Up::Defaults { .. })
-            if core.start_phase().is_some() && core.start.port.wait != Wait::Dormant => {}
+            if core.start_phase().is_some() && core.lifecycle.script().port.wait != Wait::Dormant => {}
         Up::Lifecycle(lifecycle::Up::Done {
             stage: lifecycle::RestartStage::ReadAfresh | lifecycle::RestartStage::Settled,
-        }) if !core.start_opened() && core.start.port.wait != Wait::Dormant => {}
+        }) if !core.start_opened() && core.lifecycle.script().port.wait != Wait::Dormant => {}
         up @ (Up::Lifecycle(
             lifecycle::Up::Done { stage: lifecycle::RestartStage::ReadAfresh | lifecycle::RestartStage::Settled }
             | lifecycle::Up::Released { .. }
@@ -251,7 +251,7 @@ fn finish(core: &mut Core, env: &Env<Limits>, phase: Phase, out: &mut Queue<Outp
 }
 
 fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue<Output>) {
-    core.start.port.wait = Wait::Ready;
+    core.lifecycle.script_mut().port.wait = Wait::Ready;
     // Only AdoptRuns and Open can complete two consecutive phases without waiting.
     for _ in 0_u8..3 {
         let phase = match action {
@@ -279,14 +279,14 @@ fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue
             }
             Phase::RestoreConnector { connector } => {
                 let connector = Connector(connector);
-                core.start.port.wait = Wait::Restored(connector);
+                core.lifecycle.script_mut().port.wait = Wait::Restored(connector);
                 let interests = core.tasks.topic_interests(connector.0);
                 out.push(Output::Port(Request::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { interests }))));
                 crate::effects::charter_holders::restore(core, connector, out);
                 return;
             }
             Phase::Switch => {
-                core.start.port.wait = Wait::Switched;
+                core.lifecycle.script_mut().port.wait = Wait::Switched;
                 out.push(Output::Port(Request::Held(Peer::Store(store::Out::Switch))));
                 return;
             }
@@ -327,14 +327,14 @@ fn begin_walk(core: &mut Core, env: &Env<Limits>, phase: Phase, out: &mut Queue<
         refused(core, failure, out);
         return;
     }
-    core.start.port.ranges = Some(ranges);
+    core.lifecycle.script_mut().port.ranges = Some(ranges);
     load(core, None, out);
 }
 
 fn load(core: &mut Core, after: Option<store::Cursor>, out: &mut Queue<Output>) {
-    let ranges = core.start.port.ranges.as_ref().expect("a page has its walk's ranges").clone();
+    let ranges = core.lifecycle.script().port.ranges.as_ref().expect("a page has its walk's ranges").clone();
     let load = core.loads.name();
-    core.start.port.wait = Wait::Load(load);
+    core.lifecycle.script_mut().port.wait = Wait::Load(load);
     out.push(Output::Port(Request::Held(Peer::Store(store::Out::Load {
         load,
         range: store::Range::Start { ranges, after },
@@ -370,7 +370,7 @@ fn page(
             if let Some(next) = next {
                 load(core, Some(next), out);
             } else {
-                core.start.port.ranges = None;
+                core.lifecycle.script_mut().port.ranges = None;
                 finish(core, env, phase, out);
             }
         }
@@ -379,7 +379,7 @@ fn page(
             for item in items {
                 queued.push(item);
             }
-            core.start.port.sweep = Some(SweepPage { items: queued, next });
+            core.lifecycle.script_mut().port.sweep = Some(SweepPage { items: queued, next });
             sweep(core, env, out);
         }
         Phase::RestoreConnector { .. }
@@ -394,7 +394,7 @@ fn page(
 }
 
 fn sweep(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>) {
-    let mut page = core.start.port.sweep.take().expect("a sweep continues from its last page");
+    let mut page = core.lifecycle.script_mut().port.sweep.take().expect("a sweep continues from its last page");
     for _ in 0..page.items.len() {
         let item = page.items.pop().expect("sweep page item count");
         // Missing joins belong to the inbox census, and the sweep walks only people rows.
@@ -406,14 +406,14 @@ fn sweep(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>) {
                 return;
             }
         };
-        core.start.sweep.push(row);
+        core.lifecycle.script_mut().sweep.push(row);
         let mut requests = Queue::uncapped();
         let action = core.start_sweep(env, SweepInput::Next, &mut requests);
         append_started(&action, requests, out);
         match action {
             Action::Idle => {}
             Action::Commit(_) => {
-                core.start.port.sweep = Some(page);
+                core.lifecycle.script_mut().port.sweep = Some(page);
                 drive(core, env, action, out);
                 return;
             }
@@ -427,7 +427,7 @@ fn sweep(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>) {
     if let Some(next) = page.next {
         load(core, Some(next), out);
     } else {
-        core.start.port.ranges = None;
+        core.lifecycle.script_mut().port.ranges = None;
         let mut requests = Queue::uncapped();
         let action = core.start_sweep(env, SweepInput::Finished, &mut requests);
         append_started(&action, requests, out);

@@ -1,6 +1,6 @@
 //! One model, either source, with the same check at every observation and claim seam.
 #![expect(clippy::disallowed_methods, reason = "stories build fixtures and inspect prepared charters")]
-use super::run_choice::{account, inventory, login, placement_fixture, placement_fleet};
+use super::run_choice::{account, inventory, login, placement_fleet, placement_with_worker_and_planner};
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
@@ -19,8 +19,24 @@ fn fixture(program: bool, key: bool) -> (Core, Limits) {
     fixture_with_other(program, key, false)
 }
 fn fixture_with_other(program: bool, key: bool, other: bool) -> (Core, Limits) {
-    let (mut core, limits) = placement_fixture(accounts::Holder::Party(1), accounts::Holder::Party(1), true);
-    core.settings.endpoints = Box::new([
+    endpoint_fixture(program, key, other, None, None)
+}
+
+fn endpoint_fixture(
+    program: bool,
+    key: bool,
+    other: bool,
+    own_worker: Option<u32>,
+    planner: Option<u16>,
+) -> (Core, Limits) {
+    let (mut core, limits) = placement_with_worker_and_planner(
+        accounts::Holder::Party(1),
+        accounts::Holder::Party(1),
+        true,
+        own_worker,
+        planner,
+    );
+    core.settings.configured_mut().endpoints = Box::new([
         EndpointFacts {
             providers: Box::new([1]),
             direct: Box::new([]),
@@ -30,15 +46,16 @@ fn fixture_with_other(program: bool, key: bool, other: bool) -> (Core, Limits) {
         },
         EndpointFacts { providers: Box::new([]), direct: Box::new([1]), number: DIRECT, dialect: 3, program: None },
     ]);
-    core.settings.models[1].program = core.settings.models[0].program.clone();
-    core.current.test_charter_mut(1).policy.alternatives = Box::new([core.settings.models[1].clone()]);
-    let mut providers = core.settings.llm_providers.providers.to_vec();
+    core.settings.configured_mut().models[1].program = core.settings.configured().models[0].program.clone();
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives =
+        Box::new([core.settings.configured().models[1].clone()]);
+    let mut providers = core.settings.configured().llm_providers.providers.to_vec();
     providers[0].offers.key = true;
     providers[0].offers.programs = Box::new([b"claude_code".as_slice().into()]);
     providers[1].offers.key = true;
     providers[1].offers.programs = Box::new([b"claude_code".as_slice().into()]);
-    core.settings.llm_providers.providers = providers.into();
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.settings.configured_mut().llm_providers.providers = providers.into();
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     account(
         &mut core,
         &limits,
@@ -194,11 +211,8 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
 
     let connector = super::briefs::SERVING;
     let part = Token::new(10);
-    if guide_limit > 0 {
-        core.connector_recipients.plans.insert(connector).unwrap();
-    }
     super::briefs::prepare(core, limits, task);
-    let attempt = *core.preparation_attempts.get(&task).unwrap();
+    let attempt = core.preparation.attempt(task).unwrap();
     let out = super::briefs::plan_fixture(core, limits, task);
     let out = if guide_limit == 0 {
         out
@@ -269,7 +283,12 @@ fn a_sources_endpoint_agrees_from_readiness_through_assignment() {
             let endpoint = if source == LOGIN { PROGRAM } else { DIRECT };
             let coverage = core.account_coverage(tasks::Payer::Project(1), Some(1));
             assert_eq!(
-                core.model_readiness(tasks::Payer::Project(1), coverage.as_slice(), &core.settings.models[0]).0,
+                core.model_readiness(
+                    tasks::Payer::Project(1),
+                    coverage.as_slice(),
+                    &core.settings.configured().models[0]
+                )
+                .0,
                 Readiness::Usable
             );
             let offer = core.offer(tasks::Payer::Project(1), 1, tasks::Models::ALL);
@@ -292,10 +311,10 @@ fn a_sources_endpoint_agrees_from_readiness_through_assignment() {
                     Form::Credential(Scheme::Key)
                 }
             );
-            assert_eq!(core.settings.models[0].endpoint, PROGRAM);
+            assert_eq!(core.settings.configured().models[0].endpoint, PROGRAM);
             if program && channel == SECOND {
                 inventory(&mut core, &limits, SECOND, Box::new([login(b"personal", LoginState::Usable)]));
-                assert!(!core.claim_bindings_usable(TASK, core.proofs.get(&TASK).unwrap().attempt));
+                assert!(!core.claim_bindings_usable(TASK, core.runs.proof(TASK).unwrap().attempt));
             }
         }
     }
@@ -338,7 +357,8 @@ fn host_bounds_follow_the_source_not_the_stored_model() {
         assert_eq!(!core.offer(tasks::Payer::Project(1), 1, tasks::Models::ALL).is_empty(), usable);
         let coverage = core.account_coverage(tasks::Payer::Project(1), Some(1));
         assert_eq!(
-            core.model_readiness(tasks::Payer::Project(1), coverage.as_slice(), &core.settings.models[0]).0
+            core.model_readiness(tasks::Payer::Project(1), coverage.as_slice(), &core.settings.configured().models[0])
+                .0
                 == Readiness::Usable,
             usable
         );
@@ -358,18 +378,17 @@ fn host_bounds_follow_the_source_not_the_stored_model() {
     assert_eq!(run.policy.model.endpoint, DIRECT);
     core.fleet = placement_fleet(&core, &limits);
     connect(&mut core, &limits, SECOND, &[PROGRAM], 8192, LoginState::NotSignedIn);
-    assert!(!core.claim_bindings_usable(TASK, core.proofs.get(&TASK).unwrap().attempt));
-    let (mut core, mut limits) = fixture(true, true);
+    assert!(!core.claim_bindings_usable(TASK, core.runs.proof(TASK).unwrap().attempt));
+    let (mut core, mut limits) = endpoint_fixture(true, true, false, Some(fixtures::OWN_POSITION + 1), None);
     limits.fleet.engine_slots = 1;
-    core.own_worker = Some(fixtures::OWN_POSITION + 1);
-    core.current.test_charter_mut(1).hosts = fleet::Kinds::Engine;
+    core.settings.current_mut().test_charter_mut(1).hosts = fleet::Kinds::Engine;
     core.fleet = placement_fleet(&core, &limits);
     connect(&mut core, &limits, fixtures::ENGINE, &[DIRECT], 8192, LoginState::Usable);
     let choice = core.run_choice(TASK).unwrap();
     assert_eq!(choice.placement.kind, fleet::HostKind::Engine);
     assert_eq!(choice.accounts[0].source, KEY);
     drop(prepare(&mut core, &limits));
-    let proof = core.proofs.get_mut(&TASK).unwrap();
+    let proof = core.runs.proof_mut(TASK).unwrap();
     assert_eq!(proof.placement, Some(fixtures::ENGINE));
     proof.placement = None;
     let attempt = proof.attempt;
@@ -381,11 +400,11 @@ fn another_providers_program_model_takes_its_own_direct_way() {
     for program_main in [false, true] {
         for direct in [false, true] {
             let (mut core, limits) = fixture_with_other(program_main, true, true);
-            core.settings.models[2].program = Some(b"claude_code".as_slice().into());
-            core.current.test_charter_mut(1).policy.alternatives =
-                Box::new([core.settings.models[1].clone(), core.settings.models[2].clone()]);
+            core.settings.configured_mut().models[2].program = Some(b"claude_code".as_slice().into());
+            core.settings.current_mut().test_charter_mut(1).policy.alternatives =
+                Box::new([core.settings.configured().models[1].clone(), core.settings.configured().models[2].clone()]);
             if direct {
-                let mut endpoints = core.settings.endpoints.to_vec();
+                let mut endpoints = core.settings.configured().endpoints.to_vec();
                 endpoints.push(EndpointFacts {
                     providers: Box::new([2]),
                     direct: Box::new([]),
@@ -400,7 +419,7 @@ fn another_providers_program_model_takes_its_own_direct_way() {
                     dialect: 3,
                     program: None,
                 });
-                core.settings.endpoints = endpoints.into();
+                core.settings.configured_mut().endpoints = endpoints.into();
             }
             core.fleet = placement_fleet(&core, &limits);
             fleet_event(
@@ -447,7 +466,7 @@ fn attempt_put(out: &[Output]) -> Option<&tasks::AttemptRow> {
 
 #[test]
 fn claims_record_the_prepared_revision_and_the_tasks_set() {
-    let (mut core, limits) = fixture(false, true);
+    let (mut core, limits) = endpoint_fixture(false, true, false, None, Some(super::briefs::SERVING));
     let set = project_charters::set(CHARTER_REVISION);
     let source = set.source.clone();
     watch_outputs(
@@ -483,7 +502,7 @@ fn report(core: &mut Core, limits: &Limits, attempt: u64, guides: Box<[Guide]>) 
 
 #[test]
 fn guide_reports_replace_unreported_only_once_while_open() {
-    let (mut core, limits) = fixture(false, true);
+    let (mut core, limits) = endpoint_fixture(false, true, false, None, Some(super::briefs::SERVING));
     let (attempt, _, _) = claim_run(&mut core, &limits, TASK, WORKSPACE_DIRS);
     assert!(report(&mut core, &limits, attempt.checked_add(1).unwrap(), Box::new([guide()])).is_empty());
     let out = report(&mut core, &limits, attempt, Box::new([]));
@@ -507,7 +526,7 @@ fn guide_reports_replace_unreported_only_once_while_open() {
 
 #[test]
 fn oversize_guide_reports_do_not_consume_the_open_attempts_report() {
-    let (mut core, limits) = fixture(false, true);
+    let (mut core, limits) = endpoint_fixture(false, true, false, None, Some(super::briefs::SERVING));
     let (attempt, _, _) = claim_run(&mut core, &limits, TASK, WORKSPACE_DIRS);
     let beyond = "é".repeat((tasks::GUIDE_TEXT_BYTES / 2).checked_add(1).unwrap()).into_boxed_str();
     let oversize: [Box<[Guide]>; 4] = [

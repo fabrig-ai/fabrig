@@ -357,23 +357,21 @@ fn inbox(domain: &Domain, task: &TaskRecord) -> Box<[Word]> {
     let waiting = crate::proposals::waiting_for(domain, number);
     let escalations = crate::escalation::waiting_for(domain, number);
     let questions = crate::questions::waiting_for(domain, number);
+    let holdings = crate::connector_holdings::project(task);
     let capacity = task.inbox.len().checked_add(waiting.len()).expect("bounded inbox and proposals");
     let capacity = capacity.checked_add(escalations.len()).expect("bounded inbox and decisions");
     let capacity = capacity.checked_add(questions.len()).expect("bounded inbox and questions");
+    let capacity = capacity.checked_add(holdings.len()).expect("bounded inbox and holdings");
     let mut unordered = List::with_capacity(u32::try_from(capacity).expect("bounded inbox and proposals"));
     for word in &task.inbox {
         if !crate::inbox::held_words(task.executor, task.requester, word) {
             unordered.push(word.clone()).expect("inbox counted");
         }
     }
-    for word in waiting {
-        unordered.push(word).expect("virtual proposal counted");
-    }
-    for word in escalations {
-        unordered.push(word).expect("virtual escalation counted");
-    }
-    for word in questions {
-        unordered.push(word).expect("virtual question counted");
+    for entries in [waiting, escalations, questions, holdings] {
+        for word in entries {
+            unordered.push(word).expect("virtual entry counted");
+        }
     }
     let mut inbox = List::with_capacity(unordered.len());
     let mut previous = 0_u64;

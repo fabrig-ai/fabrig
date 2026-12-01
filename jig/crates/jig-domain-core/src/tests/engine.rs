@@ -40,8 +40,14 @@ fn environment() -> Env<Limits> {
 }
 
 fn fresh_engine(limits: &Limits) -> Engine {
+    engine_with_settings_notices(limits, false, false)
+}
+
+fn engine_with_settings_notices(limits: &Limits, judges_entrances: bool, settings_revisions: bool) -> Engine {
     let config = config(SEED);
-    let declarations = super::empty_declarations(&config);
+    let mut declarations = super::empty_declarations(&config);
+    declarations[0].judges_entrances = judges_entrances;
+    declarations[0].settings_revisions = settings_revisions;
     Engine::new(config, &declarations, limits).expect("fixture engine configuration")
 }
 
@@ -348,7 +354,7 @@ fn idle_does_not_count_placement_while_settling() {
 fn idle_does_not_count_effect_staging() {
     let mut engine = fresh_engine(&limits());
     let _header = engine.core.decision_header(false);
-    let _owner = engine.core.effect_owner();
+    let _owner = engine.core.flights.effect_owner();
     assert!(!test_access::core(&engine).quiescent(true));
     assert!(engine::idle(&engine), "the effect waits for the rest of its input");
 }
@@ -703,8 +709,8 @@ fn a_notes_load_refuses_full_room_once_and_a_project_drop_retries_after_the_wind
     let key = crate::CallKey { task: 3, attempt: 1, completion: 1, position: 1 };
     let proof = crate::RunProof::claimed(key.task, key.attempt, 1, None, jig_domain_fleet::HostKind::Worker);
     let core = &mut engine.core;
-    core.proofs.insert(key.task, proof).expect("current call proof");
-    assert!(core.reserve_call(key, crate::CallHolder::Routed));
+    core.runs.seed_proof(key.task, proof);
+    assert!(core.calls.reserve_call(key, crate::CallHolder::Routed));
     let to = ReplyTo::new(owner);
     let call = core.begin_note_route(crate::routing::NoteRoute::Call { to, key, records: Box::new([]) });
     let mut seen = false;
@@ -811,7 +817,7 @@ fn declarations_are_checked_in_construction_order() {
 
     let declarations = [Declaration { resources: Box::new([resource]), ..second }, paired];
     let engine = Engine::new(config, &declarations, &limits).expect("kind namespaces are separate and fit exactly");
-    assert_eq!(test_access::core(&engine).declarations.as_ref(), declarations.as_slice(), "kept in declaration order");
+    assert_eq!(test_access::core(&engine).config.declarations(), declarations.as_slice(), "kept in declaration order");
 }
 
 fn read_for_party_and_application(
@@ -1039,7 +1045,7 @@ fn task_waiting_for_more_than_the_document_shows() -> (Engine, Env<Limits>) {
         }
         fixtures::make_batch(&mut core, &limits, tasks::Party::Person(READER), Box::new([row]));
     }
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     read_people(&mut engine, &env, None);

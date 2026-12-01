@@ -35,6 +35,7 @@ pub(crate) struct Foot {
     pub running: Option<Box<[u8]>>,
     pub project: Option<Box<[u8]>>,
     pub paused: bool,
+    pub calls_shown: bool,
     pub pause: bool,
     pub session: bool,
     pub launchpad: bool,
@@ -313,6 +314,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         playground: front::playground(root, project),
         project: project_name(root, project),
         paused,
+        calls_shown: tui.calls_shown() && super::conversation_drawn(root, tui),
         pause: talking.is_none() && shared::offered(root, task, Command::Pause),
         session,
         launchpad: place.is_none() && chat.is_none(),
@@ -424,6 +426,30 @@ fn rule_part(b: &mut Builder, bytes: &[u8], paint: Style) {
     b.text(skein_ui::Run::Plain, bytes);
     b.close();
 }
+/// Right-hand parts, in the order they are dropped as the window narrows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum QuietPart {
+    Calls,
+    Goal,
+    PaneKey,
+    Keep,
+}
+
+fn right_width(right: &List<(Box<[u8]>, Style, QuietPart)>, separator: u32, keep_from: QuietPart) -> u32 {
+    let mut total = 0_u32;
+    let mut drawn = false;
+    for (line, _style, part) in right {
+        if *part >= keep_from {
+            if drawn {
+                total = total.saturating_add(separator);
+            }
+            total = total.saturating_add(width(line));
+            drawn = true;
+        }
+    }
+    total
+}
+
 #[expect(clippy::too_many_lines, reason = "the quiet line measures its ordered parts before dropping them by priority")]
 fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
     let separator = words.say(Word::Separator, &[]);
@@ -435,23 +461,23 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
     } else {
         Box::default()
     };
-    let mut right = List::with_capacity(8);
-    let mut shortcut = None;
-    let mut goal = None;
+    let mut right = List::with_capacity(10);
     if let Some(notice) = &part.notice {
-        right.push((copy_of(notice), look::SIGNAL)).expect("one notice fits");
+        right.push((copy_of(notice), look::SIGNAL, QuietPart::Keep)).expect("one notice fits");
     } else {
         if let Some(start) = &part.box_start {
-            right.push((copy_of(start), look::HINT)).expect("eight quiet line parts");
+            right.push((copy_of(start), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
         }
         if let Some((state, style)) = &part.box_state {
-            right.push((copy_of(state), *style)).expect("eight quiet line parts");
+            right.push((copy_of(state), *style, QuietPart::Keep)).expect("ten quiet line parts");
         }
         if part.playground {
-            right.push((words.say(Word::Playground, &[]), look::HINT)).expect("eight quiet line parts");
+            right.push((words.say(Word::Playground, &[]), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
         }
         if part.paused {
-            right.push((shared::say(words.view(), TerminalWord::Paused), look::HINT)).expect("eight quiet line parts");
+            right
+                .push((shared::say(words.view(), TerminalWord::Paused), look::HINT, QuietPart::Keep))
+                .expect("ten quiet line parts");
         }
         if let Some(mode) = part.pane {
             let (state, key) = match mode {
@@ -459,29 +485,25 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
                 chat::document::Mode::Split => (Word::PaneHalf, Word::PaneWidens),
                 chat::document::Mode::Draft => (Word::PaneAll, Word::PaneFolds),
             };
-            right.push((words.say(state, &[]), look::HINT)).expect("eight quiet line parts");
-            shortcut = Some(usize::try_from(right.len()).expect("quiet parts fit usize"));
-            right.push((words.say(key, &[]), look::HINT)).expect("eight quiet line parts");
+            right.push((words.say(state, &[]), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
+            right.push((words.say(key, &[]), look::HINT, QuietPart::PaneKey)).expect("ten quiet line parts");
             if let Some(line) = &part.goal {
-                goal = Some(usize::try_from(right.len()).expect("quiet parts fit usize"));
-                right.push((copy_of(line), look::HINT)).expect("eight quiet line parts");
+                right.push((copy_of(line), look::HINT, QuietPart::Goal)).expect("ten quiet line parts");
             }
         }
         if let Some(session) = &part.talk_session {
-            right.push((copy_of(session), look::HINT)).expect("eight quiet line parts");
+            right.push((copy_of(session), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
+        }
+        if part.calls_shown {
+            for word in [Word::CallsShown, Word::CallsHide] {
+                right.push((words.say(word, &[]), look::HINT, QuietPart::Calls)).expect("ten quiet line parts");
+            }
         }
         if list_focused {
-            right.push((words.say(Word::ListKeys, &[]), look::HINT)).expect("eight quiet line parts");
+            right.push((words.say(Word::ListKeys, &[]), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
         } else if !needing.is_empty() {
-            right.push((needing, look::SIGNAL)).expect("eight quiet line parts");
+            right.push((needing, look::SIGNAL, QuietPart::Keep)).expect("ten quiet line parts");
         }
-    }
-    let mut right_width = 0_u32;
-    for (index, (line, _style)) in right.iter().enumerate() {
-        if index > 0 {
-            right_width = right_width.saturating_add(width(&separator));
-        }
-        right_width = right_width.saturating_add(width(line));
     }
     let drafter = words.say(Word::Drafter, &[]);
     let mut left_width = width(&part.state);
@@ -501,21 +523,16 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
     let walk = words.say(Word::ToWalk, &[]);
     let walk_width = width(&walk).saturating_add(width(&separator));
     let room = if part.columns == 0 { u32::MAX } else { u32::from(part.columns) };
-    let mut total = left_width.saturating_add(closed_width).saturating_add(right_width).saturating_add(4);
-    let mut omit_goal = false;
-    let mut omit_shortcut = false;
-    for candidate in [goal, shortcut] {
-        if total > room
-            && let Some(index) = candidate
-        {
-            let (line, _style) = right.as_slice().get(index).expect("quiet part is present");
-            total = total.saturating_sub(width(line).saturating_add(width(&separator)));
-            if candidate == goal {
-                omit_goal = true;
-            } else {
-                omit_shortcut = true;
-            }
+    let occupied = left_width.saturating_add(closed_width).saturating_add(4);
+    let separator_width = width(&separator);
+    let mut keep_from = QuietPart::Calls;
+    let mut total = occupied.saturating_add(right_width(&right, separator_width, keep_from));
+    for next in [QuietPart::Goal, QuietPart::PaneKey, QuietPart::Keep] {
+        if total <= room {
+            break;
         }
+        keep_from = next;
+        total = occupied.saturating_add(right_width(&right, separator_width, keep_from));
     }
     let narrow_notice = part.notice.is_some() && total > room;
     let walking = part.notice.is_none()
@@ -552,12 +569,15 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
     b.open(Role::Paragraph);
     if !narrow_notice {
         let mut drawn = false;
-        for (index, (line, style)) in right.iter().enumerate() {
-            if (omit_goal && goal == Some(index)) || (omit_shortcut && shortcut == Some(index)) {
+        for (line, style, part) in &right {
+            if *part < keep_from {
                 continue;
             }
             if drawn {
-                let style = if Some(index) == shortcut || Some(index) == goal { look::HINT } else { look::FAINT };
+                let style = match part {
+                    QuietPart::Goal | QuietPart::PaneKey => look::HINT,
+                    QuietPart::Calls | QuietPart::Keep => look::FAINT,
+                };
                 text(b, Role::Text, &separator, Some(style));
             }
             text(b, Role::Text, line, Some(*style));

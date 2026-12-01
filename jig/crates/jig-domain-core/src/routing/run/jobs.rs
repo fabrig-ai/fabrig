@@ -9,17 +9,8 @@ use skein_lib::{Env, List, Queue, Time, Token, Wall};
 use crate::{Core, Limits, Output, routing::Work};
 
 impl Core {
-    pub(crate) fn job_declaration(&self, kind: u32) -> Option<jig_domain_link::JobBound> {
-        for job in &self.jobs {
-            if job.kind.0 == kind {
-                return Some(*job);
-            }
-        }
-        None
-    }
-
     pub(crate) fn job_available(&self, task: u64, kind: u32) -> bool {
-        let Some(job) = self.job_declaration(kind) else { return false };
+        let Some(job) = self.config.job_declaration(kind) else { return false };
         self.fleet.job_available(Token::new(task), job)
     }
 }
@@ -29,7 +20,7 @@ pub(crate) fn activate(core: &mut Core, work: &mut Queue<Work>, task: u64) {
         super::preparation::mark_preparing(core, work, task);
         work.push(Work::PlanPreparation { task, moved: false });
     } else {
-        work.push(Work::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects }));
+        work.push(Work::Tasks(tasks::Event::HoldTask { task, why: tasks::Hold::Effects }));
     }
 }
 
@@ -41,7 +32,7 @@ pub(crate) fn admission(
     wall: Wall,
     writes: Box<[authority::Write]>,
 ) -> Result<(), crate::RunAdmission> {
-    admission_at(core, context, (core.run_now, wall), writes)
+    admission_at(core, context, (core.decision.now(), wall), writes)
 }
 
 pub(crate) fn admission_at(
@@ -130,7 +121,7 @@ pub(crate) fn prepared(
     if !core.job_available(task, kind) {
         return super::preparation::wait_for_readiness(core, work, context);
     }
-    if !core.proofs.contains_key(&task) && core.proofs.len() == core.proofs.capacity() {
+    if !core.runs.claim_room(task) {
         return super::preparation::route_preparation_failed(
             core,
             work,
@@ -144,9 +135,7 @@ pub(crate) fn prepared(
     }
     let mut proof = super::preparation::start_proof(core, task, attempt, attempt, &[]);
     proof.credentials = super::preparation::take_credentials(core, task);
-    if let Some(previous) = core.proofs.insert(task, proof).expect("claim proof room checked") {
-        assert!(core.replaced.insert(task, previous) == Ok(None), "one pending replacement per task");
-    }
+    core.runs.claim(task, proof);
     let run = job(core, task, kind);
     let pending = super::claim::Pending::new(task, attempt, tasks::Reasons::ALL, None, None, run);
     super::claim::begin(core, env, work, pending)
@@ -163,8 +152,9 @@ fn job(core: &Core, task: u64, kind: u32) -> crate::ClaimedRun {
         | tasks::Contract::Approval { .. } => unreachable!("job result contract"),
     };
     let mut grants = List::with_capacity(core.accounts.credential_limit());
-    for number in &core.proofs.get(&task).expect("prepared job proof").credentials {
-        let grant = core.accounts.credential_grant(*number, core.run_now).expect("job claim checked credentials");
+    for number in &core.runs.proof(task).expect("prepared job proof").credentials {
+        let grant =
+            core.accounts.credential_grant(*number, core.decision.now()).expect("job claim checked credentials");
         if !grants.as_slice().contains(&grant) {
             grants.push(grant).expect("bounded job credentials");
         }

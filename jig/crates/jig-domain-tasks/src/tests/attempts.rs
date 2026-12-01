@@ -280,7 +280,7 @@ fn a_held_running_attempt_stays_open_until_its_was_moves() {
     start(&mut h, 1, 11);
     let open = h.domain.task(1).unwrap().open_attempt.clone();
     h.env.wall = Wall::from_nanos(12);
-    assert_eq!(puts(&h.send(Event::Hold { task: 1, why: crate::Hold::Stopped })), 0);
+    assert_eq!(puts(&h.send(Event::HoldTask { task: 1, why: crate::Hold::Stopped })), 0);
     let held = h.domain.task(1).unwrap().clone();
     assert_eq!(held.open_attempt, open);
     let Stored::Hold(first) = &h.stored[&Key::Hold { task: 1, position: held.hold }] else { panic!("hold") };

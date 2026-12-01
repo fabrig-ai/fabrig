@@ -22,14 +22,14 @@ pub(crate) fn visibility_request(core: &mut Core, env: &Env<Limits>, routed: &mu
         people::Outcome::refused(people::Refusal::Role { held: role })
     } else {
         if public {
-            core.visibility.public.insert(project, ()).expect("open project visibility fits the project bound");
+            assert!(core.projects.visibility_mut().publish(project), "open project visibility fits the project bound");
             crate::public::publish(core, env.limits.public, project);
             routed
                 .out
                 .push(Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Public { project })))));
         } else {
-            let _previous = core.visibility.public.remove(&project);
-            core.public_index.withdraw(project);
+            core.projects.visibility_mut().withdraw(project);
+            core.public.index_mut().withdraw(project);
             routed
                 .out
                 .push(Output::Port(Request::Write(Write::Erase(crate::Key::People(people::Key::Public(project))))));
@@ -47,11 +47,11 @@ pub(crate) fn rename_request(core: &mut Core, env: &Env<Limits>, routed: &mut Ro
         Ok(()) => {
             crate::public::publish(core, env.limits.public, project);
             let policy = core.authority.policy(project).expect("renamed project policy");
-            let permissions = core.permission_roles.get(&project).expect("project permission mappings");
-            let templates = core.template_overrides.get(&project).expect("project template overrides");
+            let permissions = core.projects.permissions(project).expect("project permission mappings");
+            let templates = core.projects.overrides(project).expect("project template overrides");
             let value =
                 crate::admission::policy::snapshot(policy, permissions, templates).expect("checked policy snapshot");
-            let name = core.names.get(&project).expect("renamed project name").clone();
+            let name = Box::from(core.project_name(project).expect("renamed project name"));
             routed.out.push(Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Policy {
                 project,
                 name,
@@ -92,7 +92,7 @@ pub(crate) fn make_project_request(
                 holdings: Box::new([people::Holding { person: maker, role: people::Role::Owner }]),
             }));
             routed.work.push(Work::Tasks(tasks::Event::OpenPeriod {
-                reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+                reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Admission)),
                 project,
                 period: 1,
                 budget,

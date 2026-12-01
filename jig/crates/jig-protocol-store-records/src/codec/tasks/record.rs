@@ -112,6 +112,28 @@ fn read_optional_invalid(source: Option<wire::InvalidResult>) -> Option<domain::
     }
 }
 
+fn write_connector_holdings(
+    source: &[domain::ConnectorHolding],
+    most: u32,
+    path: wire::Path,
+) -> Result<List<wire::ConnectorHolding>, wire::Problem> {
+    let mut holdings = List::with_capacity(most);
+    for member in source {
+        if holdings.push(mapped::connector_holding_to_record(member)).is_err() {
+            return Err(problem(path));
+        }
+    }
+    Ok(holdings)
+}
+
+fn read_connector_holdings(source: List<wire::ConnectorHolding>) -> Box<[domain::ConnectorHolding]> {
+    let mut holdings = List::with_capacity(source.len());
+    for member in source.into_boxed() {
+        holdings.push(mapped::connector_holding_to_domain(member)).expect("same number of holdings");
+    }
+    holdings.into_boxed()
+}
+
 fn question_lines(
     source: &[domain::QuestionLine],
     limits: &wire::Limits,
@@ -231,7 +253,9 @@ fn inbox(
     let mut items = List::with_capacity(limits.task_interests_inbox);
     let mut answers = List::with_capacity(limits.task_interests_unrecorded_answers);
     for credit in credits {
-        items.push(wire::InboxItem::Credit(mapped::question_credit_to_record(credit))).expect("counted inbox slots");
+        items
+            .push(wire::InboxItem::Credit(Box::new(mapped::question_credit_to_record(credit))))
+            .expect("counted inbox slots");
     }
     for word in source {
         items.push(wire::InboxItem::Word(mapped::word_to_record(word, context)?)).expect("counted inbox slots");
@@ -268,6 +292,9 @@ fn inbox(
             | MessageKind::DeferralMet { .. }
             | MessageKind::QuestionReminder { .. } => {
                 items.push(wire::InboxItem::Unrecorded(stored)).expect("counted inbox slots");
+            }
+            MessageKind::Holding | MessageKind::HoldingReminder | MessageKind::HoldingMet => {
+                return Err(wire::paths::WORD_KIND.problem(skein_codec::Reason::Tag));
             }
         }
     }
@@ -311,7 +338,7 @@ fn read_inbox(
                 unrecorded.push(mapped::word_to_domain(word, context)?).expect("counted inbox slots");
             }
             wire::InboxItem::Credit(credit) => {
-                credits.push(mapped::question_credit_to_domain(credit)).expect("same number of items");
+                credits.push(mapped::question_credit_to_domain(*credit)).expect("same number of items");
             }
         }
     }
@@ -583,6 +610,7 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         recipe_counts: Box::new([]),
         concluded: None,
         application_delegate: false,
+        connector_holdings: Box::new([]),
         talk: None,
         activation_open,
         session: match session {
@@ -765,6 +793,11 @@ pub fn task_record(
         concluded: concluded(source.concluded),
         work: work_stamp(source, limits)?,
         application_delegate: source.application_delegate,
+        connector_holdings: write_connector_holdings(
+            &source.connector_holdings,
+            limits.task_record_connector_holdings,
+            wire::paths::TASK_RECORD_CONNECTOR_HOLDINGS,
+        )?,
     })
 }
 
@@ -773,6 +806,7 @@ pub fn read_task_record(source: wire::TaskRecord, limits: &wire::Limits) -> Resu
     restore_work(&mut record, source.work);
     record.concluded = read_concluded(source.concluded);
     record.application_delegate = source.application_delegate;
+    record.connector_holdings = read_connector_holdings(source.connector_holdings);
     record.talk = match source.talk {
         Some(talk) => Some(mapped::talk_to_domain(talk)),
         None => None,
@@ -889,6 +923,7 @@ pub fn live_hot(
         result_followups,
         references,
         questions,
+        connector_holdings,
         notice_credits,
         subscriptions,
         wake,
@@ -1018,6 +1053,11 @@ pub fn live_hot(
         work: work_stamp(source, limits)?,
         concluded: concluded(*concluding),
         application_delegate: *application_delegate,
+        connector_holdings: write_connector_holdings(
+            connector_holdings,
+            limits.live_hot_connector_holdings,
+            wire::paths::LIVE_HOT_CONNECTOR_HOLDINGS,
+        )?,
         talk: match *talk {
             Some(talk) => Some(mapped::talk_to_record(&talk)),
             None => None,
@@ -1096,6 +1136,7 @@ pub fn read_live(
         work,
         concluded,
         application_delegate,
+        connector_holdings,
         activation_open,
         session,
         closer,
@@ -1214,7 +1255,10 @@ pub fn read_live(
         words_woken,
         held_since,
     };
-    let mut row = read_task_record(wire::TaskRecord { record, talk, concluded, work, application_delegate }, limits)?;
+    let mut row = read_task_record(
+        wire::TaskRecord { record, talk, concluded, work, application_delegate, connector_holdings },
+        limits,
+    )?;
     row.parked_result = match parked_result {
         Some(result) => Some(super::task_result_to_domain(result, &Context::new(limits, None))?),
         None => None,

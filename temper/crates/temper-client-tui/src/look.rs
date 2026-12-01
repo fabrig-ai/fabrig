@@ -55,6 +55,7 @@ pub const WHY: Style = Style { owner: OWNER, token: 34 };
 pub const MARK_VIOLET: Style = Style { owner: OWNER, token: 35 };
 /// The same mark as `STEP_NOW`, with bold confined to the step's words.
 pub(crate) const BOX_STEP: Style = Style { owner: OWNER, token: 36 };
+pub const RUN_OFF: Style = Style { owner: OWNER, token: 37 };
 pub const NAMES: Names<'static> = Names {
     owner: OWNER,
     prefix: b"tui",
@@ -96,6 +97,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-why",
         b"tui-mark-violet",
         b"tui-box-step",
+        b"tui-run-off",
     ],
     regions: &[
         b"tui-top",

@@ -417,7 +417,7 @@ fn a_call_ending_without_an_entry_returns_room_and_asks_the_first_waiter() {
                 step(&mut domain, &env, forge::Event::KeepProposedEffect { row });
             } else if let Work::FixtureTask(slot) = work {
                 let event = crate::tests::take_task(&mut domain, slot);
-                if let jig_domain_tasks::Event::Hold { .. } | jig_domain_tasks::Event::HoldFrom { .. } = event {
+                if let jig_domain_tasks::Event::HoldTask { .. } | jig_domain_tasks::Event::HoldFrom { .. } = event {
                     panic!("returning a call's room never holds a task");
                 }
             } else if let Work::Connector(_, Up::Resources(resources::Up::Hold { .. })) = work {

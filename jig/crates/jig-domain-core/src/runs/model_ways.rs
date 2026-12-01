@@ -5,7 +5,7 @@ use jig_domain_fleet::ModelNeed;
 
 impl Core {
     pub(crate) fn source_need(&self, model: &Model, source: u32) -> Option<ModelNeed> {
-        let endpoint = self.settings.model_endpoint(model, self.accounts.source(source)?.kind)?;
+        let endpoint = self.settings.configured().model_endpoint(model, self.accounts.source(source)?.kind)?;
         Some(ModelNeed { endpoint, name: model.name.clone(), window: model.window, output: model.output })
     }
 

@@ -31,7 +31,7 @@ fn the_briefs_spec_shows_the_contract_only_when_the_result_ends_the_task() {
         context.ended_by = ended_by;
         context.spec.words = b"What does this project hold? Answer in two sentences.".as_slice().into();
         context.contract = tasks::Contract::Report { words: 32 };
-        core.contexts.insert(PARENT, context).expect("context room");
+        core.preparation.keep_context(PARENT, context);
         let text = read_brief_part(
             &core,
             BriefTextLimits { parts: 2, read_bytes: 256, brief_bytes: 256 },
@@ -52,7 +52,7 @@ fn a_change_brief_lists_its_verdict_choices_only_when_present() {
     ] {
         let mut context = settings::charters::context(PARENT, CHARTER);
         context.contract = tasks::Contract::Change { connector: 1, kind: 2, words: 512, choices };
-        core.contexts.insert(PARENT, context).expect("context room");
+        core.preparation.keep_context(PARENT, context);
         let text = read_brief_part(
             &core,
             BriefTextLimits { parts: 2, read_bytes: 512, brief_bytes: 512 },
@@ -93,7 +93,7 @@ fn a_briefs_task_section_names_its_number_and_project() {
                     context.contract = contract.clone();
                     context.requester = requester;
                     context.ended_by = ended_by;
-                    core.contexts.insert(task, context).expect("context room");
+                    core.preparation.keep_context(task, context);
                     let text = read_brief_part(
                         &core,
                         BriefTextLimits { parts: 2, read_bytes: 256, brief_bytes: 256 },
@@ -117,7 +117,7 @@ fn a_briefs_task_section_names_its_number_and_project() {
     let mut context = settings::charters::context(12, CHARTER);
     context.project = 3;
     context.ended_by = tasks::EndedBy::Requester;
-    core.contexts.insert(12, context).expect("context room");
+    core.preparation.keep_context(12, context);
     for (parts, read_bytes, expected) in [
         (2, 5, b"task\n[54 bytes cut]\n".as_slice()),
         (2, 10, b"task\n[This\n[49 bytes cut]\n".as_slice()),
@@ -168,7 +168,7 @@ fn a_briefs_person_requester_uses_its_member_name_on_one_line() {
         finish_people(&mut core.people, &env);
         let mut context = settings::charters::context(PARENT, CHARTER);
         context.ended_by = tasks::EndedBy::Requester;
-        core.contexts.insert(PARENT, context).expect("context room");
+        core.preparation.keep_context(PARENT, context);
         let text = read_brief_part(
             &core,
             BriefTextLimits { parts: 2, read_bytes: 256, brief_bytes: 256 },
@@ -185,7 +185,7 @@ fn a_briefs_person_requester_name_is_cut_with_the_task_lines() {
     let (mut core, _) = make_tree();
     let mut context = settings::charters::context(PARENT, CHARTER);
     context.ended_by = tasks::EndedBy::Requester;
-    core.contexts.insert(PARENT, context).expect("context room");
+    core.preparation.keep_context(PARENT, context);
     for (parts, read_bytes, expected) in [
         (2, 60, b"task\n[This task: 1, in project 1]\n[Requested by person 1, A \n[8 bytes cut]\n".as_slice()),
         (1, 256, b"task\n[63 bytes cut]\n".as_slice()),
@@ -210,7 +210,7 @@ fn the_briefs_delegates_show_their_spec_and_hold_revisions() {
             phase,
             revisions: tasks::Revisions { spec: 1, hold: 2, person: 0 },
         }]);
-        core.contexts.insert(PARENT, context).expect("context room");
+        core.preparation.keep_context(PARENT, context);
         let text = read_brief_part(
             &core,
             BriefTextLimits { parts: 1, read_bytes: 256, brief_bytes: 256 },
@@ -229,7 +229,7 @@ fn a_brief_names_its_task_and_project() {
     context.project = 23;
     context.spec.words = b"Keep the task words first".as_slice().into();
     context.ended_by = tasks::EndedBy::Requester;
-    core.contexts.insert(CHILD, context).expect("context room");
+    core.preparation.keep_context(CHILD, context);
     let text =
         read_brief_part(&core, BriefTextLimits { parts: 2, read_bytes: 256, brief_bytes: 256 }, CHILD, BriefPart::Spec)
             .expect("spec section");

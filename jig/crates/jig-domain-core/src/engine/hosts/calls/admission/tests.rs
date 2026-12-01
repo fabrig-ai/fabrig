@@ -27,7 +27,7 @@ fn a_charter_tool_alternate_needs_both_grants() {
         (0, MESSAGE, true, false),
         (MESSAGE, MESSAGE, false, false),
     ] {
-        core.current.test_charter_mut(1).policy.tools = ops::Tools(charter);
+        core.settings.current_mut().test_charter_mut(1).policy.tools = ops::Tools(charter);
         let mut caller = super::super::caller(&core, &env.limits, KEY.task).expect("agent caller");
         caller.delegation.authority.tools = ops::Tools(task);
         // Prepend a normal check to pin the refusal's exact position.
@@ -54,9 +54,9 @@ fn a_charter_tool_uses_ordinary_judgement_with_control_or_another_executor() {
     let mut caller = super::super::caller(&core, &env.limits, KEY.task).expect("agent caller");
     let ordinary = judge(&core, &env, KEY, &caller, Box::new([CallCheck::Tool(ToolKind::Control)]));
     assert!(ordinary.is_none(), "the fixture's ordinary Control is allowed");
-    core.current.test_charter_mut(1).policy.tools = ops::Tools(CONTROL);
+    core.settings.current_mut().test_charter_mut(1).policy.tools = ops::Tools(CONTROL);
     assert_eq!(judge(&core, &env, KEY, &caller, Box::new([check(false)])), ordinary);
-    core.current.test_charter_mut(1).policy.tools = ops::Tools(0);
+    core.settings.current_mut().test_charter_mut(1).policy.tools = ops::Tools(0);
     // These are facts consumed by the charter guard, independent of how each executor enters the fence.
     for executor in [
         ops::Executor::Agent { charter: 2 },

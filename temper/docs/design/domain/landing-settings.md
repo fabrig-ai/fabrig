@@ -49,16 +49,15 @@ Kind 4's members, each with its default and the section it serves:
 
 - **Gone:** `merge_job`, `close_job` and `check_timeout`, which a
   repository's `.temper/hooks/` and its `config.toml` replace
-  (`../protocol/hooks.md`, section 5). Each is a tombstone of kind 4's
-  record, `ProjectLanding`, in the store's text and the client wire's
-  alike, its default none (`dropped merge_job: option bytes 4096 =
-  none`, `close_job` the same, `dropped check_timeout_ms: option u64 =
-  none`), so a value stored or sent at an older layout reads as none,
-  and an older client is given none. No reader, judge or page names
-  them. A settings file at format 2 naming one is refused as an
-  unknown member, naming it, and one at format 1 has the key ignored,
-  with its notice (`../protocol/configuration/file-formats.md`, 3 and
-  4); an agent's proposal, which takes no format, is refused the same.
+  (`../protocol/hooks.md`, section 5). Kind 4's record,
+  `ProjectLanding`, holds none of them, in the store's text or the
+  client wire's, and names none as a tombstone: the build dev.fabrig.ai
+  runs lays the record out alike, and a value stored at a layout that
+  held them reads without them (skein's `data/codec/layouts.md`, 2).
+  No reader, judge or page names them. A settings file naming one is
+  refused as an unknown member, naming it, at every format
+  (`../protocol/configuration/file-formats.md`, 9), and an agent's
+  proposal, which takes no format, is refused the same.
 - **What is built:** kind 4's `by`, `batch`, `combine`,
   `landing_attempts`, `hook_timeout_max_seconds`, `flakes`,
   `gate_retries`, `gate_timeout`, `wait`, `tier_retries`,

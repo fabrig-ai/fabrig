@@ -176,23 +176,23 @@ fn task_section(core: &Core, task: u64, part: BriefPart, parts: u32, bytes: u32)
         return BriefRead::Failed;
     }
     match part {
-        BriefPart::Spec => match core.contexts.get(&task) {
+        BriefPart::Spec => match core.preparation.context(task) {
             Some(context) => task_read(context, &core.people, parts, bytes),
             None => BriefRead::Failed,
         },
         BriefPart::Waiting { carried } => waiting_read(core, task, carried, bytes),
-        BriefPart::Delegates => match core.contexts.get(&task) {
+        BriefPart::Delegates => match core.preparation.context(task) {
             Some(context) => delegates_read(&context.delegates, bytes),
             None => BriefRead::Failed,
         },
-        BriefPart::Dependencies => match core.dependency_results.get(&task) {
-            Some(results) => match core.contexts.get(&task) {
+        BriefPart::Dependencies => match core.runs.results(task) {
+            Some(results) => match core.preparation.context(task) {
                 Some(context) => dependency_read(results, &context.added, bytes),
                 None => BriefRead::Failed,
             },
             None => BriefRead::Failed,
         },
-        BriefPart::Attempts => match core.contexts.get(&task) {
+        BriefPart::Attempts => match core.preparation.context(task) {
             Some(context) => attempt_read(context.tries, context.invalid_result, bytes),
             None => BriefRead::Failed,
         },
@@ -204,7 +204,7 @@ fn task_section(core: &Core, task: u64, part: BriefPart, parts: u32, bytes: u32)
             Some(text) => BriefRead::Got(Box::new([text_part(&text, b"", b"", b"", bytes)])),
             None => BriefRead::Failed,
         },
-        BriefPart::TranscriptTail => match core.transcripts.get(&task) {
+        BriefPart::TranscriptTail => match core.runs.transcript(task) {
             Some(transcript) => tail_read(transcript, bytes),
             None => BriefRead::Failed,
         },
@@ -264,7 +264,7 @@ fn question_deferrals(writer: &mut Writer, question: &tasks::WaitingQuestion) {
     }
 }
 
-fn deferral_line(writer: &mut Writer, prefix: &[u8], deferral: &tasks::QuestionDeferral) {
+fn deferral_line(writer: &mut Writer, prefix: &[u8], deferral: &tasks::Deferral) {
     let (label, number, suffix) = match deferral.until {
         tasks::DeferUntil::Answer { question } => (b"the answer to question ".as_slice(), question, b"".as_slice()),
         tasks::DeferUntil::Task { task } => (b"task ".as_slice(), task, b" ends".as_slice()),
@@ -315,7 +315,7 @@ fn kept_message(text: &mut WaitingText, word: &tasks::Word, question: Option<u64
 }
 
 fn waiting_read(core: &Core, task: u64, carried: u32, bytes: u32) -> BriefRead {
-    let Some(context) = core.contexts.get(&task) else { return BriefRead::Failed };
+    let Some(context) = core.preparation.context(task) else { return BriefRead::Failed };
     let Some(row) = core.tasks.task(task) else { return BriefRead::Failed };
     let offered = crate::routing::run::parts::preparation_offered(core, context);
     let messages = crate::routing::run::preparation::start_messages(context.inbox.clone(), carried, offered);
@@ -895,7 +895,7 @@ mod tests {
     fn kept_words_with_offer(question: bool, mut offer: Option<tasks::QuestionOffer>) -> (Core, crate::Limits) {
         let first_holder = if offer.is_some() { 3 } else { 2 };
         let (mut core, limits) = crate::tests::make_tree();
-        core.current.test_charter_mut(1).policy.resume = false;
+        core.settings.current_mut().test_charter_mut(1).policy.resume = false;
         let mut rows = List::with_capacity(4);
         for number in [1, 2, 3, 4] {
             let mut row = core.tasks.task(number).expect("fixture task").clone();
@@ -977,7 +977,7 @@ mod tests {
                 },
             }));
         }
-        core.contexts.insert(2, core.tasks.run_context(2).expect("waiting task context")).expect("context room");
+        core.preparation.keep_context(2, core.tasks.run_context(2).expect("waiting task context"));
         (core, limits)
     }
 
@@ -1003,7 +1003,7 @@ mod tests {
 
     #[test]
     fn waiting_shows_a_seen_passed_up_question_even_when_its_met_entry_is_carried() {
-        let deferred = tasks::QuestionDeferral {
+        let deferred = tasks::Deferral {
             until: tasks::DeferUntil::Answer { question: 41 },
             words: b"the user rules on the budget".as_slice().into(),
             since: Wall::EPOCH,
@@ -1011,7 +1011,7 @@ mod tests {
             condition: None,
             met: Some(81),
         };
-        let context = tasks::QuestionDeferral {
+        let context = tasks::Deferral {
             until: tasks::DeferUntil::Task { task: 57 },
             words: b"the change must land first".as_slice().into(),
             met: None,
@@ -1021,8 +1021,9 @@ mod tests {
             holder: tasks::EscalationHolder::Task(2),
             since: Wall::EPOCH,
             relay: Some(tasks::QuestionRelay { entry: 80, words: b"Which form?".as_slice().into() }),
-            holding: Some(tasks::QuestionHolding {
-                seen: true,
+            holding: Some(tasks::HoldingState {
+                heard: Some(tasks::Heard { attempt: 1, at: Wall::EPOCH }),
+                mark: Some(Wall::EPOCH),
                 reminder: None,
                 reminded: false,
                 deferral: Some(deferred),
@@ -1030,7 +1031,7 @@ mod tests {
             context: Some(context),
         };
         let (core, _) = kept_words_with_offer(true, Some(offer));
-        let inbox = &core.contexts.get(&2).expect("waiting context").inbox;
+        let inbox = &core.preparation.context(2).expect("waiting context").inbox;
         let [entry] = inbox.as_ref() else { panic!("only the met entry, not the delivery") };
         assert_eq!(entry.kind, tasks::MessageKind::DeferralMet { question: 76 });
         assert_eq!(entry.number, 81);

@@ -139,20 +139,20 @@ pub(crate) fn apply(
 ) -> Queue<Output> {
     let token = reply_to.into_token();
     let Some(row) = core.tasks.task(task) else {
-        drop(core.land_kind(token, Kind::ProcedureStep));
+        drop(core.flights.land_kind(token, Kind::ProcedureStep));
         return Queue::uncapped();
     };
     let passed = match route_messages(core, &env.limits, row.project, &mut decision.messages) {
         Ok(passed) => passed,
         Err(problem) => {
-            drop(core.land_kind(token, Kind::ProcedureStep));
+            drop(core.flights.land_kind(token, Kind::ProcedureStep));
             return refused(core, task, step, Why::Problem(problem));
         }
     };
     let bindings = match core.bind_batch(&env.limits, Some(task), &decision.batch, None) {
         Ok(bindings) => bindings,
         Err(problem) => {
-            drop(core.land_kind(token, Kind::ProcedureStep));
+            drop(core.flights.land_kind(token, Kind::ProcedureStep));
             return refused(core, task, step, Why::Problem(problem));
         }
     };
@@ -195,7 +195,7 @@ pub(crate) fn apply(
     let mut out = crate::routing::task::tag_task_outputs(core, env, child);
     let mut later = defer_step_followups(&mut out);
     if let Some(why) = refusal {
-        drop(core.land_kind(token, Kind::ProcedureStep));
+        drop(core.flights.land_kind(token, Kind::ProcedureStep));
         let mut refused = refused(core, task, step, why);
         for _ in 0..refused.len() {
             out.push(refused.pop().expect("procedure refusal output"));

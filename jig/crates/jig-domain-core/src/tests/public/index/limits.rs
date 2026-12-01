@@ -96,7 +96,7 @@ fn the_index_stays_within_its_bounds() {
     end(&mut core, &limits, 4);
     assert_eq!(ready(&core).ended().len(), 1);
     assert_eq!(ready(&core).public_tasks().as_ref(), &[4]);
-    assert!(core.public_index.project(2).is_none());
+    assert!(core.public.index().project(2).is_none());
 }
 
 #[test]
@@ -122,11 +122,11 @@ fn public_entries_stop_at_the_projects_bound_even_during_restore() {
         );
     }
     for project in [1, 2] {
-        match core.public_index.project(project) {
+        match core.public.index().project(project) {
             Some(Entry::Busy) => {}
             Some(Entry::Ready(_)) | None => panic!("restored public project within entry bound"),
         }
     }
-    assert!(core.public_index.project(3).is_none());
-    assert!(core.public_index.project(999).is_none());
+    assert!(core.public.index().project(3).is_none());
+    assert!(core.public.index().project(999).is_none());
 }

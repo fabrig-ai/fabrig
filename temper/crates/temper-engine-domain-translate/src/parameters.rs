@@ -52,6 +52,9 @@ pub fn change_delegate_status(kind: &tasks::MessageKind) -> Option<(forge_change
         | tasks::MessageKind::Met { .. }
         | tasks::MessageKind::Notice { .. }
         | tasks::MessageKind::DeferralMet { .. }
+        | tasks::MessageKind::Holding
+        | tasks::MessageKind::HoldingReminder
+        | tasks::MessageKind::HoldingMet
         | tasks::MessageKind::QuestionReminder { .. }
         | tasks::MessageKind::PassedQuestion { .. }
         | tasks::MessageKind::PassedAnswer { .. }

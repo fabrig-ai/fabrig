@@ -75,16 +75,16 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
         Up::Resources(up) => match up {
             resources::Up::TaskContexts { .. } => unreachable!("task contexts are answered by the engine port"),
             resources::Up::Holdings { request, holdings, refused } => {
-                core.judgements.answered(source, Subject::Holdings(request));
+                core.decision.judgements_mut().answered(source, Subject::Holdings(request));
                 party::holdings::route_holdings(core, env, work, request, source, holdings, refused)
             }
             resources::Up::DelegateHoldings { request, holdings, refused } => {
-                core.judgements.answered(source, Subject::DelegateHoldings(request));
+                core.decision.judgements_mut().answered(source, Subject::DelegateHoldings(request));
                 delegation::delegate_holdings(core, env, work, request, source, holdings, refused)
             }
             resources::Up::ProcedureHoldings { request, holdings, refused } => {
-                core.judgements.answered(source, Subject::ProcedureHoldings(request));
-                if core.stopping || core.settling {
+                core.decision.judgements_mut().answered(source, Subject::ProcedureHoldings(request));
+                if core.stopping() || core.settling() {
                     return stopping::empty();
                 }
                 delegation::procedure_holdings(core, env, work, request, source, holdings, refused)
@@ -125,7 +125,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 }
                 let event = match hold_source {
                     Some(source) => tasks::Event::HoldFrom { task, why, source },
-                    None => tasks::Event::Hold { task, why },
+                    None => tasks::Event::HoldTask { task, why },
                 };
                 task_operation(core, env, work, event)
             }
@@ -159,6 +159,21 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 task_operation(core, env, work, tasks::Event::Unsubscribe { reply_to: reply, task, subscription })
             }
             topics::Up::Notice { task, word } => task_operation(core, env, work, tasks::Event::Notice { task, word }),
+            topics::Up::Hold { task, subject, generation, line } => task_operation(
+                core,
+                env,
+                work,
+                tasks::Event::Hold { connector: source, task, subject, generation, line },
+            ),
+            topics::Up::Settle { task, subject, generation } => {
+                task_operation(core, env, work, tasks::Event::Settle { connector: source, task, subject, generation })
+            }
+            topics::Up::Defer { task, subject, generation, attempt, until, words } => task_operation(
+                core,
+                env,
+                work,
+                tasks::Event::DeferHolding { connector: source, task, subject, generation, attempt, until, words },
+            ),
         },
         Up::Parts(up) => match up {
             parts::Up::Made { watcher, outcome } => {
@@ -171,7 +186,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             }
             parts::Up::Public { reply, answer } => {
                 let token = reply.into_token();
-                core.judgements.answered(source, Subject::Public(token));
+                core.decision.judgements_mut().answered(source, Subject::Public(token));
                 crate::public::reads::answered(core, token, answer)
             }
             parts::Up::Planned { task, sections, workspace } => {
@@ -216,7 +231,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 unreachable!("seed requests answer at the engine entrance")
             }
             procedures::Up::Step { task, step, code, decision } => {
-                if core.stopping || core.settling {
+                if core.stopping() || core.settling() {
                     return stopping::empty();
                 }
                 delegation::procedure_step(
@@ -272,11 +287,11 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
         Up::Settings(up) => match up {
             settings::Up::Unfit { .. } => stopping::empty(),
             settings::Up::Judged { owner, judged } => {
-                core.judgements.answered(source, Subject::SettingsJudge(owner));
+                core.decision.judgements_mut().answered(source, Subject::SettingsJudge(owner));
                 crate::settings::application::judged(core, env, work, owner, judged)
             }
             settings::Up::Restored { owner, judged } => {
-                core.judgements.answered(source, Subject::SettingsRestore(owner));
+                core.decision.judgements_mut().answered(source, Subject::SettingsRestore(owner));
                 super::settings::restore::restored(core, env, work, owner, judged)
             }
             settings::Up::Defaults { defaults, dropped } => {
@@ -287,11 +302,11 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
         Up::Requests(up) => match up {
             requests::Up::Reserve { .. } => unreachable!("call reservations are answered by the engine port"),
             requests::Up::KeyHeld { party, key, digest } => {
-                application_routes::hold_key(core, source, party, key, digest);
+                core.application.hold_key(source, party, key, digest);
                 stopping::empty()
             }
             requests::Up::KeyFreed { party, key } => {
-                application_routes::free_key(core, source, party, key);
+                core.application.free_key(source, party, key);
                 stopping::empty()
             }
             requests::Up::Continue { request, named } => {

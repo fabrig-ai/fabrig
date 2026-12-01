@@ -324,7 +324,7 @@ fn projection_outcomes_settle_only_their_writers_without_holding_or_waking_a_pro
         let before = core.tasks.task(1).unwrap().clone();
         let key = CallKey { task: 1, attempt: 1, completion: 1, position: 0 };
         let part = CallPart::Effect { connector: 2, entry: entries[1], deadline: Wall::EPOCH, outcome: None };
-        core.call_parts.insert(key, part.clone()).unwrap();
+        core.calls.seed_decision(key, part.clone());
         let env = Env { now: Time::ZERO, wall: Wall::from_nanos(9), limits };
         for _ in 0_u8..2 {
             let mut out = connector_step(
@@ -351,7 +351,7 @@ fn projection_outcomes_settle_only_their_writers_without_holding_or_waking_a_pro
             assert_eq!(core.tasks.writer(&resources[1]).unwrap().writer, tasks::Writer::Effect { entry: entries[1] });
             assert_eq!(core.tasks.task(1), Some(&before));
             assert_eq!(core.tasks.procedure_due(1), None);
-            assert_eq!(core.call_parts.get(&key), Some(&part));
+            assert_eq!(core.calls.decision(key), Some(&part));
         }
         if !terminal {
             send_task(

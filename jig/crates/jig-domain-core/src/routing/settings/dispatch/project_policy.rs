@@ -2,12 +2,13 @@
 use crate::engine::Request;
 use crate::routing::{Work, party::dispatch::Routed};
 use crate::{Core, Limits, Output, settings as s};
+use alloc::boxed::Box;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, ReplyTo};
 
 pub(super) fn changes(core: &Core, items: &[s::Item]) -> bool {
-    if s::changes_current(&core.current, items) {
+    if s::changes_current(core.settings.current(), items) {
         return true;
     }
     for item in items {
@@ -28,13 +29,13 @@ pub(super) fn changes(core: &Core, items: &[s::Item]) -> bool {
 pub(super) fn check(core: &Core, limits: &Limits, items: &[s::Item]) -> Result<(), people::Refusal> {
     let rules = match s::check::edit(items, s::Setting::Rules) {
         Some(s::Edit::Set(value)) => value.as_rules(),
-        Some(s::Edit::Reset) => match core.current.default_value(s::Setting::Rules) {
+        Some(s::Edit::Reset) => match core.settings.current().default_value(s::Setting::Rules) {
             Some(value) => value.as_rules(),
             None => None,
         },
         Some(s::Edit::Removed) | None => None,
     }
-    .unwrap_or(core.current.rules());
+    .unwrap_or(core.settings.current().rules());
     for item in items {
         if let Some(project) = project(item.setting)
             && let Some(value) = value(item)
@@ -95,7 +96,7 @@ pub(super) fn commit(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, it
         let before = core.funding_policy(project);
         core.commit_policy(project, value.policy.clone(), value.permissions.clone(), value.templates.clone());
         core.touch_project_parties(project);
-        let name = core.names.get(&project).expect("live project name").clone();
+        let name = Box::from(core.project_name(project).expect("live project name"));
         routed.out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::People(
             people::Stored::Policy { project, name, value: snapshot },
         )))));
@@ -111,7 +112,7 @@ pub(super) fn commit(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, it
             for pool in &resize.pools {
                 if (pool.to < pool.from) == cuts {
                     routed.work.push(Work::Tasks(tasks::Event::ResizePool {
-                        reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+                        reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Admission)),
                         project,
                         period,
                         person: pool.person,
@@ -134,7 +135,7 @@ pub(super) fn commit(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, it
 
 fn resize_period(core: &mut Core, routed: &mut Routed, project: u32, period: u64, budget: u64) {
     routed.work.push(Work::Tasks(tasks::Event::ResizePeriod {
-        reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+        reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Admission)),
         project,
         period,
         budget,

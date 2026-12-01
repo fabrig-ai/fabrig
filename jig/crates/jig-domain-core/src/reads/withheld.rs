@@ -96,7 +96,7 @@ fn requester(core: &Core, party: u64, task: u64) -> bool {
 }
 
 fn private_tool(core: &Core, tool: &[u8]) -> bool {
-    for name in &core.settings.private_tools {
+    for name in &core.settings.configured().private_tools {
         if name.as_ref() == tool {
             return true;
         }

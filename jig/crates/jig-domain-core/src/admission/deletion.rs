@@ -48,14 +48,6 @@ impl Deleting {
         Self { step, grace, compound: None, owed: List::with_capacity(0), notes: None }
     }
 }
-impl Core {
-    /// Whether a project takes requests (jig/docs/design/domain/people/acts.md, 2, "Closed at once").
-    #[must_use]
-    pub fn open_project(&self, project: u32) -> bool {
-        self.projects.as_slice().contains(&project) && !self.deletions.contains(project)
-    }
-}
-
 pub(crate) fn begin(
     core: &mut Core,
     env: &Env<Limits>,
@@ -74,8 +66,12 @@ pub(crate) fn begin(
         return Err(people::Refusal::Limit { which: people::LimitKind::Grace });
     }
     crate::routing::settings::dispatch::withdraw_project(core, env, out, project)?;
-    core.deletions.live.insert(project, Deleting::new(people::DeletionStep::Tasks, grace)).expect("bounded projects");
-    core.public_index.withdraw(project);
+    core.projects
+        .deletions_mut()
+        .live
+        .insert(project, Deleting::new(people::DeletionStep::Tasks, grace))
+        .expect("bounded projects");
+    core.public.index_mut().withdraw(project);
     core.touch_project_parties(project);
     keep(core, env, out, project, Some(people::DeletionStep::Tasks));
     crate::routing::deletion_work(core, env, Work::People(people::Event::CloseProject { project }), out);
@@ -86,21 +82,14 @@ pub(crate) fn begin(
 }
 
 fn hide(core: &mut Core, project: u32) {
-    let mut projects = List::with_capacity(core.projects.capacity());
-    for &other in &core.projects {
-        if other != project {
-            projects.push(other).expect("existing project count");
-        }
-    }
-    core.projects = projects;
-    drop(core.names.remove(&project));
-    for &connector in &core.connectors {
-        drop(core.document_signers.remove(&(connector, project)));
+    core.projects.hide(project);
+    for &connector in core.config.connectors() {
+        core.watches.remove_signers(connector, project);
     }
 }
 
 fn keep(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u32, step: Option<people::DeletionStep>) {
-    let grace = core.deletions.live.get(&project).expect("kept deletion").grace;
+    let grace = core.projects.deletions().live.get(&project).expect("kept deletion").grace;
     crate::routing::deletion_people(core, env, people::Event::Deleting { project, step, grace }, out);
 }
 
@@ -113,28 +102,24 @@ pub(crate) fn restored(core: &mut Core) -> bool {
     for &(project, step, grace) in &kept {
         restore_project(core, project, step, grace);
     }
-    core.deletions.resume = !core.deletions.live.is_empty();
-    for (&project, name) in &core.names {
-        for (&other, previous) in &core.names {
-            if project != other && people::same_name(name, previous) {
-                core.restore_failure = Some(crate::start::Failure::ProjectPolicy { project });
-                return false;
-            }
-        }
+    core.projects.deletions_mut().resume = !core.projects.deletions().live.is_empty();
+    if let Some(project) = core.projects.duplicate_name() {
+        core.lifecycle.record_restore_failure(crate::start::Failure::ProjectPolicy { project });
+        return false;
     }
     true
 }
 
 /// Restore one kept step projected by people, without deciding before Open.
 pub(crate) fn restore_project(core: &mut Core, project: u32, step: people::DeletionStep, grace: Option<Duration>) {
-    core.public_index.withdraw(project);
+    core.public.index_mut().withdraw(project);
     hide(core, project);
-    core.deletions.live.insert(project, Deleting::new(step, grace)).expect("bounded restored projects");
-    core.deletions.resume = true;
+    core.projects.deletions_mut().live.insert(project, Deleting::new(step, grace)).expect("bounded restored projects");
+    core.projects.deletions_mut().resume = true;
 }
 
 fn may_advance(core: &Core) -> bool {
-    !core.deletions.routing && core.start_phase().is_none() && core.start_failure().is_none()
+    !core.projects.deletions().routing && core.start_phase().is_none() && core.start_failure().is_none()
 }
 
 /// Whether a deletion can take another step without a peer or a timer.
@@ -142,19 +127,19 @@ pub(crate) fn ready(core: &Core) -> bool {
     if !may_advance(core) {
         return false;
     }
-    for (&project, state) in &core.deletions.live {
+    for (&project, state) in &core.projects.deletions().live {
         let ready = match state.step {
             people::DeletionStep::Tasks => {
                 state.compound.is_none()
-                    && core.deletions.walk != Some(project)
+                    && core.projects.deletions().walk != Some(project)
                     && if live_tasks(core, project) {
                         has_cancellable_root(core, project)
                     } else {
-                        core.deletions.walk.is_none()
+                        core.projects.deletions().walk.is_none()
                     }
             }
             people::DeletionStep::Rows => state.notes.is_none() && !core.notes.busy(),
-            people::DeletionStep::Release => core.deletions.resume,
+            people::DeletionStep::Release => core.projects.deletions().resume,
         };
         if ready {
             return true;
@@ -168,23 +153,23 @@ pub(crate) fn advance(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output
     if !may_advance(core) {
         return;
     }
-    let resume = core.deletions.resume;
-    core.deletions.resume = false;
-    let mut projects = List::with_capacity(core.deletions.live.len());
-    for (&project, _) in &core.deletions.live {
+    let resume = core.projects.deletions().resume;
+    core.projects.deletions_mut().resume = false;
+    let mut projects = List::with_capacity(core.projects.deletions().live.len());
+    for (&project, _) in &core.projects.deletions().live {
         projects.push(project).expect("kept deletion count");
     }
     for &project in &projects {
-        let state = core.deletions.live.get(&project).expect("kept deletion");
+        let state = core.projects.deletions().live.get(&project).expect("kept deletion");
         match state.step {
             people::DeletionStep::Tasks => {
-                if state.compound.is_some() || core.deletions.walk == Some(project) {
+                if state.compound.is_some() || core.projects.deletions().walk == Some(project) {
                     continue;
                 }
                 if live_tasks(core, project) {
                     cancel(core, env, out, project);
-                } else if core.deletions.walk.is_none() {
-                    core.deletions.walk = Some(project);
+                } else if core.projects.deletions().walk.is_none() {
+                    core.projects.deletions_mut().walk = Some(project);
                     crate::routing::task::erase::scan(
                         core,
                         env,
@@ -273,7 +258,7 @@ fn has_cancellable_root(core: &Core, project: u32) -> bool {
 }
 
 fn cancel(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u32) {
-    let grace = match core.deletions.live.get(&project).expect("kept deletion").grace {
+    let grace = match core.projects.deletions().live.get(&project).expect("kept deletion").grace {
         Some(grace) => Some(core::cmp::min(grace, env.limits.tasks.grace)),
         None => None,
     };
@@ -324,8 +309,8 @@ fn cancel(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: 
         return;
     }
     // This synchronous child decision owns its terminal; no people flight is retained.
-    let token = core.internal(crate::routing::flight::Internal::Deletion { project });
-    core.deletions.live.get_mut(&project).expect("kept deletion").compound = Some(token);
+    let token = core.flights.internal(crate::routing::flight::Internal::Deletion { project });
+    core.projects.deletions_mut().live.get_mut(&project).expect("kept deletion").compound = Some(token);
     crate::routing::deletion_work(
         core,
         env,
@@ -340,15 +325,15 @@ fn cancel(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: 
         }),
         out,
     );
-    core.deletions.live.get_mut(&project).expect("kept deletion").compound = None;
+    core.projects.deletions_mut().live.get_mut(&project).expect("kept deletion").compound = None;
 }
 
 /// Continue a project's deletion once its tasks are erased whole.
 pub(crate) fn tasks_erased(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u32) {
-    let Some(state) = core.deletions.live.get_mut(&project) else { return };
+    let Some(state) = core.projects.deletions_mut().live.get_mut(&project) else { return };
     assert!(state.step == people::DeletionStep::Tasks, "tasks erased before project rows");
     state.step = people::DeletionStep::Rows;
-    core.deletions.walk = None;
+    core.projects.deletions_mut().walk = None;
     keep(core, env, out, project, Some(people::DeletionStep::Rows));
     rows(core, env, out, project);
 }
@@ -360,25 +345,24 @@ fn rows(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u3
     core.erase_project_charter_sets(project, out);
     out.push(Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Policy(project))))));
     out.push(Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Public(project))))));
-    let _previous = core.visibility.public.remove(&project);
+    core.projects.visibility_mut().withdraw(project);
     let before = core.funding_policy(project);
     let mut facts = Queue::uncapped();
     crate::routing::step::step_authority(core, authority::Event::Dropped { project }, &mut facts);
     core.tell_funding_policy_change(project, before, out);
-    drop(core.permission_roles.remove(&project));
-    drop(core.template_overrides.remove(&project));
+    core.projects.remove_policy(project);
     crate::routing::deletion_work(core, env, Work::Tasks(tasks::Event::CloseProject { project }), out);
     crate::routing::deletion_work(core, env, Work::Account(accounts::Event::ForgetProject { project }), out);
     crate::routing::deletion_work(core, env, Work::People(people::Event::ForgetProject { project }), out);
     let owner = core.begin_note_route(crate::routing::NoteRoute::Deletion { project });
-    core.deletions.live.get_mut(&project).expect("kept deletion").notes = Some(owner);
+    core.projects.deletions_mut().live.get_mut(&project).expect("kept deletion").notes = Some(owner);
     crate::routing::deletion_work(core, env, Work::Notes(notes::Event::DropProject { owner, project }), out);
 }
 
 /// Continue a project's deletion once its notes are dropped.
 pub(crate) fn notes_dropped(core: &mut Core, env: &Env<Limits>, owner: Token, out: &mut Queue<Output>) {
-    if let Some(crate::routing::NoteRoute::Deletion { project }) = core.take_note(owner) {
-        let state = core.deletions.live.get_mut(&project).expect("kept deletion");
+    if let Some(crate::routing::NoteRoute::Deletion { project }) = core.flights.take_note(owner) {
+        let state = core.projects.deletions_mut().live.get_mut(&project).expect("kept deletion");
         state.notes = None;
         state.step = people::DeletionStep::Release;
         keep(core, env, out, project, Some(people::DeletionStep::Release));
@@ -388,8 +372,9 @@ pub(crate) fn notes_dropped(core: &mut Core, env: &Env<Limits>, owner: Token, ou
 }
 
 fn release(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u32) {
-    let mut owed = List::with_capacity(u32::try_from(core.connectors.len()).expect("configured connector count"));
-    for &connector in &core.connectors {
+    let mut owed =
+        List::with_capacity(u32::try_from(core.config.connectors().len()).expect("configured connector count"));
+    for &connector in core.config.connectors() {
         owed.push(connector).expect("configured connectors");
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
@@ -397,7 +382,7 @@ fn release(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project:
         )));
     }
     let empty = owed.is_empty();
-    core.deletions.live.get_mut(&project).expect("kept deletion").owed = owed;
+    core.projects.deletions_mut().live.get_mut(&project).expect("kept deletion").owed = owed;
     if empty {
         finish(core, env, out, project);
     }
@@ -405,7 +390,7 @@ fn release(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project:
 
 pub(crate) fn released(core: &mut Core, env: &Env<Limits>, connector: u16, project: u32) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    if let Some(state) = core.deletions.live.get_mut(&project)
+    if let Some(state) = core.projects.deletions_mut().live.get_mut(&project)
         && state.step == people::DeletionStep::Release
     {
         let mut owed = List::with_capacity(state.owed.capacity());
@@ -427,15 +412,15 @@ pub(crate) fn released(core: &mut Core, env: &Env<Limits>, connector: u16, proje
 
 fn finish(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u32) {
     keep(core, env, out, project, None);
-    drop(core.deletions.live.remove(&project));
+    drop(core.projects.deletions_mut().live.remove(&project));
 }
 
 /// A failed notes load leaves Rows kept and retries on the next iteration.
 pub(crate) fn notes_refused(core: &mut Core, project: u32) {
-    core.deletions.live.get_mut(&project).expect("kept deletion").notes = None;
+    core.projects.deletions_mut().live.get_mut(&project).expect("kept deletion").notes = None;
 }
 
 /// The child completed the project's bounded cancellation decision.
 pub(crate) fn compound_done(core: &mut Core, project: u32) {
-    core.deletions.live.get_mut(&project).expect("kept deletion").compound = None;
+    core.projects.deletions_mut().live.get_mut(&project).expect("kept deletion").compound = None;
 }

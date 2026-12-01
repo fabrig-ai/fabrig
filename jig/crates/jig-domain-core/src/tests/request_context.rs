@@ -483,7 +483,7 @@ fn a_gatherings_closer_sees_all_three_delegate_endings() {
 fn a_party_application_request_names_a_task_the_party_cannot_see() {
     let (mut core, mut limits) = tree_core();
     admit_person_reports(&mut limits);
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut hidden = new_row(&core, ROOT, PERIOD, None);
     let executor = tasks::Executor::Person(tasks::PersonAddress::Person(2));

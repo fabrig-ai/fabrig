@@ -42,7 +42,7 @@ fn fixture(base: &[u8]) -> (Domain, Env<Limits>) {
     env.limits.tasks.tree_tasks = TASK_ROOM;
     env.limits.tasks.delegates = TASK_ROOM;
     env.limits.tasks.depth = 3;
-    test_access::core_mut(&mut domain.engine).proofs = skein_lib::Map::with_capacity(TASK_ROOM);
+    test_access::core_mut(&mut domain.engine).runs.reset_proofs_for_test(TASK_ROOM);
     domain.claimed_runs = skein_lib::Map::with_capacity(TASK_ROOM);
     let template = test_access::core(&domain.engine).tasks.task(context.task).unwrap().clone();
     let ledger = *test_access::core(&domain.engine).tasks.funding(template.funder).unwrap();

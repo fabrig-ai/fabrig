@@ -25,7 +25,7 @@ fn loaded() -> (Core, Limits) {
     header.connector_rows = 100;
     header.commits = 1;
     assert_eq!(core.restore_core(CoreRecord::Deployment(header), &limits), Restored::Deployment { commits: 1 });
-    core.proofs.insert(1, proof()).expect("one proof");
+    core.runs.seed_proof(1, proof());
     (core, limits)
 }
 
@@ -501,7 +501,7 @@ fn a_proof_at_all_payload_bounds_is_retained() {
         },
     });
     assert_eq!(core.restore_core(CoreRecord::RunProof(p.clone()), &limits), Restored::Live);
-    assert_eq!(core.proofs.get(&2), Some(&p));
+    assert_eq!(core.runs.proof(2), Some(&p));
     assert_eq!(core.start_failure(), None);
 }
 

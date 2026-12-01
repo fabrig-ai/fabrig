@@ -1,29 +1,11 @@
 //! Part input commits mark matching queries and inbox needs, never task activity (domain/engine/views.md, 2).
 
-use crate::{
-    Core, PartAsk, PartInputs,
-    documents::{Subject, task_query},
-};
+use crate::{Core, documents::Subject, reads::watches::PartInput};
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_lib::List;
 
-#[derive(Clone, Copy)]
-enum Input {
-    Notes,
-    DelegateNotes,
-    Records(u16),
-}
-
-fn uses(inputs: PartInputs, connector: u16, input: Input) -> bool {
-    match input {
-        Input::Notes => inputs.notes,
-        Input::DelegateNotes => inputs.delegate_notes,
-        Input::Records(owner) => inputs.records && connector == owner,
-    }
-}
-
-fn touch(core: &mut Core, task: u64, input: Input) {
+fn touch(core: &mut Core, task: u64, input: PartInput) {
     let row = core.tasks.task(task);
     let ended = match row {
         Some(row) => match row.phase {
@@ -35,8 +17,8 @@ fn touch(core: &mut Core, task: u64, input: Input) {
         None => true,
     };
     if ended {
-        for kind in &core.part_kinds {
-            if uses(kind.inputs, kind.connector, input) {
+        for kind in core.config.part_kinds() {
+            if input.uses(kind.inputs, kind.connector) {
                 core.ended_parts_changed();
                 break;
             }
@@ -44,42 +26,23 @@ fn touch(core: &mut Core, task: u64, input: Input) {
         return;
     }
     let row = row.expect("live input owner");
-    for (name, watched) in &core.view_names {
-        let Subject::Query { query } = &watched.subject else { continue };
-        if !task_query::may_touch(query, row) {
-            continue;
-        }
-        if affected(core, &query.parts, input) {
-            let _new = core.changed_views.insert(name).expect("bounded part input marks");
-        }
-    }
-    for (name, flight) in &core.flights {
+    core.watches.touch_part_queries(row, core.config.part_kinds(), input);
+    for (name, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         if !binding.inbox_needs.as_slice().contains(&task) {
             continue;
         }
-        let subject = &core.view_names.get(binding.subject).expect("bound watched subject").subject;
+        let subject = core.watches.subject(binding.subject).expect("bound watched subject");
         let Subject::Inbox { parts, .. } = subject else { continue };
-        if affected(core, parts, input) {
-            let _new = core.changed_watches.insert(name.token()).expect("bounded part input marks");
+        if input.affects(parts, core.config.part_kinds()) {
+            core.watches.mark_watch(name.token());
         }
     }
-}
-
-fn affected(core: &Core, parts: &List<PartAsk>, input: Input) -> bool {
-    for ask in parts {
-        for kind in &core.part_kinds {
-            if (ask.owner, ask.kind) == (kind.owner, kind.kind) && uses(kind.inputs, kind.connector, input) {
-                return true;
-            }
-        }
-    }
-    false
 }
 
 pub(crate) fn records(core: &mut Core, connector: u16, tasks: &List<u64>) {
     for task in tasks {
-        touch(core, *task, Input::Records(connector));
+        touch(core, *task, PartInput::Records(connector));
     }
 }
 
@@ -89,11 +52,11 @@ pub(crate) fn note(core: &mut Core, scope: &notes::Scope) {
             Some(row) => Some(row.requester),
             None => None,
         };
-        touch(core, *goal, Input::Notes);
+        touch(core, *goal, PartInput::Notes);
         match requester {
-            Some(tasks::Party::Task(parent)) => touch(core, parent, Input::DelegateNotes),
+            Some(tasks::Party::Task(parent)) => touch(core, parent, PartInput::DelegateNotes),
             None => {
-                touch(core, *goal, Input::DelegateNotes);
+                touch(core, *goal, PartInput::DelegateNotes);
                 // Ended owners retain no requester in the hub. Any live row in this project may be it.
                 let mut candidates =
                     List::with_capacity(core.tasks.view_tasks().len().try_into().expect("bounded task views"));
@@ -103,7 +66,7 @@ pub(crate) fn note(core: &mut Core, scope: &notes::Scope) {
                     }
                 }
                 for task in candidates.into_boxed() {
-                    touch(core, task, Input::DelegateNotes);
+                    touch(core, task, PartInput::DelegateNotes);
                 }
             }
             Some(tasks::Party::Person(_) | tasks::Party::Deployment { .. }) => {}
@@ -118,17 +81,17 @@ pub(crate) fn note(core: &mut Core, scope: &notes::Scope) {
     }
     for task in affected.into_boxed() {
         let requester = core.tasks.task(task).expect("live note owner").requester;
-        touch(core, task, Input::Notes);
+        touch(core, task, PartInput::Notes);
         if let tasks::Party::Task(parent) = requester {
-            touch(core, parent, Input::DelegateNotes);
+            touch(core, parent, PartInput::DelegateNotes);
         }
     }
     // Ended rows are not held in the live task hub. A scope may contain their notes too.
     match scope {
         notes::Scope::Goal { .. } | notes::Scope::Party { .. } => {}
         notes::Scope::Deployment | notes::Scope::Project { .. } | notes::Scope::Resources { .. } => {
-            touch(core, 0, Input::Notes);
-            touch(core, 0, Input::DelegateNotes);
+            touch(core, 0, PartInput::Notes);
+            touch(core, 0, PartInput::DelegateNotes);
         }
     }
 }

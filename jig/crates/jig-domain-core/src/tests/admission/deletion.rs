@@ -9,7 +9,14 @@ use crate::tests::*;
 use jig_domain_contract as contract;
 
 fn core() -> (Core, Limits) {
-    let (mut core, limits) = tests::core();
+    core_with_configured_connectors(&[1, 2])
+}
+
+fn core_with_configured_connectors(connectors: &[u16]) -> (Core, Limits) {
+    let limits = limits();
+    let mut configured = config(41);
+    configured.connectors = Box::from(connectors);
+    let mut core = core_with_config(configured, &limits);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.tasks };
     let mut out = Queue::uncapped();
     tasks::step(&mut core.tasks, &env, tasks::Event::Check, &mut out);
@@ -42,7 +49,7 @@ fn outcome(core: &Core, mut work: Queue<Work>) -> people::Outcome {
     let Some(Work::People(people::Event::Decided { request, outcome })) = work.pop() else {
         panic!("one deletion answer")
     };
-    assert_eq!(core.people_request(request).unwrap_or(request), Token::new(90));
+    assert_eq!(core.flights.people_request(request).unwrap_or(request), Token::new(90));
     assert!(work.is_empty());
     outcome
 }
@@ -120,8 +127,8 @@ fn removing_a_project_closes_it_and_answers_in_one_decision() {
     );
     assert_eq!(outcome(&core, work), people::Outcome::ProjectRemoved { project: 1 });
     assert!(!core.open_project(1));
-    assert!(!core.projects.as_slice().contains(&1));
-    assert!(!core.names.contains_key(&1));
+    assert!(!core.projects.numbers().as_slice().contains(&1));
+    assert!(core.project_name(1).is_none());
     assert!(core.authority.policy(1).is_some());
     for number in 1..=4 {
         assert!(closing(&core, number));
@@ -192,7 +199,7 @@ fn an_owner_cannot_remove_a_live_chat() {
     };
     assert_eq!(frame.projects.get(0).unwrap().project, 1);
     assert!(core.people.deletions().is_empty());
-    assert!(!core.deletions.contains(1));
+    assert!(!core.projects.deletions().contains(1));
     assert_eq!(core.tasks.task(12), Some(&before));
 }
 
@@ -356,7 +363,7 @@ fn a_grace_past_the_bound_is_refused_and_nothing_is_deleted() {
             people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Grace })
         );
         assert!(core.open_project(1));
-        assert!(!core.deletions.contains(1));
+        assert!(!core.projects.deletions().contains(1));
         assert!(core.people.deletions().is_empty());
         assert!(out.is_empty());
         if !owner {
@@ -457,7 +464,7 @@ fn a_root_finishing_under_a_grace_is_not_asked_again() {
 
 fn resume_graced(core: &mut Core, limits: &Limits, grace: Duration) {
     deletion::restore_project(core, 1, people::DeletionStep::Tasks, Some(grace));
-    core.start.phase = Some(crate::start::Phase::Open);
+    core.lifecycle.script_mut().place_in_phase(crate::start::Phase::Open);
     let closed = resume_fleet(core, &environment(limits));
     assert!(closed.is_empty());
     assert!(core.tasks.task(CHAT).unwrap().grace.is_none());
@@ -614,15 +621,15 @@ fn the_steps_run_in_order_and_the_row_goes_last() {
     }
     assert_eq!(reports, 1, "erasing the policy tells the application once");
     assert!(core.authority.policy(1).is_none());
-    assert!(!core.permission_roles.contains_key(&1));
-    assert!(!core.template_overrides.contains_key(&1));
+    assert!(core.projects.permissions(1).is_none());
+    assert!(core.projects.overrides(1).is_none());
     assert_eq!(released_connectors(&requests).as_ref(), &[1, 2]);
     // Completion is idempotent even when a connector repeats its acknowledgement.
     let _first = deletion::released(&mut core, &environment(&limits), 1, 1);
-    assert!(core.deletions.contains(1));
+    assert!(core.projects.deletions().contains(1));
     let _duplicate = deletion::released(&mut core, &environment(&limits), 1, 1);
     let _last = deletion::released(&mut core, &environment(&limits), 2, 1);
-    assert!(!core.deletions.contains(1));
+    assert!(!core.projects.deletions().contains(1));
     assert!(!core.open_project(1));
 }
 
@@ -725,9 +732,9 @@ fn a_freed_name_restores_beside_its_new_holder() {
     else {
         panic!("loaded policies and deletions precede inbox")
     };
-    assert_eq!(core.projects.as_slice(), &[2]);
-    assert!(!core.names.contains_key(&1));
-    assert_eq!(core.names.get(&2).unwrap().as_ref(), "tally");
+    assert_eq!(core.projects.numbers().as_slice(), &[2]);
+    assert!(core.project_name(1).is_none());
+    assert_eq!(core.project_name(2).unwrap(), "tally");
     assert!(!core.open_project(1));
     assert!(core.open_project(2));
 }
@@ -736,7 +743,7 @@ fn a_freed_name_restores_beside_its_new_holder() {
 fn a_kept_deletion_resumes_at_its_tasks_step_after_open() {
     let (mut core, limits) = closing_tree();
     deletion::restore_project(&mut core, 1, people::DeletionStep::Tasks, None);
-    core.start.phase = Some(crate::start::Phase::Open);
+    core.lifecycle.script_mut().place_in_phase(crate::start::Phase::Open);
     let _closed = resume_fleet(&mut core, &environment(&limits));
     assert!(!closing(&core, 1));
     let mut out = Queue::uncapped();
@@ -752,7 +759,7 @@ fn a_kept_deletion_resumes_at_its_tasks_step_after_open() {
 fn a_kept_deletion_resumes_at_its_rows_step_after_open() {
     let (mut core, limits) = core();
     deletion::restore_project(&mut core, 1, people::DeletionStep::Rows, None);
-    core.start.phase = Some(crate::start::Phase::Open);
+    core.lifecycle.script_mut().place_in_phase(crate::start::Phase::Open);
     let closed = resume_fleet(&mut core, &environment(&limits));
     let closed = collect(closed);
     assert!(!contains_policy(&closed));
@@ -771,7 +778,7 @@ fn a_kept_deletion_resumes_at_its_rows_step_after_open() {
 fn a_kept_deletion_resumes_at_its_release_step_after_open() {
     let (mut core, limits) = core();
     deletion::restore_project(&mut core, 1, people::DeletionStep::Release, None);
-    core.start.phase = Some(crate::start::Phase::Open);
+    core.lifecycle.script_mut().place_in_phase(crate::start::Phase::Open);
     let closed = resume_fleet(&mut core, &environment(&limits));
     let closed = collect(closed);
     assert!(!contains_policy(&closed));
@@ -790,7 +797,7 @@ fn a_kept_deletion_resumes_at_its_release_step_after_open() {
 fn the_load_and_link_start_checks_names_after_hiding_deletions() {
     for deleting in [false, true] {
         let (mut core, limits) = restored_projects();
-        core.start.phase = Some(crate::start::Phase::LoadCore);
+        core.lifecycle.script_mut().place_in_phase(crate::start::Phase::LoadCore);
         if deleting {
             deletion::restore_project(&mut core, 1, people::DeletionStep::Tasks, None);
         }
@@ -811,7 +818,7 @@ fn the_load_and_link_start_checks_names_after_hiding_deletions() {
 fn a_load_and_link_deletion_waits_until_open_completes() {
     let (mut core, limits) = core();
     deletion::restore_project(&mut core, 1, people::DeletionStep::Release, None);
-    core.start.phase = Some(crate::start::Phase::Open);
+    core.lifecycle.script_mut().place_in_phase(crate::start::Phase::Open);
     let closed = resume_fleet(&mut core, &environment(&limits));
     assert!(released_connectors(&collect(closed)).is_empty());
     let mut out = Queue::uncapped();
@@ -838,14 +845,13 @@ fn settle_notes(core: &mut Core, limits: &Limits, mut pending: Queue<Output>) ->
 
 #[test]
 fn a_deletion_without_connectors_finishes_after_its_notes() {
-    let (mut core, limits) = core();
-    core.connectors = Box::new([]);
+    let (mut core, limits) = core_with_configured_connectors(&[]);
     let _started = begin(&mut core, &limits, 1, None);
     let mut out = Queue::uncapped();
     deletion::tasks_erased(&mut core, &environment(&limits), &mut out, 1);
     let requests = settle_notes(&mut core, &limits, out);
     assert!(released_connectors(&requests).is_empty());
-    assert!(!core.deletions.contains(1));
+    assert!(!core.projects.deletions().contains(1));
 }
 
 #[test]

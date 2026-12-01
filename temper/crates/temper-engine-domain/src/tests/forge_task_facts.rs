@@ -109,7 +109,7 @@ impl Story {
     }
 
     fn hold(&mut self) -> Queue<core::Request> {
-        self.task_event(tasks::Event::Hold { task: self.task, why: tasks::Hold::Budget })
+        self.task_event(tasks::Event::HoldTask { task: self.task, why: tasks::Hold::Budget })
     }
 
     fn cancel(&mut self) -> Queue<core::Request> {

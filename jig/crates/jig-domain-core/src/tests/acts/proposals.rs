@@ -77,7 +77,7 @@ fn inspection_uses_the_stalls_next_holder_rule() {
         purpose: 19,
     };
     let current = tasks::ProposalHolder::Person(1);
-    let since = core.run_wall;
+    let since = core.decision.wall();
     send_task(
         &mut core,
         &limits,
@@ -97,7 +97,7 @@ fn inspection_uses_the_stalls_next_holder_rule() {
     assert!(core.inspection_proposal_has_further(1, 10));
     assert_eq!(
         core.inspection_proposal_has_further(1, 10),
-        core.proposal_holder(&limits, 1, &action, false, Some(current), core.run_wall).is_some()
+        core.proposal_holder(&limits, 1, &action, false, Some(current), core.decision.wall()).is_some()
     );
     let mut policy = core.authority.policy(1).unwrap().clone();
     policy.ceiling.grants = Box::new([]);
@@ -105,7 +105,7 @@ fn inspection_uses_the_stalls_next_holder_rule() {
     assert!(!core.inspection_proposal_has_further(1, 10));
     assert_eq!(
         core.inspection_proposal_has_further(1, 10),
-        core.proposal_holder(&limits, 1, &action, false, Some(current), core.run_wall).is_some()
+        core.proposal_holder(&limits, 1, &action, false, Some(current), core.decision.wall()).is_some()
     );
 }
 
@@ -141,5 +141,5 @@ fn a_procedure_step_proposing_what_nobody_may_accept_is_refused() {
     else {
         unreachable!("the refused procedure step waits");
     };
-    assert_eq!(core.procedure_proposal_flights(), 0);
+    assert_eq!(core.flights.procedure_proposal_flights(), 0);
 }

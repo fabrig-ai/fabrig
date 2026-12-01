@@ -214,7 +214,7 @@ impl Core {
         match reply {
             Some(reply) => reply,
             None => {
-                let token = self.internal(crate::routing::flight::Internal::Admission);
+                let token = self.flights.internal(crate::routing::flight::Internal::Admission);
                 ReplyTo::new(token)
             }
         }
@@ -232,7 +232,7 @@ impl Core {
                 tracked = tracked.saturating_add(1);
             }
         }
-        if tracked > limits.tasks.tasks.saturating_sub(self.projections.len()) {
+        if tracked > limits.tasks.tasks.saturating_sub(self.effects.projections().len()) {
             let capacity =
                 tasks::Capacity::batch(creator, batch, None, tasks::CapacityCause::Tasks { limit: limits.tasks.tasks });
             return Err(tasks::Problem::capacity(None, tasks::Refusal::Live, capacity));

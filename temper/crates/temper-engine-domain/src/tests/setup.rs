@@ -107,7 +107,7 @@ fn make_project_copies_policy_one_and_the_root_hears_it_only_after_commit() {
         }
     }
     assert!(heard && answered);
-    assert_eq!(test_access::core(&domain.engine).projects.as_slice(), &[1, 2]);
+    assert_eq!(test_access::core(&domain.engine).projects.numbers().as_slice(), &[1, 2]);
     assert_eq!(test_access::core(&domain.engine).people.role(1, 2), Some(people::Role::Owner));
     assert_eq!(test_access::core(&domain.engine).period(2), 1, "the new project's first period is open");
     assert!(
@@ -137,6 +137,6 @@ fn a_taken_project_name_is_refused_without_making_a_project() {
             reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::NameTaken)),
         }))]
     );
-    assert_eq!(test_access::core(&domain.engine).projects.as_slice(), &[1]);
+    assert_eq!(test_access::core(&domain.engine).projects.numbers().as_slice(), &[1]);
     assert!(test_access::core(&domain.engine).authority.policy(2).is_none());
 }

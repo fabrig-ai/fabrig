@@ -25,7 +25,7 @@ pub(in crate::engine) fn call(
 ) {
     engine.core.start_input();
     let Call { run, attempt, name, tool, writes, deadline, decoded } = call;
-    let open = !engine.core.stopping && engine.core.start_failure().is_none();
+    let open = !engine.core.stopping() && engine.core.start_failure().is_none();
     let to = match fleet::admit_call(
         &mut engine.core.fleet,
         &env.limits.fleet,
@@ -75,7 +75,7 @@ pub(in crate::engine) fn call(
         return;
     }
     if recorded {
-        if let Some(call) = core.call_settled.get(&key).cloned() {
+        if let Some(call) = core.calls.settled(key).cloned() {
             // A concurrent arrival can see the record before its write is durable.
             super::hold_answer(core, to, call, out);
             drop_staged(decoded, out);
@@ -111,10 +111,10 @@ pub(in crate::engine) fn call(
                 answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
                 return;
             };
-            let part = if recorded { core.call_parts.get(&key) } else { None };
+            let part = if recorded { core.calls.decision(key) } else { None };
             let disposition = disposition(part);
             if disposition == requests::Disposition::Fresh {
-                if core.settling && !recorded {
+                if core.settling() && !recorded {
                     drop_owner(connector, owner, out);
                     answered(core, to, None, out);
                     return;
@@ -141,7 +141,7 @@ pub(in crate::engine) fn call(
             let ask = requests::Ask::Call { owner, to, key, deadline, caller, disposition, named_tasks, answering };
             out.push(match disposition {
                 requests::Disposition::Decided => {
-                    let part = core.call_parts.get(&key).expect("decided call has a retained part");
+                    let part = core.calls.decision(key).expect("decided call has a retained part");
                     Request::AskDecided(connector, ask, Box::new(part.clone()))
                 }
                 requests::Disposition::Fresh | requests::Disposition::Effect { .. } => {
@@ -160,7 +160,7 @@ pub(super) fn caller(core: &Core, limits: &Limits, task: u64) -> Option<Box<requ
     let context = core.tasks.run_context(task)?;
     let project = delegation.project;
     let tools = core.call_tools(context.executor);
-    let tool_families = core.settings.tools;
+    let tool_families = core.settings.configured().tools;
     let creating_offer = match delegation.requester {
         Party::Person(person) => Some(Box::new(core.creating_offer(project, person, limits.tasks.tree_tasks))),
         Party::Task(_) | Party::Deployment { .. } => None,
@@ -237,11 +237,11 @@ pub(in crate::engine) fn rendered(
     if core.start_failure().is_some() {
         return;
     }
-    if core.stopping {
+    if core.stopping() {
         answered(core, to, None, out);
         return;
     }
-    match crate::runs::conversation::settle(core, limits, key, call) {
+    match core.calls.settle(&mut core.counters, limits, key, call) {
         Ok((call, record)) => {
             if let Some(record) = record {
                 out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Call(record)))));

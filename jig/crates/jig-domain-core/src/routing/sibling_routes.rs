@@ -112,7 +112,7 @@ impl Core {
             && let Some(ticket) = self.tasks.question_ticket(task, question)
         {
             if crate::acts::at_question_offer(ticket, task, project, person, self.people.role(person, project)) {
-                let request = self.fly(Flight::Saying { request, task, question: Some(question) });
+                let request = self.flights.fly(Flight::Saying { request, task, question: Some(question) });
                 return Ok(tasks::Event::AnswerOfferedQuestion {
                     reply_to: skein_lib::ReplyTo::new(request),
                     project,
@@ -120,11 +120,14 @@ impl Core {
                     word,
                 });
             }
-            if self.person_answers || ticket.holder.is_some() || ticket.first == tasks::QuestionAnswerer::Person(person)
+            if self.config.person_answers()
+                || ticket.holder.is_some()
+                || ticket.first == tasks::QuestionAnswerer::Person(person)
             {
                 let notice = fresh(&mut self.counters, Family::Message)
                     .ok_or(people::Refusal::Limit { which: people::LimitKind::Arithmetic })?;
-                let request = self.fly(Flight::Saying { request, task: ticket.asker, question: Some(question) });
+                let request =
+                    self.flights.fly(Flight::Saying { request, task: ticket.asker, question: Some(question) });
                 return Ok(tasks::Event::PersonQuestionAnswer {
                     reply_to: skein_lib::ReplyTo::new(request),
                     project,
@@ -136,7 +139,7 @@ impl Core {
                 });
             }
         }
-        let request = self.fly(Flight::Saying { request, task, question });
+        let request = self.flights.fly(Flight::Saying { request, task, question });
         let event = match question {
             Some(_) => tasks::Event::Message {
                 reply_to: skein_lib::ReplyTo::new(request),
@@ -228,21 +231,21 @@ impl Core {
     /// host adoption until the application's live-range load finishes.
     pub fn adopt(&mut self, env: &Env<Limits>, task: u64, attempt: u64, kept: u32) {
         self.start_input();
-        assert!(self.unreported_restored.insert(task, attempt) == Ok(None), "one restored claim per task");
-        let proof = self.proofs.get(&task).expect("restored claim proof");
-        let kind = if self.workers_in_process { fleet::HostKind::Engine } else { proof.host };
+        self.runs.await_restored_report(task, attempt);
+        let proof = self.runs.proof(task).expect("restored claim proof");
+        let kind = if self.config.workers_in_process() { fleet::HostKind::Engine } else { proof.host };
         let position = match proof.worker {
             Some(number) => number.checked_sub(1),
             None => None,
         };
         let mut worked = kept > 0;
-        for (key, _) in &self.call_parts {
+        for (key, _) in self.calls.decisions() {
             if key.task == task && key.attempt == attempt {
                 worked = true;
             }
         }
         if proof.crossed && kind == fleet::HostKind::Worker {
-            self.adopted.push(fleet::Event::Cross {
+            self.lifecycle.hold_adoption(fleet::Event::Cross {
                 reply_to: skein_lib::ReplyTo::new(Token::new(task)),
                 run: Token::new(task),
                 attempt: Token::new(attempt),
@@ -253,7 +256,7 @@ impl Core {
         }
         let mut grants = List::with_capacity(env.limits.fleet.grants);
         let mut holds = List::with_capacity(env.limits.fleet.grants);
-        for binding in &self.proofs.get(&task).expect("restored claim proof").accounts {
+        for binding in &self.runs.proof(task).expect("restored claim proof").accounts {
             let Some(source) = self.accounts.source(binding.source) else { continue };
             if source.account != binding.account {
                 continue;
@@ -270,7 +273,7 @@ impl Core {
                 grants.push(fleet_grant(grant)).expect("provider grants");
             }
         }
-        for number in &self.proofs.get(&task).expect("restored claim proof").credentials {
+        for number in &self.runs.proof(task).expect("restored claim proof").credentials {
             holds
                 .push(fleet::GrantName { table: GrantTable::Application, account: *number })
                 .expect("credential name room");
@@ -278,7 +281,7 @@ impl Core {
                 grants.push(fleet_grant(grant)).expect("credential grant room");
             }
         }
-        self.adopted.push(fleet::Event::Adopt {
+        self.lifecycle.hold_adoption(fleet::Event::Adopt {
             worker: position,
             holds: holds.into_boxed(),
             grants: grants.into_boxed(),
@@ -305,7 +308,7 @@ impl Core {
         let id = Id::from_token(request);
         let Flight::Goal { request, .. } = self.flights.get(id)? else { return None };
         let request = *request;
-        self.reclaim_flight(id);
+        self.flights.reclaim(id);
         let outcome = super::refusals::person_task_refusal(self, None, why);
         Some(people::Event::Decided { request, outcome })
     }
@@ -325,7 +328,7 @@ impl Core {
         };
         assert!(*named == proposal, "proposal identity");
         let (request, to, stubs) = (*caller, *to, core::mem::replace(stubs, Box::new([])));
-        self.reclaim_flight(id);
+        self.flights.reclaim(id);
         (people::Event::Decided { request, outcome: people::Outcome::Proposed { proposal, to } }, stubs)
     }
 
@@ -351,7 +354,7 @@ impl Core {
                         None => people::Outcome::Withdrawn { proposal: number },
                     },
                 };
-                self.reclaim_flight(id);
+                self.flights.reclaim(id);
                 return event;
             }
             Some(Flight::Goal { request, route: GoalRoute::Deciding { proposer: named, proposal, by } }) => {
@@ -362,7 +365,7 @@ impl Core {
                 return people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) };
             }
         };
-        self.reclaim_flight(id);
+        self.flights.reclaim(id);
         let choice = match outcome {
             tasks::ProposalOutcome::Accepted => people::ProposalChoice::Accepted,
             tasks::ProposalOutcome::Rejected => people::ProposalChoice::Rejected,
@@ -496,23 +499,14 @@ impl Core {
     ) -> SentRoute {
         self.start_input();
         let held = if let Some(passed) = word.passed { passed.requester } else { false };
-        let offered = match self.contexts.get(&task) {
+        let offered = match self.preparation.context(task) {
             Some(context) => !held && tasks::offered(word, super::run::parts::preparation_offered(self, context)),
             None => false,
         };
-        if offered && let Some(context) = self.contexts.get_mut(&task) {
-            let capacity = inbox_messages
-                .checked_add(tasks.checked_mul(2).expect("two decision kinds per task"))
-                .expect("validated virtual proposal room");
-            let mut inbox = List::with_capacity(capacity);
-            for old in &context.inbox {
-                inbox.push(old.clone()).expect("accepted inbox count");
-            }
-            inbox.push(word.clone()).expect("accepted inbox count");
-            context.inbox = inbox.into_boxed();
-            context.last_message = word.number;
+        if offered {
+            self.preparation.append_offered_word(task, word, inbox_messages, tasks);
         }
-        match self.land_task(request) {
+        match self.flights.land_task(request) {
             Some(Flight::Call { request, route: RoutedCall::Message(key), .. }) => {
                 SentRoute::Call { request, key, message: word.number }
             }
@@ -521,15 +515,17 @@ impl Core {
                 let outcome = match question {
                     None => people::Outcome::Said { task, message: word.number },
                     Some(question) => {
-                        let asked =
-                            match self.people.pending_operation(self.people_request(request).expect("party route")) {
-                                Some(Op::Message {
-                                    task,
-                                    kind: jig_domain_contract::ops::MessageKind::Answer { .. },
-                                    ..
-                                }) => *task,
-                                Some(_) | None => task,
-                            };
+                        let asked = match self
+                            .people
+                            .pending_operation(self.flights.people_request(request).expect("party route"))
+                        {
+                            Some(Op::Message {
+                                task,
+                                kind: jig_domain_contract::ops::MessageKind::Answer { .. },
+                                ..
+                            }) => *task,
+                            Some(_) | None => task,
+                        };
                         people::Outcome::QuestionAnswered { task: asked, question, message: word.number }
                     }
                 };

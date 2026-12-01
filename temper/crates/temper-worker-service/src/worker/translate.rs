@@ -106,7 +106,6 @@ pub(crate) fn job_spec_to_domain(spec: v1::JobSpec) -> worker::JobSpec {
         refusal: spec.refusal,
         result: spec.result,
         outdated: spec.outdated,
-        // The wire retains fallback for peers that still send it.
         find: spec.find,
     }
 }

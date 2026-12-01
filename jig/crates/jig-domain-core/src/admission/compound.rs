@@ -73,7 +73,7 @@ pub(crate) fn route(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, 
             work.push(Work::Tasks(event));
         }
     }
-    let token = core.fly_person_task(
+    let token = core.flights.fly_person_task(
         route.request,
         PersonTaskRoute::Compound { project: route.project, operations: operations.len(), first_message },
     );
@@ -332,14 +332,14 @@ fn issue(counters: &mut Counters, operation: &mut tasks::Operation) -> Result<u6
 
 fn projection_room(core: &Core, prior: &List<tasks::Operation>, operation: &tasks::Operation, bound: u32) -> bool {
     let tasks::Operation::Amend(tasks::Amend { task, amendment, .. }) = operation else { return true };
-    if !tracks(amendment) || core.projections.contains_key(task) {
+    if !tracks(amendment) || core.effects.projections().contains_key(task) {
         return true;
     }
-    let mut count = core.projections.len();
+    let mut count = core.effects.projections().len();
     for (at, earlier) in prior.iter().enumerate() {
         if let tasks::Operation::Amend(tasks::Amend { task: number, amendment, .. }) = earlier
             && tracks(amendment)
-            && !core.projections.contains_key(number)
+            && !core.effects.projections().contains_key(number)
         {
             if number == task {
                 return true;

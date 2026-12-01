@@ -93,6 +93,9 @@ pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
         | MessageKind::ProposalDecision { .. }
         | MessageKind::Proposal { .. }
         | MessageKind::DeferralMet { .. }
+        | MessageKind::Holding
+        | MessageKind::HoldingReminder
+        | MessageKind::HoldingMet
         | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
@@ -286,6 +289,9 @@ pub(crate) fn after_message(
             | MessageKind::ProposalDecision { .. }
             | MessageKind::Proposal { .. }
             | MessageKind::DeferralMet { .. }
+            | MessageKind::Holding
+            | MessageKind::HoldingReminder
+            | MessageKind::HoldingMet
             | MessageKind::QuestionReminder { .. }
             | MessageKind::PassedQuestion { .. }
             | MessageKind::PassedAnswer { .. }
@@ -419,6 +425,7 @@ pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out
         crate::proposals::waiting_for(domain, number),
         crate::escalation::waiting_for(domain, number),
         crate::questions::waiting_for(domain, number),
+        crate::connector_holdings::project(record(domain, number).expect("answered task live")),
     ] {
         for word in entries {
             if record(domain, number).expect("decision holder live").phase != Phase::Active(Active::Idle) {

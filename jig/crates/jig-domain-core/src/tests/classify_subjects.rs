@@ -104,8 +104,8 @@ fn window() -> Window {
 
 fn watched(subject: Subject) -> (Core, Token) {
     let (mut core, _) = crate::tests::core();
-    let name = core.view_names.insert(WatchedSubject { subject, watchers: 1 }).unwrap();
-    let watcher = core.fly(crate::routing::flight::Flight::Watch {
+    let name = core.watches.bind_subject(subject).unwrap();
+    let watcher = core.flights.fly(crate::routing::flight::Flight::Watch {
         watcher: Token::new(90),
         binding: WatchBinding {
             party: PARTY,
@@ -162,7 +162,7 @@ fn subject_partitions_preserve_watch_routing() {
         let mut names = List::with_capacity(1);
         names.push(SUBJECT).unwrap();
         let _out = marked(&mut core, CONNECTOR, names);
-        assert_eq!(core.changed_views.len(), u32::from(application.is_some()), "{:?}", row.subject);
+        assert_eq!(core.watches.subject_marks().len(), u32::from(application.is_some()), "{:?}", row.subject);
     }
 }
 
@@ -170,7 +170,7 @@ fn subject_partitions_preserve_watch_routing() {
 fn subject_partitions_preserve_gathered_marks() {
     for row in rows() {
         let (mut core, watcher) = watched(row.subject.clone());
-        let name = core.watch_binding(watcher).unwrap().subject;
+        let name = core.flights.watch_binding(watcher).unwrap().subject;
         let touches: [fn(&mut Core); 8] = [
             |core| core.touch_party(PARTY),
             |core| core.touch_party(OTHER_PARTY),
@@ -193,9 +193,9 @@ fn subject_partitions_preserve_gathered_marks() {
         ];
         for ((touch, change), expected) in touches.into_iter().zip(changes).zip(row.marks) {
             assert_eq!(row.subject.touched_by(change), expected, "{:?} {change:?}", row.subject);
-            let _previous = core.changed_views.remove(&name);
+            core.watches.unmark_subject(name);
             touch(&mut core);
-            assert_eq!(core.changed_views.contains(&name), expected, "{:?}", row.subject);
+            assert_eq!(core.watches.subject_marks().contains(&name), expected, "{:?}", row.subject);
         }
     }
 }

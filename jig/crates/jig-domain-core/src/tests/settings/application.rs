@@ -59,7 +59,7 @@ fn declared_kinds_with_defaults_preserve_start_outputs_and_save_each_connector()
                     contract::Ask::Settings(contract::settings::Ask::Revision { facts }),
                 )) => {
                     assert_eq!(saves, 1, "notification follows saving defaults");
-                    assert_eq!(facts.against, declared.current.newest());
+                    assert_eq!(facts.against, declared.settings.current().newest());
                     notifications += 1;
                 }
                 other => without_settings_asks.push(other),
@@ -128,7 +128,7 @@ pub(super) fn change(
     items: Box<[s::Item]>,
     answers: Box<[Box<[connector::Judged]>]>,
 ) -> Box<[Output]> {
-    let key = [u8::try_from(core.current.newest()).unwrap(); 16];
+    let key = [u8::try_from(core.settings.current().newest()).unwrap(); 16];
     change_key(core, limits, items, answers, key)
 }
 fn change_key(
@@ -138,7 +138,7 @@ fn change_key(
     answers: Box<[Box<[connector::Judged]>]>,
     key: [u8; 16],
 ) -> Box<[Output]> {
-    let previous = core.current.newest();
+    let previous = core.settings.current().newest();
     let mut events = Queue::uncapped();
     let event = {
         let change = Box::new(s::Change { against: previous, items, running: s::Running::Stays });
@@ -167,7 +167,7 @@ fn change_key(
                 contract::Ask::Settings(contract::settings::Ask::Judge { owner, revision, proposal, .. }),
             )) = &request
             {
-                assert_eq!(core.current.newest(), previous, "no change before all judges answer");
+                assert_eq!(core.settings.current().newest(), previous, "no change before all judges answer");
                 assert_eq!(*revision, u64::from(previous.checked_add(1).unwrap()));
                 assert_eq!(*proposal, None);
                 events.push((
@@ -256,8 +256,8 @@ fn application_writes(output: &[Output]) -> u32 {
 }
 fn assert_refused(core: &Core, output: &[Output], why: people::Refusal) {
     assert_eq!(outcome(output), people::Outcome::refused(why));
-    assert_eq!(core.current.newest(), 1);
-    assert!(core.current.applications.is_empty());
+    assert_eq!(core.settings.current().newest(), 1);
+    assert!(core.settings.current().applications.is_empty());
     assert!(kept(output).is_empty());
     assert_eq!(application_writes(output), 0);
     for request in output {
@@ -280,11 +280,11 @@ fn application_set_is_judged_kept_and_recorded_without_its_bytes() {
         &[app::Item { kind: 1, scope: 0, number: 1, edit: app::Edit::Set(Box::from(b"value".as_slice())) }]
     );
     assert_eq!(
-        core.current.applications.get(&setting(1)),
+        core.settings.current().applications.get(&setting(1)),
         Some(&app::State { follows: app::Follows::Changed { revision: 2 }, size: 5, charters: Box::default() })
     );
     assert_eq!(application_writes(&out), 1);
-    assert!(!core.current.changes.contains_key(&setting(1)));
+    assert!(!core.settings.current().changes.contains_key(&setting(1)));
     let mut saved = None;
     for request in &out {
         if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
@@ -321,13 +321,16 @@ fn application_set_is_judged_kept_and_recorded_without_its_bytes() {
         committed_facts(&out, 3, 2).applications.is_empty(),
         "an unedited owner is also told, without foreign entries"
     );
-    assert!(core.judgements.outstanding().is_none(), "keeps and revision notifications do not need an answer");
+    assert!(
+        core.decision.judgements().outstanding().is_none(),
+        "keeps and revision notifications do not need an answer"
+    );
     drop(finish_decision(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }));
 }
 #[test]
 fn rules_save_tells_each_settings_connector_the_new_revision() {
     let (mut core, limits) = application_core();
-    let mut rules = core.current.rules().clone();
+    let mut rules = core.settings.current().rules().clone();
     rules.minimum_run_spend += 1;
     let out = change(
         &mut core,
@@ -393,7 +396,7 @@ fn start_with_revision_follower(kinds: Box<[Kind]>, owner_also_follows: bool) ->
 }
 
 fn revise_rules(core: &mut Core, limits: &Limits) -> Box<[Output]> {
-    let mut rules = core.current.rules().clone();
+    let mut rules = core.settings.current().rules().clone();
     rules.minimum_run_spend = rules.minimum_run_spend.checked_add(1).unwrap();
     let out = change(
         core,
@@ -427,7 +430,7 @@ fn a_declared_follower_hears_revisions_without_any_settings_kinds() {
         assert_revision_recipients(out, &[FOLLOWER]);
         assert!(committed_facts(out, FOLLOWER, revision).applications.is_empty());
     }
-    assert_eq!(committed_facts(&revised, FOLLOWER, 2).current.rules, *core.current.rules());
+    assert_eq!(committed_facts(&revised, FOLLOWER, 2).current.rules, *core.settings.current().rules());
 }
 
 #[test]
@@ -475,14 +478,14 @@ fn application_removal_stays_removed_and_reset_follows_the_default() {
         change(&mut core, &limits, Box::new([item(1, s::Edit::Removed)]), Box::new([Box::new([accept(0, &[])])]));
     assert_eq!(outcome(&removed), people::Outcome::SettingsChanged { revision: 3 });
     assert_eq!(
-        core.current.applications.get(&setting(1)).unwrap(),
+        core.settings.current().applications.get(&setting(1)).unwrap(),
         &app::State { follows: app::Follows::Removed { revision: 3 }, size: 0, charters: Box::default() }
     );
     assert_eq!(kept(&removed)[0].edit, app::Edit::Remove);
     let reset = change(&mut core, &limits, Box::new([item(1, s::Edit::Reset)]), Box::new([Box::new([accept(3, &[])])]));
     assert_eq!(outcome(&reset), people::Outcome::SettingsChanged { revision: 4 });
     assert_eq!(
-        core.current.applications.get(&setting(1)).unwrap(),
+        core.settings.current().applications.get(&setting(1)).unwrap(),
         &app::State { follows: app::Follows::Default, size: 3, charters: Box::default() }
     );
     assert_eq!(kept(&reset)[0].edit, app::Edit::Reset);
@@ -491,9 +494,10 @@ fn application_removal_stays_removed_and_reset_follows_the_default() {
 fn application_charter_reference_prevents_removing_the_offered_charter() {
     let (mut core, mut limits) = application_core();
     limits.tasks.charters = 2;
-    let mut charter = core.current.charter(1).unwrap().clone();
+    let mut charter = core.settings.current().charter(1).unwrap().clone();
     charter.number = 3;
-    core.current
+    core.settings
+        .current_mut()
         .defaults
         .insert(s::Setting::Charter(3), s::Default { value: s::Value::Charter(Box::new(charter)), revision: 1 })
         .unwrap();
@@ -512,8 +516,8 @@ fn application_charter_reference_prevents_removing_the_offered_charter() {
             why: people::Malformed::Settings { setting: setting(1), fault: s::Fault::Reference, detail: None }
         })
     );
-    assert_eq!(core.current.newest(), 2);
-    assert!(core.current.charter(3).is_some());
+    assert_eq!(core.settings.current().newest(), 2);
+    assert!(core.settings.current().charter(3).is_some());
     assert!(kept(&refused).is_empty());
 }
 #[test]
@@ -554,7 +558,7 @@ fn application_count_cannot_pass_per_scope() {
 #[test]
 fn application_removed_states_hold_their_slots() {
     let (mut core, limits) = application_core_with(Box::new([kind(1, 2)]));
-    assert_eq!(core.current.applications.capacity(), 2);
+    assert_eq!(core.settings.current().applications.capacity(), 2);
     for number in 1..=2 {
         let out = change(&mut core, &limits, Box::new([set(number)]), Box::new([Box::new([accept(5, &[])])]));
         assert_eq!(outcome(&out), people::Outcome::SettingsChanged { revision: number * 2 });
@@ -574,20 +578,23 @@ fn application_removed_states_hold_their_slots() {
             why: people::Malformed::Settings { setting: setting(3), fault: s::Fault::Count, detail: None },
         })
     );
-    assert_eq!(core.current.newest(), 5);
-    assert_eq!(core.current.applications.len(), 2);
+    assert_eq!(core.settings.current().newest(), 5);
+    assert_eq!(core.settings.current().applications.len(), 2);
     assert!(kept(&refused).is_empty());
     assert_eq!(application_writes(&refused), 0);
     for number in 1..=2 {
         assert_eq!(
-            core.current.applications.get(&setting(number)).unwrap().follows,
+            core.settings.current().applications.get(&setting(number)).unwrap().follows,
             app::Follows::Removed { revision: number * 2 + 1 }
         );
     }
     let updated = change_key(&mut core, &limits, Box::new([set(1)]), Box::new([Box::new([accept(5, &[])])]), [99; 16]);
     assert_eq!(outcome(&updated), people::Outcome::SettingsChanged { revision: 6 });
-    assert_eq!(core.current.applications.len(), 2);
-    assert_eq!(core.current.applications.get(&setting(1)).unwrap().follows, app::Follows::Changed { revision: 6 });
+    assert_eq!(core.settings.current().applications.len(), 2);
+    assert_eq!(
+        core.settings.current().applications.get(&setting(1)).unwrap().follows,
+        app::Follows::Changed { revision: 6 }
+    );
 }
 
 #[test]
@@ -609,8 +616,8 @@ fn application_removal_and_reset_of_new_numbers_take_slots() {
                 why: people::Malformed::Settings { setting: setting(3), fault: s::Fault::Count, detail: None },
             })
         );
-        assert_eq!(core.current.newest(), 2);
-        assert_eq!(core.current.applications.len(), 2);
+        assert_eq!(core.settings.current().newest(), 2);
+        assert_eq!(core.settings.current().applications.len(), 2);
         assert_eq!(application_writes(&refused), 0);
     }
 }

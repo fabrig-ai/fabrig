@@ -91,14 +91,14 @@ fn every_operational_entrance_consumes_input() {
         Entrance {
             name: "remember_unpriced_terminal",
             input: |core, _| {
-                core.proofs.insert(1, proof()).expect("proof room");
+                core.runs.seed_proof(1, proof());
                 core.remember_unpriced_terminal(Token::new(1), Token::new(1), tasks::End::Parked);
             },
         },
         Entrance {
             name: "record_call",
             input: |core, _| {
-                assert!(core.reserve_call(call_key(), crate::CallHolder::Routed));
+                assert!(core.calls.reserve_call(call_key(), crate::CallHolder::Routed));
                 core.record_call(call_key(), crate::CallPart::Controlled);
             },
         },
@@ -187,7 +187,7 @@ fn every_operational_entrance_consumes_input() {
         Entrance {
             name: "adopt",
             input: |core, env| {
-                core.proofs.insert(1, proof()).expect("proof room");
+                core.runs.seed_proof(1, proof());
                 core.adopt(env, 1, 1, 0);
             },
         },
@@ -201,6 +201,7 @@ fn every_operational_entrance_consumes_input() {
             name: "person_proposed",
             input: |core, _| {
                 let token = core
+                    .flights
                     .fly_goal(Token::new(1), crate::GoalRoute::Offering { proposal: 1, to: 1, stubs: Box::new([]) });
                 let _route = core.person_proposed(token, 1);
             },
@@ -208,8 +209,9 @@ fn every_operational_entrance_consumes_input() {
         Entrance {
             name: "person_proposal_decided",
             input: |core, env| {
-                let token =
-                    core.fly_goal(Token::new(1), crate::GoalRoute::Deciding { proposer: 1, proposal: 1, by: 1 });
+                let token = core
+                    .flights
+                    .fly_goal(Token::new(1), crate::GoalRoute::Deciding { proposer: 1, proposal: 1, by: 1 });
                 let _route = core.person_proposal_decided(token, 1, 1, tasks::ProposalOutcome::Accepted, env.wall);
             },
         },
@@ -249,7 +251,8 @@ fn every_operational_entrance_consumes_input() {
             name: "sent",
             input: |core, env| {
                 let request = Token::new(1);
-                let request = core.fly(crate::routing::flight::Flight::Saying { request, task: 1, question: None });
+                let request =
+                    core.flights.fly(crate::routing::flight::Flight::Saying { request, task: 1, question: None });
                 let word = tasks::Word {
                     number: 1,
                     from: tasks::Party::Person(1),
@@ -286,7 +289,7 @@ fn every_operational_entrance_consumes_input() {
         Entrance {
             name: "append_transcript",
             input: |core, env| {
-                core.transcripts.insert(1, transcript()).expect("transcript room");
+                core.runs.seed_transcript(1, transcript());
                 let _accepted = core.append_transcript(
                     1,
                     crate::TurnRecord {
@@ -391,7 +394,7 @@ fn every_operational_entrance_consumes_input() {
     for case in cases {
         let mut core = new_core(config(41), &env.limits).expect("valid core configuration");
         (case.input)(&mut core, &env);
-        assert!(core.start.consumed, "{} consumes even refused or empty input", case.name);
+        assert!(core.lifecycle.script().consumed(), "{} consumes even refused or empty input", case.name);
     }
 }
 
@@ -453,7 +456,7 @@ fn actual_account_outputs_wait_for_wires_release() {
     through_link(&mut core, &env, &mut out);
     expect_settings_restored(&core, &mut out);
     assert!(out.is_empty());
-    assert!(!core.start.held.is_empty());
+    assert!(!core.lifecycle.script().held().is_empty());
     step_phase(core.start_sweep(&env, SweepInput::Finished, &mut out), Phase::Switch);
     step_phase(core.start_done(&env, Phase::Switch, &mut out), Phase::Wires);
     let Action::Commit(token) = core.start_done(&env, Phase::Wires, &mut out) else {
@@ -486,7 +489,7 @@ fn actual_account_outputs_wait_for_wires_release() {
         }
     }
     assert!(signing && component);
-    assert!(core.start.held.is_empty());
+    assert!(core.lifecycle.script().held().is_empty());
 }
 
 mod stopping;
@@ -500,7 +503,7 @@ fn step_phase(action: Action, phase: Phase) {
 
 fn through_link(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Output>) {
     finish_core_load(core, env, out);
-    let connectors = core.connectors.clone();
+    let connectors = Box::<[u16]>::from(core.config.connectors());
     let mut phase = Phase::LoadInbox;
     for connector in connectors {
         let next = Phase::RestoreConnector { connector };
@@ -521,7 +524,7 @@ fn expect_settings_restored(core: &Core, out: &mut Queue<Output>) {
     else {
         panic!("link reports the restored settings to the application");
     };
-    assert_eq!(revision, core.current.newest());
+    assert_eq!(revision, core.settings.current().newest());
     assert_eq!(kept, core.settings_kept());
     assert_eq!(unnamed.as_ref(), core.settings_unnamed());
 }
@@ -625,10 +628,10 @@ fn first_external_missing_link_stops_before_sweep() {
     let target = Key::People(people::Key::Person(99));
     core.start_missing(record.clone(), target.clone());
     core.start_missing(Key::Tasks(tasks::Key::Live(2)), Key::People(people::Key::Person(98)));
-    assert_eq!(core.start.missing, Some((record.clone(), target.clone())));
+    assert_eq!(core.lifecycle.script().missing(), Some(&(record.clone(), target.clone())));
     finish_core_load(&mut core, &env, &mut out);
     let mut previous = Phase::LoadInbox;
-    for connector in core.connectors.clone() {
+    for connector in Box::<[u16]>::from(core.config.connectors()) {
         let next = Phase::RestoreConnector { connector };
         step_phase(core.start_done(&env, previous, &mut out), next);
         previous = next;

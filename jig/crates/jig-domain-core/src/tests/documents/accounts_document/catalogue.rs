@@ -13,8 +13,8 @@ fn serving_records(records: Vec<accounts::Stored>) -> (Core, Env<Limits>) {
 }
 fn hosted_records(records: Vec<accounts::Stored>, granted: bool) -> (Core, Env<Limits>) {
     let (mut core, env) = fixture(records);
-    core.settings.models[0].provider = PROVIDER;
-    core.settings.models[0].name = b"scripted".as_slice().into();
+    core.settings.configured_mut().models[0].provider = PROVIDER;
+    core.settings.configured_mut().models[0].name = b"scripted".as_slice().into();
 
     if granted {
         grant(&mut core, &env, FIRST_SOURCE);
@@ -95,21 +95,24 @@ fn readiness_excludes_a_disconnected_host() {
 #[test]
 fn program_offers_without_an_account_are_unavailable() {
     let (mut core, env) = fixture(vec![]);
-    core.settings.llm_providers.providers[0].offers.programs = Box::new([b"arbitrary".as_slice().into()]);
+    core.settings.configured_mut().llm_providers.providers[0].offers.programs =
+        Box::new([b"arbitrary".as_slice().into()]);
     assert_eq!(own(&core, &env, ALICE).readiness, Readiness::Unavailable);
 }
 #[test]
 fn program_settlement_is_unknown_before_check_facts() {
     let (mut core, env) = fixture(vec![]);
-    core.settings.llm_providers.providers[0].offers.programs = Box::new([b"arbitrary".as_slice().into()]);
+    core.settings.configured_mut().llm_providers.providers[0].offers.programs =
+        Box::new([b"arbitrary".as_slice().into()]);
     assert_eq!(own(&core, &env, ALICE).settled, None);
 }
 #[test]
 fn pending_sign_in_unsettles_only_its_provider() {
     let (mut core, env) = fixture(vec![]);
-    let mut other = core.settings.llm_providers.providers[0].clone();
+    let mut other = core.settings.configured().llm_providers.providers[0].clone();
     other.number = 4;
-    core.settings.llm_providers.providers = Box::new([core.settings.llm_providers.providers[0].clone(), other]);
+    core.settings.configured_mut().llm_providers.providers =
+        Box::new([core.settings.configured().llm_providers.providers[0].clone(), other]);
     ask(&mut core, &env, ALICE, 1, people::AccountHolder::Own);
     let doc = document(&core, &env, ALICE);
     assert_eq!(doc.readiness.get(0).unwrap().settled, Some(false));
@@ -118,8 +121,9 @@ fn pending_sign_in_unsettles_only_its_provider() {
 #[test]
 fn catalogue_keeps_public_offers_for_an_ordinary_party() {
     let (mut core, env) = fixture(vec![]);
-    core.settings.key_bytes = 123;
-    core.settings.llm_providers.providers[0].offers.programs = Box::new([b"arbitrary".as_slice().into()]);
+    core.settings.configured_mut().key_bytes = 123;
+    core.settings.configured_mut().llm_providers.providers[0].offers.programs =
+        Box::new([b"arbitrary".as_slice().into()]);
     let Document::Frame(frame) =
         make(&core, &env.limits, BOB, &Subject::Frame { party: BOB }, &window(), env.wall).unwrap()
     else {
@@ -158,9 +162,10 @@ fn readiness_rechecks_a_projects_current_members() {
 #[test]
 fn readiness_keeps_providers_separate() {
     let (mut core, env) = serving();
-    let mut other = core.settings.llm_providers.providers[0].clone();
+    let mut other = core.settings.configured().llm_providers.providers[0].clone();
     other.number = 4;
-    core.settings.llm_providers.providers = Box::new([core.settings.llm_providers.providers[0].clone(), other]);
+    core.settings.configured_mut().llm_providers.providers =
+        Box::new([core.settings.configured().llm_providers.providers[0].clone(), other]);
     let doc = document(&core, &env, ALICE);
     assert_eq!(doc.readiness.get(0).unwrap().readiness, Readiness::Usable);
     assert_eq!(doc.readiness.get(1).unwrap().readiness, Readiness::Unavailable);
@@ -200,7 +205,7 @@ fn a_limited_candidate_does_not_hide_a_program_host_wait() {
         },
     ]);
     let (mut core, env) = serving_records(records);
-    core.settings.models[0].program = Some(b"claude_code".as_slice().into());
+    core.settings.configured_mut().models[0].program = Some(b"claude_code".as_slice().into());
     drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Limited { account: FIRST_SOURCE, reset: None })));
     let coverage = core.account_coverage(tasks::Payer::Party(ALICE), None);
     assert_eq!(
@@ -313,13 +318,14 @@ fn usable_requires_a_current_program_login() {
 #[test]
 fn readiness_requires_one_models_source_and_host_together() {
     let (mut core, env) = serving();
-    let mut direct = core.settings.models[0].clone();
+    let mut direct = core.settings.configured().models[0].clone();
     direct.name = b"direct".as_slice().into();
     direct.endpoint = 2;
-    core.settings.models[0].program = Some(b"claude_code".as_slice().into());
-    core.settings.models = Box::new([core.settings.models[0].clone(), direct]);
+    core.settings.configured_mut().models[0].program = Some(b"claude_code".as_slice().into());
+    core.settings.configured_mut().models = Box::new([core.settings.configured().models[0].clone(), direct]);
 
-    core.settings.llm_providers.providers[0].offers.programs = Box::new([b"claude_code".as_slice().into()]);
+    core.settings.configured_mut().llm_providers.providers[0].offers.programs =
+        Box::new([b"claude_code".as_slice().into()]);
     core.fleet = runs::run_choice::placement_fleet(&core, &env.limits);
     runs::run_choice::host(&mut core, &env.limits, Token::new(7), &[b"scripted"]);
     // The program model has a host but no source; the direct model has a source but no host.

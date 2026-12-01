@@ -34,6 +34,9 @@ pub fn offered(word: &Word, offered: Reasons) -> bool {
         | MessageKind::Amendment { .. }
         | MessageKind::FinishRequested { .. }
         | MessageKind::DeferralMet { .. }
+        | MessageKind::Holding
+        | MessageKind::HoldingReminder
+        | MessageKind::HoldingMet
         | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }

@@ -175,7 +175,7 @@ pub(crate) fn listed_accounts(
     provider: u32,
     rows: &[(u32, u32, Option<accounts::ListRecord>)],
 ) {
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.accounts };
     let mut out = Queue::uncapped();
     for &(number, source, list) in rows {
@@ -234,9 +234,9 @@ pub(crate) fn fresh_tasks(core: &Core, limits: &Limits) -> tasks::Domain {
         &limits.tasks,
         tasks::Kept { revisions: limits.settings.revisions, versions: limits.settings.versions },
         17,
-        core.current.newest(),
-        charters::models(&core.current, &core.settings, limits),
-        charters::efforts(&core.settings),
+        core.settings.current().newest(),
+        charters::models(core.settings.current(), core.settings.configured(), limits),
+        charters::efforts(core.settings.configured()),
     )
 }
 

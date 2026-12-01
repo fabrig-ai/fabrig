@@ -19,49 +19,78 @@ use jig_domain_contract as contract;
 use jig_domain_people as people;
 use skein_lib::{Env, Map, Queue, Token};
 
-pub(crate) type Keys = Map<(u64, [u8; 16]), [u8; 32]>;
+type Keys = Map<(u64, [u8; 16]), [u8; 32]>;
 
-pub(crate) fn keys(declarations: &[contract::Declaration], bound: u32) -> Map<u16, Keys> {
-    let mut keys = Map::with_capacity(bound);
-    for declaration in declarations {
-        if declaration.held_keys > 0 {
-            keys.insert(declaration.connector.0, Map::with_capacity(declaration.held_keys))
-                .expect("bounded connector declarations");
-        }
-    }
-    keys
+/// The application's keyed requests (jig/docs/design/domain/engine/state.md, 2).
+#[derive(Hash, Debug)]
+pub(crate) struct Application {
+    keys: Map<u16, Keys>,
+    input: Option<Input>,
 }
 
-pub(crate) fn hold_key(core: &mut Core, connector: u16, party: u64, key: [u8; 16], digest: [u8; 32]) {
-    let keys = core.application_keys.get_mut(&connector).expect("connector declares held keys");
-    let previous = keys.insert((party, key), digest).expect("connector's declared held-key bound");
-    assert!(previous.is_none() || previous == Some(digest), "a held key keeps its digest");
-}
-
-pub(crate) fn free_key(core: &mut Core, connector: u16, party: u64, key: [u8; 16]) {
-    if let Some(keys) = core.application_keys.get_mut(&connector) {
-        let _removed = keys.remove(&(party, key));
-    }
-}
-
-pub(super) fn key_conflicts(core: &Core, env: &Env<Limits>, act: &Act, carrying: Option<&Carrying>) -> bool {
-    let Actor::Party { sign_in, key, .. } = act.by else { return false };
-    for (number, keys) in &core.application_keys {
-        if keys.is_empty() {
-            continue;
+impl Application {
+    pub(crate) fn new(declarations: &[contract::Declaration], bound: u32) -> Self {
+        let mut keys = Map::with_capacity(bound);
+        for declaration in declarations {
+            if declaration.held_keys > 0 {
+                keys.insert(declaration.connector.0, Map::with_capacity(declaration.held_keys))
+                    .expect("bounded connector declarations");
+            }
         }
-        let Some(party) = core.people.person(sign_in, env.now, env.wall) else { return false };
-        let Some(held) = keys.get(&(party, key)) else { continue };
-        if !act.compound
-            && let Some(Carrying::Application { .. }) = carrying
-            && let [Op::Application { connector, digest }] = act.ops.as_slice()
-            && (connector, digest) == (number, held)
-        {
-            continue;
-        }
-        return true;
+        Self { keys, input: None }
     }
-    false
+
+    pub(crate) fn hold_key(&mut self, connector: u16, party: u64, key: [u8; 16], digest: [u8; 32]) {
+        let keys = self.keys.get_mut(&connector).expect("connector declares held keys");
+        let previous = keys.insert((party, key), digest).expect("connector's declared held-key bound");
+        assert!(previous.is_none() || previous == Some(digest), "a held key keeps its digest");
+    }
+
+    pub(crate) fn free_key(&mut self, connector: u16, party: u64, key: [u8; 16]) {
+        if let Some(keys) = self.keys.get_mut(&connector) {
+            let _removed = keys.remove(&(party, key));
+        }
+    }
+
+    pub(super) fn key_conflicts(
+        &self,
+        people: &people::Domain,
+        env: &Env<Limits>,
+        act: &Act,
+        carrying: Option<&Carrying>,
+    ) -> bool {
+        let Actor::Party { sign_in, key, .. } = act.by else { return false };
+        for (number, keys) in &self.keys {
+            if keys.is_empty() {
+                continue;
+            }
+            let Some(party) = people.person(sign_in, env.now, env.wall) else { return false };
+            let Some(held) = keys.get(&(party, key)) else { continue };
+            if !act.compound
+                && let Some(Carrying::Application { .. }) = carrying
+                && let [Op::Application { connector, digest }] = act.ops.as_slice()
+                && (connector, digest) == (number, held)
+            {
+                continue;
+            }
+            return true;
+        }
+        false
+    }
+
+    fn hold_input(&mut self, input: Input) {
+        assert!(self.input.is_none(), "one admission at a time");
+        self.input = Some(input);
+    }
+
+    fn take_input(&mut self) -> Option<Input> {
+        self.input.take()
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn input_pending(&self) -> bool {
+        self.input.is_some()
+    }
 }
 
 #[derive(Hash, Debug)]
@@ -108,7 +137,7 @@ pub(crate) fn start(
             to: reply_to,
             reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None })),
         }))));
-        if core.connectors.contains(&input.connector) {
+        if core.config.connectors().contains(&input.connector) {
             out.push(Output::Port(Request::Ask(
                 contract::Connector(input.connector),
                 contract::Ask::Requests(contract::requests::Ask::Drop { owner: input.owner }),
@@ -116,18 +145,17 @@ pub(crate) fn start(
         }
         return first(input.carried, out);
     }
-    assert!(core.application_input.is_none(), "one admission at a time");
     let Input { connector, owner, .. } = input;
-    core.application_input = Some(input);
+    core.application.hold_input(input);
     let routed = super::party::people::route_people(core, env, work, people::Event::Act { act, models });
     // Still here only when people did not admit it: refused, answered
     // from a retained answer, or joined to the flight of its key.
-    let unused = match core.application_input.take() {
+    let unused = match core.application.take_input() {
         Some(input) => input.carried,
         None => None,
     };
     let mut out = first(unused, routed);
-    if core.connectors.contains(&connector) {
+    if core.config.connectors().contains(&connector) {
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Requests(contract::requests::Ask::Drop { owner }),
@@ -173,13 +201,13 @@ pub(crate) fn admitted(
 ) {
     let Party { request, person, role, .. } = party;
 
-    let input = core.application_input.take();
+    let input = core.application.take_input();
     let carried = match &input {
         Some(input) => input.carried,
         None => None,
     };
     let (owner, sign_in, named_tasks) = match input {
-        Some(input) if input.connector == connector && core.connectors.contains(&connector) => {
+        Some(input) if input.connector == connector && core.config.connectors().contains(&connector) => {
             (input.owner, input.sign_in, input.named_tasks)
         }
         Some(_) | None => {
@@ -206,7 +234,7 @@ pub(crate) fn admitted(
     let token = Token::new(number);
     let facts = party_facts(core, person, scope, env.limits.tasks.tree_tasks);
     let named_tasks = crate::request_context::read(core, &named_tasks);
-    let request = core.fly(super::flight::Flight::Application {
+    let request = core.flights.fly(super::flight::Flight::Application {
         request,
         route: Flight { connector, token, part: None, person, sign_in, scope, carried },
     });
@@ -256,7 +284,7 @@ pub(crate) fn continued(
     request: Token,
     named: &[u64],
 ) -> Queue<Output> {
-    let Some((_, flight)) = core.application_mut(request) else { return empty() };
+    let Some((_, flight)) = core.flights.application_mut(request) else { return empty() };
     if flight.connector != source {
         return empty();
     }
@@ -283,14 +311,14 @@ pub(crate) fn part(
     request: Token,
     intent: people::PartyIntent,
 ) -> Queue<Output> {
-    let Some((original, flight)) = core.application_mut(request) else { return empty() };
+    let Some((original, flight)) = core.flights.application_mut(request) else { return empty() };
     assert!(flight.part.is_none(), "one synchronous core part at a time");
     let connector = flight.connector;
     let (person, sign_in) = (flight.person, flight.sign_in);
     if core.people.person(sign_in, env.now, env.wall) != Some(person) {
         return answer(connector, request, people::Outcome::Again(people::Again::Busy), false);
     }
-    let original = core.people_request(original).expect("application party route");
+    let original = core.flights.people_request(original).expect("application party route");
     let closed = match intent.single() {
         Some(Op::Cancel { task, .. }) => match core.tasks.task(*task) {
             None => true,
@@ -306,7 +334,7 @@ pub(crate) fn part(
     let admitted = people::application_part(&mut core.people, &env.with(env.limits.people), original, intent);
     match admitted {
         Ok(route) => {
-            core.application_mut(request).expect("application part owner").1.part = Some(closed);
+            core.flights.application_mut(request).expect("application part owner").1.part = Some(closed);
             let mut child = Queue::uncapped();
             child.push(route);
             super::party::people::tag_people_part(core, env, child, work, Some((request, original, connector)))
@@ -331,7 +359,7 @@ pub(crate) fn finished(
     request: Token,
     outcome: Result<Token, people::Again>,
 ) -> Queue<Output> {
-    let Some((request, flight)) = core.take_application(request) else { return empty() };
+    let Some((request, flight)) = core.flights.take_application(request) else { return empty() };
     assert!(flight.part.is_none(), "core part settled before whole outcome");
     let (outcome, unused) = match outcome {
         Ok(token) => {

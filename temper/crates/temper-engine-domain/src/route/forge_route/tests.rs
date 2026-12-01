@@ -5112,7 +5112,7 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
                 super::append(&mut expected, b"the change's ");
                 super::append(&mut expected, role);
                 super::append(&mut expected, b" choice names model ");
-                super::append(&mut expected, &test_access::core(&domain.engine).settings.models[0].name);
+                super::append(&mut expected, &test_access::core(&domain.engine).settings.configured().models[0].name);
                 if fault == tasks::LlmFault::Speed {
                     super::append(
                         &mut expected,
@@ -5690,7 +5690,7 @@ fn a_persons_release_reaches_the_row_without_holding_its_task_again() {
     let task_env = env.with(env.limits.tasks);
     let mut out = skein_lib::Queue::uncapped();
     for event in [
-        tasks::Event::Hold { task, why: tasks::Hold::EffectFailed },
+        tasks::Event::HoldTask { task, why: tasks::Hold::EffectFailed },
         tasks::Event::Release {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(10)),
             by: tasks::Party::Deployment { project: 1 },
@@ -5830,7 +5830,6 @@ fn the_job_root_names_the_declaration_the_engine_encodes() {
         assert_eq!(spec.refusal, refusal);
         assert_eq!(spec.outdated, refusal);
         assert!(spec.find);
-        assert!(spec.fallback.is_empty());
     }
 }
 

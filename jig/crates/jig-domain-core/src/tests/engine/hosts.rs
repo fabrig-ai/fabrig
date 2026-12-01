@@ -147,7 +147,29 @@ fn first_view(engine: &Engine) -> Option<fleet::HostView> {
 }
 
 fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
-    let (core, limits) = briefs::tree_with_sections(&[], tests::limits().brief);
+    committed_claim_with_entrance(guide_limit, false)
+}
+
+fn committed_claim_with_entrance(guide_limit: u32, judges_entrances: bool) -> (Engine, Env<Limits>, Assembled) {
+    let planner = [WORKSPACE.0];
+    let serving: &[u16] = if guide_limit == 0 { &[] } else { &planner };
+    let configure = if judges_entrances {
+        |_: &mut crate::Config, declarations: &mut [jig_domain_contract::Declaration]| {
+            declarations[0].judges_entrances = true;
+        }
+    } else {
+        |_: &mut crate::Config, _: &mut [jig_domain_contract::Declaration]| {}
+    };
+    let (core, limits) = tests::tree_core_with_declarations(
+        Box::new([]),
+        Box::new([]),
+        &[],
+        &[],
+        serving,
+        tests::limits().brief,
+        configure,
+    );
+    let core = tests::make_tree_in(core, &limits);
     let (engine, env, claimed) = claim(core, &limits, guide_limit);
     let crate::ClaimedRun::Agent { assignment, kinds, version, .. } = claimed.run else { panic!("an agent claim") };
     (engine, env, Assembled::Run { assignment, workstream: RUN.raw(), kinds, version })
@@ -161,9 +183,6 @@ fn claim(mut core: crate::Core, limits: &Limits, guide_limit: u32) -> (Engine, E
     let mut engine = Engine::from_core(core);
     hello(&mut engine, &env, FIRST, 0, Box::new([]));
     host(&mut engine, &env, FIRST, host::In::Up(link::LinkUp::Logins { logins: Box::new([]) }));
-    if guide_limit != 0 {
-        engine.core.connector_recipients.plans.insert(WORKSPACE.0).unwrap();
-    }
     let mut outputs = briefs::finish_index(&mut engine, &env, RUN.raw());
     if guide_limit != 0 {
         let task = RUN.raw();
@@ -636,8 +655,8 @@ fn finished(attempt: Token, spent: u64, result: tasks::TaskResult) -> host::Ende
 
 fn recorded(engine: &Engine) -> &crate::TerminalRecord {
     test_access::core(engine)
-        .proofs
-        .get(&RUN.raw())
+        .runs
+        .proof(RUN.raw())
         .expect("claimed attempt")
         .terminal
         .as_ref()
@@ -1026,12 +1045,19 @@ fn inventory_members(core: &mut crate::Core, env: &Env<Limits>) -> [jig_domain_p
     use jig_domain_people as people;
     let owner = core.people.identity(1).expect("fixture owner").clone();
     let service = people::Identity {
-        key: people::IdentityKey { provider: core.settings.deployment_provider, subject: b"service".as_slice().into() },
+        key: people::IdentityKey {
+            provider: core.settings.configured().deployment_provider,
+            subject: b"service".as_slice().into(),
+        },
         login: b"service".as_slice().into(),
         name: b"Service".as_slice().into(),
     };
-    core.people =
-        people::Domain::new(&env.limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people = people::Domain::new(
+        &env.limits.people,
+        Box::new([]),
+        core.settings.configured().deployment_provider,
+        Box::new([]),
+    );
     core.people.start_restore(env.wall);
     let people_env = env.with(env.limits.people);
     let mut out = Queue::uncapped();
@@ -1060,7 +1086,7 @@ fn a_settings_inventory_names_the_callers_project_members_and_model_offer() {
     let (mut engine, env, attempt) = assigned();
     let [owner, service] = inventory_members(&mut engine.core, &env);
     // This fixture's reading authority includes the family selected for settings.
-    engine.core.settings.tools.settings = engine.core.settings.tools.read.0;
+    engine.core.settings.configured_mut().tools.settings = engine.core.settings.configured().tools.read.0;
     let (to, key) = admit_staged(&mut engine, &env, attempt, b"settings inventory");
     let out = step(
         &mut engine,
@@ -1083,7 +1109,7 @@ fn a_settings_inventory_names_the_callers_project_members_and_model_offer() {
     let crate::documents::Document::Settings(document) = document.as_ref() else {
         panic!("settings inventory document")
     };
-    assert_eq!(document.newest, test_access::core(&engine).current.newest());
+    assert_eq!(document.newest, test_access::core(&engine).settings.current().newest());
     let SettingsFacts::Inventory(facts) = facts.as_ref() else { panic!("inventory facts") };
     assert_eq!((facts.project, facts.payer), (1, Some(tasks::Payer::Project(1))));
     let [first, second] = facts.members.as_ref() else { panic!("both project members: {:?}", facts.members) };
@@ -1104,7 +1130,7 @@ fn a_settings_inventory_names_the_callers_project_members_and_model_offer() {
 fn an_unknown_application_setting_names_the_scope_and_head_for_rendering() {
     use crate::reads::{Answer, Read, Reader, RunReadKind, Standing, Why};
     let (mut engine, env, attempt) = assigned();
-    engine.core.settings.tools.settings = engine.core.settings.tools.read.0;
+    engine.core.settings.configured_mut().tools.settings = engine.core.settings.configured().tools.read.0;
     for (scope, scope_exists) in [(1, true), (2, false)] {
         let (to, key) = admit_staged(&mut engine, &env, attempt, &u32::to_be_bytes(scope));
         let reply = to.into_token();
@@ -1133,7 +1159,10 @@ fn an_unknown_application_setting_names_the_scope_and_head_for_rendering() {
         let SettingsFacts::Setting { project, head, scope_exists: known } = facts.as_ref() else {
             panic!("setting facts")
         };
-        assert_eq!((*project, *head, *known), (1, test_access::core(&engine).current.newest(), scope_exists));
+        assert_eq!(
+            (*project, *head, *known),
+            (1, test_access::core(&engine).settings.current().newest(), scope_exists)
+        );
         step(&mut engine, &env, Event::Hosting(Hosting::Answered { to: ReplyTo::new(reply), answer: None }));
         engine::reclaim(&mut engine);
     }
@@ -1182,12 +1211,8 @@ fn a_wall_due_effect_answer_is_held_under_both_admissions() {
         let (to, key) = admit_staged(&mut engine, &env, attempt, b"kept effect");
         let reply = to.into_token();
         let part = crate::CallPart::Effect { connector: CONNECTOR.0, entry: ENTRY, deadline, outcome: None };
-        engine.core.call_parts.insert(key, part.clone()).unwrap();
-        engine
-            .core
-            .effect_replies
-            .insert(ENTRY, crate::effects::Waiting::fixture(ReplyTo::new(reply), key, deadline))
-            .unwrap();
+        engine.core.calls.seed_decision(key, part.clone());
+        engine.core.effects.wait_for_reply(ENTRY, ReplyTo::new(reply), key, deadline);
         tests::settle_fleet(&mut engine.core.fleet, &env.with(env.limits.fleet));
         let mut staging = Queue::uncapped();
         engine::finish(&mut engine, &env, &mut staging);
@@ -1260,7 +1285,7 @@ fn a_rendered_call_refused_on_part_size_or_serials_preserves_its_live_address() 
         let token = to.into_token();
         assert_eq!((token, refused_key, refused_name.as_ref(), &tool), (right, key, name, &call.tool));
         assert!(out.is_empty(), "a refusal writes nothing and holds nothing");
-        assert!(!test_access::core(&engine).call_settled.contains_key(&key));
+        assert!(test_access::core(&engine).calls.settled(key).is_none());
 
         let refusal = terminal(true, b"busy");
         let out = step(

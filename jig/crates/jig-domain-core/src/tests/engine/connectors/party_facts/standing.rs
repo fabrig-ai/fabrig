@@ -86,7 +86,7 @@ fn charter_holder_notices_select_the_lowest_live_task_even_when_not_standing() {
     let made = make(&mut engine, &env, Box::new([second, first]));
     assert_eq!(notices(&made).as_slice(), &[(DECLARER, LOCAL_PROJECT, STANDING_CHARTER, LABEL, Some(FIRST))]);
 
-    let held = decide(&mut engine, &env, tasks::Event::Hold { task: SECOND, why: tasks::Hold::Budget });
+    let held = decide(&mut engine, &env, tasks::Event::HoldTask { task: SECOND, why: tasks::Hold::Budget });
     assert_eq!(notices(&held).as_slice(), &[]);
     let first = cancel(&mut engine, &env, FIRST);
     assert_eq!(notices(&first).as_slice(), &[(DECLARER, LOCAL_PROJECT, STANDING_CHARTER, LABEL, Some(SECOND))]);

@@ -10,7 +10,7 @@ use jig_domain_link::{Form, Scheme};
 fn preparing() -> (Core, Limits) {
     let (mut core, limits) = make_tree();
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
-    core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    core.preparation.keep_context(1, core.tasks.run_context(1).unwrap());
     crate::routing::run::preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 0, None);
     (core, limits)
@@ -89,8 +89,8 @@ fn a_required_child_section_keeps_its_failure_and_releases_preparation() {
             core.tasks.task(1).unwrap().retry_notice,
             Some(tasks::RetryNotice::Failed { class, count: 1, allowance, reason: Some(failure.reason()) })
         );
-        assert!(core.contexts.is_empty());
-        assert!(core.transcripts.is_empty());
+        assert!(core.preparation.contexts().is_empty());
+        assert!(core.runs.transcripts_empty());
         assert!(core.brief.is_idle());
     }
 }
@@ -98,7 +98,7 @@ fn a_required_child_section_keeps_its_failure_and_releases_preparation() {
 #[test]
 fn an_exhausted_run_number_counts_as_permanent_and_tells_the_root() {
     let (mut core, limits) = make_tree();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     runs::run_choice::host(&mut core, &limits, Token::new(7), &[b"scripted"]);
     runs::run_choice::account(&mut core, &limits, accounts::Event::Want);
     runs::run_choice::granted(&mut core, &limits, 1);
@@ -120,8 +120,8 @@ fn an_exhausted_run_number_counts_as_permanent_and_tells_the_root() {
         })
     );
     assert_eq!(core.tasks.task(1).unwrap().attempt, 0);
-    assert!(!core.preparation_attempts.contains_key(&1));
-    assert!(core.contexts.is_empty());
+    assert!(core.preparation.attempt(1).is_none());
+    assert!(core.preparation.contexts().is_empty());
 }
 
 #[test]
@@ -131,8 +131,8 @@ fn a_full_result_read_table_pauses_with_its_reason() {
         run::results::{ReadFor, ResultRead},
     };
     let (mut core, limits) = preparing();
-    for task in 10..10 + core.flight_tasks_capacity {
-        core.fly(Flight::ResultRead(ResultRead {
+    for task in 10..10 + core.config.flight_tasks_capacity() {
+        core.flights.fly(Flight::ResultRead(ResultRead {
             why: ReadFor::Preparation { task: u64::from(task), last_message: 0 },
             ids: Box::new([12]),
             at: 0,
@@ -213,9 +213,9 @@ fn a_full_proof_table_pauses_before_claiming_an_agent() {
             valid: Duration::from_secs(60),
         })),
     );
-    for task in 10..10 + core.proofs.capacity() {
+    for task in 10..10 + core.runs.claims().capacity() {
         let task = u64::from(task);
-        core.proofs.insert(task, RunProof::claimed(task, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+        core.runs.seed_proof(task, RunProof::claimed(task, 1, 1, None, fleet::HostKind::Worker));
     }
     let out = plan_fixture(&mut core, &limits, 1);
     let failure = brief::GatherFailure {
@@ -230,5 +230,5 @@ fn a_full_proof_table_pauses_before_claiming_an_agent() {
     );
     assert_eq!(core.tasks.task(1).unwrap().tries, tasks::Tries::NONE);
     assert_eq!(core.tasks.task(1).unwrap().attempt, 0);
-    assert!(!core.proofs.contains_key(&1));
+    assert!(core.runs.proof(1).is_none());
 }

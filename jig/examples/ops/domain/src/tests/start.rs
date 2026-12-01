@@ -52,7 +52,8 @@ fn take_without_start(domain: &mut Domain, env: &Env<Limits>) -> Box<[Output]> {
 }
 
 pub(super) fn settings_items(domain: &Domain) -> Box<[store::Item]> {
-    let records = jig_test_profile::fixtures::initial_settings_current(&test_access::core(&domain.engine).current);
+    let records =
+        jig_test_profile::fixtures::initial_settings_current(test_access::core(&domain.engine).settings.current());
     let mut items = List::with_capacity(u32::try_from(records.len()).expect("fixture row count"));
     for row in records {
         items.push(store::Item::Record(row)).expect("one item per settings row");
@@ -64,7 +65,7 @@ fn exact_charter_room() -> (Domain, Env<Limits>, u64) {
     let (config, mut limits) = super::fixture_configuration(1);
     let stock = Domain::new(config.clone(), &limits).unwrap();
     let charter = &config.core.defaults.charters[0];
-    let models = core::settings::catalogue::entries(&test_access::core(&stock.engine).current);
+    let models = core::settings::catalogue::entries(test_access::core(&stock.engine).settings.current());
     let bound = stock.charter_room.encoded_bound(charter, &models).unwrap();
     limits.charter_bytes = bound;
     (
@@ -117,7 +118,7 @@ fn a_charter_change_fits_before_it_can_apply() {
     let sign_in = sign_in.expect("owner sign-in");
     let setting = core::settings::Setting::Charter(1);
     for (key, short) in [(1_u8, true), (2, false)] {
-        let against = test_access::core(&domain.engine).current.newest();
+        let against = test_access::core(&domain.engine).settings.current().newest();
         step(
             &mut domain,
             &env,
@@ -151,8 +152,11 @@ fn a_charter_change_fits_before_it_can_apply() {
         );
         let outputs = super::settle(&mut domain, &env);
         if short {
-            assert!(test_access::core(&domain.engine).current.changed(setting), "fitting charter applied: {outputs:?}");
-            assert!(test_access::core(&domain.engine).current.newest() > against);
+            assert!(
+                test_access::core(&domain.engine).settings.current().changed(setting),
+                "fitting charter applied: {outputs:?}"
+            );
+            assert!(test_access::core(&domain.engine).settings.current().newest() > against);
         } else {
             let expected = jig_protocol_charter::Unfit { charter: 1, bound: Some(room + 7), room }.words();
             let mut refused = false;
@@ -167,7 +171,7 @@ fn a_charter_change_fits_before_it_can_apply() {
                 }
             }
             assert!(refused, "oversize charter refusal: {outputs:?}");
-            assert_eq!(test_access::core(&domain.engine).current.newest(), against);
+            assert_eq!(test_access::core(&domain.engine).settings.current().newest(), against);
         }
     }
 }
@@ -194,7 +198,7 @@ fn a_restored_charter_fits_before_the_start_leaves_load_core() {
         let outputs = super::settle(&mut domain, &env);
         if short {
             assert!(domain.ready(), "fitting restore opens: {:?}, {outputs:?}", domain.start_failure());
-            assert!(test_access::core(&domain.engine).current.changed(setting));
+            assert!(test_access::core(&domain.engine).settings.current().changed(setting));
         } else {
             assert!(!domain.ready());
             let [Output::EngineApplication(application::Out::Refused { phase: Phase::LoadCore, .. }), Output::Stop] =

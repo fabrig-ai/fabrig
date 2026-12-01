@@ -402,7 +402,7 @@ fn application(core: &Core, destination: Destination, party: u64, read: &Read) -
         jig_domain_people::ApplicationScope::Project(project) => {
             !core.open_project(*project) || core.people.role(party, *project).is_none()
         }
-    } || !core.connectors.as_ref().contains(connector)
+    } || !core.config.connectors().contains(connector)
     {
         return refused_application(destination, read, Why::Unknown);
     }

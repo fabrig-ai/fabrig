@@ -15,6 +15,7 @@ does with all of it is ../root.md. The mechanics are those of skein's
 - [`decoding.md`](decoding.md): a host's calls, asks and answers decoded as they arrive, then fenced, and disposed of on every path.
 - [`peers.md`](peers.md): the parties', accounts' and application's ports, what a root puts together for a host, a connector's operations on jig's work, and the engine's own continuations.
 - [`continuations.md`](continuations.md): what the core keeps while an answer is owed, a flight, and its id as the one reply token; the core's own work apart from its entrance.
+- [`state.md`](state.md): the core's own state, in parts by concept, each owning what it keeps.
 - [`waits.md`](waits.md): a task's waits, each a record with its kind, since and bound.
 - [`decisions.md`](decisions.md): decisions, commits and the store.
 - [`world.md`](world.md): the core's domain world and its stories.
@@ -119,7 +120,7 @@ jig-domain-link            the link's values, shared by the fleet, the hub and a
 
 ```
 jig-domain-core/src/
-├── lib.rs          the core: its state, its configuration and construction
+├── lib.rs          the core: its children and its parts (state.md), and their construction
 ├── engine.rs       the engine: the core behind the functions a root calls (vocabulary.md, 2)
 ├── vocabulary.rs   what crosses to the root: Event, Now, Request, Limits (section 4)
 ├── routing/        the step, the step helpers and flights; the routes by kind: party/, run/, task/, effect/, view/, settings/ (4.4)
@@ -159,8 +160,7 @@ The core's vocabulary is a crate of its own, below the core
   function that reads or changes it, the helpers only they use, and the step tests that drive it.
   `Core` isn't cut, since every module adds methods to it
   (`temper/docs/design/draft/archive/crate-graph.md`, 5.2). So the core stays over the size bound
-  (`tools/crates/design.md`, 3.1) until its state is grouped into owned parts
-  (`jig/docs/development/debt/D003-core-one-object.md`).
+  (`tools/crates/design.md`, 3.1) until it is cut along its parts (`state.md`, 5).
 - **The two share one module tree:** an item keeps its module path, so
   `jig_domain_core_vocabulary::documents::TaskQuery` is `jig_domain_core::documents::TaskQuery`.
   Each of the core's modules re-exports its namesake in the vocabulary whole, and the core's root
@@ -216,7 +216,8 @@ edge (../people/README.md, section 2).
   fleet the hosts, people the parties, accounts the LLM accounts that pay
   for runs and the credentials runs are lent, the brief a run's context,
   notes what agents learn, views who watches.
-- **The core keeps little of its own:**
+- **The core keeps little of its own,** in parts, one per concept, each
+  owning what it keeps (`state.md`):
   - the deployment's numbers: the next task number and every other number
     the core gives, committed as they are used;
   - the runs in flight: for each, its task's number, its attempt, and

@@ -150,7 +150,7 @@ fn revisions(out: &[Output]) -> Box<[s::Revision]> {
 fn first_start_sizes_the_default_in_revision_one_and_saves_it_once() {
     let (core, _, out) = first();
     assert_eq!(
-        core.current.applications.get(&setting(1, 0, 1)),
+        core.settings.current().applications.get(&setting(1, 0, 1)),
         Some(&app::State { follows: app::Follows::Default, size: 3, charters: Box::new([1]) })
     );
     let revisions = revisions(&out);
@@ -180,9 +180,12 @@ fn restart_without_a_default_difference_keeps_the_revision_and_saves_without_one
     let (mut core, env, out) = first();
     let rows = snapshot(&mut core, &out);
     let mut restarted = restart(configuration(), &env, &rows);
-    assert_eq!(restarted.current.applications.get(&setting(1, 0, 1)), core.current.applications.get(&setting(1, 0, 1)));
+    assert_eq!(
+        restarted.settings.current().applications.get(&setting(1, 0, 1)),
+        core.settings.current().applications.get(&setting(1, 0, 1))
+    );
     let out = complete(&mut restarted, &env, Action::Step(Phase::LoadCore), Box::new([default(3, false)]));
-    assert_eq!(restarted.current.newest(), 1);
+    assert_eq!(restarted.settings.current().newest(), 1);
     assert!(revisions(&out).is_empty());
     assert_eq!(saved(&out).as_ref(), &[(2, None)]);
 }
@@ -193,8 +196,8 @@ fn a_changed_default_makes_a_release_revision_with_its_size_and_save() {
     let rows = snapshot(&mut core, &out);
     let mut restarted = restart(configuration(), &env, &rows);
     let out = complete(&mut restarted, &env, Action::Step(Phase::LoadCore), Box::new([default(6, true)]));
-    assert_eq!(restarted.current.newest(), 2);
-    assert_eq!(restarted.current.applications.get(&setting(1, 0, 1)).unwrap().size, 6);
+    assert_eq!(restarted.settings.current().newest(), 2);
+    assert_eq!(restarted.settings.current().applications.get(&setting(1, 0, 1)).unwrap().size, 6);
     let revisions = revisions(&out);
     assert_eq!(revisions.len(), 1);
     assert_eq!(revisions[0].head.by, s::Decider::Release);
@@ -218,8 +221,8 @@ fn a_changed_or_removed_state_stays_over_a_changed_default_without_a_revision() 
         let state = app::State { follows, size: 5, charters: Box::new([1]) };
         let (mut restarted, env) = restart_with_state(state.clone());
         let out = complete(&mut restarted, &env, Action::Step(Phase::LoadCore), Box::new([default(6, true)]));
-        assert_eq!(restarted.current.newest(), 1);
-        assert_eq!(restarted.current.applications.get(&setting(1, 0, 1)), Some(&state));
+        assert_eq!(restarted.settings.current().newest(), 1);
+        assert_eq!(restarted.settings.current().applications.get(&setting(1, 0, 1)), Some(&state));
         assert!(revisions(&out).is_empty());
         assert_eq!(saved(&out).as_ref(), &[(2, None)]);
     }
@@ -231,7 +234,7 @@ fn a_dropped_default_is_erased_in_a_release_revision() {
     let rows = snapshot(&mut core, &out);
     let mut restarted = restart(configuration(), &env, &rows);
     let out = complete_with_dropped(&mut restarted, &env, Action::Step(Phase::LoadCore), Box::default(), dropped());
-    assert!(restarted.current.applications.is_empty());
+    assert!(restarted.settings.current().applications.is_empty());
     let revisions = revisions(&out);
     assert_eq!(revisions.len(), 1);
     assert_eq!(revisions[0].head.number, 2);
@@ -316,7 +319,7 @@ fn defaults_wait_for_settings_restore_and_every_kind_owner_even_an_empty_reply()
     let mut core = new_core(configured, &env.limits).unwrap();
     let action = core.start_begin(false, env.wall);
     answer(&mut core, &env, 2, Box::new([default(6, true)]));
-    assert!(core.current.applications.is_empty(), "early defaults do not replace the stored states");
+    assert!(core.settings.current().applications.is_empty(), "early defaults do not replace the stored states");
     for range in RestoreRange::LIVE {
         for (key, record) in &rows {
             if range.admits(key) {
@@ -324,10 +327,10 @@ fn defaults_wait_for_settings_restore_and_every_kind_owner_even_an_empty_reply()
             }
         }
     }
-    assert_eq!(core.current.applications.get(&setting(1, 0, 1)).unwrap().size, 3);
+    assert_eq!(core.settings.current().applications.get(&setting(1, 0, 1)).unwrap().size, 3);
     let before = collect(finish_started(&mut core, &env, action));
     assert_eq!(core.start_phase(), Some(Phase::Link));
-    assert_eq!(core.current.newest(), 1);
+    assert_eq!(core.settings.current().newest(), 1);
     assert!(saved(&before).is_empty());
     answer(&mut core, &env, 1, Box::default());
     let mut out = Queue::uncapped();
@@ -337,7 +340,7 @@ fn defaults_wait_for_settings_restore_and_every_kind_owner_even_an_empty_reply()
         out.push(request);
     }
     assert!(core.start_opened());
-    assert_eq!(core.current.newest(), 2);
+    assert_eq!(core.settings.current().newest(), 2);
     assert_eq!(saved(&collect(out)).as_ref(), &[(1, Some(2)), (2, Some(2))]);
 }
 
@@ -415,7 +418,8 @@ fn project_deletion_erases_its_states_with_release_project_and_preserves_other_s
             app::Follows::Removed { .. } => 2,
             app::Follows::Default | app::Follows::Changed { .. } => 1,
         };
-        core.current
+        core.settings
+            .current_mut()
             .applications
             .insert(setting(kind, scope, number), app::State { follows, size: 1, charters: Box::default() })
             .unwrap();
@@ -445,8 +449,8 @@ fn project_deletion_erases_its_states_with_release_project_and_preserves_other_s
                 contract::Connector(connector),
                 contract::Ask::Lifecycle(contract::lifecycle::Ask::ReleaseProject { project: 1 }),
             )) => {
-                assert!(!core.current.applications.contains_key(&setting(2, 1, 1)));
-                assert!(!core.current.applications.contains_key(&setting(2, 1, 2)));
+                assert!(!core.settings.current().applications.contains_key(&setting(2, 1, 1)));
+                assert!(!core.settings.current().applications.contains_key(&setting(2, 1, 2)));
                 released.push(connector).unwrap();
             }
             Output::Port(Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Now(_))
@@ -455,8 +459,8 @@ fn project_deletion_erases_its_states_with_release_project_and_preserves_other_s
     }
     assert_eq!(erased.as_slice(), &[setting(2, 1, 1), setting(2, 1, 2)]);
     assert_eq!(released.as_slice(), &[1, 2]);
-    assert!(core.current.applications.contains_key(&setting(1, 0, 1)));
-    assert!(core.current.applications.contains_key(&setting(2, 2, 1)));
+    assert!(core.settings.current().applications.contains_key(&setting(1, 0, 1)));
+    assert!(core.settings.current().applications.contains_key(&setting(2, 2, 1)));
 }
 fn finish_start_without_defaults(core: &mut Core, env: &Env<Limits>) -> Box<[Output]> {
     let action = core.start_begin(false, env.wall);
@@ -604,8 +608,8 @@ fn a_dropped_name_with_a_changed_state_keeps_the_change() {
     let state = app::State { follows: app::Follows::Changed { revision: 1 }, size: 5, charters: Box::new([1]) };
     let (mut restarted, env) = restart_with_state(state.clone());
     let out = complete_with_dropped(&mut restarted, &env, Action::Step(Phase::LoadCore), Box::new([]), dropped());
-    assert_eq!(restarted.current.applications.get(&setting(1, 0, 1)), Some(&state));
-    assert_eq!(restarted.current.newest(), 1);
+    assert_eq!(restarted.settings.current().applications.get(&setting(1, 0, 1)), Some(&state));
+    assert_eq!(restarted.settings.current().newest(), 1);
     assert!(revisions(&out).is_empty());
     assert_eq!(saved(&out).as_ref(), &[(2, None)]);
     assert_no_application_write(&out, setting(1, 0, 1));
@@ -641,9 +645,9 @@ fn a_reset_to_a_default_no_connector_reports_keeps_its_state_at_restart() {
     let state = app::State { follows: app::Follows::Default, size: DEFAULT_BYTES, charters: Box::new([]) };
     let mut restarted = restart(configuration(), &env, &rows);
     let out = complete(&mut restarted, &env, Action::Step(Phase::LoadCore), Box::new([]));
-    assert_eq!(restarted.current.applications.get(&target), Some(&state));
-    assert_eq!(restarted.current.applications.len(), RETAINED_SLOTS, "reset keeps its slot");
-    assert_eq!(restarted.current.newest(), 3);
+    assert_eq!(restarted.settings.current().applications.get(&target), Some(&state));
+    assert_eq!(restarted.settings.current().applications.len(), RETAINED_SLOTS, "reset keeps its slot");
+    assert_eq!(restarted.settings.current().newest(), 3);
     assert!(revisions(&out).is_empty());
     assert_eq!(saved(&out).as_ref(), &[(2, None)]);
     assert_no_application_write(&out, target);

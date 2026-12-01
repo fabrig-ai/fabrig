@@ -45,6 +45,17 @@ pub(crate) fn step_tasks_with_charters(
     bindings: &[Option<tasks::CharterBinding>],
     out: &mut Queue<tasks::Request>,
 ) {
+    if let tasks::Event::DeferHolding { task, until, .. } = &event {
+        let subscription = match until {
+            tasks::DeferUntil::Answer { .. } => None,
+            tasks::DeferUntil::Task { .. } | tasks::DeferUntil::At { .. } => {
+                crate::fresh(&mut core.counters, crate::Family::Message)
+            }
+        };
+        let admission = tasks::HoldingAdmission { subscription, reads_project: core.task_reads_project(*task) };
+        tasks::step_with_holding_admission(&mut core.tasks, &env.with(env.limits.tasks), event, admission, out);
+        return;
+    }
     // These events can arrive after loads or effects. Stamp the fact only at the child entrance.
     if let tasks::Event::Make { creator, maker, reads_project, .. } = &mut event {
         *reads_project = maker.is_none() && core.creator_reads_project(*creator);
@@ -63,7 +74,7 @@ pub(crate) fn step_tasks_with_charters(
             *reads_project = core.task_reads_project(*task);
         }
     }
-    let park = core.wait_alarms.park_terminal(&mut event);
+    let park = core.waits.alarms().park_terminal(&mut event);
     let quiet_news_due = crate::runs::waits::alarm::quiet_news_due(core, &event, env.wall);
     let before = out.len();
     let env = env.with(env.limits.tasks);
@@ -75,7 +86,7 @@ pub(crate) fn step_tasks_with_charters(
             } = request
                 && *acknowledged == task
             {
-                if let Some(hold) = core.wait_alarms.parked(&core.tasks, task) {
+                if let Some(hold) = core.waits.alarms_mut().parked(&core.tasks, task) {
                     tasks::step(&mut core.tasks, &env, hold, out);
                 }
                 break;
@@ -144,5 +155,6 @@ pub(crate) fn fire_brief(core: &mut Core, env: &Env<Limits>, out: &mut Queue<bri
 }
 
 pub(crate) fn resume_fleet(core: &mut Core, env: &Env<Limits>, out: &mut Queue<fleet::Request>) {
-    fleet::resume(&mut core.fleet, &env.with(env.limits.fleet), !core.settling, out);
+    let place = !core.settling();
+    fleet::resume(&mut core.fleet, &env.with(env.limits.fleet), place, out);
 }

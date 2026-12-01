@@ -33,20 +33,34 @@ const UNKNOWN: u64 = 99;
 pub(in crate::tests) fn fixture(records: Vec<accounts::Stored>) -> (Core, Env<Limits>) {
     fixture_lists(records, false)
 }
+
+pub(in crate::tests) fn fixture_with_connectors(
+    records: Vec<accounts::Stored>,
+    connectors: &[u16],
+) -> (Core, Env<Limits>) {
+    fixture_with_roles_and_lists(
+        records,
+        Box::new([people::Holding { person: ALICE, role: people::Role::Owner }]),
+        false,
+        connectors,
+    )
+}
 fn fixture_lists(records: Vec<accounts::Stored>, configured: bool) -> (Core, Env<Limits>) {
     fixture_with_roles_and_lists(
         records,
         Box::new([people::Holding { person: ALICE, role: people::Role::Owner }]),
         configured,
+        &[],
     )
 }
 fn fixture_with_roles(records: Vec<accounts::Stored>, deployment_roles: Box<[people::Holding]>) -> (Core, Env<Limits>) {
-    fixture_with_roles_and_lists(records, deployment_roles, false)
+    fixture_with_roles_and_lists(records, deployment_roles, false, &[])
 }
 fn fixture_with_roles_and_lists(
     records: Vec<accounts::Stored>,
     deployment_roles: Box<[people::Holding]>,
     configured: bool,
+    connectors: &[u16],
 ) -> (Core, Env<Limits>) {
     let mut limits = limits();
     // Three holders, plus a second own account for the cut test.
@@ -72,9 +86,9 @@ fn fixture_with_roles_and_lists(
             offers: accounts::Offers { sign_in: true, key: true, programs: Box::new([]) },
         }]),
     };
+    config.connectors = Box::from(connectors);
     let mut core = seeded_core(config, &limits).expect("fixture core configuration");
-    core.connectors = Box::new([]);
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
     let people_env = env.with(limits.people);
@@ -280,8 +294,8 @@ fn a_made_sign_in_settles_with_its_sources_first_answer() {
         CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER }),
     ));
     drop(finish_watch_outputs(&mut core, &env.limits));
-    let subject = core.named_watch(WATCHER).expect("accounts watch").subject;
-    assert!(core.changed_views.is_empty());
+    let subject = core.flights.named_watch(WATCHER).expect("accounts watch").subject;
+    assert!(core.watches.subject_marks().is_empty());
 
     let awaiting = document(&core, &env, ALICE);
     assert!(awaiting.signing.is_empty());
@@ -290,7 +304,7 @@ fn a_made_sign_in_settles_with_its_sources_first_answer() {
     assert_eq!(awaiting.accounts.get(0).expect("made account").sources.as_slice(), core::slice::from_ref(&asking));
 
     grant(&mut core, &env, source);
-    assert!(core.changed_views.contains(&subject));
+    assert!(core.watches.subject_marks().contains(&subject));
     let settled = document(&core, &env, ALICE);
     assert!(settled.settled);
     assert_eq!(
@@ -662,11 +676,12 @@ fn the_providers_uses_rule_checks_people_and_projects_for_plans_and_llm_keys() {
         limits.people = 3;
         limits.projects = 3;
         limits.holdings = 3;
-        core.people = people::Domain::new(&limits, Box::new([]), core.settings.deployment_provider, Box::new([]));
+        core.people =
+            people::Domain::new(&limits, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
         core.people.start_restore(Wall::EPOCH);
         let penv = env.with(limits);
         let mut out = Queue::uncapped();
-        for (party, provider) in [(ALICE, 0), (BOB, 0), (SERVICE, core.settings.deployment_provider)] {
+        for (party, provider) in [(ALICE, 0), (BOB, 0), (SERVICE, core.settings.configured().deployment_provider)] {
             people::step(
                 &mut core.people,
                 &penv,
@@ -795,7 +810,7 @@ fn a_hosts_program_email_is_kept_and_marks_the_holders_accounts() {
         CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER }),
     ));
     drop(finish_watch_outputs(&mut core, &env.limits));
-    assert!(core.changed_views.is_empty());
+    assert!(core.watches.subject_marks().is_empty());
     env.wall = Wall::from_nanos(1);
     let email = b"you@example.com".as_slice();
     let out = step(
@@ -830,8 +845,8 @@ fn a_hosts_program_email_is_kept_and_marks_the_holders_accounts() {
         }
     }
     assert_eq!(saved, Some(core::slice::from_ref(&expected)));
-    let subject = core.named_watch(WATCHER).expect("accounts watch").subject;
-    assert!(core.changed_views.contains(&subject));
+    let subject = core.flights.named_watch(WATCHER).expect("accounts watch").subject;
+    assert!(core.watches.subject_marks().contains(&subject));
     assert_eq!(document(&core, &env, ALICE).accounts.get(0).expect("holder account").number, OWN);
     for (state, email) in [(LoginState::NotSignedIn, None), (LoginState::Usable, None)] {
         drop(step(

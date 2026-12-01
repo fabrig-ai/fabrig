@@ -19,15 +19,15 @@ pub(super) fn make(core: &Core, party: u64) -> Result<Settings, Missing> {
 #[must_use]
 pub fn inventory(core: &Core) -> Settings {
     let mut result = build(core);
-    result.pending = List::with_capacity(core.settings_proposals.capacity());
-    for (&(proposer, number), _) in &core.settings_proposals {
+    result.pending = List::with_capacity(core.settings.proposals().capacity());
+    for (&(proposer, number), _) in core.settings.proposals() {
         result.pending.push(SettingsProposal { proposer, number }).expect("pending bound");
     }
     result
 }
 
 pub(crate) fn build(core: &Core) -> Settings {
-    let current = &core.current;
+    let current = core.settings.current();
     let mut names =
         Map::with_capacity(current.defaults.len().checked_add(current.changes.len()).expect("settings bounds"));
     for (&setting, _) in &current.defaults {
@@ -77,8 +77,10 @@ pub(crate) fn build(core: &Core) -> Settings {
             .push(SettingLine { setting, name: None, shown: None, follows, last, application: Some(state.clone()) })
             .expect("one line per application setting");
     }
-    let mut held = List::with_capacity(core.held.heads.capacity().checked_add(1).expect("held inventory bound"));
-    for (&revision, head) in &core.held.heads {
+    let mut held = List::with_capacity(
+        core.settings.held_revisions().heads.capacity().checked_add(1).expect("held inventory bound"),
+    );
+    for (&revision, head) in &core.settings.held_revisions().heads {
         held.push(HeldRevision { head: head.clone(), holders: core.tasks.holders(revision) }).expect("held inventory");
     }
     held.push(HeldRevision { head: current.newest_head().clone(), holders: core.tasks.holders(current.newest()) })
@@ -114,7 +116,7 @@ mod tests {
     }
     fn document(current: Current) -> Settings {
         let (mut core, _) = crate::tests::core();
-        core.current = current;
+        *core.settings.current_mut() = current;
         build(&core)
     }
     fn line(current: &Current) -> SettingLine {
@@ -283,14 +285,15 @@ mod tests {
     fn application_inventory_keeps_changed_default_and_removed_states_without_values() {
         use crate::settings::application::{Follows as AppFollows, State};
         let (mut core, _) = crate::tests::core();
-        core.current.applications = Map::with_capacity(3);
+        core.settings.current_mut().applications = Map::with_capacity(3);
         let states = [
             State { follows: AppFollows::Default, size: 7, charters: Box::new([1]) },
             State { follows: AppFollows::Changed { revision: 2 }, size: 9, charters: Box::new([1]) },
             State { follows: AppFollows::Removed { revision: 3 }, size: 0, charters: Box::new([]) },
         ];
         for (number, state) in (1..).zip(&states) {
-            core.current
+            core.settings
+                .current_mut()
                 .applications
                 .insert(Setting::Application { kind: 4, scope: 0, number }, state.clone())
                 .unwrap();

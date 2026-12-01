@@ -170,7 +170,7 @@ pub(crate) fn admit(
 
 fn reject_admission(core: &mut Core, work: &mut Queue<Work>, id: Id<Flight>, request: Token) {
     core.tasks.unpin_reports(id.token());
-    core.reclaim_flight(id);
+    core.flights.reclaim(id);
     work.push(Work::People(people::Event::Decided {
         request,
         outcome: people::Outcome::refused(people::Refusal::Unknown),
@@ -191,14 +191,14 @@ pub(crate) fn loaded(
     if core.people.identity(evidence.person).is_none() {
         let request = *request;
         core.tasks.unpin_reports(read.request);
-        core.reclaim_flight(id);
-        drop(core.land_kind(request, Kind::Party));
+        core.flights.reclaim(id);
+        drop(core.flights.land_kind(request, Kind::Party));
         return;
     }
     if busy {
         let request = *request;
         core.tasks.unpin_reports(read.request);
-        core.reclaim_flight(id);
+        core.flights.reclaim(id);
         let outcome = people::Outcome::Again(people::Again::Busy);
         work.push(Work::People(people::Event::Decided { request, outcome }));
         return;
@@ -247,7 +247,7 @@ pub(crate) fn terminal(core: &mut Core, work: &mut Queue<Work>, request: Token, 
 
 pub(crate) fn discard(core: &mut Core, request: Token) {
     if let Some(request) = end(core, request) {
-        drop(core.land_kind(request, Kind::Party));
+        drop(core.flights.land_kind(request, Kind::Party));
     }
 }
 
@@ -256,6 +256,6 @@ fn end(core: &mut Core, token: Token) -> Option<Token> {
     let id = Id::from_token(token);
     let Flight::Made { request, .. } = core.flights.get(id)? else { return None };
     let request = *request;
-    core.reclaim_flight(id);
+    core.flights.reclaim(id);
     Some(request)
 }

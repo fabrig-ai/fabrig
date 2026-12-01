@@ -57,11 +57,11 @@ impl Restore {
 }
 impl Core {
     pub(crate) fn application_first_start(&self) -> bool {
-        !self.kinds.is_empty() && !self.settings_restore.held
+        !self.settings.kinds.is_empty() && !self.settings.restore.held
     }
 
     pub(crate) fn restore_setting(&mut self, record: Record, limits: &Limits) -> bool {
-        if self.settings_restore.ready {
+        if self.settings.restore.ready {
             return false;
         }
         match record {
@@ -70,12 +70,12 @@ impl Core {
             Record::Changed { setting, changed } => {
                 {
                     assert!(
-                        !self.current.changes.contains_key(&setting),
+                        !self.settings.current.changes.contains_key(&setting),
                         "duplicate {:?}",
                         crate::Key::Core(CoreKey::Settings(Key::Changed(setting)))
                     );
                 }
-                if let Err(failure) = super::check::admits_change(&self.current, setting, limits) {
+                if let Err(failure) = super::check::admits_change(&self.settings.current, setting, limits) {
                     self.refuse_restore(crate::start::Failure::Settings { failure, changed: true });
                     return false;
                 }
@@ -85,20 +85,20 @@ impl Core {
                     self.refuse_restore(crate::start::Failure::Settings { failure, changed: true });
                     return false;
                 }
-                self.current.changes.insert(setting, changed).is_ok()
+                self.settings.current.changes.insert(setting, changed).is_ok()
             }
             Record::Revision { history, revision } => self.restore_head(history, revision, limits),
             Record::Extent { oldest, keys } => {
                 {
                     assert!(
-                        !self.settings_restore.extent,
+                        !self.settings.restore.extent,
                         "duplicate {:?}",
                         crate::Key::Core(CoreKey::Settings(Key::Extent))
                     );
                 }
-                self.current.oldest = oldest;
-                self.current.keys = keys;
-                self.settings_restore.extent = true;
+                self.settings.current.oldest = oldest;
+                self.settings.current.keys = keys;
+                self.settings.restore.extent = true;
                 true
             }
             Record::ProjectCharters(set) => self.restore_project_charters(limits, set),
@@ -118,12 +118,12 @@ impl Core {
     ) -> bool {
         {
             assert!(
-                !self.settings_proposals.contains_key(&(proposer, proposal)),
+                !self.settings.proposals.contains_key(&(proposer, proposal)),
                 "duplicate {:?}",
                 crate::Key::Core(CoreKey::Settings(Key::Proposal { proposer, proposal }))
             );
             if value.items.len() > skein_lib::length::usize_of(tasks::SETTINGS_ITEMS)
-                || self.settings_proposals.len() >= self.settings_proposals.capacity()
+                || self.settings.proposals.len() >= self.settings.proposals.capacity()
             {
                 self.refuse_restore(crate::start::Failure::Settings {
                     failure: Failure { setting: Setting::Rules, fault: Fault::Count, detail: None },
@@ -140,26 +140,26 @@ impl Core {
                 }
             }
         }
-        self.settings_proposals.insert((proposer, proposal), value).is_ok()
+        self.settings.proposals.insert((proposer, proposal), value).is_ok()
     }
 
     fn restore_default(&mut self, setting: Setting, default: Default, limits: &Limits) -> bool {
         {
             assert!(
-                !self.settings_restore.defaults.contains_key(&setting),
+                !self.settings.restore.defaults.contains_key(&setting),
                 "duplicate {:?}",
                 crate::Key::Core(CoreKey::Settings(Key::Default(setting)))
             );
         }
-        match self.current.defaults.get_mut(&setting) {
+        match self.settings.current.defaults.get_mut(&setting) {
             Some(given) if given.value == default.value => given.revision = default.revision,
             Some(_) => {
-                if self.settings_restore.pending.insert(setting, true).is_err() {
+                if self.settings.restore.pending.insert(setting, true).is_err() {
                     return false;
                 }
             }
             None => {
-                if self.settings_restore.pending.insert(setting, false).is_err() {
+                if self.settings.restore.pending.insert(setting, false).is_err() {
                     return false;
                 }
             }
@@ -169,7 +169,7 @@ impl Core {
             return false;
         }
         let mut counts = [0_u32; 3];
-        for (&stored, _) in &self.settings_restore.defaults {
+        for (&stored, _) in &self.settings.restore.defaults {
             if super::check::count(stored, &mut counts, limits).is_err() {
                 return false;
             }
@@ -178,7 +178,7 @@ impl Core {
             let _refused = self.refuse_settings(failure);
             return false;
         }
-        if self.settings_restore.defaults.insert(setting, default).is_err() {
+        if self.settings.restore.defaults.insert(setting, default).is_err() {
             let _refused = self.refuse_settings(Failure { setting, fault: Fault::Count, detail: None });
             return false;
         }
@@ -187,23 +187,23 @@ impl Core {
 
     fn restore_head(&mut self, _history: bool, revision: Revision, limits: &Limits) -> bool {
         let number = revision.head.number;
-        if self.settings_restore.held {
-            let duplicate = number == self.current.newest() || self.held.heads.contains_key(&number);
+        if self.settings.restore.held {
+            let duplicate = number == self.settings.current.newest() || self.settings.held.heads.contains_key(&number);
             assert!(!duplicate, "duplicate {:?}", crate::Key::Core(CoreKey::Settings(Key::Held(number))));
-            let held = self.held.heads.len().checked_add(1).expect("held row count");
+            let held = self.settings.held.heads.len().checked_add(1).expect("held row count");
             if held > limits.settings.revisions {
                 self.refuse_held(HeldLimit::Revisions, held, limits.settings.revisions);
                 return false;
             }
-            if number > self.current.newest() {
-                let previous = core::mem::replace(&mut self.current.head, revision.head);
-                self.held.heads.insert(previous.number, previous).expect("restored head bound");
+            if number > self.settings.current.newest() {
+                let previous = core::mem::replace(&mut self.settings.current.head, revision.head);
+                self.settings.held.heads.insert(previous.number, previous).expect("restored head bound");
             } else {
-                self.held.heads.insert(number, revision.head).expect("restored head bound");
+                self.settings.held.heads.insert(number, revision.head).expect("restored head bound");
             }
         } else {
-            self.current.head = revision.head;
-            self.settings_restore.held = true;
+            self.settings.current.head = revision.head;
+            self.settings.restore.held = true;
         }
         true
     }
@@ -212,12 +212,12 @@ impl Core {
         let key = VersionKey { charter, revision };
         {
             assert!(
-                !self.held.versions.contains_key(&key),
+                !self.settings.held.versions.contains_key(&key),
                 "duplicate {:?}",
                 crate::Key::Core(CoreKey::Settings(Key::Charter { charter, revision }))
             );
         }
-        let held = self.held.versions.len().checked_add(1).expect("version row count");
+        let held = self.settings.held.versions.len().checked_add(1).expect("version row count");
         if held > limits.settings.versions {
             self.refuse_held(HeldLimit::Versions, held, limits.settings.versions);
             return false;
@@ -244,7 +244,7 @@ impl Core {
                 return false;
             }
         }
-        self.held.versions.insert(key, value).is_ok()
+        self.settings.held.versions.insert(key, value).is_ok()
     }
 
     pub fn settings_restored(&mut self, env: &Env<Limits>) -> bool {
@@ -253,21 +253,21 @@ impl Core {
     }
 
     pub(crate) fn finish_restored_settings(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) -> bool {
-        if self.settings_restore.ready || self.restore_failure.is_some() {
-            return self.restore_failure.is_none();
+        if self.settings.restore.ready || self.lifecycle.restore_failure().is_some() {
+            return self.lifecycle.restore_failure().is_none();
         }
         if let Err(failure) = self.restored_charter_room(&env.limits) {
             self.refuse_restore(crate::start::Failure::CharterRoom(failure));
             return false;
         }
-        if self.counters.deployment().commits == 0 && !self.settings_restore.held {
+        if self.counters.deployment().commits == 0 && !self.settings.restore.held {
             // A first start judges held hellos against the seeded settings too (domain/engine/fleet.md).
             self.tell_settings(env, out);
             return true;
         }
-        for (&(proposer, proposal), value) in &self.settings_proposals {
+        for (&(proposer, proposal), value) in &self.settings.proposals {
             if let Some(key) = value.key
-                && key >= self.current.keys
+                && key >= self.settings.current.keys
             {
                 self.refuse_restore(crate::start::Failure::Link {
                     record: crate::Key::Core(CoreKey::Settings(Key::Proposal { proposer, proposal })),
@@ -278,28 +278,34 @@ impl Core {
         }
         // Only defaults still present can be recorded as additions by this release.
         self.omit_held_model_names();
-        for (&setting, _) in &self.current.defaults {
-            if !self.settings_restore.defaults.contains_key(&setting) {
-                assert!(self.settings_restore.pending.insert(setting, true).is_ok(), "bounded added default");
+        for (&setting, _) in &self.settings.current.defaults {
+            if !self.settings.restore.defaults.contains_key(&setting) {
+                assert!(self.settings.restore.pending.insert(setting, true).is_ok(), "bounded added default");
             }
         }
         if self.refuse_numbers() || self.refuse_taken() {
             return false;
         }
-        if let Err(failure) = super::workers::check_defaults(&self.current, self.workers_in_process, self.own_worker) {
+        if let Err(failure) = super::workers::check_defaults(
+            &self.settings.current,
+            self.config.workers_in_process(),
+            self.config.own_worker(),
+        ) {
             let _request = self.refuse_settings(failure);
             return false;
         }
-        if let Err(failure) = super::check(&self.current, &self.settings, &self.connectors, &env.limits) {
+        if let Err(failure) =
+            super::check(&self.settings.current, &self.settings.configured, self.config.connectors(), &env.limits)
+        {
             let _request = self.refuse_settings(failure);
             return false;
         }
         let mut changed = false;
-        for (&setting, _) in &self.settings_restore.pending {
-            changed |= !self.current.changed(setting) || self.current.overlay(setting).is_some();
+        for (&setting, _) in &self.settings.restore.pending {
+            changed |= !self.settings.current.changed(setting) || self.settings.current.overlay(setting).is_some();
         }
         if changed {
-            let previous = self.current.newest();
+            let previous = self.settings.current.newest();
             if previous.checked_add(1).is_none() {
                 let _request =
                     self.refuse_settings(Failure { setting: Setting::Rules, fault: Fault::Count, detail: None });
@@ -307,29 +313,29 @@ impl Core {
             }
             // The new head and defaults take effect only after tasks have
             // restored against the stored settings and established their holders.
-            self.settings_restore.release = Some(previous);
+            self.settings.restore.release = Some(previous);
         }
-        if !self.settings_restore.defaults.is_empty() {
-            core::mem::swap(&mut self.current.defaults, &mut self.settings_restore.defaults);
-            self.settings_restore.position = DefaultsPosition::Stored;
+        if !self.settings.restore.defaults.is_empty() {
+            core::mem::swap(&mut self.settings.current.defaults, &mut self.settings.restore.defaults);
+            self.settings.restore.position = DefaultsPosition::Stored;
         }
-        if self.settings_restore.position == DefaultsPosition::Given {
-            self.settings_unnamed = jig_domain_core_vocabulary::settings::names::restore(&mut self.current);
+        if self.settings.restore.position == DefaultsPosition::Given {
+            self.settings.unnamed = jig_domain_core_vocabulary::settings::names::restore(&mut self.settings.current);
         }
-        self.settings_restore.ready = true;
-        self.settings.models = super::catalogue::table(&self.current);
-        super::charters::rebuild(&mut self.current, &env.limits);
+        self.settings.restore.ready = true;
+        self.settings.refresh_models();
+        super::charters::rebuild(&mut self.settings.current, &env.limits);
         self.tell_settings(env, out);
         true
     }
     fn omit_held_model_names(&mut self) {
         let mut omitted = List::uncapped();
-        for (&setting, given) in &self.current.defaults {
+        for (&setting, given) in &self.settings.current.defaults {
             let Some(given) = given.value.as_model() else { continue };
-            if self.settings_restore.defaults.contains_key(&setting) {
+            if self.settings.restore.defaults.contains_key(&setting) {
                 continue;
             }
-            for (_, changed) in &self.current.changes {
+            for (_, changed) in &self.settings.current.changes {
                 if let Some(value) = &changed.value
                     && let Some(held) = value.as_model()
                     && held.model.name == given.model.name
@@ -340,12 +346,12 @@ impl Core {
             }
         }
         for setting in &omitted {
-            self.current.defaults.remove(setting);
+            self.settings.current.defaults.remove(setting);
         }
     }
 
     fn refuse_numbers(&mut self) -> bool {
-        let settings = super::check::numbers(&self.current);
+        let settings = super::check::numbers(&self.settings.current);
         if settings.is_empty() {
             return false;
         }
@@ -356,11 +362,11 @@ impl Core {
 
     /// New defaults cannot take numbers held by stored own values (domain/engine/settings-store.md, 1).
     fn refuse_taken(&mut self) -> bool {
-        if self.settings_restore.defaults.is_empty() {
+        if self.settings.restore.defaults.is_empty() {
             return false;
         }
-        let mut settings = List::with_capacity(self.current.changes.len());
-        for (&setting, change) in &self.current.changes {
+        let mut settings = List::with_capacity(self.settings.current.changes.len());
+        for (&setting, change) in &self.settings.current.changes {
             match setting {
                 Setting::Charter(_) | Setting::Template(_) | Setting::Policy(_) | Setting::Model(_) => {}
                 Setting::Rules
@@ -371,8 +377,8 @@ impl Core {
                 | Setting::ProjectPolicy { .. } => continue,
             }
             if change.value.is_some()
-                && self.current.defaults.contains_key(&setting)
-                && !self.settings_restore.defaults.contains_key(&setting)
+                && self.settings.current.defaults.contains_key(&setting)
+                && !self.settings.restore.defaults.contains_key(&setting)
             {
                 settings.push(setting).expect("one per held change");
             }
@@ -388,19 +394,19 @@ impl Core {
     /// Stored own values kept at stock numbers (domain/engine/settings-store.md, 1).
     #[must_use]
     pub fn settings_kept(&self) -> Box<[Setting]> {
-        super::check::kept(&self.current)
+        super::check::kept(&self.settings.current)
     }
 
     /// Stored own items offered without the names now reserved by defaults.
     #[must_use]
     pub fn settings_unnamed(&self) -> &[Setting] {
-        &self.settings_unnamed
+        self.settings.unnamed()
     }
 
     /// The typed refusal is retained even when a later completion repeats it.
     pub fn refuse_settings(&mut self, failure: Failure) -> crate::start::Failure {
         self.start_input();
-        let changed = super::application::changed(&self.current, failure.setting);
+        let changed = super::application::changed(&self.settings.current, failure.setting);
         let request = crate::start::Failure::Settings { failure, changed };
         self.refuse_restore(request.clone());
         request
@@ -411,32 +417,30 @@ impl Core {
     }
 
     pub(crate) fn refuse_restore(&mut self, request: crate::start::Failure) {
-        if self.restore_failure.is_none() {
-            self.restore_failure = Some(request);
-        }
+        self.lifecycle.keep_restore_failure(request);
         self.start_collect_failure();
     }
 
     pub(crate) fn catalogue_told(&self) -> bool {
-        self.settings_restore.catalogue_told
+        self.settings.restore.catalogue_told
     }
 
     pub(crate) fn tell_catalogue(&self, out: &mut Queue<Output>) {
         out.push(Output::Port(Request::Now(Peer::Application(application::Out::Catalogue {
-            models: super::catalogue::entries(&self.current),
+            models: super::catalogue::entries(&self.settings.current),
         }))));
     }
     fn tell_start_catalogue(&mut self, out: &mut Queue<Output>) {
-        if !self.settings_restore.catalogue_told && self.restore_failure.is_none() {
+        if !self.settings.restore.catalogue_told && self.lifecycle.restore_failure().is_none() {
             self.tell_catalogue(out);
-            self.settings_restore.catalogue_told = true;
+            self.settings.restore.catalogue_told = true;
         }
     }
 
     pub(crate) fn tell_providers(&self, out: &mut Queue<Output>) {
         let mut providers = List::with_capacity(super::PROVIDERS);
         for number in 1..=super::PROVIDERS {
-            if let Some(value) = self.current.value(Setting::Provider(number))
+            if let Some(value) = self.settings.current.value(Setting::Provider(number))
                 && let Some(value) = value.as_provider()
                 && !value.withdrawn
             {
@@ -448,8 +452,8 @@ impl Core {
     pub(crate) fn tell_workers(&mut self, limits: &Limits, out: &mut Queue<Output>) {
         let mut workers = List::with_capacity(limits.fleet.configured_workers);
         let mut admitted = List::with_capacity(limits.fleet.configured_workers);
-        for &setting in &self.current.offered() {
-            if let Some(worker) = super::workers::worker(self.current.value(setting)) {
+        for &setting in &self.settings.current.offered() {
+            if let Some(worker) = super::workers::worker(self.settings.current.value(setting)) {
                 workers.push(worker.clone()).expect("checked worker settings");
                 if !worker.withdrawn {
                     admitted.push(worker.clone()).expect("checked worker settings");
@@ -470,7 +474,7 @@ impl Core {
         if rules {
             self.tell_rules();
         }
-        let versions = charters || self.tasks.newest() != self.current.newest();
+        let versions = charters || self.tasks.newest() != self.settings.current.newest();
         if versions {
             let models = super::charters::held_models(self, &env.limits);
             let mut charters: List<tasks::CharterModels> =
@@ -492,9 +496,9 @@ impl Core {
                 self,
                 env,
                 tasks::Event::Charters {
-                    newest: self.current.newest(),
+                    newest: self.settings.current.newest(),
                     charters,
-                    efforts: super::charters::efforts(&self.settings),
+                    efforts: super::charters::efforts(&self.settings.configured),
                 },
                 &mut tasks_out,
             );
@@ -515,7 +519,7 @@ impl Core {
         assert!(work.is_empty(), "restored needs start no task work");
         for _ in 0..fleet_out.len() {
             assert!(!self.start_opened(), "only the start can release held hellos");
-            self.start.held.push(fleet_out.pop().expect("held hello outputs"));
+            self.lifecycle.script_mut().hold(fleet_out.pop().expect("held hello outputs"));
         }
     }
 
@@ -523,23 +527,23 @@ impl Core {
         let mut facts = Queue::uncapped();
         crate::routing::step::step_authority(
             self,
-            authority::Event::Rules(Box::new(self.current.rules().clone())),
+            authority::Event::Rules(Box::new(self.settings.current.rules().clone())),
             &mut facts,
         );
         assert!(facts.is_empty(), "rules replacement has no policy lifecycle fact");
     }
 
     fn restored_items(&self) -> List<Item> {
-        let count = self.settings_restore.pending.len();
+        let count = self.settings.restore.pending.len();
         let mut items = List::with_capacity(count);
-        for (&setting, &present) in &self.settings_restore.pending {
-            if self.current.changed(setting) && self.current.overlay(setting).is_none() {
+        for (&setting, &present) in &self.settings.restore.pending {
+            if self.settings.current.changed(setting) && self.settings.current.overlay(setting).is_none() {
                 continue;
             }
-            let edit = if self.current.overlay(setting).is_some() {
-                Edit::Set(self.current.value(setting).expect("stored overlay").clone())
+            let edit = if self.settings.current.overlay(setting).is_some() {
+                Edit::Set(self.settings.current.value(setting).expect("stored overlay").clone())
             } else if present {
-                Edit::Set(self.settings_restore.defaults.get(&setting).expect("given default").value.clone())
+                Edit::Set(self.settings.restore.defaults.get(&setting).expect("given default").value.clone())
             } else {
                 Edit::Removed
             };
@@ -549,9 +553,9 @@ impl Core {
     }
 
     fn release_restored_heads(&mut self, env: &Env<Limits>, after: &Map<u32, ()>, out: &mut Queue<Output>) {
-        for _ in 0..self.held.heads.len() {
+        for _ in 0..self.settings.held.heads.len() {
             let mut orphan = None;
-            for (&revision, _) in &self.held.heads {
+            for (&revision, _) in &self.settings.held.heads {
                 if !after.contains_key(&revision) {
                     orphan = Some(revision);
                     break;
@@ -569,23 +573,23 @@ impl Core {
     }
 
     fn prepare_application_release(&mut self, out: &mut Queue<Output>) -> bool {
-        if self.restore_failure.is_some() {
+        if self.lifecycle.restore_failure().is_some() {
             return false;
         }
         // Reference checking sees this release's supplied defaults, while tasks
         // and the held-version plan continue to see the stored overlay.
-        if self.settings_restore.position == DefaultsPosition::Stored {
-            core::mem::swap(&mut self.current.defaults, &mut self.settings_restore.defaults);
+        if self.settings.restore.position == DefaultsPosition::Stored {
+            core::mem::swap(&mut self.settings.current.defaults, &mut self.settings.restore.defaults);
         }
         let prepared = super::application::prepare_start(self);
-        if self.settings_restore.position == DefaultsPosition::Stored {
-            core::mem::swap(&mut self.current.defaults, &mut self.settings_restore.defaults);
+        if self.settings.restore.position == DefaultsPosition::Stored {
+            core::mem::swap(&mut self.settings.current.defaults, &mut self.settings.restore.defaults);
         }
         if !prepared {
             return false;
         }
-        if !self.settings_restore.held
-            || (self.settings_restore.defaults.is_empty() && !super::application::defaults_changed(self))
+        if !self.settings.restore.held
+            || (self.settings.restore.defaults.is_empty() && !super::application::defaults_changed(self))
         {
             drop(super::application::save_start(self, None, out));
             return false;
@@ -601,14 +605,14 @@ impl Core {
     ) -> (Queue<Output>, Option<Deployment>) {
         let mut out = Queue::uncapped();
         if !self.prepare_application_release(&mut out) {
-            if self.settings_restore.held {
+            if self.settings.restore.held {
                 self.tell_start_catalogue(&mut out);
             }
             return (out, None);
         }
-        let oldest_before = self.current.oldest;
-        let previous = self.current.newest();
-        let release = self.settings_restore.release.is_some() || super::application::defaults_changed(self);
+        let oldest_before = self.settings.current.oldest;
+        let previous = self.settings.current.newest();
+        let release = self.settings.restore.release.is_some() || super::application::defaults_changed(self);
         if release && previous.checked_add(1).is_none() {
             let _refused = self.refuse_settings(Failure { setting: Setting::Rules, fault: Fault::Count, detail: None });
             return (out, None);
@@ -637,7 +641,7 @@ impl Core {
             }
         }
         let mut after = Map::with_capacity(env.limits.settings.revisions.checked_add(1).expect("held names"));
-        for (&revision, _) in &self.held.heads {
+        for (&revision, _) in &self.settings.held.heads {
             if self.tasks.holders(revision) > 0 {
                 after.insert(revision, ()).expect("restored held names");
             }
@@ -646,12 +650,13 @@ impl Core {
         if keep_previous {
             after.insert(previous, ()).expect("previous newest name");
         }
-        let given = match self.settings_restore.position {
-            DefaultsPosition::Stored => Some(&self.settings_restore.defaults),
+        let given = match self.settings.restore.position {
+            DefaultsPosition::Stored => Some(&self.settings.restore.defaults),
             DefaultsPosition::Given => None,
         };
-        let version_items = super::charters::version_items(&self.current, items.as_slice(), given, &env.limits);
-        let plan = self.held.plan_release(&self.current, &version_items, newest, &after, &env.limits);
+        let version_items =
+            super::charters::version_items(&self.settings.current, items.as_slice(), given, &env.limits);
+        let plan = self.settings.held.plan_release(&self.settings.current, &version_items, newest, &after, &env.limits);
         if after.len() > env.limits.settings.revisions {
             self.refuse_held(HeldLimit::Revisions, after.len(), env.limits.settings.revisions);
             return (out, None);
@@ -663,21 +668,25 @@ impl Core {
         // No writes leave a refused start. Archive orphan heads and apply the
         // single preflighted version plan before bounded history pruning.
         self.release_restored_heads(env, &after, &mut out);
-        self.held.retain(&self.current, &plan, &mut out);
+        self.settings.held.retain(&self.settings.current, &plan, &mut out);
         drop(plan);
         if keep_previous {
-            self.held.heads.insert(previous, self.current.head.clone()).expect("release heads preflighted");
+            self.settings
+                .held
+                .heads
+                .insert(previous, self.settings.current.head.clone())
+                .expect("release heads preflighted");
         }
-        let delegation = if self.settings_restore.position == DefaultsPosition::Stored {
-            core::mem::swap(&mut self.current.defaults, &mut self.settings_restore.defaults);
-            let delegation = Deployment::released(self, &self.settings_restore.defaults, &env.limits);
-            self.settings_unnamed = jig_domain_core_vocabulary::settings::names::restore(&mut self.current);
+        let delegation = if self.settings.restore.position == DefaultsPosition::Stored {
+            core::mem::swap(&mut self.settings.current.defaults, &mut self.settings.restore.defaults);
+            let delegation = Deployment::released(self, &self.settings.restore.defaults, &env.limits);
+            self.settings.unnamed = jig_domain_core_vocabulary::settings::names::restore(&mut self.settings.current);
             Some(delegation)
         } else {
             None
         };
         if release {
-            self.current.head = Head {
+            self.settings.current.head = Head {
                 number: newest,
                 against: previous,
                 at: env.wall,
@@ -686,10 +695,10 @@ impl Core {
                 moved: false,
             };
         }
-        let mut defaults = List::with_capacity(self.settings_restore.pending.len());
-        for (&setting, &present) in &self.settings_restore.pending {
+        let mut defaults = List::with_capacity(self.settings.restore.pending.len());
+        for (&setting, &present) in &self.settings.restore.pending {
             let write = if present {
-                let default = self.current.defaults.get_mut(&setting).expect("given default");
+                let default = self.settings.current.defaults.get_mut(&setting).expect("given default");
                 default.revision = newest;
                 save(Record::Default { setting, default: default.clone() })
             } else {
@@ -698,8 +707,9 @@ impl Core {
             defaults.push(write).expect("default differences");
         }
         for item in &items {
-            if self.current.overlay(item.setting).is_some() {
-                for write in super::charters::stamp(&mut self.current, core::slice::from_ref(item), newest).into_boxed()
+            if self.settings.current.overlay(item.setting).is_some() {
+                for write in
+                    super::charters::stamp(&mut self.settings.current, core::slice::from_ref(item), newest).into_boxed()
                 {
                     out.push(Output::Port(Request::Write(write)));
                 }
@@ -711,11 +721,11 @@ impl Core {
                 implicit.push(item).expect("implicit release charter count");
             }
         }
-        for write in super::charters::stamp(&mut self.current, implicit.as_slice(), newest).into_boxed() {
+        for write in super::charters::stamp(&mut self.settings.current, implicit.as_slice(), newest).into_boxed() {
             out.push(Output::Port(Request::Write(write)));
         }
-        self.settings.models = super::catalogue::table(&self.current);
-        super::charters::rebuild(&mut self.current, &env.limits);
+        self.settings.refresh_models();
+        super::charters::rebuild(&mut self.settings.current, &env.limits);
         self.tell_start_catalogue(&mut out);
         let saved_revision = if release { Some(newest) } else { None };
         let applications = super::application::save_start(self, saved_revision, &mut out);
@@ -735,20 +745,20 @@ impl Core {
                     })
                     .expect("release revision items");
             }
-            Some(Revision { head: self.current.head.clone(), items: recorded.into_boxed(), applications })
+            Some(Revision { head: self.settings.current.head.clone(), items: recorded.into_boxed(), applications })
         } else {
             None
         };
         let (writes, oldest) = revision_writes_with_hold(
             revision,
             defaults,
-            self.current.oldest,
-            self.current.keys,
+            self.settings.current.oldest,
+            self.settings.current.keys,
             (newest, env.limits.settings.history),
             room.saturating_sub(reserve).saturating_sub(out.len()),
             keep_previous,
         );
-        self.current.oldest = oldest;
+        self.settings.current.oldest = oldest;
         let before = oldest.max(newest.saturating_sub(env.limits.settings.history)).max(1);
         if erased_revision(&writes, before) {
             forget_replaced(self, before, &mut out);
@@ -768,10 +778,10 @@ impl Core {
         if release {
             crate::routing::settings::dispatch::withdraw_stale(self, env, &mut out, None);
         }
-        self.settings_restore = Restore::new(&env.limits);
-        self.settings_restore.ready = true;
-        self.settings_restore.catalogue_told = true;
-        self.settings_restore.applications = super::application::Starting::Saved;
+        self.settings.restore = Restore::new(&env.limits);
+        self.settings.restore.ready = true;
+        self.settings.restore.catalogue_told = true;
+        self.settings.restore.applications = super::application::Starting::Saved;
         (out, delegation)
     }
 }
@@ -846,7 +856,9 @@ pub(crate) fn first_start(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Ou
     if core.refuse_numbers() {
         return false;
     }
-    if let Err(failure) = super::check(&core.current, &core.settings, &core.connectors, &env.limits) {
+    if let Err(failure) =
+        super::check(&core.settings.current, &core.settings.configured, core.config.connectors(), &env.limits)
+    {
         let _request = core.refuse_settings(failure);
         return false;
     }
@@ -854,29 +866,29 @@ pub(crate) fn first_start(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Ou
     if !super::application::prepare_start(core) {
         return false;
     }
-    core.settings_restore.ready = true;
-    core.settings_restore.held = true;
-    core.settings_restore.extent = true;
-    core.settings_restore.pending = Map::with_capacity(core.settings_restore.pending.capacity());
-    core.settings_restore.release = None;
-    core.current.head.at = env.wall;
+    core.settings.restore.ready = true;
+    core.settings.restore.held = true;
+    core.settings.restore.extent = true;
+    core.settings.restore.pending = Map::with_capacity(core.settings.restore.pending.capacity());
+    core.settings.restore.release = None;
+    core.settings.current.head.at = env.wall;
     core.tell_start_catalogue(out);
-    for (&setting, default) in &core.current.defaults {
+    for (&setting, default) in &core.settings.current.defaults {
         out.push(Output::Port(Request::Write(save(Record::Default { setting, default: default.clone() }))));
     }
     let applications = super::application::save_start(core, Some(1), out);
     out.push(Output::Port(Request::Write(save(Record::Revision {
         history: false,
-        revision: Revision { head: core.current.head.clone(), items: Box::new([]), applications },
+        revision: Revision { head: core.settings.current.head.clone(), items: Box::new([]), applications },
     }))));
-    out.push(Output::Port(Request::Write(save(Record::Extent { oldest: 0, keys: core.current.keys }))));
+    out.push(Output::Port(Request::Write(save(Record::Extent { oldest: 0, keys: core.settings.current.keys }))));
     true
 }
 
 /// Erasing history and its connector values belongs to one decision (domain/engine/settings.md, 10).
 pub(crate) fn forget_replaced(core: &Core, before: u32, out: &mut Queue<Output>) {
-    let mut connectors = Map::with_capacity(u32::try_from(core.kinds.len()).expect("declared kinds"));
-    for kind in &core.kinds {
+    let mut connectors = Map::with_capacity(u32::try_from(core.settings.kinds.len()).expect("declared kinds"));
+    for kind in &core.settings.kinds {
         connectors.insert(kind.connector, ()).expect("kind owners");
     }
     for (&connector, ()) in &connectors {

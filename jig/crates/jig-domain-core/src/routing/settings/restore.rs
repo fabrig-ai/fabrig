@@ -9,12 +9,12 @@ use crate::{Core, Limits, Output, effects::connector, reads, settings as s};
 use alloc::boxed::Box;
 use jig_domain_contract as contract;
 use jig_domain_people as people;
-use skein_lib::{Decimal, Env, Id, List, Map, Queue, Set, Token, Writer};
+use skein_lib::{Decimal, Env, List, Map, Queue, Set, Token, Writer};
 
 pub(crate) fn start(core: &mut Core, env: &Env<Limits>, party: Party, revision: u32, reason: Box<[u8]>) -> Routed {
     let mut routed = Routed::new(&mut Queue::uncapped());
-    let newest = core.current.newest();
-    let why = if core.restoring.pending.is_some() || revision == 0 || revision > newest {
+    let newest = core.settings.current().newest();
+    let why = if core.settings.restoring().pending().is_some() || revision == 0 || revision > newest {
         Some(people::Refusal::Stale { newest })
     } else if revision < reads::settings::oldest(core, &env.limits) {
         Some(people::Refusal::Forgotten { oldest: reads::settings::oldest(core, &env.limits) })
@@ -27,7 +27,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, party: Party, revision: 
         refuse(&mut routed, party.request, why);
         return routed;
     }
-    core.restoring.pending = Some(s::Restoration {
+    core.settings.restoring_mut().start(s::Restoration {
         party,
         revision,
         newest,
@@ -47,10 +47,10 @@ fn refuse(routed: &mut Routed, request: Token, why: people::Refusal) {
     routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
 }
 fn failed(core: &Core, routed: &mut Routed, why: people::Refusal) {
-    refuse(routed, core.restoring.pending.as_ref().expect("active restore").party.request, why);
+    refuse(routed, core.settings.restoring().pending().expect("active restore").party.request, why);
 }
 fn load(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, last: u32) {
-    let pending = core.restoring.pending.as_ref().expect("active restore");
+    let pending = core.settings.restoring().pending().expect("active restore");
     let first =
         pending.revision.saturating_add(1).max(last.saturating_sub(env.limits.documents.rows.saturating_sub(1)));
     match reads::settings::restore_load(core, env, first, last, pending.party.person) {
@@ -65,7 +65,7 @@ fn load(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, last: u32) {
 
 fn busy(core: &Core, routed: &mut Routed) {
     routed.work.push(Work::People(people::Event::Decided {
-        request: core.restoring.pending.as_ref().expect("active restore").party.request,
+        request: core.settings.restoring().pending().expect("active restore").party.request,
         outcome: people::Outcome::Again(people::Again::Busy),
     }));
 }
@@ -78,9 +78,9 @@ pub(crate) fn loaded(
     result: engine_store::Answer,
 ) -> Queue<Output> {
     let mut routed = Routed::new(work);
-    let Some(pending) = core.restoring.pending.as_ref() else { return routed.finish(work) };
-    if pending.newest != core.current.newest() {
-        failed(core, &mut routed, people::Refusal::Stale { newest: core.current.newest() });
+    let Some(pending) = core.settings.restoring().pending() else { return routed.finish(work) };
+    if pending.newest != core.settings.current().newest() {
+        failed(core, &mut routed, people::Refusal::Stale { newest: core.settings.current().newest() });
         return routed.finish(work);
     }
     if let engine_store::Answer::Failed(engine_store::Failure::Busy | engine_store::Failure::Failed) = result {
@@ -90,7 +90,7 @@ pub(crate) fn loaded(
     let result = page(core, env, &range, result);
     match result {
         Ok(first) => {
-            if first > core.restoring.pending.as_ref().expect("active restore").revision.saturating_add(1) {
+            if first > core.settings.restoring().pending().expect("active restore").revision.saturating_add(1) {
                 load(core, env, &mut routed, first.saturating_sub(1));
             } else {
                 propose(core, env, &mut routed);
@@ -181,7 +181,7 @@ fn count_failure(setting: s::Setting) -> people::Refusal {
     super::dispatch::malformed_refusal(&[], s::Failure { setting, fault: s::Fault::Count, detail: None })
 }
 fn fold(core: &mut Core, limits: &Limits, setting: s::Setting, edit: s::RestoreEdit) -> Result<(), people::Refusal> {
-    let pending = core.restoring.pending.as_mut().expect("active restore");
+    let pending = core.settings.restoring().pending().expect("active restore");
     if !pending.items.contains_key(&setting) {
         let mut count = 0_u32;
         let mut regular = 0_u32;
@@ -208,7 +208,7 @@ fn fold(core: &mut Core, limits: &Limits, setting: s::Setting, edit: s::RestoreE
             s::Setting::Rules | s::Setting::Limits | s::Setting::ProjectPolicy { .. } => 1,
             s::Setting::Application { kind, .. } => {
                 let mut bound = None;
-                for declared in &core.kinds {
+                for declared in core.settings.kinds() {
                     if declared.number == kind {
                         let scopes = match declared.scope {
                             s::KindScope::Deployment => 1,
@@ -228,7 +228,7 @@ fn fold(core: &mut Core, limits: &Limits, setting: s::Setting, edit: s::RestoreE
             return Err(count_failure(setting));
         }
     }
-    if pending.items.insert(setting, edit).is_err() {
+    if core.settings.restoring_mut().pending_mut().items.insert(setting, edit).is_err() {
         return Err(count_failure(setting));
     }
     Ok(())
@@ -279,7 +279,7 @@ fn deleted(core: &Core, setting: s::Setting) -> bool {
 }
 
 fn proposal_items(core: &Core) -> Box<[s::Item]> {
-    let pending = core.restoring.pending.as_ref().expect("active restore");
+    let pending = core.settings.restoring().pending().expect("active restore");
     let mut items = List::with_capacity(pending.items.len());
     for (&setting, edit) in &pending.items {
         if pending.left_out.contains(&setting) {
@@ -299,16 +299,16 @@ fn proposal_items(core: &Core) -> Box<[s::Item]> {
 }
 
 fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
-    let pending = core.restoring.pending.as_ref().expect("active restore");
+    let pending = core.settings.restoring().pending().expect("active restore");
     let mut left_out = List::with_capacity(pending.items.len());
     for (&setting, _) in &pending.items {
         if deleted(core, setting) {
             left_out.push(setting).expect("bounded excluded items");
         }
     }
-    core.restoring.pending.as_mut().expect("active restore").left_out = left_out.into_boxed();
+    core.settings.restoring_mut().pending_mut().left_out = left_out.into_boxed();
     let items = proposal_items(core);
-    let against = core.current.newest();
+    let against = core.settings.current().newest();
     super::dispatch::prepare_proposal(core, env, against, items);
     let change = match super::dispatch::proposal_check(core, env, against) {
         Ok(change) => change,
@@ -317,8 +317,8 @@ fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
             return;
         }
     };
-    let mut connectors = Map::with_capacity(u32::try_from(core.kinds.len()).expect("declared kinds"));
-    let pending = core.restoring.pending.as_ref().expect("active restore");
+    let mut connectors = Map::with_capacity(u32::try_from(core.settings.kinds().len()).expect("declared kinds"));
+    let pending = core.settings.restoring().pending().expect("active restore");
     for (&setting, edit) in &pending.items {
         if pending.left_out.contains(&setting) {
             continue;
@@ -334,14 +334,17 @@ fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
         admit(core, env, routed);
         return;
     }
-    let proposal = core.current.keys;
-    core.current.keys = proposal.checked_add(1).expect("proposal preflighted");
-    core.restoring.pending.as_mut().expect("active restore").proposal = Some(proposal);
+    let proposal = core.settings.current().keys;
+    core.settings.current_mut().keys = proposal.checked_add(1).expect("proposal preflighted");
+    core.settings.restoring_mut().pending_mut().proposal = Some(proposal);
     routed.out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(
-        crate::CoreRecord::Settings(s::Record::Extent { oldest: core.current.oldest, keys: core.current.keys }),
+        crate::CoreRecord::Settings(s::Record::Extent {
+            oldest: core.settings.current().oldest,
+            keys: core.settings.current().keys,
+        }),
     )))));
     for (&connector, ()) in &connectors {
-        let pending = core.restoring.pending.as_ref().expect("active restore");
+        let pending = core.settings.restoring().pending().expect("active restore");
         let mut items = List::with_capacity(pending.items.len());
         let mut scopes = Set::with_capacity(items.capacity());
         for (&setting, edit) in &pending.items {
@@ -359,12 +362,8 @@ fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
             }
         }
         let items = items.into_boxed();
-        let owner = core
-            .restoring
-            .groups
-            .insert(Some(s::RestoreGroup { connector, items: items.clone(), judged: None }))
-            .expect("one group per connector")
-            .token();
+        let owner =
+            core.settings.restoring_mut().add_group(s::RestoreGroup { connector, items: items.clone(), judged: None });
         let mut facts = s::facts::settings(core, &change.items, &env.limits);
         s::facts::scoped(core, connector, &scopes, &[], &mut facts);
         routed.out.push(Output::Port(Request::Ask(
@@ -379,7 +378,7 @@ fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
     }
 }
 fn connector_of(core: &Core, number: u32) -> u16 {
-    s::application::kind_of(&core.kinds, number).expect("checked kind").connector
+    s::application::kind_of(core.settings.kinds(), number).expect("checked kind").connector
 }
 
 pub(crate) fn restored(
@@ -389,20 +388,8 @@ pub(crate) fn restored(
     owner: Token,
     judged: Box<[connector::Judged]>,
 ) -> Queue<Output> {
-    let group = core
-        .restoring
-        .groups
-        .get_mut(Id::from_token(owner))
-        .expect("root answered a restore owner")
-        .as_mut()
-        .expect("active restore owner");
-    assert!(group.judged.is_none(), "one restore answer per connector");
-    assert_eq!(judged.len(), group.items.len(), "one restore answer per item");
-    group.judged = Some(judged);
-    for (_, group) in &core.restoring.groups {
-        if group.as_ref().expect("active restore group").judged.is_none() {
-            return Queue::uncapped();
-        }
+    if !core.settings.restoring_mut().answer(owner, judged) {
+        return Queue::uncapped();
     }
     let mut routed = Routed::new(work);
     if let Err(why) = answers(core, env) {
@@ -420,9 +407,9 @@ enum Answered {
 }
 
 fn answers(core: &Core, env: &Env<Limits>) -> Result<(), people::Refusal> {
-    let pending = core.restoring.pending.as_ref().expect("active restore");
-    if pending.newest != core.current.newest() {
-        return Err(people::Refusal::Stale { newest: core.current.newest() });
+    let pending = core.settings.restoring().pending().expect("active restore");
+    if pending.newest != core.settings.current().newest() {
+        return Err(people::Refusal::Stale { newest: core.settings.current().newest() });
     }
     let mut at = 0_u32;
     let mut answered = Map::with_capacity(pending.items.len());
@@ -431,7 +418,7 @@ fn answers(core: &Core, env: &Env<Limits>) -> Result<(), people::Refusal> {
         if pending.left_out.contains(&setting) {
             continue;
         }
-        for (_, group) in &core.restoring.groups {
+        for (_, group) in core.settings.restoring().groups() {
             let group = group.as_ref().expect("active group");
             for (item, answer) in group.items.iter().zip(group.judged.as_ref().expect("answered group").iter()) {
                 if setting != (s::Setting::Application { kind: item.kind, scope: item.scope, number: item.number }) {
@@ -455,7 +442,7 @@ fn answers(core: &Core, env: &Env<Limits>) -> Result<(), people::Refusal> {
         }
         at = at.checked_add(1).expect("bounded item count");
     }
-    for (_, group) in &core.restoring.groups {
+    for (_, group) in core.settings.restoring().groups() {
         let group = group.as_ref().expect("active group");
         for item in &group.items {
             let setting = s::Setting::Application { kind: item.kind, scope: item.scope, number: item.number };
@@ -464,7 +451,7 @@ fn answers(core: &Core, env: &Env<Limits>) -> Result<(), people::Refusal> {
                     return Err(shape_refusal(setting));
                 }
                 Answered::Accept { size, charters } => {
-                    for kind in &core.kinds {
+                    for kind in core.settings.kinds() {
                         if kind.number == item.kind
                             && (*size > kind.value_bytes || *charters > usize::from(kind.charters))
                         {
@@ -478,7 +465,7 @@ fn answers(core: &Core, env: &Env<Limits>) -> Result<(), people::Refusal> {
     Ok(())
 }
 fn admit(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
-    let pending = core.restoring.pending.as_ref().expect("active restore");
+    let pending = core.settings.restoring().pending().expect("active restore");
     let party = pending.party;
     let against = pending.newest;
     let reason = reason(pending.revision, &pending.reason, env.limits.people.words);
@@ -489,7 +476,7 @@ fn admit(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
 
 /// The connectors have retained their values; the offering carries only their sized edits.
 pub(crate) fn proposal_value(core: &Core, request: Token, value: &mut s::Proposal) {
-    let Some(pending) = &core.restoring.pending else { return };
+    let Some(pending) = core.settings.restoring().pending() else { return };
     if pending.party.request != request {
         return;
     }
@@ -501,7 +488,7 @@ pub(crate) fn proposal_value(core: &Core, request: Token, value: &mut s::Proposa
         }
     }
     let mut applications = List::with_capacity(pending.items.len());
-    for (_, group) in &core.restoring.groups {
+    for (_, group) in core.settings.restoring().groups() {
         let group = group.as_ref().expect("active group");
         for (item, answer) in group.items.iter().zip(group.judged.as_ref().expect("answered group").iter()) {
             match answer {
@@ -535,11 +522,11 @@ pub(crate) fn outcome(
     outcome: people::Outcome,
     out: &mut Queue<Output>,
 ) -> people::Outcome {
-    let Some(pending) = &core.restoring.pending else { return outcome };
+    let Some(pending) = core.settings.restoring().pending() else { return outcome };
     if pending.party.request != request {
         return outcome;
     }
-    let pending = core.restoring.pending.take().expect("matched restore request");
+    let pending = core.settings.restoring_mut().take().expect("matched restore request");
     let people::Outcome::Proposed { proposal, to } = outcome else {
         finish_groups(core, pending.proposal, out);
         return outcome;
@@ -548,8 +535,8 @@ pub(crate) fn outcome(
     people::Outcome::Restored { proposal, to, left_out: pending.left_out }
 }
 fn finish_groups(core: &mut Core, drop_proposal: Option<u64>, out: &mut Queue<Output>) {
-    let mut names = List::with_capacity(core.restoring.groups.len());
-    for (id, group) in &core.restoring.groups {
+    let mut names = List::with_capacity(core.settings.restoring().groups().len());
+    for (id, group) in core.settings.restoring().groups() {
         if let Some(proposal) = drop_proposal {
             out.push(Output::Port(Request::Ask(
                 contract::Connector(group.as_ref().expect("active group").connector),
@@ -559,10 +546,9 @@ fn finish_groups(core: &mut Core, drop_proposal: Option<u64>, out: &mut Queue<Ou
         names.push(id).expect("active groups");
     }
     for id in names.into_boxed() {
-        drop(core.restoring.groups.get_mut(id).expect("active group").take());
-        core.restoring.groups.retire(id);
+        core.settings.restoring_mut().retire_group(id);
     }
-    core.restoring.groups.reclaim();
+    core.settings.restoring_mut().reclaim_groups();
 }
 
 fn reason(revision: u32, words: &[u8], bound: u32) -> Box<[u8]> {

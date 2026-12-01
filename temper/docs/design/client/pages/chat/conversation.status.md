@@ -1,6 +1,7 @@
 # conversation: status
 
-2026-11-11. Where the tree's code lags or departs from [conversation.md](conversation.md).
+2026-12-01. Where the tree's code lags or departs from [conversation.md](conversation.md).
+
 
 - **Not yet:** 2: the long-message and composer manual proof remains `../../view.status.md`, 4.
 

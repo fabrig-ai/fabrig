@@ -1,9 +1,10 @@
-//! Given listeners survive exec, retain their backlog and remain the parent's.
+//! Given listeners survive exec, retaining their flags and backlog.
 
 #[path = "../support/deadline.rs"]
 pub(super) mod deadlines;
 
-use std::net::{Ipv4Addr, TcpStream};
+use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::os::fd::IntoRawFd;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
@@ -11,17 +12,24 @@ use skein_io::kernel::{Exit, Fd, Pipe, Spawn, Way};
 use skein_io::{self as io, Event, Request};
 use skein_lib::{Duration, Token};
 use skein_process_fixture::given_listener as support;
-use skein_shell::{Backend, Clock, Config, Kernel, Wait};
+use skein_shell::{Backend, Clock, Config, Kernel, Wait, testing::system::status_flags};
 use skein_world::Expired;
 
-fn spawn_and_exit(
-    kernel: &mut Kernel,
-    state: &mut io::Io,
-    root: Fd,
-    held: Token,
-    address: std::net::SocketAddr,
-    client: TcpStream,
-) {
+struct HeldListener {
+    fd: Fd,
+    address: SocketAddr,
+    token: Token,
+    flags: i32,
+}
+
+impl HeldListener {
+    fn assert_flags(&self, when: &str) {
+        let flags = status_flags(self.fd.raw()).expect("read held listener status flags");
+        assert_eq!(flags, self.flags, "the given listener keeps its flags {when} (runtime/readiness.md, 3)");
+    }
+}
+
+fn spawn_and_exit(kernel: &mut Kernel, state: &mut io::Io, root: Fd, held: &HeldListener, client: TcpStream) {
     let clock = Clock::new();
     let limits = support::limits();
     let now = clock.now();
@@ -31,14 +39,14 @@ fn spawn_and_exit(
     let spawn = Spawn {
         reach: None,
         program: Box::from(skein_scratch::paths::binary("process_fixture").as_os_str().as_bytes()),
-        args: Box::new([Box::from(&b"given-listener"[..]), Box::from(address.to_string().as_bytes())]),
+        args: Box::new([Box::from(&b"given-listener"[..]), Box::from(held.address.to_string().as_bytes())]),
         env: Box::new([Box::from(&b"LISTEN_FDS=1"[..])]),
         root,
         dir: Box::from(&b"."[..]),
-        pipes: Box::new([Pipe { child: 3, way: Way::Given(held), parent: None }]),
+        pipes: Box::new([Pipe { child: 3, way: Way::Given(held.token), parent: None }]),
     };
     io::down(state, &env, Request::Spawn { owner: Token::new(100), spawn }, &mut submissions);
-    let mut owned = vec![held];
+    let mut owned = vec![held.token];
     let mut spawned = false;
     let mut exited = false;
     let mut closed = false;
@@ -47,9 +55,9 @@ fn spawn_and_exit(
         let now = clock.now();
         let env = now.with(limits);
         // The stage may leave completions for the next iteration: watch each spawn once, as it lands.
-        let held = usize::try_from(completions.len()).expect("the completion count fits usize");
+        let queued = usize::try_from(completions.len()).expect("the completion count fits usize");
         kernel.reap(&mut completions);
-        for complete in completions.iter().skip(held) {
+        for complete in completions.iter().skip(queued) {
             deadline.watch_spawn(complete);
         }
         io::stage::up(state, &env, &mut completions, &mut events, &mut submissions, now.now);
@@ -61,6 +69,7 @@ fn spawn_and_exit(
                     assert_eq!(owner, Token::new(100));
                     assert!(!spawned);
                     assert!(pipes.is_empty());
+                    held.assert_flags("at Spawned");
                     spawned = true;
                 }
                 Event::Exited { owner, exit } => {
@@ -108,20 +117,26 @@ fn spawn_and_exit(
 }
 
 fn given_listener(backend: Backend) {
-    let (fd, address) = skein_shell::open_listener((Ipv4Addr::LOCALHOST, 0).into(), 2).expect("held listener");
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("held listener");
+    let address = listener.local_addr().expect("bound address");
+    let fd = Fd::new(listener.into_raw_fd());
+    let flags = status_flags(fd.raw()).expect("read held listener status flags");
+    assert_eq!(flags & libc::O_NONBLOCK, 0, "the given listener starts out blocking");
     let root = skein_shell::open_root(Path::new(".")).expect("spawn root");
     let limits = support::limits();
     let mut state = io::Io::new(&limits);
-    let held = state.adopt_listener(fd, address).expect("adopt held listener");
+    let token = state.adopt_listener(fd, address).expect("adopt held listener");
+    let held = HeldListener { fd, address, token, flags };
     let mut kernel = Kernel::open_on(Config { operations: io::operations(&limits).expect("operation bound") }, backend)
         .expect("parent kernel");
     for _ in 0..2 {
         let client = TcpStream::connect(address).expect("connection queued before spawn");
-        spawn_and_exit(&mut kernel, &mut state, root, held, address, client);
+        spawn_and_exit(&mut kernel, &mut state, root, &held, client);
+        held.assert_flags("after child close");
         assert_eq!(skein_shell::listener_at(fd), Ok(address), "parent still holds a listening socket after exit");
     }
     let _client = TcpStream::connect(address).expect("parent copy accepts after both children exit");
-    support::claim_and_accept(&mut kernel, &mut state, held, address);
+    support::claim_and_accept(&mut kernel, &mut state, token, address);
     skein_shell::keeper::close_keeper_fd(root);
 }
 

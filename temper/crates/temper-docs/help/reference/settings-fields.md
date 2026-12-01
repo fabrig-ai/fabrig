@@ -722,7 +722,4 @@ Reasoned override.
 
 ## Formats
 
-Newest format `temper ctl` reads: 2; no `format`: 1.
-format 2: project-landing.merge_job: gone in the release that runs only repository hooks
-format 2: project-landing.close_job: gone in the release that runs only repository hooks
-format 2: project-landing.check_timeout_ms: gone in the release that runs only repository hooks
+Newest format `temper ctl` reads: 1; no `format`: 1.

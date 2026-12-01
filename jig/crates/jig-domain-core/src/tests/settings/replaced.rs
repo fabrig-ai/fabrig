@@ -55,7 +55,7 @@ fn revision(mut out: Queue<Output>) -> s::Revision {
 fn commit(core: &mut Core, limits: &Limits, items: Box<[s::Item]>, kept: Box<[app::Kept]>) -> s::Revision {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits };
     let mut routed = Routed::new(&mut Queue::uncapped());
-    let against = core.current.newest();
+    let against = core.settings.current().newest();
     assert_eq!(
         dispatch::decide_judged(
             core,
@@ -77,12 +77,12 @@ fn commit(core: &mut Core, limits: &Limits, items: Box<[s::Item]>, kept: Box<[ap
 #[test]
 fn a_revision_records_what_each_item_replaced() {
     let (mut core, limits) = fixture();
-    let mut charter = core.current.charter(1).unwrap().clone();
+    let mut charter = core.settings.current().charter(1).unwrap().clone();
     charter.spend = charter.spend.checked_add(1).unwrap();
     let first_value = s::Value::Charter(Box::new(charter.clone()));
     let mut added = charter.clone();
     added.number = 33;
-    assert_eq!(core.current.lookup(s::Setting::Charter(33)), (None, None));
+    assert_eq!(core.settings.current().lookup(s::Setting::Charter(33)), (None, None));
     let first = commit(
         &mut core,
         &limits,
@@ -122,13 +122,13 @@ fn changing_only_a_charters_speed_makes_its_next_version() {
     assert_eq!(core.charter_at(1, 1).unwrap().policy.model.speed.as_deref(), Some(b"ultrafast".as_slice()));
 
     let setting = s::Setting::Charter(1);
-    let mut value = core.current.value(setting).unwrap().as_charter().unwrap().clone();
+    let mut value = core.settings.current().value(setting).unwrap().as_charter().unwrap().clone();
     value.policy.model.speed = Some(tasks::STANDARD_SPEED.into());
     let value = s::Value::Charter(Box::new(value));
     let revision =
         commit(&mut core, &limits, Box::new([s::Item { setting, edit: s::Edit::Set(value.clone()) }]), Box::default());
     assert_eq!(revision.head.number, 2);
-    assert_eq!(core.current.lookup(setting), (Some(&value), Some((true, 2))));
+    assert_eq!(core.settings.current().lookup(setting), (Some(&value), Some((true, 2))));
     assert_eq!(core.charter_at(1, 2).unwrap().policy.model.speed, None);
     assert_eq!(core.charter_at(1, 1).unwrap().policy.model.speed.as_deref(), Some(b"ultrafast".as_slice()));
 }
@@ -137,7 +137,8 @@ fn changing_only_a_charters_speed_makes_its_next_version() {
 fn a_release_revision_records_its_items_as_default() {
     let configured = config(41);
     let limits = limits();
-    let stored = new_core(configured, &limits).unwrap().current;
+    let previous = new_core(configured, &limits).unwrap();
+    let stored = previous.settings.current();
     let mut configured = config(41);
     configured.defaults.charters[0].spend = configured.defaults.charters[0].spend.checked_add(1).unwrap();
     let mut core = new_core(configured, &limits).unwrap();
@@ -167,7 +168,8 @@ fn a_release_revision_records_its_items_as_default() {
 fn an_application_item_records_the_state_it_replaced() {
     let (mut core, limits) = fixture();
     let setting = s::Setting::Application { kind: 1, scope: 0, number: 1 };
-    core.current
+    core.settings
+        .current_mut()
         .applications
         .insert(setting, app::State { follows: app::Follows::Default, size: 3, charters: Box::default() })
         .unwrap();
@@ -180,9 +182,9 @@ fn an_application_item_records_the_state_it_replaced() {
         let bytes: Box<[u8]> = skein_lib::bytes::zeroed(usize::try_from(size).unwrap());
         let edit = if size == 0 { s::Edit::Removed } else { s::Edit::Set(s::Value::Application(bytes.clone())) };
         let follows = if size == 0 {
-            app::Follows::Removed { revision: core.current.newest().checked_add(1).unwrap() }
+            app::Follows::Removed { revision: core.settings.current().newest().checked_add(1).unwrap() }
         } else {
-            app::Follows::Changed { revision: core.current.newest().checked_add(1).unwrap() }
+            app::Follows::Changed { revision: core.settings.current().newest().checked_add(1).unwrap() }
         };
         let recorded = commit(
             &mut core,

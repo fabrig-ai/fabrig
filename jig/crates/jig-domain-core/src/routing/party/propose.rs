@@ -130,7 +130,7 @@ pub(crate) fn keep(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, v
         return;
     };
     let project = batch.first().expect("nonempty proposed batch").project;
-    let request = core.fly_goal(request, GoalRoute::Offering { proposal: number, to, stubs });
+    let request = core.flights.fly_goal(request, GoalRoute::Offering { proposal: number, to, stubs });
     work.push(Work::Tasks(tasks::Event::ProposePerson {
         reply_to: ReplyTo::new(request),
         proposal: tasks::PersonProposal {
@@ -156,7 +156,8 @@ pub(crate) fn withdraw_request(core: &mut Core, limits: &Limits, routed: &mut Ro
             pool_refused(&mut routed.work, request, people::Refusal::Unknown);
             return;
         }
-        let request = core.fly_goal(request, GoalRoute::Withdrawing { proposer: person, proposal, moved: None });
+        let request =
+            core.flights.fly_goal(request, GoalRoute::Withdrawing { proposer: person, proposal, moved: None });
         routed.work.push(Work::Tasks(tasks::Event::WithdrawPersonProposal {
             reply_to: Some(ReplyTo::new(request)),
             proposer: person,
@@ -222,7 +223,7 @@ fn offer_amendment(
     let to = *roles.iter().min().expect("nonempty recipient roles");
     let number = crate::fresh(&mut core.counters, crate::Family::Message)
         .ok_or(people::Refusal::Limit { which: people::LimitKind::Arithmetic })?;
-    let request = core.fly_goal(request, GoalRoute::Offering { proposal: number, to, stubs: Box::new([]) });
+    let request = core.flights.fly_goal(request, GoalRoute::Offering { proposal: number, to, stubs: Box::new([]) });
     work.push(Work::Tasks(tasks::Event::ProposePerson {
         reply_to: ReplyTo::new(request),
         proposal: tasks::PersonProposal {

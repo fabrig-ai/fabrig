@@ -105,11 +105,11 @@ fn a_run_that_cannot_delegate_keeps_its_full_task_funds() {
 fn a_whole_at_or_below_the_minimum_or_a_half_short_of_the_reserve_is_held_for_budget() {
     for (budget, reserve_turns, minimum) in [(0, 1, 1), (1, 1, 1), (4, 2, 1), (50, 1, 50)] {
         let (mut core, limits) = funded_with_minimum(budget, minimum);
-        core.current.test_charter_mut(1).policy.reserve_turns = reserve_turns;
+        core.settings.current_mut().test_charter_mut(1).policy.reserve_turns = reserve_turns;
         assert_eq!(core.run_reserve(TASK), u64::from(reserve_turns) + 1);
         let context = core.tasks.run_context(TASK).expect("due task");
         assert_eq!(core.run_admission(&context, Wall::EPOCH, Box::new([])), RunAdmission::Hold(tasks::Hold::Budget));
-        send_task(&mut core, &limits, tasks::Event::Hold { task: TASK, why: tasks::Hold::Budget });
+        send_task(&mut core, &limits, tasks::Event::HoldTask { task: TASK, why: tasks::Hold::Budget });
         let row = core.tasks.task(TASK).expect("held task");
         assert_eq!(
             row.phase,
@@ -124,7 +124,7 @@ fn a_whole_at_or_below_the_minimum_or_a_half_short_of_the_reserve_is_held_for_bu
 fn a_run_needs_the_reserve_at_its_default_speed() {
     for (budget, allowed) in [(19, false), (20, true)] {
         let (mut core, _) = funded(budget, false);
-        let policy = &mut core.current.test_charter_mut(1).policy;
+        let policy = &mut core.settings.current_mut().test_charter_mut(1).policy;
         let model = &mut policy.model;
         model.speeds = Box::new([Speed {
             name: b"fast".as_slice().into(),
@@ -145,7 +145,7 @@ fn a_run_needs_the_reserve_at_its_default_speed() {
         } else {
             assert_eq!(admission, RunAdmission::Hold(tasks::Hold::Budget));
         }
-        core.current.test_charter_mut(1).policy.model.speed = None;
+        core.settings.current_mut().test_charter_mut(1).policy.model.speed = None;
         let admission = core.run_admission(&context, Wall::EPOCH, Box::new([]));
         let RunAdmission::Allow(allowance) = admission else { panic!("standard fits: {admission:?}") };
         assert_eq!(allowance.spend, budget);

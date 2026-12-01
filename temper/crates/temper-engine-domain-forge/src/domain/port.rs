@@ -28,7 +28,8 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
             | topics::Ask::CallReserved { .. }
             | topics::Ask::Subscribed { .. }
             | topics::Ask::Unsubscribed { .. }
-            | topics::Ask::Refused { .. },
+            | topics::Ask::Refused { .. }
+            | topics::Ask::Holding { .. },
         ) => {
             unreachable!("the root keeps subscription flights and replies")
         }

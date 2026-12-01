@@ -196,7 +196,7 @@ fn application_only_proposal_keeps_its_sized_set() {
     let output =
         propose(&mut core, &limits, Box::new([set(1, 1), item(2, 2, s::Edit::Removed), item(3, 3, s::Edit::Reset)]));
     let proposal = proposed(&output);
-    let set = core.settings_proposals.get(&(Proposer::Party(1), proposal)).unwrap();
+    let set = core.settings.proposals().get(&(Proposer::Party(1), proposal)).unwrap();
     let key = set.key.unwrap();
     assert_ne!(key, u64::from(proposal));
     assert!(set.items.is_empty());
@@ -253,7 +253,7 @@ fn application_only_proposal_keeps_its_sized_set() {
             ),
         ]
     );
-    assert!(core.current.applications.is_empty());
+    assert!(core.settings.current().applications.is_empty());
     assert!(drops(&output).is_empty());
     assert_no_application_writes(&output);
 }
@@ -305,7 +305,7 @@ fn a_partys_settings_proposal_neither_tells_nor_counts_in_task_arrivals() {
 fn application_proposal_withdrawn_by_a_revision_drops_each_connector_once() {
     let (mut core, limits) = application_core();
     let proposal = proposed(&propose(&mut core, &limits, Box::new([set(1, 1), set(2, 2), set(3, 3)])));
-    let key = core.settings_proposals.get(&(Proposer::Party(1), proposal)).unwrap().key.unwrap();
+    let key = core.settings.proposals().get(&(Proposer::Party(1), proposal)).unwrap().key.unwrap();
     let output = send(
         &mut core,
         &limits,
@@ -329,7 +329,7 @@ fn application_proposal_withdrawn_by_a_revision_drops_each_connector_once() {
     );
     assert_eq!(outcome(&output), people::Outcome::SettingsChanged { revision: 2 });
     assert_eq!(drops(&output).as_ref(), &[(2, key), (3, key)]);
-    assert!(core.settings_proposals.is_empty());
+    assert!(core.settings.proposals().is_empty());
 }
 
 #[test]
@@ -337,7 +337,7 @@ fn application_proposal_rejected_or_withdrawn_drops_each_connector_once() {
     for withdraw in [false, true] {
         let (mut core, limits) = application_core();
         let proposal = proposed(&propose(&mut core, &limits, Box::new([set(1, 1), set(2, 2), set(3, 3)])));
-        let key = core.settings_proposals.get(&(Proposer::Party(1), proposal)).unwrap().key.unwrap();
+        let key = core.settings.proposals().get(&(Proposer::Party(1), proposal)).unwrap().key.unwrap();
         let action = if withdraw {
             jig_domain_people::PartyIntent::one(
                 jig_domain_contract::requests::ApplicationScope::Project(0),
@@ -348,7 +348,7 @@ fn application_proposal_rejected_or_withdrawn_drops_each_connector_once() {
         };
         let output = ask(&mut core, &limits, action, Box::default());
         assert_eq!(drops(&output).as_ref(), &[(2, key), (3, key)]);
-        assert!(core.settings_proposals.is_empty());
+        assert!(core.settings.proposals().is_empty());
         assert_no_application_writes(&output);
     }
 }
@@ -631,7 +631,7 @@ fn proposal_judge_carries_a_made_charter_and_its_overlay() {
 fn application_proposal_accepted_judges_and_keeps_the_connectors_values() {
     let (mut core, limits) = application_core();
     let proposal = proposed(&propose(&mut core, &limits, Box::new([set(1, 1)])));
-    let key = core.settings_proposals.get(&(Proposer::Party(1), proposal)).unwrap().key.unwrap();
+    let key = core.settings.proposals().get(&(Proposer::Party(1), proposal)).unwrap().key.unwrap();
     let output = ask(
         &mut core,
         &limits,
@@ -680,9 +680,13 @@ fn application_proposal_accepted_judges_and_keeps_the_connectors_values() {
         }
     }
     assert_eq!((judges, keeps), (1, 1));
-    assert_eq!(core.current.applications.get(&set(1, 1).setting).unwrap().size, 7, "the judge reads the kept value");
-    assert_eq!(core.current.head.proposal, Some((Proposer::Party(1), proposal)));
-    assert!(core.settings_proposals.is_empty());
+    assert_eq!(
+        core.settings.current().applications.get(&set(1, 1).setting).unwrap().size,
+        7,
+        "the judge reads the kept value"
+    );
+    assert_eq!(core.settings.current().head.proposal, Some((Proposer::Party(1), proposal)));
+    assert!(core.settings.proposals().is_empty());
     assert!(drops(&output).is_empty());
 }
 
@@ -695,7 +699,7 @@ fn application_proposal_refused_acceptance_stays_pending_without_a_drop_or_keep(
     ] {
         let (mut core, limits) = application_core();
         let proposal = proposed(&propose(&mut core, &limits, Box::new([set(1, 1)])));
-        let before = core.settings_proposals.get(&(Proposer::Party(1), proposal)).unwrap().clone();
+        let before = core.settings.proposals().get(&(Proposer::Party(1), proposal)).unwrap().clone();
         let output = ask(
             &mut core,
             &limits,
@@ -713,9 +717,9 @@ fn application_proposal_refused_acceptance_stays_pending_without_a_drop_or_keep(
             }
         };
         assert_eq!(outcome(&output), people::Outcome::refused(expected));
-        assert_eq!(core.settings_proposals.get(&(Proposer::Party(1), proposal)), Some(&before));
+        assert_eq!(core.settings.proposals().get(&(Proposer::Party(1), proposal)), Some(&before));
         assert!(core.tasks.person_proposal(1, u64::from(proposal)).is_some());
-        assert_eq!(core.current.newest(), 1);
+        assert_eq!(core.settings.current().newest(), 1);
         assert!(drops(&output).is_empty());
         for request in &output {
             assert!(match request {
@@ -739,15 +743,15 @@ fn application_proposal_set_restores_its_sized_edits() {
     let next = offer(&mut restarted, Proposer::Task(2), 7);
     assert_eq!(keeps(&next).as_ref(), &[(2, 2)]);
     assert_eq!(
-        restarted.settings_proposals.get(&(Proposer::Party(1), proposal)),
-        core.settings_proposals.get(&(Proposer::Party(1), proposal))
+        restarted.settings.proposals().get(&(Proposer::Party(1), proposal)),
+        core.settings.proposals().get(&(Proposer::Party(1), proposal))
     );
 }
 
 #[test]
 fn empty_or_malformed_application_proposals_keep_nothing() {
     let (fixture, _) = application_core();
-    let charter = fixture.current.charter(1).unwrap().clone();
+    let charter = fixture.settings.current().charter(1).unwrap().clone();
     for items in [
         Box::<[s::Item]>::default(),
         Box::from([set(99, 1)].as_slice()),
@@ -769,7 +773,7 @@ fn empty_or_malformed_application_proposals_keep_nothing() {
             },
             "{output:?}"
         );
-        assert!(core.settings_proposals.is_empty());
+        assert!(core.settings.proposals().is_empty());
         assert_no_application_writes(&output);
         for request in &output {
             assert!(
@@ -787,7 +791,7 @@ fn empty_or_malformed_application_proposals_keep_nothing() {
 fn accepted_proposal_finishes_connectors_whose_items_are_all_unchanged() {
     let (mut core, limits) = application_core();
     let proposal = proposed(&propose(&mut core, &limits, Box::new([set(1, 1), set(3, 1)])));
-    let key = core.settings_proposals.get(&(Proposer::Party(1), proposal)).unwrap().key.unwrap();
+    let key = core.settings.proposals().get(&(Proposer::Party(1), proposal)).unwrap().key.unwrap();
     let output = ask(
         &mut core,
         &limits,
@@ -797,8 +801,8 @@ fn accepted_proposal_finishes_connectors_whose_items_are_all_unchanged() {
             Box::from([connector::Judged::Accept { size: 5, charters: Box::default() }].as_slice()),
         ]),
     );
-    assert_eq!(core.current.newest(), 2);
-    assert!(core.settings_proposals.is_empty());
+    assert_eq!(core.settings.current().newest(), 2);
+    assert!(core.settings.proposals().is_empty());
     assert!(drops(&output).is_empty());
     let mut connectors = List::with_capacity(2);
     for request in &output {
@@ -817,13 +821,13 @@ fn accepted_proposal_finishes_connectors_whose_items_are_all_unchanged() {
         }
     }
     assert_eq!(connectors.as_slice(), &[2, 3], "every connector must finish its kept proposal");
-    assert!(!core.current.applications.contains_key(&set(1, 1).setting));
+    assert!(!core.settings.current().applications.contains_key(&set(1, 1).setting));
 }
 
 fn offered_set(core: &Core) -> s::Proposal {
     s::Proposal {
         key: None,
-        against: core.current.newest(),
+        against: core.settings.current().newest(),
         items: Box::new([set(1, 1)]),
         applications: Box::default(),
     }
@@ -835,9 +839,11 @@ fn a_settings_offering_is_discarded_only_by_its_own_request_refusal() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let caller = Token::new(94);
     let request = core
+        .flights
         .fly_goal(caller, GoalRoute::Offering { proposal: 7, to: people::Role::Owner.number(), stubs: Box::default() });
-    core.stage_settings_offer(request, Proposer::Party(1), 7, offered_set(&core));
+    core.flights.stage_settings_offer(request, Proposer::Party(1), 7, offered_set(&core));
     let other = core
+        .flights
         .fly_goal(caller, GoalRoute::Offering { proposal: 8, to: people::Role::Owner.number(), stubs: Box::default() });
     for (token, kept) in [(other, true), (request, false)] {
         let mut child = Queue::uncapped();
@@ -846,7 +852,7 @@ fn a_settings_offering_is_discarded_only_by_its_own_request_refusal() {
             problem: tasks::Problem::new(None, tasks::Refusal::Busy),
         });
         drop(crate::routing::task::tag_task_outputs(&mut core, &env, child));
-        assert_eq!(core.settings_offer.is_some(), kept);
+        assert_eq!(core.flights.has_settings_offer(), kept);
     }
     assert!(core.flights.is_empty());
 }
@@ -856,14 +862,14 @@ fn offer(core: &mut Core, proposer: Proposer, number: u32) -> Box<[Output]> {
     let by = match proposer {
         Proposer::Party(by) | Proposer::Task(by) => by,
     };
-    core.stage_settings_offer(Token::new(94), proposer, number, offered_set(core));
+    core.flights.stage_settings_offer(Token::new(94), proposer, number, offered_set(core));
     let mut out = Queue::uncapped();
     let row = match proposer {
         Proposer::Party(_) => tasks::Stored::PersonProposal(Box::new(tasks::PersonProposal {
             number: u64::from(number),
             proposer: by,
             project: 0,
-            action: tasks::PersonAction::Settings { against: core.current.newest(), items: Box::default() },
+            action: tasks::PersonAction::Settings { against: core.settings.current().newest(), items: Box::default() },
             reason: Box::default(),
             state: tasks::PersonProposalState::Pending { since: Wall::EPOCH },
         })),
@@ -884,7 +890,7 @@ fn offer(core: &mut Core, proposer: Proposer, number: u32) -> Box<[Output]> {
                 project: 0,
                 action: tasks::ProposalAction::Settings {
                     projects: Box::default(),
-                    against: core.current.newest(),
+                    against: core.settings.current().newest(),
                     items: Box::default(),
                 },
                 reason: Box::default(),
@@ -940,18 +946,18 @@ fn restart(core: &Core, limits: &Limits, rows: &Map<s::Key, s::Record>) -> Core 
 }
 fn load_settings(core: &Core, limits: &Limits, rows: &Map<s::Key, s::Record>) -> Core {
     let mut configured = config(41);
-    configured.kinds = core.kinds.clone();
+    configured.kinds = Box::from(core.settings.kinds());
     configured.connectors = Box::new([2, 3]);
     let mut restarted = new_core(configured, limits).unwrap();
     let _begin = restarted.start_begin(false, Wall::EPOCH);
-    for (&setting, default) in &core.current.defaults {
+    for (&setting, default) in &core.settings.current().defaults {
         assert!(restarted.restore_setting(s::Record::Default { setting, default: default.clone() }, limits));
     }
     assert!(restarted.restore_setting(
         s::Record::Revision {
             history: false,
             revision: s::Revision {
-                head: core.current.head.clone(),
+                head: core.settings.current().head.clone(),
                 items: Box::default(),
                 applications: Box::default()
             },
@@ -979,8 +985,8 @@ fn two_proposers_with_one_number_reach_distinct_connector_keys() {
     remember(&mut rows, &first);
     remember(&mut rows, &second);
     let mut restarted = restart(&core, &limits, &rows);
-    assert_eq!(restarted.settings_proposals.get(&(Proposer::Party(1), 7)).unwrap().key, Some(1));
-    assert_eq!(restarted.settings_proposals.get(&(Proposer::Task(1), 7)).unwrap().key, Some(2));
+    assert_eq!(restarted.settings.proposals().get(&(Proposer::Party(1), 7)).unwrap().key, Some(1));
+    assert_eq!(restarted.settings.proposals().get(&(Proposer::Task(1), 7)).unwrap().key, Some(2));
     assert_eq!(keeps(&offer(&mut restarted, Proposer::Party(2), 7)).as_ref(), &[(2, 3)]);
 }
 fn pending_application() -> (Core, Limits, u32, Map<s::Key, s::Record>) {
@@ -1001,17 +1007,17 @@ fn restart_keeps_the_counter_after_every_proposal_was_decided() {
         Box::default(),
     );
     remember(&mut rows, &output);
-    assert!(core.settings_proposals.is_empty());
+    assert!(core.settings.proposals().is_empty());
     let mut restarted = restart(&core, &limits, &rows);
-    assert!(restarted.settings_proposals.is_empty());
+    assert!(restarted.settings.proposals().is_empty());
     assert_eq!(keeps(&offer(&mut restarted, Proposer::Party(1), 7)).as_ref(), &[(2, 2)]);
 }
 #[test]
 fn jig_only_proposals_draw_no_key_and_send_no_connector_ask() {
     for keys in [1, u64::MAX] {
         let (mut core, limits) = application_core();
-        core.current.keys = keys;
-        let mut charter = core.current.charter(1).unwrap().clone();
+        core.settings.current_mut().keys = keys;
+        let mut charter = core.settings.current().charter(1).unwrap().clone();
         charter.policy.instructions = b"changed".as_slice().into();
         let output = propose(
             &mut core,
@@ -1022,8 +1028,8 @@ fn jig_only_proposals_draw_no_key_and_send_no_connector_ask() {
             }]),
         );
         let proposal = proposed(&output);
-        assert_eq!(core.settings_proposals.get(&(Proposer::Party(1), proposal)).unwrap().key, None);
-        assert_eq!(core.current.keys, keys);
+        assert_eq!(core.settings.proposals().get(&(Proposer::Party(1), proposal)).unwrap().key, None);
+        assert_eq!(core.settings.current().keys, keys);
         for request in output {
             assert!(match request {
                 Output::Port(Request::Ask(_, contract::Ask::Settings(_))) => false,
@@ -1035,14 +1041,14 @@ fn jig_only_proposals_draw_no_key_and_send_no_connector_ask() {
 #[test]
 fn proposal_key_overflow_is_refused_before_retaining_the_set() {
     let (mut core, limits) = application_core();
-    core.current.keys = u64::MAX;
+    core.settings.current_mut().keys = u64::MAX;
     let output = propose(&mut core, &limits, Box::new([set(1, 1)]));
     assert_eq!(
         outcome(&output),
         people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic })
     );
-    assert_eq!(core.current.keys, u64::MAX);
-    assert!(core.settings_proposals.is_empty());
+    assert_eq!(core.settings.current().keys, u64::MAX);
+    assert!(core.settings.proposals().is_empty());
     assert!(keeps(&output).is_empty());
 }
 #[test]
@@ -1059,7 +1065,7 @@ fn restart_refuses_a_proposal_key_at_or_past_the_counter() {
         value.key = Some(key);
         let mut restarted = load_settings(&core, &limits, &rows);
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-        assert_eq!(restarted.current.keys, 2);
+        assert_eq!(restarted.settings.current().keys, 2);
         assert_eq!(restarted.finish_restored_settings(&env, &mut Queue::uncapped()), key < 2);
         if key >= 2 {
             let expected = Failure::Link {
@@ -1111,11 +1117,11 @@ fn restart_refuses_a_proposal_key_at_or_past_the_counter() {
 #[test]
 fn the_last_drawable_proposal_key_advances_without_wrapping() {
     let (mut core, limits) = application_core();
-    core.current.keys = u64::MAX - 1;
+    core.settings.current_mut().keys = u64::MAX - 1;
     let output = propose(&mut core, &limits, Box::new([set(1, 1)]));
     let proposal = proposed(&output);
-    assert_eq!(core.settings_proposals.get(&(Proposer::Party(1), proposal)).unwrap().key, Some(u64::MAX - 1));
-    assert_eq!(core.current.keys, u64::MAX);
+    assert_eq!(core.settings.proposals().get(&(Proposer::Party(1), proposal)).unwrap().key, Some(u64::MAX - 1));
+    assert_eq!(core.settings.current().keys, u64::MAX);
     assert_eq!(keeps(&output).as_ref(), &[(2, u64::MAX - 1)]);
 }
 #[test]
@@ -1128,7 +1134,7 @@ fn accepting_the_last_proposal_preserves_the_counter_in_its_revision() {
         Box::new([Box::new([connector::Judged::Accept { size: 7, charters: Box::default() }])]),
     );
     remember(&mut rows, &output);
-    assert!(core.settings_proposals.is_empty());
+    assert!(core.settings.proposals().is_empty());
     let mut restarted = restart(&core, &limits, &rows);
     assert_eq!(keeps(&offer(&mut restarted, Proposer::Party(1), 7)).as_ref(), &[(2, 2)]);
 }

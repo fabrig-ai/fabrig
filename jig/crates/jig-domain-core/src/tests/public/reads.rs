@@ -55,7 +55,9 @@ fn wait(mut out: Queue<Output>) -> Token {
 
 fn resume(core: &mut Core, env: &Env<Limits>, token: Token) -> Queue<Output> {
     use crate::routing::flight::{Flight, Kind};
-    let Some(Flight::ResumePublic { read }) = core.land_kind(token, Kind::Resume) else { return Queue::uncapped() };
+    let Some(Flight::ResumePublic { read }) = core.flights.land_kind(token, Kind::Resume) else {
+        return Queue::uncapped();
+    };
     crate::routing::step(core, env, CoreEvent::PublicResume { read })
 }
 
@@ -387,15 +389,13 @@ fn a_public_read_commits_and_marks_nothing() {
     visibility(&mut core, &limits, true);
     core.start_input();
     let snapshot = |core: &mut Core| {
-        // Observe live flights, not the slab slots left available for reuse.
-        let empty = skein_lib::Slab::with_capacity(core.flights.capacity());
-        let flights = core::mem::replace(&mut core.flights, empty);
+        let flights = core::mem::replace(&mut core.flights, crate::routing::flight::Flights::new(&limits));
         let state = format!("{core:?}");
         let mut live = skein_lib::List::with_capacity(flights.len());
-        for entry in &flights {
+        for entry in flights.iter() {
             live.push(entry).expect("one row per live flight");
         }
-        let live_flights = format!("{:?}", live.as_slice());
+        let live_flights = format!("{:?}", (live.as_slice(), flights.indexes()));
         core.flights = flights;
         (state, live_flights)
     };
@@ -409,8 +409,8 @@ fn a_public_read_commits_and_marks_nothing() {
         ended: Box::new([]),
     });
     finish(&mut core, &limits, token, 92, document(board, Time::ZERO), Time::ZERO);
-    assert_eq!(core.public_reads.len(), 0);
+    assert_eq!(core.public.pending_reads(), 0);
     // Volatile addresses may advance; every durable child and live flight is unchanged.
-    core.public_reads = skein_lib::Slab::with_capacity(limits.load_slots);
+    core.public.reset_read_addresses();
     assert_eq!(snapshot(&mut core), before);
 }

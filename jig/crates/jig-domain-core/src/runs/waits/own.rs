@@ -154,10 +154,10 @@ impl Own {
             self.resource(core, limits, row);
             self.run(core, limits, row, due_wait);
             if let Some(since) = parked {
-                if let Some(report) = core.reported_waits.get(&row.number) {
+                if let Some(report) = core.waits.report(row.number) {
                     for wait in report {
                         let since = core.wait_since(wait.kind, wait.since);
-                        let deadline = tasks::deadline(row, core.run_wall);
+                        let deadline = tasks::deadline(row, core.decision.wall());
                         let record = super::reports::reported_wait(row.number, wait, since, limits.waits, deadline);
                         self.records.insert(record);
                     }
@@ -257,7 +257,7 @@ impl Own {
             kind,
             WaitObject::Run(wait),
             since,
-            clock(from, figure, tasks::deadline(row, core.run_wall), AtBound::Hold),
+            clock(from, figure, tasks::deadline(row, core.decision.wall()), AtBound::Hold),
         );
     }
 
@@ -276,7 +276,7 @@ impl Own {
                 tasks::SubscriptionKind::Task { .. } | tasks::SubscriptionKind::Topic { .. } => {}
             }
         }
-        let bound = news_bound(row, since, limits.waits.news, core.run_wall);
+        let bound = news_bound(row, since, limits.waits.news, core.decision.wall());
         self.push(row.number, WaitKind::News, WaitObject::News { subscriptions, timer }, since, bound);
     }
 }
@@ -421,7 +421,7 @@ pub(super) fn task_question(
     let bound = clock(
         since,
         limits.waits.question,
-        tasks::deadline(row, core.run_wall),
+        tasks::deadline(row, core.decision.wall()),
         question_bound(core, limits, row, holder),
     );
     Some(Wait {
@@ -568,7 +568,7 @@ pub(super) fn inbox_wait(core: &Core, limits: &Limits, row: &TaskRecord, fact: E
 fn question_asker(core: &Core, row: &TaskRecord, message: u64) -> Option<u64> {
     for position in &row.question_lines {
         if position.message == message {
-            let line = core.question_activity.get(&(row.number, position.line))?;
+            let line = core.inbox.question(row.number, position.line)?;
             if let tasks::Line::Words { by: Party::Task(asker), .. } = line.line {
                 return Some(asker);
             }
@@ -613,7 +613,7 @@ fn entry(
     let then = if passes { AtBound::PassUp } else { AtBound::Overdue };
     let (since, bound) = match kind {
         EntryKind::Question { .. } => {
-            party_clock(core, since, limits.waits.party, tasks::deadline(row, core.run_wall), then)
+            party_clock(core, since, limits.waits.party, tasks::deadline(row, core.decision.wall()), then)
         }
         EntryKind::Escalation { .. } => party_clock(core, since, limits.tasks.escalation_stall, None, then),
         EntryKind::Proposal { .. } => proposal_clock(core, limits, since, then),
@@ -647,7 +647,7 @@ fn party_clock(core: &Core, since: Wall, figure: Duration, deadline: Option<Wall
 
 fn proposal_passes(core: &Core, limits: &Limits, row: &TaskRecord, holder: tasks::ProposalHolder) -> bool {
     let Some(proposal) = &row.proposal else { return false };
-    core.proposal_holder(limits, row.number, &proposal.action, proposal.as_holder, Some(holder), core.run_wall)
+    core.proposal_holder(limits, row.number, &proposal.action, proposal.as_holder, Some(holder), core.decision.wall())
         .is_some()
 }
 
@@ -666,7 +666,7 @@ pub(super) fn clock(since: Wall, figure: Duration, deadline: Option<Wall>, then:
 }
 
 fn deadline(core: &Core, row: &TaskRecord) -> Bound {
-    match tasks::deadline(row, core.run_wall) {
+    match tasks::deadline(row, core.decision.wall()) {
         Some(at) => Bound::At { at, then: AtBound::Hold },
         None => Bound::None(Unbounded::NoDeadline),
     }

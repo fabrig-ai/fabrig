@@ -4,12 +4,12 @@
 - **Where:** `jig-domain-core/src/lib.rs` (`Core`, `Core::new`), `jig-domain-core`
 - **Seen:** 2026-10-31 at `c30cf6a03`, in the jig code-quality review (T8, A1 F8, F11, A2 F1)
 - **Seen:** 2026-10-31 at `1b5c98834`, in the quality run's debt list (item 14: `Core::new` untouched)
-- **Checked:** 2026-11-03 at `41d63da8c3`
+- **Checked:** 2026-12-01 at `58a074e052`
 - **Value:** medium (a reader can find a concept's state in one place)
 - **Size:** L
-- **Status:** open
+- **Status:** kept (paid by goal 19178, `jig/docs/design/domain/engine/state.md`; the file stays while temper/docs/design/draft/jig-domain-api.md cites its path, and goes with that draft)
 - **Paid when:** `Core`'s state is grouped into owned parts by concept, each with its own `impl` in its own module, and `Core::new` builds them rather than every field.
-- **Measure:** `awk '/^pub struct Core \{/,/^\}/' jig/crates/jig-domain-core/src/lib.rs | grep -cE '^\s+(pub(\(crate\))? )?[a-z_]+:'` (83 at base)
+- **Measure:** `awk '/^pub struct Core \{/,/^\}/' jig/crates/jig-domain-core/src/lib.rs | grep -cE '^\s+(pub(\(crate\))? )?[a-z_]+:'` (83 at base; 121 at `58a074e052`, 28 once goal 19178 has landed)
 
 ## What
 

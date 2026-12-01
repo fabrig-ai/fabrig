@@ -17,6 +17,9 @@ const LATER_CONDITION: u64 = 21;
 const AT: Wall = Wall::from_nanos(30);
 const BOUND: Wall = Wall::from_nanos(60);
 const WHY: &[u8] = b"waiting for the decision";
+const SIX_HOURS: Duration = Duration::from_secs(6 * 60 * 60);
+const LATE_BOUND: Wall = Wall::from_nanos(Duration::from_secs(8 * 60 * 60).as_nanos());
+const SINCE_DELAY: Duration = Duration::from_secs(60);
 
 fn defer_to(
     world: &mut World,
@@ -99,7 +102,7 @@ fn coordinator_with_wake(limits: &Limits, wake: WakePolicy) -> World {
     world
 }
 
-fn first_holding(world: &World) -> Option<&QuestionHolding> {
+fn first_holding(world: &World) -> Option<&HoldingState> {
     world
         .record(REQUESTER)
         .question_lines
@@ -146,11 +149,12 @@ fn a_deferral_keeps_each_until_and_replaces_its_condition_at_full_room() {
         assert_eq!(defer_first(&mut world, until, number), Reply::Done);
         assert_eq!(
             first_holding(&world),
-            Some(&QuestionHolding {
-                seen: false,
+            Some(&HoldingState {
+                heard: None,
+                mark: None,
                 reminded: false,
                 reminder: None,
-                deferral: Some(QuestionDeferral {
+                deferral: Some(Deferral {
                     until,
                     words: WHY.into(),
                     since: world.env.wall,
@@ -197,6 +201,36 @@ fn a_refused_deferral_does_not_replace_the_old_condition() {
         assert_eq!(refused(reply, why).why, Refusal::State);
         assert_eq!(*world.record(REQUESTER), old);
         assert_eq!(*world.record(ASKER), asker);
+    }
+}
+
+fn delayed_deferral() -> (World, Wall) {
+    let mut world = coordinator();
+    world.elapse(SINCE_DELAY);
+    let horizon = Wall::from_nanos(world.env.wall.as_nanos() + SIX_HOURS.as_nanos());
+    (world, horizon)
+}
+
+#[test]
+fn an_at_deferral_can_reach_exactly_six_hours() {
+    let (mut world, at) = delayed_deferral();
+    let until = DeferUntil::At { at };
+    assert_eq!(defer_to(&mut world, FIRST, until, Some(CONDITION), Some(LATE_BOUND), WHY), Reply::Done);
+    assert_eq!(world.record(REQUESTER).subscriptions.as_ref(), &[Subscription { number: CONDITION, kind: timer(at) }]);
+}
+
+#[test]
+fn at_refusals_choose_past_then_bound_then_horizon() {
+    let (mut world, horizon) = delayed_deferral();
+    let now = world.env.wall;
+    let late = Wall::from_nanos(horizon.as_nanos() + super::pace::TICK.as_nanos());
+    for (at, bound, why) in [
+        (now, now, DeferralRefusal::AtPast),
+        (late, late, DeferralRefusal::AtBound { question: QUESTION, bound: late }),
+        (late, LATE_BOUND, DeferralRefusal::AtHorizon { horizon: horizon.as_nanos() }),
+    ] {
+        let reply = defer_to(&mut world, FIRST, DeferUntil::At { at }, Some(CONDITION), Some(bound), WHY);
+        assert_eq!(refused(reply, why).why, Refusal::State);
     }
 }
 
@@ -369,7 +403,7 @@ fn a_passed_deferral_leaves_context_and_either_answer_disarms_the_new_condition(
         assert_eq!(first_holding(&world), None);
         let offer = world.record(ASKER).questions[0].offer.as_ref().unwrap();
         assert_eq!(offer.holding, None);
-        assert_eq!(offer.context, Some(QuestionDeferral { condition: None, met: None, ..old }));
+        assert_eq!(offer.context, Some(Deferral { condition: None, met: None, ..old }));
         assert_eq!(
             refused(
                 defer_first(&mut world, DeferUntil::At { at: AT }, Some(LATER_CONDITION)),

@@ -308,7 +308,7 @@ fn a_rejection_records_the_deciders_kind() {
     ] {
         let mut test = Harness::new();
         test.make(vec![task(1, &[]), task(2, &[])]);
-        test.send(Event::Hold { task: 1, why: Hold::Stopped });
+        test.send(Event::HoldTask { task: 1, why: Hold::Stopped });
         test.route(1, holder, 1);
         let revision = test.revisions(1).hold;
         let reason: Box<[u8]> = Box::from(b"leave held".as_slice());
@@ -336,7 +336,7 @@ fn a_decider_must_have_the_waiting_holders_kind() {
     ] {
         let mut test = Harness::new();
         test.make(vec![task(1, &[]), task(2, &[])]);
-        test.send(Event::Hold { task: 1, why: Hold::Stopped });
+        test.send(Event::HoldTask { task: 1, why: Hold::Stopped });
         test.route(1, holder, 1);
         let before = test.domain.task(1).expect("held task").clone();
         let out = test.send(Event::DecideEscalation {
@@ -359,7 +359,7 @@ fn a_decider_must_have_the_waiting_holders_kind() {
 fn a_hold_changes_revision_for_a_new_hold_or_reason_but_not_a_pass() {
     let mut test = Harness::new();
     test.make(vec![task(1, &[])]);
-    test.send(Event::Hold { task: 1, why: Hold::Stopped });
+    test.send(Event::HoldTask { task: 1, why: Hold::Stopped });
     let first = test.revisions(1);
     assert_eq!(first, Revisions { hold: 1, spec: 0, person: 0 });
     test.route(1, EscalationHolder::Person(9), 1);
@@ -378,9 +378,9 @@ fn a_hold_changes_revision_for_a_new_hold_or_reason_but_not_a_pass() {
     assert_eq!(test.revisions(1), first);
     test.restart();
     assert_eq!(test.revisions(1), first);
-    test.send(Event::Hold { task: 1, why: Hold::Stopped });
+    test.send(Event::HoldTask { task: 1, why: Hold::Stopped });
     assert_eq!(test.revisions(1), first);
-    let out = test.send(Event::Hold { task: 1, why: Hold::Budget });
+    let out = test.send(Event::HoldTask { task: 1, why: Hold::Budget });
     assert!(out.iter().any(|request| match request {
         Request::EscalationNeeded { context } if context.escalation.revision() == 2 => true,
         _ => false,
@@ -393,7 +393,7 @@ fn a_hold_changes_revision_for_a_new_hold_or_reason_but_not_a_pass() {
         operation: Release { task: 1, revision: None, again: None, message: None },
     });
     assert_eq!(test.revisions(1), Revisions { hold: 2, ..first });
-    test.send(Event::Hold { task: 1, why: Hold::Budget });
+    test.send(Event::HoldTask { task: 1, why: Hold::Budget });
     assert_eq!(test.revisions(1), Revisions { hold: 3, ..first });
 }
 
@@ -671,7 +671,7 @@ fn activity_keeps_each_news_admission_before_the_unread_hints_merge() {
 fn an_uncertain_release_needs_exactly_one_repeat_choice() {
     let mut test = Harness::new();
     test.make(vec![task(1, &[])]);
-    test.send(Event::Hold { task: 1, why: Hold::Uncertain { entry: 6 } });
+    test.send(Event::HoldTask { task: 1, why: Hold::Uncertain { entry: 6 } });
     let before = test.domain.task(1).unwrap().clone();
     let refused = test.send(Event::Release {
         reply_to: to(),
@@ -701,7 +701,7 @@ fn a_measured_procedure_is_due_with_its_hold_revision_after_restore() {
     procedure.executor = Executor::Procedure { connector: 1, code: 7 };
     procedure.llm = None;
     test.make(vec![procedure]);
-    test.send(Event::Hold { task: 1, why: Hold::Procedure });
+    test.send(Event::HoldTask { task: 1, why: Hold::Procedure });
     let revision = test.revisions(1).hold;
     let out = test.send(Event::Measure { reply_to: to(), by: Party::Person(9), task: 1 });
     assert!(out.iter().any(|request| match request {
@@ -839,7 +839,7 @@ fn an_amendment_releases_only_the_named_hold_and_preflights_both_changes() {
         crate::Phase::Held { .. } => false,
         _ => true,
     });
-    h.send(Event::Hold { task: 1, why: Hold::Budget });
+    h.send(Event::HoldTask { task: 1, why: Hold::Budget });
     h.amend(1, change);
     assert!(match h.domain.task(1).unwrap().phase {
         crate::Phase::Held { why: Hold::Budget, .. } => true,
@@ -1066,7 +1066,7 @@ fn lifecycle_wall_times_keep_the_first_start_through_duplicate_reports_holds_and
     assert_eq!(h.domain.task(1).unwrap().run_since, started);
     assert_eq!(h.domain.task(1).unwrap().phase_since, Wall::from_nanos(11));
     h.env.wall = Wall::from_nanos(17);
-    h.send(Event::Hold { task: 1, why: Hold::Budget });
+    h.send(Event::HoldTask { task: 1, why: Hold::Budget });
     h.route(1, EscalationHolder::Person(9), 1);
     h.restart();
     assert_eq!(h.domain.task(1).unwrap().phase_since, Wall::from_nanos(17));
@@ -1499,7 +1499,7 @@ fn abandoned_preparations_clear_the_run_revision_but_held_attempts_keep_it() {
     h.restart();
     assert_eq!(h.domain.task(1).unwrap().settings.run, None);
     h.send(Event::Prepare { reply_to: to(), task: 1 });
-    h.send(Event::Hold { task: 1, why: Hold::Budget });
+    h.send(Event::HoldTask { task: 1, why: Hold::Budget });
     assert_eq!(h.domain.task(1).unwrap().settings.run, None);
     h.send(Event::Prepare { reply_to: to(), task: 2 });
     settings_end(&mut h, 2);
@@ -1507,7 +1507,7 @@ fn abandoned_preparations_clear_the_run_revision_but_held_attempts_keep_it() {
     assert_eq!(ended.settings.run, None);
     h.send(Event::Prepare { reply_to: to(), task: 3 });
     settings_claim(&mut h, 3);
-    h.send(Event::Hold { task: 3, why: Hold::Budget });
+    h.send(Event::HoldTask { task: 3, why: Hold::Budget });
     assert_eq!(h.domain.task(3).unwrap().settings.run, Some(1));
     h.route(1, EscalationHolder::Person(9), 1);
     h.route(3, EscalationHolder::Person(9), 3);

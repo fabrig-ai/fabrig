@@ -142,7 +142,7 @@ pub(super) fn project(
     let holdings = core.people.project_members(number).ok_or(Missing::Unknown)?;
     let mut resources = List::with_capacity(limits.documents.lines);
     let mut cut = false;
-    for (key, adoption) in &core.adoptions {
+    for (key, adoption) in core.effects.adoptions() {
         if key.project == number {
             if resources.room() == 0 {
                 cut = true;
@@ -300,22 +300,11 @@ pub(super) fn project(
         acts: super::offers::subject(core, limits, party, &super::Subject::Project { project: number }, decision)?,
         number,
         name: super::small::text(
-            core.names.get(&number).expect("project has a kept name").as_bytes(),
+            core.project_name(number).expect("project has a kept name").as_bytes(),
             limits.documents.text_bytes,
         ),
         resources,
-        policy: policy(
-            limits,
-            value,
-            match core.permission_roles.get(&number) {
-                Some(mappings) => Some(mappings.as_ref()),
-                None => None,
-            },
-            match core.template_overrides.get(&number) {
-                Some(entries) => Some(entries.as_ref()),
-                None => None,
-            },
-        )?,
+        policy: policy(limits, value, core.projects.permissions(number), core.projects.overrides(number))?,
         members,
         current_period,
         pools,

@@ -485,7 +485,7 @@ fn holder_has_seen(world: &World, holder: u64, question: u64) -> bool {
         .expect("question position")
         .holding
         .as_ref()
-        .is_some_and(|holding| holding.seen)
+        .is_some_and(|holding| holding.heard.is_some())
 }
 
 fn next_attempt(world: &World, prior: (u64, u64)) -> (u64, u64) {

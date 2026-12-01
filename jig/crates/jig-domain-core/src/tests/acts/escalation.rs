@@ -18,7 +18,7 @@ fn a_rejected_escalation_still_held_offers_not_waiting() {
             batch: Box::new([chat]),
         },
     );
-    send_task(&mut core, &limits, tasks::Event::Hold { task: 1, why: tasks::Hold::Uncertain { entry: 1 } });
+    send_task(&mut core, &limits, tasks::Event::HoldTask { task: 1, why: tasks::Hold::Uncertain { entry: 1 } });
     let revision = core.tasks.escalation(1).unwrap().escalation.revision();
     send_task(
         &mut core,

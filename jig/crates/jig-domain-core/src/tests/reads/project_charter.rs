@@ -84,7 +84,7 @@ fn a_project_read_uses_the_bound_setting_and_newest_set() {
 fn unbound_project_reads_return_the_ordinary_newest_charter() {
     let (mut core, env) = fixture();
     take(&mut core, &env, SET_REVISION, NAME, PROJECT_WORDS);
-    let revision = core.current.newest();
+    let revision = core.settings.current().newest();
     for (number, project) in [(CAREFUL, PROJECT), (IMPLEMENTER, NO_SET), (UNNAMED, PROJECT)] {
         let expected = read(&mut core, &env, setting_read(number, revision, None));
         assert_eq!(read(&mut core, &env, setting_read(number, 0, Some(project))), expected);
@@ -112,7 +112,7 @@ fn refused_bindings_keep_the_requested_value_and_project_words() {
 #[test]
 fn a_project_preview_refuses_incompatible_setting_read_fields() {
     let (mut core, env) = fixture();
-    let revision = core.current.newest();
+    let revision = core.settings.current().newest();
     for request in [
         setting_read(IMPLEMENTER, revision, Some(PROJECT)),
         Read::Setting {

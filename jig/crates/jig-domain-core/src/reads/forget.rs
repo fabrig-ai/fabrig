@@ -106,7 +106,7 @@ pub(crate) fn forget(core: &mut Core, now: Wall, work: &mut Queue<Work>, owner: 
         out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Tasks(tasks::Stored::Retention(
             tasks::RetentionRow { stage: tasks::RetentionStage::Forgotten, since: now, number: owner.task },
         ))))));
-        for &connector in core.connector_recipients.resources.as_ref() {
+        for &connector in core.config.resource_recipients() {
             out.push(Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Resources(contract::resources::Ask::Unname { task: owner.task }),

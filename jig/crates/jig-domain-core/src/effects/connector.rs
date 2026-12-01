@@ -196,7 +196,7 @@ impl Core {
     fn repair_period_open(&mut self, project: u32, funder: tasks::Funder) -> (Option<OpenPeriod>, Option<CarvePool>) {
         let open = if self.tasks.funding(funder).is_none() {
             Some(OpenPeriod {
-                reply_to: ReplyTo::new(self.internal(crate::routing::flight::Internal::Admission)),
+                reply_to: ReplyTo::new(self.flights.internal(crate::routing::flight::Internal::Admission)),
                 project,
                 period: self.period(project),
                 budget: self.period_budget(project),
@@ -470,7 +470,7 @@ impl Core {
         now: Wall,
         findings: &mut Queue<authority::Finding>,
     ) -> authority::Answer {
-        let Some(proof) = self.proofs.get(&key.task) else { return authority::Answer::Wait };
+        let Some(proof) = self.runs.proof(key.task) else { return authority::Answer::Wait };
         if proof.attempt != key.attempt {
             return authority::Answer::Wait;
         }
@@ -509,7 +509,7 @@ impl Core {
                     None => 0,
                 },
                 accounts: accounts.into_boxed(),
-                credentials: self.run_credentials_check(current.task, self.run_now),
+                credentials: self.run_credentials_check(current.task, self.decision.now()),
                 writes: match effect {
                     Some(effect) => Box::new([authority::Write {
                         effect: super::resources::effect(self, current.project, effect),
@@ -586,7 +586,7 @@ impl Core {
             &authority::CallAsk {
                 project: context.project,
                 authority: translate::tasks_authority(&context.authority),
-                family: self.settings.tools.read,
+                family: self.settings.configured().tools.read,
                 call: authority::Call::Read(effect),
             },
             findings,
@@ -612,7 +612,7 @@ impl Core {
                 &authority::CallAsk {
                     project: context.project,
                     authority: translate::tasks_authority(&context.authority),
-                    family: self.settings.tools.subscribe,
+                    family: self.settings.configured().tools.subscribe,
                     call: authority::Call::Read(resource.clone()),
                 },
                 findings,

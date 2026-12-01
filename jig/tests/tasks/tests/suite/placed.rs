@@ -87,7 +87,7 @@ fn a_stop_holds_the_goal_and_every_delegate_and_cancels_their_runs() {
 fn a_task_held_for_failures_keeps_its_escalation_under_a_stop() {
     let mut w = World::new(902, LIMITS);
     goal_tree(&mut w);
-    w.send(Event::Hold { task: 3, why: Hold::Failures(Class::Run) });
+    w.send(Event::HoldTask { task: 3, why: Hold::Failures(Class::Run) });
     let escalation = w.record(3).escalation.clone();
     stop(&mut w, 1, 1, STOP_HOLD);
     assert_eq!(w.record(3).escalation, escalation);
@@ -233,7 +233,7 @@ fn a_lift_without_tasks_keeps_the_record_until_the_last_release() {
 fn a_lift_with_tasks_releases_those_nothing_else_holds() {
     let mut w = World::new(907, LIMITS);
     goal_tree(&mut w);
-    w.send(Event::Hold { task: 3, why: Hold::Failures(Class::Run) });
+    w.send(Event::HoldTask { task: 3, why: Hold::Failures(Class::Run) });
     let escalation = w.record(3).escalation.clone();
     stop(&mut w, 1, 1, STOP_HOLD);
     park(&mut w);
@@ -478,7 +478,7 @@ fn releasing_a_stopped_root_steps_its_procedure_delegates() {
 fn a_procedure_released_from_a_cause_steps_as_a_placed_release_does() {
     let procedure = PROCEDURES[0];
     let mut cause = idle_procedures();
-    cause.send(Event::Hold { task: procedure, why: Hold::Procedure });
+    cause.send(Event::HoldTask { task: procedure, why: Hold::Procedure });
     let event = release_event(&mut cause, procedure);
     steps_in_commit(&mut cause, event, &[procedure]);
     let mut placed = stopped_procedures();
@@ -501,7 +501,7 @@ fn placed_releases_match_cause_releases_for_agents_and_people() {
             let new = task_for(RELEASED_TASK, &[], executor);
             assert_eq!(w.make(PROCEDURE_OWNER, vec![new]), Reply::Made(vec![RELEASED_TASK]));
         }
-        cause.send(Event::Hold { task: RELEASED_TASK, why: Hold::Stopped });
+        cause.send(Event::HoldTask { task: RELEASED_TASK, why: Hold::Stopped });
         stop(&mut placed, RELEASED_TASK, 1, PROCEDURE_HOLD);
         for w in [&mut cause, &mut placed] {
             let before = w.activations(RELEASED_TASK);
@@ -548,7 +548,7 @@ fn accepting_a_placed_release_proposal_steps_the_procedures_in_its_commit() {
 fn releasing_a_stopped_root_keeps_a_delegates_failure_and_escalation() {
     let mut w = World::new(916, LIMITS);
     goal_tree(&mut w);
-    w.send(Event::Hold { task: 3, why: Hold::Failures(Class::Run) });
+    w.send(Event::HoldTask { task: 3, why: Hold::Failures(Class::Run) });
     let escalation = w.record(3).escalation.clone();
     stop(&mut w, 1, 1, STOP_HOLD);
     park(&mut w);
@@ -632,7 +632,7 @@ fn unoffered_and_malformed_placements_change_nothing() {
         assert_eq!(w.records, before);
     }
     let before = w.record(1).clone();
-    w.send(Event::Hold { task: 1, why: Hold::Placed { hold: STOP_HOLD } });
+    w.send(Event::HoldTask { task: 1, why: Hold::Placed { hold: STOP_HOLD } });
     assert_eq!(w.record(1), &before);
 }
 

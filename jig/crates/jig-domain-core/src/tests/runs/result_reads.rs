@@ -23,7 +23,7 @@ fn preparing() -> (Core, Limits) {
     let mut context = core.tasks.run_context(PREPARING).unwrap();
     context.dependencies = Box::new([DEPENDENCY]);
     context.spec.inputs = Box::new([INPUT]);
-    core.contexts.insert(PREPARING, context).unwrap();
+    core.preparation.keep_context(PREPARING, context);
     core.begin_transcript(PREPARING, 0, None);
     (core, limits)
 }
@@ -58,7 +58,7 @@ fn answer(core: &mut Core, limits: &Limits, request: Token, row: Option<Box<task
 fn shared_slot_fixture() -> (Core, Limits) {
     let (mut core, mut limits) = tree_core();
     limits.load_slots = 1;
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     let funder = tasks::Funder::Period { project: PROJECT, period: 1 };
     let first = new_row(&core, PREPARING, funder, None);
     let second = new_row(&core, SECOND, funder, None);
@@ -76,7 +76,7 @@ fn shared_slot_fixture() -> (Core, Limits) {
     send_task(&mut core, &limits, tasks::Event::Restored);
     let mut proof = RunProof::claimed(PREPARING, WINDOW.0, 1, None, fleet::HostKind::Worker);
     proof.window = Some(CurrentWindow { attempt: WINDOW.0, turn: WINDOW.1, closed: false });
-    core.proofs.insert(PREPARING, proof).unwrap();
+    core.runs.seed_proof(PREPARING, proof);
     runs::run_choice::host(&mut core, &limits, Token::new(7), &[b"scripted"]);
     runs::run_choice::account(&mut core, &limits, accounts::Event::Want);
     runs::run_choice::granted(&mut core, &limits, 1);
@@ -253,15 +253,15 @@ fn assert_empty(out: &[Output]) {
 fn dependencies_and_inputs_load_in_order_before_the_notes() {
     let (mut core, limits) = preparing();
     let request = start(&mut core, &limits);
-    assert_eq!(core.note_flights(), 0);
-    assert!(core.dependency_results.is_empty());
+    assert_eq!(core.flights.note_flights(), 0);
+    assert!(core.runs.results_empty());
     let out = answer(&mut core, &limits, request, Some(ended(DEPENDENCY)));
     let next = requested(&out, INPUT);
     assert_ne!(next, request);
-    assert_eq!(core.note_flights(), 0);
-    assert!(core.dependency_results.is_empty());
+    assert_eq!(core.flights.note_flights(), 0);
+    assert!(core.runs.results_empty());
     let out = answer(&mut core, &limits, next, Some(ended(INPUT)));
-    assert_eq!(core.result_read_flights(), 0);
+    assert_eq!(core.flights.result_read_flights(), 0);
     assert_eq!(
         read_brief_part(&core, TEXT_LIMITS, PREPARING, BriefPart::Dependencies).unwrap().as_ref(),
         b"task 12: report\ndone\n\ntask 13: report\ndone\n\n",
@@ -284,30 +284,30 @@ fn abandoning_preparation_drops_its_read_and_ignores_late_answers() {
     watch_outputs(
         &mut core,
         &limits,
-        CoreEvent::Tasks(tasks::Event::Hold { task: PREPARING, why: tasks::Hold::Budget }),
+        CoreEvent::Tasks(tasks::Event::HoldTask { task: PREPARING, why: tasks::Hold::Budget }),
     );
-    assert_eq!(core.result_read_flights(), 0);
+    assert_eq!(core.flights.result_read_flights(), 0);
     let phase = core.tasks.task(PREPARING).unwrap().phase.clone();
     let out = answer(&mut core, &limits, request, None);
     assert_empty(&out);
     assert_eq!(core.tasks.task(PREPARING).unwrap().phase, phase);
-    assert_eq!(core.result_read_flights(), 0);
-    assert!(core.dependency_results.is_empty());
-    assert!(core.contexts.is_empty());
-    assert_eq!(core.note_flights(), 0);
+    assert_eq!(core.flights.result_read_flights(), 0);
+    assert!(core.runs.results_empty());
+    assert!(core.preparation.contexts().is_empty());
+    assert_eq!(core.flights.note_flights(), 0);
 }
 
 #[test]
 fn a_reply_for_a_changed_preparation_is_silently_dropped() {
     let (mut core, limits) = preparing();
     let request = start(&mut core, &limits);
-    core.contexts.get_mut(&PREPARING).unwrap().last_message = 1;
+    core.preparation.context_mut(PREPARING).unwrap().last_message = 1;
     let out = answer(&mut core, &limits, request, None);
     assert_empty(&out);
     assert_eq!(core.tasks.task(PREPARING).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
-    assert_eq!(core.result_read_flights(), 0);
-    assert!(core.dependency_results.is_empty());
-    assert_eq!(core.note_flights(), 0);
+    assert_eq!(core.flights.result_read_flights(), 0);
+    assert!(core.runs.results_empty());
+    assert_eq!(core.flights.note_flights(), 0);
 }
 
 #[test]
@@ -342,10 +342,10 @@ fn unavailable_or_rejected_results_back_off_without_spending_attempts() {
             }),
             "{label}"
         );
-        assert!((core.result_read_flights() == 0), "{label}");
-        assert!(core.contexts.is_empty(), "{label}");
-        assert!(core.dependency_results.is_empty(), "{label}");
-        assert!((core.note_flights() == 0), "{label}");
+        assert!((core.flights.result_read_flights() == 0), "{label}");
+        assert!(core.preparation.contexts().is_empty(), "{label}");
+        assert!(core.runs.results_empty(), "{label}");
+        assert!((core.flights.note_flights() == 0), "{label}");
         let mut failures = 0_u32;
         for request in &out {
             if let Output::Port(Request::Now(now)) = request
@@ -390,13 +390,11 @@ fn added_dependency_lines_name_the_time_party_and_outcome() {
     ] {
         let mut context = settings::charters::context(PREPARING, CHARTER);
         context.added = Box::new([tasks::Added { task: DEPENDENCY, at: Wall::from_nanos(99), by: party }]);
-        core.contexts.insert(PREPARING, context).unwrap();
-        core.dependency_results
-            .insert(
-                PREPARING,
-                Box::new([RetainedResult { task: DEPENDENCY, kind, words: b"result".as_slice().into() }]),
-            )
-            .unwrap();
+        core.preparation.keep_context(PREPARING, context);
+        core.runs.retain_results(
+            PREPARING,
+            Box::new([RetainedResult { task: DEPENDENCY, kind, words: b"result".as_slice().into() }]),
+        );
         assert_eq!(read_brief_part(&core, TEXT_LIMITS, PREPARING, BriefPart::Dependencies).unwrap().as_ref(), expected);
     }
 }

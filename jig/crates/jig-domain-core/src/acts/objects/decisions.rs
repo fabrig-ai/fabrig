@@ -47,7 +47,7 @@ pub(crate) fn proposal(
                         return Ok(());
                     }
                     if let tasks::PersonAction::Batch(_) = &row.action
-                        && core.projections.len() >= limits.tasks.tasks
+                        && core.effects.projections().len() >= limits.tasks.tasks
                     {
                         return Err(people::Refusal::Limit { which: people::LimitKind::LiveTasks });
                     }

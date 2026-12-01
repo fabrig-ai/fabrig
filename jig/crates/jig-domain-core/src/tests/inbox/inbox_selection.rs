@@ -41,7 +41,8 @@ fn fixture() -> (Core, Limits) {
     send_task(&mut core, &limits, tasks::Event::Check);
     send_task(&mut core, &limits, tasks::Event::Restored);
     let identity = core.people.identity(1).unwrap().clone();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let mut out = Queue::uncapped();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
@@ -335,7 +336,7 @@ fn cancelled_chat() -> (Core, Limits, Box<[Record]>) {
     // The membership fixture restores disconnected rows for selection only.
     // Its existing make_task helper supplies a funded, kept conversation instead.
     core.tasks = fixtures::fresh_tasks(&core, &limits);
-    drop(core.proofs.remove(&CHAT));
+    drop(core.runs.take_proof(CHAT));
     let task = fresh(&mut core.counters, Family::Task).unwrap();
     let attempt = fresh(&mut core.counters, Family::Run).unwrap();
     make_task(&mut core, &limits, task);
@@ -983,22 +984,17 @@ fn stored_waiting_and_reply_entries_keep_separate_original_contexts_and_activity
         resolution: None,
         holding: None,
     }]);
-    core.question_activity
-        .insert(
-            (owner.number, owner.activity),
-            tasks::ActivityLine {
-                task: owner.number,
-                position: owner.activity,
-                at: Wall::EPOCH,
-                line: tasks::Line::Words {
-                    message: u64::MAX,
-                    by: tasks::Party::Task(2),
-                    kind: tasks::MessageKind::Question,
-                    words: Box::new(*b"question"),
-                },
-            },
-        )
-        .unwrap();
+    core.inbox.seed_question(tasks::ActivityLine {
+        task: owner.number,
+        position: owner.activity,
+        at: Wall::EPOCH,
+        line: tasks::Line::Words {
+            message: u64::MAX,
+            by: tasks::Party::Task(2),
+            kind: tasks::MessageKind::Question,
+            words: Box::new(*b"question"),
+        },
+    });
     let object = InboxObject::Question { message: u64::MAX };
     let mut row = stored_row(Record::Tasks(tasks::Stored::Live(Box::new(owner.clone()))), None);
     row.inbox = Some(Cursor::Inbox { task: 1, object, at: Some(Wall::EPOCH) });
@@ -1102,7 +1098,7 @@ fn whole_inbox_context_distinguishes_unsupplied_from_empty_and_refuses_depth_ove
     assert!(page.inbox_selection.as_ref().unwrap().is_empty());
     limits.tasks.depth = u32::MAX;
     assert_eq!(inbox_selection_bound(16, limits.tasks.depth), None);
-    assert_eq!(document_with_context_bound(&limits, &core.kinds), None);
+    assert_eq!(document_with_context_bound(&limits, core.settings.kinds()), None);
     assert_eq!(
         make(
             &core,
@@ -1239,7 +1235,7 @@ fn inbox_context_memory_prices_every_reserved_container_and_complete_document_en
         + u64::from(limits.templates) * List::<tasks::ModelEffort>::price(tasks::MODELS).unwrap();
     let template_list = template_list_bytes(&limits);
     assert_eq!(
-        document_with_context_bound(&limits, &core.kinds),
+        document_with_context_bound(&limits, core.settings.kinds()),
         Some(
             document_bound(&limits.documents).unwrap()
                 + List::<UnreadWords>::price(limits.tasks.inbox_messages).unwrap()
@@ -1254,8 +1250,8 @@ fn inbox_context_memory_prices_every_reserved_container_and_complete_document_en
         )
     );
     assert!(
-        crate::reads::answer_bound(&limits, &core.kinds).unwrap()
-            >= document_with_context_bound(&limits, &core.kinds).unwrap()
+        crate::reads::answer_bound(&limits, core.settings.kinds()).unwrap()
+            >= document_with_context_bound(&limits, core.settings.kinds()).unwrap()
     );
     assert!(valid(&limits));
 }

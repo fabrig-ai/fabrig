@@ -47,7 +47,7 @@ pub(crate) fn subscribe(
         }))));
         return out;
     }
-    if core.counters.deployment().calls == u64::MAX || !core.reserve_call(key, CallHolder::Routed) {
+    if core.counters.deployment().calls == u64::MAX || !core.calls.reserve_call(key, CallHolder::Routed) {
         out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part: CallPart::Unavailable }))));
         return out;
     }
@@ -67,7 +67,8 @@ pub(crate) fn subscribe(
         crate::routing::run::calls::call_decision(core, &mut out, to, key, part);
     } else if let Some(subscription) = fresh(&mut core.counters, Family::Message) {
         let token = to.into_token();
-        let token = core.fly_call(token, RoutedCall::Subscribe { key, subscription, topic: Some((connector, topic)) });
+        let token =
+            core.flights.fly_call(token, RoutedCall::Subscribe { key, subscription, topic: Some((connector, topic)) });
         work.push(Work::Tasks(tasks::Event::SubscribeTopic {
             reply_to: ReplyTo::new(token),
             task: key.task,

@@ -163,10 +163,10 @@ fn document_context_prices_each_live_delegate_and_its_chip_heap_at_the_tasks_bou
     let (core, mut limits) = tree_core();
     limits.documents.lines = 2;
     limits.tasks.delegates = 3;
-    let smaller = document_with_context_bound(&limits, &core.kinds).unwrap();
+    let smaller = document_with_context_bound(&limits, core.settings.kinds()).unwrap();
     let document = document_bound(&limits.documents).unwrap();
     limits.tasks.delegates = 8;
-    let larger = document_with_context_bound(&limits, &core.kinds).unwrap();
+    let larger = document_with_context_bound(&limits, core.settings.kinds()).unwrap();
     assert_eq!(document_bound(&limits.documents), Some(document));
     assert_eq!(
         larger - smaller,
@@ -196,7 +196,7 @@ fn a_delegate_change_refreshes_its_requesters_task_document() {
         &limits,
         CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
     );
-    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: 2, why: tasks::Hold::Budget }));
+    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::HoldTask { task: 2, why: tasks::Hold::Budget }));
     let out = finish_watch_outputs(&mut core, &limits);
     let mut delivered = false;
     for request in &out {

@@ -14,7 +14,7 @@ use skein_lib::List;
 pub(super) fn offers(core: &Core, limits: &DocumentLimits) -> Result<(List<ProviderOffer>, bool), Missing> {
     let mut result = List::with_capacity(limits.lines);
     let mut cut = false;
-    for provider in &core.settings.llm_providers.providers {
+    for provider in &core.settings.configured().llm_providers.providers {
         if result.room() == 0 {
             cut = true;
             continue;
@@ -34,7 +34,7 @@ pub(super) fn offers(core: &Core, limits: &DocumentLimits) -> Result<(List<Provi
         result
             .push(ProviderOffer {
                 provider: provider.number,
-                key_bytes: core.settings.key_bytes,
+                key_bytes: core.settings.configured().key_bytes,
                 name: super::small::text(&provider.name, limits.text_bytes),
                 sign_in: provider.offers.sign_in,
                 key: provider.offers.key,
@@ -70,7 +70,7 @@ fn append(
     rows: &mut List<PayerReadiness>,
     cut: &mut bool,
 ) -> Result<(), Missing> {
-    for provider in &core.settings.llm_providers.providers {
+    for provider in &core.settings.configured().llm_providers.providers {
         if rows.room() == 0 {
             *cut = true;
             continue;
@@ -101,7 +101,7 @@ fn readiness(core: &Core, payer: tasks::Payer, provider: u32) -> (Readiness, boo
     let coverage = core.account_coverage(payer, None);
     let mut unknown = false;
     let mut refreshing = false;
-    for model in &core.settings.models {
+    for model in &core.settings.configured().models {
         if core.provider(model) != Some(provider) {
             continue;
         }
@@ -120,7 +120,7 @@ impl Core {
     /// (jig/docs/design/domain/accounts-lists.md, 1, and jig/docs/design/domain/accounts-uses.md, 1.3).
     pub(crate) fn account_allows(&self, account: u32, model: &crate::Model) -> bool {
         for number in 1..=tasks::MODELS {
-            let Some(value) = self.current.value(crate::settings::Setting::Model(number)) else { continue };
+            let Some(value) = self.settings.current().value(crate::settings::Setting::Model(number)) else { continue };
             let Some(row) = value.as_model() else { continue };
             if row.model.name != model.name {
                 continue;
@@ -141,12 +141,12 @@ impl Core {
     pub fn offer(&self, payer: tasks::Payer, project: u32, models: tasks::Models) -> List<Offered> {
         let coverage = self.account_coverage(payer, Some(project));
         let mut offered = List::with_capacity(tasks::MODELS);
-        for (at, model) in self.settings.models.iter().enumerate() {
+        for (at, model) in self.settings.configured().models.iter().enumerate() {
             if model.is_hole() {
                 continue;
             }
             let number = u32::try_from(at).expect("model position").checked_add(1).expect("model number");
-            if let Some(value) = self.current.value(crate::settings::Setting::Model(number))
+            if let Some(value) = self.settings.current().value(crate::settings::Setting::Model(number))
                 && let Some(value) = value.as_model()
                 && value.withdrawn
             {
@@ -173,8 +173,14 @@ impl Core {
         let mut result = List::with_capacity(self.accounts.accounts());
         let Some(provider) = self.provider(model) else { return result };
         let payer = crate::runs::coverage::payer(payer);
-        let candidates =
-            self.accounts.candidates(payer, provider, self.settings.model_ways(model), None, None, coverage);
+        let candidates = self.accounts.candidates(
+            payer,
+            provider,
+            self.settings.configured().model_ways(model),
+            None,
+            None,
+            coverage,
+        );
         let hosts = self.fleet.host_views();
         let mut facts = List::with_capacity(self.host_fact_capacity());
         for account in &candidates {
@@ -194,12 +200,12 @@ impl Core {
                 match self.accounts.select(
                     payer,
                     provider,
-                    self.settings.model_ways(model),
+                    self.settings.configured().model_ways(model),
                     Some(*account),
                     None,
                     coverage,
                     facts.as_slice(),
-                    self.run_now,
+                    self.decision.now(),
                 ) {
                     accounts::Selection::Chosen { source, .. } if self.source_supported(placement, model, source) => {
                         result.push(*account).expect("candidate accounts bounded");
@@ -229,7 +235,7 @@ impl Core {
         let candidates = self.accounts.candidates(
             crate::runs::coverage::payer(payer),
             provider,
-            self.settings.model_ways(model),
+            self.settings.configured().model_ways(model),
             None,
             None,
             coverage,
@@ -259,12 +265,12 @@ impl Core {
                 match self.accounts.select(
                     crate::runs::coverage::payer(payer),
                     provider,
-                    self.settings.model_ways(model),
+                    self.settings.configured().model_ways(model),
                     Some(*account),
                     None,
                     coverage,
                     facts.as_slice(),
-                    self.run_now,
+                    self.decision.now(),
                 ) {
                     accounts::Selection::Chosen { source, .. } => {
                         if self.source_supported(placement, model, source) {

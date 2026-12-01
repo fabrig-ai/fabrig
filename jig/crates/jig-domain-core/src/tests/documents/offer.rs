@@ -55,7 +55,7 @@ fn fixture() -> (Core, Limits) {
         Box::new([configuration.settings.llm_providers.providers[0].clone(), provider]);
     let mut core = seeded_core(configuration, &limits).unwrap();
     core.people = base.people;
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     host(&mut core, &limits, HOST, &[b"scripted", b"same", b"other"]);
     (core, limits)
 }
@@ -89,7 +89,7 @@ fn offered(core: &Core, limits: &Limits) -> Vec<(u8, Vec<u32>)> {
 fn listed_fixture() -> (Core, Limits) {
     use crate::settings::{CatalogueModel, Default, ModelSource, Setting, Value};
     let (mut core, limits) = fixture();
-    let mut models = core.settings.models.to_vec();
+    let mut models = core.settings.configured().models.to_vec();
     models[2].provider = PROVIDER;
     let mut person = scripted_model();
     person.name = b"personal".as_slice().into();
@@ -109,12 +109,13 @@ fn listed_fixture() -> (Core, Limits) {
             estimated: false,
             first_read: None,
         };
-        core.current
+        core.settings
+            .current_mut()
             .defaults
             .insert(Setting::Model(number), Default { value: Value::Model(Box::new(row)), revision: 1 })
             .unwrap();
     }
-    core.settings.models = models.into();
+    core.settings.configured_mut().models = models.into();
     host(&mut core, &limits, HOST, &[b"scripted", b"same", b"other", b"personal"]);
     (core, limits)
 }
@@ -163,7 +164,7 @@ fn account_lists_narrow_the_offer_and_readiness_by_model_source() {
         fixtures::listed_accounts(&mut core, &limits, PROVIDER, &records);
         assert_eq!(offered(&core, &limits), expected, "{label}");
         let coverage = core.account_coverage(tasks::Payer::Party(PARTY), Some(PROJECT));
-        for (at, model) in core.settings.models.iter().enumerate() {
+        for (at, model) in core.settings.configured().models.iter().enumerate() {
             let ready = if expected.iter().any(|(index, _)| usize::from(*index) == at) {
                 Readiness::Usable
             } else {
@@ -377,21 +378,22 @@ fn me_carries_template_names_and_only_offered_named_charters() {
     let (mut core, limits) = fixture();
     let mut lean = template(33, people::TemplateExecutor::Chosen, None);
     lean.name = Some(b"lean-goal".as_slice().into());
-    core.current.test_templates(Box::new([template(1, people::TemplateExecutor::Chosen, None), lean]));
+    core.settings.current_mut().test_templates(Box::new([template(1, people::TemplateExecutor::Chosen, None), lean]));
 
     let mut stock = core.charter(CHARTER).unwrap().clone();
     stock.name = Some(b"implementer".as_slice().into());
-    core.current.resolved.insert(CHARTER, stock.clone()).unwrap();
+    core.settings.current_mut().resolved.insert(CHARTER, stock.clone()).unwrap();
     for (number, name) in [(33, Some(b"designer".as_slice())), (34, None)] {
         let mut charter = stock.clone();
         charter.number = number;
         charter.name = name.map(Box::from);
-        core.current
+        core.settings
+            .current_mut()
             .changes
             .insert(Setting::Charter(number), Changed { revision: 2, value: Some(Value::Charter(Box::new(charter))) })
             .unwrap();
     }
-    core.current.changes.insert(Setting::Charter(35), Changed { revision: 2, value: None }).unwrap();
+    core.settings.current_mut().changes.insert(Setting::Charter(35), Changed { revision: 2, value: None }).unwrap();
     let doc = frame(&core, &limits);
     let templates = &doc.projects.get(0).unwrap().templates;
     assert_eq!(
@@ -411,7 +413,7 @@ fn previews_follow_charter_order_and_preserve_explicit_template_intent() {
     key(&mut core, &limits, OWN, SOURCE, PROVIDER);
     granted(&mut core, &limits, SECOND_SOURCE);
     let named = choice(0, 0);
-    core.current.test_templates(Box::new([
+    core.settings.current_mut().test_templates(Box::new([
         template(1, people::TemplateExecutor::Charter(CHARTER), None),
         template(2, people::TemplateExecutor::Charter(CHARTER), Some(named.clone())),
         template(3, people::TemplateExecutor::Chosen, None),
@@ -437,7 +439,11 @@ fn previews_follow_charter_order_and_preserve_explicit_template_intent() {
 fn an_omitted_tasks_run_takes_the_previews_main_model() {
     let (mut core, limits) = fixture();
     key(&mut core, &limits, OWN, SOURCE, PROVIDER);
-    core.current.test_templates(Box::new([template(1, people::TemplateExecutor::Charter(CHARTER), None)]));
+    core.settings.current_mut().test_templates(Box::new([template(
+        1,
+        people::TemplateExecutor::Charter(CHARTER),
+        None,
+    )]));
     let preview = defaults(&core, &limits).remove(0).1;
     make_task(&mut core, &limits, TASK);
     host(&mut core, &limits, HOST, &[b"scripted", b"same", b"other"]);
@@ -487,7 +493,7 @@ fn watching() -> (Core, Limits) {
 }
 
 fn marked(core: &Core) -> bool {
-    core.changed_views.contains(&core.named_watch(WATCHER).unwrap().subject)
+    core.watches.subject_marks().contains(&core.flights.named_watch(WATCHER).unwrap().subject)
 }
 
 #[test]
@@ -507,7 +513,7 @@ fn account_login_host_and_charter_changes_mark_me_with_unrelated_negatives() {
     let mut charter = core.charter(CHARTER).unwrap().clone();
     charter.policy.turns = charter.policy.turns.checked_add(1).unwrap();
     let change = crate::settings::Change {
-        against: core.current.newest(),
+        against: core.settings.current().newest(),
         running: crate::settings::Running::Stays,
         items: Box::new([crate::settings::Item {
             setting: crate::settings::Setting::Charter(CHARTER),
@@ -550,7 +556,7 @@ fn account_login_host_and_charter_changes_mark_me_with_unrelated_negatives() {
     ] {
         let (mut core, limits) = watching();
         if !has_account {
-            core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+            core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
         }
         if let Some(reset) = reset {
             account(

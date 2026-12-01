@@ -626,31 +626,29 @@ mod tests {
 
     fn retained_fixture() -> (Core, Limits, super::super::Row) {
         let (mut core, limits) = crate::tests::make_tree();
-        core.proofs
-            .insert(
-                1,
-                crate::RunProof {
-                    kept_part: 0,
-                    worker: None,
-                    task: 1,
-                    attempt: 9,
-                    conversation: 1,
-                    endpoint: None,
-                    credentials: Box::new([]),
-                    accounts: Box::new([]),
-                    placement: None,
-                    account_failure: None,
-                    account_terminal: false,
-                    window: None,
-                    crossed: false,
-                    host: jig_domain_fleet::HostKind::Engine,
-                    offered: None,
-                    outstanding: Box::new([]),
-                    turn: None,
-                    terminal: None,
-                },
-            )
-            .expect("goal's later attempt");
+        core.runs.seed_proof(
+            1,
+            crate::RunProof {
+                kept_part: 0,
+                worker: None,
+                task: 1,
+                attempt: 9,
+                conversation: 1,
+                endpoint: None,
+                credentials: Box::new([]),
+                accounts: Box::new([]),
+                placement: None,
+                account_failure: None,
+                account_terminal: false,
+                window: None,
+                crossed: false,
+                host: jig_domain_fleet::HostKind::Engine,
+                offered: None,
+                outstanding: Box::new([]),
+                turn: None,
+                terminal: None,
+            },
+        );
         let mut change = core.tasks.task(2).expect("change").clone();
         change.number = 20;
         change.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
@@ -867,9 +865,9 @@ mod tests {
                 &limits.tasks,
                 tasks::Kept { revisions: limits.settings.revisions, versions: limits.settings.versions },
                 17,
-                core.current.newest(),
-                crate::charters::models(&core.current, &core.settings, &limits),
-                crate::charters::efforts(&core.settings),
+                core.settings.current().newest(),
+                crate::charters::models(core.settings.current(), core.settings.configured(), &limits),
+                crate::charters::efforts(core.settings.configured()),
             );
             for row in rows {
                 task_event(&mut core, &limits, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(row)) });
@@ -1190,7 +1188,7 @@ mod tests {
         let (mut core, limits, _, row) = retained_contract_reports(verdict_contract(&limits), review_result(), CHANGE);
         let env = Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits };
         let load = retained_load(&mut core, &env, 21, 0);
-        core.proofs.get_mut(&1).expect("goal").attempt = 10;
+        core.runs.proof_mut(1).expect("goal").attempt = 10;
         let mut out = loaded(
             &mut core,
             &env,

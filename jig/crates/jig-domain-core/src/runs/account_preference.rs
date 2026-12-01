@@ -28,6 +28,7 @@ impl Core {
         let Some(number) = choice.account else { return Ok(()) };
         let model = self
             .settings
+            .configured()
             .models
             .get(usize::from(choice.main.model))
             .ok_or(tasks::Refusal::Llm { model: choice.main.model, why: tasks::LlmFault::Unconfigured })?;

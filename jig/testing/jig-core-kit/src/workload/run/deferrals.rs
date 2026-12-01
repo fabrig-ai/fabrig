@@ -73,7 +73,7 @@ struct Held {
 }
 
 impl Held {
-    fn deferral<'w>(&self, world: &'w World) -> Option<&'w tasks::QuestionDeferral> {
+    fn deferral<'w>(&self, world: &'w World) -> Option<&'w tasks::Deferral> {
         row(world, self.holder)?
             .question_lines
             .iter()
@@ -325,7 +325,7 @@ fn advance_to(world: &mut World, at: Wall) {
     world.advance(Duration::from_nanos(at.as_nanos().saturating_sub(world.clocks().1.as_nanos())));
 }
 
-fn pass_up(world: &mut World, held: &Held, deferred: tasks::QuestionDeferral) -> Result<(), String> {
+fn pass_up(world: &mut World, held: &Held, deferred: tasks::Deferral) -> Result<(), String> {
     let core = world.domain.core();
     let asker = core.tasks.task(held.asker).expect("live asker");
     let at = core
@@ -345,7 +345,7 @@ fn pass_up(world: &mut World, held: &Held, deferred: tasks::QuestionDeferral) ->
         .and_then(|row| row.questions.iter().find(|q| q.number == held.question))
         .and_then(|q| q.offer.as_ref())
         .and_then(|offer| offer.context.as_ref())
-        == Some(&tasks::QuestionDeferral { condition: None, met: None, ..deferred });
+        == Some(&tasks::Deferral { condition: None, met: None, ..deferred });
     if !passed || held.deferral(world).is_some() {
         return Err(held.finding(Act::PassUp, "the bound did not pass the question up with its deferral as context"));
     }

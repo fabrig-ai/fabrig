@@ -13,6 +13,10 @@ refuses h::contract_to_domain
 with context h::contract_to_record
 with context h::contract_to_domain
 refuses h::authority_to_record
+refuses h::message_kind_to_record
+refuses h::message_kind_to_domain
+with context h::message_kind_to_record
+with context h::message_kind_to_domain
 refuses h::name_to_domain
 refuses h::name_to_record
 refuses h::part_path_to_domain
@@ -26,8 +30,6 @@ refuses h::recurring_template_to_domain
 refuses h::recurring_template_to_record
 refuses h::result_followups_delegates_to_domain
 refuses h::result_followups_delegates_to_record
-refuses h::result_kind_to_domain
-refuses h::result_kind_to_record
 refuses h::spec_to_domain
 refuses h::spec_to_record
 refuses h::task_result_to_domain
@@ -46,8 +48,6 @@ with context h::recurring_template_to_domain
 with context h::recurring_template_to_record
 with context h::result_followups_delegates_to_domain
 with context h::result_followups_delegates_to_record
-with context h::result_kind_to_domain
-with context h::result_kind_to_record
 with context h::spec_to_domain
 with context h::spec_to_record
 with context h::task_result_to_domain
@@ -263,7 +263,7 @@ record TimerMessage
 record NewsMessage
 record ResultMessage stands for kind
 record MetMessage
-enum MessageKind = d::MessageKind { result tuple }
+enum MessageKind by hand # connector offers have no durable kind
 record Passed = d::Passed
 record Word = d::Word { at via s::wall }
 enum InvalidResult = d::InvalidResult
@@ -317,8 +317,10 @@ record QuestionRelay = d::QuestionRelay
 record DeferTask
 record DeferAt
 enum DeferUntil = d::DeferUntil { at { at via s::wall } }
-record QuestionDeferral = d::QuestionDeferral { since via s::wall }
-record QuestionHolding = d::QuestionHolding
+record Deferral = d::Deferral { since via s::wall }
+record Heard = d::Heard { at via s::wall }
+record HoldingState by hand
+record ConnectorHolding = d::ConnectorHolding
 record QuestionOffer = d::QuestionOffer { since via s::wall }
 record QuestionCredit = d::QuestionCredit
 record NoticeCredit = d::NoticeCredit
@@ -430,8 +432,8 @@ enum Refusal = d::Refusal
 record DeferralQuestion
 record DeferralTask
 record DeferralAtBound
-enum DeferralRefusal = d::DeferralRefusal { at_bound { bound via s::wall } }
-record TaskProblem = d::Problem { blocked_by slice }
+enum DeferralRefusal = d::DeferralRefusal to domain { at_bound { bound via s::wall } }
+record TaskProblem by hand # the horizon refusal is stored beside the older deferral tags
 record ResultFollowupsDelegates by hand # framed creations under the batch byte budget
 record ResultFollowupsProposal stands for value
 enum ResultFollowups = d::ResultFollowups { delegates tuple, proposal tuple boxed }

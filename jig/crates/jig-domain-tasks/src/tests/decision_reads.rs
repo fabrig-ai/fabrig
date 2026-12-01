@@ -109,7 +109,7 @@ fn decided_escalation_entries_remain_readable_by_their_holder() {
         ),
     ] {
         let mut h = running_holder();
-        h.send(Event::Hold { task: CHILD, why: Hold::Stopped });
+        h.send(Event::HoldTask { task: CHILD, why: Hold::Stopped });
         h.route(CHILD, EscalationHolder::Task(HOLDER), ENTRY);
         let offered = crate::escalation::waiting_for(&h.domain, HOLDER);
         let read = offered.iter().find(|word| word.number == ENTRY).expect("holder offered escalation").number;
@@ -151,7 +151,7 @@ fn decided_proposal_entries_remain_readable_by_their_holder() {
         ("pass", None, ProposalDecision::Pass { holder: ProposalHolder::Person(REQUESTER) }, ProposalOutcome::Passed),
     ] {
         let mut h = running_holder();
-        h.send(Event::Hold { task: CHILD, why: Hold::Stopped });
+        h.send(Event::HoldTask { task: CHILD, why: Hold::Stopped });
         h.send(Event::Propose {
             reply_to: to(),
             proposal: Proposal {
@@ -265,7 +265,7 @@ fn holes_and_consumed_words_cannot_advance_or_charge() {
 #[test]
 fn an_old_passed_proposal_decided_without_an_offer_does_not_supply_a_read_fence() {
     let mut h = running_holder();
-    h.send(Event::Hold { task: CHILD, why: Hold::Stopped });
+    h.send(Event::HoldTask { task: CHILD, why: Hold::Stopped });
     let old = ENTRY - 1;
     h.send(Event::Propose {
         reply_to: to(),
@@ -335,7 +335,7 @@ fn wrong_attempt_and_oversized_offer_evidence_cannot_advance_or_charge() {
 #[test]
 fn a_run_refuses_an_offered_escalation_and_it_stays_pending() {
     let mut h = running_holder();
-    h.send(Event::Hold { task: CHILD, why: Hold::Stopped });
+    h.send(Event::HoldTask { task: CHILD, why: Hold::Stopped });
     h.route(CHILD, EscalationHolder::Task(HOLDER), ENTRY);
     let pending = h.domain.task(CHILD).unwrap().escalation.clone();
     let offers = crate::escalation::waiting_for(&h.domain, HOLDER);
@@ -359,7 +359,7 @@ fn a_run_refuses_an_offered_escalation_and_it_stays_pending() {
 #[test]
 fn a_run_refuses_an_offered_proposal_and_it_stays_pending() {
     let mut h = running_holder();
-    h.send(Event::Hold { task: CHILD, why: Hold::Stopped });
+    h.send(Event::HoldTask { task: CHILD, why: Hold::Stopped });
     // Complete the held child's routing before testing a cold restore.
     h.route(CHILD, EscalationHolder::Person(REQUESTER), ENTRY - 1);
     h.send(Event::Propose {
@@ -393,7 +393,7 @@ fn a_run_refuses_an_offered_proposal_and_it_stays_pending() {
 #[test]
 fn a_refusal_of_an_entry_never_offered_is_refused() {
     let mut h = running_holder();
-    h.send(Event::Hold { task: CHILD, why: Hold::Stopped });
+    h.send(Event::HoldTask { task: CHILD, why: Hold::Stopped });
     h.route(CHILD, EscalationHolder::Task(HOLDER), ENTRY);
     let offers = crate::escalation::waiting_for(&h.domain, HOLDER);
     // An unknown name below the offer, and a real entry above the offer.

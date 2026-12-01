@@ -143,24 +143,23 @@ agent must name.
   policy, which is no setting (`project show` prints its roles and
   spends).
 - **A settings file's format** (`../../protocol/configuration/file-formats.md`):
-  `"format": N` beside `items`, absent 1; this client reads formats 1
-  and 2. A newer format is refused before anything else in the file is
-  read or anything sent, `settings file: format 3; this temper ctl reads
-  formats 1 to 2: upgrade it, or write the file at format 2`, and a `format`
+  `"format": N` beside `items`, absent 1; this client reads format 1
+  alone. A newer format is refused before anything else in the file is
+  read or anything sent, `settings file: format 2; this temper ctl reads
+  format 1: upgrade it, or write the file at format 1`, and a `format`
   that isn't a whole number from 1 as `settings file: format: a whole
   number from 1`, the file named before its words as `overlays.md`, 3
-  names it with several. An older format's members are moved to the
+  names it with several. An older format's members would be moved to the
   newest as they are read, by the moves recorded by `FIELDS`' shape and
   member (`../../protocol/configuration/file-formats.md`, 3 and 4), each
   noted on stderr before anything is sent, `settings file item 2:
-  charter.PATH: format 1; format 2 writes it as WORDS`. Format 2's are
-  kind 4's three gone moves (`../../protocol/configuration/file-formats.md`,
-  9): a format 1 file's `merge_job`, `close_job` or `check_timeout_ms`
-  is noted, `settings file item 2: merge_job: ignored; the release that
-  runs only repository hooks took it away`, and left out of what is
-  sent, and a format 2 file naming one is refused as an unknown member,
-  naming it; the decoder's tests read through moves of their own too, a
-  format 3 over `FIELDS`' members. `FIELDS` holds the file's `format` row, and
+  charter.PATH: format 1; format 2 writes it as WORDS`; format 1 is the
+  newest and `FIELDS` records no move
+  (`../../protocol/configuration/file-formats.md`, 9), so kind 4's
+  `merge_job`, `close_job` and `check_timeout_ms` are unknown members,
+  refused as any is, naming it. The decoder's tests read through moves
+  of their own, a format 2 over `FIELDS`' members. `settings upgrade`
+  and every other print of a settings file write no `format`. `FIELDS` holds the file's `format` row, and
   the `settings-fields` page ends with the file's formats and each
   move, as `help config` lists `temper.toml`'s
   (`../../protocol/configuration/file.md`, 7). The engine host's read of

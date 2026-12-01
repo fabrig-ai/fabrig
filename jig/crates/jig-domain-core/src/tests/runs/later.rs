@@ -40,7 +40,7 @@ fn next_run_and_document_take_later_after_the_first_activation() {
         make_task(&mut core, &limits, 1);
         super::run_choice::account(&mut core, &limits, accounts::Event::Want);
         super::run_choice::granted(&mut core, &limits, 1);
-        core.current.test_charter_mut(1).policy.resume = resumes;
+        core.settings.current_mut().test_charter_mut(1).policy.resume = resumes;
         let mut row = core.tasks.task(1).unwrap().clone();
         row.llm = given;
         row.reasons = reasons;

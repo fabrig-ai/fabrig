@@ -22,7 +22,7 @@ pub(crate) fn escalation_decided(
     out: &mut Queue<Output>,
 ) {
     let token = reply_to.into_token();
-    let flight = match core.land_task(token) {
+    let flight = match core.flights.land_task(token) {
         Some(Flight::PersonEscalation(flight)) => flight,
         Some(Flight::Call {
             request,
@@ -65,7 +65,7 @@ fn complete_escalation(
     let Some(choice) = escalation_outcome(core, env, &flight, outcome, out) else { return };
     if let Some(operation) = flight.notice {
         assert_eq!(outcome, tasks::EscalationOutcome::Rejected, "only a successful rejection delivers words");
-        let reply_to = ReplyTo::new(core.fly(Flight::Retired));
+        let reply_to = ReplyTo::new(core.flights.fly(Flight::Retired));
         crate::routing::children::append_tasks(
             core,
             env,

@@ -30,7 +30,7 @@ fn an_overlay_is_judged_over_the_default_not_the_current_change() {
     );
     *root.host_part = HOST;
     // The current whole charter is short; a fields-only overlay replaces it with the fitting default.
-    let current = &jig_domain_core::test_access::core(&root.engine).current;
+    let current = jig_domain_core::test_access::core(&root.engine).settings.current();
     let preview = jig_domain_core_vocabulary::settings::preview::Preview::new(current);
     assert_eq!(crate::route::room_refusal(&root, preview, &overlay_items(overlay(0, None)), &[]), None);
 }
@@ -64,7 +64,7 @@ fn a_reset_carries_its_previously_admitted_value() {
     });
     assert_eq!(reply, people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 3 }));
     assert_eq!(
-        jig_domain_core::test_access::core(&root.engine).current.charter(CHARTER),
+        jig_domain_core::test_access::core(&root.engine).settings.current().charter(CHARTER),
         Some(&resume_fixture::charter())
     );
 }
@@ -190,7 +190,8 @@ fn exact_whole_room(core: &core::Core, fields: &crate::Charter, words: &settings
     let check = |charter: &crate::Charter| {
         settings::check::shape(Setting::Charter(CHARTER), &Value::Charter(Box::new(charter.clone())), &jig)
     };
-    let deployment = crate::deployment_charters::snapshot_after(&core.current, CHARTER, &jig, &UNBOUNDED, &[]);
+    let deployment =
+        crate::deployment_charters::snapshot_after(core.settings.current(), CHARTER, &jig, &UNBOUNDED, &[]);
     let offered = &deployment.offered[0];
     let project_parts = parts.checked_sub(u32::try_from(words.parts.len()).unwrap()).unwrap();
     assert_eq!((offered.bytes, offered.parts), (Some(u64::from(BYTES)), project_parts));
@@ -245,7 +246,7 @@ fn exact_wake_rooms(core: &core::Core, fields: &crate::Charter, words: &settings
             (Measure::Rendered, HostPart { bound: Some(cost.rendered.checked_add(BRIEF_ROOM).unwrap()), ..UNBOUNDED }),
         ] {
             let deployment = crate::deployment_charters::snapshot_after(
-                &core.current,
+                core.settings.current(),
                 CHARTER,
                 &crate::limits::core_limits(limits),
                 &host,
@@ -428,8 +429,8 @@ fn run_refusal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: Bo
     let (key, mut decision) = run_proposal(&mut root, &env, task, items, b"settings");
     let call = super::proposal_room_reply(&mut root, &env, &mut decision, false);
     assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
-    assert!(!jig_domain_core::test_access::core(&root.engine).call_parts.contains_key(&key));
-    assert_eq!(jig_domain_core::test_access::core(&root.engine).current.newest(), 1);
+    assert!(jig_domain_core::test_access::core(&root.engine).calls.decision(key).is_none());
+    assert_eq!(jig_domain_core::test_access::core(&root.engine).settings.current().newest(), 1);
     let next = crate::CallKey { completion: 2, ..key };
     crate::route::relay_payload(
         &mut root,
@@ -443,7 +444,7 @@ fn run_refusal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: Bo
     );
     crate::route::route_into(&mut root, &env, &mut decision);
     assert_eq!(
-        jig_domain_core::test_access::core(&root.engine).call_parts.get(&next),
+        jig_domain_core::test_access::core(&root.engine).calls.decision(next),
         Some(&core::CallPart::Unavailable)
     );
     assert!(jig_domain_core::test_access::core(&root.engine).current_proof(task, 1));
@@ -505,7 +506,14 @@ fn an_accepted_stored_proposal_keeps_its_admitted_charter() {
         panic!("the stored proposal is accepted: {reply:?}");
     };
     assert_eq!(
-        jig_domain_core::test_access::core(&root.engine).current.charter(CHARTER).unwrap().policy.instructions.len(),
+        jig_domain_core::test_access::core(&root.engine)
+            .settings
+            .current()
+            .charter(CHARTER)
+            .unwrap()
+            .policy
+            .instructions
+            .len(),
         usize::try_from(SHORT_INSTRUCTIONS).unwrap()
     );
 }

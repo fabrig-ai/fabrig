@@ -228,7 +228,7 @@ fn committed_main_text_keeps_its_independent_call_on_reopen_and_end_releases_it(
         &limits,
         CoreEvent::RunCall { run: Token::new(1), attempt: Token::new(7), call: call.clone() },
     );
-    core.proofs.get_mut(&1).unwrap().turn = Some(TurnProof { turn: 1, cumulative: 0, read: None });
+    core.runs.proof_mut(1).unwrap().turn = Some(TurnProof { turn: 1, cumulative: 0, read: None });
     finish_watch_outputs(&mut core, &limits);
     let opened = watch_outputs(
         &mut core,
@@ -258,9 +258,9 @@ fn committed_main_text_keeps_its_independent_call_on_reopen_and_end_releases_it(
         }),
     );
     assert_eq!(delivered_run(&reopened).unwrap().call, shown.call);
-    core.proofs.get_mut(&1).unwrap().terminal =
+    core.runs.proof_mut(1).unwrap().terminal =
         Some(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked });
-    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: 1, why: tasks::Hold::Budget }));
+    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::HoldTask { task: 1, why: tasks::Hold::Budget }));
     finish_watch_outputs(&mut core, &limits);
     let Document::Run(ended) = make(&core, &limits, 1, &Subject::Run { task: 1 }, &window(), Wall::EPOCH).unwrap()
     else {

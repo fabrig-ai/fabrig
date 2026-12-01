@@ -97,8 +97,8 @@ pub(super) fn deployment(
         return Err(Missing::NotAllowed);
     }
     let mut worker_settings = List::with_capacity(limits.fleet.configured_workers);
-    for &setting in &core.current.offered() {
-        if let Some(value) = crate::settings::workers::worker(core.current.value(setting)) {
+    for &setting in &core.settings.current().offered() {
+        if let Some(value) = crate::settings::workers::worker(core.settings.current().value(setting)) {
             let (linked, since) = core.fleet.worker_link(&value.name);
             worker_settings
                 .push(WorkerState {
@@ -225,7 +225,7 @@ pub(super) fn deployment(
         for row in &rows {
             let row = core.tasks.task(row.number).expect("live view task");
             let mut running = false;
-            if let Some(proof) = core.proofs.get(&row.number)
+            if let Some(proof) = core.runs.proof(row.number)
                 && proof.terminal.is_none()
             {
                 for binding in &proof.accounts {
@@ -302,7 +302,7 @@ pub(super) fn deployment(
     }
     let mut proposal_count = 0_u32;
     let mut projects = List::with_capacity(limits.documents.lines);
-    for project in &core.projects {
+    for project in core.projects.numbers() {
         let mut live = 0_u32;
         let mut proposed = 0_u32;
         for row in &rows {
@@ -354,10 +354,10 @@ pub(super) fn deployment(
     cut |= skein_lib::length::usize_of(refused_tasks.len()) > line_bound(limits);
     cut |= core.tasks.capacity_refusals_lost() != 0;
     let mut connectors = List::with_capacity(limits.documents.lines);
-    for connector in core.connectors.iter().take(line_bound(limits)) {
+    for connector in core.config.connectors().iter().take(line_bound(limits)) {
         connectors.push(*connector).expect("bounded configured connector references");
     }
-    let connectors_cut = core.connectors.len() > line_bound(limits);
+    let connectors_cut = core.config.connectors().len() > line_bound(limits);
     cut |= connectors_cut;
     let (providers, providers_cut) = super::catalogue::offers(core, &limits.documents)?;
     let (readiness, readiness_cut) = super::catalogue::rows(core, limits, party)?;
@@ -367,9 +367,12 @@ pub(super) fn deployment(
         providers_cut,
         readiness,
         readiness_cut,
-        key_bytes: core.settings.key_bytes,
-        store: StoreFill { bytes: core.fill, mark: limits.fill_mark },
-        census: core.census.clone(),
+        key_bytes: core.settings.configured().key_bytes,
+        store: StoreFill { bytes: core.store.fill(), mark: limits.fill_mark },
+        census: match core.store.census() {
+            Some(census) => Some(Box::new(census.clone())),
+            None => None,
+        },
         hosts,
         attempts,
         accounts,

@@ -28,7 +28,8 @@ pub(crate) fn call(
     let Some(moved) = moved(core, proposal) else {
         return false;
     };
-    let token = core.fly_call(token, RoutedCall::Withdraw { key, proposal: proposal.number, moved: Some(moved) });
+    let token =
+        core.flights.fly_call(token, RoutedCall::Withdraw { key, proposal: proposal.number, moved: Some(moved) });
     work.push(Work::Tasks(tasks::Event::WithdrawProposal {
         reply_to: ReplyTo::new(token),
         proposer: proposal.proposer,
@@ -46,7 +47,7 @@ pub(crate) fn person(
     let Some((_, now)) = moved(core, proposal) else {
         return false;
     };
-    let request = core.fly_person_proposal(PersonProposalRoute::Deciding {
+    let request = core.flights.fly_person_proposal(PersonProposalRoute::Deciding {
         request,
         proposer: proposal.proposer,
         proposal: proposal.number,
@@ -68,7 +69,7 @@ pub(crate) fn party(core: &mut Core, work: &mut Queue<Work>, request: Token, pro
     let Err(people::Refusal::Moved { now }) = core.party_amend_revision(*task, *revision, amendment) else {
         return false;
     };
-    let request = core.fly_goal(
+    let request = core.flights.fly_goal(
         request,
         GoalRoute::Withdrawing { proposer: proposal.proposer, proposal: proposal.number, moved: Some(now) },
     );

@@ -1,7 +1,6 @@
 //! Inbox projections use the start's people entrance (domain/engine/restart.md, domain/engine/views.md, 4).
 use crate::{Core, Limits};
 use jig_domain_people as people;
-use skein_lib::Map;
 
 impl Core {
     pub(crate) fn project(&mut self, limits: &Limits, input: people::RestoreProjection) {
@@ -13,6 +12,6 @@ impl Core {
     }
 
     pub(super) fn start_inbox_done(&mut self) {
-        self.census_progress = Map::with_capacity(self.census_progress.capacity());
+        self.inbox.finish_census();
     }
 }

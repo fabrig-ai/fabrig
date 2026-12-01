@@ -158,7 +158,10 @@ impl Reasons {
             MessageKind::Result(_) => Self::RESULT,
             MessageKind::Notice { .. } => Self::NOTICE,
             MessageKind::NothingAwaited => Self::NOTHING_AWAITED,
-            MessageKind::News { .. } => Self::NEWS,
+            MessageKind::News { .. }
+            | MessageKind::Holding
+            | MessageKind::HoldingReminder
+            | MessageKind::HoldingMet => Self::NEWS,
             MessageKind::Timer { .. } => Self::TIMER,
             MessageKind::Words => Self::WORDS,
             MessageKind::Answer { .. }

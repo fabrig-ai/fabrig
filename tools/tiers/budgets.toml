@@ -147,7 +147,7 @@ instructions = 9_600_000_000
 [gate.default.skein.machine]
 cpu_s = 5
 instructions = 37_500_000_000
-accepted_instructions = 27_600_000_000
+accepted_instructions = 27_700_000_000
 
 [gate.default.skein.protocol]
 cpu_s = 7
@@ -303,24 +303,16 @@ ideal_s = 100
 [gate.default.temper.step]
 cpu_s = 253
 instructions = 1_932_500_000_000
-accepted_instructions = 1_554_300_000_000
+accepted_instructions = 1_568_000_000_000
 ideal_s = 25
 ideal_instructions = 189_800_000_000
 
 [gate.default.temper.domain]
 cpu_s = 136
 instructions = 641_400_000_000
-# 886 G is a drafter's raise on the user's standing approval (11-30) over the user's 885 G above, for the watches' focused
-# tests (885.105 G with main at 884.014 G), to be brought down in the later pass. 889 G is another, for one door's chat's 23
-# copy scenarios (887.854 G with main at 880.471 G, no saving found that keeps the checks), to be brought down in that pass too.
-# 908 G is another, for one door's offers, handovers, milestones and following (905.943 G with main at 883.283 G, gate 2936;
-# its eight repaired stories cut no check), with 2 G for main's growth while it lands, to be brought down in that pass too.
-# 912 G is one more for the same landing: main itself grew 2.9 G within the hour (gate 2942: 908.982 G with main at 886.198 G,
-# the change's own share up only 0.125 G), so 3 G of room, to be brought down in that pass too. 920 G is one more: main grew
-# 6 G more (gate 2962: 914.943 G with main at 892.180 G; the change's own share steady at 22.8 G), still under main plus 5%,
-# the weekly allowance's rule, to be brought down in that pass too. 930 G is one more: main grew 6 G more again (gate 2970:
-# 921.317 G with main at 898.422 G; the change's own share 22.9 G), still under main plus 5%, to be brought down in that pass too.
-accepted_instructions = 930_000_000_000
+# 970.6 G is the weekly renewal of 12-01 over main's 924.364 G. It holds the drafters' raises of 11-30 and 12-01, 886 G to
+# 930 G, for the watches' tests and one door's landings; their words are in this file's history, for the later pass.
+accepted_instructions = 970_600_000_000
 ideal_s = 20
 ideal_instructions = 89_800_000_000
 
@@ -586,7 +578,7 @@ accepted_instructions = 136_600_000_000
 [gate.fuzzy.skein.io]
 cpu_s = 21
 instructions = 115_000_000_000
-accepted_instructions = 105_300_000_000
+accepted_instructions = 105_800_000_000
 
 [gate.fuzzy.skein.simulated]
 cpu_s = 2
@@ -696,9 +688,9 @@ accepted_instructions = 268_000_000_000
 [gate.fuzzy.temper.domain]
 cpu_s = 78
 instructions = 366_600_000_000
-# 484 G is a drafter's raise on the user's standing approval (12-01) over 476 G, for one door's landing (gate 2970: 479.957 G
-# with main itself at 475.192 G, the change's own share 4.8 G), still under main plus 5%, to be brought down in the later pass.
-accepted_instructions = 484_000_000_000
+# 504.4 G is the weekly renewal of 12-01 over main's 480.380 G. It holds the drafter's raise of 12-01 to 484 G, for one door's
+# landing; its words are in this file's history, for the later pass.
+accepted_instructions = 504_400_000_000
 
 [gate.fuzzy.temper.system]
 cpu_s = 13
@@ -771,7 +763,7 @@ accepted_instructions = 201_200_000_000
 [gate.fuzzy.hearth.machine]
 cpu_s = 50
 instructions = 427_000_000_000
-accepted_instructions = 394_000_000_000
+accepted_instructions = 394_200_000_000
 
 [gate.fuzzy.hearth.real-loop]
 cpu_s = 9
