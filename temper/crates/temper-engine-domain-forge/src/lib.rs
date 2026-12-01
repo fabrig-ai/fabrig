@@ -49,6 +49,8 @@ mod room;
 mod settling;
 mod stall;
 mod waits;
+#[cfg_attr(not(test), expect(dead_code, reason = "the walk's readers are wired in a separate change"))]
+pub(crate) mod walk;
 pub use approvals::{ApprovalWait, ShortApproval};
 pub use settling::gates_settled;
 pub use temper_engine_domain_forge_vocabulary::boundary;

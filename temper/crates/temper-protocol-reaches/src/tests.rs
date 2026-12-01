@@ -87,6 +87,32 @@ fn check_names_the_first_fault() {
 }
 
 #[test]
+fn patterns_prune_folders_without_matching_descendants() {
+    for (pattern, folder, expected) in [
+        (b"docs/*.md".as_slice(), b"docs".as_slice(), true),
+        (b"docs/*.md", b"src", false),
+        (b"docs/*.md", b"docs/a", false),
+        (b"**/x", b"a", true),
+        (b"**/x", b"a/b/c", true),
+        (b"**/x", b"x", true),
+        (b"a/**", b"a", true),
+        (b"a/**", b"a/b", true),
+        (b"a/b/c", b"a", true),
+        (b"a/b/c", b"a/b", true),
+        (b"a/b/c", b"a/c", false),
+        (b"*/c", b"x", true),
+        (b"*/c", b"x/c", false),
+        (b"a/**/b/*.md", b"a/b", true),
+        (b"a/**/b/*.md", b"a/x/b", true),
+        (b"a/**/b/*.md", b"A/b", false),
+        (b"a/b", b"", true),
+        (b"a//b", b"", false),
+    ] {
+        assert_eq!(may_match_below(pattern, folder), expected, "{pattern:?} below {folder:?}");
+    }
+}
+
+#[test]
 fn patterns_match_segments() {
     for (name, pattern, path, formed, expected) in [
         ("literal", b"a/b".as_slice(), b"a/b".as_slice(), true, true),
