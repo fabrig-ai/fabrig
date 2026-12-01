@@ -293,6 +293,12 @@ pub fn named_for(domain: Owners<'_>, project: u32, act: &forge::Triage) -> Box<[
     }
 }
 
+/// A route, whether requested or chosen by the landing tier, names a live tracked goal in the project.
+#[must_use]
+pub fn can_route(project: u32, context: Option<&tasks::RunContext>) -> bool {
+    if let Some(row) = context { live(row, project) && row.label == 2 && row.tracked.is_some() } else { false }
+}
+
 pub fn prepare_triage(
     domain: Owners<'_>,
     by: Filer,
@@ -307,8 +313,7 @@ pub fn prepare_triage(
     }
     match &call.act {
         forge::Triage::Route(goal) => {
-            let Some(row) = named_task(named, *goal) else { return Err(FindingRefusal::NoGoal) };
-            if !live(row, call.project) || row.label != 2 || row.tracked.is_none() {
+            if !can_route(call.project, named_task(named, *goal)) {
                 return Err(FindingRefusal::NoGoal);
             }
         }

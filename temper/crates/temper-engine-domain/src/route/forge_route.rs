@@ -2860,23 +2860,25 @@ fn outputs_judging(
             forge::Request::LandingNews { task, member, step } => landing_route::tell(domain, env, task, member, step),
             forge::Request::WorkLanded { change, merge } => super::copy_hearing::landed(domain, env, change, merge),
             forge::Request::AskDropped { change, words } => landing_route::tell_change(domain, env, change, &words),
-            forge::Request::FileRedFinding { task, follow, mut finding } => {
-                if let Some(follow) = follow {
-                    finding.area = super::findings::follow_area(domain, env, finding.project, follow);
-                }
+            forge::Request::FileRedFinding { task, goal, filing } => {
                 // A full findings table never holds the tier's judgement.
-                let _answer = super::findings::file_finding(domain, env, decision, forge::Filer::Task(task), finding);
+                let _answer = super::findings::file_verdict(domain, env, decision, task, filing, goal);
             }
             forge::Request::ReturnFinding(row) => {
-                let _answer =
-                    super::findings::commit(domain, env, decision, forge::FindingWrite { row, erase: None }, true);
+                let _answer = super::findings::commit(
+                    domain,
+                    env,
+                    decision,
+                    forge::FindingWrite { row, erase: None },
+                    super::findings::Notice::Hand,
+                );
             }
             forge::Request::FailRepair { project, task, until } => {
                 super::findings::fail_repair(domain, project, task, until);
             }
             forge::Request::FileVerdict { task, filing } => {
                 // A full findings table never holds the tier's judgement.
-                let _answer = super::findings::file_verdict(domain, env, decision, task, filing);
+                let _answer = super::findings::file_verdict(domain, env, decision, task, filing, None);
             }
             forge::Request::News { task, subscription, news, class, .. } => {
                 // A subscribed reader need not be a procedure or a resource holder.

@@ -303,6 +303,8 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
     let [row] = document.rows.as_ref() else { panic!("one finding") };
     assert_eq!(row.number, number);
     assert_eq!(row.state, forge_top::FindingState::Dropped);
+    let clearing = row.cleared.as_ref().expect("the passing run cleared the finding");
+    assert_eq!((clearing.tier.as_ref(), clearing.run), (b"slow".as_slice(), 3));
     let input = format!(r#"{{"act":"show","number":{number}}}"#);
     let answer = call(&mut world, &prover_run, 3081, b"finding", input.as_bytes());
     let engine::CallAnswer::Finding(answer) = answer else { panic!("dropped finding") };

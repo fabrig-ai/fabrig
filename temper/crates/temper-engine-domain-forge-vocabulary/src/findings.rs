@@ -90,7 +90,7 @@ impl Finding {
         self.cleared.is_some()
     }
 }
-/// Blame kept by a red finding filed under `wait: landed` (domain/red-findings.md, 3).
+/// Blame kept by a landing tier's red finding (temper/docs/design/domain/red-findings.md, 2–3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingBlame {
     pub strength: BlameStrength,

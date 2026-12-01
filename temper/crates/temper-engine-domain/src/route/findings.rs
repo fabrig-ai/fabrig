@@ -94,7 +94,7 @@ pub fn file_finding(
     call: forge::FileFinding,
 ) -> forge::FileFindingAnswer {
     let result = domain.forge.prepare_file_finding(&env.limits.forge, env.wall, filer, call);
-    match commit_prepared(domain, env, decision, result, false) {
+    match commit_prepared(domain, env, decision, result, Notice::Finding) {
         Ok(number) => forge::FileFindingAnswer::Filed { number },
         Err(why) => forge::FileFindingAnswer::Refused(why),
     }
@@ -106,18 +106,30 @@ pub fn file_verdict(
     decision: &mut Decision,
     task: u64,
     filing: forge::VerdictFiling,
+    told: Option<u64>,
 ) -> forge::FileFindingAnswer {
     let result = domain.forge.prepare_verdict_filing(&env.limits.forge, env.wall, Filer::Task(task), &filing);
-    let result = match result {
-        Ok(mut write) => {
-            if let Some(follow) = filing.follow {
-                write.row.area = follow_area(domain, env, filing.project, follow);
-            }
-            Ok(write)
-        }
-        Err(why) => Err(why),
+    let mut write = match result {
+        Ok(write) => write,
+        Err(why) => return forge::FileFindingAnswer::Refused(why),
     };
-    match commit_prepared(domain, env, decision, result, false) {
+    if let Some(follow) = filing.follow {
+        write.row.area = follow_area(domain, env, filing.project, follow);
+    }
+    let mut notice = Notice::Finding;
+    if let Some(goal) = told {
+        use jig_domain_core::engine::application::{Facts, Read};
+        let Facts::TaskContext(context) = super::application::facts(domain, env, Read::TaskContext { task: goal })
+        else {
+            unreachable!("task context answers its own read");
+        };
+        if reporting::can_route(filing.project, context.as_deref()) {
+            write.row.state = forge::FindingState::Routed;
+            write.row.goal = Some(goal);
+            notice = Notice::RedAlreadyTold;
+        }
+    }
+    match commit(domain, env, decision, write, notice) {
         Ok(number) => forge::FileFindingAnswer::Filed { number },
         Err(why) => forge::FileFindingAnswer::Refused(why),
     }
@@ -134,7 +146,7 @@ pub fn hand_finding(
         Ok(()) => domain.forge.prepare_hand_finding(by, call),
         Err(why) => Err(why),
     };
-    match commit_prepared(domain, env, decision, result, true) {
+    match commit_prepared(domain, env, decision, result, Notice::Hand) {
         Ok(_) => forge::HandFindingAnswer::Handed,
         Err(why) => forge::HandFindingAnswer::Refused(why),
     }
@@ -192,7 +204,7 @@ pub fn triage_finding(
             Err(why) => Err(why),
         }
     } else {
-        commit_prepared(domain, env, decision, result, false)
+        commit_prepared(domain, env, decision, result, Notice::Finding)
     };
     match result {
         Ok(_) => forge::TriageFindingAnswer::Triaged,
@@ -213,17 +225,25 @@ fn commit_prepared(
     env: &Env<Limits>,
     decision: &mut Decision,
     write: Result<forge::FindingWrite, FindingRefusal>,
-    hand: bool,
+    notice: Notice,
 ) -> Result<u32, FindingRefusal> {
-    commit(domain, env, decision, write?, hand)
+    commit(domain, env, decision, write?, notice)
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Notice {
+    Finding,
+    Hand,
+    RedAlreadyTold,
+}
+
 #[expect(clippy::unnecessary_wraps, reason = "keep the finding commit result used by forge routes")]
-pub(crate) fn commit(
+pub(super) fn commit(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     write: forge::FindingWrite,
-    hand: bool,
+    notice: Notice,
 ) -> Result<u32, FindingRefusal> {
     let row = &write.row;
     let recipient = match row.state {
@@ -237,10 +257,11 @@ pub(crate) fn commit(
         forge::FindingState::Routed => row.goal,
         forge::FindingState::Backlog | forge::FindingState::Dropped => None,
     };
-    if let Some(task) = recipient
+    if notice != Notice::RedAlreadyTold
+        && let Some(task) = recipient
         && let Some(subscription) = subscribe(domain, env, decision, task, row.project)
     {
-        let words = news_words(row, hand, env.limits.tasks.message_bytes);
+        let words = news_words(row, notice == Notice::Hand, env.limits.tasks.message_bytes);
         news(domain, task, subscription, words);
     }
     Ok(commit_without_news(domain, env, decision, write))

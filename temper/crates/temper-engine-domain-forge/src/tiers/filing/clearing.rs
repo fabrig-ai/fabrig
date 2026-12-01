@@ -1,5 +1,5 @@
 //! An enumerated run clears findings before giving the oldest many finding its ids (red-findings.md, 5–6).
-use super::{BlameStrength, Domain, Env, FindingWrite, Limits, List, Request, TierRow, held, p, words};
+use super::{BlameStrength, Domain, Env, FindingWrite, Held, Limits, List, Request, TierRow, held, p, red, words};
 use crate::findings::FindingCleared;
 use skein_lib::Queue;
 
@@ -38,7 +38,7 @@ pub(super) fn judged(d: &mut Domain, env: &Env<Limits>, row: &TierRow, verdict: 
     for finding in changes.into_boxed() {
         d.commit_finding(&env.limits, FindingWrite { row: finding, erase: None }, out);
     }
-    let (held, _) = held(d, row, project);
+    let (held, _) = held(d, row, project, Held::All);
     let mut ids = List::uncapped();
     for id in failed {
         if !held.as_slice().contains(id) {
@@ -63,7 +63,9 @@ pub(super) fn judged(d: &mut Domain, env: &Env<Limits>, row: &TierRow, verdict: 
                 }
                 BlameStrength::Moved => {}
             }
-            finding.title = words::counted(&finding.title, &failing);
+            if !red::is_landing_red(&finding) {
+                finding.title = words::counted(&finding.title, &failing);
+            }
         } else {
             finding.cleared = Some(FindingCleared { run: verdict.number, at: env.wall });
         }

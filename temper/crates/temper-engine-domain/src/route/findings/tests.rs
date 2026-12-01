@@ -210,7 +210,7 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
             blame: Some(FindingBlame { strength: BlameStrength::Unblamed, landings: Box::new([]), moved: None }),
         };
         assert_eq!(
-            file_verdict(&mut domain, &env, &mut decision, task, filing),
+            file_verdict(&mut domain, &env, &mut decision, task, filing, None),
             forge::FileFindingAnswer::Filed { number: 1 }
         );
         let mut expected = domain.forge.finding(1, 1).unwrap().clone();

@@ -701,7 +701,8 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                     forge_route::outputs(domain, env, decision, &mut out);
                 }
                 for write in writes {
-                    findings::commit(domain, env, decision, write, false).expect("prepared repair finding");
+                    findings::commit(domain, env, decision, write, findings::Notice::Finding)
+                        .expect("prepared repair finding");
                 }
             }
             #[cfg(test)]
