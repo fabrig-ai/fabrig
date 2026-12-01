@@ -45,6 +45,7 @@ fn cast() -> Cast {
     limits.tasks.depth = 2;
     limits.tasks.inbox_messages = 6;
     limits.tasks.inbox_bytes = 512;
+    temper_engine_domain_world::fixtures::admit_person_reports(&mut limits, 3);
     limits.tasks.executor_kinds = 3;
     limits.authority.executors = 3;
     limits.documents.executors = 3;
@@ -151,6 +152,7 @@ fn start(driver: &mut Driver, session: u64, key: u8, ended_by: people::EndedBy, 
 fn question(driver: &mut Driver, run: &engine::Assignment, call: u64, address: tasks::PersonAddress) -> u64 {
     let mut delegate = report_delegate(b"Should I keep this rule?", Box::new([]));
     delegate.executor = tasks::Executor::Person(address);
+    delegate.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     call_batch(driver, run, call, Box::new([delegate]))[0]
 }
 

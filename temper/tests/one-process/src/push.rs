@@ -67,7 +67,7 @@ fn provider() -> skein_fake_peers::llm::Peer {
         cue: b"@push".as_slice().into(),
         turns: Box::new([
             Turn {
-                lines: Box::new([Line::Call { name: b"delegate".as_slice().into(), arguments: br#"{"batch":[{"executor":{"kind":"person","person":1},"spec":{"words":"Choose a colour? Blue or Green?"},"contract":{"kind":"report","words":80},"authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":0},"notes":0}}]}"#.as_slice().into() }]),
+                lines: Box::new([Line::Call { name: b"delegate".as_slice().into(), arguments: br#"{"batch":[{"executor":{"kind":"person","person":1},"spec":{"words":"Choose a colour? Blue or Green?"},"contract":{"kind":"report","words":256},"authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":0},"notes":0}}]}"#.as_slice().into() }]),
                 finish: Finish::ToolCalls, tokens: 1,
             },
             Turn { lines: Box::new([Line::Call { name: b"wait".as_slice().into(), arguments: b"{}".as_slice().into() }]), finish: Finish::ToolCalls, tokens: 1 },

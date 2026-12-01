@@ -26,7 +26,7 @@ fn planner() -> Script {
     let authority = |spend| json!({"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":spend},"notes":0});
     let mut batch = vec![json!({
         "executor":{"kind":"person","person":1},"spec":{"words":LATCH_WORDS},
-        "contract":{"kind":"report","words":64},"authority":authority(0)
+        "contract":{"kind":"report","words":tasks::REPORT_FLOOR},"authority":authority(0)
     })];
     for (_, cue, _) in REPORTERS {
         batch.push(json!({
@@ -152,7 +152,7 @@ fn one_person_answer_releases_both_latched_reports() {
     assert_eq!(latch.words.bytes.as_ref(), LATCH_WORDS.as_bytes());
     let owner = world.party.person.expect("authenticated owner");
     assert_eq!(latch.executor, tasks::Executor::Person(tasks::PersonAddress::Person(owner)));
-    assert_eq!(latch.contract, documents::ContractLine::Report { words: 64 });
+    assert_eq!(latch.contract, documents::ContractLine::Report { words: tasks::REPORT_FLOOR });
     assert_eq!(latch.person_revision, Some(0));
     assert_eq!(world.observed.assignments, 1, "only the parked goal was assigned before the answer");
 

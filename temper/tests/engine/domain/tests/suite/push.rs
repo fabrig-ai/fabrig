@@ -35,11 +35,16 @@ fn device(party: u64) -> forge::Device {
 #[test]
 fn a_role_need_pushes_each_holder_after_commit_gone_commits_its_erase_and_restart_pushes_nothing() {
     let mut limits = walking::limits();
+    fixtures::admit_person_reports(&mut limits, 1);
     limits.people.initial_owners = 2;
     limits.people.holdings = 4;
     limits.authority.executors = 2;
     limits.documents.executors = 2;
-    let mut store = fixtures::restored_store(configuration(), &limits);
+    let mut store = fixtures::restored_over(
+        temper_engine_domain_world::store::Store::with_limits(&limits),
+        configuration(),
+        &limits,
+    );
     let parties: Vec<_> = store
         .rows
         .values()
@@ -69,6 +74,7 @@ fn a_role_need_pushes_each_holder_after_commit_gone_commits_its_erase_and_restar
         panic!("task template")
     };
     batch[0].executor = people::TaskExecutor::Person(people::PersonAddress::Role(0));
+    batch[0].contract = people::Contract::Report { words: jig_domain_tasks::REPORT_FLOOR };
     batch[0].flags.conversation = false;
     batch[0].flags.listed = true;
     batch[0].budget = people::Budget::Named;

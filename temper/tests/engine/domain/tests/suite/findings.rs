@@ -22,6 +22,7 @@ pub(super) fn limits() -> engine::Limits {
     limits.people.inbox_recipients = 512;
     limits.tasks.message_bytes = 128;
     limits.tasks.inbox_bytes = 4096;
+    temper_engine_domain_world::fixtures::admit_person_reports(&mut limits, 0);
     limits.journal.transcript_bytes = 131_072;
     limits.loads.rows = 32;
     limits
@@ -309,6 +310,7 @@ fn watch_four_person_tasks(driver: &mut Driver, run: &engine::Assignment) {
         .map(|_| {
             let mut question = report_delegate(b"Should we keep this rule?", Box::default());
             question.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
+            question.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
             question
         })
         .collect();

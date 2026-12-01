@@ -6,7 +6,7 @@
     clippy::match_like_matches_macro,
     reason = "unit tests build fixtures and inspect selected child events"
 )]
-use super::revisions::{Harness, task, to};
+use super::revisions::{Harness, person_report, task, to};
 use crate::{AddressChange, Amendment, Event, Executor, Key, Party, PersonAddress, Refusal, Request, Stored};
 use alloc::vec::Vec;
 use skein_lib::{Time, Wall};
@@ -43,9 +43,8 @@ fn amend(h: &mut Harness, change: Amendment) -> Vec<Request> {
 
 #[test]
 fn readdressing_releases_the_taker_moves_only_the_person_revision_and_keeps_history_after_restart() {
-    let mut h = Harness::new();
-    let mut member = task(1, &[]);
-    member.executor = Executor::Person(PersonAddress::Role(4));
+    let mut h = Harness::with_person_reports();
+    let member = person_report(1, &[], PersonAddress::Role(4));
     h.make(Vec::from([member]));
     h.send(Event::TakePerson { reply_to: to(), task: 1, person: 7 });
     assert_eq!(h.domain.task(1).unwrap().taken_by, Some(7));
@@ -105,9 +104,15 @@ fn stale_invalid_and_nonperson_addresses_refuse_the_whole_amendment_before_mutat
         (Executor::Agent { charter: 1 }, 0, PersonAddress::Person(8), Refusal::Executor),
         (Executor::Procedure { connector: 1, code: 1 }, 0, PersonAddress::Person(8), Refusal::Executor),
     ] {
-        let mut h = Harness::new();
-        let mut member = task(1, &[]);
-        member.executor = executor;
+        let mut h = Harness::with_person_reports();
+        let member = match executor {
+            Executor::Person(address) => person_report(1, &[], address),
+            Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Job { .. } => {
+                let mut member = task(1, &[]);
+                member.executor = executor;
+                member
+            }
+        };
         h.make(Vec::from([member]));
         let before = h.domain.task(1).unwrap().clone();
         let mut edit = change(revision, address);

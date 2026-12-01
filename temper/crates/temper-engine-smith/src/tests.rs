@@ -1839,11 +1839,12 @@ fn refusal_words(why: tasks::Refusal, blocked: Option<Box<[u64]>>, expected: &[u
 
 #[test]
 fn a_batch_contract_refusal_names_the_member_and_report_bounds() {
-    let value = engine::CallAnswer::DelegationRefused(tasks::Problem::new(Some(7), tasks::Refusal::Contract));
+    const MEMBER: u64 = 7;
+    let value = engine::CallAnswer::DelegationRefused(tasks::Problem::new(Some(MEMBER), tasks::Refusal::Contract));
     let rendered = answer(&value);
     assert_eq!(
         rendered.text(),
-        b"Refused: task 7 result contract (words at most the result bound; a person's or a role's report at least 1)"
+        b"Refused: task 7 result contract (words at most the result bound; a person's or a role's report at least 256)"
     );
     assert!(rendered.error());
 }
@@ -1875,20 +1876,21 @@ fn delegates_contract_schema_names_the_person_report_floor() {
             .unwrap()
             .text(b"description")
             .unwrap()
-            .ends_with(b"A person's or a role's report: words at least 1.")
+            .ends_with(b"A report's words: the most bytes its answer may hold; a person's or a role's at least 256, and a question to a person takes 4096.")
     );
+    let words = contract.required(b"properties").unwrap().required(b"words").unwrap();
     assert_eq!(
-        contract
-            .required(b"properties")
-            .unwrap()
-            .required(b"words")
-            .unwrap()
-            .required(b"minimum")
-            .unwrap()
-            .number(b"minimum")
-            .unwrap(),
-        0
+        words.required(b"description").unwrap().text(b"description").unwrap().as_ref(),
+        b"The most bytes the answer may hold. A person's or a role's report: at least 256; a question to a person takes 4096."
     );
+    assert_eq!(words.required(b"minimum").unwrap().number(b"minimum").unwrap(), 0);
+}
+
+#[test]
+fn a_choice_fits_every_person_report_contract() {
+    let choice = temper_client_protocol_wire::CUE_BYTES;
+    let floor = tasks::REPORT_FLOOR;
+    assert!(choice <= floor, "a {choice}-byte choice must fit in a {floor}-byte report");
 }
 
 fn busy_problem(action: tasks::CapacityAction, cause: tasks::CapacityCause) -> tasks::Problem {

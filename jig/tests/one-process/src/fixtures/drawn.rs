@@ -88,7 +88,7 @@ fn turns() -> Box<[Turn]> {
         tokens: 0,
     };
     Box::new([
-        call(b"delegate", br#"{"batch":[{"executor":{"kind":"person","person":1},"spec":{"words":"Help"},"contract":{"kind":"report","words":32},"authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":0},"notes":0}}]}"#),
+        call(b"delegate", br#"{"batch":[{"executor":{"kind":"person","person":1},"spec":{"words":"Help"},"contract":{"kind":"report","words":256},"authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":0},"notes":0}}]}"#),
         stretch(),
         call(b"cancel", br#"{"target":2,"reason":"No longer needed"}"#),
         stretch(),

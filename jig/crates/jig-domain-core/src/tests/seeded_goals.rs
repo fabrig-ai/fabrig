@@ -300,19 +300,27 @@ fn a_seeded_person_task_uses_the_callers_tree_and_needs_its_persons_role() {
 
 #[test]
 fn a_partys_question_preflights_an_unopened_pool_and_uses_create_authority() {
-    let (mut core, limits) = person_core();
+    let (mut core, mut limits) = person_core();
+    admit_person_reports(&mut limits);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let (pool, _) = core.person_pool(1, 1);
     let period = tasks::Funder::Period { project: 1, period: core.period(1) };
     assert!(core.tasks.funding(period).is_none());
     assert!(core.tasks.funding(pool).is_none());
-    let refusal =
-        core.prepare_party_person(&env, 1, 1, tasks::PersonAddress::Person(u64::MAX), question_spec().words, 32);
+    let refusal = core.prepare_party_person(
+        &env,
+        1,
+        1,
+        tasks::PersonAddress::Person(u64::MAX),
+        question_spec().words,
+        tasks::REPORT_FLOOR,
+    );
     assert!(refusal.is_err(), "ordinary Create does not address a person who does not exist");
     assert!(core.tasks.funding(pool).is_none());
     let address = tasks::PersonAddress::Role(0);
-    let (number, made) =
-        core.prepare_party_person(&env, 1, 1, address, question_spec().words, 32).expect("owner Create");
+    let (number, made) = core
+        .prepare_party_person(&env, 1, 1, address, question_spec().words, tasks::REPORT_FLOOR)
+        .expect("owner Create");
     assert!(core.tasks.funding(pool).is_none(), "preflight must not open the pool");
     assert!(core.tasks.task(number).is_none());
     let mut engine = Engine::from_core(core);

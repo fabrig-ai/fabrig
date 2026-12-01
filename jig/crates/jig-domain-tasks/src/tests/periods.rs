@@ -1,6 +1,6 @@
 //! Period inputs and their durable output records, through the child entry points.
-use super::revisions::{Harness, LIMITS, task, to};
-use crate::{Domain, Event, Executor, Funder, Key, PeriodTimes, PersonAddress, Request, Stored, TaskResult, step};
+use super::revisions::{Harness, LIMITS, person_report, task, to};
+use crate::{Domain, Event, Funder, Key, PeriodTimes, PersonAddress, Request, Stored, TaskResult, step};
 use skein_lib::{Queue, Wall};
 
 #[test]
@@ -79,8 +79,7 @@ fn a_closed_period_leaves_memory_and_saves_under_closed_ledger() {
 }
 
 fn zero_budget_person(test: &mut Harness, funder: Funder) {
-    let mut person = task(7, &[]);
-    person.executor = Executor::Person(PersonAddress::Person(10));
+    let mut person = person_report(7, &[], PersonAddress::Person(10));
     person.numbers.budget = 0;
     person.authority.budget.spend = 0;
     person.funder = funder;
@@ -117,7 +116,7 @@ fn assert_ledger_untouched(out: &[Request], funder: Funder) {
 #[test]
 fn zero_budget_person_tasks_outlive_period_and_pool_ledgers() {
     for old in [Funder::Period { project: 1, period: 0 }, Funder::Pool { project: 1, person: 9, period: 0 }] {
-        let mut test = Harness::new();
+        let mut test = Harness::with_person_reports();
         test.send(Event::CarvePool { reply_to: to(), project: 1, person: 9, period: 0, budget: 40 });
         zero_budget_person(&mut test, old);
         test.send(Event::OpenPeriod { reply_to: to(), project: 1, period: 1, budget: 100 });
@@ -139,7 +138,7 @@ fn zero_budget_person_tasks_outlive_period_and_pool_ledgers() {
 
 #[test]
 fn a_closed_ledgers_task_posts_its_total_to_the_newest_live_project_period() {
-    let mut test = Harness::new();
+    let mut test = Harness::with_person_reports();
     let old = Funder::Period { project: 1, period: 0 };
     zero_budget_person(&mut test, old);
     test.send(Event::OpenPeriod { reply_to: to(), project: 1, period: 1, budget: 1000 });

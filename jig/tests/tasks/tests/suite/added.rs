@@ -3,7 +3,9 @@ use jig_domain_tasks::{
     Key, Line, Name, Party, PersonAddress, Phase, ProcedureDecision, Refusal, Release, ResourceKind, SavedResource,
     Status, StepEnd, Stored, Taken, TaskResult,
 };
-use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY, Reply, World, done, refused, response, task};
+use jig_tasks_world::{
+    LIMITS, PERSON, PERSON_PARTY, PERSON_REPORT_LIMITS, Reply, World, done, person_report, refused, response, task,
+};
 use skein_lib::Duration;
 
 fn amendment(dependencies: &[u64]) -> Amendment {
@@ -216,9 +218,8 @@ fn a_kept_run_may_still_end_failed() {
 
 #[test]
 fn every_person_answer_is_refused_while_kept_and_its_take_stands() {
-    let mut world = World::new(851, LIMITS);
-    let mut person = task(1, &[]);
-    person.executor = Executor::Person(PersonAddress::Role(7));
+    let mut world = World::new(851, PERSON_REPORT_LIMITS);
+    let person = person_report(1, &[], PersonAddress::Role(7));
     world.make(PERSON_PARTY, vec![person, task(2, &[])]);
     assert_eq!(response(&mut world, |reply_to| Event::TakePerson { reply_to, task: 1, person: 10 }), Reply::Done);
     keep(&mut world);
@@ -572,9 +573,8 @@ fn a_new_batch_refuses_failed_or_cancelled_places_and_absent_places_atomically()
 
 #[test]
 fn a_dependency_on_a_person_goes_on_after_the_answer() {
-    let mut world = World::new(857, LIMITS);
-    let mut person = task(2, &[]);
-    person.executor = Executor::Person(PersonAddress::Person(10));
+    let mut world = World::new(857, PERSON_REPORT_LIMITS);
+    let person = person_report(2, &[], PersonAddress::Person(10));
     world.make(PERSON_PARTY, vec![task(1, &[2]), person]);
     assert_eq!(world.record(1).phase, Phase::Waiting);
     assert_eq!(answer(&mut world, 2, report()), Reply::Done);
