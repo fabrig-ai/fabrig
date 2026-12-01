@@ -191,12 +191,13 @@ its checks (section 3), with no answer of the root's between them.
 pub enum Ask {
     /* … */
     // `optional`: in the workspace's `optional` order, true where the write was kept
-    Claim { task: u64, attempt: u64, part: Token, optional: Box<[bool]> },    // ◆ take what this workspace holds, answered by Up::Claim
+    // `request`: the claim's flight (`continuations.md`, 3), which the answer names
+    Claim { request: Token, task: u64, attempt: u64, part: Token, optional: Box<[bool]> },    // ◆ take what this workspace holds, answered by Up::Claim
     Claimed { task: u64, attempt: u64, part: Token, optional: Box<[bool]> },  // · the run is claimed with it
 }
 pub enum Up {
     /* … */
-    Claim { task: u64, attempt: u64, part: Token, taken: bool },
+    Claim { request: Token, part: Token, taken: bool },
 }
 ```
 

@@ -429,10 +429,12 @@ table's words, its rule the table's:
   fleet's bound on attempts, its rule `its attempt's end`: pending while
   its attempt is live, due once its attempt has ended and the fleet
   still places it.
-- **`flights`:** each flight the core keeps while a child's reply is
-  owed, keyed by its kind and its task in the core's words, its capacity
-  the core's bound on flights, its rule `its reply`: pending while its
-  task lives, due once its task has ended and the flight is still kept.
+- **`flights`:** each flight the core keeps while an answer is owed
+  (`engine/continuations.md`, 6), keyed by its kind and its task in the
+  core's words, or by its kind and its token where no task owns it, as
+  a resumption after a commit, its capacity the core's bound on flights,
+  its rule `its reply`: pending while its task lives or while no task
+  owns it, due once its task has ended and the flight is still kept.
 
 **Relations** (`skein/docs/design/testing/inspection.md`, 4.3), jig's,
 since jig may name smith and its host: each a `jig_inspect` constant,
