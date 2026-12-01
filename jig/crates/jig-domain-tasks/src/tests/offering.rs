@@ -139,7 +139,7 @@ fn end(h: &mut Harness, end: End) {
 
 fn escalation(h: &mut Harness) -> Vec<Request> {
     h.make(vec![task(SOURCE, &[])]);
-    h.send(Event::Hold { task: SOURCE, why: crate::Hold::Stopped });
+    h.send(Event::HoldTask { task: SOURCE, why: crate::Hold::Stopped });
     let revision = h.domain.task(SOURCE).expect("held fixture").revisions.hold;
     h.send(Event::RoutedEscalation { task: SOURCE, revision, holder: EscalationHolder::Task(TASK), entry: MESSAGE })
 }

@@ -89,7 +89,7 @@ impl World {
         self.observer.durable(self.wall, &self.store)?;
         if self.store.applied != before {
             if let Some(wakes) = &mut self.holding_wakes {
-                wakes.committed(&self.store);
+                wakes.committed(&self.store, skein_lib::Time::from_nanos(self.wall));
             }
             self.check_durable()?;
         }

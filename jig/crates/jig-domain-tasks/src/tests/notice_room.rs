@@ -215,7 +215,12 @@ fn a_procedure_step_marks_only_questions_its_fence_takes_as_seen() {
         for line in &row.question_lines {
             let taken = read == Some(line.message);
             assert_eq!(row.inbox.iter().any(|word| word.number == line.message), !taken);
-            assert_eq!(line.holding.as_ref().is_some_and(|holding| holding.seen), taken, "question {}", line.message);
+            assert_eq!(
+                line.holding.as_ref().is_some_and(|holding| holding.heard.is_some()),
+                taken,
+                "question {}",
+                line.message
+            );
         }
     }
 }

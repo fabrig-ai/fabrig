@@ -9,6 +9,7 @@ mod closer;
 mod exceeded;
 mod funding;
 mod gatherings;
+mod holdings;
 mod holds;
 mod inbox;
 mod jobs;

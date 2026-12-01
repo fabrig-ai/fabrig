@@ -106,7 +106,7 @@ fn a_goal_defers_a_relayed_question_until_its_requester_answers() {
     let producer = goal_questions::next_producer(&mut world, change);
     let (asked, relay) = ask_relay(&mut world, &producer, change, goal.task);
     world.scripted_read_inbox(&goal);
-    assert!(holding(&world, goal.task, relay).seen);
+    assert!(holding(&world, goal.task, relay).heard.is_some());
     let answer = world.scripted_call(
         &goal,
         ASK_REQUESTER,
@@ -334,7 +334,7 @@ fn ask(world: &mut World, asker: &engine::Assignment, target: u64, name: u64) ->
     message
 }
 
-fn holding(world: &World, holder: u64, question: u64) -> &tasks::QuestionHolding {
+fn holding(world: &World, holder: u64, question: u64) -> &tasks::HoldingState {
     question_line(world, holder, question).holding.as_ref().expect("the holder kept its progress")
 }
 

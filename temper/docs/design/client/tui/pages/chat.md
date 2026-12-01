@@ -87,7 +87,10 @@ Illustrative (the request's 03, with the look request
     entry's "✦" before every unnumbered item under it, nested ones too
     (skein's `ui/screen.md`, 3): a Markdown bullet is "•", never the
     agent's own mark "✦" (the user's request of 2026-11-08); numbered
-    lists are numbered, as skein's reader orders them. The words being
+    lists are numbered, as skein's reader orders them, and a table's
+    columns line up, two columns in with the other blocks, ruled and its
+    head bold (skein's `ui/screen.md`, 5.5), so that the chat reads as
+    its mockups do (the user's request of 2026-12-01). The words being
     written are read inside the same group;
   - *the words being written:* the turn being written, whole, read by
     `markdown::read_growing` (skein's `ui/markdown.md`), its end a

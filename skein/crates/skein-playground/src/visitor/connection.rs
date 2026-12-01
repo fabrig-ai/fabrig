@@ -176,11 +176,8 @@ impl Connection {
                     }
                     self.status = Some(response.status);
                     if let Some(bound) = self.stream {
-                        if response.status == 200 {
-                            reports.push(Report::StreamOpened);
-                        } else {
-                            reports.extend(fetch.refuse_stream(ticket, response.status));
-                        }
+                        let report = fetch.stream_response(ticket, response.status, true);
+                        reports.extend(report);
                         self.demand(bound.min(env.limits.read));
                     } else {
                         self.demand(fetch.remaining(ticket).expect("live ticket").max(1).min(env.limits.read));

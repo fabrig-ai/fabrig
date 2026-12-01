@@ -264,7 +264,7 @@ fn question_deferrals(writer: &mut Writer, question: &tasks::WaitingQuestion) {
     }
 }
 
-fn deferral_line(writer: &mut Writer, prefix: &[u8], deferral: &tasks::QuestionDeferral) {
+fn deferral_line(writer: &mut Writer, prefix: &[u8], deferral: &tasks::Deferral) {
     let (label, number, suffix) = match deferral.until {
         tasks::DeferUntil::Answer { question } => (b"the answer to question ".as_slice(), question, b"".as_slice()),
         tasks::DeferUntil::Task { task } => (b"task ".as_slice(), task, b" ends".as_slice()),
@@ -1003,7 +1003,7 @@ mod tests {
 
     #[test]
     fn waiting_shows_a_seen_passed_up_question_even_when_its_met_entry_is_carried() {
-        let deferred = tasks::QuestionDeferral {
+        let deferred = tasks::Deferral {
             until: tasks::DeferUntil::Answer { question: 41 },
             words: b"the user rules on the budget".as_slice().into(),
             since: Wall::EPOCH,
@@ -1011,7 +1011,7 @@ mod tests {
             condition: None,
             met: Some(81),
         };
-        let context = tasks::QuestionDeferral {
+        let context = tasks::Deferral {
             until: tasks::DeferUntil::Task { task: 57 },
             words: b"the change must land first".as_slice().into(),
             met: None,
@@ -1021,8 +1021,9 @@ mod tests {
             holder: tasks::EscalationHolder::Task(2),
             since: Wall::EPOCH,
             relay: Some(tasks::QuestionRelay { entry: 80, words: b"Which form?".as_slice().into() }),
-            holding: Some(tasks::QuestionHolding {
-                seen: true,
+            holding: Some(tasks::HoldingState {
+                heard: Some(tasks::Heard { attempt: 1, at: Wall::EPOCH }),
+                mark: Some(Wall::EPOCH),
                 reminder: None,
                 reminded: false,
                 deferral: Some(deferred),

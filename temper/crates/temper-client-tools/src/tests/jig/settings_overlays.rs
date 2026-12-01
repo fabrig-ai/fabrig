@@ -364,13 +364,13 @@ fn apply_files_repeat_in_argv_round_trip_and_take_stdin_once() {
 #[test]
 fn a_newer_settings_file_names_its_format_and_is_never_sent() {
     let good = br#"{"items":[{"setting":{"kind":"charter","number":5},"edit":"reset"}]}"#;
-    let newer = br#"{"items":[{"setting":{"kind":"nope"}}],"format":3}"#;
+    let newer = br#"{"items":[{"setting":{"kind":"nope"}}],"format":2}"#;
     let (root, number) = submit(vec![input("a.json", good, vec![]), input("b.json", newer, vec![])]);
     let printed = root.answers.get(&number).expect("local refusal");
     assert_eq!(printed.status, 1);
     assert_eq!(
         printed.stderr.as_ref(),
-        b"settings file b.json: format 3; this temper ctl reads formats 1 to 2: upgrade it, or write the file at format 2\n"
+        b"settings file b.json: format 2; this temper ctl reads format 1: upgrade it, or write the file at format 1\n"
     );
     assert!(root.sends.is_empty());
     let mut root = fixtures::signed_in(fixtures::PARTY);
@@ -381,7 +381,7 @@ fn a_newer_settings_file_names_its_format_and_is_never_sent() {
     assert_eq!(printed.status, 1);
     assert_eq!(
         printed.stderr.as_ref(),
-        b"settings file: format 3; this temper ctl reads formats 1 to 2: upgrade it, or write the file at format 2\n"
+        b"settings file: format 2; this temper ctl reads format 1: upgrade it, or write the file at format 1\n"
     );
     assert!(root.sends.is_empty());
 }
@@ -389,31 +389,20 @@ fn a_newer_settings_file_names_its_format_and_is_never_sent() {
 #[test]
 fn frozen_settings_upgrade_without_loading_charters_and_assemble_for_apply() {
     const DIRECTORY_OVERLAYS: u32 = 1; // Only the last item in edits-and-overlays names a directory.
-    const OLD_OVERLAYS: &[u8] = include_bytes!("../../../formats/settings/1/edits-and-overlays.json");
-    const NEW_OVERLAYS: &[u8] = include_bytes!("../../../formats/settings/2/edits-and-overlays.json");
-    const SETS_NOTICES: &[u8] =
-        b"settings file item 6: merge_job: ignored; the release that runs only repository hooks took it away\n\
-        settings file item 6: close_job: ignored; the release that runs only repository hooks took it away\n";
-    let fixtures = [
-        (
-            include_bytes!("../../../formats/settings/1/sets.json").as_slice(),
-            include_bytes!("../../../formats/settings/2/sets.json").as_slice(),
-            SETS_NOTICES,
-        ),
-        (OLD_OVERLAYS, NEW_OVERLAYS, b"".as_slice()),
-    ];
+    const OVERLAYS: &[u8] = include_bytes!("../../../formats/settings/1/edits-and-overlays.json");
+    const SETS: &[u8] = include_bytes!("../../../formats/settings/1/sets.json");
     let limits = crate::limits::form();
     let tool_limits = fixtures::limits_root();
     let mut root = crate::root::Root::new(&tool_limits, 813).expect("offline client");
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: Wall::EPOCH, limits: tool_limits };
     let mut out = skein_lib::Queue::uncapped();
     let mut directory_overlays = 0;
-    for (old, new, notices) in fixtures {
-        let expected = settings_form::file::read(new, &limits).expect("format 2 fixture");
-        assert_eq!(expected.format, 2);
+    for bytes in [SETS, OVERLAYS] {
+        let expected = settings_form::file::read(bytes, &limits).expect("format 1 fixture");
+        assert_eq!(expected.format, 1);
         assert!(expected.notices.is_empty());
         let mut call = fixtures::call(&["settings", "upgrade", "fixture.json"]);
-        call.values[0] = Some(Values::One(Value::Text(old.into())));
+        call.values[0] = Some(Values::One(Value::Text(bytes.into())));
         crate::root::step(
             &mut root,
             &env,
@@ -422,10 +411,10 @@ fn frozen_settings_upgrade_without_loading_charters_and_assemble_for_apply() {
         );
         let Some(crate::root::Request::Printed { number: 1, printed }) = out.pop() else { panic!("offline result") };
         assert_eq!(printed.status, 0);
-        assert_eq!(printed.stderr.as_ref(), notices);
+        assert_eq!(printed.stderr.as_ref(), b"");
         assert!(out.is_empty(), "upgrade sends nothing");
         let reread = settings_form::file::read(&printed.stdout, &limits).expect("read upgraded fixture");
-        assert_eq!(reread.format, 2);
+        assert_eq!(reread.format, 1);
         assert!(reread.notices.is_empty());
         assert_eq!(reread.items, expected.items);
         for dir in &settings_form::overlay::directories(&reread.items) {
@@ -434,22 +423,20 @@ fn frozen_settings_upgrade_without_loading_charters_and_assemble_for_apply() {
         }
     }
     assert_eq!(directory_overlays, DIRECTORY_OVERLAYS);
-    for bytes in [OLD_OVERLAYS, NEW_OVERLAYS] {
-        let sets = directory(
-            "../../charters/1",
-            &[
-                ("common.md", include_str!("../../../formats/charters/1/common.md")),
-                ("goal.md", include_str!("../../../formats/charters/1/goal.md")),
-                ("designer.md", include_str!("../../../formats/charters/1/designer.md")),
-                ("coordinator.md", include_str!("../../../formats/charters/1/coordinator.md")),
-                ("implementer.md", include_str!("../../../formats/charters/1/implementer.md")),
-            ],
-        );
-        let (root, number) = submit(vec![input("edits-and-overlays.json", bytes, vec![sets])]);
-        let applied = change(&root, number);
-        assert_eq!(
-            overlay(applied.items.get(3).expect("directory overlay")).instructions.bytes(),
-            b"Read the task before acting.\n\nMake one change and check it."
-        );
-    }
+    let charters = directory(
+        "../../charters/1",
+        &[
+            ("common.md", include_str!("../../../formats/charters/1/common.md")),
+            ("goal.md", include_str!("../../../formats/charters/1/goal.md")),
+            ("designer.md", include_str!("../../../formats/charters/1/designer.md")),
+            ("coordinator.md", include_str!("../../../formats/charters/1/coordinator.md")),
+            ("implementer.md", include_str!("../../../formats/charters/1/implementer.md")),
+        ],
+    );
+    let (root, number) = submit(vec![input("edits-and-overlays.json", OVERLAYS, vec![charters])]);
+    let applied = change(&root, number);
+    assert_eq!(
+        overlay(applied.items.get(3).expect("directory overlay")).instructions.bytes(),
+        b"Read the task before acting.\n\nMake one change and check it."
+    );
 }

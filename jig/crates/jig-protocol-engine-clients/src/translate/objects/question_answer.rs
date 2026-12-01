@@ -23,7 +23,11 @@ pub fn message_kind(value: &t::MessageKind) -> Result<w::MessageKind, w::Problem
         t::MessageKind::QuestionEnded { question } => {
             w::MessageKind::QuestionEnded(w::MessageKindAnswer { question: *question })
         }
-        t::MessageKind::Words => w::MessageKind::Words,
+        // Holding offers never become activity. Keep their words if projected here.
+        t::MessageKind::Words
+        | t::MessageKind::Holding
+        | t::MessageKind::HoldingReminder
+        | t::MessageKind::HoldingMet => w::MessageKind::Words,
         t::MessageKind::Question
         | t::MessageKind::PassedQuestion { .. }
         | t::MessageKind::DeferralMet { .. }

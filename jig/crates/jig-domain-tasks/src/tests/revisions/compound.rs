@@ -223,7 +223,7 @@ fn words_alone_keep_the_hold_and_its_revision() {
                 test.send(place(FIRST, hold, hold));
             }
             _ => {
-                test.send(Event::Hold { task: FIRST, why });
+                test.send(Event::HoldTask { task: FIRST, why });
             }
         }
         let before = test.domain.task(FIRST).unwrap().clone();

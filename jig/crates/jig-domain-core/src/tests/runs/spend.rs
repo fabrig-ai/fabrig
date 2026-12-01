@@ -109,7 +109,7 @@ fn a_whole_at_or_below_the_minimum_or_a_half_short_of_the_reserve_is_held_for_bu
         assert_eq!(core.run_reserve(TASK), u64::from(reserve_turns) + 1);
         let context = core.tasks.run_context(TASK).expect("due task");
         assert_eq!(core.run_admission(&context, Wall::EPOCH, Box::new([])), RunAdmission::Hold(tasks::Hold::Budget));
-        send_task(&mut core, &limits, tasks::Event::Hold { task: TASK, why: tasks::Hold::Budget });
+        send_task(&mut core, &limits, tasks::Event::HoldTask { task: TASK, why: tasks::Hold::Budget });
         let row = core.tasks.task(TASK).expect("held task");
         assert_eq!(
             row.phase,

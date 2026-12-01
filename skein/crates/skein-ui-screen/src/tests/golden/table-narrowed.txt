@@ -1,0 +1,21 @@
+- Goals
+  Goal  │ Title                                    │ State
+  ──────┼──────────────────────────────────────────┼────────
+  19176 │ jig's core children become private to    │ Running
+        │ the engine                               │
+  ──────┼──────────────────────────────────────────┼────────
+  19177 │ The core's continuations become one      │ Waiting
+        │ typed reply                              │
+--
+............................................................
+..aaaa.bbbaaaaa...................................bbbaaaaa..
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+.......bbb........................................bbb.......
+.......bbb........................................bbb.......
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+.......bbb........................................bbb.......
+.......bbb........................................bbb.......
+--
+a: bold
+b: dim
+no cursor

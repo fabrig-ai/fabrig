@@ -235,7 +235,7 @@ fn a_circle_stops_naming_tasks_at_the_configured_limit() {
 fn a_release_of_a_holder_rechecks_its_delegate_waits_and_lifts_after_they_end() {
     let mut world = delayed(false, &LIMITS);
     finish_prerequisite(&mut world);
-    world.send(Event::Hold { task: HOLDER, why: Hold::Budget });
+    world.send(Event::HoldTask { task: HOLDER, why: Hold::Budget });
     release(&mut world, HOLDER);
     let Phase::Held { was: Was::Active(_), why: Hold::Circle, source: Some(source) } = &world.record(HOLDER).phase
     else {
@@ -353,7 +353,7 @@ fn a_compound_removed_dependency_is_absent_from_the_circle_walk() {
 #[test]
 fn a_compound_release_exposes_its_waiters_queue_to_later_dependencies() {
     let mut world = queued_delegate();
-    world.send(Event::Hold { task: WAITER, why: Hold::Budget });
+    world.send(Event::HoldTask { task: WAITER, why: Hold::Budget });
     let before = world.records.clone();
     let operations = vec![
         Operation::Release(Release { task: WAITER, revision: None, again: None, message: None }),
@@ -683,7 +683,7 @@ fn a_circle_held_agent_given_a_dependency_lifts_idle_and_is_not_due() {
     const LATE: u64 = 10;
     let mut world = delayed(false, &LIMITS);
     finish_prerequisite(&mut world);
-    world.send(Event::Hold { task: HOLDER, why: Hold::Budget });
+    world.send(Event::HoldTask { task: HOLDER, why: Hold::Budget });
     release(&mut world, HOLDER);
     assert!(matches!(world.record(HOLDER).phase, Phase::Held { was: Was::Active(Active::Due), why: Hold::Circle, .. }));
     world.make(Party::Task(ROOT), vec![task(LATE, &[])]);
@@ -768,7 +768,7 @@ fn holding_a_named_pool_holder_lifts_the_waiter() {
     let mut world = kept_pool_holders(&LIMITS);
     finish_prerequisite(&mut world);
     let place = world.record(WAITER).hold_wait_since;
-    world.send(Event::Hold { task: OTHER_HOLDER, why: Hold::Budget });
+    world.send(Event::HoldTask { task: OTHER_HOLDER, why: Hold::Budget });
     assert_eq!(world.record(WAITER).phase, Phase::Waiting);
     assert_eq!(world.record(WAITER).hold_wait_since, place);
 }
@@ -839,7 +839,7 @@ fn retaining_a_failed_childs_hold_judges_its_roots_queued_delegate() {
     world.restart();
     assert_eq!(named_circle(&world, WAITER).tasks.as_ref(), [WAITER, ROOT]);
     world.elapse(Duration::from_secs(1));
-    world.send(Event::Hold { task: ROOT, why: Hold::Budget });
+    world.send(Event::HoldTask { task: ROOT, why: Hold::Budget });
     assert_eq!(world.record(WAITER).phase, Phase::Waiting);
     assert_eq!(world.record(WAITER).hold_wait_since, Some(place));
     assert_eq!(world.record(WAITER).hold_bound_since, Some(world.env.wall));

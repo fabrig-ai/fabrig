@@ -367,26 +367,23 @@ them.
   Why droppable: where the worker can run the close, losing the ask
   costs only the catch-up its finding would have brought.
 - **A merge or close job asks its worker to find its hook:** `JobSpec`'s
-  `find`, a `bool` defaulting to `false`, and `fallback`, bytes of the
-  `command`'s form defaulting to empty (`hooks.md`, 4.2 and 4.3). The
-  engine sets `find` on every merge and close job it makes, its
-  `command` the hook's path, and writes `fallback` empty, since no
-  setting names one (`hooks.md`, section 5). A worker reads past
-  `fallback`: it stays in the text while dev.fabrig.ai's engine fills it
-  with its project's `merge_job` or `close_job`, so that a worker of
-  this build keeps that engine's specs (5), and goes once that build is
-  passed (`hooks.md`, 7). As `refusal`, `find` is no new kind,
-  and a worker whose layout lacks `find` can't keep a spec that sets it,
-  so the engine sends it none and the job waits for a worker of this
-  build, spending no try; a spec of an earlier engine reads `find`
-  false, and a worker of this build runs its command as that engine
-  expects.
+  `find`, a `bool` defaulting to `false` (`hooks.md`, 4.2 and 4.3). The
+  engine sets it on every merge and close job it makes, its `command`
+  the hook's path; a spec without it runs its command (`hooks.md`,
+  4.3). As `refusal`, `find` is no new kind, and a worker whose layout
+  lacks it can't keep a spec that sets it (above). The spec names no
+  other command: the build dev.fabrig.ai runs, which runs hooks
+  alone, has a `fallback` beside `find`, bytes of the `command`'s form
+  defaulting to empty, which its engine writes empty and its worker
+  reads past, so a spec of that engine keeps here, its `fallback`
+  dropped at its default, and one of this engine's reads there with
+  `fallback` empty (skein's `data/codec/layouts.md`, 2). That build's
+  worker finds a hook only where `find` is set, so `find` stays until a
+  later pass (`hooks.md`, 7).
 - **A hook's ceiling rides in the items:** `Items`' `hook_timeout_max_seconds`,
-  a `u32` defaulting to 3,600 and `droppable`, the project's
+  a `u32` defaulting to 3,600, the project's
   `hook_timeout_max_seconds` on every run's items and every job's
-  (`hooks.md`, 2.3). A worker whose layout lacks it drops it and reads
-  no hook's `config.toml`, as before (`hooks.md`, 6); items of an
-  earlier engine read 3,600, the setting's default.
+  (`hooks.md`, 2.3).
 - **The merge and close kinds' deadline** is the ceiling's greatest,
   86,400 seconds, in the engine's declaration and the worker's alike,
   and each merge or close job's deadline its project's ceiling

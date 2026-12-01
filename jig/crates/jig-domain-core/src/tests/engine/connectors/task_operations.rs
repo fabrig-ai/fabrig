@@ -72,7 +72,7 @@ fn hold(source: Option<Box<ops::HoldSource>>) {
     let why = ops::Hold::Effects;
     let event = match &source {
         Some(source) => tasks::Event::HoldFrom { task, why, source: source.clone() },
-        None => tasks::Event::Hold { task, why },
+        None => tasks::Event::HoldTask { task, why },
     };
     let out = same_operation(
         &mut direct,

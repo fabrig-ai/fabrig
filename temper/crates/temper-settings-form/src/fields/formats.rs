@@ -9,17 +9,7 @@ pub(crate) struct Formats {
     pub moves: &'static [Move],
 }
 
-pub(crate) const FORMATS: Formats = Formats { newest: 2, moves: &FORMAT_TWO_MOVES };
-pub(crate) const FORMAT_TWO_MOVES: [Move; 3] = [gone(b"merge_job"), gone(b"close_job"), gone(b"check_timeout_ms")];
-
-const fn gone(member: &'static [u8]) -> Move {
-    Move {
-        format: 2,
-        shape: Shape::ProjectLanding,
-        member,
-        to: Destination::Gone { release: b"the release that runs only repository hooks" },
-    }
-}
+pub(crate) const FORMATS: Formats = Formats { newest: 1, moves: &[] };
 
 pub(crate) struct Move {
     pub format: u64,
@@ -30,22 +20,13 @@ pub(crate) struct Move {
 
 pub(crate) enum Destination {
     #[cfg_attr(not(test), expect(dead_code, reason = "settings formats don't rename members yet"))]
-    Renamed {
-        member: &'static [u8],
-    },
+    Renamed { member: &'static [u8] },
     #[cfg_attr(not(test), expect(dead_code, reason = "settings formats don't convert members yet"))]
-    Converted {
-        member: &'static [u8],
-        conversion: Conversion,
-        words: &'static [u8],
-    },
+    Converted { member: &'static [u8], conversion: Conversion, words: &'static [u8] },
     #[cfg_attr(not(test), expect(dead_code, reason = "settings formats don't move members out yet"))]
-    MovedOut {
-        words: &'static [u8],
-    },
-    Gone {
-        release: &'static [u8],
-    },
+    MovedOut { words: &'static [u8] },
+    #[cfg_attr(not(test), expect(dead_code, reason = "settings formats don't retire members yet"))]
+    Gone { release: &'static [u8] },
 }
 
 #[derive(Clone, Copy)]

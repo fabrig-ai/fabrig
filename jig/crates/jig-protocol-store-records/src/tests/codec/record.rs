@@ -115,7 +115,7 @@ fn question_positions_and_offers_round_trip_their_holdings_and_context() {
         (domain::DeferUntil::At { at: Wall::from_nanos(31) }, Some(3)),
     ] {
         let mut record = current_record();
-        let deferral = domain::QuestionDeferral {
+        let deferral = domain::Deferral {
             until,
             words: Box::new([b'w'; 200]),
             since: SINCE,
@@ -123,8 +123,13 @@ fn question_positions_and_offers_round_trip_their_holdings_and_context() {
             condition,
             met: Some(52),
         };
-        let holding =
-            domain::QuestionHolding { seen: true, reminder: None, reminded: true, deferral: Some(deferral.clone()) };
+        let holding = domain::HoldingState {
+            heard: Some(domain::Heard { attempt: 2, at: Wall::from_nanos(10) }),
+            reminder: None,
+            reminded: true,
+            deferral: Some(deferral.clone()),
+            mark: Some(SINCE),
+        };
         record.question_lines = Box::new([domain::QuestionLine {
             message: QUESTION,
             line: 7,
@@ -143,7 +148,7 @@ fn question_positions_and_offers_round_trip_their_holdings_and_context() {
                 since: SINCE,
                 relay: Some(domain::QuestionRelay { entry: 51, words: b"Please answer".as_slice().into() }),
                 holding: Some(holding),
-                context: Some(domain::QuestionDeferral { condition: None, met: None, ..deferral }),
+                context: Some(domain::Deferral { condition: None, met: None, ..deferral }),
             }),
         }]);
         let row = live_record(record);

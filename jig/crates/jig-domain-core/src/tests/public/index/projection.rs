@@ -39,7 +39,7 @@ fn titles_and_mechanics_are_projected_and_follow_amendments() {
         ready(&core).line(1).unwrap().title,
         Text { bytes: Box::from(b"New public title".as_slice()), cut: false }
     );
-    send(&mut core, &limits, tasks::Event::Hold { task: 1, why: tasks::Hold::Dependency(777) });
+    send(&mut core, &limits, tasks::Event::HoldTask { task: 1, why: tasks::Hold::Dependency(777) });
     assert_eq!(ready(&core).line(1).unwrap().phase, PublicPhase::Held);
     assert_eq!(ready(&core).line(1).unwrap().hold, Some(PublicHold::Dependency));
     assert_eq!(ready(&core).public_tasks().as_ref(), &[1]);

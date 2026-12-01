@@ -288,9 +288,11 @@ record QuestionRelay { entry: u64 words: bytes 524288 }
 record DeferTask { task: u64 }
 record DeferAt { at: u64 }
 enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
-record QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
-record QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option QuestionDeferral }
-record QuestionOffer { holder: EscalationHolder since: u64 relay: option QuestionRelay droppable holding: option QuestionHolding = none droppable context: option QuestionDeferral = none }
+record Deferral was QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
+record Heard { attempt: u32 at: u64 }
+record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none }
+record ConnectorHolding { connector: u16 subject: bytes 64 generation: u64 line: bytes 256 entry: option u64 state: HoldingState }
+record QuestionOffer { holder: EscalationHolder since: u64 relay: option QuestionRelay droppable holding: option HoldingState = none droppable context: option Deferral = none }
 record QuestionCredit { number: u64 answerer: Party asked: Party line: u64 offer: option QuestionOffer = none droppable passed: option Passed = none }
 record NoticeCredit { asker: u64 question: u64 }
 record TaskInterest { target: u64 held: bool result: bool }
@@ -303,7 +305,7 @@ record AnswerLine { task: u64 position: u64 }
 enum QuestionAnswerer { task: Number, person: Number }
 record QuestionAnswerNotice { number: u64 at: u64 words: bytes 256 }
 record QuestionResolution { by: QuestionAnswerer first: QuestionAnswerer holder: option EscalationHolder notice: option QuestionAnswerNotice }
-record QuestionLine { message: u64 line: u64 answer: option AnswerLine resolution: option QuestionResolution = none droppable holding: option QuestionHolding = none }
+record QuestionLine { message: u64 line: u64 answer: option AnswerLine resolution: option QuestionResolution = none droppable holding: option HoldingState = none }
 record ProposalRow { proposal: u64 revision: u64 }
 record Endings { done: u32 failed: u32 cancelled: u32 }
 record ReplyObject { message: u64 activity: u64 }
@@ -384,7 +386,7 @@ record TaskDefinition {
     waiting_on: list 64 Number
     added: list 64 Added
 }
-enum InboxItem { word: Word, credit: QuestionCredit, unrecorded: Word }
+enum InboxItem { word: Word, credit: boxed QuestionCredit, unrecorded: Word }
 record TaskInterests {
     holdings: list 64 Holding
     holds_taken: bool
@@ -420,7 +422,7 @@ record Talk { party: u64 opened: u64 last: u64 }
 record Session { first: u64 reasons: u32 last: u64 }
 record BeforeTalk { activation_open: bool session: option Session closer: option u64 history: TaskHistory run: TaskRun definition: TaskDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 words_woken: u64 = 0 held_since: option u64 = none }
 record Concluded { by: u64 at: u64 }
-record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none work: option WorkStamp = none application_delegate: bool = false }
+record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] }
 record HotHistory {
     last_activity: u64
     ended_below: Endings
@@ -462,7 +464,7 @@ record HotDefinition {
     waiting_on: list 64 Number
     added: list 64 Added
 }
-record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false }
+record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] }
 record LiveCold { spec: Spec contract: Contract authority: Authority instructions: option bytes 524288 }
 record EndedByParty { party: u64 label: u32 ended_at: u64 task: u64 }
 record EndedByProject { project: u32 label: u32 ended_at: u64 task: u64 }
@@ -543,7 +545,7 @@ record DeferralQuestion { question: u64 }
 record DeferralTask { task: u64 }
 record DeferralAtBound { question: u64 bound: u64 }
 enum DeferralRefusal { not_open: DeferralQuestion, not_held: DeferralQuestion, no_bound: DeferralQuestion, words, answer: DeferralQuestion, task: DeferralTask, at_past, at_bound: DeferralAtBound, circle: DeferralQuestion }
-versioned record TaskProblem { task: option u64 why: Refusal blocked_by: option list 8192 Number capacity: option Capacity recipe: option bytes 256 = none droppable deferral: option DeferralRefusal = none }
+versioned record TaskProblem { task: option u64 why: Refusal blocked_by: option list 8192 Number capacity: option Capacity recipe: option bytes 256 = none droppable deferral: option DeferralRefusal = none droppable deferral_horizon: option u64 = none }
 record ResultFollowupsDelegates { value: bytes 67108864 pieces Creation }
 record ResultFollowupsProposal { value: Proposal }
 enum ResultFollowups { delegates: ResultFollowupsDelegates, proposal: boxed ResultFollowupsProposal }

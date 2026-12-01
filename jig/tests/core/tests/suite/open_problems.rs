@@ -11,6 +11,7 @@ use jig_test_domain as root;
 use jig_test_profile::fixtures::{Goal, people_member, person_unchanged};
 use skein_lib::{Duration, ReplyTo, Token, Wall};
 
+const PACE: Duration = Duration::from_secs(30 * 60); // holdings.md, 6
 const SEED: u64 = 43_431_577;
 const PROJECT: u32 = 1;
 const QUESTION: &[u8] = b"May I proceed?\nMore detail.";
@@ -52,10 +53,24 @@ fn made(world: &World) -> u64 {
     *first
 }
 
+fn park_reminder(world: &mut World, prior: (u64, u64), question: u64, previous_entry: u64) -> ((u64, u64), u64) {
+    let next = world.assignment();
+    let next_run = (next.task, next.attempt);
+    assert_eq!(next_run.0, prior.0);
+    assert!(next_run.1 > prior.1, "the reminder wakes a fresh run");
+    let [reminder] = next.messages.as_ref() else { panic!("one holding reminder") };
+    assert_eq!(reminder.kind, tasks::MessageKind::QuestionReminder { question });
+    assert!(reminder.number > previous_entry);
+    assert_eq!(live_row(world, next_run.0).tries, tasks::Tries::NONE);
+    let number = reminder.number;
+    park(world, next_run, Some(number));
+    assert_eq!(live_row(world, next_run.0).phase, tasks::Phase::Active(tasks::Active::Idle));
+    (next_run, number)
+}
+
 /// P43: a watched child awaiting this coordinator's answer cannot wake it by
-/// finishing. The question wakes the coordinator, then earns one reminder
-/// without spending a run try. The coordinator reads it and stays idle
-/// until the child's question passes up at its bound.
+/// finishing. The coordinator gets a reminder at the park and every 30 minutes
+/// until the child's question passes up at its bound, without a try spent.
 #[test]
 fn a_coordinator_watching_its_asker_is_woken() {
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(SEED);
@@ -107,21 +122,20 @@ fn a_coordinator_watching_its_asker_is_woken() {
     assert_eq!(live_row(&world, coordinator).due_reason, tasks::Why::Message { message: question });
     park(&mut world, woken, Some(question));
 
-    let next = world.assignment();
-    let next_run = (next.task, next.attempt);
-    assert_eq!(next_run.0, coordinator);
-    assert!(next_run.1 > woken.1, "the reminder wakes a fresh run");
-    let [reminder] = next.messages.as_ref() else { panic!("one holding reminder") };
-    assert_eq!(reminder.kind, tasks::MessageKind::QuestionReminder { question });
-    assert!(reminder.number > question);
-    assert_eq!(live_row(&world, coordinator).tries, tasks::Tries::NONE);
-    let number = reminder.number;
-    park(&mut world, next_run, Some(number));
-    assert_eq!(live_row(&world, coordinator).phase, tasks::Phase::Active(tasks::Active::Idle));
+    let (mut last_run, mut last_entry) = park_reminder(&mut world, woken, question, question);
 
     let waits = world.domain.core().waits(child);
     let wait = waits.own.iter().find(|wait| wait.kind == core::WaitKind::Question).expect("child waits for its answer");
     let core::Bound::At { at: bound, then: core::AtBound::PassUp } = wait.bound else { panic!("question passes up") };
+    let (mut now, wall) = world.clocks();
+    let mut at = wall.as_nanos() + PACE.as_nanos();
+    assert!(at < bound.as_nanos(), "P43 leaves time for paced reminders");
+    while at < bound.as_nanos() {
+        now = now.saturating_add(PACE);
+        world.fire_due(now, Wall::from_nanos(at));
+        (last_run, last_entry) = park_reminder(&mut world, last_run, question, last_entry);
+        at += PACE.as_nanos();
+    }
     let before = Wall::from_nanos(bound.as_nanos() - 1);
     let (now, wall) = world.clocks();
     let before_now = now.saturating_add(Duration::from_nanos(before.as_nanos() - wall.as_nanos()));
@@ -129,7 +143,7 @@ fn a_coordinator_watching_its_asker_is_woken() {
     let row = live_row(&world, coordinator);
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
     assert_eq!(row.tries, tasks::Tries::NONE);
-    assert_eq!(running(&world, coordinator), next_run, "no more reminder runs before the bound");
+    assert_eq!(running(&world, coordinator), last_run, "no extra run between the last paced reminder and the bound");
     let credit = live_row(&world, child).questions.first().expect("question remains open");
     assert_eq!(credit.number, question);
     assert!(credit.offer.is_none());

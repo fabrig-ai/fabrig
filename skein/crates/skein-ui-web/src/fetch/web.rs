@@ -170,26 +170,24 @@ impl<R: 'static> Fetch<R> {
                     shared.end_stream(ticket);
                     return;
                 };
-                if response.status() != 200 {
-                    shared.refuse_stream(ticket, response.status());
+                let body_readable = {
+                    let mut slot = shared.stream.borrow_mut();
+                    let Some(stream) = slot.as_mut().filter(|stream| stream.ticket == ticket) else {
+                        return;
+                    };
+                    stream.reader = response
+                        .body()
+                        .and_then(|body| body.get_reader().dyn_into::<ReadableStreamDefaultReader>().ok());
+                    stream.reader.is_some()
+                };
+                let status = response.status();
+                let report = shared.fetch.borrow_mut().stream_response(ticket, status, body_readable);
+                if let Some(report) = report {
+                    // The inbox can ask for the first read in this turn.
+                    shared.inbox.raise((shared.wrap)(report));
                 }
-                let reader =
-                    response.body().and_then(|body| body.get_reader().dyn_into::<ReadableStreamDefaultReader>().ok());
-                let Some(reader) = reader else {
+                if !body_readable {
                     shared.end_stream(ticket);
-                    return;
-                };
-                let opened = {
-                    let mut stream = shared.stream.borrow_mut();
-                    if let Some(stream) = stream.as_mut().filter(|stream| stream.ticket == ticket) {
-                        stream.reader = Some(reader);
-                        true
-                    } else {
-                        false
-                    }
-                };
-                if opened && response.status() == 200 {
-                    shared.inbox.raise((shared.wrap)(Report::StreamOpened));
                 }
             },
             move |_| failed.end_stream(ticket),
@@ -231,12 +229,6 @@ impl<R: 'static> Shared<R> {
     fn end_stream(&self, ticket: u64) {
         let report = self.fetch.borrow_mut().end_stream(ticket);
         self.ended_stream(report);
-    }
-    fn refuse_stream(&self, ticket: u64, status: u16) {
-        let report = self.fetch.borrow_mut().refuse_stream(ticket, status);
-        if let Some(report) = report {
-            self.inbox.raise((self.wrap)(report));
-        }
     }
     fn ended_stream(&self, report: Option<Report>) {
         if let Some(report) = report {
@@ -403,7 +395,13 @@ fn read_exchange<R: 'static>(shared: &Rc<Shared<R>>, ticket: u64) {
 }
 
 fn read_stream<R: 'static>(shared: &Rc<Shared<R>>) {
-    let report = shared.fetch.borrow_mut().read_on();
+    let report = {
+        let mut fetch = shared.fetch.borrow_mut();
+        if !fetch.stream_readable() {
+            return;
+        }
+        fetch.read_on()
+    };
     if let Some(report) = report {
         shared.inbox.raise((shared.wrap)(report));
         return;

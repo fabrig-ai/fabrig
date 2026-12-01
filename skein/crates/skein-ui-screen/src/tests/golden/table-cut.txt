@@ -1,0 +1,23 @@
+- Goals
+  Go │ Ti │
+  al │ tl │
+     │ e  │
+  ───┼────┼─
+  19 │ ji │
+  17 │ g' │
+  6  │ s  │
+     │ co │
+--
+............
+..aabbbaabbb
+..aabbbaabbb
+....bbba.bbb
+..bbbbbbbbbb
+....bbb..bbb
+....bbb..bbb
+....bbb..bbb
+....bbb..bbb
+--
+a: bold
+b: dim
+no cursor

@@ -87,10 +87,18 @@ again when a run leaves one undecided only as 6 says.
   its number and how to answer, unless the run's start carries it as a
   message (../engine/briefs.md, 1.2). Undeferred, it is among
   every run's reasons (6). What a run that leaves it open brings on is
-  its holding's (`deferrals.md`, 2 and 4): unseen, its delivery wakes
-  the task as any message's does; seen, it is reminded once by the
-  stuck check (`stuck.md`, 5), then waits for its bound; deferred, it
-  wakes nothing until what its run named, or its bound.
+  its holding's (`deferrals.md`, 2 and 4; `holdings.md`, 7): unheard,
+  its delivery wakes the task as any message's does; heard, it is
+  reminded at the park where the stuck check finds the task stuck
+  (`stuck.md`, 5), then every 30 minutes while it stays owed
+  (`holdings.md`, 6), until its bound; deferred, it wakes nothing until
+  what its run named, six hours at most, or its bound.
+- **Work handed to it is kept beside the inbox.** A holding, a piece of
+  work an owner hands the task, a connector's among them, is kept on the
+  task's record, not in its inbox: it takes no inbox room, is never
+  merged or refused for room, and reaches runs by its entry until a
+  fence hears it (`holdings.md`, 2 to 4). A connector's news about it
+  keeps the rules above, `each` among them, unchanged.
 - **A question left past its bound passes up**
   (`temper/docs/design/draft/bounded-waits.md`, 4.2). One asked of a task,
   unanswered `waits.question` after its asking, and one waiting at a
@@ -217,8 +225,9 @@ again when a run leaves one undecided only as 6 says.
 - **Entries are read as messages are.** A proposal or an escalation
   waiting for a task shows in its inbox as an entry (`proposals.md`), relayed
   and read in order with its messages, and taking none of their room; so
-  do a question passed up to it until a fence takes it, and a holding's
-  met deferral and reminder (`deferrals.md`, 2 and 5).
+  do a question passed up to it until a fence takes it, a holding's
+  met deferral and reminder (`deferrals.md`, 2 and 5), and a connector
+  holding's offer (`holdings.md`, 3).
   An escalation's exact offered number is recorded as read only with the
   turn that reaches it, excluding refusals. The bounded set lasts for that
   attempt; a claim or restart offers unresolved entries afresh.
@@ -230,7 +239,7 @@ again when a run leaves one undecided only as 6 says.
   unread (after the answer's fence, the last message it read), stays in
   the inbox, untaken, and wakes the task again when the run ends, as it
   would had it arrived then (3), but for a delivery of a question whose
-  holding is seen or deferred, which wakes nothing by itself
+  holding is heard or deferred, which wakes nothing by itself
   (`deferrals.md`, 4).
 - **Not offered, a message stays too.** A message the run isn't offered
   (6) is neither carried at its start nor relayed to it; it keeps its
@@ -273,6 +282,11 @@ A wake policy is data, from a closed vocabulary:
   not a delay: the first message after a quiet span wakes at once;
 - **timers:** wake at a time, or every period.
 
+A holding's entry, a connector holding's offer, a met deferral or a
+reminder, makes its task due when it arrives, whatever the policy says
+of any kind, with no try spent (`deferrals.md`, 4 and 5; `holdings.md`,
+3 and 6): no policy keeps a holder from the work it was handed.
+
 A proposal or an escalation waiting for its decision always wakes a
 task: no policy may keep a decision from whoever must make it. One a run
 was offered under a part that covered it and left undecided wakes the
@@ -289,7 +303,7 @@ Each is the change the escalation waits for (6). It is judged so
 wherever the policy is read: its kind is among the reasons of the run it
 wakes, a live run is relayed each result as one its policy lets wake it,
 and a message a run leaves unread or isn't offered is judged so again
-when the run ends. A delivery of a question whose holding is seen or
+when the run ends. A delivery of a question whose holding is heard or
 deferred is no such change and wakes nothing by itself, while a fresh,
 unrelated message still does (`deferrals.md`, 4). Once no
 escalation waits for the task, the policy judges as before, and a message
@@ -303,14 +317,16 @@ A message a run refused, left unread or wasn't offered (2 and 6) is
 judged again when the run ends, as if it arrived then: it wakes the task
 if its kind does, and otherwise waits for the next activation.
 
-**A question its run saw waits for what the run named.** A park that
+**A question its run heard waits for what the run named.** A park that
 leaves its task due again at once, on a message, a proposal or an
 escalation it left in place, claims again as soon as it can: a message
 never delivered retries at once. What would wake a parked task again and
-again with nothing new is a question its runs have seen and can't answer
-yet, and that one waits instead: deferred until what its run named, or
-reminded once and then left to its bound (`deferrals.md`, 4; `stuck.md`,
-5). No pause slows a park that wakes at once (the user, 2026-11-30).
+again with nothing new is a question its runs have heard and can't
+answer yet, and that one waits instead: deferred until what its run
+named, or reminded at the park where the task is stuck and then at the
+30-minute pace until its bound (`deferrals.md`, 4; `stuck.md`, 5;
+`holdings.md`, 6). No pause slows a park that wakes at once (the user,
+2026-11-30).
 
 Each charter brings a default policy, named with the charter in
 configuration (`../../protocol/configuration-engine.md`, section 1) and kept with

@@ -186,7 +186,7 @@ fn failure_of_closing_or_ended_tasks_is_refused_without_writes_and_names_the_tas
     });
     for held in [false, true] {
         if held {
-            h.send(Event::Hold { task: TASK, why: Hold::Effects });
+            h.send(Event::HoldTask { task: TASK, why: Hold::Effects });
         }
         let before = h.domain.task(TASK).expect("closing target").clone();
         let stored = h.stored.clone();

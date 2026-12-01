@@ -124,7 +124,7 @@ fn procedure_lifecycle_notices_name_the_phase_and_revision_at_each_transition() 
     let word = message(91, PERSON, tasks::MessageKind::Words, env.wall);
     append(&mut notices, send(&mut core, &env, TASK, word.clone()));
     assert!(send(&mut core, &env, TASK, word.clone()).is_empty(), "a refused duplicate is not a message");
-    append(&mut notices, asks(task(&mut core, &env, tasks::Event::Hold { task: TASK, why: Hold::Budget })));
+    append(&mut notices, asks(task(&mut core, &env, tasks::Event::HoldTask { task: TASK, why: Hold::Budget })));
     append(&mut notices, release(&mut core, &env, TASK));
     let reason = Box::<[u8]>::from(b"stop this work".as_slice());
     append(
@@ -449,8 +449,8 @@ fn procedure_start_carries_its_tree_and_inbox_facts_as_offered() {
     };
     let made = decide(&mut core, &env, CHANGE, 1, decision);
     let [procedures::Ask::StepMade { .. }] = made.as_slice() else { panic!("admitted delegate batch: {made:?}") };
-    drop(task(&mut core, &env, tasks::Event::Hold { task: AGENT, why: tasks::Hold::Budget }));
-    drop(task(&mut core, &env, tasks::Event::Hold { task: CHANGE, why: tasks::Hold::Budget }));
+    drop(task(&mut core, &env, tasks::Event::HoldTask { task: AGENT, why: tasks::Hold::Budget }));
+    drop(task(&mut core, &env, tasks::Event::HoldTask { task: CHANGE, why: tasks::Hold::Budget }));
     let subscription =
         tasks::Subscription { number: 6, kind: tasks::SubscriptionKind::Topic { connector: OWNER.0, topic: 8 } };
     drop(task(

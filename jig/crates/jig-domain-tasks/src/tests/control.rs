@@ -79,7 +79,7 @@ fn place_control_hold(test: &mut Harness) {
 fn a_deployment_releases_a_procedure_from_its_own_hold() {
     for why in [Hold::Procedure, Hold::EffectFailed, Hold::Stalled, Hold::Budget] {
         let mut test = control_task(PROCEDURE);
-        test.send(Event::Hold { task: CONTROLLED, why });
+        test.send(Event::HoldTask { task: CONTROLLED, why });
         let by = Party::Deployment { project: PROJECT };
         assert!(!crate::control::allowed(&test.domain, CONTROLLED, by, test.env.limits.tasks));
         let out = test.send(Event::Release {
@@ -133,7 +133,7 @@ fn a_deployment_releases_an_agents_connector_resource_account() {
 #[test]
 fn releasing_an_idle_waited_hold_without_a_source_activates() {
     let mut test = idle_controlled_agent();
-    test.send(Event::Hold { task: CONTROLLED, why: Hold::Waited });
+    test.send(Event::HoldTask { task: CONTROLLED, why: Hold::Waited });
     let phase = &test.domain.task(CONTROLLED).expect("controlled task live").phase;
     let Phase::Held { why: Hold::Waited, source: None, .. } = phase else { panic!("{phase:?}") };
     check_controlled_release(&mut test, Active::Due);
@@ -226,7 +226,7 @@ fn connector_resource_release_does_not_cross_project_placed_reason_or_source_gua
                 }),
             });
         } else {
-            test.send(Event::Hold { task: CONTROLLED, why });
+            test.send(Event::HoldTask { task: CONTROLLED, why });
         }
         let before = test.domain.task(CONTROLLED).unwrap().clone();
         let stored = test.stored.clone();

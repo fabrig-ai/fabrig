@@ -3,6 +3,7 @@
 //! checkout outputs may change; original records and fixture files stay put.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsString;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -15,7 +16,14 @@ use crate::git;
 #[derive(Debug, PartialEq, Eq)]
 struct Entry {
     mode: u32,
-    bytes: Option<Vec<u8>>,
+    kind: Kind,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Kind {
+    Directory,
+    File(Vec<u8>),
+    Link(OsString),
 }
 
 pub struct Before {
@@ -27,15 +35,21 @@ fn entries(root: &Path, directory: &Path, out: &mut BTreeMap<PathBuf, Entry>) {
     for entry in std::fs::read_dir(directory).expect("scratch directory") {
         let path = entry.expect("scratch entry").path();
         let metadata = std::fs::symlink_metadata(&path).expect("scratch metadata");
-        assert!(metadata.is_file() || metadata.is_dir(), "scratch has only regular files and directories");
-        let bytes = metadata.is_file().then(|| std::fs::read(&path).expect("scratch bytes"));
+        let kind = if metadata.is_dir() {
+            entries(root, &path, out);
+            Kind::Directory
+        } else if metadata.is_file() {
+            Kind::File(std::fs::read(&path).expect("scratch bytes"))
+        } else if metadata.is_symlink() {
+            // Compare the literal target, without following or normalizing it.
+            Kind::Link(std::fs::read_link(&path).expect("scratch link target").into_os_string())
+        } else {
+            panic!("scratch has only regular files, directories and symbolic links: {path:?}");
+        };
         out.insert(
             path.strip_prefix(root).expect("inside scratch").to_path_buf(),
-            Entry { mode: metadata.permissions().mode() & 0o7777, bytes },
+            Entry { mode: metadata.permissions().mode() & 0o7777, kind },
         );
-        if metadata.is_dir() {
-            entries(root, &path, out);
-        }
     }
 }
 
@@ -84,7 +98,10 @@ impl Before {
         let marker = chat.join("format");
         let current = smith_local_protocol::format::file(&smith_local_protocol::format::layouts());
         assert_eq!(
-            after.get(&marker).and_then(|entry| entry.bytes.as_deref()),
+            after.get(&marker).and_then(|entry| match &entry.kind {
+                Kind::File(bytes) => Some(bytes.as_slice()),
+                Kind::Directory | Kind::Link(_) => None,
+            }),
             Some(current.bytes.as_ref()),
             "the settled chat records this build's layouts"
         );
@@ -203,13 +220,16 @@ impl Before {
         for (path, entry) in &after {
             if !self.entries.contains_key(path) {
                 assert!(
-                    expected.contains(path) || entry.bytes.is_none() && directories.contains(path),
+                    expected.contains(path) || matches!(entry.kind, Kind::Directory) && directories.contains(path),
                     "unexpected scratch addition: {path:?}"
                 );
             }
         }
         for path in expected {
-            assert!(after.get(&path).is_some_and(|entry| entry.bytes.is_some()), "expected durable file {path:?}");
+            assert!(
+                after.get(&path).is_some_and(|entry| matches!(entry.kind, Kind::File(_))),
+                "expected durable file {path:?}"
+            );
         }
         assert!(
             git(&repo, &["status", "--porcelain", "--untracked-files=all"]).is_empty(),

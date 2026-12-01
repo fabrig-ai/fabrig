@@ -73,6 +73,7 @@ mod close_project;
 
 mod closer;
 mod closing;
+mod connector_holdings;
 pub use closer::CLOSER_WORDS;
 mod compound;
 mod context;
@@ -123,7 +124,7 @@ mod positions;
 pub use notice_room::NoticeCredit;
 pub use placed::{Mode, Owner, PlacedHold, Scope};
 pub use positions::{
-    AnswerLine, ProposalRow, QuestionAnswerNotice, QuestionDeferral, QuestionHolding, QuestionLine, QuestionResolution,
+    AnswerLine, Deferral, Heard, HoldingState, ProposalRow, QuestionAnswerNotice, QuestionLine, QuestionResolution,
 };
 pub use questions::ANSWER_NOTICE_BYTES;
 mod charter_binding;
@@ -175,16 +176,16 @@ pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, vali
 /// The smallest answer capacity for a new report to a person or role.
 pub const REPORT_FLOOR: u32 = 256;
 pub use boundary::{
-    Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline,
-    DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource, Holding,
-    HoldingEntry, HoldingEntryKind, IdleBound, InvalidResult, JobSpec, KeptStart, Key, Message, MessageKind, Name, New,
-    NewsClass, NewsWait, NoticeState, NumberedEntry, Parameter, Party, Passed, PersonAddress, PersonAnswer,
-    PersonOffer, PersonStallNotice, PersonWait, Phase, PoolSlots, Problem, ProcedureDecision, ProcedureInput,
-    ProcedureMessage, ProcedureTakes, QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer, QuestionRelay,
-    RecurringOverlap, RecurringState, RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess, ResultField,
-    ResultFollowups, ResultKind, ResultsWake, Revisions, RunContext, SavedResource, SettingsRevision, Spec, Stage,
-    Status, StepEnd, Stored, Stub, Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension, TaskRecord,
-    TaskResult, Verdict, WakePolicy, WakeRule, Was, Word, Writer, WriterSlot,
+    Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, ConnectorHolding, Contract,
+    Deadline, DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource,
+    Holding, HoldingEntry, HoldingEntryKind, HoldingRef, IdleBound, InvalidResult, JobSpec, KeptStart, Key, Message,
+    MessageKind, Name, New, NewsClass, NewsWait, NoticeState, NumberedEntry, Parameter, Party, Passed, PersonAddress,
+    PersonAnswer, PersonOffer, PersonStallNotice, PersonWait, Phase, PoolSlots, Problem, ProcedureDecision,
+    ProcedureInput, ProcedureMessage, ProcedureTakes, QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer,
+    QuestionRelay, RecurringOverlap, RecurringState, RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess,
+    ResultField, ResultFollowups, ResultKind, ResultsWake, Revisions, RunContext, SavedResource, SettingsRevision,
+    Spec, Stage, Status, StepEnd, Stored, Stub, Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension,
+    TaskRecord, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word, Writer, WriterSlot,
 };
 pub use boundary::{
     Hint, MessageFamily, Separate, Slot, Spoken, WAIT_WORDS, finish_requested, message_family, procedure_input,
@@ -200,7 +201,11 @@ pub use control::{
 };
 mod work_moves;
 
-pub use domain::{Domain, ViewTask, deadline, fire, step, step_with_charters, view_phase};
+pub use deferrals::DEFERRAL_HORIZON;
+pub use domain::{
+    Domain, HoldingAdmission, ViewTask, deadline, fire, step, step_with_charters, step_with_holding_admission,
+    view_phase,
+};
 pub use escalation::{
     Escalation, EscalationContext, EscalationDecider, EscalationDecision, EscalationHolder, EscalationOutcome,
 };
@@ -223,7 +228,7 @@ pub use proposals::{
     ProposalDecision, ProposalHolder, ProposalKind, ProposalOutcome, ProposalState, SETTINGS_ITEMS, Setting,
     SettingEdit, SettingHead, SettingsDecision, SettingsOutcome,
 };
-pub use questions::holdings::holding_entry;
+pub use questions::holdings::{holding_entry, pace::HOLDING_PACE};
 pub use questions::{OpenQuestion, QuestionTicket, WaitingQuestion};
 pub use runtime::{REASON_BYTES, RetryNotice};
 pub use value::{

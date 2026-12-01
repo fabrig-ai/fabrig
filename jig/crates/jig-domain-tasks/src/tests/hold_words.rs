@@ -219,7 +219,7 @@ fn a_row_without_held_since_keeps_its_latest_hold_time_across_a_phase_move() {
     let mut h = Harness::new();
     h.make([task(1, &[])].into());
     h.env.wall = DEADLINE;
-    h.send(Event::Hold { task: 1, why: Hold::Drift });
+    h.send(Event::HoldTask { task: 1, why: Hold::Drift });
     h.env.wall = HELD;
     h.send(Event::HoldFrom {
         task: 1,

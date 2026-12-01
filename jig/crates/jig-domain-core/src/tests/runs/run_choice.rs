@@ -1102,7 +1102,7 @@ fn a_held_tasks_due_context_leaves_the_queue() {
     drop(watch_outputs(
         &mut core,
         &limits,
-        CoreEvent::Tasks(tasks::Event::Hold { task: TASK, why: tasks::Hold::Uncertain { entry: 1 } }),
+        CoreEvent::Tasks(tasks::Event::HoldTask { task: TASK, why: tasks::Hold::Uncertain { entry: 1 } }),
     ));
     assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
     assert!(core.preparation.due_tasks().is_empty());
@@ -1691,7 +1691,7 @@ fn due_and_preparing_documents_refine_only_the_host_wait_from_an_actual_refused_
         send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(FIRST), task: TASK });
         assert_eq!(core.tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
         assert_eq!(document_wait(&core, &limits), expected);
-        send_task(&mut core, &limits, tasks::Event::Hold { task: TASK, why: tasks::Hold::Uncertain { entry: 1 } });
+        send_task(&mut core, &limits, tasks::Event::HoldTask { task: TASK, why: tasks::Hold::Uncertain { entry: 1 } });
         assert_eq!(document_wait(&core, &limits), None);
         // A new fleet has no durable refusal; observing it again reconstructs the explanation.
         core.fleet = fixtures::restored_fleet_for(&limits, needs, own_worker);

@@ -1377,7 +1377,7 @@ fn make_tree_with_holds(mut core: Core, limits: &Limits, holdings: Box<[tasks::H
         },
     );
     assert!(core.tasks.task(4).is_some());
-    send_task(&mut core, limits, tasks::Event::Hold { task: 3, why: tasks::Hold::Budget });
+    send_task(&mut core, limits, tasks::Event::HoldTask { task: 3, why: tasks::Hold::Budget });
     core
 }
 
@@ -1459,7 +1459,7 @@ fn documents_tree_folds_grandchildren_under_the_nearest_shown_ancestor() {
     let (mut core, limits) = make_tree();
     delegate_tree_row(&mut core, &limits, 2, 5);
     delegate_tree_row(&mut core, &limits, 5, 6);
-    send_task(&mut core, &limits, tasks::Event::Hold { task: 6, why: tasks::Hold::Budget });
+    send_task(&mut core, &limits, tasks::Event::HoldTask { task: 6, why: tasks::Hold::Budget });
     let Document::Tree(tree) =
         make(&core, &limits, 1, &Subject::Tree { task: 1 }, &Window { rows: 3, after: None }, Wall::EPOCH).unwrap()
     else {
@@ -1488,7 +1488,7 @@ fn documents_tree_merges_overflow_folding_parents_into_the_root() {
     let (mut core, limits) = make_tree();
     delegate_tree_row(&mut core, &limits, 2, 5);
     delegate_tree_row(&mut core, &limits, 3, 6);
-    send_task(&mut core, &limits, tasks::Event::Hold { task: 5, why: tasks::Hold::Budget });
+    send_task(&mut core, &limits, tasks::Event::HoldTask { task: 5, why: tasks::Hold::Budget });
     for rows in [1, 2, 3] {
         let Document::Tree(tree) =
             make(&core, &limits, 1, &Subject::Tree { task: 1 }, &Window { rows, after: None }, Wall::EPOCH).unwrap()
@@ -1517,7 +1517,7 @@ fn documents_tree_creates_a_root_fold_when_the_parent_cap_is_full() {
     for (parent, number) in [(2, 5), (3, 6), (4, 7), (1, 8)] {
         delegate_tree_row(&mut core, &limits, parent, number);
     }
-    send_task(&mut core, &limits, tasks::Event::Hold { task: 7, why: tasks::Hold::Budget });
+    send_task(&mut core, &limits, tasks::Event::HoldTask { task: 7, why: tasks::Hold::Budget });
     let Document::Tree(tree) =
         make(&core, &limits, 1, &Subject::Tree { task: 1 }, &Window { rows: 3, after: None }, Wall::EPOCH).unwrap()
     else {
@@ -1891,7 +1891,7 @@ fn documents_every_escalation_reason_keeps_the_task_story_and_independent_revisi
         let event = if let tasks::Hold::Placed { hold } = reason {
             placed(2, 1, hold)
         } else {
-            tasks::Event::Hold { task: 2, why: reason }
+            tasks::Event::HoldTask { task: 2, why: reason }
         };
         send_task(&mut core, &limits, event);
         let Document::Escalation(value) =
@@ -3287,8 +3287,11 @@ fn one_task_change_marks_trees_queries_and_named_chips_once() {
         );
         watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher }));
     }
-    let changed =
-        watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: 2, why: tasks::Hold::Budget }));
+    let changed = watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::Tasks(tasks::Event::HoldTask { task: 2, why: tasks::Hold::Budget }),
+    );
     assert!(!changed.is_empty());
     let out = finish_watch_outputs(&mut core, &limits);
     assert_eq!(out.len(), 5);
@@ -3665,7 +3668,7 @@ fn a_run_watch_stays_open_between_attempts_and_the_new_attempt_starts_at_zero() 
     run_text_outputs(&mut core, &limits, 7, 1, 0, b"old");
     core.runs.proof_mut(1).unwrap().terminal =
         Some(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked });
-    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: 1, why: tasks::Hold::Budget }));
+    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::HoldTask { task: 1, why: tasks::Hold::Budget }));
     let ended = finish_watch_outputs(&mut core, &limits);
     let Output::Port(Request::Held(held)) = &ended[0] else { panic!("idle run document") };
     let Peer::Party(crate::engine::party::Out::Delivery { document, .. }) = held else {

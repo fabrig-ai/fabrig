@@ -197,6 +197,21 @@ fn preflight(
     if change.against != core.settings.current().newest() {
         return Err(people::Refusal::Stale { newest: core.settings.current().newest() });
     }
+    if proposal.is_some() {
+        // Accepting a restore can bring back a default hidden by the current charter.
+        for item in &change.items {
+            if let (s::Setting::Charter(_), s::Edit::Reset) = (item.setting, &item.edit) {
+                if let Some((at, setting, _)) = core.charter_room_edit(&env.limits, &change.items) {
+                    return Err(people::Refusal::Judged {
+                        at,
+                        setting,
+                        why: b"charter leaves too little room for its brief".as_slice().into(),
+                    });
+                }
+                break;
+            }
+        }
+    }
     if let Err(failure) = s::check::check_edits(core.settings.current(), &change.items, &env.limits) {
         return Err(malformed_refusal(&change.items, failure));
     }

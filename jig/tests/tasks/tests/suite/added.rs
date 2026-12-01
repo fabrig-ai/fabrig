@@ -951,7 +951,7 @@ fn a_release_scans_all_dependencies_in_list_order_even_after_the_hold_reason_cha
     assert_eq!(release(&mut world, 1), Reply::Done);
     dependency_hold(&world, 1, tasks::Was::Waiting, 3, revision + 1);
     end_dependency(&mut world, 2, Status::Failed);
-    world.send(Event::Hold { task: 1, why: Hold::Budget });
+    world.send(Event::HoldTask { task: 1, why: Hold::Budget });
     let revision = world.record(1).revisions.hold;
     assert_eq!(release(&mut world, 1), Reply::Done);
     dependency_hold(&world, 1, tasks::Was::Waiting, 2, revision + 1);
@@ -1098,7 +1098,7 @@ fn a_closing_task_releases_to_settlement_even_with_a_failed_dependency() {
         ),
         Reply::Acknowledged(tasks::Accepted::New)
     );
-    world.send(Event::Hold { task: 1, why: Hold::Budget });
+    world.send(Event::HoldTask { task: 1, why: Hold::Budget });
     assert!(matches!(world.record(1).phase, Phase::Held { was: tasks::Was::Closing(_), .. }));
     end_dependency(&mut world, 2, Status::Failed);
     assert_eq!(release(&mut world, 1), Reply::Done);

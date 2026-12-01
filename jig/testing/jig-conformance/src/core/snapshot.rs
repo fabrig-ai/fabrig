@@ -3,7 +3,7 @@ use crate::referee as r;
 use jig_domain_core_vocabulary as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Translate the core and child rows without consulting live domain state.
 #[must_use]
@@ -66,6 +66,7 @@ pub(super) fn project<'a>(
             }
             core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)) => {
                 snapshot.tasks.insert(row.number, super::task_with_roles(row, || roles(row.project)).into());
+                connector_holding_receipts(&mut snapshot.receipts, row);
                 if row.work == row.number
                     && let tasks::Party::Task(_) = row.requester
                     && let tasks::Funder::Pool { person, .. } = row.funder
@@ -94,11 +95,11 @@ pub(super) fn project<'a>(
                         if let Some(relay) = relay {
                             snapshot.receipts.insert(r::Receipt::Word(*holder, relay.entry));
                         }
-                        holding_receipts(&mut snapshot, *holder, holding.as_ref());
+                        holding_receipts(&mut snapshot.receipts, *holder, holding.as_ref());
                     }
                 }
                 for position in &row.question_lines {
-                    holding_receipts(&mut snapshot, row.number, position.holding.as_ref());
+                    holding_receipts(&mut snapshot.receipts, row.number, position.holding.as_ref());
                     if let Some(notice) = position.resolution.as_ref().and_then(|resolution| resolution.notice.as_ref())
                     {
                         snapshot.receipts.insert(r::Receipt::Word(row.number, notice.number));
@@ -233,13 +234,22 @@ pub(super) fn resolve(snapshot: &mut r::Snapshot, records: &BTreeMap<core::Key, 
     }
 }
 
-fn holding_receipts(snapshot: &mut r::Snapshot, holder: u64, holding: Option<&tasks::QuestionHolding>) {
+pub(super) fn connector_holding_receipts(receipts: &mut BTreeSet<r::Receipt>, row: &tasks::TaskRecord) {
+    for holding in &row.connector_holdings {
+        if let Some(entry) = holding.entry {
+            receipts.insert(r::Receipt::Word(row.number, entry));
+        }
+        holding_receipts(receipts, row.number, Some(&holding.state));
+    }
+}
+
+fn holding_receipts(receipts: &mut BTreeSet<r::Receipt>, holder: u64, holding: Option<&tasks::HoldingState>) {
     if let Some(holding) = holding {
         if let Some(number) = holding.reminder {
-            snapshot.receipts.insert(r::Receipt::Word(holder, number));
+            receipts.insert(r::Receipt::Word(holder, number));
         }
         if let Some(number) = holding.deferral.as_ref().and_then(|deferral| deferral.met) {
-            snapshot.receipts.insert(r::Receipt::Word(holder, number));
+            receipts.insert(r::Receipt::Word(holder, number));
         }
     }
 }

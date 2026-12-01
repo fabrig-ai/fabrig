@@ -213,7 +213,7 @@ fn chip_changes_refresh_inline_inbox_and_named_documents() {
     let subject = core.flights.named_watch(Token::new(30)).expect("inbox binding").subject;
     core.touch_task_number(&limits, 2);
     assert!(core.watches.subject_marks().contains(&subject), "a chip touch alone marks the inbox");
-    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: 2, why: tasks::Hold::Budget }));
+    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::HoldTask { task: 2, why: tasks::Hold::Budget }));
     let out = finish_watch_outputs(&mut core, &limits);
     let mut watchers = skein_lib::Set::with_capacity(2);
     for request in &out {

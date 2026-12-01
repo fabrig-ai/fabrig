@@ -184,7 +184,7 @@ fn an_agent_or_party_requester_does_not_tell_a_procedure() {
     assert_eq!(h.domain.task(CHILD).expect("agent's delegate").phase, DUE);
     no_refresh(&out);
     for number in [PARENT, CHILD] {
-        let out = h.send(Event::Hold { task: number, why: Hold::Budget });
+        let out = h.send(Event::HoldTask { task: number, why: Hold::Budget });
         let expected = Phase::Held { was: Was::Active(Active::Due), why: Hold::Budget, source: None };
         assert_eq!(h.domain.task(number).expect("held task").phase, expected);
         no_refresh(&out);
@@ -194,7 +194,7 @@ fn an_agent_or_party_requester_does_not_tell_a_procedure() {
 #[test]
 fn restoration_exposes_the_delegates_phase_without_telling_a_move() {
     let mut h = one_child();
-    h.send(Event::Hold { task: CHILD, why: Hold::Budget });
+    h.send(Event::HoldTask { task: CHILD, why: Hold::Budget });
     let mut restored = Domain::new(&LIMITS, super::KEPT, 91, 1, super::charters(), Box::new([0]));
     let mut out = Queue::uncapped();
     for key in [Key::Live(PARENT), Key::Live(CHILD), Key::Ledger(Funder::Period { project: 1, period: 0 })] {

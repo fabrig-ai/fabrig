@@ -243,7 +243,7 @@ fn milestone_with_delegates() -> (Engine, Env<Limits>, Box<jig_domain_tasks::Tas
         },
         tasks::Event::EffectsSettled { task: ENDED_DELEGATE },
         tasks::Event::Settled { task: ENDED_DELEGATE },
-        tasks::Event::Hold { task: HELD_DELEGATE, why: tasks::Hold::Budget },
+        tasks::Event::HoldTask { task: HELD_DELEGATE, why: tasks::Hold::Budget },
     ] {
         let mut out = Queue::uncapped();
         tasks::step(&mut core.tasks, &env.with(limits.tasks), event, &mut out);

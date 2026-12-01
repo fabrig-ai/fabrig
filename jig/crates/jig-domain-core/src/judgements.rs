@@ -165,7 +165,8 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | topics::Ask::Subscribed { .. }
             | topics::Ask::Unsubscribed { .. }
             | topics::Ask::Refused { .. }
-            | topics::Ask::Ended { .. },
+            | topics::Ask::Ended { .. }
+            | topics::Ask::Holding { .. },
         )
         | contract::Ask::Procedures(
             procedures::Ask::Seeded { .. }

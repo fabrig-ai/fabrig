@@ -69,10 +69,19 @@ fn fixture_with_notices(room: &HostPart, linked: bool, notices: bool) -> (Engine
     let mut core = core_with_declarations(configured, &limits, &declarations);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let identity = core.people.identity(1).unwrap().clone();
-    core.people =
-        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
+    restore_owner(&mut core, &env, identity);
+    (Engine::from_core(core), env)
+}
+
+fn restore_owner(core: &mut Core, env: &Env<Limits>, identity: people::Identity) {
+    core.people = people::Domain::new(
+        &env.limits.people,
+        Box::new([]),
+        core.settings.configured().deployment_provider,
+        Box::new([]),
+    );
     core.people.start_restore(env.wall);
-    let people_env = env.with(limits.people);
+    let people_env = env.with(env.limits.people);
     for record in [
         people::Stored::Person { number: 1, identity },
         people::Stored::SignIn { number: 10, person: 1, expires: Wall::from_nanos(Duration::from_secs(60).as_nanos()) },
@@ -88,7 +97,6 @@ fn fixture_with_notices(room: &HostPart, linked: bool, notices: bool) -> (Engine
         people::step(&mut core.people, &people_env, people::Event::Restore { record }, &mut Queue::uncapped());
     }
     finish_people(&mut core.people, &people_env);
-    (Engine::from_core(core), env)
 }
 
 fn charter_item(charter: Charter) -> Item {
@@ -240,15 +248,7 @@ fn a_run_proposal_refused_for_room_releases_its_unrecorded_call() {
     assert!(out.is_empty(), "a room refusal keeps no proposal or call");
 }
 
-#[test]
-fn start_checks_an_overlay_against_the_supplied_default_not_the_stored_one() {
-    use crate::start::{Action, Failure, Phase};
-    // The overlay appends a blank line after the default text. Only this
-    // release's default and the stored overlay together cross the bound.
-    const OVERLAY: &[u8] = b"a";
-    let mut configured = config(41);
-    configured.charter_admission = Some(SIZING);
-    configured.defaults.charters[0].policy.instructions = TEXT.into();
+fn restoring(configured: Config, stored_words: &[u8]) -> (Core, Env<Limits>) {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits() };
     let mut core = new_core(configured, &env.limits).unwrap();
     let _start = core.start_begin(false, env.wall);
@@ -259,7 +259,7 @@ fn start_checks_an_overlay_against_the_supplied_default_not_the_stored_one() {
     for (&setting, default) in &core.settings.current().defaults {
         let mut default = default.clone();
         if let Value::Charter(charter) = &mut default.value {
-            charter.policy.instructions = b"work".as_slice().into();
+            charter.policy.instructions = stored_words.into();
         }
         defaults.push(s::Record::Default { setting, default }).unwrap();
     }
@@ -278,22 +278,101 @@ fn start_checks_an_overlay_against_the_supplied_default_not_the_stored_one() {
         &env.limits,
     ));
     assert!(core.restore_setting(s::Record::Extent { oldest: 1, keys: 1 }, &env.limits));
+    (core, env)
+}
+
+fn restore_overlay(core: &mut Core, limits: &Limits, overlay: s::Overlay) {
     assert!(core.restore_setting(
         s::Record::Changed {
             setting: Setting::Charter(CHARTER),
-            changed: s::Changed {
-                revision: 1,
-                value: Some(Value::Overlay(Box::new(s::Overlay {
-                    instructions: OVERLAY.into(),
-                    ..s::Overlay::empty()
-                }))),
-            },
+            changed: s::Changed { revision: 1, value: Some(Value::Overlay(Box::new(overlay))) },
         },
-        &env.limits,
+        limits,
     ));
+}
+
+#[test]
+fn start_checks_an_overlay_against_the_supplied_default_not_the_stored_one() {
+    use crate::start::{Action, Failure, Phase};
+    // The overlay appends a blank line after the default text. Only this
+    // release's default and the stored overlay together cross the bound.
+    let mut configured = config(41);
+    configured.charter_admission = Some(SIZING);
+    configured.defaults.charters[0].policy.instructions = TEXT.into();
+    let (mut core, env) = restoring(configured, b"work");
+    restore_overlay(&mut core, &env.limits, s::Overlay { instructions: b"a".as_slice().into(), ..s::Overlay::empty() });
     let action = core.start_done(&env, Phase::LoadCore, &mut Queue::uncapped());
     let Action::Refused(Failure::CharterRoom(failure)) = action else { panic!("typed start refusal: {action:?}") };
     assert_eq!(failure, rendered_short(CHARTER, LEAST, LEAST - 3));
+}
+
+#[test]
+fn restore_checks_the_overlaid_offer_and_reset_checks_the_default() {
+    use crate::start::{Action, Phase};
+    let room = HostPart { bound: None, allowance: FIXED + LEAST, floor: Cost { owned: LEAST, ..Cost::ZERO }, ..SIZING };
+    let mut configured = config(41);
+    configured.charter_admission = Some(room);
+    configured.defaults.charters[0].rest = true;
+    configured.defaults.charters[0].policy.instructions = TEXT.into();
+    let identity = people::Identity {
+        key: configured.owners[0].identity.clone(),
+        login: b"owner".as_slice().into(),
+        name: b"Owner".as_slice().into(),
+    };
+    let (mut core, mut env) = restoring(configured, TEXT);
+    env.limits.run_bytes = 4_096;
+    let mut extra = s::catalogue::entries(core.settings.current())[0].clone();
+    extra.number = s::STOCK_NUMBERS + 1;
+    extra.source = s::catalogue::ModelSource::Person;
+    extra.model.name = b"other".as_slice().into();
+    assert!(core.restore_setting(
+        s::Record::Changed {
+            setting: Setting::Model(extra.number),
+            changed: s::Changed { revision: 1, value: Some(Value::Model(Box::new(extra))) },
+        },
+        &env.limits,
+    ));
+    restore_overlay(&mut core, &env.limits, s::Overlay { rest: Some(false), ..s::Overlay::empty() });
+
+    let action = core.start_done(&env, Phase::LoadCore, &mut Queue::uncapped());
+    let Action::Step(_) = action else { panic!("restored overlay fits: {action:?}") };
+    let setting = Setting::Charter(CHARTER);
+    let reset = Item { setting, edit: Edit::Reset };
+    assert_eq!(
+        core.charter_room_edit(&env.limits, core::slice::from_ref(&reset)),
+        Some((
+            0,
+            setting,
+            Refusal::Fixed(Fixed {
+                charter: CHARTER,
+                wake: tasks::Reasons(tasks::Reasons::ALL.0 & !tasks::Reasons::NOTHING_AWAITED.0),
+                measure: Measure::Owned,
+                bytes: FIXED + 5,
+                allowance: room.allowance,
+                floor: LEAST,
+            })
+        ))
+    );
+    restore_owner(&mut core, &env, identity);
+    let key = (people::Proposer::Party(1), 1);
+    core.settings
+        .insert_proposal(
+            key,
+            s::Proposal {
+                against: core.settings.current().newest(),
+                items: Box::new([reset]),
+                applications: Box::new([]),
+                key: None,
+            },
+        )
+        .unwrap();
+    let mut work = Queue::uncapped();
+    let mut routed = crate::routing::party::dispatch::Routed::new(&mut work);
+    let accepted =
+        crate::routing::settings::dispatch::accept(&mut core, &env, &mut routed, 1, REPLY, key, people::Running::Stays);
+    let Err(people::Refusal::Judged { at: 0, setting: Setting::Charter(CHARTER), .. }) = accepted else {
+        panic!("proposal reset is refused: {accepted:?}");
+    };
 }
 
 #[test]

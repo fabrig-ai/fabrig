@@ -38,7 +38,7 @@ fn a_removed_changes_cancel_ends_its_procedure_even_while_held() {
             tasks::step(
                 &mut test_access::core_mut(&mut domain.engine).tasks,
                 &task_env,
-                tasks::Event::Hold { task, why: tasks::Hold::Effects },
+                tasks::Event::HoldTask { task, why: tasks::Hold::Effects },
                 &mut out,
             );
             while out.pop().is_some() {}

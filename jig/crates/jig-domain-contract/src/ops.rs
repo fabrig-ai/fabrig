@@ -254,6 +254,12 @@ pub enum MessageKind {
     DeferralMet { question: u64 },
     /// A projected entry for a seen question left open without a word.
     QuestionReminder { question: u64 },
+    /// A projected offer of a connector holding.
+    Holding,
+    /// A projected reminder of an owed connector holding.
+    HoldingReminder,
+    /// A projected entry for a connector holding's met deferral.
+    HoldingMet,
 }
 
 impl MessageKind {
@@ -284,7 +290,10 @@ impl MessageKind {
             | Self::QuestionEnded { .. }
             | Self::QuestionAnswered { .. }
             | Self::QuestionOwed
-            | Self::NothingAwaited => None,
+            | Self::NothingAwaited
+            | Self::Holding
+            | Self::HoldingReminder
+            | Self::HoldingMet => None,
         }
     }
 }

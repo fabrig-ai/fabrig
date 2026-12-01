@@ -2,6 +2,7 @@
 
 mod canvas;
 mod roles;
+mod table;
 mod words;
 
 use skein_lib::{List, Stack};
@@ -408,6 +409,7 @@ struct Parent {
     children: bool,
     start: u32,
     region_paint: Paint,
+    table: Option<table::Columns>,
 }
 
 #[expect(clippy::too_many_lines, reason = "the preorder walk keeps region entry, role layout and region exit together")]
@@ -501,6 +503,13 @@ fn walk(
             }
         }
         out.start(indent);
+        if n.role == Role::Row
+            && let Some(table) = parent_table(parents.top())
+        {
+            table.row(tree, at, info, theme, focus, out, frame);
+            skip = until;
+            continue;
+        }
         if n.role == Role::Menu && crate::options::field(tree, n.id).is_some() {
             options_menu(tree, at, info, theme, focus, out, frame);
             if let Some(look) = region {
@@ -518,6 +527,7 @@ fn walk(
                 *next = next.saturating_add(1);
             }
         }
+        let table = open_table(tree, at, info, theme, out, frame);
         let within_item = out.within_item();
         let description_indent = out.description_indent();
         let child_indent = node(tree, at, info, theme, focus, number, out, frame);
@@ -542,6 +552,7 @@ fn walk(
                         children: false,
                         start: out.rows(),
                         region_paint: data.region_paint,
+                        table,
                     })
                     .expect("parents fit nodes");
             }
@@ -568,6 +579,25 @@ fn walk(
         }
     }
     out.finish(frame);
+}
+
+fn parent_table(parent: Option<&Parent>) -> Option<&table::Columns> {
+    parent?.table.as_ref()
+}
+
+fn open_table(
+    tree: &Tree,
+    at: u32,
+    info: &List<Info>,
+    theme: &crate::Theme,
+    out: &mut Canvas,
+    frame: &mut Frame,
+) -> Option<table::Columns> {
+    if tree.get(at).expect("node exists").role != Role::Table {
+        return None;
+    }
+    out.finish_annotated(tree, info, frame);
+    Some(table::Columns::new(tree, at, info, theme, out.room().saturating_sub(out.indent()), frame))
 }
 
 #[expect(clippy::manual_find, reason = "step code scans without closures")]
@@ -1075,6 +1105,14 @@ fn first_child_line(
             None => 0,
         };
         out.start(indent);
+        if n.role == Role::Row
+            && let Some(table) = parent_table(parents.top())
+        {
+            table.row(tree, child, info, theme, focus, out, frame);
+            skip = child.saturating_add(n.size);
+            continue;
+        }
+        let table = open_table(tree, child, info, theme, out, frame);
         let mut number = None;
         if n.role == Role::Item
             && let Some(parent) = parents.top_mut()
@@ -1113,6 +1151,7 @@ fn first_child_line(
                         children: false,
                         start: 0,
                         region_paint: theme.base,
+                        table,
                     })
                     .expect("ancestors fit nodes");
             }

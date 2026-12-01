@@ -653,7 +653,7 @@ pub(super) fn connector_ask(
         ask @ (Ask::Parts(parts::Ask::DropDocument { .. })
         | Ask::Resources(resources::Ask::Unname { .. })
         | Ask::Effects(effects::Ask::Resolve { .. } | effects::Ask::DropProposal { .. })
-        | Ask::Topics(topics::Ask::Ended { .. })
+        | Ask::Topics(topics::Ask::Ended { .. } | topics::Ask::Holding { .. })
         | Ask::Procedures(procedures::Ask::WaitsRefused { .. })
         | Ask::Projections(projections::Ask::Forget { .. })
         | Ask::Settings(

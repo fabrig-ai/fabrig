@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0x57, 0x4c, 0x41, 0x6a, 0x09, 0x45, 0xc8, 0x2f, 0x09, 0xc1, 0x7b, 0xb9, 0xc3, 0xad, 0xfe, 0xb9, 0x19, 0x0d, 0x5e,
-    0xb2, 0x49, 0x6a, 0xb9, 0xac, 0xc5, 0x72, 0xc2, 0xa0, 0x39, 0xd6, 0x7d, 0x7c,
+    0x4e, 0xb3, 0x3c, 0x09, 0x1e, 0x34, 0x26, 0xb1, 0x01, 0x3f, 0x91, 0xd2, 0xaa, 0xdb, 0xf6, 0x61, 0x03, 0xac, 0x7b,
+    0x70, 0x12, 0x02, 0x4f, 0xa3, 0x72, 0x06, 0x65, 0x5e, 0x9b, 0x78, 0x4f, 0x2a,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -39,7 +39,6 @@ pub struct Limits {
     pub items_repositories: u32,
     pub job_spec_command: u32,
     pub job_spec_request: u32,
-    pub job_spec_fallback: u32,
     pub guide_repository: u32,
     pub guide_commit: u32,
     pub guide_path: u32,
@@ -110,7 +109,6 @@ pub const CEILINGS: Limits = Limits {
     items_repositories: 64,
     job_spec_command: 4_096,
     job_spec_request: 1_048_576,
-    job_spec_fallback: 4_096,
     guide_repository: 256,
     guide_commit: 256,
     guide_path: 256,
@@ -181,7 +179,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "items_repositories",
     "job_spec_command",
     "job_spec_request",
-    "job_spec_fallback",
     "guide_repository",
     "guide_commit",
     "guide_path",
@@ -255,7 +252,6 @@ impl Limits {
             self.items_repositories,
             self.job_spec_command,
             self.job_spec_request,
-            self.job_spec_fallback,
             self.guide_repository,
             self.guide_commit,
             self.guide_path,
@@ -330,7 +326,6 @@ impl Limits {
             items_repositories: self.items_repositories.min(most),
             job_spec_command: self.job_spec_command.min(most),
             job_spec_request: self.job_spec_request.min(most),
-            job_spec_fallback: self.job_spec_fallback.min(most),
             guide_repository: self.guide_repository.min(most),
             guide_commit: self.guide_commit.min(most),
             guide_path: self.guide_path.min(most),
@@ -403,7 +398,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::ITEMS_REPOSITORIES,
     paths::JOB_SPEC_COMMAND,
     paths::JOB_SPEC_REQUEST,
-    paths::JOB_SPEC_FALLBACK,
     paths::GUIDE_REPOSITORY,
     paths::GUIDE_COMMIT,
     paths::GUIDE_PATH,
@@ -527,7 +521,6 @@ pub mod paths {
     pub const JOB_SPEC_RESULT: Path = Path::new("JobSpec.result");
     pub const JOB_SPEC_OUTDATED: Path = Path::new("JobSpec.outdated");
     pub const JOB_SPEC_FIND: Path = Path::new("JobSpec.find");
-    pub const JOB_SPEC_FALLBACK: Path = Path::new("JobSpec.fallback");
     pub const JOB_SPEC_TAIL: Path = Path::new("JobSpec (tail)");
     pub const LANDED_TAG: Path = Path::new("Landed.tag");
     pub const LANDED_COMMIT: Path = Path::new("Landed.commit");
@@ -1513,7 +1506,6 @@ pub struct JobSpec {
     pub result: u32,
     pub outdated: bool,
     pub find: bool,
-    pub fallback: Box<[u8]>,
 }
 
 // Record: JobSpec.
@@ -1525,12 +1517,11 @@ impl JobSpec {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, job_spec_fallback) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 19;
+    pub const ENCODED_AT_ZERO: u64 = 15;
 }
 
 impl Record for JobSpec {
@@ -1561,7 +1552,6 @@ impl Record for JobSpec {
         field::write(field::U32, &self.result, limits, out, paths::JOB_SPEC_RESULT)?;
         field::write(field::Boolean, &self.outdated, limits, out, paths::JOB_SPEC_OUTDATED)?;
         field::write(field::Boolean, &self.find, limits, out, paths::JOB_SPEC_FIND)?;
-        field::write(field::Bytes { limit: limits.job_spec_fallback.min(CEILINGS.job_spec_fallback) }, &self.fallback, limits, out, paths::JOB_SPEC_FALLBACK)?;
         Ok(())
     }
 
@@ -1573,7 +1563,6 @@ impl Record for JobSpec {
             result: field::read(field::U32, limits, reader, paths::JOB_SPEC_RESULT)?,
             outdated: field::read(field::Boolean, limits, reader, paths::JOB_SPEC_OUTDATED)?,
             find: field::read(field::Boolean, limits, reader, paths::JOB_SPEC_FIND)?,
-            fallback: field::read(field::Bytes { limit: limits.job_spec_fallback.min(CEILINGS.job_spec_fallback) }, limits, reader, paths::JOB_SPEC_FALLBACK)?,
         })
     }
 }
@@ -4433,7 +4422,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.items_repositories,
     CEILINGS.job_spec_command,
     CEILINGS.job_spec_request,
-    CEILINGS.job_spec_fallback,
     CEILINGS.guide_repository,
     CEILINGS.guide_commit,
     CEILINGS.guide_path,

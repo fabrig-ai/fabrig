@@ -1,0 +1,21 @@
+First  │ Second  │
+───────┼─────────┼────
+界1234 │ 1234567 │ end
+5678   │ 89      │
+───────┼─────────┼────
+fewer  │         │
+
+--
+aaaaa.bbbaaaaaa.bbb...
+bbbbbbbbbbbbbbbbbbbbbb
+ccccccdddcccccccdddccc
+cccc..dddcc.....ddd...
+bbbbbbbbbbbbbbbbbbbbbb
+......bbb.......bbb...
+......................
+--
+a: bold
+b: dim
+c: fore #0000FF italic
+d: fore #0000FF dim italic
+no cursor

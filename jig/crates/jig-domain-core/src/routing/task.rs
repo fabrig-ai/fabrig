@@ -19,6 +19,7 @@ use crate::{
     },
 };
 use alloc::boxed::Box;
+use jig_domain_contract as contract;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo};
 
@@ -712,6 +713,12 @@ fn tag_tasks(
         tasks::Request::RecheckStuck => super::step::step_tasks(core, env, tasks::Event::RecheckStuck, pending),
         tasks::Request::HoldingEntriesDue { task, entries } => {
             notices::holding_entries_due(core, env, task, entries, pending);
+        }
+        tasks::Request::HoldingNews { connector, holder, subject, generation, news } => {
+            out.push(Output::Port(crate::engine::Request::Ask(
+                contract::Connector(connector),
+                contract::Ask::Topics(contract::topics::Ask::Holding { holder, subject, generation, news }),
+            )));
         }
         tasks::Request::CloserDue { task } => lifecycle::closer_due(core, env, task, pending),
         tasks::Request::QuestionEndedDue { task, questions } => {

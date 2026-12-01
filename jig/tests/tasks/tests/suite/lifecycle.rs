@@ -569,7 +569,7 @@ fn hold_reasons_survive_restart_and_release_without_losing_task_state() {
                 },
             });
         } else {
-            w.send(Event::Hold { task: 1, why: reason });
+            w.send(Event::HoldTask { task: 1, why: reason });
         }
         assert_eq!(w.record(1).phase, Phase::Held { was: Was::Active(Active::Due), why: reason, source: None });
         w.restart();
@@ -597,7 +597,7 @@ fn releasing_a_held_closing_task_retries_its_unsettled_effects() {
     w.make(Party::Person(1), vec![task(1, &[])]);
     w.claim_task(1);
     w.finish(1);
-    w.send(Event::Hold { task: 1, why: Hold::EffectFailed });
+    w.send(Event::HoldTask { task: 1, why: Hold::EffectFailed });
     assert!(matches!(w.record(1).phase, Phase::Held { was: Was::Closing(_), why: Hold::EffectFailed, .. }));
     w.restart();
     let reply_to = w.to();
@@ -639,7 +639,7 @@ fn held_running_task_waits_for_terminal_and_retains_its_hold() {
     let mut w = World::new(6, LIMITS);
     w.make(Party::Person(1), vec![task(1, &[])]);
     w.claim_task(1);
-    w.send(Event::Hold { task: 1, why: Hold::Stopped });
+    w.send(Event::HoldTask { task: 1, why: Hold::Stopped });
     assert!(w.stops.contains(&(1, 1)));
     w.terminal(1, End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false });
     assert!(w.closing.is_empty());
@@ -789,7 +789,7 @@ fn invalid_results_spend_invalid_tries_and_refused_held_closing_make_is_atomic()
     w.claim(1, 2);
     assert_eq!(w.record(1).invalid_result, None);
     w.finish(1);
-    w.send(Event::Hold { task: 1, why: Hold::Effects });
+    w.send(Event::HoldTask { task: 1, why: Hold::Effects });
     let before = w.records.clone();
     refused(&w.make(Party::Task(1), vec![task(2, &[]), task(3, &[2])]), Refusal::State);
     assert_eq!(w.records, before);
@@ -831,11 +831,11 @@ fn lifecycle_history_has_independent_positions_and_restore_does_not_repeat_a_pha
     world.make(Party::Person(1), vec![task(1, &[])]);
     let first = world.record(1).milestone;
     let revision = world.record(1).revision;
-    world.send(Event::Hold { task: 1, why: Hold::Effects });
+    world.send(Event::HoldTask { task: 1, why: Hold::Effects });
     let held = world.record(1).milestone;
     assert_eq!(held, first + 1);
     assert_eq!(world.record(1).revision, revision, "lifecycle does not consume semantic revisions");
-    world.send(Event::Hold { task: 1, why: Hold::Effects });
+    world.send(Event::HoldTask { task: 1, why: Hold::Effects });
     assert_eq!(world.record(1).milestone, held, "the same phase has no second milestone");
     world.restart();
     assert_eq!(world.record(1).milestone, held, "restoration keeps the immutable history position");
