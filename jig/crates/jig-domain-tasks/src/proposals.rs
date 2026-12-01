@@ -36,6 +36,7 @@ fn word(proposal: &Proposal, at: Wall) -> crate::Word {
         at,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     }
 }
@@ -886,6 +887,7 @@ pub(crate) fn decide(
                     at: env.wall,
                     hits: 1,
                     eligible: true,
+                    each: false,
                     passed: None,
                 },
                 out,
@@ -1059,6 +1061,7 @@ pub(crate) fn decide_settings(
             at: env.wall,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         },
         out,

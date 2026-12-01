@@ -71,6 +71,7 @@ fn message(task: u64, number: u64, from: Party, kind: MessageKind, words: &[u8])
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         },
     }

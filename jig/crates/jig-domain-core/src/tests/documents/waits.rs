@@ -29,6 +29,7 @@ fn question(number: u64, at: u64) -> tasks::Word {
         at: Wall::from_nanos(at),
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     }
 }
@@ -411,6 +412,7 @@ fn asking_and_answering_an_own_question_change_the_task_document_wait() {
                     at: Wall::from_nanos(11),
                     hits: 1,
                     eligible: true,
+                    each: false,
                     passed: None,
                 },
             },

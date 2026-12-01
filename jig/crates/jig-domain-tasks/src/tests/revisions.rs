@@ -504,6 +504,7 @@ fn write(test: &mut Harness, number: u64, message: u64) {
                 at: test.env.wall,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             },
         },
@@ -627,6 +628,7 @@ fn activity_keeps_each_news_admission_before_the_unread_hints_merge() {
                 at: test.env.wall,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             },
         });
@@ -727,6 +729,7 @@ fn words_release_a_stop_before_its_cancelled_run_answers() {
         at: Wall::EPOCH,
         hits: 1,
         eligible: false,
+        each: false,
         passed: None,
     };
     let out = compound::compound(
@@ -977,6 +980,7 @@ fn pending_task_proposal_room_keeps_original_action_and_excludes_wrong_project()
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             },
         },

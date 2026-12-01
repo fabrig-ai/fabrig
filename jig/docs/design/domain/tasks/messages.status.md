@@ -2,7 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [messages.md](messages.md).
 
-- **Not yet:** 2, *each*: no connector's news is admitted as a message of its own; all news of a subscription merges [in flight: change 28362].
 - **Not yet:** 6: a charter whose runs resume holding parts, read by a standing task's sessions, and every message offered to another task under it (`standing.md`, 5.4).
 - **Not yet:** 2, *Open questions stay in front of it*, and 6, *An open question is a reason*: a question read once and left open is shown to no later run and gives no run its `question` reason [in flight: change 838].
 - **Design departs:** 5, *A party's words are not passed*: the request (2026-11-30) has every message for a task that can't read it pass up; a party's words to one are refused at admission as not offered instead, as before, since the party's act offers only an agent's task, so nothing of them is stranded and the refusal tells the party at once, and passing them could bring them back to the party who sent them.

@@ -148,6 +148,7 @@ pub(crate) fn ended(
                         at: env.wall,
                         hits: 1,
                         eligible: false,
+                        each: false,
                         passed: None,
                     },
                 },

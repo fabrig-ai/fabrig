@@ -504,6 +504,7 @@ fn a_starting_run_hears_its_met_dependency_by_name() {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     }]);
     let window = smith::Window { turns: 1, bytes: 100_000 };
@@ -534,6 +535,7 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         },
         tasks::Word {
@@ -544,6 +546,7 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         },
     ]);
@@ -4065,6 +4068,7 @@ fn escalations_name_the_subject_revision_and_task_read_recovery() {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
         kind: tasks::MessageKind::Escalation { task: 23, revision: 9 },
         words: WHY.into(),

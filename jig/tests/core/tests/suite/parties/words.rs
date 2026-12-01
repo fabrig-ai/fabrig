@@ -18,6 +18,7 @@ pub(crate) fn word(number: u64, passed: Option<tasks::Passed>) -> tasks::Word {
         at: AT,
         hits: 1,
         eligible: false,
+        each: false,
         passed,
     }
 }

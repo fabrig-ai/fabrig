@@ -72,10 +72,10 @@ pub(in super::super) fn landed(world: &mut World, change: u64) -> String {
     String::from_utf8(hex[..12].to_vec()).expect("short merge commit")
 }
 
-fn accept_work(world: &mut World, chat: u64) -> u64 {
+fn accept_work(world: &mut World, chat: u64, offer: u32, key: u8) -> u64 {
     let request =
-        forge_top::AcceptOffer { budget: forge_top::OpenBudget::Amount(WORK_BUDGET), ..accept_request(chat, 1) };
-    work_task(&application(world, 181, 181, Application::AcceptOffer(request)), None)
+        forge_top::AcceptOffer { budget: forge_top::OpenBudget::Amount(WORK_BUDGET), ..accept_request(chat, offer) };
+    work_task(&application(world, key, u64::from(key), Application::AcceptOffer(request)), None)
 }
 
 fn handover(world: &mut World, title: &[u8]) -> (u64, u64) {
@@ -87,7 +87,7 @@ fn handover(world: &mut World, title: &[u8]) -> (u64, u64) {
         deliver_as(world, &run, head, facts),
         wire::Landing::Landed(wire::Commit { commit: translate::commit(head) })
     );
-    let change = accept_work(world, chat);
+    let change = accept_work(world, chat, 1, 181);
     (chat, change)
 }
 
@@ -110,8 +110,9 @@ fn producer(world: &mut World, change: u64) -> engine::Assignment {
 
 fn deliver_change(world: &mut World, change: u64, title: &[u8]) {
     let producer = producer(world, change);
-    let branch = world.store.change(change).expect("registered change").branch;
-    change_tool::deliver_change(world, &producer, &branch, title);
+    let row = world.store.change(change).expect("registered change");
+    let base = world.fake.branch(REPO_PATH, &row.base).expect("change's base");
+    change_tool::deliver_change_from(world, &producer, &row.branch, title, base);
 }
 
 fn review_is_live(world: &World, task: u64) -> bool {
@@ -182,20 +183,23 @@ fn an_ordinary_chat_does_not_hear_a_delegates_landing_as_copy_news() {
     world.close();
 }
 
+fn copy_goal_world(offers: &[u8], extra: &[(&[u8], &[u8])]) -> World {
+    let mut files = vec![
+        (WAY_FILE, offers),
+        (b".temper/charters/chat.md", CHARTER_WORDS),
+        (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nPlan and delegate.\n"),
+        (b".temper/charters/implementer.md", CHARTER_WORDS),
+        (GOAL_PATH, GOAL_WITH_BRANCH),
+    ];
+    files.extend_from_slice(extra);
+    method_world(small_messages(), &files)
+}
+
 fn accepted_goal() -> (World, u64, engine::Assignment) {
-    let mut world = method_world(
-        small_messages(),
-        &[
-            (WAY_FILE, b"offer = ['deliver']"),
-            (b".temper/charters/chat.md", CHARTER_WORDS),
-            (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nPlan and delegate.\n"),
-            (b".temper/charters/implementer.md", CHARTER_WORDS),
-            (GOAL_PATH, GOAL_WITH_BRANCH),
-        ],
-    );
+    let mut world = copy_goal_world(b"offer = ['deliver']", &[]);
     let (chat, run) = chat(&mut world);
     deliver_exit(&mut world, &run, GOAL_WAY, b"Proposed goal");
-    let goal = accept_work(&mut world, chat);
+    let goal = accept_work(&mut world, chat, 1, 181);
     let run = first_turn(&mut world, goal);
     (world, chat, run)
 }
@@ -228,11 +232,59 @@ fn a_copy_chat_keeps_both_goal_reds_in_activity_without_waking() {
     let prefix = format!("Your work's goal {} recorded red {RED_KEY} at {HEAD_TEXT} (offer 1): ", goal.task);
     let fitted = "é".repeat((BOUND_BYTES - prefix.len()) / 'é'.len_utf8());
     let ended = format!("Your work's goal {} ended red {RED_KEY} (offer 1): {HOW_ENDED}", goal.task);
-    assert_eq!(notices(&world, chat), [format!("{prefix}{fitted}"), ended.clone()]);
+    let expected = [format!("{prefix}{fitted}"), ended];
+    assert_eq!(notices(&world, chat), expected);
     let next = say(&mut world, chat, 182);
-    let heard: Vec<_> = next.messages.iter().filter(|word| word.words.starts_with(b"Your work")).collect();
-    assert_eq!(heard.len(), 1, "jig coalesces pending news per subscription");
-    assert_eq!(heard[0].words.as_ref(), ended.as_bytes());
+    assert_eq!(heard_work(&next), expected.each_ref().map(String::as_bytes));
+    world.close();
+}
+
+fn heard_work(run: &engine::Assignment) -> Vec<&[u8]> {
+    run.messages.iter().filter(|word| word.words.starts_with(b"Your work")).map(|word| word.words.as_ref()).collect()
+}
+
+#[test]
+fn a_copy_chat_reads_a_handover_landing_then_its_goals_red() {
+    const HANDOVER: &[u8] = br"
+takes = ['words']
+headline = 'Hand it over'
+start = 'change'
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+[tasks.build]
+executor = { agent = 'implementer' }
+contract = 'change'
+";
+    const WHY: &str = "Still needs a retry";
+    let mut world = copy_goal_world(b"offer = ['deliver', 'hand-it-over']", &[(CHANGE_PATH, HANDOVER)]);
+    let (chat, first) = chat(&mut world);
+    deliver_exit(&mut world, &first, GOAL_WAY, b"Proposed goal");
+    let second = say(&mut world, chat, 181);
+    deliver_exit(&mut world, &second, HAND, b"Hand over a patch");
+    let goal = accept_work(&mut world, chat, 1, 182);
+    let goal = first_turn(&mut world, goal);
+    let change = accept_work(&mut world, chat, 2, 183);
+    let before = world.assigned.len();
+    // The goal is still live, so the successful hand-over is not the last delegate result.
+    deliver_change(&mut world, change, b"Small fix");
+    let merge = landed(&mut world, change);
+    red(
+        &mut world,
+        &goal,
+        1,
+        RedCall::Record { key: RED_KEY.as_bytes().into(), at: Box::new(HEAD), why: WHY.as_bytes().into() },
+    );
+    assert_eq!(live_task(&world, chat).phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert!(world.assigned[before..].iter().all(|run| run.task != chat));
+    let title = str::from_utf8(DELIVERY_TITLE).expect("offer title");
+    let expected = [
+        format!("Your work landed: task {change}, `{title}`, into main at {merge} (offer 2)."),
+        format!("Your work's goal {} recorded red {RED_KEY} at {HEAD_TEXT} (offer 1): {WHY}", goal.task),
+    ];
+    let next = say(&mut world, chat, 184);
+    assert_eq!(heard_work(&next), expected.each_ref().map(String::as_bytes));
     world.close();
 }
 
@@ -242,7 +294,7 @@ fn an_accepted_goal_reads_cancelled_or_failed_after_it_ends() {
         let mut world = goal_world(b"takes = ['words']\n");
         let (chat, run) = chat(&mut world);
         deliver_exit(&mut world, &run, GOAL_WAY, b"Proposed goal");
-        let task = accept_work(&mut world, chat);
+        let task = accept_work(&mut world, chat, 1, 181);
         let goal = first_turn(&mut world, task);
         if cancelled {
             cancel_task(&mut world, goal.task);

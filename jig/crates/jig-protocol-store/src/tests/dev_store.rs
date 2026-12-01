@@ -647,6 +647,36 @@ fn going_back_drops_the_passed_mark_but_keeps_the_word() {
 }
 
 #[test]
+fn an_older_live_inbox_defaults_to_ordinary_news() {
+    const EACH: &str = " droppable each: bool = false";
+    let family = crate::STORE_FAMILIES.iter().find(|family| family.name == "jig-store-tasks").unwrap();
+    let current = schema::parse(family.current.as_bytes()).unwrap();
+    let previous = schema::parse(family.current.replace(EACH, "").as_bytes()).unwrap();
+    let now = current.root(b"Row", Some(b"live_hot")).unwrap();
+    let before = previous.root(b"Row", Some(b"live_hot")).unwrap();
+    let downgrade = Plan::between(Mode::Keep, &current, now, &[], &previous, before, &[]).unwrap();
+    let upgrade = Plan::derive(&previous, before, &[], &current, now, &[]).unwrap();
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
+    let mut row = fixtures::task_record();
+    row.inbox[0].kind = tasks::MessageKind::News { subscription: 5, class: tasks::NewsClass::Kept };
+    let Record::Tasks(cold) = fixtures::cold_task(&row) else { panic!("cold task fixture") };
+    let cold = codec::tasks::encode(&cold, &limits, &names).unwrap();
+    row.inbox[0].each = true;
+    let hot = codec::tasks::encode(&tasks::Stored::Live(Box::new(row.clone())), &limits, &names).unwrap();
+    let restored = codec::tasks::decode_live(&hot, &cold, &limits, &names).unwrap();
+    let tasks::Stored::Live(restored) = restored else { panic!("live task") };
+    assert_eq!(restored.inbox, row.inbox);
+
+    let old = convert_layout(&downgrade, &hot);
+    let upgraded = convert_layout(&upgrade, &old);
+    let restored = codec::tasks::decode_live(&upgraded, &cold, &limits, &names).unwrap();
+    let tasks::Stored::Live(restored) = restored else { panic!("live task") };
+    row.inbox[0].each = false;
+    assert_eq!(restored.inbox, row.inbox);
+}
+
+#[test]
 fn task_parts_read_a_nonzero_former_question_watermark_without_keeping_it() {
     const DROPPED: &str = "dropped question_woken: u64 = 0";
     let family = crate::STORE_FAMILIES.iter().find(|family| family.name == "jig-store-tasks").expect("tasks family");

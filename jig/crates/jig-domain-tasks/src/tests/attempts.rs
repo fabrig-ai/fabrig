@@ -93,6 +93,7 @@ fn a_result_ended_conversation_parks_until_its_requester_speaks() {
                 at: h.env.wall,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         },

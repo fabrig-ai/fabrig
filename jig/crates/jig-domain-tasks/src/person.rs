@@ -268,6 +268,7 @@ pub(crate) fn stalled(
         at: env.wall,
         hits: 1,
         eligible: false,
+        each: false,
         passed: None,
     };
     let row = &mut task_mut(domain, number).expect("waiting person task").record;

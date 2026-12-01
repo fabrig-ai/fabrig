@@ -374,6 +374,7 @@ mod tests {
             at: Wall::from_nanos(1),
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         };
         assert_eq!(

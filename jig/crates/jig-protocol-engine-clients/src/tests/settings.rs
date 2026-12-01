@@ -522,6 +522,7 @@ fn settings_decisions_translate_the_revision_and_stale_newest_without_changing_r
             at: Wall::EPOCH,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         };
         let value = crate::translate::objects::question_answer::word(&word).unwrap();

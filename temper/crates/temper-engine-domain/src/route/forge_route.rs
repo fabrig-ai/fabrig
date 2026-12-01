@@ -4210,6 +4210,7 @@ fn outputs_judging(
                         subscription,
                         topic: subscription,
                         class,
+                        each: false,
                         words: news_words(&news, env.limits.tasks.message_bytes),
                     }),
                 );

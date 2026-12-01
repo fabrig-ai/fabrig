@@ -257,6 +257,7 @@ fn every_operational_entrance_consumes_input() {
                     at: env.wall,
                     hits: 1,
                     eligible: false,
+                    each: false,
                     passed: None,
                 };
                 let _route = core.sent(request, 1, &word, env.limits.tasks.inbox_messages, env.limits.tasks.tasks);
@@ -277,7 +278,7 @@ fn every_operational_entrance_consumes_input() {
         Entrance {
             name: "connector_news",
             input: |core, env| {
-                let _news = core.connector_news(1, 1, tasks::NewsClass::Dropped, Box::new([]), env.wall);
+                let _news = core.connector_news(1, 1, tasks::NewsClass::Dropped, false, Box::new([]), env.wall);
             },
         },
         Entrance { name: "begin_transcript", input: |core, _| core.begin_transcript(1, 1, None) },

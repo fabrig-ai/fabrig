@@ -1265,6 +1265,7 @@ fn news(domain: &Domain, topic: u16, subscribers: &[crate::Classed], out: &mut Q
                     subscription: *number,
                     topic: u64::from(topic),
                     class,
+                    each: false,
                     words: words.finish(),
                 })));
             }

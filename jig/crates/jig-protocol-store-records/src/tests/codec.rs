@@ -1827,6 +1827,7 @@ fn an_owing_reminder_survives_storage_with_small_caller_word_limits() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         }),
     });
@@ -1888,6 +1889,7 @@ fn a_nothing_awaited_notice_survives_storage_with_small_caller_limits() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         }),
     });
