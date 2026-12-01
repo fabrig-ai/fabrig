@@ -1,8 +1,8 @@
 //! Dependency edges between kit crates.
 
-use super::manifests;
+use super::Inventory;
 use crate::manifest::CrateManifest;
-use std::{fs, path::Path};
+use std::path::Path;
 
 pub(crate) fn breaches(manifests: &[CrateManifest], role: fn(&CrateManifest) -> bool) -> Vec<String> {
     manifests
@@ -22,8 +22,8 @@ pub(crate) fn all_crates(_: &CrateManifest) -> bool {
     true
 }
 
-pub fn no_kit_crate_depends_on_an_application_crate_even_when_empty(root: &Path) {
-    let failures = breaches(&manifests(root), all_crates);
+pub fn no_kit_crate_depends_on_an_application_crate_even_when_empty(input: &Inventory<'_>) {
+    let failures = breaches(input.manifests(), all_crates);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
@@ -74,14 +74,14 @@ pub(crate) fn core_breaches(manifests: &[CrateManifest]) -> Vec<String> {
     failures
 }
 
-pub fn core_and_children_use_only_the_kit_and_foundation_even_when_empty(root: &Path) {
-    let failures = core_breaches(&manifests(root));
+pub fn core_and_children_use_only_the_kit_and_foundation_even_when_empty(input: &Inventory<'_>) {
+    let failures = core_breaches(input.manifests());
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn hosts_and_translation_use_only_their_core_vocabularies_even_when_empty(root: &Path) {
-    let failures: Vec<_> = manifests(root)
-        .into_iter()
+pub fn hosts_and_translation_use_only_their_core_vocabularies_even_when_empty(input: &Inventory<'_>) {
+    let failures: Vec<_> = input.manifests()
+        .iter()
         .filter(|manifest| matches!(manifest.name.as_deref(), Some("jig-domain-host" | "jig-protocol-charter")))
         .flat_map(|manifest| {
             manifest
@@ -100,9 +100,10 @@ pub fn hosts_and_translation_use_only_their_core_vocabularies_even_when_empty(ro
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn host_hub_links_only_foundation_and_link_values(root: &Path) {
-    let failures: Vec<_> = manifests(root)
-        .into_iter()
+pub fn host_hub_links_only_foundation_and_link_values(input: &Inventory<'_>) {
+    let failures: Vec<_> = input
+        .manifests()
+        .iter()
         .filter(|manifest| manifest.name.as_deref() == Some("jig-domain-host"))
         .flat_map(|manifest| {
             manifest
@@ -116,7 +117,7 @@ pub fn host_hub_links_only_foundation_and_link_values(root: &Path) {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn client_view_links_only_its_domain_and_foundation(root: &Path) {
+pub fn client_view_links_only_its_domain_and_foundation(input: &Inventory<'_>) {
     for (name, allowed) in [
         (
             "jig-client-view",
@@ -125,7 +126,7 @@ pub fn client_view_links_only_its_domain_and_foundation(root: &Path) {
         ("jig-client-view-words", &["jig-client", "skein-lib", "skein-ui"][..]),
     ] {
         let views: Vec<_> =
-            manifests(root).into_iter().filter(|manifest| manifest.name.as_deref() == Some(name)).collect();
+            input.manifests().iter().filter(|manifest| manifest.name.as_deref() == Some(name)).collect();
         assert_eq!(views.len(), 1, "{name} has one manifest");
         let failures: Vec<_> = views
             .into_iter()
@@ -142,9 +143,10 @@ pub fn client_view_links_only_its_domain_and_foundation(root: &Path) {
     }
 }
 
-pub fn client_domain_depends_on_foundation_alone(root: &Path) {
-    let failures: Vec<_> = manifests(root)
-        .into_iter()
+pub fn client_domain_depends_on_foundation_alone(input: &Inventory<'_>) {
+    let failures: Vec<_> = input
+        .manifests()
+        .iter()
         .filter(|manifest| manifest.name.as_deref() == Some("jig-client-view"))
         .flat_map(|manifest| {
             manifest
@@ -188,9 +190,10 @@ pub(crate) fn client_step(name: &str) -> bool {
     )
 }
 
-pub fn client_and_engine_step_crates_share_no_dependencies(root: &Path) {
-    let failures: Vec<_> = manifests(root)
-        .into_iter()
+pub fn client_and_engine_step_crates_share_no_dependencies(input: &Inventory<'_>) {
+    let failures: Vec<_> = input
+        .manifests()
+        .iter()
         .flat_map(|manifest| {
             let name = manifest.name.as_deref().unwrap_or("");
             manifest
@@ -208,9 +211,9 @@ pub fn client_and_engine_step_crates_share_no_dependencies(root: &Path) {
 }
 
 /// Only the below-domain transcript translator links Smith (client/domain/README.md, 2).
-pub fn client_transcript_is_the_client_only_smith_link(root: &Path) {
+pub fn client_transcript_is_the_client_only_smith_link(input: &Inventory<'_>) {
     let clients: Vec<_> =
-        manifests(root).into_iter().filter(|manifest| manifest.name.as_deref().is_some_and(client_step)).collect();
+        input.manifests().iter().filter(|manifest| manifest.name.as_deref().is_some_and(client_step)).collect();
     let mut decoders = 0_u32;
     let mut failures = Vec::new();
     for manifest in clients {
@@ -235,9 +238,10 @@ pub fn client_transcript_is_the_client_only_smith_link(root: &Path) {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn scripted_engine_links_only_the_client_codecs_and_foundation(root: &Path) {
-    let engines: Vec<_> = manifests(root)
-        .into_iter()
+pub fn scripted_engine_links_only_the_client_codecs_and_foundation(input: &Inventory<'_>) {
+    let engines: Vec<_> = input
+        .manifests()
+        .iter()
         .filter(|manifest| manifest.name.as_deref() == Some("jig-client-scripted-engine"))
         .collect();
     assert_eq!(engines.len(), 1);
@@ -260,9 +264,10 @@ pub fn scripted_engine_links_only_the_client_codecs_and_foundation(root: &Path) 
     }
 }
 
-pub fn test_client_domain_links_only_its_child_owner_vocabulary_and_foundation(root: &Path) {
-    let roots: Vec<_> = manifests(root)
-        .into_iter()
+pub fn test_client_domain_links_only_its_child_owner_vocabulary_and_foundation(input: &Inventory<'_>) {
+    let roots: Vec<_> = input
+        .manifests()
+        .iter()
         .filter(|manifest| manifest.name.as_deref() == Some("jig-client-test-domain"))
         .collect();
     assert_eq!(roots.len(), 1, "one test application client domain");
@@ -273,15 +278,15 @@ pub fn test_client_domain_links_only_its_child_owner_vocabulary_and_foundation(r
         ["jig-client", "jig-client-test-protocol-wire", "jig-client-view", "jig-test-connector", "skein-lib"],
         "the client root depends only on its client child, pure owner vocabulary and foundation"
     );
-    let source = fs::read_to_string(root.join("jig").join("testing/jig-client-test-domain/src/lib.rs"))
-        .expect("root source is readable");
+    let source =
+        input.files.text(Path::new("jig/testing/jig-client-test-domain/src/lib.rs")).expect("root source is readable");
     assert!(source.contains("cfg_attr(not(test), no_std)"), "the client root is step code");
     assert!(source.contains("forbid(unsafe_code)"), "the client root forbids unsafe code");
 }
 
 /// Sharing the test application's exact vocabulary adds no engine/core/Smith edge.
-pub fn test_connector_vocabulary_and_client_value_kit_keep_their_exact_roles(root: &Path) {
-    let all = manifests(root);
+pub fn test_connector_vocabulary_and_client_value_kit_keep_their_exact_roles(input: &Inventory<'_>) {
+    let all = input.manifests();
     for (name, expected) in [
         ("jig-test-connector", vec!["jig-domain-contract", "skein-lib"]),
         (
@@ -297,11 +302,9 @@ pub fn test_connector_vocabulary_and_client_value_kit_keep_their_exact_roles(roo
     }
 }
 
-pub fn test_client_view_links_only_client_children_and_foundation(root: &Path) {
-    let roots: Vec<_> = manifests(root)
-        .into_iter()
-        .filter(|manifest| manifest.name.as_deref() == Some("jig-client-test-view"))
-        .collect();
+pub fn test_client_view_links_only_client_children_and_foundation(input: &Inventory<'_>) {
+    let roots: Vec<_> =
+        input.manifests().iter().filter(|manifest| manifest.name.as_deref() == Some("jig-client-test-view")).collect();
     assert_eq!(roots.len(), 1, "one test application client view");
     let mut dependencies = roots[0].dependencies.clone();
     dependencies.sort();
@@ -309,14 +312,14 @@ pub fn test_client_view_links_only_client_children_and_foundation(root: &Path) {
         dependencies,
         ["jig-client", "jig-client-domain", "jig-client-test-domain", "jig-client-view", "skein-lib", "skein-ui"]
     );
-    let source = fs::read_to_string(root.join("jig").join("testing/jig-client-test-view/src/lib.rs"))
-        .expect("view source is readable");
+    let source =
+        input.files.text(Path::new("jig/testing/jig-client-test-view/src/lib.rs")).expect("view source is readable");
     assert!(source.contains("cfg_attr(not(test), no_std)"), "the view root is step code");
     assert!(source.contains("forbid(unsafe_code)"), "the view root forbids unsafe code");
 }
 
-pub fn client_world_joins_only_the_client_and_test_roles(root: &Path) {
-    let worlds: Vec<_> = manifests(root).into_iter().filter(|m| m.name.as_deref() == Some("jig-client-kit")).collect();
+pub fn client_world_joins_only_the_client_and_test_roles(input: &Inventory<'_>) {
+    let worlds: Vec<_> = input.manifests().iter().filter(|m| m.name.as_deref() == Some("jig-client-kit")).collect();
     assert_eq!(worlds.len(), 1, "one shared client kit");
     for manifest in worlds {
         assert!(
@@ -370,21 +373,21 @@ pub fn client_world_joins_only_the_client_and_test_roles(root: &Path) {
     }
 }
 
-pub fn ops_connector_identities_link_only_the_foundation(root: &Path) {
+pub fn ops_connector_identities_link_only_the_foundation(input: &Inventory<'_>) {
     let roots: Vec<_> =
-        manifests(root).into_iter().filter(|m| m.name.as_deref() == Some("jig-ops-domain-connectors")).collect();
+        input.manifests().iter().filter(|m| m.name.as_deref() == Some("jig-ops-domain-connectors")).collect();
     assert_eq!(roots.len(), 1, "one Ops connector vocabulary");
     let others: Vec<_> = roots[0].dependencies.iter().filter(|name| name.as_str() != "skein-lib").collect();
     assert!(others.is_empty(), "connector identities link nothing past the foundation: {others:?}");
-    let source = fs::read_to_string(root.join("jig").join("examples/ops/domain-connectors/src/lib.rs"))
-        .expect("connector source");
+    let source =
+        input.files.text(Path::new("jig/examples/ops/domain-connectors/src/lib.rs")).expect("connector source");
     assert!(source.contains("cfg_attr(not(test), no_std)"), "connector identities are step code");
     assert!(source.contains("forbid(unsafe_code)"), "connector identities forbid unsafe");
 }
 
-pub fn ops_client_domain_is_step_code_with_only_client_and_connector_vocabulary(root: &Path) {
+pub fn ops_client_domain_is_step_code_with_only_client_and_connector_vocabulary(input: &Inventory<'_>) {
     let roots: Vec<_> =
-        manifests(root).into_iter().filter(|m| m.name.as_deref() == Some("jig-ops-client-domain")).collect();
+        input.manifests().iter().filter(|m| m.name.as_deref() == Some("jig-ops-client-domain")).collect();
     assert_eq!(roots.len(), 1);
     let mut dependencies = roots[0].dependencies.clone();
     dependencies.sort();
@@ -392,15 +395,13 @@ pub fn ops_client_domain_is_step_code_with_only_client_and_connector_vocabulary(
         dependencies,
         ["jig-client", "jig-client-view", "jig-ops-client-protocol-wire", "jig-ops-domain-connectors", "skein-lib"]
     );
-    let source =
-        fs::read_to_string(root.join("jig").join("examples/ops/client-domain/src/lib.rs")).expect("domain source");
+    let source = input.files.text(Path::new("jig/examples/ops/client-domain/src/lib.rs")).expect("domain source");
     assert!(source.contains("cfg_attr(not(test), no_std)"));
     assert!(source.contains("forbid(unsafe_code)"));
 }
 
-pub fn ops_client_view_is_step_code_with_only_client_and_connector_vocabulary(root: &Path) {
-    let roots: Vec<_> =
-        manifests(root).into_iter().filter(|m| m.name.as_deref() == Some("jig-ops-client-view")).collect();
+pub fn ops_client_view_is_step_code_with_only_client_and_connector_vocabulary(input: &Inventory<'_>) {
+    let roots: Vec<_> = input.manifests().iter().filter(|m| m.name.as_deref() == Some("jig-ops-client-view")).collect();
     assert_eq!(roots.len(), 1);
     let mut dependencies = roots[0].dependencies.clone();
     dependencies.sort();
@@ -416,7 +417,7 @@ pub fn ops_client_view_is_step_code_with_only_client_and_connector_vocabulary(ro
             "skein-ui"
         ]
     );
-    let source = fs::read_to_string(root.join("jig").join("examples/ops/client-view/src/lib.rs")).expect("view source");
+    let source = input.files.text(Path::new("jig/examples/ops/client-view/src/lib.rs")).expect("view source");
     assert!(source.contains("cfg_attr(not(test), no_std)"));
     assert!(source.contains("forbid(unsafe_code)"));
 }
@@ -545,14 +546,15 @@ pub(crate) fn client_engine_breaches(manifests: &[CrateManifest]) -> Vec<String>
     failures
 }
 
-pub fn protocol_crates_link_no_application_crate_even_when_empty(root: &Path) {
-    let failures = application_breaches(&manifests(root));
+pub fn protocol_crates_link_no_application_crate_even_when_empty(input: &Inventory<'_>) {
+    let failures = application_breaches(input.manifests());
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn worker_wire_links_only_the_codec_channel_and_version_vocabulary(root: &Path) {
-    let roots: Vec<_> = manifests(root)
-        .into_iter()
+pub fn worker_wire_links_only_the_codec_channel_and_version_vocabulary(input: &Inventory<'_>) {
+    let roots: Vec<_> = input
+        .manifests()
+        .iter()
         .filter(|manifest| manifest.name.as_deref() == Some("jig-protocol-worker-wire"))
         .collect();
     assert_eq!(roots.len(), 1, "one worker wire codec crate");
@@ -564,23 +566,23 @@ pub fn worker_wire_links_only_the_codec_channel_and_version_vocabulary(root: &Pa
     );
 }
 
-pub fn only_the_charter_transcript_store_and_worker_protocols_link_smith_even_when_empty(root: &Path) {
-    let failures = smith_breaches(&manifests(root));
+pub fn only_the_charter_transcript_store_and_worker_protocols_link_smith_even_when_empty(input: &Inventory<'_>) {
+    let failures = smith_breaches(input.manifests());
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn test_processes_link_only_their_smith_protocols_even_when_empty(root: &Path) {
-    let failures = test_worker_smith_breaches(&manifests(root));
+pub fn test_processes_link_only_their_smith_protocols_even_when_empty(input: &Inventory<'_>) {
+    let failures = test_worker_smith_breaches(input.manifests());
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn client_crates_link_no_engine_side_crate_even_when_empty(root: &Path) {
-    let failures = client_engine_breaches(&manifests(root));
+pub fn client_crates_link_no_engine_side_crate_even_when_empty(input: &Inventory<'_>) {
+    let failures = client_engine_breaches(input.manifests());
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn configuration_links_only_its_vocabulary_and_foundation(root: &Path) {
-    let manifests = manifests(root);
+pub fn configuration_links_only_its_vocabulary_and_foundation(input: &Inventory<'_>) {
+    let manifests = input.manifests();
     let config = manifests
         .iter()
         .find(|manifest| manifest.name.as_deref() == Some("jig-protocol-config"))
@@ -612,9 +614,10 @@ pub fn configuration_links_only_its_vocabulary_and_foundation(root: &Path) {
     }
 }
 
-pub fn client_wire_links_only_its_codec_and_foundation(root: &Path) {
-    let wires: Vec<_> = manifests(root)
-        .into_iter()
+pub fn client_wire_links_only_its_codec_and_foundation(input: &Inventory<'_>) {
+    let wires: Vec<_> = input
+        .manifests()
+        .iter()
         .filter(|manifest| manifest.name.as_deref() == Some("jig-client-protocol-wire"))
         .collect();
     assert_eq!(wires.len(), 1, "one client wire family");
@@ -623,9 +626,10 @@ pub fn client_wire_links_only_its_codec_and_foundation(root: &Path) {
     assert_eq!(dependencies, ["skein-codec", "skein-lib"]);
 }
 
-pub fn ops_client_wire_links_only_its_codec_and_foundation(root: &Path) {
-    let wires: Vec<_> = manifests(root)
-        .into_iter()
+pub fn ops_client_wire_links_only_its_codec_and_foundation(input: &Inventory<'_>) {
+    let wires: Vec<_> = input
+        .manifests()
+        .iter()
         .filter(|manifest| manifest.name.as_deref() == Some("jig-ops-client-protocol-wire"))
         .collect();
     assert_eq!(wires.len(), 1, "one ops client wire family");
@@ -634,9 +638,10 @@ pub fn ops_client_wire_links_only_its_codec_and_foundation(root: &Path) {
     assert_eq!(dependencies, ["skein-codec", "skein-lib"]);
 }
 
-pub fn engine_worker_channels_link_only_their_boundary_configuration_and_foundation(root: &Path) {
-    let roots: Vec<_> = manifests(root)
-        .into_iter()
+pub fn engine_worker_channels_link_only_their_boundary_configuration_and_foundation(input: &Inventory<'_>) {
+    let roots: Vec<_> = input
+        .manifests()
+        .iter()
         .filter(|manifest| manifest.name.as_deref() == Some("jig-protocol-engine-workers"))
         .collect();
     assert_eq!(roots.len(), 1, "one engine worker channel component");
@@ -658,9 +663,10 @@ pub fn engine_worker_channels_link_only_their_boundary_configuration_and_foundat
     );
 }
 
-pub fn worker_link_links_only_its_wire_host_and_channel_vocabulary(root: &Path) {
-    let roots: Vec<_> = manifests(root)
-        .into_iter()
+pub fn worker_link_links_only_its_wire_host_and_channel_vocabulary(input: &Inventory<'_>) {
+    let roots: Vec<_> = input
+        .manifests()
+        .iter()
         .filter(|manifest| manifest.name.as_deref() == Some("jig-protocol-worker-link"))
         .collect();
     assert_eq!(roots.len(), 1, "one worker link component");
@@ -672,7 +678,7 @@ pub fn worker_link_links_only_its_wire_host_and_channel_vocabulary(root: &Path) 
     );
 }
 
-pub fn client_crates_carry_the_client_prefix(root: &Path) {
+pub fn client_crates_carry_the_client_prefix(input: &Inventory<'_>) {
     let allowed = [
         "jig-client-kit",
         "jig-protocol-engine-clients",
@@ -689,20 +695,20 @@ pub fn client_crates_carry_the_client_prefix(root: &Path) {
         "jig-channel-kit",
         "jig-ops-world",
     ];
-    let failures = crate::client_names::breaches(&root.join("jig"), "jig", &allowed);
+    let failures = crate::client_names::of(input.kit_manifests(), "jig", &allowed);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn client_domain_crate_links_only_the_foundation(root: &Path) {
-    let domains: Vec<_> =
-        manifests(root).into_iter().filter(|m| m.name.as_deref() == Some("jig-client-domain")).collect();
+pub fn client_domain_crate_links_only_the_foundation(input: &Inventory<'_>) {
+    let domains: Vec<_> = input.manifests().iter().filter(|m| m.name.as_deref() == Some("jig-client-domain")).collect();
     assert_eq!(domains.len(), 1, "one client domain");
     assert_eq!(domains[0].dependencies, ["skein-lib"]);
 }
 
-pub fn client_step_crates_link_no_http_but_the_mapping(root: &Path) {
-    let failures: Vec<_> = manifests(root)
-        .into_iter()
+pub fn client_step_crates_link_no_http_but_the_mapping(input: &Inventory<'_>) {
+    let failures: Vec<_> = input
+        .manifests()
+        .iter()
         .filter(|m| m.name.as_deref().is_some_and(client_step) && m.name.as_deref() != Some("jig-client-protocol-http"))
         .filter(|m| m.dependencies.iter().any(|d| d == "skein-http"))
         .map(|m| m.path.display().to_string())
@@ -710,24 +716,24 @@ pub fn client_step_crates_link_no_http_but_the_mapping(root: &Path) {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn client_crate_links_only_its_domain_link_and_foundation(root: &Path) {
-    let clients: Vec<_> = manifests(root).into_iter().filter(|m| m.name.as_deref() == Some("jig-client")).collect();
+pub fn client_crate_links_only_its_domain_link_and_foundation(input: &Inventory<'_>) {
+    let clients: Vec<_> = input.manifests().iter().filter(|m| m.name.as_deref() == Some("jig-client")).collect();
     assert_eq!(clients.len(), 1, "one client");
     let mut dependencies = clients[0].dependencies.clone();
     dependencies.sort();
     assert_eq!(dependencies, ["jig-client-domain", "jig-client-protocol-link", "skein-lib", "skein-ui"]);
 }
 
-pub fn link_values_depend_on_skein_lib_alone(root: &Path) {
+pub fn link_values_depend_on_skein_lib_alone(input: &Inventory<'_>) {
     let crates: Vec<_> =
-        manifests(root).into_iter().filter(|manifest| manifest.name.as_deref() == Some("jig-domain-link")).collect();
+        input.manifests().iter().filter(|manifest| manifest.name.as_deref() == Some("jig-domain-link")).collect();
     assert_eq!(crates.len(), 1);
     assert_eq!(crates[0].dependencies, ["skein-lib"]);
 }
 
-pub fn contract_values_depend_only_on_foundation_and_link_values(root: &Path) {
+pub fn contract_values_depend_only_on_foundation_and_link_values(input: &Inventory<'_>) {
     let crates: Vec<_> =
-        manifests(root).into_iter().filter(|manifest| manifest.name.as_deref() == Some(CONTRACT)).collect();
+        input.manifests().iter().filter(|manifest| manifest.name.as_deref() == Some(CONTRACT)).collect();
     assert_eq!(crates.len(), 1, "one connector contract");
     for dependency in &crates[0].dependencies {
         assert!(CONTRACT_DEPENDENCIES.contains(&dependency.as_str()), "contract dependency: {dependency}");

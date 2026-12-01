@@ -1,5 +1,6 @@
 //! Keep the core's exclusive access in kits and worlds (`jig/docs/design/domain/testing.md`, 4).
 
+use super::Inventory;
 use crate::manifest::workspace::read_manifest;
 use std::path::Path;
 use toml::{Table, Value};
@@ -53,13 +54,13 @@ pub(crate) fn breaches(path: &Path, manifest: &Table) -> Vec<String> {
     failures.into_iter().map(|finding| format!("{}: {finding}", path.display())).collect()
 }
 
-pub fn production_manifests_do_not_enable_test_access(root: &Path) {
+pub fn production_manifests_do_not_enable_test_access(input: &Inventory<'_>) {
     let workspace_path = Path::new("Cargo.toml");
-    let workspace = read_manifest(&root.join(workspace_path));
-    let mut failures = breaches(workspace_path, &workspace);
+    let workspace = input.workspace();
+    let mut failures = breaches(workspace_path, workspace);
     for member in strings(&workspace["workspace"]["members"]) {
         let path = Path::new(member).join("Cargo.toml");
-        let manifest = read_manifest(&root.join(&path));
+        let manifest = read_manifest(&input.files, &path);
         failures.extend(breaches(&path, &manifest));
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));

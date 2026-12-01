@@ -7,10 +7,10 @@ use fabrig_boundary::codecs::dependency_prefix_findings;
 
 #[test]
 fn client_crates_carry_the_client_prefix() {
-    let root = skein_scratch::paths::workspace().join("temper");
     // The playground composes the engine, worker and visitor (temper/docs/design/playground.md, 3).
     let breaches = jig_boundary::client_names::breaches(
-        &root,
+        &super::jig::files_under("temper"),
+        Path::new("temper"),
         "temper",
         &[
             // The client's thin binary calls its prefixed shell (temper/docs/design/cli/README.md, 2).
