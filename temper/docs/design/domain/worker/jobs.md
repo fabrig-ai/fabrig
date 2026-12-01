@@ -94,11 +94,11 @@ smith's agent processes, and declares in its hello the kinds it runs:
   `.temper/hooks/pre-merge`, the worker fetches the contents it reads,
   runs it between the head's check out and the merge, and merges the
   trees it gives (`../../protocol/tooling.md`, 4.3); its command is found in that
-  checkout, the repository's `.temper/hooks/merge`, or, in a repository
-  without `.temper/hooks/`, the project's `merge_job`
-  (`../../protocol/hooks.md`, 4.2, 4.3 and 5), so the spec's command is the
-  repository's name, `/`, then `.temper/hooks/merge`, with `find` set and
-  the setting's path, in the same form, as its `fallback`. On exit 0 the delivery commits
+  checkout, the repository's `.temper/hooks/merge`, and one without it
+  has none (`../../protocol/hooks.md`, 4.2, 4.3 and 5), so the spec's
+  command is the repository's name, `/`, then `.temper/hooks/merge`,
+  with `find` set and its `fallback` empty, read past by the worker
+  (`../../protocol/wires.md`, 8). On exit 0 the delivery commits
   the tree as the merge, both parents, and pushes it as a fast-forward
   onto the branch the item names as writable, a resolution's push; a
   file still unmerged or marked refuses it, and the job fails as
@@ -124,10 +124,9 @@ smith's agent processes, and declares in its hello the kinds it runs:
   (`../forge/change/repairs-releases.md`, 1), and
   checked out, clean (`checkouts.md`); its command is found in that
   checkout, as the merge kind's is: the repository's `.temper/hooks/close`,
-  or, in a repository without `.temper/hooks/`, the project's
-  `close_job` (`../../protocol/hooks.md`, 4.2, 4.3 and 5), so the spec's
-  command is the repository's name, `/`, then `.temper/hooks/close`,
-  with `find` set and the setting's path as its `fallback`, and its
+  and one without it has none (`../../protocol/hooks.md`, 4.2, 4.3 and
+  5), so the spec's command is the repository's name, `/`, then
+  `.temper/hooks/close`, with `find` set and its `fallback` empty, and its
   request the close request's bytes, which the engine writes whole. Its spec asks for a
   typed refusal, `JobSpec`'s `refusal` true, and for an outdated
   finding, its `outdated` true (`../../protocol/wires.md`, 8). When
@@ -156,8 +155,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
 - **A hook is found and checked before it runs** (`../../protocol/hooks.md`,
   2.2, 2.3 and 4.3): for a spec with `find`, the worker looks for the
   repository's `.temper/hooks/` and the moment's hook in the job's
-  checkout, without following a link, and runs the hook, the
-  `fallback`, or nothing, answering none; a command whose path in its
+  checkout, without following a link, and runs the hook or nothing,
+  answering none, whatever `fallback` the spec carries; a command whose path in its
   repository starts `.temper/hooks/` runs only where the checkout holds
   it as an executable regular file, or as a symbolic link whose target
   is a bare name naming one beside it, checked by skein's sibling open.
@@ -167,8 +166,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
   ``hook `.temper/hooks/close`: not executable``; so does a fault of the
   hooks' `config.toml`. A hook runs within its time, the `config.toml`'s
   or ten minutes, cut at the ceiling, and one past it is killed and
-  fails as the command's failure. A `fallback` runs within ten minutes
-  cut at the ceiling, and any other command as before.
+  fails as the command's failure. Any other command runs as before.
 - **The prepare kind,** kind 1, verb `prepare`, delivering, built as
   temper's own merge train for a round's stack (`../landing-prepare.md`, 1.2),
   the project's prepare command not yet. Its spec's

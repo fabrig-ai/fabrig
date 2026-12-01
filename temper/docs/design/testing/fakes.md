@@ -664,7 +664,7 @@ models neither a capacity nor such a path (`worker.md`, 7).
 real build. The machine's sh interprets a small subset of POSIX sh: a few
 commands (`test`, `grep -q`, `cat`, `echo`, `exit`) joined by `&&`, `||`
 and `;`. The fake LLM's scripts write their commands in it, and fake
-repositories write their checks (`.temper/pre-pr`) in it. This gives
+repositories write their checks (`.temper/hooks/deliver`) in it. This gives
 two things:
 
 - **Checks follow content.** An edit is right or wrong, and the check and

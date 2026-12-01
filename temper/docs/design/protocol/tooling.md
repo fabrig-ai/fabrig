@@ -6,8 +6,8 @@ that lands by turn may name (`../domain/landing-prepare.md`, 1.3, and `../domain
 the `merge` command any repository may keep for the merge job
 (`../domain/forge/change/repairs.md`), with the `pre-merge` command run before its merge,
 and the `close` command any repository may keep
-for a goal's closer (`../domain/forge/branches-closer.md`, 1), each its hook or, in a
-repository without `.temper/hooks/`, a path its project names (`hooks.md`); what temper gives them,
+for a goal's closer (`../domain/forge/branches-closer.md`, 1), each its hook
+(`hooks.md`); what temper gives them,
 what they write, and how they end. temper runs them as jobs on a worker
 (`../domain/worker/jobs.md`). What is open is `tooling.md`, section 7.
 
@@ -21,9 +21,8 @@ what they write, and how they end. temper runs them as jobs on a worker
   settles what a goal leaves once its changes have ended, a path in the
   goal's branch's repository, run at the branch's tip (4.2). Each of
   these two is the repository's hook, `.temper/hooks/merge` or
-  `.temper/hooks/close`, or, in a repository without `.temper/hooks/`,
-  the project's `merge_job` or `close_job`, found in the job's checkout
-  (`hooks.md`, 4.2, 4.3 and 5).
+  `.temper/hooks/close`, found in the job's checkout, and a repository
+  without it has none (`hooks.md`, 4.2, 4.3 and 5).
 - **Before a merge job's merge,** the repository's `pre-merge` hook,
   `.temper/hooks/pre-merge`, may give the trees the merge is made from:
   the head's, the commit merged in's and their merge base's. temper
@@ -234,16 +233,14 @@ The merge job's command (`../domain/forge/change/repairs.md`; `../domain/worker/
 ): it settles the conflicts the project's rules know (a counted
 baseline recounted, a generated file made again), with no model.
 
-- **The repository's `merge` hook, or the project's `merge_job`**
-  (`hooks.md`, 4.2, 4.3 and 5; `configuration/engine.md`): `.temper/hooks/merge`
-  where the merge in progress holds `.temper/hooks/`, the
-  project's `merge_job` where it holds none; a path in the repository
-  being merged, run from the merge in
+- **The repository's `merge` hook** (`hooks.md`, 4.2, 4.3 and 5):
+  `.temper/hooks/merge` in the merge in progress, a path in the
+  repository being merged, run from the merge in
   progress, not from the home: the files it settles and the scripts
   that settle them are that repository's. A command file left in
   conflict is the command's failure, as a hook the worker's check
-  refuses is, and so is a `merge_job` absent from the merge; where
-  there is no command, the job answers none, its result
+  refuses is; where there is no hook, in a merge with no
+  `.temper/hooks/` among them, the job answers none, its result
   `{"settled":[],"hook":"none"}`, and the change goes to its resolution
   at once, a clean merge being delivered as on exit 0 (`hooks.md`, 4.2).
 - **Its directory** holds one repository, the one the job writes, under
@@ -395,15 +392,13 @@ into its base. fabrig's settles the goal's in-flight status entries
 (fabrig's `DESIGN.md`, section 2); another project's may settle what it
 keeps of a goal's work in its own files.
 
-- **The repository's `close` hook, or the project's `close_job`**
-  (`hooks.md`, 4.2, 4.3 and 5; `configuration/engine.md`): `.temper/hooks/close`
-  where the goal's branch's tip holds `.temper/hooks/`, the project's
-  `close_job` where it holds none; a path in the goal's branch's
-  repository, as the merge command is: the
+- **The repository's `close` hook** (`hooks.md`, 4.2, 4.3 and 5):
+  `.temper/hooks/close` at the goal's branch's tip, a path in the goal's
+  branch's repository, as the merge command is: the
   files it settles and the scripts that settle them are that
-  repository's. A `close_job` absent from the branch is the command's
-  failure, as a hook the worker's check refuses is; where there is no
-  command, the job answers none, its result
+  repository's. A hook the worker's check refuses is the command's
+  failure; where there is no hook, in a tip with no `.temper/hooks/`
+  among them, the job answers none, its result
   `{"settled":[],"hook":"none"}`, which the engine takes as settlement
   with nothing settled (`hooks.md`, 4.2).
 - **Its directory** holds one repository, the one the job writes, under

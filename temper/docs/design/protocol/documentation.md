@@ -383,9 +383,9 @@ in section 2.3's voice.
   (`configuration/file.md`, section 8). The page `configuration-engine`
   is gone: the file has no jig part.
 - **`configuration`'s last section, `The merge command`,** gives the
-  contract `merge_job`'s command is written to (`tooling.md`, 4.1) to
-  whoever writes one, since a member's line holds at most 160 bytes: that
-  member's line points to it. Its words sit beside the page's renderer,
+  contract a repository's `.temper/hooks/merge` is written to
+  (`tooling.md`, 4.1; `hooks.md`, section 5) to whoever writes one, a
+  repository's own file that no member names. Its words sit beside the page's renderer,
   which reads the bounds and the `PATH` it names from the limits that hold
   them, so the section cannot drift from them.
 

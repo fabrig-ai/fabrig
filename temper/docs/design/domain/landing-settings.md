@@ -33,9 +33,7 @@ Kind 4's members, each with its default and the section it serves:
 | `batch`: the most changes a landing into a repository's main forms with, from 1 to the deployment's `landing_members` | 1 | `landing.md`, 4.1, `landing-turn.md`, section 2 |
 | `combine`: how a train combines its members (`landing-prepare.md`, 1.2), `merge` or `squash`, `main` for the trains into a repository's main and `other` for those into any other branch; a member's share may name its own, and the home's `ways.toml` `[defaults] combine` replaces it while it holds one (`landing-share.md`, 4) | `merge`; `squash` | `landing-prepare.md`, 1.2, and `landing-turn.md`, 1 |
 | `prepare`, `key`: paths in the home, or none; `home_revision`; `prepare_timeout` | temper's own prepare and key | `landing-prepare.md`, 1.3, `landing-proof.md`, 1.1 |
-| `merge_job`: a path in each repository it merges that holds no `.temper/hooks/`, or none; a repository with one runs its `merge` hook and ignores it (`../protocol/hooks.md`, 5) | none: a conflict goes to a resolution at once | `forge/change/repairs.md` and `forge/updates.md`, 1 |
-| `close_job`: a path in each repository a goal's branch is in that holds no `.temper/hooks/`, or none, as `merge_job`; `landing_attempts`, 1 to 255 | none; 3 | `forge/branches-closer.md`, 1 |
-| `check_timeout`: the delivery checks' wall bound in a run delegated for one of the project's changes, or none | none: the agent's own | `../protocol/configuration/engine.md`, `landing` |
+| `landing_attempts`: how many of a goal closer's changes for one step may end cancelled or failed before it asks, 1 to 255 | 3 | `forge/branches-closer.md`, 1 |
 | `hook_timeout_max_seconds`: the ceiling on any of the project's hooks' time, whole seconds from 1 to 86,400, and its merge and close jobs' deadline | 3,600 | `../protocol/hooks.md`, 2.3 |
 | `flakes`: whether the project's checks can flake, `none` or `rerun N`, N from 0 to the deployment's `checkout.rerun_processes` | `rerun` at that figure | `forge/judgement.md`, 4 |
 | `dependencies_join` | yes | `landing.md`, 4.1 |
@@ -49,9 +47,20 @@ Kind 4's members, each with its default and the section it serves:
 | `temper_dir_sign_off`: when on, a change into a landing branch touching `.temper/`, hooks included, also waits for one owner's approval on every forge, including the playground. The approval is asked for in Needs you or given by a linked owner on the forge | on | `forge/temper-dir.md`, 5 |
 | `copy_idle_ask_seconds`: how long an agent's copy waits with no turn and no words before it asks its person once whether to keep it, whole seconds from 3,600 to 31,536,000; `live_copies_per_person`: how many live copies one person may hold in the project, 1 to 1,024 | 259,200 (the user, 2026-11-27); 16 (the user, 2026-11-27) | `copies/README.md`, 5 |
 
-- **What is built:** kind 4's `by`, `batch`, `combine`, `merge_job`,
-  `close_job`, `landing_attempts`, `check_timeout`,
-  `hook_timeout_max_seconds`, `flakes`,
+- **Gone:** `merge_job`, `close_job` and `check_timeout`, which a
+  repository's `.temper/hooks/` and its `config.toml` replace
+  (`../protocol/hooks.md`, section 5). Each is a tombstone of kind 4's
+  record, `ProjectLanding`, in the store's text and the client wire's
+  alike, its default none (`dropped merge_job: option bytes 4096 =
+  none`, `close_job` the same, `dropped check_timeout_ms: option u64 =
+  none`), so a value stored or sent at an older layout reads as none,
+  and an older client is given none. No reader, judge or page names
+  them. A settings file at format 2 naming one is refused as an
+  unknown member, naming it, and one at format 1 has the key ignored,
+  with its notice (`../protocol/configuration/file-formats.md`, 3 and
+  4); an agent's proposal, which takes no format, is refused the same.
+- **What is built:** kind 4's `by`, `batch`, `combine`,
+  `landing_attempts`, `hook_timeout_max_seconds`, `flakes`,
   `gate_retries`, `gate_timeout`, `wait`, `tier_retries`,
   `verification_bound` and `repairs`, and kind 5
   whole. Each field keeps the form, bounds and default
@@ -92,8 +101,7 @@ Kind 4's members, each with its default and the section it serves:
   in a settings file and a run's `settings`, `see` and
   `propose_settings`. Their values are JSON with the names and forms of
   `../protocol/configuration/engine.md`'s `landing` members. Kind 4's is
-  an object of its fields, as `{"by": "turn", "batch": 4, "merge_job":
-  "tools/merge"}`, `flakes` as `"none"` or `{"rerun": N}`. Kind 5's is `{"repositories": [{"forge": F,
+  an object of its fields, as `{"by": "turn", "batch": 4}`, `flakes` as `"none"` or `{"rerun": N}`. Kind 5's is `{"repositories": [{"forge": F,
   "repository": R, "gates": [...], "tiers": [...]}]}`, each gate and
   tier as that section writes one.
 - **Read by a branch's path** (`forge/change/branch-path.md`): the project's `by`,

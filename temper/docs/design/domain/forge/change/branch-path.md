@@ -102,10 +102,11 @@ Ask temper's `see ways` and views (`../../agent/ask-temper.md`, 1;
   7. *Each tier* following the branch: on a goal's branch "check",
      code, then "repair", the template's charter's, while none is drawn;
      on the landing branch "verify", code. A tier opens itself. Then, on
-     a goal's segment where the project names a merge job, "catch up",
-     code, opening nothing: the goal's branch taking its landing
-     branch's tip, a change into it whose producer is the merge job
-     (`README.md`, 2; `../updates.md`, section 1).
+     every goal's segment, "catch up", code, opening nothing: the goal's
+     branch taking its landing branch's tip, a change into it whose
+     producer is the merge job (`README.md`, 2; `../updates.md`, section
+     1), which any goal may ask for, its job's checkout deciding how it
+     merges (`../../../protocol/hooks.md`, 4.2). No setting gates it.
   8. *The branch's bar:* "goal branch" ends a goal's segment, and the
      landing branch's segment follows by its own rules, its start not
      repeated; the landing branch's bar, its name, as "main", ends the

@@ -370,13 +370,17 @@ them.
   `find`, a `bool` defaulting to `false`, and `fallback`, bytes of the
   `command`'s form defaulting to empty (`hooks.md`, 4.2 and 4.3). The
   engine sets `find` on every merge and close job it makes, its
-  `command` the hook's path and its `fallback` the project's
-  `merge_job` or `close_job`, or empty. As `refusal`, it is no new kind,
+  `command` the hook's path, and writes `fallback` empty, since no
+  setting names one (`hooks.md`, section 5). A worker reads past
+  `fallback`: it stays in the text while dev.fabrig.ai's engine fills it
+  with its project's `merge_job` or `close_job`, so that a worker of
+  this build keeps that engine's specs (5), and goes once that build is
+  passed (`hooks.md`, 7). As `refusal`, `find` is no new kind,
   and a worker whose layout lacks `find` can't keep a spec that sets it,
   so the engine sends it none and the job waits for a worker of this
   build, spending no try; a spec of an earlier engine reads `find`
-  false and `fallback` empty, and a worker of this build runs its
-  command as that engine expects.
+  false, and a worker of this build runs its command as that engine
+  expects.
 - **A hook's ceiling rides in the items:** `Items`' `hook_timeout_max_seconds`,
   a `u32` defaulting to 3,600 and `droppable`, the project's
   `hook_timeout_max_seconds` on every run's items and every job's

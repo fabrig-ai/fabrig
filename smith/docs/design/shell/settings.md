@@ -26,7 +26,7 @@ before, key by key:
   may not set is refused, naming the file.
   - **The line.** What the layer may set is what the repository's own
     files already do to a run: its guide is read into the system text,
-    its checks are its own executable (../domain/run-start.md, 1.3, and ../domain/run-delivery.md, 1.1), and
+    its checks are its own hooks (../domain/run-start.md, 1.3, and ../domain/run-delivery.md, 1.1), and
     the agent's commands build and test its code with the person's
     authority. Its environment values are constants it writes, as its
     own scripts may export: they shape the commands and checks, and widen
@@ -97,7 +97,7 @@ account = "claude-alice"      # the endpoint's account, when its provider has se
 | `[accounts.<name>]` | its provider, its source and the source's keys (`credentials.md`) | none: no preset names an account |
 | `[programs]` | each program's path, by the program's name: `claude_code` | `claude`, found on `PATH` at startup |
 | `[deployment]` | declared deployment values and policy values, a duration in whole seconds (the effective limits give it in milliseconds: ../protocol/limits.md, section 9) | the profile's, 2.3 and 2.5 |
-| `[workspace]` | directories, conventions, the contract, delivery fields, the title field, pushes | the workspace directory; a report |
+| `[workspace]` | directories, conventions (`guide` and `hooks`, each a relative path: ../protocol/charter.md, section 2), the contract, delivery fields, the title field, pushes | the workspace directory; a report |
 | `[environment]` | `inherit`, the names taken from smith's own environment, and `set` | the core list (`README.md`, section 4) |
 | `[build]` | a build preset and writable caches | none |
 | `[trace]` | a path and a capture policy (../protocol/events.md) | none |

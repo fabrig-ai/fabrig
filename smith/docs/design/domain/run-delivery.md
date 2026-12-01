@@ -5,21 +5,22 @@
 ### 1.1 Checks
 
 - **A directory says what its checks are,** by convention, looked up in
-  each writable directory when the run starts:
-  - **one check for every delivery:** an executable at the conventions'
-    checks path, `.smith/check` unless the charter says otherwise (temper
-    says `.temper/pre-pr`), run at a `deliver` and at a `finish` that
-    delivers alike;
-  - **or a check per moment,** where the conventions name a hooks
-    directory (temper names `.temper/hooks`) and the directory holds one
-    there: its `deliver`, run at a `deliver`, and its `finish`, run at a
-    `finish` that delivers, each named for the tool whose delivery it
-    checks, and the checks path is not run in that directory. A hooks
-    path that is missing, a file or a link leaves the directory to the
-    one check.
+  each writable directory when the run starts: a check per moment, in
+  the conventions' hooks directory, `.smith/hooks` unless the charter
+  says otherwise (temper says `.temper/hooks`): its `deliver`, run at a
+  `deliver`, and its `finish`, run at a `finish` that delivers, each
+  named for the tool whose delivery it checks. A project that checks
+  both alike links `finish` to `deliver`. A hooks path that is missing,
+  a file or a link leaves the directory with no checks.
 
   A directory without them has no checks, and nothing above the agent
   needs to know either way.
+- **One convention, not two** (2026-12-01, with temper's
+  `draft/hooks.md`, section 5): a single check run at both moments was
+  smith's first convention, and a hooks directory whose `finish` links
+  to `deliver` says all it said, so smith looks for one thing. The
+  charter keeps the single check's path as a tombstone for the build
+  before (`../protocol/charter.md`, section 2).
 - **A hook is an executable regular file, or a link to one beside it:**
   a symbolic link whose target is a bare name, with no `/`, naming an
   executable regular file in the same directory; one link, never a
@@ -32,15 +33,13 @@
   `../x`, not to an executable file beside it``. A hook found in a
   directory whose start names a `fault` for its hooks' times is broken
   the same way, its tail the fault's line (`../protocol/channel.md`,
-  section 3). The checks path keeps
-  its own lookup: an executable there, followed through a link within
-  the directory, or no check.
-- **Told in the prompt:** each writable directory's line names its
-  checks, ``with checks (`.temper/pre-pr`)`` for one, and for hooks each
-  found by its name, which is the tool that runs it, then the
-  directory, ``with checks (hooks `deliver` and `finish` in
+  section 3).
+- **Told in the prompt:** each writable directory's line names the
+  hooks found there, each by its name, which is the tool that runs it,
+  then the directory, ``with checks (hooks `deliver` and `finish` in
   `.temper/hooks`)``, or ``(hook `deliver` in `.temper/hooks`)`` for one,
-  a moment with none left out and a broken hook named as found. The
+  a moment with none left out and a broken hook named as found; a
+  directory with none says nothing of checks. The
   line is kept this short because it counts in the largest charter's
   fixed host part, whose room the stock brief's bound leaves
   (`temper/crates/temper-service/src/tests/stock_brief.rs`).
@@ -121,9 +120,8 @@
   other. It says which it was, `checks-failed` for a check that refused
   and `checks-not-judged` for one that didn't judge, so the run knows
   whether its tree was judged: one not judged may be delivered again as
-  it is. It names its directory and the check it ran there (the
-  convention's path: the checks path, or the hook's, as
-  `.temper/hooks/finish`), how it ended, and the time it was given, for
+  it is. It names its directory and the hook it ran there, by its
+  path, as `.temper/hooks/finish`, how it ended, and the time it was given, for
   every exit: the checks' bound, or what was left of the call's
   own deadline when that came first. A stopped check keeps its output's
   bounded tail through the last byte read before its pipes close,

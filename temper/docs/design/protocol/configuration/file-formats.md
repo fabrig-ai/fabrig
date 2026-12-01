@@ -32,14 +32,16 @@ members' JSON of `README.md`, section 8.
   print a file at the newest format. Nothing rewrites a person's file.
 - **Frozen fixtures** (section 7): for each format shipped, example
   files kept in the tree and never edited, a check refusing an edit.
-- **Nothing moves now** (section 9): every kind's newest format is 1.
+- **The first move** (section 9): a settings file's format 2 takes
+  away kind 4's `merge_job`, `close_job` and `check_timeout_ms`; every
+  other kind's newest format is 1.
 
 ## 2. A file's format
 
 | Kind of file | Its format's place | Newest | Reader | Its document |
 |---|---|---|---|---|
 | `temper.toml`, each binary's | `format`, a key of its top table | 1 | every command that reads it | `file.md` |
-| a settings file | `"format"`, a member beside `items` | 1 | `temper ctl settings apply`, `propose` and `upgrade` | `../../client/ctl/tools-acts.md`, 1 |
+| a settings file | `"format"`, a member beside `items` | 2 | `temper ctl settings apply`, `propose` and `upgrade` | `../../client/ctl/tools-acts.md`, 1 |
 | a charter file a settings file names | `format = N`, the one line of its `+++` front matter | 1 | the same, with its settings file | `../../client/ctl/overlays.md`, 2 |
 | `.temper/`'s files: `ways.toml`, a way's, a charter's and `hooks/config.toml` | `format`, a key of its top table, or its front matter's line; `hooks/config.toml`'s before any header | 1 | the forge's read and check of `.temper/`; the worker, for `hooks/config.toml` | `../temper-dir.md`, 7; `../hooks.md`, 2.3 |
 
@@ -53,9 +55,11 @@ members' JSON of `README.md`, section 8.
   format is its own, not its settings file's. A release that moves no
   format changes no file.
 - **Written only above 1:** a renderer writes `format` only where the
-  newest format is above 1, so every file printed by this release,
-  `init`'s among them, names none, and a build that predates formats
-  never meets a `format` its person didn't write.
+  newest format is above 1, so a settings file printed by this release
+  names `"format": 2` and every other file, `init`'s among them, names
+  none, and a build that predates formats never meets a `format` its
+  person didn't write but in a settings file printed since the first
+  move.
 
 ## 3. When a format moves
 
@@ -215,9 +219,19 @@ Focused, with fuzzy where it says. Each file's document names its tests.
 
 ## 9. Upgrades
 
-- **Nothing moves:** every kind's newest format is 1, the format of
-  every file written before this design. No stored or wire format, and
-  no version, moves.
+- **A settings file's format 2** (`../hooks.md`, section 5): three gone
+  moves of kind 4's shape, `merge_job`, `close_job` and
+  `check_timeout_ms`, each recording the release `the release that runs
+  only repository hooks`, so a format 1 file's key is noted as
+  `settings file item N: merge_job: ignored; the release that runs only
+  repository hooks took it away` and dropped, and at format 2 each is
+  an unknown member. Its frozen fixtures are `settings/2/`, beside
+  format 1's (section 7), each format 1 file at format 2 without the
+  three members, its overlays naming format 1's charter files, whose
+  format stays 1. The readers' own test tables of moves (section 8)
+  are the format after the newest. Every other kind's newest format is
+  1; the settings stored and sent move as their families do
+  (`../../domain/landing-settings.md`, 1.1), and no version moves.
 - **Older builds:** a build that predates this design refuses `format`
   as an unknown key or member. Nothing this release writes names it, and
   its release notes say that a file naming `format = 1` is refused by a

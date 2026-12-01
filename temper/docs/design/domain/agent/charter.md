@@ -189,17 +189,16 @@ and the state as it is now (jig's `domain/tasks/lifecycle.md`, 7).
 ## 4. Conventions
 
 Guides at `AGENTS.md`; checks at `.temper/hooks/deliver` and
-`.temper/hooks/finish`, a check for each moment, and at `.temper/pre-pr`
-for both in a directory with no `.temper/hooks/`: the conventions name
-`.temper/hooks` as their hooks directory and `.temper/pre-pr` as their
-checks (`../../protocol/hooks.md`, 4.1 and 5; smith's
-`domain/run-start.md`, 1.1, and `domain/run-delivery.md`, 1.1).
+`.temper/hooks/finish`, a check for each moment, and none in a directory
+with no `.temper/hooks/`: the conventions name `AGENTS.md` as their
+guide and `.temper/hooks` as their hooks directory, and nothing else
+(`../../protocol/hooks.md`, 4.1 and 5; smith's `domain/run-start.md`,
+1.1, and `domain/run-delivery.md`, 1.1).
 
 - **What a delivery checks** is its project's: the host runs the
   repository's hook for the moment on the run's warm checkout before
   anything is pushed, `.temper/hooks/deliver` at each `deliver` and
-  `.temper/hooks/finish` at a `finish` that delivers, or `.temper/pre-pr`
-  at both in a repository with no `.temper/hooks/`, and a failing check
+  `.temper/hooks/finish` at a `finish` that delivers, and a failing check
   refuses the delivery, its output's tail the run's feedback.
   A `save` runs none, and is marked unchecked (`tools.md`; `README.md`, section 5).
   The worker pins the landing branch's tip in each change producer's
@@ -209,19 +208,14 @@ checks (`../../protocol/hooks.md`, 4.1 and 5; smith's
   packages' lints and the focused tests of those packages and their direct
   dependents, a failure the base has too reported as inherited
   (`../../protocol/configuration/reference.md`; `tools/pre-pr/design.md`).
-- **How long a check may take** is its project's too. A run delegated
-  for a change, its producer's, a repair's or a resolution's, a goal's
-  landing's among them, has the charter's checks' bound (smith's
-  `protocol/charter.md`, section 2) set to its project's `check_timeout_ms`
-  where the project sets one (`../../protocol/configuration/engine.md`),
-  and no bound otherwise, so the agent's `check_timeout` holds. Every
-  other run names none. The bound is read when the run's charter is
-  written, at each attempt, so a changed setting reaches the next
-  attempt. A repository's hooks say their own time in
-  `.temper/hooks/config.toml`, which the worker reads as the run starts
-  and cuts at the project's `hook_timeout_max_seconds`, and a moment the
-  file times runs its hook within that time in place of the bound
-  (`../../protocol/hooks.md`, 2.3 and 4.1). A check that runs out of time runs once more at twice its
+- **How long a check may take** is its repository's: its hooks say
+  their own time in `.temper/hooks/config.toml`, which the worker reads
+  as the run starts and cuts at the project's `hook_timeout_max_seconds`,
+  and a moment the file times runs its hook within that time
+  (`../../protocol/hooks.md`, 2.3 and 4.1). No run's charter names a
+  checks' bound (smith's `protocol/charter.md`, section 2), so a moment
+  the file doesn't time has the agent's `check_timeout`; the project's
+  `check_timeout` is gone (`../../protocol/hooks.md`, section 5). A check that runs out of time runs once more at twice its
   time (smith's `domain/run-delivery.md`, 1.1), so a check that only ran out of
   time never ends the run's work by itself.
 - **No CI before a goal's branch.** A pull request into a goal's branch

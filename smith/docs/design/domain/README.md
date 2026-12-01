@@ -23,7 +23,7 @@ jig and temper are named only as examples.
 | brief | titled sections of text the host wrote for why the run runs |
 | workspace | the directories a run works in, if any, each writable or not; a git working tree among them is a repository (tools.md, section 2) |
 | repository | a workspace directory that is a git working tree |
-| conventions | the files a run looks for in a workspace: guides and checks (run-delivery.md, 1.1) |
+| conventions | the files a run looks for in a workspace: guides and hooks (run-delivery.md, 1.1) |
 | guide | a directory's instructions for agents, such as `AGENTS.md` |
 | checks | a directory's executable that says whether a change is good |
 | session | one conversation with an LLM (session.md) |
@@ -194,8 +194,8 @@ What varies between agents, and between hosts, arrives as data:
 - **Delivery:** the run asks, the host does it and answers in smith's
   terms: delivered, nothing to deliver, refused, failed or stale (run-delivery.md,
   section 1). The host's git, forge and branches stay its own.
-- **Conventions:** the guide and checks file names, from the charter,
-  with smith's defaults (run-delivery.md, 1.1).
+- **Conventions:** the guide's file name and the hooks directory, from
+  the charter, with smith's defaults (run-delivery.md, 1.1).
 - **The brief:** titled text sections. A host that keeps typed context
   renders it itself; smith adds only the sections about its own
   mechanics, which it enforces.
