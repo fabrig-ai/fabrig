@@ -168,7 +168,6 @@ fn keep_assignment(domain: &mut Domain, assignment: crate::Assignment) {
         .insert(
             task,
             crate::boundary::AssignmentParts {
-                check_timeout: None,
                 sections,
                 saved,
                 workstream,

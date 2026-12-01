@@ -730,10 +730,9 @@ pub fn change_delegate(
         let bound = config.merge_kind?;
         let repository = forge.repository(row.repository)?;
         let head = from.or(catch_up_head)?;
-        let fallback = forge.merge_job(repository.project);
         return Some(hook_delegate(
             forge::MERGE_KIND,
-            forge::jobs::merge(&repository.name, fallback, &head, &base, bound.spec)?,
+            forge::jobs::merge(&repository.name, &head, &base, bound.spec)?,
             bound.result,
             skein_lib::Duration::from_secs(u64::from(crate::workspace::hook_timeout_max_seconds(
                 forge,
@@ -745,10 +744,9 @@ pub fn change_delegate(
     if kind == forge_change::Delegate::Close {
         let bound = config.close_kind?;
         let repository = forge.repository(row.repository)?;
-        let fallback = forge.close_job(repository.project);
         return Some(hook_delegate(
             forge::CLOSE_KIND,
-            forge::jobs::close(&repository.name, fallback, row.close.as_deref()?, bound.spec)?,
+            forge::jobs::close(&repository.name, row.close.as_deref()?, bound.spec)?,
             bound.result,
             skein_lib::Duration::from_secs(u64::from(crate::workspace::hook_timeout_max_seconds(
                 forge,
