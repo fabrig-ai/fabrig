@@ -429,7 +429,7 @@ class Delivery(unittest.TestCase):
                  mock.patch.object(PRE, 'citations', return_value=(0, [])), \
                  mock.patch.object(PRE, 'outward', return_value=(0, [])), redirect_stderr(io.StringIO()) as err:
                 errors = []
-                PRE.workspace_checks(self.root, ['.temper/pre-pr'], 'tree', {}, errors, {})
+                PRE.workspace_checks(self.root, ['.temper/hooks/deliver'], 'tree', {}, errors, {})
                 self.assertEqual(PRE.finish('tree', 'base', errors, self.root, {}, 'delivery', (), None), 1)
             receipt = self.receipt('pre-pr-light-failures.json')
             self.assertEqual(receipt['verdict'], 'broke')
@@ -488,7 +488,7 @@ class Delivery(unittest.TestCase):
     def test_failed_checker_refuses_and_publishes_reason(self):
         with mock.patch.object(PRE, 'run', side_effect=[(1, 'fixture failed'), (0, '')]), \
              mock.patch.object(PRE, 'outward', return_value=(0, [])) as outward:
-            PRE.workspace_checks(self.root, ['.temper/pre-pr'], 'tree', {}, self.errors, {})
+            PRE.workspace_checks(self.root, ['.temper/hooks/deliver'], 'tree', {}, self.errors, {})
         self.assertEqual(PRE.finish('tree', None, self.errors, self.root, {}, 'delivery', (), None), 1)
         self.assertIn('fixture failed', self.log.getvalue())
 
@@ -787,12 +787,6 @@ class Delivery(unittest.TestCase):
                 self.assertTrue(script.stat().st_mode & 0o111)
                 commands = [line for line in script.read_text().splitlines() if line.startswith('exec ')]
                 self.assertEqual(commands, ['exec python3 -I -B ' + command])
-        for wrapper, hook in [('pre-pr', 'deliver'), ('merge', 'merge'),
-                              ('close', 'close'), ('checked-close', 'close')]:
-            with self.subTest(wrapper=wrapper):
-                script = temper / wrapper
-                self.assertTrue(script.stat().st_mode & 0o111)
-                self.assertEqual(script.read_text(), f'#!/bin/sh\nexec "$(dirname "$0")/hooks/{hook}" "$@"\n')
 
     def test_changed_python_module_runs_its_sibling_suite_once(self):
         directory = self.root / 'tools/example'
@@ -2483,10 +2477,10 @@ other = [{package = "fixture", bin = "good"}]
 class Gate(unittest.TestCase):
     def test_complete_candidate_decides_scope(self):
         self.assertEqual(GATE.route(set()), 'full')
-        self.assertEqual(GATE.route({'.temper/pre-pr', 'tools/pre-pr/workspace.py'}), 'checker')
-        self.assertEqual(GATE.route({'.temper/checked-close', 'tools/pre-pr/pre_pr.py'}), 'checker')
+        self.assertEqual(GATE.route({'.temper/hooks/deliver', 'tools/pre-pr/workspace.py'}), 'checker')
+        self.assertEqual(GATE.route({'.temper/hooks/close', 'tools/pre-pr/pre_pr.py'}), 'checker')
         self.assertEqual(GATE.HOOKS, PRE.HOOKS)
-        self.assertEqual(GATE.route({'.temper/pre-pr', 'src/lib.rs'}), 'mixed')
+        self.assertEqual(GATE.route({'.temper/hooks/deliver', 'src/lib.rs'}), 'mixed')
         self.assertEqual(GATE.route({'docs/guide.md'}), 'classify')
         self.assertEqual(GATE.route({'tools/tiers/cpu.py', 'tools/tiers/one-process', 'tools/close/README.md'}), 'tooling')
         for product in ('tools/tiers/budgets.toml', 'tools/tiers/fixtures/one-process/tests.rs'):
@@ -2575,7 +2569,7 @@ class Gate(unittest.TestCase):
     def test_preflight_runs_tests_and_writes_real_outcome(self):
         for paths, status, expected in [(b'tools/pre-pr/pre_pr.py\0', 0, 0),
                                         (b'tools/pre-pr/pre_pr.py\0', 1, 2),
-                                        (b'.temper/pre-pr\0crate/src/lib.rs\0', 0, 1)]:
+                                        (b'.temper/hooks/deliver\0crate/src/lib.rs\0', 0, 1)]:
             with self.subTest(paths=paths, status=status), tempfile.TemporaryDirectory() as tmp:
                 execute = mock.Mock(return_value=subprocess.CompletedProcess([], status))
                 root = Path(tmp)

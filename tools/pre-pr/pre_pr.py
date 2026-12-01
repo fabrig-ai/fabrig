@@ -896,8 +896,7 @@ def code_inputs(paths, data, root, *, local_manifests=False, globs=None):
         # alone must not turn a package README into a build.
         if source or registered or (not documentation(path) and (
                 '.cargo' in Path(path).parts[:-1] or path.startswith(('.config/', 'tools/'))
-                or path in ('.temper/hooks/deliver', '.temper/hooks/finish', HOOK_CONFIG,
-                            '.temper/pre-pr')
+                or path in ('.temper/hooks/deliver', '.temper/hooks/finish', HOOK_CONFIG)
                 or (path.startswith('skein/scripts/') and path.endswith('.sh'))
                 or owner(root / path, directories) is not None
                 or any(path in (f'{tree}/scripts/old_forms.py', f'{tree}/scripts/old-forms.txt')
@@ -1924,8 +1923,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
     return suites
 
 
-HOOKS = {'.temper/hooks/deliver', '.temper/hooks/finish', '.temper/hooks/close',
-         '.temper/pre-pr', '.temper/close', '.temper/checked-close'}
+HOOKS = {'.temper/hooks/deliver', '.temper/hooks/finish', '.temper/hooks/close'}
 HOOK_CONFIG = '.temper/hooks/config.toml'
 HOOK_INPUTS = HOOKS | {HOOK_CONFIG}
 

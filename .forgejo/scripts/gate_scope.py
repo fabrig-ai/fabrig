@@ -7,8 +7,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-HOOKS = {'.temper/hooks/deliver', '.temper/hooks/finish', '.temper/hooks/close',
-         '.temper/pre-pr', '.temper/close', '.temper/checked-close'}
+HOOKS = {'.temper/hooks/deliver', '.temper/hooks/finish', '.temper/hooks/close'}
 HOOK_INPUTS = HOOKS | {'.temper/hooks/config.toml'}
 PYTHON = ['python3', '-I', '-B']
 SCRIPTS = Path(__file__).resolve().parent
