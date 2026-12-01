@@ -523,8 +523,7 @@ fn measure_the_complete_maximum_recurring_batch_and_retained_ids_fit_the_owner_b
             .d
             .task(1)
             .expect("recurring master live")
-            .recurring
-            .as_ref()
+            .recurring()
             .expect("recurring template retained")
             .last_batch
             .as_ref(),
@@ -546,8 +545,7 @@ fn measure_the_complete_maximum_recurring_batch_and_retained_ids_fit_the_owner_b
             .d
             .task(1)
             .expect("recurring master live")
-            .recurring
-            .as_ref()
+            .recurring()
             .expect("recurring template retained")
             .last_batch
             .as_ref(),

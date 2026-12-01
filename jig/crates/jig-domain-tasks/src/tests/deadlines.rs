@@ -480,7 +480,7 @@ fn paced_news_wakes_an_agent_or_procedure_that_has_never_run() {
         let mut h = Harness::new();
         h.make(vec![task(1, &[])]);
         let mut row = h.domain.task(1).unwrap().clone();
-        row.executor = executor;
+        row.part = crate::ExecutorPart::new(executor);
         row.phase = Phase::Active(Active::Idle);
         row.wake.news = WakeRule::Paced { span: Duration::from_nanos(1000) };
         h.stored.insert(Key::Live(1), Stored::Live(Box::new(row)));

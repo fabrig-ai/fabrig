@@ -69,7 +69,7 @@ impl Core {
     pub fn missing_charter_link(&self) -> Option<(Key, u32, u32)> {
         for view in self.tasks.view_tasks() {
             let row = self.tasks.task(view.number).expect("live view owner");
-            if let tasks::Executor::Agent { charter } = row.executor {
+            if let tasks::Executor::Agent { charter } = row.executor() {
                 for revision in [Some(row.settings.task), row.settings.run].into_iter().flatten() {
                     if self.held(revision) && self.charter_at(charter, revision).is_none() {
                         return Some((Key::Tasks(tasks::Key::Live(row.number)), charter, revision));
@@ -98,7 +98,7 @@ impl Core {
         let source = Key::Tasks(tasks::Key::Live(row.number));
         self.link_project(&source, row.project)?;
         self.link_party(&source, row.requester)?;
-        self.link_executor(&source, row.executor)?;
+        self.link_executor(&source, row.executor())?;
         self.link_funder(&source, row.funder)?;
         self.link_agent_charters(&source, row)?;
         if let Some(number) = row.placed {
@@ -108,18 +108,18 @@ impl Core {
                 Linked::Record(Key::Tasks(tasks::Key::PlacedHold(number))),
             )?;
         }
-        if let Some(recurring) = &row.recurring {
+        if let Some(recurring) = &row.recurring() {
             self.link_batch(&source, &recurring.template.batch)?;
         }
-        if let Some(person) = row.taken_by {
+        if let Some(person) = row.taken_by() {
             self.link_person(&source, person)?;
         }
-        if let Some(wait) = row.person_wait
+        if let Some(wait) = row.person_wait()
             && let Some(tasks::PersonOffer { holder: tasks::PersonAddress::Person(person), .. }) = wait.offer
         {
             self.link_person(&source, person)?;
         }
-        if let Some(answer) = row.person_answer {
+        if let Some(answer) = row.person_answer() {
             self.link_person(&source, answer.by)?;
         }
         if let Some(grace) = &row.grace {
@@ -187,7 +187,7 @@ impl Core {
                 }))),
             )?;
         }
-        match row.executor {
+        match row.executor() {
             tasks::Executor::Agent { charter } => {
                 if row.charters != 0 {
                     require_link(

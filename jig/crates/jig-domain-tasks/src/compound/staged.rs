@@ -636,9 +636,9 @@ fn borrowed(base: &TaskRecord, question: Option<u64>) -> CompoundTask<'_> {
         revision: base.revision,
         revisions: base.revisions,
         tracked: base.tracked,
-        executor: base.executor,
-        taken_by: base.taken_by,
-        person_offered: match base.person_wait {
+        executor: base.executor(),
+        taken_by: base.taken_by(),
+        person_offered: match base.person_wait() {
             Some(wait) => wait.offer.is_some(),
             None => false,
         },

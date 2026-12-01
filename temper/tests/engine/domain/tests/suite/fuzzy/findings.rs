@@ -79,7 +79,7 @@ fn stands(driver: &Driver, owner: &s::AreaOwner) -> Option<forge::Holder> {
                 let row = test_access::core(driver.root.test_engine()).tasks.task(view.number)?;
                 (is_live(driver, row.number)
                     && row.label == 3
-                    && row.executor == tasks::Executor::Agent { charter: *charter })
+                    && row.executor() == tasks::Executor::Agent { charter: *charter })
                 .then_some(row.number)
             })
             .min()

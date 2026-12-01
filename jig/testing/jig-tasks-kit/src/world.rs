@@ -473,7 +473,7 @@ impl World {
     }
 
     fn person_stall_due(&mut self, task: u64) {
-        let wait = self.record(task).person_wait.expect("due person task");
+        let wait = self.record(task).person_wait().expect("due person task");
         let offer = self.person_stall_next(wait);
         let message = if wait.notice.is_none() {
             self.message = self.message.checked_add(1).expect("stall message number room");
@@ -489,7 +489,7 @@ impl World {
         match request {
             Request::PersonStallDue { task } => self.person_stall_due(*task),
             Request::PersonStallRestored { task } => {
-                let wait = self.record(*task).person_wait.expect("restored person task");
+                let wait = self.record(*task).person_wait().expect("restored person task");
                 let may_pass = self.person_stall_next(wait).is_some();
                 tasks::step(
                     &mut self.domain,
@@ -1440,7 +1440,7 @@ impl World {
                 if self
                     .domain
                     .task(task)
-                    .is_some_and(|row| row.executor == Executor::Procedure { connector: u16::MAX, code: 2 }) =>
+                    .is_some_and(|row| row.executor() == Executor::Procedure { connector: u16::MAX, code: 2 }) =>
             {
                 Some(PERSON)
             }

@@ -304,7 +304,7 @@ impl Core {
     }
     /// A procedure's requester needs direct answers enabled unless a question passed to them.
     pub(crate) fn procedure_answers_off(&self, row: &tasks::TaskRecord, ticket: Option<tasks::QuestionTicket>) -> bool {
-        match row.executor {
+        match row.executor() {
             tasks::Executor::Procedure { .. } if !self.config.person_answers() => {}
             tasks::Executor::Procedure { .. }
             | tasks::Executor::Agent { .. }
@@ -346,7 +346,7 @@ impl Core {
             }
         }
         // Keep the application's direct-answer policy for agent questions that did not pass.
-        match row.executor {
+        match row.executor() {
             tasks::Executor::Agent { .. } => {}
             tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => {
                 return None;
@@ -542,7 +542,7 @@ impl Core {
                 tasks::EscalationHolder::Task(_) => {}
             }
         }
-        if let Some(wait) = row.person_wait
+        if let Some(wait) = row.person_wait()
             && let Some(notice) = wait.notice
             && let tasks::Party::Person(person) = row.requester
         {
@@ -562,10 +562,10 @@ impl Core {
             | tasks::Phase::Closing(_)
             | tasks::Phase::Ended(_) => false,
         };
-        if answerable && let tasks::Executor::Person(first) = row.executor {
-            let wait = row.person_wait.expect("answerable person wait");
+        if answerable && let tasks::Executor::Person(first) = row.executor() {
+            let wait = row.person_wait().expect("answerable person wait");
             let kind = people::EntryKind::PersonTask;
-            if let Some(person) = row.taken_by {
+            if let Some(person) = row.taken_by() {
                 let role = self.people.role(person, row.project);
                 let since = match wait.offer {
                     Some(offer) if !crate::admission::person_task::address_matches(first, person, role) => offer.since,

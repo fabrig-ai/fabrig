@@ -69,7 +69,7 @@ pub(crate) fn funded_live(domain: &Domain, funder: u64) -> bool {
 pub(crate) fn source_live(domain: &Domain, funder: Funder) -> bool {
     for (number, _) in &domain.names {
         let task = record(domain, *number).expect("live name");
-        if task.funder == funder && task.recurring.is_some() {
+        if task.funder == funder && task.recurring().is_some() {
             return true;
         }
     }

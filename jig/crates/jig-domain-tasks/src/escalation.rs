@@ -65,7 +65,7 @@ fn unindex_holder(domain: &mut Domain, env: &Env<Limits>, holder: u64, number: u
     assert!(removed.is_some(), "published escalation edge indexed");
     if !has_waiting(domain, holder)
         && let Some(row) = record(domain, holder)
-        && match row.executor {
+        && match row.executor() {
             crate::Executor::Agent { .. } => true,
             crate::Executor::Person(_) | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => false,
         }
@@ -491,7 +491,7 @@ pub(crate) fn decide(
                     Was::Closing(closing) => Phase::Closing(closing),
                 };
                 task.record.phase = crate::run::ends::for_question(&task.record, question)
-                    .amended(task.record.executor, task.record.phase.clone());
+                    .amended(task.record.executor(), task.record.phase.clone());
             }
             EscalationDecision::Reject { reason } => {
                 task.record.escalation = Escalation::Rejected { revision, by, reason }

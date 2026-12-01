@@ -42,13 +42,50 @@ fn amend(h: &mut Harness, change: Amendment) -> Vec<Request> {
 }
 
 #[test]
+fn readdressing_keeps_the_notice_and_restarts_the_person_wait() {
+    const TASK: u64 = 1;
+    const TAKER: u64 = 7;
+    const NOTICE: u64 = 1;
+    const OLD: PersonAddress = PersonAddress::Role(4);
+    const NEW: PersonAddress = PersonAddress::Person(8);
+    let mut h = Harness::with_person_reports();
+    let member = jig_tasks_kit::person_report(TASK, &[], OLD);
+    h.make(Vec::from([member]));
+    h.send(Event::TakePerson { reply_to: to(), task: TASK, person: TAKER });
+    let stall = h.env.limits.person_stall.as_nanos();
+    h.env.now = Time::from_nanos(stall);
+    h.env.wall = Wall::from_nanos(stall);
+    h.send(Event::PersonStallNotice { task: TASK, message: Some(NOTICE), offer: None });
+    let old = h.domain.task(TASK).expect("stalled role task").person().expect("person part");
+    let notice = old.person_wait.expect("stalled wait").notice.expect("retained notice");
+    let answer = old.person_answer;
+    h.amend(TASK, change(0, NEW));
+    let part = h.domain.task(TASK).expect("readdressed task").person().expect("still a person task");
+    assert_eq!(
+        part,
+        &crate::PersonPart {
+            address: NEW,
+            taken_by: None,
+            person_answer: answer,
+            person_wait: Some(crate::PersonWait {
+                since: h.env.wall,
+                stall: h.env.limits.person_stall,
+                deadline: Wall::from_nanos(stall.checked_add(stall).expect("fixture clock")),
+                notice: Some(notice),
+                offer: None,
+            }),
+        }
+    );
+}
+
+#[test]
 fn readdressing_releases_the_taker_moves_only_the_person_revision_and_keeps_history_after_restart() {
     let mut h = Harness::with_person_reports();
     let member = person_report(1, &[], PersonAddress::Role(4));
     h.make(Vec::from([member]));
     h.send(Event::TakePerson { reply_to: to(), task: 1, person: 7 });
-    assert_eq!(h.domain.task(1).unwrap().taken_by, Some(7));
-    let wait = h.domain.task(1).unwrap().person_wait.expect("active person wait");
+    assert_eq!(h.domain.task(1).unwrap().taken_by(), Some(7));
+    let wait = h.domain.task(1).unwrap().person_wait().expect("active person wait");
     h.env.now = Time::from_nanos(100);
     h.env.wall = Wall::from_nanos(100);
     let out = amend(&mut h, change(0, PersonAddress::Person(8)));
@@ -60,11 +97,11 @@ fn readdressing_releases_the_taker_moves_only_the_person_revision_and_keeps_hist
         "{out:?}"
     );
     let row = h.domain.task(1).unwrap();
-    assert_eq!(row.executor, Executor::Person(PersonAddress::Person(8)));
-    assert_eq!(row.taken_by, None);
+    assert_eq!(row.executor(), Executor::Person(PersonAddress::Person(8)));
+    assert_eq!(row.taken_by(), None);
     assert_eq!(row.revisions.person, 1);
     assert_eq!(row.revisions.spec, 0);
-    let fresh = row.person_wait.expect("the new addressee has a wait");
+    let fresh = row.person_wait().expect("the new addressee has a wait");
     assert_eq!(fresh.since, h.env.wall);
     assert!(fresh.since > wait.since);
     assert_eq!(fresh.offer, None);
@@ -76,19 +113,19 @@ fn readdressing_releases_the_taker_moves_only_the_person_revision_and_keeps_hist
     assert_eq!(settings.after.taken_by, None);
     let history = history.clone();
     h.restart();
-    assert_eq!(h.domain.task(1).unwrap().executor, Executor::Person(PersonAddress::Person(8)));
+    assert_eq!(h.domain.task(1).unwrap().executor(), Executor::Person(PersonAddress::Person(8)));
     assert_eq!(h.domain.task(1).unwrap().revisions.person, 1);
     assert_eq!(h.stored[&Key::History { task: 1, revision: 1 }], Stored::History(history));
     amend(&mut h, change(1, PersonAddress::Role(u32::MAX)));
-    assert_eq!(h.domain.task(1).unwrap().executor, Executor::Person(PersonAddress::Role(u32::MAX)));
+    assert_eq!(h.domain.task(1).unwrap().executor(), Executor::Person(PersonAddress::Role(u32::MAX)));
     assert_eq!(h.domain.task(1).unwrap().revisions.person, 2);
-    let wait = h.domain.task(1).unwrap().person_wait;
+    let wait = h.domain.task(1).unwrap().person_wait();
     h.env.now = Time::from_nanos(200);
     h.env.wall = Wall::from_nanos(200);
     amend(&mut h, change(2, PersonAddress::Role(u32::MAX)));
     let unchanged = h.domain.task(1).unwrap();
     assert_eq!(unchanged.revisions.person, 2, "equal unclaimed address keeps its semantic revision");
-    assert_eq!(unchanged.person_wait, wait, "no new addressee, no new wait");
+    assert_eq!(unchanged.person_wait(), wait, "no new addressee, no new wait");
 }
 
 #[test]

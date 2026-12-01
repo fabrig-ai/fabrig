@@ -180,7 +180,7 @@ fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
     TaskFacts {
         task: task.number,
         root: Some(task.root),
-        executor: task.executor,
+        executor: task.executor(),
         hold: None,
         hold_words: None,
         requester_name: None,

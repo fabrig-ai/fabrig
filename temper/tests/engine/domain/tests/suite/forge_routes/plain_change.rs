@@ -12,7 +12,7 @@ fn a_chats_plain_change_request_calls_change() {
     let change_task = made[0].task;
     let row = live_task(&world, change_task);
     assert_eq!(row.requester, tasks::Party::Task(chat.task));
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: 0, code: 2 });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 0, code: 2 });
     assert_eq!(row.spec.words.as_ref(), WORDS);
     world.until(Until::SecondAssignment);
     let producer = world.assigned[1].clone();

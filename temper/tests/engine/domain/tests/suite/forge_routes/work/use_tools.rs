@@ -244,7 +244,7 @@ fn a_milestone_goal_changes_by_its_only_change_recipe() {
         assert_eq!(row.spec.words.as_ref(), WORDS);
         assert_eq!(bytes_parameter(parameters, forge_top::WAY_CHANGE), text.as_ref());
         assert_eq!(bytes_parameter(parameters, 2), branch.as_bytes());
-        let tasks::Executor::Procedure { connector, .. } = row.executor else { panic!("a change procedure") };
+        let tasks::Executor::Procedure { connector, .. } = row.executor() else { panic!("a change procedure") };
         assert!(parameters.contains(&tasks::Parameter::Resource {
             name: 1,
             connector,
@@ -334,7 +334,7 @@ fn a_way_goal_uses_its_edge_and_an_advisor_is_a_leaf() {
     let recipe = test_access::core(world.root.test_engine()).work(run.task).unwrap().named(b"inner").unwrap();
     assert_eq!((row.work, row.recipe.as_deref()), (run.task, Some(b"inner".as_slice())));
     assert_eq!(row.scope, Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
-    assert_eq!(row.executor, live_task(&world, run.task).executor);
+    assert_eq!(row.executor(), live_task(&world, run.task).executor());
     assert_eq!(
         (&row.contract, row.flags, row.label),
         (&recipe.template.contract, recipe.template.flags, recipe.template.label)

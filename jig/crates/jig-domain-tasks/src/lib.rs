@@ -176,16 +176,17 @@ pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, vali
 /// The smallest answer capacity for a new report to a person or role.
 pub const REPORT_FLOOR: u32 = 256;
 pub use boundary::{
-    Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, ConnectorHolding, Contract,
-    Deadline, DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource,
-    Holding, HoldingEntry, HoldingEntryKind, HoldingRef, IdleBound, InvalidResult, JobSpec, KeptStart, Key, Message,
-    MessageKind, Name, New, NewsClass, NewsWait, NoticeState, NumberedEntry, Parameter, Party, Passed, PersonAddress,
-    PersonAnswer, PersonOffer, PersonStallNotice, PersonWait, Phase, PoolSlots, Problem, ProcedureDecision,
-    ProcedureInput, ProcedureMessage, ProcedureTakes, QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer,
-    QuestionRelay, RecurringOverlap, RecurringState, RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess,
-    ResultField, ResultFollowups, ResultKind, ResultsWake, Revisions, RunContext, SavedResource, SettingsRevision,
-    Spec, Stage, Status, StepEnd, Stored, Stub, Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension,
-    TaskRecord, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word, Writer, WriterSlot,
+    Accepted, Active, Added, AgentPart, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, ConnectorHolding,
+    Contract, Deadline, DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, ExecutorPart,
+    FieldRule, Hold, HoldSource, Holding, HoldingEntry, HoldingEntryKind, HoldingRef, IdleBound, InvalidResult,
+    JobPart, JobSpec, KeptStart, Key, Message, MessageKind, Name, New, NewsClass, NewsWait, NoticeState, NumberedEntry,
+    Parameter, Party, Passed, PersonAddress, PersonAnswer, PersonOffer, PersonPart, PersonStallNotice, PersonWait,
+    Phase, PoolSlots, Problem, ProcedureDecision, ProcedureInput, ProcedureMessage, ProcedurePart, ProcedureTakes,
+    QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer, QuestionRelay, RecurringOverlap, RecurringState,
+    RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess, ResultField, ResultFollowups, ResultKind,
+    ResultsWake, Revisions, RunContext, SavedResource, SettingsRevision, Spec, Stage, Status, StepEnd, Stored, Stub,
+    Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension, TaskRecord, TaskResult, Verdict, WakePolicy,
+    WakeRule, Was, Word, Writer, WriterSlot,
 };
 pub use boundary::{
     Hint, MessageFamily, Separate, Slot, Spoken, WAIT_WORDS, finish_requested, message_family, procedure_input,

@@ -493,7 +493,7 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
             Some(grace) => bytes(grace.reason.len())?,
             None => 0,
         })?
-        .checked_add(match &task.recurring {
+        .checked_add(match &task.recurring() {
             Some(state) => {
                 let mut total = bytes(size_of::<crate::RecurringState>())?
                     .checked_add(bytes(size_of_val(&*state.template.batch))?)?

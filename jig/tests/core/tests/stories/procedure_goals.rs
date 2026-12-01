@@ -94,7 +94,7 @@ fn a_procedure_goal_commits_before_delivery_and_replays_its_exact_owner_facts() 
         panic!("procedure goal: {:?}", world.people_answers)
     };
     let row = live_row(&world, task).clone();
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: 1, code: 1 });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 1, code: 1 });
     assert_eq!(row.spec.words.as_ref(), b"procedure goal");
     assert_eq!(row.tracked, Some(7));
     assert_eq!(row.numbers.budget, 100);
@@ -120,13 +120,13 @@ fn a_procedure_goal_commits_before_delivery_and_replays_its_exact_owner_facts() 
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::Created { first: task, last: task, given: None }))
     );
-    assert_eq!(live_row(&world, task).executor, row.executor);
+    assert_eq!(live_row(&world, task).executor(), row.executor());
     assert_eq!(live_row(&world, task).tracked, row.tracked);
     jig_core_world::watches::open(&mut world, 93, core::documents::Watched::Task { task });
     let core::documents::Document::Task(document) = jig_core_world::watches::latest(&world, 93) else {
         panic!("actual task document")
     };
-    assert_eq!(document.executor, row.executor);
+    assert_eq!(document.executor, row.executor());
     assert_eq!(document.project, 1);
     assert_eq!(world.offers.as_ref().expect("offer referee").checked, 1);
     world.close();
@@ -221,7 +221,7 @@ fn a_procedure_goal_proposal_restores_and_accepts_the_original_executor() {
         world.people_answers
     );
     let made = live_row(&world, row.batch().first().expect("proposed member").number);
-    assert_eq!(made.executor, row.batch().first().expect("proposed member").executor);
+    assert_eq!(made.executor(), row.batch().first().expect("proposed member").executor);
     assert_eq!(made.tracked, row.batch().first().expect("proposed member").tracked);
     assert_eq!(made.spec, row.batch().first().expect("proposed member").spec);
     assert_eq!(made.authority, row.batch().first().expect("proposed member").authority);

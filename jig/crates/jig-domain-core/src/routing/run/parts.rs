@@ -35,7 +35,7 @@ fn current_context(core: &Core, context: &tasks::RunContext) -> Option<Box<tasks
 /// The offered kinds of the prepared snapshot, shared by freshness and sent-word routing.
 pub(crate) fn preparation_offered(core: &Core, context: &tasks::RunContext) -> tasks::Reasons {
     let task = core.tasks.task(context.task).expect("preparing context names a live task");
-    match task.executor {
+    match task.executor() {
         tasks::Executor::Agent { .. } => offered_kinds(
             core.charter_of(context.task),
             project_words(core, context.task),
@@ -82,7 +82,7 @@ pub(crate) fn preparation_facts(core: &Core, context: &tasks::RunContext) -> Opt
 pub(crate) fn project_words(core: &Core, task: u64) -> Option<(&[u8], &[CharterPart], Option<&Overlay>)> {
     let row = core.tasks.task(task)?;
     let scope = row.scope.as_ref()?;
-    let tasks::Executor::Agent { charter } = row.executor else { unreachable!("bound agent task") };
+    let tasks::Executor::Agent { charter } = row.executor() else { unreachable!("bound agent task") };
     let (instructions, parts) = match scope {
         tasks::CharterRef::Project(name) => {
             let words = core.project_charter_words(row.project, row.charters, name).expect("held charter binding");

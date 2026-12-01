@@ -49,7 +49,7 @@ fn standing_reset(
     let Funder::Period { project, period } = old_period else { unreachable!() };
     let Funder::Period { project: fresh_project, period: fresh_period } = after.funder else { return None };
     let ended = before.last_answer != after.last_answer && after.last_answer == Some(before.attempt);
-    let standing = match before.executor {
+    let standing = match before.executor() {
         Executor::Agent { .. } => before.flags.ended_by == jig_domain_tasks::EndedBy::Standing,
         Executor::Procedure { .. } => !before.subscriptions.is_empty(),
         Executor::Person(_) | Executor::Job { .. } => false,
@@ -58,7 +58,7 @@ fn standing_reset(
         || fresh_period <= period
         || before.project != project
         || before.number != before.root
-        || before.recurring.is_some()
+        || before.recurring().is_some()
         || !standing
         || (before.run_reserved != 0 && !ended)
         || before.numbers.budget != after.numbers.budget
@@ -172,7 +172,7 @@ impl Accounting {
         for old in self.before.values() {
             let Stored::Live(old) = old else { continue };
             let Some(after) = live(rows, old.number) else { continue };
-            if old.recurring.is_some() && old.funder != after.funder {
+            if old.recurring().is_some() && old.funder != after.funder {
                 continue;
             }
             let taken = requests.iter().any(|request| {
@@ -187,7 +187,7 @@ impl Accounting {
             };
             for word in &old.inbox {
                 let held = word.kind == MessageKind::Words
-                    && (matches!(old.executor, Executor::Person(_))
+                    && (matches!(old.executor(), Executor::Person(_))
                         || (matches!(old.requester, Party::Person(_))
                             && word.passed.is_some_and(|passed| passed.requester)));
                 if !held && read.is_some_and(|fence| word.number <= fence) {
@@ -234,7 +234,7 @@ impl Accounting {
             {
                 let reachable = match holder {
                     ProposalHolder::Task(number) => live(rows, number).is_some_and(|holder| {
-                        holder.project == task.project && !matches!(holder.executor, Executor::Procedure { .. })
+                        holder.project == task.project && !matches!(holder.executor(), Executor::Procedure { .. })
                     }),
                     ProposalHolder::Person(number) => number != 0,
                     ProposalHolder::Policy { project, .. } => project == task.project,
@@ -247,8 +247,8 @@ impl Accounting {
                 let reachable = match holder {
                     EscalationHolder::Task(number) => live(rows, number).is_some_and(|holder| {
                         holder.project == task.project
-                            && (!matches!(holder.executor, Executor::Procedure { .. })
-                                || matches!(task.executor, Executor::Job { .. })
+                            && (!matches!(holder.executor(), Executor::Procedure { .. })
+                                || matches!(task.executor(), Executor::Job { .. })
                                     && task.requester == jig_domain_tasks::Party::Task(holder.number))
                     }),
                     EscalationHolder::Person(number) => number != 0,
@@ -341,7 +341,10 @@ impl Accounting {
             let recurring_reset = match old.funder {
                 Funder::Period { project: before, period: old_period } => match task.funder {
                     Funder::Period { project: after, period: new_period } => {
-                        old.recurring.is_some() && before == after && new_period > old_period && old.numbers.budget == 0
+                        old.recurring().is_some()
+                            && before == after
+                            && new_period > old_period
+                            && old.numbers.budget == 0
                     }
                     Funder::Task(_) | Funder::Pool { .. } | Funder::Recurring { .. } => false,
                 },

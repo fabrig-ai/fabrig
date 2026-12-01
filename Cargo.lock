@@ -1596,6 +1596,7 @@ name = "jig-domain-tasks"
 version = "0.0.0"
 dependencies = [
  "jig-domain-contract",
+ "jig-tasks-kit",
  "skein-lib",
 ]
 

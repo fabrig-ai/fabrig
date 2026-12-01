@@ -39,7 +39,7 @@ pub(crate) fn keeping(domain: &Domain, row: &TaskRecord) -> bool {
         EndedBy::Requester | EndedBy::Standing => return false,
         EndedBy::Result | EndedBy::Closer(_) => {}
     }
-    let charter = match row.executor {
+    let charter = match row.executor() {
         Executor::Agent { charter } => charter,
         Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => return false,
     };

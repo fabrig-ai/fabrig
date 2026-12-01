@@ -1667,7 +1667,7 @@ fn make_follow_owner_task(
     standing: &jig_domain_tasks::TaskRecord,
 ) {
     use super::projection_settled::{funded_task, start_task};
-    let mut new = funded_task(52, project, standing.executor, standing.authority.clone());
+    let mut new = funded_task(52, project, standing.executor(), standing.authority.clone());
     new.label = label;
     new.flags = standing.flags;
     new.spec = standing.spec.clone();

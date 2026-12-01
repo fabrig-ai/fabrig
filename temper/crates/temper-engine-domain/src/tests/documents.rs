@@ -276,7 +276,7 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
     child.requester = tasks::Party::Task(change_task);
     child.depth = 1;
     child.delegates = Box::new([]);
-    child.executor = tasks::Executor::Job { kind: forge::CLOSE_KIND };
+    child.part = tasks::ExecutorPart::new(tasks::Executor::Job { kind: forge::CLOSE_KIND });
     child.contract = tasks::Contract::Job { bytes: 1 };
     child.spec.words = Box::new([]);
     child.spec.job = Some(Box::new(tasks::JobSpec {

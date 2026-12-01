@@ -315,7 +315,7 @@ impl World {
                 let cue = scripts::change_cue(change);
                 let task = super::task_rows(&self.store)
                     .find(|row| {
-                        matches!(row.executor, tasks::Executor::Procedure { connector: 1, code: 2 })
+                        matches!(row.executor(), tasks::Executor::Procedure { connector: 1, code: 2 })
                             && String::from_utf8_lossy(&row.spec.words).contains(&cue)
                     })
                     .map(|row| row.number);
@@ -591,7 +591,7 @@ impl World {
                 return Err(format!("{} asked its party {} times", change.name, questions.len()));
             };
             let person = if goal.party == Party::First { 1 } else { 2 };
-            if question.executor != tasks::Executor::Person(tasks::PersonAddress::Person(person))
+            if question.executor() != tasks::Executor::Person(tasks::PersonAddress::Person(person))
                 || !matches!(&question.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == b"Yes, deliver the named files.")
             {
                 return Err(format!("{}: wrong party or answer to producer's question", change.name));
@@ -711,7 +711,7 @@ mod tests {
         assert_eq!(world.workload_names().task(name), None);
         let mut row = super::super::task_rows(&world.store).next().expect("opened task").clone();
         row.number = world.root.deployment().tasks + 1;
-        row.executor = tasks::Executor::Procedure { connector: 1, code: 2 };
+        row.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 1, code: 2 });
         row.spec.words = format!("@change:{name}@").into_bytes().into();
         let number = row.number;
         world.store.seed(

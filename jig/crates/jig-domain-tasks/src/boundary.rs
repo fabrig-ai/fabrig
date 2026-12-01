@@ -243,6 +243,71 @@ pub struct NewsWait {
     pub quiet_wakes: u32,
 }
 
+/// A task's executor and the state only that executor can hold (jig/docs/design/domain/tasks/record.md, 1–2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum ExecutorPart {
+    Agent(AgentPart),
+    Procedure(ProcedurePart),
+    Person(PersonPart),
+    Job(JobPart),
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AgentPart {
+    pub charter: u32,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ProcedurePart {
+    pub connector: u16,
+    pub code: u32,
+    /// The first concluding party and decision (domain/tasks/gatherings.md, 3).
+    pub concluded: Option<crate::Concluded>,
+    /// Durable core recurring template and last considered period.
+    pub recurring: Option<Box<RecurringState>>,
+    /// Dependencies started from, in first-marked order, each once (domain/connectors-procedures.md, 1.1).
+    pub started_from: Box<[u64]>,
+    /// A procedure batch refused for live task room (domain/connectors-procedures.md, 1.2).
+    pub room_wait: Option<crate::RoomWait>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PersonPart {
+    pub address: PersonAddress,
+    /// Current role-task holder; direct-person tasks never need a claim.
+    pub taken_by: Option<u64>,
+    /// The first accepted answer, retained after the role claim is cleared.
+    pub person_answer: Option<PersonAnswer>,
+    /// The interval starts when dependency and resource waits clear.
+    pub person_wait: Option<PersonWait>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct JobPart {
+    pub kind: u32,
+}
+
+impl ExecutorPart {
+    #[must_use]
+    pub fn new(executor: Executor) -> Self {
+        match executor {
+            Executor::Agent { charter } => Self::Agent(AgentPart { charter }),
+            Executor::Procedure { connector, code } => Self::Procedure(ProcedurePart {
+                connector,
+                code,
+                concluded: None,
+                recurring: None,
+                started_from: Box::new([]),
+                room_wait: None,
+            }),
+            Executor::Person(address) => {
+                Self::Person(PersonPart { address, taken_by: None, person_answer: None, person_wait: None })
+            }
+            Executor::Job { kind } => Self::Job(JobPart { kind }),
+        }
+    }
+}
+
 /// Owned durable task state emitted to root storage; root uses `RunContext` for preparation and
 /// does not maintain a mutable copy of this ledger. (domain/tasks/README.md, section 3 and domain/tasks/lifecycle.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -253,8 +318,6 @@ pub struct TaskRecord {
     pub recipe: Option<crate::RecipeName>,
     /// Lifetime creations by recipe, keyed by name so a move cannot reset a count.
     pub recipe_counts: Box<[crate::RecipeCount]>,
-    /// The first concluding party and decision (domain/tasks/gatherings.md, 3).
-    pub concluded: Option<crate::Concluded>,
     /// The application's own delegate (including machinery beneath a gathering, not a party's join).
     pub application_delegate: bool,
     pub talk: Option<crate::Talk>,
@@ -361,15 +424,7 @@ pub struct TaskRecord {
     pub root: u64,
     /// Structural depth below that root, bounded by `Limits::depth`.
     pub depth: u32,
-    pub executor: Executor,
-    /// Current role-task holder; direct-person tasks never need a claim.
-    pub taken_by: Option<u64>,
-    /// The first accepted answer, retained after the role claim is cleared.
-    pub person_answer: Option<PersonAnswer>,
-    /// The interval starts when dependency and resource waits clear.
-    pub person_wait: Option<PersonWait>,
-    /// Durable core recurring template and last considered period.
-    pub recurring: Option<Box<RecurringState>>,
+    pub part: ExecutorPart,
     /// Goal priority retained with the task for project ordering.
     pub tracked: Option<u32>,
     /// Owned bounded specification; live state has empty retained inputs.
@@ -384,8 +439,6 @@ pub struct TaskRecord {
     /// Admitted dependency identities, bounded by `Limits::dependencies`: those named at creation,
     /// then those amendments added, the oldest first (domain/tasks/changes.md).
     pub dependencies: Box<[u64]>,
-    /// Dependencies started from, in first-marked order, each once (domain/connectors-procedures.md, 1.1).
-    pub started_from: Box<[u64]>,
     /// The dependencies an amendment added, each with when and by whom, in their order among
     /// `dependencies`.
     pub added: Box<[Added]>,
@@ -451,8 +504,6 @@ pub struct TaskRecord {
     pub refusals: u32,
     /// Current lifecycle or the retained final outcome.
     pub phase: Phase,
-    /// A procedure batch refused for live task room (domain/connectors-procedures.md, 1.2).
-    pub room_wait: Option<crate::RoomWait>,
     /// A question-form message to its requester has been admitted; never cleared.
     pub asked_requester: bool,
     /// Newest unrecorded message that woke an idle park; 0 for none, never lowered
@@ -466,6 +517,141 @@ pub struct TaskRecord {
     pub suspended: u64,
     /// The latest attempt ended suspended because its worker restarted.
     pub restarted: bool,
+}
+
+impl TaskRecord {
+    #[must_use]
+    pub fn executor(&self) -> Executor {
+        match &self.part {
+            ExecutorPart::Agent(agent) => Executor::Agent { charter: agent.charter },
+            ExecutorPart::Procedure(procedure) => {
+                Executor::Procedure { connector: procedure.connector, code: procedure.code }
+            }
+            ExecutorPart::Person(person) => Executor::Person(person.address),
+            ExecutorPart::Job(job) => Executor::Job { kind: job.kind },
+        }
+    }
+
+    #[must_use]
+    pub fn agent(&self) -> Option<&AgentPart> {
+        match &self.part {
+            ExecutorPart::Agent(part) => Some(part),
+            ExecutorPart::Procedure(_) | ExecutorPart::Person(_) | ExecutorPart::Job(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn agent_mut(&mut self) -> Option<&mut AgentPart> {
+        match &mut self.part {
+            ExecutorPart::Agent(part) => Some(part),
+            ExecutorPart::Procedure(_) | ExecutorPart::Person(_) | ExecutorPart::Job(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn procedure(&self) -> Option<&ProcedurePart> {
+        match &self.part {
+            ExecutorPart::Procedure(part) => Some(part),
+            ExecutorPart::Agent(_) | ExecutorPart::Person(_) | ExecutorPart::Job(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn procedure_mut(&mut self) -> Option<&mut ProcedurePart> {
+        match &mut self.part {
+            ExecutorPart::Procedure(part) => Some(part),
+            ExecutorPart::Agent(_) | ExecutorPart::Person(_) | ExecutorPart::Job(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn person(&self) -> Option<&PersonPart> {
+        match &self.part {
+            ExecutorPart::Person(part) => Some(part),
+            ExecutorPart::Agent(_) | ExecutorPart::Procedure(_) | ExecutorPart::Job(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn person_mut(&mut self) -> Option<&mut PersonPart> {
+        match &mut self.part {
+            ExecutorPart::Person(part) => Some(part),
+            ExecutorPart::Agent(_) | ExecutorPart::Procedure(_) | ExecutorPart::Job(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn job(&self) -> Option<&JobPart> {
+        match &self.part {
+            ExecutorPart::Job(part) => Some(part),
+            ExecutorPart::Agent(_) | ExecutorPart::Procedure(_) | ExecutorPart::Person(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn job_mut(&mut self) -> Option<&mut JobPart> {
+        match &mut self.part {
+            ExecutorPart::Job(part) => Some(part),
+            ExecutorPart::Agent(_) | ExecutorPart::Procedure(_) | ExecutorPart::Person(_) => None,
+        }
+    }
+
+    // Projections for callers that read every executor, with the absent part at its creation value.
+    #[must_use]
+    pub fn taken_by(&self) -> Option<u64> {
+        match self.person() {
+            Some(part) => part.taken_by,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn person_answer(&self) -> Option<PersonAnswer> {
+        match self.person() {
+            Some(part) => part.person_answer,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn person_wait(&self) -> Option<PersonWait> {
+        match self.person() {
+            Some(part) => part.person_wait,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn concluded(&self) -> Option<crate::Concluded> {
+        match self.procedure() {
+            Some(part) => part.concluded,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn recurring(&self) -> Option<&RecurringState> {
+        match self.procedure() {
+            Some(part) => part.recurring.as_deref(),
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn started_from(&self) -> &[u64] {
+        match self.procedure() {
+            Some(part) => &part.started_from,
+            None => &[],
+        }
+    }
+
+    #[must_use]
+    pub fn room_wait(&self) -> Option<crate::RoomWait> {
+        match self.procedure() {
+            Some(part) => part.room_wait,
+            None => None,
+        }
+    }
 }
 
 pub use crate::index::Key;

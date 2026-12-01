@@ -66,12 +66,12 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
             fit::task(limits, &task)?;
             fit::settings(domain, &task)?;
             domain.timer_subscriptions = fit::timers(domain, &task)?;
-            let executor = task.executor;
+            let executor = task.executor();
             let observed_hold = match task.phase {
                 Phase::Held { why, .. } => Some(why),
                 Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Ended(_) => None,
             };
-            match task.executor {
+            match task.executor() {
                 Executor::Agent { .. } => {
                     domain.live_agents = domain.live_agents.checked_add(1).expect("bounded restored agents");
                 }
@@ -182,7 +182,7 @@ fn retained_link(domain: &Domain, target: u64) -> Result<(), crate::RestoreCause
 
 fn links(domain: &Domain, task: &TaskRecord) -> Result<(), crate::RestoreCause> {
     live_link(domain, task.root)?;
-    match task.executor {
+    match task.executor() {
         Executor::Agent { charter } => {
             for revision in [Some(task.settings.task), task.settings.run].into_iter().flatten() {
                 if domain.charter_models(charter, revision).is_none() {
@@ -321,7 +321,7 @@ fn linked_fit(domain: &Domain, limits: &Limits, task: &TaskRecord) -> Result<(),
     if !crate::room::valid(domain, task) || !crate::recipes::linked(domain, limits, task) {
         return Err(crate::RestoreCause::Accounting);
     }
-    if crate::batch::matches_job(task.executor) {
+    if crate::batch::matches_job(task.executor()) {
         let parent = match task.requester {
             Party::Task(number) => record(domain, number),
             Party::Person(_) | Party::Deployment { .. } => None,
@@ -366,16 +366,16 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
         let phase = row.phase.clone();
         match phase {
             Phase::Active(Active::Due | Active::Preparing) => {
-                let next = crate::run::ends::for_record(row).amended(row.executor, Phase::Active(Active::Due));
+                let next = crate::run::ends::for_record(row).amended(row.executor(), Phase::Active(Active::Due));
                 let row = &mut task_mut(domain, number).expect("restored name exists").record;
                 let changed = row.phase != next;
                 row.phase = next;
                 let due = row.phase == Phase::Active(Active::Due);
-                let person = match row.executor {
+                let person = match row.executor() {
                     Executor::Person(_) => true,
                     Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Job { .. } => false,
                 };
-                if changed || row.suspension.is_some() || (person && row.person_wait.is_none()) {
+                if changed || row.suspension.is_some() || (person && row.person_wait().is_none()) {
                     publish(domain, env, number, out);
                 } else if person {
                     schedule_alarm(domain, env, number);

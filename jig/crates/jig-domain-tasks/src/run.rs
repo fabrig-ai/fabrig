@@ -49,7 +49,7 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, numbe
     let moves = domain.task(number).expect("entrance names task").flags.conversation && domain.may_move(number);
     let newest = domain.newest();
     let task = task_mut(domain, number).expect("entrance names task");
-    match task.record.executor {
+    match task.record.executor() {
         crate::Executor::Agent { .. } | crate::Executor::Job { .. } => {}
         crate::Executor::Procedure { .. } | crate::Executor::Person(_) => {
             return refused(to, Some(number), Refusal::Executor, out);
@@ -95,7 +95,7 @@ pub(crate) fn claim(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, claimin
     if task.phase != Phase::Active(Active::Preparing) || ends::kept(domain, number).blocks_claims() {
         return refused(to, Some(number), Refusal::State, out);
     }
-    let fits = match task.executor {
+    let fits = match task.executor() {
         crate::Executor::Job { .. } => {
             if account.is_some() {
                 return refused(to, Some(number), Refusal::Executor, out);
@@ -493,7 +493,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     if run_attempt(&old.phase) != Some(attempt) {
         return refused(to, Some(number), Refusal::Attempt, out);
     }
-    if refuses_job_end(old.executor, &end) {
+    if refuses_job_end(old.executor(), &end) {
         return refused(to, Some(number), Refusal::Executor, out);
     }
     if !saved_within(saved.as_deref(), &env.limits) {
@@ -536,7 +536,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         | Phase::Held { was: Was::Waiting | Was::Active(_), .. }
         | Phase::Ended(_) => None,
     };
-    let executor = old.executor;
+    let executor = old.executor();
     let narrowed = old.narrowing;
     let previous_tries = old.tries;
     let kept = ends::kept(domain, number);

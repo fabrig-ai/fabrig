@@ -78,7 +78,7 @@ fn reply_activity(core: &Core, task: u64, object: InboxObject) -> Option<u64> {
                     }
                 }
             }
-            let notice = row.person_wait?.notice?;
+            let notice = row.person_wait()?.notice?;
             if notice.message == message { Some(notice.activity) } else { None }
         }
         InboxObject::Words { .. }

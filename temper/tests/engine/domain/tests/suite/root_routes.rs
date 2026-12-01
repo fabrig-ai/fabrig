@@ -1233,7 +1233,7 @@ fn a_person_task_addressed_to_a_role_taken_by_one_handed_back_answered_by_anothe
         }));
         driver.settle();
         let taken = if reply == 975 { None } else { Some(if session == first { 1 } else { 2 }) };
-        assert_eq!(live(&driver, task).taken_by, taken);
+        assert_eq!(live(&driver, task).taken_by(), taken);
     }
     assert!(replied(&driver, &people::Outcome::PersonTaken { task }));
     let result = people::PersonResult::Verdict { code: 2, words: b"second".as_slice().into() };
@@ -2891,7 +2891,7 @@ fn a_recurring_procedure_uses_the_root_period_route() {
             (
                 Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(number))),
                 Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))),
-            ) if row.recurring.is_some() => Some(*number),
+            ) if row.recurring().is_some() => Some(*number),
             _ => None,
         })
         .expect("recurring task committed");
@@ -3887,7 +3887,7 @@ fn root_restore_loads_linked_task_shapes_and_refuses_a_missing_charter() {
             task.requester = requester;
         }
         if let Some(executor) = executor {
-            task.executor = executor;
+            task.part = tasks::ExecutorPart::new(executor);
         }
         if let Some(contract) = contract {
             task.contract = contract;

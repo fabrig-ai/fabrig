@@ -361,7 +361,7 @@ fn a_turn_owner_sign_off_goes_overdue_in_project_waits() {
     assert_eq!(things.iter().map(|thing| (thing.what, thing.number)).collect::<Vec<_>>(), [(THING_TASK, ask.task)]);
     let child = live_task(&world, ask.task);
     assert_eq!(child.project, PROJECT);
-    assert_eq!(child.executor, tasks::Executor::Person(tasks::PersonAddress::Role(people::Role::Owner.number())));
+    assert_eq!(child.executor(), tasks::Executor::Person(tasks::PersonAddress::Role(people::Role::Owner.number())));
 
     let ticks_to_overdue = (at.as_nanos() - world.env.wall.as_nanos()) / world.tick_interval.as_nanos() + 1;
     world.advance_ticks(u32::try_from(ticks_to_overdue).expect("the sign-off figure fits the story's clock"));

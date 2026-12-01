@@ -329,7 +329,9 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     let mut ended = task.clone();
     let application_delegate = ended.application_delegate;
     ended.placed = None;
-    ended.room_wait = None;
+    if let Some(part) = ended.procedure_mut() {
+        part.room_wait = None;
+    }
     crate::placed::ended(domain, env, number, out);
     crate::settings::release(domain, &ended);
     crate::project_charters::release(domain, &ended, out);
@@ -363,7 +365,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     let id = domain.names.remove(&number).expect("ending name exists");
     crate::escalation::forget_holder(domain, env, &ended);
     crate::holds::release(domain, &ended, out);
-    match ended.executor {
+    match ended.executor() {
         Executor::Agent { .. } => domain.live_agents = domain.live_agents.checked_sub(1).expect("live agent removed"),
         Executor::Person(_) | Executor::Procedure { .. } | Executor::Job { .. } => {}
     }
@@ -419,7 +421,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
             }
         }
         task.record.waiting_on = remaining.into_boxed();
-        match task.record.executor {
+        match task.record.executor() {
             Executor::Person(_) => {
                 task.record.revisions.person =
                     task.record.revisions.person.checked_add(1).expect("person input revision room");
@@ -464,7 +466,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
             }
             task.record.delegates = remaining.into_boxed();
             crate::index::add_endings(&mut task.record.ended_below, endings);
-            if !application_delegate || !crate::gathering::executor(task.record.executor) {
+            if !application_delegate || !crate::gathering::executor(task.record.executor()) {
                 task.record.ended_delegates = crate::index::with_ending(task.record.ended_delegates, status);
             }
             task.record.last_activity = env.wall;

@@ -125,7 +125,7 @@ fn both_holders_inboxes_take_the_person_tasks_current_wait() {
     world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
     let first = person_need(&mut world, addressee, 7801);
     world.advance(STALL);
-    let since = live_row(&world, task).person_wait.unwrap().offer.unwrap().since;
+    let since = live_row(&world, task).person_wait().unwrap().offer.unwrap().since;
     let bound = core::Bound::At {
         at: skein_lib::Wall::from_nanos(since.as_nanos() + STALL.as_nanos()),
         then: core::AtBound::PassUp,
@@ -184,7 +184,7 @@ fn retained_answer(world: &World, task: u64) -> tasks::PersonAnswer {
     else {
         panic!("retained result")
     };
-    row.person_answer.expect("retained decision")
+    row.person_answer().expect("retained decision")
 }
 
 #[test]
@@ -237,10 +237,10 @@ fn a_claim_is_exclusive_at_either_holder_and_the_final_role_replaces_the_person_
     world.advance(STALL);
     assert_eq!(needs(&mut world, requester), [task]);
     ask_as(&mut world, addressee.sign_in, 195, take.clone());
-    assert_eq!(live_row(&world, task).taken_by, Some(addressee.person));
+    assert_eq!(live_row(&world, task).taken_by(), Some(addressee.person));
     answer(&mut world, requester, 196, task, people::Outcome::refused(people::Refusal::Taken { by: addressee.person }));
     ask_as(&mut world, addressee.sign_in, 197, hand_back.clone());
-    assert_eq!(live_row(&world, task).taken_by, None);
+    assert_eq!(live_row(&world, task).taken_by(), None);
     world.advance(STALL);
     assert_eq!(needs(&mut world, requester), NO_TASKS);
     assert_eq!(needs(&mut world, addressee), [task]);
@@ -248,10 +248,10 @@ fn a_claim_is_exclusive_at_either_holder_and_the_final_role_replaces_the_person_
     answer(&mut world, requester, 198, task, people::Outcome::refused(people::Refusal::Unknown));
     answer(&mut world, policy, 199, task, people::Outcome::refused(people::Refusal::NotWaiting));
     ask_as(&mut world, policy.sign_in, 200, take.clone());
-    assert_eq!(live_row(&world, task).taken_by, Some(policy.person));
+    assert_eq!(live_row(&world, task).taken_by(), Some(policy.person));
     answer(&mut world, addressee, 201, task, people::Outcome::refused(people::Refusal::Taken { by: policy.person }));
     ask_as(&mut world, policy.sign_in, 202, hand_back);
-    assert_eq!(live_row(&world, task).taken_by, None);
+    assert_eq!(live_row(&world, task).taken_by(), None);
     ask_as(&mut world, policy.sign_in, 203, take);
     answer(&mut world, policy, 204, task, people::Outcome::PersonAnswered { task });
     let settled = retained_answer(&world, task);

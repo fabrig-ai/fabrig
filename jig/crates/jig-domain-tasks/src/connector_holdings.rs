@@ -49,7 +49,7 @@ pub(crate) fn start(
 ) {
     let recipient = if domain.ready() { record(domain, holder) } else { None };
     if let Some(row) = recipient
-        && let Executor::Agent { .. } = row.executor
+        && let Executor::Agent { .. } = row.executor()
     {
         let current = find(row, connector, &subject);
         if let Some(current) = current

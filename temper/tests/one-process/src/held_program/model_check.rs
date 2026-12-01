@@ -104,7 +104,7 @@ impl Judge {
         // own ending, even if the person has already seen the answer on Ready.
         if self.task.is_none() {
             self.task = store.rows.values().find_map(|row| match row {
-                Record::Core(Core::Tasks(Stored::Live(task) | Stored::Ended(task))) if task.executor == TRIAL => {
+                Record::Core(Core::Tasks(Stored::Live(task) | Stored::Ended(task))) if task.executor() == TRIAL => {
                     Some(task.number)
                 }
                 _ => None,

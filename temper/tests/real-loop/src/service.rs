@@ -596,7 +596,7 @@ fn record_tries(
                     Party::Task(number) => Some(number),
                     Party::Person(_) | Party::Deployment { .. } => None,
                 },
-                agent: matches!(task.executor, Executor::Agent { .. }),
+                agent: matches!(task.executor(), Executor::Agent { .. }),
             });
             if let Phase::Closing(closing) | Phase::Held { was: Was::Closing(closing), .. } = &task.phase
                 && let Ending::Cancelled { by, .. } = &closing.ending

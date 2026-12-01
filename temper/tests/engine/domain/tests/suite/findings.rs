@@ -322,10 +322,10 @@ fn watch_four_person_tasks(driver: &mut Driver, run: &engine::Assignment) {
     assert_eq!(made.len(), PERSON_WATCHES);
     for (index, made) in made.iter().enumerate() {
         let person = test_access::core(driver.root.test_engine()).tasks.task(made.task).expect("waiting person task");
-        assert!(matches!(person.executor, tasks::Executor::Person(_)));
+        assert!(matches!(person.executor(), tasks::Executor::Person(_)));
         assert_eq!(person.phase, tasks::Phase::Active(tasks::Active::Due));
-        assert!(person.person_wait.is_some());
-        assert_eq!(person.person_answer, None);
+        assert!(person.person_wait().is_some());
+        assert_eq!(person.person_answer(), None);
         assert_eq!(person.requester, tasks::Party::Task(run.task));
         let kind = tasks::SubscriptionKind::Task { target: made.task, held: true, result: true };
         let call = 202 + u64::try_from(index).expect("four subscription calls");

@@ -219,7 +219,7 @@ fn live_design_allows_early_coding() {
         producer.workspace.repositories[0].start,
         engine::ForgeStart::Merged { branch: branch.clone(), heads: Box::new([translate::commit(head)]) }
     );
-    assert_eq!(live_task(&world, coding).started_from.as_ref(), &[design]);
+    assert_eq!(live_task(&world, coding).started_from(), &[design]);
     assert!(ended(&world, design).is_none(), "dispatch and producer start precede design landing");
     assert_eq!(branch_tip(&mut world, &branch), base);
     assert_eq!(world.merges, 0);

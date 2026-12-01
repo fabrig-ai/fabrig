@@ -234,12 +234,12 @@ fn procedure_and_agent(world: &World, party: u64) -> (forge_top::StatusRunning, 
     let running = person_brief(world, party).running.clone().expect("look started StatusRun");
     let procedure = running.task.expect("StatusTask saved");
     let row = live_task(world, procedure);
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: 1, code: 5 });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 1, code: 5 });
     assert_eq!(row.funder, tasks::Funder::Pool { project: PROJECT, person: party, period: 1 });
     assert_eq!(test_access::core(world.root.test_engine()).tasks.payer(procedure), Some(tasks::Payer::Party(party)));
     let delegate = *row.delegates.first().expect("charter 9 delegate made");
     let agent = live_task(world, delegate);
-    assert_eq!(agent.executor, tasks::Executor::Agent { charter: 9 });
+    assert_eq!(agent.executor(), tasks::Executor::Agent { charter: 9 });
     assert_eq!(agent.funder, tasks::Funder::Task(procedure));
     assert_eq!(test_access::core(world.root.test_engine()).tasks.payer(delegate), Some(tasks::Payer::Party(party)));
     let words = core::str::from_utf8(&agent.spec.words).expect("UTF-8 words");
@@ -446,12 +446,12 @@ fn refused_without_account(shared: &mut Shared) {
         })
         .collect::<Vec<_>>();
     let procedure = cancelled.iter().find(|row| row.funder == funder).expect("unpaid procedure cancelled");
-    assert_eq!(procedure.executor, tasks::Executor::Procedure { connector: 1, code: 5 });
+    assert_eq!(procedure.executor(), tasks::Executor::Procedure { connector: 1, code: 5 });
     assert!(matches!(&procedure.phase, tasks::Phase::Ended(tasks::Ending::Cancelled { reason, .. })
         if reason.as_ref() == b"no account pays for the person's brief"));
     assert!(
         cancelled.iter().any(|row| row.funder == tasks::Funder::Task(procedure.number)
-            && row.executor == tasks::Executor::Agent { charter: 9 }),
+            && row.executor() == tasks::Executor::Agent { charter: 9 }),
         "its agent was cancelled with it"
     );
 }

@@ -25,7 +25,7 @@ pub fn address_admit(row: &crate::TaskRecord, addressed: &Option<AddressChange>)
     match addressed {
         None => Ok(()),
         Some(change) => {
-            match row.executor {
+            match row.executor() {
                 crate::Executor::Person(_) => {}
                 crate::Executor::Agent { .. } | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => {
                     return Err(Refusal::Executor);
@@ -103,11 +103,11 @@ pub struct AmendmentHistory {
 fn settings(task: &crate::TaskRecord) -> Settings {
     Settings {
         tracked: task.tracked,
-        addressed: match task.executor {
+        addressed: match task.executor() {
             crate::Executor::Person(address) => Some(address),
             crate::Executor::Agent { .. } | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => None,
         },
-        taken_by: task.taken_by,
+        taken_by: task.taken_by(),
         instructions: task.instructions.clone(),
         spec: task.spec.clone(),
         wake: task.wake,
@@ -282,7 +282,7 @@ pub(crate) fn check_amend(
         None => old.dependencies,
     };
     let mut omitted = skein_lib::List::with_capacity(env.limits.dependencies);
-    for dependency in &old.started_from {
+    for dependency in old.started_from() {
         if !crate::batch::contains(dependencies, *dependency) {
             omitted.push(*dependency).expect("marks bounded by dependencies");
         }
@@ -778,8 +778,8 @@ pub(crate) fn apply_amend(
         task.record.narrowing = true;
         task.record.due_reason = crate::Why::Narrowed;
     }
-    task.record.phase =
-        crate::run::ends::for_question(&task.record, question).amended(task.record.executor, task.record.phase.clone());
+    task.record.phase = crate::run::ends::for_question(&task.record, question)
+        .amended(task.record.executor(), task.record.phase.clone());
     let queued = crate::holds::queued(domain, record(domain, number).expect("amendment task live"));
     if was_queued && !queued {
         crate::holds::leave(domain, number);
@@ -903,7 +903,7 @@ fn connector_resource_hold(task: &crate::TaskRecord) -> bool {
 
 // A procedure's own hold, which its connector may find gone (jig/docs/design/domain/tasks/changes.md).
 fn own_hold(task: &crate::TaskRecord) -> bool {
-    match task.executor {
+    match task.executor() {
         crate::Executor::Procedure { .. } => {}
         crate::Executor::Agent { .. } | crate::Executor::Job { .. } | crate::Executor::Person(_) => return false,
     }
@@ -1054,7 +1054,7 @@ impl crate::TaskRecord {
         if self.placed.is_some() {
             return false;
         }
-        match self.executor {
+        match self.executor() {
             crate::Executor::Procedure { .. } => {}
             crate::Executor::Agent { .. } | crate::Executor::Job { .. } | crate::Executor::Person(_) => return false,
         }
@@ -1216,7 +1216,7 @@ pub(crate) fn apply_release(
     };
     let keeps_place = crate::holds::kept_place(&task.record);
     task.record.narrowing |= crate::run::run_attempt(&next).is_some();
-    task.record.phase = crate::run::ends::for_question(&task.record, question).amended(task.record.executor, next);
+    task.record.phase = crate::run::ends::for_question(&task.record, question).amended(task.record.executor(), next);
     task.record.due_reason = why;
     if task.record.phase == Phase::Waiting && !circle && !keeps_place {
         task.record.hold_wait_since = None;

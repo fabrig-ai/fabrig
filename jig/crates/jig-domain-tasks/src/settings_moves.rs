@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use skein_lib::{Env, List, Map, Queue};
 
 fn may(task: &TaskRecord, newest: u32, charters: &[CharterModels]) -> bool {
-    let Executor::Agent { charter } = task.executor else { return false };
+    let Executor::Agent { charter } = task.executor() else { return false };
     let Some(version) = crate::llm::version(charters, charter, newest) else { return false };
     let Some(models) = version.models.as_deref() else { return false };
     let Some(choice) = &task.llm else { return crate::llm::any_allowed(models, task.authority.models) };
@@ -67,7 +67,7 @@ impl Domain {
         }
         for (&number, _) in &self.names {
             let task = self.task(number).expect("live task name");
-            let Executor::Agent { .. } = task.executor else { continue };
+            let Executor::Agent { .. } = task.executor() else { continue };
             if task.settings.task != newest && !(selected(task, from, newest) && may(task, newest, charters)) {
                 into.insert(task.settings.task, ()).expect("bounded held revisions");
             }
@@ -85,7 +85,7 @@ pub(crate) fn move_tasks(domain: &mut Domain, env: &Env<Limits>, from: Option<u3
     let mut stayed = 0_u32;
     for (&number, _) in &domain.names {
         let task = domain.task(number).expect("live task name");
-        let Executor::Agent { .. } = task.executor else { continue };
+        let Executor::Agent { .. } = task.executor() else { continue };
         if !selected(task, from, domain.newest()) {
             continue;
         }

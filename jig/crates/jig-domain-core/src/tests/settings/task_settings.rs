@@ -46,7 +46,7 @@ fn procedure_and_person_task_documents_carry_no_settings_revision() {
     for executor in
         [tasks::Executor::Procedure { connector: 1, code: 1 }, tasks::Executor::Person(tasks::PersonAddress::Person(1))]
     {
-        row.executor = executor;
+        row.part = tasks::ExecutorPart::new(executor);
         let task = task_from_row(&core, &limits, 1, &row, Wall::EPOCH).unwrap();
         assert_eq!(task.settings, None);
     }

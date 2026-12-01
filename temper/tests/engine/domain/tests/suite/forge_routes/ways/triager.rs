@@ -89,7 +89,7 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
     assert!(fourth.run.policy.instructions.starts_with(&stock));
     assert_fresh(&fourth);
     let follower = live_task(&world, first.task);
-    assert_eq!(follower.executor, initial.executor);
+    assert_eq!(follower.executor(), initial.executor());
     assert_eq!(follower.settings.task, initial.settings.task);
     assert_eq!(
         (follower.requester, follower.funder, follower.numbers.budget),

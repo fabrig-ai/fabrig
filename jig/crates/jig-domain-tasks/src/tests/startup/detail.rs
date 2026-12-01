@@ -347,7 +347,7 @@ fn nonagent_choice_is_kept_without_rejudging_admission() {
     {
         let mut source = one_task();
         let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("row") };
-        row.executor = executor;
+        row.part = crate::ExecutorPart::new(executor);
         row.llm = Some(crate::LlmChoice {
             later: None,
             account: None,
@@ -375,7 +375,7 @@ fn successful_restore_has_no_failure_detail() {
 fn missing_charter_is_a_required_link() {
     let mut source = one_task();
     let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("row") };
-    row.executor = crate::Executor::Agent { charter: 99 };
+    row.part = crate::ExecutorPart::new(crate::Executor::Agent { charter: 99 });
     let revision = row.settings.task;
     let mut cold = cold(&source);
     link_refused(&mut cold, Key::Live(DUE), crate::RestoreCause::Charter { charter: 99, revision });

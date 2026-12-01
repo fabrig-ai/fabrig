@@ -368,7 +368,7 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
                 ignored.as_ref(),
                 [Box::from(b"--model not-offered: charter implementer's settings offer no such model".as_slice())]
             );
-            let tasks::Executor::Agent { charter } = row.executor else { panic!("goal doesn't name an agent") };
+            let tasks::Executor::Agent { charter } = row.executor() else { panic!("goal doesn't name an agent") };
             assert_eq!(row.llm, None, "the unsupported choice is not on the task");
             assert_eq!(
                 test_access::core(world.root.test_engine()).charter_of(task).policy.model.name,

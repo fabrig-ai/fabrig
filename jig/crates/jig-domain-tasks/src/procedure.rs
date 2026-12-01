@@ -27,7 +27,12 @@ pub(crate) fn stepped(
     if let Err(problem) = fence(domain, number, step, read) {
         return out.push(Request::ProcedureRefused { task: number, step, problem });
     }
-    task_mut(domain, number).expect("fenced procedure").record.room_wait = None;
+    task_mut(domain, number)
+        .expect("fenced procedure")
+        .record
+        .procedure_mut()
+        .expect("procedure step fenced")
+        .room_wait = None;
     let checked = match check(domain, env, number, step, read, &decision, reads_project, bindings) {
         Ok(checked) => checked,
         Err(problem) => {
@@ -43,7 +48,7 @@ pub(crate) fn stepped(
     }
     let live = task_mut(domain, number).expect("procedure step preflighted");
     if let Some(started_from) = checked.started_from {
-        live.record.started_from = started_from;
+        live.record.procedure_mut().expect("procedure step fenced").started_from = started_from;
     }
     if let Some(words) = decision.words {
         live.record.spec.words = words;
@@ -124,13 +129,13 @@ fn fence(domain: &Domain, number: u64, step: u64, read: Option<u64>) -> Result<(
         return Err(problem(number, Refusal::NotReady));
     }
     let task = record(domain, number).ok_or(problem(number, Refusal::Unknown))?;
-    match task.executor {
+    match task.executor() {
         Executor::Procedure { .. } => {}
         Executor::Agent { .. } | Executor::Person(_) | Executor::Job { .. } => {
             return Err(problem(number, Refusal::Executor));
         }
     }
-    if crate::gathering::executor(task.executor)
+    if crate::gathering::executor(task.executor())
         || task.phase != Phase::Active(Active::Due)
         || task.attempt.checked_add(1) != Some(step)
     {
@@ -208,7 +213,7 @@ fn check(
     let mut staged = crate::compound::Staged::new(bound);
     let mut parent = task.clone();
     if let Some(marks) = &started_from {
-        parent.started_from.clone_from(marks);
+        parent.procedure_mut().expect("procedure step fenced").started_from.clone_from(marks);
     }
     parent.attempt = step;
     parent.phase = Phase::Active(Active::Idle);
@@ -249,7 +254,7 @@ fn started_from(
         return Ok(None);
     }
     let mut started = List::with_capacity(limits.dependencies);
-    for dependency in &task.started_from {
+    for dependency in task.started_from() {
         started.push(*dependency).expect("marks bounded by dependencies");
     }
     for dependency in marks {
@@ -364,7 +369,7 @@ fn check_words(task: &crate::TaskRecord, limits: &Limits, words: Option<&[u8]>) 
 fn end_step(domain: &mut Domain, env: &Env<Limits>, number: u64, end: StepEnd, out: &mut Queue<Request>) {
     match end {
         StepEnd::Result(result) => {
-            let executor = record(domain, number).expect("procedure task live").executor;
+            let executor = record(domain, number).expect("procedure task live").executor();
             let ending = crate::failed::ending(result, executor, &env.limits);
             task_mut(domain, number).expect("procedure task live").record.phase =
                 Phase::Closing(Closing { stage: Stage::Delegates, ending });

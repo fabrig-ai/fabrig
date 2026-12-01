@@ -115,7 +115,7 @@ fn facts(rows: &BTreeMap<root::Key, root::Record>) -> (BTreeSet<CardKey>, WordIm
                                 message: question.number,
                             }));
                         }
-                        if matches!(task.executor, tasks::Executor::Person(_)) && task.person_answer.is_none() {
+                        if matches!(task.executor(), tasks::Executor::Person(_)) && task.person_answer().is_none() {
                             waiting.insert(crate::observe::key(ObjectKey::PersonTask(task.number)));
                         }
                     }

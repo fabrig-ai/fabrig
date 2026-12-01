@@ -297,7 +297,7 @@ fn prepare_workspace(core: &mut Core, limits: &Limits, out: &[Output], task: u64
         panic!("workspace claim: {claim:?}")
     };
     assert_eq!((*owner, *named, *token), (task, attempt, part));
-    assert_eq!((*requester, *executor), (row.requester, row.executor));
+    assert_eq!((*requester, *executor), (row.requester, row.executor()));
     assert!(optional.is_empty());
 }
 

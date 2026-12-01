@@ -2339,7 +2339,7 @@ impl World {
             .filter(|record| {
                 matches!(record,
             engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)))
-                if row.executor == (tasks::Executor::Agent { charter: 2 }))
+                if row.executor() == (tasks::Executor::Agent { charter: 2 }))
             })
             .count();
         assert_eq!(producers, 2, "the waiting producer and the independent producer; no replacement");

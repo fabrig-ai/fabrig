@@ -239,8 +239,8 @@ fn request(
 }
 
 fn holds(moment: Moment, kind: Kind, current: &tasks::TaskRecord, parent_ended: bool) -> bool {
-    let question = current.person_wait.is_some()
-        && current.person_answer.is_none()
+    let question = current.person_wait().is_some()
+        && current.person_answer().is_none()
         && matches!(current.phase, tasks::Phase::Active(_));
     match moment {
         Moment::Exists => !matches!(current.phase, tasks::Phase::Closing(_) | tasks::Phase::Ended(_)),
@@ -271,7 +271,9 @@ mod tests {
         assert!(!holds(Moment::Held, people::RELEASES_A_TASK, &row, false));
         assert!(!holds(Moment::QuestionOpen, people::ANSWERS_LATE, &row, false));
         assert!(!holds(Moment::RunEnded, people::ANSWERS_AN_ENDED_RUN, &row, true));
-        row.person_wait = Some(tasks::PersonWait {
+        row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+        let part = row.person_mut().expect("person task fixture");
+        part.person_wait = Some(tasks::PersonWait {
             since: Wall::EPOCH,
             stall: Duration::from_secs(60),
             deadline: Wall::from_nanos(60_000_000_000),

@@ -296,7 +296,7 @@ fn a_change_asked_from_the_launchpad_starts_a_chat() {
     let front = world.front();
     let assignment = front.assignments.last().expect("the new chat's run");
     let task = front.engine.task(assignment.task).expect("the engine's new chat");
-    assert_eq!(task.executor, jig_domain_tasks::Executor::Agent { charter });
+    assert_eq!(task.executor(), jig_domain_tasks::Executor::Agent { charter });
     assert_eq!(task.spec.words.as_ref(), REQUEST.as_bytes());
     let heading =
         format!("Hello / Add a CSV export T{} on {}", assignment.task, core::str::from_utf8(ADDRESS).expect("address"));

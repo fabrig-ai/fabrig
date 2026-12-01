@@ -77,7 +77,7 @@ fn the_triagers_question_is_a_person_delegate_and_replays_without_a_second_task(
             if questions != 0 {
                 let links = writes.iter().filter(|write| matches!(write, engine::Write::Save(Record::Forge { row }) if matches!(row.as_ref(), forge::Stored::Finding(row) if row.escalation.is_some()))).count();
                 assert_eq!((questions, links), (1, 2));
-                assert!(writes.iter().any(|write| matches!(write, engine::Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) if matches!(row.executor, tasks::Executor::Person(_)))));
+                assert!(writes.iter().any(|write| matches!(write, engine::Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) if matches!(row.executor(), tasks::Executor::Person(_)))));
                 assert!(writes.iter().any(|write| matches!(write, engine::Write::Save(Record::Forge { row }) if matches!(row.as_ref(), forge::Stored::Call { answer: forge::CallPayload::Finding(_), .. }))));
                 atomic = true;
             }
@@ -108,7 +108,7 @@ fn the_triagers_question_is_a_person_delegate_and_replays_without_a_second_task(
     let [number] = candidates.as_slice() else { panic!("one escalation: {candidates:?}") };
     let number = *number;
     let row = task(&world, number);
-    assert_eq!(row.executor, tasks::Executor::Person(tasks::PersonAddress::Person(1)));
+    assert_eq!(row.executor(), tasks::Executor::Person(tasks::PersonAddress::Person(1)));
     assert_eq!(row.requester, tasks::Party::Task(triager.task));
     assert_eq!(row.funder, tasks::Funder::Task(triager.task));
     assert_eq!(row.numbers.budget, 0);
@@ -207,7 +207,7 @@ fn mixed_or_unreachable_culprits_ask_the_triagers_person() {
     for blame in [[Some(200), Some(201)], [Some(200), Some(200)]] {
         let (mut world, triager) = project_two(blame);
         let (number, _) = question(&mut world, &triager, 200, CALL);
-        assert_eq!(task(&world, number).executor, tasks::Executor::Person(tasks::PersonAddress::Person(1)));
+        assert_eq!(task(&world, number).executor(), tasks::Executor::Person(tasks::PersonAddress::Person(1)));
         world.close();
     }
 }
@@ -350,7 +350,7 @@ fn hand_and_area_save_remove_links_then_a_party_escalates_from_the_client_wire()
         w::Outcome::Triaged(w::Triaged { goal: None, escalation: Some(owners) }),
     );
     let row = task(&world, owners);
-    assert_eq!(row.executor, tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+    assert_eq!(row.executor(), tasks::Executor::Person(tasks::PersonAddress::Role(0)));
     assert_eq!(row.requester, tasks::Party::Person(1));
     assert_eq!(row.numbers.budget, 0);
     assert_eq!(row.contract, tasks::Contract::Report { words: 4096 });

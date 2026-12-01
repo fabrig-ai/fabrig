@@ -74,7 +74,7 @@ impl Domain {
         let Some(row) = record(self, task) else { return false };
         named(row)
             && row.closer.is_none()
-            && if crate::gathering::executor(row.executor) {
+            && if crate::gathering::executor(row.executor()) {
                 crate::gathering::ready(row)
             } else {
                 crate::run::nothing_awaited(self, row)
@@ -169,7 +169,7 @@ pub(crate) fn make(domain: &mut Domain, env: &Env<Limits>, task: u64, number: u6
 }
 
 fn refused(domain: &mut Domain, env: &Env<Limits>, task: u64, why: Hold, reason: &[u8], out: &mut Queue<Request>) {
-    let gathering = crate::gathering::executor(record(domain, task).expect("closer's requester live").executor);
+    let gathering = crate::gathering::executor(record(domain, task).expect("closer's requester live").executor());
     let source = if gathering { Some(Box::new(explain(b"Closer making refused: ", reason, b""))) } else { None };
     task_mut(domain, task).expect("closer's requester live").record.phase =
         Phase::Held { was: Was::Active(Active::Due), why, source };
@@ -217,7 +217,7 @@ pub(crate) fn ended(
         Phase::Closing(_) | Phase::Held { was: Was::Closing(_), .. } | Phase::Ended(_) => return,
         Phase::Waiting | Phase::Active(_) | Phase::Held { was: Was::Waiting | Was::Active(_), .. } => {}
     }
-    if crate::gathering::executor(row.executor) {
+    if crate::gathering::executor(row.executor()) {
         row.phase = gathering_end(row, closer, ending, &env.limits);
         return;
     }

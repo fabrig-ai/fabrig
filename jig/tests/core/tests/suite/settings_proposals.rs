@@ -453,7 +453,7 @@ fn an_acceptance_refused_as_full_keeps_the_proposal_and_set_pending() {
         let people::Reply::Outcome(people::Outcome::Created { first, .. }) = ask(&mut world, owner, 1, chat) else {
             panic!("live agent")
         };
-        assert!(matches!(fixtures::live_row(&world, first).executor, tasks::Executor::Agent { charter: 1 }));
+        assert!(matches!(fixtures::live_row(&world, first).executor(), tasks::Executor::Agent { charter: 1 }));
         let mut items = removing_charter(&world).into_vec();
         items.push(settings::Item { setting: settings::Setting::Charter(2), edit: settings::Edit::Removed });
         assert!(

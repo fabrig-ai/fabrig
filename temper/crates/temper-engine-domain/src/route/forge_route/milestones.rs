@@ -49,7 +49,7 @@ pub(super) fn project(
 /// The final task record carries counts, spend and wall that the feed omits.
 pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
     let jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)) = record else { return };
-    if !tasks::gathering::executor(row.executor) {
+    if !tasks::gathering::executor(row.executor()) {
         return;
     }
     domain.work.push(Work::Forge(forge::Event::Milestone {

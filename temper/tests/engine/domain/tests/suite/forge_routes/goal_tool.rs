@@ -319,7 +319,7 @@ fn a_chats_goal_is_unchanged() {
     let (mut world, chat) = chat_world(100, 11, 3);
     let task = delegated(goal(&mut world, &chat, 93, false));
     let row = live(&world, task);
-    assert_eq!(row.executor, tasks::Executor::Agent { charter: 1 });
+    assert_eq!(row.executor(), tasks::Executor::Agent { charter: 1 });
     assert_eq!(row.requester, tasks::Party::Task(chat.task));
     assert_eq!(row.project, live(&world, chat.task).project);
     assert_eq!(row.tracked, Some(0));
@@ -571,12 +571,12 @@ fn a_goal_calls_change_and_its_change_is_made() {
     ));
     let row = live(&world, change);
     assert_eq!(row.requester, tasks::Party::Task(run.task));
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: 0, code: 2 });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 0, code: 2 });
     for _ in 0..200 {
         world.tick();
         if world.store.rows.values().any(|r| {
             matches!(r, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
-            if row.requester == tasks::Party::Task(change) && matches!(row.executor, tasks::Executor::Agent { .. }))
+            if row.requester == tasks::Party::Task(change) && matches!(row.executor(), tasks::Executor::Agent { .. }))
         }) {
             return;
         }

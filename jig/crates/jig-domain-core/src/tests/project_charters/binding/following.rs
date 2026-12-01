@@ -89,7 +89,7 @@ fn row(core: &Core, number: u64) -> &tasks::TaskRecord {
 fn follows(core: &Core, revision: u64, scope: Option<CharterRef>, settings: u32, instructions: &[u8]) {
     let row = row(core, FOLLOWER);
     assert_eq!((row.charters, &row.scope), (revision, &scope));
-    assert_eq!((row.executor, row.settings.task), (REQUESTED, settings));
+    assert_eq!((row.executor(), row.settings.task), (REQUESTED, settings));
     assert_eq!(words(core, Reasons::FIRST).as_ref(), instructions);
 }
 
@@ -169,7 +169,7 @@ fn an_oversized_composition_keeps_the_followers_held_set_and_settings() {
     assert!(saved(&offer(&mut core, &env, first.clone(), &[]), &first));
     task(&mut core, &env, FOLLOWER, 2, true, false);
     let before = row(&core, FOLLOWER).clone();
-    assert_eq!((before.executor, before.scope.as_ref()), (CAREFUL, Some(&CharterRef::Project(NAME.into()))));
+    assert_eq!((before.executor(), before.scope.as_ref()), (CAREFUL, Some(&CharterRef::Project(NAME.into()))));
     change_charter(
         &mut core,
         &env,
@@ -193,7 +193,7 @@ fn an_oversized_composition_keeps_the_followers_held_set_and_settings() {
     assert!(erased_for_project(&out, 2));
     let row = row(&core, FOLLOWER);
     assert_eq!((row.charters, row.scope.as_ref()), (3, Some(&CharterRef::Project(NAME.into()))));
-    assert_eq!((row.executor, row.settings.task), (CAREFUL, settings));
+    assert_eq!((row.executor(), row.settings.task), (CAREFUL, settings));
     assert_eq!(words(&core, Reasons::FIRST).as_ref(), b"Third words.\n\nOriginal overlay part.");
 }
 

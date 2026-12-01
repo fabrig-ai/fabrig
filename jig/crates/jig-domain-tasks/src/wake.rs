@@ -56,12 +56,12 @@ pub(crate) fn category(kind: &MessageKind) -> u8 {
 /// Every message wakes an agent holding a pending escalation (domain/tasks/messages.md, 3).
 pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
     let task = record(domain, number).expect("inbox task live");
-    if crate::inbox::silent(task.executor, task.requester, word)
+    if crate::inbox::silent(task.executor(), task.requester, word)
         || crate::questions::holdings::quiet_delivery(domain, task, word)
     {
         return WakeRule::Never;
     }
-    let agent = match task.executor {
+    let agent = match task.executor() {
         crate::Executor::Agent { .. } => true,
         crate::Executor::Person(_) | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => false,
     };
@@ -195,7 +195,7 @@ fn batch_state(domain: &Domain, number: u64, word: &Word) -> (u32, Wall, bool) {
     let mut latched = false;
     for item in &task.inbox {
         if category(&item.kind) == category(&word.kind)
-            && !crate::inbox::held_words(task.executor, task.requester, item)
+            && !crate::inbox::held_words(task.executor(), task.requester, item)
         {
             hits = hits.saturating_add(item.hits);
             oldest = oldest.min(item.at);
@@ -270,10 +270,10 @@ pub(crate) fn after_message(
     out: &mut Queue<Request>,
 ) {
     let row = record(domain, number).expect("message task live");
-    if crate::inbox::silent(row.executor, row.requester, &word) || crate::gathering::executor(row.executor) {
+    if crate::inbox::silent(row.executor(), row.requester, &word) || crate::gathering::executor(row.executor()) {
         return;
     }
-    let decision = match row.executor {
+    let decision = match row.executor() {
         crate::Executor::Procedure { .. } => match word.kind {
             MessageKind::News { .. } | MessageKind::PersonStalled { .. } => rule(domain, number, &word),
             MessageKind::EffectNotMade { .. }
@@ -313,9 +313,10 @@ pub(crate) fn after_message(
             let at = oldest.as_nanos().saturating_add(age.as_nanos());
             if latched || hits >= count || env.wall.as_nanos() >= at {
                 let task = task_mut(domain, number).expect("batch task live");
+                let executor = task.record.executor();
                 for item in &mut task.record.inbox {
                     if category(&item.kind) == category(&word.kind)
-                        && !crate::inbox::held_words(task.record.executor, task.record.requester, item)
+                        && !crate::inbox::held_words(executor, task.record.requester, item)
                     {
                         item.eligible = true;
                     }
@@ -335,9 +336,10 @@ pub(crate) fn after_message(
             };
             if ready {
                 let task = task_mut(domain, number).expect("paced task live");
+                let executor = task.record.executor();
                 for item in &mut task.record.inbox {
                     if category(&item.kind) == category(&word.kind)
-                        && !crate::inbox::held_words(task.record.executor, task.record.requester, item)
+                        && !crate::inbox::held_words(executor, task.record.requester, item)
                     {
                         item.eligible = true;
                     }
@@ -353,7 +355,7 @@ pub(crate) fn after_message(
         return;
     }
     let row = record(domain, number).expect("batch task live");
-    let blocked = !crate::run::ends::kept(domain, number).may_be_due(row.executor);
+    let blocked = !crate::run::ends::kept(domain, number).may_be_due(row.executor());
     let phase = row.phase.clone();
     match phase {
         Phase::Active(Active::Idle) if !blocked => {

@@ -226,7 +226,7 @@ fn every_person_answer_is_refused_while_kept_and_its_take_stands() {
     keep(&mut world);
     for result in [report(), TaskResult::Failure { reason: Box::new([1]) }] {
         refused(answer(&mut world, 1, result), 1, Refusal::Kept, &[2]);
-        assert_eq!(world.record(1).taken_by, Some(10));
+        assert_eq!(world.record(1).taken_by(), Some(10));
     }
     done(&mut world, 2);
     assert_eq!(answer(&mut world, 1, report()), Reply::Done);

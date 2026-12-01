@@ -328,7 +328,7 @@ fn a_named_repair_makes_one_funded_goal_and_routes_two_findings_in_its_kept_deci
         format!("Repair goal {goal} made for findings 1/2, 1/1.").as_bytes()
     );
     let goal_row = task(&world, goal);
-    assert_eq!(goal_row.executor, tasks::Executor::Agent { charter: 1 });
+    assert_eq!(goal_row.executor(), tasks::Executor::Agent { charter: 1 });
     assert_eq!(goal_row.requester, tasks::Party::Task(triager.task));
     assert_eq!(goal_row.funder, tasks::Funder::Task(triager.task));
     assert_eq!(goal_row.numbers.budget, 20);

@@ -30,7 +30,7 @@ impl Domain {
         let mut more = 0_u32;
         for (&number, _) in &self.names {
             let task = self.task(number).expect("indexed live task");
-            let agent = match task.executor {
+            let agent = match task.executor() {
                 Executor::Agent { .. } => true,
                 Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => false,
             };
@@ -85,14 +85,14 @@ fn release_settings(domain: &mut Domain, settings: SettingsRevision) {
 }
 
 pub(crate) fn hold(domain: &mut Domain, task: &TaskRecord) {
-    match task.executor {
+    match task.executor() {
         Executor::Agent { .. } => hold_settings(domain, task.settings),
         Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => {}
     }
 }
 
 pub(crate) fn release(domain: &mut Domain, task: &TaskRecord) {
-    match task.executor {
+    match task.executor() {
         Executor::Agent { .. } => release_settings(domain, task.settings),
         Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => {}
     }
@@ -103,7 +103,7 @@ pub(crate) fn publish(domain: &mut Domain, number: u64) {
     if task.record.phase != Phase::Active(Active::Preparing) && crate::run::run_attempt(&task.record.phase).is_none() {
         task.record.settings.run = None;
     }
-    match task.record.executor {
+    match task.record.executor() {
         Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => return,
         Executor::Agent { .. } => {}
     }
@@ -141,7 +141,7 @@ pub(crate) fn recount(domain: &mut Domain) {
     }
     for (_, &id) in &domain.names {
         let task = &domain.tasks.get(id).expect("live task").record;
-        match task.executor {
+        match task.executor() {
             Executor::Agent { .. } => {}
             Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => continue,
         }

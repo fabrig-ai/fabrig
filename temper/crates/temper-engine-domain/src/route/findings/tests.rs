@@ -105,7 +105,7 @@ fn setting(domain: &mut Domain, env: &Env<Limits>, kind: u32, value: forge::sett
                 project: row.project,
                 label: row.label,
                 phase: row.phase.clone(),
-                executor: row.executor,
+                executor: row.executor(),
             })
             .unwrap();
     }

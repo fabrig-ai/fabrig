@@ -336,7 +336,7 @@ fn prepare_children(world: &World, landing: u64) -> Vec<u64> {
         .filter_map(|record| match record {
             Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)))
                 if row.requester == tasks::Party::Task(landing)
-                    && matches!(row.executor, tasks::Executor::Job { .. }) =>
+                    && matches!(row.executor(), tasks::Executor::Job { .. }) =>
             {
                 Some(row.number)
             }
@@ -379,7 +379,7 @@ fn assert_prepare_history(world: &World, change: u64, landing: u64, expected: &[
     assert_unheld(world);
     assert!(!world.store.rows.values().any(|record| matches!(record,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)))
-            if matches!(row.executor, tasks::Executor::Person(_)) || !row.questions.is_empty()
+            if matches!(row.executor(), tasks::Executor::Person(_)) || !row.questions.is_empty()
                 || row.inbox.iter().any(|word| matches!(word.kind, tasks::MessageKind::Question)))));
 }
 

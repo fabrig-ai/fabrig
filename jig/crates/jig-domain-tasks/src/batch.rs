@@ -236,12 +236,12 @@ fn check_with_result_proposal(
             let Some(parent) = record(domain, number) else {
                 return Err(problem(Some(number), Refusal::Unknown));
             };
-            if let Some(concluded) = parent.concluded
+            if let Some(concluded) = parent.concluded()
                 && maker.is_some()
             {
                 return Err(problem(Some(number), Refusal::Concluded { at: concluded.at }));
             }
-            if matches_job(parent.executor) {
+            if matches_job(parent.executor()) {
                 return Err(problem(Some(number), Refusal::Executor));
             }
             if let Some(proposal) = result_proposal
@@ -607,7 +607,7 @@ pub(crate) fn person_report_at_least(executor: Executor, contract: &Contract, fl
 /// A job delegates nothing and only a procedure creates one (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
 pub(crate) fn job_creator(parent: Option<&crate::TaskRecord>) -> bool {
     match parent {
-        Some(parent) => match parent.executor {
+        Some(parent) => match parent.executor() {
             Executor::Procedure { .. } => true,
             Executor::Agent { .. } | Executor::Person(_) | Executor::Job { .. } => false,
         },
@@ -869,7 +869,7 @@ fn check_placed(domain: &Domain, creator: Party) -> Result<(), Problem> {
     let Some(parent) = record(domain, number) else {
         return Err(problem(Some(number), Refusal::Unknown));
     };
-    match parent.executor {
+    match parent.executor() {
         Executor::Agent { .. } => {}
         Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => return Ok(()),
     }

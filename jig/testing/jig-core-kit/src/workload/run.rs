@@ -600,7 +600,10 @@ impl Driver {
                 .acts
                 .iter()
                 .any(|act| act.act.target == index && act.fired && act.act.kind == people::NEVER_ANSWERS);
-            if current.person_wait.is_some() && matches!(current.phase, tasks::Phase::Active(_)) && !reserved && !never
+            if current.person_wait().is_some()
+                && matches!(current.phase, tasks::Phase::Active(_))
+                && !reserved
+                && !never
             {
                 self.ask(
                     world,

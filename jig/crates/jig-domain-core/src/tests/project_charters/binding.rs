@@ -317,7 +317,7 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Output> {
 
 fn expect_bound(core: &Core, executor: Executor, revision: u64) -> &tasks::TaskRecord {
     let row = core.tasks.task(CHILD).expect("child made");
-    assert_eq!(row.executor, executor);
+    assert_eq!(row.executor(), executor);
     assert_eq!(row.charters, revision);
     assert_eq!(row.scope, Some(CharterRef::Project(NAME.into())));
     row
@@ -387,7 +387,7 @@ fn explicit_references_bind_before_the_executor_number_or_authority() {
             );
             if offered {
                 let Some(row) = core.tasks.task(CHILD) else { panic!("{reference:?}: {out:?}") };
-                assert_eq!((row.executor, row.charters, row.scope.as_ref()), (CAREFUL, REVISION, Some(&reference)));
+                assert_eq!((row.executor(), row.charters, row.scope.as_ref()), (CAREFUL, REVISION, Some(&reference)));
                 assert_eq!(&*words(&core, Reasons::FIRST), b"Be careful.\n\nFirst words");
             } else {
                 expect_refused(&core, &out, Path::Party);
@@ -413,7 +413,7 @@ fn unbound_creations_keep_the_requested_charter() {
         new.charter_scope = scope;
         let out = make(&mut core, &env, new);
         let Some(row) = core.tasks.task(CHILD) else { panic!("{out:?}") };
-        assert_eq!(row.executor, executor);
+        assert_eq!(row.executor(), executor);
         assert_eq!(row.scope, None);
         assert_eq!(row.charters, if installed { REVISION } else { 0 });
     }
@@ -601,7 +601,7 @@ fn expect_refused(core: &Core, requests: &Queue<Output>, path: Path) {
     use contract::procedures::Ask::StepRefused as ProcedureRefused;
     assert!(core.tasks.task(CHILD).is_none(), "{path:?} must not make a child");
     if path == Path::Recurring {
-        assert_eq!(core.tasks.task(PARENT).unwrap().recurring.as_ref().unwrap().last_period, 0);
+        assert_eq!(core.tasks.task(PARENT).unwrap().recurring().unwrap().last_period, 0);
         return;
     }
     for request in requests {
@@ -947,11 +947,11 @@ fn a_works_children_bind_its_held_set_until_the_work_moves() {
         ),
     );
     let Some(row) = core.tasks.task(CHILD) else { panic!("child refused: {out:?}") };
-    assert_eq!((row.work, row.charters, row.executor), (PARENT, REVISION, CAREFUL));
+    assert_eq!((row.work, row.charters, row.executor()), (PARENT, REVISION, CAREFUL));
     let ordinary = member(&core, 3, PERIOD);
     let out = make(&mut core, &env, ordinary);
     let Some(row) = core.tasks.task(3) else { panic!("non-work task refused: {out:?}") };
-    assert_eq!((row.work, row.charters, row.executor), (0, NEXT_SET, REQUESTED));
+    assert_eq!((row.work, row.charters, row.executor()), (0, NEXT_SET, REQUESTED));
     let context = core.tasks.run_context(3).unwrap();
     assert_eq!((context.work_root, context.work_charters), (None, None));
 
@@ -988,7 +988,7 @@ fn a_works_children_bind_its_held_set_until_the_work_moves() {
         }),
     );
     let Some(row) = core.tasks.task(4) else { panic!("new recipe child refused: {out:?}") };
-    assert_eq!((row.work, row.charters, row.executor), (PARENT, NEXT_SET, REQUESTED));
+    assert_eq!((row.work, row.charters, row.executor()), (PARENT, NEXT_SET, REQUESTED));
 }
 
 #[test]
@@ -1024,7 +1024,7 @@ fn project_and_composed_recipes_bind_from_the_works_held_set() {
         );
         let Some(row) = core.tasks.task(CHILD) else { panic!("child from {scope:?} refused: {out:?}") };
         assert_eq!(
-            (row.work, row.charters, row.executor, row.scope.as_ref()),
+            (row.work, row.charters, row.executor(), row.scope.as_ref()),
             (PARENT, REVISION, CAREFUL, Some(&scope))
         );
         assert_eq!(&*words(&core, Reasons::FIRST), b"Be careful.\n\nFirst words");

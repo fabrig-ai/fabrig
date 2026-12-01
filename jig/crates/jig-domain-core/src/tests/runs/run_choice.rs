@@ -2003,18 +2003,20 @@ fn a_standing_refusal_does_not_replace_account_or_credential_waits_or_placed_wor
         assert_eq!(task_from_row(&core, &limits, 1, &row, Wall::EPOCH).unwrap().run_wait, None);
     }
     row.phase = tasks::Phase::Active(tasks::Active::Due);
-    // A due person task always carries its wait; its document reads the row itself.
-    row.person_wait = Some(tasks::PersonWait {
-        since: Wall::EPOCH,
-        stall: Duration::from_secs(1),
-        deadline: Wall::from_nanos(1_000_000_000),
-        notice: None,
-        offer: None,
-    });
     for executor in
         [tasks::Executor::Procedure { connector: 1, code: 1 }, tasks::Executor::Person(tasks::PersonAddress::Person(1))]
     {
-        row.executor = executor;
+        row.part = tasks::ExecutorPart::new(executor);
+        // A due person task always carries its wait; its document reads the row itself.
+        if let Some(part) = row.person_mut() {
+            part.person_wait = Some(tasks::PersonWait {
+                since: Wall::EPOCH,
+                stall: Duration::from_secs(1),
+                deadline: Wall::from_nanos(1_000_000_000),
+                notice: None,
+                offer: None,
+            });
+        }
         assert_eq!(task_from_row(&core, &limits, 1, &row, Wall::EPOCH).unwrap().run_wait, None);
     }
 }

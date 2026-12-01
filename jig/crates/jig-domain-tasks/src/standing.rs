@@ -6,7 +6,7 @@ use crate::{EndedBy, Executor, Funder, FundingRecord, Hold, Limits, Numbers, Pha
 use skein_lib::{Env, List, Queue};
 
 pub(crate) fn eligible(task: &TaskRecord) -> bool {
-    let standing = match task.executor {
+    let standing = match task.executor() {
         Executor::Procedure { .. } => !task.subscriptions.is_empty(),
         Executor::Agent { .. } => task.flags.ended_by == EndedBy::Standing,
         Executor::Person(_) | Executor::Job { .. } => false,
@@ -15,7 +15,7 @@ pub(crate) fn eligible(task: &TaskRecord) -> bool {
         Phase::Waiting | Phase::Active(_) | Phase::Held { .. } => true,
         Phase::Closing(_) | Phase::Ended(_) => false,
     };
-    standing && live && task.root == task.number && task.recurring.is_none()
+    standing && live && task.root == task.number && task.recurring().is_none()
 }
 
 pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {

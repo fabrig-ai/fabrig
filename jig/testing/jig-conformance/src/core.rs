@@ -154,7 +154,7 @@ fn task_with_roles<'a>(value: &tasks::TaskRecord, roles: impl FnOnce() -> Option
         project: value.project,
         source: source(value.requester),
         scope: task_scope(&value.authority),
-        executor: match value.executor {
+        executor: match value.executor() {
             tasks::Executor::Job { kind } => (3, kind),
             tasks::Executor::Agent { charter } => (0, charter),
             tasks::Executor::Procedure { code, .. } => (1, code),
@@ -168,7 +168,7 @@ fn task_with_roles<'a>(value: &tasks::TaskRecord, roles: impl FnOnce() -> Option
         run_reserved: value.run_reserved,
         run_spent: value.run_spent,
         attempt: value.attempt,
-        period: value.recurring.as_ref().map(|recurring| recurring.last_period),
+        period: value.recurring().map(|recurring| recurring.last_period),
         phase: phase(&value.phase),
         spec_revision: value.revisions.spec,
         hold_revision: value.revisions.hold,

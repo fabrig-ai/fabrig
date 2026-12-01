@@ -188,7 +188,7 @@ fn a_batchs_requester_authority_takes_one_shape() {
             Reply::Made(_) => {
                 assert_eq!(w.live(), before + 1, "{name}");
                 assert_eq!(w.record(MEMBER).flags.ended_by, flags.ended_by, "{name}");
-                assert_eq!(w.record(MEMBER).executor, executor, "{name}");
+                assert_eq!(w.record(MEMBER).executor(), executor, "{name}");
                 assert_eq!(w.record(MEMBER).requester, creator, "{name}");
             }
             Reply::Refused(_) => {

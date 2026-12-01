@@ -93,7 +93,7 @@ fn a_live_task_from_a_kept_template_keeps_its_charter_and_revision() {
             _ => None,
         })
         .unwrap();
-    row.executor = tasks::Executor::Agent { charter };
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Agent { charter });
     let task = row.number;
     let revision = row.settings;
     let mut rows = Vec::new();
@@ -112,7 +112,7 @@ fn a_live_task_from_a_kept_template_keeps_its_charter_and_revision() {
         assert_eq!(world.store.rows.get(&record.key()), Some(&record));
     }
     let row = jig_core_world::fixtures::live_row(&world, task);
-    assert_eq!(row.executor, tasks::Executor::Agent { charter: 17 });
+    assert_eq!(row.executor(), tasks::Executor::Agent { charter: 17 });
     assert_eq!(row.settings, revision);
     assert!(world.domain.settings().charter(17).is_some());
     assert_eq!(world.domain.settings().changes.get(&settings::Setting::Charter(17)).unwrap().revision, revision.task);

@@ -1500,9 +1500,11 @@ fn canonical_tasks_context_reindexes_live_recurring_proposals_and_history() {
     use jig_domain_tasks as t;
     let limits = tasks_limits();
     let names = fixtures::configured_model_names(&[b"z", b"unused", b"a"]);
-    let mut task = fixtures::task_record();
+    let mut task = fixtures::recurring_task_record();
     task.authority.models = t::Models::Named(1);
-    task.recurring.as_mut().unwrap().template.batch[0].authority.models = t::Models::Named(4);
+    task.procedure_mut().expect("procedure task fixture").recurring.as_mut().unwrap().template.batch[0]
+        .authority
+        .models = t::Models::Named(4);
     task.proposal.as_mut().unwrap().action =
         t::ProposalAction::Widen { task: 17, authority: fixtures::task_authority() };
     let t::ProposalAction::Widen { authority, .. } = &mut task.proposal.as_mut().unwrap().action else {
@@ -2116,10 +2118,11 @@ fn a_closer_in_a_people_batch_round_trips() {
 #[test]
 fn task_and_creation_charter_scopes_are_kept_in_hot_and_ended_rows() {
     use jig_domain_tasks as t;
-    let mut task = fixtures::task_record();
+    let mut task = fixtures::recurring_task_record();
     task.scope = Some(t::CharterRef::Project(b"implementer".as_slice().into()));
     task.charters = 7;
-    task.recurring.as_mut().unwrap().template.batch[0].charter_scope = t::CharterScope::Deployment;
+    task.procedure_mut().expect("procedure task fixture").recurring.as_mut().unwrap().template.batch[0].charter_scope =
+        t::CharterScope::Deployment;
     for row in [t::Stored::Live(Box::new(task.clone())), t::Stored::Ended(Box::new(task))] {
         assert_eq!(saved_tasks(&row), Ok(row));
     }

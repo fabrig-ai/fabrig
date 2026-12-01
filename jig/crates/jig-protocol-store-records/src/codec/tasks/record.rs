@@ -389,7 +389,7 @@ fn before_talk(
         run: task_run(source, limits, moved)?,
         definition: task_definition(source, limits, moved)?,
         started_from: phase::references(
-            &source.started_from,
+            source.started_from(),
             limits.before_talk_started_from,
             wire::paths::BEFORE_TALK_STARTED_FROM,
         )?,
@@ -499,13 +499,13 @@ fn task_definition(
         flags: mapped::flags_to_record(&source.flags),
         root: source.root,
         depth: source.depth,
-        executor: mapped::executor_to_record(&source.executor),
+        executor: mapped::executor_to_record(&source.executor()),
         llm: value::llm(source.llm.as_ref())?,
         kept_account: source.kept_account,
-        taken_by: source.taken_by,
-        person_answer: optional_person_answer(source.person_answer.as_ref()),
-        person_wait: optional_person_wait(source.person_wait.as_ref()),
-        recurring: optional_recurring(source.recurring.as_deref(), limits, moved)?,
+        taken_by: source.taken_by(),
+        person_answer: optional_person_answer(source.person_answer().as_ref()),
+        person_wait: optional_person_wait(source.person_wait().as_ref()),
+        recurring: optional_recurring(source.recurring(), limits, moved)?,
         tracked: source.tracked,
         spec: value::spec(&source.spec, limits)?,
         contract: value::contract(&source.contract, limits)?,
@@ -571,7 +571,7 @@ fn task_outcome(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<wi
         invalid_result: optional_invalid(source.invalid_result),
         refusals: source.refusals,
         phase: mapped::phase_to_record(&source.phase, context)?,
-        room_wait: room_wait(source.room_wait),
+        room_wait: room_wait(source.room_wait()),
     })
 }
 /// Read every retained task field.
@@ -604,11 +604,24 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
 
     let Inbox { words: inbox, unrecorded, credits: questions } =
         read_inbox(interests.inbox, interests.unrecorded_answers, limits)?;
+    let mut part = domain::ExecutorPart::new(mapped::executor_to_domain(definition.executor));
+    match &mut part {
+        domain::ExecutorPart::Person(person) => {
+            person.taken_by = definition.taken_by;
+            person.person_answer = read_optional_person_answer(definition.person_answer);
+            person.person_wait = read_optional_person_wait(definition.person_wait);
+        }
+        domain::ExecutorPart::Procedure(procedure) => {
+            procedure.recurring = read_optional_recurring(definition.recurring, limits)?;
+            procedure.started_from = phase::read_references(started_from);
+            procedure.room_wait = read_room_wait(outcome.room_wait);
+        }
+        domain::ExecutorPart::Agent(_) | domain::ExecutorPart::Job(_) => {}
+    }
     Ok(domain::TaskRecord {
         work: 0,
         recipe: None,
         recipe_counts: Box::new([]),
-        concluded: None,
         application_delegate: false,
         connector_holdings: Box::new([]),
         talk: None,
@@ -674,13 +687,9 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         run_reserved: run.run_reserved,
         root: definition.root,
         depth: definition.depth,
-        executor: mapped::executor_to_domain(definition.executor),
+        part,
         llm: value::read_llm(definition.llm)?,
         kept_account: definition.kept_account,
-        taken_by: definition.taken_by,
-        person_answer: read_optional_person_answer(definition.person_answer),
-        person_wait: read_optional_person_wait(definition.person_wait),
-        recurring: read_optional_recurring(definition.recurring, limits)?,
         tracked: definition.tracked,
         spec: value::read_spec(definition.spec, limits)?,
         contract: value::read_contract(definition.contract, limits)?,
@@ -688,7 +697,6 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         numbers: mapped::numbers_to_domain(definition.numbers),
         funder: mapped::funder_to_domain(definition.funder),
         dependencies: phase::read_references(definition.dependencies),
-        started_from: phase::read_references(started_from),
         waiting_on: phase::read_references(definition.waiting_on),
         added: read_added(definition.added),
         holdings: read_holdings(interests.holdings, limits)?,
@@ -713,7 +721,6 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         tries: mapped::tries_to_domain(outcome.tries),
         invalid_result: read_optional_invalid(outcome.invalid_result),
         refusals: outcome.refusals,
-        room_wait: read_room_wait(outcome.room_wait),
         phase: mapped::phase_to_domain(outcome.phase, context)?,
     })
 }
@@ -790,7 +797,7 @@ pub fn task_record(
     Ok(wire::TaskRecord {
         record: before_talk(source, limits, moved)?,
         talk,
-        concluded: concluded(source.concluded),
+        concluded: concluded(source.concluded()),
         work: work_stamp(source, limits)?,
         application_delegate: source.application_delegate,
         connector_holdings: write_connector_holdings(
@@ -804,7 +811,9 @@ pub fn task_record(
 pub fn read_task_record(source: wire::TaskRecord, limits: &wire::Limits) -> Result<domain::TaskRecord, wire::Problem> {
     let mut record = read_before_talk(source.record, limits)?;
     restore_work(&mut record, source.work);
-    record.concluded = read_concluded(source.concluded);
+    if let Some(procedure) = record.procedure_mut() {
+        procedure.concluded = read_concluded(source.concluded);
+    }
     record.application_delegate = source.application_delegate;
     record.connector_holdings = read_connector_holdings(source.connector_holdings);
     record.talk = match source.talk {
@@ -842,7 +851,6 @@ pub fn live_hot(
         work: _,
         recipe: _,
         recipe_counts: _,
-        concluded: concluding,
         application_delegate,
         talk,
         session,
@@ -900,11 +908,7 @@ pub fn live_hot(
         run_reserved,
         root,
         depth,
-        executor,
-        taken_by,
-        person_answer,
-        person_wait,
-        recurring,
+        part: _,
         tracked,
         spec: _,
         contract: _,
@@ -912,7 +916,6 @@ pub fn live_hot(
         numbers,
         funder,
         dependencies,
-        started_from,
         added,
         waiting_on,
         holdings,
@@ -940,7 +943,6 @@ pub fn live_hot(
         invalid_result,
         refusals,
         phase,
-        room_wait,
         asked_requester,
         words_woken,
     } = source;
@@ -998,13 +1000,13 @@ pub fn live_hot(
         flags: mapped::flags_to_record(flags),
         root: *root,
         depth: *depth,
-        executor: mapped::executor_to_record(executor),
+        executor: mapped::executor_to_record(&source.executor()),
         llm: value::llm(llm.as_ref())?,
         kept_account: *kept_account,
-        taken_by: *taken_by,
-        person_answer: optional_person_answer(person_answer.as_ref()),
-        person_wait: optional_person_wait(person_wait.as_ref()),
-        recurring: optional_recurring(recurring.as_deref(), limits, moved)?,
+        taken_by: source.taken_by(),
+        person_answer: optional_person_answer(source.person_answer().as_ref()),
+        person_wait: optional_person_wait(source.person_wait().as_ref()),
+        recurring: optional_recurring(source.recurring(), limits, moved)?,
         tracked: *tracked,
         numbers: mapped::numbers_to_record(numbers),
         funder: mapped::funder_to_record(funder),
@@ -1047,11 +1049,11 @@ pub fn live_hot(
         invalid_result: optional_invalid(*invalid_result),
         refusals: *refusals,
         phase: mapped::phase_to_record(phase, context)?,
-        room_wait: self::room_wait(*room_wait),
+        room_wait: room_wait(source.room_wait()),
     };
     Ok(wire::LiveHot {
         work: work_stamp(source, limits)?,
-        concluded: concluded(*concluding),
+        concluded: concluded(source.concluded()),
         application_delegate: *application_delegate,
         connector_holdings: write_connector_holdings(
             connector_holdings,
@@ -1079,7 +1081,7 @@ pub fn live_hot(
         run,
         definition,
         started_from: phase::references(
-            started_from,
+            source.started_from(),
             limits.live_hot_started_from,
             wire::paths::LIVE_HOT_STARTED_FROM,
         )?,

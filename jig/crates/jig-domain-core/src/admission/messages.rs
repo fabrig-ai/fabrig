@@ -19,7 +19,7 @@ pub(crate) fn with_builtin_procedures(configured: Box<[tasks::ProcedureTakes]>) 
 }
 
 pub(crate) fn reads(core: &Core, row: &tasks::TaskRecord, question: bool) -> bool {
-    match row.executor {
+    match row.executor() {
         tasks::Executor::Agent { .. } => {
             question
                 || crate::routing::run::parts::offered_kinds(

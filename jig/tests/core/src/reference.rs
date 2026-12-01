@@ -132,7 +132,7 @@ fn waiting(rows: &BTreeMap<root::Key, root::Record>, row: &tasks::TaskRecord, en
         }
     }
     if matches!(row.phase, tasks::Phase::Active(tasks::Active::Due | tasks::Active::Idle)) {
-        let whom = match (row.executor, row.taken_by) {
+        let whom = match (row.executor(), row.taken_by()) {
             (tasks::Executor::Person(tasks::PersonAddress::Person(party)), None)
             | (tasks::Executor::Person(tasks::PersonAddress::Role(_)), Some(party)) => {
                 Some(people::Whom::Person(party))
@@ -144,7 +144,7 @@ fn waiting(rows: &BTreeMap<root::Key, root::Record>, row: &tasks::TaskRecord, en
         };
         if let Some(whom) = whom {
             entries.push((
-                row.person_wait.expect("person interval").since,
+                row.person_wait().expect("person interval").since,
                 row.number,
                 whom,
                 people::EntryKind::PersonTask,
@@ -168,7 +168,7 @@ pub fn lines(rows: &BTreeMap<root::Key, root::Record>, party: u64, query: &core:
                 tasks::Phase::Closing(_) => PhaseClass::Closing,
                 tasks::Phase::Ended(_) => return None,
             };
-            let kind = match row.executor {
+            let kind = match row.executor() {
                 tasks::Executor::Agent { .. } => ExecutorKind::Agent,
                 tasks::Executor::Procedure { .. } => ExecutorKind::Procedure,
                 tasks::Executor::Person(_) => ExecutorKind::Person,

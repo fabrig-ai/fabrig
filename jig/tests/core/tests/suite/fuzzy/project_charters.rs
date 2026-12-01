@@ -62,7 +62,7 @@ fn make(world: &mut World, template: &tasks::TaskRecord, standing: bool) -> u64 
                 },
                 number,
                 project: PROJECT,
-                executor: template.executor,
+                executor: template.executor(),
                 llm: None,
                 spec: template.spec.clone(),
                 contract: template.contract.clone(),

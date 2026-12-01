@@ -121,7 +121,7 @@ fn the_triagers_milestone_is_made_only_by_its_person() {
     let row = live_task(&world, milestone);
     assert_eq!(row.requester, tasks::Party::Person(person));
     assert_eq!(
-        row.executor,
+        row.executor(),
         tasks::Executor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING }
     );
     assert_eq!((row.work, row.recipe.as_deref()), (milestone, Some(MILESTONE)));

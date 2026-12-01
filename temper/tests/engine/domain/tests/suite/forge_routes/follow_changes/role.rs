@@ -103,7 +103,7 @@ fn role_follow_is_its_delegate_with_inherited_authority_and_capped_funds() {
     let parent = live_task(&world, role);
     assert_eq!(child.requester, tasks::Party::Task(role));
     assert_eq!(child.funder, tasks::Funder::Task(role));
-    assert_eq!(child.executor, tasks::Executor::Procedure { connector: 0, code: 7 });
+    assert_eq!(child.executor(), tasks::Executor::Procedure { connector: 0, code: 7 });
     let mut authority = parent.authority.clone();
     authority.delegation.depth -= 1;
     authority.budget.spend = 40;

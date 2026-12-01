@@ -695,7 +695,7 @@ pub(crate) fn apply_message(
         source_row.record.questions = credits.into_boxed();
         let kept = crate::run::ends::kept(domain, source);
         let row = &mut task_mut(domain, source).expect("referenced questioner remains live").record;
-        row.phase = kept.amended(row.executor, row.phase.clone());
+        row.phase = kept.amended(row.executor(), row.phase.clone());
         publish(domain, env, source, out);
     }
     crate::wake::after_message(domain, env, number, prepared.previous, prepared.word.clone(), out);
@@ -736,7 +736,7 @@ pub(crate) fn delegate_result(
     task.record.last_message = prepared.word.number;
     task.record.inbox = prepared.inbox;
     crate::activity::message(&mut task.record, &prepared.activity_word, env.limits.inbox_messages, out);
-    if crate::gathering::executor(task.record.executor) {
+    if crate::gathering::executor(task.record.executor()) {
         let mut kept = List::with_capacity(env.limits.inbox_messages);
         for word in &task.record.inbox {
             if word.number != prepared.word.number {
@@ -788,7 +788,7 @@ fn entry(domain: &Domain, task: u64, number: u64) -> bool {
         }
     }
     for word in &task_record.inbox {
-        if word.number == number && !held_words(task_record.executor, task_record.requester, word) {
+        if word.number == number && !held_words(task_record.executor(), task_record.requester, word) {
             return true;
         }
     }
@@ -852,7 +852,7 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
             unrecorded.insert(word.number, word);
         }
         for word in core::mem::replace(&mut task.inbox, Box::new([])) {
-            if held_words(task.executor, task.requester, &word)
+            if held_words(task.executor(), task.requester, &word)
                 || !fence_takes(word.number, number, outstanding, &task.refused)
             {
                 kept.push(word).expect("retained subset fits");
@@ -886,8 +886,8 @@ pub fn words_address(task: &crate::TaskRecord, word: &Word) -> Option<crate::Per
     if let Phase::Ended(_) = task.phase {
         return None;
     }
-    if let crate::Executor::Person(address) = task.executor {
-        return Some(match task.taken_by {
+    if let crate::Executor::Person(address) = task.executor() {
+        return Some(match task.taken_by() {
             Some(person) => crate::PersonAddress::Person(person),
             None => address,
         });
@@ -970,7 +970,7 @@ fn procedure_credit(domain: &Domain, word: &Word) -> Option<crate::NoticeCredit>
         Party::Task(asker) => asker,
         Party::Person(_) | Party::Deployment { .. } => return None,
     };
-    match record(domain, asker)?.executor {
+    match record(domain, asker)?.executor() {
         crate::Executor::Procedure { .. } => Some(crate::NoticeCredit { asker, question: word.number }),
         crate::Executor::Agent { .. } | crate::Executor::Person(_) | crate::Executor::Job { .. } => None,
     }

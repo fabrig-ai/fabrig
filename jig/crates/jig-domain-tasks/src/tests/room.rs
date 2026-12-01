@@ -57,9 +57,9 @@ fn finish(h: &mut Harness, number: u64) -> Vec<Request> {
 fn waiting(h: &Harness, number: u64, room: LiveRoom, order: u64) {
     let row = h.domain.task(number).unwrap();
     assert_eq!(row.phase, Phase::Active(Active::Idle));
-    assert_eq!(row.room_wait, Some(RoomWait { room, order }));
+    assert_eq!(row.room_wait(), Some(RoomWait { room, order }));
     let Stored::Live(saved) = h.stored.get(&Key::Live(number)).unwrap() else { panic!("live row") };
-    assert_eq!(saved.room_wait, row.room_wait);
+    assert_eq!(saved.room_wait(), row.room_wait());
 }
 
 fn activations(out: &[Request]) -> Vec<u64> {
@@ -83,7 +83,7 @@ fn deployment_refusal_waits_and_an_ending_wakes_it_to_make_its_batch() {
     }));
     waiting(&h, 1, LiveRoom::Deployment, 1);
     assert_eq!(activations(&finish(&mut h, 2)), [1]);
-    assert_eq!(h.domain.task(1).unwrap().room_wait, None);
+    assert_eq!(h.domain.task(1).unwrap().room_wait(), None);
     let out = batch(&mut h, 1, 3);
     assert!(
         out.iter().any(|request| match request {
@@ -93,7 +93,7 @@ fn deployment_refusal_waits_and_an_ending_wakes_it_to_make_its_batch() {
         "{out:?}"
     );
     assert!(h.domain.task(3).is_some());
-    assert_eq!(h.domain.task(1).unwrap().room_wait, None);
+    assert_eq!(h.domain.task(1).unwrap().room_wait(), None);
 }
 
 #[test]
@@ -174,7 +174,7 @@ fn tree_delegates_and_inbox_refusals_do_not_wait() {
             }),
             "{out:?}"
         );
-        assert_eq!(h.domain.task(1).unwrap().room_wait, None);
+        assert_eq!(h.domain.task(1).unwrap().room_wait(), None);
         assert!(h.domain.task(2).is_none());
     }
 }
@@ -196,7 +196,7 @@ fn an_agents_delegation_refused_for_room_does_not_wait() {
         Request::Refused { problem, .. } => problem.why == Refusal::Live,
         _ => false,
     }));
-    assert_eq!(h.domain.task(1).unwrap().room_wait, None);
+    assert_eq!(h.domain.task(1).unwrap().room_wait(), None);
 }
 
 #[test]
@@ -204,7 +204,7 @@ fn a_changed_fact_and_cancellation_drop_the_wait() {
     let mut h = ordered_waiters();
     let out = h.send(Event::WakeProcedure { task: 2 });
     assert_eq!(activations(&out), [2]);
-    assert_eq!(h.domain.task(2).unwrap().room_wait, None);
+    assert_eq!(h.domain.task(2).unwrap().room_wait(), None);
     let out = h.send(Event::Cancel {
         reply_to: to(),
         by: Party::Person(9),
@@ -214,19 +214,21 @@ fn a_changed_fact_and_cancellation_drop_the_wait() {
         Request::Done { .. } => true,
         _ => false,
     }));
-    assert_eq!(h.domain.task(1).unwrap().room_wait, None);
+    assert_eq!(h.domain.task(1).unwrap().room_wait(), None);
 }
 
 #[test]
-fn restore_refuses_nonprocedure_wrong_project_zero_and_duplicate_orders() {
-    for invalid in 0_u8..4 {
+fn restore_refuses_wrong_project_zero_and_duplicate_room_orders() {
+    for invalid in 1_u8..4 {
         let mut h = ordered_waiters();
         let Stored::Live(row) = h.stored.get_mut(&Key::Live(1)).unwrap() else { panic!("live row") };
         match invalid {
-            0 => row.executor = Executor::Agent { charter: 1 },
-            1 => row.room_wait.as_mut().unwrap().room = LiveRoom::Project(2),
-            2 => row.room_wait.as_mut().unwrap().order = 0,
-            3 => row.room_wait.as_mut().unwrap().order = 1,
+            1 => {
+                row.procedure_mut().expect("procedure task fixture").room_wait.as_mut().unwrap().room =
+                    LiveRoom::Project(2)
+            }
+            2 => row.procedure_mut().expect("procedure task fixture").room_wait.as_mut().unwrap().order = 0,
+            3 => row.procedure_mut().expect("procedure task fixture").room_wait.as_mut().unwrap().order = 1,
             _ => unreachable!(),
         }
         h.domain = Domain::new(&h.env.limits, crate::tests::KEPT, 91, 1, super::charters(), Box::new([0]));

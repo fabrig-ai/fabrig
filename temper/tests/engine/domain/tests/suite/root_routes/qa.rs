@@ -207,7 +207,7 @@ fn finished_subtree_documents_keep_parents_results_and_complete_activity() {
         assert_eq!(row.requester, requester);
         assert_eq!(row.project, 1);
         assert_eq!(row.revisions.spec, 0);
-        assert_eq!(row.executor, tasks::Executor::Agent { charter: 1 });
+        assert_eq!(row.executor(), tasks::Executor::Agent { charter: 1 });
         assert_eq!(
             row.phase,
             tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: words.into() }))

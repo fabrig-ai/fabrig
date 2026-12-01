@@ -76,7 +76,7 @@ impl Domain {
 }
 
 fn follows_project(task: &TaskRecord, project: u32) -> bool {
-    let agent = match task.executor {
+    let agent = match task.executor() {
         Executor::Agent { .. } => true,
         Executor::Person(_) | Executor::Procedure { .. } | Executor::Job { .. } => false,
     };
@@ -87,7 +87,7 @@ fn held_by(task: &TaskRecord) -> Option<(u32, u64)> {
     if task.charters == 0 {
         return None;
     }
-    match task.executor {
+    match task.executor() {
         Executor::Agent { .. } => Some((task.project, task.charters)),
         Executor::Person(_) | Executor::Procedure { .. } | Executor::Job { .. } => None,
     }

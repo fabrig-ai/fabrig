@@ -566,10 +566,8 @@ fn a_registered_person_wait_opens_with_its_offer_or_the_older_default() {
         let commit = disk.request(&mut writer, fixtures::commit(1, Box::new([fixtures::header(1)])));
         let [Event::Committed { number: 1, .. }] = commit.as_ref() else { panic!("registry commit: {commit:?}") };
         let Record::Tasks(tasks::Stored::Live(mut row)) = fixtures::live_task(WAITING) else { panic!("live row") };
-        row.executor = tasks::Executor::Person(tasks::PersonAddress::Person(ADDRESS));
+        row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Person(ADDRESS)));
         row.phase = tasks::Phase::Active(tasks::Active::Due);
-        row.taken_by = None;
-        row.person_answer = None;
         let wait = tasks::PersonWait {
             since: Wall::from_nanos(10),
             stall: Duration::from_nanos(10),
@@ -577,7 +575,7 @@ fn a_registered_person_wait_opens_with_its_offer_or_the_older_default() {
             notice: Some(tasks::PersonStallNotice { message: 4, at: Wall::from_nanos(20), activity: 4 }),
             offer: expected,
         };
-        row.person_wait = Some(wait);
+        row.person_mut().expect("person task fixture").person_wait = Some(wait);
         let cold = fixtures::cold_task(&row);
         let hot = Record::Tasks(tasks::Stored::Live(row));
         if older {
@@ -616,7 +614,7 @@ fn a_registered_person_wait_opens_with_its_offer_or_the_older_default() {
                 }
             })
             .expect("restored person task");
-        assert_eq!(row.person_wait, Some(wait));
+        assert_eq!(row.person_wait(), Some(wait));
         assert_eq!(row.parked_result, None);
         assert_eq!(row.inbox.first().expect("restored word").passed, None);
     }
@@ -633,7 +631,6 @@ fn going_back_drops_the_passed_mark_but_keeps_the_word() {
     let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
     let mut row = fixtures::task_record();
     row.proposal = None;
-    row.recurring = None;
     let unmarked = codec::tasks::encode(&tasks::Stored::Live(Box::new(row.clone())), &limits, &names).unwrap();
     row.inbox.first_mut().expect("fixture word").passed = Some(tasks::Passed { task: 7, requester: true });
     let marked = codec::tasks::encode(&tasks::Stored::Live(Box::new(row)), &limits, &names).unwrap();
@@ -689,7 +686,6 @@ fn task_parts_read_a_nonzero_former_question_watermark_without_keeping_it() {
     let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).expect("within the schema's ceilings");
     let mut record = fixtures::task_record();
     record.proposal = None;
-    record.recurring = None;
     for (variant, row) in [
         (b"live_hot".as_slice(), tasks::Stored::Live(Box::new(record.clone()))),
         (b"ended_talk".as_slice(), tasks::Stored::Ended(Box::new(record))),
@@ -790,7 +786,6 @@ fn earlier_task_parts_default_to_no_work_and_current_parts_keep_the_work() {
     let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
     let mut row = fixtures::task_record();
     row.proposal = None;
-    row.recurring = None;
     let Record::Tasks(cold) = fixtures::cold_task(&row) else { panic!("cold task fixture") };
     let hot = tasks::Stored::Live(Box::new(row.clone()));
     let mut parts = Vec::new();

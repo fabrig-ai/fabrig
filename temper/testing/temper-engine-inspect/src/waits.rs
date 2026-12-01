@@ -115,7 +115,8 @@ fn admission(view: &View<'_>, task: u64, wakes: &mut Vec<Wake>) {
         wakes.push(Wake::Party(format!("operator limits: {}", String::from_utf8_lossy(&hold.member))));
         wakes.push(Wake::Party("operator restart".into()));
     }
-    let Some(wait) = test_access::core(root.test_engine()).tasks.task(task).and_then(|row| row.room_wait) else {
+    let Some(wait) = test_access::core(root.test_engine()).tasks.task(task).and_then(tasks::TaskRecord::room_wait)
+    else {
         return;
     };
     for row in test_access::core(root.test_engine()).tasks.view_tasks() {

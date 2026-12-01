@@ -11,7 +11,7 @@ fn restore_work(world: &mut World, task: u64, text: Option<&[u8]>) {
     world.drain_cut();
     let revision = test_access::core(world.root.test_engine()).work(task).map_or(1, |work| work.revision + 1);
     let mut row = live_task(world, task).clone();
-    let tasks::Executor::Agent { charter } = row.executor else { panic!("work's agent") };
+    let tasks::Executor::Agent { charter } = row.executor() else { panic!("work's agent") };
     let recipe: Box<[u8]> = b"start".as_slice().into();
     row.work = task;
     row.recipe = Some(recipe.clone());

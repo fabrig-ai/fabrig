@@ -346,7 +346,7 @@ fn check(
             RecipeOrigin::Procedure => true,
             RecipeOrigin::Party => false,
             RecipeOrigin::Delegate => match parent {
-                Some(parent) => crate::gathering::executor(parent.executor),
+                Some(parent) => crate::gathering::executor(parent.executor()),
                 None => false,
             },
         };
@@ -647,7 +647,7 @@ pub(crate) fn linked(domain: &Domain, limits: &Limits, row: &TaskRecord) -> bool
         return row.recipe.is_none() && row.recipe_counts.is_empty();
     }
     let Some(work) = domain.works.get(&row.work) else { return false };
-    if work.project != row.project || row.recurring.is_some() {
+    if work.project != row.project || row.recurring().is_some() {
         return false;
     }
     if row.work == row.number && row.recipe.as_deref() != Some(work.start.as_ref()) {

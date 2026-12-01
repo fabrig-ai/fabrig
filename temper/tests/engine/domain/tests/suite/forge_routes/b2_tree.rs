@@ -1174,7 +1174,7 @@ fn a_declined_agreed_goal_reports_and_changes_nothing() {
     );
     assert!(!world.store.rows.values().any(|row| matches!(row,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)))
-        if row.executor == (tasks::Executor::Procedure { connector: 0, code: 2 }))));
+        if row.executor() == (tasks::Executor::Procedure { connector: 0, code: 2 }))));
     assert_eq!(world.merges, 0);
 }
 

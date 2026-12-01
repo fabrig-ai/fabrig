@@ -128,7 +128,7 @@ impl TaskSummary {
             label: record.label,
             flags: record.flags,
             tracked: record.tracked,
-            executor: record.executor,
+            executor: record.executor(),
             title,
             title_cut,
             ending,

@@ -119,7 +119,7 @@ fn check_job_with_settings(world: &World, task: u64, job: &host::JobAssignment, 
     assert_eq!(item.start, engine::ForgeStart::Merge { branch: change.branch.clone(), base: translate::commit(base) });
     let row = live_task(world, job.run.raw());
     assert_eq!(row.requester, tasks::Party::Task(task));
-    assert_eq!(row.executor, tasks::Executor::Job { kind: 3 });
+    assert_eq!(row.executor(), tasks::Executor::Job { kind: 3 });
     assert!(row.spec.words.is_empty() && row.spec.parameters.is_empty() && row.spec.inputs.is_empty());
     let spec = find_spec(job);
     let expected = format!(

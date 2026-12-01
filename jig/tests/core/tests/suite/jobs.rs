@@ -310,7 +310,7 @@ fn finish_procedure(world: &mut World, procedure: u64) {
 fn a_procedures_job_waits_for_a_worker_declaring_its_kind_and_its_result_reaches_the_next_step() {
     let (mut world, procedure, task) = start(907);
     let row = live_row(&world, task);
-    assert_eq!(row.executor, tasks::Executor::Job { kind: 7 });
+    assert_eq!(row.executor(), tasks::Executor::Job { kind: 7 });
     assert_eq!(row.contract, tasks::Contract::Job { bytes: 32 });
     assert_eq!(row.numbers.reserved, 0);
     assert_due(&world, task);

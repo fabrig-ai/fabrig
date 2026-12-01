@@ -118,7 +118,7 @@ pub(crate) fn producers(store: &Store, change: u64) -> impl Iterator<Item = &tas
         .filter_map(move |(_, record)| match record {
             Record::Core(core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)))
                 if row.requester == tasks::Party::Task(change)
-                    && matches!(row.executor, tasks::Executor::Agent { .. })
+                    && matches!(row.executor(), tasks::Executor::Agent { .. })
                     && matches!(row.contract, tasks::Contract::Change { .. }) =>
             {
                 Some(row.as_ref())

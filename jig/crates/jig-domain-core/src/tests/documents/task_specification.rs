@@ -130,7 +130,8 @@ fn task_dependencies_show_added_provenance_pending_and_stub_status() {
 fn a_kept_person_card_offers_no_answer_and_keeps_its_take() {
     let (core, limits) = make_tree();
     let mut row = core.tasks.task(2).unwrap().clone();
-    row.executor = tasks::Executor::Person(tasks::PersonAddress::Role(people::Role::Owner.number()));
+    row.part =
+        tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Role(people::Role::Owner.number())));
     row.phase = tasks::Phase::Active(tasks::Active::Idle);
     row.dependencies = Box::new([1]);
     row.waiting_on = Box::new([1]);
@@ -268,7 +269,7 @@ fn task_instruction_text_uses_the_tasks_charter_revision_without_an_override() {
     use crate::reads::{TaskTextField, task_text_from_row};
     let (core, limits) = make_tree();
     let row = core.tasks.task(2).unwrap();
-    let tasks::Executor::Agent { charter } = row.executor else { panic!("agent") };
+    let tasks::Executor::Agent { charter } = row.executor() else { panic!("agent") };
     assert_eq!(row.instructions, None);
     let page = task_text_from_row(&core, &limits, 1, row, TaskTextField::Instructions, 0).unwrap();
     assert_eq!(page.bytes.as_ref(), core.charter_at(charter, row.settings.task).unwrap().policy.instructions.as_ref());

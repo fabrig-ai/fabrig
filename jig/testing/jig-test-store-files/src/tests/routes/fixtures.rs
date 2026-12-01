@@ -239,7 +239,6 @@ pub fn ended_chat() -> Box<jig_domain_tasks::TaskRecord> {
         work: 0,
         recipe: None,
         recipe_counts: Box::new([]),
-        concluded: None,
         application_delegate: false,
         session: None,
         talk: None,
@@ -248,7 +247,6 @@ pub fn ended_chat() -> Box<jig_domain_tasks::TaskRecord> {
         parked_result: None,
         offered: jig_domain_tasks::Reasons::ALL,
         reasons: jig_domain_tasks::Reasons::FIRST,
-        started_from: Box::new([]),
         asked_requester: false,
         words_woken: 0,
         unrecorded: Box::new([]),
@@ -301,13 +299,9 @@ pub fn ended_chat() -> Box<jig_domain_tasks::TaskRecord> {
         run_reserved: 0,
         root: 1,
         depth: 0,
-        executor: tasks::Executor::Agent { charter: 1 },
-        taken_by: None,
-        person_answer: None,
-        person_wait: None,
+        part: tasks::ExecutorPart::new(tasks::Executor::Agent { charter: 1 }),
         result_followups: Box::new([]),
         tracked: None,
-        recurring: None,
         spec: tasks::Spec {
             job: None,
             asks: false,
@@ -352,7 +346,6 @@ pub fn ended_chat() -> Box<jig_domain_tasks::TaskRecord> {
         tries: tasks::Tries::NONE,
         invalid_result: None,
         refusals: 0,
-        room_wait: None,
         phase: tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"done".as_slice().into() })),
     })
 }

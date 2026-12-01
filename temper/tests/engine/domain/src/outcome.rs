@@ -144,7 +144,7 @@ fn branch_landed(store: &Store, goal: &tasks::TaskRecord) -> bool {
         let Some(task) = crate::acts::task(store, change.task) else { return false };
         let tasks::Party::Task(parent) = task.requester else { return false };
         crate::acts::task(store, parent)
-            .is_some_and(|parent| parent.requester == tasks::Party::Task(goal.number) && parent.executor == executor)
+            .is_some_and(|parent| parent.requester == tasks::Party::Task(goal.number) && parent.executor() == executor)
             && store.change_hot(change.task).is_some_and(|row| {
                 matches!(
                     row.change.state,

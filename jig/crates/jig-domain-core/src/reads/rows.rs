@@ -654,8 +654,8 @@ fn ended_answer(value: EndedValue, at: Option<skein_lib::Wall>, by: Option<tasks
 fn result_actor(row: &tasks::TaskRecord) -> Option<tasks::Party> {
     match &row.phase {
         tasks::Phase::Ended(tasks::Ending::Cancelled { by, .. }) => Some(*by),
-        tasks::Phase::Ended(tasks::Ending::Done(_) | tasks::Ending::Failed { .. }) => match row.executor {
-            tasks::Executor::Person(_) => match row.person_answer {
+        tasks::Phase::Ended(tasks::Ending::Done(_) | tasks::Ending::Failed { .. }) => match row.executor() {
+            tasks::Executor::Person(_) => match row.person_answer() {
                 Some(answer) => Some(tasks::Party::Person(answer.by)),
                 None => None,
             },

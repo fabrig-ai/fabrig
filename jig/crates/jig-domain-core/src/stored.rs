@@ -68,7 +68,7 @@ impl Core {
         use jig_domain_tasks as tasks;
         match row {
             jig_domain_tasks::Stored::Live(task) => {
-                let hosted_attempt = match task.executor {
+                let hosted_attempt = match task.executor() {
                     tasks::Executor::Agent { .. } | tasks::Executor::Job { .. } => task.attempt != 0,
                     tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => false,
                 };

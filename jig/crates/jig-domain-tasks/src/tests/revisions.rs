@@ -465,7 +465,7 @@ fn a_dependency_result_moves_only_its_person_tasks_revision_and_ended_rows_keep_
     assert!(out.iter().any(|request| match request {
         Request::Save { record: Stored::Ended(row) }
             if row.revisions == Revisions { hold: 0, spec: 0, person: 1 }
-                && row.person_answer == Some(crate::PersonAnswer { by: 10, at: test.env.wall }) =>
+                && row.person_answer() == Some(crate::PersonAnswer { by: 10, at: test.env.wall }) =>
             true,
         _ => false,
     }));
@@ -2001,7 +2001,7 @@ fn a_bound_creation_checks_and_records_the_effective_executor_without_changing_i
             &mut out,
         );
         let row = test.domain.task(10).expect("only the effective charter is offered");
-        assert_eq!(row.executor, Executor::Agent { charter: 1 });
+        assert_eq!(row.executor(), Executor::Agent { charter: 1 });
         assert_eq!(row.scope.as_ref(), Some(&reference));
         assert_eq!(row.charters, 7);
         assert_eq!(asked.executor, Executor::Agent { charter: 2 });

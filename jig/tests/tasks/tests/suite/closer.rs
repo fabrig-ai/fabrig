@@ -394,7 +394,7 @@ fn a_closer_is_made_where_the_notice_would_be() {
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
     assert_eq!(parent.tries, tasks::Tries::NONE);
     assert_eq!(parent.delegates.as_ref(), [closer]);
-    assert_eq!(row.executor, Executor::Procedure { connector: 1, code: 6 });
+    assert_eq!(row.executor(), Executor::Procedure { connector: 1, code: 6 });
     assert_eq!(row.requester, Party::Task(TASK));
     assert_eq!(row.spec.words.as_ref(), tasks::CLOSER_WORDS);
     assert!(row.spec.parameters.is_empty() && row.spec.inputs.is_empty());

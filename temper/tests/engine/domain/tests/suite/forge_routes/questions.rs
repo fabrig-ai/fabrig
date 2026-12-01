@@ -3,6 +3,7 @@ use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change::{Blocked, Route, Stands, State};
 
+const NO_STARTED_FROM: &[u64] = &[];
 const TICKS: u32 = 200;
 // A complete pair of landings includes fresh reads and queue turns.
 const LAND_TICKS: u32 = 1000;
@@ -1148,7 +1149,7 @@ pub(crate) fn existing_sibling_question() -> AddedDependency {
         CALL + 2,
         engine::Tool::Amend { keep_parameters: false, target: change, revision, amendment },
     );
-    assert!(live_task(&world, change).started_from.is_empty());
+    assert_eq!(live_task(&world, change).started_from(), NO_STARTED_FROM);
     let relay_number = live_task(&world, change).questions[0].number;
     answer(&mut world, &requester, change, CALL + 3);
     let mut story =
@@ -1299,7 +1300,7 @@ fn a_pending_change_into_another_repository_does_not_hold_an_answer() {
     let change = made[0].task;
     let producer = next_producer(&mut world, change);
     assert_ne!(row(&world, dependency).repository, row(&world, change).repository);
-    assert!(live_task(&world, change).started_from.is_empty());
+    assert_eq!(live_task(&world, change).started_from(), NO_STARTED_FROM);
     let question = ask(&mut world, &producer, change);
     park_after_turn(&mut world, &producer, None, 0);
     answer(&mut world, &requester, change, CALL + 2);

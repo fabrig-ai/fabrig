@@ -2567,7 +2567,7 @@ fn concurrent_change(world: &mut World, key: u8, words: &[u8]) -> u64 {
                     .values()
                     .filter_map(|record| match record {
                         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) =>
-                            Some((row.number, row.requester, row.executor, row.flags, &row.phase)),
+                            Some((row.number, row.requester, row.executor(), row.flags, &row.phase)),
                         _ => None,
                     })
                     .collect::<Vec<_>>()
@@ -2676,7 +2676,7 @@ fn beta_at_an_eight_task_limit_waits_for_room_then_starts_its_producer() {
     assert_eq!(problem.why, tasks::Refusal::Live);
     let row = live_task(&world, beta);
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(row.room_wait.map(|wait| wait.room), Some(tasks::LiveRoom::Deployment));
+    assert_eq!(row.room_wait().map(|wait| wait.room), Some(tasks::LiveRoom::Deployment));
     assert!(row.delegates.is_empty());
     assert_eq!(row.numbers.spent + row.numbers.spent_below + row.numbers.reserved, 0);
     assert!(row.authority.budget.spend > 0, "beta has untouched spend authority");
@@ -2692,7 +2692,7 @@ fn beta_at_an_eight_task_limit_waits_for_room_then_starts_its_producer() {
     assert_eq!(live_task(&world, producer.task).requester, tasks::Party::Task(beta));
     let row = live_task(&world, beta);
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(row.room_wait, None);
+    assert_eq!(row.room_wait(), None);
     assert_eq!(row.delegates.as_ref(), &[producer.task]);
 }
 

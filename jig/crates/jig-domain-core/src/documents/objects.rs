@@ -96,23 +96,23 @@ fn amendment(
         addressed: match change {
             Some(change) => match change.addressed {
                 Some(change) => Some(change.address),
-                None => match row.executor {
+                None => match row.executor() {
                     tasks::Executor::Person(address) => Some(address),
                     tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } => {
                         None
                     }
                 },
             },
-            None => match row.executor {
+            None => match row.executor() {
                 tasks::Executor::Person(address) => Some(address),
                 tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } => None,
             },
         },
         taken_by: match change {
             Some(change) if change.addressed.is_some() => None,
-            Some(_) | None => row.taken_by,
+            Some(_) | None => row.taken_by(),
         },
-        instructions: match row.executor {
+        instructions: match row.executor() {
             tasks::Executor::Agent { charter } => {
                 let value = match change {
                     Some(change) => change.instructions.as_ref().or(row.instructions.as_ref()),
@@ -545,7 +545,7 @@ pub fn person_from_row(
     if !core.open_project(row.project) || core.people.role(party, row.project).is_none() {
         return Err(Missing::NotAllowed);
     }
-    let address = match row.executor {
+    let address = match row.executor() {
         tasks::Executor::Person(address) => address,
         tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } => {
             return Err(Missing::Unknown);
@@ -575,16 +575,16 @@ pub fn person_from_row(
         requester: row.requester,
         spec: spec(limits, &row.spec),
         address,
-        taken_by: row.taken_by,
-        since: match row.person_wait {
+        taken_by: row.taken_by(),
+        since: match row.person_wait() {
             Some(wait) => Some(wait.since),
             None => None,
         },
-        stall: match row.person_wait {
+        stall: match row.person_wait() {
             Some(wait) => Some(wait.stall),
             None => None,
         },
-        deadline: match row.person_wait {
+        deadline: match row.person_wait() {
             Some(wait) => Some(wait.deadline),
             None => None,
         },
@@ -628,9 +628,9 @@ pub fn result_from_row(
         ending: super::task_tree::ending(limits, value)?,
         at: row.ended_at,
         requester: row.requester,
-        executor: row.executor,
-        chosen_by: match row.executor {
-            tasks::Executor::Person(_) => match row.person_answer {
+        executor: row.executor(),
+        chosen_by: match row.executor() {
+            tasks::Executor::Person(_) => match row.person_answer() {
                 Some(answer) => Some(answer.by),
                 None => None,
             },

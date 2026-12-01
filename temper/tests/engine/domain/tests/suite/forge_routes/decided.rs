@@ -801,7 +801,7 @@ fn a_milestones_goal_judges_for_its_maker_or_no_person() {
         let tasks::Party::Task(parent) = live_task(&world, run.task).requester else { panic!("goal requester") };
         // Restore the same task tree with a gathering in the requester's place.
         let mut milestone = live_task(&world, parent).clone();
-        milestone.executor = tasks::Executor::Procedure { connector: u16::MAX, code: 2 };
+        milestone.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: u16::MAX, code: 2 });
         milestone.requester = requester;
         milestone.flags.conversation = false;
         milestone.flags.ended_by = tasks::EndedBy::Requester;

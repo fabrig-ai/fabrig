@@ -146,7 +146,7 @@ fn a_try_runs_one_task_of_charter_ten_naming_no_llm() {
     assert_eq!(assignment.run.policy.model.name.as_ref(), b"scripted");
     let task = driver.task(assignment.task).expect("one live trial task");
     assert_eq!(task.project, 0);
-    assert_eq!(task.executor, tasks::Executor::Agent { charter: 10 });
+    assert_eq!(task.executor(), tasks::Executor::Agent { charter: 10 });
     assert!(task.llm.is_none());
     assert_eq!(task.kept_account, Some(account));
     assert_eq!(task.spec.words.as_ref(), b"Say one word.");

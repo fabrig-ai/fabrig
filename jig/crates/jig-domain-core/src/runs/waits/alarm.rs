@@ -201,7 +201,7 @@ pub(crate) fn refresh(core: &mut Core) {
         // observation, or a host, slot, account or credential can change.
         let observed = activity(core, row);
         let changing = match row.phase {
-            Phase::Active(Active::Due) => match row.executor {
+            Phase::Active(Active::Due) => match row.executor() {
                 tasks::Executor::Agent { .. } => true,
                 tasks::Executor::Job { .. } | tasks::Executor::Person(_) | tasks::Executor::Procedure { .. } => false,
             },
@@ -364,7 +364,7 @@ fn may_wait_for_run_or_news(row: &TaskRecord, parked: Option<Wall>) -> bool {
         return true;
     }
     match row.phase {
-        Phase::Active(Active::Due) => match row.executor {
+        Phase::Active(Active::Due) => match row.executor() {
             tasks::Executor::Agent { .. } => true,
             tasks::Executor::Job { .. } | tasks::Executor::Person(_) | tasks::Executor::Procedure { .. } => false,
         },

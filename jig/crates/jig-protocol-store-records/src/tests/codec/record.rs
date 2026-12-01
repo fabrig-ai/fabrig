@@ -7,6 +7,7 @@ use skein_codec::Record as _;
 use skein_lib::{Duration, Token, Wall};
 
 const PROJECT_INDEX_TASK: u64 = 17;
+const PROCEDURE: domain::Executor = domain::Executor::Procedure { connector: 1, code: 1 };
 const PROPOSAL_UPDATED_AT: Wall = Wall::from_nanos(41);
 
 fn activity(line: domain::Line) -> domain::Stored {
@@ -23,8 +24,74 @@ fn message_row(kind: domain::MessageKind) -> domain::Stored {
 fn current_record() -> domain::TaskRecord {
     let mut record = fixtures::task_record();
     record.proposal = None;
-    record.recurring = None;
     record
+}
+
+#[test]
+fn executor_parts_round_trip_in_live_and_ended_tasks() {
+    const AGENT: domain::Executor = domain::Executor::Agent { charter: 11 };
+    const JOB: domain::Executor = domain::Executor::Job { kind: 7 };
+    const PERSON: domain::Executor = domain::Executor::Person(domain::PersonAddress::Role(7));
+    const GATHERING: domain::Executor = domain::Executor::Procedure {
+        connector: jig_domain_core_vocabulary::RECURRING,
+        code: jig_domain_core_vocabulary::GATHERING,
+    };
+    const DEPENDENCY: u64 = PROJECT_INDEX_TASK;
+    const CONCLUDER: u64 = 31;
+    let mut recurring = fixtures::recurring_task_record();
+    let procedure = recurring.procedure_mut().expect("recurring procedure");
+    procedure.started_from = Box::new([DEPENDENCY]);
+    procedure.room_wait = Some(domain::RoomWait { room: domain::LiveRoom::Deployment, order: 1 });
+    let mut gathering = fixtures::task_record_with_part(domain::ExecutorPart::new(GATHERING));
+    gathering.procedure_mut().expect("gathering procedure").concluded =
+        Some(domain::Concluded { by: CONCLUDER, at: PROPOSAL_UPDATED_AT });
+    for (mut task, executor) in [
+        (fixtures::task_record(), AGENT),
+        (fixtures::person_task_record(), PERSON),
+        (recurring, PROCEDURE),
+        (gathering, GATHERING),
+        (fixtures::task_record_with_part(domain::ExecutorPart::new(JOB)), JOB),
+    ] {
+        let live = live_record(task.clone());
+        task.phase = domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report {
+            words: b"closed".as_slice().into(),
+        }));
+        for original in [live, domain::Stored::Ended(Box::new(task))] {
+            let restored = saved_tasks(&original).expect("record reads back");
+            let (domain::Stored::Live(task) | domain::Stored::Ended(task)) = &restored else {
+                panic!("expected a complete task");
+            };
+            assert_eq!(task.executor(), executor);
+            assert_eq!(restored, original);
+        }
+    }
+}
+
+#[test]
+fn stored_agent_tasks_discard_fields_of_other_parts() {
+    const CHARTER: u32 = 11;
+    const TAKER: u64 = 7;
+    const ROOM_ORDER: u64 = 1;
+    let task = fixtures::task_record();
+    let limits = tasks_limits();
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    let original = tasks::encode(&live_record(task.clone()), &limits, &names).expect("agent task fits");
+    let mut hot = wire::Row::decode(&limits, &mut skein_lib::Reader::new(&original)).expect("wire hot row");
+    let wire::Value::LiveHot(fields) = &mut hot.value else { panic!("expected hot fields") };
+    fields.definition.executor = wire::Executor::Agent(wire::Agent { charter: CHARTER });
+    fields.definition.taken_by = Some(TAKER);
+    fields.outcome.room_wait = Some(wire::RoomWait { room: wire::LiveRoom::Deployment, order: ROOM_ORDER });
+    let hot = hot.encode(&limits).expect("old row with fields of other parts fits");
+    let cold =
+        crate::codec::encode(&fixtures::cold_task(&task), &fixtures::codec_limits(), &names).expect("cold row fits");
+    let stored = tasks::decode_live(&hot, &cold, &limits, &names).expect("ignores inapplicable fields");
+    let domain::Stored::Live(restored) = &stored else { panic!("expected a live task") };
+    assert_eq!(restored.part, domain::ExecutorPart::Agent(domain::AgentPart { charter: CHARTER }));
+    assert!(restored.person().is_none());
+    let rewritten = tasks::encode(&stored, &limits, &names).expect("rewritten task fits");
+    let row = wire::Row::decode(&limits, &mut skein_lib::Reader::new(&rewritten)).expect("rewritten wire row");
+    let wire::Value::LiveHot(fields) = row.value else { panic!("expected hot fields") };
+    assert_eq!((fields.definition.taken_by, fields.outcome.room_wait), (None, None));
 }
 
 #[test]
@@ -291,10 +358,11 @@ fn suspended_ends_and_task_gaps_read_back() {
 
 #[test]
 fn a_task_record_with_started_from_dependencies_reads_back() {
-    let mut record = current_record();
+    let mut record = fixtures::task_record_with_part(domain::ExecutorPart::new(PROCEDURE));
+    record.proposal = None;
     record.dependencies = Box::new([19, 23]);
     record.waiting_on = Box::new([19]);
-    record.started_from = Box::new([23, 19]);
+    record.procedure_mut().expect("procedure task fixture").started_from = Box::new([23, 19]);
     let row = live_record(record);
     assert_eq!(saved_tasks(&row), Ok(row));
 }
@@ -528,10 +596,6 @@ fn a_task_record_without_optional_values_reads_back() {
     record.retry_notice = None;
     record.ended_at = None;
     record.proposal = None;
-    record.taken_by = None;
-    record.person_answer = None;
-    record.person_wait = None;
-    record.recurring = None;
     record.tracked = None;
     record.hold_wait_since = None;
     record.last_answer = None;
@@ -667,8 +731,8 @@ fn an_activity_words_line_past_its_own_word_bound_is_refused() {
     );
 }
 fn a_person_wait_without_a_stall_notice_reads_back() {
-    let mut record = fixtures::task_record();
-    record.person_wait.as_mut().expect("fixture wait").notice = None;
+    let mut record = fixtures::person_task_record();
+    record.person_mut().expect("person task fixture").person_wait.as_mut().expect("fixture wait").notice = None;
     let row = live_record(record);
     assert_eq!(saved_tasks(&row), Ok(row));
 }
@@ -837,9 +901,9 @@ fn a_task_outcome_with_or_without_a_room_wait_reads_back() {
         Some(domain::RoomWait { room: domain::LiveRoom::Project(u32::MAX), order: u64::MAX }),
     ] {
         let mut record = current_record();
-        record.executor = domain::Executor::Procedure { connector: 1, code: 1 };
+        record.part = domain::ExecutorPart::new(domain::Executor::Procedure { connector: 1, code: 1 });
         record.phase = domain::Phase::Active(domain::Active::Idle);
-        record.room_wait = room_wait;
+        record.procedure_mut().expect("procedure task fixture").room_wait = room_wait;
         let row = live_record(record);
         assert_eq!(saved_tasks(&row), Ok(row));
     }

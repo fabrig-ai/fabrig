@@ -187,7 +187,7 @@ impl Referee {
             }
             let row = rows.get(&number)?;
             path.push(number);
-            excluded |= row.flags.conversation || row.recurring.is_some();
+            excluded |= row.flags.conversation || row.recurring().is_some();
             if row.tracked.is_some() {
                 if excluded {
                     return None;
@@ -307,7 +307,7 @@ impl Referee {
                 || line.active != row.run_since.map(skein_lib::Wall::as_secs)
                 || line.ended != row.ended_at.map(skein_lib::Wall::as_secs)
                 || line.executor
-                    != match row.executor {
+                    != match row.executor() {
                         tasks::Executor::Agent { .. } => core::PublicExecutor::Agent,
                         tasks::Executor::Procedure { .. } => core::PublicExecutor::Procedure,
                         tasks::Executor::Person(_) => core::PublicExecutor::Person,

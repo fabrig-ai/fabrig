@@ -112,7 +112,7 @@ impl Core {
         if let Err(why) = tasks::address_admit(row, &amendment.addressed) {
             return Err(TaskAmendDenied::Refused { task: target, why });
         }
-        if let Err(why) = tasks::instruction_admit(limits, row.executor, &amendment.instructions) {
+        if let Err(why) = tasks::instruction_admit(limits, row.executor(), &amendment.instructions) {
             return Err(TaskAmendDenied::Refused { task: target, why });
         }
         if let Err(why) = self.amendment_account(target, amendment, None) {

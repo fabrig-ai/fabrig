@@ -31,10 +31,10 @@ impl Core {
             out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::ProofRestored {
                 task,
                 attempt: proof.attempt,
-                tools: self.call_tools(row.executor),
+                tools: self.call_tools(row.executor()),
                 project: row.project,
                 requester: row.requester,
-                executor: row.executor,
+                executor: row.executor(),
                 contract: row.contract.clone(),
             }))));
         }

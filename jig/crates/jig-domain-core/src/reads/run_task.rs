@@ -1006,7 +1006,7 @@ mod tests {
             charter_scope: tasks::CharterScope::Project,
             number,
             project: source.project,
-            executor: source.executor,
+            executor: source.executor(),
             llm: source.llm.clone(),
             spec: source.spec.clone(),
             contract,

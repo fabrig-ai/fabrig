@@ -112,7 +112,7 @@ fn link_preserves_the_committed_waiting_holder_and_its_projection() {
     );
     restore_task(&mut core, &env, period());
     let mut row = task();
-    row.executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Person(1)));
     row.phase =
         tasks::Phase::Held { was: tasks::Was::Active(tasks::Active::Due), why: tasks::Hold::Budget, source: None };
     row.escalation = tasks::Escalation::Waiting {
@@ -171,7 +171,7 @@ fn link_preserves_the_deciders_kind_and_its_hold_projection() {
 
 fn rejected(by: tasks::EscalationDecider) -> tasks::TaskRecord {
     let mut row = task();
-    row.executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Person(1)));
     row.phase =
         tasks::Phase::Held { was: tasks::Was::Active(tasks::Active::Due), why: tasks::Hold::Budget, source: None };
     row.escalation = tasks::Escalation::Rejected { revision: 1, by, reason: Box::from(b"leave held".as_slice()) };
@@ -364,8 +364,8 @@ fn recurring_lifetime_allotments_are_not_simultaneous_live_capacity() {
     let (mut core, env) = loaded();
     restore_task(&mut core, &env, period());
     let mut row = task();
-    row.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
-    row.recurring = Some(Box::new(tasks::RecurringState {
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 1, code: 1 });
+    row.procedure_mut().expect("procedure task fixture").recurring = Some(Box::new(tasks::RecurringState {
         template: tasks::RecurringTemplate { key: 1, batch: Box::new([]), overlap: tasks::RecurringOverlap::Skip },
         last_batch: Box::new([]),
         last_period: 1,
@@ -404,7 +404,7 @@ fn member() -> tasks::New {
         flags: row.flags,
         number: 2,
         project: row.project,
-        executor: row.executor,
+        executor: row.executor(),
         llm: row.llm,
         spec: row.spec,
         contract: row.contract,
@@ -517,8 +517,8 @@ fn task_proposal_actions_and_recurring_templates_link_their_people() {
         let (mut core, env) = loaded();
         restore_task(&mut core, &env, period());
         let mut row = task();
-        row.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
-        row.recurring = Some(Box::new(tasks::RecurringState {
+        row.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 1, code: 1 });
+        row.procedure_mut().expect("procedure task fixture").recurring = Some(Box::new(tasks::RecurringState {
             template: tasks::RecurringTemplate {
                 key: 1,
                 batch: Box::new([member]),

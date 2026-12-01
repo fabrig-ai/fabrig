@@ -1127,7 +1127,7 @@ fn a_required_section_past_its_deadline_counts_as_infrastructure_without_an_atte
             let Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) = stored else { continue };
             if row.number != chat
                 && row.number != producer
-                && matches!(row.executor, tasks::Executor::Agent { .. })
+                && matches!(row.executor(), tasks::Executor::Agent { .. })
                 && row.tries.infrastructure > 0
             {
                 repair = Some(row.clone());
@@ -1176,7 +1176,7 @@ fn an_amendment_while_gathering_discards_the_old_brief_without_claiming() {
             let Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) = stored else { continue };
             if row.number != chat
                 && row.number != producer
-                && matches!(row.executor, tasks::Executor::Agent { .. })
+                && matches!(row.executor(), tasks::Executor::Agent { .. })
                 && row.phase == tasks::Phase::Active(tasks::Active::Preparing)
                 && world
                     .pending

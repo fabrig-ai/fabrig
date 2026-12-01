@@ -1478,7 +1478,7 @@ fn a_finish_parked_for_its_closer_makes_it_and_numbers_no_notice() {
     assert_eq!(parent.attempt, attempt);
     assert_eq!(parent.delegates.as_ref(), [closer]);
     let row = live_row(&world, closer);
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: 1, code: 6 });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 1, code: 6 });
     assert_eq!(row.requester, tasks::Party::Task(task));
     assert_eq!(row.spec.words.as_ref(), tasks::CLOSER_WORDS);
     assert_eq!(world.assignments.len(), before);

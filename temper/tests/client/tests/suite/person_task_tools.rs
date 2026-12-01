@@ -113,7 +113,7 @@ fn claim_and_return(ctl: &mut Ctl, task: u64) {
     assert!(shown.contains("task hand-back"), "return offered: {shown}");
     let back = format!("back-{task}");
     ctl.text(&[b"task", b"hand-back", number.as_bytes(), b"--key", back.as_bytes()]);
-    assert_eq!(ctl.front.engine.task(task).expect("returned task").taken_by, None);
+    assert_eq!(ctl.front.engine.task(task).expect("returned task").taken_by(), None);
     let take = format!("retake-{task}");
     ctl.text(&[b"task", b"take", number.as_bytes(), b"--key", take.as_bytes()]);
 }
@@ -154,7 +154,7 @@ fn stale_answer(ctl: &mut Ctl, task: u64, revision: &str) {
     );
     assert_eq!(stale.status, 2, "stale person revision must be refused: {stale:?}");
     assert!(String::from_utf8_lossy(&stale.stderr).contains("changed"), "revision refusal: {stale:?}");
-    assert!(ctl.front.engine.task(task).expect("stale answer keeps task live").person_answer.is_none());
+    assert!(ctl.front.engine.task(task).expect("stale answer keeps task live").person_answer().is_none());
 }
 fn answer_choice(ctl: &mut Ctl, task: u64, key: &[u8]) {
     let revision = discover(ctl, task);
@@ -762,7 +762,7 @@ fn a_reason_past_its_choice_names_the_bound() {
         refused.stderr.as_ref(),
         format!("task answer: Limit reached: task {child}'s reason for choice 1 is at most 128 bytes\n").as_bytes()
     );
-    assert!(ctl.front.engine.task(child).expect("refused task stays live").person_answer.is_none());
+    assert!(ctl.front.engine.task(child).expect("refused task stays live").person_answer().is_none());
     let reason = &reason[..usize::try_from(RESULT_WORDS).expect("reason bound")];
     ctl.text(&[b"task", b"answer", number.as_bytes(), b"--rev", revision.as_bytes(), b"1", reason]);
     let stored =
@@ -787,7 +787,7 @@ fn a_choice_for_a_report_names_words_and_leaves_the_task_live() {
         ctl.call(&[b"task", b"answer", number.as_bytes(), b"--rev", revision.as_bytes(), b"1", b"blue"], None);
     assert_eq!(refused.status, 2);
     assert_eq!(refused.stderr.as_ref(), format!("task answer: Limit reached: task {child} takes words, at most {REPORT_WORDS} bytes, not a choice\nanswer instead: task answer {child} --rev {revision} TEXT\n").as_bytes());
-    assert!(ctl.front.engine.task(child).expect("refused task stays live").person_answer.is_none());
+    assert!(ctl.front.engine.task(child).expect("refused task stays live").person_answer().is_none());
     ctl.text(&[b"task", b"answer", number.as_bytes(), b"--rev", revision.as_bytes(), b"blue"]);
     let stored =
         ctl.front.engine.store.rows.get(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(child))));

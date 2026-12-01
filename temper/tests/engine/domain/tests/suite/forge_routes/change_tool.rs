@@ -463,7 +463,7 @@ fn change_expands_the_only_repository_field_by_field() {
     let engine::CallAnswer::Delegated(made) = answer else { panic!("delegated: {answer:?}") };
     let row = live(&world, made[0].task);
     assert_eq!(row.project, parent.project);
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: 0, code: 2 });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 0, code: 2 });
     assert_eq!(
         row.spec,
         tasks::Spec {

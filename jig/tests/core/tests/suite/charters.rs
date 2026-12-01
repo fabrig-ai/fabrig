@@ -231,7 +231,7 @@ fn a_task_waits_while_its_charters_account_is_unusable() {
     assert_eq!(world.assigned.as_ref().expect("chat stays assigned").task, chat);
     assert!(world.store.rows.values().any(|row| matches!(row,
         root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task)))
-        if task.executor == tasks::Executor::Agent { charter: 2 } && task.attempt == 0)));
+        if task.executor() == tasks::Executor::Agent { charter: 2 } && task.attempt == 0)));
     world.grant_account(2);
     assert_eq!(world.assigned.as_ref().expect("delegate after grant").charter, 2);
 }
@@ -288,7 +288,7 @@ fn a_restart_restores_a_task_on_the_second_charter() {
         .values()
         .find_map(|row| match row {
             root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task)))
-                if task.executor == tasks::Executor::Agent { charter: 2 } =>
+                if task.executor() == tasks::Executor::Agent { charter: 2 } =>
             {
                 Some(task.number)
             }
@@ -503,7 +503,7 @@ fn delegate_task(world: &World) -> u64 {
         .values()
         .find_map(|row| match row {
             root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task)))
-                if task.executor == tasks::Executor::Agent { charter: 2 } =>
+                if task.executor() == tasks::Executor::Agent { charter: 2 } =>
             {
                 Some(task.number)
             }

@@ -198,7 +198,7 @@ fn a_person_task_cancelled_with_a_grace_shows_its_holder_the_ask() {
     let reply_to = world.to();
     world.send(Event::TakePerson { reply_to, task: TASK, person: HOLDER });
     cancel(&mut world, Some(Duration::from_secs(5)), b"wrap up");
-    assert_eq!(world.record(TASK).taken_by, Some(HOLDER));
+    assert_eq!(world.record(TASK).taken_by(), Some(HOLDER));
     assert_eq!(world.record(TASK).inbox[0].kind, MessageKind::FinishRequested { revision: 1 });
     assert_eq!(world.record(TASK).inbox[0].words.as_ref(), b"wrap up");
     world.elapse(Duration::from_secs(5));

@@ -10,8 +10,8 @@ fn chip_owner_facts_keep_readiness_retry_hold_and_ending_clocks_distinct() {
     let mut row = core.tasks.task(2).unwrap().clone();
     row.created_at = Wall::from_nanos(1);
     row.phase_since = Wall::from_nanos(2);
-    row.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
-    row.person_wait = Some(tasks::PersonWait {
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+    row.person_mut().expect("person task fixture").person_wait = Some(tasks::PersonWait {
         since: Wall::from_nanos(3),
         stall: Duration::from_secs(1),
         deadline: Wall::from_nanos(1_000_000_003),
@@ -25,7 +25,7 @@ fn chip_owner_facts_keep_readiness_retry_hold_and_ending_clocks_distinct() {
         PhaseLine::Person { address: tasks::PersonAddress::Role(0), taken_by: None, since: Some(Wall::from_nanos(3)) }
     );
     assert_eq!(chip.details.phase_since, Wall::from_nanos(2));
-    row.person_wait = None;
+    row.person_mut().expect("person task fixture").person_wait = None;
     let chip = chip_from_row(&limits, &row).unwrap();
     assert_eq!(chip.phase, PhaseLine::Person { address: tasks::PersonAddress::Role(0), taken_by: None, since: None });
     row.phase = tasks::Phase::Held {

@@ -29,7 +29,7 @@ fn party(domain: &Domain, party: Party) -> Wake {
 }
 
 fn emit(domain: &Domain, core: Option<&Core>, row: &TaskRecord, mut wait: Wait, into: &mut Inspection) {
-    let retry = match row.executor {
+    let retry = match row.executor() {
         Executor::Person(_) => None, // This alarm is the person's stall notice, not an authority deadline.
         Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Job { .. } => {
             alarm(domain.inspection_alarms(), row.number)
@@ -89,7 +89,7 @@ pub(crate) fn task(domain: &Domain, core: Option<&Core>, row: &TaskRecord, into:
                             wait(row, "suspended", vec![], alarm(domain.inspection_alarms(), row.number), true),
                             into,
                         );
-                    } else if let Executor::Person(_) = row.executor {
+                    } else if let Executor::Person(_) = row.executor() {
                         person(domain, core, row, into);
                     }
                 }
@@ -199,8 +199,8 @@ fn delegates(domain: &Domain, core: Option<&Core>, row: &TaskRecord, into: &mut 
 }
 
 fn person(domain: &Domain, core: Option<&Core>, row: &TaskRecord, into: &mut Inspection) {
-    if let Executor::Person(address) = row.executor {
-        let wake = match row.taken_by.map_or(address, task::PersonAddress::Person) {
+    if let Executor::Person(address) = row.executor() {
+        let wake = match row.taken_by().map_or(address, task::PersonAddress::Person) {
             task::PersonAddress::Person(number) => Wake::Party(format!("person {number}")),
             task::PersonAddress::Role(role) => Wake::Party(format!("role {role} of project {}", row.project)),
         };
@@ -213,7 +213,7 @@ fn person(domain: &Domain, core: Option<&Core>, row: &TaskRecord, into: &mut Ins
 }
 
 fn idle(domain: &Domain, core: Option<&Core>, row: &TaskRecord, into: &mut Inspection) {
-    match row.executor {
+    match row.executor() {
         Executor::Person(_) => person(domain, core, row, into),
         Executor::Procedure { .. } | Executor::Job { .. } => {}
         Executor::Agent { .. } => {

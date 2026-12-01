@@ -13,7 +13,7 @@ impl Domain {
     #[must_use]
     pub fn run_context(&self, number: u64) -> Option<Box<RunContext>> {
         let task = record(self, number)?;
-        match task.executor {
+        match task.executor() {
             Executor::Person(_) => None,
             Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Job { .. } => read(self, task, None),
         }
@@ -123,7 +123,7 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         revisions: task.revisions,
         placed: task.placed,
         placed_person: placed_person(domain, task.placed),
-        waiting_for_room: match task.room_wait {
+        waiting_for_room: match task.room_wait() {
             Some(wait) => Some(wait.room),
             None => None,
         },
@@ -147,7 +147,7 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         delegates,
         ended_delegates: task.ended_delegates,
         references: task.references.clone(),
-        started_from: task.started_from.clone(),
+        started_from: task.started_from().into(),
         dependencies: task.dependencies.clone(),
         added: task.added.clone(),
         pending: task.waiting_on.clone(),
@@ -157,7 +157,7 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         tries: task.tries,
         invalid_result: task.invalid_result,
         project: task.project,
-        executor: task.executor,
+        executor: task.executor(),
         spec: task.spec.clone(),
         recipe: task.recipe.clone(),
         recipes,
@@ -190,9 +190,9 @@ fn work_facts(domain: &Domain, number: u64) -> Option<WorkFacts> {
 }
 
 pub(crate) fn procedure_owner(task: &TaskRecord) -> Option<u16> {
-    match task.executor {
+    match task.executor() {
         Executor::Procedure { connector, .. }
-            if task.recurring.is_none() && !crate::gathering::executor(task.executor) =>
+            if task.recurring().is_none() && !crate::gathering::executor(task.executor()) =>
         {
             Some(connector)
         }
@@ -290,7 +290,7 @@ fn ancestors(domain: &Domain, task: &TaskRecord) -> (Box<[AncestorContext]>, Opt
         lineage
             .push(AncestorContext {
                 task: number,
-                executor: row.executor,
+                executor: row.executor(),
                 contract: row.contract.clone(),
                 requester: row.requester,
                 work,
@@ -300,7 +300,7 @@ fn ancestors(domain: &Domain, task: &TaskRecord) -> (Box<[AncestorContext]>, Opt
         // A gathering is the subject of its own closer, not of its other delegates.
         if goal.is_none()
             && row.tracked.is_some()
-            && (!crate::gathering::executor(row.executor) || row.closer == Some(task.number))
+            && (!crate::gathering::executor(row.executor()) || row.closer == Some(task.number))
         {
             goal = Some(goal_context(row));
         }
@@ -314,7 +314,7 @@ fn ancestors(domain: &Domain, task: &TaskRecord) -> (Box<[AncestorContext]>, Opt
 }
 
 fn goal_context(row: &TaskRecord) -> GoalContext {
-    let executor = match row.executor {
+    let executor = match row.executor() {
         Executor::Agent { .. } => ExecutorKind::Agent,
         Executor::Procedure { .. } => ExecutorKind::Procedure,
         Executor::Job { .. } => ExecutorKind::Job,
@@ -342,7 +342,7 @@ fn delegates(domain: &Domain, task: &TaskRecord) -> Box<[DelegateState]> {
             .push(DelegateState {
                 task: *child,
                 spec: row.spec.clone(),
-                executor: row.executor,
+                executor: row.executor(),
                 contract: row.contract.clone(),
                 phase: row.phase.clone(),
                 revisions: row.revisions,
@@ -364,7 +364,7 @@ fn inbox(domain: &Domain, task: &TaskRecord) -> Box<[Word]> {
     let capacity = capacity.checked_add(holdings.len()).expect("bounded inbox and holdings");
     let mut unordered = List::with_capacity(u32::try_from(capacity).expect("bounded inbox and proposals"));
     for word in &task.inbox {
-        if !crate::inbox::held_words(task.executor, task.requester, word) {
+        if !crate::inbox::held_words(task.executor(), task.requester, word) {
             unordered.push(word.clone()).expect("inbox counted");
         }
     }

@@ -101,7 +101,7 @@ impl Core {
             if !row.reasons.meets(tasks::Reasons::FIRST)
                 && let Some(later) = &choice.later
             {
-                let charter = match row.executor {
+                let charter = match row.executor() {
                     tasks::Executor::Agent { charter } => Some(charter),
                     tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => {
                         None
@@ -122,7 +122,7 @@ impl Core {
             }
             return Some(choice.clone());
         }
-        let charter = match row.executor {
+        let charter = match row.executor() {
             tasks::Executor::Agent { charter } => charter,
             tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => {
                 return None;
