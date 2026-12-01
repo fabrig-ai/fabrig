@@ -2,6 +2,9 @@
 
 2026-12-01. Where the tree's code lags or departs from [home.md](home.md).
 
+- **Not yet:** 1, *Where things stand*: its lines needing no attention
+  go by newest activity, not by when the work started [in flight: change
+  29726].
 - **Not yet:** 1, *Where things stand*, *Its lines*: the row's columns
   are the mockup's, the strip 150 px and the state 108 px, so a long name
   is cut short of one line [in flight: change 29700].

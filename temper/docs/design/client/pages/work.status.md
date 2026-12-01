@@ -1,7 +1,11 @@
 # work: status
 
-2026-11-30. Where the tree's code lags or departs from [work.md](work.md).
+2026-12-01. Where the tree's code lags or departs from [work.md](work.md).
 
+- **Not yet:** 1, *What goes where* and *All*: In flight orders the cards
+  needing no attention by newest activity, so a card moves as its work
+  acts, and its hint says "then newest activity" [in flight: change
+  29726].
 
 
 
