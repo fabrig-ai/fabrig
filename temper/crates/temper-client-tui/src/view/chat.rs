@@ -5,13 +5,15 @@ use super::{
     text,
 };
 use crate::{
-    Tui, look,
+    Tui,
+    limits::BLINK,
+    look,
     words::{Word, Words},
 };
 use alloc::boxed::Box;
 use skein_lib::{Wall, Writer};
 use skein_ui::{Builder, Role, phrases::Hole};
-use temper_client_domain::Domain;
+use temper_client_domain::{Domain, pages::chat::document::Mode};
 use temper_client_view_parts::shared::{self, RunLine};
 use temper_client_view_words::words::Word as Shared;
 
@@ -24,6 +26,37 @@ pub(crate) struct Chat {
     pub entries: Box<[Entry]>,
     pub notes: foot::Notes,
     pub pane: Option<pane::Pane>,
+    pub wall: Wall,
+}
+impl Chat {
+    fn draft(&self) -> Option<&pane::Pane> {
+        let pane = self.pane.as_ref()?;
+        if pane.mode == Mode::Draft { Some(pane) } else { None }
+    }
+
+    pub(super) fn tick(&self) -> Option<Wall> {
+        if self.draft().is_some() {
+            return None;
+        }
+        for entry in &self.entries {
+            match entry {
+                Entry::Run(line) if line.running => {
+                    let elapsed = self.wall.as_nanos().rem_euclid(BLINK.as_nanos());
+                    let until = BLINK.as_nanos().checked_sub(elapsed).expect("elapsed within the blink period");
+                    return Some(Wall::from_nanos(self.wall.as_nanos().checked_add(until)?));
+                }
+                Entry::Said(_)
+                | Entry::Delegate { .. }
+                | Entry::Agent { .. }
+                | Entry::Viewed(_)
+                | Entry::Run(_)
+                | Entry::Dots
+                | Entry::Delegation { .. }
+                | Entry::Proposal(_) => {}
+            }
+        }
+        None
+    }
 }
 #[derive(Debug)]
 pub(crate) enum Entry {
@@ -41,13 +74,14 @@ pub(crate) enum Piece {
     Text(Box<[u8]>),
     View(Printed),
 }
-pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, _wall: Wall) -> Chat {
+pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat {
     let mut part = Chat {
         head: super::talk::read(root, tui, words),
         to_end: 0,
         entries: Box::default(),
         notes: foot::read_notes(root, tui, words),
         pane: None,
+        wall,
     };
     if let Some(chat) = root.pages().chat() {
         part.to_end = chat.to_end();
@@ -113,7 +147,57 @@ fn paragraphs(b: &mut Builder, bytes: &[u8], prefix: &[u8]) {
     text(b, Role::Text, bytes.get(start..).expect("last paragraph"), None);
     b.close();
 }
-fn entry(b: &mut Builder, entry: &Entry, words: &Words) {
+fn run_name(b: &mut Builder, line: &RunLine) {
+    if line.running {
+        text(b, Role::Text, &line.name, None);
+        return;
+    }
+    let mut at = 0;
+    for count in &line.counts {
+        let from = skein_lib::usize_of(count.from);
+        let to = skein_lib::usize_of(count.to);
+        text(b, Role::Text, line.name.get(at..from).expect("words before count"), None);
+        text(b, Role::Text, line.name.get(from..to).expect("count in run name"), Some(look::NAME));
+        at = to;
+    }
+    text(b, Role::Text, line.name.get(at..).expect("words after counts"), None);
+}
+fn call_time(began: Wall, wall: Wall, words: &Words) -> Option<Box<[u8]>> {
+    let seconds = wall.as_nanos().checked_sub(began.as_nanos())?.div_euclid(1_000_000_000);
+    if seconds < 2 {
+        return None;
+    }
+    let (word, count) =
+        if seconds < 60 { (Shared::WorkSeconds, seconds) } else { (Shared::WorkMinutes, seconds.div_euclid(60)) };
+    Some(words.view().say(word, &[Hole::Number(count)]))
+}
+fn run_line(b: &mut Builder, line: &RunLine, words: &Words, wall: Wall) {
+    let period = wall.as_nanos().div_euclid(BLINK.as_nanos());
+    b.style(if line.running && period.rem_euclid(2) != 0 { look::RUN_OFF } else { look::RUN });
+    b.open(Role::Paragraph);
+    run_name(b, line);
+    if line.running {
+        text(b, Role::Text, &words.say(Word::Dots, &[]), None);
+    } else if let Some(description) = &line.description {
+        text(b, Role::Text, b"  ", None);
+        text(b, Role::Text, description, if line.failed > 0 { Some(look::RUN_FAILED) } else { None });
+    }
+    b.close();
+    if let Some(call) = &line.call {
+        b.open(Role::Paragraph);
+        text(b, Role::Text, "└".as_bytes(), Some(look::FAINT));
+        text(b, Role::Text, b"  ", None);
+        text(b, Role::Text, call, None);
+        if let Some(began) = line.began
+            && let Some(time) = call_time(began, wall, words)
+        {
+            text(b, Role::Text, &words.say(Word::Separator, &[]), None);
+            text(b, Role::Text, &time, None);
+        }
+        b.close();
+    }
+}
+fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
     b.open(Role::Item);
     match entry {
         Entry::Said(bytes) => {
@@ -149,16 +233,7 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words) {
             }
             b.close();
         }
-        Entry::Run(line) => {
-            b.style(look::RUN);
-            b.open(Role::Paragraph);
-            text(b, Role::Text, &line.name, None);
-            if let Some(description) = &line.description {
-                text(b, Role::Text, b"  ", None);
-                text(b, Role::Text, description, if line.failed > 0 { Some(look::RUN_FAILED) } else { None });
-            }
-            b.close();
-        }
+        Entry::Run(line) => run_line(b, line, words, wall),
         Entry::Dots => {
             b.style(look::DOTS);
             text(b, Role::Paragraph, &words.say(Word::Dots, &[]), None);
@@ -188,9 +263,7 @@ pub(crate) fn draw(b: &mut Builder, part: &Chat, words: &Words, _binds: &mut Bin
     if let Some(head) = &part.head {
         super::talk::draw(b, head, words);
     }
-    if let Some(pane) = &part.pane
-        && pane.mode == temper_client_domain::pages::chat::document::Mode::Draft
-    {
+    if let Some(pane) = part.draft() {
         pane::draw(b, pane, words);
         b.close();
         return;
@@ -203,13 +276,13 @@ pub(crate) fn draw(b: &mut Builder, part: &Chat, words: &Words, _binds: &mut Bin
     b.open(Role::List);
     b.style(look::SPACED);
     for item in &part.entries {
-        entry(b, item, words);
+        entry(b, item, words, part.wall);
     }
     b.close();
     b.close();
     foot::draw_notes(b, &part.notes, words);
     if let Some(pane) = &part.pane
-        && pane.mode == temper_client_domain::pages::chat::document::Mode::Split
+        && pane.mode == Mode::Split
     {
         pane::draw(b, pane, words);
     }

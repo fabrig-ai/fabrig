@@ -410,6 +410,7 @@ fn chat_views() -> crate::view::chat::Chat {
         .collect();
     Chat {
         head: None,
+        wall: f::NOW,
         pane: None,
         to_end: 1,
         entries: Box::new([Entry::Viewed(pieces)]),

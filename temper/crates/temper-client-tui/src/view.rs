@@ -524,7 +524,8 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
         Body::Launchpad(part) => part.tick,
         Body::Welcome(part) => part.tick(),
         Body::Starting(part) => part.tick(),
-        Body::Place(_) | Body::Chat(_) => None,
+        Body::Chat(part) => part.tick(),
+        Body::Place(_) => None,
     };
     if let Some(tick) = body_tick {
         view.tick = Some(view.tick.unwrap_or(tick).min(tick));

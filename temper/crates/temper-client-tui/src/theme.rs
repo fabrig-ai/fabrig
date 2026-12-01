@@ -202,6 +202,7 @@ fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, back: Option<Rgb>) -> Bo
         },
         StyleLook { mark: star, ..style(look::AGENT, Paint::NONE) },
         StyleLook { mark: Some(Mark { glyph: '▸', paint: fore(dim) }), ..style(look::RUN, fore(dim)) },
+        StyleLook { mark: Some(Mark { glyph: ' ', paint: fore(dim) }), ..style(look::RUN_OFF, fore(dim)) },
         style(look::RUN_FAILED, fore(accent)),
         StyleLook { mark: star, ..style(look::DOTS, fore(faint)) },
         StyleLook { mark: star, ..style(look::RUNNING, fore(dim)) },

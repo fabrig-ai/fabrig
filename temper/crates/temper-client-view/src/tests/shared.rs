@@ -234,8 +234,8 @@ fn run(w: &Words) -> [Row; 6] {
     let mut run = shared::Run::with_capacity(1);
     run.call(&call, Wall::EPOCH, None);
     let has_call = run.has_call(1);
-    let line = run.line(None, false, w, false).unwrap();
-    let empty = run.is_empty() && run.line(None, false, w, false).is_none();
+    let line = run.line(None, false, w).unwrap();
+    let empty = run.is_empty() && run.line(None, false, w).is_none();
     let mut run = shared::Run::with_capacity(1);
     run.call(&call, Wall::EPOCH, None);
     let mut b = Builder::new(&f::tree_limits());

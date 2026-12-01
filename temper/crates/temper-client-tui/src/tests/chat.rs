@@ -9,7 +9,7 @@ use crate::{
     },
 };
 use jig_client::{Down, UnlinkedRequest, contract as c};
-use skein_lib::{Env, List, Queue, Time, Wall};
+use skein_lib::{Duration, Env, List, Queue, Time, Wall};
 use skein_ui::{Role, Style};
 use temper_client_domain::pages::chat::Shown;
 use temper_client_domain::{self as d, Address, Domain, Event};
@@ -76,6 +76,8 @@ fn turn(blocks: &[c::Block]) -> c::DecodedActivityLine {
 }
 fn chat_limits() -> d::Limits {
     let mut limits = f::limits();
+    // The run watch carries the task address in its bounded raw input.
+    limits.client.domain.text = 64;
     limits.client.domain.long_text = 2048;
     limits.client.domain.turn_text = 2048;
     limits
@@ -130,7 +132,7 @@ struct Input {
     task: Option<Box<c::Task>>,
     rows: Box<[c::DecodedActivityLine]>,
     writing: Option<&'static [u8]>,
-    current: bool,
+    current: Option<jig_client_protocol_wire::CurrentCall>,
     working: bool,
     older: bool,
     shown: Option<Shown>,
@@ -152,7 +154,7 @@ impl Input {
             task: None,
             rows: Box::default(),
             writing: None,
-            current: false,
+            current: None,
             working: false,
             older: false,
             shown: None,
@@ -165,6 +167,15 @@ impl Input {
             goal: None,
         }
     }
+}
+fn current_call(tool: &[u8], input: &[u8], began: Option<Wall>) -> jig_client_protocol_wire::CurrentCall {
+    let mut call = jig_client_test_records::current_call_record();
+    call.tool = tool.into();
+    call.input = input.into();
+    if let Some(began) = began {
+        call.began = Some(began.as_nanos());
+    }
+    call
 }
 fn activity_page(input: &Input, before: Option<c::Cursor>, answered: &mut bool) -> c::ActivityPage {
     let rows = if before.is_some() {
@@ -260,12 +271,7 @@ fn root(input: &Input) -> Domain {
         writing.text = bytes.into();
         run.writing = Some(writing);
     }
-    if input.current {
-        let mut call = jig_client_test_records::current_call_record();
-        call.tool = b"see".as_slice().into();
-        call.input = b"{\"address\":\"change 3\"}".as_slice().into();
-        run.call = Some(call);
-    }
+    run.call.clone_from(&input.current);
     let run = jig_client_protocol_link::translate::live::run_state(run, &link()).unwrap();
     let mut activity_answered = false;
     while let Some(request) = out.pop() {
@@ -726,6 +732,7 @@ fn data(entries: Box<[Entry]>) -> Chat {
         to_end: 1,
         entries,
         pane: None,
+        wall: f::NOW,
         notes: foot::Notes { lines: Box::default(), gave_up: None, log: None, stopping: None, link: None },
     }
 }
@@ -831,11 +838,11 @@ fn the_chat_draws_each_entry() {
             "ended call and current call",
             Input {
                 working: true,
-                current: true,
+                current: Some(current_call(b"see", br#"{"address":"change 3"}"#, None)),
                 rows: Box::new([turn(&[call(1, b"see", b"{\"address\":\"changes\"}", false)])]),
                 ..Input::empty()
             },
-            &[(look::SAID, "What landed overnight?"), (look::RUN, "Listed changes  reading change 3…")],
+            &[(look::SAID, "What landed overnight?"), (look::RUN, "Listing changes, reading 1 change…└  change 3")],
         ),
         row(
             "three dots",
@@ -1130,9 +1137,12 @@ fn the_chats_are_their_goldens() {
         entries
             .push(Entry::Run(shared::RunLine {
                 name: b"Listed changes, read 3 changes".as_slice().into(),
+                counts: Box::new([shared::RunCount { from: 21, to: 22 }]),
                 description: Some(b"6 s".as_slice().into()),
                 failed: 0,
                 running: false,
+                call: None,
+                began: None,
             }))
             .unwrap();
         entries
@@ -1501,9 +1511,12 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
         Entry::Agent { words: PANE_ANSWER.into(), growing: false },
         Entry::Run(shared::RunLine {
             name: b"Read 6 files in vsr, 4 in cowsql".as_slice().into(),
+            counts: Box::new([shared::RunCount { from: 5, to: 6 }, shared::RunCount { from: 21, to: 22 }]),
             description: Some(b"41 s".as_slice().into()),
             failed: 0,
             running: false,
+            call: None,
+            began: None,
         }),
         Entry::Agent { words: PANE_QUESTION.into(), growing: false },
     ]);
@@ -1654,4 +1667,189 @@ fn pane_goldens() {
             .unwrap();
     }
     goldens::check(checks.as_slice());
+}
+
+// The current call comes after the two committed checks, and begins at an even period.
+const RUN_BEGAN: Wall = Wall::from_nanos(Duration::from_secs(12).as_nanos());
+const LIVE_TASK: &[u8] = br#"{"address":"task 19177 activity"}"#;
+// The two tasks already read before the live call, and the six in the ended example.
+const EARLIER_TASKS: [u64; 2] = [19175, 19176];
+const ENDED_TASKS: [u64; 6] = [19172, 19173, 19174, 19175, 19176, 19177];
+const RUN_FRAME: skein_ui_screen::Size = skein_ui_screen::Size { columns: 150, rows: 39 };
+const RUN_NAME: &str = "Listing goals, reading 3 tasks…";
+const CALL_ROW: &str = "  └  task 19177 activity";
+
+fn goals_run(tasks: &[u64]) -> Box<[c::Block]> {
+    let mut calls = List::uncapped();
+    calls.push(call(1, b"see", br#"{"address":"goals"}"#, false)).unwrap();
+    for (index, task) in tasks.iter().enumerate() {
+        let task = skein_lib::Decimal::of(*task);
+        let address = skein_lib::bytes::concat(&[br#"{"address":"task "#, task.as_bytes(), br#""}"#]);
+        calls.push(call(u64::try_from(index).unwrap().checked_add(2).unwrap(), b"see", &address, false)).unwrap();
+    }
+    calls.into_boxed()
+}
+fn live_run(current: jig_client_protocol_wire::CurrentCall) -> Domain {
+    root(&Input {
+        working: true,
+        rows: Box::new([turn(&goals_run(&EARLIER_TASKS))]),
+        current: Some(current),
+        ..Input::empty()
+    })
+}
+fn ended_run(calls: &[c::Block]) -> Domain {
+    let mut turn = turn(calls);
+    turn.source.position = 2;
+    turn.source.at = Wall::from_nanos(Duration::from_secs(8).as_nanos());
+    root(&Input {
+        rows: Box::new([
+            line(1, c::Activity::RunBegan { attempt: ATTEMPT, why: c::RunWhy::Made, resumed: false, fresh: None }),
+            turn,
+        ]),
+        ..Input::empty()
+    })
+}
+fn run_tui() -> Tui {
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: RUN_FRAME.columns });
+    tui
+}
+fn run_frame(view: &mut crate::View, tui: &Tui, root: &Domain, wall: Wall) -> skein_ui_screen::Frame {
+    let mut frame = skein_ui_screen::Frame::new(RUN_FRAME);
+    crate::build(view, tui, root, wall, &mut Queue::uncapped());
+    let theme = crate::theme(Scheme::Dark, Some(crate::theme::palette(Scheme::Dark)[0].1));
+    skein_ui_screen::render(view.tree(), &theme, RUN_FRAME, &mut skein_ui_screen::Focus::default(), &mut frame);
+    frame
+}
+#[expect(clippy::disallowed_methods, reason = "the frame's validated text is compared a row at a time")]
+fn frame_row<'a>(frame: &'a [u8], contains: &str) -> (u16, &'a str) {
+    for (row, words) in core::str::from_utf8(frame).unwrap().lines().enumerate() {
+        if words.contains(contains) {
+            return (u16::try_from(row).unwrap(), words);
+        }
+    }
+    unreachable!("row is absent: {contains}");
+}
+fn after_run_began(millis: u64) -> Wall {
+    Wall::from_nanos(RUN_BEGAN.as_nanos().checked_add(Duration::from_millis(millis).as_nanos()).unwrap())
+}
+
+#[test]
+fn a_live_run_draws_its_argument_on_a_faint_branch() {
+    let root = live_run(current_call(b"see", LIVE_TASK, Some(RUN_BEGAN)));
+    let frame = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN);
+    let printed = frame.text();
+    let (row, name) = frame_row(&printed, RUN_NAME);
+    let (arg_row, argument) = frame_row(&printed, "task 19177 activity");
+    let palette = crate::theme::palette(Scheme::Dark);
+    let cells = frame.row(arg_row).unwrap();
+    // The branch sits at the first letter's column; its words begin three later.
+    let (branch, words) = (&cells[2], &cells[5]);
+    assert_eq!(
+        (name, argument, arg_row, branch.paint.fore, words.paint.fore),
+        ("▸ Listing goals, reading 3 tasks…", CALL_ROW, row + 1, Some(palette[3].1), Some(palette[2].1)),
+    );
+    for cell in frame.row(row).unwrap() {
+        assert!(!cell.paint.bold);
+    }
+}
+
+#[test]
+fn a_live_call_times_whole_seconds_then_whole_minutes() {
+    let root = live_run(current_call(b"see", LIVE_TASK, Some(RUN_BEGAN)));
+    let tui = run_tui();
+    // The 2 s threshold and the switch to whole minutes (client/tui/pages/chat.md, 1).
+    for (millis, expected) in [
+        (1000, CALL_ROW),
+        (1999, CALL_ROW),
+        (2000, "  └  task 19177 activity · 2 s"),
+        (3000, "  └  task 19177 activity · 3 s"),
+        (61000, "  └  task 19177 activity · 1 min"),
+    ] {
+        // Force a fresh view at each supplied wall, independent of the blink tick.
+        let frame = run_frame(&mut view(), &tui, &root, after_run_began(millis));
+        assert_eq!(frame_row(&frame.text(), CALL_ROW).1, expected, "{millis} ms");
+    }
+}
+
+#[test]
+fn an_unreadable_live_input_draws_no_argument_row() {
+    let mut current = current_call(b"read", br#"{"path":"unfinished"#, Some(RUN_BEGAN));
+    current.cut = true;
+    let root = live_run(current);
+    let frame = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN);
+    let printed = frame.text();
+    let (_, name) = frame_row(&printed, "Listing goals");
+    assert_eq!(name, "▸ Listing goals, reading 2 tasks, reading 1 file…");
+    assert_eq!(skein_lib::bytes::find(&printed, "└".as_bytes()), None);
+}
+
+#[test]
+fn the_run_mark_blinks_without_moving_the_name() {
+    let root = live_run(current_call(b"see", LIVE_TASK, Some(RUN_BEGAN)));
+    let mut view = view();
+    let tui = run_tui();
+    // The mark changes on the 600 ms boundary and the name stays in column 2.
+    let mut rows = List::uncapped();
+    for (millis, expected, next) in [
+        (100, "▸ Listing goals, reading 3 tasks…", 600),
+        (599, "▸ Listing goals, reading 3 tasks…", 600),
+        (600, "  Listing goals, reading 3 tasks…", 1200),
+        (1200, "▸ Listing goals, reading 3 tasks…", 1800),
+    ] {
+        let frame = run_frame(&mut view, &tui, &root, after_run_began(millis));
+        let printed = frame.text();
+        let (row, run) = frame_row(&printed, RUN_NAME);
+        assert_eq!((run, view.tick()), (expected, Some(after_run_began(next))), "{millis} ms");
+        rows.push(row).unwrap();
+    }
+    for row in &rows {
+        assert_eq!(Some(row), rows.as_slice().first());
+    }
+}
+
+#[test]
+fn the_chat_adds_no_tick_without_a_running_run() {
+    let tui = run_tui();
+    let idle = root(&Input::empty());
+    let ended = ended_run(&goals_run(&ENDED_TASKS));
+    for root in [&idle, &ended] {
+        let mut view = view();
+        crate::build(&mut view, &tui, root, RUN_BEGAN, &mut Queue::uncapped());
+        assert_eq!(view.tick(), None);
+    }
+}
+
+#[test]
+fn the_ended_run_bolds_only_the_count_digits() {
+    let root = ended_run(&goals_run(&ENDED_TASKS));
+    let frame = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN);
+    let printed = frame.text();
+    let (row, words) = frame_row(&printed, "Listed goals");
+    let expected = "▸ Listed goals, read 6 tasks  8 s";
+    let mut bold = List::uncapped();
+    for (column, cell) in frame.row(row).unwrap().iter().enumerate() {
+        if cell.paint.bold {
+            bold.push((column, cell.glyph)).unwrap();
+        }
+    }
+    assert_eq!((words, bold.as_slice()), (expected, [(21, '6')].as_slice()));
+}
+
+#[test]
+fn the_failed_runs_description_keeps_its_signal_paint() {
+    let root = ended_run(&[call(1, b"settings", b"{}", true)]);
+    let frame = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN);
+    let printed = frame.text();
+    let (row, words) = frame_row(&printed, "Checked the inventory");
+    let prefix = "▸ Checked the inventory  ";
+    let expected = "failed: denied · 8 s";
+    let start = prefix.chars().count();
+    let end = start + expected.chars().count();
+    let cells = frame.row(row).unwrap();
+    let palette = crate::theme::palette(Scheme::Dark);
+    assert_eq!(words.strip_prefix(prefix), Some(expected));
+    for cell in &cells[start..end] {
+        assert_eq!(cell.paint.fore, Some(palette[4].1));
+    }
 }

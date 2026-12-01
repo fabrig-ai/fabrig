@@ -358,6 +358,7 @@ fn draw(part: foot::Foot) -> crate::View {
     let body = if part.rule.is_some() {
         view::Body::Chat(view::chat::Chat {
             head: None,
+            wall: f::NOW,
             pane: None,
             to_end: 0,
             entries: Box::default(),

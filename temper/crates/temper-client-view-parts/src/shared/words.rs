@@ -73,9 +73,18 @@ pub fn need_line(need: &Need<'_>, w: &Words) -> NeedLine {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct RunLine {
     pub name: Box<[u8]>,
+    pub counts: Box<[RunCount]>,
     pub description: Option<Box<[u8]>>,
     pub failed: u64,
     pub running: bool,
+    pub call: Option<Box<[u8]>>,
+    pub began: Option<Wall>,
+}
+/// A count's digits in a run's name, at byte offsets with an exclusive end.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RunCount {
+    pub from: u32,
+    pub to: u32,
 }
 /// The running line's words (temper/docs/design/client/pages/README.md, The running line).
 #[must_use]
