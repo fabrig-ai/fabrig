@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use temper_blame::{Observed, Reaction};
 use temper_engine_domain_forge_landing as landing;
 use temper_engine_forge_world::{open, translate::commit};
+use temper_fake_checkout::git::Remote;
 use temper_worker_checkout_world::forge::Move;
 
 pub(super) const REMOTE: &[u8] = b"org/repo";
@@ -362,6 +363,17 @@ impl World {
         if pull.state != raw::State::Open || pull.base.as_ref() != b"main" {
             return;
         }
+        // An outside merge would bypass a drawn red gate on this pull. Let
+        // that gate report and its repair clear the marker before merging it.
+        let goal = self.workload().goal(f.target(kind).expect("outside merge goal")).expect("drawn goal");
+        if goal.changes.iter().any(|change| change.red_once) {
+            let tree = self.forge.tree(pull.commit);
+            if goal.changes.iter().filter(|change| change.red_once).any(|change| {
+                tree.get(super::super::setup::marker(change).as_bytes()).is_some_and(|bytes| !bytes.is_empty())
+            }) {
+                return;
+            }
+        }
         if let Some(scenario) = f.other_merge_exclusion {
             use temper_engine_domain_forge_change::State;
             let mut members = forge.inspection_landings().iter().flat_map(|(_, row)| row.landing.members.iter());
@@ -373,8 +385,14 @@ impl World {
                 return;
             }
         }
+        // The outside user's write is not the engine's planned late merge.
+        // Hide head lag's shared switch from this merge, as for unarmed engine merges.
+        fake::lag(self.forge.domain_mut(), NO_LAG);
         let outside = raw::Write::Merge { number, head: pull.commit, how: raw::MergeHow::Style };
         let result = self.forge.api(REMOTE, 2, raw::Op::Write(outside));
+        if f.lag_until.is_some() {
+            fake::lag(self.forge.domain_mut(), LAG);
+        }
         assert!(matches!(result, Ok(raw::Answer::Merged(_))), "outside merge of pull {number}: {result:?}");
         let goal = f.fire(kind);
         let entry = f.ledger.inject(
@@ -663,6 +681,7 @@ impl World {
             }
             let request = if kind == kinds::MERGE_LATE {
                 // A refused merge or one that cannot lag leaves the plan due.
+                assert!(f.merge_lag.as_ref().is_some_and(|lag| lag.armed), "forge lagged an unarmed merge: {fell:?}");
                 Some(f.fire(kind))
             } else {
                 fell.reply_to.map(|token| token.raw().to_string())
