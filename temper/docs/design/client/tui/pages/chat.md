@@ -160,9 +160,6 @@ Illustrative (the request's 03, with the look request
     the browser's "▍" place. A closed block is read again to the same
     nodes and stays as it was; the committed turn draws the same blocks
     in the same place, and only the block goes;
-  - *the three dots:* while the chat works and the turn being written
-    has no word and no call yet, "✦" and "…" (`tui-dots`), as the
-    browser's dots stand;
   - *a card,* a paragraph each, after the conversation's lines in the
     order the page holds them, its title whole (the user's request of
     2026-11-18: "output is truncated, and perhaps we should not print
@@ -438,8 +435,10 @@ Illustrative (the request's 03, with the look request
   - *Otherwise* the row is empty.
   - *Its words* are the view's where the view has them, "✦",
     "Working", a time's, the waiting words, and the TUI's own phrases
-    otherwise, "Worked for TIME" and "Esc stops it". The conversation
-    holds no line of its own saying the agent works: this row says it.
+    otherwise, "Worked for TIME" and "Esc stops it". This row alone says
+    the agent works (the decision of 2026-12-01): the conversation has no
+    indicator of its own, not even before the first word or call of a
+    turn; the browser keeps its three dots there.
 - **The foot:** the working row, the box, "Reply, or ← to leave.", and the quiet line,
   "paused · a message resumes it" on a chat the person paused. On a
   chat that has ended the box takes commands alone, its placeholder

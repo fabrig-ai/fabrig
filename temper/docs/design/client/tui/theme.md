@@ -21,7 +21,7 @@
   | bg | `#191816` | `#fffefd` | nothing on a terminal: the stand-in for its default background on a journey's page (`journeys.md`, 6.4) |
   | ink | `#e8e3da` | `#34312c` | nothing on a terminal: the stand-in for its default text there |
   | dim | `#9a9388` | `#7a736a` | the hints, "Connecting", the sign-in's progress, the address, the byline, a run's line, the working row's words, an option's words, the notes |
-  | faint | `#6a655c` | `#b5aea3` | the border and the rules, the placeholder, the separators " · " and " / ", the three dots |
+  | faint | `#6a655c` | `#b5aea3` | the border and the rules, the placeholder, the separators " · " and " / " |
   | accent | `#e08a68` | `#b8664e` | the title, the focus, "Offline", "Signed out", "Out of date", "Refused", a refusal, "✦", what needs the person, a failed run, the mark before the person's words with no band |
   | good | `#8fc28f` | `#3f7d4e` | "Live" |
 
@@ -93,7 +93,6 @@
   | `tui-run-off` | dim | the mark " ", a space | a run's line, or a shown call under way, while its mark blinks off |
   | `tui-run-failed` | accent | | a failed run's description; a shown failed call's result |
   | `tui-result` | none | the mark `└`, faint, with a gap of two columns, so that every row of the item stands three columns after the mark's own (skein's `ui/screen.md`, 3, *a mark*) | a shown call's result (`pages/chat.md`, 1, *Every call shown*) |
-  | `tui-dots` | faint | the mark `✦`, accent | the three dots |
   | `tui-running` | dim | the mark `✦`, accent | the working row's "Working" and its time, and a chat's waiting words |
   | `tui-end` | reverse | | the end of the words being written |
   | `tui-field` | none | no label; focused, its value and caret in no paint (`focused_value`) | the box's text area |

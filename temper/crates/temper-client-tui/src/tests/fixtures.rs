@@ -54,21 +54,26 @@ pub(super) fn talk_root(case: &str, calls: &[c::Block]) -> Domain {
         words(c::Requester::Person(73), b"Fine. From now on, port likely() and unlikely() as plain conditions.");
     said.source.position = 3;
     rows.push(said).unwrap();
-    // The reply ends the run within the open talk.
-    let mut reply_blocks = List::uncapped();
-    for block in calls {
-        reply_blocks.push(block.clone()).unwrap();
-    }
-    reply_blocks.push(c::Block::Text(text(ROLE_CHOICES))).unwrap();
-    let mut reply = turn(reply_blocks.as_slice());
-    reply.source.position = 4;
-    rows.push(reply).unwrap();
-    for (position, spent) in [(5, 30), (6, 12)] {
-        rows.push(line(position, c::Activity::RunEnded { attempt: ATTEMPT, spent, end: c::RunEnd::Parked })).unwrap();
+    let working = case == "working before a reply";
+    if !working {
+        // The reply ends the run within the open talk.
+        let mut reply_blocks = List::uncapped();
+        for block in calls {
+            reply_blocks.push(block.clone()).unwrap();
+        }
+        reply_blocks.push(c::Block::Text(text(ROLE_CHOICES))).unwrap();
+        let mut reply = turn(reply_blocks.as_slice());
+        reply.source.position = 4;
+        rows.push(reply).unwrap();
+        for (position, spent) in [(5, 30), (6, 12)] {
+            rows.push(line(position, c::Activity::RunEnded { attempt: ATTEMPT, spent, end: c::RunEnd::Parked }))
+                .unwrap();
+        }
     }
     root(&Input {
         proposal: case == "proposal",
         talk: true,
+        working,
         now: case != "no Now",
         weekly: case != "period",
         task: Some(Box::new(role)),

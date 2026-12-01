@@ -238,9 +238,9 @@ fn the_chat_draws_each_entry() {
             &[(look::SAID, "What landed overnight?"), (look::RUN, "Listing changes, reading 1 change…└  change 3")],
         ),
         row(
-            "three dots",
+            "no dots before the reply",
             Input { working: true, ..Input::empty() },
-            &[(look::SAID, "What landed overnight?"), (look::DOTS, "…")],
+            &[(look::SAID, "What landed overnight?")],
         ),
         row(
             "growing blocks",
@@ -355,7 +355,7 @@ fn the_chat_draws_each_entry() {
             .iter()
             .filter(|n| {
                 n.role == Role::Item
-                    && n.styles.as_slice().iter().any(|s| [look::SAID, look::AGENT, look::RUN, look::DOTS].contains(s))
+                    && n.styles.as_slice().iter().any(|s| [look::SAID, look::AGENT, look::RUN].contains(s))
             })
             .map(|n| (n.styles.as_slice()[0], f::text(tree, n)))
             .collect();
@@ -1374,10 +1374,35 @@ fn the_first_seen_clock_restarts_after_the_agent_stops() {
 }
 
 #[test]
-fn the_initial_chat_uses_the_requests_creation_time() {
-    let root = root(&Input { working: true, task: Some(Box::new(working_task())), ..Input::empty() });
-    let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(REQUEST_MS + 5_000));
-    assert_eq!(foot_rows(&frame.text()).2, "✦ Working · 5 s · Esc stops it");
+fn only_the_working_row_shows_work_before_a_reply() {
+    let chat = root(&Input { working: true, task: Some(Box::new(working_task())), ..Input::empty() });
+    let talk = talk_root("working before a reply");
+    for (root, said, at, expected) in [
+        (&chat, REQUEST, REQUEST_MS + 5_000, "✦ Working · 5 s · Esc stops it"),
+        (
+            &talk,
+            b"Fine. From now on, port likely() and unlikely() as plain conditions.".as_slice(),
+            5_000,
+            "✦ Working · 5 s",
+        ),
+    ] {
+        let mut view = view();
+        let frame = run_frame(&mut view, &run_tui(), root, wall_ms(at));
+        let tree = view.tree();
+        // Match the whole log, not just its first entry, so even an unstyled ellipsis fails.
+        let log = f::find(tree, Role::Log, said);
+        let start = f::index(tree, log.id);
+        let end = start.checked_add(usize::try_from(log.size).unwrap()).unwrap();
+        let mut items = 0_usize;
+        for node in &tree.nodes()[start..end] {
+            if node.role == Role::Item {
+                assert_eq!(node.styles.as_slice(), &[look::SAID]);
+                items = items.checked_add(1).unwrap();
+            }
+        }
+        assert_eq!(items, 1);
+        assert_eq!(frame_row(&frame.text(), "✦ Working").1, expected);
+    }
 }
 
 fn send_again(root: &mut Domain) {
@@ -1414,9 +1439,13 @@ fn the_working_row_and_body_keep_their_height() {
     const SHORT: skein_ui_screen::Size = skein_ui_screen::Size { rows: 12, ..RUN_FRAME };
     let empty = root(&Input { rows: working_rows(false), ..Input::empty() });
     let ended = root(&Input { rows: working_rows(true), ..Input::empty() });
-    let mut waiting = task();
-    waiting.chip.details.details.live_delegates = 1;
-    let waiting = root(&Input { task: Some(Box::new(waiting)), rows: working_rows(true), ..Input::empty() });
+    let mut delegate = task();
+    delegate.chip.details.details.live_delegates = 1;
+    let delegate = root(&Input { task: Some(Box::new(delegate)), rows: working_rows(true), ..Input::empty() });
+    let mut account = task();
+    account.chip.details.phase = c::ChipPhase::Active(c::RunStage::Due);
+    account.run_wait = Some(c::TaskRunWait::Account { account: None, source: None, why: c::TaskWaitWhy::Empty });
+    let account = root(&Input { task: Some(Box::new(account)), rows: working_rows(true), ..Input::empty() });
     let active = active_at_words();
     let tui = run_tui();
     let wall = wall_ms(ENDED_MS);
@@ -1424,21 +1453,24 @@ fn the_working_row_and_body_keep_their_height() {
     let (empty_body, _, _) = foot_rows(&empty_frame);
     for (root, expected, same_body, style) in [
         (&empty, "", Some(empty_body), None),
-        (&ended, WORKED_ROW, Some(empty_body), Some(look::HINT)),
-        (&waiting, "✦ waiting on 1 delegate", Some(empty_body), None),
+        (&ended, WORKED_ROW, Some(empty_body), Some((Role::Paragraph, look::HINT))),
+        (&delegate, "✦ waiting on 1 delegate", Some(empty_body), Some((Role::Item, look::RUNNING))),
+        (&account, "✦ Waiting for an account", Some(empty_body), Some((Role::Item, look::RUNNING))),
         (&active, "✦ Working · 1 min · Esc stops it", None, None),
     ] {
         let mut view = view();
         let frame = run_frame_at(&mut view, &tui, root, wall, SHORT).text();
         let (body, blank, row) = foot_rows(&frame);
         let height = |body: &str| skein_lib::bytes::count(body.as_bytes(), b"\n", u32::MAX);
+        // The entire waiting row must match: no separator, time or Esc hint.
         assert_eq!((height(body), blank, row), (height(empty_body), "", expected));
         if let Some(expected_body) = same_body {
             assert_eq!(body, expected_body);
             assert_eq!(view.tick(), None);
         }
-        if let Some(style) = style {
-            assert_eq!(f::find(view.tree(), Role::Paragraph, expected.as_bytes()).styles.as_slice(), &[style]);
+        if let Some((role, style)) = style {
+            let label = expected.strip_prefix("✦ ").unwrap_or(expected);
+            assert_eq!(f::find(view.tree(), role, label.as_bytes()).styles.as_slice(), &[style]);
         }
     }
 }

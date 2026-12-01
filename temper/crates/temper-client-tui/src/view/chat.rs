@@ -39,7 +39,6 @@ impl Chat {
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
                 | Entry::Call(_)
-                | Entry::Dots
                 | Entry::Delegation { .. }
                 | Entry::Proposal(_) => {}
             }
@@ -64,7 +63,6 @@ impl Chat {
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
-                | Entry::Dots
                 | Entry::Delegation { .. }
                 | Entry::Proposal(_) => false,
             };
@@ -85,7 +83,6 @@ pub(crate) enum Entry {
     Viewed(Box<[Piece]>),
     Run(RunLine),
     Call(RunCall),
-    Dots,
     Delegation { title: Box<[u8]>, state: Box<[u8]> },
     Proposal(Box<[u8]>),
 }
@@ -301,10 +298,6 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
         }
         Entry::Run(line) => run_line(b, line, words, wall),
         Entry::Call(call) => shown_call(b, call, words, wall),
-        Entry::Dots => {
-            b.style(look::DOTS);
-            text(b, Role::Paragraph, &words.say(Word::Dots, &[]), None);
-        }
         Entry::Delegation { title, state } => {
             b.style(look::AGENT);
             let separator = words.say(Word::Separator, &[]);
