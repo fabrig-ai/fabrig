@@ -2,6 +2,8 @@
 //! The stock covers it (temper/docs/design/protocol/configuration/limits.md).
 use super::*;
 
+const DEV_TURN_BYTES: u64 = 18_431_842;
+
 // Document, dotted override name, value. The operator's names stay whole.
 const FABRIG_DEVELOPMENT_2026_11_16: &[(&str, &str, u64)] = &[
     ("engine", "engine.limits.overrides.clients.exchanges", 36),
@@ -45,7 +47,7 @@ const FABRIG_DEVELOPMENT_2026_11_16: &[(&str, &str, u64)] = &[
     ("engine", "application.limits.overrides.root.loads.bytes", 18_432_090),
     ("engine", "application.limits.overrides.root.loads.read_bytes", 36_863_684),
     ("engine", "application.limits.overrides.root.loads.reply_bytes", 18_432_090),
-    ("engine", "application.limits.overrides.root.loads.transcript_bytes", 18_431_842),
+    ("engine", "application.limits.overrides.root.loads.transcript_bytes", DEV_TURN_BYTES),
     ("engine", "application.limits.overrides.root.journal.run_bytes", 65_536),
     ("engine", "application.limits.overrides.forge.change_policy.questions", 4),
     ("engine", "application.limits.overrides.forge.client.answer_bytes", 1_048_576),
@@ -93,7 +95,14 @@ fn the_stock_covers_fabrigs_development_of_2026_11_16() {
             current
         } else {
             let name = path.strip_prefix("application.limits.overrides.").expect("recorded application's name");
-            (find(name.as_bytes()).expect("recorded temper name").value)(&own)
+            let current = (find(name.as_bytes()).expect("recorded temper name").value)(&own);
+            if name == "root.loads.bytes" || name == "root.loads.reply_bytes" {
+                // The record slot follows this build's in-memory layout, not the operator's build.
+                let slot = u64::try_from(size_of::<engine::Record>()).unwrap();
+                assert_eq!(current, DEV_TURN_BYTES + slot, "{document} {path}");
+                continue;
+            }
+            current
         };
         assert!(current >= *value, "{document} {path}: stock {current}, development {value}");
     }
