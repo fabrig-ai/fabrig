@@ -3552,20 +3552,18 @@ fn ways_and_view_answers_preserve_paths_cards_and_items() {
 fn ways_and_views_refuse_over_bound_values_without_cutting_them() {
     let (path, _) = ways_path();
     for limits in [
-        w::Limits { branch_path_repository_some: 8, ..w::CEILINGS },
-        w::Limits { branch_path_branch: 3, ..w::CEILINGS },
-        w::Limits { branch_path_stops: 3, ..w::CEILINGS },
-        w::Limits { stop_words: 6, ..w::CEILINGS },
-        w::Limits { card_who: 7, ..w::CEILINGS },
-        w::Limits { card_name: 8, ..w::CEILINGS },
-        w::Limits { card_facts: 3, ..w::CEILINGS },
-        w::Limits { fact_label: 7, ..w::CEILINGS },
-        w::Limits { fact_value: 15, ..w::CEILINGS },
-    ]
-    .into_iter()
-    .chain([w::Limits { card_line_some: 15, ..w::CEILINGS }])
-    {
-        assert!(family::ways_panel(ways_document(&path), &limits).is_none(), "panel: {limits:?}");
+        &w::Limits { branch_path_repository_some: 8, ..w::CEILINGS },
+        &w::Limits { branch_path_branch: 3, ..w::CEILINGS },
+        &w::Limits { branch_path_stops: 3, ..w::CEILINGS },
+        &w::Limits { stop_words: 6, ..w::CEILINGS },
+        &w::Limits { card_who: 7, ..w::CEILINGS },
+        &w::Limits { card_name: 8, ..w::CEILINGS },
+        &w::Limits { card_facts: 3, ..w::CEILINGS },
+        &w::Limits { fact_label: 7, ..w::CEILINGS },
+        &w::Limits { fact_value: 15, ..w::CEILINGS },
+        &w::Limits { card_line_some: 15, ..w::CEILINGS },
+    ] {
+        assert!(family::ways_panel(ways_document(&path), limits).is_none(), "panel: {limits:?}");
         assert!(
             family::forge_read(
                 root::ForgeReadAnswer::View(Box::new(ways::View::Proposal {
@@ -3573,22 +3571,22 @@ fn ways_and_views_refuse_over_bound_values_without_cutting_them() {
                     after: path.clone(),
                 })),
                 &[],
-                &limits
+                limits
             )
             .is_none(),
             "view: {limits:?}"
         );
     }
     for limits in [
-        w::Limits { stock_way_name: 8, ..w::CEILINGS },
-        w::Limits { stock_way_line: 11, ..w::CEILINGS },
-        w::Limits { stock_way_items: 1, ..w::CEILINGS },
-        w::Limits { ways_panel_ways: 2, ..w::CEILINGS },
-        w::Limits { setting_value_value: 3, ..w::CEILINGS },
-        w::Limits { project_words_headline: 1, ..w::CEILINGS },
-        w::Limits { project_words_lede: 1, ..w::CEILINGS },
+        &w::Limits { stock_way_name: 8, ..w::CEILINGS },
+        &w::Limits { stock_way_line: 11, ..w::CEILINGS },
+        &w::Limits { stock_way_items: 1, ..w::CEILINGS },
+        &w::Limits { ways_panel_ways: 2, ..w::CEILINGS },
+        &w::Limits { setting_value_value: 3, ..w::CEILINGS },
+        &w::Limits { project_words_headline: 1, ..w::CEILINGS },
+        &w::Limits { project_words_lede: 1, ..w::CEILINGS },
     ] {
-        assert!(family::ways_panel(ways_document(&path), &limits).is_none(), "panel: {limits:?}");
+        assert!(family::ways_panel(ways_document(&path), limits).is_none(), "panel: {limits:?}");
     }
 }
 
