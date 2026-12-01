@@ -245,7 +245,7 @@ fn select(
         }
     }
     let holder = holder.ok_or(No::Ended)?;
-    if forge_route::copy_closed(holder) {
+    if forge::copy_closed(&holder.phase, holder.in_grace) {
         return Err(No::Ended);
     }
     let requester =

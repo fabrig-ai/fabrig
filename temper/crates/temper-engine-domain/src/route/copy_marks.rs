@@ -1,42 +1,96 @@
-//! Route copy watch invalidations (temper/docs/design/domain/copies/following.md, 7).
-use super::{Domain, forge, forge_route, store};
-use skein_lib::List;
-use temper_engine_domain_translate::copy_marks::{self, Mark, Memory};
+//! Route copy watch invalidations from the forge and Jig (domain/copies/following.md, 7).
+use super::{Domain, forge, forge_route, store, tasks};
+use temper_engine_domain_translate::copy_news;
 
-pub(super) fn restored(domain: &mut Domain) {
-    domain.copy_marks = Memory::restored(domain.tasks(), &domain.forge);
+pub(super) fn holder_moved(domain: &mut Domain, next: &tasks::RunContext) {
+    if domain.forge.copy(next.task).is_none() {
+        return;
+    }
+    let next_closed = forge::copy_closed(&next.phase, next.in_grace);
+    let changed = if let Some(prior) = domain.forge.holding_task_context(next.task) {
+        let prior_closed = forge::copy_closed(&prior.phase, prior.in_grace);
+        !(prior_closed && next_closed)
+            && (prior_closed != next_closed || prior.milestone != next.milestone || prior.requester != next.requester)
+    } else {
+        !next_closed
+    };
+    if changed {
+        forge_route::marked(domain, &[forge::copy_subject(next.task), forge::OFFERS_SUBJECT]);
+    }
+}
+
+pub(super) fn holder_released(domain: &mut Domain, task: u64) {
+    if domain.forge.copy(task).is_some() && open(domain, task) {
+        forge_route::marked(domain, &[forge::copy_subject(task), forge::OFFERS_SUBJECT]);
+    }
+}
+
+pub(super) fn holder_work_moved(domain: &mut Domain, holder: u64, via: u64) {
+    if let Some(copy) = domain.forge.copy(holder)
+        && copy_news::started_offer(copy, via).is_some()
+    {
+        work_changed(domain, holder);
+    }
 }
 
 pub(super) fn core_write(domain: &mut Domain, write: &store::Write) {
-    let marks = domain.copy_marks.core_write(&domain.engine.core().tasks, &domain.forge, write);
-    emit_all(domain, &marks);
+    if let store::Write::Erase(super::core::Key::Tasks(tasks::Key::Stub(task))) = write {
+        retained_changed(domain, *task);
+    } else if let store::Write::Save(super::core::Record::Tasks(tasks::Stored::Stub(row))) = write {
+        retained_changed(domain, row.task);
+    }
 }
 
 pub(super) fn forge_saved(domain: &mut Domain, record: &forge::Stored) {
-    let marks = copy_marks::forge_saved(domain.tasks(), &domain.forge, record);
-    emit_all(domain, &marks);
+    if let forge::Stored::ChangeHot(row) = record {
+        task_changed(domain, row.task);
+    } else if let forge::Stored::Milestone(row) = record {
+        task_changed(domain, row.task);
+    } else if let forge::Stored::Issue(row) = record {
+        task_changed(domain, row.goal);
+    } else if let forge::Stored::Red(row) = record {
+        task_changed(domain, row.goal);
+    } else if let forge::Stored::Decided(row) = record && row.answered.is_some() {
+        work_changed(domain, row.task);
+    }
 }
 
 pub(super) fn forge_erased(domain: &mut Domain, key: &forge::Key) {
-    let marks = copy_marks::forge_erased(domain.tasks(), &domain.forge, key);
-    emit_all(domain, &marks);
+    if let forge::Key::ChangeHot(task) | forge::Key::Milestone(task) | forge::Key::Issue(task)
+        | forge::Key::Red { goal: task, .. } = key
+    {
+        task_changed(domain, *task);
+    }
+}
+
+fn task_changed(domain: &mut Domain, task: u64) {
+    if let Some(context) = domain.forge.procedure_context(task)
+        && let Some(chat) = copy_news::following_chat(&domain.forge, context)
+    {
+        work_changed(domain, chat);
+    } else {
+        retained_changed(domain, task);
+    }
+}
+
+fn retained_changed(domain: &mut Domain, task: u64) {
+    for chat in domain.forge.copy_tasks() {
+        if let Some(copy) = domain.forge.copy(chat) && copy.started(task) {
+            work_changed(domain, chat);
+        }
+    }
+}
+
+fn open(domain: &Domain, chat: u64) -> bool {
+    if let Some(holder) = domain.forge.holding_task_context(chat) {
+        !forge::copy_closed(&holder.phase, holder.in_grace)
+    } else {
+        false
+    }
 }
 
 pub(super) fn work_changed(domain: &mut Domain, chat: u64) {
-    if let Some(mark) = copy_marks::work_changed(domain.tasks(), &domain.forge, chat) {
-        emit(domain, mark);
-    }
-}
-
-fn emit_all(domain: &mut Domain, marks: &List<Mark>) {
-    for mark in marks {
-        emit(domain, *mark);
-    }
-}
-
-fn emit(domain: &mut Domain, mark: Mark) {
-    match mark {
-        Mark::Copy(chat) => forge_route::marked(domain, &[forge::copy_subject(chat)]),
-        Mark::CopyAndOffers(chat) => forge_route::marked(domain, &[forge::copy_subject(chat), forge::OFFERS_SUBJECT]),
+    if domain.forge.copy(chat).is_some() && open(domain, chat) {
+        forge_route::marked(domain, &[forge::copy_subject(chat)]);
     }
 }

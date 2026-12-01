@@ -498,7 +498,7 @@ pub fn judge_effect(
                 *task,
                 state,
                 evidence,
-                &reviewers.reviewers,
+                (&reviewers.reviewers, owner_sign_off(row, roster)),
             );
             let verdict = match verdict {
                 Some(forge::JudgeVerdict::Met) => authority::Verdict::Met,
@@ -532,7 +532,7 @@ pub fn judge_effect(
                     *task,
                     evidence.facts.head.unwrap_or(state),
                     &evidence.facts,
-                    &reviewers.reviewers,
+                    (&reviewers.reviewers, owner_sign_off(row, roster)),
                 ) {
                     Some(forge::JudgeVerdict::Met) => {}
                     Some(forge::JudgeVerdict::Refuse) => return (authority::Verdict::Refuse, guarded),
@@ -733,6 +733,20 @@ fn keep_sign_offs(
 ) {
     let row = forge.change(change).expect("admitted change");
     let reviewers = landing_reviewers(forge, env, row, evidence, roster).expect("admitted reviewers");
-    let signed = forge.landing_sign_offs(task, head, evidence, &reviewers.reviewers);
+    let signed = forge.landing_sign_offs(task, head, evidence, (&reviewers.reviewers, owner_sign_off(row, roster)));
     work.push(Work::Forge(forge::Event::Signed { task: change, signed }));
+}
+
+/// The already admitted sign-off, if the signer is still a person and owner.
+#[must_use]
+pub fn owner_sign_off(row: &forge::ChangeRow, roster: &jig_domain_contract::settings::Roster) -> Option<forge::SignOff> {
+    let sign_off = row.owner_signed?;
+    for member in &roster.members {
+        if member.number == sign_off.person && member.kind == jig_domain_contract::settings::PartyKind::Person
+            && member.role == jig_domain_contract::ops::Role::Owner
+        {
+            return Some(sign_off);
+        }
+    }
+    None
 }

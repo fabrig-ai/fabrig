@@ -102,6 +102,7 @@ pub struct Domain {
     pub(crate) escalation_alarms: Deadlines<u64>,
     pub(crate) escalation_holders: Map<(u64, u64), ()>,
     pub(crate) hold_alarms: Deadlines<u64>,
+    pub(crate) work_changes: Option<Map<u64, crate::work_moves::Change>>,
     pub(crate) holder_changes: Map<u64, crate::holds::HolderFacts>,
     pub(crate) delegate_moves: skein_lib::Set<u64>,
     pub(crate) hold_kinds: Map<crate::holds::KindKey, crate::HoldKind>,
@@ -353,6 +354,7 @@ impl Domain {
             escalation_alarms: Deadlines::with_capacity(limits.tasks),
             escalation_holders: Map::with_capacity(limits.tasks),
             hold_alarms: Deadlines::with_capacity(limits.tasks),
+            work_changes: None,
             holder_changes: Map::uncapped(),
             delegate_moves: skein_lib::Set::with_capacity(u32::MAX),
             hold_kinds: Map::with_capacity(limits.hold_kinds),
@@ -1368,6 +1370,7 @@ pub fn step_with_charters(
     crate::questions::flush(domain, env, output_start, out);
     crate::settings::released(domain, held, out);
     crate::stuck::request_review(domain, out);
+    crate::work_moves::terminals(domain, was_ready, output_start, out);
     crate::holds::flush_moves(domain, was_ready, output_start, out);
     crate::delegate_moves::flush(domain, was_ready, output_start, out);
 }
@@ -1437,6 +1440,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::questions::flush(domain, env, output_start, out);
     crate::settings::released(domain, held, out);
     crate::stuck::request_review(domain, out);
+    crate::work_moves::terminals(domain, true, output_start, out);
     crate::holds::flush_moves(domain, true, output_start, out);
     crate::delegate_moves::flush(domain, true, output_start, out);
 }
@@ -1776,6 +1780,9 @@ pub(crate) fn save_live(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     let id = *domain.names.get(&number).expect("published task is named");
     let task = domain.tasks.get_mut(id).expect("published task is live");
     crate::holds::observe_move(&mut domain.holder_changes, task);
+    if let Some(changes) = &mut domain.work_changes {
+        crate::work_moves::saved(changes, task.published.as_deref(), &task.record);
+    }
     let moved = crate::delegate_moves::moved_requester(task);
     save_cold(task, out);
     crate::account_holds::changed(task, out);

@@ -5,7 +5,6 @@ use alloc::boxed::Box;
 use skein_lib::{List, ReplyTo};
 use temper_client_protocol_wire as wire;
 use temper_engine_domain_forge::{PublicAsk, PublicTask};
-use temper_engine_domain_views::public_goal;
 
 pub(crate) fn start(
     domain: &mut Domain,

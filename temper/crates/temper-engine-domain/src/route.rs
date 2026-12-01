@@ -10,7 +10,7 @@ pub(crate) mod calendar;
 pub(crate) mod checkpoints;
 mod copy_hearing;
 pub(crate) mod copy_marks;
-mod copy_read;
+pub(crate) mod copy_read;
 mod diagnostics;
 pub(crate) mod documents_read;
 pub(crate) mod forge_route;
@@ -934,7 +934,6 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
     | forge::Event::Ask(jig_domain_contract::Ask::Lifecycle(jig_domain_contract::lifecycle::Ask::CatchUp)) = &event
     {
         temper_engine_domain_views::parts::restored(&mut domain.parts, &domain.forge);
-        copy_marks::restored(domain);
         prepare_wait_catch_up(domain);
         for task in domain.forge.change_tasks() {
             if let Some(row) = domain.forge.procedure_context(task) {

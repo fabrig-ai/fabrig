@@ -219,6 +219,10 @@ pub struct RunContext {
     pub label: u32,
     pub closer: Option<u64>,
     pub phase: Phase,
+    /// The live task has started its close with grace.
+    pub in_grace: bool,
+    /// Revision of the task’s semantic milestone, used by its holder.
+    pub milestone: u64,
     pub revisions: Revisions,
     pub placed: Option<u64>,
     /// The person who owns `placed`, absent for task-owned holds or no placement.

@@ -1,34 +1,14 @@
 //! Each watcher's changes waiting on a person's approval (domain/forge/change/questions.md, 2).
 use alloc::boxed::Box;
-use jig_domain_core::Core;
-use jig_domain_people::{self as people, Role};
-use skein_lib::{List, Wall, bytes};
-use temper_engine_domain_forge::{self as forge, settings};
-use temper_engine_domain_translate::forge_people;
+use jig_domain_core::{documents::Member, people::Role};
+use skein_lib::{List, bytes};
+use temper_engine_domain_forge as forge;
 
 mod rows;
 pub use rows::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, YourReview};
 
-/// The watcher's approvals (domain/forge/change/questions.md, 2).
 #[must_use]
-pub fn document(
-    core: &Core,
-    forge: &forge::Domain,
-    limits: &forge::Limits,
-    wall: Wall,
-    party: u64,
-    delivery_bytes: u32,
-) -> Approvals {
-    let mut rows = List::uncapped();
-    for wait in forge.approval_waits(wall, limits) {
-        if let Some(row) = row(core, forge, &wait, party) {
-            rows.push(row).expect("approval waits are bounded by live changes");
-        }
-    }
-    cut(rows.into_boxed(), approval_rows(limits.name_bytes, delivery_bytes))
-}
-
-fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
+pub fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
     let mut kept = List::with_capacity(bound);
     let mut more = 0_u32;
     for row in rows {
@@ -42,8 +22,23 @@ fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
 }
 
 /// One wait as `party` sees it, or none (domain/forge/change/questions.md, 2).
-fn row(core: &Core, forge: &forge::Domain, wait: &forge::ApprovalWait, party: u64) -> Option<ApprovalRow> {
-    let role = core.people.role(party, wait.project)?;
+#[must_use]
+#[expect(clippy::too_many_lines, reason = "the approval row names its eligibility, counted signatures and path sets together")]
+pub fn row(
+    forge: &forge::Domain,
+    wait: &forge::ApprovalWait,
+    party: u64,
+    members: &[Member],
+    humans: &skein_lib::Set<u64>,
+) -> Option<ApprovalRow> {
+    let mut role = None;
+    for member in members {
+        if member.party == party {
+            role = Some(member.role);
+            break;
+        }
+    }
+    let role = role?;
     let mut chosen = None;
     for approval in &wait.short {
         if approval.role == role.number() {
@@ -63,15 +58,20 @@ fn row(core: &Core, forge: &forge::Domain, wait: &forge::ApprovalWait, party: u6
             return None;
         }
     }
-    let eligible = forge_people::eligible_members(&core.people, forge, wait.project, wait.forge, approval.role);
+    let mut eligible = List::with_capacity(u32::try_from(members.len()).expect("bounded roster"));
+    for member in members {
+        if member.role.number() == approval.role && humans.contains(&member.party) {
+            eligible.push(member.party).expect("subset of the project roster");
+        }
+    }
     let mut signed = List::with_capacity(8);
     for review in approval.counted.iter().take(8) {
-        signed.push(person(&core.people, review.person)).expect("eight signed people");
+        signed.push(person(members, review.person)).expect("eight signed people");
     }
     let mut can_sign = List::with_capacity(8);
     let mut can_sign_more = 0_u32;
     if eligible.as_slice().contains(&party) {
-        can_sign.push(person(&core.people, party)).expect("watcher first");
+        can_sign.push(person(members, party)).expect("watcher first");
     }
     for &member in &eligible {
         if member == party {
@@ -88,14 +88,14 @@ fn row(core: &Core, forge: &forge::Domain, wait: &forge::ApprovalWait, party: u6
             continue;
         }
         if can_sign.len() < 8 {
-            can_sign.push(person(&core.people, member)).expect("eight eligible people");
+            can_sign.push(person(members, member)).expect("eight eligible people");
         } else {
             can_sign_more = can_sign_more.saturating_add(1);
         }
     }
     let yours = if eligible.len() < approval.required {
         YourReview::TooFew
-    } else if !forge_people::forge_human(&core.people, forge, wait.project, wait.forge, party) {
+    } else if !humans.contains(&party) {
         YourReview::NoAccount
     } else if approval.role != role.number() {
         YourReview::OtherRole
@@ -121,7 +121,7 @@ fn row(core: &Core, forge: &forge::Domain, wait: &forge::ApprovalWait, party: u6
     Some(ApprovalRow {
         task: wait.task,
         project: wait.project,
-        goal: crate::task_lineage::public_goal(core, wait.task),
+        goal: None,
         forge: wait.forge,
         owner: wait.owner.clone(),
         name: wait.name.clone(),
@@ -144,15 +144,14 @@ fn row(core: &Core, forge: &forge::Domain, wait: &forge::ApprovalWait, party: u6
     })
 }
 
-fn person(people: &people::Domain, person: u64) -> ApprovalPerson {
-    let name = match people.identity(person) {
-        Some(identity) => {
-            let name = if identity.name.is_empty() { &identity.login } else { &identity.name };
-            Box::from(bytes::utf8_prefix(name, 64))
+fn person(members: &[Member], person: u64) -> ApprovalPerson {
+    for member in members {
+        if member.party == person {
+            let name = if member.name.bytes.is_empty() { &member.login.bytes } else { &member.name.bytes };
+            return ApprovalPerson { person, name: Box::from(bytes::utf8_prefix(name, 64)) };
         }
-        None => Box::default(),
-    };
-    ApprovalPerson { person, name }
+    }
+    ApprovalPerson { person, name: Box::default() }
 }
 
 fn narrow(size: Option<skein_forge::api::Size>) -> Option<ApprovalSize> {
@@ -167,36 +166,9 @@ fn narrow(size: Option<skein_forge::api::Size>) -> Option<ApprovalSize> {
     })
 }
 
-/// Whether a proposal sets an enforcing approval covering an owned forge's writable repository
-/// (domain/forge/change/questions.md, 2), judged as approval eligibility is (8.9).
-#[must_use]
-pub fn owned_approval(core: &Core, forge: &forge::Domain, items: &[(settings::SettingKey, settings::Edit)]) -> bool {
-    for (key, edit) in items {
-        if key.kind != 1 && key.kind != 2 {
-            continue;
-        }
-        let settings::Edit::Set(value) = edit else { continue };
-        let settings::Value::Rule(rule) = &value.value else { continue };
-        if !rule.enforce || rule.approvals.is_empty() {
-            continue;
-        }
-        for &project in &core.projects {
-            if key.scope != 0 && key.scope != project {
-                continue;
-            }
-            for repository in forge.writable_repositories(project) {
-                let Some(forge) = forge.configured(repository.provider.forge) else { continue };
-                if forge.mode == forge::Mode::Owned && forge_people::covers_repository(rule, repository) {
-                    return true;
-                }
-            }
-        }
-    }
-    false
-}
-
 /// Approvals fit the wire and one whole delivery at the largest row (domain/forge/change/questions.md, 2).
-fn approval_rows(name_bytes: u32, delivery_bytes: u32) -> u32 {
+#[must_use]
+pub fn approval_rows(name_bytes: u32, delivery_bytes: u32) -> u32 {
     let row = u32::try_from(size_of::<ApprovalRow>())
         .expect("approval row size fits u32")
         .saturating_add(name_bytes.saturating_mul(2))

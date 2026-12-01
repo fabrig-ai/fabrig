@@ -59,6 +59,8 @@ fn change_context(config: &jig_domain_core::Config) -> jig_domain_tasks::RunCont
         label: 0,
         closer: None,
         phase: tasks::Phase::Active(tasks::Active::Due),
+        in_grace: false,
+        milestone: 0,
         revisions: tasks::Revisions { hold: 0, spec: 0, person: 0 },
         placed: None,
         placed_person: None,

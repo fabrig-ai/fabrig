@@ -163,6 +163,8 @@ pub enum Ask {
     /// Notification: a holder or claimant's recipes, phase, placement (`placed`,
     /// `placed_person`) or closer moved, once per task and connector; no answer.
     HolderMoved { task: u64, context: Box<RunContext> },
+    /// A task in the holder’s work changed; `via` is the direct delegate on its line.
+    HolderWorkMoved { holder: u64, via: u64, task: u64 },
     /// Notification: a task released a taken hold or an untaken claim; no answer.
     HoldReleased { task: u64, resource: Name },
     /// Same-step answer to `Up::TaskContexts`, in the batch's order. The batch limit is

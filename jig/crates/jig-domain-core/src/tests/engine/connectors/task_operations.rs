@@ -279,6 +279,7 @@ fn hold_notices(out: &Queue<Request>) -> impl Iterator<Item = (Connector, &resou
                 | resources::Ask::HoldTaken { .. }
                 | resources::Ask::HoldClaimed { .. }
                 | resources::Ask::HolderMoved { .. }
+                | resources::Ask::HolderWorkMoved { .. }
                 | resources::Ask::HoldReleased { .. }
                 | resources::Ask::WriterTaken { .. }
                 | resources::Ask::WriterFreed { .. }),

@@ -602,6 +602,7 @@ pub(super) fn connector_ask(
                 if domain.start_phase().is_some() {
                     forge_route::work_change::restore_holder_base(domain, env, &resource, &context);
                 }
+                super::copy_marks::holder_moved(domain, &context);
                 domain.forge.resource_taken(resource, context);
             }
         }
@@ -612,11 +613,18 @@ pub(super) fn connector_ask(
         }
         Ask::Resources(resources::Ask::HolderMoved { context, .. }) => {
             if connector == domain.config.forge_connector {
+                super::copy_marks::holder_moved(domain, &context);
                 domain.forge.holder_recipes_moved(context);
+            }
+        }
+        Ask::Resources(resources::Ask::HolderWorkMoved { holder, via, .. }) => {
+            if connector == domain.config.forge_connector {
+                super::copy_marks::holder_work_moved(domain, holder, via);
             }
         }
         Ask::Resources(resources::Ask::HoldReleased { task, resource }) => {
             if connector == domain.config.forge_connector {
+                super::copy_marks::holder_released(domain, task);
                 domain.forge.resource_released(&resource, task);
             }
         }

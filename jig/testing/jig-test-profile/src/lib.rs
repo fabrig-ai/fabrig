@@ -25,7 +25,7 @@ pub fn limits() -> root::Limits {
 
 /// Give this fixture room for person reports and preserve the inbox room beyond its result reservations.
 pub fn admit_person_reports(limits: &mut root::Limits, simultaneous_delegates: u32) {
-    let tasks = &mut limits.core.tasks;
+    let tasks = &mut limits.engine.tasks;
     let extra = jig_domain_tasks::REPORT_FLOOR.saturating_sub(tasks.result_bytes);
     tasks.result_bytes += extra;
     tasks.inbox_bytes += simultaneous_delegates * extra;

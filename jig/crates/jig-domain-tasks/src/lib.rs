@@ -198,6 +198,8 @@ pub use control::{
     DependencyPlace, Fail, GUIDE_TEXT_BYTES, GUIDES, Guide, Held, History, HoldRow, OpenAttempt, Release, RunSources,
     Settings, Tracking, address_admit, instruction_admit,
 };
+mod work_moves;
+
 pub use domain::{Domain, ViewTask, deadline, fire, step, step_with_charters, view_phase};
 pub use escalation::{
     Escalation, EscalationContext, EscalationDecider, EscalationDecision, EscalationHolder, EscalationOutcome,
