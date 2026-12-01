@@ -2,7 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [readiness.md](readiness.md).
 
-- **Not yet:** 3: a descriptor a `Spawn` gives its child (`Way::Given`) keeps its flags; the backend makes it non-blocking after the spawn and counts it among its own. [in flight: change 29244]
 - **Departs:**  the trust-count reporting departure remains `shell-startup.status.md`, 1.2.
    the user's request of 2026-11-04 asked each part of its
   round to end with fewer lines than it started; the part that built `store_file`
