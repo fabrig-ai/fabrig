@@ -1,5 +1,6 @@
 """Plan the assembled goal's focused tests from changed paths and one Cargo package map."""
 from collections import defaultdict
+import fnmatch
 from pathlib import Path
 
 
@@ -22,7 +23,41 @@ def workspace_filter(packages):
     return ['-E', f'default() & not (package(=fabrig-boundary) & ({landed}))']
 
 
-def package_plan(root, paths, packages, layers):
+class InvalidPathReader(ValueError):
+    """The line and binary id of a matched reader without a test target."""
+
+
+def test_target_flags(target):
+    if not target['test']:
+        return None
+    kind = target['kind'][0]
+    if kind in ('test', 'bin'):
+        return ('--' + kind, target['name'])
+    if kind in ('lib', 'rlib', 'staticlib', 'cdylib', 'dylib', 'proc-macro'):
+        return ('--lib',)
+    return None
+
+
+def path_readers(paths, packages, declarations):
+    """Resolve every matching binary id to a test target (tools/pre-pr/design.md, 3)."""
+    readers = defaultdict(set)
+    for line, glob, binaries in declarations:
+        if not binaries or not any(fnmatch.fnmatchcase(path, glob) for path in paths):
+            continue
+        for binary in binaries:
+            name, separator, target = binary.partition('::')
+            flags = ('--test', target) if separator else ('--lib',)
+            if name not in packages or not any(
+                    test_target_flags(candidate) == flags for candidate in packages[name]['targets']):
+                raise InvalidPathReader(line, binary)
+            readers[name].add(flags)
+    return readers
+
+
+def package_plan(root, paths, packages, layers, declarations=(), *, wide=False):
+    readers = path_readers(paths, packages, declarations)
+    if wide:
+        paths = [str(Path(package['manifest_path']).relative_to(root)) for package in packages.values()]
     dirs = {Path(package['manifest_path']).parent: name for name, package in packages.items()}
     affected = defaultdict(set)
     for path in paths:
@@ -47,11 +82,13 @@ def package_plan(root, paths, packages, layers):
     for name, package in packages.items():
         if any(dep.get('path') and Path(dep['path']) in changed for dep in package['dependencies']):
             selected[name] = None
-    # Add the repository step after selecting direct dependents. Keep a whole-package selection.
-    if affected and 'fabrig-boundary' in packages:
-        wanted = selected.setdefault('fabrig-boundary', set())
+    # Path readers and the repository step are tests only, with no dependents of their own.
+    if (affected or readers) and 'fabrig-boundary' in packages:
+        readers['fabrig-boundary'].add(('--test', 'repository'))
+    for name, targets in readers.items():
+        wanted = selected.setdefault(name, set())
         if wanted is not None:
-            wanted.add(('--test', 'repository'))
+            wanted.update(targets)
 
     # Group only identical Cargo target selections. A --test flag applies to every -p.
     groups = defaultdict(list)
@@ -60,18 +97,11 @@ def package_plan(root, paths, packages, layers):
         tree = Path(package['manifest_path']).relative_to(root).parts[0]
         targets = set()
         for target in package['targets']:
-            if not target['test']:
+            flags = test_target_flags(target)
+            if flags is None:
                 continue
-            kind = target['kind'][0]
-            if kind == 'test':
-                flags = ('--test', target['name'])
-                if layers.get(tree, {}).get(f"{name}::{target['name']}") in ('end-to-end', 'real-loop'):
-                    continue
-            elif kind == 'bin':
-                flags = ('--bin', target['name'])
-            elif kind in ('lib', 'rlib', 'staticlib', 'cdylib', 'dylib', 'proc-macro'):
-                flags = ('--lib',)
-            else:
+            if (flags[0] == '--test'
+                    and layers.get(tree, {}).get(f"{name}::{target['name']}") in ('end-to-end', 'real-loop')):
                 continue
             if wanted is None or flags in wanted:
                 targets.add(flags)

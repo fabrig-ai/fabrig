@@ -18,6 +18,7 @@ import tomllib
 
 
 TIERS = Path(__file__).resolve().parents[1] / 'tiers'
+READ_BY_TESTS = '.config/gate/read-by-tests.txt'
 # Close and the gate count some binaries differently (cargo-spawning boundary tests about 7% lower,
 # client worlds up to 22% higher, 11-23), so a layer's sum can swing about 2% between them: close
 # refuses only growth past the allowance by more than this share of the layer's base (section 4.1).
@@ -381,19 +382,31 @@ def owner(path, directories):
     return None
 
 
-def lines(root, name):
-    path = root / name
-    return [line.split('#', 1)[0].strip() for line in path.read_text().splitlines()
-            if line.split('#', 1)[0].strip()] if path.exists() else []
+def read_by_tests(root):
+    """The numbered glob and reader declarations (tools/pre-pr/design.md, 3)."""
+    path = root / READ_BY_TESTS
+    try:
+        text = path.read_text()
+    except FileNotFoundError:
+        return []
+    declarations = []
+    for number, line in enumerate(text.splitlines(), 1):
+        fields = line.partition('#')[0].split()
+        if fields:
+            glob, *readers = fields
+            declarations.append((number, glob, readers))
+    return declarations
 
 
 def documentation(path):
     return path.endswith('.md') or 'docs' in Path(path).parts[:-1]
 
 
-def test_input_globs(root):
+def test_input_globs(root, declarations=None):
     """The gate's declared test inputs: read-by-tests globs and the fixture readers' paths."""
-    globs = lines(root, '.config/gate/read-by-tests.txt')
+    if declarations is None:
+        declarations = read_by_tests(root)
+    globs = [glob for _, glob, _ in declarations]
     registry = root / '.config/fixture-readers.toml'
     if registry.exists():
         for fixture in tomllib.loads(registry.read_text()).get('fixture', []):
@@ -468,7 +481,7 @@ def nextest_moves_close(repository, env, base, root):
         return True
 
 
-def code_inputs(paths, data, root, *, local_manifests=False):
+def code_inputs(paths, data, root, *, local_manifests=False, globs=None):
     """Use package ownership and the gate's declared readers (section 3)."""
     directories = package_directories(members(data))
     if local_manifests:
@@ -478,7 +491,8 @@ def code_inputs(paths, data, root, *, local_manifests=False):
             manifest = root / parent / 'Cargo.toml'
             if manifest.is_file() and (parent != Path('.') or 'package' in tomllib.loads(manifest.read_text())):
                 directories[(root / parent).parts] = True
-    globs = test_input_globs(root)
+    if globs is None:
+        globs = test_input_globs(root)
     selected = []
     for path in paths:
         name = Path(path).name
@@ -1325,35 +1339,39 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
     errors += format_changes(root, paths, env)
     if errors and not completed_goal:
         return []
+    suites, groups, prerequisites = [], {}, {}
     plan = planner() if completed_goal else None
     if completed_goal:
         # Prose reaches tests only where the gate declares a reader of it.
-        globs = test_input_globs(root)
+        declarations = read_by_tests(root)
+        globs = test_input_globs(root, declarations)
         package_paths = [p for p in paths if not documentation(p)
                          or any(fnmatch.fnmatchcase(p, pattern) for pattern in globs)]
-    else:
-        package_paths = []
-    data = metadata(root, env) if package_paths else {'packages': [], 'workspace_members': []}
-    packages = members(data)
-
-    suites, groups, prerequisites = [], {}, {}
-    if completed_goal and packages:
-        with (root / 'tools/tiers/layers.toml').open('rb') as file:
-            layers = tomllib.load(file)
-        inputs = code_inputs(package_paths, data, root)
-        if inputs:
+        if package_paths:
+            data = metadata(root, env)
+            packages = members(data)
+            layers = {}
+            if packages:
+                with (root / 'tools/tiers/layers.toml').open('rb') as file:
+                    layers = tomllib.load(file)
+            inputs = code_inputs(package_paths, data, root, globs=globs)
             wide = [p for p in inputs if workspace_wide(p)]
             if base_id and counts_source:
                 # Narrow workspace-wide inputs to the settings shared by close's packages and profiles.
                 narrow = {'Cargo.lock': lock_moves_externals, 'Cargo.toml': root_manifest_moves_more,
                           '.config/nextest.toml': nextest_moves_close}
                 wide = [p for p in wide if p not in narrow or narrow[p](*counts_source, base_id, root)]
-            if wide:
+            if wide and packages:
                 print(f"pre-pr: every package: {', '.join(wide)} changed", flush=True)
-                inputs = [str(Path(package['manifest_path']).relative_to(root)) for package in packages.values()]
-        groups = plan['package_plan'](root, inputs, packages, layers)
-        suites = sorted(name for targets, names in groups.items() if targets for name in names)
-        prerequisites = test_binaries(data, root)
+            try:
+                groups = plan['package_plan'](root, inputs, packages, layers, declarations, wide=bool(wide))
+            except plan['InvalidPathReader'] as error:
+                line, binary = error.args
+                detail = f'pre-pr: {READ_BY_TESTS}:{line}: {binary} names no test binary'
+                raise CheckFindings([failure('path readers', detail)]) from error
+            suites = sorted(name for targets, names in groups.items() if targets for name in names)
+            if packages:
+                prerequisites = test_binaries(data, root)
     print(f'pre-pr: selection: {len(paths)} paths, {len(suites)} test packages, '
           f'{time.monotonic() - start:.3f} s', flush=True)
 
