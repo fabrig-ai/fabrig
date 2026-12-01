@@ -765,7 +765,8 @@ impl Store {
             self.replies.push(engine::StoreInput::Switched);
             return;
         }
-        let request = route::down(&mut self.routes, request).expect("root store request admitted");
+        let request =
+            route::down(&mut self.routes, request).expect("root store request translates and fits routing room");
         self.requests.push_back(request);
         self.drive();
     }

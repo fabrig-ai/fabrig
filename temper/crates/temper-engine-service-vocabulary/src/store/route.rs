@@ -105,9 +105,14 @@ impl Routes {
         }
         true
     }
-    fn token(&mut self) -> Option<Token> {
-        self.next = self.next.checked_add(1)?;
-        Some(Token::new(self.next))
+    #[cfg(test)]
+    pub(crate) fn exhaust_tokens(&mut self) {
+        self.next = u64::MAX;
+    }
+
+    fn token(&mut self) -> Result<Token, LoadWhy> {
+        self.next = self.next.checked_add(1).ok_or(LoadWhy::Tokens)?;
+        Ok(Token::new(self.next))
     }
     fn continuation(&mut self, range: &engine::Range, after: Option<&engine::Key>) -> Option<u64> {
         let mut found = None;
@@ -174,6 +179,10 @@ pub enum RouteStop {
     Cursor,
     /// A load's page past the start could not be measured or cut.
     Page,
+    /// A commit erases the wires or a worker opening.
+    Erase,
+    /// A commit's forge record key did not encode.
+    Key,
 }
 
 /// A root terminal or the next component page of a filtered load.
@@ -194,114 +203,245 @@ pub enum Up {
     },
 }
 
+/// A store request refused before it reaches the store (temper/docs/design/protocol/service-routing.md, 1).
+#[derive(Debug)]
+pub enum Refusal {
+    Load(LoadRefusal),
+    Commit { number: u64, why: RouteStop },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct LoadRefusal {
+    pub kind: LoadKind,
+    pub load: Token,
+    pub task: Option<u64>,
+    pub why: LoadWhy,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LoadKind {
+    Read,
+    PartRead,
+    Record,
+    Proposal,
+    Window,
+    Notes,
+    Page,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LoadWhy {
+    Full { table: LoadTable, held: u32, room: u32 },
+    Cursor,
+    Range,
+    Tokens,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LoadTable {
+    Read,
+    Point,
+    Page,
+}
+
+impl Refusal {
+    /// Answer through the same queue as a store terminal, with a note only for loads.
+    #[must_use]
+    pub fn answer(self) -> (Up, Option<LoadRefusal>) {
+        match self {
+            Self::Load(note) => {
+                let LoadRefusal { kind, load, .. } = note;
+                let event = match kind {
+                    LoadKind::Read => engine_loaded(load, engine_store::Answer::Failed(engine_store::Failure::Busy)),
+                    LoadKind::PartRead => engine::StoreInput::PartLoaded {
+                        waiter: load,
+                        result: engine_store::Answer::Failed(engine_store::Failure::Busy),
+                    },
+                    LoadKind::Record | LoadKind::Proposal | LoadKind::Window | LoadKind::Notes => {
+                        engine_loaded(load, engine_store::Answer::Failed(engine_store::Failure::Failed))
+                    }
+                    LoadKind::Page => engine::StoreInput::Unloaded { owner: load },
+                };
+                (Up::Root(Box::new(engine::Event::Store(event))), Some(note))
+            }
+            Self::Commit { number, why } => (Up::Failed { number, why: CommitStop::Route(why) }, None),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct LoadName {
+    kind: LoadKind,
+    load: Token,
+    task: Option<u64>,
+}
+
+impl LoadName {
+    fn refuse(self, why: LoadWhy) -> Refusal {
+        Refusal::Load(LoadRefusal { kind: self.kind, load: self.load, task: self.task, why })
+    }
+
+    fn token(self, routes: &mut Routes) -> Result<Token, Refusal> {
+        match routes.token() {
+            Ok(owner) => Ok(owner),
+            Err(why) => Err(self.refuse(why)),
+        }
+    }
+}
+
 /// Route one root request; table saturation refuses before issuing a load.
-#[expect(clippy::too_many_lines, reason = "the store adapter lists each routed request and its bound together")]
-#[must_use]
-pub fn down(routes: &mut Routes, request: engine::StoreRequest) -> Option<store::Request> {
-    Some(match request {
+pub fn down(routes: &mut Routes, request: engine::StoreRequest) -> Result<store::Request, Refusal> {
+    match request {
         engine::StoreRequest::Checkpoint { token } => {
             let mut draw = [0; 16];
             routes.random.fill(&mut draw);
-            store::Request::Checkpoint { owner: token, draw }
+            Ok(store::Request::Checkpoint { owner: token, draw })
         }
         engine::StoreRequest::Catalogue { .. } => unreachable!("the store owner replaces its catalogue directly"),
-        engine::StoreRequest::Switch => store::Request::Switch { owner: Token::new(u64::MAX - 2) },
+        engine::StoreRequest::Switch => Ok(store::Request::Switch { owner: Token::new(u64::MAX - 2) }),
         engine::StoreRequest::Commit { number, writes } => {
-            // Every input write translates to one store write or refuses the batch.
-            let mut out = List::allocated(u32::try_from(writes.len()).ok()?);
-            for write in writes {
-                let translated = match write {
-                    engine::Write::DropHistory { task } => store::Write::DropHistory { task },
-                    engine::Write::DropTranscript { task } => store::Write::DropTranscript { task },
-                    engine::Write::Wires => store::Write::Wires,
-                    engine::Write::Erase(engine::Key::Wires | engine::Key::Opening(_)) => return None,
-                    engine::Write::Opening(opening) => store::Write::Opening(opening_to_store(opening)),
-                    engine::Write::CopySettingsRevision(number) => {
-                        let (from, to) = core::settings::history_copy(number);
-                        store::Write::Copy { from, to }
-                    }
-                    engine::Write::Save(engine::Record::Core(row)) => store::Write::Save(row),
-                    engine::Write::Erase(engine::Key::Core(key)) => store::Write::Erase(key),
-                    engine::Write::Save(engine::Record::Forge { row }) => store::Write::Put {
-                        key: families::keys::encode(&temper_engine_domain_forge::stored_key(&row), u32::MAX)?,
-                        value: families::records::encode(&row),
-                    },
-                    engine::Write::Erase(engine::Key::Forge(key)) => {
-                        store::Write::Remove { key: families::keys::encode(&key, u32::MAX)? }
-                    }
-                };
-                out.push(translated).expect("same write count");
-            }
+            let writes = match commit_writes(writes) {
+                Ok(writes) => writes,
+                Err(why) => return Err(Refusal::Commit { number, why }),
+            };
             routes.commit = number;
-            store::Request::Commit { number, writes: out.into_boxed() }
+            Ok(store::Request::Commit { number, writes })
         }
-        engine::StoreRequest::PartRead { waiter, range } => {
-            let owner = routes.token()?;
-            routes.reads.insert(owner, (waiter, true)).ok()?;
-            store::Request::Read { owner, range: *range }
+        engine::StoreRequest::PartRead { waiter, range } => read(routes, waiter, LoadKind::PartRead, *range),
+        engine::StoreRequest::Engine(engine_store::Out::Switch) => {
+            unreachable!("startup switches pass through the root's switch adapter")
         }
-        engine::StoreRequest::Engine(
-            engine_store::Out::Switch | engine_store::Out::Load { range: engine_store::Range::Start { .. }, .. },
-        ) => {
-            unreachable!("startup store requests pass through the root's bounded page and switch adapter")
-        }
-        engine::StoreRequest::Engine(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) => {
-            let owner = routes.token()?;
-            routes.reads.insert(owner, (load, false)).ok()?;
-            store::Request::Read { owner, range: *range }
-        }
-        engine::StoreRequest::Engine(engine_store::Out::Load {
-            load,
-            range: range @ (engine_store::Range::Record(_) | engine_store::Range::Proposal { .. }),
-        }) => {
-            let owner = routes.token()?;
-            let (request, pending) = store::ended::start(owner, range)?;
-            routes.points.insert(owner, Point { load, pending }).ok()?;
-            request
-        }
-        engine::StoreRequest::Engine(engine_store::Out::Load {
-            load,
-            range: engine_store::Range::Window { task, from },
-        }) => {
-            let owner = routes.token()?;
-            let window = Window { load, task, from };
-            let request = window::request(owner, &window, None, &routes.limits);
-            assert!(
-                routes.windows.insert(owner, window).expect("window correlation room").is_none(),
-                "unique IO owner"
-            );
-            request
-        }
-        engine::StoreRequest::Engine(engine_store::Out::Load { load, range: engine_store::Range::Notes(range) }) => {
-            let owner = routes.token()?;
-            let single = match &range {
-                jig_domain_notes::Range::Entry { .. } => true,
-                jig_domain_notes::Range::Lines { .. } | jig_domain_notes::Range::Project { .. } => false,
-            };
-            let rows = if single { 1 } else { routes.note_rows };
-            let page = NotePage { owner, load, rows, single };
-            assert!(routes.notes.replace(page).is_none(), "one notes page in flight");
-            store::Request::Load {
-                owner,
-                range: store::Load::Notes(range),
-                after: None,
-                rows,
-                bytes: u64::from(routes.limits.bytes),
+        engine::StoreRequest::Engine(engine_store::Out::Load { load, range }) => match range {
+            engine_store::Range::Start { .. } => unreachable!("startup pages use the root's page adapter"),
+            engine_store::Range::Read(range) => read(routes, load, LoadKind::Read, *range),
+            engine_store::Range::Record(ref key) => {
+                let name = LoadName { kind: LoadKind::Record, load, task: super::task::key(key) };
+                point(routes, name, range)
             }
-        }
+            engine_store::Range::Proposal { task, .. } => {
+                let name = LoadName { kind: LoadKind::Proposal, load, task: Some(task) };
+                point(routes, name, range)
+            }
+            engine_store::Range::Window { task, from } => {
+                let name = LoadName { kind: LoadKind::Window, load, task: Some(task) };
+                let owner = name.token(routes)?;
+                let window = Window { load, task, from };
+                let request = window::request(owner, &window, None, &routes.limits);
+                assert!(
+                    routes.windows.insert(owner, window).expect("window correlation room").is_none(),
+                    "unique IO owner"
+                );
+                Ok(request)
+            }
+            engine_store::Range::Notes(range) => notes(routes, load, range),
+        },
         engine::StoreRequest::Load { owner: root, range, after, most, bytes } => {
-            let offset = routes.continuation(&range, after.as_ref());
-            let owner = routes.token()?;
-            let flight = Flight { root, range, after, most, bytes, offset, waiting: true, cursor: None };
-            let request = if ranges::starting(&flight.range) {
-                ranges::request(owner, &flight).expect("usable translated startup request")
-            } else {
-                ranges::request(owner, &flight)?
-            };
-            routes.pending.insert(owner, flight).ok()?;
-            request
+            let flight = Flight { root, range, after, most, bytes, offset: None, waiting: true, cursor: None };
+            load_page(routes, flight)
         }
+    }
+}
+
+fn commit_writes(writes: Box<[engine::Write]>) -> Result<Box<[store::Write]>, RouteStop> {
+    let mut out = List::allocated(u32::try_from(writes.len()).expect("writes are bounded by root.journal.writes"));
+    for write in writes {
+        let translated = match write {
+            engine::Write::DropHistory { task } => store::Write::DropHistory { task },
+            engine::Write::DropTranscript { task } => store::Write::DropTranscript { task },
+            engine::Write::Wires => store::Write::Wires,
+            engine::Write::Erase(engine::Key::Wires | engine::Key::Opening(_)) => return Err(RouteStop::Erase),
+            engine::Write::Opening(opening) => store::Write::Opening(opening_to_store(opening)),
+            engine::Write::CopySettingsRevision(number) => {
+                let (from, to) = core::settings::history_copy(number);
+                store::Write::Copy { from, to }
+            }
+            engine::Write::Save(engine::Record::Core(row)) => store::Write::Save(row),
+            engine::Write::Erase(engine::Key::Core(key)) => store::Write::Erase(key),
+            engine::Write::Save(engine::Record::Forge { row }) => store::Write::Put {
+                key: families::keys::encode(&temper_engine_domain_forge::stored_key(&row), u32::MAX)
+                    .ok_or(RouteStop::Key)?,
+                value: families::records::encode(&row),
+            },
+            engine::Write::Erase(engine::Key::Forge(key)) => {
+                store::Write::Remove { key: families::keys::encode(&key, u32::MAX).ok_or(RouteStop::Key)? }
+            }
+        };
+        out.push(translated).expect("one store write per input write");
+    }
+    Ok(out.into_boxed())
+}
+
+fn read(
+    routes: &mut Routes,
+    load: Token,
+    kind: LoadKind,
+    range: core::reads::Range,
+) -> Result<store::Request, Refusal> {
+    let name = LoadName { kind, load, task: super::task::read(&range.scope) };
+    let owner = name.token(routes)?;
+    let parts = kind == LoadKind::PartRead;
+    if routes.reads.insert(owner, (load, parts)).is_err() {
+        return Err(name.refuse(LoadWhy::Full {
+            table: LoadTable::Read,
+            held: routes.reads.len(),
+            room: routes.reads.capacity(),
+        }));
+    }
+    Ok(store::Request::Read { owner, range })
+}
+
+fn point(routes: &mut Routes, name: LoadName, range: engine_store::Range) -> Result<store::Request, Refusal> {
+    let owner = name.token(routes)?;
+    let (request, pending) = store::ended::start(owner, range).expect("record or proposal always translates");
+    if routes.points.insert(owner, Point { load: name.load, pending }).is_err() {
+        return Err(name.refuse(LoadWhy::Full {
+            table: LoadTable::Point,
+            held: routes.points.len(),
+            room: routes.points.capacity(),
+        }));
+    }
+    Ok(request)
+}
+
+fn notes(routes: &mut Routes, load: Token, range: jig_domain_notes::Range) -> Result<store::Request, Refusal> {
+    let name = LoadName { kind: LoadKind::Notes, load, task: super::task::notes(&range) };
+    let owner = name.token(routes)?;
+    let single = match &range {
+        jig_domain_notes::Range::Entry { .. } => true,
+        jig_domain_notes::Range::Lines { .. } | jig_domain_notes::Range::Project { .. } => false,
+    };
+    let rows = if single { 1 } else { routes.note_rows };
+    let page = NotePage { owner, load, rows, single };
+    assert!(routes.notes.replace(page).is_none(), "one notes page in flight");
+    Ok(store::Request::Load {
+        owner,
+        range: store::Load::Notes(range),
+        after: None,
+        rows,
+        bytes: u64::from(routes.limits.bytes),
     })
+}
+
+fn load_page(routes: &mut Routes, mut flight: Flight) -> Result<store::Request, Refusal> {
+    let name = LoadName { kind: LoadKind::Page, load: flight.root, task: super::task::page(&flight.range) };
+    let owner = name.token(routes)?;
+    flight.offset = routes.continuation(&flight.range, flight.after.as_ref());
+    let request = if ranges::starting(&flight.range) {
+        ranges::request(owner, &flight).expect("usable translated startup request")
+    } else {
+        match ranges::request(owner, &flight) {
+            Ok(request) => request,
+            Err(why) => return Err(name.refuse(why)),
+        }
+    };
+    if routes.pending.insert(owner, flight).is_err() {
+        return Err(name.refuse(LoadWhy::Full {
+            table: LoadTable::Page,
+            held: routes.pending.len(),
+            room: routes.pending.capacity(),
+        }));
+    }
+    Ok(request)
 }
 
 /// Every store terminal is accepted independently of journal room.
@@ -340,7 +480,7 @@ pub fn up(routes: &mut Routes, event: store::Event, into: &mut Queue<Up>) {
                         into.push(Up::Ask(request));
                     }
                     store::ended::Step::Answer(result) => {
-                        root(into, engine::StoreInput::Engine(engine_store::In::Loaded { load, result }));
+                        engine_answer(into, load, result);
                     }
                 }
                 return;
@@ -444,7 +584,11 @@ fn window_loaded(
 }
 
 fn engine_answer(into: &mut Queue<Up>, load: Token, result: engine_store::Answer) {
-    root(into, engine::StoreInput::Engine(engine_store::In::Loaded { load, result }));
+    root(into, engine_loaded(load, result));
+}
+
+fn engine_loaded(load: Token, result: engine_store::Answer) -> engine::StoreInput {
+    engine::StoreInput::Engine(engine_store::In::Loaded { load, result })
 }
 
 fn read_answer(into: &mut Queue<Up>, load: Token, parts: bool, result: engine_store::Answer) {
@@ -644,9 +788,9 @@ fn continue_filtered(
     flight.offset = offset;
     let request = ranges::request(owner, &flight);
     if ranges::starting(&flight.range) {
-        assert!(request.is_some(), "usable translated continuation request");
+        assert!(request.is_ok(), "usable translated continuation request");
     }
-    if let Some(request) = request {
+    if let Ok(request) = request {
         routes.pending.insert(owner, flight).expect("removed slot");
         into.push(Up::Ask(request));
     } else {

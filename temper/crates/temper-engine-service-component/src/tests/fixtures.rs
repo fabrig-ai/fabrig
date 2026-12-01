@@ -441,7 +441,7 @@ pub(super) fn completed_store_for(settings: settings::Engine) -> crate::store::S
         while let Some(request) = out.pop() {
             match request {
                 root::Request::ToChild(released) => root::step(&mut domain, &env, root::Event::Released(released)),
-                root::Request::Store(request) => assert!(store.down(request)),
+                root::Request::Store(request) => store.down(request).expect("fixture store request admitted"),
                 root::Request::ForgeKept(_)
                 | root::Request::Worker(root::WorkerRequest::Settings(_))
                 | root::Request::Party(
@@ -685,7 +685,9 @@ pub fn commit(store: &mut crate::store::Store, number: u64, writes: Box<[temper_
         }
         all.push(write).unwrap();
     }
-    assert!(store.down(temper_engine_domain::StoreRequest::Commit { number, writes: all.into_boxed() }));
+    store
+        .down(temper_engine_domain::StoreRequest::Commit { number, writes: all.into_boxed() })
+        .expect("fixture store request admitted");
 }
 
 pub fn load(
@@ -696,13 +698,15 @@ pub fn load(
     let mut after = None;
     // Every page advances through the fixture's finite, unchanged records.
     loop {
-        assert!(store.down(temper_engine_domain::StoreRequest::Load {
-            owner: OWNER,
-            range: range.clone(),
-            after: after.clone(),
-            most: 4,
-            bytes: 65_536,
-        }));
+        store
+            .down(temper_engine_domain::StoreRequest::Load {
+                owner: OWNER,
+                range: range.clone(),
+                after: after.clone(),
+                most: 4,
+                bytes: 65_536,
+            })
+            .expect("fixture store request admitted");
         for _ in 0_u32..store.host.above.len() {
             crate::store::route::up(&mut store.routes, store.host.above.pop().expect("store event"), &mut store.routed);
         }

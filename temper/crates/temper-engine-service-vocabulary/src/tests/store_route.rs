@@ -1,5 +1,5 @@
 use super::fixtures;
-use crate::store::route::{self, CommitStop, RouteStop, Up};
+use crate::store::route::{self, CommitStop, LoadKind, LoadRefusal, LoadTable, LoadWhy, RouteStop, Up};
 use ::core::mem::size_of;
 use jig_domain_core as core;
 use jig_domain_core::engine::store as engine_store;
@@ -57,7 +57,7 @@ fn open_and_secrets_refusals_name_their_route_stop_and_last_routed_commit() {
 fn a_page_past_the_start_that_cannot_be_cut_names_page_and_the_last_commit() {
     let mut routes = fixtures::routes();
     route::down(&mut routes, engine::StoreRequest::Commit { number: 9, writes: Box::new([]) }).unwrap();
-    let Some(store::Request::Transcript { owner, .. }) = route::down(
+    let Ok(store::Request::Transcript { owner, .. }) = route::down(
         &mut routes,
         load(engine::Range::Core(engine::CoreRange::Turns { task: 7, attempt: 1 }), None, 1, 1),
     ) else {
@@ -77,7 +77,7 @@ fn a_page_past_the_start_that_cannot_be_cut_names_page_and_the_last_commit() {
 fn a_filtered_load_that_repeats_its_cursor_names_cursor_and_the_last_commit() {
     let mut routes = fixtures::routes();
     route::down(&mut routes, engine::StoreRequest::Commit { number: 9, writes: Box::new([]) }).unwrap();
-    let Some(store::Request::Load { owner, .. }) = route::down(
+    let Ok(store::Request::Load { owner, .. }) = route::down(
         &mut routes,
         load(engine::Range::History(forge::HistoryRange::Events { project: 3 }), None, 1, 4096),
     ) else {
@@ -200,9 +200,7 @@ fn a_forge_commit_puts_its_encoded_key_and_row() {
             engine::Write::Erase(engine::Key::Forge(forge::Key::Landed([8; 32]))),
         ]),
     };
-    let Some(store::Request::Commit { number: 7, writes }) = route::down(&mut routes, request) else {
-        panic!("commit")
-    };
+    let Ok(store::Request::Commit { number: 7, writes }) = route::down(&mut routes, request) else { panic!("commit") };
     let store::Write::Put { key, value } = &writes[0] else { panic!("put") };
     let store::Row::Application { key: expected_key, value: expected_value } = forge_row(9) else { panic!("fixture") };
     assert_eq!(key, &expected_key);
@@ -214,8 +212,7 @@ fn a_forge_commit_puts_its_encoded_key_and_row() {
 #[test]
 fn a_forge_page_reaches_the_root_decoded_with_its_last_key() {
     let mut routes = fixtures::routes();
-    let Some(store::Request::Restore { owner, .. }) =
-        route::down(&mut routes, load(engine::Range::Forge, None, 4, 4096))
+    let Ok(store::Request::Restore { owner, .. }) = route::down(&mut routes, load(engine::Range::Forge, None, 4, 4096))
     else {
         panic!("restore")
     };
@@ -249,11 +246,8 @@ fn a_forge_page_reaches_the_root_decoded_with_its_last_key() {
 #[test]
 fn a_continued_forge_load_asks_from_its_tagged_cursor() {
     let last = forge::Key::Landed([9; 32]);
-    let Some(store::Request::Restore {
-        range: store::Restore::Application(intervals),
-        after: Some(cursor),
-        rows: 4,
-        ..
+    let Ok(store::Request::Restore {
+        range: store::Restore::Application(intervals), after: Some(cursor), rows: 4, ..
     }) = route::down(
         &mut fixtures::routes(),
         load(engine::Range::Forge, Some(engine::Key::Forge(last.clone())), 4, 4096),
@@ -272,7 +266,7 @@ fn startup_row_and_byte_cuts_fail_the_original_load_before_delivering_any_prefix
     let one_row = u32::try_from(size_of::<engine::Record>()).unwrap();
     for (most, bytes) in [(1, 8192), (4, one_row), (4, one_row - 1)] {
         let mut routes = fixtures::routes();
-        let Some(store::Request::Restore { owner, .. }) =
+        let Ok(store::Request::Restore { owner, .. }) =
             route::down(&mut routes, load(engine::Range::Forge, None, most, bytes))
         else {
             panic!("restore")
@@ -290,8 +284,7 @@ fn startup_row_and_byte_cuts_fail_the_original_load_before_delivering_any_prefix
 #[test]
 fn a_corrupt_store_answer_fails_its_original_load_once() {
     let mut routes = fixtures::routes();
-    let Some(store::Request::Restore { owner, .. }) =
-        route::down(&mut routes, load(engine::Range::Forge, None, 4, 4096))
+    let Ok(store::Request::Restore { owner, .. }) = route::down(&mut routes, load(engine::Range::Forge, None, 4, 4096))
     else {
         panic!("restore")
     };
@@ -319,7 +312,7 @@ fn a_row_that_does_not_decode_fails_its_original_load_once() {
         let expected = crate::UnreadableRow { key: key.clone(), lowered: None };
         let mut routes = fixtures::routes();
         route::down(&mut routes, engine::StoreRequest::Commit { number: 7, writes: Box::new([]) }).unwrap();
-        let Some(store::Request::Restore { owner, .. }) =
+        let Ok(store::Request::Restore { owner, .. }) =
             route::down(&mut routes, load(engine::Range::Forge, None, 4, 4096))
         else {
             panic!("restore")
@@ -363,8 +356,7 @@ fn a_lowered_forge_codec_cause_survives_the_page_route() {
     });
     let key = temper_protocol_store::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
     let value = temper_protocol_store::records::encode(&row);
-    let Some(store::Request::Restore { owner, .. }) =
-        route::down(&mut routes, load(engine::Range::Forge, None, 4, 4096))
+    let Ok(store::Request::Restore { owner, .. }) = route::down(&mut routes, load(engine::Range::Forge, None, 4, 4096))
     else {
         panic!("restore")
     };
@@ -422,7 +414,7 @@ fn account_continuations_stay_in_jigs_restore_interval() {
         (Key::Source { account: 3, number: 2 }, 1),
     ] {
         let key = core::Key::Accounts(key);
-        let Some(store::Request::Restore { after: Some(cursor), .. }) = route::down(
+        let Ok(store::Request::Restore { after: Some(cursor), .. }) = route::down(
             &mut fixtures::routes(),
             load(engine::Range::Core(engine::CoreRange::Accounts), Some(engine::Key::Core(key.clone())), 2, 8192),
         ) else {
@@ -457,7 +449,7 @@ fn people_and_task_continuations_cross_into_jigs_later_interval() {
     ] {
         let mut routes = fixtures::routes();
         for (key, interval) in keys.into_iter().zip(intervals) {
-            let Some(store::Request::Restore { range: store::Restore::Jig(ranges), after: Some(cursor), .. }) =
+            let Ok(store::Request::Restore { range: store::Restore::Jig(ranges), after: Some(cursor), .. }) =
                 route::down(
                     &mut routes,
                     load(
@@ -482,7 +474,7 @@ fn a_task_page_keeps_projections_then_live_tasks_and_drops_calls() {
     let projection = projection_row();
     let task = core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(fixtures::task_record(1))));
     let mut routes = fixtures::routes();
-    let Some(store::Request::Restore { owner, .. }) =
+    let Ok(store::Request::Restore { owner, .. }) =
         route::down(&mut routes, load(engine::Range::Core(engine::CoreRange::Tasks), None, 4, 8192))
     else {
         panic!("tasks")
@@ -505,7 +497,7 @@ fn a_task_page_keeps_projections_then_live_tasks_and_drops_calls() {
     assert_eq!(rows.as_ref(), [engine::Record::Core(projection), engine::Record::Core(task)]);
     assert_eq!(next, None);
     let after = engine::Key::Core(core::Key::Tasks(jig_domain_tasks::Key::Live(1)));
-    let Some(store::Request::Restore { after: Some(cursor), .. }) =
+    let Ok(store::Request::Restore { after: Some(cursor), .. }) =
         route::down(&mut routes, load(engine::Range::Core(engine::CoreRange::Tasks), Some(after), 4, 8192))
     else {
         panic!("task continuation")
@@ -516,7 +508,7 @@ fn a_task_page_keeps_projections_then_live_tasks_and_drops_calls() {
 #[test]
 fn a_filtered_page_that_keeps_nothing_asks_again_from_jigs_cursor() {
     let mut routes = fixtures::routes();
-    let Some(store::Request::Restore { owner, .. }) =
+    let Ok(store::Request::Restore { owner, .. }) =
         route::down(&mut routes, load(engine::Range::Core(engine::CoreRange::RunProofs), None, 4, 8192))
     else {
         panic!("proofs")
@@ -550,7 +542,7 @@ fn a_census_cursor_is_its_index_rows_key_and_interval() {
     };
     let index = core::Key::Tasks(jig_domain_tasks::Key::Result { party: 8, position: 2 });
     let mut routes = fixtures::routes();
-    let Some(store::Request::Restore { owner, after: Some(cursor), .. }) =
+    let Ok(store::Request::Restore { owner, after: Some(cursor), .. }) =
         route::down(&mut routes, load(engine::Range::Census(census), Some(engine::Key::Core(index.clone())), 4, 8192))
     else {
         panic!("census continuation")
@@ -679,7 +671,7 @@ fn a_failed_read_answers_its_reader_once_and_frees_room() {
                 issue_read(&mut routes, Token::new(number), other_parts);
             }
             let next_reader = Token::new(97);
-            assert!(route::down(&mut routes, read_request(next_reader, parts)).is_none(), "read room full");
+            assert!(route::down(&mut routes, read_request(next_reader, parts)).is_err(), "read room full");
             let event = if failure == 0 {
                 store::Event::Corrupt { owner }
             } else if failure == 1 {
@@ -705,6 +697,32 @@ fn a_failed_read_answers_its_reader_once_and_frees_room() {
     }
 }
 
+#[test]
+fn a_full_read_room_answers_busy_to_the_engine_or_the_part_waiter() {
+    let mut routes = fixtures::routes();
+    for (number, parts) in (91_u64..).zip([false, false, false, false, true, true]) {
+        issue_read(&mut routes, Token::new(number), parts);
+    }
+    let mut out = Queue::with_capacity(1);
+    for (reader, parts, kind) in [(97, false, LoadKind::Read), (98, true, LoadKind::PartRead)] {
+        let load = Token::new(reader);
+        let (answer, note) = route::down(&mut routes, read_request(load, parts)).unwrap_err().answer();
+        out.push(answer);
+        let engine_store::Answer::Failed(engine_store::Failure::Busy) = read_answer(&mut out, load, parts) else {
+            panic!("a saturated read route answers Busy");
+        };
+        assert_eq!(
+            note,
+            Some(LoadRefusal {
+                kind,
+                load,
+                task: Some(7),
+                why: LoadWhy::Full { table: LoadTable::Read, held: 6, room: 6 },
+            })
+        );
+    }
+}
+
 fn read_request(reader: Token, parts: bool) -> engine::StoreRequest {
     let range = Box::new(core::reads::Range {
         party: 1,
@@ -722,7 +740,7 @@ fn read_request(reader: Token, parts: bool) -> engine::StoreRequest {
 }
 
 fn issue_read(routes: &mut route::Routes, reader: Token, parts: bool) -> Token {
-    let Some(store::Request::Read { owner, .. }) = route::down(routes, read_request(reader, parts)) else {
+    let Ok(store::Request::Read { owner, .. }) = route::down(routes, read_request(reader, parts)) else {
         panic!("room for read {reader:?} (joined part: {parts})");
     };
     owner
@@ -762,6 +780,35 @@ fn point_answer(out: &mut Queue<Up>) -> (Token, engine_store::Answer) {
 }
 
 #[test]
+fn a_full_point_room_answers_failed_to_records_and_proposals() {
+    let mut routes = fixtures::routes();
+    let record = |task| engine_store::Range::Record(core::Key::Tasks(jig_domain_tasks::Key::Ended(task)));
+    route::down(&mut routes, point(record(7))).expect("first point slot");
+    route::down(&mut routes, point(record(8))).expect("second point slot");
+    let mut out = Queue::with_capacity(1);
+    for (range, kind) in
+        [(record(9), LoadKind::Record), (engine_store::Range::Proposal { task: 9, proposal: 2 }, LoadKind::Proposal)]
+    {
+        let (answer, note) = route::down(&mut routes, point(range)).unwrap_err().answer();
+        out.push(answer);
+        let (load, result) = point_answer(&mut out);
+        assert_eq!(load, fixtures::OWNER);
+        let engine_store::Answer::Failed(engine_store::Failure::Failed) = result else {
+            panic!("a refused load is Failed, got {result:?}");
+        };
+        assert_eq!(
+            note,
+            Some(LoadRefusal {
+                kind,
+                load,
+                task: Some(9),
+                why: LoadWhy::Full { table: LoadTable::Point, held: 2, room: 2 },
+            })
+        );
+    }
+}
+
+#[test]
 fn point_keys_are_gets_and_an_unreadable_record_answers_once() {
     for key in [
         core::Key::Tasks(jig_domain_tasks::Key::Ended(7)),
@@ -773,7 +820,7 @@ fn point_keys_are_gets_and_an_unreadable_record_answers_once() {
         core::Key::Core(core::CoreKey::EscalationDecision { task: 7, revision: 2 }),
     ] {
         let mut routes = fixtures::routes();
-        let Some(store::Request::Get { owner, key: store::Get::Jig(found) }) =
+        let Ok(store::Request::Get { owner, key: store::Get::Jig(found) }) =
             route::down(&mut routes, point(engine_store::Range::Record(key.clone())))
         else {
             panic!("point get")
@@ -794,9 +841,7 @@ fn assert_decided_load(rows: DecidedRows) {
     use jig_domain_tasks as tasks;
     let mut routes = fixtures::routes();
     let range = engine_store::Range::Proposal { task: TASK, proposal: PROPOSAL };
-    let Some(store::Request::Get { owner, key }) = route::down(&mut routes, point(range)) else {
-        panic!("live lookup")
-    };
+    let Ok(store::Request::Get { owner, key }) = route::down(&mut routes, point(range)) else { panic!("live lookup") };
     let store::Get::Jig(key) = key else { panic!("jig owner") };
     assert_eq!(key, core::Key::Tasks(tasks::Key::Live(TASK)));
     let mut out = Queue::with_capacity(LOAD_OUTPUTS);
@@ -862,7 +907,7 @@ fn window_turns_past_store_row_or_page_room_are_carried_cut() {
             bounds,
             skein_lib::CryptoRng::new(&skein_lib::Secret::new(Box::new([7; 32])), 1).unwrap(),
         );
-        let Some(store::Request::Transcript { owner, read, rows, bytes: budget }) =
+        let Ok(store::Request::Transcript { owner, read, rows, bytes: budget }) =
             route::down(&mut routes, load_window((1, 1)))
         else {
             panic!("{name}: window read");
@@ -964,7 +1009,7 @@ fn window_turn(turn: u32, bytes: u32) -> core::TurnRecord {
 fn unread_and_corrupt_window_pages_still_fail_the_load_once() {
     for kind in [0_u8, 1, 2] {
         let mut routes = fixtures::routes();
-        let Some(store::Request::Transcript { owner, .. }) = route::down(&mut routes, load_window((1, 1))) else {
+        let Ok(store::Request::Transcript { owner, .. }) = route::down(&mut routes, load_window((1, 1))) else {
             panic!("window read")
         };
         let mut out = Queue::uncapped();
@@ -994,7 +1039,7 @@ fn unread_and_corrupt_window_pages_still_fail_the_load_once() {
 fn a_cut_with_extra_rows_or_a_body_fails_at_the_store_route() {
     for (rows, bytes) in [(2, 0), (1, 1)] {
         let mut routes = fixtures::routes();
-        let Some(store::Request::Transcript { owner, .. }) = route::down(&mut routes, load_window((1, 1))) else {
+        let Ok(store::Request::Transcript { owner, .. }) = route::down(&mut routes, load_window((1, 1))) else {
             panic!("window read")
         };
         let mut turns = skein_lib::List::with_capacity(rows);
@@ -1193,7 +1238,7 @@ fn startup_calls_and_proofs_with_zero_identities_reach_the_root_unchanged() {
         let mut routes = fixtures::routes();
         let range = engine::Range::Core(range);
         assert!(!range.contains(&engine::Key::Core(record.key())), "archive predicate remains unchanged");
-        let Some(store::Request::Restore { owner, .. }) = route::down(&mut routes, load(range, None, 4, 8192)) else {
+        let Ok(store::Request::Restore { owner, .. }) = route::down(&mut routes, load(range, None, 4, 8192)) else {
             panic!("startup")
         };
         let mut out = Queue::with_capacity(2);
@@ -1212,7 +1257,7 @@ fn startup_calls_and_proofs_with_zero_identities_reach_the_root_unchanged() {
 fn startup_preserves_rows_before_the_cursor_and_uses_the_stores_continuation() {
     let mut routes = fixtures::routes();
     let after = engine::Key::Forge(forge::Key::Landed([8; 32]));
-    let Some(store::Request::Restore { owner, .. }) =
+    let Ok(store::Request::Restore { owner, .. }) =
         route::down(&mut routes, load(engine::Range::Forge, Some(after), 4, 8192))
     else {
         panic!("restore")
@@ -1248,8 +1293,7 @@ fn startup_census_cuts_and_cursor_decode_errors_fail_the_original_load_once() {
             results: Box::new([core::ReadResults { party: 8, after: 0 }]),
             questions: Box::new([]),
         });
-        let Some(store::Request::Restore { owner, .. }) = route::down(&mut routes, load(range, None, most, bytes))
-        else {
+        let Ok(store::Request::Restore { owner, .. }) = route::down(&mut routes, load(range, None, most, bytes)) else {
             panic!("census")
         };
         let mut out = Queue::with_capacity(2);
@@ -1273,8 +1317,7 @@ fn startup_deep_byte_cut_fails_before_any_fitting_prefix_is_handed_off() {
         bounds,
         skein_lib::CryptoRng::new(&skein_lib::Secret::new(Box::new([7; 32])), 1).unwrap(),
     );
-    let Some(store::Request::Restore { owner, .. }) =
-        route::down(&mut routes, load(engine::Range::Forge, None, 4, 8192))
+    let Ok(store::Request::Restore { owner, .. }) = route::down(&mut routes, load(engine::Range::Forge, None, 4, 8192))
     else {
         panic!("restore")
     };
@@ -1300,7 +1343,7 @@ fn archive_turn_pages_keep_the_longest_prefix_and_its_exact_resume_key() {
     for (most, bytes, count) in [(1, 8192, 1), (4, one_row, 1), (4, 8192, 2)] {
         let mut routes = fixtures::routes();
         let range = engine::Range::Core(engine::CoreRange::Turns { task: 1, attempt: 1 });
-        let Some(store::Request::Transcript { owner, .. }) = route::down(&mut routes, load(range, None, most, bytes))
+        let Ok(store::Request::Transcript { owner, .. }) = route::down(&mut routes, load(range, None, most, bytes))
         else {
             panic!("archive")
         };
@@ -1344,7 +1387,7 @@ fn bulk_task_drops_and_decision_erases_reach_the_store() {
             engine::Write::Erase(engine::Key::Core(proposal.clone())),
         ]),
     };
-    let Some(store::Request::Commit { number, writes }) = route::down(&mut fixtures::routes(), request) else {
+    let Ok(store::Request::Commit { number, writes }) = route::down(&mut fixtures::routes(), request) else {
         panic!("whole erasure reaches the store adapter");
     };
     assert_eq!(number, 4);
@@ -1377,7 +1420,7 @@ fn refused_page() -> store::restore::Failure {
 fn a_missing_owner_reaches_the_root_before_its_page() {
     let mut routes = fixtures::routes();
     let range = engine::Range::Census(core::Census { results: Box::new([]), questions: Box::new([]) });
-    let Some(store::Request::Restore { owner, .. }) = route::down(&mut routes, load(range, None, 4, 8192)) else {
+    let Ok(store::Request::Restore { owner, .. }) = route::down(&mut routes, load(range, None, 4, 8192)) else {
         panic!("startup census")
     };
     let record = core::Key::Tasks(jig_domain_tasks::Key::Result { party: 7, position: 1 });
@@ -1528,13 +1571,11 @@ fn history_loads_use_application_intervals_and_continue_past_the_exact_index_key
     .unwrap();
     let store::Request::Load { after: Some(cursor), .. } = request else { panic!("numbers continuation") };
     assert_eq!(cursor.interval, 1, "the cursor names its sorted Numbers interval");
-    assert!(
-        route::down(
-            &mut fixtures::routes(),
-            load(engine::Range::History(H::Numbers { project: 3, numbers: Box::new([1; 33]) }), None, 2, 4096)
-        )
-        .is_none()
-    );
+    route::down(
+        &mut fixtures::routes(),
+        load(engine::Range::History(H::Numbers { project: 3, numbers: Box::new([1; 33]) }), None, 2, 4096),
+    )
+    .expect_err("oversized history range");
 }
 
 #[test]
@@ -1654,4 +1695,81 @@ fn an_engine_notes_page_keeps_its_cursor_flag_and_refuses_an_oversized_row() {
         assert!(out.is_empty(), "the engine chooses whether to ask the next page");
         assert!(routes.idle());
     }
+}
+
+#[test]
+fn a_page_that_does_not_translate_unloads_its_owner_with_the_cause() {
+    let mut routes = fixtures::routes();
+    let cursor =
+        load(engine::Range::Core(engine::CoreRange::Turns { task: 7, attempt: 1 }), Some(engine::Key::Wires), 1, 4096);
+    let range = load(
+        engine::Range::History(forge::HistoryRange::Numbers { project: 3, numbers: Box::new([1; 33]) }),
+        None,
+        1,
+        4096,
+    );
+    for (request, task, why) in [(cursor, Some(7), LoadWhy::Cursor), (range, None, LoadWhy::Range)] {
+        assert_unloaded(&mut routes, request, task, why);
+        assert!(routes.idle(), "an untranslatable page does not keep a flight");
+    }
+}
+
+fn assert_unloaded(routes: &mut route::Routes, request: engine::StoreRequest, task: Option<u64>, why: LoadWhy) {
+    let (answer, note) = route::down(routes, request).unwrap_err().answer();
+    let Up::Root(event) = answer else { panic!("a refused page has a root terminal") };
+    let engine::Event::Store(engine::StoreInput::Unloaded { owner }) = *event else {
+        panic!("a refused page is Unloaded, got {event:?}");
+    };
+    assert_eq!(owner, fixtures::OWNER);
+    assert_eq!(note, Some(LoadRefusal { kind: LoadKind::Page, load: owner, task, why }));
+}
+
+#[test]
+fn a_full_page_room_unloads_the_page_owner() {
+    let mut routes = fixtures::routes();
+    let page = |task| load(engine::Range::Core(engine::CoreRange::TaskResult { task }), None, 1, 4096);
+    route::down(&mut routes, page(7)).expect("first page slot");
+    route::down(&mut routes, page(8)).expect("second page slot");
+    assert_unloaded(&mut routes, page(9), Some(9), LoadWhy::Full { table: LoadTable::Page, held: 2, room: 2 });
+}
+
+#[test]
+fn exhausted_load_tokens_fail_windows_and_notes() {
+    let mut routes = fixtures::routes();
+    routes.exhaust_tokens();
+    let mut out = Queue::with_capacity(1);
+    for (range, kind, task) in [
+        (engine_store::Range::Window { task: 7, from: (1, 1) }, LoadKind::Window, Some(7)),
+        (engine_store::Range::Notes(jig_domain_notes::Range::Entry { name: 7 }), LoadKind::Notes, None),
+    ] {
+        let (answer, note) = route::down(&mut routes, point(range)).unwrap_err().answer();
+        out.push(answer);
+        let (load, result) = point_answer(&mut out);
+        assert_eq!(load, fixtures::OWNER);
+        let engine_store::Answer::Failed(engine_store::Failure::Failed) = result else {
+            panic!("a refused load is Failed, got {result:?}");
+        };
+        assert_eq!(note, Some(LoadRefusal { kind, load, task, why: LoadWhy::Tokens }));
+        assert!(routes.idle(), "no slot was taken without an owner token");
+    }
+}
+
+#[test]
+fn an_unencodable_forge_key_names_the_refused_commit() {
+    let invalid = forge::Key::PersonLink { forge: 1, person: 0 };
+    let mut routes = fixtures::routes();
+    route::down(&mut routes, engine::StoreRequest::Commit { number: 9, writes: Box::new([]) }).unwrap();
+    let (answer, note) = route::down(
+        &mut routes,
+        engine::StoreRequest::Commit {
+            number: 10,
+            writes: Box::new([engine::Write::Wires, engine::Write::Erase(engine::Key::Forge(invalid))]),
+        },
+    )
+    .unwrap_err()
+    .answer();
+    let mut out = Queue::with_capacity(1);
+    out.push(answer);
+    failed_commit(&mut out, 10, CommitStop::Route(RouteStop::Key));
+    assert_eq!(note, None, "only the commit stop line");
 }

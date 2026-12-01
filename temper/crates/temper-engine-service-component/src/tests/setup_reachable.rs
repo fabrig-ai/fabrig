@@ -173,18 +173,25 @@ fn the_same_key_answers_the_same_page_without_a_run_and_is_unknown_after_store_r
     header.commits = header.commits.checked_add(1).unwrap();
     let number = header.commits;
     let mut store = core::mem::replace(&mut engine.store, fixtures::records_store());
-    assert!(store.down(root::StoreRequest::Commit {
-        number,
-        writes: Box::new([
-            root::Write::Save(root::Record::Core(jig_domain_core::Record::Core(
-                jig_domain_core::CoreRecord::Deployment(header)
-            ))),
-            root::Write::Save(root::Record::Core(jig_domain_core::Record::People(jig_domain_people::Stored::Roles {
-                project: 0,
-                holdings: Box::new([jig_domain_people::Holding { person: 1, role: jig_domain_people::Role::Owner }]),
-            }))),
-        ])
-    }));
+    store
+        .down(root::StoreRequest::Commit {
+            number,
+            writes: Box::new([
+                root::Write::Save(root::Record::Core(jig_domain_core::Record::Core(
+                    jig_domain_core::CoreRecord::Deployment(header),
+                ))),
+                root::Write::Save(root::Record::Core(jig_domain_core::Record::People(
+                    jig_domain_people::Stored::Roles {
+                        project: 0,
+                        holdings: Box::new([jig_domain_people::Holding {
+                            person: 1,
+                            role: jig_domain_people::Role::Owner,
+                        }]),
+                    },
+                ))),
+            ]),
+        })
+        .expect("fixture store request admitted");
     let _kept = store.host.above.pop().unwrap();
     let mut service = local_service(picker_config(), store);
     restore_local(&mut service);

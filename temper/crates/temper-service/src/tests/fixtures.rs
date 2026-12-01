@@ -359,7 +359,9 @@ pub fn commit(store: &mut crate::store::Store, number: u64, writes: Box<[temper_
     for write in writes {
         all.push(write).unwrap();
     }
-    assert!(store.down(temper_engine_domain::StoreRequest::Commit { number, writes: all.into_boxed() }));
+    store
+        .down(temper_engine_domain::StoreRequest::Commit { number, writes: all.into_boxed() })
+        .expect("fixture store request admitted");
 }
 
 pub fn mark_store(store: &mut crate::store::Store) {

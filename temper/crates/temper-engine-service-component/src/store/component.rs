@@ -142,11 +142,11 @@ impl Store {
             protocol::host::Adoption::Rehearse { scratch, reach: protocol::Reach::Whole },
         )
     }
-    pub fn down(&mut self, out: root::StoreRequest) -> bool {
+    pub fn down(&mut self, out: root::StoreRequest) -> Result<(), route::Refusal> {
         let out = match out {
             root::StoreRequest::Catalogue { names } => {
                 self.host.component.catalogue(names);
-                return true;
+                return Ok(());
             }
             out @ (root::StoreRequest::Checkpoint { .. }
             | root::StoreRequest::Switch
@@ -162,7 +162,7 @@ impl Store {
         {
             assert!(self.held_mark.is_none(), "one held startup mark");
             self.held_mark = Some(out);
-            return true;
+            return Ok(());
         }
         #[cfg(test)]
         if self.hold_load
@@ -170,14 +170,11 @@ impl Store {
         {
             assert!(self.held_load.is_none(), "one held startup page");
             self.held_load = Some(out);
-            return true;
+            return Ok(());
         }
-        if let Some(request) = route::down(&mut self.routes, out) {
-            self.host.ask(request);
-            true
-        } else {
-            false
-        }
+        let request = route::down(&mut self.routes, out)?;
+        self.host.ask(request);
+        Ok(())
     }
     /// Get answers stay in this pass; secret writes' terminals are handed to their owner.
     pub fn secrets(&mut self, owner: Token, request: protocol::Secrets) -> Option<protocol::Event> {
