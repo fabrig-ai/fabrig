@@ -527,9 +527,8 @@ fn accepting_an_effect_describes_it_with_the_proposing_call_key() {
     row.attempt = FRESH_CALL.attempt;
     row.phase = tasks::Phase::Active(tasks::Active::Running { attempt: FRESH_CALL.attempt });
     fixtures::restore(core, &env.limits, Box::new([row]));
-    core.proofs
-        .insert(task, RunProof::claimed(task, FRESH_CALL.attempt, 1, None, jig_domain_fleet::HostKind::Worker))
-        .unwrap();
+    core.runs
+        .seed_proof(task, RunProof::claimed(task, FRESH_CALL.attempt, 1, None, jig_domain_fleet::HostKind::Worker));
     let (_, out) = start_effect(
         &mut engine,
         &env,

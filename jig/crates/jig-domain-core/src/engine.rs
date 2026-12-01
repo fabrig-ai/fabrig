@@ -197,7 +197,7 @@ fn step_inner(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Qu
         Event::Hosting(host::Hosting::Subscribe { key, .. }) if !engine.core.current_proof(key.task, key.attempt) => {}
         Event::Hosting(host::Hosting::Decided { key, .. })
             if !engine.core.current_proof(key.task, key.attempt)
-                && engine.core.pending_calls.get(&key) != Some(&crate::CallHolder::Application) => {}
+                && engine.core.calls.owner(key) != Some(crate::CallHolder::Application) => {}
         Event::Hosting(input @ host::Hosting::Act { .. }) => {
             let host::Hosting::Act { act, carrying, .. } = &input else { unreachable!("checked host act") };
             if let Some(ask) = entrance::run(&engine.core, act, carrying.as_ref()) {

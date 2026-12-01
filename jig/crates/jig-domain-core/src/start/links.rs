@@ -46,18 +46,18 @@ impl Core {
     /// First live task or call whose required run proof is absent (domain/engine/restart.md).
     #[must_use]
     pub fn missing_proof_link(&self) -> Option<(Key, Key)> {
-        for (task, _) in &self.restoring_proofs {
-            if !self.proofs.contains_key(task) {
+        for (task, _) in self.runs.restoring() {
+            if self.runs.proof(*task).is_none() {
                 return Some((Key::Tasks(tasks::Key::Live(*task)), Key::Core(CoreKey::RunProof(*task))));
             }
         }
-        for (key, _) in &self.call_parts {
-            if !self.proofs.contains_key(&key.task) {
+        for (key, _) in self.calls.decisions() {
+            if self.runs.proof(key.task).is_none() {
                 return Some((Key::Core(CoreKey::Call(*key)), Key::Core(CoreKey::RunProof(key.task))));
             }
         }
-        for (key, _) in &self.kept_parts {
-            if !self.proofs.contains_key(&key.task) {
+        for (key, _) in self.calls.parts() {
+            if self.runs.proof(key.task).is_none() {
                 return Some((Key::Core(CoreKey::Part(*key)), Key::Core(CoreKey::RunProof(key.task))));
             }
         }
@@ -412,7 +412,7 @@ impl Core {
                 accounts::Holder::Deployment => {}
             }
         }
-        for (number, proof) in &self.proofs {
+        for (number, proof) in self.runs.claims() {
             let source = Key::Core(CoreKey::RunProof(*number));
             self.link_task(&source, proof.task)?;
         }

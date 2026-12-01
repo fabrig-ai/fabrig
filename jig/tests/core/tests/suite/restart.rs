@@ -276,8 +276,8 @@ fn a_refused_claim_keeps_the_conversation_for_the_next_resume() {
     assert_eq!(retry.attempt, saved.attempt);
     assert!(matches!(retry.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
     assert_eq!(retry.tries, tasks::Tries::NONE);
-    assert_eq!(world.domain.core().proofs.get(&task), Some(&saved));
-    assert!(world.domain.core().replaced.is_empty());
+    assert_eq!(world.domain.core().runs.proof(task), Some(&saved));
+    assert!(!world.domain.core().runs.replacements_pending());
     let root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(kept))) = &world.store.rows[&key] else {
         panic!("refusal keeps the durable proof")
     };

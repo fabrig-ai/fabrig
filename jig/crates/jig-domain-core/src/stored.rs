@@ -24,8 +24,8 @@ impl Core {
     pub(crate) fn decide_named_call(&mut self, key: CallKey, part: CallPart) -> bool {
         self.start_input();
         // The application can also decide a synchronous call in its admission step.
-        if !self.pending_calls.contains_key(&key)
-            && (!self.current_proof(key.task, key.attempt) || !self.reserve_call(key, CallHolder::Application))
+        if !self.calls.call_pending(key)
+            && (!self.current_proof(key.task, key.attempt) || !self.calls.reserve_call(key, CallHolder::Application))
         {
             return false;
         }
@@ -36,7 +36,7 @@ impl Core {
     #[must_use]
     pub(crate) fn decide_pending_call(&mut self, key: CallKey, part: CallPart) -> bool {
         if !self.current_proof(key.task, key.attempt) {
-            self.release_pending_call(key);
+            self.calls.release_pending_call(key);
             return false;
         }
         self.record_call(key, part);
@@ -45,15 +45,10 @@ impl Core {
         true
     }
 
-    /// Find the retained part of a named call without consulting a
-    /// connector's separately owned payload.
+    /// Find the retained part of a named call without consulting its connector.
     #[must_use]
     pub fn replay_call(&self, key: CallKey) -> Option<CallReplay> {
-        match self.call_parts.get(&key) {
-            Some(CallPart::Connector { connector }) => Some(CallReplay::Connector { connector: *connector }),
-            Some(part) => Some(CallReplay::Core(part.clone())),
-            None => None,
-        }
+        self.calls.replay_call(key)
     }
 
     /// Validate a live task-family row against the deployment and retain the
@@ -78,24 +73,21 @@ impl Core {
                     tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => false,
                 };
                 if hosted_attempt
-                    && self
-                        .restoring_proofs
-                        .insert(
-                            task.number,
-                            crate::RestoringProof {
-                                attempt: task.attempt,
-                                turn: task.turn,
-                                run_spent: task.run_spent,
-                                last_answer: task.last_answer,
-                            },
-                        )
-                        .is_err()
+                    && !self.runs.remember_restoring(
+                        task.number,
+                        crate::RestoringProof {
+                            attempt: task.attempt,
+                            turn: task.turn,
+                            run_spent: task.run_spent,
+                            last_answer: task.last_answer,
+                        },
+                    )
                 {
                     let _refused = self.start_room(
                         crate::start::LiveSet::RunProofs,
                         Key::Tasks(tasks::Key::Live(task.number)),
-                        self.restoring_proofs.len(),
-                        self.restoring_proofs.capacity(),
+                        self.runs.restoring().len(),
+                        self.runs.restoring().capacity(),
                     );
                     return false;
                 }
@@ -164,10 +156,7 @@ impl Core {
                 }
                 if self.restore_call(record.key, record.part) {
                     if let Some(call) = record.settled {
-                        assert!(
-                            self.call_settled.insert(record.key, call).is_ok(),
-                            "restored settled names share the call bound"
-                        );
+                        self.calls.restore_settled(record.key, call);
                     }
                     Restored::Live
                 } else {

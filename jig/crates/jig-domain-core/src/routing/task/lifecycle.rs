@@ -106,7 +106,7 @@ pub(crate) fn ended(
 ) {
     let _reported = core.waits.discard_report(task);
     core.preparation.cancel_note_wait(task);
-    let position = core.ending_positions.remove(&task).expect("ended row assigned its result position");
+    let position = core.runs.take_ending_position(task).expect("ended row assigned its result position");
     let mut ended = crate::routing::view::routes::route_view(
         core,
         env,
@@ -119,8 +119,8 @@ pub(crate) fn ended(
     for key in core.retire_calls(task, u64::MAX, u32::MAX, env.limits.call_records) {
         out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Call(key))))));
     }
-    core.retire_parts(task, None, out);
-    if let Some(proof) = core.proofs.remove(&task) {
+    core.calls.retire_parts(task, None, out);
+    if let Some(proof) = core.runs.take_proof(task) {
         crate::runs::proofs::tell_dropped(&proof, out);
     }
     out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::RunProof(task))))));

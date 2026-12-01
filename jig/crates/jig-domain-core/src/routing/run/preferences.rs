@@ -129,7 +129,7 @@ pub(crate) fn refused(
                 super::results::clear(core, task);
                 core.preparation.discard_attempt(task);
                 core.preparation.discard_context(task);
-                drop(core.dependency_results.remove(&task));
+                core.runs.discard_results(task);
                 core.discard_transcript(task);
                 if crate::routing::effect::note::wait_for_notes(core, work, task, NoteBrief::Activation) {
                     work.push(Work::Tasks(tasks::Event::PreparationWaiting { task }));

@@ -127,7 +127,7 @@ pub(crate) fn missing(
 pub(crate) fn current(core: &Core, replay: &Replay) -> bool {
     match replay {
         Replay::Agent { key, .. } => {
-            core.current_proof(key.task, key.attempt) && core.pending_calls.get(key) == Some(&CallHolder::Routed)
+            core.current_proof(key.task, key.attempt) && core.calls.owner(*key) == Some(CallHolder::Routed)
         }
         // Owner departure clears the read without deciding the keyed request.
         Replay::Person { person, .. } => core.people.identity(*person).is_some(),

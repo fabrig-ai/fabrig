@@ -53,7 +53,7 @@ fn with_live_names(live: u8) -> (Core, Env<Limits>) {
     fixtures::make_batch(&mut core, &env.limits, tasks::Party::Person(1), Box::new([parent]));
     assert!(core.tasks.task(1).is_some());
     core.counters.deployment.tasks = 1;
-    core.proofs.insert(1, RunProof::claimed(1, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(1, RunProof::claimed(1, 1, 1, None, fleet::HostKind::Worker));
     (core, env)
 }
 
@@ -245,8 +245,8 @@ fn a_batch_that_cannot_fit_beside_live_names_is_decided_whole() {
     assert_eq!(core.awaiting_resources_flights(), 0);
     assert_eq!(core.tasks.pinned_reports(), 0);
     let key = CallKey { task: 1, attempt: 1, completion: 1, position: 0 };
-    assert!(!core.pending_calls.contains_key(&key));
-    assert!(core.call_parts.contains_key(&key));
+    assert!(!core.calls.call_pending(key));
+    assert!(core.calls.decision(key).is_some());
     let batch = Box::new([delegate(&core)]);
     let retry = step(
         &mut core,
@@ -259,7 +259,7 @@ fn a_batch_that_cannot_fit_beside_live_names_is_decided_whole() {
             None,
         ),
     );
-    assert_eq!(call_answer(retry), core.call_parts.get(&key).cloned());
+    assert_eq!(call_answer(retry), core.calls.decision(key).cloned());
 }
 
 #[test]
@@ -308,8 +308,8 @@ fn missing_reports_refuse_at_the_first_parks_deadline_and_release_their_room() {
         assert!(core.tasks.task(number).is_none());
     }
     let key = CallKey { task: 1, attempt: 1, completion: 1, position: 0 };
-    assert!(!core.pending_calls.contains_key(&key));
-    assert!(core.call_parts.contains_key(&key));
+    assert!(!core.calls.call_pending(key));
+    assert!(core.calls.decision(key).is_some());
     let next = begin_at(&mut core, &env, 8, 1);
     assert_eq!(call_answer(answer_names(&mut core, &env, next, b'd', 8)), None);
     assert_eq!(core.tasks.pinned_reports(), 8);

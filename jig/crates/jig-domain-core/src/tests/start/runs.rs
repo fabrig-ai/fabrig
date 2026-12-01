@@ -152,7 +152,7 @@ fn restored_claims_adopt_and_engine_claims_settle_before_open() {
         assert_eq!(core.restored_worker_claims(), if in_process { None } else { Some((WORKER, 1)) });
         let _action = core.start_done(&env, Phase::AdoptRuns, &mut out);
         assert_eq!(core.tasks.task(ENGINE).expect("engine task").refusals, 1);
-        assert_eq!(core.unreported_restored.contains_key(&WORKER), !in_process);
+        assert_eq!(core.runs.restored_unreported(WORKER).is_some(), !in_process);
         open(&mut core, &env, &mut out);
     }
 }
@@ -178,7 +178,7 @@ fn stored_worker_claims_past_attempts_refuse_before_any_are_delivered() {
 fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
     for attempts in [2, 3] {
         let (mut core, env) = loaded(false, attempts);
-        core.proofs.get_mut(&ENGINE).expect("second worker proof").host = fleet::HostKind::Worker;
+        core.runs.proof_mut(ENGINE).expect("second worker proof").host = fleet::HostKind::Worker;
         let mut out = Queue::uncapped();
         let token = wires(&mut core, &env, &mut out);
         step_phase(core.start_resume(&env, token, &mut out), Phase::AdoptRuns);
@@ -191,9 +191,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
             &env.limits,
             tasks::Event::Prepare { reply_to: skein_lib::ReplyTo::new(Token::new(DUE)), task: DUE },
         );
-        core.proofs
-            .insert(DUE, RunProof::claimed(DUE, ATTEMPT, ATTEMPT, None, fleet::HostKind::Worker))
-            .expect("pending proof");
+        core.runs.seed_proof(DUE, RunProof::claimed(DUE, ATTEMPT, ATTEMPT, None, fleet::HostKind::Worker));
         let context = core.tasks.run_context(DUE).expect("prepared task context");
         let version = core.charter_version(DUE).unwrap();
         let run = crate::RunCharter {
@@ -288,7 +286,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
         }
         assert!(saved_task, "the claim or its capacity refusal is durable");
         let (mut cold, cold_env) = loaded_with_writes(false, attempts, saved.as_slice());
-        cold.proofs.get_mut(&ENGINE).expect("second worker proof").host = fleet::HostKind::Worker;
+        cold.runs.proof_mut(ENGINE).expect("second worker proof").host = fleet::HostKind::Worker;
         let mut out = Queue::uncapped();
         let token = wires(&mut cold, &cold_env, &mut out);
         let resumed = cold.start_resume(&cold_env, token, &mut out);

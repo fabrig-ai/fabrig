@@ -19,19 +19,20 @@ fn a_settled_calls_owned_bytes_are_tool_and_answer_alone() {
 
 #[test]
 fn a_repeated_settlement_returns_the_first_rendering_even_after_restore() {
-    use crate::runs::conversation::settle;
-
     let (mut core, limits) = make_tree();
     let key = CallKey { task: 1, attempt: 2, completion: 3, position: 4 };
-    core.call_parts.insert(key, CallPart::Unavailable).expect("a retained call part");
+    core.calls.seed_decision(key, CallPart::Unavailable);
     let first = settled(SettledAnswer::Host { error: false, body: b"first".as_slice().into() });
     let second = settled(SettledAnswer::Host { error: true, body: b"second".as_slice().into() });
-    let (first, row) = settle(&mut core, &limits, key, first).expect("the first settlement fits");
+    let (first, row) = core.calls.settle(&mut core.counters, &limits, key, first).expect("the first settlement fits");
     let serial = core.counters.deployment.calls;
     let row = row.expect("the call is written");
     assert_eq!(row.settled.as_ref(), Some(&first));
     assert_eq!(first.serial, serial);
-    assert_eq!(settle(&mut core, &limits, key, second.clone()).expect("the call can replay"), (first.clone(), None));
+    assert_eq!(
+        core.calls.settle(&mut core.counters, &limits, key, second.clone()).expect("the call can replay"),
+        (first.clone(), None)
+    );
     assert_eq!(core.counters.deployment.calls, serial);
 
     let deployment = core.counters.next_commit();
@@ -42,6 +43,9 @@ fn a_repeated_settlement_returns_the_first_rendering_even_after_restore() {
         Restored::Deployment { commits: deployment.commits }
     );
     assert_eq!(restored.restore_core(CoreRecord::Call(row), &limits), Restored::Live);
-    assert_eq!(settle(&mut restored, &limits, key, second).expect("the restored call can replay"), (first, None));
+    assert_eq!(
+        restored.calls.settle(&mut restored.counters, &limits, key, second).expect("the restored call can replay"),
+        (first, None)
+    );
     assert_eq!(restored.counters.deployment.calls, serial);
 }

@@ -284,7 +284,7 @@ impl Core {
     /// Check the current task at the supplied clocks, without reserving room.
     fn context_ready(&self, task: u64, needs_load: bool, now: Time, wall: Wall) -> bool {
         let Some(row) = self.tasks.task(task) else { return false };
-        if row.phase != tasks::Phase::Active(tasks::Active::Due) || self.unsettled_effect(task) {
+        if row.phase != tasks::Phase::Active(tasks::Active::Due) || self.calls.unsettled_effect(task) {
             return false;
         }
         match row.executor {

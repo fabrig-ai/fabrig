@@ -76,7 +76,7 @@ impl Core {
     #[must_use]
     pub(crate) fn reserve_connector_call(&mut self, key: CallKey) -> bool {
         self.start_runtime_input();
-        self.reserve_call(key, CallHolder::Application)
+        self.calls.reserve_call(key, CallHolder::Application)
     }
 
     /// Retain a connector subscription's task-hub continuation with its named call.
@@ -90,7 +90,7 @@ impl Core {
         topic: u64,
     ) -> Option<Token> {
         self.start_runtime_input();
-        if !self.reserve_call(key, CallHolder::Routed) {
+        if !self.calls.reserve_call(key, CallHolder::Routed) {
             return None;
         }
         Some(self.flights.fly_call(token, RoutedCall::Subscribe { key, subscription, topic: Some((connector, topic)) }))

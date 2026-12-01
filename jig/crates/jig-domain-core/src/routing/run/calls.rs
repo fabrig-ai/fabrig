@@ -47,7 +47,7 @@ pub(super) fn call_decision_with_executors(
     out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Call(CallRecord {
         key,
         part: part.clone(),
-        settled: core.call_settled.get(&key).cloned(),
+        settled: core.calls.settled(key).cloned(),
     }))))));
     out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer { to, key, part, executors }))));
 }
@@ -56,7 +56,7 @@ pub(crate) fn admit_named_call(core: &mut Core, out: &mut Queue<Output>, to: Rep
     if !core.current_proof(key.task, key.attempt) {
         return None;
     }
-    if let Some(part) = core.call_parts.get(&key) {
+    if let Some(part) = core.calls.decision(key) {
         out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer {
             to,
             key,
@@ -65,7 +65,7 @@ pub(crate) fn admit_named_call(core: &mut Core, out: &mut Queue<Output>, to: Rep
         }))));
         return None;
     }
-    if !core.reserve_call(key, CallHolder::Routed) {
+    if !core.calls.reserve_call(key, CallHolder::Routed) {
         out.push(Output::Host(HostWork::CallBusy { to }));
         return None;
     }
@@ -527,20 +527,20 @@ pub(crate) fn act(
         return crate::routing::stopping::call(to);
     }
     let mut out = Queue::uncapped();
-    let to = if continuation && core.pending_calls.get(&key) == Some(&CallHolder::Application) {
+    let to = if continuation && core.calls.owner(key) == Some(CallHolder::Application) {
         // The application hands on its reserved place after judging the call.
         if !core.current_proof(key.task, key.attempt) {
-            core.release_pending_call(key);
+            core.calls.release_pending_call(key);
             return out;
         }
-        core.handoff_call(key, CallHolder::Application, CallHolder::Routed);
+        core.calls.handoff_call(key, CallHolder::Application, CallHolder::Routed);
         to
     } else {
         let Some(to) = admit_named_call(core, &mut out, to, key) else { return out };
         to
     };
     if !models.is_empty() || !in_project(core, key.task, scope) {
-        core.release_pending_call(key);
+        core.calls.release_pending_call(key);
         return unavailable(to, key);
     }
     decide_act(core, env, work, Call { to, key }, op, carrying, application_answer)
@@ -594,7 +594,7 @@ fn decide_act(
         let NotePlace::Notes(scope) = *place else { unreachable!("run note place") };
         let party::NoteChange::Delete { recalled } = *change else { unreachable!("run note edit") };
         if carrying.is_some() {
-            core.release_pending_call(key);
+            core.calls.release_pending_call(key);
             return unavailable(to, key);
         }
         return crate::routing::party::delete(core, work, Call { to, key }, scope, name, recalled);
@@ -611,11 +611,11 @@ fn decide_act(
         {
             return crate::routing::settings::dispatch::propose_run(core, env, work, to, key, *set);
         }
-        core.release_pending_call(key);
+        core.calls.release_pending_call(key);
         return unavailable(to, key);
     }
     if carrying.is_some() {
-        core.release_pending_call(key);
+        core.calls.release_pending_call(key);
         return unavailable(to, key);
     }
     let token = to.into_token();
@@ -939,7 +939,7 @@ fn decide_act(
         }
         Op::Withdraw { proposal } => {
             if core.tasks.proposal(key.task, proposal).is_none() {
-                core.handoff_call(key, CallHolder::Routed, CallHolder::DecidedProposal(proposal));
+                core.calls.handoff_call(key, CallHolder::Routed, CallHolder::DecidedProposal(proposal));
                 let point = crate::loads::point::Point::Proposal { to: ReplyTo::new(token), key, proposal };
                 if !crate::loads::try_point(core, &env.limits, &mut out, point) {
                     return crate::routing::party::ended::decided_proposal(
@@ -1150,7 +1150,7 @@ fn op_tool_kind(op: &Op) -> ToolKind {
 pub(crate) fn route_named_answer(core: &mut Core, to: ReplyTo, key: CallKey, part: CallPart) -> Queue<Output> {
     // A translated answer can complete a reserved application call or be the
     // whole decision of a new call (for example, a refusal of its input).
-    if core.pending_calls.get(&key) == Some(&CallHolder::Application) {
+    if core.calls.owner(key) == Some(CallHolder::Application) {
         return route_pending_answer(core, to, key, part);
     }
     let mut out = Queue::uncapped();

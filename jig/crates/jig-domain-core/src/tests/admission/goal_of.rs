@@ -149,7 +149,7 @@ fn a_goal_writes_only_its_own() {
         .is_none()
     );
     scope_refused(&core, CHILD, PROJECT, ROOT);
-    core.proofs.insert(CHILD, RunProof::claimed(CHILD, 1, 1, None, fleet::HostKind::Engine)).unwrap();
+    core.runs.seed_proof(CHILD, RunProof::claimed(CHILD, 1, 1, None, fleet::HostKind::Engine));
     let key = CallKey { task: CHILD, attempt: 1, completion: 1, position: 0 };
     let part = CallPart::ToolDenied {
         answer: authority::Answer::Refuse,

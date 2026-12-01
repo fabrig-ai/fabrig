@@ -361,7 +361,7 @@ pub(crate) enum Reconciliation {
 
 fn reconcile(core: &Core, token: Token, retained: &views::RetainedRun) -> Option<Reconciliation> {
     let (attempt, position, committed) = retained.metadata();
-    match core.proofs.get(&token.raw()) {
+    match core.runs.proof(token.raw()) {
         Some(proof) if proof.terminal.is_none() && attempt == proof.attempt => match position {
             Some(writing) if writing.attempt != proof.attempt => Some(Reconciliation::Ended { run: token }),
             Some(writing) => match proof.turn {

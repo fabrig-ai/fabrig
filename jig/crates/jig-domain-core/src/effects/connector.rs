@@ -470,7 +470,7 @@ impl Core {
         now: Wall,
         findings: &mut Queue<authority::Finding>,
     ) -> authority::Answer {
-        let Some(proof) = self.proofs.get(&key.task) else { return authority::Answer::Wait };
+        let Some(proof) = self.runs.proof(key.task) else { return authority::Answer::Wait };
         if proof.attempt != key.attempt {
             return authority::Answer::Wait;
         }

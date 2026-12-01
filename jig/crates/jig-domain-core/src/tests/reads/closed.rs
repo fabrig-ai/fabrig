@@ -584,7 +584,7 @@ fn project_notes_are_the_projects_visibility() {
 }
 
 fn write_chat_document(core: &mut Core, limits: &Limits, task: u64, title: &[u8]) -> crate::reads::Row {
-    core.proofs.insert(task, RunProof::claimed(task, 1, 1, None, fleet::HostKind::Engine)).unwrap();
+    core.runs.seed_proof(task, RunProof::claimed(task, 1, 1, None, fleet::HostKind::Engine));
     let mut out = watch_outputs(
         core,
         limits,

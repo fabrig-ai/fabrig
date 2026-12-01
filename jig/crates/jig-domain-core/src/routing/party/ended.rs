@@ -172,7 +172,7 @@ pub(crate) fn decided_proposal(
     row: Option<tasks::Proposal>,
     busy: bool,
 ) -> Queue<Output> {
-    if core.pending_calls.get(&key) != Some(&crate::CallHolder::DecidedProposal(proposal)) {
+    if core.calls.owner(key) != Some(crate::CallHolder::DecidedProposal(proposal)) {
         return Queue::uncapped();
     }
     let part = if busy {

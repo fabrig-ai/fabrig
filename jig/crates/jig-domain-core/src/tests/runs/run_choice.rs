@@ -425,7 +425,7 @@ fn restored_claims_pass_their_worker_setting_as_a_position() {
         let mut proof = RunProof::claimed(TASK, 7, 7, None, fleet::HostKind::Worker);
         proof.worker = number;
         proof.crossed = crossed;
-        core.proofs.insert(TASK, proof).unwrap();
+        core.runs.seed_proof(TASK, proof);
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         core.adopt(&env, TASK, 7, 0);
         let position = match core.lifecycle.pop_adoption().expect("restored claim") {
@@ -800,7 +800,7 @@ fn adoption_uses_recorded_sources_through_refresh_and_removal() {
     let mut proof = RunProof::claimed(TASK, 7, 7, None, fleet::HostKind::Worker);
     proof.placement = Some(FIRST);
     proof.accounts = Box::new([authority::AccountBinding { provider: 2, account: 3, source: 2 }]);
-    core.proofs.insert(TASK, proof).unwrap();
+    core.runs.seed_proof(TASK, proof);
     for usable in [true, false] {
         if !usable {
             account(&mut core, &limits, accounts::Event::Limited { account: 2, reset: None });
@@ -814,10 +814,9 @@ fn adoption_uses_recorded_sources_through_refresh_and_removal() {
         if let Some(grant) = grants.first() {
             assert_eq!(grant.account, 2);
         }
-        core.unreported_restored.remove(&TASK);
+        core.runs.take_restored_report(TASK);
     }
-    core.proofs.get_mut(&TASK).unwrap().accounts[0] =
-        authority::AccountBinding { provider: 1, account: 99, source: 99 };
+    core.runs.proof_mut(TASK).unwrap().accounts[0] = authority::AccountBinding { provider: 1, account: 99, source: 99 };
     core.adopt(&Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, TASK, 7, 0);
     let fleet::Event::Adopt { grants, .. } = core.lifecycle.pop_adoption().unwrap() else {
         panic!("removed source history")
@@ -869,7 +868,7 @@ fn terminal_after_zero_reset(account_terminal: bool) -> tasks::Tries {
     proof.accounts = Box::new([authority::AccountBinding { provider: 1, account: 0, source: 1 }]);
     proof.account_failure = Some(1);
     proof.account_terminal = account_terminal;
-    core.proofs.insert(TASK, proof).unwrap();
+    core.runs.seed_proof(TASK, proof);
     let _out = step_answer(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
@@ -932,7 +931,7 @@ fn a_shutdown_answer_uses_its_worker_and_current_restart_window() {
         limits.fleet.restart_wait = window;
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         claim_account_run(&mut core, &env, 7);
-        core.proofs.insert(TASK, RunProof::claimed(TASK, 7, 7, None, fleet::HostKind::Worker)).unwrap();
+        core.runs.seed_proof(TASK, RunProof::claimed(TASK, 7, 7, None, fleet::HostKind::Worker));
         drop(crate::routing::decide_work(
             &mut core,
             &env,
@@ -943,7 +942,7 @@ fn a_shutdown_answer_uses_its_worker_and_current_restart_window() {
                 terminal: terminal_fixture(fleet::Outcome::Stopped),
             },
         ));
-        let end = &core.proofs.get(&TASK).unwrap().terminal.as_ref().unwrap().end;
+        let end = &core.runs.proof(TASK).unwrap().terminal.as_ref().unwrap().end;
         assert_eq!(
             *end,
             if let Some(worker) = worker {
@@ -989,7 +988,7 @@ fn a_usable_terminal_pauses_each_claim_without_spending_a_try() {
         proof.accounts = Box::new([authority::AccountBinding { provider: 1, account: 0, source: 1 }]);
         proof.account_failure = Some(1);
         proof.account_terminal = true;
-        core.proofs.insert(TASK, proof).unwrap();
+        core.runs.seed_proof(TASK, proof);
         drop(step_answer(&mut core, &env, account_run_answer(attempt)));
         let row = core.tasks.task(TASK).unwrap();
         assert_ne!(
@@ -1057,9 +1056,9 @@ fn an_unusable_terminal_rechecks_and_waits_for_its_account() {
         proof.accounts = Box::new([authority::AccountBinding { provider: 1, account: 0, source: 1 }]);
         proof.account_failure = Some(1);
         proof.account_terminal = true;
-        core.proofs.insert(TASK, proof).unwrap();
+        core.runs.seed_proof(TASK, proof);
         drop(step_answer(&mut core, &env, account_run_answer(7)));
-        assert_eq!(core.proofs.get(&TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Recheck);
+        assert_eq!(core.runs.proof(TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Recheck);
         let row = core.tasks.task(TASK).unwrap();
         assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
         assert_eq!(row.tries, tasks::Tries::NONE);
@@ -1500,7 +1499,7 @@ fn a_login_kept_after_the_check_fails_the_assignment_recheck() {
     let mut proof = RunProof::claimed(TASK, 7, 7, None, choice.placement.kind);
     proof.placement = Some(choice.placement.channel);
     proof.accounts = choice.accounts;
-    core.proofs.insert(TASK, proof).unwrap();
+    core.runs.seed_proof(TASK, proof);
     inventory(&mut core, &limits, FIRST, Box::new([login(b"personal", LoginState::Usable)]));
     assert!(!core.claim_bindings_usable(TASK, 7));
 }
@@ -2016,13 +2015,13 @@ fn claim_existing_open(core: &mut Core, limits: &Limits, attempt: u64) {
     let mut proof = RunProof::claimed(OPEN_TASK, attempt, attempt, None, fleet::HostKind::Worker);
     proof.placement = Some(FIRST);
     proof.accounts = Box::new([authority::AccountBinding { provider: 1, account: 0, source: PERSONAL_SOURCE }]);
-    core.proofs.insert(OPEN_TASK, proof).unwrap();
+    core.runs.seed_proof(OPEN_TASK, proof);
 }
 
 fn crossed_claim() -> (Core, Env<Limits>) {
     let (mut core, limits) = ready(false);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
-    core.proofs.get_mut(&OPEN_TASK).unwrap().crossed = true;
+    core.runs.proof_mut(OPEN_TASK).unwrap().crossed = true;
     (core, Env { now: Time::ZERO, wall: Wall::EPOCH, limits })
 }
 
@@ -2039,7 +2038,7 @@ fn crossed_callback(worked: bool) -> (u32, u32, tasks::End) {
     env.wall = Wall::from_nanos(env.limits.fleet.grace.as_nanos());
     drop(fire(&mut core, &env, Timer::Fleet));
     let task = core.tasks.task(OPEN_TASK).unwrap();
-    let proof = core.proofs.get(&OPEN_TASK).unwrap();
+    let proof = core.runs.proof(OPEN_TASK).unwrap();
     (task.tries.lost, task.refusals, proof.terminal.as_ref().unwrap().end.clone())
 }
 
@@ -2060,7 +2059,7 @@ fn a_crossed_claim_passes_its_committed_turns_or_calls_to_the_fleet() {
     for (kept, call, expected) in [(0, None, false), (1, None, true), (0, Some(key), true), (0, Some(earlier), false)] {
         let (mut core, env) = crossed_claim();
         if let Some(call) = call {
-            core.call_parts.insert(call, CallPart::Controlled).unwrap();
+            core.calls.seed_decision(call, CallPart::Controlled);
         }
         core.adopt(&env, OPEN_TASK, OPEN_ATTEMPT, kept);
         let fleet::Event::Cross { worked, .. } = core.lifecycle.pop_adoption().unwrap() else {
@@ -2089,14 +2088,14 @@ fn invalid_start_answer(attempt: u64, refused: &[u64]) -> FencedAnswer {
 fn unusable_history_keeps_its_transient_class_while_an_account_waits() {
     let (mut core, limits) = ready(false);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
-    core.proofs.get_mut(&OPEN_TASK).expect("claimed proof").account_terminal = true;
+    core.runs.proof_mut(OPEN_TASK).expect("claimed proof").account_terminal = true;
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
     let FencedAnswer { end, unusable_history, .. } = &mut answer;
     *end = tasks::End::Failed(tasks::Class::Transient);
     *unusable_history = true;
     let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
     assert_eq!(
-        core.proofs.get(&OPEN_TASK).expect("answered proof").terminal.as_ref().expect("terminal").end,
+        core.runs.proof(OPEN_TASK).expect("answered proof").terminal.as_ref().expect("terminal").end,
         tasks::End::Failed(tasks::Class::Transient)
     );
     assert_eq!(core.tasks.task(OPEN_TASK).expect("retrying task").tries.transient, 1);
@@ -2123,7 +2122,7 @@ fn a_finite_conversations_finish_keeps_spend_and_saved_work_without_a_result() {
     assert_eq!(task.tries, tasks::Tries::NONE);
     assert_eq!(task.saved, saved);
     assert!(task.parked_result.is_none());
-    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
+    assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
     for request in &out {
         if let Output::Port(Request::Write(Write::Save(Record::Tasks(
             tasks::Stored::Result(_) | tasks::Stored::Ended(_),
@@ -2170,8 +2169,8 @@ fn a_stale_grants_refusal_does_not_recheck() {
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap(), &before);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().refusals, before.refusals);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
-    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().attempt, current);
-    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal, None);
+    assert_eq!(core.runs.proof(OPEN_TASK).unwrap().attempt, current);
+    assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal, None);
     assert!(out.is_empty());
 }
 
@@ -2186,14 +2185,14 @@ fn an_alternatives_program_source_does_not_spare_a_try() {
         authority::AccountBinding { provider: 1, account: 0, source: 1 },
         authority::AccountBinding { provider: 2, account: 2, source: PERSONAL_SOURCE },
     ]);
-    core.proofs.get_mut(&OPEN_TASK).unwrap().accounts = bindings.clone();
+    core.runs.proof_mut(OPEN_TASK).unwrap().accounts = bindings.clone();
     let refusals = core.tasks.task(OPEN_TASK).unwrap().refusals;
     let _out = step_answer(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
         invalid_start_answer(OPEN_ATTEMPT, &[]),
     );
-    let proof = core.proofs.get(&OPEN_TASK).unwrap();
+    let proof = core.runs.proof(OPEN_TASK).unwrap();
     assert_eq!(proof.terminal.as_ref().unwrap().end, tasks::End::Failed(tasks::Class::Invalid));
     assert_eq!(proof.accounts.as_ref(), bindings.as_ref());
     let task = core.tasks.task(OPEN_TASK).unwrap();
@@ -2208,7 +2207,7 @@ fn an_alternatives_program_source_does_not_spare_a_try() {
 fn an_invalid_start_spends_a_try_despite_wrong_provider() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
-    core.proofs.get_mut(&OPEN_TASK).unwrap().accounts[0].provider = 2;
+    core.runs.proof_mut(OPEN_TASK).unwrap().accounts[0].provider = 2;
     let refusals = core.tasks.task(OPEN_TASK).unwrap().refusals;
     let _out = step_answer(
         &mut core,
@@ -2216,7 +2215,7 @@ fn an_invalid_start_spends_a_try_despite_wrong_provider() {
         invalid_start_answer(OPEN_ATTEMPT, &[]),
     );
     assert_eq!(
-        core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
+        core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
         tasks::End::Failed(tasks::Class::Invalid)
     );
     let task = core.tasks.task(OPEN_TASK).unwrap();
@@ -2230,7 +2229,7 @@ fn a_grants_refusal_above_the_offered_message_is_invalid() {
     const OFFERED: u64 = 1;
     let (mut core, limits) = placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
-    core.proofs.get_mut(&OPEN_TASK).unwrap().offered = Some(OFFERED);
+    core.runs.proof_mut(OPEN_TASK).unwrap().offered = Some(OFFERED);
     let refusals = core.tasks.task(OPEN_TASK).unwrap().refusals;
     let _out = step_answer(
         &mut core,
@@ -2238,7 +2237,7 @@ fn a_grants_refusal_above_the_offered_message_is_invalid() {
         invalid_start_answer(OPEN_ATTEMPT, &[OFFERED + 1]),
     );
     assert_eq!(
-        core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
+        core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
         tasks::End::Failed(tasks::Class::Invalid)
     );
     let task = core.tasks.task(OPEN_TASK).unwrap();
@@ -2297,7 +2296,7 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     let task = core.tasks.task(OPEN_TASK).unwrap().clone();
     account(&mut core, &limits, accounts::Event::Limited { account: 2, reset: None });
     assert!(!core.claim_bindings_usable(OPEN_TASK, attempt));
-    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().accounts, bindings);
+    assert_eq!(core.runs.proof(OPEN_TASK).unwrap().accounts, bindings);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap(), &task);
     let out = watch_connector_outputs(
         &mut core,
@@ -2330,7 +2329,7 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     assert_eq!(row.tries, tasks::Tries::NONE);
     assert_eq!(row.retry_notice, None);
     assert!(core.preparation.due_tasks().contains_key(&OPEN_TASK));
-    assert!(!core.proofs.contains_key(&OPEN_TASK));
+    assert!(core.runs.proof(OPEN_TASK).is_none());
 }
 
 #[test]
@@ -2382,7 +2381,7 @@ fn a_repeated_grants_refusal_spends_its_tries() {
         claim_existing_open(&mut core, &limits, attempt);
         let _out = step_answer(&mut core, &env, invalid_start_answer(attempt, &[]));
         assert_eq!(
-            core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
+            core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
             tasks::End::Failed(tasks::Class::Invalid)
         );
         let task = core.tasks.task(OPEN_TASK).unwrap();
@@ -2406,7 +2405,7 @@ fn a_repeated_grants_refusal_spends_its_tries() {
     core.preparation.remember_due(OPEN_TASK, false);
     assert!(!core.due_ready(core.run_now, core.run_wall));
     assert!(core.take_due(core.run_now, core.run_wall).is_none());
-    assert_eq!(core.proofs.len(), 1);
+    assert_eq!(core.runs.claims().len(), 1);
 }
 
 #[test]
@@ -2457,11 +2456,11 @@ fn claim_rechecks_the_same_open_model_and_grant_view() {
         let mut proof = RunProof::claimed(task, OPEN_ATTEMPT, OPEN_ATTEMPT, None, choice.placement.kind);
         proof.placement = Some(choice.placement.channel);
         proof.accounts = choice.accounts;
-        core.proofs.insert(task, proof).unwrap();
+        core.runs.seed_proof(task, proof);
         assert!(core.claim_bindings_usable(task, OPEN_ATTEMPT));
         account(&mut core, &limits, accounts::Event::Limited { account: 1, reset: None });
         assert!(!core.claim_bindings_usable(task, OPEN_ATTEMPT));
-        assert_eq!(core.proofs.get(&task).unwrap().accounts, bindings);
+        assert_eq!(core.runs.proof(task).unwrap().accounts, bindings);
     }
 }
 
@@ -2481,9 +2480,9 @@ fn an_invalid_start_spends_a_try_across_fences_and_endings() {
                     placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
                 make_task_ended_by(&mut core, &limits, OPEN_TASK, ending);
                 claim_existing_open(&mut core, &limits, OPEN_ATTEMPT);
-                core.proofs.get_mut(&OPEN_TASK).unwrap().accounts[0].source = if program { PERSONAL_SOURCE } else { 1 };
+                core.runs.proof_mut(OPEN_TASK).unwrap().accounts[0].source = if program { PERSONAL_SOURCE } else { 1 };
                 if accepted_turn {
-                    core.proofs.get_mut(&OPEN_TASK).unwrap().turn =
+                    core.runs.proof_mut(OPEN_TASK).unwrap().turn =
                         Some(TurnProof { turn: 1, cumulative: 0, read: None });
                 }
                 let _out = step_answer(
@@ -2506,7 +2505,7 @@ fn an_invalid_start_spends_a_try_across_fences_and_endings() {
                     core.tasks.task(OPEN_TASK).unwrap().tries,
                     tasks::Tries { invalid: 1, ..tasks::Tries::NONE }
                 );
-                let terminal = core.proofs.get(&OPEN_TASK).unwrap().terminal.clone();
+                let terminal = core.runs.proof(OPEN_TASK).unwrap().terminal.clone();
                 assert_eq!(terminal.as_ref().unwrap().end, tasks::End::Failed(tasks::Class::Invalid));
                 let before = core.tasks.task(OPEN_TASK).unwrap().clone();
                 let _replay = step_answer(
@@ -2515,7 +2514,7 @@ fn an_invalid_start_spends_a_try_across_fences_and_endings() {
                     invalid_start_answer(OPEN_ATTEMPT, &[]),
                 );
                 assert_eq!(core.tasks.task(OPEN_TASK).unwrap(), &before);
-                assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal, terminal);
+                assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal, terminal);
             }
         }
     }
@@ -2539,7 +2538,7 @@ fn an_open_task_retains_its_program_endpoint_alternative() {
     let mut proof = RunProof::claimed(OPEN_TASK, 7, 7, None, choice.placement.kind);
     proof.placement = Some(choice.placement.channel);
     proof.accounts = choice.accounts;
-    core.proofs.insert(OPEN_TASK, proof).unwrap();
+    core.runs.seed_proof(OPEN_TASK, proof);
     assert!(core.claim_bindings_usable(OPEN_TASK, 7));
 }
 
@@ -2603,7 +2602,7 @@ fn an_open_start_takes_the_first_eligible_hosts_answer_in_either_order() {
         assert!(core.due_ready(core.run_now, core.run_wall));
         assert_eq!(core.take_due(core.run_now, core.run_wall).unwrap().task, OPEN_TASK);
         assert!(core.take_due(core.run_now, core.run_wall).is_none());
-        assert!(core.proofs.get(&OPEN_TASK).is_none());
+        assert!(core.runs.proof(OPEN_TASK).is_none());
         assert_eq!(core.tasks.task(OPEN_TASK).unwrap().attempt, 0);
     }
 }
@@ -2620,12 +2619,12 @@ fn an_infrastructure_failure_rechecks_while_its_account_waits() {
         let (mut core, limits) =
             placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
         claim_open(&mut core, &limits, OPEN_ATTEMPT);
-        core.proofs.get_mut(&OPEN_TASK).unwrap().account_terminal = true;
+        core.runs.proof_mut(OPEN_TASK).unwrap().account_terminal = true;
         let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
         let FencedAnswer { end, .. } = &mut answer;
         *end = failure;
         let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
-        assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Recheck);
+        assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Recheck);
         assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
         assert_eq!(core.tasks.task(OPEN_TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
     }
@@ -2635,13 +2634,13 @@ fn an_infrastructure_failure_rechecks_while_its_account_waits() {
 fn a_bound_failure_is_not_rechecked_while_its_account_waits() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
-    core.proofs.get_mut(&OPEN_TASK).unwrap().account_terminal = true;
+    core.runs.proof_mut(OPEN_TASK).unwrap().account_terminal = true;
     let exceeded = tasks::Exceeded { bound: tasks::Bound::Reasoning, value: 2048 };
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
     let FencedAnswer { end, .. } = &mut answer;
     *end = tasks::End::Exceeded(exceeded);
     let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
-    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Exceeded(exceeded));
+    assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Exceeded(exceeded));
     let task = core.tasks.task(OPEN_TASK).unwrap();
     assert_eq!(
         task.phase,
@@ -2698,7 +2697,7 @@ fn an_answer_whose_followups_pass_the_batch_bytes_is_invalid() {
                 refused: Box::new([]),
             },
         );
-        let terminal = core.proofs.get(&OPEN_TASK).unwrap().terminal.clone();
+        let terminal = core.runs.proof(OPEN_TASK).unwrap().terminal.clone();
         assert_eq!(terminal.as_ref().unwrap().end, tasks::End::Failed(tasks::Class::Invalid));
         let before = core.tasks.task(OPEN_TASK).unwrap().clone();
         let _replay = step_answer(
@@ -2707,7 +2706,7 @@ fn an_answer_whose_followups_pass_the_batch_bytes_is_invalid() {
             invalid_start_answer(OPEN_ATTEMPT, &[]),
         );
         assert_eq!(core.tasks.task(OPEN_TASK).unwrap(), &before);
-        assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal, terminal);
+        assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal, terminal);
     }
 }
 
@@ -2770,7 +2769,7 @@ fn a_chat_stopped_for_its_next_choice_keeps_a_parked_terminal() {
     let FencedAnswer { end, .. } = &mut answer;
     *end = tasks::End::Failed(tasks::Class::Agent);
     drop(step_answer(&mut core, &env, answer));
-    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
+    assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
 }
 
@@ -2826,7 +2825,7 @@ fn a_version_refusal_pauses_without_closing_the_window_or_counting_a_try() {
     let (mut core, limits) = ready(false);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
     let before = core.tasks.task(OPEN_TASK).unwrap().tries;
-    core.proofs.get_mut(&OPEN_TASK).unwrap().window =
+    core.runs.proof_mut(OPEN_TASK).unwrap().window =
         Some(CurrentWindow { attempt: OPEN_ATTEMPT, turn: 1, closed: false });
     let reason: Box<[u8]> = b"version mismatch: smith-charter 5, the worker reads 4".as_slice().into();
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
@@ -2838,7 +2837,7 @@ fn a_version_refusal_pauses_without_closing_the_window_or_counting_a_try() {
     assert_eq!(task.retry_notice, Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }));
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = task.phase else { panic!("pause") };
     assert_eq!(
-        core.proofs.get(&OPEN_TASK).unwrap().window,
+        core.runs.proof(OPEN_TASK).unwrap().window,
         Some(CurrentWindow { attempt: OPEN_ATTEMPT, turn: 1, closed: false })
     );
 }
@@ -2945,12 +2944,12 @@ fn untooled_answer(attempt: u64) -> FencedAnswer {
 fn an_untooled_program_refuses_once_without_a_try_and_leaves_its_place_to_other_tasks() {
     let (mut core, limits) = untooled_fixture();
     let before = core.tasks.task(OPEN_TASK).unwrap().tries;
-    core.proofs.get_mut(&OPEN_TASK).unwrap().account_terminal = true;
+    core.runs.proof_mut(OPEN_TASK).unwrap().account_terminal = true;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     drop(step_answer(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
     let reason: Box<[u8]> =
         b"claude_code started without smith's tools: account personal on worker box-1".as_slice().into();
-    let proof = core.proofs.get(&OPEN_TASK).unwrap();
+    let proof = core.runs.proof(OPEN_TASK).unwrap();
     assert_eq!(proof.terminal.as_ref().unwrap().end, tasks::End::RefusedWithReason { reason: reason.clone() });
     let task = core.tasks.task(OPEN_TASK).unwrap().clone();
     assert_eq!(task.tries, before);
@@ -2978,7 +2977,7 @@ fn an_untooled_task_with_no_place_waits_without_timer_driven_claims() {
     env.wall = until;
     drop(fire(&mut core, &env, Timer::Tasks));
     claim_existing_open(&mut core, &limits, OPEN_ATTEMPT + 1);
-    core.proofs.get_mut(&OPEN_TASK).unwrap().placement = Some(SECOND);
+    core.runs.proof_mut(OPEN_TASK).unwrap().placement = Some(SECOND);
     drop(step_answer(&mut core, &env, untooled_answer(OPEN_ATTEMPT + 1)));
     assert_eq!(
         core.fleet.untooled(Token::new(OPEN_TASK)),
@@ -3017,11 +3016,11 @@ fn a_program_fault_rechecks_an_already_checked_claim() {
 #[test]
 fn an_untooled_answer_without_a_main_program_binding_stays_a_run_failure() {
     let (mut core, limits) = untooled_fixture();
-    core.proofs.get_mut(&OPEN_TASK).unwrap().accounts =
+    core.runs.proof_mut(OPEN_TASK).unwrap().accounts =
         Box::new([authority::AccountBinding { provider: 1, account: 0, source: 1 }]);
     drop(step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, untooled_answer(OPEN_ATTEMPT)));
     assert_eq!(
-        core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
+        core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
         tasks::End::Failed(tasks::Class::Run)
     );
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries.run, 1);
@@ -3099,7 +3098,7 @@ fn an_untooled_answer_names_the_current_claim_channel_after_adoption() {
         core.fleet.untooled(Token::new(OPEN_TASK)),
         Some(fleet::Untooled { channel: SECOND, worker: 1, source: SourceName::new(b"personal").unwrap() })
     );
-    let end = &core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end;
+    let end = &core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end;
     assert_eq!(
         *end,
         tasks::End::RefusedWithReason {
@@ -3121,7 +3120,7 @@ fn an_untooled_reason_keeps_its_head_and_names_an_unconfigured_worker_by_number(
             untooled_answer(OPEN_ATTEMPT),
         ));
         let tasks::End::RefusedWithReason { reason } =
-            &core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end
+            &core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end
         else {
             panic!("place refusal")
         };
@@ -3221,7 +3220,7 @@ fn a_settling_core_leaves_a_waiting_attempt_unplaced_after_a_slot_frees() {
     let mut proof = RunProof::claimed(2, 12, 12, None, placement.kind);
     proof.accounts = choice.accounts;
     proof.placement = Some(placement.channel);
-    core.proofs.insert(2, proof).expect("proof room");
+    core.runs.seed_proof(2, proof);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let fleet_env = env.with(limits.fleet);
     let mut out = Queue::uncapped();

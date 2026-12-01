@@ -152,7 +152,7 @@ fn a_fresh_call_carries_the_open_questions_asking_task() {
 #[test]
 fn a_decided_call_also_carries_the_open_questions_asking_task() {
     let (mut engine, env, attempt) = assigned_chat(&Ticket::Open, REQUESTER);
-    engine.core.call_parts.insert(call_key(attempt), crate::CallPart::Controlled).unwrap();
+    engine.core.calls.seed_decision(call_key(attempt), crate::CallPart::Controlled);
     let out = named_question(&mut engine, &env, attempt);
     let [
         Request::AskDecided(

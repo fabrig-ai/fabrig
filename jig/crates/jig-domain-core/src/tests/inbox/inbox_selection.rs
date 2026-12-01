@@ -331,7 +331,7 @@ fn cancelled_chat() -> (Core, Limits, Box<[Record]>) {
     // The membership fixture restores disconnected rows for selection only.
     // Its existing make_task helper supplies a funded, kept conversation instead.
     core.tasks = fixtures::fresh_tasks(&core, &limits);
-    drop(core.proofs.remove(&CHAT));
+    drop(core.runs.take_proof(CHAT));
     let task = fresh(&mut core.counters, Family::Task).unwrap();
     let attempt = fresh(&mut core.counters, Family::Run).unwrap();
     make_task(&mut core, &limits, task);

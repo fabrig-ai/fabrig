@@ -869,7 +869,7 @@ pub(crate) fn propose_run(
     let s::Proposed { against, items, reason } = change;
     if let Some((_, _, failure)) = core.charter_room_edit(&env.limits, &items) {
         use crate::engine::{Peer, Request, host::Assemble};
-        core.release_pending_call(key);
+        core.calls.release_pending_call(key);
         let mut out = Queue::uncapped();
         out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::CharterRoom { to, key, failure }))));
         return out;

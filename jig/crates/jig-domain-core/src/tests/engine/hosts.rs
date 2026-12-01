@@ -636,8 +636,8 @@ fn finished(attempt: Token, spent: u64, result: tasks::TaskResult) -> host::Ende
 
 fn recorded(engine: &Engine) -> &crate::TerminalRecord {
     test_access::core(engine)
-        .proofs
-        .get(&RUN.raw())
+        .runs
+        .proof(RUN.raw())
         .expect("claimed attempt")
         .terminal
         .as_ref()
@@ -1182,7 +1182,7 @@ fn a_wall_due_effect_answer_is_held_under_both_admissions() {
         let (to, key) = admit_staged(&mut engine, &env, attempt, b"kept effect");
         let reply = to.into_token();
         let part = crate::CallPart::Effect { connector: CONNECTOR.0, entry: ENTRY, deadline, outcome: None };
-        engine.core.call_parts.insert(key, part.clone()).unwrap();
+        engine.core.calls.seed_decision(key, part.clone());
         engine
             .core
             .effect_replies
@@ -1260,7 +1260,7 @@ fn a_rendered_call_refused_on_part_size_or_serials_preserves_its_live_address() 
         let token = to.into_token();
         assert_eq!((token, refused_key, refused_name.as_ref(), &tool), (right, key, name, &call.tool));
         assert!(out.is_empty(), "a refusal writes nothing and holds nothing");
-        assert!(!test_access::core(&engine).call_settled.contains_key(&key));
+        assert!(test_access::core(&engine).calls.settled(key).is_none());
 
         let refusal = terminal(true, b"busy");
         let out = step(

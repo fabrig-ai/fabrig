@@ -13,11 +13,11 @@ fn window_core(resume_bytes: u32) -> Core {
 }
 
 fn window(core: &mut Core) -> &mut Transcript {
-    core.transcripts.get_mut(&1).expect("begun window")
+    core.runs.transcript_mut(1).expect("begun window")
 }
 
 fn resumed(core: &mut Core) -> Box<[Box<[u8]>]> {
-    let transcript = core.transcripts.remove(&1).expect("loaded window");
+    let transcript = core.runs.take_transcript(1).expect("loaded window");
     core.resumed_turns(transcript)
 }
 
@@ -216,7 +216,7 @@ fn closed_window() -> (Core, Limits) {
     let (mut core, limits) = watch_core();
     core.current.test_charter_mut(1).policy.resume = true;
     core.counters.deployment.runs = 7;
-    let proof = core.proofs.get_mut(&1).unwrap();
+    let proof = core.runs.proof_mut(1).unwrap();
     proof.endpoint = Some(1);
     proof.window = Some(CurrentWindow { attempt: 1, turn: 1, closed: true });
     core.begin_transcript(1, 1, Some((1, 1)));
@@ -226,7 +226,7 @@ fn closed_window() -> (Core, Limits) {
 #[test]
 fn beginning_a_transcript_keeps_its_windows_closed_flag() {
     let (core, _) = closed_window();
-    let transcript = core.transcripts.get(&1).unwrap();
+    let transcript = core.runs.transcript(1).unwrap();
     assert!(transcript.closed);
     assert_eq!(transcript.window, Some((1, 1)));
 }
@@ -267,7 +267,7 @@ fn assert_prepares(
     send_task(&mut core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
     core.preparation.keep_context(1, core.tasks.run_context(1).unwrap());
     crate::routing::run::preparation::begin(&mut core, 1).expect("fixture attempt");
-    let turn = match core.transcripts.get(&1).unwrap().last {
+    let turn = match core.runs.transcript(1).unwrap().last {
         Some((_, turn)) => turn.checked_add(1).expect("fixture turn"),
         None => 1,
     };
@@ -293,8 +293,8 @@ fn assert_prepares(
         }
     }
     assert!(prepared && began, "window prepares and claims a run");
-    assert_eq!(core.proofs.get(&1).unwrap().window.is_some(), resume);
-    assert_eq!(core.proofs.get(&1).unwrap().endpoint, Some(1));
+    assert_eq!(core.runs.proof(1).unwrap().window.is_some(), resume);
+    assert_eq!(core.runs.proof(1).unwrap().endpoint, Some(1));
     assert_eq!(core.tasks.task(1).unwrap().tries, tries);
     assert_eq!(core.tasks.task(1).unwrap().refusals, refusals);
 }
@@ -303,7 +303,7 @@ fn open_window() -> (Core, Limits) {
     let (mut core, limits) = watch_core();
     core.current.test_charter_mut(1).policy.resume = true;
     core.counters.deployment.runs = 7;
-    let proof = core.proofs.get_mut(&1).unwrap();
+    let proof = core.runs.proof_mut(1).unwrap();
     proof.window = Some(CurrentWindow { attempt: 1, turn: 1, closed: false });
     core.begin_transcript(1, 1, Some((1, 1)));
     (core, limits)
@@ -366,7 +366,7 @@ fn a_window_without_an_endpoint_uses_the_main_providers_previous_source_kind() {
         } else {
             assert!(core.accounts.source(2).is_none(), "previous source was removed");
         }
-        let proof = core.proofs.get_mut(&1).unwrap();
+        let proof = core.runs.proof_mut(1).unwrap();
         assert_eq!(proof.endpoint, None);
         // The first binding belongs to an alternative, not the main model.
         proof.accounts = Box::new([
@@ -388,7 +388,7 @@ fn a_window_without_an_endpoint_uses_the_main_providers_previous_source_kind() {
 #[test]
 fn a_window_without_an_endpoint_or_main_provider_binding_starts_fresh() {
     let (mut core, limits) = open_window();
-    core.proofs.get_mut(&1).unwrap().accounts =
+    core.runs.proof_mut(1).unwrap().accounts =
         Box::new([authority::AccountBinding { provider: 2, account: 0, source: 1 }]);
     assert_prepares(core, &limits, 128, b"saved window", b"saved window", false, Some(tasks::Fresh::Moved));
 }
@@ -396,7 +396,7 @@ fn a_window_without_an_endpoint_or_main_provider_binding_starts_fresh() {
 #[test]
 fn a_move_found_at_activation_still_prevents_resume_at_the_claim() {
     let (mut core, limits) = open_window();
-    core.proofs.get_mut(&1).unwrap().endpoint = Some(1);
+    core.runs.proof_mut(1).unwrap().endpoint = Some(1);
     window(&mut core).moved = true;
     assert_prepares(core, &limits, 128, b"saved window", b"saved window", false, Some(tasks::Fresh::Moved));
 }
@@ -404,7 +404,7 @@ fn a_move_found_at_activation_still_prevents_resume_at_the_claim() {
 #[test]
 fn a_move_found_only_at_the_claim_prevents_resume() {
     let (mut core, limits) = open_window();
-    core.proofs.get_mut(&1).unwrap().endpoint = Some(2);
+    core.runs.proof_mut(1).unwrap().endpoint = Some(2);
     assert!(!window(&mut core).moved);
     assert_prepares(core, &limits, 128, b"saved window", b"saved window", false, Some(tasks::Fresh::Moved));
 }
@@ -443,9 +443,9 @@ fn beginning_a_crossed_claims_transcript_without_a_window_keeps_it_fresh() {
     let (mut core, _) = core();
     let mut proof = RunProof::claimed(1, 1, 1, None, fleet::HostKind::Worker);
     proof.crossed = true;
-    core.proofs.insert(1, proof).unwrap();
+    core.runs.seed_proof(1, proof);
     core.begin_transcript(1, 1, None);
-    let transcript = core.transcripts.get(&1).unwrap();
+    let transcript = core.runs.transcript(1).unwrap();
     assert!(transcript.closed, "a crossed claim cannot resume even without a window");
     assert_eq!(transcript.window, None);
 }
@@ -466,7 +466,7 @@ fn cut_turn(attempt: u64, number: u32, opens_window: bool) -> TurnRecord {
 #[test]
 fn cut_turns_keep_their_length_and_place_without_resuming() {
     let (mut core, limits) = open_window();
-    core.proofs.get_mut(&1).unwrap().endpoint = Some(1);
+    core.runs.proof_mut(1).unwrap().endpoint = Some(1);
     assert!(core.append_cut_transcript(1, cut_turn(1, 1, true), 4096));
     assert_prepares(core, &limits, 128, b"after", b"[a turn too large to load]\nafter", false, Some(tasks::Fresh::Cut));
     for bytes in [1, 4096] {
@@ -499,7 +499,7 @@ fn cut_turns_keep_their_length_and_place_without_resuming() {
 #[test]
 fn a_window_past_the_limit_records_limit_not_cut() {
     let (mut core, limits) = open_window();
-    core.proofs.get_mut(&1).unwrap().endpoint = Some(1);
+    core.runs.proof_mut(1).unwrap().endpoint = Some(1);
     core.settings.resume_bytes = 8;
     assert_prepares(core, &limits, 128, b"saved window", b"saved window", false, Some(tasks::Fresh::Limit));
 }
@@ -507,7 +507,7 @@ fn a_window_past_the_limit_records_limit_not_cut() {
 #[test]
 fn a_moved_closed_window_records_moved_first() {
     let (mut core, limits) = closed_window();
-    core.proofs.get_mut(&1).unwrap().endpoint = Some(2);
+    core.runs.proof_mut(1).unwrap().endpoint = Some(2);
     assert_prepares(core, &limits, 128, b"saved window", b"saved window", false, Some(tasks::Fresh::Moved));
 }
 
@@ -515,6 +515,6 @@ fn a_moved_closed_window_records_moved_first() {
 fn a_charter_that_starts_fresh_records_no_fresh_cause() {
     let (mut core, limits) = closed_window();
     core.current.test_charter_mut(1).policy.resume = false;
-    core.proofs.get_mut(&1).unwrap().endpoint = Some(2);
+    core.runs.proof_mut(1).unwrap().endpoint = Some(2);
     assert_prepares(core, &limits, 128, b"saved window", b"saved window", false, None);
 }

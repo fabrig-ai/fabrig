@@ -331,7 +331,7 @@ fn delegate_core() -> (Core, Env<Limits>) {
     let (mut core, env) = party_core();
     make_task(&mut core, &env.limits, OWNER);
     core.counters.deployment.tasks = OWNER;
-    core.proofs.insert(OWNER, RunProof::claimed(OWNER, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(OWNER, RunProof::claimed(OWNER, 1, 1, None, fleet::HostKind::Worker));
     (core, env)
 }
 

@@ -95,7 +95,7 @@ impl Core {
                     return Action::Refused(failure);
                 }
                 self.people.start_sweep();
-                self.restoring_proofs = skein_lib::Map::with_capacity(self.restoring_proofs.capacity());
+                self.runs.finish_restoring();
                 let added = out.len().checked_sub(before).expect("link only appends requests");
                 let catalogue = u32::from(!catalogue_before && self.catalogue_told());
                 out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsRestored {

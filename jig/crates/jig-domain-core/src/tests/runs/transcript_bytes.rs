@@ -19,7 +19,7 @@ fn transcript_bytes_follow_a_preparation_from_allowance_to_zero() {
     core.preparation.keep_context(TASK, core.tasks.run_context(TASK).expect("preparing task"));
     crate::routing::run::preparation::begin(&mut core, TASK).expect("fixture attempt");
     core.begin_transcript(TASK, ATTEMPT, None);
-    core.transcripts.get_mut(&TASK).expect("begun transcript").window = Some((ATTEMPT, FIRST_TURN));
+    core.runs.transcript_mut(TASK).expect("begun transcript").window = Some((ATTEMPT, FIRST_TURN));
 
     let allowance = u64::from(core.settings.resume_bytes) + u64::from(core.settings.tail_bytes);
     assert_eq!(core.transcript_bytes(), allowance);

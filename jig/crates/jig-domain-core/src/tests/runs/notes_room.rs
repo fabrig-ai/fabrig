@@ -79,17 +79,15 @@ fn a_resumed_run_waits_for_its_decided_effects_outcome() {
     assert!(core.take_due(core.run_now, core.run_wall).is_none());
     assert_eq!(core.tasks.task(FIRST).unwrap().phase, before.phase);
     same_accounting(&before, core.tasks.task(FIRST).unwrap());
-    core.call_parts
-        .insert(
-            key,
-            CallPart::Effect {
-                connector: 1,
-                entry: 9,
-                deadline: Wall::EPOCH,
-                outcome: Some(connector::OutboxOutcome::Made),
-            },
-        )
-        .unwrap();
+    core.calls.seed_decision(
+        key,
+        CallPart::Effect {
+            connector: 1,
+            entry: 9,
+            deadline: Wall::EPOCH,
+            outcome: Some(connector::OutboxOutcome::Made),
+        },
+    );
     assert!(core.due_ready(core.run_now, core.run_wall), "settlement releases the deferred activation");
     let out = prepare(&mut core, &limits, FIRST);
     assert!(load(&out).is_some(), "settled effect permits resumed preparation");
@@ -448,7 +446,7 @@ fn capacity_pause(core: &mut Core, limits: &Limits, task: u64, before: &tasks::T
         }),
     );
     assert!(!core.preparation.contexts().contains_key(&task));
-    assert!(!core.transcripts.contains_key(&task));
+    assert!(core.runs.transcript(task).is_none());
     assert!(!core.preparation.note_waits().contains_key(&task));
     let now = core.tasks.next_deadline().expect("backoff alarm");
     assert!(now > Time::ZERO);
@@ -515,8 +513,8 @@ fn refused_notes_room_returns_due_without_a_replacement_load() {
     assert_eq!(core.counters.deployment().runs, runs);
     assert!(core.preparation.contexts().is_empty());
     assert_eq!(core.flights.result_read_flights(), 0);
-    assert!(core.dependency_results.is_empty());
-    assert!(core.transcripts.is_empty());
+    assert!(core.runs.results_empty());
+    assert!(core.runs.transcripts_empty());
     assert_eq!(core.flights.note_flights(), 0);
     assert!(core.preparation.note_waits().is_empty(), "the one-shot activation marker was consumed");
     assert_eq!(core.preparation.due_tasks().len(), DEFERRED);
@@ -715,7 +713,7 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
     assert_ne!(notes_page, token);
     assert!(!test_access::core(&engine).loads.room(&limits), "notes now hold the last slot");
     assert!(test_access::core(&engine).flights.note_flights() > 0, "all three turns reached the brief");
-    let window = test_access::core(&engine).transcripts.get(&FIRST).unwrap();
+    let window = test_access::core(&engine).runs.transcript(FIRST).unwrap();
     assert!(window.loaded);
     assert_eq!(window.turns.len(), 3);
     let rendered = read_brief_part(
@@ -755,7 +753,7 @@ fn previous_window(core: &mut Core, limits: &Limits, transient: u32, closed: boo
     core.counters.deployment.runs = core.counters.deployment.runs.max(1);
     let mut proof = RunProof::claimed(FIRST, 1, 1, None, fleet::HostKind::Worker);
     proof.window = Some(CurrentWindow { attempt: 1, turn: 1, closed });
-    core.proofs.insert(FIRST, proof).unwrap();
+    core.runs.seed_proof(FIRST, proof);
     let mut row = core.tasks.task(FIRST).unwrap().clone();
     row.attempt = 1;
     row.tries.transient = transient;
@@ -794,7 +792,7 @@ fn a_full_store_work_lane_keeps_a_windowed_agent_due() {
         assert_eq!(core.preparation.due_tasks().len(), 1);
         assert!(core.preparation.due_tasks().contains_key(&FIRST));
         assert!(!core.preparation.contexts().contains_key(&FIRST));
-        assert!(!core.transcripts.contains_key(&FIRST));
+        assert!(core.runs.transcript(FIRST).is_none());
         assert!(preparation_loads(&out).is_empty());
         assert_eq!(core.tasks.task(FIRST).unwrap().tries.transient, transient);
         let now = Time::ZERO;
@@ -844,7 +842,7 @@ fn a_full_store_work_lane_does_not_delay_an_agent_without_a_window() {
     fn retry() -> (Core, Limits) {
         let (mut core, limits) = ready();
         previous_window(&mut core, &limits, 1, false);
-        core.proofs.get_mut(&FIRST).unwrap().window = None;
+        core.runs.proof_mut(FIRST).unwrap().window = None;
         (core, limits)
     }
     for setup in [ready, retry] {

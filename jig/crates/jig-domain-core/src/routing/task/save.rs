@@ -87,7 +87,7 @@ fn prepare_record(core: &mut Core, env: &Env<Limits>, record: tasks::Stored, out
             let position = crate::fresh(&mut core.counters, crate::Family::Message)
                 .expect("ending position preflighted before mutation");
             task.result_position = position;
-            assert!(core.ending_positions.insert(task.number, position) == Ok(None), "one ending position");
+            core.runs.remember_ending_position(task.number, position);
             match task.requester {
                 tasks::Party::Person(person) => {
                     core.touch_party(person);
@@ -116,8 +116,7 @@ fn prepare_record(core: &mut Core, env: &Env<Limits>, record: tasks::Stored, out
             tasks::Stored::Ended(task)
         }
         tasks::Stored::Summary(mut summary) => {
-            summary.result_position =
-                *core.ending_positions.get(&summary.number).expect("summary follows its ended row");
+            summary.result_position = core.runs.ending_position(summary.number).expect("summary follows its ended row");
             tasks::Stored::Summary(summary)
         }
         tasks::Stored::History(ref row) => {
@@ -421,7 +420,7 @@ fn clear_stale_preparation(
         crate::routing::effect::note::abandon_preparation(core, task.number);
         crate::routing::run::results::clear(core, task.number);
         core.preparation.discard_context(task.number);
-        drop(core.dependency_results.remove(&task.number));
+        core.runs.discard_results(task.number);
         core.discard_transcript(task.number);
         crate::routing::run::briefs::abandon(core, env, task.number, out);
         if task.phase == tasks::Phase::Active(tasks::Active::Preparing) {

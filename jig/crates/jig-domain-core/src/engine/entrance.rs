@@ -58,7 +58,7 @@ pub(super) fn run(
 ) -> Option<application::JudgeEntrance> {
     let Actor::Run { call, .. } = act.by else { return None };
     let Some(Carrying::Proposed(change)) = carrying else { return None };
-    if !core.application_judges_entrances() || core.call_parts.contains_key(&call) {
+    if !core.application_judges_entrances() || core.calls.decision(call).is_some() {
         return None;
     }
     Some(application::JudgeEntrance {

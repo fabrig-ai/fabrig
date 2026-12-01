@@ -1533,7 +1533,7 @@ fn measure_accepts_the_waiting_escalation_holder_without_release_standing() {
 #[test]
 fn a_run_measures_only_a_delegate_at_the_seen_hold_revision() {
     let (mut core, limits) = tree_core();
-    core.call_parts = Map::with_capacity(3);
+    core.calls.reset_decisions_for_test(3);
     let mut run = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
     run.authority.tools = tasks::Tools(core.settings.tools.control.0);
     send_task(
@@ -1550,7 +1550,7 @@ fn a_run_measures_only_a_delegate_at_the_seen_hold_revision() {
     );
     let executor = tasks::Executor::Procedure { connector: core.connectors[0], code: u32::MAX };
     let revision = measure_task(&mut core, &limits, tasks::Party::Task(1), executor, tasks::Hold::Procedure);
-    core.proofs.insert(1, RunProof::claimed(1, 1, 1, None, fleet::HostKind::Engine)).unwrap();
+    core.runs.seed_proof(1, RunProof::claimed(1, 1, 1, None, fleet::HostKind::Engine));
     for (completion, target, seen) in [(1, 1, revision), (2, 7, revision.checked_add(1).unwrap()), (3, 7, revision)] {
         let key = CallKey { task: 1, attempt: 1, completion, position: 0 };
         let out = watch_outputs(

@@ -130,7 +130,7 @@ pub(crate) fn prepared(
     if !core.job_available(task, kind) {
         return super::preparation::wait_for_readiness(core, work, context);
     }
-    if !core.proofs.contains_key(&task) && core.proofs.len() == core.proofs.capacity() {
+    if !core.runs.claim_room(task) {
         return super::preparation::route_preparation_failed(
             core,
             work,
@@ -144,9 +144,7 @@ pub(crate) fn prepared(
     }
     let mut proof = super::preparation::start_proof(core, task, attempt, attempt, &[]);
     proof.credentials = super::preparation::take_credentials(core, task);
-    if let Some(previous) = core.proofs.insert(task, proof).expect("claim proof room checked") {
-        assert!(core.replaced.insert(task, previous) == Ok(None), "one pending replacement per task");
-    }
+    core.runs.claim(task, proof);
     let run = job(core, task, kind);
     let pending = super::claim::Pending::new(task, attempt, tasks::Reasons::ALL, None, None, run);
     super::claim::begin(core, env, work, pending)
@@ -163,7 +161,7 @@ fn job(core: &Core, task: u64, kind: u32) -> crate::ClaimedRun {
         | tasks::Contract::Approval { .. } => unreachable!("job result contract"),
     };
     let mut grants = List::with_capacity(core.accounts.credential_limit());
-    for number in &core.proofs.get(&task).expect("prepared job proof").credentials {
+    for number in &core.runs.proof(task).expect("prepared job proof").credentials {
         let grant = core.accounts.credential_grant(*number, core.run_now).expect("job claim checked credentials");
         if !grants.as_slice().contains(&grant) {
             grants.push(grant).expect("bounded job credentials");

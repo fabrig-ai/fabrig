@@ -225,7 +225,7 @@ pub(super) fn deployment(
         for row in &rows {
             let row = core.tasks.task(row.number).expect("live view task");
             let mut running = false;
-            if let Some(proof) = core.proofs.get(&row.number)
+            if let Some(proof) = core.runs.proof(row.number)
                 && proof.terminal.is_none()
             {
                 for binding in &proof.accounts {

@@ -2,12 +2,12 @@
 
 pub use jig_domain_core_vocabulary::runs::state::*;
 
-use crate::{CallKey, Core, Output, RunChoice, TurnRecord};
+use crate::{CallKey, Core, Output, RunChoice, RunProof, TurnRecord};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::{List, Queue, Time, Token, Wall, length::len_u64};
+use skein_lib::{List, Map, Queue, Time, Token, Wall, length::len_u64};
 
 use crate::{runs::transcript_text::TranscriptText, translate};
 
@@ -48,21 +48,37 @@ pub struct Transcript {
     pub text_kept: u64,
 }
 
-impl Core {
-    /// Bytes held for hosts and in kept parts, plus what preparations hold or
-    /// are about to hold, for a composing root's byte budget (skein's `programming-model.md`,
-    /// 6.1): each preparation counts at its resume allowance from its start
-    /// until its load is in, then at the turn bodies and text it keeps.
-    #[must_use]
-    pub fn transcript_bytes(&self) -> u64 {
-        let mut bytes = self
-            .hosting
-            .transcript_bytes()
-            .checked_add(self.fleet.transcript_bytes())
-            .expect("host and fleet bytes fit u64");
-        for (_, part) in &self.kept_parts {
-            bytes = bytes.checked_add(len_u64(part.body.len())).expect("retained part bytes fit u64");
+/// Proofs, restoration and retained run state (`jig/docs/design/domain/engine/state.md`, 2).
+#[derive(Hash, Debug)]
+pub struct Runs {
+    proofs: Map<u64, RunProof>,
+    /// Durable proof kept aside until a replacement claim commits.
+    replaced: Map<u64, RunProof>,
+    /// Correlation while current proofs are restored.
+    restoring_proofs: Map<u64, RestoringProof>,
+    /// Restored claims not yet reported by a host.
+    unreported_restored: Map<u64, u64>,
+    transcripts: Map<u64, Transcript>,
+    /// Retained dependency results held for preparation.
+    dependency_results: Map<u64, Box<[RetainedResult]>>,
+    /// Retained result positions waiting to be delivered.
+    ending_positions: Map<u64, u64>,
+}
+
+impl Runs {
+    pub(crate) fn new(tasks: u32) -> Self {
+        Self {
+            proofs: Map::with_capacity(tasks),
+            replaced: Map::with_capacity(tasks),
+            restoring_proofs: Map::with_capacity(tasks),
+            unreported_restored: Map::with_capacity(tasks),
+            transcripts: Map::with_capacity(tasks),
+            dependency_results: Map::with_capacity(tasks),
+            ending_positions: Map::with_capacity(tasks),
         }
+    }
+
+    fn count_transcript_bytes(&self, mut bytes: u64, (resume_bytes, tail_bytes): (u32, u32)) -> u64 {
         for (_, transcript) in &self.transcripts {
             if transcript.loaded {
                 bytes = bytes.checked_add(transcript.text_kept).expect("retained transcript text bytes fit u64");
@@ -71,20 +87,349 @@ impl Core {
                 }
             } else {
                 bytes = bytes
-                    .checked_add(u64::from(self.settings.resume_bytes))
+                    .checked_add(u64::from(resume_bytes))
                     .expect("transcript resume allowances fit u64")
-                    .checked_add(u64::from(self.settings.tail_bytes))
+                    .checked_add(u64::from(tail_bytes))
                     .expect("transcript allowances fit u64");
             }
         }
         bytes
     }
 
+    /// Load the saved window for resume, or its tail when closed.
+    pub(crate) fn window_from(&self, task: u64) -> Option<(u64, u32)> {
+        let window = self.proofs.get(&task)?.window?;
+        Some((window.attempt, window.turn))
+    }
+
+    /// Only unusable window history closes a window (jig/docs/design/domain/engine/executors-transcripts.md, 1).
+    pub(crate) fn close_window(&mut self, task: u64) {
+        if let Some(proof) = self.proofs.get_mut(&task)
+            && let Some(window) = &mut proof.window
+        {
+            window.closed = true;
+        }
+    }
+
+    /// A completed load includes the window the core asked the store to read.
+    #[must_use]
+    pub fn transcript_readable(&self, task: u64) -> bool {
+        let transcript = self.transcripts.get(&task).expect("prepared transcript state");
+        transcript.window.is_none() || transcript.last.is_some()
+    }
+
+    /// Whether the current window exceeded the deployment's resume bound.
+    #[must_use]
+    pub(crate) fn transcript_oversized(&self, task: u64, resume_bytes: u32) -> bool {
+        let transcript = self.transcripts.get(&task).expect("prepared transcript state");
+        transcript.cut || transcript.bytes > u64::from(resume_bytes)
+    }
+
+    fn begin_transcript(
+        &mut self,
+        task: u64,
+        previous_attempt: u64,
+        window: Option<(u64, u32)>,
+        (resume_bytes, tail_bytes): (u32, u32),
+    ) {
+        let closed = match self.proofs.get(&task) {
+            Some(proof) => {
+                proof.crossed
+                    || match proof.window {
+                        Some(window) => window.closed,
+                        None => false,
+                    }
+            }
+            None => false,
+        };
+        let from = match self.proofs.get(&task) {
+            Some(proof) => proof.conversation,
+            None => 1,
+        };
+        assert!(
+            self.transcripts
+                .insert(
+                    task,
+                    Transcript {
+                        window,
+                        closed,
+                        moved: false,
+                        cut: false,
+                        loaded: false,
+                        previous_attempt,
+                        last: None,
+                        from,
+                        bytes: 0,
+                        kept: 0,
+                        texts: Queue::with_capacity(tail_bytes),
+                        text_bytes: 0,
+                        text_kept: 0,
+                        turns: Queue::with_capacity(resume_bytes.checked_div(4).expect("nonzero length size")),
+                    },
+                )
+                .is_ok(),
+            "one transcript preparation per live task"
+        );
+    }
+
+    fn append_loaded_transcript(
+        &mut self,
+        task: u64,
+        turn: TurnRecord,
+        text: Option<Box<[u8]>>,
+        (length, cut, standing): (u64, bool, bool),
+        (resume_bytes, tail_bytes): (u32, u32),
+    ) -> bool {
+        let transcript = self.transcripts.get_mut(&task).expect("load belongs to prepared task");
+        if turn.task != task || turn.attempt > transcript.previous_attempt || turn.attempt == 0 || turn.turn == 0 {
+            return false;
+        }
+        if let Some(previous) = transcript.last
+            && (turn.attempt, turn.turn) <= previous
+        {
+            return false;
+        }
+        let Some(start) = transcript.window else { return false };
+        if (turn.attempt, turn.turn) < start
+            || (transcript.last.is_none() && ((turn.attempt, turn.turn) != start || !turn.opens_window))
+        {
+            return false;
+        }
+        let Some(framed) = length.checked_add(4) else { return false };
+        let Some(total) = transcript.bytes.checked_add(framed) else { return false };
+        transcript.bytes = total;
+        transcript.cut |= cut;
+        transcript.last = Some((turn.attempt, turn.turn));
+        // A standing retry carries only the attempt it retries (domain/tasks/standing.md, 5.4).
+        if !standing || turn.attempt == transcript.previous_attempt {
+            transcript.append_text(text, tail_bytes);
+        }
+        if transcript.closed || transcript.cut {
+            return true;
+        }
+        let bound = u64::from(resume_bytes);
+        if bound < 4 {
+            return true;
+        }
+        let body_bound = bound.checked_sub(4).expect("room for one length");
+        let body = if length > body_bound {
+            let start = turn
+                .transcript
+                .len()
+                .checked_sub(usize::try_from(body_bound).expect("u32 bound fits usize"))
+                .expect("oversize turn has tail");
+            Box::<[u8]>::from(turn.transcript.get(start..).expect("tail starts inside stored turn"))
+        } else {
+            turn.transcript
+        };
+        let body_len = len_u64(body.len()).checked_add(4).expect("bounded framed turn");
+        for _ in 0..transcript.turns.len() {
+            if transcript.kept.checked_add(body_len).expect("two bounded tails") <= bound {
+                break;
+            }
+            let old = transcript.turns.pop().expect("overfull transcript has an older turn");
+            transcript.kept = transcript
+                .kept
+                .checked_sub(len_u64(old.len()).checked_add(4).expect("bounded old frame"))
+                .expect("old turn was counted");
+        }
+        transcript.turns.push(body);
+        transcript.kept = transcript.kept.checked_add(body_len).expect("bounded transcript tail");
+        true
+    }
+
+    /// The current durable claim for this task, if any.
+    #[must_use]
+    pub fn proof(&self, task: u64) -> Option<&RunProof> {
+        self.proofs.get(&task)
+    }
+
+    pub(crate) fn current_proof(&self, task: u64, attempt: u64) -> bool {
+        match self.proof(task) {
+            Some(proof) => proof.attempt == attempt,
+            None => false,
+        }
+    }
+
+    pub(crate) fn proof_mut(&mut self, task: u64) -> Option<&mut RunProof> {
+        self.proofs.get_mut(&task)
+    }
+
+    pub(crate) const fn claims(&self) -> &Map<u64, RunProof> {
+        &self.proofs
+    }
+
+    pub(crate) fn claim_room(&self, task: u64) -> bool {
+        self.proofs.contains_key(&task) || self.proofs.len() < self.proofs.capacity()
+    }
+
+    pub(crate) fn claim(&mut self, task: u64, proof: RunProof) {
+        if let Some(previous) = self.proofs.insert(task, proof).expect("claim proof room reserved") {
+            assert!(self.replaced.insert(task, previous) == Ok(None), "one pending replacement per task");
+        }
+    }
+
+    pub(crate) fn take_proof(&mut self, task: u64) -> Option<RunProof> {
+        self.proofs.remove(&task)
+    }
+
+    pub(crate) fn take_replaced(&mut self, task: u64) -> Option<RunProof> {
+        self.replaced.remove(&task)
+    }
+
+    /// Whether there are claims that still have to replace the preceding proof.
+    #[must_use]
+    pub fn replacements_pending(&self) -> bool {
+        !self.replaced.is_empty()
+    }
+
+    /// Put back the durable proof after the rejected claim was dropped.
+    pub(crate) fn reinstate_proof(&mut self, task: u64) {
+        if let Some(proof) = self.take_replaced(task) {
+            self.proofs.insert(task, proof).expect("replacement releases proof room");
+        }
+    }
+
+    /// Install a proof in an already admitted slot, without staging a claim.
+    pub(crate) fn load_proof(&mut self, proof: RunProof) -> bool {
+        self.proofs.insert(proof.task, proof).is_ok()
+    }
+
+    /// Seed a claim for a test that cannot give it through an engine port.
+    #[doc(hidden)]
+    pub fn seed_proof(&mut self, task: u64, proof: RunProof) {
+        assert!(self.proofs.insert(task, proof).is_ok(), "fixture claim fits its room");
+    }
+
+    /// Reset the claim table for a fixture with its own capacity.
+    #[doc(hidden)]
+    pub fn reset_proofs_for_test(&mut self, room: u32) {
+        self.proofs = Map::with_capacity(room);
+    }
+
+    pub(crate) fn remember_restoring(&mut self, task: u64, proof: RestoringProof) -> bool {
+        self.restoring_proofs.insert(task, proof).is_ok()
+    }
+
+    pub(crate) const fn restoring(&self) -> &Map<u64, RestoringProof> {
+        &self.restoring_proofs
+    }
+
+    pub(crate) fn finish_restoring(&mut self) {
+        self.restoring_proofs = Map::with_capacity(self.restoring_proofs.capacity());
+    }
+
+    pub(crate) fn await_restored_report(&mut self, task: u64, attempt: u64) {
+        assert!(self.unreported_restored.insert(task, attempt) == Ok(None), "one restored claim per task");
+    }
+
+    pub(crate) const fn awaiting_reports(&self) -> &Map<u64, u64> {
+        &self.unreported_restored
+    }
+
+    pub(crate) fn restored_unreported(&self, task: u64) -> Option<u64> {
+        self.unreported_restored.get(&task).copied()
+    }
+
+    pub(crate) fn take_restored_report(&mut self, task: u64) -> Option<u64> {
+        self.unreported_restored.remove(&task)
+    }
+
+    pub(crate) fn correlating_restore(&self, task: u64) -> bool {
+        self.restoring_proofs.contains_key(&task) || self.unreported_restored.contains_key(&task)
+    }
+
+    /// The retained window for a preparation.
+    #[must_use]
+    pub fn transcript(&self, task: u64) -> Option<&Transcript> {
+        self.transcripts.get(&task)
+    }
+
+    /// Lend the preparation's one retained window.
+    #[must_use]
+    pub fn transcript_mut(&mut self, task: u64) -> Option<&mut Transcript> {
+        self.transcripts.get_mut(&task)
+    }
+
+    pub(crate) fn take_transcript(&mut self, task: u64) -> Option<Transcript> {
+        self.transcripts.remove(&task)
+    }
+
+    pub(crate) fn results(&self, task: u64) -> Option<&[RetainedResult]> {
+        Some(self.dependency_results.get(&task)?.as_ref())
+    }
+
+    pub(crate) fn retain_results(&mut self, task: u64, results: Box<[RetainedResult]>) {
+        assert!(self.dependency_results.insert(task, results).is_ok(), "live task results room");
+    }
+
+    pub(crate) fn discard_results(&mut self, task: u64) {
+        drop(self.dependency_results.remove(&task));
+    }
+
+    pub(crate) fn remember_ending_position(&mut self, task: u64, position: u64) {
+        assert!(self.ending_positions.insert(task, position) == Ok(None), "one ending position");
+    }
+
+    pub(crate) fn ending_position(&self, task: u64) -> Option<u64> {
+        self.ending_positions.get(&task).copied()
+    }
+
+    pub(crate) fn take_ending_position(&mut self, task: u64) -> Option<u64> {
+        self.ending_positions.remove(&task)
+    }
+
+    pub(crate) fn quiescent(&self) -> bool {
+        self.dependency_results.is_empty()
+            && self.ending_positions.is_empty()
+            && self.replaced.is_empty()
+            && self.transcripts.is_empty()
+            && self.restoring_proofs.is_empty()
+            && self.unreported_restored.is_empty()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn replacement_pending(&self, task: u64) -> bool {
+        self.replaced.contains_key(&task)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn results_empty(&self) -> bool {
+        self.dependency_results.is_empty()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn transcripts_empty(&self) -> bool {
+        self.transcripts.is_empty()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn seed_transcript(&mut self, task: u64, transcript: Transcript) {
+        assert!(self.transcripts.insert(task, transcript).is_ok(), "fixture transcript fits its room");
+    }
+}
+
+impl Core {
+    /// Bytes held for hosts and in kept parts, plus what preparations hold or
+    /// are about to hold, for a composing root's byte budget (skein's `programming-model.md`,
+    /// 6.1): each preparation counts at its resume allowance from its start
+    /// until its load is in, then at the turn bodies and text it keeps.
+    #[must_use]
+    pub fn transcript_bytes(&self) -> u64 {
+        let bytes = self
+            .hosting
+            .transcript_bytes()
+            .checked_add(self.fleet.transcript_bytes())
+            .expect("host and fleet bytes fit u64");
+        let bytes = self.calls.count_kept_bytes(bytes);
+        self.runs.count_transcript_bytes(bytes, (self.settings.resume_bytes, self.settings.tail_bytes))
+    }
+
     pub(crate) fn run_credentials(&self, task: u64) -> &[u32] {
         if let Some(credentials) = self.preparation.credentials(task) {
             return credentials;
         }
-        match self.proofs.get(&task) {
+        match self.runs.proof(task) {
             Some(proof) => &proof.credentials,
             None => &[],
         }
@@ -220,37 +565,20 @@ impl Core {
     }
 
     pub(crate) fn window_room(&self, task: u64, limits: &crate::Limits) -> bool {
-        self.window_from(task).is_none() || self.loads.room(limits)
-    }
-
-    /// Load the saved window for resume, or its tail when closed.
-    pub(crate) fn window_from(&self, task: u64) -> Option<(u64, u32)> {
-        let window = self.proofs.get(&task)?.window?;
-        Some((window.attempt, window.turn))
+        self.runs.window_from(task).is_none() || self.loads.room(limits)
     }
 
     /// Put back the durable evidence when a pending claim cannot commit.
     pub(crate) fn restore_replaced_proof(&mut self, task: u64, out: &mut Queue<Output>) {
-        if let Some(proof) = self.proofs.remove(&task) {
+        if let Some(proof) = self.runs.take_proof(task) {
             super::proofs::tell_dropped(&proof, out);
         }
-        if let Some(proof) = self.replaced.remove(&task) {
-            self.proofs.insert(task, proof).expect("replacement releases proof room");
-        }
-    }
-
-    /// Only unusable window history closes a window (jig/docs/design/domain/engine/executors-transcripts.md, 1).
-    pub(crate) fn close_window(&mut self, task: u64) {
-        if let Some(proof) = self.proofs.get_mut(&task)
-            && let Some(window) = &mut proof.window
-        {
-            window.closed = true;
-        }
+        self.runs.reinstate_proof(task);
     }
 
     /// An invalidated preparation drops its window token as well as its accumulated turns.
     pub(crate) fn discard_transcript(&mut self, task: u64) {
-        if let Some(transcript) = self.transcripts.remove(&task)
+        if let Some(transcript) = self.runs.take_transcript(task)
             && transcript.window.is_some()
             && !transcript.loaded
         {
@@ -261,45 +589,11 @@ impl Core {
     /// Begin a bounded transcript load for a due task's previous attempt.
     pub fn begin_transcript(&mut self, task: u64, previous_attempt: u64, window: Option<(u64, u32)>) {
         self.start_input();
-        let closed = match self.proofs.get(&task) {
-            Some(proof) => {
-                proof.crossed
-                    || match proof.window {
-                        Some(window) => window.closed,
-                        None => false,
-                    }
-            }
-            None => false,
-        };
-        let from = match self.proofs.get(&task) {
-            Some(proof) => proof.conversation,
-            None => 1,
-        };
-        assert!(
-            self.transcripts
-                .insert(
-                    task,
-                    Transcript {
-                        window,
-                        closed,
-                        moved: false,
-                        cut: false,
-                        loaded: false,
-                        previous_attempt,
-                        last: None,
-                        from,
-                        bytes: 0,
-                        kept: 0,
-                        texts: Queue::with_capacity(self.settings.tail_bytes),
-                        text_bytes: 0,
-                        text_kept: 0,
-                        turns: Queue::with_capacity(
-                            self.settings.resume_bytes.checked_div(4).expect("nonzero length size")
-                        ),
-                    },
-                )
-                .is_ok(),
-            "one transcript preparation per live task"
+        self.runs.begin_transcript(
+            task,
+            previous_attempt,
+            window,
+            (self.settings.resume_bytes, self.settings.tail_bytes),
         );
     }
 
@@ -332,76 +626,19 @@ impl Core {
             Some(row) => row.flags.ended_by == tasks::EndedBy::Standing,
             None => false,
         };
-        let transcript = self.transcripts.get_mut(&task).expect("load belongs to prepared task");
-        if turn.task != task || turn.attempt > transcript.previous_attempt || turn.attempt == 0 || turn.turn == 0 {
-            return false;
-        }
-        if let Some(previous) = transcript.last
-            && (turn.attempt, turn.turn) <= previous
-        {
-            return false;
-        }
-        let Some(start) = transcript.window else { return false };
-        if (turn.attempt, turn.turn) < start
-            || (transcript.last.is_none() && ((turn.attempt, turn.turn) != start || !turn.opens_window))
-        {
-            return false;
-        }
-        let Some(framed) = length.checked_add(4) else { return false };
-        let Some(total) = transcript.bytes.checked_add(framed) else { return false };
-        transcript.bytes = total;
-        transcript.cut |= cut;
-        transcript.last = Some((turn.attempt, turn.turn));
-        // A standing retry carries only the attempt it retries (domain/tasks/standing.md, 5.4).
-        if !standing || turn.attempt == transcript.previous_attempt {
-            transcript.append_text(text, self.settings.tail_bytes);
-        }
-        if transcript.closed || transcript.cut {
-            return true;
-        }
-        let bound = u64::from(self.settings.resume_bytes);
-        if bound < 4 {
-            return true;
-        }
-        let body_bound = bound.checked_sub(4).expect("room for one length");
-        let body = if length > body_bound {
-            let start = turn
-                .transcript
-                .len()
-                .checked_sub(usize::try_from(body_bound).expect("u32 bound fits usize"))
-                .expect("oversize turn has tail");
-            Box::<[u8]>::from(turn.transcript.get(start..).expect("tail starts inside stored turn"))
-        } else {
-            turn.transcript
-        };
-        let body_len = len_u64(body.len()).checked_add(4).expect("bounded framed turn");
-        for _ in 0..transcript.turns.len() {
-            if transcript.kept.checked_add(body_len).expect("two bounded tails") <= bound {
-                break;
-            }
-            let old = transcript.turns.pop().expect("overfull transcript has an older turn");
-            transcript.kept = transcript
-                .kept
-                .checked_sub(len_u64(old.len()).checked_add(4).expect("bounded old frame"))
-                .expect("old turn was counted");
-        }
-        transcript.turns.push(body);
-        transcript.kept = transcript.kept.checked_add(body_len).expect("bounded transcript tail");
-        true
-    }
-
-    /// A completed load includes the window the core asked the store to read.
-    #[must_use]
-    pub fn transcript_readable(&self, task: u64) -> bool {
-        let transcript = self.transcripts.get(&task).expect("prepared transcript state");
-        transcript.window.is_none() || transcript.last.is_some()
+        self.runs.append_loaded_transcript(
+            task,
+            turn,
+            text,
+            (length, cut, standing),
+            (self.settings.resume_bytes, self.settings.tail_bytes),
+        )
     }
 
     /// Whether the current window exceeded the deployment's resume bound.
     #[must_use]
     pub fn transcript_oversized(&self, task: u64) -> bool {
-        let transcript = self.transcripts.get(&task).expect("prepared transcript state");
-        transcript.cut || transcript.bytes > u64::from(self.settings.resume_bytes)
+        self.runs.transcript_oversized(task, self.settings.resume_bytes)
     }
 
     /// Select whole prior turns only while their cumulative bytes fit the

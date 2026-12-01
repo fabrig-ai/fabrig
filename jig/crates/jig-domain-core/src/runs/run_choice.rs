@@ -228,7 +228,7 @@ impl Core {
     /// Recheck recorded identities before a newly placed assignment leaves.
     #[must_use]
     pub(crate) fn claim_bindings_usable(&self, task: u64, attempt: u64) -> bool {
-        let Some(proof) = self.proofs.get(&task) else { return false };
+        let Some(proof) = self.runs.proof(task) else { return false };
         if proof.attempt != attempt || proof.accounts.is_empty() {
             return false;
         }

@@ -77,7 +77,7 @@ fn a_task_row_restores_the_child_and_its_run_correlation() {
     let (mut core, env) = loading();
     assert_eq!(core.restore(&env, Record::Tasks(tasks::Stored::Live(Box::new(row.clone())))), Restore::Kept);
     assert_eq!(core.tasks.task(1), Some(&row));
-    assert_eq!(core.restoring_proofs.get(&1).expect("run correlation").attempt, 3);
+    assert_eq!(core.runs.restoring().get(&1).expect("run correlation").attempt, 3);
 }
 
 #[test]
@@ -176,7 +176,7 @@ fn adopted_runs_reach_the_fleet_without_a_root_event() {
         panic!("the fleet adopts before connector reads")
     };
     assert!(core.lifecycle.adoptions_idle());
-    assert!(core.unreported_restored.contains_key(&2));
+    assert!(core.runs.restored_unreported(2).is_some());
     assert_eq!(core.fleet.attempts(), 1);
     assert_eq!(core.tasks.task(1).expect("engine claim settled").refusals, 1);
     assert!(!core.start_opened());

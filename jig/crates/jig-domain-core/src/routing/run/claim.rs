@@ -197,7 +197,7 @@ fn check(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, request: To
         core.restore_replaced_proof(task, &mut out);
         return out;
     };
-    let proof = core.proofs.get(&task).expect("prepared claim proof");
+    let proof = core.runs.proof(task).expect("prepared claim proof");
     let turned = core.tasks.task(task).expect("current preparation").ever_turned;
     let budget = match run {
         RunCheck::Agent { budget, .. } => budget,
@@ -233,10 +233,10 @@ pub(crate) fn fits(core: &Core, request: Token, task: u64, attempt: u64) -> bool
         && claim.task == task
         && claim.attempt == attempt
         && !core.workers_in_process
-        && core.proofs.get(&task).expect("prepared claim proof").host == jig_domain_fleet::HostKind::Worker
+        && core.runs.proof(task).expect("prepared claim proof").host == jig_domain_fleet::HostKind::Worker
     {
         let mut held = 0_u32;
-        for (number, proof) in &core.proofs {
+        for (number, proof) in core.runs.claims() {
             if proof.host == jig_domain_fleet::HostKind::Worker
                 && let Some(row) = core.tasks.task(*number)
                 && tasks::run_attempt(&row.phase).is_some()
@@ -277,10 +277,10 @@ pub(crate) fn no_room(core: &mut Core, work: &mut Queue<Work>, request: Token, t
 }
 
 pub(crate) fn done(core: &mut Core, Pending { task, attempt, mut run, .. }: Pending, out: &mut Queue<Output>) {
-    if let Some(previous) = core.replaced.remove(&task) {
+    if let Some(previous) = core.runs.take_replaced(task) {
         crate::runs::proofs::tell_dropped(&previous, out);
     }
-    let proof = core.proofs.get(&task).expect("claim proof pre-reserved");
+    let proof = core.runs.proof(task).expect("claim proof pre-reserved");
     out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
     core.preparation.discard_attempt(task);
     let workspace = core.preparation.take_workspace(task).expect("claimed workspace");
@@ -295,8 +295,8 @@ pub(crate) fn done(core: &mut Core, Pending { task, attempt, mut run, .. }: Pend
         }
         assignment.brief = super::briefs::take_complete(core, task);
         assignment.answered = core.settled_calls(task, attempt);
-        *settled_parts = core.settled_parts(&assignment.answered);
-        *unrendered = core.unrendered_calls(task, attempt);
+        *settled_parts = core.calls.settled_parts(&assignment.answered);
+        *unrendered = core.calls.unrendered_calls(task, attempt);
     }
     let row = core.tasks.task(task).expect("claimed task");
     for part in &workspace.parts {

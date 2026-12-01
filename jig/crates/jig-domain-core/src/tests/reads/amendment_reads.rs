@@ -108,9 +108,8 @@ const CALL: CallKey = CallKey { task: AMENDER, attempt: ATTEMPT, completion: 1, 
 const TOKEN: Token = Token::new(77);
 
 fn agent_read(core: &mut Core, limits: &Limits) -> Token {
-    core.proofs
-        .insert(AMENDER, RunProof::claimed(AMENDER, ATTEMPT, ATTEMPT, None, jig_domain_fleet::HostKind::Worker))
-        .unwrap();
+    core.runs
+        .seed_proof(AMENDER, RunProof::claimed(AMENDER, ATTEMPT, ATTEMPT, None, jig_domain_fleet::HostKind::Worker));
     let mut edit = fixtures::unchanged(b"dependency");
     edit.dependencies = Some(Box::new([DEPENDENCY]));
     let out = watch_outputs(
@@ -142,10 +141,10 @@ fn busy_and_stale_amendment_loads_leave_the_target_unchanged() {
         let before = core.tasks.task(TARGET).unwrap().clone();
         let request = agent_read(&mut core, &limits);
         if !pending {
-            core.pending_calls.remove(&CALL);
+            core.calls.release_pending_call(CALL);
         }
         if !proof {
-            core.proofs.remove(&AMENDER);
+            core.runs.take_proof(AMENDER);
         }
         let out = watch_store_outputs(&mut core, &limits, ended_answer(request, None, busy));
         let answer = out.iter().find_map(|request| match request {
@@ -172,10 +171,10 @@ fn owner_cleanup_drops_all_waiting_amendments_and_late_answers() {
     // Use the same owner cleanup as preparation and run departure.
     crate::routing::run::results::clear(&mut core, AMENDER);
     assert_eq!(core.flights.result_read_flights(), 0);
-    assert!(!core.pending_calls.contains_key(&CALL));
+    assert!(!core.calls.call_pending(CALL));
     let out = watch_store_outputs(&mut core, &limits, ended_answer(request, None, false));
     assert!(out.is_empty());
-    assert!(!core.call_parts.contains_key(&CALL));
+    assert!(core.calls.decision(CALL).is_none());
 }
 
 #[test]

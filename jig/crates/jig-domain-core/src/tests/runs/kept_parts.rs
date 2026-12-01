@@ -7,7 +7,7 @@ const TASK: u64 = 1;
 const OTHER_TASK: u64 = 2;
 
 fn claim(core: &mut Core, task: u64, attempt: u64) {
-    core.proofs.insert(task, RunProof::claimed(task, attempt, 1, None, fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(task, RunProof::claimed(task, attempt, 1, None, fleet::HostKind::Worker));
 }
 
 fn part(attempt: u64, number: u32, turn: u32, thread: u32, call: u32, body: &[u8]) -> PartRecord {
@@ -33,8 +33,8 @@ fn a_part_is_written_before_acknowledgement_and_a_copy_only_acknowledged() {
     let mut out = core.keep_part(row.clone());
     ack(out.pop(), row.key);
     assert!(out.is_empty(), "a copy writes nothing even at capacity");
-    assert_eq!(core.kept_parts.len(), ROOM);
-    assert_eq!(core.kept_parts.get(&row.key), Some(&row));
+    assert_eq!(core.calls.parts().len(), ROOM);
+    assert_eq!(core.calls.parts().get(&row.key), Some(&row));
     assert_eq!(core.transcript_bytes(), 6, "kept opaque bodies hold transcript room");
     let skipped = part(2, 3, 1, 0, 0, b"gap");
     let mut out = core.keep_part(skipped.clone());
@@ -42,10 +42,10 @@ fn a_part_is_written_before_acknowledgement_and_a_copy_only_acknowledged() {
         panic!("a gap retries before advancing the prefix")
     };
     assert_eq!(key, skipped.key);
-    assert!(!core.kept_parts.contains_key(&skipped.key));
-    core.retire_parts(TASK, None, &mut Queue::uncapped());
+    assert!(!core.calls.has_part(skipped.key));
+    core.calls.retire_parts(TASK, None, &mut Queue::uncapped());
     ack(core.keep_part(row.clone()).pop(), row.key);
-    assert!(core.kept_parts.is_empty(), "a retired copy cannot be resurrected");
+    assert!(core.calls.parts().is_empty(), "a retired copy cannot be resurrected");
     assert_eq!(core.last_part(TASK, 2), 1, "retiring bytes keeps the durable prefix");
 }
 
@@ -56,7 +56,7 @@ fn committing_a_turn_retires_earlier_attempts_and_its_prefix_but_not_later_parts
     const ROOM: u32 = 3; // One old part, one at the commit, and one after it fill the room.
     let (mut core, mut limits) = make_tree();
     limits.call_records = ROOM;
-    core.kept_parts.raise(ROOM);
+    core.calls.raise_part_room_for_test(ROOM);
     let old = part(1, 1, 9, 0, 0, b"old");
     let prefix = part(2, 1, 2, 0, 0, b"prefix");
     let later = part(2, 2, 3, 0, 0, b"later");
@@ -78,8 +78,8 @@ fn committing_a_turn_retires_earlier_attempts_and_its_prefix_but_not_later_parts
     };
     let out = route_accepted_turn(&mut core, &env, tasks::Accepted::New, record.clone());
     assert_erased_parts(&out, &[old.key, prefix.key]);
-    assert_eq!(core.kept_parts.len(), 1, "only the later part remains");
-    assert_eq!(core.kept_parts.get(&later.key), Some(&later));
+    assert_eq!(core.calls.parts().len(), 1, "only the later part remains");
+    assert_eq!(core.calls.parts().get(&later.key), Some(&later));
 
     let refill = part(2, 3, 3, 0, 0, b"refill");
     kept(core.keep_part(refill.clone()), &refill);
@@ -91,9 +91,9 @@ fn committing_a_turn_retires_earlier_attempts_and_its_prefix_but_not_later_parts
     assert!(replay.is_empty(), "replayed turn writes nothing");
 
     let mut end = Queue::uncapped();
-    core.retire_parts(TASK, None, &mut end);
+    core.calls.retire_parts(TASK, None, &mut end);
     assert_erased_parts(&end, &[later.key, refill.key]);
-    assert!(core.kept_parts.is_empty());
+    assert!(core.calls.parts().is_empty());
 }
 
 fn assert_erased_parts(out: &Queue<Output>, expected: &[crate::PartKey]) {
@@ -120,7 +120,7 @@ fn resume_parts_share_window_room_and_keep_whole_calls_in_call_order() {
         part(2, 2, 1, 3, 1, b"f"),
     ];
     for row in rows.iter().rev() {
-        core.kept_parts.insert(row.key, row.clone()).unwrap();
+        core.calls.insert_part(row.clone());
     }
     let cases: [(u32, &[&[u8]]); 4] = [
         (19, &[b"main", b"ab", b"abc", b"de", b"me", b"f"]),
@@ -130,7 +130,7 @@ fn resume_parts_share_window_room_and_keep_whole_calls_in_call_order() {
     ];
     for (limit, bodies) in cases {
         core.settings.resume_bytes = limit;
-        let selected = core.resumed_parts(1, 3, 5);
+        let selected = core.calls.resumed_parts(1, 3, 5, core.settings.resume_bytes);
         let mut found = List::with_capacity(8);
         for part in &selected {
             found.push(part.body.as_ref()).unwrap();
@@ -139,7 +139,7 @@ fn resume_parts_share_window_room_and_keep_whole_calls_in_call_order() {
         assert_eq!(found.as_slice(), bodies);
     }
     core.settings.resume_bytes = 19;
-    assert_eq!(core.resumed_parts(1, 2, 5).len(), 4, "no current-attempt parts");
+    assert_eq!(core.calls.resumed_parts(1, 2, 5, core.settings.resume_bytes).len(), 4, "no current-attempt parts");
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn restored_parts_have_a_room_apart_from_calls_and_name_the_part_on_overflow() {
     for row in &rows {
         assert_eq!(core.restore_core(CoreRecord::Part(row.clone()), &limits), Restored::Live);
     }
-    assert_eq!(core.resumed_parts(1, 2, 0)[0].body.as_ref(), b"opaque");
+    assert_eq!(core.calls.resumed_parts(1, 2, 0, core.settings.resume_bytes)[0].body.as_ref(), b"opaque");
     let excess = part(1, 3, 2, 0, 0, b"extra");
     assert_eq!(core.restore_core(CoreRecord::Part(excess.clone()), &limits), Restored::Rejected);
     assert_eq!(
@@ -166,9 +166,9 @@ fn restored_parts_have_a_room_apart_from_calls_and_name_the_part_on_overflow() {
         })
     );
     for row in &rows {
-        assert_eq!(core.kept_parts.get(&row.key), Some(row), "refusal preserves the admitted part");
+        assert_eq!(core.calls.parts().get(&row.key), Some(row), "refusal preserves the admitted part");
     }
-    assert!(!core.kept_parts.contains_key(&excess.key));
+    assert!(!core.calls.has_part(excess.key));
     assert!(core.call_room(CallKey { position: 1, ..call }), "kept parts never take a named call's room");
     assert!(core.call_room(call), "a retained call replays");
 }
@@ -201,8 +201,8 @@ fn a_full_part_room_drops_the_tasks_parts_and_acknowledges_without_blocking() {
     assert_eq!(proof.kept_part, next.key.number);
     ack(out.pop(), next.key);
     assert!(out.is_empty(), "nothing waits and nothing of this part is written");
-    assert!(!core.kept_parts.contains_key(&next.key));
-    assert_eq!(core.kept_parts.get(&other.key), Some(&other), "another task keeps its parts");
+    assert!(!core.calls.has_part(next.key));
+    assert_eq!(core.calls.parts().get(&other.key), Some(&other), "another task keeps its parts");
 
     let after = part(2, 3, 1, 0, 0, b"later");
     kept(core.keep_part(after.clone()), &after);

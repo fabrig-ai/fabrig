@@ -229,7 +229,7 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     }
     let attempt = attempt.expect("connector plans a job");
     assert_eq!(core.tasks.task(1).expect("job").phase, tasks::Phase::Active(tasks::Active::Preparing));
-    assert!(core.transcripts.is_empty());
+    assert!(core.runs.transcripts_empty());
     let section = Token::new(91);
     let out = job_plan(
         &mut core,
@@ -287,14 +287,14 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
     assert_eq!(row.numbers.reserved, 0);
     assert_eq!(row.kept_account, None);
-    let proof = core.proofs.get(&1).expect("job proof");
+    let proof = core.runs.proof(1).expect("job proof");
     assert_eq!(proof.conversation, attempt);
     assert!(proof.accounts.is_empty());
     assert!(proof.credentials.is_empty());
     assert_eq!(proof.window, None);
     assert_eq!(proof.placement, None);
     assert_eq!(proof.host, fleet::HostKind::Worker);
-    assert!(core.transcripts.is_empty());
+    assert!(core.runs.transcripts_empty());
     let mut starts = 0_u32;
     let mut saved = false;
     for request in out {
@@ -361,7 +361,7 @@ fn a_due_job_is_remembered_until_decisions_open_and_preparation_is_ready() {
     assert_eq!(core.preparation.due_tasks().len(), 1);
     assert!(!core.due_ready(core.run_now, core.run_wall));
     assert!(core.preparation.contexts().is_empty());
-    assert!(core.transcripts.is_empty());
+    assert!(core.runs.transcripts_empty());
     core.lifecycle.set_opened_for_test(true);
     assert!(core.due_ready(core.run_now, core.run_wall));
 }
@@ -375,7 +375,7 @@ fn a_jobs_credential_wait_keeps_it_due_and_its_claim_grants_only_the_application
     let attempt = core.preparation.attempt(1).unwrap();
     drop(job_plan(&mut core, &limits, Box::new([]), job_items(0, Box::new([7]))));
     assert_eq!(core.tasks.task(1).expect("waiting job").phase, tasks::Phase::Active(tasks::Active::Due));
-    assert!(!core.proofs.contains_key(&1));
+    assert!(core.runs.proof(1).is_none());
     assert_eq!(core.preparation.due_tasks().len(), 1);
     assert!(!core.due_ready(core.run_now, core.run_wall));
     drop(watch_outputs(
@@ -400,7 +400,7 @@ fn a_jobs_credential_wait_keeps_it_due_and_its_claim_grants_only_the_application
     assert_eq!(grants.len(), 1);
     assert_eq!(grants[0].form, Form::Application);
     assert_eq!(grants[0].account, 7);
-    let proof = core.proofs.get(&1).expect("job proof");
+    let proof = core.runs.proof(1).expect("job proof");
     assert_eq!(proof.credentials.as_ref(), [7]);
     assert!(proof.accounts.is_empty());
 }
@@ -532,7 +532,7 @@ fn a_full_store_work_lane_does_not_delay_a_job() {
         let out = fire_activation(&mut core, &limits, 1);
         assert_eq!(core.tasks.task(1).expect("job").phase, tasks::Phase::Active(tasks::Active::Preparing));
         assert!(core.preparation.due_tasks().is_empty());
-        assert!(core.transcripts.is_empty());
+        assert!(core.runs.transcripts_empty());
         let mut workspaces = 0_u32;
         for request in out {
             if let Output::Port(Request::Ask(
@@ -678,7 +678,7 @@ fn a_job_checks_the_combined_workspace_size_before_claim() {
                 }
             }
             assert_eq!(dropped.as_slice(), [1, 2]);
-            assert!(!core.proofs.contains_key(&1));
+            assert!(core.runs.proof(1).is_none());
         }
         assert!(core.preparation.workspaces().is_empty());
     }
@@ -776,7 +776,7 @@ fn a_job_waits_for_its_declared_kind_and_deadline_then_places_on_the_covering_wo
                 refusal: JobRefusal { worker: Some(1), short: Some(JobShortfall { why, figures }) },
             }),
         );
-        assert!(!core.proofs.contains_key(&1));
+        assert!(core.runs.proof(1).is_none());
         assert!(core.take_due(core.run_now, core.run_wall).is_none());
         job_hello(&mut core, &limits, COVERING, 1, Box::new([bound()]));
         assert!(core.due_ready(core.run_now, core.run_wall));
@@ -888,7 +888,7 @@ fn a_job_whose_host_is_lost_goes_due_without_spending_a_try() {
                 }
             }
             assert!(dropped);
-            assert!(!core.proofs.contains_key(&1));
+            assert!(core.runs.proof(1).is_none());
         }
         assert_due(&core, TaskRunWait::Host);
         activate_job(&mut core, &limits);

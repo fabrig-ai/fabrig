@@ -161,7 +161,7 @@ fn call_done(
             let tasks::ProposalState::Pending { holder, .. } =
                 core.tasks.proposal(key.task, proposal).expect("admitted proposal").state
             else {
-                core.release_pending_call(key);
+                core.calls.release_pending_call(key);
                 return;
             };
             (key, CallPart::Proposed { proposal, holder })

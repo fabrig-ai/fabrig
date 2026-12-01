@@ -130,7 +130,7 @@ fn preparation_offers_person_words_and_keeps_an_uncovered_question() {
         numbers.push(word.number).unwrap();
     }
     assert_eq!(numbers.as_slice(), [2]);
-    let proof = core.proofs.get(&1).unwrap();
+    let proof = core.runs.proof(1).unwrap();
     assert_eq!(proof.outstanding.as_ref(), [2]);
     assert_eq!(proof.offered, Some(2));
     let claimed = core.tasks.task(1).unwrap();
@@ -543,7 +543,7 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
         numbers.push(word.number).unwrap();
     }
     assert_eq!(numbers.as_slice(), [2]);
-    let proof = core.proofs.get(&1).unwrap();
+    let proof = core.runs.proof(1).unwrap();
     assert_eq!(proof.outstanding.as_ref(), [2]);
     assert_eq!(proof.offered, Some(2));
     let claimed = core.tasks.task(1).unwrap();

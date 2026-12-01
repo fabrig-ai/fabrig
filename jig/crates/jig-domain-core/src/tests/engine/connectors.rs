@@ -721,7 +721,7 @@ fn engine_with_subscribing_run() -> (Engine, Env<Limits>) {
     let core = &mut engine.core;
     crate::tests::make_task(core, &env.limits, TASK);
     let proof = crate::RunProof::claimed(TASK, CALL.attempt, TASK, None, jig_domain_fleet::HostKind::Worker);
-    core.proofs.insert(TASK, proof).expect("proof for the subscribing run");
+    core.runs.seed_proof(TASK, proof);
     let _previous_message = crate::fresh(&mut core.counters, crate::Family::Message).expect("one prior message");
     (engine, env)
 }
@@ -764,7 +764,7 @@ fn the_core_settles_subscriptions_after_any_connector_notification() {
             let mut out = Queue::uncapped();
             crate::tests::step_core_for_test(&mut engine, &env, call, &mut out);
             assert_subscription_answer(&out, key, ask, &part);
-            assert!(!test_access::core(&engine).pending_calls.contains_key(&key));
+            assert!(!test_access::core(&engine).calls.call_pending(key));
             drop(crate::finish_decision(&mut engine.core, &env));
         }
     }
@@ -937,7 +937,7 @@ fn a_topic_notifies_only_its_connector() {
     for (remove, accepted) in [(false, true), (true, true), (false, false), (true, false)] {
         let (_, mut engine, env) = port_twins();
         let core = &mut engine.core;
-        assert!(core.reserve_call(CALL, crate::CallHolder::Routed));
+        assert!(core.calls.reserve_call(CALL, crate::CallHolder::Routed));
         let route = if remove {
             crate::RoutedCall::Unsubscribe {
                 key: CALL,

@@ -662,7 +662,7 @@ fn a_restored_root_can_delegate_with_a_brought_executor() {
     let (mut core, action, _) = link(&env, &rows, &GAIN_X);
     drop(finish_started(&mut core, &env, action));
     settle_fleet(&mut core.fleet, &env.with(env.limits.fleet));
-    core.proofs.insert(FIRST_TASK, RunProof::claimed(FIRST_TASK, ATTEMPT, 1, None, fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(FIRST_TASK, RunProof::claimed(FIRST_TASK, ATTEMPT, 1, None, fleet::HostKind::Worker));
     let batch = Box::new([new_delegate(&core)]);
     let out = step(
         &mut core,

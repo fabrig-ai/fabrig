@@ -122,9 +122,10 @@ fn claimed_call_room() -> (Core, Limits) {
     row.attempt = ROOM_CALL.attempt;
     row.phase = tasks::Phase::Active(tasks::Active::Running { attempt: ROOM_CALL.attempt });
     fixtures::restore(&mut core, &limits, Box::new([row]));
-    core.proofs
-        .insert(ROOM_CALL.task, RunProof::claimed(ROOM_CALL.task, ROOM_CALL.attempt, 1, None, fleet::HostKind::Worker))
-        .expect("current call proof");
+    core.runs.seed_proof(
+        ROOM_CALL.task,
+        RunProof::claimed(ROOM_CALL.task, ROOM_CALL.attempt, 1, None, fleet::HostKind::Worker),
+    );
     (core, limits)
 }
 
@@ -155,8 +156,8 @@ fn call_room_counts_pending_calls_and_allows_retained_replay_at_capacity() {
     assert!(!core.reserve_connector_call(ROOM_CALL));
     assert!(core.call_room(ROOM_NEXT));
     assert!(core.reserve_connector_call(ROOM_NEXT));
-    assert_eq!(core.pending_calls.len(), 1);
-    assert_eq!(core.call_parts.len(), 1);
+    assert_eq!(core.calls.pending_count(), 1);
+    assert_eq!(core.calls.decision_count(), 1);
     assert!(!core.call_room(ROOM_NEXT));
     assert!(!core.call_room(ROOM_FRESH));
     assert!(core.call_room(ROOM_CALL));
@@ -178,8 +179,8 @@ fn call_room_counts_pending_calls_and_allows_retained_replay_at_capacity() {
     let Peer::Hosting(Assemble::Answer { to, key, part, .. }) = held else { panic!("retained call answer") };
     assert_eq!((*key, part), (ROOM_CALL, &CallPart::Controlled));
     assert_eq!(*to, ReplyTo::new(ROOM_REPLY));
-    assert_eq!(core.pending_calls.len(), 1);
-    assert_eq!(core.call_parts.len(), 1);
+    assert_eq!(core.calls.pending_count(), 1);
+    assert_eq!(core.calls.decision_count(), 1);
 }
 
 #[test]
@@ -189,7 +190,7 @@ fn a_decision_keeps_its_place_until_the_turn_retires_it() {
     assert!(core.decide_named_call(ROOM_NEXT, CallPart::Controlled));
     assert!(core.reserve_connector_call(ROOM_CALL));
     assert!(core.decide_named_call(ROOM_CALL, CallPart::Introduced));
-    assert!(!core.pending_calls.contains_key(&ROOM_CALL));
+    assert!(!core.calls.call_pending(ROOM_CALL));
     assert_retained(&core, ROOM_CALL, CallPart::Introduced);
     assert!(!core.reserve_connector_call(ROOM_FRESH), "moving a place doesn't free it");
 
@@ -270,7 +271,7 @@ fn a_stale_named_decision_returns_the_place_without_retaining_an_answer() {
     assert!(core.decide_named_call(ROOM_CALL, CallPart::Controlled));
     assert!(core.reserve_connector_call(ROOM_NEXT));
     assert!(!core.call_room(ROOM_FRESH));
-    core.proofs.get_mut(&ROOM_NEXT.task).expect("fenced old proof").attempt = 2;
+    core.runs.proof_mut(ROOM_NEXT.task).expect("fenced old proof").attempt = 2;
 
     for _ in 0_u8..2 {
         assert!(!core.decide_named_call(ROOM_NEXT, CallPart::Introduced));
@@ -1115,36 +1116,34 @@ fn documents_refuse_a_party_without_a_project_role() {
 fn documents_run_has_only_the_live_proofs_committed_progress() {
     let (mut core, limits) = core();
     make_task(&mut core, &limits, 1);
-    core.proofs
-        .insert(
-            1,
-            RunProof {
-                kept_part: 0,
-                worker: None,
-                accounts: Box::new([]),
-                placement: None,
-                account_failure: None,
-                account_terminal: false,
-                task: 1,
-                attempt: 7,
-                conversation: 1,
-                endpoint: None,
-                credentials: Box::new([]),
-                window: None,
-                crossed: false,
-                host: fleet::HostKind::Engine,
-                offered: None,
-                outstanding: Box::new([]),
-                turn: Some(TurnProof { turn: 3, cumulative: 0, read: None }),
-                terminal: None,
-            },
-        )
-        .unwrap();
+    core.runs.seed_proof(
+        1,
+        RunProof {
+            kept_part: 0,
+            worker: None,
+            accounts: Box::new([]),
+            placement: None,
+            account_failure: None,
+            account_terminal: false,
+            task: 1,
+            attempt: 7,
+            conversation: 1,
+            endpoint: None,
+            credentials: Box::new([]),
+            window: None,
+            crossed: false,
+            host: fleet::HostKind::Engine,
+            offered: None,
+            outstanding: Box::new([]),
+            turn: Some(TurnProof { turn: 3, cumulative: 0, read: None }),
+            terminal: None,
+        },
+    );
     assert_eq!(
         make(&core, &limits, 1, &Subject::Run { task: 1 }, &window(), Wall::EPOCH),
         Ok(Document::Run(Run { task: 1, attempt: Some(7), committed_turn: 3, writing: None, call: None }))
     );
-    core.proofs.remove(&1);
+    core.runs.take_proof(1);
     assert_eq!(
         make(&core, &limits, 1, &Subject::Run { task: 1 }, &window(), Wall::EPOCH),
         Ok(Document::Run(Run { task: 1, attempt: None, committed_turn: 0, writing: None, call: None }))
@@ -2747,31 +2746,29 @@ fn watch_core() -> (Core, Limits) {
     limits.people.projects = 2;
     limits.people.requests = 0;
     make_task(&mut core, &limits, 1);
-    core.proofs
-        .insert(
-            1,
-            RunProof {
-                kept_part: 0,
-                worker: None,
-                accounts: Box::new([]),
-                placement: None,
-                account_failure: None,
-                account_terminal: false,
-                task: 1,
-                attempt: 7,
-                conversation: 1,
-                endpoint: None,
-                credentials: Box::new([]),
-                window: None,
-                crossed: false,
-                host: fleet::HostKind::Engine,
-                offered: None,
-                outstanding: Box::new([]),
-                turn: None,
-                terminal: None,
-            },
-        )
-        .unwrap();
+    core.runs.seed_proof(
+        1,
+        RunProof {
+            kept_part: 0,
+            worker: None,
+            accounts: Box::new([]),
+            placement: None,
+            account_failure: None,
+            account_terminal: false,
+            task: 1,
+            attempt: 7,
+            conversation: 1,
+            endpoint: None,
+            credentials: Box::new([]),
+            window: None,
+            crossed: false,
+            host: fleet::HostKind::Engine,
+            offered: None,
+            outstanding: Box::new([]),
+            turn: None,
+            terminal: None,
+        },
+    );
     let identity = core.people.identity(1).unwrap().clone();
     core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
@@ -3589,7 +3586,7 @@ fn two_watchers_of_one_run_advance_independent_turn_offsets() {
 #[test]
 fn turn_three_writing_follows_committed_turn_two_and_fences_old_attempts() {
     let (mut core, limits) = watch_core();
-    core.proofs.get_mut(&1).unwrap().turn = Some(TurnProof { turn: 2, cumulative: 0, read: None });
+    core.runs.proof_mut(1).unwrap().turn = Some(TurnProof { turn: 2, cumulative: 0, read: None });
     open_run_watch(&mut core, &limits, 30);
     assert!(run_text_outputs(&mut core, &limits, 6, 3, 0, b"stale").is_empty());
     assert!(run_text_outputs(&mut core, &limits, 7, 2, 0, b"committed").is_empty());
@@ -3603,7 +3600,7 @@ fn turn_three_writing_follows_committed_turn_two_and_fences_old_attempts() {
         (writing.turn, writing.from, writing.to, writing.text.as_ref()),
         (views::TurnName { attempt: 7, turn: 3, retry: 0 }, 0, 5, &b"third"[..])
     );
-    core.proofs.get_mut(&1).unwrap().turn = Some(TurnProof { turn: 3, cumulative: 0, read: None });
+    core.runs.proof_mut(1).unwrap().turn = Some(TurnProof { turn: 3, cumulative: 0, read: None });
     finish_watch_outputs(&mut core, &limits);
     let Document::Run(run) = make(&core, &limits, 1, &Subject::Run { task: 1 }, &window(), Wall::EPOCH).unwrap() else {
         panic!("run document")
@@ -3656,7 +3653,7 @@ fn a_run_watch_stays_open_between_attempts_and_the_new_attempt_starts_at_zero() 
     let (mut core, limits) = watch_core();
     open_run_watch(&mut core, &limits, 30);
     run_text_outputs(&mut core, &limits, 7, 1, 0, b"old");
-    core.proofs.get_mut(&1).unwrap().terminal =
+    core.runs.proof_mut(1).unwrap().terminal =
         Some(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked });
     watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: 1, why: tasks::Hold::Budget }));
     let ended = finish_watch_outputs(&mut core, &limits);
@@ -3673,7 +3670,7 @@ fn a_run_watch_stays_open_between_attempts_and_the_new_attempt_starts_at_zero() 
         &limits,
         CoreEvent::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) }),
     );
-    let proof = core.proofs.get_mut(&1).unwrap();
+    let proof = core.runs.proof_mut(1).unwrap();
     proof.attempt = 8;
     proof.turn = None;
     proof.terminal = None;
@@ -4699,13 +4696,13 @@ fn retained_writing_reconciles_public_proof_changes_even_without_watchers() {
         assert_eq!(core.views.runs(), 1);
         assert!(!core.finish_owed(), "current provisional writing waits on its host");
         match change {
-            0 => core.proofs.get_mut(&1).unwrap().turn = Some(TurnProof { turn: 1, cumulative: 0, read: None }),
-            1 => core.proofs.get_mut(&1).unwrap().attempt = 8,
+            0 => core.runs.proof_mut(1).unwrap().turn = Some(TurnProof { turn: 1, cumulative: 0, read: None }),
+            1 => core.runs.proof_mut(1).unwrap().attempt = 8,
             2 => {
-                core.proofs.remove(&1);
+                core.runs.take_proof(1);
             }
             3 => {
-                core.proofs.get_mut(&1).unwrap().terminal =
+                core.runs.proof_mut(1).unwrap().terminal =
                     Some(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked });
             }
             _ => unreachable!(),

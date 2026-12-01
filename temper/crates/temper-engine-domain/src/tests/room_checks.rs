@@ -975,7 +975,7 @@ fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
     let (key, mut decision) = run_proposal(&mut root, &env, task, items(), b"a charter");
     let call = engine_room_reply(&mut root, &env, &mut decision);
     assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
-    assert!(!test_access::core(&root.engine).call_parts.contains_key(&key));
+    assert!(test_access::core(&root.engine).calls.decision(key).is_none());
     assert_eq!(test_access::core(&root.engine).current.newest(), 1);
     let next = crate::CallKey { completion: 2, ..key };
     crate::route::relay_payload(
@@ -989,7 +989,7 @@ fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
         None,
     );
     crate::route::route_into(&mut root, &env, &mut decision);
-    assert_eq!(test_access::core(&root.engine).call_parts.get(&next), Some(&core::CallPart::Unavailable));
+    assert_eq!(test_access::core(&root.engine).calls.decision(next), Some(&core::CallPart::Unavailable));
     assert!(test_access::core(&root.engine).current_proof(task, 1));
     assert!(test_access::core(&root.engine).tasks.task(task).is_some());
 }

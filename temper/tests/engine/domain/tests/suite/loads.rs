@@ -71,7 +71,7 @@ fn an_abandoned_window_fences_its_continuation_before_reclaim() {
         driver.send(window_reply(Token::new(u64::MAX), engine_store::Answer::Failed(engine_store::Failure::Failed)));
         driver.send(pages.remove(0));
         assert!(
-            test_access::core(driver.root.test_engine()).transcripts.contains_key(&task),
+            test_access::core(driver.root.test_engine()).runs.transcript(task).is_some(),
             "foreign terminal cannot take the window"
         );
         if abandon {

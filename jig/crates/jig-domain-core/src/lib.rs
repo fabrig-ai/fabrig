@@ -188,10 +188,6 @@ pub struct Core {
     pub(crate) document_signers: Map<(u16, u32), Box<[u64]>>,
     pub(crate) part_load_limit: Option<u32>,
     pub(crate) loads: loads::Loads,
-    /// Retained dependency results held for preparation.
-    pub(crate) dependency_results: Map<u64, Box<[RetainedResult]>>,
-    /// Retained result positions waiting to be delivered.
-    pub ending_positions: Map<u64, u64>,
     pub(crate) flight_people_capacity: u32,
     pub(crate) flight_tasks_capacity: u32,
     /// Child requests awaiting their typed continuation.
@@ -216,14 +212,8 @@ pub struct Core {
     pub(crate) seed_owners: Box<[jig_domain_people::InitialOwner]>,
     /// Immutable settings for core decisions.
     pub settings: Settings,
-    /// Named calls awaiting their routed decision.
-    pub(crate) pending_calls: Map<CallKey, CallHolder>,
-    /// Durable live named-call decisions, with connector payloads retained by
-    /// their owner and represented here only by connector number.
-    pub call_parts: Map<CallKey, CallPart>,
-    pub(crate) kept_parts: Map<PartKey, PartRecord>,
-    /// Settled host answers and opaque delivery evidence under the same retained names.
-    pub call_settled: Map<CallKey, SettledCall>,
+    /// Live named calls and kept parts.
+    pub calls: runs::calls::Calls,
     /// Live reply rights waiting for a committed effect or its answer deadline.
     pub(crate) effect_replies: Map<u64, effects::Waiting>,
     /// Connectors whose outboxes must finish before a task closes.
@@ -233,16 +223,8 @@ pub struct Core {
     pub(crate) preparation: runs::preparation::Preparation,
     /// Durable deployment numbers.
     pub counters: Counters,
-    /// Recent transcript windows for runs being prepared.
-    pub transcripts: Map<u64, Transcript>,
-    /// Current durable claim evidence.
-    pub proofs: Map<u64, RunProof>,
-    /// Durable proof kept aside until a replacement claim commits.
-    pub replaced: Map<u64, RunProof>,
-    /// Correlation while current proofs are restored.
-    pub(crate) restoring_proofs: Map<u64, RestoringProof>,
-    /// Restored claims not yet reported by a host.
-    pub(crate) unreported_restored: Map<u64, u64>,
+    /// Live run proofs, transcript windows and retained results.
+    pub runs: runs::state::Runs,
     /// The task hub.
     pub tasks: jig_domain_tasks::Domain,
     /// Policy and authority.
@@ -447,8 +429,6 @@ impl Core {
             loads: loads::Loads::new(read_slots(limits.load_slots), limits.load_slots, limits.tasks.tasks),
             part_kinds: config.parts,
             ended_groups: ended_groups::Marks::new(limits.tasks.tasks),
-            dependency_results: Map::with_capacity(limits.tasks.tasks),
-            ending_positions: Map::with_capacity(limits.tasks.tasks),
             flight_people_capacity: limits.people.pending,
             flight_tasks_capacity: limits.tasks.tasks,
             flights: flight::Flights::new(limits),
@@ -463,10 +443,7 @@ impl Core {
             connectors: config.connectors,
             declarations: Box::from(connectors),
             jobs: config.jobs,
-            pending_calls: Map::with_capacity(limits.call_records),
-            call_parts: Map::with_capacity(limits.call_records),
-            kept_parts: Map::with_capacity(limits.call_records),
-            call_settled: Map::with_capacity(limits.call_records),
+            calls: runs::calls::Calls::new(limits.call_records),
             effect_replies: Map::with_capacity(limits.call_records),
             closing_connectors: Map::with_capacity(
                 limits.tasks.tasks.checked_mul(limits.connectors).expect("bounded closing connectors"),
@@ -476,11 +453,7 @@ impl Core {
             preparation: runs::preparation::Preparation::new(limits.tasks.tasks, limits.brief.briefs),
             run_now: skein_lib::Time::ZERO,
             run_wall: Wall::EPOCH,
-            transcripts: Map::with_capacity(limits.tasks.tasks),
-            proofs: Map::with_capacity(limits.tasks.tasks),
-            replaced: Map::with_capacity(limits.tasks.tasks),
-            restoring_proofs: Map::with_capacity(limits.tasks.tasks),
-            unreported_restored: Map::with_capacity(limits.tasks.tasks),
+            runs: runs::state::Runs::new(limits.tasks.tasks),
             tasks: {
                 let mut tasks = jig_domain_tasks::Domain::new(
                     &limits.tasks,

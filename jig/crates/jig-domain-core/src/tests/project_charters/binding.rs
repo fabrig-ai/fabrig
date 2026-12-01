@@ -217,7 +217,7 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Output> {
         }
         Path::Run => {
             parent(core, env, maker(core, Executor::Agent { charter: 1 }));
-            core.proofs.insert(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+            core.runs.seed_proof(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker));
             let batch = Box::new([delegate(core)]);
             step(
                 core,
@@ -932,7 +932,7 @@ fn a_works_children_bind_its_held_set_until_the_work_moves() {
     root.recipes = Some(Box::new(recipes.clone()));
     parent(&mut core, &env, root);
     take(&mut core, &env, NEXT_SET, NAME, b"next words");
-    core.proofs.insert(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker));
     let mut delegate = delegate(&core);
     delegate.recipe = Some(b"child".as_slice().into());
     let out = step(
@@ -1008,7 +1008,7 @@ fn project_and_composed_recipes_bind_from_the_works_held_set() {
         parent(&mut core, &env, root);
 
         named_sets(&mut core, &env, NEXT_SET, b"missing", b"next words");
-        core.proofs.insert(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+        core.runs.seed_proof(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker));
         child.recipe = Some(b"child".as_slice().into());
         child.executor = Executor::Agent { charter: UNAVAILABLE };
         let out = step(
@@ -1041,7 +1041,7 @@ fn a_run_delegate_asks_the_connector_for_its_recipe_symbols() {
     root.recipe = Some(b"start".as_slice().into());
     root.recipes = Some(Box::new(work_recipes(recipe(b"start", 1, root.contract.clone()), child)));
     parent(&mut core, &env, root);
-    core.proofs.insert(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker));
     member.recipe = Some(b"child".as_slice().into());
     let mut out = step(
         &mut core,

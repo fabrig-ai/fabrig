@@ -79,10 +79,8 @@ fn key() -> CallKey {
 
 fn pending_call(core: &mut Core) {
     let CallKey { task, attempt, .. } = key();
-    core.proofs
-        .insert(task, RunProof::claimed(task, attempt, 1, None, fleet::HostKind::Worker))
-        .expect("current call proof");
-    assert!(core.reserve_call(key(), CallHolder::Routed));
+    core.runs.seed_proof(task, RunProof::claimed(task, attempt, 1, None, fleet::HostKind::Worker));
+    assert!(core.calls.reserve_call(key(), CallHolder::Routed));
 }
 
 fn kept_call(out: &mut Queue<Output>) -> CallRecord {

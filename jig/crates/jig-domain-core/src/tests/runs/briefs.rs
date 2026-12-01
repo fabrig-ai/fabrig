@@ -304,8 +304,8 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
         tool: b"read".as_slice().into(),
         answer: SettledAnswer::Host { error: false, body: b"earlier answer".as_slice().into() },
     };
-    engine.core.call_parts.insert(key, CallPart::Unavailable).unwrap();
-    engine.core.call_settled.insert(key, call.clone()).unwrap();
+    engine.core.calls.seed_decision(key, CallPart::Unavailable);
+    engine.core.calls.seed_settled(key, call.clone());
     assert!(judged(&mut engine, &env, 2, request, SECOND_WORKSPACE, true).is_empty(), "all claims must answer");
     let out = judged(&mut engine, &env, 1, request, FIRST_WORKSPACE, true);
     drop(finish_decision(&mut engine.core, &env));
@@ -439,7 +439,7 @@ fn a_connector_refusal_pauses_without_a_try_and_drops_the_workspace_and_sections
     assert_eq!(row.attempt, 0);
     assert_eq!(row.tries, tasks::Tries::NONE);
     assert_eq!(row.numbers.reserved, 0);
-    assert!(!test_access::core(&engine).proofs.contains_key(&TASK));
+    assert!(test_access::core(&engine).runs.proof(TASK).is_none());
 }
 
 #[test]
@@ -648,7 +648,8 @@ fn a_writer_wait_lands_the_claim_and_restores_the_previous_proof() {
     let (mut engine, env, slot) = workspace_agent(WORKSPACE_WRITE, SINGLE_WRITE, SINGLE_WRITE);
     let previous = fresh(&mut engine.core.counters, Family::Run).expect("previous attempt number");
     let proof = RunProof::claimed(TASK, previous, previous, None, fleet::HostKind::Worker);
-    assert!(engine.core.proofs.insert(TASK, proof.clone()).unwrap().is_none());
+    assert!(engine.core.runs.proof(TASK).is_none());
+    engine.core.runs.seed_proof(TASK, proof.clone());
     finish_index(&mut engine, &env, TASK);
     let write = workspace_write(&workspace_name(b"effect"), WORKSPACE_WRITE);
     let out = write_plan(&mut engine, &env, Some(write), Box::new([slot.clone()]), Box::new([]));
@@ -678,8 +679,8 @@ fn a_writer_wait_lands_the_claim_and_restores_the_previous_proof() {
     assert_eq!(failure.reason().as_ref(), b"claim: refused");
     assert!(engine.core.flights.get(skein_lib::Id::from_token(request)).is_none());
     assert!(engine.core.flights.idle());
-    assert_eq!(engine.core.proofs.get(&TASK), Some(&proof));
-    assert!(!engine.core.replaced.contains_key(&TASK));
+    assert_eq!(engine.core.runs.proof(TASK), Some(&proof));
+    assert!(!engine.core.runs.replacement_pending(TASK));
     assert_eq!(engine.core.tasks.writer(&slot).unwrap().writer, tasks::Writer::Effect { entry: IN_FLIGHT });
     let row = engine.core.tasks.task(TASK).unwrap();
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = row.phase else { panic!("paused preparation") };
@@ -915,7 +916,7 @@ fn a_replacement_claim_keeps_a_call_decision_without_a_rendered_answer() {
     let previous = fresh(&mut core.counters, Family::Run).unwrap();
     let key = CallKey { task: TASK, attempt: previous, completion: 2, position: 1 };
     let part = CallPart::Effect { connector: SERVING, entry: 1, deadline: Wall::EPOCH, outcome: None };
-    core.call_parts.insert(key, part.clone()).unwrap();
+    core.calls.seed_decision(key, part.clone());
 
     let out = finish_index(&mut engine, &env, TASK);
     let runs = claimed(&out);
@@ -935,14 +936,14 @@ fn a_replacement_claim_pairs_settled_answers_with_their_call_parts() {
     let unsettled = CallKey { position: 2, ..key };
     let part = CallPart::Sent { message: 19, deferred: false, passed: None };
     let pending = CallPart::Effect { connector: SERVING, entry: 1, deadline: Wall::EPOCH, outcome: None };
-    core.call_parts.insert(key, part.clone()).unwrap();
-    core.call_parts.insert(unsettled, pending.clone()).unwrap();
+    core.calls.seed_decision(key, part.clone());
+    core.calls.seed_decision(unsettled, pending.clone());
     let call = SettledCall {
         serial: 0,
         tool: b"message".as_slice().into(),
         answer: SettledAnswer::Host { error: false, body: b"sent".as_slice().into() },
     };
-    let (call, record) = crate::runs::conversation::settle(core, &env.limits, key, call).unwrap();
+    let (call, record) = core.calls.settle(&mut core.counters, &env.limits, key, call).unwrap();
     let record = record.expect("first rendering is kept");
     assert_eq!(record.part, part);
 
@@ -962,7 +963,8 @@ fn a_replacement_claim_drops_the_previous_attempts_proof_once() {
     let core = &mut engine.core;
     let previous = fresh(&mut core.counters, Family::Run).expect("previous attempt number");
     let proof = RunProof::claimed(TASK, previous, previous, None, fleet::HostKind::Worker);
-    assert!(core.proofs.insert(TASK, proof).expect("fixture proof room").is_none());
+    assert!(core.runs.proof(TASK).is_none());
+    core.runs.seed_proof(TASK, proof);
 
     let out = finish_index(&mut engine, &env, TASK);
     let mut dropped = None;

@@ -14,12 +14,11 @@ use skein_lib::{Env, List, Queue, ReplyTo, Token};
 /// Settle each agent claim on a host in this process as interrupted, then
 /// refuse what would commit (jig/docs/design/domain/engine/restart.md, 5).
 pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) -> Queue<Output> {
-    let mut claims = List::with_capacity(core.proofs.len());
-    for (&task, proof) in &core.proofs {
+    let mut claims = List::with_capacity(core.runs.claims().len());
+    for (&task, proof) in core.runs.claims() {
         if !core.start_opened()
             || (!core.workers_in_process && proof.host != fleet::HostKind::Engine)
-            || core.unreported_restored.contains_key(&task)
-            || core.restoring_proofs.contains_key(&task)
+            || core.runs.correlating_restore(task)
         {
             continue;
         }
@@ -85,7 +84,7 @@ pub(crate) fn interrupted(core: &Core, run: Token, attempt: Token) -> bool {
     if !core.stopping() {
         return false;
     }
-    let Some(proof) = core.proofs.get(&run.raw()) else { return false };
+    let Some(proof) = core.runs.proof(run.raw()) else { return false };
     if !core.workers_in_process && proof.host != fleet::HostKind::Engine {
         return false;
     }
@@ -119,8 +118,8 @@ pub(super) fn call(to: ReplyTo) -> Queue<Output> {
 }
 
 pub(super) fn continued_call(core: &mut Core, to: ReplyTo, key: CallKey) -> Queue<Output> {
-    if core.pending_calls.get(&key) == Some(&CallHolder::Application) {
-        core.release_pending_call(key);
+    if core.calls.owner(key) == Some(CallHolder::Application) {
+        core.calls.release_pending_call(key);
     }
     call(to)
 }
@@ -333,17 +332,12 @@ impl Core {
     pub fn quiescent(&self, journal_idle: bool) -> bool {
         self.counters.quiescent(journal_idle)
             && self.loads.is_empty()
-            && self.dependency_results.is_empty()
-            && self.pending_calls.is_empty()
+            && self.runs.quiescent()
+            && self.calls.pending_empty()
             && self.preparation.quiescent()
-            && self.ending_positions.is_empty()
             && self.flights.idle()
             && self.relaying.is_empty()
             && self.lifecycle.adoptions_idle()
-            && self.replaced.is_empty()
-            && self.transcripts.is_empty()
-            && self.restoring_proofs.is_empty()
-            && self.unreported_restored.is_empty()
             && self.brief.is_idle()
             && !self.fleet.is_ready()
             && self.fleet.turns() == 0

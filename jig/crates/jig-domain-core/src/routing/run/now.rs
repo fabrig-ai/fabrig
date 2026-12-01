@@ -177,7 +177,7 @@ pub(crate) fn refused(core: &mut Core, work: &mut Queue<Work>, task: u64, why: n
                 super::results::clear(core, task);
                 core.preparation.discard_attempt(task);
                 core.preparation.discard_context(task);
-                drop(core.dependency_results.remove(&task));
+                core.runs.discard_results(task);
                 core.discard_transcript(task);
                 assert!(core.preparation.wait_for_notes(task, NoteBrief::Activation), "bounded deferred briefs");
                 work.push(Work::Tasks(tasks::Event::PreparationWaiting { task }));

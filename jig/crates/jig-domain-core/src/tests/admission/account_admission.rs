@@ -83,7 +83,7 @@ fn a_task_amendment_uses_its_targets_financial_payer() {
 #[test]
 fn a_delegate_preflight_uses_the_parents_financial_payer() {
     let (mut core, limits) = family();
-    core.proofs.insert(1, RunProof::claimed(1, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(1, RunProof::claimed(1, 1, 1, None, fleet::HostKind::Worker));
     let member = new_row(&core, 3, tasks::Funder::Task(1), None);
     let delegate = Delegate {
         recipe: None,

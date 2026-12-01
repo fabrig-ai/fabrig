@@ -83,7 +83,7 @@ fn answer_refused(
         && core.current_proof(task, attempt)
         && core.committed_terminal(task, attempt).is_none()
     {
-        let proof = core.proofs.get_mut(&task).expect("answer proof reserved");
+        let proof = core.runs.proof_mut(task).expect("answer proof reserved");
         let end = tasks::End::Failed(tasks::Class::Invalid);
         proof.terminal = Some(crate::TerminalRecord {
             task,

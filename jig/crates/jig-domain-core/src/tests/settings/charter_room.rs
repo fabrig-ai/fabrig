@@ -205,7 +205,7 @@ fn a_run_proposal_refused_for_room_releases_its_unrecorded_call() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let key = CallKey { task: 1, attempt: 7, completion: 1, position: 1 };
     // Enter the proposal decision with the named place an authorized run holds.
-    assert!(core.reserve_call(key, CallHolder::Routed));
+    assert!(core.calls.reserve_call(key, CallHolder::Routed));
     let change = s::Proposed {
         against: core.current.newest(),
         reason: b"review".as_slice().into(),
@@ -221,8 +221,8 @@ fn a_run_proposal_refused_for_room_releases_its_unrecorded_call() {
     };
     assert_eq!(to, ReplyTo::new(REPLY));
     assert_eq!((answered, failure), (key, rendered_short(CHARTER, LEAST, LEAST - 1)));
-    assert!(core.pending_calls.get(&key).is_none());
-    assert!(core.call_parts.get(&key).is_none());
+    assert!(core.calls.owner(key).is_none());
+    assert!(core.calls.decision(key).is_none());
     assert!(work.is_empty());
     assert!(out.is_empty(), "a room refusal keeps no proposal or call");
 }

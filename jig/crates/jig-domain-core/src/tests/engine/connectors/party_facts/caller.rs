@@ -65,7 +65,7 @@ fn hosted_calling(requester: tasks::Party, flags: tasks::Flags) -> (Engine, Env<
     ] {
         crate::tests::send_task(&mut engine.core, &env.limits, event);
     }
-    engine.core.proofs.insert(task, RunProof::claimed(task, attempt, 1, None, fleet::HostKind::Worker)).unwrap();
+    engine.core.runs.seed_proof(task, RunProof::claimed(task, attempt, 1, None, fleet::HostKind::Worker));
     let mut out = Queue::uncapped();
     engine::step(
         &mut engine,

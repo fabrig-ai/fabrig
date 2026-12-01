@@ -75,7 +75,7 @@ pub(in crate::engine) fn call(
         return;
     }
     if recorded {
-        if let Some(call) = core.call_settled.get(&key).cloned() {
+        if let Some(call) = core.calls.settled(key).cloned() {
             // A concurrent arrival can see the record before its write is durable.
             super::hold_answer(core, to, call, out);
             drop_staged(decoded, out);
@@ -111,7 +111,7 @@ pub(in crate::engine) fn call(
                 answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
                 return;
             };
-            let part = if recorded { core.call_parts.get(&key) } else { None };
+            let part = if recorded { core.calls.decision(key) } else { None };
             let disposition = disposition(part);
             if disposition == requests::Disposition::Fresh {
                 if core.settling() && !recorded {
@@ -141,7 +141,7 @@ pub(in crate::engine) fn call(
             let ask = requests::Ask::Call { owner, to, key, deadline, caller, disposition, named_tasks, answering };
             out.push(match disposition {
                 requests::Disposition::Decided => {
-                    let part = core.call_parts.get(&key).expect("decided call has a retained part");
+                    let part = core.calls.decision(key).expect("decided call has a retained part");
                     Request::AskDecided(connector, ask, Box::new(part.clone()))
                 }
                 requests::Disposition::Fresh | requests::Disposition::Effect { .. } => {
@@ -241,7 +241,7 @@ pub(in crate::engine) fn rendered(
         answered(core, to, None, out);
         return;
     }
-    match crate::runs::conversation::settle(core, limits, key, call) {
+    match core.calls.settle(&mut core.counters, limits, key, call) {
         Ok((call, record)) => {
             if let Some(record) = record {
                 out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Call(record)))));

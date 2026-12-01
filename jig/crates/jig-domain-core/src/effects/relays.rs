@@ -2,7 +2,7 @@
 use crate::{Core, PendingRelay, engine::hosts::HostWork};
 
 pub(crate) fn room(core: &Core, task: u64, most: u32) -> bool {
-    let Some(proof) = core.proofs.get(&task) else { return false };
+    let Some(proof) = core.runs.proof(task) else { return false };
     if proof.terminal.is_some() {
         return false;
     }
@@ -13,7 +13,7 @@ pub(crate) fn next(core: &mut Core, task: u64, most: u32) -> Option<HostWork> {
     if core.stopping() || core.relaying.contains_key(&task) || !room(core, task, most) {
         return None;
     }
-    let proof = core.proofs.get(&task)?;
+    let proof = core.runs.proof(task)?;
     let attempt = proof.attempt;
     let previous = proof.offered;
     let word = core.tasks.next_waiting(task, previous)?;

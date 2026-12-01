@@ -184,7 +184,7 @@ fn named_charters(core: &Core) -> List<FrameCharter> {
 
 pub(super) fn run(core: &Core, limits: &Limits, party: u64, number: u64) -> Result<Run, Missing> {
     visible(core, party, number)?;
-    let proof = match core.proofs.get(&number) {
+    let proof = match core.runs.proof(number) {
         Some(proof) if proof.terminal.is_none() => proof,
         Some(_) | None => return Ok(Run { task: number, attempt: None, committed_turn: 0, writing: None, call: None }),
     };

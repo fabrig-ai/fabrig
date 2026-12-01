@@ -81,7 +81,7 @@ pub(crate) fn clear(core: &mut Core, task: u64) {
                 | ReadFor::Batch(_) => {}
                 ReadFor::Amendment(amendment) => match amendment.replay {
                     Replay::Agent { key, .. } => {
-                        core.release_pending_call(key);
+                        core.calls.release_pending_call(key);
                     }
                     Replay::Person { .. } => {}
                 },
@@ -137,7 +137,6 @@ fn retain(core: &mut Core, read: ResultRead) {
     crate::loads::wait_point(core, request, task);
 }
 
-#[expect(clippy::too_many_lines, reason = "each retained read resumes its owning route")]
 pub(crate) fn loaded(
     core: &mut Core,
     env: &Env<Limits>,
@@ -239,10 +238,8 @@ pub(crate) fn loaded(
             if read.at < read.ids.len() {
                 retain(core, read);
             } else {
-                assert!(
-                    core.dependency_results.insert(task, read.results.into_boxed()).is_ok(),
-                    "live task results room"
-                );
+                let results = read.results.into_boxed();
+                core.runs.retain_results(task, results);
                 work.push(Work::StartBrief { task });
             }
         }
@@ -400,8 +397,8 @@ fn discard_party(core: &mut Core, replay: Replay) {
             drop(core.flights.land_kind(request, crate::routing::flight::Kind::Party));
         }
         Replay::Agent { key, .. } => {
-            if core.pending_calls.get(&key) == Some(&crate::CallHolder::Routed) {
-                core.release_pending_call(key);
+            if core.calls.owner(key) == Some(crate::CallHolder::Routed) {
+                core.calls.release_pending_call(key);
             }
         }
     }

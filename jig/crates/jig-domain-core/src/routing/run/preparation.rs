@@ -33,7 +33,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         super::briefs::release(core, task, &mut out);
         return out;
     };
-    drop(core.dependency_results.remove(&task));
+    core.runs.discard_results(task);
     let Some(workspace) = core.preparation.workspace(task) else { return out };
     if workspace.unprepared {
         return hold(core, work, task, tasks::Hold::Effects);
@@ -50,7 +50,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         WorkspaceAdmission::Wait => return wait_for_readiness(core, work, current),
         WorkspaceAdmission::Hold(why) => return hold(core, work, task, why),
     };
-    let transcript = core.transcripts.remove(&task).expect("rendered task owns loaded transcript");
+    let transcript = core.runs.take_transcript(task).expect("rendered task owns loaded transcript");
     let mut grants = List::with_capacity(env.limits.fleet.grants);
     for binding in &allowance.choice.accounts {
         let fact = core.accounts.source(binding.source).expect("selected source");
@@ -75,7 +75,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
             grants.push(grant).expect("credential grant room");
         }
     }
-    if !core.proofs.contains_key(&task) && core.proofs.len() == core.proofs.capacity() {
+    if !core.runs.claim_room(task) {
         return route_preparation_failed(
             core,
             work,
@@ -136,7 +136,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     }
     // Keep the verdict before replacing the proof and consuming its window (domain/engine/executors-transcripts.md, 1).
     let earlier_window = transcript.window.is_some()
-        || match core.proofs.get(&task) {
+        || match core.runs.proof(task) {
             Some(proof) => proof.window.is_some(),
             None => false,
         };
@@ -177,7 +177,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     };
     proof.credentials = take_credentials(core, task);
     let parts = if resume && transcript.last.is_some() {
-        core.resumed_parts(task, attempt, transcript.bytes)
+        core.calls.resumed_parts(task, attempt, transcript.bytes, core.settings.resume_bytes)
     } else {
         Box::new([])
     };
@@ -207,10 +207,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         sources.push(grant).expect("one grant per retained model");
     }
     proof.endpoint = Some(policy.model.endpoint);
-    let previous = core.proofs.insert(task, proof).expect("claim proof reserved before child mutation");
-    if let Some(previous) = previous {
-        assert!(core.replaced.insert(task, previous) == Ok(None), "one pending replacement per task");
-    }
+    core.runs.claim(task, proof);
     policy.instructions = instructions;
     policy.resume = resume;
     let row = core.tasks.task(task).expect("prepared task");
@@ -433,7 +430,7 @@ pub(super) fn wait_for_preparation(core: &mut Core, work: &mut Queue<Work>, task
 }
 
 pub(crate) fn start_brief(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) -> Queue<Output> {
-    if let Some(transcript) = core.transcripts.get_mut(&task) {
+    if let Some(transcript) = core.runs.transcript_mut(task) {
         transcript.loaded = true;
     }
     let out = Queue::uncapped();
@@ -446,7 +443,7 @@ pub(crate) fn start_brief(core: &mut Core, env: &Env<Limits>, work: &mut Queue<W
     if !super::parts::preparation_current(core, context) {
         return out;
     }
-    if !core.dependency_results.contains_key(&task)
+    if core.runs.results(task).is_none()
         && let Some(ids) = core.preparation_ids(task)
         && !ids.is_empty()
     {
@@ -630,7 +627,7 @@ pub(crate) fn plan_brief(
 
 /// A saved window resumes only on its main model's endpoint (jig/docs/design/domain/engine/executors-transcripts.md, 1).
 fn window_moved(core: &Core, task: u64, accounts: &[authority::AccountBinding], main: &crate::Model) -> bool {
-    let Some(proof) = core.proofs.get(&task) else { return false };
+    let Some(proof) = core.runs.proof(task) else { return false };
     if proof.window.is_none() {
         return false;
     }
@@ -666,7 +663,7 @@ fn tail_wanted(core: &Core, task: u64, transient: bool) -> bool {
     if standing && core.tasks.task(task).expect("preparing task").retry_notice.is_none() {
         return false;
     }
-    let transcript = core.transcripts.get(&task).expect("brief owns a loaded transcript");
+    let transcript = core.runs.transcript(task).expect("brief owns a loaded transcript");
     if transcript.closed || transcript.moved {
         return transcript.last.is_some();
     }
@@ -738,9 +735,9 @@ pub(crate) fn plan_preparation(
     match executor {
         tasks::Executor::Job { .. } => super::briefs::plan(core, env, work, task, List::with_capacity(0)),
         tasks::Executor::Agent { .. } => {
-            let from = core.window_from(task);
+            let from = core.runs.window_from(task);
             core.begin_transcript(task, previous_attempt, from);
-            core.transcripts.get_mut(&task).expect("begun transcript").moved = moved;
+            core.runs.transcript_mut(task).expect("begun transcript").moved = moved;
             if let Some(from) = from {
                 let mut out = Queue::uncapped();
                 out.push(core.loads.window(task, from));
@@ -822,7 +819,7 @@ pub(crate) fn clear_failed_preparation(core: &mut Core, task: u64, out: &mut Que
     super::briefs::release(core, task, out);
     super::results::clear(core, task);
     core.preparation.discard_context(task);
-    drop(core.dependency_results.remove(&task));
+    core.runs.discard_results(task);
     core.discard_transcript(task);
 }
 
@@ -879,7 +876,7 @@ pub(crate) fn transcript_loaded(
             if more {
                 return Queue::uncapped();
             }
-            if !core.transcript_readable(task) {
+            if !core.runs.transcript_readable(task) {
                 return transcript_unread(core, work, task);
             }
         }
@@ -901,16 +898,16 @@ fn transcript_failed(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queu
 }
 
 fn transcript_unread(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Output> {
-    if let Some(transcript) = core.transcripts.get(&task)
+    if let Some(transcript) = core.runs.transcript(task)
         && transcript.closed
     {
         let previous_attempt = transcript.previous_attempt;
         core.discard_transcript(task);
         core.begin_transcript(task, previous_attempt, None);
         work.push(Work::StartBrief { task });
-    } else if core.transcripts.remove(&task).is_some() {
+    } else if core.runs.take_transcript(task).is_some() {
         // An unread open window counts once and closes in that decision (domain/engine/executors-transcripts.md, 1).
-        core.close_window(task);
+        core.runs.close_window(task);
         let mut out = route_preparation_failed(
             core,
             work,
@@ -921,7 +918,7 @@ fn transcript_unread(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queu
                 words: Box::from(b"its window could not be read".as_slice()),
             },
         );
-        if let Some(proof) = core.proofs.get(&task) {
+        if let Some(proof) = core.runs.proof(task) {
             out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(
                 crate::CoreRecord::RunProof(proof.clone()),
             )))));

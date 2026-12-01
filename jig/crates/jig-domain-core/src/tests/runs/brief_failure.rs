@@ -90,7 +90,7 @@ fn a_required_child_section_keeps_its_failure_and_releases_preparation() {
             Some(tasks::RetryNotice::Failed { class, count: 1, allowance, reason: Some(failure.reason()) })
         );
         assert!(core.preparation.contexts().is_empty());
-        assert!(core.transcripts.is_empty());
+        assert!(core.runs.transcripts_empty());
         assert!(core.brief.is_idle());
     }
 }
@@ -213,9 +213,9 @@ fn a_full_proof_table_pauses_before_claiming_an_agent() {
             valid: Duration::from_secs(60),
         })),
     );
-    for task in 10..10 + core.proofs.capacity() {
+    for task in 10..10 + core.runs.claims().capacity() {
         let task = u64::from(task);
-        core.proofs.insert(task, RunProof::claimed(task, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+        core.runs.seed_proof(task, RunProof::claimed(task, 1, 1, None, fleet::HostKind::Worker));
     }
     let out = plan_fixture(&mut core, &limits, 1);
     let failure = brief::GatherFailure {
@@ -230,5 +230,5 @@ fn a_full_proof_table_pauses_before_claiming_an_agent() {
     );
     assert_eq!(core.tasks.task(1).unwrap().tries, tasks::Tries::NONE);
     assert_eq!(core.tasks.task(1).unwrap().attempt, 0);
-    assert!(!core.proofs.contains_key(&1));
+    assert!(core.runs.proof(1).is_none());
 }

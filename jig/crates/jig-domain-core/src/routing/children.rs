@@ -175,7 +175,7 @@ pub(crate) fn tag_fleet(
                 continue;
             }
             fleet::Request::Listed { run, attempt } => {
-                let claimed = match core.proofs.get(&run.raw()) {
+                let claimed = match core.runs.proof(run.raw()) {
                     Some(proof) => proof.attempt == attempt.raw() && proof.terminal.is_none(),
                     None => false,
                 };
@@ -199,8 +199,8 @@ pub(crate) fn tag_fleet(
                 continue;
             }
             fleet::Request::Placed { run, attempt } => {
-                if core.unreported_restored.get(&run.raw()) == Some(&attempt.raw()) {
-                    let _: Option<u64> = core.unreported_restored.remove(&run.raw());
+                if core.runs.restored_unreported(run.raw()) == Some(attempt.raw()) {
+                    let _: Option<u64> = core.runs.take_restored_report(run.raw());
                 }
                 append_tasks(core, env, tasks::Event::Started { task: run.raw(), attempt: attempt.raw() }, &mut out);
                 continue;
@@ -235,7 +235,7 @@ pub(crate) fn tag_fleet(
                 refusal: fleet::Refusal::Busy | fleet::Refusal::Workstream | fleet::Refusal::Duplicate,
             } => {
                 let _answered = to.into_token();
-                let _: Option<u64> = core.unreported_restored.remove(&run.raw());
+                let _: Option<u64> = core.runs.take_restored_report(run.raw());
                 core.remember_unpriced_terminal(run, attempt, tasks::End::Refused);
                 out.push(Output::Host(HostWork::DropAssignment { task: run.raw() }));
                 let token = core.flights.internal(super::flight::Internal::Acknowledge);
@@ -257,7 +257,7 @@ pub(crate) fn tag_fleet(
             }
             fleet::Request::Suspended { to, run, attempt, worker } => {
                 let _answered = to.into_token();
-                let _: Option<u64> = core.unreported_restored.remove(&run.raw());
+                let _: Option<u64> = core.runs.take_restored_report(run.raw());
                 let end = tasks::End::Suspended(tasks::Suspended {
                     worker: worker.checked_add(1).expect("worker setting number"),
                     why: tasks::SuspendWhy::Restarted,
@@ -283,11 +283,12 @@ pub(crate) fn tag_fleet(
             }
             fleet::Request::Lost { to, run, attempt } => {
                 let _answered = to.into_token();
-                let proof = core.proofs.get(&run.raw()).expect("lost claim has durable evidence");
+                let proof = core.runs.proof(run.raw()).expect("lost claim has durable evidence");
                 assert!(proof.attempt == attempt.raw(), "lost callback belongs to current proof");
-                let never_reported = core.unreported_restored.remove(&run.raw()) == Some(attempt.raw());
+                let untouched = !proof.crossed && proof.turn.is_none();
+                let never_reported = core.runs.take_restored_report(run.raw()) == Some(attempt.raw());
                 let mut committed_call = false;
-                for (key, _) in &core.call_parts {
+                for (key, _) in core.calls.decisions() {
                     if key.task == run.raw() && key.attempt == attempt.raw() {
                         committed_call = true;
                         break;
@@ -300,7 +301,7 @@ pub(crate) fn tag_fleet(
                         false
                     }
                 };
-                let end = if !job && !proof.crossed && never_reported && proof.turn.is_none() && !committed_call {
+                let end = if !job && untouched && never_reported && !committed_call {
                     tasks::End::Refused
                 } else {
                     tasks::End::Failed(tasks::Class::Lost)
@@ -324,7 +325,7 @@ pub(crate) fn tag_fleet(
                 continue;
             }
             fleet::Request::Assign { channel, kind, run, attempt, .. } => {
-                let proof = core.proofs.get(&run.raw()).expect("assigned run has a claim");
+                let proof = core.runs.proof(run.raw()).expect("assigned run has a claim");
                 assert!(proof.attempt == attempt.raw() && proof.host == kind, "placement follows the claimed kind");
                 if let Some(selected) = proof.placement {
                     assert_eq!(selected, channel, "assignment retains checked host");
@@ -365,7 +366,7 @@ pub(crate) fn tag_fleet(
                 let (deliver, brings_news) = match core.relaying.remove(&run.raw()) {
                     Some(relay) => {
                         assert!(message.number == relay.message, "relay name identifies word");
-                        let deliver = match core.proofs.get(&run.raw()) {
+                        let deliver = match core.runs.proof(run.raw()) {
                             Some(proof) => proof.attempt == attempt.raw() && proof.offered == relay.previous,
                             None => false,
                         };
@@ -377,7 +378,7 @@ pub(crate) fn tag_fleet(
                     continue;
                 }
                 if !core.stopping()
-                    && let Some(proof) = core.proofs.get_mut(&run.raw())
+                    && let Some(proof) = core.runs.proof_mut(run.raw())
                     && proof.attempt == attempt.raw()
                 {
                     if brings_news {
@@ -486,7 +487,7 @@ pub(crate) fn tag_fleet(
             }
             fleet::Request::Answered { run, attempt, terminal, to, answer, worker } => {
                 let _answered = to.into_token();
-                let _: Option<u64> = core.unreported_restored.remove(&run.raw());
+                let _: Option<u64> = core.runs.take_restored_report(run.raw());
                 assert!(core.current_proof(run.raw(), attempt.raw()), "current answer has reserved proof");
                 if let fleet::Answer::Failed { turned: Some(turned) } = answer {
                     let account = match turned {
@@ -955,7 +956,7 @@ fn claim_source(
     if !has_source(core, run, attempt, source) {
         return false;
     }
-    let proof = core.proofs.get_mut(&run.raw()).expect("source binding checked");
+    let proof = core.runs.proof_mut(run.raw()).expect("source binding checked");
     if proof.account_failure != Some(source) || (terminal && !proof.account_terminal) {
         proof.account_failure = Some(source);
         if terminal {
@@ -968,7 +969,7 @@ fn claim_source(
 
 /// Usage is a report, not an account failure; it checks the same source binding without changing the claim.
 fn has_source(core: &Core, run: Token, attempt: Token, source: u32) -> bool {
-    let Some(proof) = core.proofs.get(&run.raw()) else { return false };
+    let Some(proof) = core.runs.proof(run.raw()) else { return false };
     if proof.attempt != attempt.raw() {
         return false;
     }

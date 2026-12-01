@@ -91,14 +91,14 @@ fn every_operational_entrance_consumes_input() {
         Entrance {
             name: "remember_unpriced_terminal",
             input: |core, _| {
-                core.proofs.insert(1, proof()).expect("proof room");
+                core.runs.seed_proof(1, proof());
                 core.remember_unpriced_terminal(Token::new(1), Token::new(1), tasks::End::Parked);
             },
         },
         Entrance {
             name: "record_call",
             input: |core, _| {
-                assert!(core.reserve_call(call_key(), crate::CallHolder::Routed));
+                assert!(core.calls.reserve_call(call_key(), crate::CallHolder::Routed));
                 core.record_call(call_key(), crate::CallPart::Controlled);
             },
         },
@@ -187,7 +187,7 @@ fn every_operational_entrance_consumes_input() {
         Entrance {
             name: "adopt",
             input: |core, env| {
-                core.proofs.insert(1, proof()).expect("proof room");
+                core.runs.seed_proof(1, proof());
                 core.adopt(env, 1, 1, 0);
             },
         },
@@ -289,7 +289,7 @@ fn every_operational_entrance_consumes_input() {
         Entrance {
             name: "append_transcript",
             input: |core, env| {
-                core.transcripts.insert(1, transcript()).expect("transcript room");
+                core.runs.seed_transcript(1, transcript());
                 let _accepted = core.append_transcript(
                     1,
                     crate::TurnRecord {

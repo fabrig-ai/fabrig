@@ -47,7 +47,7 @@ pub(crate) fn route_answer(
     let (cumulative, end, saved) = match core.committed_terminal(run.raw(), attempt.raw()) {
         Some(terminal) => (terminal.cumulative, terminal.end, None),
         None => {
-            let proof = core.proofs.get(&run.raw()).expect("current proof");
+            let proof = core.runs.proof(run.raw()).expect("current proof");
             let last_read = match proof.turn {
                 Some(turn) => turn.read,
                 None => None,
@@ -69,7 +69,7 @@ pub(crate) fn route_answer(
                 }
                 if unusable_history {
                     // Only this window's history closes it (jig/docs/design/domain/engine/executors-transcripts.md, 1).
-                    core.close_window(run.raw());
+                    core.runs.close_window(run.raw());
                 }
                 let end = if untooled {
                     match untooled_place(core, run, attempt) {
@@ -86,7 +86,7 @@ pub(crate) fn route_answer(
             }
         }
     };
-    let proof = core.proofs.get(&run.raw()).expect("current proof");
+    let proof = core.runs.proof(run.raw()).expect("current proof");
     let source = match proof.account_failure {
         Some(source) => core.accounts.source(source),
         None => None,
@@ -120,7 +120,7 @@ pub(crate) fn route_answer(
         | tasks::End::Suspended(_)
         | tasks::End::Recheck => end,
     };
-    let proof = core.proofs.get_mut(&run.raw()).expect("terminal proof pre-reserved");
+    let proof = core.runs.proof_mut(run.raw()).expect("terminal proof pre-reserved");
     proof.terminal =
         Some(crate::TerminalRecord { task: run.raw(), attempt: attempt.raw(), cumulative, end: end.clone() });
     let token =
@@ -169,7 +169,7 @@ fn account_terminal_reason(account: u32) -> Box<[u8]> {
 /// The main model's program binding and the answering claim's current channel, including adoption.
 fn untooled_place(core: &Core, run: Token, attempt: Token) -> Option<(Box<[u8]>, jig_domain_fleet::Event)> {
     use jig_domain_fleet as fleet;
-    let proof = core.proofs.get(&run.raw())?;
+    let proof = core.runs.proof(run.raw())?;
     let policy = core.chosen_policy(run.raw());
     let program = policy.model.program.as_ref()?;
     let mut source = None;
@@ -296,7 +296,7 @@ pub(crate) fn route_turn(
     turn: jig_domain_link::Turn,
 ) -> (Queue<Output>, bool) {
     assert!(core.current_proof(run.raw(), attempt.raw()), "current turn has reserved proof");
-    let proof = core.proofs.get(&run.raw()).expect("current proof");
+    let proof = core.runs.proof(run.raw()).expect("current proof");
     let last_read = match proof.turn {
         Some(turn) => turn.read,
         None => None,

@@ -185,7 +185,7 @@ fn task_section(core: &Core, task: u64, part: BriefPart, parts: u32, bytes: u32)
             Some(context) => delegates_read(&context.delegates, bytes),
             None => BriefRead::Failed,
         },
-        BriefPart::Dependencies => match core.dependency_results.get(&task) {
+        BriefPart::Dependencies => match core.runs.results(task) {
             Some(results) => match core.preparation.context(task) {
                 Some(context) => dependency_read(results, &context.added, bytes),
                 None => BriefRead::Failed,
@@ -204,7 +204,7 @@ fn task_section(core: &Core, task: u64, part: BriefPart, parts: u32, bytes: u32)
             Some(text) => BriefRead::Got(Box::new([text_part(&text, b"", b"", b"", bytes)])),
             None => BriefRead::Failed,
         },
-        BriefPart::TranscriptTail => match core.transcripts.get(&task) {
+        BriefPart::TranscriptTail => match core.runs.transcript(task) {
             Some(transcript) => tail_read(transcript, bytes),
             None => BriefRead::Failed,
         },

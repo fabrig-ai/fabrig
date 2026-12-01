@@ -295,7 +295,7 @@ fn a_sources_endpoint_agrees_from_readiness_through_assignment() {
             assert_eq!(core.settings.models[0].endpoint, PROGRAM);
             if program && channel == SECOND {
                 inventory(&mut core, &limits, SECOND, Box::new([login(b"personal", LoginState::Usable)]));
-                assert!(!core.claim_bindings_usable(TASK, core.proofs.get(&TASK).unwrap().attempt));
+                assert!(!core.claim_bindings_usable(TASK, core.runs.proof(TASK).unwrap().attempt));
             }
         }
     }
@@ -358,7 +358,7 @@ fn host_bounds_follow_the_source_not_the_stored_model() {
     assert_eq!(run.policy.model.endpoint, DIRECT);
     core.fleet = placement_fleet(&core, &limits);
     connect(&mut core, &limits, SECOND, &[PROGRAM], 8192, LoginState::NotSignedIn);
-    assert!(!core.claim_bindings_usable(TASK, core.proofs.get(&TASK).unwrap().attempt));
+    assert!(!core.claim_bindings_usable(TASK, core.runs.proof(TASK).unwrap().attempt));
     let (mut core, mut limits) = fixture(true, true);
     limits.fleet.engine_slots = 1;
     core.own_worker = Some(fixtures::OWN_POSITION + 1);
@@ -369,7 +369,7 @@ fn host_bounds_follow_the_source_not_the_stored_model() {
     assert_eq!(choice.placement.kind, fleet::HostKind::Engine);
     assert_eq!(choice.accounts[0].source, KEY);
     drop(prepare(&mut core, &limits));
-    let proof = core.proofs.get_mut(&TASK).unwrap();
+    let proof = core.runs.proof_mut(TASK).unwrap();
     assert_eq!(proof.placement, Some(fixtures::ENGINE));
     proof.placement = None;
     let attempt = proof.attempt;

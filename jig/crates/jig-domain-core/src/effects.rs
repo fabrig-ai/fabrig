@@ -116,13 +116,13 @@ fn save(core: &Core, out: &mut Queue<Output>, key: CallKey, part: CallPart) {
     out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Call(CallRecord {
         key,
         part,
-        settled: core.call_settled.get(&key).cloned(),
+        settled: core.calls.settled(key).cloned(),
     }))))));
 }
 
 fn answer(core: &mut Core, out: &mut Queue<Output>, to: ReplyTo, key: CallKey, part: CallPart) {
     if !claim_current(core, key) {
-        core.release_pending_call(key);
+        core.calls.release_pending_call(key);
         return;
     }
     if core.decide_pending_call(key, part.clone()) {
@@ -237,7 +237,7 @@ pub(crate) fn start(
                 drop_staged(core, &mut out, number, owner, key.task);
                 return out;
             }
-            match core.call_parts.get(&key) {
+            match core.calls.decision(key) {
                 Some(CallPart::Effect {
                     entry,
                     deadline: due,
@@ -261,7 +261,7 @@ pub(crate) fn start(
                 }
                 None => {}
             }
-            if core.counters.deployment().calls == u64::MAX || !core.reserve_call(key, CallHolder::Routed) {
+            if core.counters.deployment().calls == u64::MAX || !core.calls.reserve_call(key, CallHolder::Routed) {
                 let answer = Assemble::Effect { to, key, part: CallPart::Unavailable };
                 out.push(Output::Port(Request::Now(Peer::Hosting(answer))));
                 drop_staged(core, &mut out, number, owner, key.task);
@@ -321,7 +321,7 @@ fn proposal_call(proposal: &tasks::Proposal) -> Option<CallKey> {
 
 fn begin_acceptance(core: &mut Core, key: Option<CallKey>, proposal: &tasks::Proposal) -> bool {
     if let Some(key) = key
-        && core.pending_calls.get(&key) != Some(&CallHolder::Routed)
+        && core.calls.owner(key) != Some(CallHolder::Routed)
     {
         return false;
     }
@@ -329,7 +329,7 @@ fn begin_acceptance(core: &mut Core, key: Option<CallKey>, proposal: &tasks::Pro
         return true;
     }
     if let Some(key) = key {
-        core.release_pending_call(key);
+        core.calls.release_pending_call(key);
     }
     false
 }
@@ -342,7 +342,7 @@ fn propose_start(core: &mut Core, id: Id<Continuation>, number: u16, proposing: 
         drop_staged(core, &mut out, number, owner, key.task);
         return out;
     }
-    if let Some(part) = core.call_parts.get(&key) {
+    if let Some(part) = core.calls.decision(key) {
         out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer {
             to,
             key,
@@ -352,7 +352,7 @@ fn propose_start(core: &mut Core, id: Id<Continuation>, number: u16, proposing: 
         drop_staged(core, &mut out, number, owner, key.task);
         return out;
     }
-    if core.counters.deployment().calls == u64::MAX || !core.reserve_call(key, CallHolder::Routed) {
+    if core.counters.deployment().calls == u64::MAX || !core.calls.reserve_call(key, CallHolder::Routed) {
         out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part: CallPart::Unavailable }))));
         drop_staged(core, &mut out, number, owner, key.task);
         return out;
@@ -554,7 +554,7 @@ fn describe_busy(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out
         }
         match flight.origin {
             EffectOrigin::Call { to, key, .. } | EffectOrigin::Propose { to, key, .. } => {
-                core.release_pending_call(key);
+                core.calls.release_pending_call(key);
                 out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect {
                     to,
                     key,
@@ -812,7 +812,7 @@ fn complete(
                 }
                 let part = CallPart::EffectDenied { answer: checked, findings: reasons.into_boxed() };
                 if checked == authority::Answer::Wait {
-                    core.release_pending_call(key);
+                    core.calls.release_pending_call(key);
                     out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
                 } else {
                     answer(core, out, to, key, part);
@@ -854,7 +854,7 @@ fn complete(
         drop_with(out, flight.connector, owner, effect_roster(core, project), connector::EffectRefusal::Capacity);
         match origin {
             Making::Call { to, key, .. } => {
-                core.release_pending_call(key);
+                core.calls.release_pending_call(key);
                 out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect {
                     to,
                     key,
@@ -922,11 +922,11 @@ fn acceptance_room(core: &Core, origin: &Making) -> bool {
 fn discard_origin(core: &mut Core, origin: &EffectOrigin) {
     match origin {
         EffectOrigin::Call { key, .. } | EffectOrigin::Propose { key, .. } => {
-            core.release_pending_call(*key);
+            core.calls.release_pending_call(*key);
         }
         EffectOrigin::Accept { key, .. } => {
             if let Some(key) = key {
-                core.release_pending_call(*key);
+                core.calls.release_pending_call(*key);
             }
         }
         EffectOrigin::Projection { .. } | EffectOrigin::Procedure { .. } => {}
@@ -1315,7 +1315,7 @@ fn accept_refused(
     match key {
         Some(key) => {
             if why == authority::Answer::Wait {
-                core.release_pending_call(key);
+                core.calls.release_pending_call(key);
                 out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect {
                     to,
                     key,
@@ -1507,7 +1507,7 @@ fn settled(
     outcome: connector::OutboxOutcome,
 ) {
     let mut found = None;
-    for (&key, part) in &core.call_parts {
+    for (&key, part) in core.calls.decisions() {
         match part {
             CallPart::Effect { connector, entry: number, deadline, .. }
                 if *number == entry && key.task == task && *connector == connector_number =>
@@ -1553,10 +1553,7 @@ fn settled(
     }
     if let Some((key, connector, deadline)) = found {
         let part = CallPart::Effect { connector, entry, deadline, outcome: Some(outcome) };
-        let Some(retained) = core.call_parts.get_mut(&key) else {
-            unreachable!("settled effect call {key:?} still holds its retained place")
-        };
-        *retained = part.clone();
+        core.calls.replace_decision(key, part.clone());
         save(core, out, key, part.clone());
         match outcome {
             connector::OutboxOutcome::Made
@@ -1622,7 +1619,7 @@ pub(crate) fn deadline(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     for &entry in &due {
         let waiting = core.effect_replies.remove(&entry).expect("due effect reply");
         if claim_current(core, waiting.key)
-            && let Some(part) = core.call_parts.get(&waiting.key)
+            && let Some(part) = core.calls.decision(waiting.key)
         {
             out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer {
                 to: waiting.to,

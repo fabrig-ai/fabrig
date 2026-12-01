@@ -229,15 +229,15 @@ impl Core {
     /// host adoption until the application's live-range load finishes.
     pub fn adopt(&mut self, env: &Env<Limits>, task: u64, attempt: u64, kept: u32) {
         self.start_input();
-        assert!(self.unreported_restored.insert(task, attempt) == Ok(None), "one restored claim per task");
-        let proof = self.proofs.get(&task).expect("restored claim proof");
+        self.runs.await_restored_report(task, attempt);
+        let proof = self.runs.proof(task).expect("restored claim proof");
         let kind = if self.workers_in_process { fleet::HostKind::Engine } else { proof.host };
         let position = match proof.worker {
             Some(number) => number.checked_sub(1),
             None => None,
         };
         let mut worked = kept > 0;
-        for (key, _) in &self.call_parts {
+        for (key, _) in self.calls.decisions() {
             if key.task == task && key.attempt == attempt {
                 worked = true;
             }
@@ -254,7 +254,7 @@ impl Core {
         }
         let mut grants = List::with_capacity(env.limits.fleet.grants);
         let mut holds = List::with_capacity(env.limits.fleet.grants);
-        for binding in &self.proofs.get(&task).expect("restored claim proof").accounts {
+        for binding in &self.runs.proof(task).expect("restored claim proof").accounts {
             let Some(source) = self.accounts.source(binding.source) else { continue };
             if source.account != binding.account {
                 continue;
@@ -271,7 +271,7 @@ impl Core {
                 grants.push(fleet_grant(grant)).expect("provider grants");
             }
         }
-        for number in &self.proofs.get(&task).expect("restored claim proof").credentials {
+        for number in &self.runs.proof(task).expect("restored claim proof").credentials {
             holds
                 .push(fleet::GrantName { table: GrantTable::Application, account: *number })
                 .expect("credential name room");

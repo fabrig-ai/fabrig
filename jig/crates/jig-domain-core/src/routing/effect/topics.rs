@@ -47,7 +47,7 @@ pub(crate) fn subscribe(
         }))));
         return out;
     }
-    if core.counters.deployment().calls == u64::MAX || !core.reserve_call(key, CallHolder::Routed) {
+    if core.counters.deployment().calls == u64::MAX || !core.calls.reserve_call(key, CallHolder::Routed) {
         out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part: CallPart::Unavailable }))));
         return out;
     }

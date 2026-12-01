@@ -271,7 +271,7 @@ fn stored_person_reads_recheck_the_attempt_requester_and_role() {
         let (load, row) = stored_load(&mut core, &limits);
         let mut caller = core.tasks.task(TASK).expect("caller").clone();
         match change {
-            Change::Attempt => core.proofs.get_mut(&TASK).expect("current attempt").attempt = 8,
+            Change::Attempt => core.runs.proof_mut(TASK).expect("current attempt").attempt = 8,
             Change::Requester(party) => caller.requester = party,
             Change::Project => caller.project = OTHER_PROJECT,
             Change::Role => {

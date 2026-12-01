@@ -428,7 +428,7 @@ fn run_refusal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: Bo
     let (key, mut decision) = run_proposal(&mut root, &env, task, items, b"settings");
     let call = super::proposal_room_reply(&mut root, &env, &mut decision, false);
     assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
-    assert!(!jig_domain_core::test_access::core(&root.engine).call_parts.contains_key(&key));
+    assert!(jig_domain_core::test_access::core(&root.engine).calls.decision(key).is_none());
     assert_eq!(jig_domain_core::test_access::core(&root.engine).current.newest(), 1);
     let next = crate::CallKey { completion: 2, ..key };
     crate::route::relay_payload(
@@ -443,7 +443,7 @@ fn run_refusal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: Bo
     );
     crate::route::route_into(&mut root, &env, &mut decision);
     assert_eq!(
-        jig_domain_core::test_access::core(&root.engine).call_parts.get(&next),
+        jig_domain_core::test_access::core(&root.engine).calls.decision(next),
         Some(&core::CallPart::Unavailable)
     );
     assert!(jig_domain_core::test_access::core(&root.engine).current_proof(task, 1));

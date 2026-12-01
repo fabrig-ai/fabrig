@@ -649,7 +649,7 @@ pub(crate) fn run_text(
     let Written { run, turn, offset } = written;
     let mut out = Queue::uncapped();
     append_stream(super::marks::end_invalid(core, env), &mut out);
-    let live = match core.proofs.get(&run.raw()) {
+    let live = match core.runs.proof(run.raw()) {
         Some(proof) => {
             proof.attempt == turn.attempt
                 && proof.terminal.is_none()
@@ -682,7 +682,7 @@ pub(crate) fn run_input(
     let Written { run, turn, offset } = written;
     let mut out = Queue::uncapped();
     append_stream(super::marks::end_invalid(core, env), &mut out);
-    let live = match core.proofs.get(&run.raw()) {
+    let live = match core.runs.proof(run.raw()) {
         Some(proof) => {
             proof.attempt == turn.attempt
                 && proof.terminal.is_none()
@@ -711,7 +711,7 @@ pub(crate) fn run_call(
     attempt: Token,
     call: views::Call,
 ) -> Queue<Output> {
-    let live = match core.proofs.get(&run.raw()) {
+    let live = match core.runs.proof(run.raw()) {
         Some(proof) => proof.attempt == attempt.raw() && proof.terminal.is_none(),
         None => false,
     };

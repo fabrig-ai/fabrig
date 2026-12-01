@@ -76,7 +76,7 @@ pub(super) fn delegate(
         return delegate_validated(core, env, work, to, key, batch, checked, Box::new([]));
     }
     let stubs = List::with_capacity(u32::try_from(ids.len()).expect("bounded input IDs"));
-    core.handoff_call(key, CallHolder::Routed, CallHolder::DelegateInput);
+    core.calls.handoff_call(key, CallHolder::Routed, CallHolder::DelegateInput);
     load_input(core, env, DelegateInput { to, key, batch, checked, ids, at: 0, project, stubs })
 }
 
@@ -94,7 +94,7 @@ pub(crate) struct DelegateInput {
 
 fn load_input(core: &mut Core, env: &Env<Limits>, read: DelegateInput) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    assert!(core.pending_calls.get(&read.key) == Some(&CallHolder::DelegateInput), "input load owns {:?}", read.key);
+    assert!(core.calls.owner(read.key) == Some(CallHolder::DelegateInput), "input load owns {:?}", read.key);
     if core.loads.room(&env.limits) {
         assert!(
             crate::loads::try_point(core, &env.limits, &mut out, Point::DelegateInput(Box::new(read))),
@@ -113,11 +113,11 @@ pub(crate) fn input_loaded(
     mut read: DelegateInput,
     row: Option<Box<tasks::TaskRecord>>,
 ) -> Queue<Output> {
-    if core.pending_calls.get(&read.key) != Some(&CallHolder::DelegateInput) {
+    if core.calls.owner(read.key) != Some(CallHolder::DelegateInput) {
         return Queue::uncapped();
     }
     if core.stopping() || !core.current_proof(read.key.task, read.key.attempt) {
-        core.release_pending_call(read.key);
+        core.calls.release_pending_call(read.key);
         return Queue::uncapped();
     }
     let wanted = *read.ids.get(read.at).expect("pending input");
@@ -133,7 +133,7 @@ pub(crate) fn input_loaded(
     if read.at < read.ids.len() {
         load_input(core, env, read)
     } else {
-        core.handoff_call(read.key, CallHolder::DelegateInput, CallHolder::Routed);
+        core.calls.handoff_call(read.key, CallHolder::DelegateInput, CallHolder::Routed);
         delegate_validated(core, env, work, read.to, read.key, read.batch, read.checked, read.stubs.into_boxed())
     }
 }
@@ -153,7 +153,7 @@ fn delegate_validated(
     checked: Box<[tasks::Executor]>,
     stubs: Box<[tasks::Stub]>,
 ) -> Queue<Output> {
-    assert!(core.pending_calls.get(&key) == Some(&CallHolder::Routed), "delegation holds the routed call {key:?}");
+    assert!(core.calls.owner(key) == Some(CallHolder::Routed), "delegation holds the routed call {key:?}");
     if let Some(part) = core.authorize_tool(key, ToolKind::Delegate) {
         let mut out = Queue::uncapped();
         call_decision(core, &mut out, to, key, part);
