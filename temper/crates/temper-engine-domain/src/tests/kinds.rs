@@ -2953,6 +2953,7 @@ fn temper_dir_sign_off_is_taken_only_at_start() {
     let (mut store, env) = resume::restored_start_store();
     let forge = 1;
     let repo = forge::Repository { project: PROJECT, home: false, ..owned_repository(forge) };
+    let host = repo.host.clone();
     store.keep(Record::Forge { row: Box::new(forge::Stored::Repository(repo)) });
     let owner = |key| {
         Record::Core(jig_domain_core::Record::People(people::Stored::Person {
@@ -2983,7 +2984,9 @@ fn temper_dir_sign_off_is_taken_only_at_start() {
         &mut test_access::core_mut(&mut restarted.engine).people,
         &mut test_access::core_mut(&mut unlinked.engine).people,
     );
-    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge));
+    restarted.give_signers(&env);
+    assert_eq!(restarted.forge.signers(PROJECT, forge), &forge::Signers::NoOwner(host));
+    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge), "a live signer gap does not change sign-off");
     store.keep(owner(people::IdentityKey { provider: 0, subject: b"unlinked owner".as_slice().into() }));
     let restarted = start_for_sign_off(&mut store, &env);
     assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);

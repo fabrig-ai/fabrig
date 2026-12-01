@@ -230,6 +230,8 @@ pub(super) fn restore_links(domain: &mut Domain, env: &Env<Limits>, decision: &m
             forge::StartLink::Link(link) => crate::StartStop::ForgeLink { phase, link },
         };
         domain.stop_start(stop);
+    } else {
+        domain.take_start_owner_signers(env);
     }
 }
 
