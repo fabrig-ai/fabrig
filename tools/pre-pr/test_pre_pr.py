@@ -146,6 +146,7 @@ class Packages(unittest.TestCase):
                                  format_changes=mock.Mock(return_value=[]),
                                  citations=mock.Mock(return_value=(0, [])),
                                  outward=mock.Mock(return_value=(0, [])),
+                                 harness=mock.Mock(return_value=(0, [])),
                                  close_test_profile=mock.Mock(return_value=([], set())),
                                  close_budgets=mock.Mock(return_value=[])), redirect_stdout(io.StringIO()):
             errors = []
@@ -268,6 +269,99 @@ class Packages(unittest.TestCase):
         commands = list(PLAN.rust_commands(groups, {'leaf': helper, 'middle': helper}, self.root / 'target/close'))
         self.assertEqual(commands[0], ['cargo', 'build', '--offline', '--locked', '-p', 'fixture', '--bin', 'serve'])
         self.assertEqual(len(commands), 3)
+
+
+class Harness(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.env = {**os.environ, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull}
+        self.packages = {}
+        self.enterContext(mock.patch.object(subprocess, 'Popen', side_effect=self.git_only))
+        self.log = self.enterContext(redirect_stdout(io.StringIO()))
+        self.git('init', '-q')
+
+    def git_only(self, args, **kwargs):
+        self.assertEqual(args[0], 'git')
+        return POPEN(args, **kwargs)
+
+    def git(self, *args):
+        subprocess.run(['git', *args], cwd=self.root, env=self.env, check=True, capture_output=True)
+
+    def source(self, path, text):
+        file = self.root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text)
+        return str(file)
+
+    def package(self, name, directory, source, *, enabled=True, kind='lib'):
+        manifest = self.source(f'{directory}/Cargo.toml', f'[package]\nname = "{name}"\n')
+        entry = 'src/main.rs' if kind == 'bin' else 'src/lib.rs'
+        file = self.source(f'{directory}/{entry}', source)
+        targets = [dict(kind=[kind], test=enabled, src_path=file)]
+        self.packages[name] = dict(id=name, name=name, manifest_path=manifest, targets=targets)
+        return targets
+
+    def test_scoped_manifest_and_source_changes_judge_both_harness_settings(self):
+        self.package('empty', 'apps/empty', '/// The `#[test]` attribute.\n')
+        self.package('hidden', 'apps/[hidden]', '#[test]\nfn hidden() {}\n', enabled=False)
+        self.package('unrelated', 'apps/unrelated', '')
+        self.git('add', '.')
+        paths = ['apps/empty/Cargo.toml', 'apps/[hidden]/src/deleted.rs', 'apps/unrelated/tests/suite.rs']
+        code, errors = PRE.timed('harness', lambda: PRE.harness(self.root, self.env, self.packages, paths))
+        self.assertEqual(code, 1)
+        self.assertEqual([error['name'] for error in errors], [
+            'empty builds a unit-test program with no tests: add test = false to its [lib]',
+            "hidden's unit tests never run: its [lib] says test = false",
+        ])
+        self.assertRegex(self.log.getvalue(), r'pre-pr: harness: failed, \d+\.\d{3} s\n$')
+
+    def test_a_library_kept_off_by_name_passes_with_its_tests(self):
+        self.package('skein-playground-world', 'skein/tests/playground', '#[cfg(test)]\nmod tests {}\n', enabled=False)
+        self.git('add', '.')
+        self.assertEqual(PRE.harness(self.root, self.env, self.packages, None), (0, []))
+
+    def test_full_scan_accepts_markers_and_excludes_separate_targets(self):
+        self.package('plain', 'plain', '#[test]\nfn case() {}\n')
+        self.package('tokio', 'tokio', '    #[tokio::test(flavor = "current_thread")]\n', kind='rlib')
+        self.package('conditional', 'conditional', '#! [cfg ( test )]\n')
+        targets = self.package('off', 'off', '', enabled=False)
+        suite = self.source('off/src/suite.rs', '#[test]\n')
+        targets.append(dict(kind=['test'], test=True, src_path=suite))
+        self.source('off/src/bin/tool/helpers.rs', '#[test]\n')
+        self.source('off/tests/standalone.rs', '#[test]\n')
+        self.package('binary', 'binary', '', kind='bin')
+        self.git('add', '.')
+        self.assertEqual(PRE.harness(self.root, self.env, self.packages), (0, []))
+
+    def test_a_change_scans_the_rest_of_its_library(self):
+        self.package('leaf', 'leaf', '', enabled=False)
+        self.source('leaf/src/nested/cases.rs', '#[cfg(test)]\n')
+        self.git('add', '.')
+        code, errors = PRE.harness(self.root, self.env, self.packages, ['leaf/src/lib.rs'])
+        self.assertEqual(code, 1)
+        self.assertIn("leaf's unit tests never run", errors[0]['name'])
+
+    def test_git_failure_breaks_the_check(self):
+        self.package('leaf', 'leaf', '')
+        response = subprocess.CompletedProcess([], 128, b'', b'fatal: cannot read index\n')
+        with mock.patch.object(PRE, 'git', return_value=response):
+            code, errors = PRE.harness(self.root, self.env, self.packages)
+        self.assertEqual(code, 2)
+        self.assertEqual(errors[0]['broke'], 'fatal: cannot read index')
+
+    def test_delivery_shares_package_metadata_with_formatting(self):
+        self.package('leaf', 'leaf', '', enabled=False)
+        self.git('add', '.')
+        data = dict(packages=list(self.packages.values()), workspace_members=list(self.packages))
+        errors = []
+        with mock.patch.object(PRE, 'metadata', return_value=data) as metadata, \
+             mock.patch.object(PRE, 'run', return_value=(0, '')), \
+             mock.patch.object(PRE, 'citations', return_value=(0, [])), \
+             mock.patch.object(PRE, 'outward', return_value=(0, [])):
+            PRE.workspace_checks(self.root, ['leaf/Cargo.toml'], 'tree', self.env, errors, {})
+        metadata.assert_called_once_with(self.root, self.env)
+        self.assertEqual(errors, [])
+        self.assertRegex(self.log.getvalue(), r'pre-pr: harness: passed, \d+\.\d{3} s\n$')
 
 
 class Delivery(unittest.TestCase):
@@ -716,9 +810,9 @@ class Delivery(unittest.TestCase):
 
     def test_changed_rust_files_format_their_packages_and_wide_inputs_the_workspace(self):
         data = {'packages': [{'id': 'leaf', 'name': 'leaf', 'edition': '2021',
-                              'manifest_path': str(self.root / 'leaf/Cargo.toml')},
+                              'manifest_path': str(self.root / 'leaf/Cargo.toml'), 'targets': []},
                              {'id': 'twig', 'name': 'twig', 'edition': '2024',
-                              'manifest_path': str(self.root / 'twig/Cargo.toml')}],
+                              'manifest_path': str(self.root / 'twig/Cargo.toml'), 'targets': []}],
                 'workspace_members': ['leaf', 'twig']}
         cases = [(['leaf/src/lib.rs', 'twig/Cargo.toml', 'fixtures/orphan.rs', 'docs/a.md'],
                   [['cargo', 'fmt', '-p', 'leaf', '-p', 'twig', '--', '--check']]),
@@ -916,9 +1010,12 @@ class Delivery(unittest.TestCase):
     def test_known_outward_failure_requires_a_complete_scan(self):
         key = ('test', 'fabrig-boundary::repository', 'outward::no_file_names_the_lab')
         with mock.patch.object(PRE, 'outward', return_value=(0, [])) as outward, \
-             mock.patch.object(PRE, 'citations', return_value=(0, [])):
+             mock.patch.object(PRE, 'citations', return_value=(0, [])), \
+             mock.patch.object(PRE, 'metadata', return_value={'packages': [], 'workspace_members': []}), \
+             mock.patch.object(PRE, 'harness', return_value=(0, [])) as harness:
             PRE.workspace_checks(self.root, ['other'], 'tree', {}, self.errors, self.outcomes, [key])
         outward.assert_called_once_with(self.root, {}, None)
+        harness.assert_called_once_with(self.root, {}, {}, None)
         self.assertEqual(self.outcomes[key[1:]], {'outcome': 'passed'})
 
     def test_close_compiler_error_survives_a_long_log_and_hold_truncation(self):
