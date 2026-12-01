@@ -2,9 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [conversation.md](conversation.md).
 
-- **Not yet:** 1, *its calls*: the counted phrases have no present
-  forms, and no run counts its call under way [in flight: change
-  29263].
 
 - **Not yet:** 2: the long-message and composer manual proof remains `../../view.status.md`, 4.
 
