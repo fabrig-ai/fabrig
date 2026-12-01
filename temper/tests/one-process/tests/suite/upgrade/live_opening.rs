@@ -14,7 +14,7 @@ pub(super) fn settled(in_data: bool) -> Machine {
         "generations/1/manifest",
         "generations/1/secrets/log-00000000000000000013",
         "generations/1/secrets/snapshot",
-        "generations/1/store/log-00000000000000000138",
+        "generations/1/store/log-00000000000000000141",
         "generations/1/store/snapshot",
         "generations/1/store/logs/0000000000000000/0000000000000002",
         "generations/1/store/logs/0000000000000000/0000000000000003",
