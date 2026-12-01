@@ -650,6 +650,11 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             }
             break;
         };
+        if domain.work.is_empty() {
+            // Every slot is sized for a forge change row. Release the empty
+            // buffer before the last handoff can allocate its outputs.
+            domain.work = Queue::uncapped();
+        }
         match work {
             Work::PartsFailed { waiter, why } => parts::failed(domain, env, decision, waiter, why),
 
