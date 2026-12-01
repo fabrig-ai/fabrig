@@ -1,10 +1,11 @@
 //! The checkout decides whether a job can run its hook (temper/docs/design/protocol/hooks.md, 4.3).
 use super::{CHILD, DEADLINE, JOB, STDERR, Worker, demand, eof, event, fixtures, released, spawned};
 use crate::testing::{jobs_deadline, request_command, request_with_hooks, take_spawn};
+use jig_domain_link::JobKind;
 use skein_io as io;
 use skein_io::kernel::{self, Done, Error, Fd, Kind, Op, OpenHow, Stat, Submit};
 use skein_lib::{Duration, Time, stream};
-use temper_service_core::limits::HOOK_TIME;
+use temper_protocol_worker_wire::v1::{self, Record};
 use temper_worker_domain::tooling::{CONFIG_BYTES, Conflict, Event, Exit, Hooks, Request};
 
 const ROOT: Fd = Fd::new(9);
@@ -12,7 +13,6 @@ const HOOKS: Fd = Fd::new(101);
 const FILE: Fd = Fd::new(102);
 const CONFIG: Fd = Fd::new(103);
 const JOB_TIME: Time = at(3600);
-const FALLBACK: &[u8] = b"workspaces/7/repo/tools/check";
 const HOOK_DIRECTORY: &[u8] = b"workspaces/7/repo/.temper/hooks";
 const MERGE: &[u8] = b"workspaces/7/repo/.temper/hooks/merge";
 const CLOSE: &[u8] = b"workspaces/7/repo/.temper/hooks/close";
@@ -35,8 +35,21 @@ fn discover(worker: &mut Worker, program: &[u8], verb: &[u8], hooks: Hooks) {
     request_with_hooks(worker, Box::new([program.into(), verb.into(), REQUEST.into()]), JOB_TIME, hooks);
 }
 
-fn find(worker: &mut Worker, program: &[u8], verb: &[u8], fallback: &[u8]) {
-    discover(worker, program, verb, Hooks::new(Some(fallback.into()), 3600));
+fn request_from_wire(worker: &mut Worker, program: &[u8], verb: &[u8], find: bool, fallback: &[u8]) {
+    let kind = if verb == b"merge" { JobKind(3) } else { JobKind(4) };
+    let spec = v1::JobSpec {
+        command: program.strip_prefix(b"workspaces/7/").unwrap().into(),
+        request: b"{}".as_slice().into(),
+        refusal: false,
+        result: 512,
+        outdated: false,
+        find,
+        fallback: fallback.into(),
+    };
+    let bytes = spec.encode(&v1::CEILINGS).unwrap();
+    let spec = crate::worker_route::job_spec(kind, &bytes, &v1::CEILINGS).expect("wire spec decodes");
+    let program = skein_lib::bytes::concat(&[b"workspaces/7/", &spec.command]);
+    discover(worker, &program, verb, Hooks::new(spec.find, 3600));
 }
 
 fn directory() -> Step {
@@ -85,7 +98,7 @@ fn steps(worker: &mut Worker, rows: impl IntoIterator<Item = Step>) {
 fn a_merge_hook_runs_after_its_executable_is_checked() {
     let mut stand = fixtures::started_worker();
     let worker = &mut stand.worker;
-    find(worker, MERGE, b"merge", FALLBACK);
+    request_from_wire(worker, MERGE, b"merge", true, b"fabrig/.temper/merge");
     steps(
         worker,
         [
@@ -175,7 +188,7 @@ fn an_invalid_hook_fails_and_spawns_nothing() {
 fn a_legacy_merge_command_spawns_without_a_file_check() {
     let mut stand = fixtures::started_worker();
     let worker = &mut stand.worker;
-    request(worker, b"workspaces/7/repo/.temper/merge", b"merge");
+    request_from_wire(worker, b"workspaces/7/repo/.temper/merge", b"merge", false, b"fabrig/.temper/merge");
     let (_, spawn) = take_spawn(worker);
     assert_eq!(spawn.program.as_ref(), b"/worker/workspaces/7/repo/.temper/merge");
     assert!(worker.submitted().is_empty(), "even a legacy link is left for exec to follow");
@@ -210,13 +223,16 @@ fn a_hook_checked_at_its_deadline_does_not_spawn() {
     refused(worker, Exit::Deadline, b"");
 }
 
-/// temper/docs/design/protocol/hooks.md, 4.3: a directory opts in even where the moment is absent.
+const LEGACY_SPECS: [(&[u8], &[u8], &[u8]); 2] =
+    [(MERGE, b"merge", b"fabrig/.temper/merge"), (CLOSE, b"close", b"fabrig/.temper/close")];
+
+/// temper/docs/design/protocol/hooks.md, 4.3: an absent moment runs nothing.
 #[test]
 fn discovery_leaves_an_absent_moment_alone_even_with_a_fallback() {
-    for (program, moment) in [(MERGE, b"merge".as_slice()), (CLOSE, b"close".as_slice())] {
+    for (program, moment, fallback) in LEGACY_SPECS {
         let mut stand = fixtures::started_worker();
         let worker = &mut stand.worker;
-        find(worker, program, moment, FALLBACK);
+        request_from_wire(worker, program, moment, true, fallback);
         steps(worker, [directory(), open_file(moment, Err(Error::NotFound)), close(HOOKS)]);
         refused(worker, Exit::Absent, b"");
     }
@@ -224,69 +240,30 @@ fn discovery_leaves_an_absent_moment_alone_even_with_a_fallback() {
 
 const NO_DIRECTORY: [Error; 3] = [Error::NotFound, Error::NotADirectory, Error::TooManyLinks];
 
-fn without_hooks(worker: &mut Worker, error: Error, fallback: &[u8], ceiling: u32) {
-    discover(worker, CLOSE, b"close", Hooks::new(Some(fallback.into()), ceiling));
-    step(worker, Step { result: Err(error), ..directory() }, Time::ZERO);
-}
-
-/// temper/docs/design/protocol/hooks.md, 4.3: a missing directory, file or link never opts in.
+/// temper/docs/design/protocol/hooks.md, 4.3: a missing directory, file or link gives no hook.
 #[test]
-fn a_checkout_without_a_hooks_directory_uses_its_fallback() {
-    for error in NO_DIRECTORY {
-        for (ceiling, duration) in [(3600, HOOK_TIME), (300, Duration::from_secs(300))] {
+fn a_checkout_without_a_hooks_directory_ignores_its_fallback() {
+    for (program, moment, fallback) in LEGACY_SPECS {
+        for error in NO_DIRECTORY {
             let mut stand = fixtures::started_worker();
             let worker = &mut stand.worker;
-            without_hooks(worker, error, FALLBACK, ceiling);
-            let (_, spawn) = take_spawn(worker);
-            assert_eq!(spawn.program.as_ref(), b"/worker/workspaces/7/repo/tools/check");
-            assert_eq!(spawn.args[0].as_ref(), b"close");
-            assert_eq!(jobs_deadline(worker), Some(Time::ZERO.saturating_add(duration)));
-            assert!(worker.submitted().is_empty(), "a fallback has no hook or config check");
-            assert!(worker.events.is_empty(), "a fallback has no cut line");
+            request_from_wire(worker, program, moment, true, fallback);
+            step(worker, Step { result: Err(error), ..directory() }, Time::ZERO);
+            refused(worker, Exit::Absent, b"");
         }
     }
 }
 
-/// temper/docs/design/protocol/hooks.md, 4.3 and 5: a legacy command can settle a cut conflict list.
-#[test]
-fn a_cut_merge_conflict_list_does_not_block_the_fallback() {
-    let mut stand = fixtures::started_worker();
-    let worker = &mut stand.worker;
-    let mut hooks = Hooks::new(Some(FALLBACK.into()), 3600);
-    hooks.conflict = Some(Conflict::Cut);
-    hooks.fallback.as_mut().expect("merge fallback").conflict = Some(Conflict::Cut);
-    discover(worker, MERGE, b"merge", hooks);
-    steps(worker, [Step { result: Err(Error::NotFound), ..directory() }]);
-    let (_, spawn) = take_spawn(worker);
-    assert_eq!(spawn.program.as_ref(), b"/worker/workspaces/7/repo/tools/check");
-    assert_eq!(spawn.args[0].as_ref(), b"merge");
-}
-
-/// temper/docs/design/protocol/hooks.md, 4.3: absence also holds when there is no fallback.
+/// temper/docs/design/protocol/hooks.md, 4.3: an empty compatibility field gives the same answer.
 #[test]
 fn a_checkout_without_a_directory_or_fallback_answers_none() {
     for error in NO_DIRECTORY {
         let mut stand = fixtures::started_worker();
         let worker = &mut stand.worker;
-        without_hooks(worker, error, b"", 3600);
+        request_from_wire(worker, CLOSE, b"close", true, b"");
+        step(worker, Step { result: Err(error), ..directory() }, Time::ZERO);
         refused(worker, Exit::Absent, b"");
     }
-}
-
-/// temper/docs/design/protocol/hooks.md, 4.3: a fallback is an ordinary command, not another discovery.
-#[test]
-fn a_missing_fallback_exits_as_a_failed_spawn() {
-    let mut stand = fixtures::started_worker();
-    let worker = &mut stand.worker;
-    without_hooks(worker, Error::NotFound, FALLBACK, 3600);
-    let (owner, _) = take_spawn(worker);
-    worker.up(Time::ZERO, io::Event::Failed { owner, error: io::Error::Other });
-    worker.up(Time::ZERO, io::Event::Closed { owner });
-    refused(
-        worker,
-        Exit::Signal,
-        b"spawn command /worker/workspaces/7/repo/tools/check in /worker/workspaces/7 failed: Other",
-    );
 }
 
 /// temper/docs/design/protocol/hooks.md, 4.3: a found hook left in conflict does not run.
@@ -294,7 +271,7 @@ fn a_missing_fallback_exits_as_a_failed_spawn() {
 fn discovery_refuses_the_moment_left_in_conflict() {
     let mut stand = fixtures::started_worker();
     let worker = &mut stand.worker;
-    let mut hooks = Hooks::new(Some(FALLBACK.into()), 3600);
+    let mut hooks = Hooks::new(true, 3600);
     hooks.conflict = Some(Conflict::Path);
     discover(worker, MERGE, b"merge", hooks);
     steps(worker, [directory(), open_file(b"merge", Err(Error::NotFound)), close(HOOKS)]);
@@ -306,7 +283,7 @@ fn checked_close(worker: &mut Worker, deadline: Time, ceiling: u32, discover: bo
         worker,
         Box::new([CLOSE.into(), b"close".as_slice().into(), REQUEST.into()]),
         deadline,
-        Hooks::new(if discover { Some(Box::new([])) } else { None }, ceiling),
+        Hooks::new(discover, ceiling),
     );
     steps(worker, [directory(), open_file(b"close", Ok(Done::Fd(FILE))), stat(Kind::File, 0o755), close(FILE)]);
 }
@@ -492,7 +469,7 @@ fn finish(worker: &mut Worker, deadline: Time, ceiling: u32) {
             ]),
             dir: dir.into(),
             deadline,
-            hooks: Hooks::new(None, ceiling),
+            hooks: Hooks::new(false, ceiling),
         },
     );
 }

@@ -106,7 +106,7 @@ pub(crate) fn after(op: &git::Op, ran: &invocation::Command, code: u8, stdout: &
         }
         Command::HookDirectory { .. } if code == 0 => match entry(stdout, b".temper/hooks")? {
             Entry::Present { kind: b"040000 tree", object: tree, .. } => run(Command::HookEntries { tree }),
-            Entry::Present { .. } | Entry::Missing => relation(FinishHook::Same, None),
+            Entry::Present { .. } | Entry::Missing => relation(FinishHook::None, None),
         },
         Command::HookEntries { .. } if code == 0 => {
             let deliver = entry(stdout, b"deliver")?;

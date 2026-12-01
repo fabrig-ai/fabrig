@@ -21,7 +21,7 @@ mod limits;
 #[cfg(test)]
 mod tests;
 
-pub use boundary::{Conflict, End, Event, Exit, Fallback, Hooks, Kind, Request, Spec};
+pub use boundary::{Conflict, End, Event, Exit, Hooks, Kind, Request, Spec};
 pub use domain::Domain;
 pub use domain::step;
 

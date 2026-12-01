@@ -83,7 +83,7 @@ fn assignment(decoded: bool, writable: bool) -> Event {
             refusal: false,
             result: 512,
             outdated: false,
-            fallback: None,
+            find: false,
         })
     } else {
         Err(wire::Undecodable)

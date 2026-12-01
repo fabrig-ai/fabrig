@@ -150,7 +150,7 @@ fn assign(world: &mut World, head: u64, program: &[u8], find: bool) -> Result<()
             refusal: false,
             result: 512,
             outdated: false,
-            fallback: if find { Some(Box::new([])) } else { None },
+            find,
         }),
     })?;
     Ok(())

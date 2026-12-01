@@ -53,7 +53,7 @@ pub(super) fn admit(spec: &wire::JobSpec, items: &wire::Workspace) -> Result<Fin
         return Err(b"finish needs a writable repository with a pinned base");
     };
     let command = spec.command.as_ref();
-    if spec.fallback.is_some()
+    if spec.find
         || !(command == tooling::FINISH_HOOK
             || tooling::hook_path(command) == Some((repository.name.as_ref(), tooling::FINISH_HOOK))
             || (command.is_empty() && !ask.hook))
@@ -122,7 +122,7 @@ pub(super) fn run(
                     refusal: false,
                     result: 0,
                     outdated: false,
-                    hooks: tooling::Hooks::new(None, ceiling),
+                    hooks: tooling::Hooks::new(false, ceiling),
                 },
                 deadline,
                 directory: path,

@@ -499,6 +499,10 @@ kind = "removed"
 why = "Left out of the focused suite for now, by the default profile's filter, to cut the gate's wall (the user, 12-01); its tests and checks are unchanged, run outside the gate."
 by = "the user, 12-01, landed by hand"
 
+# Removed worker-service tests: a_cut_merge_conflict_list_does_not_block_the_fallback and
+# a_missing_fallback_exits_as_a_failed_spawn tested deleted fallback code. Neither emitted
+# a counted check, so there is no check_reasons entry to match (budgets.md, 13).
+
 [gate.fuzzy]
 references = { step = 10, domain = 10, system = 10, machine = 10, protocol = 10, io = 10, simulated = 10, real-loop = 10, end-to-end = 10 }
 

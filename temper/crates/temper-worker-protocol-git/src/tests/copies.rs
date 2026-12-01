@@ -127,7 +127,7 @@ fn a_warm_checkout_resets_tracked_and_keeps_only_ignored_leftovers() {
 #[test]
 fn finish_relation_follows_the_checked_trees_link_not_its_bytes() {
     let cases = [
-        (None, None, FinishHook::Same),
+        (None, None, FinishHook::None),
         (Some(b"deliver".as_slice()), None, FinishHook::None),
         (Some(b"deliver".as_slice()), Some((false, "deliver")), FinishHook::Other),
         (Some(b"deliver".as_slice()), Some((true, "deliver")), FinishHook::Same),

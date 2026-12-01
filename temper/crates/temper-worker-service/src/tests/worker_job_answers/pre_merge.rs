@@ -347,7 +347,7 @@ fn run(case: Case<'_>) -> Report {
     job.deadline = Duration::from_secs(case.deadline);
     items.hook_timeout_max_seconds = case.ceiling;
     spec.command = b"app/.temper/hooks/merge".as_slice().into();
-    spec.fallback = Some(Box::new([]));
+    spec.find = true;
     let mut script =
         Script { case, seen: List::with_capacity(32), result: None, merged: false, request_present: false };
     let mut out = Queue::uncapped();

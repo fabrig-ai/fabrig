@@ -43,7 +43,7 @@ fn merge_assignment() -> root::Event {
             refusal: false,
             result: 512,
             outdated: false,
-            fallback: None,
+            find: false,
         }),
     }
 }

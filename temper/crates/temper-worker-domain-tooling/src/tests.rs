@@ -30,7 +30,7 @@ fn spec() -> Spec {
         refusal: false,
         result: 512,
         outdated: false,
-        hooks: Hooks::new(None, 3600),
+        hooks: Hooks::new(false, 3600),
     }
 }
 
@@ -150,7 +150,7 @@ fn a_job_runs_its_command_in_its_directory_and_finishes_with_its_result_file() {
                 ]),
                 dir: copy_of(b"/job"),
                 deadline: NOW.saturating_add(DEADLINE),
-                hooks: Hooks::new(None, 3600),
+                hooks: Hooks::new(false, 3600),
             }
         );
         assert_eq!(
@@ -676,7 +676,7 @@ fn finish_runs_a_check_without_the_tooling_file_protocol() {
             ]),
             dir: dir.into(),
             deadline: NOW.saturating_add(DEADLINE),
-            hooks: Hooks::new(None, 3600),
+            hooks: Hooks::new(false, 3600),
         }
     );
     assert_eq!(h.one(Event::Spawned { owner: OWNER }), Request::Started { owner: OWNER });

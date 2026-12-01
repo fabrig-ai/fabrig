@@ -269,7 +269,7 @@ impl Worker {
             }
         }
         if check.ended() {
-            let end = self.jobs.checks.remove(&owner).expect("drained hook check").end(&self.path);
+            let end = self.jobs.checks.remove(&owner).expect("drained hook check").end();
             if self.jobs.pre_merges.contains_key(&owner) {
                 self.pre_merge_checked(owner, end);
                 return Ok(());
@@ -397,31 +397,24 @@ impl Worker {
         }
     }
 }
-fn command_time(time: hooks::CommandTime, moment: &[u8], default: Duration) -> Timing {
-    let (duration, cut, path) = match time {
-        hooks::CommandTime::Hook { path, asked, ceiling } => {
-            let cut = match asked {
-                Some(asked) if asked > ceiling => Some(cut_text(moment, asked, ceiling)),
-                Some(_) | None => None,
-            };
-            let ceiling = Duration::from_secs(u64::from(ceiling));
-            let duration = match asked {
-                Some(asked) => Duration::from_secs(u64::from(asked)),
-                None => default,
-            };
-            (duration.min(ceiling), cut, Some(path))
-        }
-        hooks::CommandTime::Fallback { ceiling } => (default.min(Duration::from_secs(u64::from(ceiling))), None, None),
+fn command_time(time: hooks::HookTime, moment: &[u8], default: Duration) -> Timing {
+    let hooks::HookTime { path, asked, ceiling } = time;
+    let cut = match asked {
+        Some(asked) if asked > ceiling => Some(cut_text(moment, asked, ceiling)),
+        Some(_) | None => None,
     };
+    let ceiling = Duration::from_secs(u64::from(ceiling));
+    let duration = match asked {
+        Some(asked) => Duration::from_secs(u64::from(asked)),
+        None => default,
+    };
+    let duration = duration.min(ceiling);
     let millis = duration.as_millis();
     let (count, unit) =
         if millis % 1_000 == 0 { (millis / 1_000, b" s".as_slice()) } else { (millis, b" ms".as_slice()) };
     let number = Decimal::of(count);
     let why = joined(&[b"ran past its ", number.as_bytes(), unit]);
-    let line = match path {
-        Some(path) => hook_failure(&path, &why),
-        None => joined(&[b"fallback command: ", &why]),
-    };
+    let line = hook_failure(&path, &why);
     Timing { duration, cut, line }
 }
 
