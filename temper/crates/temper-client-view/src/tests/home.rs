@@ -2710,10 +2710,10 @@ fn home_marks_a_lone_held_change_then_clears_it() {
 #[test]
 #[expect(clippy::disallowed_methods, reason = "set and count a window of 20 linked pieces")]
 fn where_things_stand_caps_the_lines_and_links_to_work() {
-    // Home's kit holds eight live goals; twelve queued changes bring it to twenty cards.
+    // Eight goals older than the chat keep the chat and the eleven lone changes in the first sixteen.
     let mut goals = chat_fixture(0, 0, false, false);
     goals.live.rows = List::with_capacity(8);
-    for task in 100..108 {
+    for task in 50..58 {
         goals.live.rows.push(goal_line(task, b"A goal")).unwrap();
     }
     let mut changes = List::with_capacity(12);

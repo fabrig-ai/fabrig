@@ -2491,7 +2491,7 @@ const PHRASES: u32 = 3036;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 const SEGMENTS: u32 = 5703;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 70600;
+const ENGLISH_BYTES: u32 = 70599;
 const ALL: [Word; 2277] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
@@ -8149,7 +8149,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkFlightSection => (&[b"In flight \xc2\xb7 ", b""], &[Number]),
         Word::WorkDraftsSection => (&[b"Drafts \xc2\xb7 ", b""], &[Number]),
         Word::WorkLandedSection => (&[b"Landed this week \xc2\xb7 ", b""], &[Number]),
-        Word::WorkNewest => (&[b"what needs attention first, then newest activity"], &[]),
+        Word::WorkNewest => (&[b"what needs attention first, then newest started"], &[]),
         Word::WorkStartsEach => (&[b"a goal starts from each"], &[]),
         Word::WorkGoalTag => (&[b"goal"], &[]),
         Word::WorkChangeTag => (&[b"change"], &[]),
