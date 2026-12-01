@@ -79,6 +79,7 @@ pub(crate) mod temper_revision;
 pub(crate) mod tiers;
 mod unpushed;
 mod views;
+pub(crate) mod walk;
 mod workflows;
 #[path = "tests/writes.rs"]
 mod write_records;

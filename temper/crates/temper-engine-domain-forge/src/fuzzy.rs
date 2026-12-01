@@ -5,6 +5,7 @@ use skein_forge::api::Verdict;
 use skein_lib::{List, Rng, Wall};
 mod repository_revision;
 mod temper_revision;
+mod walk;
 
 #[test]
 fn forge_read_waiters_keep_their_turn_under_interleaving() {
