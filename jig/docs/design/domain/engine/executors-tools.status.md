@@ -1,6 +1,6 @@
 # executors-tools: status
 
-2026-11-30. Where the tree's code lags or departs from [executors-tools.md](executors-tools.md).
+2026-12-01. Where the tree's code lags or departs from [executors-tools.md](executors-tools.md).
 
 
 
@@ -23,3 +23,5 @@
   root holds, can come from another project's entry; temper says only
   whether more wait. No test pages a filtered inbox.
 
+
+- **Not yet:** 1, `message`: its `defer` form naming a holding by its subject [in flight: change 29803].
