@@ -75,12 +75,58 @@ Illustrative (the request's 03, with the look request
     background; else in the dim colour after an accent "❯", as Claude
     Code draws its prompts (`../theme.md`, *The band*);
   - *a delegate's words:* "✦", "TN · " and its words (`tui-agent`);
-  - *a run of calls,* as the browser's terminal reads one (`../../pages/chat/conversation.md`, 1, *its
-    calls*): "▸", its name and, two spaces after, its description, the
-    run's time, "1 failed · 29 s" in `tui-run-failed`, or the call under
-    way with "…" while it runs (`tui-run`), from the view's run line
-    (`shared::Run`, `shared::RunLine`), so that it counts what has ended
-    and names the call being made. Its rows are not drawn (`../../README.md`, section 5);
+  - *a run of calls,* the browser's run (`../../pages/chat/conversation.md`, 1, *its
+    calls*) read as Claude Code draws one, live with little noise (the
+    user's request of 2026-12-01): "▸" and its name (`tui-run`), from
+    the view's run line (`shared::Run::line`, `shared::RunLine`).
+    Illustrative, at 150 columns, while a run runs and once it has
+    ended:
+
+    ```
+    ▸ Listing goals, reading 3 tasks…
+      └  task 19177 activity · 3 s
+
+    ▸ Listed goals, read 6 tasks  8 s
+    ```
+
+    - *While it runs,* the conversation's last run while the chat works
+      (`shared::working`), with a call ended or under way: its name in
+      the phrases' present forms (`../../pages/chat/conversation.md`, 1, *its calls*), counting every
+      call so far, the one under way included, then "…", with no
+      description and no time. The calls counted are those of the
+      run's committed turns and the one jig's run state names
+      (`RunState.call`, a `CurrentCall`: its tool, its input as written
+      so far, `began`), one more call of the run by the same rules, so
+      a task read already adds none. A turn's calls are counted as it
+      commits, so a count may jump, and with calls made side by side
+      the run state names the latest: counting each call as it starts
+      would take jig's run state, the client's wire and the hosts
+      reporting more, which is later. A run of one call alone says what
+      it touched, in its present form: "Reading task 19177…". Its
+      counts are in the line's own paint.
+    - *The call under way,* on a line of its own beneath: "└"
+      (`tui-faint`), two spaces and its argument as the opened row
+      names it (`../../pages/chat/conversation.md`, 1, *opened*: "task 19177 activity", a search's words),
+      in the line's dim, so that "└" stands under the name's first
+      letter. From 2 s after its `began` on, " · " and its time
+      follow, in the run's words for a time ("3 s", "4 min"). A call
+      whose input can't be read names no argument and has no such line;
+      one with no `began` has no time.
+    - *The blink:* while it runs, its "▸" stands for 600 ms,
+      `limits::BLINK`, and a space for the next 600 (`tui-run-off`),
+      the words unmoved: the mark in each even period of 600 ms of the
+      wall clock, the space in each odd one. While a run under way is
+      drawn the chat's view ticks at the next period's start, and at no
+      other time for it, so the TUI draws again about every 600 ms then,
+      the call's time with it.
+    - *Once it has ended,* its name in the phrases' past forms, each
+      count's digits bold (`tui-name`), then two spaces and its
+      description: its time ("8 s"); a failed run's "failed: ", its
+      first failed call's first line and, after " · ", its time, in
+      `tui-run-failed`, as the browser's terminal says it. A run of one
+      call alone has no count: "▸ Read task 19177  2 s".
+    - *Its calls,* each with its result, are drawn while every call is
+      shown (*Every call shown*, below);
   - *the agent's texts:* "✦", then each text read as Markdown by
     skein-ui's reader, its blocks two columns in (`tui-agent`), inside
     a group under `tui-bullets`, whose mark "•" takes the place of the
@@ -211,6 +257,63 @@ Illustrative (the request's 03, with the look request
     and marks what the turn wrote (`design-session.md`, section 1), and "Being
     sent" and "Sent", the conversation showing the words.
   The terminal's notes follow the conversation, each in `tui-note`.
+- **Every call shown** (the user's request of 2026-12-01, for a view of
+  every call whole): Ctrl-t shows every run's calls, each with its
+  result whole, on every conversation the TUI draws, a chat's, a
+  design session's and a talk's alike, until it is pressed again. It
+  is the TUI's state, `Tui::calls_shown`, for the TUI's run: nothing
+  is stored, and it goes when the TUI closes. Ctrl-t works there
+  whatever the box holds, whatever list stands and whatever the pane
+  shows; elsewhere it does nothing, and the state stands for the next
+  conversation. Ctrl-o stays the draft pane's (`design-session.md`,
+  section 1). Illustrative, at 150 columns, at a run's end:
+
+  ```
+  ▸ see task 28860
+    └  task 28860 · waiting to retry
+       requested by: task 28859, jig's core children become private to the engine
+       executor: a job, kind 6
+       delegates: 0 live
+
+  ✦ There are five goals in flight in fabrig. …
+   ● Live · fabrig · Claude Opus 5.5                    every call shown · Ctrl-t hides them
+  ```
+
+  - *A run opens* into its calls, in order, each an entry of its own in
+    the run line's place, its look (`tui-run`): "▸", the tool
+    (`tui-name`), a space and its argument as the opened row names it
+    (`../../pages/chat/conversation.md`, 1, *opened*), the row's cuts kept: "▸ see task 19176 tree".
+  - *Its result,* under it where it has one, whole: "└" (`tui-faint`),
+    two spaces and the result's first line, then each further line on
+    a row of its own five columns in, all in the line's dim; a failed
+    call's first line after "failed: ", the whole result in
+    `tui-run-failed`. A line wider than its room wraps as skein wraps a
+    paragraph (skein's `ui/screen.md`, 5.1). The result is what the
+    run's turn holds, within the receiving bounds (`../../view.md`,
+    4), and no read is made for it: the call's result block
+    (`Block::Result`'s `summary` in `Turn.messages[].blocks`: a text
+    result as written, a typed one as jig's transcript decoder sums
+    it up, `jig-protocol-transcript`'s `summary.rs`), else its outcome
+    line (`Call.outcome`), else none. Bytes the engine withholds or
+    never kept stay out. A `see` result's last line for the agent,
+    "see: " and the addresses it offers ("see: task N · task N
+    activity · task N tree"), is not drawn, nor are a result's
+    trailing empty lines.
+  - *While a run runs,* the call under way stands last, a call with no
+    result, its "▸" blinking as the run's line's would (*a run of
+    calls*, *The blink*); its time is not drawn.
+  - *Not opened:* every other entry stands as it is. A call a card
+    stands for stays its card, and a document's write stays undrawn
+    (*not drawn*, above). An accepted `finish` is the agent's reply:
+    the activity page gives its words as the turn's text (jig's
+    `jig-protocol-transcript`, its finish reply), drawn as the agent's
+    text, and its result, whose call no run holds, is not drawn.
+  - *The quiet line* says so at its right, "every call shown" and
+    "Ctrl-t hides them" (`README.md`, section 1, *The quiet line*).
+  - *Departs from the browser,* whose opened run keeps an outcome's
+    first line and never a result's body
+    (`../../pages/chat/conversation.md`, 1, *opened*): the request asked the TUI for every
+    call whole, and the browser stays as it is.
 - **Reading back:** PgUp and PgDn page the body by its rows while the
   box keeps the focus (skein's `ui/screen.md`, 6.2); the body follows the
   conversation's end as it grows, until the person pages up, and again

@@ -328,6 +328,10 @@ impl Host {
                     if let Some(event) = tui::pane_key(&self.view) {
                         self.event(event, &mut duties);
                     }
+                } else if key == Key::Control(b't') {
+                    if let Some(event) = tui::calls_key(&self.view) {
+                        self.event(event, &mut duties);
+                    }
                 } else if let Some(event) = self.arrow(&key) {
                     self.event(event, &mut duties);
                 } else if let Some(event) = self.back(&key) {
@@ -761,6 +765,7 @@ impl Host {
                 self.tell(Told::Walked { object });
             }
             tui::Event::EndWalk => self.tell(Told::EndWalk),
+            tui::Event::Calls => self.tell(Told::Calls),
             tui::Event::Typed { value } => {
                 self.tell(Told::TalkList { open: false });
                 if !value.is_empty()
@@ -1795,6 +1800,9 @@ impl Host {
         }
         if *key == Key::Control(b'o') {
             return tui::pane_key(&self.view);
+        }
+        if *key == Key::Control(b't') {
+            return tui::calls_key(&self.view);
         }
         if let Some(event) = self.arrow(key) {
             return Some(event);

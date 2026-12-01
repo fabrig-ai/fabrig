@@ -102,6 +102,56 @@ fn left_goes_home(host: &mut Host, words: &str) {
 }
 
 #[test]
+fn control_t_toggles_calls_without_editing_the_box_or_its_list() {
+    let (mut host, _) = key_chat(false);
+    let mut decoder = skein_ui_screen_terminal::Decoder::new(1);
+    let mut keys = skein_lib::Queue::with_capacity(1);
+    decoder.read(b"\x14", &mut keys);
+    let key = keys.pop().expect("the terminal's Ctrl-t");
+    host.report(Report::Resize(Size { columns: 120, rows: 24 }));
+    assert!(!host.state().calls_shown());
+    for shown in [true, false] {
+        host.frame();
+        typed(&mut host, b"/");
+        host.frame();
+        host.report(Report::Key(Key::Home));
+        assert_eq!(host.focus.caret, 0);
+        assert_eq!(host.event_of(&key), Some(Event::Calls));
+        empty(&host.report(Report::Key(key.clone())));
+        assert_eq!(host.state().calls_shown(), shown);
+        assert_eq!(host.words(), b"/");
+        host.frame();
+        assert_eq!(host.focus.caret, 0);
+        assert_eq!(host.event_of(&Key::Escape), Some(Event::Dismiss));
+        host.report(Report::Key(Key::Escape));
+        assert_eq!(text(&mut host).contains("every call shown · Ctrl-t hides them"), shown);
+    }
+}
+
+#[test]
+fn calls_shown_survives_the_launchpad_and_applies_to_the_next_chat() {
+    let (mut host, _) = key_chat(false);
+    let key = Key::Control(b't');
+    empty(&host.report(Report::Key(key.clone())));
+    assert!(host.state().calls_shown());
+    give(&mut host, Event::Command { command: Command::New });
+    assert_eq!(host.root.pages().address(), &Address::Home { project: PROJECT });
+    assert!(!text(&mut host).contains("every call shown"));
+    let revision = host.state().revision();
+    assert_eq!(host.event_of(&key), None);
+    empty(&host.report(Report::Key(key.clone())));
+    assert!(host.state().calls_shown());
+    assert_eq!(host.state().revision(), revision);
+
+    let address = Address::Chat { task: 13 };
+    give(&mut host, Event::Act { act: Act::Go { address: address.clone() } });
+    assert_eq!(host.root.pages().address(), &address);
+    assert!(host.state().calls_shown());
+    assert!(text(&mut host).contains("every call shown · Ctrl-t hides them"));
+    assert_eq!(host.event_of(&key), Some(Event::Calls));
+}
+
+#[test]
 fn left_leaves_an_empty_chat() {
     let (mut host, _) = key_chat(false);
     host.frame();
