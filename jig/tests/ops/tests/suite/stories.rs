@@ -220,10 +220,9 @@ fn connector_call(
 
 fn relay_error(world: &jig_conformance::Harness<jig_ops_world::conformance::Ops>, error: bool) -> bool {
     let answer = format!("answer: Host {{ error: {error},");
-    world
-        .trace
-        .iter()
-        .any(|line| line.starts_with("output ") && line.contains("Engine(Relayed {") && line.contains(&answer))
+    world.trace.iter().any(|line| {
+        line.starts_with("output Deliver(Jig(Host(") && line.contains(", Relayed {") && line.contains(&answer)
+    })
 }
 
 #[test]
