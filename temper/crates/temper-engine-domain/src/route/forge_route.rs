@@ -3988,13 +3988,6 @@ fn outputs_judging(
                 );
             }
             forge::Request::Save { mut record, release, read_afresh } => {
-                if let forge::Stored::Forge(_)
-                | forge::Stored::Repository(_)
-                | forge::Stored::Writer(_)
-                | forge::Stored::PersonLink(_) = &record
-                {
-                    domain.give_signers();
-                }
                 if let forge::Stored::Entry { entry, .. } = &record {
                     entry_numbers::keep(domain, env, entry.number);
                 }
@@ -4042,9 +4035,6 @@ fn outputs_judging(
                 }
             }
             forge::Request::Erase { key } => {
-                if let forge::Key::Forge(_) | forge::Key::Repository(_) | forge::Key::Writer(_) = &key {
-                    domain.give_signers();
-                }
                 if let forge::Key::Milestone(task) = &key {
                     super::parts::marked(domain, *task);
                 }
@@ -4124,7 +4114,6 @@ fn outputs_judging(
                         );
                         match outcome {
                             Ok(seeds) => {
-                                domain.give_signers();
                                 report_adoption(domain, &adopted.repository);
                                 // A non-home writer also waits for its adoption to be durable
                                 // before the forge can observe its own .temper/ revision.

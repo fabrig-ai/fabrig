@@ -689,26 +689,26 @@ fn methodless_ci_changes_wait_for_an_owner_even_with_sign_off_off() {
 }
 
 #[test]
-fn the_playground_repairs_a_ci_addition_but_allows_its_removal() {
-    for (base_ci, head_ci) in [(false, true), (true, false)] {
+fn ci_additions_and_removals_wait_even_without_an_owner_on_the_forge() {
+    for (mode, base_ci, head_ci) in [
+        (Mode::Fake, false, true),
+        (Mode::Fake, true, false),
+        (Mode::Connected, false, true),
+        (Mode::Connected, true, false),
+    ] {
         let mut d = fixture(first(), Way::Queue, b"main");
-        let mut signers = skein_lib::Map::with_capacity(1);
-        signers.insert((5, REPO.forge), Signers::Playground).unwrap();
-        d.give_signers(signers);
+        d.configured.get_mut(&REPO.forge).expect("configured forge").mode = mode;
+        assert!(!d.temper_dir_sign_off_in_force(temper_revision::PROJECT, REPO.forge));
         gather(&mut d, BASE, Status::Passed);
         ci_roots(&mut d, base_ci, head_ci);
         let compared = compare(&mut d, BASE, CI, true);
-        if head_ci {
-            let judged = read_ci_file(&mut d);
-            assert_eq!(decision(&judged).0, Decision::Delegate(Delegate::Repair(Repair::TemperDir { head: HEAD })));
-            let fault = d.change(CHANGE).expect("repairing change").temper_dir_fault.as_deref().expect("fault words");
-            assert!(fault.ends_with(b"\n.temper/ci.toml: the playground's forge has no accounts, so no owner can sign a change of it; its gates and tiers stay the project's settings"));
-        } else {
-            merged(
-                &compared,
-                BASE,
-                TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: false } },
-            );
-        }
+        let requests = if head_ci { read_ci_file(&mut d) } else { compared };
+        let (owner, evidence) = owner_check(&requests);
+        assert_eq!(evidence, TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: head_ci } });
+        let mut out = Queue::uncapped();
+        d.temper_dir_reviewed(&env(), owner, &[], &mut out);
+        let requests = collected(out);
+        assert!(matches!(decision(&requests).0, Decision::Wait { .. }), "{mode:?}, adding: {head_ci}");
+        assert!(d.temper_dir_owner_short(d.change(CHANGE).expect("fixture change")));
     }
 }

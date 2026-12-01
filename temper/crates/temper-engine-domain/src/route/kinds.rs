@@ -251,20 +251,11 @@ pub(super) fn restored_temper_dir_owner_signers(domain: &mut Domain) {
     let gaps = forge_people::signer_gaps(domain.core(), &domain.forge, &pairs);
     let mut signers = skein_lib::Set::with_capacity(pairs.len());
     for (pair, _) in &pairs {
-        if !gaps.contains_key(pair) {
+        if !gaps.contains(pair) {
             signers.insert(*pair).expect("one entry per writable forge");
         }
     }
     domain.forge.take_temper_dir_owner_signers(signers);
-}
-
-impl Domain {
-    /// Projected signer availability, not a setting (temper/docs/design/protocol/temper-dir.md, 8.2).
-    pub(crate) fn give_signers(&mut self) {
-        let pairs = self.forge.writable_forge_pairs();
-        let signers = forge_people::signer_gaps(self.core(), &self.forge, &pairs);
-        self.forge.give_signers(signers);
-    }
 }
 
 pub(super) fn restored_repairs(domain: &mut Domain, spec_bytes: u32) {

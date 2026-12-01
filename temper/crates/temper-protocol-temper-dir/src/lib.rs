@@ -45,15 +45,6 @@ pub enum Home {
     None,
 }
 
-/// Who can sign a change of the tree's `ci.toml` (temper/docs/design/protocol/temper-dir.md, 8.2).
-#[derive(Debug, PartialEq, Eq, Hash)]
-pub enum Signers {
-    Owners,
-    Playground,
-    /// No owner of the project has an account there; the forge's host.
-    NoOwner(Box<[u8]>),
-}
-
 /// A tree's method and CI presence, and its first sixteen faults with the count past them.
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub struct Verdict {

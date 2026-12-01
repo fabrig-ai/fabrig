@@ -1,6 +1,6 @@
 //! The root maps owners' reviews for `.temper/` independently of landing rules.
 use super::approval_identity::{
-    adopt_with_identity, box_world, forge_with_only_temper, post_approval_read, seed_person_link, settle,
+    adopt_with_identity, box_owner, forge_with_only_temper, post_approval_read, seed_person_link, settle,
 };
 use super::light_rules::{change_row, pushed_path_change_after_adoption, pushed_path_change_as};
 use super::*;
@@ -406,36 +406,14 @@ fn ci_ignores_the_writer_and_member_but_an_owners_request_repairs() {
 }
 
 #[test]
-fn the_root_gives_its_forge_the_project_signers_at_adoption_start_and_revision() {
-    use forge_top::Signers;
-    use temper_engine_domain_world::kinds;
-    let mut world = box_world();
-    let forge = forge_world::REPO.forge;
-    let unavailable = Signers::NoOwner(b"forge.example".as_slice().into());
-    assert_eq!(world.root.temper_signers(1, forge), &unavailable, "adoption taken without a mapped owner");
-    assert_eq!(world.root.temper_signers(2, forge), &Signers::Owners, "pair not given");
-    world.drain_cut();
-    world.restart_same();
-    world.until(Until::Ready);
-    assert_eq!(world.root.temper_signers(1, forge), &unavailable, "restored before the first read");
-    let prior = kinds::revision(&world.store.rows);
-    let settings = forge_top::settings::ProjectLanding::default();
-    let item = kinds::item(4, 1, 1, &forge_top::settings::Value::Landing(settings));
-    world.send(kinds::change(world.signed_in.expect("the owner's session"), prior, 191, Box::new([item])));
-    settle(&mut world);
-    assert_eq!(kinds::revision(&world.store.rows), prior + 1, "{:?}", world.web_replies);
-    assert_eq!(world.root.temper_signers(1, forge), &unavailable, "new settings revision");
-    world.close();
-}
-
-#[test]
-fn a_saved_ci_file_supplies_repository_gates_after_restart() {
+fn a_repository_adopted_by_an_owner_without_a_forge_account_takes_the_files_gates() {
     const PATH: &[u8] = b".temper/ci.toml";
     const WORKFLOW: &[u8] = b".forgejo/workflows/alpha.yml";
     const CI: &[u8] = b"[[gates]]\nname = 'alpha'\nworkflow = 'alpha.yml'\nblocking = true\n";
     let files = [(WORKFLOW, b"on: workflow_dispatch\n".as_slice()), (PATH, CI)];
-    let mut world = before_adoption(forge_top::Mode::Connected, Some(false), &files);
-    world.adopt();
+    let owner = box_owner();
+    let mut world = before_adoption_as(&owner, forge_top::Mode::Connected, Some(false), &files);
+    adopt_with_identity(&mut world, owner);
     settle(&mut world);
     let repository = forge_world::REPO;
     let row = world

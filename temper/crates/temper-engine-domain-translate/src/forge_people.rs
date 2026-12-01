@@ -4,7 +4,7 @@ use alloc::boxed::Box;
 use jig_domain_core::Core;
 use jig_domain_people as people;
 use skein_lib::{Decimal, List, Map};
-use temper_engine_domain_forge::{self as forge, Signers, settings};
+use temper_engine_domain_forge::{self as forge, settings};
 
 /// Who a forge's user is in a project: the one lookup, by forge and user
 /// (domain/forge/adoption.md). The link's person first, else the party whose key names
@@ -246,30 +246,20 @@ fn fake_approval_words(project: u32) -> Box<[u8]> {
     words.into_boxed()
 }
 
-/// Why a project's writable forge cannot supply an owner for sign-off, omitting signable pairs.
+/// The writable pairs without a forge owner approval when taking kind 4 at start.
 #[must_use]
-pub fn signer_gaps(core: &Core, connector: &forge::Domain, pairs: &Map<(u32, u16), &[u8]>) -> Map<(u32, u16), Signers> {
-    let mut gaps = Map::with_capacity(pairs.len());
-    for (&(project, forge), &host) in pairs {
-        if let Some(reason) = unavailable_signers(&core.people, connector, project, forge, host) {
-            gaps.insert((project, forge), reason).expect("at most one reason per writable forge");
+pub fn signer_gaps(
+    core: &Core,
+    connector: &forge::Domain,
+    pairs: &Map<(u32, u16), &[u8]>,
+) -> skein_lib::Set<(u32, u16)> {
+    let mut gaps = skein_lib::Set::with_capacity(pairs.len());
+    for (&(project, forge), _) in pairs {
+        if fake_forge(connector, forge)
+            || eligible_people(&core.people, connector, project, forge, people::Role::Owner.number()) == 0
+        {
+            gaps.insert((project, forge)).expect("one entry per writable forge");
         }
     }
     gaps
-}
-
-fn unavailable_signers(
-    people: &people::Domain,
-    connector: &forge::Domain,
-    project: u32,
-    forge: u16,
-    host: &[u8],
-) -> Option<Signers> {
-    if fake_forge(connector, forge) {
-        Some(Signers::Playground)
-    } else if eligible_people(people, connector, project, forge, jig_domain_people::Role::Owner.number()) == 0 {
-        Some(Signers::NoOwner(host.into()))
-    } else {
-        None
-    }
 }

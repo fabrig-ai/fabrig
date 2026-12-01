@@ -2,9 +2,9 @@
 //! and temper/docs/design/domain/forge/goal-plan.md, 5).
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, State};
-use skein_lib::{Decimal, Env, List, Map, Overflow, Queue, Token, Writer};
+use skein_lib::{Decimal, Env, Overflow, Queue, Token, Writer};
 use temper_engine_domain_forge_change as change;
-use temper_protocol_temper_dir::{Home, Reading, Signers, Touch, Verdict};
+use temper_protocol_temper_dir::{Home, Reading, Touch, Verdict};
 
 mod path_bound;
 pub(crate) use path_bound::judge as judge_tree;
@@ -915,38 +915,6 @@ fn passed(
 }
 
 impl Domain {
-    /// The root's volatile word, replaced before the forge judges again.
-    pub fn give_signers(&mut self, signers: Map<(u32, u16), Signers>) {
-        let mut stale = List::uncapped();
-        for (task, pass) in &self.temper_dir_passes {
-            if (pass.judged.ci.present || pass.judged.ci.touched)
-                && let Some(row) = self.changes.get(task)
-                && let Some(repository) = self.repository(row.repository)
-                && self.signers(repository.project, row.repository.forge)
-                    != signers.get(&(repository.project, row.repository.forge)).unwrap_or(&Signers::Owners)
-            {
-                stale.push(*task).expect("bounded live changes");
-            }
-        }
-        for task in &stale {
-            self.temper_dir_passes.remove(task);
-        }
-        let mut changed = self.signers.len() != signers.len();
-        for (key, value) in &signers {
-            changed |= self.signers.get(key) != Some(value);
-        }
-        if changed {
-            // A turn waiting for its final tip read must judge with the current signers.
-            self.charter_revision = self.charter_revision.saturating_add(1);
-        }
-        self.signers = signers;
-    }
-
-    #[must_use]
-    pub fn signers(&self, project: u32, forge: u16) -> &Signers {
-        self.signers.get(&(project, forge)).unwrap_or(&Signers::Owners)
-    }
-
     pub(crate) fn temper_dir_owner_short(&self, row: &ChangeRow) -> bool {
         let Some(pass) = self.temper_dir_passes.get(&row.task) else { return false };
         pass.owner_short
@@ -967,12 +935,6 @@ impl Domain {
         let Some(row) = self.changes.get(&pending.task) else { return };
         let Some(repository) = self.repository(row.repository) else { return };
         let judged = pending.temper_dir.judged.expect("only a passed check asks for sign-off");
-        if judged.ci.present && self.signers(repository.project, row.repository.forge) != &Signers::Owners {
-            pending.temper_dir.fact = change::TemperDir::Pending;
-            pending.temper_dir.judged = None;
-            finish_step(self, env, pending, out);
-            return;
-        }
         let head = judged.tree;
         if let Some(Criterion::Approval { role, freshness, people }) =
             self.temper_dir_sign_off(repository, evidence(self, row, &pending))
