@@ -98,7 +98,7 @@ pub(super) fn hook_job(
         panic!("hook job decodes")
     };
     assert_eq!(spec.command.as_ref(), command);
-    assert_eq!(spec.fallback.as_deref(), Some(b"".as_slice()), "find is set and there is no fallback");
+    assert!(spec.find, "the worker discovers the hook in its checkout");
     assert_eq!(items.hook_timeout_max_seconds, 3_600);
     event
 }

@@ -532,7 +532,7 @@ mod settings_input_tests {
             frame.drain();
             assert_eq!(frame.host.status, Some(0));
             assert_eq!(frame.stderr(), b"");
-            assert_eq!(frame.stdout(), b"{\"items\":[{\"setting\":{\"kind\":\"charter\",\"number\":5},\"overlay\":{\"charters\":[\"../missing\",\"/missing\"]}}]}\n");
+            assert_eq!(frame.stdout(), b"{\"items\":[{\"setting\":{\"kind\":\"charter\",\"number\":5},\"overlay\":{\"charters\":[\"../missing\",\"/missing\"]}}],\"format\":2}\n");
             assert_eq!(frame.opened(b"link-file"), path != "-");
             assert!(!frame.opened(b"directory"));
             assert!(!frame.opened(b"missing"));
@@ -544,10 +544,13 @@ mod settings_input_tests {
     fn settings_upgrade_prints_the_decoder_refusal() {
         let mut frame = Frame::read(&["settings", "upgrade", "-"]);
         frame.absent = true;
-        frame.input = br#"{"items":[{"setting":{"kind":"nope"}}],"format":2}"#;
+        frame.input = br#"{"items":[{"setting":{"kind":"nope"}}],"format":3}"#;
         frame.drain();
         assert_eq!(frame.host.status, Some(1));
-        assert_eq!(frame.stderr(), b"temper ctl: settings file: format 2; this temper ctl reads format 1: upgrade it, or write the file at format 1\n");
+        assert_eq!(
+            frame.stderr(),
+            b"temper ctl: settings file: format 3; this temper ctl reads formats 1 to 2: upgrade it, or write the file at format 2\n"
+        );
         assert_eq!(frame.stdout(), b"");
         assert!(!frame.opened(b"directory"));
         assert_eq!(frame.requests(), 0);
