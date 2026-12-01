@@ -121,6 +121,7 @@ fn refuse_flight(
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
+    core.discard_settings_offer(token);
     match flight {
         Flight::Claim(claim) => super::terminals::claim_failed(core, env, claim.task, pending, out),
         Flight::Delegating { request, route: (key, _, _, _) } => {
@@ -131,7 +132,6 @@ fn refuse_flight(
             append_people(core, env, people::Event::Decided { request, outcome }, out);
         }
         Flight::Goal { request, .. } | Flight::PersonTask { request, .. } | Flight::Made { request, .. } => {
-            drop(core.take_settings_offering(Some(request)));
             let outcome = person_problem_refusal(core, problem);
             append_people(core, env, people::Event::Decided { request, outcome }, out);
         }
@@ -168,7 +168,7 @@ fn refuse_flight(
                 )));
             }
         }
-        Flight::Internal(Internal::Delegate | Internal::Acknowledge) => {
+        Flight::Internal(Internal::Delegate | Internal::Funding | Internal::EffectInFlight | Internal::Acknowledge) => {
             for &connector in core.connector_recipients.resources.as_ref() {
                 out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),

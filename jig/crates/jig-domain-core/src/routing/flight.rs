@@ -35,7 +35,7 @@ pub(crate) enum Flight {
     EffectStaging,
     Effect { route: Box<crate::effects::Flight> },
     Note(super::NoteRoute),
-    SettingsOffering { request: Token, by: u64, number: u32, value: crate::settings::Proposal },
+    SettingsOffering { by: jig_domain_people::Proposer, number: u32, value: crate::settings::Proposal },
     PublicAnswer { read: Token },
     ResumePublic { read: Token },
     ResumeHost { continuation: Box<crate::engine::hosts::Continuation>, bytes: u64 },
@@ -48,11 +48,22 @@ pub(crate) enum Internal {
     Admission,
     PersonQuestion(super::connectors::questions::Making),
     Deletion { project: u32 },
+    // A queued procedure step, including the step that waits after an effect.
     Delegate,
+    Funding,
+    EffectInFlight,
     MoveStanding,
     Repair { number: u64 },
     Acknowledge,
     Answer { task: u64, attempt: u64 },
+}
+
+/// A proposal save carries no reply token. Only one offering waits for its save
+/// or refusal, and the refusal must come from the request that owns it.
+#[derive(Hash, Debug)]
+pub(crate) struct SettingsOffer {
+    request: Token,
+    flight: Token,
 }
 
 impl Core {
@@ -78,6 +89,7 @@ impl Core {
                 Kind::Party | Kind::Key | Kind::Application | Kind::Watch | Kind::PublicAnswer | Kind::Resume => {}
                 Kind::ProcedureCreation
                 | Kind::Task
+                | Kind::ProcedureStep
                 | Kind::EndedMark
                 | Kind::ResultRead
                 | Kind::CreatingInputs
@@ -135,20 +147,18 @@ impl Core {
     }
 
     pub(crate) fn fly(&mut self, flight: Flight) -> Token {
-        self.flights.insert(flight).expect("continuations grow with admitted work").token()
+        let watcher = if let Flight::Watch { watcher, .. } = &flight { Some(*watcher) } else { None };
+        let token = self.flights.insert(flight).expect("continuations grow with admitted work").token();
+        if let Some(watcher) = watcher {
+            let prior = self.party_watches.insert(watcher, token).expect("watch count checked at admission");
+            assert!(prior.is_none(), "one flight per party watcher");
+        }
+        token
     }
 
     pub(crate) fn reclaim_flight(&mut self, id: Id<Flight>) {
         self.flights.retire(id);
         self.flights.reclaim();
-    }
-
-    pub(crate) fn land(&mut self, token: Token) -> Option<Flight> {
-        let id = Id::from_token(token);
-        let flight = core::mem::replace(self.flights.get_mut(id)?, Flight::Retired);
-        self.flights.retire(id);
-        self.flights.reclaim();
-        Some(flight)
     }
 }
 
@@ -190,7 +200,7 @@ impl Flight {
                     Internal::Admission => "admission",
                     Internal::PersonQuestion(_) => "person question",
                     Internal::Deletion { .. } => "deletion",
-                    Internal::Delegate => "delegate",
+                    Internal::Delegate | Internal::Funding | Internal::EffectInFlight => "delegate",
                     Internal::MoveStanding => "move standing",
                     Internal::Repair { .. } => "repair",
                     Internal::Acknowledge => "acknowledge",
@@ -451,9 +461,6 @@ impl Core {
     pub(crate) fn note_flights(&self) -> u32 {
         self.count_flights(Kind::Note)
     }
-    pub(crate) fn settings_offering_flights(&self) -> u32 {
-        self.count_flights(Kind::SettingsOffering)
-    }
     pub(crate) fn take_result_read(&mut self, token: Token) -> Option<super::run::results::ResultRead> {
         match self.land_kind(token, Kind::ResultRead) {
             Some(Flight::ResultRead(read)) => Some(read),
@@ -490,36 +497,35 @@ impl Core {
             Some(_) | None => None,
         }
     }
-    #[expect(clippy::wildcard_enum_match_arm, reason = "select one continuation by its external identity")]
-    pub(crate) fn watch_token(&self, watcher: Token) -> Option<Token> {
-        for (id, flight) in &self.flights {
-            match flight {
-                Flight::Watch { watcher: named, .. } if *named == watcher => return Some(id.token()),
-                _ => {}
-            }
-        }
-        None
+    pub(crate) fn watch_flight_id(&self, watcher: Token) -> Option<Token> {
+        self.party_watches.get(&watcher).copied()
     }
-    #[expect(clippy::wildcard_enum_match_arm, reason = "select one continuation by its external identity")]
-    pub(crate) fn take_settings_offering(
+
+    pub(crate) fn stage_settings_offer(
         &mut self,
-        request: Option<Token>,
-    ) -> Option<(u64, u32, crate::settings::Proposal)> {
-        let mut found = None;
-        for (id, flight) in &self.flights {
-            match flight {
-                Flight::SettingsOffering { request: original, .. }
-                    if request.is_none() || request == Some(*original) =>
-                {
-                    found = Some(id.token());
-                    break;
-                }
-                _ => {}
-            }
-        }
-        match self.land_kind(found?, Kind::SettingsOffering) {
-            Some(Flight::SettingsOffering { by, number, value, .. }) => Some((by, number, value)),
-            Some(_) | None => None,
+        request: Token,
+        by: jig_domain_people::Proposer,
+        number: u32,
+        value: crate::settings::Proposal,
+    ) {
+        assert!(self.settings_offer.is_none(), "one settings offering");
+        let flight = self.fly(Flight::SettingsOffering { by, number, value });
+        self.settings_offer = Some(SettingsOffer { request, flight });
+    }
+
+    pub(crate) fn offered_settings(&mut self) -> Option<(jig_domain_people::Proposer, u32, crate::settings::Proposal)> {
+        let token = self.settings_offer.as_ref()?.flight;
+        let Some(Flight::SettingsOffering { by, number, value }) = self.land_kind(token, Kind::SettingsOffering) else {
+            return None;
+        };
+        Some((by, number, value))
+    }
+
+    pub(crate) fn discard_settings_offer(&mut self, request: Token) {
+        if let Some(offer) = &self.settings_offer
+            && offer.request == request
+        {
+            drop(self.land_kind(offer.flight, Kind::SettingsOffering));
         }
     }
 }
@@ -527,14 +533,11 @@ impl Core {
 #[cfg(test)]
 impl Core {
     pub(crate) fn named_watch(&self, watcher: Token) -> Option<&crate::WatchBinding> {
-        self.watch_binding(self.watch_token(watcher)?)
+        self.watch_binding(self.watch_flight_id(watcher)?)
     }
     pub(crate) fn named_watch_mut(&mut self, watcher: Token) -> Option<&mut crate::WatchBinding> {
-        let token = self.watch_token(watcher)?;
-        match self.flights.get_mut(Id::from_token(token)) {
-            Some(Flight::Watch { binding, .. }) => Some(binding),
-            Some(_) | None => None,
-        }
+        let token = self.watch_flight_id(watcher)?;
+        self.watch_binding_mut(token)
     }
 }
 
@@ -562,6 +565,7 @@ impl Core {
 pub(crate) enum Kind {
     Claim,
     ProcedureCreation,
+    ProcedureStep,
     Task,
     Party,
     EndedMark,
@@ -591,7 +595,17 @@ impl Flight {
             | Self::Made { .. }
             | Self::PersonEscalation(_)
             | Self::ProcedureProposal { .. }
-            | Self::Internal(_)
+            | Self::Internal(
+                Internal::Admission
+                | Internal::PersonQuestion(_)
+                | Internal::Deletion { .. }
+                | Internal::Funding
+                | Internal::EffectInFlight
+                | Internal::MoveStanding
+                | Internal::Repair { .. }
+                | Internal::Acknowledge
+                | Internal::Answer { .. },
+            )
             | Self::Moving { .. }
             | Self::Delegating { .. }
             | Self::Saying { .. }
@@ -608,6 +622,7 @@ impl Flight {
             Self::AwaitingResources(_) => Kind::AwaitingResources,
             Self::CreatingDelegates { .. } => Kind::CreatingDelegates,
             Self::ProcedureCreation { .. } => Kind::ProcedureCreation,
+            Self::Internal(Internal::Delegate) => Kind::ProcedureStep,
             Self::EffectStaging => Kind::EffectStaging,
             Self::Effect { .. } => Kind::Effect,
             Self::Note(_) => Kind::Note,
@@ -620,27 +635,34 @@ impl Flight {
 
 impl Core {
     pub(crate) fn land_kind(&mut self, token: Token, kind: Kind) -> Option<Flight> {
-        self.land_answer(token, kind, false)
+        self.land_matching(token, &[kind])
+    }
+
+    pub(crate) fn land_task(&mut self, token: Token) -> Option<Flight> {
+        self.land_matching(token, &[Kind::Task, Kind::ProcedureStep])
     }
 
     pub(crate) fn land_task_answer(&mut self, token: Token) -> Option<Flight> {
-        self.land_answer(token, Kind::Task, true)
+        self.land_matching(token, &[Kind::Task, Kind::ProcedureStep, Kind::Claim])
     }
 
-    fn land_answer(&mut self, token: Token, kind: Kind, accepts_claim: bool) -> Option<Flight> {
+    fn land_matching(&mut self, token: Token, kinds: &[Kind]) -> Option<Flight> {
         let id = Id::from_token(token);
         let slot = self.flights.get_mut(id)?;
-        let found = slot.kind();
-        if found != kind && !(accepts_claim && found == Kind::Claim) {
+        if !kinds.contains(&slot.kind()) {
             return None;
         }
         let flight = core::mem::replace(slot, Flight::Retired);
         self.reclaim_flight(id);
+        if let Flight::Watch { watcher, .. } = &flight {
+            let indexed = self.party_watches.remove(watcher);
+            assert!(indexed == Some(token), "watch flight owns its party watcher entry");
+        }
+        if let Flight::SettingsOffering { .. } = &flight {
+            let offer = self.settings_offer.take().expect("only the admitted offering may land");
+            assert!(offer.flight == token, "offering slot names its flight");
+        }
         Some(flight)
-    }
-
-    pub(crate) fn land_task(&mut self, token: Token) -> Option<Flight> {
-        self.land_kind(token, Kind::Task)
     }
 }
 

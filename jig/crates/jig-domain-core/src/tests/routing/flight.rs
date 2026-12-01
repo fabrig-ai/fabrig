@@ -776,10 +776,11 @@ fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
     drop(fire(&mut core, &env, Timer::Activate));
     send_task(&mut core, &env.limits, tasks::Event::WakeProcedure { task: 1 });
     let read = core.tasks.procedure_offered(1);
+    let token = core.internal(Internal::Delegate);
     let mut out = crate::routing::effect::procedure::apply(
         &mut core,
         &env,
-        ReplyTo::new(Token::new(u64::MAX)),
+        ReplyTo::new(token),
         1,
         1,
         read,
@@ -803,7 +804,39 @@ fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
         }
     }
     assert!(acknowledged, "the owner receives its step before the next activation");
+    assert!(core.flights.get(skein_lib::Id::from_token(token)).is_none());
     assert!(core.due.contains_key(&1));
+}
+
+#[test]
+fn a_refused_procedure_step_lands_only_its_procedure_flight() {
+    let (mut core, env) = due_procedure();
+    let procedure = core.internal(Internal::Delegate);
+    let funding = core.internal(Internal::Funding);
+    // Step 2 does not match the tasks child's next attempt.
+    for (token, kept) in [(procedure, false), (funding, true)] {
+        let out = crate::routing::effect::procedure::apply(
+            &mut core,
+            &env,
+            ReplyTo::new(token),
+            1,
+            2,
+            None,
+            tasks::ProcedureDecision::new(StepEnd::Wait),
+        );
+        let mut refused = false;
+        for row in &out {
+            if let Output::Port(Request::Ask(
+                _,
+                contract::Ask::Procedures(contract::procedures::Ask::StepRefused { task: 1, step: 2, .. }),
+            )) = row
+            {
+                refused = true;
+            }
+        }
+        assert!(refused);
+        assert_eq!(core.flights.get(skein_lib::Id::from_token(token)).is_some(), kept);
+    }
 }
 
 #[test]

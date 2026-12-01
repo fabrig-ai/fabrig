@@ -3138,7 +3138,7 @@ fn an_application_watch_asks_its_connector_with_the_clamped_window() {
     };
     assert_eq!(
         (*owner, *got, *got_scope, *got_subject, *party),
-        (connector, core.watch_token(watcher).unwrap(), scope, subject, 1)
+        (connector, core.watch_flight_id(watcher).unwrap(), scope, subject, 1)
     );
     assert_eq!(*window, Window { rows: 2, after });
     assert_eq!(core.named_watch(watcher).unwrap().window, *window);
@@ -3408,19 +3408,29 @@ fn watches_share_subject_tokens_and_expired_signins_end_only_their_own_watch() {
         watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher }));
     }
     assert_eq!(core.named_watch(Token::new(30)).unwrap().subject, core.named_watch(Token::new(31)).unwrap().subject);
-    let mut out = crate::routing::finish_watches(
-        &mut core,
-        &Env {
-            now: Time::from_nanos(Duration::from_secs(61).as_nanos()),
-            wall: Wall::from_nanos(Duration::from_secs(61).as_nanos()),
-            limits,
-        },
-    );
+    let env = Env {
+        now: Time::from_nanos(Duration::from_secs(61).as_nanos()),
+        wall: Wall::from_nanos(Duration::from_secs(61).as_nanos()),
+        limits,
+    };
+    let mut out = crate::routing::finish_watches(&mut core, &env);
     let Output::Port(Request::Held(held)) = out.pop().unwrap() else { panic!("held watch ending") };
     let Peer::Party(crate::engine::party::Out::WatchEnded { watcher, why }) = held else { panic!("admission ending") };
     assert_eq!((watcher, why), (Token::new(30), views::End::SignedOut));
-    assert!(core.watch_token(Token::new(31)).is_some());
+    assert_eq!(core.watch_flight_id(watcher), None);
+    assert!(core.watch_flight_id(Token::new(31)).is_some());
     assert_eq!(core.view_names.len(), 1);
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::Party(crate::engine::party::In::Watch {
+            watcher,
+            sign_in: 11,
+            subject: Watched::Task { task: 1 },
+            window: window(),
+        }),
+    ));
+    assert_eq!(core.named_watch(watcher).expect("reopened watch").sign_in, 11);
 }
 
 #[test]
@@ -3653,7 +3663,7 @@ fn a_run_watch_stays_open_between_attempts_and_the_new_attempt_starts_at_zero() 
     let Document::Run(run) = document.as_ref() else { panic!("idle run") };
     assert_eq!(run.attempt, None);
     assert!(run.writing.is_none());
-    assert!(core.watch_token(Token::new(30)).is_some());
+    assert!(core.watch_flight_id(Token::new(30)).is_some());
     watch_outputs(
         &mut core,
         &limits,
@@ -4664,7 +4674,7 @@ fn finishing_owes_header_changed_marks_and_first_drain_but_not_future_alarms() {
     watch_outputs(&mut core, &limits, CoreEvent::Application(application::In::Stopping));
     assert!(core.finish_owed());
     assert!(finish_watch_outputs(&mut core, &limits).is_empty(), "ending awaits the delivery terminal");
-    assert!(core.views.is_closing(core.watch_token(watcher).unwrap()));
+    assert!(core.views.is_closing(core.watch_flight_id(watcher).unwrap()));
     assert!(!core.finish_owed(), "closing must not repeatedly owe an ending");
     let ended = watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher }));
     assert_one_watch_ending(&ended, views::End::Stopping);

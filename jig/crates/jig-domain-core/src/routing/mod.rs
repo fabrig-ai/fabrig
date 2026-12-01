@@ -788,7 +788,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             view::routes::open_run(core, env, watcher, sign_in, task, turn, offset)
         }
         CoreEvent::Party(PartyIn::Unwatch { watcher }) => {
-            let Some(watcher) = core.watch_token(watcher) else {
+            let Some(watcher) = core.watch_flight_id(watcher) else {
                 let mut out = Queue::uncapped();
                 out.push(Output::Port(Request::Held(Peer::Party(PartyOut::WatchEnded {
                     watcher,
@@ -799,11 +799,11 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             route_view(core, env, views::Event::EndWatch { watcher, end: views::End::Unwatched })
         }
         CoreEvent::Party(PartyIn::Delivered { watcher }) => {
-            let Some(watcher) = core.watch_token(watcher) else { return Queue::uncapped() };
+            let Some(watcher) = core.watch_flight_id(watcher) else { return Queue::uncapped() };
             route_view(core, env, views::Event::Delivered { watcher })
         }
         CoreEvent::Party(PartyIn::StreamDelivered { watcher }) => {
-            let Some(watcher) = core.watch_token(watcher) else { return Queue::uncapped() };
+            let Some(watcher) = core.watch_flight_id(watcher) else { return Queue::uncapped() };
             view::routes::stream_delivered(core, env, watcher)
         }
         CoreEvent::RunCall { run, attempt, call } => view::routes::run_call(core, env, run, attempt, call),

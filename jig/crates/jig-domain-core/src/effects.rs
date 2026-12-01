@@ -878,7 +878,7 @@ fn complete(
     let task = origin.task();
     for resource in held_resources(core, &description) {
         work.push(Work::Event(CoreEvent::Tasks(tasks::Event::EffectInFlight {
-            reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Delegate)),
+            reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::EffectInFlight)),
             task,
             resource,
             entry,

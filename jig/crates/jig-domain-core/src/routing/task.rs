@@ -15,7 +15,7 @@ use crate::{
     Core, CoreEvent, Limits, Output,
     routing::{
         Work,
-        flight::{Flight, Internal},
+        flight::{Flight, Internal, Kind},
     },
 };
 use alloc::boxed::Box;
@@ -548,7 +548,7 @@ fn follow(core: &mut Core, env: &Env<Limits>, event: tasks::Event, pending: &mut
         if let tasks::Request::ProcedureRefused { .. } = &request
             && let Some(token) = procedure
         {
-            drop(core.land_task(token));
+            drop(core.land_kind(token, Kind::ProcedureStep));
         }
         pending.push(request);
     }
@@ -654,7 +654,7 @@ fn tag_tasks(
             terminals::end_topic(task, subscription, connector, out);
         }
         tasks::Request::WriterWaiting { reply_to, .. } => {
-            if let Some(Flight::Claim(claim)) = core.land_kind(reply_to.into_token(), super::flight::Kind::Claim) {
+            if let Some(Flight::Claim(claim)) = core.land_kind(reply_to.into_token(), Kind::Claim) {
                 terminals::claim_failed(core, env, claim.task, pending, out);
             }
         }

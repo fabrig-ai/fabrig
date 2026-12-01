@@ -45,7 +45,7 @@ impl Core {
                 }
             };
             Some(OpenPeriod {
-                reply_to: ReplyTo::new(self.internal(crate::routing::flight::Internal::Delegate)),
+                reply_to: ReplyTo::new(self.internal(crate::routing::flight::Internal::Funding)),
                 project,
                 period: self.period(project),
                 budget,
@@ -56,7 +56,7 @@ impl Core {
         let (pool, _) = self.person_pool(project, person);
         let carve_pool = if self.tasks.funding(pool).is_none() {
             Some(CarvePool {
-                reply_to: ReplyTo::new(self.internal(crate::routing::flight::Internal::Delegate)),
+                reply_to: ReplyTo::new(self.internal(crate::routing::flight::Internal::Funding)),
                 project,
                 person,
                 period: self.period(project),
