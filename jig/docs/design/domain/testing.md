@@ -130,7 +130,12 @@ Engine) -> &mut Core` sets up a child's state that no port can give.
 events with its outputs appended to `out` as the engine's `Request`,
 drives what only the core's own step routes (the fleet's host commands,
 a list's or a usage's read). The core's own `Event` is public through
-the module alone. The module is compiled in every build, public and
+the module alone. Beside the module, the engine's `drain_facts(engine:
+&mut Engine, limits: &Limits)` discards the children's queued
+observations as `Core::drain_facts` does, deciding nothing, for a test
+world that steps its root without routing them; it gives no access to
+the core, and a root's own `drain_facts` (temper's `Domain`'s) calls it
+in place of the module. The module is compiled in every build, public and
 hidden from the crate's documentation (`#[doc(hidden)]`): no cargo
 feature gates it, since a feature that test builds turn on and others
 don't builds `jig-domain-core` and every crate above it twice, and no

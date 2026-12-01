@@ -2,7 +2,16 @@
 
 2026-12-01. Where jig's code lags or departs from [testing.md](testing.md).
 
-- **Not yet:** 4: `jig_domain_core::test_access` compiled in every build with no cargo feature, and its gate the repository step's rule. [in flight: change 28352]
+- **Not yet:** 4: `jig_domain_core::test_access` compiled in every build with no cargo feature, its gate the repository step's rule, and the engine's `drain_facts` beside it. [in flight: change 28352]
+- **Design departs:** 4: temper-engine-domain's `Domain::drain_facts`
+  stays on the root, compiled in every build and hidden from the
+  documentation, where the request of 2026-12-01 moves it into the
+  crate's own tests: temper's engine-domain world (`walking.rs`,
+  `roles.rs`, `escalation.rs`, `forge_routes/tests.rs`) and the
+  service component's fixtures drain through it too. It reaches the
+  children through the engine's `drain_facts`, so `domain.rs` names no
+  `test_access`, as the request asks. Decided by the goal's designer,
+  2026-12-01.
 
 - **Design departs:** 4: the tests' access is exclusive, where
   `temper/docs/design/draft/jig-domain-api.md`, 4.5 has worlds read
