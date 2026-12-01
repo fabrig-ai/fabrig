@@ -44,6 +44,8 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             assert!(domain.restored_commits.replace(commits).is_none(), "one deployment header");
         }
         Out::Start { phase } => {
+            assert!(super::now(domain, crate::Request::Start { phase }), "start report fits the door");
+            domain.door_count = domain.door_count.checked_add(1).expect("bounded immediate start reports");
             domain.start_phase = phase;
             domain.start_report = if phase.is_some() { Some(super::forge::Report::new(env.now)) } else { None };
             if let Some(phase) = phase {

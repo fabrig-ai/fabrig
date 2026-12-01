@@ -26,12 +26,12 @@ fn every_durable_cut_and_random_cuts_replay_the_same_effect_story() -> Result<()
             }
             actions::effect(&mut world, 1);
             world.drain().unwrap_or_else(|error| panic!("seed {seed}, cut {cut:?}: {error:?}"));
-            if !world.systems[0].observed().iter().any(|effect| effect.applied) {
+            if !world.systems.fakes[0].observed().iter().any(|effect| effect.applied) {
                 world.advance(2_000_000_000);
                 world.drain().expect("effect retry deadline passes");
             }
             assert_eq!(
-                world.systems[0].observed().iter().filter(|effect| effect.applied).count(),
+                world.systems.fakes[0].observed().iter().filter(|effect| effect.applied).count(),
                 1,
                 "seed {seed}, cut {cut:?}"
             );

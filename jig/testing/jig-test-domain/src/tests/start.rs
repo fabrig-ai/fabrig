@@ -59,6 +59,12 @@ impl Host {
         let Some(Request::Deliver(Delivery::Store(store::Out::Load { load, range }))) = out.pop() else {
             panic!("engine holds a page load")
         };
+        if let Some(report) = out.pop() {
+            let Request::ApplicationNow(core::engine::application::Out::Start { phase }) = report else {
+                panic!("a page is accompanied only by its start report")
+            };
+            assert_eq!(phase, self.domain.start_phase());
+        }
         assert!(out.is_empty());
         (load, range)
     }
@@ -129,6 +135,12 @@ impl Host {
                         assert_eq!(self.domain.start_phase(), Some(Phase::Switch));
                         self.phases.push(Phase::Switch);
                         if self.hold_switch {
+                            let Some(Request::ApplicationNow(core::engine::application::Out::Start { phase })) =
+                                out.pop()
+                            else {
+                                panic!("the switch's phase is also released")
+                            };
+                            assert_eq!(phase, Some(Phase::Switch));
                             assert!(out.is_empty());
                             return;
                         }

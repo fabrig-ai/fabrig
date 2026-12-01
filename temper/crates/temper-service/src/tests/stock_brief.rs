@@ -14,7 +14,7 @@ use smith_domain_run as run;
 
 // Measured host room for charter 5; the stock brief reserves framing for
 // 64 section titles and keeps at least 66 bytes to spare.
-const CHARTER_5_HOST_ROOM: u32 = 317_626;
+const CHARTER_5_HOST_ROOM: u32 = 317_628;
 const STOCK_BRIEF_BYTES: u32 = 315_505;
 const FRAMING: u32 = 64 * (16 + 7);
 const MARGIN: u32 = 66;
@@ -240,7 +240,7 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
             // 16 each for name and alias slice, 48 for prices. Main's
             // inline LLM isn't charged here, and no speed owns a payload.
             // The configured hooks path owns another 13 bytes.
-            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 62_155;
+            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 62_153;
             assert_eq!(original.owned_bytes().unwrap(), CHARTER_5_WITH_SMALL_BRIEF_OWNED);
 
             assert_eq!(receiving, 127_319, "the joint bound also owns the directory’s hook metadata");

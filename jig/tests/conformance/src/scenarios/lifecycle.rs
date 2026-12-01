@@ -1,6 +1,7 @@
 //! Compound and grace stories at durable task and party boundaries.
 use super::{World, ask, check, parent};
 use crate::Neighbours;
+use crate::SendStory;
 use jig_conformance::{
     referee::Violation,
     scenarios::{Action, Scenario},
@@ -72,7 +73,7 @@ fn delegate(world: &mut World) {
         dependencies: Box::new([]),
         wake: Some(tasks::WakePolicy::DEFAULT),
     });
-    world.send(crate::actions::run_act(
+    world.send_story(crate::actions::run_act(
         world,
         core::CallKey { task, attempt, completion: DELEGATE_COMPLETION, position: 0 },
         ReplyTo::new(Token::new(DELEGATE_REPLY)),
@@ -83,13 +84,16 @@ fn delegate(world: &mut World) {
 fn compound(world: &mut World) {
     let mut operations = List::with_capacity(3);
     for operation in [
-        jig_domain_contract::ops::Op::Move { task: world.peers.children[0], reason: b"continue".as_slice().into() },
-        jig_domain_contract::ops::Op::Cancel { task: world.peers.children[1], reason: REASON.into(), grace: None },
+        jig_domain_contract::ops::Op::Move { task: world.systems.children[0], reason: b"continue".as_slice().into() },
+        jig_domain_contract::ops::Op::Cancel { task: world.systems.children[1], reason: REASON.into(), grace: None },
         jig_domain_contract::ops::Op::Cancel { task: parent(world).0, reason: REASON.into(), grace: Some(GRACE) },
     ] {
         operations.push(operation).expect("three compound operations");
     }
-    world.peers.routes.push(jig_conformance::referee::Observed::CompoundAsked { tasks: world.peers.children.clone() });
+    world
+        .systems
+        .routes
+        .push(jig_conformance::referee::Observed::CompoundAsked { tasks: world.systems.children.clone() });
     ask(
         world,
         KEY,
@@ -111,8 +115,8 @@ pub(super) fn prepare(world: &mut World, phase: &mut u8) -> Result<bool, Violati
     else {
         panic!("compound delegates refused: {:?}", super::named_part(world, DELEGATE_COMPLETION))
     };
-    world.peers.children = children.iter().map(|member| member.task).collect();
-    let running = world.peers.children.iter().all(|&child| {
+    world.systems.children = children.iter().map(|member| member.task).collect();
+    let running = world.systems.children.iter().all(|&child| {
         matches!(row(world, child).phase, tasks::Phase::Active(tasks::Active::Running { attempt })
             if world.peers.assignments.contains(&(child, attempt)))
     });
@@ -125,7 +129,7 @@ pub(super) fn prepare(world: &mut World, phase: &mut u8) -> Result<bool, Violati
         running,
         &format!(
             "compound setup did not restore two live delegates: {:?}, assignments {:?}",
-            world.peers.children.iter().map(|&task| &row(world, task).phase).collect::<Vec<_>>(),
+            world.systems.children.iter().map(|&task| &row(world, task).phase).collect::<Vec<_>>(),
             world.peers.assignments
         ),
     )?;
@@ -135,7 +139,7 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
     if matches!(action, Action::Compound | Action::CompoundAgain) {
         compound(world);
     } else if action == Action::CancelWithGrace {
-        world.peers.lifecycle.until = world.clock().now + GRACE.as_nanos();
+        world.systems.lifecycle.until = world.clock().now + GRACE.as_nanos();
         ask(
             world,
             KEY,
@@ -151,11 +155,11 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
     } else {
         if *phase == 0 {
             check(
-                row(world, parent(world).0).grace.is_some() && world.clock().now < world.peers.lifecycle.until,
+                row(world, parent(world).0).grace.is_some() && world.clock().now < world.systems.lifecycle.until,
                 "task did not retain its grace through both inside-grace restarts",
             )?;
         }
-        if world.peers.lifecycle.finishes && *phase < 2 && !super::ended(world, parent(world).0) {
+        if world.systems.lifecycle.finishes && *phase < 2 && !super::ended(world, parent(world).0) {
             super::message(world, parent(world).0);
             *phase += 1;
             return Ok(true);
@@ -163,10 +167,9 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
     }
     Ok(false)
 }
-pub(crate) fn delivered(peers: &mut Neighbours, delivery: &root::Delivery) {
-    if let root::Delivery::Party(core::engine::party::Out::Reply { to, reply: people::Reply::Outcome(outcome) }) =
-        delivery
-        && *to == ReplyTo::new(Token::new(super::PARTY_REPLY_BASE + u64::from(KEY)))
+pub(crate) fn delivered(peers: &mut Neighbours, to: u64, reply: &people::Reply) {
+    if let people::Reply::Outcome(outcome) = reply
+        && to == super::PARTY_REPLY_BASE + u64::from(KEY)
     {
         if let Some(previous) = &peers.lifecycle.answer {
             assert_eq!(outcome, previous, "a compound retry must repeat its keyed answer");
@@ -182,14 +185,14 @@ pub(crate) fn delivered(peers: &mut Neighbours, delivery: &root::Delivery) {
 }
 pub(super) fn check_ending(world: &World, scenario: Scenario) -> Result<(), Violation> {
     check(
-        world.outcome().commits - world.peers.lifecycle.ready <= 8,
+        world.outcome().commits - world.systems.lifecycle.ready <= 8,
         &format!("lifecycle story exceeds eight commits after Ready: {:?}", world.outcome()),
     )?;
     let task = row(world, parent(world).0);
     if scenario == Scenario::Compound {
-        check(row(world, world.peers.children[0]).requester == tasks::Party::Person(1), "compound move lost")?;
+        check(row(world, world.systems.children[0]).requester == tasks::Party::Person(1), "compound move lost")?;
         check(
-            matches!(row(world, world.peers.children[1]).phase, tasks::Phase::Ended(tasks::Ending::Cancelled { .. })),
+            matches!(row(world, world.systems.children[1]).phase, tasks::Phase::Ended(tasks::Ending::Cancelled { .. })),
             "compound delegate not cancelled",
         )?;
         check(
@@ -197,7 +200,7 @@ pub(super) fn check_ending(world: &World, scenario: Scenario) -> Result<(), Viol
             &format!("compound chat not cancelled: {:?}", task.phase),
         )?;
         check(
-            matches!(world.peers.lifecycle.answer, Some(people::Outcome::Compound { .. })),
+            matches!(world.systems.lifecycle.answer, Some(people::Outcome::Compound { .. })),
             "party has no made compound answer",
         )?;
         let key = people::RequestKey { person: 1, key: [KEY; 16] };
@@ -205,7 +208,7 @@ pub(super) fn check_ending(world: &World, scenario: Scenario) -> Result<(), Viol
             world.store.rows.contains_key(&root::Key::Core(core::Key::People(people::Key::Answer(key)))),
             "party has no durable compound answer",
         )
-    } else if world.peers.lifecycle.finishes {
+    } else if world.systems.lifecycle.finishes {
         check(
             matches!(task.phase, tasks::Phase::Ended(tasks::Ending::Done { .. })),
             "task failed to finish inside grace",
@@ -213,7 +216,7 @@ pub(super) fn check_ending(world: &World, scenario: Scenario) -> Result<(), Viol
     } else {
         check(
             matches!(&task.phase, tasks::Phase::Ended(tasks::Ending::Cancelled { reason, .. }) if reason.as_ref() == REASON)
-                && task.ended_at.is_some_and(|at| at.as_nanos() >= world.peers.lifecycle.until),
+                && task.ended_at.is_some_and(|at| at.as_nanos() >= world.systems.lifecycle.until),
             "grace cancelled before its end or lost its reason",
         )
     }

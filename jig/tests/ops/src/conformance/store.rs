@@ -1,20 +1,45 @@
 //! Whole-task transcript drops at the fake store's durable boundary
-//! (jig/docs/design/protocol/store/growth.md, 1.1; jig/docs/design/protocol/store/transcripts.md, 5, jig/docs/design/protocol/store/growth.md, 1.1).
+//! and the engine's read port (jig/docs/design/protocol/store/transcripts.md, 5;
+//! jig/docs/design/domain/testing.md, 5.1).
 use super::{core, root};
-use jig_conformance::Durable;
+use jig_conformance::{Durable, core as conformance};
 use jig_domain_core::engine::store as engine;
 use jig_domain_tasks as tasks;
 use skein_lib::Token;
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
 
+mod owner;
+mod reads;
+
+pub(crate) use reads::projected_rows;
+
 type Rows = jig_fake_store::Store<root::Key, root::Record>;
 
-/// Ops's typed transcript erasures around the opaque row store.
-#[derive(Clone, Debug, Default)]
+/// Ops's typed store port and whole-task erasures around the fake row store.
+#[derive(Debug, Default)]
 pub struct Store {
     inner: Rows,
     drops: BTreeMap<u64, Vec<u64>>,
+    answers: Vec<engine::In>,
+    joint_tree_tasks: Option<u32>,
+}
+
+impl Store {
+    pub(crate) fn with_joint_reads(mut self, tree_tasks: u32) -> Self {
+        self.joint_tree_tasks = Some(tree_tasks);
+        self
+    }
+
+    fn core_rows(&self) -> BTreeMap<core::Key, &core::Record> {
+        self.rows
+            .values()
+            .filter_map(|row| match row {
+                root::Record::Core(row) => Some((row.key(), row)),
+                root::Record::Infrastructure(_) | root::Record::Observability(_) => None,
+            })
+            .collect()
+    }
 }
 
 impl Deref for Store {
@@ -80,11 +105,18 @@ impl Durable for Store {
     fn crash(&mut self, _: u64) -> Result<(), String> {
         self.inner.crash();
         self.drops.clear();
+        self.answers.clear();
         Ok(())
     }
 
     fn fork(&self) -> Result<Self, String> {
-        Ok(self.clone())
+        // Only the cold store is forked; answers belong to the old root.
+        Ok(Self {
+            inner: self.inner.clone(),
+            drops: self.drops.clone(),
+            answers: Vec::new(),
+            joint_tree_tasks: self.joint_tree_tasks,
+        })
     }
 
     fn applied(&self) -> u64 {
@@ -92,22 +124,116 @@ impl Durable for Store {
     }
 
     fn idle(&self) -> bool {
-        self.inner.pending.is_empty() && !self.inner.loading()
+        self.inner.pending.is_empty() && !self.inner.loading() && self.answers.is_empty()
     }
 
     fn holding(&self) -> bool {
         !self.inner.held.is_empty()
     }
+
+    fn pending(&self) -> bool {
+        // This in-memory store has one generation.
+        false
+    }
+
+    fn ask(&mut self, out: engine::Out) {
+        let answer = match out {
+            engine::Out::Switch => engine::In::Switched,
+            engine::Out::Load { load, range } => {
+                let result = match range {
+                    engine::Range::Start { ranges, after } => start_rows(&self.rows, &ranges, after.as_ref()),
+                    engine::Range::Window { task, from } => window(self, task, from),
+                    engine::Range::Notes(_) => {
+                        engine::Answer::Rows(engine::Rows::Records { records: Box::new([]), more: false })
+                    }
+                    range @ (engine::Range::Record(_) | engine::Range::Proposal { .. }) => owner::point(self, &range),
+                    engine::Range::Read(range) => match self.joint_tree_tasks {
+                        Some(tree_tasks) => reads::joined_page(self, &range, tree_tasks),
+                        None => owner::page(self, &range),
+                    },
+                };
+                engine::In::Loaded { load, result }
+            }
+        };
+        self.answers.push(answer);
+    }
+
+    fn answers(&mut self) -> Vec<engine::In> {
+        std::mem::take(&mut self.answers)
+    }
+
+    fn view(&self, rows: bool) -> conformance::Store<'_> {
+        let pending = self
+            .pending
+            .iter()
+            .map(|pending| {
+                let mut commit = conformance::commit(pending.number, &pending.writes, core_write);
+                if let Some(drops) = self.drops.get(&pending.number) {
+                    commit.writes.extend(drops.iter().map(|&task| conformance::Write::DropTranscript { task }));
+                }
+                commit
+            })
+            .collect();
+        conformance::Store {
+            applied: self.applied,
+            pending,
+            rows: if rows { self.core_rows().into() } else { conformance::Rows::default() },
+            effects: if rows { super::observations::effects(self) } else { conformance::Effects::default() },
+        }
+    }
 }
 
-/// Each in-memory walk fits in one page. Intervals keep the engine's order,
-/// and rows within an interval keep the store's order.
+fn core_write(write: &jig_fake_store::Write<root::Key, root::Record>) -> conformance::Write<'_> {
+    match write {
+        jig_fake_store::Write::Save { row: root::Record::Core(row), .. } => conformance::Write::Save(row),
+        jig_fake_store::Write::Erase(root::Key::Core(key)) => conformance::Write::Erase(key.clone()),
+        jig_fake_store::Write::Save { .. } | jig_fake_store::Write::Erase(_) => conformance::Write::Other,
+    }
+}
+
+fn window(store: &Store, task: u64, from: (u64, u32)) -> engine::Answer {
+    let records = store.core_rows();
+    match jig_conformance::core::peers::transcript(&records, task, from) {
+        Ok(rows) => engine::Answer::Rows(engine::Rows::Turns {
+            turns: rows
+                .into_iter()
+                .map(|row| {
+                    let bound = u32::try_from(row.transcript.len()).expect("stored turn bound");
+                    let limits = jig_protocol_transcript::Limits::new(
+                        bound,
+                        jig_client_domain::contract::TurnLimits {
+                            messages: u32::MAX,
+                            blocks: u32::MAX,
+                            text: bound,
+                            outcome: bound,
+                        },
+                    );
+                    let text = jig_protocol_transcript::brief_text(&limits, &row.transcript).ok();
+                    (row, text)
+                })
+                .collect(),
+            more: false,
+        }),
+        Err(failure) => engine::Answer::Failed(failure),
+    }
+}
+
 pub(crate) fn start_page(
     rows: &BTreeMap<root::Key, root::Record>,
     load: Token,
     ranges: &[core::RestoreRange],
     after: Option<&engine::Cursor>,
 ) -> root::Event {
+    root::Event::Store(root::Store::Engine(engine::In::Loaded { load, result: start_rows(rows, ranges, after) }))
+}
+
+/// Each in-memory walk fits in one page. Intervals keep the engine's order,
+/// and rows within an interval keep the store's order.
+fn start_rows(
+    rows: &BTreeMap<root::Key, root::Record>,
+    ranges: &[core::RestoreRange],
+    after: Option<&engine::Cursor>,
+) -> engine::Answer {
     assert!(after.is_none(), "the in-memory store has no later page");
     let mut items = Vec::new();
     for range in ranges {
@@ -125,7 +251,7 @@ pub(crate) fn start_page(
             items.extend(admitted.map(|(_, row)| engine::Item::Record(row.clone())));
         }
     }
-    loaded(load, engine::Answer::Rows(engine::Rows::Start { items: items.into_boxed_slice(), next: None }))
+    engine::Answer::Rows(engine::Rows::Start { items: items.into_boxed_slice(), next: None })
 }
 
 fn census_owner(
@@ -167,10 +293,6 @@ pub(crate) fn connector_rows(rows: &BTreeMap<root::Key, root::Record>, range: &r
         root::Range::Observability => root::Event::Observability(super::obs::Event::RestoreDone),
     });
     events
-}
-
-pub(crate) fn loaded(load: Token, result: engine::Answer) -> root::Event {
-    root::Event::Store(root::Store::Engine(engine::In::Loaded { load, result }))
 }
 
 pub(crate) fn switched() -> root::Event {

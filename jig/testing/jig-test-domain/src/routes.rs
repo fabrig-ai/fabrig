@@ -160,9 +160,13 @@ fn application_now(domain: &mut Domain, report: application::Out) {
         application::Out::Start { phase } => {
             domain.start_phase = phase;
             domain.start_opened = phase.is_none();
+            domain.now.push(crate::Request::ApplicationNow(application::Out::Start { phase }));
         }
         application::Out::Numbered { commits } => domain.decision_numbering = Some(commits),
-        application::Out::Refused { phase, failure } => domain.start_failure = Some((phase, failure)),
+        application::Out::Refused { phase, failure } => {
+            domain.start_failure = Some((phase, failure.clone()));
+            domain.now.push(crate::Request::ApplicationNow(application::Out::Refused { phase, failure }));
+        }
         application::Out::Workers(workers) => domain.now.push(crate::Request::Workers(workers)),
         application::Out::Providers(_) | application::Out::RestoreRefused | application::Out::RequestRefused { .. } => {
         }

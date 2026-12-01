@@ -1141,6 +1141,7 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
 
 #[path = "work/use_tools.rs"]
 mod use_tools;
+pub(super) use use_tools::milestone_goal_with_relay;
 
 #[path = "work/copies.rs"]
 mod copies;

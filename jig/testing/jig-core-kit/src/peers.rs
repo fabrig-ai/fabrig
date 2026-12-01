@@ -3,9 +3,11 @@
 //! released root outputs and durable store rows (`domain/testing.md`, 4, `domain/testing-fakes.md`, 1).
 use crate::Store;
 use jig_domain_core::engine::host::Assemble;
-mod delegation;
 mod worker;
-use delegation::delegate;
+use jig_conformance::peers::{
+    party::{closing, party_reply, say, task_number},
+    scripted_brief, scripted_message,
+};
 use jig_domain_core as core;
 use jig_domain_fleet as fleet;
 use jig_domain_people as people;
@@ -13,7 +15,7 @@ use jig_domain_tasks as tasks;
 use jig_fake_parties as parties;
 use jig_fake_workers as workers;
 use jig_test_domain as root;
-use skein_lib::{Duration, ReplyTo, Time, Token};
+use skein_lib::{ReplyTo, Time, Token};
 use std::collections::BTreeMap;
 pub use worker::piece;
 
@@ -66,7 +68,7 @@ impl Peers {
     /// Scripts progress only from independently received outputs and store rows.
     pub fn tick(&mut self, store: &Store, now: Time) -> Vec<root::Event> {
         let reports: Vec<_> = self.workers.iter_mut().flat_map(|worker| worker.tick(now)).collect();
-        let mut events: Vec<_> = reports.into_iter().map(|up| self.worker_event(store, up)).collect();
+        let mut events: Vec<_> = reports.into_iter().filter_map(|up| self.worker_event(store, up)).collect();
         for index in 0..self.parties.len() {
             let party = &self.parties[index];
             let mark = (store.applied, party.person, party.role);
@@ -230,8 +232,9 @@ impl Peers {
                     attempt: assignment.attempt,
                     conversation: assignment.conversation,
                     budget: assignment.run.budget,
+                    brief: scripted_brief(assignment).into(),
                     transcript: assignment.transcript.clone(),
-                    messages: assignment.messages.iter().map(|word| word.number).collect(),
+                    messages: assignment.messages.iter().map(scripted_message).collect(),
                 });
             }
             root::Delivery::Link { channel, down: jig_domain_link::LinkDown::TurnKept { run, attempt, turn } } => {
@@ -244,7 +247,7 @@ impl Peers {
                 self.worker(channel.raw()).cancel(run.raw(), attempt.raw());
             }
             root::Delivery::Message { channel, task, attempt, word } => {
-                self.worker(channel.raw()).message(*task, *attempt, word.number, word.words.clone());
+                self.worker(channel.raw()).message_kind(*task, *attempt, scripted_message(word), word.words.clone());
             }
             root::Delivery::Assemble(Assemble::Answer { key, part, .. }) => {
                 if let Some((channel, number)) = self.call_hosts.remove(key) {
@@ -339,92 +342,12 @@ impl Peers {
 
     /// Deliver a tool the fixture connector already read at arrival.
     pub fn take_up(&mut self, ask: jig_domain_contract::requests::Ask) -> Vec<root::Event> {
-        match self.protocol.take_up(ask) {
-            crate::protocol::TakeUp::Echo(events) => events,
-            crate::protocol::TakeUp::Dropped => Vec::new(),
-            crate::protocol::TakeUp::Manual(..) => unreachable!("the scripted worker answers its own fixture calls"),
-        }
+        self.protocol.scripted_take_up(ask)
     }
 
     #[must_use]
     pub fn quiescent(&self) -> bool {
         self.workers.iter().all(workers::Worker::quiescent) && self.parties.iter().all(parties::Party::quiescent)
-    }
-}
-
-fn task_number(task: parties::Task) -> u64 {
-    match task {
-        parties::Task::Number(number) => number,
-        parties::Task::Last | parties::Task::Waiting => panic!("party resolved its task reference"),
-    }
-}
-
-fn party_reply(reply: &people::Reply) -> parties::Reply {
-    match reply {
-        people::Reply::Signer(_) | people::Reply::Full { .. } => parties::Reply::Again(parties::Again::Busy),
-        people::Reply::SignedIn { person, sign_in, .. } => {
-            parties::Reply::SignedIn { person: *person, sign_in: *sign_in }
-        }
-        people::Reply::Outcome(people::Outcome::Created { first: task, .. }) => parties::Reply::Started { task: *task },
-        people::Reply::Outcome(people::Outcome::Said { task, message }) => {
-            parties::Reply::Said { task: *task, message: *message }
-        }
-        people::Reply::Outcome(people::Outcome::Proposed { proposal, .. }) => {
-            parties::Reply::Proposed { proposal: *proposal }
-        }
-        people::Reply::Outcome(people::Outcome::Stopped { task } | people::Outcome::Released { task }) => {
-            parties::Reply::Changed { task: *task }
-        }
-        people::Reply::Again(again) | people::Reply::Outcome(people::Outcome::Again(again)) => {
-            parties::Reply::Again(match again {
-                people::Again::Busy => parties::Again::Busy,
-                people::Again::Full { held, room_at } => parties::Again::Full { held: *held, room_at: *room_at },
-                people::Again::NotReady => parties::Again::NotReady,
-            })
-        }
-        people::Reply::Refused(why)
-        | people::Reply::Outcome(people::Outcome::Refused(people::Refused {
-            at: None,
-            why: people::Why::Refusal(why),
-        })) => parties::Reply::Refused(party_refusal(why.clone())),
-        people::Reply::SignedOut | people::Reply::Outcome(people::Outcome::SignedOut) => parties::Reply::SignedOut,
-        people::Reply::Outcome(people::Outcome::ProposalDecided {
-            proposer,
-            proposal,
-            by,
-            at,
-            choice,
-            repeated: _,
-        }) => parties::Reply::ProposalDecided {
-            proposer: match proposer {
-                people::Proposer::Task(number) => parties::Proposer::Task(*number),
-                people::Proposer::Party(number) => parties::Proposer::Party(*number),
-            },
-            proposal: *proposal,
-            by: *by,
-            at: *at,
-            choice: match choice {
-                people::ProposalChoice::Accepted => parties::Choice::Accepted,
-                people::ProposalChoice::Rejected => parties::Choice::Rejected,
-                people::ProposalChoice::Passed => parties::Choice::Passed,
-                people::ProposalChoice::Withdrawn => parties::Choice::Withdrawn,
-                people::ProposalChoice::Stale => parties::Choice::Stale,
-            },
-        },
-        people::Reply::Outcome(people::Outcome::EscalationDecided { task, revision, by, at, choice }) => {
-            parties::Reply::EscalationDecided {
-                task: *task,
-                revision: *revision,
-                by: *by,
-                at: *at,
-                choice: match choice {
-                    people::EscalationChoice::Released => parties::Choice::Released,
-                    people::EscalationChoice::Rejected => parties::Choice::Rejected,
-                    people::EscalationChoice::Passed => parties::Choice::Passed,
-                },
-            }
-        }
-        people::Reply::Outcome(_) => parties::Reply::Done,
     }
 }
 
@@ -471,35 +394,6 @@ fn role_number(role: parties::Role) -> u32 {
         parties::Role::Maintainer => 1,
         parties::Role::Member => 2,
         parties::Role::Observer => 3,
-    }
-}
-
-fn authority(budget: u64, agent: bool) -> tasks::Authority {
-    tasks::Authority {
-        tools: tasks::Tools(if agent { 1023 } else { 0 }),
-        models: tasks::Models::NONE,
-        grants: Box::new([]),
-        delegation: tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
-        budget: tasks::Budget { spend: budget, deadline: None },
-        notes: tasks::Scopes(0),
-        note_resources: Box::new([]),
-    }
-}
-
-fn end_value(end: workers::End) -> tasks::End {
-    match end {
-        workers::End::Finished(words) => {
-            tasks::End::Finished { result: tasks::TaskResult::Report { words }, cancel_delegates: false }
-        }
-        workers::End::Parked => tasks::End::Parked,
-        workers::End::Failed(why) => tasks::End::Failed(match why {
-            workers::Failure::Transient => tasks::Class::Transient,
-            workers::Failure::Permanent => tasks::Class::Permanent,
-            workers::Failure::Run => tasks::Class::Run,
-            workers::Failure::Agent => tasks::Class::Agent,
-            workers::Failure::Lost => tasks::Class::Lost,
-            workers::Failure::Invalid => tasks::Class::Invalid,
-        }),
     }
 }
 
@@ -596,265 +490,6 @@ pub fn fixture(seed: u64, engine_slots: u32) -> (root::Config, root::Limits) {
     (configuration, limits)
 }
 
-fn party_refusal(why: people::Refusal) -> parties::Refusal {
-    match why {
-        people::Refusal::Unlinked { worker } => parties::Refusal::Unlinked { worker },
-        people::Refusal::Concluded { at } => parties::Refusal::Concluded { at },
-        people::Refusal::Judged { at, setting, why } => parties::Refusal::Judged {
-            at,
-            setting: match setting {
-                jig_domain_people::Setting::ProjectPolicy { project } => parties::Setting::Policy(project),
-                people::Setting::Charter(n) => parties::Setting::Charter(n),
-                people::Setting::Template(n) => parties::Setting::Template(n),
-                people::Setting::Policy(n) => parties::Setting::Policy(n),
-                people::Setting::Model(n) => parties::Setting::Model(n),
-                people::Setting::Worker(n) => parties::Setting::Worker(n),
-                people::Setting::Provider(n) => parties::Setting::Provider(n),
-                people::Setting::Rules => parties::Setting::Rules,
-                people::Setting::Limits => parties::Setting::Limits,
-                people::Setting::Application { kind, scope, number } => {
-                    parties::Setting::Application { kind, scope, number }
-                }
-            },
-            why,
-        },
-        people::Refusal::Circle { tasks, cut } => parties::Refusal::Circle { tasks, cut },
-        people::Refusal::Kept { pending } => parties::Refusal::Kept { pending },
-        people::Refusal::Dependency { dependency, how } => parties::Refusal::Dependency {
-            dependency,
-            how: match how {
-                people::DependencyStatus::Done => parties::DependencyStatus::Done,
-                people::DependencyStatus::Failed => parties::DependencyStatus::Failed,
-                people::DependencyStatus::Cancelled => parties::DependencyStatus::Cancelled,
-            },
-        },
-        people::Refusal::Role { held } => parties::Refusal::Role { held: held.map(people::Role::number) },
-        people::Refusal::Authority { proposable, lacking } => parties::Refusal::Authority {
-            proposable: match proposable {
-                Some(people::Accepter::Role(_)) => Some(true),
-                Some(people::Accepter::Nobody) => Some(false),
-                None => None,
-            },
-            lacking: party_lack(lacking),
-        },
-        people::Refusal::Limit { which } => parties::Refusal::Limit { which: party_limit(which) },
-        people::Refusal::Moved { now } => parties::Refusal::Moved { now: party_moved(now) },
-        people::Refusal::Ended { how } => parties::Refusal::Ended { how: party_ending(how) },
-        people::Refusal::Taken { by } => parties::Refusal::Taken { by },
-        people::Refusal::NotWellFormed { why: people::Malformed::Cycle, .. } => {
-            parties::Refusal::Limit { which: parties::LimitKind::Cycle }
-        }
-        people::Refusal::NotWellFormed {
-            why: people::Malformed::AsAllowedTwice | people::Malformed::ProposedAsAllowed,
-            ..
-        } => parties::Refusal::Limit { which: parties::LimitKind::Batch },
-        people::Refusal::NotWellFormed {
-            why: people::Malformed::Conversation | people::Malformed::EndedBy, ..
-        } => parties::Refusal::Limit { which: parties::LimitKind::Spec },
-        people::Refusal::NotWaiting | people::Refusal::QuestionAnswered { .. } => parties::Refusal::NotWaiting,
-        people::Refusal::NoFurther => parties::Refusal::NoFurther,
-        people::Refusal::LiveTasks { .. }
-        | people::Refusal::NoTerminal
-        | people::Refusal::LoginUnderWay
-        | people::Refusal::NotLending
-        | people::Refusal::SignInRedirect { .. }
-        | people::Refusal::AccountMove { .. }
-        | people::Refusal::ProgramNameReserved => {
-            unreachable!("fake parties ask for no account moves or declarations")
-        }
-        people::Refusal::Forgotten { .. }
-        | people::Refusal::Stale { .. }
-        | people::Refusal::Full { .. }
-        | people::Refusal::NotWellFormed {
-            why: people::Malformed::Settings { .. } | people::Malformed::SettingsUnchanged | people::Malformed::Running,
-            ..
-        }
-        | people::Refusal::NameTaken
-        | people::Refusal::NotWellFormed { why: people::Malformed::Name(_), .. } => {
-            unreachable!("fake parties ask for no project changes")
-        }
-        people::Refusal::Unknown => parties::Refusal::Unknown,
-        people::Refusal::Account { .. }
-        | people::Refusal::Provider
-        | people::Refusal::Recipe { .. }
-        | people::Refusal::NotRequester { .. }
-        | people::Refusal::NotAPerson { .. }
-        | people::Refusal::NotOffered
-        | people::Refusal::NoEscalationHolder => parties::Refusal::NotOffered,
-        people::Refusal::KeyConflict => parties::Refusal::KeyConflict,
-        people::Refusal::Llm { model, .. } => parties::Refusal::Llm { model },
-    }
-}
-
-fn party_lack(value: people::Lack) -> parties::Lack {
-    match value {
-        people::Lack::Ceiling { holder, dimension, value, asked } => parties::Lack::Ceiling {
-            holder: match holder {
-                people::CeilingHolder::Rules => parties::CeilingHolder::Rules,
-                people::CeilingHolder::Policy => parties::CeilingHolder::Policy,
-                people::CeilingHolder::Role(role) => parties::CeilingHolder::Role(role),
-            },
-            dimension: party_ceiling_dimension(dimension),
-            value,
-            asked,
-        },
-        people::Lack::Approver => parties::Lack::Approver,
-        people::Lack::Budget { needs, left } => parties::Lack::Budget { needs, left },
-        people::Lack::Grant { kind } => parties::Lack::Grant { kind },
-        people::Lack::Funding => parties::Lack::Funding,
-        people::Lack::TaskKind { .. } => parties::Lack::TaskKind,
-        people::Lack::Depth { most } => parties::Lack::Depth { most },
-        people::Lack::Deadline => parties::Lack::Deadline,
-        people::Lack::Tasks { left } => parties::Lack::Tasks { left },
-        people::Lack::Tool => parties::Lack::Tool,
-        people::Lack::Scope => parties::Lack::Scope,
-        people::Lack::Models => parties::Lack::Models,
-        people::Lack::HoldOwner { .. } | people::Lack::Reference => parties::Lack::Reference,
-        people::Lack::ResourceAccess => parties::Lack::ResourceAccess,
-        people::Lack::ResourceUnavailable => parties::Lack::ResourceUnavailable,
-        people::Lack::Shape => parties::Lack::Shape,
-        people::Lack::Again { required } => parties::Lack::Again { required },
-        people::Lack::Account => parties::Lack::Account,
-        people::Lack::Writer => parties::Lack::Writer,
-        people::Lack::Required { connector, kind } => parties::Lack::Required { connector, kind },
-        people::Lack::Failed { connector, kind } => parties::Lack::Failed { connector, kind },
-        people::Lack::Unguarded { connector, kind } => parties::Lack::Unguarded { connector, kind },
-    }
-}
-
-fn party_limit(value: people::LimitKind) -> parties::LimitKind {
-    match value {
-        people::LimitKind::Operations => parties::LimitKind::Operations,
-        people::LimitKind::Words => parties::LimitKind::Words,
-        people::LimitKind::Identity => parties::LimitKind::Identity,
-        people::LimitKind::Roles => parties::LimitKind::Roles,
-        people::LimitKind::Arithmetic => parties::LimitKind::Arithmetic,
-        people::LimitKind::Duplicate => parties::LimitKind::Duplicate,
-        people::LimitKind::Empty => parties::LimitKind::Empty,
-        people::LimitKind::SettingsProposals => parties::LimitKind::SettingsProposals,
-        people::LimitKind::Batch => parties::LimitKind::Batch,
-        people::LimitKind::ProjectLiveTasks => parties::LimitKind::ProjectLiveTasks,
-        people::LimitKind::LiveTasks => parties::LimitKind::LiveTasks,
-        people::LimitKind::Tree => parties::LimitKind::Tree,
-        people::LimitKind::Depth => parties::LimitKind::Depth,
-        people::LimitKind::Delegates => parties::LimitKind::Delegates,
-        people::LimitKind::Subscription => parties::LimitKind::Subscription,
-        people::LimitKind::Dependencies => parties::LimitKind::Dependencies,
-        people::LimitKind::Cycle => parties::LimitKind::Cycle,
-        people::LimitKind::Spec => parties::LimitKind::Spec,
-        people::LimitKind::Contract => parties::LimitKind::Contract,
-        people::LimitKind::Authority => parties::LimitKind::Authority,
-        people::LimitKind::Inputs => parties::LimitKind::Inputs,
-        people::LimitKind::Attempts => parties::LimitKind::Attempts,
-        people::LimitKind::LiveDelegates => parties::LimitKind::LiveDelegates,
-        people::LimitKind::Restore => parties::LimitKind::Restore,
-        people::LimitKind::Read => parties::LimitKind::Read,
-        people::LimitKind::Turn => parties::LimitKind::Turn,
-        people::LimitKind::HoldKind => parties::LimitKind::HoldKind,
-        people::LimitKind::HoldTaken => parties::LimitKind::HoldTaken,
-        people::LimitKind::Holds => parties::LimitKind::Holds,
-        people::LimitKind::InboxFull => parties::LimitKind::InboxFull,
-        people::LimitKind::Notes => parties::LimitKind::Notes,
-        people::LimitKind::Revision => parties::LimitKind::Revision,
-        people::LimitKind::Question => parties::LimitKind::Question,
-        people::LimitKind::Priority => parties::LimitKind::Priority,
-        people::LimitKind::Policy => parties::LimitKind::Policy,
-        people::LimitKind::Resource => parties::LimitKind::Resource,
-        people::LimitKind::Grace => parties::LimitKind::Grace,
-        people::LimitKind::Goals => parties::LimitKind::Goals,
-        people::LimitKind::Service => parties::LimitKind::Service,
-        people::LimitKind::PlacedHolds => parties::LimitKind::PlacedHolds,
-        people::LimitKind::ProjectPlacedHolds => parties::LimitKind::ProjectPlacedHolds,
-        people::LimitKind::PartyPlacedHolds => parties::LimitKind::PartyPlacedHolds,
-        people::LimitKind::Exemptions => parties::LimitKind::Exemptions,
-        people::LimitKind::Projects
-        | people::LimitKind::Accounts
-        | people::LimitKind::HolderAccounts
-        | people::LimitKind::Sources
-        | people::LimitKind::SignIns => unreachable!("a fake party asks for no account"),
-    }
-}
-
-fn party_moved(value: people::Moved) -> parties::Moved {
-    match value {
-        people::Moved::Hold { revision, reason } => parties::Moved::Hold { revision, reason: party_hold(reason) },
-        people::Moved::PlacedHold { revision } | people::Moved::Spec { revision } => parties::Moved::Spec { revision },
-        people::Moved::Person { revision } => parties::Moved::Person { revision },
-        people::Moved::Note { revision } => parties::Moved::Note { revision },
-    }
-}
-
-fn party_hold(value: people::HoldReason) -> parties::HoldReason {
-    match value {
-        people::HoldReason::Exceeded(exceeded) => parties::HoldReason::Exceeded(parties::Exceeded {
-            bound: match exceeded.bound {
-                people::Bound::Reasoning => parties::Bound::Reasoning,
-                people::Bound::Metadata => parties::Bound::Metadata,
-                people::Bound::Items => parties::Bound::Items,
-                people::Bound::Answer => parties::Bound::Answer,
-                people::Bound::Tools => parties::Bound::Tools,
-                people::Bound::HistoryItems => parties::Bound::HistoryItems,
-                people::Bound::History => parties::Bound::History,
-                people::Bound::Window => parties::Bound::Window,
-                people::Bound::Output => parties::Bound::Output,
-            },
-            value: exceeded.value,
-        }),
-        people::HoldReason::Failures { class } => parties::HoldReason::Failures { class: party_failure(class) },
-        people::HoldReason::Stalled => parties::HoldReason::Stalled,
-        people::HoldReason::Dependency { task } => parties::HoldReason::Dependency { task },
-        people::HoldReason::Stopped => parties::HoldReason::Stopped,
-        people::HoldReason::Placed { hold } => parties::HoldReason::Placed { hold },
-        people::HoldReason::Drift => parties::HoldReason::Drift,
-        people::HoldReason::Effects => parties::HoldReason::Effects,
-        people::HoldReason::EffectFailed => parties::HoldReason::EffectFailed,
-        people::HoldReason::Uncertain { entry } => parties::HoldReason::Uncertain { entry },
-        people::HoldReason::Budget => parties::HoldReason::Budget,
-        people::HoldReason::Deadline => parties::HoldReason::Deadline,
-        people::HoldReason::HoldsWaited => parties::HoldReason::HoldsWaited,
-        people::HoldReason::ResourceUnavailable => parties::HoldReason::ResourceUnavailable,
-        people::HoldReason::ResourceAccess => parties::HoldReason::ResourceAccess,
-        people::HoldReason::PoolLost { pool } => parties::HoldReason::PoolLost { pool },
-        people::HoldReason::Procedure => parties::HoldReason::Procedure,
-        people::HoldReason::Circle => parties::HoldReason::Circle,
-        people::HoldReason::Waited => parties::HoldReason::Waited,
-    }
-}
-
-fn party_failure(value: people::FailureClass) -> parties::FailureClass {
-    match value {
-        people::FailureClass::Transient => parties::FailureClass::Transient,
-        people::FailureClass::Permanent => parties::FailureClass::Permanent,
-        people::FailureClass::Run => parties::FailureClass::Run,
-        people::FailureClass::Agent => parties::FailureClass::Agent,
-        people::FailureClass::Lost => parties::FailureClass::Lost,
-        people::FailureClass::Invalid => parties::FailureClass::Invalid,
-        people::FailureClass::Infrastructure => parties::FailureClass::Infrastructure,
-    }
-}
-
-fn party_ending(value: people::Ending) -> parties::Ending {
-    match value {
-        people::Ending::Done => parties::Ending::Done,
-        people::Ending::Failed => parties::Ending::Failed,
-        people::Ending::Cancelled { by, at } => parties::Ending::Cancelled { by: party_ending_party(by), at },
-        people::Ending::Decided { by, at } => parties::Ending::Decided { by, at },
-        people::Ending::Deleted => parties::Ending::Deleted,
-    }
-}
-
-fn party_ending_party(value: people::Party) -> parties::EndingParty {
-    match value {
-        people::Party::Person(person) => parties::EndingParty::Person(person),
-        people::Party::Task(task) => parties::EndingParty::Task(task),
-        people::Party::Deployment { project } => parties::EndingParty::Deployment { project },
-    }
-}
-
-/// Independent consumers of contract documents, alongside the scripted peers.
-pub use crate::watches::Parties as WatchParties;
-
-/// Derive the admitted journal room after a peer fixture's final limits.
 pub fn journal(limits: &mut root::Limits) {
     let room = limits.core.routes;
     let connectors = jig_test_connector::OUTPUTS_BOUND * 2;
@@ -862,73 +497,4 @@ pub fn journal(limits: &mut root::Limits) {
 }
 
 // Words and a named release share one atomic party request.
-fn say(project: u32, task: u64, words: Box<[u8]>, release: Option<u64>) -> jig_domain_people::PartyIntent {
-    match release {
-        Some(revision) => {
-            let mut operations = skein_lib::List::with_capacity(2);
-            operations
-                .push(jig_domain_contract::ops::Op::Message {
-                    task,
-                    words,
-                    kind: jig_domain_contract::ops::MessageKind::Words,
-                })
-                .expect("two word and release operations");
-            operations
-                .push(jig_domain_contract::ops::Op::Release { task, revision, again: None })
-                .expect("two word and release operations");
-            jig_domain_people::PartyIntent {
-                scope: jig_domain_contract::requests::ApplicationScope::Project(project),
-                ops: operations,
-                compound: true,
-            }
-        }
-        None => jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Message { task, words, kind: jig_domain_contract::ops::MessageKind::Words },
-        ),
-    }
-}
-
-fn closing(
-    project: u32,
-    task: parties::Task,
-    disposals: Box<[parties::DelegateChoice]>,
-) -> jig_domain_people::PartyIntent {
-    let mut operations = skein_lib::List::with_capacity(u32::try_from(disposals.len() + 1).expect("scripted cohort"));
-    for disposal in disposals {
-        let task = task_number(disposal.task);
-        let reason = b"Finish this chat.".as_slice().into();
-        operations
-            .push(match disposal.keep {
-                parties::Keep::Cancel => jig_domain_contract::ops::Op::Cancel { task, reason, grace: None },
-                parties::Keep::MakeMine => jig_domain_contract::ops::Op::Move { task, reason },
-            })
-            .expect("cohort room");
-    }
-    operations
-        .push(jig_domain_contract::ops::Op::Cancel {
-            task: task_number(task),
-            reason: b"Finish this chat.".as_slice().into(),
-            grace: Some(Duration::from_secs(5)),
-        })
-        .expect("chat last");
-    jig_domain_people::PartyIntent {
-        scope: jig_domain_contract::requests::ApplicationScope::Project(project),
-        ops: operations,
-        compound: true,
-    }
-}
-
-fn party_ceiling_dimension(value: people::CeilingDimension) -> parties::CeilingDimension {
-    match value {
-        people::CeilingDimension::PeriodSpend => parties::CeilingDimension::PeriodSpend,
-        people::CeilingDimension::Spend => parties::CeilingDimension::Spend,
-        people::CeilingDimension::Tools => parties::CeilingDimension::Tools,
-        people::CeilingDimension::Tasks => parties::CeilingDimension::Tasks,
-        people::CeilingDimension::Depth => parties::CeilingDimension::Depth,
-        people::CeilingDimension::Executors => parties::CeilingDimension::Executors,
-        people::CeilingDimension::Grants => parties::CeilingDimension::Grants,
-        people::CeilingDimension::Deadline => parties::CeilingDimension::Deadline,
-        people::CeilingDimension::Notes => parties::CeilingDimension::Notes,
-    }
-}
+pub use crate::watches::Parties as WatchParties;

@@ -18,6 +18,8 @@ pub use revisions::Revision;
 pub use settings::SettingsRevision;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::{Deref, DerefMut};
+use std::sync::Arc;
 
 /// A person's task has no project policy (jig/docs/design/domain/authority.md, 6.1).
 const NO_PROJECT: u32 = 0;
@@ -198,6 +200,36 @@ impl Task {
     }
 }
 
+/// One committed task's evidence, shared by snapshots until a join edits it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct TaskSnapshot(Arc<Task>);
+
+impl From<Task> for TaskSnapshot {
+    fn from(task: Task) -> Self {
+        Self(Arc::new(task))
+    }
+}
+
+impl std::fmt::Debug for TaskSnapshot {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+impl Deref for TaskSnapshot {
+    type Target = Task;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for TaskSnapshot {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        Arc::make_mut(&mut self.0)
+    }
+}
+
 /// A receipt whose prerequisite an outside delivery depends on.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Receipt {
@@ -292,7 +324,7 @@ pub struct PlacedHold {
 pub struct Snapshot {
     /// The newest settings revision in the committed view.
     pub newest: u32,
-    pub tasks: BTreeMap<u64, Task>,
+    pub tasks: BTreeMap<u64, TaskSnapshot>,
     /// Work roots placed beneath a task take their authority from the party that funds them.
     pub party_work: BTreeMap<u64, u64>,
     pub placed_holds: BTreeMap<u64, PlacedHold>,
@@ -621,7 +653,7 @@ impl Referee {
         self.deletions.durable(&snapshot)?;
         for task in snapshot.tasks.values() {
             let before = self.last.tasks.get(&task.number);
-            settings::task(before, task, snapshot.newest)?;
+            settings::task(before.map(Deref::deref), task, snapshot.newest)?;
             require(
                 !self.last.accepted_tasks.contains_key(&task.number)
                     || snapshot.accepted_tasks.contains_key(&task.number),
@@ -727,11 +759,11 @@ impl Referee {
             )?;
             if task.closed() {
                 require(
-                    task.delegates.iter().all(|child| snapshot.tasks.get(child).is_some_and(Task::closed)),
+                    task.delegates.iter().all(|child| snapshot.tasks.get(child).is_some_and(|task| task.closed())),
                     Promise::Order,
                     "task ended before its delegates closed",
                 )?;
-                if !before.is_some_and(Task::closed) {
+                if !before.is_some_and(|task| task.closed()) {
                     self.waiting.entry(Receipt::Ended(task.number)).or_insert(now + self.policy.delivery_bound);
                 }
             }
@@ -1269,7 +1301,7 @@ impl Referee {
         for (receipt, deadline) in &self.waiting {
             let satisfied = self.reached.contains(receipt)
                 || match receipt {
-                    Receipt::Word(task, _) => self.last.tasks.get(task).is_some_and(Task::closed),
+                    Receipt::Word(task, _) => self.last.tasks.get(task).is_some_and(|task| task.closed()),
                     Receipt::Task(_)
                     | Receipt::Claim(..)
                     | Receipt::Turn(..)
@@ -1308,7 +1340,7 @@ impl Referee {
             .iter()
             .filter(|(receipt, _)| {
                 !self.reached.contains(*receipt)
-                    && !matches!(receipt, Receipt::Word(task, _) if self.last.tasks.get(task).is_some_and(Task::closed))
+                    && !matches!(receipt, Receipt::Word(task, _) if self.last.tasks.get(task).is_some_and(|task| task.closed()))
             })
             .map(|(receipt, deadline)| (Obligation::Delivery(receipt.clone()), *deadline))
             .chain(

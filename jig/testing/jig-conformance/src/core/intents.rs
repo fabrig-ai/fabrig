@@ -7,7 +7,7 @@ use skein_lib::Token;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn signed_party(store: &super::Store<'_>, sign_in: u64) -> Option<u64> {
-    store.rows.values().copied().find_map(|row| match row {
+    store.rows.values().find_map(|row| match row {
         core::Record::People(people::Stored::SignIn { number, person, .. }) if *number == sign_in => Some(*person),
         core::Record::Core(_)
         | core::Record::Tasks(_)
@@ -58,7 +58,7 @@ impl Intents {
     }
     pub fn durable(&mut self, store: &super::Store<'_>) -> Vec<r::Observed> {
         let mut observed = self.named.durable(store.applied);
-        observed.extend(store.rows.values().copied().flat_map(|row| self.record(row)));
+        observed.extend(store.rows.values().flat_map(|row| self.record(row)));
         observed
     }
 

@@ -757,6 +757,8 @@ pub fn resume(journal: &mut Journal, out: &mut Queue<Output>) {
             | crate::Output::Busy(_)
             | crate::Output::Restarting { .. }
             | crate::Output::LimitSettingsCommitted { .. }
+            | crate::Output::Start { .. }
+            | crate::Output::StartRefused { .. }
             | crate::Output::Drained
             | crate::Output::Connect { .. }
             | crate::Output::Replace { .. }
@@ -871,7 +873,7 @@ fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {
         },
         // The core admits these with the same document bounds as Delivery::Read.
         // Their held-output payload is priced by core reads::answer_bound.
-        crate::HostDelivery::Settings { .. } => true,
+        crate::HostDelivery::Settings { .. } | crate::HostDelivery::Message { .. } => true,
         crate::HostDelivery::See { answer, .. } => match answer.as_ref() {
             crate::SeeAnswer::Call { answer, .. } => {
                 bytes_within(crate::store::call_answer_bytes(answer), limits.transcript_bytes)

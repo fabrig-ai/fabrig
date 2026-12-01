@@ -52,7 +52,7 @@ impl Makes {
     }
     pub(super) fn durable(&mut self, store: &Store<'_>) -> Vec<(u32, authority::Policy)> {
         let mut projects = Vec::new();
-        for row in store.rows.values().copied() {
+        for row in store.rows.values() {
             let (policy, outcome) = match row {
                 core::Record::People(people::Stored::Answer { key, outcome, .. }) => {
                     (self.requests.remove(key), outcome)

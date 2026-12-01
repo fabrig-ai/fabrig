@@ -425,7 +425,7 @@ fn a_worker_reconnects_and_resends_retained_turns_after_hello() {
         .fault(workers::Fault::DropChannel { for_: Duration::from_millis(2) }, now);
     for report in reports {
         let event = world.peers.as_mut().expect("peers").worker_event(&world.store, report);
-        world.send(event);
+        world.send(event.expect("a link fault reports loss"));
     }
     world.advance(Duration::from_millis(2));
     world.release_commits();

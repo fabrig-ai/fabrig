@@ -23,7 +23,7 @@ fn authority_rejects_task_creation_beyond_each_source_ceiling() {
         let mut rows = snapshot();
         let mut parent = task(2);
         parent.scope.budget = 10;
-        rows.tasks.insert(2, parent);
+        rows.tasks.insert(2, parent.into());
         rows.tasks.get_mut(&1).expect("task").source = source;
         match source {
             Source::Person(_) => {
@@ -180,7 +180,7 @@ fn once_catches_partial_and_split_task_batches() {
     let mut fake = Fake::ready(Recovery::Keyed);
     fake.caught(Observed::Batch { members: vec![1, 2] }, Promise::Once);
     let mut rows = snapshot();
-    rows.tasks.insert(2, task(2));
+    rows.tasks.insert(2, task(2).into());
     fake.commit(2, rows).expect("another separately created task");
     fake.caught(Observed::Batch { members: vec![1, 2] }, Promise::Once);
 }
@@ -219,7 +219,7 @@ fn order_catches_starting_before_dependencies_are_done_and_closed() {
     let mut fake = Fake::new(Recovery::Keyed);
     let mut rows = snapshot();
     rows.tasks.get_mut(&1).expect("task").dependencies = vec![2];
-    rows.tasks.insert(2, task(2));
+    rows.tasks.insert(2, task(2).into());
     fake.commit(1, rows).expect("waiting dependency admitted");
     fake.caught(assigned(10), Promise::Order);
 }
@@ -237,7 +237,7 @@ fn order_catches_pool_over_admission_and_admission_while_shrinking() {
     for number in 1..=2 {
         let mut task = task(number);
         task.pools = vec![name()];
-        rows.tasks.insert(number, task);
+        rows.tasks.insert(number, task.into());
     }
     rows.pools.insert(name(), 1);
     assert_eq!(fake.commit(1, rows.clone()).expect_err("over admission").promise, Promise::Order);
@@ -248,7 +248,7 @@ fn order_catches_pool_over_admission_and_admission_while_shrinking() {
     fake.commit(2, rows.clone()).expect("existing holders drain");
     let mut third = task(3);
     third.pools = vec![name()];
-    rows.tasks.insert(3, third);
+    rows.tasks.insert(3, third.into());
     assert_eq!(fake.commit(3, rows).expect_err("new holder while draining").promise, Promise::Order);
 }
 
@@ -270,7 +270,7 @@ fn order_catches_a_parent_ending_before_its_delegate() {
     let parent = rows.tasks.get_mut(&1).expect("parent");
     parent.phase = Phase::Done;
     parent.delegates = vec![2];
-    rows.tasks.insert(2, task(2));
+    rows.tasks.insert(2, task(2).into());
     assert_eq!(fake.commit(1, rows).expect_err("delegate is still live").promise, Promise::Order);
 }
 
@@ -352,13 +352,13 @@ fn authority_catches_lifetime_delegate_exhaustion_even_after_children_end() {
         let mut child = task(number);
         child.source = Source::Task(1);
         child.phase = Phase::Done;
-        rows.tasks.insert(number, child);
+        rows.tasks.insert(number, child.into());
         fake.commit(number, rows.clone()).expect("authorized child");
         fake.send(Observed::Reached(Receipt::Ended(number))).expect("child result delivered");
     }
     let mut fourth = task(5);
     fourth.source = Source::Task(1);
-    rows.tasks.insert(5, fourth);
+    rows.tasks.insert(5, fourth.into());
     assert_eq!(fake.commit(5, rows).expect_err("lifetime capacity exhausted").promise, Promise::Authority);
 }
 
@@ -461,7 +461,7 @@ fn accepted_batch() -> Snapshot {
     parent.delegates.push(2);
     let mut child = task(2);
     child.source = Source::Task(1);
-    rows.tasks.insert(2, child);
+    rows.tasks.insert(2, child.into());
     rows.receipts.insert(Receipt::Task(2));
     rows.accepted_tasks.insert(2, Acceptance { proposal: 9, by: Source::Person(1) });
     rows
@@ -516,7 +516,7 @@ fn an_accepted_party_batch_stays_within_its_accepters_authority() {
         let mut member = task(2);
         member.scope.budget = budget;
         member.budget = budget;
-        rows.tasks.insert(2, member);
+        rows.tasks.insert(2, member.into());
         rows.receipts.insert(Receipt::Task(2));
         rows.accepted_tasks.insert(2, Acceptance { proposal: 9, by: Source::Person(2) });
         let result = fake.commit(2, rows);

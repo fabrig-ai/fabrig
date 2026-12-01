@@ -3529,7 +3529,9 @@ impl World {
                 | engine::Request::Setup { .. }
                 | engine::Request::Party(_)
                 | engine::Request::Store(_)
-                | engine::Request::Busy(_) => {}
+                | engine::Request::Busy(_)
+                | engine::Request::Start { .. }
+                | engine::Request::StartRefused { .. } => {}
                 engine::Request::LinkStart { forge, person, request, client, place } => {
                     let Some(exchange) = &mut self.link_exchange else { panic!("unexpected link start") };
                     assert_eq!((forge, &client, &place), (exchange.forge, &exchange.client, &exchange.place));
@@ -4956,6 +4958,10 @@ impl World {
             self.tick();
         }
         panic!("restart oracle party read did not answer");
+    }
+
+    pub(crate) fn forge_connector(&self) -> u16 {
+        self.restart_config.core.connectors[0]
     }
 
     /// One authenticated forge document, using a fresh watch identity for each subject.

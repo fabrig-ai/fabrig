@@ -569,6 +569,8 @@ impl World {
                 | engine::Request::Busy(_)
                 | engine::Request::Unsettled(_)
                 | engine::Request::Restarting { .. }
+                | engine::Request::Start { .. }
+                | engine::Request::StartRefused { .. }
                 | engine::Request::Drained => {}
                 engine::Request::Worker(other) => panic!("forge fixture received an unexpected request {other:?}"),
                 engine::Request::Stop => panic!("root startup or store failure"),

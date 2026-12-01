@@ -41,7 +41,7 @@ impl Joint {
     #[must_use]
     pub fn for_story(seed: u64, limits: client::Limits, story: Story) -> Self {
         let configuration = Config::new(seed, story).client_backed().client_recovery();
-        let mut engine = Harness::with_trace(configuration, seed, false);
+        let mut engine = super::engine::world(configuration, seed);
         engine.drain().expect("actual Ops cold start");
         let mut joint = Self {
             engine,
@@ -68,16 +68,21 @@ impl Joint {
         joint.bytes = Some(bytes);
         joint
     }
-    pub(super) fn send_event(&mut self, event: root::Event) {
+    pub(super) fn send_event(&mut self, mut event: root::Event) {
         self.work = true;
-        self.engine.send(event);
+        self.engine.systems.inbound(&self.engine.store, &mut event);
+        match event {
+            root::Event::Party(input) => self.engine.give(jig_domain_core::Event::Party(input)),
+            root::Event::Engine(input) => self.engine.give(input),
+            other => self.engine.send(other),
+        }
     }
     pub fn source(&mut self, event: root::Event) {
         if let root::Event::Observability(jig_ops_domain_observability::Event::System(
             jig_ops_domain_observability::SystemEvent::Alert { own, alert },
         )) = &event
         {
-            self.engine.peers.alert_news.push((*own, alert.clone()));
+            self.engine.systems.alert_news.push((*own, alert.clone()));
         }
         self.send_event(event);
     }
@@ -175,7 +180,7 @@ impl Joint {
         self.lose_answers = 0;
         // Cold restoration can advance the engine clock beyond this front's
         // poll. Publish its durable facts only once the client clock catches up.
-        self.pending_observed.append(&mut self.engine.peers.observations);
+        self.pending_observed.append(&mut self.engine.systems.observations);
         self.observed.push(Observed::Reachable { live: false });
         self.offline_until = Some(now.saturating_add(offline));
         self.work = true;

@@ -6,6 +6,8 @@ use jig_conformance::core as conformance;
 use jig_domain_core::engine::host::{Decoded, In};
 use jig_test_connector as connector;
 use jig_test_domain as root;
+use jig_test_store_files::evidence::core_write;
+pub use jig_test_store_files::evidence::effect_key;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,23 +28,6 @@ impl std::ops::Deref for Observer {
 impl std::ops::DerefMut for Observer {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.inner
-    }
-}
-
-/// Translate the test connector's stable identity at the outside boundary.
-#[must_use]
-pub fn effect_key(key: connector::Key) -> r::EffectKey {
-    r::EffectKey {
-        deployment: key.deployment,
-        task: key.task,
-        purpose: key.purpose,
-        origin: match key.origin {
-            connector::Purpose::Procedure => r::EffectOrigin::Procedure,
-            connector::Purpose::Projection => r::EffectOrigin::Projection,
-            connector::Purpose::Call { attempt, completion, position } => {
-                r::EffectOrigin::Call { attempt, completion, position }
-            }
-        },
     }
 }
 
@@ -90,6 +75,12 @@ impl Observer {
             programs,
         }
     }
+    /// Share the test connector's policy with another outside driver.
+    #[must_use]
+    pub fn into_inner(self) -> conformance::Observer {
+        self.inner
+    }
+
     #[must_use]
     pub fn into_referee(self) -> r::Referee {
         self.inner.into_referee()
@@ -352,95 +343,10 @@ impl Observer {
         self.observe(now, r::Observed::Released { requires })
     }
 }
-fn core_row(row: &root::Record) -> Option<&jig_domain_core::Record> {
-    match row {
-        root::Record::Core(row) => Some(row),
-        root::Record::Connector { .. } => None,
-    }
-}
-
-fn core_write(write: &root::Write) -> conformance::Write<'_> {
-    match write {
-        root::Write::Save(root::Record::Core(row)) => conformance::Write::Save(row),
-        root::Write::Erase(root::Key::Core(key)) => conformance::Write::Erase(key.clone()),
-        root::Write::Save(root::Record::Connector { .. })
-        | root::Write::Erase(root::Key::Connector { .. })
-        | root::Write::Wires => conformance::Write::Other,
-        root::Write::CopySettingsRevision(_) => conformance::Write::Refresh,
-        root::Write::DropHistory { task } => conformance::Write::DropHistory { task: *task },
-        root::Write::DropTranscript { task } => conformance::Write::DropTranscript { task: *task },
-    }
-}
-
-/// Borrow the durable core rows and translate only the test connector's facts.
+/// Evidence from the real store under either test driver.
 #[must_use]
 pub fn store_view(store: &Store) -> conformance::Store<'_> {
-    let mut view = conformance::view(
-        store.applied,
-        store.rows.values(),
-        store.pending.iter().map(|pending| (pending.number, pending.writes.as_ref())),
-        core_row,
-        core_write,
-    );
-    let snapshot = &mut view.effects;
-    for (key, row) in &store.rows {
-        if let root::Record::Connector { .. } = row
-            && let Some(name) = naming::naming(key, row)
-        {
-            snapshot.naming.push(name);
-        }
-    }
-    for row in store.rows.values() {
-        match row {
-            root::Record::Connector {
-                number,
-                record: connector::Record::Proposal { number: proposal, effect, .. },
-            } => {
-                snapshot.proposals.insert(
-                    *proposal,
-                    (
-                        *number,
-                        conformance::Effect { kind: effect.kind, target: effect.target, purpose: effect.purpose },
-                    ),
-                );
-            }
-            root::Record::Connector { number, record: connector::Record::Outbox(value) } => {
-                if let Some(attempt) = value.attempt {
-                    snapshot.receipts.insert(r::Receipt::Outbox(*number, effect_key(value.key), attempt.number));
-                    snapshot
-                        .attempts
-                        .insert((*number, effect_key(value.key)), (attempt.number, attempt.deadline.as_nanos()));
-                }
-                if value.phase == connector::EffectPhase::Held {
-                    snapshot.held_effects.insert((*number, effect_key(value.key)));
-                }
-                snapshot.decisions.push(r::Decision {
-                    projection: value.key.origin == connector::Purpose::Projection,
-                    connector: *number,
-                    key: effect_key(value.key),
-                    kind: value.effect.kind,
-                    resources: value
-                        .effect
-                        .resources
-                        .iter()
-                        .map(|resource| r::Name {
-                            connector: *number,
-                            path: resource.segments().iter().map(|part| part.to_vec()).collect(),
-                        })
-                        .collect(),
-                    condition: value.effect.condition,
-                    target: value.effect.target,
-                    judged_state: value.effect.state,
-                    accepted_by: None,
-                });
-            }
-            root::Record::Connector { number, record: connector::Record::Made { key, .. } } => {
-                snapshot.settled_effects.insert((*number, effect_key(*key)));
-            }
-            root::Record::Core(_) | root::Record::Connector { .. } => {}
-        }
-    }
-    view
+    jig_test_store_files::evidence::store_view(store, true)
 }
 
 // The most held of this world's stories, all binaries counting:

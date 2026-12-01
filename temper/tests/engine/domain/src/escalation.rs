@@ -784,7 +784,9 @@ impl World {
                 }
                 engine::Request::Worker(engine::WorkerRequest::Deliver(delivery))
                 | engine::Request::Party(engine::PartyRequest::Deliver(delivery)) => self.delivery(delivery),
-                engine::Request::Worker(engine::WorkerRequest::Settings(_)) => {}
+                engine::Request::Worker(engine::WorkerRequest::Settings(_))
+                | engine::Request::Start { .. }
+                | engine::Request::StartRefused { .. } => {}
                 engine::Request::Stop => panic!("escalation root stopped: {:?}", self.trace),
                 other @ (engine::Request::Forge { .. }
                 | engine::Request::Worker(_)

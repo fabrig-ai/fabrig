@@ -1,6 +1,6 @@
 # questions: status
 
-2026-11-29. Where the tree's code lags or departs from [questions.md](questions.md).
+2026-11-30. Where the tree's code lags or departs from [questions.md](questions.md).
 
 
 
@@ -13,9 +13,6 @@
   answers its requester's words with the fallback feedback whatever its
   producer, and keeps no words to pass on its record [in flight: change
   3544].
-- **Not yet:** 1, *Passed up*: a requester's run that reads the change's
-  question and ends without answering leaves later runs no sight of it,
-  and the requester idle with it [in flight: change 838].
 - **Not yet:** 1, *Its answers, kept for later work*, *Its amendments,
   kept for later work* and *What every delegate is told*: answers keep
   no spec revision and no amendment's reason is kept; a review, repair
