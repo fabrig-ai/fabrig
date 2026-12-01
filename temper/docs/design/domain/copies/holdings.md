@@ -205,9 +205,9 @@ heard. A save failing again starts nothing; a stale one is settled as it
 is heard. Raised at six hours, shown by `task show`. A finding deferred
 by its holder's `message` keeps its deferral as `finding defer`'s.
 
-## 10. Open questions
+## 10. Later
 
-- **A raised copy's holding in Needs you** (the draft, 8): shown today on
-  its holder's reads alone (6); a card for the chat's person, or the
-  project's owners for a goal's documents, is the pages' design
-  (`following.md`, 10), asked of the goal's requester (2026-12-01).
+- **A raised copy's holding in Needs you** (the draft, 8): kept on its
+  holder's record and shown on its holder's reads alone (6); a card for
+  the chat's person, or the project's owners for a goal's documents,
+  follows in the chat pages' own design (`following.md`, 10).
