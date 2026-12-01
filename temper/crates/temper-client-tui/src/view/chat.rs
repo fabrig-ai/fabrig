@@ -1,6 +1,6 @@
 //! The chat's ordered conversation (temper/docs/design/client/pages/README.md and temper/docs/design/client/tui/pages/README.md).
 use super::{
-    Binds, foot, pane,
+    foot, pane,
     printed::{self, Printed},
     text, working,
 };
@@ -318,14 +318,12 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
     }
     b.close();
 }
-pub(crate) fn draw(b: &mut Builder, part: &Chat, words: &Words, _binds: &mut Binds) {
-    b.open(Role::Main);
+pub(super) fn draw(b: &mut Builder, part: &Chat, words: &Words) {
     if let Some(head) = &part.head {
         super::talk::draw(b, head, words);
     }
     if let Some(pane) = part.draft() {
         pane::draw(b, pane, words);
-        b.close();
         return;
     }
     b.open(Role::Log);
@@ -346,5 +344,4 @@ pub(crate) fn draw(b: &mut Builder, part: &Chat, words: &Words, _binds: &mut Bin
     {
         pane::draw(b, pane, words);
     }
-    b.close();
 }
