@@ -22,6 +22,16 @@ impl Domain {
         &self.deployment_charters
     }
 
+    /// Keep the deployment's copyable base texts beside their room, not in the store.
+    pub fn give_stock_charters(&mut self, files: Map<Box<[u8]>, Box<[u8]>>) {
+        self.stock_charter_files = files;
+    }
+
+    #[must_use]
+    pub fn stock_charter(&self, name: &[u8]) -> Option<&[u8]> {
+        Some(self.stock_charter_files.get(name)?.as_ref())
+    }
+
     /// Each forge the project can push to, in writable repository order,
     /// with the host of its first repository.
     #[must_use]

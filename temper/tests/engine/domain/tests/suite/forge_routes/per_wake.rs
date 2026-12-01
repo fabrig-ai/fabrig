@@ -109,7 +109,7 @@ fn reference_items(model: &engine::Model, words: u32) -> Box<[settings::Item]> {
     items
 }
 
-fn apply(world: &mut World, items: Box<[settings::Item]>) {
+pub(super) fn apply(world: &mut World, items: Box<[settings::Item]>) {
     let event = {
         let against = world.root.settings_revision();
         let change = Box::new(settings::Change { against, items, running: settings::Running::Stays });

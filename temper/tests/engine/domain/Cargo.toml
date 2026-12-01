@@ -76,6 +76,7 @@ skein-codec.workspace = true
 temper-client-domain-forge.workspace = true
 temper-docs.workspace = true
 temper-engine-domain-boundary.workspace = true
+temper-engine-domain-reporting.workspace = true
 temper-protocol-ways.workspace = true
 temper-protocol-temper-dir = { path = "../../../crates/temper-protocol-temper-dir" }
 jig-protocol-store-kit.workspace = true

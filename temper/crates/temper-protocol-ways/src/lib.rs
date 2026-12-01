@@ -37,7 +37,7 @@ pub use way_types::{
     Name, Producer, ProjectCombine, Questions, Recipe, ResolvedLanding, Share, StockWay, Take, Wake, Way, WayChange,
     WayGate, WayLlm, WayModel, WayRule, WaysToml,
 };
-pub use ways::{batch_ways_toml, read_way, read_ways_toml};
+pub use ways::{batch_ways_toml, charter_names, read_way, read_ways_toml};
 
 const FAULTS: u32 = 16;
 

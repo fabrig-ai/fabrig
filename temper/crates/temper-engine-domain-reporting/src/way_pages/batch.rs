@@ -1,16 +1,17 @@
 //! Draw a pending batch over the last good tree (temper/docs/design/domain/forge/temper-dir.md, 4.1).
 use super::{forge, project_ways, ways};
 use alloc::boxed::Box;
-use skein_lib::{List, Map, bytes};
+use skein_forge::api::Commit;
+use skein_lib::{List, Map, Set, bytes};
 use temper_engine_domain_boundary::{WaysBatchAnswer, WaysBatchRead};
 use temper_protocol_temper_dir as method;
-use temper_protocol_ways::{batch_ways_toml, judgement::way_path, stock_ways_toml};
+use temper_protocol_ways::{GalleryKind, batch_ways_toml, charter_names, gallery, judgement::way_path};
 use ways::work::offers::{self, WAYS_TOML};
 
 const FAULTS: u32 = 16;
 const FAULT_BYTES: usize = 1024;
 
-/// Overlay the submitted files on the home's retained tree, if it has been read.
+/// Compose the submitted and stock files over the home's retained tree, if it has been read.
 ///
 /// # Errors
 /// Returns a whole-batch refusal when the project has no home or its tree is unread.
@@ -26,7 +27,7 @@ pub fn prepare(forge: &forge::Domain, batch: WaysBatchRead) -> Result<Composed, 
     if last.home != provider || last.number == 0 || last.commit.is_none() {
         return Err(refused(b".temper/: the home's tree isn't read yet"));
     }
-    Ok(compose(last, batch))
+    Ok(compose(forge, last, batch))
 }
 
 fn refused(words: &[u8]) -> WaysBatchAnswer {
@@ -38,11 +39,45 @@ fn refused(words: &[u8]) -> WaysBatchAnswer {
 pub struct Composed {
     revision: forge::DotTemperRevision,
     offer: Box<[Box<[u8]>]>,
-    stock: bool,
+    first: bool,
+    stock: Set<Box<[u8]>>,
+    changed: Set<Box<[u8]>>,
     outside: Box<[Box<[u8]>]>,
 }
 
-fn compose(last: &forge::DotTemperRevision, batch: WaysBatchRead) -> Composed {
+impl Composed {
+    /// Files added or changed by composition, in byte order of path.
+    #[must_use]
+    pub fn written(&self) -> Box<[forge::DotTemperFile]> {
+        let mut files = List::uncapped();
+        for file in &self.revision.files {
+            if self.changed.contains(file.path.as_ref()) || self.stock(&file.path) {
+                files.push(file.clone()).expect("one entry per changed file");
+            }
+        }
+        files.into_boxed()
+    }
+
+    /// Whether composition took the whole file from the gallery or deployment.
+    #[must_use]
+    pub fn stock(&self, path: &[u8]) -> bool {
+        self.stock.contains(path)
+    }
+
+    #[must_use]
+    pub const fn first(&self) -> bool {
+        self.first
+    }
+
+    #[must_use]
+    pub fn commit(&self) -> Commit {
+        self.revision.commit.expect("composition starts from a good revision")
+    }
+}
+
+type Files = Map<Box<[u8]>, Box<[u8]>>;
+
+fn compose(forge: &forge::Domain, last: &forge::DotTemperRevision, batch: WaysBatchRead) -> Composed {
     let WaysBatchRead { project: _, offer, default, files } = batch;
     let mut defaults = List::uncapped();
     for row in &default {
@@ -61,11 +96,10 @@ fn compose(last: &forge::DotTemperRevision, batch: WaysBatchRead) -> Composed {
         }
     }
     let _earlier = overlay.insert(WAYS_TOML.into(), text).expect("composed catalogue");
-    for file in &last.files {
-        if !overlay.contains_key(file.path.as_ref()) {
-            let _earlier = overlay.insert(file.path.clone(), file.bytes.clone()).expect("bounded retained files");
-        }
-    }
+    let changed = lay_over(&mut overlay, last);
+    let mut stock = Set::with_capacity(u32::MAX);
+    stock_ways(&mut overlay, &offer, &mut stock);
+    stock_charters(forge, &mut overlay, &mut stock);
     let mut files = List::with_capacity(overlay.len());
     for _ in 0..overlay.len() {
         let path = overlay.first().expect("one step per file").0.clone();
@@ -82,7 +116,66 @@ fn compose(last: &forge::DotTemperRevision, batch: WaysBatchRead) -> Composed {
         observed: last.observed,
         refused: None,
     };
-    Composed { revision, offer, stock: old.is_none(), outside: outside.into_boxed() }
+    Composed { revision, offer, first: old.is_none(), stock, changed, outside: outside.into_boxed() }
+}
+
+fn lay_over(overlay: &mut Files, last: &forge::DotTemperRevision) -> Set<Box<[u8]>> {
+    let mut changed = Set::with_capacity(overlay.len());
+    for (path, _) in &*overlay {
+        changed.insert(path.clone()).expect("one entry per overlaid path");
+    }
+    for file in &last.files {
+        if let Some(text) = overlay.get(file.path.as_ref()) {
+            if *text == file.bytes {
+                changed.remove(file.path.as_ref());
+            }
+        } else {
+            let _earlier = overlay.insert(file.path.clone(), file.bytes.clone()).expect("bounded retained files");
+        }
+    }
+    changed
+}
+
+fn stock_ways(tree: &mut Files, offer: &[Box<[u8]>], stock: &mut Set<Box<[u8]>>) {
+    for name in offer {
+        if tree.contains_key(way_path(name).as_ref()) {
+            continue;
+        }
+        for entry in gallery() {
+            if entry.kind == GalleryKind::Way && entry.name == name.as_ref() && entry.needs.is_none() {
+                for file in entry.files {
+                    add_stock(tree, file.path, file.text, stock);
+                }
+                break;
+            }
+        }
+    }
+}
+
+fn stock_charters(forge: &forge::Domain, tree: &mut Files, stock: &mut Set<Box<[u8]>>) {
+    let mut names = Set::with_capacity(u32::MAX);
+    for (path, text) in &*tree {
+        if let Some(name) = way_name(path)
+            && let Ok(way) = method::read_way(name, text)
+        {
+            for name in charter_names(&way).into_boxed() {
+                names.insert(name).expect("bounded charter names");
+            }
+        }
+    }
+    for name in &names {
+        if let Some(text) = forge.stock_charter(name) {
+            let path = bytes::concat(&[b".temper/charters/", name, b".md"]);
+            add_stock(tree, &path, text, stock);
+        }
+    }
+}
+
+fn add_stock(tree: &mut Files, path: &[u8], text: &[u8], stock: &mut Set<Box<[u8]>>) {
+    if !tree.contains_key(path) {
+        let _earlier = tree.insert(path.into(), text.into()).expect("one entry per stock file");
+        stock.insert(path.into()).expect("one entry per added stock file");
+    }
 }
 
 fn batch_file(path: &[u8]) -> bool {
@@ -98,12 +191,11 @@ fn batch_file(path: &[u8]) -> bool {
 
 #[must_use]
 pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs) -> WaysBatchAnswer {
-    let Composed { revision, offer, stock, outside } = composed;
+    let Composed { revision, offer, outside, .. } = composed;
     let deployment = forge.deployment_charters();
     let (verdict, omitted) = forge.judge_temper_revision_with_omissions(&revision);
     let catalogue = offers::file(&revision, WAYS_TOML).expect("composed catalogue");
     let defaults = method::read_ways_toml(&catalogue.bytes).ok();
-    let stock_defaults = if stock { Some(stock_ways_toml()) } else { None };
     let files = forge::revision_files(&revision);
     let charters = forge::project_charters(files.as_slice());
     let mut ways = List::uncapped();
@@ -135,17 +227,14 @@ pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs) ->
             path: None,
             faults: Box::default(),
         };
-        if let Some((way, stock)) = read_way(&revision, path.as_ref(), name, stock) {
+        if let Some(file) = offers::file(&revision, &path)
+            && let Ok(way) = method::read_way(name, &file.bytes)
+        {
             if let Some(defaults) = &defaults
                 && row_faults.is_empty()
                 && !omitted.contains(path.as_ref())
             {
-                let (defaults, charters) = if stock {
-                    (stock_defaults.as_ref().expect("stock fallback"), [].as_slice())
-                } else {
-                    (defaults, charters.as_ref())
-                };
-                row = project_ways::way_row(&way, defaults, deployment.reviewer.as_ref(), charters, inputs);
+                row = project_ways::way_row(&way, defaults, deployment.reviewer.as_ref(), &charters, inputs);
             } else {
                 row.headline.clone_from(&way.headline);
                 row.line.clone_from(&way.line);
@@ -179,9 +268,7 @@ pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs) ->
 }
 
 fn offered_file(offer: &[Box<[u8]>], path: &[u8]) -> bool {
-    if let Some(tail) = path.strip_prefix(b".temper/ways/")
-        && let Some(name) = tail.strip_suffix(b".toml")
-    {
+    if let Some(name) = way_name(path) {
         for offered in offer {
             if offered.as_ref() == name {
                 return true;
@@ -191,19 +278,8 @@ fn offered_file(offer: &[Box<[u8]>], path: &[u8]) -> bool {
     false
 }
 
-fn read_way(revision: &forge::DotTemperRevision, path: &[u8], name: &[u8], stock: bool) -> Option<(method::Way, bool)> {
-    if let Some(file) = offers::file(revision, path) {
-        return Some((method::read_way(name, &file.bytes).ok()?, false));
-    }
-    if stock {
-        // Stock is a preview fallback, not an implicit addition to the tree being judged.
-        for way in method::stock_ways() {
-            if way.name == name {
-                return Some((method::read_way(name, way.text).expect("stock ways read"), true));
-            }
-        }
-    }
-    None
+fn way_name(path: &[u8]) -> Option<&[u8]> {
+    path.strip_prefix(b".temper/ways/")?.strip_suffix(b".toml")
 }
 
 fn fault_text(fault: &method::Fault) -> Box<[u8]> {

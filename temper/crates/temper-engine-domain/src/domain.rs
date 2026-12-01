@@ -770,6 +770,9 @@ impl Domain {
             &model_catalogue,
             config.core.charter_capabilities,
         );
+        forge.give_stock_charters(temper_engine_domain_settings::stock_charters::configured(
+            &config.core.defaults.charters,
+        ));
         let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         let status = crate::engine::status(&mut engine, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits });
         forge.give_deployment_charters(crate::deployment_charters::snapshot_preview(
