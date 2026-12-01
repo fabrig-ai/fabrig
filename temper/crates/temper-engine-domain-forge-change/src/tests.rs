@@ -67,6 +67,7 @@ fn released(change: &Change, now: Wall) -> Change {
 pub(super) fn facts() -> Facts {
     Facts {
         copy_holder: None,
+        settled_prefix: None,
         failed_checks: 0,
         release_blocked: false,
         produced_nothing: None,

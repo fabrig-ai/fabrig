@@ -8414,6 +8414,7 @@ fn change_facts(
         red_until: red_step_bound(d, env, row, verification),
         wait,
         ask: crate::landing::members::head(row).cloned(),
+        settled_prefix: d.settled_prefix(row.task),
         landing: d.landing_of(row.task),
         branch: pending.branch,
         titled: !row.title.is_empty() || row.pull.is_some(),

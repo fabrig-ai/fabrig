@@ -107,6 +107,7 @@ pub fn landing_row(change: &top::ChangeRow) -> top::LandingRow {
                 unit: 0,
                 branch: Box::from(b"temper/1/l61".as_slice()),
                 combined: None,
+                settled: None,
                 recorded: false,
                 told: false,
                 judging: false,
@@ -150,23 +151,32 @@ pub fn step_landing(world: &mut World, task: u64, entry: u64) -> landing::Decisi
     decision
 }
 pub fn step_landing_raw(world: &mut World, task: u64, entry: u64) -> landing::Decision {
-    step_landing_heard(
-        world,
-        task,
-        entry,
-        top::LandingHeard {
-            job: None,
-            outcomes: Box::new([]),
-            dependencies: Box::new([]),
-            held: Box::new([]),
-            ended: Box::new([]),
-            failure: Box::new([]),
-            preparation: Some(landing::Preparation::Idle),
-            released: false,
-            cancelled: false,
-            kept: Box::new([]),
-        },
-    )
+    step_landing_report(world, task, entry, b"")
+}
+pub fn step_landing_report(world: &mut World, task: u64, entry: u64, report: &[u8]) -> landing::Decision {
+    step_landing_heard(world, task, entry, prepare_heard(world, task, report))
+}
+/// The scripted worker's result after its pushes. Empty means the report did not arrive.
+#[must_use]
+pub fn prepare_heard(world: &World, task: u64, report: &[u8]) -> top::LandingHeard {
+    let outcomes = if report.is_empty() {
+        Box::new([])
+    } else {
+        let members = u32::try_from(world.landing(task).landing.members.len()).expect("member count");
+        top::preparation::outcomes(report, members).expect("scripted prepare result")
+    };
+    top::LandingHeard {
+        job: None,
+        outcomes,
+        dependencies: Box::new([]),
+        held: Box::new([]),
+        ended: Box::new([]),
+        failure: report.into(),
+        preparation: Some(landing::Preparation::Idle),
+        released: false,
+        cancelled: false,
+        kept: Box::new([]),
+    }
 }
 pub fn step_landing_heard(world: &mut World, task: u64, entry: u64, heard: top::LandingHeard) -> landing::Decision {
     let result = read_landing_step(world, task, entry, heard);

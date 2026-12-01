@@ -5248,6 +5248,45 @@ pub fn landing_combine_to_domain(record: crate::v25::LandingCombine) -> temper_e
     }
 }
 
+pub fn landing_settlement_to_record(value: &temper_engine_domain_forge_landing::Settlement) -> Result<crate::v25::LandingSettlement, crate::v25::Problem> {
+    let temper_engine_domain_forge_landing::Settlement { earlier: field_000000, count: field_000001, files: field_000002, cut: field_000003 } = value;
+    Ok(crate::v25::LandingSettlement {
+        earlier: *field_000000,
+        count: *field_000001,
+        files: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::LANDING_SETTLEMENT_FILES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        cut: *field_000003
+    })
+}
+
+#[must_use]
+pub fn landing_settlement_to_domain(record: crate::v25::LandingSettlement) -> temper_engine_domain_forge_landing::Settlement {
+    let crate::v25::LandingSettlement { earlier: field_000000, count: field_000001, files: field_000002, cut: field_000003 } = record;
+    temper_engine_domain_forge_landing::Settlement {
+        earlier: field_000000,
+        count: field_000001,
+        files: {
+            let source = field_000002;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        cut: field_000003
+    }
+}
+
 #[must_use]
 pub fn landing_round_end_to_record(value: &temper_engine_domain_forge_landing::RoundEnd) -> crate::v25::LandingRoundEnd {
     match value {

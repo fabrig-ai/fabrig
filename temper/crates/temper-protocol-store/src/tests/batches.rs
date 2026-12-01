@@ -26,6 +26,7 @@ fn seed() -> forge::LandingRow {
                 unit: 0,
                 branch: b"temper/1/l61".as_slice().into(),
                 combined: Some(landing::Combine::Squash),
+                settled: None,
                 recorded: true,
                 told: true,
                 judging: true,

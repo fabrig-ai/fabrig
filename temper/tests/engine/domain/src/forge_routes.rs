@@ -2331,6 +2331,7 @@ impl World {
         .expect("prepare spec");
         assert_eq!(spec.command.as_ref(), b"");
         let request: serde_json::Value = serde_json::from_slice(&spec.request).expect("prepare request");
+        assert_eq!(request["hooks"], true);
         let engine::ForgeStart::Commit(from) = item.start else { panic!("immutable stack start") };
         assert_eq!(request["from"], String::from_utf8(engine::commit_text(&from).into_vec()).expect("from hex"));
         let mut base = fake::commit_count(&from).expect("fake base");

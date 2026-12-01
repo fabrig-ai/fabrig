@@ -297,14 +297,17 @@ impl Domain {
         let judging = if row.round.branch.is_empty() { row.round.judging } else { member.judging };
         let prefix = member.candidate?;
         let head = member.head?;
+        let carry_from = if member.settled.is_none() { Some(head) } else { None };
         let change = self.changes.get(&member.change)?;
         let mut gates = List::with_capacity(u32::try_from(change.change.gates.len()).ok()?);
         let mut verdict = c::Status::Passed;
         for gate in &change.change.gates {
-            let status = if !judging && (gate.kind == c::GateKind::Check || gate.freshness == c::Freshness::Exact) {
+            let status = if !judging
+                && (gate.kind == c::GateKind::Check || gate.freshness == c::Freshness::Exact || carry_from.is_none())
+            {
                 c::Status::Unknown
             } else {
-                c::prefix_verdict(&change.change, *gate, &change.verdicts, head, prefix, change.spec_revision)
+                c::prefix_verdict(&change.change, *gate, &change.verdicts, carry_from, prefix, change.spec_revision)
             };
             if gate.blocking {
                 match status {

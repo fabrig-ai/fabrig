@@ -2856,13 +2856,13 @@ fn prepared(
     gating(change, head, &[], facts, now, limits)
 }
 
-/// A clean review given at the member's head carries to its conflict-free prefix.
+/// Allow a clean review to carry only when given a conflict-free member's head.
 #[must_use]
 pub fn prefix_verdict(
     change: &Change,
     gate: Gate,
     reports: &[crate::GateReport],
-    head: [u8; 32],
+    carry_from: Option<[u8; 32]>,
     prefix: [u8; 32],
     revision: u64,
 ) -> Status {
@@ -2870,7 +2870,8 @@ pub fn prefix_verdict(
     for report in reports {
         let clean = gate.kind != GateKind::Check
             && gate.freshness == Freshness::Clean
-            && (report.head == head || change.clean.contains(&report.head));
+            && carry_from.is_some()
+            && (carry_from == Some(report.head) || change.clean.contains(&report.head));
         if report.number == gate.number && report.at_revision(gate.kind, revision) && (report.head == prefix || clean) {
             match report.status {
                 Status::Failed => return Status::Failed,
@@ -2906,11 +2907,12 @@ fn judging(mut change: Change, facts: &Facts, standing: &Heard, now: Wall, limit
         }
     }
     let mut waiting_gate = false;
+    let carry_from = if facts.settled_prefix == Some(target.prefix) { None } else { Some(head) };
     for gate in &change.gates.clone() {
         if !gate.blocking && !stale_review(*gate, &facts.gates, facts.revision) {
             continue;
         }
-        match prefix_verdict(&change, *gate, &facts.gates, head, target.prefix, facts.revision) {
+        match prefix_verdict(&change, *gate, &facts.gates, carry_from, target.prefix, facts.revision) {
             Status::Failed if gate.blocking => {
                 return repair_due(change, Repair::Gate(gate.number), facts, now, limits);
             }

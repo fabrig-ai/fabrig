@@ -603,6 +603,7 @@ fn preparing(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) ->
         {
             member.candidate = Some(candidate);
             member.combined = Some(combined);
+            member.settled.clone_from(&fresh.settled);
             found = true;
         }
     }
@@ -755,6 +756,7 @@ fn closing(mut landing: Landing, facts: &Facts, ending: crate::RoundEnd) -> Step
         {
             member.candidate = Some(candidate);
             member.combined = Some(combined);
+            member.settled.clone_from(&fresh.settled);
         }
     }
     if landing.round.pull.is_some() {
@@ -793,6 +795,7 @@ fn closing(mut landing: Landing, facts: &Facts, ending: crate::RoundEnd) -> Step
     for member in landing.members.get_mut(usize::from(first)..).expect("changed member") {
         member.base = None;
         member.candidate = None;
+        member.settled = None;
         member.combined = None;
         member.asked = None;
         member.judging = false;

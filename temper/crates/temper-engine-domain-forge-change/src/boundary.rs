@@ -576,6 +576,8 @@ pub struct Facts {
     /// Pending dependencies in the order of the change's dependencies.
     pub pending: Box<[Pending]>,
     pub ask: Option<Handed>,
+    /// The live landing member's settled prefix, if any.
+    pub settled_prefix: Option<Commit>,
     pub landing: Option<u64>,
     pub branch: Option<Commit>,
     /// The change has a title or an existing pull request (domain/forge/change/README.md, 1).

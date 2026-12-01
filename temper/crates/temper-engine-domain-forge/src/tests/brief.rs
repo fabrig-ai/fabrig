@@ -1358,6 +1358,7 @@ fn kept_landing_failure(d: &mut Domain) {
                 unit: 0,
                 branch: b"temper/1/l61".as_slice().into(),
                 combined: None,
+                settled: None,
                 recorded: false,
                 told: false,
                 judging: false,

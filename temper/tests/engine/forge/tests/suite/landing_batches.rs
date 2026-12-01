@@ -267,6 +267,22 @@ fn a_prepare_conflict_names_its_member_and_tells_branch_from_member() {
 }
 
 #[test]
+fn a_conflict_left_by_the_hooks_keeps_its_leave_and_words() {
+    let mut world = batch(2);
+    start_prepare(&mut world);
+    world.prepare_subset(LANDING, false, &[0]);
+    let report = br#"{"combined":[{"member":1,"by":"merge"}],"conflicts":[{"member":2,"with":"branch","files":["OTHER"],"cut":false,"left":"left"}]}"#;
+    assert_eq!(
+        landings::step_landing_report(&mut world, LANDING, 200, report),
+        landing::Decision::Leave { member: 1, why: landing::Leave::Conflict }
+    );
+    assert_eq!(world.landing_of(52), None);
+    assert!(matches!(world.change(52).asks[0].ask, change::Ask::Resolve { .. }));
+    let words = world.landing_member_leave_words(LANDING, 1).expect("leave words");
+    assert_eq!(words.as_ref(), b"conflict with the branch: OTHER");
+}
+
+#[test]
 fn drill_9_an_earlier_conflict_keeps_first_place_then_resolves_only_against_the_branch() {
     let mut world = landings::turn_in(World::batch_turn(9, None));
     world.batch(3);
@@ -834,10 +850,13 @@ fn a_path_in_the_lower_member_governs_the_turn_for_every_members_evidence() {
         ],
     );
     let before = world.branch(b"main");
+    let mut report: &[u8] = b"";
     for entry in 100..160 {
-        let step = landings::read_landing_step(&mut world, LANDING, entry, heard(landing::Preparation::Idle, b""));
+        let heard = landings::prepare_heard(&world, LANDING, core::mem::take(&mut report));
+        let step = landings::read_landing_step(&mut world, LANDING, entry, heard);
         if matches!(step.decision, landing::Decision::Prepare { .. }) {
             world.prepare_landing(LANDING, false);
+            report = br#"{"combined":[{"member":1,"by":"merge"},{"member":2,"by":"merge"},{"member":3,"by":"merge"}]}"#;
         }
         if matches!(step.decision, landing::Decision::Merge { .. }) {
             let evidence = step.evidence.expect("admission evidence");

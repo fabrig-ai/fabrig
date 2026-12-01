@@ -2137,6 +2137,7 @@ fn landing_rows_preserve_phases_proofs_asks_and_effects() {
                             unit: 0,
                             branch: Box::from(b"temper/1/l61".as_slice()),
                             combined: None,
+                            settled: None,
                             recorded: false,
                             told: false,
                             judging: false,
@@ -2213,6 +2214,61 @@ fn landing_with_clock(clock: Option<temper_engine_domain_forge_change::Clock>) -
     })
 }
 
+fn landing_with_settlement(settled: Option<temper_engine_domain_forge_landing::Settlement>) -> forge::Stored {
+    use temper_engine_domain_forge_landing as l;
+    let forge::Stored::Landing(mut row) = landing_with_clock(None) else { panic!("landing fixture") };
+    row.landing.members = Box::new([l::Member {
+        round: Some(1),
+        unit: 0,
+        branch: b"temper/1/l61".as_slice().into(),
+        combined: Some(l::Combine::Merge),
+        settled,
+        recorded: false,
+        told: false,
+        judging: false,
+        leave_told: false,
+        left: None,
+        change: 51,
+        repository: l::Repository { forge: 1, repository: 2 },
+        pull: 7,
+        head: Some([1; 32]),
+        base: Some([2; 32]),
+        candidate: Some([7; 32]),
+        gates: Box::new([]),
+        asked: None,
+        landed: None,
+    }]);
+    forge::Stored::Landing(row)
+}
+
+#[test]
+fn a_landing_member_keeps_its_settlement_in_the_store() {
+    use temper_engine_domain_forge_landing::Settlement;
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
+    for value in [
+        Settlement {
+            earlier: true,
+            count: 6,
+            files: Box::new([b"one".as_slice().into(), b"two".as_slice().into()]),
+            cut: true,
+        },
+        Settlement { earlier: false, count: 0, files: Box::new([]), cut: false },
+    ] {
+        let row = landing_with_settlement(Some(value));
+        let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).expect("stored key");
+        assert_eq!(records::row(&key, &records::encode(&row), &bounds), Ok(row));
+    }
+}
+
+#[test]
+fn a_landing_member_written_before_settlements_reads_as_none() {
+    use temper_engine_domain_forge_landing::Settlement;
+    let mut previous = super::dev_layouts::Dev::new();
+    let row = landing_with_settlement(Some(Settlement { earlier: false, count: 0, files: Box::new([]), cut: false }));
+    let stored = previous.row(&row, "landing");
+    assert_eq!(previous.read(&stored, "landing"), landing_with_settlement(None));
+}
+
 #[test]
 fn temper_dir_departure_round_trips_in_a_landing_and_its_history() {
     use forge::history as h;
@@ -2225,6 +2281,7 @@ fn temper_dir_departure_round_trips_in_a_landing_and_its_history() {
         unit: 0,
         branch: b"temper/1/l61".as_slice().into(),
         combined: Some(l::Combine::Merge),
+        settled: None,
         recorded: false,
         told: false,
         judging: false,

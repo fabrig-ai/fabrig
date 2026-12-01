@@ -4870,6 +4870,7 @@ fn producer_read() -> super::forge_change::Facts {
     use skein_lib::Duration;
     forge_change::Facts {
         copy_holder: None,
+        settled_prefix: None,
         failed_checks: 0,
         release_blocked: false,
         produced_nothing: None,

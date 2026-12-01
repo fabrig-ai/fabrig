@@ -306,6 +306,7 @@ fn the_connectors_own_reads_are_outside_the_roots_range() {
                         unit: 0,
                         branch: Box::from(b"temper/1/l61".as_slice()),
                         combined: None,
+                        settled: None,
                         recorded: false,
                         told: false,
                         judging: false,

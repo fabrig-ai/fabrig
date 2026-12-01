@@ -1393,6 +1393,7 @@ fn fresh(gates: &[policy::Gate]) -> policy::MemberFacts {
         failed: failed.into_boxed(),
         contained: policy::Status::Unknown,
         candidate: None,
+        settled: None,
         preparation: policy::Preparation::Idle,
         record: policy::Status::Unknown,
         held: false,
@@ -2911,6 +2912,10 @@ fn round_pull(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, o
     let read = api::Read::PullFor { head: member.branch.clone(), base: row.landing.branch.clone() };
     ask(d, env, owner, p, repo, read, out);
 }
+fn unreported_settlement() -> policy::Settlement {
+    policy::Settlement { earlier: false, count: 0, files: Box::new([]), cut: false }
+}
+
 #[expect(clippy::too_many_arguments, reason = "one stage of the coherent round read")]
 #[expect(clippy::too_many_lines, reason = "the bounded prefix read keeps each validation beside its next read")]
 fn round_read(
@@ -2931,12 +2936,7 @@ fn round_read(
     let base = member.base.unwrap_or(fresh.main);
     let head = member.head.unwrap_or(fresh.head);
     let mut below = base;
-    let outcomes = if p.heard.outcomes.is_empty() {
-        crate::preparation::outcomes(&row.landing.round.failure, d.landing.limits.landing_members)
-            .unwrap_or(Box::new([]))
-    } else {
-        p.heard.outcomes.clone()
-    };
+    let report = crate::preparation::report(&row.landing.round.failure, d.landing.limits.landing_members);
     let mut chain = true;
     for (position, (prior, fact)) in row.landing.members.iter().zip(&p.facts).enumerate().take(usize::from(index)) {
         if prior.left.is_some() || prior.landed.is_some() {
@@ -2947,9 +2947,17 @@ fn round_read(
             continue;
         }
         let mut skipped = false;
-        for outcome in &outcomes {
-            if usize::from(outcome.member) == position && outcome.outcome != policy::Outcome::Combined {
-                skipped = true;
+        if let Some(report) = &report {
+            for entry in report {
+                if usize::from(entry.prepared.member) == position && entry.by.is_none() {
+                    skipped = true;
+                }
+            }
+        } else {
+            for outcome in &p.heard.outcomes {
+                if usize::from(outcome.member) == position && outcome.outcome != policy::Outcome::Combined {
+                    skipped = true;
+                }
             }
         }
         chain &= skipped;
@@ -2974,15 +2982,21 @@ fn round_read(
                     return;
                 }
             };
-            let combined = crate::preparation::combined(&row.landing.round.failure, index);
-            if chain && let Some(combined) = combined {
-                let Some(tip) = candidate else {
-                    gather_read_failed(d, &p, error, out);
-                    return;
-                };
-                fact.candidate = Some((tip, combined));
-                round_member(d, env, owner, p, index.checked_add(1).expect("member bound"), out);
-                return;
+            if chain && let Some(report) = report {
+                for entry in report.into_boxed() {
+                    if entry.prepared.member == index
+                        && let Some(by) = entry.by
+                    {
+                        let Some(tip) = candidate else {
+                            gather_read_failed(d, &p, error, out);
+                            return;
+                        };
+                        fact.candidate = Some((tip, by));
+                        fact.settled = entry.prepared.settled;
+                        round_member(d, env, owner, p, index.checked_add(1).expect("member bound"), out);
+                        return;
+                    }
+                }
             }
             match candidate {
                 Some(tip) => (RoundRead::Prefix(1), api::Read::Commits { before: below, after: tip, page: 1 }),
@@ -2996,6 +3010,7 @@ fn round_read(
             }
             let mut merge = false;
             fact.candidate = None;
+            fact.settled = None;
             if let Some(tip) = candidate
                 && let Ok(api::Answer::Commits { commits, more }) = answer
             {
@@ -3009,6 +3024,7 @@ fn round_read(
                     }
                     if commit.parents.as_ref() == [below] && squash_head(&commit.message, head) {
                         fact.candidate = Some((tip, policy::Combine::Squash));
+                        fact.settled = Some(unreported_settlement());
                     } else {
                         merge = true;
                     }
@@ -3033,7 +3049,10 @@ fn round_read(
         RoundRead::Head => {
             // Read::Commits may expose only a merge's first parent; containment checks its head.
             match crate::domain::ancestry_status(answer) {
-                change::Status::Passed => fact.candidate = Some((candidate.expect("prefix"), policy::Combine::Merge)),
+                change::Status::Passed => {
+                    fact.candidate = Some((candidate.expect("prefix"), policy::Combine::Merge));
+                    fact.settled = Some(unreported_settlement());
+                }
                 change::Status::Failed => {}
                 change::Status::Unknown | change::Status::Pending => {
                     gather_read_failed(d, &p, error, out);
@@ -3714,7 +3733,11 @@ fn prefix_gate(
     if !gate.blocking {
         return;
     }
-    if !member.judging && (gate.kind == change::GateKind::Check || gate.freshness == change::Freshness::Exact) {
+    if !member.judging
+        && (gate.kind == change::GateKind::Check
+            || gate.freshness == change::Freshness::Exact
+            || member.settled.is_some())
+    {
         fact.judgement = policy::Status::Pending;
         return;
     }
@@ -3722,7 +3745,7 @@ fn prefix_gate(
         &row.change,
         gate,
         &row.verdicts,
-        member.head.expect("round head"),
+        if member.settled.is_none() { member.head } else { None },
         prefix,
         row.spec_revision,
     ) {
@@ -4314,7 +4337,9 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                     for gate in selected.as_deref().unwrap_or(&change.change.gates) {
                         if gate.number == verdict.number
                             && gate.blocking
-                            && (gate.freshness == change::Freshness::Exact || gate.kind == change::GateKind::Check)
+                            && (gate.freshness == change::Freshness::Exact
+                                || gate.kind == change::GateKind::Check
+                                || (m.settled.is_some() && Some(verdict.head) == m.candidate))
                         {
                             exact = true;
                         }
@@ -6046,13 +6071,22 @@ pub(crate) fn judge(
             return Some(crate::JudgeVerdict::Met);
         }
         let change = d.changes.get(&member.change)?;
+        let carry = match criterion {
+            crate::Criterion::Gate { .. } | crate::Criterion::WayGate { .. } => member.settled.is_none(),
+            crate::Criterion::Ci
+            | crate::Criterion::UpToDate
+            | crate::Criterion::Approval { .. }
+            | crate::Criterion::TemperDirOwner => true,
+        };
         let mut clean =
             List::with_capacity(u32::try_from(change.change.clean.len()).expect("bounded clean").saturating_add(1));
-        for head in &change.change.clean {
-            clean.push(*head).expect("clean room");
-        }
-        if let Some(head) = member.head {
-            clean.push(head).expect("head room");
+        if carry {
+            for head in &change.change.clean {
+                clean.push(*head).expect("clean room");
+            }
+            if let Some(head) = member.head {
+                clean.push(head).expect("head room");
+            }
         }
         return Some(crate::judge::judge(
             criterion,

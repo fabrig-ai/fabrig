@@ -366,6 +366,7 @@ record LandingBlamed
 record LandingTemperDir
 enum LandingLeave by hand
 enum LandingCombine = l::Combine
+record LandingSettlement = l::Settlement { files slice }
 record LandingMember by hand
 enum LandingRoundEnd = l::RoundEnd
 record LandingRecordHold

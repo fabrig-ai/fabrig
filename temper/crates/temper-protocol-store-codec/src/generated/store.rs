@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xc3, 0x14, 0xe8, 0x3e, 0x80, 0x8f, 0x74, 0xff, 0x38, 0xb7, 0xdf, 0x77, 0x06, 0x6b, 0x1d, 0xf5, 0x37, 0x61, 0xcc,
-    0xed, 0x87, 0xc0, 0x41, 0xfd, 0xff, 0x59, 0xcd, 0xdb, 0xe3, 0x00, 0x03, 0x55,
+    0xa9, 0x45, 0x6a, 0x65, 0xfa, 0x3d, 0x6b, 0x98, 0xfc, 0xc4, 0xfc, 0x5f, 0xf7, 0x60, 0xf5, 0x17, 0xc0, 0x97, 0x75,
+    0x1f, 0x7a, 0x3b, 0x8a, 0x4f, 0xcb, 0x94, 0x27, 0xcb, 0x40, 0x76, 0x97, 0xd6,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -211,6 +211,8 @@ pub struct Limits {
     pub offer_refusal_words_words: u32,
     pub binding_address: u32,
     pub binding_subject: u32,
+    pub landing_settlement_files: u32,
+    pub landing_settlement_files_item: u32,
     pub landing_member_gates: u32,
     pub landing_member_branch: u32,
     pub failing_test_test_id: u32,
@@ -692,6 +694,8 @@ pub const CEILINGS: Limits = Limits {
     offer_refusal_words_words: 1_024,
     binding_address: 254,
     binding_subject: 255,
+    landing_settlement_files: 8,
+    landing_settlement_files_item: 4_096,
     landing_member_gates: 64,
     landing_member_branch: 4_096,
     failing_test_test_id: 1_024,
@@ -1173,6 +1177,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "offer_refusal_words_words",
     "binding_address",
     "binding_subject",
+    "landing_settlement_files",
+    "landing_settlement_files_item",
     "landing_member_gates",
     "landing_member_branch",
     "failing_test_test_id",
@@ -1658,6 +1664,8 @@ impl Limits {
             self.offer_refusal_words_words,
             self.binding_address,
             self.binding_subject,
+            self.landing_settlement_files,
+            self.landing_settlement_files_item,
             self.landing_member_gates,
             self.landing_member_branch,
             self.failing_test_test_id,
@@ -2144,6 +2152,8 @@ impl Limits {
             offer_refusal_words_words: self.offer_refusal_words_words.min(most),
             binding_address: self.binding_address.min(most),
             binding_subject: self.binding_subject.min(most),
+            landing_settlement_files: self.landing_settlement_files.min(most),
+            landing_settlement_files_item: self.landing_settlement_files_item.min(most),
             landing_member_gates: self.landing_member_gates.min(most),
             landing_member_branch: self.landing_member_branch.min(most),
             failing_test_test_id: self.failing_test_test_id.min(most),
@@ -2627,6 +2637,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::OFFER_REFUSAL_WORDS_WORDS,
     paths::BINDING_ADDRESS,
     paths::BINDING_SUBJECT,
+    paths::LANDING_SETTLEMENT_FILES,
+    paths::LANDING_SETTLEMENT_FILES,
     paths::LANDING_MEMBER_GATES,
     paths::LANDING_MEMBER_BRANCH,
     paths::FAILING_TEST_TEST_ID,
@@ -4005,6 +4017,11 @@ pub mod paths {
     pub const LANDING_TEMPER_DIR_TAIL: Path = Path::new("LandingTemperDir (tail)");
     pub const LANDING_LEAVE_TAG: Path = Path::new("LandingLeave (tag)");
     pub const LANDING_COMBINE_TAG: Path = Path::new("LandingCombine (tag)");
+    pub const LANDING_SETTLEMENT_EARLIER: Path = Path::new("LandingSettlement.earlier");
+    pub const LANDING_SETTLEMENT_COUNT: Path = Path::new("LandingSettlement.count");
+    pub const LANDING_SETTLEMENT_FILES: Path = Path::new("LandingSettlement.files");
+    pub const LANDING_SETTLEMENT_CUT: Path = Path::new("LandingSettlement.cut");
+    pub const LANDING_SETTLEMENT_TAIL: Path = Path::new("LandingSettlement (tail)");
     pub const LANDING_MEMBER_ROUND: Path = Path::new("LandingMember.round");
     pub const LANDING_MEMBER_CHANGE: Path = Path::new("LandingMember.change");
     pub const LANDING_MEMBER_REPOSITORY: Path = Path::new("LandingMember.repository");
@@ -4023,6 +4040,7 @@ pub mod paths {
     pub const LANDING_MEMBER_TOLD: Path = Path::new("LandingMember.told");
     pub const LANDING_MEMBER_JUDGING: Path = Path::new("LandingMember.judging");
     pub const LANDING_MEMBER_LEAVE_TOLD: Path = Path::new("LandingMember.leave_told");
+    pub const LANDING_MEMBER_SETTLED: Path = Path::new("LandingMember.settled");
     pub const LANDING_MEMBER_TAIL: Path = Path::new("LandingMember (tail)");
     pub const LANDING_ROUND_END_TAG: Path = Path::new("LandingRoundEnd (tag)");
     pub const LANDING_RECORD_HOLD_MEMBER: Path = Path::new("LandingRecordHold.member");
@@ -25226,6 +25244,69 @@ impl Record for LandingCombine {
     }
 }
 
+// Type: LandingSettlement.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandingSettlement {
+    pub earlier: bool,
+    pub count: u32,
+    pub files: List<Box<[u8]>>,
+    pub cut: bool,
+}
+
+// Record: LandingSettlement.
+impl LandingSettlement {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landing_settlement_files_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_settlement_files), item: 2, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 10;
+}
+
+impl Record for LandingSettlement {
+    type Limits = Limits;
+    const TAIL: Path = paths::LANDING_SETTLEMENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingSettlement")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingSettlement")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Boolean, &self.earlier, limits, out, paths::LANDING_SETTLEMENT_EARLIER)?;
+        field::write(field::U32, &self.count, limits, out, paths::LANDING_SETTLEMENT_COUNT)?;
+        field::write(field::Sequence { limit: limits.landing_settlement_files.min(CEILINGS.landing_settlement_files), minimum: 4, item: field::Bytes { limit: limits.landing_settlement_files_item.min(CEILINGS.landing_settlement_files_item) } }, &self.files, limits, out, paths::LANDING_SETTLEMENT_FILES)?;
+        field::write(field::Boolean, &self.cut, limits, out, paths::LANDING_SETTLEMENT_CUT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            earlier: field::read(field::Boolean, limits, reader, paths::LANDING_SETTLEMENT_EARLIER)?,
+            count: field::read(field::U32, limits, reader, paths::LANDING_SETTLEMENT_COUNT)?,
+            files: field::read(field::Sequence { limit: limits.landing_settlement_files.min(CEILINGS.landing_settlement_files), minimum: 4, item: field::Bytes { limit: limits.landing_settlement_files_item.min(CEILINGS.landing_settlement_files_item) } }, limits, reader, paths::LANDING_SETTLEMENT_FILES)?,
+            cut: field::read(field::Boolean, limits, reader, paths::LANDING_SETTLEMENT_CUT)?,
+        })
+    }
+}
+
 // Type: LandingMember.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
@@ -25248,6 +25329,7 @@ pub struct LandingMember {
     pub told: bool,
     pub judging: bool,
     pub leave_told: bool,
+    pub settled: Option<LandingSettlement>,
 }
 
 // Record: LandingMember.
@@ -25280,11 +25362,13 @@ impl LandingMember {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 22, 23, 24, 25, 26] },
+        skein_codec::bounds::Node::Named("LandingSettlement"),
+        skein_codec::bounds::Node::Option { item: 27 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 22, 23, 24, 25, 26, 28] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 252;
+    pub const ENCODED_AT_ZERO: u64 = 263;
 }
 
 impl Record for LandingMember {
@@ -25327,6 +25411,7 @@ impl Record for LandingMember {
         field::write(field::Boolean, &self.told, limits, out, paths::LANDING_MEMBER_TOLD)?;
         field::write(field::Boolean, &self.judging, limits, out, paths::LANDING_MEMBER_JUDGING)?;
         field::write(field::Boolean, &self.leave_told, limits, out, paths::LANDING_MEMBER_LEAVE_TOLD)?;
+        field::write(field::Optional { item: field::Nested }, &self.settled, limits, out, paths::LANDING_MEMBER_SETTLED)?;
         Ok(())
     }
 
@@ -25350,6 +25435,7 @@ impl Record for LandingMember {
             told: field::read(field::Boolean, limits, reader, paths::LANDING_MEMBER_TOLD)?,
             judging: field::read(field::Boolean, limits, reader, paths::LANDING_MEMBER_JUDGING)?,
             leave_told: field::read(field::Boolean, limits, reader, paths::LANDING_MEMBER_LEAVE_TOLD)?,
+            settled: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_MEMBER_SETTLED)?,
         })
     }
 }
@@ -26895,7 +26981,7 @@ impl Record for LandingState {
         field::write(field::U64, &self.task, limits, out, paths::LANDING_STATE_TASK)?;
         field::write(field::U32, &self.project, limits, out, paths::LANDING_STATE_PROJECT)?;
         field::write(field::Nested, &self.phase, limits, out, paths::LANDING_STATE_PHASE)?;
-        field::write(field::Sequence { limit: limits.landing_state_members.min(CEILINGS.landing_state_members), minimum: 44, item: field::Nested }, &self.members, limits, out, paths::LANDING_STATE_MEMBERS)?;
+        field::write(field::Sequence { limit: limits.landing_state_members.min(CEILINGS.landing_state_members), minimum: 45, item: field::Nested }, &self.members, limits, out, paths::LANDING_STATE_MEMBERS)?;
         field::write(field::U16, &self.preparation, limits, out, paths::LANDING_STATE_PREPARATION)?;
         field::write(field::U32, &self.stale_proofs, limits, out, paths::LANDING_STATE_STALE_PROOFS)?;
         field::write(field::Bytes { limit: limits.landing_state_branch.min(CEILINGS.landing_state_branch) }, &self.branch, limits, out, paths::LANDING_STATE_BRANCH)?;
@@ -26912,7 +26998,7 @@ impl Record for LandingState {
             task: field::read(field::U64, limits, reader, paths::LANDING_STATE_TASK)?,
             project: field::read(field::U32, limits, reader, paths::LANDING_STATE_PROJECT)?,
             phase: field::read(field::Nested, limits, reader, paths::LANDING_STATE_PHASE)?,
-            members: field::read(field::Sequence { limit: limits.landing_state_members.min(CEILINGS.landing_state_members), minimum: 44, item: field::Nested }, limits, reader, paths::LANDING_STATE_MEMBERS)?,
+            members: field::read(field::Sequence { limit: limits.landing_state_members.min(CEILINGS.landing_state_members), minimum: 45, item: field::Nested }, limits, reader, paths::LANDING_STATE_MEMBERS)?,
             preparation: field::read(field::U16, limits, reader, paths::LANDING_STATE_PREPARATION)?,
             stale_proofs: field::read(field::U32, limits, reader, paths::LANDING_STATE_STALE_PROOFS)?,
             branch: field::read(field::Bytes { limit: limits.landing_state_branch.min(CEILINGS.landing_state_branch) }, limits, reader, paths::LANDING_STATE_BRANCH)?,
@@ -50496,6 +50582,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "LandingSearched", nodes: LandingSearched::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingSelectedGate", nodes: LandingSelectedGate::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingSelection", nodes: LandingSelection::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandingSettlement", nodes: LandingSettlement::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingState", nodes: LandingState::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingStuck", nodes: LandingStuck::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingStuckHold", nodes: LandingStuckHold::SHAPE },
@@ -51009,6 +51096,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.offer_refusal_words_words,
     CEILINGS.binding_address,
     CEILINGS.binding_subject,
+    CEILINGS.landing_settlement_files,
+    CEILINGS.landing_settlement_files_item,
     CEILINGS.landing_member_gates,
     CEILINGS.landing_member_branch,
     CEILINGS.failing_test_test_id,

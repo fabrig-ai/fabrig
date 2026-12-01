@@ -171,6 +171,8 @@ fn encode(json: &mut Encoder, request: &PrepareRequest) {
         json.key(b"train_upstream");
         json.string(&commit_text(upstream));
     }
+    json.key(b"hooks");
+    json.boolean(true);
     json.key(b"members");
     json.array_start();
     for member in &request.members {
@@ -448,8 +450,14 @@ mod tests {
         let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("encoded spec");
         assert_eq!(decoded.command.as_ref(), b"");
         assert!(!decoded.refusal);
-        assert_eq!(decoded.request.as_ref(), br#"{"version":1,"repository":"repo","main":"0101010101010101010101010101010101010101010101010101010101010101","from":"0101010101010101010101010101010101010101010101010101010101010101","combine":"squash","train_upstream":"0303030303030303030303030303030303030303030303030303030303030303","members":[{"number":12,"branch":"temper/7/c12","prefix":"temper/7/l13","head":"0202020202020202020202020202020202020202020202020202020202020202","message":"Merge \"title\"\n\nLanded","squash":"title\n\nTemper-Change: 12"}],"upstreams":[],"gates":[]}"#);
+        assert_eq!(decoded.request.as_ref(), br#"{"version":1,"repository":"repo","main":"0101010101010101010101010101010101010101010101010101010101010101","from":"0101010101010101010101010101010101010101010101010101010101010101","combine":"squash","train_upstream":"0303030303030303030303030303030303030303030303030303030303030303","hooks":true,"members":[{"number":12,"branch":"temper/7/c12","prefix":"temper/7/l13","head":"0202020202020202020202020202020202020202020202020202020202020202","message":"Merge \"title\"\n\nLanded","squash":"title\n\nTemper-Change: 12"}],"upstreams":[],"gates":[]}"#);
         assert!(spec(&request, u32::try_from(bytes.len()).expect("length") - 1).is_none());
+        let mut no_upstream = request;
+        no_upstream.train_upstream = None;
+        let bytes = spec(&no_upstream, 16_384).expect("bounded prepare without an upstream");
+        let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("encoded spec");
+        let middle = br#""combine":"squash","hooks":true,"members":["#;
+        assert!(skein_lib::bytes::find(&decoded.request, middle).is_some());
     }
 
     #[test]
