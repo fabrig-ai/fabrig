@@ -7,7 +7,7 @@ use temper_worker_domain::tooling;
 
 const STEPS: u32 = 10000;
 const REMOTE: &[u8] = b"org/repo";
-const COMMAND: &[u8] = b"world merge command\n";
+pub(super) const COMMAND: &[u8] = b"world merge command\n";
 const LEFT: &[u8] = br#"{"settled":[],"left":["FILE"]}"#;
 
 /// One row of the merge job's story (temper/docs/design/testing/tiers.md, 1.1).
@@ -506,17 +506,13 @@ impl World {
         let request =
             args.get(2).and_then(|path| self.lanes[0].disk.content(&disk_path(path))).unwrap_or_default().to_vec();
         let story = self.merge_job.as_mut().expect("merge story");
-        let mut staged = Vec::new();
         if found && story.row != Row::Left {
-            for (entry, path) in &conflicts {
-                self.lanes[0].disk.write(&[repository.as_slice(), b"/", path].concat(), b"settled\n");
-                staged.extend_from_slice(path);
-                staged.extend_from_slice(b"\0settled\n");
-                self.lanes[0].disk.remove(&[repository.as_slice(), b"/.git/temper-conflicts/", entry].concat());
-            }
-            if !staged.is_empty() {
-                self.lanes[0].disk.write(&[repository.as_slice(), b"/.git/index"].concat(), &staged);
-            }
+            stage_settlement(
+                &mut self.lanes[0].disk,
+                &repository,
+                &[repository.as_slice(), b"/.git"].concat(),
+                &conflicts,
+            );
         }
         story.spawn = Some(Spawn {
             program: program.to_vec(),
@@ -555,7 +551,26 @@ impl World {
     }
 }
 
-fn producer(files: &[Vec<u8>], content: &str) -> Script {
+/// The scripted merge hook replaces and stages only the conflicted files.
+pub(super) fn stage_settlement(
+    disk: &mut super::Checkout,
+    repository: &[u8],
+    gitdir: &[u8],
+    conflicts: &temper_fake_checkout::git::Tree,
+) {
+    let mut staged = Vec::new();
+    for (entry, path) in conflicts {
+        disk.write(&[repository, b"/", path].concat(), b"settled\n");
+        staged.extend_from_slice(path);
+        staged.extend_from_slice(b"\0settled\n");
+        disk.remove(&[gitdir, b"/temper-conflicts/", entry].concat());
+    }
+    if !staged.is_empty() {
+        disk.write(&[gitdir, b"/index"].concat(), &staged);
+    }
+}
+
+pub(super) fn producer(files: &[Vec<u8>], content: &str) -> Script {
     let mut turns: Vec<_> = files
         .iter()
         .map(|path| {
