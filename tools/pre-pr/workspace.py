@@ -31,7 +31,7 @@ def test_target_flags(target):
     if not target['test']:
         return None
     kind = target['kind'][0]
-    if kind in ('test', 'bin'):
+    if kind in ('test', 'bin', 'example', 'bench'):
         return ('--' + kind, target['name'])
     if kind in ('lib', 'rlib', 'staticlib', 'cdylib', 'dylib', 'proc-macro'):
         return ('--lib',)
@@ -54,17 +54,22 @@ def path_readers(paths, packages, declarations):
     return readers
 
 
-def package_plan(root, paths, packages, layers, declarations=(), *, wide=False):
+def package_plan(root, paths, packages, layers, declarations=(), *, wide=False, build_packages=(),
+                 test_targets=(), shared_inputs=()):
     readers = path_readers(paths, packages, declarations)
     if wide:
-        paths = [str(Path(package['manifest_path']).relative_to(root)) for package in packages.values()]
+        build_packages = packages
     dirs = {Path(package['manifest_path']).parent: name for name, package in packages.items()}
     affected = defaultdict(set)
     for path in paths:
+        if path in shared_inputs:
+            continue
         file = root / path
         directory = next((parent for parent in file.parents if parent in dirs), None)
         if directory:
             affected[dirs[directory]].add(file)
+    for name in build_packages:
+        affected[name].add(Path(packages[name]['manifest_path']))
 
     selected = {}
     changed = set()
@@ -85,6 +90,8 @@ def package_plan(root, paths, packages, layers, declarations=(), *, wide=False):
     # Path readers and the repository step are tests only, with no dependents of their own.
     if (affected or readers) and 'fabrig-boundary' in packages:
         readers['fabrig-boundary'].add(('--test', 'repository'))
+    for name, flags in test_targets:
+        readers[name].add(flags)
     for name, targets in readers.items():
         wanted = selected.setdefault(name, set())
         if wanted is not None:

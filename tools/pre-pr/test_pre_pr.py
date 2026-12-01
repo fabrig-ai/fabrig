@@ -49,6 +49,40 @@ def deny_result_replace(result):
     return mock.patch.object(os, 'replace', side_effect=denied)
 
 
+def fixture_package(root, name, directory, deps=(), tests=('suite', 'live')):
+    directory = root / directory
+    sources = [(name, 'lib', 'src/lib.rs'), *((test, 'test', f'tests/{test}.rs') for test in tests)]
+    return dict(name=name, id=name, manifest_path=str(directory / 'Cargo.toml'),
+                dependencies=[{'path': str(path)} for path in deps],
+                targets=[dict(name=target, kind=[kind], test=True, src_path=str(directory / path))
+                         for target, kind, path in sources])
+
+
+def close_plan(root, paths, packages, env, base=None):
+    tiers = root / 'tools/tiers'
+    tiers.mkdir(parents=True, exist_ok=True)
+    (tiers / 'layers.toml').touch()
+    (tiers / 'packages.toml').touch()
+    data = dict(packages=list(packages.values()), workspace_members=list(packages),
+                target_directory=str(root / 'target'))
+    with mock.patch.multiple(PRE, metadata=mock.Mock(return_value=data),
+                             format_changes=mock.Mock(return_value=[]),
+                             citations=mock.Mock(return_value=(0, [])),
+                             outward=mock.Mock(return_value=(0, [])),
+                             harness=mock.Mock(return_value=(0, [])),
+                             close_test_profile=mock.Mock(return_value=([], set())),
+                             close_budgets=mock.Mock(return_value=[])), redirect_stdout(io.StringIO()) as log:
+        errors = []
+        suites = PRE.workspace_checks(root, paths, 'tree', env, errors, {}, completed_goal=True,
+                                      counts_source=(root, env), base_id=base)
+        if errors:
+            raise AssertionError(errors)
+        if not suites:
+            PRE.close_test_profile.assert_not_called()
+            return {}, log.getvalue()
+        return dict(PRE.close_test_profile.call_args.args[4]), log.getvalue()
+
+
 class Packages(unittest.TestCase):
     maxDiff = None
 
@@ -61,13 +95,8 @@ class Packages(unittest.TestCase):
         self.layers = {'skein': {name + '::live': 'end-to-end' for name in self.packages}}
 
     def add_package(self, name, directory, deps=(), *, tests=('suite', 'live')):
-        directory = self.root / directory
-        sources = [(name, 'lib', 'src/lib.rs'), *((test, 'test', f'tests/{test}.rs') for test in tests)]
-        self.packages[name] = dict(
-            name=name, id=name, manifest_path=str(directory / 'Cargo.toml'),
-            dependencies=[{'path': str(Path(self.packages[dep]['manifest_path']).parent)} for dep in deps],
-            targets=[dict(name=target, kind=[kind], test=True, src_path=str(directory / path))
-                     for target, kind, path in sources])
+        dep_paths = [Path(self.packages[dep]['manifest_path']).parent for dep in deps]
+        self.packages[name] = fixture_package(self.root, name, directory, dep_paths, tests)
 
     def add_repository_step(self):
         self.add_package('fabrig-boundary', 'tests/boundary', tests=('outward', 'repository'))
@@ -136,26 +165,8 @@ class Packages(unittest.TestCase):
                          [['cargo', 'check', '--offline', '--locked', '-p', 'top']])
 
     def close_plan(self, *paths):
-        tiers = self.root / 'tools/tiers'
-        tiers.mkdir(parents=True, exist_ok=True)
-        (tiers / 'layers.toml').touch()
-        (tiers / 'packages.toml').touch()
-        data = dict(packages=list(self.packages.values()), workspace_members=list(self.packages),
-                    target_directory=str(self.root / 'target'))
-        with mock.patch.multiple(PRE, metadata=mock.Mock(return_value=data),
-                                 format_changes=mock.Mock(return_value=[]),
-                                 citations=mock.Mock(return_value=(0, [])),
-                                 outward=mock.Mock(return_value=(0, [])),
-                                 harness=mock.Mock(return_value=(0, [])),
-                                 close_test_profile=mock.Mock(return_value=([], set())),
-                                 close_budgets=mock.Mock(return_value=[])), redirect_stdout(io.StringIO()):
-            errors = []
-            suites = PRE.workspace_checks(self.root, paths, 'tree', {}, errors, {}, completed_goal=True)
-            self.assertEqual(errors, [])
-            if not suites:
-                PRE.close_test_profile.assert_not_called()
-                return {}
-            return dict(PRE.close_test_profile.call_args.args[4])
+        groups, _ = close_plan(self.root, paths, self.packages, {})
+        return groups
 
     def test_owned_change_adds_the_step_without_its_dependents(self):
         self.add_repository_step()
@@ -1594,58 +1605,237 @@ class Changes(unittest.TestCase):
             self.assertEqual(receipt['verdict'], 'broke')
             self.assertEqual(receipt['counts']['broke'], 1)
 
-    def test_a_lock_moving_only_workspace_edges_reaches_no_more_packages(self):
-        lock = ('version = 4\n\n[[package]]\nname = "leaf"\nversion = "0.1.0"\ndependencies = [%s]\n\n'
-                '[[package]]\nname = "serde"\nversion = "%s"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n')
-        (self.root / 'Cargo.lock').write_text(lock % ('', '1.0.0'))
-        self.git('add', 'Cargo.lock')
-        self.git('commit', '-qm', 'lock')
+    def shared_plan(self, path, before, after, *, missing_blob=False, extra_targets=()):
+        """Compare a local base blob with a head file through the close planner."""
+        leaf = self.root / 'skein/leaf'
+        packages = {
+            'leaf': fixture_package(self.root, 'leaf', 'skein/leaf'),
+            'middle': fixture_package(self.root, 'middle', 'skein/middle', (leaf,)),
+            'top': fixture_package(self.root, 'top', 'skein/top'),
+        }
+        for kind, name in extra_targets:
+            packages['leaf']['targets'].append(dict(name=name, kind=[kind], test=True,
+                                                    src_path=str(leaf / f'{kind}s/{name}.rs')))
+        file = self.root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(before)
+        self.git('add', path)
+        self.git('commit', '--allow-empty', '-qm', 'shared input')
         base = self.git('rev-parse', 'HEAD')
-        (self.root / 'Cargo.lock').write_text(lock % ('"serde"', '1.0.0'))
-        self.assertFalse(PRE.lock_moves_externals(self.root, self.env, base, self.root))
-        (self.root / 'Cargo.lock').write_text(lock % ('"serde"', '1.0.1'))
-        self.assertTrue(PRE.lock_moves_externals(self.root, self.env, base, self.root))
-        (self.root / 'Cargo.lock').write_text('not toml [')
-        self.assertTrue(PRE.lock_moves_externals(self.root, self.env, base, self.root))
+        if missing_blob:
+            oid = self.git('rev-parse', f'{base}:{path}')
+            (self.root / '.git/objects' / oid[:2] / oid[2:]).unlink()
+        file.write_text(after)
+        return close_plan(self.root, (path,), packages, self.env, base)
 
-    def test_a_root_manifest_adding_a_crate_reaches_no_more_packages(self):
-        manifest = ('[workspace]\nmembers = [%s]\n\n[workspace.dependencies]\nserde = "%s"\n%s\n'
-                    '[profile.dev]\ndebug = false\n')
-        (self.root / 'Cargo.toml').write_text(manifest % ('"a"', '1', ''))
-        self.git('add', 'Cargo.toml')
-        self.git('commit', '-qm', 'manifest')
-        base = self.git('rev-parse', 'HEAD')
-        (self.root / 'Cargo.toml').write_text(manifest % ('"a", "b"', '1', 'b = { path = "b" }'))
-        self.assertFalse(PRE.root_manifest_moves_more(self.root, self.env, base, self.root))
-        (self.root / 'Cargo.toml').write_text(manifest % ('"a", "b"', '2', 'b = { path = "b" }'))
-        self.assertTrue(PRE.root_manifest_moves_more(self.root, self.env, base, self.root))
+    def assert_shared(self, path, before, after, groups, notice, **fixture):
+        selected, output = self.shared_plan(path, before, after, **fixture)
+        lines = [line for line in output.splitlines() if path in line]
+        self.assertEqual(selected, groups)
+        self.assertEqual(lines, ['pre-pr: ' + notice])
 
-    def test_nextest_changes_reach_every_package_only_for_close_inputs(self):
-        config = ('nextest-version = "0.9.100"\n'
-                  '[test-groups]\nexample = { max-threads = 2 }\n'
-                  '[profile.default]\nslow-timeout = { period = "6s" }\n'
-                  '[[profile.default.overrides]]\nfilter = "kind(test)"\npriority = 10\n'
-                  '[profile.fuzzy]\nglobal-timeout = "645s"\n'
-                  '[profile.campaign-jig]\nretries = 1\n')
+    all_targets = (('--lib',), ('--test', 'live'), ('--test', 'suite'))
+    all_packages = {all_targets: ['leaf', 'middle', 'top']}
+    leaf_and_consumer = {all_targets: ['leaf', 'middle']}
+    leaf_suite = {(('--test', 'suite'),): ['leaf']}
+
+    def test_external_lock_bump_selects_users_through_an_external_dependency(self):
+        lock = (
+            'version = 4\n'
+            '[[package]]\nname = "leaf"\nversion = "0.1.0"\ndependencies = ["bridge"]\n'
+            '[[package]]\nname = "top"\nversion = "0.1.0"\ndependencies = ["serde 2.0.0"]\n'
+            '[[package]]\nname = "bridge"\nversion = "0.1.0"\nsource = "registry+index"\n'
+            'dependencies = ["serde 1.0.0 (registry+index)"]\n'
+            '[[package]]\nname = "serde"\nversion = "1.0.0"\nsource = "registry+index"\n'
+            '[[package]]\nname = "serde"\nversion = "2.0.0"\nsource = "registry+index"\n'
+        )
+        self.assert_shared('Cargo.lock', lock, lock.replace('1.0.0', '1.0.1'), self.leaf_and_consumer,
+                           'Cargo.lock: serde 1.0.0 to 1.0.1 selects 1 package')
+
+    def test_external_lock_entry_with_changed_dependencies_selects_its_users(self):
+        lock = (
+            'version = 4\n'
+            '[[package]]\nname = "leaf"\nversion = "0.1.0"\ndependencies = ["bridge"]\n'
+            '[[package]]\nname = "serde"\nversion = "1.0.0"\nsource = "registry+index"\n'
+            '[[package]]\nname = "bridge"\nversion = "0.1.0"\nsource = "registry+index"\n'
+        )
+        self.assert_shared('Cargo.lock', lock, lock + 'dependencies = ["serde"]\n', self.leaf_and_consumer,
+                           'Cargo.lock: bridge 0.1.0 lock entry changed selects 1 package')
+
+    def test_removed_external_lock_entry_uses_the_base_graph(self):
+        lock = (
+            'version = 4\n'
+            '[[package]]\nname = "leaf"\nversion = "0.1.0"\ndependencies = ["bridge"]\n'
+            '[[package]]\nname = "bridge"\nversion = "0.1.0"\nsource = "registry+index"\n'
+        )
+        self.assert_shared('Cargo.lock', lock, 'version = 4\n', self.leaf_and_consumer,
+                           'Cargo.lock: bridge 0.1.0 lock entry removed selects 1 package')
+
+    def test_workspace_lock_entry_selects_its_member(self):
+        lock = (
+            'version = 4\n'
+            '[[package]]\nname = "serde"\nversion = "1.0.0"\nsource = "registry+index"\n'
+            '[[package]]\nname = "leaf"\nversion = "0.1.0"\n'
+        )
+        self.assert_shared('Cargo.lock', lock, lock + 'dependencies = ["serde"]\n', self.leaf_and_consumer,
+                           'Cargo.lock: leaf 0.1.0 lock entry changed selects 1 package')
+
+    def test_unresolved_lock_dependency_stays_wide(self):
+        lock = 'version = 4\n[[package]]\nname = "leaf"\nversion = "0.1.0"\n'
+        self.assert_shared('Cargo.lock', lock, lock + 'dependencies = ["missing"]\n', self.all_packages,
+                           "every package: Cargo.lock (lock dependency 'missing' has no unique entry)")
+
+    def test_workspace_manifest_members_and_lints_do_not_select_tests(self):
+        manifest = '[workspace]\nmembers = ["skein/leaf"]\n[workspace.lints.rust]\nunsafe_code = "warn"\n'
+        head = manifest.replace('"skein/leaf"', '"skein/leaf", "skein/top"').replace('warn', 'deny')
+        self.assert_shared('Cargo.toml', manifest, head, {},
+                           'Cargo.toml: change to workspace lints and members selects 0 packages')
+
+    def test_workspace_dependency_selects_only_inheriting_members_and_their_dependents(self):
+        manifests = {
+            'leaf': '[target."cfg(unix)".build-dependencies]\nborrowed.workspace = true\n',
+            'middle': '[dependencies]\nleaf = { path = "../leaf" }\n',
+            'top': '[dependencies]\nborrowed = { package = "serde", version = "1" }\n',
+        }
+        for name, manifest in manifests.items():
+            path = self.root / 'skein' / name / 'Cargo.toml'
+            path.parent.mkdir(parents=True)
+            path.write_text(manifest)
+        root = '[workspace.dependencies]\nborrowed = { package = "serde", version = "1" }\n'
+        self.assert_shared('Cargo.toml', root, root.replace('"1"', '"2"'), self.leaf_and_consumer,
+                           'Cargo.toml: workspace dependencies borrowed selects 1 package')
+
+    def test_package_profile_selects_the_member_and_its_direct_dependents(self):
+        profile = '[profile.dev.package.leaf]\nopt-level = 1\n'
+        for path in ('Cargo.toml', '.cargo/config.toml', '.cargo/config'):
+            with self.subTest(path=path):
+                self.assert_shared(path, profile, profile.replace('1', '2'), self.leaf_and_consumer,
+                                   f'{path}: package profile overrides for leaf selects 1 package')
+
+    def test_package_profile_can_name_an_external_lock_entry(self):
+        (self.root / 'Cargo.lock').write_text(
+            'version = 4\n'
+            '[[package]]\nname = "leaf"\nversion = "0.1.0"\ndependencies = ["serde"]\n'
+            '[[package]]\nname = "serde"\nversion = "1.0.0"\nsource = "registry+index"\n'
+        )
+        self.assert_shared('Cargo.toml', '[workspace]\n', '[workspace]\n[profile.dev.package.serde]\nopt-level = 2\n',
+                           self.leaf_and_consumer, 'Cargo.toml: package profile overrides for serde selects 1 package')
+
+    def test_cargo_aliases_do_not_select_tests(self):
+        alias = '[alias]\nexample = "check"\n'
+        self.assert_shared('.cargo/config.toml', alias, alias.replace('check', 'build'), {},
+                           '.cargo/config.toml: alias table selects 0 packages')
+
+    def test_cargo_shared_settings_stay_wide(self):
+        for path, head, reason in (
+            ('Cargo.toml', '[workspace]\nresolver = "3"\n', 'workspace settings changed'),
+            ('Cargo.toml', '[workspace.package]\nedition = "2024"\n', 'workspace settings changed'),
+            ('Cargo.toml', '[profile.dev]\ndebug = false\n', 'profile.dev settings outside package overrides changed'),
+            ('Cargo.toml', '[profile.dev.package."*"]\nopt-level = 2\n',
+             'package profile override uses a selector other than a name'),
+            ('Cargo.toml', '[patch.crates-io]\nserde = { path = "serde" }\n', 'patch settings changed'),
+            ('.cargo/config.toml', '[env]\nEXAMPLE = "value"\n', 'env settings changed'),
+            ('.cargo/config.toml', '[build]\nrustflags = ["-g"]\n', 'build settings changed'),
+            ('.cargo/config.toml', '[target.x86_64-unknown-linux-gnu]\nlinker = "cc"\n', 'target settings changed'),
+        ):
+            with self.subTest(path=path, head=head):
+                self.assert_shared(path, '# base\n', head, self.all_packages, f'every package: {path} ({reason})')
+
+    def test_other_cargo_files_and_both_toolchain_paths_stay_wide(self):
+        for path in ('.cargo/other.md', 'rust-toolchain', 'rust-toolchain.toml'):
+            with self.subTest(path=path):
+                self.assert_shared(path, 'before\n', 'after\n', self.all_packages,
+                                   f'every package: {path} (shared build input changed)')
+
+    def test_missing_base_blob_stays_wide(self):
+        alias = '[alias]\nexample = "check"\n'
+        self.assert_shared('.cargo/config.toml', alias, alias.replace('check', 'build'), self.all_packages,
+                           'every package: .cargo/config.toml (base blob unavailable)', missing_blob=True)
+
+    def test_campaign_nextest_profile_does_not_select_tests(self):
+        config = '[profile.default]\ndefault-filter = "all()"\n[profile.campaign-jig]\nretries = 1\n'
+        self.assert_shared('.config/nextest.toml', config, config.replace('1', '2'), {},
+                           ".config/nextest.toml: close settings unchanged selects 0 test programs' packages")
+
+    def test_default_filter_excluding_a_binary_leaves_other_test_predicates_alone(self):
+        config = '[profile.default]\ndefault-filter = "kind(test) & not test(/^fuzzy::/)"\n'
+        head = config.replace('test(/^fuzzy::/)', 'test(/^fuzzy::/) & not binary_id(=leaf::suite)')
+        self.assert_shared('.config/nextest.toml', config, head, self.leaf_suite,
+                           ".config/nextest.toml: default filter selects 1 test program's package")
+
+    def test_nextest_filters_use_the_kind_and_id_of_test_enabled_examples_and_benches(self):
+        config = '[profile.default]\ndefault-filter = "all()"\n'
+        head = config.replace('all()', 'not (kind(example) | binary_id(=leaf::bench/timing))')
+        self.assert_shared('.config/nextest.toml', config, head,
+                           {(('--bench', 'timing'), ('--example', 'demo')): ['leaf']},
+                           ".config/nextest.toml: default filter selects 2 test programs' packages",
+                           extra_targets=(('example', 'demo'), ('bench', 'timing')))
+
+    def test_fuzzy_filter_with_a_changed_unknown_test_name_selects_its_binary(self):
+        config = '[profile.fuzzy]\ndefault-filter = "package(=leaf) & binary(=suite) & test(=old)"\n'
+        self.assert_shared('.config/nextest.toml', config, config.replace('=old', '=new'), self.leaf_suite,
+                           ".config/nextest.toml: fuzzy filter selects 1 test program's package")
+
+    def test_explicit_fuzzy_filter_can_change_what_it_inherited_from_default(self):
+        config = ('[profile.default]\ndefault-filter = "not binary_id(=leaf::suite)"\n'
+                  '[profile.fuzzy]\n')
+        self.assert_shared('.config/nextest.toml', config, config + 'default-filter = "all()"\n', self.leaf_suite,
+                           ".config/nextest.toml: fuzzy filter selects 1 test program's package")
+
+    def test_nextest_override_timeout_selects_matching_binary(self):
+        config = ('[[profile.default.overrides]]\nfilter = "binary_id(=leaf::suite) & test(=case)"\n'
+                  'slow-timeout = { period = "2s" }\n')
+        self.assert_shared('.config/nextest.toml', config, config.replace('2s', '3s'), self.leaf_suite,
+                           ".config/nextest.toml: default overrides selects 1 test program's package")
+
+    def test_nextest_override_filter_selects_old_and_new_binaries(self):
+        config = '[[profile.default.overrides]]\nfilter = "binary_id(=leaf::suite)"\n'
+        self.assert_shared('.config/nextest.toml', config, config.replace('leaf', 'top'),
+                           {(('--test', 'suite'),): ['leaf', 'top']},
+                           ".config/nextest.toml: default overrides selects 2 test programs' packages")
+
+    def test_nextest_override_order_changes_the_matching_binaries(self):
+        leaf = '[[profile.default.overrides]]\nfilter = "binary_id(=leaf::suite)"\npriority = 1\n'
+        both = '[[profile.default.overrides]]\nfilter = "binary(=suite) & not package(=top)"\npriority = 2\n'
+        self.assert_shared('.config/nextest.toml', leaf + both, both + leaf,
+                           {(('--test', 'suite'),): ['leaf', 'middle']},
+                           ".config/nextest.toml: default overrides selects 2 test programs' packages")
+
+    def test_nextest_group_selects_binaries_of_overrides_that_use_it(self):
+        config = ('[test-groups.serial]\nmax-threads = 2\n'
+                  '[[profile.fuzzy.overrides]]\nfilter = "binary_id(=leaf::suite)"\ntest-group = "serial"\n'
+                  '[[profile.fuzzy.overrides]]\nfilter = "binary_id(=top::suite)"\n')
+        self.assert_shared('.config/nextest.toml', config, config.replace(' = 2', ' = 1'), self.leaf_suite,
+                           ".config/nextest.toml: test groups serial selects 1 test program's package")
+
+    def test_narrow_nextest_selection_does_not_narrow_another_wide_input(self):
+        config = '[profile.default]\ndefault-filter = "all()"\n'
         path = self.root / '.config/nextest.toml'
         path.parent.mkdir()
         path.write_text(config)
         self.git('add', '.config/nextest.toml')
         self.git('commit', '-qm', 'nextest config')
         base = self.git('rev-parse', 'HEAD')
-        for change, head, wide in (
-            ('campaign', config.replace('retries = 1', 'retries = 2'), False),
-            ('comment', config + '# A comment\n', False),
-            ('default', config.replace('"6s"', '"5s"'), True),
-            ('default override', config.replace('priority = 10', 'priority = 20'), True),
-            ('fuzzy', config.replace('"645s"', '"640s"'), True),
-            ('test groups', config.replace('max-threads = 2', 'max-threads = 1'), True),
-            ('top-level key', config.replace('"0.9.100"', '"0.9.101"'), True),
-            ('invalid TOML', 'not toml [', True),
+        path.write_text(config.replace('all()', 'not binary_id(=leaf::suite)'))
+        packages = {name: fixture_package(self.root, name, f'skein/{name}') for name in ('leaf', 'middle', 'top')}
+        groups, output = close_plan(self.root, ('.config/nextest.toml', 'rust-toolchain'), packages, self.env, base)
+        self.assertEqual(groups, self.all_packages)
+        self.assertIn(".config/nextest.toml: default filter selects 1 test program's package", output)
+        self.assertIn('every package: rust-toolchain (shared build input changed)', output)
+
+    def test_nextest_changes_that_cannot_be_scoped_stay_wide(self):
+        config = 'nextest-version = "0.9.100"\n[profile.default]\ndefault-filter = "all()"\n'
+        for head, reason in (
+            (config.replace('100', '101'), 'top-level nextest-version settings changed'),
+            ('nextest-version = "0.9.100"\n', 'a close profile was added or removed'),
+            (config + '[profile.fuzzy]\n', 'a close profile was added or removed'),
+            (config + 'slow-timeout = { period = "5s" }\n', 'default profile settings changed'),
+            (config.replace('all()', 'deps(leaf)'), "unsupported filter 'deps(leaf)': unsupported filter predicate"),
+            ('not toml [', "unparsable TOML"),
         ):
-            with self.subTest(change=change):
-                path.write_text(head)
-                self.assertIs(PRE.nextest_moves_close(self.root, self.env, base, self.root), wide)
+            with self.subTest(head=head):
+                self.assert_shared('.config/nextest.toml', config, head, self.all_packages,
+                                   f'every package: .config/nextest.toml ({reason})')
 
     def test_skipped_entries_are_not_seeded(self):
         work = self.root.parent / 'work'

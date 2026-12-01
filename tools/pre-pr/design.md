@@ -75,17 +75,9 @@ and helpers of the changed packages and their direct dependents using the
 current package map, and the test binaries `.config/gate/read-by-tests.txt`
 names as path readers of a changed path (section 3), with the repository step, fabrig-boundary's test
 program `repository` alone (`tools/repository-step/design.md`, 5), whenever
-a code input belongs to a package, and every package
-when an input every package builds with changed (`Cargo.lock`, the root
-manifest, the toolchain, `.cargo/`, `.config/nextest.toml`). A lock that
-moved no package from outside the workspace, or a root manifest that only
-added or removed the workspace's own crates, reaches no more than the
-manifests of the crates that use them. `.config/nextest.toml` reaches every
-package only where what close reads of it changed: the file without its
-profiles but `default` and `fuzzy`, the two close runs, so that its top-level
-keys, `test-groups` and those two profiles with their overrides count, and an
-edit to a slower tier's profile alone reaches none. Any of these three that
-doesn't parse, at the base or at the head, reaches every package. Prose reaches
+a code input belongs to a package. A shared input selects the packages
+whose builds or tests it changes, or every package where close cannot tell
+(sections 3 and 4.1). Prose reaches
 tests only where `.config/gate/read-by-tests.txt` or the fixture readers
 declare it. It runs the Python suites of changed Python files alone, runs the
 tests through one-process and judges instruction growth at the goal's base
@@ -425,6 +417,46 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
   `Cargo.lock`, a tree's `clippy.toml`, `.config/`, `tools/` and the
   docs above a crate.
 - **Changed packages (C):** the members owning a changed code input.
+- **Shared inputs at close:** `Cargo.lock`, the root `Cargo.toml`,
+  `.config/nextest.toml`, the two toolchain paths (`rust-toolchain` and
+  `rust-toolchain.toml`), and everything under the root's `.cargo/`.
+  Close reads the head's files and package map, and reads base files
+  with `git show BASE:PATH` from the checkout's own objects. A missing
+  base blob, missing head file or unreadable comparison reaches every
+  package. Close prints
+  one line per changed shared input with the settings that moved and
+  the number selected, or `pre-pr: every package: PATH (WHY)`.
+  - **Lock.** A changed member entry selects that member. An added or
+    changed external entry selects the members that use it, through
+    other external entries where needed. A removed entry is followed
+    through the base's lock. The entry's name, version and source
+    identify it, and its resolved dependency edges and checksum can
+    change it. Unresolved edges, ambiguous member entries and unsupported
+    lock formats reach every package.
+  - **Root manifest.** A change to workspace dependencies selects
+    members that inherit those keys in their manifests, including
+    target-specific, build and dev dependencies. The member list and
+    workspace lints add no packages. Profile overrides for a named
+    package select that member or the workspace users of the named
+    external package. Other changes, including workspace package
+    defaults, resolver, patches and profile settings shared by
+    packages, reach every package.
+  - **Cargo configuration.** In `.cargo/config.toml` and
+    `.cargo/config`, named package profile overrides select as in the
+    manifest. Aliases add no packages. Other settings, other files
+    under `.cargo/` and both toolchain paths reach every package.
+  - **Nextest.** Close compares `default`, `fuzzy`, test groups and
+    top-level keys. Other profiles add no packages. It applies the
+    runner's filter grammar (`tools/tiers/design.md`, 11.3) to the
+    head's binary names, ids, kinds and packages. If a profile's
+    default filter gives different answers on a binary, or leaves
+    different predicates on its unknown test names, close selects
+    that binary. An override changed at its position selects the
+    binaries either version of its filter could match. A changed
+    test group selects the binaries the overrides naming it could
+    match. A top-level setting outside test groups, a close profile
+    added or removed, other settings shared by a close profile's
+    tests, and an unsupported filter reach every package.
 - **Direct dependents (D):** the members outside C one of whose
   `dependencies` entries, of any kind and any target, has a `path` and
   names a member of C by its package name.
@@ -756,6 +788,14 @@ it is the deployment's, not the delivery's. Killed, the check releases the
 hold by its death (`tools/tiers/design.md`, 3).
 
 ### 4.1 The checked close
+
+The affected builds from shared inputs join C, so their direct
+dependents follow as for a changed manifest (section 3). The affected
+nextest binaries join the test selection at their own targets and add
+no dependents. Both join the selection from changed paths. The
+focused and fuzzy runs each apply their own profile to that selection,
+with later-tier targets omitted as usual. Delivery and the landing
+gate keep their own selection.
 
 Run the focused packages' selected targets in one `tools/tiers/one-process
 --out DIR default --offline --locked --no-tests=warn -p … -E …`,
