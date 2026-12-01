@@ -2,7 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [jobs.md](jobs.md).
 
-- **Not yet:** 2, *A hook is found and checked before it runs*: the worker runs a spec's `fallback` where the checkout holds no `.temper/hooks/` [in flight: change 28942].
 
 
 

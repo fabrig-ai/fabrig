@@ -2,7 +2,6 @@
 
 2026-12-01. Where temper's code lags or departs from [tooling.md](tooling.md).
 
-- **Not yet:** 4.1 and 4.2: a repository without `.temper/hooks/` runs the project's `merge_job` or `close_job` [in flight: change 28942].
 
 
 

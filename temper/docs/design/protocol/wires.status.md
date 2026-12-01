@@ -2,8 +2,6 @@
 
 2026-12-01. Where temper's code lags or departs from [wires.md](wires.md).
 
-- **Not yet:** 8: the engine writes `fallback` from the project's `merge_job` or `close_job` [in flight: change 28940].
-- **Not yet:** 8: the worker runs a spec's `fallback` where its checkout holds no `.temper/hooks/` [in flight: change 28942].
 
 
 

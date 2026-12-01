@@ -2,7 +2,6 @@
 
 2026-12-01. Where temper's code lags or departs from [documentation.md](documentation.md).
 
-- **Not yet:** 8: the help's *The merge command* gives the contract for the project's `merge_job` [in flight: change 28942].
 
 
 Section 5 has no known gap in an asking charter reading the same pages

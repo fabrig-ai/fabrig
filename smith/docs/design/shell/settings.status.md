@@ -2,7 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [settings.md](settings.md).
 
-- **Not yet:** 1.2: `[workspace]`'s conventions take `checks`, not `hooks` (`smith-local-shell/src/settings/schema.rs`) [in flight: change 28938].
 
 - **Not yet:**
   - 1.2: the account option remains `commands.status.md` (Not yet, the whole document).
