@@ -49,6 +49,14 @@ def deny_result_replace(result):
     return mock.patch.object(os, 'replace', side_effect=denied)
 
 
+def stream_build(text, output):
+    log = PRE.Tail()
+    with redirect_stdout(io.TextIOWrapper(io.BytesIO())):
+        for line in text.encode().splitlines(keepends=True):
+            output(line, log)
+    return log.text()
+
+
 def fixture_package(root, name, directory, deps=(), tests=('suite', 'live')):
     directory = root / directory
     sources = [(name, 'lib', 'src/lib.rs'), *((test, 'test', f'tests/{test}.rs') for test in tests)]
@@ -1043,13 +1051,14 @@ class Delivery(unittest.TestCase):
             self.assertEqual(out.buffer.getvalue(), raw)
         self.assertEqual(status, 101)
         self.assertNotIn('E0004', log)
-        error = dict(PRE.failure('focused tests', log), diagnostic=diagnostic.reason())
-        self.assertEqual(PRE.finish('tree', 'base', [error], self.root, {}, 'close', ['dest'], ['head'],
-                                    tests=['package'] * 2000), 1)
+        errors = PRE.compiler_failures('build', diagnostic.errors, log)
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(PRE.finish('tree', 'base', errors, self.root, {}, 'close', ['dest'], ['head'],
+                                        tests=['package'] * 2000), 1)
         self.assertEqual(self.log.getvalue().encode()[-128:], f'rustc E0004 {location}: {message}\n'.encode())
         receipt = json.loads((self.root / 'target/temper/goal-close-pre-pr.json').read_text())
         self.assertEqual(receipt['verdict'], 'refused')
-        self.assertEqual(receipt['counts'], {'new': 1, 'flake': 0, 'inherited': 0, 'broke': 0})
+        self.assertEqual(receipt['counts'], {'new': 2, 'flake': 0, 'inherited': 0, 'broke': 0})
 
     def test_close_one_process_assertion_survives_the_generic_summary(self):
         case = 'registered_value_type_numbers_are_pinned'
@@ -1945,6 +1954,23 @@ class Changes(unittest.TestCase):
             self.assertTrue((self.root.parent / f'work-{seeded}/.git/objects/info/alternates').is_file())
 
 
+class RustcDiagnostics(unittest.TestCase):
+    def test_rustc_searches_only_three_lines_before_a_separator(self):
+        # The arrow must fall within the three lines allowed by design section 6.
+        cases = [('note\nmore note\n   --> here.rs:1:2\n    --> later.rs:1:1\n', 'here.rs:1:2'),
+                 ('note\nmore note\nyet more note\n   --> later.rs:1:1\n', None),
+                 (' \n   --> later.rs:1:1\n', None),
+                 ('warning[unused]: unused\n   --> later.rs:1:1\n', None),
+                 ('error: could not compile `leaf` (lib) due to 1 previous error\n   --> later.rs:1:1\n', None),
+                 ('error[invalid]: not a rustc header\n   --> later.rs:1:1\n', None)]
+        for lines, place in cases:
+            with self.subTest(lines=lines):
+                diagnostic = PRE.RustcDiagnostic()
+                stream_build('error[E0308]: mismatched types\n' + lines, diagnostic.consume)
+                expected = [('E0308', 'mismatched types', place)] if place else []
+                self.assertEqual(list(diagnostic.errors), expected)
+
+
 class CloseBudgets(unittest.TestCase):
     G = 1_000_000_000
     BINARY = 'leaf::suite'
@@ -2307,22 +2333,98 @@ class CloseBudgets(unittest.TestCase):
         self.assertEqual([(entry['class'], entry['name']) for entry in record['failures']],
                          [('broke', 'check focused tests'), ('new', 'test leaf::suite fuzzy::c')])
 
-    def listing_failure(self, packages, output, *, code='E0308', long=False):
-        text = f'error[{code}]: fixture compiler error\n  --> {packages[0]}.rs:8:2\n'
+    def test_build_check_names_every_located_error_in_order(self):
+        tools = 'temper/crates/temper-engine-service-vocabulary/src/tests/tools.rs'
+        world = 'jig/tests/one-process/src/world.rs:167:56'
+        branch = 'temper/crates/temper-engine-domain-forge/src/domain/copy_branch.rs:972:1'
+        moves = 'jig/crates/jig-domain-tasks/src/tests/holder_moves.rs:165:16'
+        missing = 'cannot find module or crate `jig_domain_tasks` in this scope'
+        field = 'no field `core` on type `jig_test_domain::Limits`'
+        items = 'items after a test module'
+        initializer = 'missing field `each` in initializer of `jig_domain_contract::ops::Word`'
+
+        def rendered(header, place, indent, source, marker, help_text=''):
+            line = place.rsplit(':', 2)[1]
+            help_line = f'    = help: {help_text}\n' if help_text else ''
+            return f'{header}\n{indent}--> {place}\n    |\n{line} |     {source}\n    |  ^^^^ {marker}\n{help_line}\n'
+
+        def unresolved(site, indent):
+            return rendered(f'error[E0433]: {missing}', f'{tools}:{site}', indent,
+                            'let x = jig_domain_tasks::open();', 'use of unresolved module',
+                            'consider importing this module')
+
+        first = unresolved('313:86', '   ')
+        text = (first + unresolved('316:29', '    ') + unresolved('315:33', '   ')
+                + rendered('warning: unused import', 'jig/tests/one-process/src/world.rs:21:7', '   ',
+                           'use jig_test_domain::Limits;', 'unused import')
+                + 'error: could not compile `temper-engine-service-vocabulary` (lib test) due to 3 previous errors\n'
+                + first
+                + rendered(f'error[E0609]: {field}', world, '   ', 'let core = limits.core;', 'unknown field')
+                + 'error: could not compile `jig-one-process` (lib test) due to 1 previous error\n'
+                + 'warning: build failed, waiting for other jobs to finish...\n'
+                + rendered(f'error: {items}', branch, '    ', 'mod tests {', 'test module starts here')
+                + rendered(f'error[E0063]: {initializer}', moves, '   ', 'let word = Word {', 'missing `each`'))
+
+        def fake(_command, *_args, output, **_kwargs):
+            return 101, stream_build(text, output)
+
+        errors, commands = self.run_close(fake, quiet=('leaf',))
+        self.assertEqual([command[:2] for command in commands], [['cargo', 'check']])
+        names = [f'build check: rustc E0433 {tools}:{site}: {missing}' for site in ('313:86', '316:29', '315:33')]
+        names += [f'build check: rustc E0609 {world}: {field}', f'build check: rustc {branch}: {items}',
+                  f'build check: rustc E0063 {moves}: {initializer}']
+        self.assertEqual([(error['name'], PRE.failure_class(error), error['key']) for error in errors],
+                         [(name, 'new', None) for name in names])
+        hold = f'rustc E0433 {tools}:313:86: cannot find module or crate `jig_domain_t\n'
+        self.assertEqual(errors[0]['diagnostic'], hold)
+        self.assertTrue(errors[0]['log'].endswith('    |  ^^^^ missing `each`\n'))
+        self.assertEqual([(error['log'], error.get('diagnostic')) for error in errors[1:]],
+                         [('', None)] * (len(names) - 1))
+
+        head, tree, base, counts = ('a' * 40, 'b' * 40, 'c' * 40, 'd' * 40)
+        for bound, kept, omitted in [(512, names[:1], {'more': 5}), (8192, names, {})]:
+            env = {'TEMPER_CLOSE_REFUSAL': '3', 'TEMPER_JOB': str(self.root), 'TEMPER_CLOSE_RESULT_BYTES': str(bound)}
+            with self.subTest(bound=bound), redirect_stdout(io.StringIO()) as summary, redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(PRE.finish(tree, base, errors, self.root, env, 'close', (), [head], counts_ref=counts), 3)
+                self.assertEqual(err.getvalue(), hold)
+                text = summary.getvalue()
+                self.assertLessEqual(len(text.encode()), 8192)  # Design section 6's summary cap.
+                self.assertTrue(text.endswith(names[0] + '\n' + errors[0]['log'] + '\n'.join(names[1:]) + '\n' + hold))
+                self.assertEqual(text.encode()[-128:], hold.encode())
+                result = (self.root / 'result.json').read_bytes()
+                expected = {'refused': dict(head=head, tree=tree, base=base, counts=counts, failures=kept, **omitted)}
+                self.assertEqual(result, (json.dumps(expected, separators=(',', ':')) + '\n').encode('ascii'))
+                self.assertLessEqual(len(result), bound)
+        record = json.loads((self.root / 'target/temper/goal-close-pre-pr.json').read_bytes())
+        self.assertEqual(record['failures'], [{'name': name, 'class': 'new', 'key': None} for name in names])
+
+    def test_build_check_keeps_its_fallback_without_located_errors(self):
+        cases = [('error[E0601]: `main` function not found\n\nFor more information, try rustc --explain E0601.\n',
+                  'build check: rustc E0601: `main` function not found', 'rustc E0601: `main` function not found\n'),
+                 ('error: linking with `cc` failed: exit status: 1\n', 'build check', None)]
+        for header, name, hold in cases:
+            text = header + 'error: could not compile `leaf` (lib) due to 1 previous error\n'
+
+            def fake(_command, *_args, output, **_kwargs):
+                return 101, stream_build(text, output)
+
+            with self.subTest(name=name):
+                errors, _ = self.run_close(fake, quiet=('leaf',))
+                error, = errors
+                self.assertEqual((error['name'], error['log'], error.get('diagnostic')), (name, text, hold))
+
+    def listing_failure(self, packages, output, *, code='E0308', long=False, extra=''):
+        text = f'error[{code}]: fixture compiler error\n  --> {packages[0]}.rs:8:2\n' + extra
         text += ''.join(f'error: could not compile `{name}` (lib) due to 1 previous error\n' for name in packages)
         if long:
             text += 'other build output\n' * 100
         text += 'one-process: nextest listing exited with 101\n'
-        log = PRE.Tail()
-        with redirect_stdout(io.TextIOWrapper(io.BytesIO())):
-            for line in text.splitlines(keepends=True):
-                output(line.encode(), log)
-        return 2, log.text()
+        return 2, stream_build(text, output)
 
     def test_close_retries_a_build_without_the_failed_package_and_its_consumer(self):
         def fake(command, *_args, output, **_kwargs):
             if 'leaf' in self.selected_packages(command):
-                return self.listing_failure(('leaf',), output)
+                return self.listing_failure(('leaf',), output, extra='error: requires a name\n   --> leaf.rs:9:3\n')
             self.result(directory=Path(command[2]))
             return 0, ''
 
@@ -2336,10 +2438,13 @@ class CloseBudgets(unittest.TestCase):
         for command in (again, fuzzy):
             self.assertEqual(self.selected_packages(command), ['other'])
             self.assertEqual(command[-1], 'default() & (((package(=other)) & ((kind(test) & binary(=suite)))))')
-        error, = errors
-        self.assertEqual(error['name'], 'build')
-        self.assertIn('error: could not compile `leaf` (lib) due to 1 previous error\n', error['log'])
-        self.assertTrue(error['log'].endswith('left out, unbuilt: leaf, middle\n'))
+        self.assertEqual([error['name'] for error in errors],
+                         ['build: rustc E0308 leaf.rs:8:2: fixture compiler error',
+                          'build: rustc leaf.rs:9:3: requires a name'])
+        build, additional = errors
+        self.assertIn('error: could not compile `leaf` (lib) due to 1 previous error\n', build['log'])
+        self.assertTrue(build['log'].endswith('left out, unbuilt: leaf, middle\n'))
+        self.assertEqual((additional['log'], additional['key'], additional.get('diagnostic')), ('', None, None))
 
     def test_close_retries_listings_over_the_remaining_targets(self):
         # Dependency traversal also crosses bridges whose tests were not selected.
@@ -2352,7 +2457,9 @@ class CloseBudgets(unittest.TestCase):
             out.mkdir()
             if attempt := next(attempts):
                 package, code = attempt
-                return self.listing_failure((package,), output, code=code, long=package == 'leaf')
+                # The same diagnostic across attempts counts once per profile, not once per close.
+                shared = 'error[E0601]: missing main\n  --> shared.rs:2:1\n'
+                return self.listing_failure((package,), output, code=code, long=package == 'leaf', extra=shared)
             self.result(directory=out)
             return 0, ''
 
@@ -2368,15 +2475,22 @@ class CloseBudgets(unittest.TestCase):
         for command in commands:
             for name in deps:
                 self.assertEqual(f'package(={name})' in command[-1], name in self.selected_packages(command))
-        self.assertEqual([error['name'] for error in errors], ['build', 'build fuzzy'])
+        self.assertEqual([error['name'] for error in errors],
+                         ['build: rustc E0004 leaf.rs:8:2: fixture compiler error',
+                          'build: rustc E0601 shared.rs:2:1: missing main',
+                          'build: rustc E0308 spare.rs:8:2: fixture compiler error',
+                          'build fuzzy: rustc E0502 late.rs:8:2: fixture compiler error',
+                          'build fuzzy: rustc E0601 shared.rs:2:1: missing main'])
         self.assertIn('left out, unbuilt: leaf, middle, spare, top', errors[0]['log'])
-        self.assertIn('left out, unbuilt: late', errors[1]['log'])
+        self.assertIn('left out, unbuilt: late', errors[3]['log'])
         with redirect_stderr(io.StringIO()) as err:
             self.assertEqual(PRE.finish('tree', None, errors, self.root, {}, 'close', (), ['head']), 1)
         self.assertEqual(err.getvalue(), 'rustc E0004 leaf.rs:8:2: fixture compiler error\n')
 
     def test_close_listing_stops_without_a_new_workspace_package(self):
-        for packages in (('leaf',), ('registry-only', 'other')):
+        cases = [(('leaf',), []),
+                 (('registry-only', 'other'), ['build: rustc E0308 registry-only.rs:8:2: fixture compiler error'])]
+        for packages, additional in cases:
             with self.subTest(packages=packages):
                 attempts = iter([('leaf',), packages])
 
@@ -2389,7 +2503,8 @@ class CloseBudgets(unittest.TestCase):
                 errors, commands = self.run_close(fake, dependencies=dict(leaf=(), other=()), selected=('leaf', 'other'))
                 self.assertEqual([self.selected_packages(command) for command in commands],
                                  [['leaf', 'other'], ['other'], ['other']])
-                self.assertEqual([error['name'] for error in errors], ['build'])
+                self.assertEqual([error['name'] for error in errors],
+                                 ['build: rustc E0308 leaf.rs:8:2: fixture compiler error'] + additional)
                 log = errors[0]['log']
                 self.assertEqual(log.count('one-process: nextest listing exited with 101'), 2)
                 for name in packages:
@@ -2404,11 +2519,14 @@ middle = [{package = "fixture", bin = "bad"}]
 other = [{package = "fixture", bin = "good"}]
 ''')
 
-        def fake(command, *_args, **_kwargs):
+        rendered = 'error[E0308]: mismatched types\n  --> shared.rs:2:1\n'
+        helper_log, check_log = rendered + 'bad helper\n', rendered + 'bad check\n'
+
+        def fake(command, *_args, output, **_kwargs):
             if command[:2] == ['cargo', 'build']:
-                return (101, 'bad helper\n') if command[-1] == 'bad' else (0, '')
+                return (101, stream_build(helper_log, output)) if command[-1] == 'bad' else (0, '')
             if command[:2] == ['cargo', 'check']:
-                return 101, 'bad check\n'
+                return 101, stream_build(check_log, output)
             self.result(directory=Path(command[2]))
             return 0, ''
 
@@ -2419,8 +2537,9 @@ other = [{package = "fixture", bin = "good"}]
         budgets.assert_not_called()
         self.assertEqual([command[-1] for command in commands[:3]], ['bad', 'good', 'quiet'])
         self.assertEqual([self.selected_packages(command) for command in commands[3:]], [['other'], ['other']])
+        name = 'build check: rustc E0308 shared.rs:2:1: mismatched types'
         self.assertEqual([(error['name'], error['log']) for error in errors],
-                         [('format', 'diff\n'), ('build check', 'bad helper\n'), ('build check', 'bad check\n')])
+                         [('format', 'diff\n'), (name, helper_log), (name, check_log)])
 
     def test_empty_selection_passes_even_without_a_counting_decision(self):
         self.publish()
@@ -2434,17 +2553,16 @@ other = [{package = "fixture", bin = "good"}]
         self.assertEqual(self.close(empty), [])
         self.assertNotIn('instruction counts unavailable', self.log.getvalue())
 
-    def test_close_test_runs_without_a_verdict_break_but_listing_build_errors_refuse(self):
+    def test_close_test_runs_without_a_verdict_break(self):
         cases = [
-            (2, 'other listing error', None, 'broke', 'exit 2'),
-            (1, 'unexpected exit', '{"tests":[]}', 'broke', 'exit 1'),
-            (0, '', None, 'broke', 'results.json:'),
-            (100, '', None, 'broke', 'results.json:'),
-            (100, '', '{bad json}', 'broke', 'results.json:'),
-            (100, '', '{"tests":[]}', 'broke', 'exit 100 without a failed or crashed test'),
-            (2, 'one-process: nextest listing exited with 101\n', None, 'refused', 'nextest listing exited with 101'),
+            (2, 'other listing error', None, 'exit 2'),
+            (1, 'unexpected exit', '{"tests":[]}', 'exit 1'),
+            (0, '', None, 'results.json:'),
+            (100, '', None, 'results.json:'),
+            (100, '', '{bad json}', 'results.json:'),
+            (100, '', '{"tests":[]}', 'exit 100 without a failed or crashed test'),
         ]
-        for code, log, results, verdict, detail in cases:
+        for code, log, results, detail in cases:
             def fake(command, *_args, **_kwargs):
                 directory = Path(command[2])
                 if 'fuzzy' in command:
@@ -2457,9 +2575,27 @@ other = [{package = "fixture", bin = "good"}]
 
             with self.subTest(code=code, log=log, results=results):
                 errors = self.close(fake)
-                self.assertEqual(PRE.outcome(PRE.failure_groups(errors)), verdict)
+                self.assertEqual(PRE.outcome(PRE.failure_groups(errors)), 'broke')
                 error, = errors
-                self.assertIn(detail, error['broke'] if verdict == 'broke' else error['log'])
+                self.assertIn(detail, error['broke'])
+
+    def test_close_listing_keeps_its_fallback_without_located_errors(self):
+        ending = 'one-process: nextest listing exited with 101\n'
+        cargo = 'error: could not compile `registry-only` (lib) due to 1 previous error\n'
+        plain = 'error: linking with `cc` failed: exit status: 1\n'
+        cases = [('', ending), (plain + cargo, plain),
+                 (plain + 'error[E0601]: `main` function not found\n' + cargo,
+                  'rustc E0601: `main` function not found\n')]
+        for headers, hold in cases:
+            def fake(command, *_args, output, **_kwargs):
+                if 'default' in command:
+                    return 2, stream_build(headers + ending, output)
+                self.result(directory=Path(command[2]))
+                return 0, ''
+
+            with self.subTest(headers=headers):
+                error, = self.close(fake)
+                self.assertEqual((error['name'], error['log'], error['diagnostic']), ('build', headers + ending, hold))
 
     def test_close_uses_source_ref_and_only_judges_successful_focused_runs(self):
         self.publish()
