@@ -79,10 +79,9 @@ floor (`agents.md`, 2). A `words` read as a count to copy once asked a
 person with 1, and no choice the client sent fitted; so the run learns
 what `words` counts, and the floor, before and after the call:
 
-- **The schema says it:** `delegate`'s `contract` description ends
-  `A report's words: the most bytes its answer may hold; a person's or a
-  role's at least 256, and a question to a person takes 4096.`, and its
-  `words` property's description reads `The most bytes the answer may
+- **The schema says it:** only `delegate`'s `words` property carries the
+  floor in its description. The `contract` description stays as it was:
+  a member's description is at most 120 bytes. `words` reads `The most bytes the answer may
   hold. A person's or a role's report: at least 256; a question to a
   person takes 4096.` 4096 is what the stock charters and `finding
   escalate` ask with. `words` keeps `minimum` 0, which an agent's report

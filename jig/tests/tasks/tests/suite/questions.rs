@@ -55,6 +55,12 @@ fn pair_with_asks(asks: bool) -> World {
 }
 
 fn pair_with_limits(asks: bool, limits: &Limits) -> World {
+    let mut world = unclaimed_pair(asks, limits);
+    world.claim(ASKER, ATTEMPT);
+    world
+}
+
+fn unclaimed_pair(asks: bool, limits: &Limits) -> World {
     let mut world = World::new(880, *limits);
     let mut parent = task(REQUESTER, &[]);
     parent.numbers.budget = 1_000;
@@ -65,7 +71,6 @@ fn pair_with_limits(asks: bool, limits: &Limits) -> World {
     child.funder = Funder::Task(REQUESTER);
     child.wake.answers = false;
     world.make(Party::Task(REQUESTER), vec![child]);
-    world.claim(ASKER, ATTEMPT);
     world
 }
 
@@ -157,13 +162,19 @@ fn a_question_keep_permits_cancellation() {
 
 #[test]
 fn a_question_through_a_person_task_keeps_nothing() {
-    let mut world = pair_with_limits(true, &PERSON_REPORT_LIMITS);
+    let mut world = unclaimed_pair(true, &PERSON_REPORT_LIMITS);
+    world.claim_budget(ASKER, ATTEMPT, 80); // Leave 20 for its person delegate.
+    assert_eq!(message(&mut world, Party::Task(ASKER), REQUESTER, QUESTION, MessageKind::Question), Reply::Done);
+    assert_eq!(
+        message(&mut world, Party::Task(REQUESTER), ASKER, ANSWER, MessageKind::Answer { question: QUESTION }),
+        Reply::Done
+    );
     let mut person = person_report(PERSON_TASK, &[], PersonAddress::Person(PERSON));
     person.funder = Funder::Task(ASKER);
     person.numbers.budget = 20;
     person.authority.budget.spend = 20;
-    world.make(Party::Task(ASKER), vec![person]);
-    message(&mut world, Party::Task(ASKER), PERSON_TASK, QUESTION, MessageKind::Words);
+    assert_eq!(world.make(Party::Task(ASKER), vec![person]), Reply::Made(vec![PERSON_TASK]));
+    assert_eq!(message(&mut world, Party::Task(ASKER), PERSON_TASK, LATER_QUESTION, MessageKind::Words), Reply::Done);
     assert!(world.record(ASKER).questions.is_empty());
     // Detachment is a separate task rule; finishing with delegate cancellation
     // demonstrates that words introduced no question keep.

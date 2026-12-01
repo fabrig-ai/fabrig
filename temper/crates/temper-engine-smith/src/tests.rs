@@ -1870,13 +1870,9 @@ fn delegates_contract_schema_names_the_person_report_floor() {
         .unwrap()
         .required(b"contract")
         .unwrap();
-    assert!(
-        contract
-            .required(b"description")
-            .unwrap()
-            .text(b"description")
-            .unwrap()
-            .ends_with(b"A report's words: the most bytes its answer may hold; a person's or a role's at least 256, and a question to a person takes 4096.")
+    assert_eq!(
+        contract.required(b"description").unwrap().text(b"description").unwrap().as_ref(),
+        b"Report: words; change: connector,change_kind,words; verdict: choices."
     );
     let words = contract.required(b"properties").unwrap().required(b"words").unwrap();
     assert_eq!(

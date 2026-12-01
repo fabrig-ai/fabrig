@@ -155,7 +155,7 @@ Offered where the run's charter names the delegate family and its authority hold
     - `person`: integer >=0.
     - `role`: integer >=0.
   - `spec`: object; required. the `spec` form, under Shared forms.
-  - `contract`: object; required. Report: words; change: connector,change_kind,words; verdict: choices. A report's words: the most bytes its answer may hold; a person's or a role's at least 256, and a question to a person takes 4096.
+  - `contract`: object; required. Report: words; change: connector,change_kind,words; verdict: choices.
     - `kind`: one of `report|change|verdict`; required.
     - `words`: integer >=0. The most bytes the answer may hold. A person's or a role's report: at least 256; a question to a person takes 4096.
     - `connector`: integer >=0.

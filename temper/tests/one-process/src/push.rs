@@ -29,6 +29,7 @@ pub(crate) fn configure(document: &mut temper_playground::documents::Configurati
             ("tasks.project_tasks", 8),
             ("tasks.tree_tasks", 4),
             ("tasks.delegates", 2),
+            ("tasks.result_bytes", u64::from(jig_domain_tasks::REPORT_FLOOR)),
             ("people.inbox_tasks", 16),
             ("people.operations", 3),
         ] {

@@ -213,7 +213,7 @@ fn inbox_story(parts: Box<[c::PartAsk]>) -> Story {
     let mut tasks = fixtures::person_tasks();
     for task in tasks.iter_mut() {
         task.executor = c::Executor::Person(c::PersonAddress::Party(fixtures::FIRST_OWNER));
-        task.contract = c::NewContract::Report { words: 32 };
+        task.contract = c::NewContract::Report { words: jig_domain_tasks::REPORT_FLOOR };
         task.dependencies.truncate(0);
     }
     story.send(CREATE, Ask::Jig(Box::new(c::Ask::Create { project: fixtures::PROJECT, tasks })));

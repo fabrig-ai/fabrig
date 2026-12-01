@@ -39,6 +39,15 @@ pub const PERSON_REPORT_LIMITS: Limits = Limits {
 /// The extra inbox bytes reserved per delegate in the person-report world.
 pub const PERSON_REPORT_EXTRA: u32 = REPORT_FLOOR - LIMITS.result_bytes;
 
+/// A task of the requested executor, with report room for a person's choice.
+#[must_use]
+pub fn task_for(number: u64, dependencies: &[u64], executor: Executor) -> New {
+    match executor {
+        Executor::Person(address) => person_report(number, dependencies, address),
+        _ => New { executor, ..task(number, dependencies) },
+    }
+}
+
 /// A person task whose report can hold a client's choice.
 #[must_use]
 pub fn person_report(number: u64, dependencies: &[u64], address: PersonAddress) -> New {

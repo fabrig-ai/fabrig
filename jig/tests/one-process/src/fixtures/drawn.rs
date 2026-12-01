@@ -29,6 +29,7 @@ pub(crate) fn document(engine: &str) -> String {
         )
         .replace(r#""tasks.project_tasks":1"#, r#""tasks.project_tasks":2"#)
         .replace(r#""tasks.tree_tasks":1"#, r#""tasks.tree_tasks":2"#)
+        .replace(r#""tasks.result_bytes":32"#, &format!(r#""tasks.result_bytes":{}"#, jig_domain_tasks::REPORT_FLOOR))
         .replace(r#""turns": 4"#, &format!(r#""turns": {RUN_TURNS}"#))
 }
 

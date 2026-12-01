@@ -17,6 +17,7 @@ fn config(seed: u64) -> engine::Config {
 
 fn limits(limits: &mut engine::Limits) {
     goals::limits(limits);
+    temper_engine_domain_world::fixtures::admit_person_reports(limits, 3);
     limits.authority.executors = 2;
     limits.tasks.executor_kinds = 2;
     limits.documents.executors = 2;

@@ -269,9 +269,10 @@ fn question_spec() -> tasks::Spec {
 #[test]
 fn a_seeded_person_task_uses_the_callers_tree_and_needs_its_persons_role() {
     for permits in [false, true] {
-        let (mut core, limits) = parent_fixture(person_core(), permits);
+        let (mut core, mut limits) = parent_fixture(person_core(), permits);
+        admit_person_reports(&mut limits);
         let mut context = core.tasks.delegation(TASK).expect("requester");
-        let contract = tasks::Contract::Report { words: 32 };
+        let contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
         let person = tasks::PersonAddress::Person(1);
         let seed = core.application_delegate_seed(TASK).expect("person seed");
         let number = seed.number();

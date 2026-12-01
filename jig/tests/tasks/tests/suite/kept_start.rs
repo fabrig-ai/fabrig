@@ -2,7 +2,9 @@ use jig_domain_tasks::{
     self as tasks, Active, Ending, Event, Executor, Hold, HoldKind, Holding, KeptStart, MessageKind, Name, Party,
     Phase, ProcedureDecision, Refusal, Release, ResourceKind, StepEnd, Taken, TaskResult,
 };
-use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY as REQUESTER, Reply, World, done, response, step, task};
+use jig_tasks_world::{
+    LIMITS, PERSON, PERSON_PARTY as REQUESTER, PERSON_REPORT_LIMITS, Reply, World, done, response, step, task, task_for,
+};
 
 const PROCEDURE: u64 = 1;
 const DEPENDENCY: u64 = 2;
@@ -92,10 +94,10 @@ fn a_procedure_of_another_code_made_with_a_pending_dependency_waits() {
         Executor::Agent { charter: 1 },
         Executor::Person(tasks::PersonAddress::Person(PERSON)),
     ] {
-        let mut world = configured();
-        let mut new = task(PROCEDURE, &[DEPENDENCY]);
-        new.executor = executor;
-        world.make(REQUESTER, vec![new, task(DEPENDENCY, &[])]);
+        let mut world = World::new(890, PERSON_REPORT_LIMITS);
+        world.set_kept_starts(Box::new([START]));
+        let new = task_for(PROCEDURE, &[DEPENDENCY], executor);
+        assert_eq!(world.make(REQUESTER, vec![new, task(DEPENDENCY, &[])]), Reply::Made(vec![PROCEDURE, DEPENDENCY]));
         assert_eq!(world.record(PROCEDURE).phase, Phase::Waiting);
         assert!(!world.record(PROCEDURE).holds_taken);
         assert!(!world.activations.contains(&PROCEDURE));
