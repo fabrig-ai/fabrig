@@ -354,7 +354,7 @@ fn restore_checks_the_overlaid_offer_and_reset_checks_the_default() {
         ))
     );
     restore_owner(&mut core, &env, identity);
-    let key = (people::Proposer::Party(1), 1);
+    let key = (Proposer::Party(1), 1);
     core.settings
         .insert_proposal(
             key,
