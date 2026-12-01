@@ -22,6 +22,9 @@ TIERS = Path(__file__).resolve().parents[1] / 'tiers'
 # client worlds up to 22% higher, 11-23), so a layer's sum can swing about 2% between them: close
 # refuses only growth past the allowance by more than this share of the layer's base (section 4.1).
 CLOSE_MARGIN = 0.03
+# Budgets warn at close for now (the user, 12-01, as at the landing gate): a layer close would refuse is printed
+# as a warning and refuses nothing. False refuses again (section 4.1).
+CLOSE_BUDGETS_WARN = True
 # None is a decision: the checkout holds no counts.
 UNSELECTED_COUNTS = object()
 
@@ -760,6 +763,9 @@ def close_budgets(root, repository, env, runs, published=UNSELECTED_COUNTS):
     if not findings:
         if judged and not warnings:
             print(f'budgets: within instruction budgets at close (base {base[:10]})', flush=True)
+        return []
+    if CLOSE_BUDGETS_WARN:
+        print('budgets: past the allowance at close, a warning while budgets warn:\n' + '\n'.join(findings), flush=True)
         return []
     report = '\n'.join([*findings, cpu['REPAIR_LINE']])
     if len(report.encode()) >= 1536:
