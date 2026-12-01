@@ -34,6 +34,16 @@ const NEED_DUE: Wall = Wall::from_nanos(582 * MINUTE + 1);
 const BRIEF_AT: u64 = 462 * MINUTE;
 const SENTENCE: &str = "3 changes landed overnight.";
 const LEDE: &str = "csv-export is two of three tasks in; one waits on you.";
+const SHOP_LEDE: &str = "Coupons are two of three in. One awaits review.";
+const JOINED_BRIEFS: &str = "shop: One change landed in shop. Hello: 3 changes landed overnight.";
+const CLOSED_BYLINE: &str = "written by the status agent 08:00 · /brief";
+const OPENED_BRIEFS: [&str; 5] = [
+    "shop: One change landed in shop.",
+    SHOP_LEDE,
+    "Hello: 3 changes landed overnight.",
+    LEDE,
+    "written by the status agent 08:00",
+];
 
 fn status(brief: bool) -> w::ProjectStatus {
     w::ProjectStatus {
@@ -323,8 +333,7 @@ fn home_team(
                 }
                 if let Some(brief) = parts.brief {
                     let mut brief = brief;
-                    brief.lede =
-                        if other { b"Coupons are two of three in. One awaits review.".as_slice() } else { lede }.into();
+                    brief.lede = if other { SHOP_LEDE.as_bytes() } else { lede }.into();
                     if other {
                         brief.sentence = b"One change landed in shop.".as_slice().into();
                         brief.at = 480 * MINUTE;
@@ -633,7 +642,7 @@ fn the_launchpad_says_each_state() {
             &ordinary,
             &[
                 "3 pieces of work landed in Hello. Nothing needs you.",
-                "Hello: csv-export is two of three tasks in; one waits on you.",
+                "Hello: 3 changes landed overnight.",
                 "written by the status agent 07:42 · /brief",
             ][..],
             Some(Wall::from_nanos(1440 * MINUTE)),
@@ -644,7 +653,7 @@ fn the_launchpad_says_each_state() {
             &ordinary,
             &[
                 "3 pieces of work landed in Hello. Nothing needs you.",
-                "Hello: csv-export is two of three tasks in; one waits on you.",
+                "Hello: 3 changes landed overnight.",
                 "written by the status agent 07:42 · /brief",
             ][..],
             Some(Wall::from_nanos(1440 * MINUTE)),
@@ -675,7 +684,7 @@ fn the_launchpad_says_each_state() {
             &ordinary,
             &[
                 "3 pieces of work landed in Hello. Nothing needs you.",
-                "Hello: csv-export is two of three tasks in; one waits on you.",
+                "Hello: 3 changes landed overnight.",
                 "written by the status agent 07:42 · /brief",
             ][..],
             Some(Wall::from_nanos(1440 * MINUTE)),
@@ -812,15 +821,15 @@ fn the_launchpad_says_each_state() {
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Brief);
     let part = launchpad::read(&brief, &tui, view.words(), NOW);
-    assert_eq!(part.lines.get(2).unwrap().style, Some(look::BYLINE));
-    assert_eq!(part.brief.len(), 3);
-    for (line, expected) in part.brief.iter().zip([
-        b"Hello: 3 changes landed overnight.".as_slice(),
-        LEDE.as_bytes(),
-        b"written by the status agent 07:42",
-    ]) {
-        assert_eq!(line.words.as_ref(), expected);
-        assert_eq!(line.style, Some(look::NOTE));
+    let expected = [
+        ("3 pieces of work landed in Hello. Nothing needs you.", None),
+        ("Hello: 3 changes landed overnight.", None),
+        (LEDE, None),
+        ("written by the status agent 07:42", Some(look::BYLINE)),
+    ];
+    assert_eq!(usize::try_from(part.lines.len()).unwrap(), expected.len());
+    for (line, (expected, style)) in part.lines.iter().zip(expected) {
+        assert_eq!((line.words.as_ref(), line.style), (expected.as_bytes(), style));
     }
     draw_states(&mut failures, view.into_words());
     assert!(failures.is_empty(), "launchpad rows: {failures:?}");
@@ -1791,52 +1800,101 @@ fn the_headers_frame_has_one_blank_row_before_a_section_or_note() {
     }
 }
 
+fn briefs_home(brief: Option<bool>, chats: &[c::TaskLine]) -> Domain {
+    home_projects(brief, chats, &[], false, None, Address::Home { project: PROJECT }, LEDE.as_bytes(), true)
+}
+
+const BRIEFS_HEADLINE: &str = "4 pieces of work landed across two projects. Nothing needs you.";
+
 #[test]
 fn the_header_joins_new_briefs_across_projects() {
     for (brief, expected) in [
-        (
-            Some(true),
-            &[
-                "4 pieces of work landed across two projects. Nothing needs you.",
-                "shop: Coupons are two of three in. Hello: csv-export is two of three tasks in; one waits on you.",
-                "written by the status agent 08:00 · /brief",
-            ][..],
-        ),
+        (Some(true), &[BRIEFS_HEADLINE, JOINED_BRIEFS, CLOSED_BYLINE][..]),
         (Some(false), &["The last piece of work landed a minute ago. Nothing needs you."][..]),
         (None, &[][..]),
     ] {
-        let root =
-            home_projects(brief, &[], &[], false, None, Address::Home { project: PROJECT }, LEDE.as_bytes(), true);
+        let root = briefs_home(brief, &[]);
+        let part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
+        assert_eq!(usize::try_from(part.lines.len()).unwrap(), expected.len());
+        for (line, expected) in part.lines.iter().zip(expected) {
+            assert_eq!(line.words.as_ref(), expected.as_bytes());
+            assert!(skein_lib::bytes::find(&line.words, b"Coupons are two of three in.").is_none());
+            assert!(skein_lib::bytes::find(&line.words, LEDE.as_bytes()).is_none());
+        }
+    }
+}
+
+#[test]
+fn the_header_opens_each_brief_with_headline_paint() {
+    // The headline and five opened brief lines, the last of which is the byline.
+    const HEADER_LINES: u32 = 6;
+    let root = briefs_home(Some(true), &[]);
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Brief);
+    let part = launchpad::read(&root, &tui, &f::words(), NOW);
+    let expected = [BRIEFS_HEADLINE].into_iter().chain(OPENED_BRIEFS);
+    assert_eq!(part.lines.len(), HEADER_LINES);
+    for (index, (line, expected)) in part.lines.iter().zip(expected).enumerate() {
+        let style = if index == OPENED_BRIEFS.len() { Some(look::BYLINE) } else { None };
+        assert_eq!((line.words.as_ref(), line.role, line.style), (expected.as_bytes(), Role::Paragraph, style));
+    }
+    assert_eq!(part.tick, Some(Wall::from_nanos(1440 * MINUTE)));
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the frame comparison ignores padding around whole rows")]
+fn the_brief_expands_in_place_above_the_sections() {
+    use skein_ui_screen::{Focus, Frame, Size, render};
+    const SIZE: Size = Size { columns: 80, rows: 24 };
+    // A closed brief is one joined paragraph and one byline; both fit on one row.
+    const CLOSED_ROWS: usize = 2;
+    let root = briefs_home(Some(true), &[line(CHAT, b"Away mode", BRIEF_AT, false)]);
+    let mut opened = Tui::new(f::ADDRESS);
+    opened.step(Told::Brief);
+    let [closed, opened] = [Tui::new(f::ADDRESS), opened].map(|tui| {
+        let part = launchpad::read(&root, &tui, &f::words(), NOW);
+        let view = draw(part, SIZE.columns, 0);
+        let mut frame = Frame::new(SIZE);
+        render(view.tree(), &crate::theme(Scheme::Dark, None), SIZE, &mut Focus::default(), &mut frame);
+        frame.print()
+    });
+    let [closed, opened] = [&closed, &opened].map(|frame| {
+        let text = core::str::from_utf8(frame).unwrap();
+        let mut rows = List::with_capacity(u32::from(SIZE.rows));
+        for row in text.lines().take(usize::from(SIZE.rows)) {
+            rows.push(row.trim()).unwrap();
+        }
+        rows
+    });
+    let closed = closed.as_slice();
+    let opened = opened.as_slice();
+    let at = closed.iter().position(|row| *row == JOINED_BRIEFS).unwrap();
+    assert_eq!(&closed[at..][..CLOSED_ROWS], &[JOINED_BRIEFS, CLOSED_BYLINE]);
+    assert_eq!(&opened[at..][..OPENED_BRIEFS.len()], &OPENED_BRIEFS);
+    let where_off = closed.iter().position(|row| *row == "Where you left off").unwrap();
+    let opened_where_off = where_off + OPENED_BRIEFS.len() - CLOSED_ROWS;
+    assert_eq!(opened[opened_where_off], "Where you left off");
+    assert!(opened[opened_where_off..].contains(&"Start"));
+    assert!(
+        closed[where_off..]
+            .iter()
+            .filter(|row| !row.is_empty())
+            .eq(opened[opened_where_off..].iter().filter(|row| !row.is_empty()))
+    );
+}
+
+#[test]
+fn sending_or_changing_screen_closes_the_brief_header() {
+    let root = briefs_home(Some(true), &[]);
+    for end in [Told::Cleared, Told::Went] {
         let mut tui = Tui::new(f::ADDRESS);
         tui.step(Told::Brief);
+        tui.step(end);
         let part = launchpad::read(&root, &tui, &f::words(), NOW);
-        assert_eq!(
-            usize::try_from(part.lines.len()).unwrap(),
-            expected.len(),
-            "{:?}",
-            d::pages::all_home::facts(&root, NOW)
-        );
-        for (line, expected) in part.lines.iter().zip(expected) {
-            assert_eq!(line.words.as_ref(), expected.as_bytes(), "{:?}", d::pages::all_home::facts(&root, NOW));
-        }
-        if brief == Some(true) {
-            let expected = [
-                "shop: One change landed in shop.",
-                "Coupons are two of three in. One awaits review.",
-                "Hello: 3 changes landed overnight.",
-                LEDE,
-                "written by the status agent 08:00",
-            ];
-            assert_eq!(part.brief.len(), 5);
-            for (line, expected) in part.brief.iter().zip(expected) {
-                assert_eq!(line.words.as_ref(), expected.as_bytes());
-                assert_eq!(line.style, Some(look::NOTE));
-            }
-            assert_eq!(part.tick, Some(Wall::from_nanos(1440 * MINUTE)));
-            tui.step(Told::Kept { written: false });
-            assert_eq!(launchpad::read(&root, &tui, &f::words(), NOW).lines.len(), 4);
-        } else {
-            assert!(part.brief.is_empty());
+        let expected = [BRIEFS_HEADLINE, JOINED_BRIEFS, CLOSED_BYLINE];
+        assert_eq!(usize::try_from(part.lines.len()).unwrap(), expected.len());
+        for (line, words) in part.lines.iter().zip(expected) {
+            assert_eq!(line.words.as_ref(), words.as_bytes());
         }
     }
 }

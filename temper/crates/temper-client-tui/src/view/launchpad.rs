@@ -37,7 +37,6 @@ pub(crate) struct Launchpad {
     pub left_off: List<LeftOff>,
     pub picked: Option<(Row, bool)>,
     pub needs: Box<[NeedRow]>,
-    pub brief: List<Line>,
     pub team: List<TeamRow>,
     pub columns: u16,
     pub notes: foot::Notes,
@@ -144,7 +143,7 @@ pub(crate) struct Line {
     pub style: Option<Style>,
 }
 fn push(lines: &mut List<Line>, role: Role, words: &[u8], style: Option<Style>) {
-    lines.push(Line { role, words: copy_of(words), style }).expect("launchpad lines fit their header or brief bound");
+    lines.push(Line { role, words: copy_of(words), style }).expect("launchpad lines fit their header bound");
 }
 fn project(root: &Domain, me: &c::Me) -> Option<u32> {
     match root.pages().address() {
@@ -272,37 +271,7 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
         let (headline, tick) = shared::all_home_headline(words.view(), &facts, wall);
         push(&mut part.lines, Role::Paragraph, &headline, None);
         part.tick = tick;
-        if let Some(brief) = all_home::brief(&facts) {
-            push(&mut part.lines, Role::Paragraph, &shared::joined_brief(words.view(), &brief), None);
-            let (clock, tick) = words.view().time(TimeForm::Clock, brief.at, wall);
-            part.tick = [part.tick, tick].into_iter().flatten().min();
-            let byline = words.say(Word::Byline, &[Hole::Name(clock)]);
-            push(
-                &mut part.lines,
-                Role::Paragraph,
-                &concat(&[&byline, &words.say(Word::BriefMore, &[])]),
-                Some(look::BYLINE),
-            );
-            if tui.brief_shown() {
-                for line in &brief.lines {
-                    for project in &facts.projects {
-                        if project.project == line.project
-                            && let home::Status::Shown(document) = &project.status
-                            && let Some(brief) = &document.brief
-                        {
-                            push(
-                                &mut part.brief,
-                                Role::Paragraph,
-                                &concat(&[&line.name, b": ", &brief.sentence]),
-                                Some(look::NOTE),
-                            );
-                            push(&mut part.brief, Role::Paragraph, &brief.lede, Some(look::NOTE));
-                        }
-                    }
-                }
-                push(&mut part.brief, Role::Paragraph, &byline, Some(look::NOTE));
-            }
-        }
+        briefs(part, &facts, words, wall, tui.brief_shown());
     }
     part.team = team_rows(root, project, me, words, wall);
     part.left_off = left_off(root, tui, me, words, wall, &mut part.tick);
@@ -336,6 +305,35 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
             .expect("five launchpad needs");
     }
     part.needs = needs.into_boxed();
+}
+fn briefs(part: &mut Launchpad, facts: &all_home::Facts, words: &Words, wall: Wall, opened: bool) {
+    let Some(brief) = all_home::brief(facts) else { return };
+    let mut joined: Box<[u8]> = Box::default();
+    for line in &brief.lines {
+        for project in &facts.projects {
+            if project.project == line.project
+                && let home::Status::Shown(document) = &project.status
+                && let Some(brief) = &document.brief
+            {
+                if opened {
+                    push(&mut part.lines, Role::Paragraph, &concat(&[&line.name, b": ", &brief.sentence]), None);
+                    push(&mut part.lines, Role::Paragraph, &brief.lede, None);
+                } else {
+                    let gap: &[u8] = if joined.is_empty() { b"" } else { b" " };
+                    joined = concat(&[&joined, gap, &line.name, b": ", &brief.sentence]);
+                }
+                break;
+            }
+        }
+    }
+    if !joined.is_empty() {
+        push(&mut part.lines, Role::Paragraph, &joined, None);
+    }
+    let (clock, tick) = words.view().time(TimeForm::Clock, brief.at, wall);
+    part.tick = [part.tick, tick].into_iter().flatten().min();
+    let byline = words.say(Word::Byline, &[Hole::Name(clock)]);
+    let byline = if opened { byline } else { concat(&[&byline, &words.say(Word::BriefMore, &[])]) };
+    push(&mut part.lines, Role::Paragraph, &byline, Some(look::BYLINE));
 }
 fn held_areas(areas: Option<&team::HeldAreas>, holder: &team::Holder, words: &Words) -> Box<[u8]> {
     let Some(areas) = areas else { return Box::default() };
@@ -408,11 +406,11 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         plain: tui.plain(),
         version: copy_of(tui.version()),
         playground: front::playground(root, number),
-        lines: List::with_capacity(4),
+        // The headline, four opened brief pairs, the byline and the sign-in alert.
+        lines: List::with_capacity(11),
         left_off: List::with_capacity(3),
         picked: tui.picked(),
         needs: Box::default(),
-        brief: List::with_capacity(9),
         team: List::with_capacity(4),
         columns: tui.columns(),
         notes: foot::read_notes(root, tui, words),
@@ -598,7 +596,6 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
         || !part.notes.lines.is_empty()
         || part.notes.gave_up.is_some()
         || part.notes.log.is_some()
-        || !part.brief.is_empty()
     {
         text(b, Role::Paragraph, b"", None);
     }
@@ -714,9 +711,6 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
         b.close();
     }
     foot::draw_other_notes(b, &part.notes);
-    for line in &part.brief {
-        text(b, line.role, &line.words, line.style);
-    }
     foot::draw_link_note(b, &part.notes, words);
     if part.notes.follows_end() {
         b.close();
