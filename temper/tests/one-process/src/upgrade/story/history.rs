@@ -1,5 +1,6 @@
 //! Byte-for-byte history, with registry, job and startup differences named.
 use super::{Maps, Wall};
+use crate::referee::durable::MapReader;
 use jig_domain_authority::Executor;
 use jig_domain_core::{Key, WaitKind};
 use jig_domain_tasks as tasks;
@@ -115,9 +116,9 @@ fn chat_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::coll
     if before.store.get(&default) == after.store.get(&default) {
         return std::collections::BTreeSet::new();
     }
-    let read =
-        |maps: &Maps, key: &[u8]| crate::referee::durable::serving_row(&maps.store, key).expect("stock release row");
-    let old = read(before, &default);
+    let mut source = MapReader::new(&before.store);
+    let mut target = MapReader::new(&after.store);
+    let old = source.serving(&default).expect("stock release row");
     let mut expected = wire::Default::decode(&wire::CEILINGS, &mut Reader::new(&old)).expect("stock charter default");
     let previous = expected.revision;
     let newest = previous.checked_add(1).expect("one release revision");
@@ -130,7 +131,7 @@ fn chat_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::coll
     assert_ne!(&charter.policy.instructions, instructions);
     charter.policy.instructions.clone_from(instructions);
     expected.revision = newest;
-    let bytes = read(after, &default);
+    let bytes = target.serving(&default).expect("stock release row");
     assert!(
         wire::Default::decode(&wire::CEILINGS, &mut Reader::new(&bytes)).expect("released charter default") == expected,
         "only the stock copy chat's instructions and revision change"
@@ -150,9 +151,9 @@ fn chat_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::coll
         panic!("source charter default")
     };
     let settings::Value::Charter(old) = old.value else { panic!("source charter") };
-    let models = source_models(before, &limits.settings, &names);
+    let models = source_models(before, &mut source, &limits.settings, &names);
     let resolved = settings::charters::resolved(&old, &models, &engine.limits.core).expect("resolved source charter");
-    let bytes = read(after, &kept);
+    let bytes = target.serving(&kept).expect("stock release row");
     let settings::Record::Charter { value, .. } = jig_protocol_store::codec::settings::decode(
         &settings::Key::Charter { charter: charter_number, revision: previous },
         &bytes,
@@ -169,7 +170,7 @@ fn chat_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::coll
 
     let held = key(settings::Key::Held(newest));
     assert!(!before.store.contains_key(&held), "the release is a new head");
-    let bytes = read(after, &held);
+    let bytes = target.serving(&held).expect("stock release row");
     let revision = wire::Revision::decode(&wire::CEILINGS, &mut Reader::new(&bytes)).expect("held release revision");
     assert_eq!((revision.head.number, revision.head.against), (newest, previous));
     assert_eq!(revision.head.by, wire::Decider::Release);
@@ -193,6 +194,7 @@ fn chat_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::coll
 
 fn source_models(
     before: &Maps,
+    source: &mut MapReader<'_>,
     limits: &jig_protocol_store::settings_v3::Limits,
     names: &[jig_domain_core::settings::ModelName],
 ) -> Vec<jig_domain_core::settings::CatalogueModel> {
@@ -208,7 +210,7 @@ fn source_models(
         else {
             continue;
         };
-        let bytes = crate::referee::durable::serving_row(&before.store, key).expect("source model row");
+        let bytes = source.serving(key).expect("source model row");
         match codec::settings::decode(&setting, &bytes, limits, names).expect("source model setting") {
             settings::Record::Default { default, .. } => {
                 let settings::Value::Model(model) = default.value else { panic!("model default") };

@@ -2,7 +2,7 @@
 mod generations;
 mod history;
 mod layouts;
-pub(crate) use layouts::serving_row;
+pub(crate) use layouts::MapReader;
 pub(crate) mod snapshots;
 pub(crate) use temper_deployment_fixtures::log::frames;
 #[cfg(test)]
