@@ -7,17 +7,15 @@ use temper_engine_domain_forge_change as change;
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
-const COMMAND: &[u8] = b".temper/merge";
 const LEFT: &[u8] = b"{\"left\":[\"file\"]}";
 const MAIN_PATH: &[u8] = b"main";
 const MAIN_WORK: &[u8] = b"main work";
 
-fn goal_world(command: bool, kind: bool, control: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
-    goal_world_with_limits(command, kind, control, &StoryLimits::default())
+fn goal_world(kind: bool, control: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
+    goal_world_with_limits(kind, control, &StoryLimits::default())
 }
 
 pub(super) fn goal_world_with_limits(
-    command: bool,
     kind: bool,
     control: bool,
     limits: &StoryLimits,
@@ -45,9 +43,6 @@ pub(super) fn goal_world_with_limits(
         gates: Box::new([]),
         approvals: Box::new([]),
     }]));
-    if command {
-        world = world.with_merge_job(COMMAND);
-    }
     world.adopt();
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
     let intent = goal_request(&world, true);
@@ -132,18 +127,6 @@ pub(super) fn next_job(world: &mut World, task: u64) -> host::JobAssignment {
 }
 
 pub(super) fn check_job(world: &World, task: u64, job: &host::JobAssignment, branch: &[u8], head: u64, base: u64) {
-    check_job_with_fallback(world, task, job, branch, head, base, true);
-}
-
-fn check_job_with_fallback(
-    world: &World,
-    task: u64,
-    job: &host::JobAssignment,
-    branch: &[u8],
-    head: u64,
-    base: u64,
-    fallback: bool,
-) {
     assert_eq!(job.kind, JobKind(3));
     assert_eq!(
         change_row(world, task).delegate,
@@ -153,7 +136,7 @@ fn check_job_with_fallback(
     assert_eq!(change_row(world, task).catch_up, Some(translate::commit(base)));
     assert_eq!(change_row(world, task).base.as_ref(), branch);
     assert_eq!(change_row(world, task).change.resolutions, 0);
-    let spec = super::merge_job::find_spec(job, fallback);
+    let spec = super::merge_job::find_spec(job);
     let head_text = forge_top::commit_text(&translate::commit(head));
     let base_text = forge_top::commit_text(&translate::commit(base));
     let expected = format!(
@@ -240,7 +223,7 @@ pub(super) fn landed(world: &mut World, task: u64, branch: &[u8], base: u64) {
 /// temper/docs/design/domain/forge/updates.md, 1: the merge job produces a catch-up at the goal tip.
 #[test]
 fn a_catch_up_merges_mains_commit_into_a_branch_at_the_goal_branchs_tip() {
-    let (mut world, goal, branch, head) = goal_world(true, true, true);
+    let (mut world, goal, branch, head) = goal_world(true, true);
     let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", MAIN_PATH, MAIN_WORK, 1)
         .expect("main advanced");
     let task = catch_up(&mut world, &goal, base);
@@ -257,7 +240,7 @@ fn a_catch_up_merges_mains_commit_into_a_branch_at_the_goal_branchs_tip() {
 #[test]
 fn a_catch_up_the_merge_job_cannot_settle_goes_to_a_resolution() {
     let (mut world, goal, branch, head) =
-        goal_world_with_limits(true, true, true, &StoryLimits { spec_bytes: Some(4096), ..StoryLimits::default() });
+        goal_world_with_limits(true, true, &StoryLimits { spec_bytes: Some(4096), ..StoryLimits::default() });
     let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", MAIN_PATH, MAIN_WORK, 1)
         .expect("main advanced");
     let task = catch_up(&mut world, &goal, base);
@@ -296,7 +279,7 @@ fn a_catch_up_the_merge_job_cannot_settle_goes_to_a_resolution() {
 /// temper/docs/design/domain/forge/updates.md, 1: a contained commit ends without a producer or pull.
 #[test]
 fn a_catch_up_already_contained_ends_with_no_change() {
-    let (mut world, goal, _, _) = goal_world(true, true, true);
+    let (mut world, goal, _, _) = goal_world(true, true);
     let base = branch_tip(&mut world, b"main");
     let task = catch_up(&mut world, &goal, base);
     let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task)));
@@ -327,8 +310,8 @@ fn a_catch_up_already_contained_ends_with_no_change() {
     world.close();
 }
 
-fn refused(command: bool, kind: bool, control: bool, words: &[u8]) {
-    let (mut world, goal, _, _) = goal_world(command, kind, control);
+fn refused(kind: bool, control: bool, words: &[u8]) {
+    let (mut world, goal, _, _) = goal_world(kind, control);
     let before = world.store.rows.clone();
     let text = forge_top::commit_text(&translate::commit(1));
     // Leave out landing so merge alone must trigger the control-family rule.
@@ -342,30 +325,27 @@ fn refused(command: bool, kind: bool, control: bool, words: &[u8]) {
 // temper/docs/design/domain/forge/updates.md, 1 and protocol/hooks.md, 4.2.
 #[test]
 fn a_catch_up_makes_a_find_merge_job_at_the_goal_tip_without_a_hook_read() {
-    for fallback in [false, true] {
-        let (mut world, goal, branch, head) = goal_world(fallback, true, true);
-        world.forge_reads = Some(Vec::new());
-        let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", MAIN_PATH, MAIN_WORK, 1)
-            .expect("main advanced");
-        let task = catch_up(&mut world, &goal, base);
-        let job = next_job(&mut world, task);
-        check_job_with_fallback(&world, task, &job, &branch, head, base, fallback);
-        super::merge_job::assert_no_hook_reads(&world);
-        world.close();
-    }
+    let (mut world, goal, branch, head) = goal_world(true, true);
+    world.forge_reads = Some(Vec::new());
+    let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", MAIN_PATH, MAIN_WORK, 1)
+        .expect("main advanced");
+    let task = catch_up(&mut world, &goal, base);
+    let job = next_job(&mut world, task);
+    check_job(&world, task, &job, &branch, head, base);
+    super::merge_job::assert_no_hook_reads(&world);
+    world.close();
 }
 
 /// temper/docs/design/domain/forge/updates.md, 1: a catch-up requires delegation to Job(3).
 #[test]
 fn a_catch_up_is_refused_without_the_merge_kind() {
-    refused(true, false, true, b"change's merge: its authority does not delegate to the merge job.");
+    refused(false, true, b"change's merge: its authority does not delegate to the merge job.");
 }
 
 /// temper/docs/design/domain/forge/updates.md, 1: merge is a plan member requiring control.
 #[test]
 fn a_catch_up_is_refused_without_control() {
     refused(
-        true,
         true,
         false,
         b"change's merge is a plan's: this task's authority lacks the control family (amend, cancel, release).",
@@ -375,7 +355,7 @@ fn a_catch_up_is_refused_without_control() {
 /// temper/docs/design/domain/forge/updates.md, 1: a malformed commit refuses merge before creating a change.
 #[test]
 fn a_catch_up_is_refused_for_a_malformed_commit() {
-    let (mut world, goal, _, _) = goal_world(true, true, true);
+    let (mut world, goal, _, _) = goal_world(true, true);
     let before = world.store.rows.clone();
     let problem = call(&mut world, &goal, br#"{"words":"Catch up","landing":"goal","merge":"not a commit"}"#)
         .expect_err("malformed merge");

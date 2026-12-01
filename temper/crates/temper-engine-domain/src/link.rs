@@ -375,7 +375,6 @@ pub(crate) fn left(
 pub(crate) fn assignment(domain: &mut Domain, assignment: core::Assignment) -> crate::Assignment {
     let parts = domain.assignment_parts.remove(&assignment.task).expect("prepared temper assignment parts");
     crate::Assignment {
-        check_timeout: crate::route::forge_route::check_timeout(domain, assignment.task),
         task: assignment.task,
         attempt: assignment.attempt,
         conversation: assignment.conversation,

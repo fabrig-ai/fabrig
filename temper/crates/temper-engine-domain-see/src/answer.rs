@@ -132,7 +132,6 @@ pub struct SeeSettings {
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct SeeLanding {
     pub by: temper_engine_domain_forge_change::Way,
-    pub merge_job: Option<Box<[u8]>>,
     /// The project's after-landing settings, where its configuration gives them.
     pub after: Option<temper_engine_domain_forge::AfterLanding>,
     /// Each of the project's readable repositories, in the inventory's order.

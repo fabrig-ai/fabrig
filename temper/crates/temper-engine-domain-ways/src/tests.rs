@@ -499,7 +499,6 @@ fn derive_keeps_the_branch_and_repository() {
             producer: 1,
             reviewer: 2,
             by: temper_engine_domain_forge_change::Way::Queue,
-            merge_job: false,
             roles: Box::default(),
             agents: Box::default(),
         };

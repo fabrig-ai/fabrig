@@ -31,8 +31,8 @@ fn recorded_path_replays_and_includes_work_gates_and_approvals() {
                 assert_policies(seed, segment, change, &inputs);
                 let expected_catch_up = match catch_up {
                     Some(CatchUp::AfterEachLanding) => Some((Actor::Code, Opens::Nothing, false)),
-                    Some(CatchUp::WhenNeeded) if inputs.merge_job => Some((Actor::Code, Opens::Nothing, true)),
-                    Some(CatchUp::WhenNeeded) | None => None,
+                    Some(CatchUp::WhenNeeded) => Some((Actor::Code, Opens::Nothing, true)),
+                    None => None,
                 };
                 let catches: Box<[_]> = segment
                     .iter()
@@ -90,7 +90,6 @@ fn seeded_floor(seed: u64, number: u32) -> Inputs {
     }
     inputs.roles[0].number = number;
     inputs.by = if rng.chance(500) { LandingWay::Queue } else { LandingWay::Turn };
-    inputs.merge_job = rng.chance(500);
     let repository = inputs.repository.as_mut().unwrap();
     repository.ci = rng.chance(500);
     if inputs.by == LandingWay::Turn {

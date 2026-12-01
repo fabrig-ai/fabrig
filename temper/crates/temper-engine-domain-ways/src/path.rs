@@ -203,7 +203,6 @@ pub struct Inputs {
     pub producer: u32, // kind 3 number 1
     pub reviewer: u32, // kind 3 number 2
     pub by: temper_engine_domain_forge_change::Way,
-    pub merge_job: bool,
     pub roles: Box<[Role]>,
     pub agents: Box<[Agent]>, // one per charter the path names
 }

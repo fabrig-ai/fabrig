@@ -292,9 +292,7 @@ fn landing_text(landing: &engine::SeeLanding) -> Result<Box<[u8]>, &'static [u8]
         temper_engine_domain_forge_change::Way::Queue => b"queue".as_slice(),
         temper_engine_domain_forge_change::Way::Turn => b"turn".as_slice(),
     };
-    parts
-        .push(join(&[b"landing: by ", by, b"\nmerge job: ", landing.merge_job.as_deref().unwrap_or(b"none"), b"\n"]))
-        .expect("admitted landing text");
+    parts.push(join(&[b"landing: by ", by, b"\n"])).expect("admitted landing text");
     if let Some(after) = landing.after {
         let suspects = match after.verdict.suspects {
             temper_engine_domain_forge_tiers::Suspects::Bisect => b"bisect".as_slice(),

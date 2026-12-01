@@ -11,13 +11,7 @@ use temper_protocol_worker_wire::{
 pub const CLOSE_HOOK: &[u8] = b".temper/hooks/close";
 const MERGE_HOOK: &[u8] = b".temper/hooks/merge";
 
-fn find_hook(
-    repository: &[u8],
-    hook: &[u8],
-    fallback: Option<&[u8]>,
-    request: Box<[u8]>,
-    refusal: bool,
-) -> v1::JobSpec {
+fn find_hook(repository: &[u8], hook: &[u8], request: Box<[u8]>, refusal: bool) -> v1::JobSpec {
     v1::JobSpec {
         command: bytes::concat(&[repository, b"/", hook]),
         request,
@@ -25,21 +19,18 @@ fn find_hook(
         result: if refusal { CLOSE_RESULT_BYTES } else { DEFAULT_JOB_RESULT_BYTES },
         outdated: refusal,
         find: true,
-        fallback: match fallback {
-            Some(path) => bytes::concat(&[repository, b"/", path]),
-            None => Box::new([]),
-        },
+        fallback: Box::new([]),
     }
 }
 
-fn merge_spec(repository: &[u8], fallback: Option<&[u8]>, head: &Commit, base: &Commit) -> v1::JobSpec {
+fn merge_spec(repository: &[u8], head: &Commit, base: &Commit) -> v1::JobSpec {
     let mut request = List::with_capacity(164);
     crate::routing::append(&mut request, b"{\"version\":1,\"head\":\"");
     crate::routing::append(&mut request, &crate::commit_text(head));
     crate::routing::append(&mut request, b"\",\"base\":\"");
     crate::routing::append(&mut request, &crate::commit_text(base));
     crate::routing::append(&mut request, b"\"}");
-    find_hook(repository, MERGE_HOOK, fallback, request.into_boxed(), false)
+    find_hook(repository, MERGE_HOOK, request.into_boxed(), false)
 }
 
 fn fits(spec: &v1::JobSpec, bound: u32) -> bool {
@@ -49,24 +40,18 @@ fn fits(spec: &v1::JobSpec, bound: u32) -> bool {
     }
 }
 
-pub(crate) fn merge_fits(repository: &[u8], fallback: Option<&[u8]>, head: &Commit, base: &Commit, bound: u32) -> bool {
-    fits(&merge_spec(repository, fallback, head, base), bound)
+pub(crate) fn merge_fits(repository: &[u8], head: &Commit, base: &Commit, bound: u32) -> bool {
+    fits(&merge_spec(repository, head, base), bound)
 }
 
 #[must_use]
-pub fn merge(
-    repository: &[u8],
-    fallback: Option<&[u8]>,
-    head: &Commit,
-    base: &Commit,
-    bound: u32,
-) -> Option<Box<[u8]>> {
-    encode(&merge_spec(repository, fallback, head, base), bound)
+pub fn merge(repository: &[u8], head: &Commit, base: &Commit, bound: u32) -> Option<Box<[u8]>> {
+    encode(&merge_spec(repository, head, base), bound)
 }
 
 #[must_use]
-pub fn close(repository: &[u8], fallback: Option<&[u8]>, request: &[u8], bound: u32) -> Option<Box<[u8]>> {
-    encode(&find_hook(repository, CLOSE_HOOK, fallback, bytes::copy_of(request), true), bound)
+pub fn close(repository: &[u8], request: &[u8], bound: u32) -> Option<Box<[u8]>> {
+    encode(&find_hook(repository, CLOSE_HOOK, bytes::copy_of(request), true), bound)
 }
 
 /// The commandless head job (temper/docs/design/domain/worker/jobs.md, 2).

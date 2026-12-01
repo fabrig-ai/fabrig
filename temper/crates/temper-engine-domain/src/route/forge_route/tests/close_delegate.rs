@@ -28,7 +28,6 @@ fn the_root_keeps_the_close_tips_through_admission() {
     row.change.state = change::State::Producing { requested: true };
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
     turn_project(&mut domain);
-    domain.forge.project_close_job(context.project, b".temper/close".as_slice().into());
     domain.config.close_kind = Some(CLOSE_BOUND);
 
     let mut out = Queue::uncapped();

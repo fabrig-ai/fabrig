@@ -139,7 +139,6 @@ fn floor(d: &Domain, repository: &Repository) -> Inputs {
         producer: charters.change,
         reviewer: charters.review,
         by: d.landing_way(project),
-        merge_job: d.merge_job(project).is_some(),
         // Neither the reader's role nor the agents' card text changes which stops are drawn.
         roles: Box::default(),
         agents: Box::default(),

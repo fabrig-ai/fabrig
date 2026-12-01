@@ -54,7 +54,6 @@ pub(super) fn floor() -> Inputs {
         producer: IMPLEMENTER,
         reviewer: REVIEWER,
         by: LandingWay::Queue,
-        merge_job: false,
         roles: Box::new([Role { number: OWNER_ROLE, name: name(b"owner"), yours: true, holders: 1 }]),
         agents: Box::default(),
     }
@@ -335,6 +334,7 @@ fn one_landing_milestone_draws_its_branch_before_main() {
                 ((&Code, &Conflict, b"conflict", true, b""), &Queue),
                 ((&Agent, &Resolve, b"resolve", true, b""), &opens(b"change")),
                 ((&Code, &Merge, b"merge", false, b"into goal"), &Queue),
+                ((&Code, &CatchUp, b"catch up", true, b""), &Nothing),
                 ((&Bar, &Branch, b"goal branch", false, b""), &Nothing),
                 ((&Code, &Check, b"check", false, b""), &FLOOR_OPEN),
                 // The goal's deployment reviewer is the same floor review, not an extra recipe stop.
@@ -353,13 +353,22 @@ fn one_landing_milestone_draws_its_branch_before_main() {
                 ((&Bar, &Branch, b"main", false, b""), &Nothing),
             ]
         );
-        let when = stop(&path, CatchUp).card.facts.iter().find(|fact| fact.label.as_ref() == b"When").unwrap();
-        assert_eq!(when.value.as_ref(), b"after each landing into main");
+        for (needed, expected) in [
+            (
+                true,
+                b"the coordinator's call, as the milestone's branch's landings touch the goal's open work".as_slice(),
+            ),
+            (false, b"after each landing into main"),
+        ] {
+            let catch_up = path.stops.iter().find(|stop| stop.step == CatchUp && stop.needed == needed).unwrap();
+            let when = catch_up.card.facts.iter().find(|fact| fact.label.as_ref() == b"When").unwrap();
+            assert_eq!(when.value.as_ref(), expected);
+        }
     }
 }
 
 #[test]
-fn when_needed_catch_up_requires_a_merge_job() {
+fn when_needed_catch_up_is_drawn_as_needed() {
     let room = Room::new();
     let original = stock(b"milestone");
     let mut explicit = original.clone();
@@ -370,16 +379,14 @@ fn when_needed_catch_up_requires_a_merge_job() {
     }
     for way in [original, explicit] {
         let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("the goal resolves");
-        for (merge_job, expected) in [(false, &[][..]), (true, &[(Actor::Code, Opens::Nothing, true)][..])] {
-            let path = drawn(&work, Inputs { merge_job, ..floor() });
-            let catches: Box<[_]> = path
-                .stops
-                .iter()
-                .filter(|stop| stop.step == Step::CatchUp)
-                .map(|stop| (stop.actor.clone(), stop.opens.clone(), stop.needed))
-                .collect();
-            assert_eq!(catches.as_ref(), expected);
-        }
+        let path = drawn(&work, floor());
+        let catches: Box<[_]> = path
+            .stops
+            .iter()
+            .filter(|stop| stop.step == Step::CatchUp)
+            .map(|stop| (stop.actor.clone(), stop.opens.clone(), stop.needed))
+            .collect();
+        assert_eq!(catches.as_ref(), &[(Actor::Code, Opens::Nothing, true)]);
     }
 }
 
@@ -429,12 +436,14 @@ fn an_agents_child_branch_draws_before_the_parents() {
             (&Plan, b"plan", &opens(b"parent")),
             (&ProduceMany, "produce ×n".as_bytes(), &opens(b"change")),
             (&Merge, b"merge", &Queue),
+            (&CatchUp, b"catch up", &Nothing),
             (&Branch, b"goal branch", &Nothing),
             (&Check, b"check", &opens(b"child")),
             (&Repair, b"repair", &opens(b"child")),
             (&Check, b"check", &opens(b"child")),
             (&Approve, b"you approve", &opens(b"child")),
             (&Merge, b"merge", &Queue),
+            (&CatchUp, b"catch up", &Nothing),
             (&Branch, b"goal branch", &Nothing),
             (&Conflict, b"conflict", &opens(b"parent")),
             (&Resolve, b"resolve", &opens(b"parent")),
@@ -470,7 +479,7 @@ fn nested_and_nonnested_paths_keep_their_own_stop_bounds() {
 
 #[test]
 fn the_nested_stop_count_includes_the_first_undrawn_stop() {
-    // The gallery's 25 stops, plus two review gates on all three segments and two main-only sign-offs.
+    // The gallery's 26 stops, plus two review gates on all three segments and a main-only sign-off.
     const PATH_STOPS: usize = 33;
     let work = resolve_path_fixture(&Room::new(), b"one-landing-milestone", ONE_LANDING_MILESTONE);
     let mut inputs = path_inputs(&work, floor());
@@ -481,7 +490,7 @@ fn the_nested_stop_count_includes_the_first_undrawn_stop() {
     main.number = FLOOR_RULE + 1;
     main.rule.pattern.last = GateLast::Exact(b"main".as_slice().into());
     main.rule.gates = Box::default();
-    main.rule.approvals = [1, 2].map(|role| RuleApproval { role, people: 1, freshness: JudgeFreshness::Clean }).into();
+    main.rule.approvals = [1].map(|role| RuleApproval { role, people: 1, freshness: JudgeFreshness::Clean }).into();
     inputs.rules = Box::new([inputs.rules[0].clone(), main]);
     assert_eq!((stop_count(&inputs), derive(&inputs).stops.len()), (PATH_STOPS, NESTED_STOPS));
 }

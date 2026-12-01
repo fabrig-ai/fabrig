@@ -69,7 +69,7 @@ pub(super) fn restart(d: &Domain, key: &ReceiptKey) -> Domain {
     let (cold, hot) = d.change(fixtures::CHANGE).unwrap().clone().split();
     outputs(&mut restored, Event::Restore { record: Stored::ChangeCold(Box::new(cold)) });
     outputs(&mut restored, Event::Restore { record: Stored::ChangeHot(Box::new(hot)) });
-    let (way, gates, _, _, _, settings, _) = d.landing.projects.get(&5).unwrap();
+    let (way, gates, _, settings, _) = d.landing.projects.get(&5).unwrap();
     assert!(restored.project_landing(5, *way, gates.clone(), *settings, d.after_landing(5).unwrap()));
     outputs(&mut restored, Event::Restore { record: Stored::Landing(d.landing.rows.get(&61).unwrap().clone()) });
     outputs(

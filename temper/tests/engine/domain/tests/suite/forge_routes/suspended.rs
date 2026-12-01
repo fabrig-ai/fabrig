@@ -8,7 +8,6 @@ const RETURNED: Token = Token::new(8);
 const STALL: Duration = Duration::from_secs(30);
 const WINDOW: Duration = Duration::from_secs(600);
 const GAP: Duration = Duration::from_secs(90);
-const CHECK: Option<Duration> = Some(Duration::from_secs(900));
 const STEPS: u32 = 1000;
 
 fn unblamed(world: &World, owner: u64, change: u64, producer: u64) {
@@ -45,12 +44,10 @@ fn a_suspended_producer_waits_past_the_stall_without_blame_and_restarts_with_who
         None,
         StoryLimits { stall: Some(STALL), ..StoryLimits::default() },
     )
-    .with_restart_wait(WINDOW, false)
-    .with_check_timeout(CHECK);
+    .with_restart_wait(WINDOW, false);
     let (mut world, owner, producer, branch) = change_world_in(world, Change::default());
     let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("producer's change") };
     world.until(Until::Ready);
-    assert_eq!(producer.check_timeout, CHECK);
     assert!(producer.run.policy.time > Duration::ZERO);
     // Some of the first run's time has elapsed when its worker stops.
     stall_hold::jump(&mut world, Duration::from_secs(10));
@@ -96,7 +93,6 @@ fn a_suspended_producer_waits_past_the_stall_without_blame_and_restarts_with_who
     assert_eq!(retry.task, producer.task);
     assert!(retry.attempt > producer.attempt);
     assert_eq!(retry.run.policy.time, producer.run.policy.time, "whole run budget");
-    assert_eq!(retry.check_timeout, CHECK, "whole check bound");
     unblamed(&world, owner.task, change, producer.task);
 
     // A new attempt can finish production and the change goes on to its forge checks.

@@ -292,17 +292,16 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
     // Kind 11 encodes two bools (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
     const GOAL_BYTES: u32 = 2;
     let both = settings::TemplateGoal { design: true, close_out: true };
-    for (name, adopted, home, goal, way, merge_job, (held, laid), expected_repository, expected_start) in [
-        ("no repository", false, false, false, 0, false, (&[][..], false), None, ways::Start::Chat),
-        ("first adopted", true, false, false, 0, false, (&[][..], false), Some(b"first".as_slice()), ways::Start::Chat),
-        ("home", true, true, false, 0, false, (&[][..], false), Some(b"home".as_slice()), ways::Start::Chat),
+    for (name, adopted, home, goal, way, (held, laid), expected_repository, expected_start) in [
+        ("no repository", false, false, false, 0, (&[][..], false), None, ways::Start::Chat),
+        ("first adopted", true, false, false, 0, (&[][..], false), Some(b"first".as_slice()), ways::Start::Chat),
+        ("home", true, true, false, 0, (&[][..], false), Some(b"home".as_slice()), ways::Start::Chat),
         (
             "another template's",
             true,
             true,
             true,
             4,
-            false,
             (&[1, 2][..], false),
             Some(b"home".as_slice()),
             ways::Start::Goal { charter: COORDINATOR, design: false, close_out: false },
@@ -313,7 +312,6 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
             true,
             true,
             4,
-            false,
             (&[][..], true),
             Some(b"home".as_slice()),
             ways::Start::Goal { charter: COORDINATOR, design: true, close_out: true },
@@ -324,7 +322,6 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
             true,
             true,
             4,
-            false,
             (&[4][..], false),
             Some(b"home".as_slice()),
             ways::Start::Goal { charter: COORDINATOR, design: true, close_out: true },
@@ -335,32 +332,9 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
             true,
             true,
             4,
-            false,
             (&[][..], false),
             Some(b"home".as_slice()),
             ways::Start::Goal { charter: COORDINATOR, design: false, close_out: false },
-        ),
-        (
-            "goal with merge job",
-            true,
-            true,
-            true,
-            4,
-            true,
-            (&[][..], false),
-            Some(b"home".as_slice()),
-            ways::Start::Goal { charter: COORDINATOR, design: false, close_out: false },
-        ),
-        (
-            "chat with merge job",
-            true,
-            true,
-            false,
-            0,
-            true,
-            (&[][..], false),
-            Some(b"home".as_slice()),
-            ways::Start::Chat,
         ),
         (
             "default goal",
@@ -368,19 +342,15 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
             false,
             true,
             0,
-            false,
             (&[][..], false),
             None,
             ways::Start::Goal { charter: COORDINATOR, design: false, close_out: false },
         ),
-        ("missing template", false, false, true, 9, false, (&[][..], false), None, ways::Start::Chat),
+        ("missing template", false, false, true, 9, (&[][..], false), None, ways::Start::Chat),
     ] {
         let (mut domain, env) = fixture();
         if adopted {
             repositories(&mut domain, &env, home);
-        }
-        if merge_job {
-            assert!(domain.forge.project_merge_job(PROJECT, b"merge".as_slice().into()));
         }
         for &number in held {
             domain.forge.keep_settings(
@@ -426,7 +396,6 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
         assert_eq!(repository, expected_repository, "{name}");
         assert_eq!(got.branch.as_ref(), if adopted { b"trunk".as_slice() } else { b"main" }, "{name}");
         assert_eq!(got.start, expected_start, "{name}");
-        assert_eq!(got.merge_job, merge_job, "{name}");
         let mut catch_up = false;
         let mut drawn_design = false;
         let mut drawn_close_out = false;
@@ -435,12 +404,12 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
             drawn_design |= stop.words.as_ref() == b"design";
             drawn_close_out |= stop.words.as_ref() == b"close-out";
         }
-        assert_eq!(catch_up, merge_job && goal, "{name}");
-        let (design, close_out) = match expected_start {
-            ways::Start::Chat => (false, false),
-            ways::Start::Goal { design, close_out, .. } => (design, close_out),
+        let (design, close_out, expected_catch_up) = match expected_start {
+            ways::Start::Chat => (false, false, false),
+            ways::Start::Goal { design, close_out, .. } => (design, close_out, true),
             ways::Start::Way(_) => unreachable!("the ways document draws no recorded way"),
         };
+        assert_eq!(catch_up, expected_catch_up, "{name}");
         assert_eq!(drawn_design, design, "{name}");
         assert_eq!(drawn_close_out, close_out, "{name}");
         assert_eq!(

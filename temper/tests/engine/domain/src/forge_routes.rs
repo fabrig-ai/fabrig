@@ -338,9 +338,8 @@ pub struct StoryLimits {
     pub forge_tasks: Option<u32>,
     /// Workers configured before startup; individual hellos still admit them.
     pub worker_settings: Option<Box<[jig_domain_core::settings::WorkerSetting]>>,
-    pub close_job: Option<(Option<Box<[u8]>>, bool)>,
+    pub close_kind: Option<bool>,
     pub head_job: bool,
-    pub merge_command: Option<&'static [u8]>,
     pub goal_closer: bool,
     pub goal_question_room: Option<GoalQuestionRoom>,
     /// Ceiling for a scripted change tree deeper than the default four levels.
@@ -428,6 +427,7 @@ pub struct StoryLimits {
     pub standing_roles: bool,
     pub questions: Option<u32>,
     pub merge_kind: bool,
+    pub merge_spec_bytes: Option<u32>,
     pub resolutions: Option<u32>,
     pub repairs: Option<u32>,
     pub merge_authority: bool,
@@ -449,12 +449,7 @@ pub enum Until {
     SecondAssignment,
 }
 
-fn configure_close_job(
-    config: &mut engine::Config,
-    limits: &mut engine::Limits,
-    command: Option<&[u8]>,
-    authority: bool,
-) {
+fn declare_close_kind(config: &mut engine::Config, limits: &mut engine::Limits, authority: bool) {
     // Make room for the contract and the inbox's reserved delegate results,
     // without changing what the workers advertise for placement.
     limits.tasks.spec_bytes = 16_384;
@@ -480,7 +475,6 @@ fn configure_close_job(
             project.policy.policy.roles[0].authority.delegation.kinds.clone_from(kinds);
         }
     }
-    crate::oracle::config::landing(config, 1).close_job = command.map(Into::into);
     limits.documents = paths::document_limits(limits.documents, limits);
 }
 
@@ -1551,12 +1545,12 @@ impl World {
             if let Some(pages) = timing.forge_pages {
                 config.forges[0].web = Some(pages.into());
             }
-            if let Some((command, authority)) = &timing.close_job {
-                configure_close_job(&mut config, &mut limits, command.as_deref(), *authority);
+            if let Some(authority) = timing.close_kind {
+                declare_close_kind(&mut config, &mut limits, authority);
             }
             if merge_kind {
                 let mut bound = protocol::merge_bound();
-                bound.spec = bound.spec.min(limits.tasks.spec_bytes);
+                bound.spec = bound.spec.min(limits.tasks.spec_bytes).min(timing.merge_spec_bytes.unwrap_or(u32::MAX));
                 bound.result = bound.result.min(limits.tasks.result_bytes);
                 let mut jobs = config.core.jobs.to_vec();
                 jobs.push(bound);
@@ -1648,7 +1642,7 @@ impl World {
         if let Some(rules) = &timing.landing_deployment {
             configure_landing_deployment(&mut runtime, rules);
         }
-        if timing.close_job.is_some() {
+        if timing.close_kind.is_some() {
             fit_close_carriers(&mut limits);
         }
         [(bootstrap, limits), (runtime, limits)]
@@ -1710,7 +1704,7 @@ impl World {
         if timing.second_project
             || timing.project_policy.is_some()
             || timing.settings_owner.is_some()
-            || timing.close_job.is_some()
+            || timing.close_kind.is_some()
             || timing.goal_closer
             || timing.landing_attempts.is_some()
         {
@@ -1926,9 +1920,6 @@ impl World {
             fit_close_carriers(&mut limits);
             // The head-job fixture opens from the same configuration as its cold root.
             bootstrap = crate::oracle::config::copy(&config);
-        }
-        if let Some(command) = timing.merge_command {
-            crate::oracle::config::landing(&mut config, 1).merge_job = Some(command.into());
         }
         let deployment = stock.and_then(|(_, _, deployment)| deployment);
         let store_limits = Self::store_limits(&limits, timing, stock.is_some(), deployment);
@@ -2516,27 +2507,6 @@ impl World {
             .expect("worker commit fits")
     }
 
-    /// Configure the project's delivery checks' bound before startup.
-    #[must_use]
-    pub fn with_check_timeout(mut self, bound: Option<Duration>) -> Self {
-        assert_eq!(self.env.now, Time::ZERO, "check bound precedes startup");
-        self.set_check_timeout(bound);
-        self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
-            .expect("valid check bound configuration");
-        self
-    }
-
-    fn set_check_timeout(&mut self, bound: Option<Duration>) {
-        crate::oracle::config::landing(&mut self.restart_config, 1).check_timeout_ms =
-            bound.map(skein_lib::Duration::as_millis);
-    }
-
-    /// Restart from durable rows with a changed project bound.
-    pub fn restart_with_check_timeout(&mut self, bound: Option<Duration>) {
-        self.set_check_timeout(bound);
-        self.restart_same();
-    }
-
     /// Set the project's flake policy before restoring its settings.
     #[must_use]
     pub fn with_flakes(mut self, flakes: forge_top::settings::Flakes) -> Self {
@@ -2554,42 +2524,6 @@ impl World {
         crate::oracle::config::landing(&mut self.restart_config, 1).hook_timeout_max_seconds = seconds;
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("valid hook ceiling configuration");
-        self
-    }
-
-    /// Configure the project's merge command before the first input.
-    #[must_use]
-    pub fn with_merge_job(mut self, command: &[u8]) -> Self {
-        assert_eq!(self.env.now, Time::ZERO, "merge command precedes world startup");
-        crate::oracle::config::landing(&mut self.restart_config, 1).merge_job = Some(command.into());
-        self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
-            .expect("valid merge job configuration");
-        self
-    }
-
-    /// Configure the close kind and its project's command before startup.
-    #[must_use]
-    pub fn with_close_job(mut self, command: Option<&[u8]>, authority: bool) -> Self {
-        assert_eq!(self.env.now, Time::ZERO, "close configuration precedes startup");
-        configure_close_job(&mut self.restart_config, &mut self.env.limits, command, authority);
-        self.with_job_config()
-    }
-
-    fn with_job_config(mut self) -> Self {
-        fit_close_carriers(&mut self.env.limits);
-        self.creating =
-            jig_test_profile::fixtures::Creating::new(&self.restart_config.core, self.env.limits.tasks.tree_tasks);
-        let mut codec = self.env.limits;
-        codec.tasks = self.env.limits.tasks;
-        codec.authority = self.env.limits.authority;
-        self.store = crate::fixtures::restored_over(
-            Store::with_limits(&codec),
-            crate::oracle::config::copy(&self.restart_config),
-            &self.env.limits,
-        );
-        self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
-        self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
-            .expect("valid close job configuration");
         self
     }
 

@@ -53,13 +53,12 @@ fn goal_world_with_ci(
 #[derive(Clone, Copy)]
 enum CloseKind {
     Undeclared,
-    WithoutFallback,
-    WithFallback,
+    Declared,
 }
 
 impl CloseKind {
     fn fixture(close: bool) -> Self {
-        if close { Self::WithFallback } else { Self::Undeclared }
+        if close { Self::Declared } else { Self::Undeclared }
     }
 }
 
@@ -162,10 +161,9 @@ fn prepared_world(
             result_bytes: Some(4096),
             forge_commits: commits,
             stall,
-            close_job: match close {
+            close_kind: match close {
                 CloseKind::Undeclared => None,
-                CloseKind::WithoutFallback => Some((None, true)),
-                CloseKind::WithFallback => Some((Some(b".temper/close".as_slice().into()), true)),
+                CloseKind::Declared => Some(true),
             },
             goal_closer: true,
             landing_attempts: Some(attempts),
@@ -637,42 +635,37 @@ fn a_closer_does_not_take_party_words() {
 #[test]
 fn a_closer_makes_a_find_close_job_without_a_hook_read() {
     use temper_protocol_worker_wire::v1::{self, Record};
-    for (kind, fallback) in
-        [(CloseKind::WithoutFallback, b"".as_slice()), (CloseKind::WithFallback, b"repo/.temper/close")]
-    {
-        let (mut world, goal, branch) =
-            goal_world_with_updates(kind, true, None, false, true, STEPS, None, false, None, 1);
-        let change = add_change(&mut world, &goal, &branch, 93, b"First", b"done");
-        world.forge_reads = Some(Vec::new());
-        let closer = make_closer(&mut world, &goal, 94);
-        let job = close_job(&mut world);
-        assert_eq!(job.kind, jig_domain_link::JobKind(forge_top::CLOSE_KIND));
-        let tasks::Party::Task(close) = live_task(&world, job.run.raw()).requester else { panic!("close change") };
-        assert_eq!(closer_row(&world, closer).expect("closer row").close_changes.as_ref(), &[close]);
-        let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("close job spec");
-        let request =
-            format!(r#"{{"version":1,"goal":{},"changes":[{{"task":{},"landed":true}}]}}"#, goal.task, change);
-        let parameters = &live_task(&world, close).spec.parameters;
-        assert!(parameters.contains(&tasks::Parameter::Bytes { name: 17, value: request.clone().into_bytes().into() }));
-        assert!(!parameters.iter().any(|p| matches!(
-            p,
-            tasks::Parameter::Bytes { name: 20, .. }
-                | tasks::Parameter::Number { name: 20, .. }
-                | tasks::Parameter::Resource { name: 20, .. }
-        )));
-        assert_eq!(spec.request.as_ref(), request.as_bytes());
-        assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/close");
-        assert!(spec.find && spec.refusal);
-        assert_eq!(spec.fallback.as_ref(), fallback);
-        super::merge_job::assert_no_hook_reads(&world);
-        world.close();
-    }
+    let (mut world, goal, branch) =
+        goal_world_with_updates(CloseKind::Declared, true, None, false, true, STEPS, None, false, None, 1);
+    let change = add_change(&mut world, &goal, &branch, 93, b"First", b"done");
+    world.forge_reads = Some(Vec::new());
+    let closer = make_closer(&mut world, &goal, 94);
+    let job = close_job(&mut world);
+    assert_eq!(job.kind, jig_domain_link::JobKind(forge_top::CLOSE_KIND));
+    let tasks::Party::Task(close) = live_task(&world, job.run.raw()).requester else { panic!("close change") };
+    assert_eq!(closer_row(&world, closer).expect("closer row").close_changes.as_ref(), &[close]);
+    let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("close job spec");
+    let request = format!(r#"{{"version":1,"goal":{},"changes":[{{"task":{},"landed":true}}]}}"#, goal.task, change);
+    let parameters = &live_task(&world, close).spec.parameters;
+    assert!(parameters.contains(&tasks::Parameter::Bytes { name: 17, value: request.clone().into_bytes().into() }));
+    assert!(!parameters.iter().any(|p| matches!(
+        p,
+        tasks::Parameter::Bytes { name: 20, .. }
+            | tasks::Parameter::Number { name: 20, .. }
+            | tasks::Parameter::Resource { name: 20, .. }
+    )));
+    assert_eq!(spec.request.as_ref(), request.as_bytes());
+    assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/close");
+    assert!(spec.find && spec.refusal);
+    assert!(spec.fallback.is_empty());
+    super::merge_job::assert_no_hook_reads(&world);
+    world.close();
 }
 
 #[test]
 fn a_closer_lands_after_its_close_job_finds_no_hook() {
     let (mut world, goal, branch) =
-        goal_world_with_updates(CloseKind::WithoutFallback, true, None, false, true, STEPS, None, false, None, 1);
+        goal_world_with_updates(CloseKind::Declared, true, None, false, true, STEPS, None, false, None, 1);
     add_change(&mut world, &goal, &branch, 93, b"First", b"done");
     let closer = make_closer(&mut world, &goal, 94);
     let job = close_job(&mut world);
@@ -1038,7 +1031,7 @@ fn cancelled_landings_retry_to_the_project_bound_and_release_adds_one_attempt() 
 #[test]
 fn cancelled_close_changes_count_their_attempts_alone() {
     let (mut world, goal, _) =
-        goal_world_with_updates(CloseKind::WithFallback, true, None, true, true, STEPS, None, false, None, 3);
+        goal_world_with_updates(CloseKind::Declared, true, None, true, true, STEPS, None, false, None, 3);
     let closer = make_closer(&mut world, &goal, 93);
     let mut close = 0;
     for _ in 0..3 {

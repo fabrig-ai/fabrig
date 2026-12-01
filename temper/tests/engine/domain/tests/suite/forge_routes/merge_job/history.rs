@@ -70,8 +70,7 @@ fn merge_job_attempt_history_names_worker_failures_before_the_retry_and_then_don
         (host::JobFailure::Cancelled(host::Reason::Engine), h::JobOutcome::Cancelled),
         (host::JobFailure::Cancelled(host::Reason::Contact), h::JobOutcome::Lost),
     ] {
-        let (mut world, task, head, base) =
-            pushed_change_in(world(false, true, true).with_merge_job(COMMAND), true, GOAL);
+        let (mut world, task, head, base) = pushed_change_in(world(false, true, true), true, GOAL);
         let first = next_job(&mut world, task, false);
         failed(&mut world, &first, failure);
         ended(&mut world, task, &first, outcome);
@@ -117,7 +116,7 @@ fn merge_job_attempt_history_names_worker_failures_before_the_retry_and_then_don
 
 #[test]
 fn a_suspended_merge_job_records_no_failure_before_its_returned_attempt_succeeds() {
-    let (mut world, task, head, base) = pushed_change_in(world(false, true, true).with_merge_job(COMMAND), true, GOAL);
+    let (mut world, task, head, base) = pushed_change_in(world(false, true, true), true, GOAL);
     let first = next_job(&mut world, task, false);
     world.send(protocol::up(CHANNEL, host::LinkUp::Draining, engine::Parts::none()));
     failed(&mut world, &first, host::JobFailure::Cancelled(host::Reason::Shutdown));
@@ -172,7 +171,7 @@ fn a_suspended_merge_job_records_no_failure_before_its_returned_attempt_succeeds
 
 #[test]
 fn cancelling_a_merge_job_without_its_worker_answer_names_cancelled() {
-    let (mut world, task, _, _) = pushed_change_in(world(false, true, true).with_merge_job(COMMAND), true, GOAL);
+    let (mut world, task, _, _) = pushed_change_in(world(false, true, true), true, GOAL);
     let job = next_job(&mut world, task, false);
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
@@ -209,7 +208,7 @@ fn cancelling_a_merge_job_without_its_worker_answer_names_cancelled() {
 
 #[test]
 fn losing_a_merge_jobs_worker_without_an_answer_names_lost_before_retry() {
-    let (mut world, task, head, base) = pushed_change_in(world(false, true, true).with_merge_job(COMMAND), true, GOAL);
+    let (mut world, task, head, base) = pushed_change_in(world(false, true, true), true, GOAL);
     let first = next_job(&mut world, task, false);
     world.send(engine::Event::Worker(engine::WorkerInput::Link { channel: CHANNEL, link: engine::Link::Lost }));
     world.advance_to(world.env.now.saturating_add(world.env.limits.fleet.grace).saturating_add(Duration::from_secs(1)));
@@ -229,7 +228,7 @@ fn losing_a_merge_jobs_worker_without_an_answer_names_lost_before_retry() {
 
 #[test]
 fn a_merge_attempt_end_restarts_before_readback_and_is_written_once() {
-    let configured = world(false, true, true).with_merge_job(COMMAND);
+    let configured = world(false, true, true);
     let mut retry = configured.env.limits.tasks.retries.transient;
     retry.retries = 0;
     let (mut world, task, head, base) = pushed_change_in(configured.with_transient_retry(retry), true, GOAL);

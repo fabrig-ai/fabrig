@@ -201,7 +201,7 @@ fn a_conflict_waits_for_the_producers_last_push_and_terminal() {
     world.forge_reads = Some(Vec::new());
     finish_resolution(&mut world, &producer);
     let job = next_job(&mut world, task, false);
-    check_job_with_settings(&world, task, &job, head, base, DEFAULT_CEILING, false);
+    check_job_with_settings(&world, task, &job, head, base, DEFAULT_CEILING);
     assert_eq!(world.assigned.len(), 3, "the merge job precedes the resolution");
     finish_job(&mut world, &job, NONE);
     let deadline =
@@ -366,7 +366,7 @@ fn a_turn_preparation_waits_for_its_producers_final_head() {
 
 #[test]
 fn a_merge_job_waits_for_the_producers_final_head() {
-    let (mut world, task, producer, _, base) = live_producer(world(true, true, true).with_merge_job(COMMAND));
+    let (mut world, task, producer, _, base) = live_producer(world(true, true, true));
     wait_for_conflict(&mut world, task, base, 2);
     let producer = resume(&mut world, &producer);
     let parent = world.fake.branch(b"org/repo", BRANCH).expect("producer branch");

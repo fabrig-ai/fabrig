@@ -45,7 +45,7 @@ fn moved_head(conflict: bool) {
     let configured = super::merge_job::world(false, true, true).with_transient_retry(retry);
     let (mut world, change, head, base) = pushed_change_in(configured, true, b"temper/goal");
     let job = next_job(&mut world, change, false);
-    find_spec(&job, false);
+    find_spec(&job);
     finish_job(&mut world, &job, NONE);
     let resolution = idle_resolution(&mut world, change);
     assert_eq!(ended(&world, job.run.raw()).expect("merge job ended").tries, tasks::Tries::NONE);

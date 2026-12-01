@@ -155,11 +155,7 @@ pub fn change_step_merge_job(
     heard: change::Status,
     gates: Box<[change::GateReport]>,
 ) -> change::Decision {
-    if world.top.merge_job(5).is_none() {
-        assert!(world.project_landing(5, change::Way::Queue, Box::new([])));
-    }
     world.top.merge_kind(4096, 4096);
-    assert!(world.top.project_merge_job(5, b".temper/merge".as_slice().into()));
     change_step_options(world, 51, entry, heard, gates, false, false, false, true)
 }
 

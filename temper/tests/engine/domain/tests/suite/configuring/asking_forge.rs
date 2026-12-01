@@ -19,7 +19,7 @@ fn an_asking_chat_reads_the_forge() {
             check_timeout: None,
             by: temper_landing_fixtures::Way::Queue,
             close_job: None,
-            merge_job: Some(b"scripts/merge".as_slice().into()),
+            merge_job: None,
             tier_retries: 2,
             verification_bound_ms: 7_200_000,
             wait: temper_engine_domain_forge_change::Wait::Cleared,
@@ -157,7 +157,7 @@ fn an_asking_chat_reads_the_forge() {
             assert!(whole.contains("not a setting yet: whoever runs temper here sets it in temper's configuration (its landing member); no proposal changes it."));
         }
         if line == "settings landing" {
-            assert!(whole.contains("merge job: scripts/merge\n"));
+            assert!(!whole.contains("merge job:"));
             assert!(whole.contains("after landing: 2 tier retries, a verification's bound of 2h"));
             eprintln!("see settings landing:\n{whole}see: {following}");
         }

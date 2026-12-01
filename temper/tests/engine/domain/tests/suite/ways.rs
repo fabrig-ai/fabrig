@@ -612,6 +612,7 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
         "plan",
         "produce ×n",
         "merge",
+        "catch up",
         "goal branch",
         "check",
         "repair",
@@ -868,7 +869,7 @@ fn path_driver(ci_and_tiers: bool, equal_paths: bool) -> Driver {
                     check_timeout: None,
                     by: temper_landing_fixtures::Way::Queue,
                     close_job: None,
-                    merge_job: Some(b"merge".as_slice().into()),
+                    merge_job: None,
                     repositories: Box::new([temper_landing_fixtures::RepositoryChecks {
                         repository: skein_forge::api::Repository { forge: FORGE, repository: 2 },
                         gates: Box::new([]),
@@ -961,7 +962,7 @@ fn stock_ways_paths_follow_the_projects_ci_and_tiers() {
             [
                 "you ask, produce, you approve, conflict, resolve, merge, main",
                 "you ask, produce, review, repair, conflict, resolve, merge, main",
-                "draft, plan, produce ×n, merge, goal branch, conflict, resolve, merge, main",
+                "draft, plan, produce ×n, merge, catch up, goal branch, conflict, resolve, merge, main",
             ],
         ),
     ] {

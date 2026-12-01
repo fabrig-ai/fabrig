@@ -264,8 +264,6 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
         for wake in WAKES {
             let reasons = wake.reasons();
             let mut assignment = largest();
-            // The frame includes the project's optional delivery-check bound at its largest.
-            assignment.check_timeout = Some(skein_lib::Duration::from_secs(86_400));
             assignment.charter = stock.number;
             assignment.run.policy = stock.policy.clone();
             let mut length = stock.policy.instructions.len();
@@ -286,6 +284,8 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
             assignment.run.sources = vec![Some(1); 1 + stock.policy.alternatives.len()].into_boxed_slice();
             let mut measured = charter(&assignment);
             measured.brief.sections = Box::new([]);
+            // Measure the frame with its optional check bound present.
+            measured.check_timeout = Some(skein_lib::Duration::from_secs(86_400));
             let cost = table.on_wake(&stock, reasons);
             assert_eq!(cost.owned, measured.owned_bytes().unwrap(), "charter {} {wake:?}", stock.number);
             assert!(cost.encoded >= encoded(&measured, &endpoints), "charter {} {wake:?}", stock.number);

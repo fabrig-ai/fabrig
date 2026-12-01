@@ -1174,35 +1174,6 @@ pub(crate) fn unheld_run_branch(
     workspaces::unheld_run_branch(&workspace_at(domain), limits, root, task, repository)
 }
 
-/// Read the change project's checks' bound anew for each assignment
-/// (temper/docs/design/domain/agent/charter.md, 4).
-/// Reviews and runs outside a change's coding delegates name no bound.
-pub(crate) fn check_timeout(domain: &Domain, task: u64) -> Option<skein_lib::Duration> {
-    let context = domain.engine.core().tasks.task(task)?;
-    let tasks::Party::Task(parent) = context.requester else { return None };
-    let row = domain.forge.change(parent)?;
-    let (child, kind) = row.delegate?;
-    if child != task {
-        return None;
-    }
-    match kind {
-        forge_change::Delegate::Produce
-        | forge_change::Delegate::Repair(_)
-        | forge_change::Delegate::Resolve { .. } => {
-            let repository = domain.forge.repository(row.repository)?;
-            match domain.forge.landing_settings(repository.project)?.check_timeout_ms {
-                Some(ms) => Some(skein_lib::Duration::from_millis(ms)),
-                None => None,
-            }
-        }
-        forge_change::Delegate::Gate { .. }
-        | forge_change::Delegate::Merge { .. }
-        | forge_change::Delegate::Close
-        | forge_change::Delegate::Head { .. }
-        | forge_change::Delegate::Finish => None,
-    }
-}
-
 fn workspace_at(domain: &Domain) -> workspaces::Workspace<'_> {
     workspaces::Workspace { core: domain.core(), forge: &domain.forge, connector: domain.config.forge_connector }
 }

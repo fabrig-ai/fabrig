@@ -16,7 +16,6 @@ fn goal_world() -> (World, engine::Assignment, Box<[u8]>, u64) {
     let (mut world, goal, branch, head) = super::catch_up::goal_world_with_limits(
         true,
         true,
-        true,
         &StoryLimits { turn: true, spec_bytes: Some(4096), ..StoryLimits::default() },
     );
     world.manual_prepare_jobs();

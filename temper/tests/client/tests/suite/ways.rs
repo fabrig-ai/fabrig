@@ -147,12 +147,12 @@ const PATHS: [[&str; 3]; 2] = [
     [
         "you ask, a person\nproduce, an agent\ncheck, code\nrepair, an agent, when needed (tests)\ncheck, code\nyou approve, a person\nconflict, code, when needed\nresolve, an agent, when needed\nmerge, code\nverify, code\nmain, a branch",
         "you ask, a person\nproduce, an agent\ncheck, code\nreview, an agent\nrepair, an agent, when needed (tests, review)\ncheck, code\nconflict, code, when needed\nresolve, an agent, when needed\nmerge, code\nverify, code\nmain, a branch",
-        "draft, a person\nplan, an agent\nproduce ×n, an agent\nmerge, code (into goal)\ncheck, code\nrepair, an agent, when needed (tests)\ngoal branch, a branch\ncheck, code\nconflict, code, when needed\nresolve, an agent, when needed\nmerge, code\nverify, code\nmain, a branch",
+        "draft, a person\nplan, an agent\nproduce ×n, an agent\nmerge, code (into goal)\ncheck, code\nrepair, an agent, when needed (tests)\ncatch up, code, when needed\ngoal branch, a branch\ncheck, code\nconflict, code, when needed\nresolve, an agent, when needed\nmerge, code\nverify, code\nmain, a branch",
     ],
     [
         "you ask, a person\nproduce, an agent\nyou approve, a person\nconflict, code, when needed\nresolve, an agent, when needed\nmerge, code\nmain, a branch",
         "you ask, a person\nproduce, an agent\nreview, an agent\nrepair, an agent, when needed (review)\nconflict, code, when needed\nresolve, an agent, when needed\nmerge, code\nmain, a branch",
-        "draft, a person\nplan, an agent\nproduce ×n, an agent\nmerge, code (into goal)\ngoal branch, a branch\nconflict, code, when needed\nresolve, an agent, when needed\nmerge, code\nmain, a branch",
+        "draft, a person\nplan, an agent\nproduce ×n, an agent\nmerge, code (into goal)\ncatch up, code, when needed\ngoal branch, a branch\nconflict, code, when needed\nresolve, an agent, when needed\nmerge, code\nmain, a branch",
     ],
 ];
 const NAMES: [&[u8]; 3] = [b"You approve", b"Agents review", b"Draft first"];

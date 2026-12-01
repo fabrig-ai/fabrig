@@ -66,7 +66,7 @@ fn world(settle_status: bool) -> World {
         &stock::box_model(),
         &limits,
         StoryLimits {
-            close_job: settle_status.then(|| (Some(b".temper/close".as_slice().into()), true)),
+            close_kind: settle_status.then_some(true),
             goal_closer: true,
             forge_files: Some(16),
             forge_users: Some(3),

@@ -35,8 +35,7 @@ pub(super) fn refusal(domain: &Domain, context: &tasks::RunContext) -> Option<&'
         return Some(b"change's close: its authority does not delegate to job kind 4.");
     }
     if let Some(repository) = repository
-        && forge::jobs::close(&repository.name, domain.forge.close_job(repository.project), request, bound.spec)
-            .is_none()
+        && forge::jobs::close(&repository.name, request, bound.spec).is_none()
     {
         return Some(b"malformed close request parameter 17.");
     }

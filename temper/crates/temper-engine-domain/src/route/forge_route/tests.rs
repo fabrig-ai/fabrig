@@ -1756,6 +1756,7 @@ fn a_landing_repair_charter_fit_cuts_pull_contents_and_keeps_its_whole_ci() {
     failure.report = report_tests();
     let instructions = super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
     let mut charter = run::Charter {
+        check_timeout: None,
         mode: run::Mode::Finite,
         conversation: false,
         resume: false,
@@ -1787,7 +1788,6 @@ fn a_landing_repair_charter_fit_cuts_pull_contents_and_keeps_its_whole_ci() {
             output: 256,
         },
         models: Box::new([]),
-        check_timeout: None,
     };
     let bound = charter.owned_bytes().unwrap().checked_sub(1024).unwrap();
     temper_protocol_brief::fit_brief_bytes(&mut charter, bound);
@@ -5163,8 +5163,8 @@ fn the_job_root_names_the_declaration_the_engine_encodes() {
     assert_eq!(root.wire, wire::FAMILY);
     assert_eq!(root.declaration, "JobSpec");
     for (bytes, refusal) in [
-        (super::forge::jobs::close(b"repo", None, b"{}", 4096).expect("close spec"), true),
-        (super::forge::jobs::merge(b"repo", None, &[3; 32], &[4; 32], 4096).expect("merge spec"), false),
+        (super::forge::jobs::close(b"repo", b"{}", 4096).expect("close spec"), true),
+        (super::forge::jobs::merge(b"repo", &[3; 32], &[4; 32], 4096).expect("merge spec"), false),
     ] {
         let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("JobSpec bytes");
         assert_ne!(spec.command.as_ref(), []);

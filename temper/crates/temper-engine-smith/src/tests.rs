@@ -27,7 +27,6 @@ fn decided(tool: &[u8], json: &[u8]) -> Result<engine::Call, Problem> {
 
 fn assignment() -> engine::Assignment {
     engine::Assignment {
-        check_timeout: None,
         task: 23,
         attempt: 7,
         conversation: 7,
@@ -442,14 +441,19 @@ fn a_run_starts_with_its_models_default_speed() {
 }
 
 #[test]
-fn an_assignments_check_bound_reaches_the_smith_charter() {
-    for bound in [Some(Duration::from_secs(900)), None] {
-        let mut assignment = delivering_assignment();
-        assignment.check_timeout = bound;
-        assert_eq!(crate::charter(&assignment).check_timeout, bound);
-        // A resumed attempt uses the same application assignment field.
-        assignment.transcript = Box::new([b"history".as_slice().into()]);
-        assert_eq!(crate::charter(&assignment).check_timeout, bound);
+fn a_delivering_run_charter_names_no_check_bound() {
+    let mut assignment = delivering_assignment();
+    // The same conversion serves producers, repairs and resolutions. A merge
+    // in progress distinguishes a resolution's checkout; repairs can resume.
+    for (resumed, merging) in [(false, false), (true, false), (false, true)] {
+        assignment.transcript = if resumed { Box::new([b"history".as_slice().into()]) } else { Box::new([]) };
+        if merging {
+            assignment.workspace.repositories[0].start =
+                engine::ForgeStart::Merge { branch: b"temper/23/r23".as_slice().into(), base: [7; 32] };
+        }
+        let charter = crate::charter(&assignment);
+        assert!(charter.grants.deliver.is_some());
+        assert_eq!(charter.check_timeout, None);
     }
 }
 

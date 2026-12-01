@@ -140,8 +140,8 @@ fn one_landing_milestone_lands_its_branch_whole() {
     let path = world.root.work_path(milestone, person, None).expect("the milestone's path while live");
     assert_eq!(
         path.stops.iter().filter(|stop| stop.step == Step::CatchUp).map(|stop| stop.needed).collect::<Vec<_>>(),
-        [false],
-        "the catch-up by way is required, not only when needed",
+        [true, false],
+        "the goal catches up when needed; the milestone catches up after each landing",
     );
 
     let at = world.assigned.len();
@@ -390,7 +390,7 @@ fn assert_path(world: &World, landing: &Landing, sign_off: Option<&str>) {
     if sign_off.is_some() {
         expected.push("review");
     }
-    expected.extend(["repair", "check", "merge", "goal branch", "check", "review"]);
+    expected.extend(["repair", "check", "merge", "catch up", "goal branch", "check", "review"]);
     expected.extend(sign_off);
     expected.extend(["conflict", "resolve", "merge", "main"]);
     assert_eq!(

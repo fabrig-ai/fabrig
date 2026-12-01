@@ -524,7 +524,6 @@ fn leave(d: &mut Domain, how: Leave) -> Queue<Request> {
                         bound: Duration::from_secs(7200),
                     }
                 ));
-                assert!(d.project_merge_job(5, Box::from(b".temper/merge".as_slice())));
                 p.merge_job = true;
             }
         }
