@@ -39,6 +39,7 @@ pub mod push;
 pub mod remember;
 #[cfg(test)]
 mod tests;
+pub mod tier_words;
 pub mod workspaces;
 
 fn append(out: &mut skein_lib::List<u8>, bytes: &[u8]) {
