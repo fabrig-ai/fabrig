@@ -33,6 +33,12 @@ pub(crate) fn document(
             super::copy_read::Destination::Panel { watcher, connector, subject },
         );
     }
+    if connector == domain.config.forge_connector
+        && subject == Token::new(forge::OFFERS_SUBJECT)
+        && scope == ApplicationScope::Own
+    {
+        return super::copy_read::offers(domain, env, decision, party, watcher, connector, subject);
+    }
     let mut ways = match scope {
         ApplicationScope::Project(project)
             if connector == domain.config.forge_connector && subject == Token::new(crate::ways::subject(project)) =>
@@ -194,10 +200,6 @@ fn panel(
 ) -> Option<Document> {
     if connector != domain.config.forge_connector {
         return None;
-    }
-    if subject == forge::OFFERS_SUBJECT && scope == ApplicationScope::Own {
-        let scope = super::copy_read::scope(domain);
-        return Some(Document::Offers(temper_engine_domain_views::copy::offers(&scope, env.wall, party)));
     }
     if let ApplicationScope::Project(project) = scope
         && let Some(filter) = forge::findings::findings_filter(subject, project)

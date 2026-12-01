@@ -597,7 +597,16 @@ pub enum ApplicationFacts {
     /// One entry per task in the two answer groups, live before ended.
     Tasks(List<jig_domain_contract::parts::TaskFacts>),
     Project(Box<ProjectFacts>),
+    /// A project's current addressed needs in census order, independent of the client page.
+    ProjectNeeds(List<NeedFacts>),
     Settings(SettingsWindow),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct NeedFacts {
+    pub entry: jig_domain_people::Entry,
+    /// The task asking this question, only while the ticket is unanswered.
+    pub asker: Option<u64>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

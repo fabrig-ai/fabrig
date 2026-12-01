@@ -846,32 +846,42 @@ fn read_for_party_and_application(
     (*answer, facts)
 }
 
-#[test]
-fn an_application_reads_a_task_with_its_partys_visibility() {
-    use crate::reads::Why;
+const OUTSIDER: u64 = 2;
+const OUTSIDER_SIGN_IN: u64 = 12;
+const READ_PROJECT: u32 = 1;
+const READER: u64 = 1;
+const READER_SIGN_IN: u64 = 10;
+
+fn read_people(engine: &mut Engine, env: &Env<Limits>, other_role: Option<crate::people::Role>) {
     use jig_domain_people as people;
-    const OUTSIDER: u64 = 2;
-    const OUTSIDER_SIGN_IN: u64 = 12;
-    let (mut engine, env) = retained_fixture();
-    let identity = test_access::core(&engine).people.identity(1).unwrap().clone();
+    let identity = test_access::core(engine).people.identity(READER).unwrap().clone();
+    let owner = people::Holding { person: READER, role: people::Role::Owner };
+    let holdings: Box<[people::Holding]> = match other_role {
+        Some(role) => Box::new([owner, people::Holding { person: OUTSIDER, role }]),
+        None => Box::new([owner]),
+    };
     engine.core.people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
     engine.core.people.start_restore(Wall::EPOCH);
     let people_env = env.with(env.limits.people);
     let expires = Wall::from_nanos(100);
     for record in [
-        people::Stored::Person { number: 1, identity },
+        people::Stored::Person { number: READER, identity },
         people::Stored::Person { number: OUTSIDER, identity: fixtures::newcomer() },
-        people::Stored::SignIn { number: 10, person: 1, expires },
+        people::Stored::SignIn { number: READER_SIGN_IN, person: READER, expires },
         people::Stored::SignIn { number: OUTSIDER_SIGN_IN, person: OUTSIDER, expires },
-        people::Stored::Roles {
-            project: 1,
-            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-        },
+        people::Stored::Roles { project: READ_PROJECT, holdings },
     ] {
         people::step(&mut engine.core.people, &people_env, people::Event::Restore { record }, &mut Queue::uncapped());
     }
     crate::tests::finish_people(&mut engine.core.people, &people_env);
-    for ((person, sign_in), see) in [((1, 10), true), ((OUTSIDER, OUTSIDER_SIGN_IN), false)] {
+}
+
+#[test]
+fn an_application_reads_a_task_with_its_partys_visibility() {
+    use crate::reads::Why;
+    let (mut engine, env) = retained_fixture();
+    read_people(&mut engine, &env, None);
+    for ((person, sign_in), see) in [((READER, READER_SIGN_IN), true), ((OUTSIDER, OUTSIDER_SIGN_IN), false)] {
         let (answer, facts) =
             read_for_party_and_application(&mut engine, &env, person, sign_in, Read::Task { task: 1 });
         if see {
@@ -1003,4 +1013,154 @@ fn an_application_task_page_carries_each_holds_words() {
     let [wait, account] = facts.as_slice() else { panic!("two task facts: {facts:?}") };
     assert_eq!((wait.task, wait.hold_words.as_deref()), (HOLD_TASK, Some(WAIT_WORDS)));
     assert_eq!((account.task, account.hold_words.as_deref()), (ACCOUNT_TASK, Some(ACCOUNT_WORDS)));
+}
+
+const WAITING: u64 = 4;
+const PREREQUISITE_FIRST: u64 = 1;
+const PREREQUISITE_SECOND: u64 = 2;
+const PREREQUISITE_THIRD: u64 = 3;
+const WAITING_ON: [u64; 3] = [PREREQUISITE_THIRD, PREREQUISITE_FIRST, PREREQUISITE_SECOND];
+const VISIBLE_DEPENDENCIES: u32 = 1; // One document line, fewer than the waiting-on rows.
+
+fn task_waiting_for_more_than_the_document_shows() -> (Engine, Env<Limits>) {
+    let mut limits = limits();
+    limits.tasks.dependencies = u32::try_from(WAITING_ON.len()).unwrap();
+    limits.tasks.tasks = limits.tasks.dependencies.checked_add(1).unwrap(); // The prerequisites and their waiter.
+    limits.tasks.project_tasks = limits.tasks.tasks;
+    limits.documents.lines = VISIBLE_DEPENDENCIES;
+    let mut core = super::core_with_limits(&limits);
+    super::make_task(&mut core, &limits, PREREQUISITE_FIRST);
+    let funder = core.tasks.task(PREREQUISITE_FIRST).unwrap().funder;
+    for number in [PREREQUISITE_SECOND, PREREQUISITE_THIRD, WAITING] {
+        let mut row = super::new_row(&core, number, funder, None);
+        if number == WAITING {
+            row.dependencies = Box::new(WAITING_ON);
+        }
+        fixtures::make_batch(&mut core, &limits, tasks::Party::Person(READER), Box::new([row]));
+    }
+    core.opened = true;
+    let mut engine = Engine::from_core(core);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    read_people(&mut engine, &env, None);
+    (engine, env)
+}
+
+#[test]
+fn a_task_read_carries_every_waiting_on_number_in_order() {
+    use crate::documents::Document;
+    let (mut engine, env) = task_waiting_for_more_than_the_document_shows();
+    let (answer, facts) =
+        read_for_party_and_application(&mut engine, &env, READER, READER_SIGN_IN, Read::Task { task: WAITING });
+    let Answer::Document(document) = answer else { panic!("a visible waiting task") };
+    let Document::Task(row) = *document else { panic!("a task document") };
+    let Some(ApplicationFacts::Task(facts)) = facts.as_deref() else { panic!("in-process task facts") };
+    assert_eq!(row.dependency_facts.len(), VISIBLE_DEPENDENCIES);
+    assert_eq!(facts.pending.as_ref(), &WAITING_ON);
+}
+
+#[test]
+fn a_task_read_does_not_disclose_a_hidden_tasks_waiting_on_numbers() {
+    let (mut engine, env) = task_waiting_for_more_than_the_document_shows();
+    let (answer, facts) =
+        read_for_party_and_application(&mut engine, &env, OUTSIDER, OUTSIDER_SIGN_IN, Read::Task { task: WAITING });
+    assert_eq!(answer, Answer::None(crate::reads::Why::Unknown));
+    assert_eq!(facts, None);
+}
+
+const NEED_HOLDER: u64 = 1;
+const NEED_ASKER: u64 = 2;
+const NEED_QUESTION: u64 = 3;
+const NEED_ANSWERED: u64 = 4;
+
+fn inbox_read() -> Read {
+    use crate::reads::{Filter, Group};
+    Read::Inbox { group: Group::Needs, filter: Filter { project: Some(READ_PROJECT), goal: None }, from: None }
+}
+
+fn question_in_needs(role: Option<crate::people::Role>) -> (Engine, Env<Limits>) {
+    use jig_domain_people as people;
+    let (mut engine, mut env) = retained_fixture();
+    // The conversation reserves room to tell its unanswered question's outcome.
+    env.limits.tasks.inbox_bytes =
+        env.limits.tasks.inbox_bytes.checked_add(u32::try_from(tasks::ANSWER_NOTICE_BYTES).unwrap()).unwrap();
+    let mut holder = engine.core.tasks.task(NEED_HOLDER).unwrap().clone();
+    let asker = super::new_row(&engine.core, NEED_ASKER, holder.funder, None);
+    fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Person(READER), Box::new([asker]));
+    let mut asker = engine.core.tasks.task(NEED_ASKER).unwrap().clone();
+    let first = tasks::QuestionAnswerer::Person(READER);
+    let line = tasks::QuestionLine {
+        message: NEED_QUESTION,
+        line: holder.activity,
+        answer: None,
+        resolution: None,
+        holding: None,
+    };
+    holder.question_lines = Box::new([
+        line.clone(),
+        tasks::QuestionLine {
+            message: NEED_ANSWERED,
+            answer: Some(tasks::AnswerLine { task: NEED_ASKER, position: asker.activity }),
+            resolution: Some(tasks::QuestionResolution { by: first, first, holder: None, notice: None }),
+            ..line
+        },
+    ]);
+    asker.questions = Box::new([tasks::QuestionCredit {
+        number: NEED_QUESTION,
+        answerer: tasks::Party::Person(READER),
+        asked: tasks::Party::Task(NEED_HOLDER),
+        line: asker.activity,
+        offer: None,
+        passed: None,
+    }]);
+    fixtures::restore(&mut engine.core, &env.limits, Box::new([holder, asker]));
+    read_people(&mut engine, &env, role);
+    // Keep an entry for the answered ticket too; the census is not proof that its question is still open.
+    let entries = [NEED_QUESTION, NEED_ANSWERED].map(|message| people::Entry {
+        task: NEED_HOLDER,
+        project: READ_PROJECT,
+        whom: people::Whom::Person(READER),
+        kind: people::EntryKind::Question { message },
+        at: env.wall,
+    });
+    drop(super::watch_outputs(
+        &mut engine.core,
+        &env.limits,
+        CoreEvent::People(people::Event::Waiting {
+            source: people::NeedSource::Task(NEED_HOLDER),
+            entries: Box::new(entries),
+        }),
+    ));
+    (engine, env)
+}
+
+#[test]
+fn the_projects_needs_carry_the_open_questions_asking_task() {
+    use crate::people::EntryKind;
+    let (mut engine, env) = question_in_needs(None);
+    let (_, facts) = read_for_party_and_application(&mut engine, &env, READER, READER_SIGN_IN, inbox_read());
+    let Some(ApplicationFacts::ProjectNeeds(needs)) = facts.as_deref() else { panic!("project needs") };
+    let [open, answered] = needs.as_slice() else { panic!("both addressed needs") };
+    assert_eq!(
+        (open.entry.task, open.entry.kind, open.asker),
+        (NEED_HOLDER, EntryKind::Question { message: NEED_QUESTION }, Some(NEED_ASKER))
+    );
+    assert_eq!(
+        (answered.entry.task, answered.entry.kind, answered.asker),
+        (NEED_HOLDER, EntryKind::Question { message: NEED_ANSWERED }, None)
+    );
+}
+
+#[test]
+fn the_projects_needs_are_only_for_the_addressed_party() {
+    let (mut engine, env) = question_in_needs(Some(crate::people::Role::Observer));
+    let (_, facts) = read_for_party_and_application(&mut engine, &env, OUTSIDER, OUTSIDER_SIGN_IN, inbox_read());
+    let Some(ApplicationFacts::ProjectNeeds(needs)) = facts.as_deref() else { panic!("member's own project needs") };
+    assert!(needs.is_empty());
+}
+
+#[test]
+fn an_unseen_project_has_no_needs_supplement() {
+    let (mut engine, env) = question_in_needs(None);
+    let (_, facts) = read_for_party_and_application(&mut engine, &env, OUTSIDER, OUTSIDER_SIGN_IN, inbox_read());
+    assert_eq!(facts, None);
 }

@@ -189,6 +189,7 @@ fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
         goal: None,
         milestone: None,
         concluded_at: None,
+        pending: Box::new([]),
         delegates: List::with_capacity(0),
         delegate_lines: List::with_capacity(0),
         delegates_cut: false,

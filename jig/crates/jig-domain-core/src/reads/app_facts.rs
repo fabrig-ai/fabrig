@@ -1,7 +1,10 @@
 //! Extra in-process facts, projected only after the ordinary read admits its owner
 //! (jig/docs/design/domain/engine/peers.md, 1).
 
-use super::{Answer, ApplicationFacts, CharterFacts, EndedValue, ModelFacts, ProjectFacts, SettingsWindow};
+use super::{
+    Answer, ApplicationFacts, CharterFacts, EndedValue, Filter, Group, ModelFacts, NeedFacts, ProjectFacts, Read,
+    SettingsWindow,
+};
 use crate::{
     Core, Limits,
     documents::{Document, Member, Text},
@@ -12,7 +15,19 @@ use jig_domain_contract::parts::{TaskFacts, WorkspacePolicy};
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Map, bytes::utf8_prefix, length::usize_of};
 
-pub(super) fn document(core: &Core, limits: &Limits, party: u64, document: &Document) -> Option<ApplicationFacts> {
+pub(super) fn document(
+    core: &Core,
+    limits: &Limits,
+    party: u64,
+    read: &Read,
+    document: &Document,
+) -> Option<ApplicationFacts> {
+    if let Document::Inbox(_) = document
+        && let Read::Inbox { group: Group::Needs, filter: Filter { project: Some(project), goal: None }, from: None } =
+            read
+    {
+        return project_needs(core, party, *project);
+    }
     if let Document::Task(task) = document {
         let row = core.tasks.task(task.chip.number).expect("admitted live task");
         return Some(ApplicationFacts::Task(Box::new(super::parts::facts::task(core, limits, row))));
@@ -24,6 +39,31 @@ pub(super) fn document(core: &Core, limits: &Limits, party: u64, document: &Docu
         return Some(ApplicationFacts::Settings(settings_window(core, limits)));
     }
     None
+}
+
+fn project_needs(core: &Core, party: u64, project: u32) -> Option<ApplicationFacts> {
+    use jig_domain_people::EntryKind;
+    if !core.open_project(project) || core.people.role(party, project).is_none() {
+        return None;
+    }
+    let entries = core.people.inbox_needs(party)?;
+    let mut needs = List::uncapped();
+    for &entry in &entries {
+        if entry.project != project {
+            continue;
+        }
+        let mut asker = None;
+        if let EntryKind::Question { message } = entry.kind
+            && let Some(ticket) = core.tasks.question_ticket(entry.task, message)
+            && ticket.by.is_none()
+            && let Some(row) = core.tasks.task(ticket.asker)
+            && row.project == project
+        {
+            asker = Some(ticket.asker);
+        }
+        needs.push(NeedFacts { entry, asker }).expect("subset of the addressed need census");
+    }
+    Some(ApplicationFacts::ProjectNeeds(needs))
 }
 
 pub(super) fn ended(answer: &Answer, retained: &mut Map<u64, TaskFacts>) -> Option<ApplicationFacts> {

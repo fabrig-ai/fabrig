@@ -1,5 +1,5 @@
 //! Work beneath a chat's accepted offers (temper/docs/design/domain/copies/following.md, 2 and 7).
-use super::{Copies, forge, tasks};
+use super::{Copies, Task, forge, tasks};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::people;
 use skein_lib::{List, Map};
@@ -99,14 +99,34 @@ impl Started {
         self.rows.push(work).expect("bounded offers");
     }
 
-    fn work(&mut self, domain: &Copies<'_>, mut task: u64) -> Option<&mut Work> {
-        for _ in 0..=domain.depth {
-            if let Some(index) = self.roots.get(&task) {
-                return self.rows.get_mut(*index);
+    fn work(&mut self, domain: &Copies<'_>, project: u32, task: u64) -> Option<&mut Work> {
+        let index = self.index(domain, project, task)?;
+        self.rows.get_mut(index)
+    }
+
+    fn index(&self, domain: &Copies<'_>, project: u32, task: u64) -> Option<u32> {
+        if let Some(index) = self.roots.get(&task) {
+            return Some(*index);
+        }
+        let depth = skein_lib::length::usize_of(domain.depth);
+        if let Some(row) = domain.forge.task_context(task)
+            && row.project == project
+        {
+            for ancestor in row.lineage.iter().take(depth) {
+                if let Some(index) = self.roots.get(&ancestor.task) {
+                    return Some(*index);
+                }
             }
-            let row = domain.engine.task_context(task)?;
-            let tasks::Party::Task(parent) = row.requester else { break };
-            task = parent;
+            return None;
+        }
+        let row = domain.tasks.get(&task)?;
+        if row.ended || row.project != project {
+            return None;
+        }
+        for ancestor in row.requester_numbers.iter().take(depth) {
+            if let Some(index) = self.roots.get(ancestor) {
+                return Some(*index);
+            }
         }
         None
     }
@@ -116,7 +136,6 @@ pub(super) fn read(
     domain: &Copies<'_>,
     copy: &forge::CopyRecord,
     project: u32,
-    holder: u64,
     reader: u64,
 ) -> Box<[forge::CopyStartedView]> {
     let bound = forge::COPY_OFFER_HISTORY.saturating_add(forge::COPY_EXIT_LIMIT);
@@ -149,7 +168,7 @@ pub(super) fn read(
     }
     landings(domain, project, &mut started);
     for (_, red) in domain.forge.open_reds() {
-        if let Some(work) = started.work(domain, red.goal) {
+        if let Some(work) = started.work(domain, project, red.goal) {
             if work.reds.room() == 0 {
                 work.cut = true;
             } else {
@@ -157,8 +176,8 @@ pub(super) fn read(
             }
         }
     }
-    if super::chat_person(domain, holder) == Some(reader) {
-        attention(domain, project, holder, reader, &mut started);
+    if domain.own {
+        attention(domain, project, copy.task, reader, &mut started);
     }
     let mut rows = List::with_capacity(started.rows.len());
     for work in started.rows.into_boxed() {
@@ -174,6 +193,13 @@ fn starting(start: &forge::MilestoneStart) -> Work {
 }
 
 fn work(domain: &Copies<'_>, project: u32, after: Option<u64>, offer: u32, way: &[u8], task: u64) -> Work {
+    let row = if let Some(row) = domain.tasks.get(&task)
+        && row.project == project
+    {
+        Some(row)
+    } else {
+        None
+    };
     let milestone = if let Some(kept) = domain.forge.milestone(task)
         && kept.project == project
         && let Some(ended) = &kept.ended
@@ -182,69 +208,54 @@ fn work(domain: &Copies<'_>, project: u32, after: Option<u64>, offer: u32, way: 
             goals: ended.done.saturating_add(ended.failed).saturating_add(ended.closed),
             landed: ended.done,
         })
-    } else if let Some(row) = domain.engine.task_context(task)
-        && row.project == project
+    } else if let Some(row) = row
+        && !row.ended
         && tasks::gathering::executor(row.executor)
-        && let Some((live, done, failed, cancelled)) = domain.engine.task_delegate_counts(task)
     {
         Some(forge::CopyWorkMilestone {
-            goals: live.saturating_add(done).saturating_add(failed).saturating_add(cancelled),
-            landed: done,
+            goals: row
+                .live_delegates
+                .saturating_add(row.counts.done)
+                .saturating_add(row.counts.failed)
+                .saturating_add(row.counts.cancelled.unwrap_or(0)),
+            landed: row.counts.done,
         })
     } else {
         None
     };
-    let task_row = domain.engine.task_context(task);
-    let state = match task_row {
-        Some(row) => live_state(domain.engine, &row, after, milestone.is_some()),
-        None => ended_state(domain, task),
-    };
+    let state = if let Some(row) = row { live_state(domain, row, after) } else { ended_state(domain, task) };
     Work::new(offer, way, task, state, milestone)
 }
 
-fn live_state(engine: &jig_domain_core::Engine, row: &tasks::RunContext, after: Option<u64>, milestone: bool) -> State {
-    match &row.phase {
-        tasks::Phase::Ended(ending) => return ended(ending),
-        tasks::Phase::Closing(closing) => match &closing.ending {
-            tasks::Ending::Done(_) => {}
-            tasks::Ending::Failed { .. } | tasks::Ending::Cancelled { .. } => return ended(&closing.ending),
-        },
-        tasks::Phase::Held { why, .. } if *why != tasks::Hold::Circle => return State::AsksYou,
-        tasks::Phase::Held { .. } | tasks::Phase::Waiting | tasks::Phase::Active(_) => {}
+fn live_state(domain: &Copies<'_>, row: &Task, after: Option<u64>) -> State {
+    if row.held {
+        return State::AsksYou;
+    }
+    match row.status {
+        Some(tasks::Status::Failed) => return State::Failed,
+        Some(tasks::Status::Cancelled) => return State::Cancelled,
+        Some(tasks::Status::Done) if row.ended => return State::Landed,
+        Some(tasks::Status::Done) | None if row.ended => return State::Ended,
+        Some(tasks::Status::Done) | None => {}
     }
     if let Some(after) = after {
         if row.pending.contains(&after) {
             return State::Waiting;
         }
-        if milestone {
-            for goal in &row.delegates {
-                if let Some(goal) = engine.task_context(goal.task)
-                    && goal.pending.contains(&after)
-                {
-                    return State::Waiting;
-                }
+        for goal in &row.delegates {
+            if let Some(goal) = domain.tasks.get(goal)
+                && !goal.ended
+                && goal.project == row.project
+                && goal.pending.contains(&after)
+            {
+                return State::Waiting;
             }
         }
     }
     State::Working
 }
 
-const fn ended(ending: &tasks::Ending) -> State {
-    match ending {
-        tasks::Ending::Done(_) => State::Landed,
-        tasks::Ending::Failed { .. } => State::Failed,
-        tasks::Ending::Cancelled { .. } => State::Cancelled,
-    }
-}
-
 fn ended_state(domain: &Copies<'_>, task: u64) -> State {
-    if let Some(status) = domain.engine.task_end_status(task) {
-        return match status {
-            tasks::Status::Done => State::Landed,
-            tasks::Status::Failed => State::Failed,
-            tasks::Status::Cancelled => State::Cancelled,
-        };
-    }
     if let Some(row) = domain.forge.change(task)
         && let Some(ending) = &row.ending
     {
@@ -281,15 +292,22 @@ fn landings(domain: &Copies<'_>, project: u32, started: &mut Started) {
         if change.ending.is_some() {
             continue;
         }
-        let Some(row) = domain.engine.task_context(*task) else { continue };
-        if row.project != project || !row.pending.is_empty() {
+        if let Some(row) = domain.forge.procedure_context(*task) {
+            if row.project != project || !row.pending.is_empty() {
+                continue;
+            }
+        } else if let Some(row) = domain.tasks.get(task) {
+            if row.ended || row.project != project || !row.pending.is_empty() {
+                continue;
+            }
+        } else {
             continue;
         }
         let Some(repository) = domain.forge.repository(change.repository) else { continue };
         if change.base != repository.landing {
             continue;
         }
-        if let Some(work) = started.work(domain, *task) {
+        if let Some(work) = started.work(domain, project, *task) {
             let state = if in_review(change) { State::InReview } else { State::Landing };
             work.state = work.state.max(state);
         }
@@ -344,11 +362,12 @@ fn in_review(row: &forge::ChangeRow) -> bool {
 }
 
 fn attention(domain: &Copies<'_>, project: u32, chat: u64, person: u64, started: &mut Started) {
-    for entry in domain.engine.project_needs(project, person) {
+    for need in domain.needs {
+        let entry = need.entry;
         match entry.kind {
             people::EntryKind::Question { message } => {
-                if let Some(asker) = domain.engine.open_question_asker(entry.task, message)
-                    && let Some(work) = started.work(domain, asker)
+                if let Some(asker) = need.asker
+                    && let Some(work) = started.work(domain, project, asker)
                 {
                     work.state = work.state.max(State::AsksYou);
                     if work.questions.len() == forge::COPY_WORK_QUESTIONS {
@@ -360,7 +379,7 @@ fn attention(domain: &Copies<'_>, project: u32, chat: u64, person: u64, started:
                 }
             }
             people::EntryKind::Escalation { .. } | people::EntryKind::Proposal { .. } => {
-                if let Some(work) = started.work(domain, entry.task) {
+                if let Some(work) = started.work(domain, project, entry.task) {
                     work.state = work.state.max(State::AsksYou);
                 }
             }
@@ -372,7 +391,7 @@ fn attention(domain: &Copies<'_>, project: u32, chat: u64, person: u64, started:
     }
     for &row in &domain.forge.chat_judgements(project, person, chat) {
         let Some(answer) = &row.answered else { continue };
-        let Some(work) = started.work(domain, answer.asker) else { continue };
+        let Some(work) = started.work(domain, project, answer.asker) else { continue };
         if row.took.is_some() {
             work.answered = work.answered.saturating_add(1);
         } else if let Some(question) = work.questions.get_mut(&answer.question)

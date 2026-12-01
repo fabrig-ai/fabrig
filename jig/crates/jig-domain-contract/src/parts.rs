@@ -188,6 +188,8 @@ pub struct TaskFacts {
     pub goal: Option<u64>,
     pub milestone: Option<u64>,
     pub concluded_at: Option<Wall>,
+    /// Exact waiting-on task numbers in engine order, independent of the visible line limit.
+    pub pending: Box<[u64]>,
     /// Live delegates in tracked order (number breaks ties), then retained
     /// ended delegates in decreasing end wall (number breaks ties).
     pub delegates: List<RelatedTask>,

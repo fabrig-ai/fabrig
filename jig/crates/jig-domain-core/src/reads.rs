@@ -860,7 +860,7 @@ fn start_jig(
             Ok(document) => {
                 if !rows::needs_store(&read, &document) {
                     let facts = if destination.application_read() {
-                        app_facts::document(core, &env.limits, party, &document)
+                        app_facts::document(core, &env.limits, party, &read, &document)
                     } else {
                         None
                     };
