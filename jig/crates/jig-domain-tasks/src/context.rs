@@ -359,7 +359,9 @@ fn inbox(domain: &Domain, task: &TaskRecord) -> Box<[Word]> {
     let capacity = capacity.checked_add(questions.len()).expect("bounded inbox and questions");
     let mut unordered = List::with_capacity(u32::try_from(capacity).expect("bounded inbox and proposals"));
     for word in &task.inbox {
-        unordered.push(word.clone()).expect("inbox counted");
+        if !crate::inbox::held_words(task.executor, task.requester, word) {
+            unordered.push(word.clone()).expect("inbox counted");
+        }
     }
     for word in waiting {
         unordered.push(word).expect("virtual proposal counted");

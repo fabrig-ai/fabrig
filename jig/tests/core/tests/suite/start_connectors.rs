@@ -228,7 +228,20 @@ impl Harness {
                 assert!(self.wires);
                 assert_eq!(task, Some(self.task));
                 assert_eq!(resource, self.resource);
-                self.resource_notice(jig::resources::Ask::WriterFreed { task, resource, writer });
+                self.connector_notice(jig::Ask::Resources(jig::resources::Ask::WriterFreed { task, resource, writer }));
+            }
+            core::Request::Ask(
+                jig::Connector(1),
+                jig::Ask::Resources(jig::resources::Ask::HolderMoved { task, context }),
+            ) => {
+                assert!(self.wires);
+                assert_eq!(task, self.task);
+                assert_eq!(context.task, task);
+                assert!(matches!(
+                    context.phase,
+                    tasks::Phase::Held { why: tasks::Hold::Uncertain { entry: ENTRY }, .. }
+                ));
+                self.connector_notice(jig::Ask::Resources(jig::resources::Ask::HolderMoved { task, context }));
             }
             other => panic!("unexpected engine output during start: {other:?}"),
         }
@@ -297,15 +310,10 @@ impl Harness {
         }
     }
 
-    fn resource_notice(&mut self, ask: jig::resources::Ask) {
+    fn connector_notice(&mut self, ask: jig::Ask) {
         let mut out = Queue::uncapped();
-        connector::step(
-            &mut self.connector,
-            &self.connector_env,
-            connector::Event::Ask(jig::Ask::Resources(ask)),
-            &mut out,
-        );
-        assert!(out.is_empty(), "resource notifications need no answer");
+        connector::step(&mut self.connector, &self.connector_env, connector::Event::Ask(ask), &mut out);
+        assert!(out.is_empty(), "connector notifications need no answer");
     }
 
     fn check_restored_connector(&self) {
@@ -403,7 +411,20 @@ impl Harness {
                         );
                         assert!(!self.wires && !phases.contains(&Some(Phase::RestoreConnector { connector: 2 })));
                         self.restored_resources.push(ask.clone());
-                        self.resource_notice(ask);
+                        self.connector_notice(jig::Ask::Resources(ask));
+                    }
+                    core::Request::Ask(
+                        jig::Connector(connector @ (1 | 2)),
+                        ask @ jig::Ask::Effects(jig::effects::Ask::CharterHolder { project, charter, label, task }),
+                    ) => {
+                        assert_eq!(phases.last(), Some(&Some(Phase::RestoreConnector { connector })));
+                        assert!(!self.wires);
+                        let row = test_access::core(&self.engine).tasks.task(self.task).expect("restored task");
+                        assert_eq!((project, label, task), (row.project, row.label, Some(row.number)));
+                        assert_eq!(row.executor, tasks::Executor::Agent { charter });
+                        if connector == 1 {
+                            self.connector_notice(ask);
+                        }
                     }
                     core::Request::Ask(
                         number @ jig::Connector(2),
@@ -436,6 +457,10 @@ impl Harness {
             }
         }
         assert!(pending.is_empty(), "the port-driven start settles");
+        self.check_start(&phases);
+    }
+
+    fn check_start(&self, phases: &[Option<Phase>]) {
         assert!(self.wires, "Wires committed before opening");
         assert!(self.restored_proof, "hosting learned the restored proof");
         assert_eq!(
