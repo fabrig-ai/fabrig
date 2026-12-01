@@ -630,6 +630,41 @@ const BASE_FAULT: &[u8] = b"offer = [\"base\"]\n";
 const HEAD_FAULT: &[u8] = b"offer = [\"head\"]\n";
 const CLEAN_OFFERS: &[u8] = b"offer = [\"pair\"]\n";
 
+pub(super) const LONG_WAY: &[u8] = b".temper/ways/hand-it-over.toml";
+pub(super) const LONG_LINE_FAULT: &[u8] = b".temper/ways/hand-it-over.toml:1: `line` is 161 bytes; at most 160";
+// The way file's `line` limit and one byte past it (protocol/way-file.md, 2).
+const LINE_LIMIT: usize = 160;
+const LONG_LINE: usize = LINE_LIMIT + 1;
+const MAIN: &[u8] = b"main";
+const OWN_BRANCH: &[u8] = b"temper/51";
+const PAIR_WAY: &[u8] = b".temper/ways/pair.toml";
+// Enough for both tips' probes, tree walk and full readings in the fixture.
+const OWN_HEAD_READ_STEPS: u32 = 32;
+
+fn way_line(length: usize, headline: &str) -> Vec<u8> {
+    format!(
+        "line = '{}'\nheadline = '{headline}'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n",
+        "x".repeat(length)
+    )
+    .into_bytes()
+}
+
+pub(super) fn ways_with_long_lines() -> Vec<skein_fake_forge_domain::api::File> {
+    use temper_revision::{GOOD, file};
+    let long = way_line(LONG_LINE, "A way");
+    vec![
+        file(LONG_WAY, &long),
+        // A second long line ensures a repair's words omit untouched files.
+        file(b".temper/ways/left-alone.toml", &long),
+        file(PAIR_WAY, GOOD),
+        file(WAYS, CLEAN_OFFERS),
+    ]
+}
+
+pub(super) fn edited_long_way() -> Vec<u8> {
+    way_line(LONG_LINE, "Hand it over")
+}
+
 fn judge_own_head(
     d: &mut Domain,
     forge: &mut temper_revision::World,
@@ -639,7 +674,7 @@ fn judge_own_head(
 ) -> (Box<[Request]>, Vec<Commit>) {
     let mut requests = gather_head(d, head, base, Status::Passed);
     let mut files = Vec::new();
-    for _ in 0_u32..16 {
+    for _ in 0..OWN_HEAD_READ_STEPS {
         if owner_review(&requests).is_some() {
             requests = ready_after_owner_signed(d, &requests, head);
         }
@@ -673,27 +708,30 @@ struct OwnTrees {
 
 impl OwnTrees {
     fn new(way: Way, base_faults: bool) -> Self {
-        use skein_fake_forge_domain::{api as raw, commit_count};
-        let mut forge = temper_revision::World::new(
-            33,
-            vec![temper_revision::file(b".temper/ways/pair.toml", temper_revision::GOOD)],
-        );
-        for branch in [b"main".as_slice(), b"temper/51"] {
-            forge
-                .call(raw::Op::Write(raw::Write::CreateBranch {
-                    branch: branch.into(),
-                    commit: commit_count(&forge.tip()).unwrap(),
-                }))
-                .unwrap();
-        }
-        let base = forge.push(b"main", WAYS, if base_faults { BASE_FAULT } else { CLEAN_OFFERS });
-        let head = forge.push(b"temper/51", WAYS, HEAD_FAULT);
+        let mut forge = own_branches(vec![temper_revision::file(PAIR_WAY, temper_revision::GOOD)]);
+        let base = forge.push(MAIN, WAYS, if base_faults { BASE_FAULT } else { CLEAN_OFFERS });
+        let head = forge.push(OWN_BRANCH, WAYS, HEAD_FAULT);
+        Self::at_tips(way, forge, head, base)
+    }
+
+    fn editing_another_way(way: Way) -> Self {
+        Self::with_long_lines(way, PAIR_WAY, &way_line(LINE_LIMIT, "Work in pairs"))
+    }
+
+    fn with_long_lines(way: Way, path: &[u8], bytes: &[u8]) -> Self {
+        let mut forge = own_branches(ways_with_long_lines());
+        let base = forge.branch_tip(MAIN);
+        let head = forge.push(OWN_BRANCH, path, bytes);
+        Self::at_tips(way, forge, head, base)
+    }
+
+    fn at_tips(way: Way, forge: temper_revision::World, head: Commit, base: Commit) -> Self {
         let state = if way == Way::Turn {
             policy::State::Gating { head, asked: Box::new([]) }
         } else {
             policy::State::First { head, ready_since: env().wall }
         };
-        let mut d = fixture(state, way, b"main");
+        let mut d = fixture(state, way, MAIN);
         d.changes.get_mut(&CHANGE).unwrap().change.last_head = Some(head);
         Self { forge, d, head, base }
     }
@@ -738,6 +776,78 @@ impl OwnTrees {
             .as_ref()
         );
     }
+}
+
+fn own_branches(files: Vec<skein_fake_forge_domain::api::File>) -> temper_revision::World {
+    use skein_fake_forge_domain::{api as raw, commit_count};
+    let mut forge = temper_revision::World::new(33, files);
+    for branch in [MAIN, OWN_BRANCH] {
+        forge
+            .call(raw::Op::Write(raw::Write::CreateBranch {
+                branch: branch.into(),
+                commit: commit_count(&forge.tip()).unwrap(),
+            }))
+            .unwrap();
+    }
+    forge
+}
+
+fn assert_long_line_merge(mut own: OwnTrees) {
+    let (requests, reads) = own.judge(false);
+    assert_eq!(reads, [own.head, own.base], "rejudge without rereading files");
+    let (effect, evidence) = decision(&requests);
+    assert_eq!(effect, Decision::Effect(Effect::Merge { head: own.head, base: own.base }));
+    let evidence = evidence.expect("merge evidence");
+    assert_eq!((evidence.head, evidence.base_tip), (Some(own.head), own.base));
+    assert_eq!(evidence.temper_dir.check, TemperDirCheck::Passed { tree: own.head, ci: CiEvidence::default() });
+    assert_eq!(own.d.change(CHANGE).unwrap().change.repairs, 0);
+}
+
+#[test]
+fn queue_lands_a_way_edit_beside_untouched_long_lines() {
+    assert_long_line_merge(OwnTrees::editing_another_way(Way::Queue));
+}
+
+#[test]
+fn queue_lands_a_way_line_cut_to_the_limit() {
+    assert_long_line_merge(OwnTrees::with_long_lines(Way::Queue, LONG_WAY, &way_line(LINE_LIMIT, "A way")));
+}
+
+fn assert_only_the_written_long_line_repairs(mut own: OwnTrees) {
+    let (requests, reads) = own.judge(false);
+    assert_eq!(reads, [own.head, own.base]);
+    assert_eq!(decision(&requests).0, Decision::Delegate(Delegate::Repair(Repair::TemperDir { head: own.head })));
+    let row = own.d.change(CHANGE).unwrap();
+    assert_eq!(row.change.repairs, 1);
+    assert_eq!(
+        row.temper_dir_fault.as_deref().expect("repair account"),
+        skein_lib::bytes::concat(&[
+            b"temper's check of .temper/ at ",
+            &commit_text(&own.head),
+            b":\n",
+            LONG_LINE_FAULT
+        ])
+        .as_ref()
+    );
+}
+
+#[test]
+fn queue_repairs_a_long_line_even_when_only_other_keys_change() {
+    assert_only_the_written_long_line_repairs(OwnTrees::with_long_lines(Way::Queue, LONG_WAY, &edited_long_way()));
+}
+
+#[test]
+fn a_member_with_untouched_long_lines_is_ready_to_join() {
+    let mut own = OwnTrees::editing_another_way(Way::Turn);
+    let (requests, reads) = own.judge(false);
+    assert_eq!(reads, [own.head, own.base]);
+    assert_eq!(decision(&requests).0, Decision::Ready);
+    assert_eq!(own.d.change(CHANGE).unwrap().change.repairs, 0);
+}
+
+#[test]
+fn before_joining_a_member_repairs_only_its_written_long_line() {
+    assert_only_the_written_long_line_repairs(OwnTrees::with_long_lines(Way::Turn, LONG_WAY, &edited_long_way()));
 }
 
 #[test]
