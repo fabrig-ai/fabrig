@@ -208,6 +208,13 @@ fn draw(
     let Some(line) = line(root, need, w) else { return };
     let severity = need.severity(root.pages().needs().findings());
     let text = super::super::home::first_sentence(&line.text);
+    let refusal = if let f::Need::Existing(n::Need::Card(card)) = need
+        && let Some(outcome) = root.pages().needs().refused(card.object)
+    {
+        Some(crate::shared::answer_feedback(outcome, w).words())
+    } else {
+        None
+    };
     let age = match line.since {
         Some(since) => Some(times.say(w, TimeForm::Span, since)),
         None => None,
@@ -221,6 +228,9 @@ fn draw(
             b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
         }
         link(b, bindings, need, text);
+        if let Some(refusal) = &refusal {
+            refusal_text(b, refusal, false);
+        }
         if let Some(age) = age {
             b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
             b.text(Run::Plain, &age);
@@ -242,6 +252,9 @@ fn draw(
         b.hint(&w.say(line.kind, &[]));
         b.text(Run::Plain, text);
         b.close();
+        if let Some(refusal) = &refusal {
+            refusal_text(b, refusal, true);
+        }
         b.open(Role::Slot);
         b.style(look::HOME_LINE_DETAIL);
         if let Some(why) = f::why(root, need)
@@ -262,6 +275,17 @@ fn draw(
         ask::text(b, Role::Text, age.as_deref().unwrap_or(&[]), look::HOME_LINE_AGE);
         first_act(b, root, need, line.first, w, bindings);
     }
+    b.close();
+}
+
+fn refusal_text(b: &mut Builder, refusal: &[u8], folded: bool) {
+    b.open(Role::Text);
+    b.style(look::REFUSAL);
+    if folded {
+        b.state(State::ShownFolded);
+    }
+    b.run(Run::Plain, b" ");
+    b.run(Run::Plain, refusal);
     b.close();
 }
 

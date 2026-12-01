@@ -43,7 +43,7 @@ pub(super) fn under(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bi
         b.close();
     }
     if let Some(outcome) = root.pages().needs().refused(question.object) {
-        crate::confirm::outcome_words(b, w, outcome);
+        crate::confirm::answer_refusal(b, w, outcome);
     }
     b.close();
     true

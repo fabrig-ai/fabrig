@@ -1734,7 +1734,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         tell::outcome(pages, env.now);
         return true;
     }
-    if pages.needs.told(&told, client, env.limits.forge) {
+    if pages.needs.told(&told, client, env.now, env.limits.forge) {
         return true;
     }
     if let Some(left_off) = &pages.left_off

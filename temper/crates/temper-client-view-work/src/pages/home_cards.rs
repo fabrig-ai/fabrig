@@ -71,6 +71,11 @@ fn existing(
         if let Some(question) = question {
             ask::text(b, Role::Paragraph, &question, look::ASK_QUESTION);
         }
+        if let needs::Need::Card(card) = need
+            && let Some(outcome) = root.pages().needs().refused(card.object)
+        {
+            crate::confirm::answer_refusal(b, w, outcome);
+        }
         if let Some(group) = &group {
             super::findings::group_rows(b, group, w, bindings, times);
             if let needs::Need::Card(card) = need {
@@ -121,9 +126,6 @@ fn existing_acts(
             let mut asked = ask::read(card, w);
             if except == lines::First::Full {
                 ask::primary_first(&mut asked);
-            }
-            if let Some(outcome) = root.pages().needs().refused(card.object) {
-                crate::confirm::outcome_words(b, w, outcome);
             }
             if card.key.is_some() || card.outcome.is_some() {
                 crate::confirm::card_controls(b, root, card, w, bindings);

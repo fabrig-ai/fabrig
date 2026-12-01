@@ -1263,6 +1263,7 @@ pub enum Word {
     NeedsYouCount,
     NeedsYouCountCut,
     ToastAnswered,
+    ToastAnswerRefused,
     ToastLater,
     ToastNotSent,
     ToastUndo,
@@ -2430,7 +2431,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3005;
+// Four answer refusal phrases (client/pages/needs-you-state.md, 1).
+const PHRASES: u32 = 3009;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2460,10 +2462,11 @@ const PHRASES: u32 = 3005;
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
-const SEGMENTS: u32 = 5620;
+// Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
+const SEGMENTS: u32 = 5628;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69913;
-const ALL: [Word; 2250] = [
+const ENGLISH_BYTES: u32 = 70043;
+const ALL: [Word; 2251] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3660,6 +3663,7 @@ const ALL: [Word; 2250] = [
     Word::NeedsYouCount,
     Word::NeedsYouCountCut,
     Word::ToastAnswered,
+    Word::ToastAnswerRefused,
     Word::ToastLater,
     Word::ToastNotSent,
     Word::ToastUndo,
@@ -5954,6 +5958,7 @@ impl Word {
             Self::NeedsYouCount => 3083,
             Self::NeedsYouCountCut => 3332,
             Self::ToastAnswered => 3333,
+            Self::ToastAnswerRefused => 4612,
             Self::ToastLater => 3334,
             Self::ToastNotSent => 3789,
             Self::ToastUndo => 3335,
@@ -7229,6 +7234,9 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     // The toast wraps the outgoing choice or the reply label (3.5).
     if word == Word::ToastAnswered {
         return temper_client_protocol_wire::CUE_BYTES.checked_add(14).ok_or(Invalid::Overflow);
+    }
+    if word == Word::ToastAnswerRefused {
+        return Ok(240); // 60 characters, at most four bytes each.
     }
     if word == Word::AnsweredReply {
         return Ok(temper_client_protocol_wire::CUE_BYTES);
@@ -8698,6 +8706,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedsYouCount => (&[b"Needs you ", b""], &[Number]),
         Word::NeedsYouCountCut => (&[b"Needs you ", b"+"], &[Number]),
         Word::ToastAnswered => (&[b"Answered: ", b""], &[Name]),
+        Word::ToastAnswerRefused => (&[b"Not answered: \xe2\x80\x9c", b"\xe2\x80\x9d. "], &[Name]),
         Word::ToastNotSent => (&[b"That answer wasn't sent. Press it again."], &[]),
         Word::ToastLater => (&[b"Later: it stays in Needs you, after the others."], &[]),
         Word::ToastUndo => (&[b"Undo"], &[]),

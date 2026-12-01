@@ -2336,44 +2336,39 @@ fn home_refusal_reopens_the_card_with_the_engines_words() {
     let mut root = everyday(false, &[PARSED], true);
     needs_act(&mut root, N::Choose { object: PARSED, words: b"MIT".as_slice().into() });
     let env = skein_lib::Env { now: skein_lib::Time::ZERO.saturating_add(HOLD), wall: f::NOW, limits: home_limits() };
-    let mut out = Queue::uncapped();
-    d::fire(&mut root, &env, &mut out);
-    d::step(&mut root, &env, d::Event::Client { event: jig_client::Event::Stored }, &mut out);
-    let attempt = out
-        .iter()
-        .find_map(|request| {
-            if let d::Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { attempt, .. } },
-            } = request
-            {
-                Some(*attempt)
-            } else {
-                None
-            }
-        })
-        .expect("answer sent");
-    d::step(
-        &mut root,
-        &env,
-        d::Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::Answer {
-                    attempt,
-                    envelope: skein_lib::RequestEnvelope::Final,
-                    why: None,
-                    answer: Some(jig_client::Answered::Jig(c::Answer::Refused {
-                        refusal: c::Refusal::NotOffered,
-                        at: None,
-                    })),
-                },
-            },
-        },
-        &mut out,
-    );
+    let attempt = super::toast::sent_answer(&mut root, &env);
+    super::toast::refuse_answer(&mut root, &env, attempt, c::Refusal::NotOffered);
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
         let card = styled(view.tree(), crate::look::NEED_CARD);
-        contains(&f::nodes_text(subtree(view.tree(), card.id)), "not offered");
+        let nodes = subtree(view.tree(), card.id);
+        let question =
+            nodes.iter().position(|node| node.styles.as_slice().contains(&crate::look::ASK_QUESTION)).unwrap();
+        let refusal =
+            nodes.iter().position(|node| node.name.as_deref() == Some(b"This act is not offered".as_slice())).unwrap();
+        let acts = nodes.iter().position(|node| node.styles.as_slice().contains(&crate::look::NEED_ACTS)).unwrap();
+        assert!(question < refusal && refusal < acts);
         main_find(view.tree(), Role::Heading { level: 1 }, b"One thing needs you.");
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "test assertions inspect semantic subtrees")]
+fn a_compact_home_line_keeps_its_refusal_after_its_text() {
+    use d::pages::needs::{Act as N, HOLD};
+    let mut root = everyday(false, &[QUESTIONS[0], PARSED], true);
+    needs_act(&mut root, N::Choose { object: PARSED, words: b"MIT".as_slice().into() });
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO.saturating_add(HOLD), wall: f::NOW, limits: home_limits() };
+    let attempt = super::toast::sent_answer(&mut root, &env);
+    super::toast::refuse_answer(&mut root, &env, attempt, c::Refusal::NotOffered);
+    for (view, browser) in [(f::page_view(&root), false), (f::browser_page_view(&root), true)] {
+        let line = styled(view.tree(), crate::look::HOME_LINE);
+        let nodes = subtree(view.tree(), line.id);
+        let refusal = nodes.iter().find(|node| node.styles.as_slice().contains(&crate::look::REFUSAL)).unwrap();
+        assert_eq!(refusal.states.as_slice().contains(&skein_ui::State::ShownFolded), browser);
+        let text = f::nodes_text(nodes);
+        let question = skein_lib::bytes::find(&text, b"Which license?").unwrap();
+        let refusal = skein_lib::bytes::find(&text, b"This act is not offered").unwrap();
+        assert!(question < refusal);
     }
 }
 #[test]

@@ -134,6 +134,11 @@ pub fn main(
             b.close();
         }
     }
+    let lines = super::needs::recent(root.pages().needs(), times, inbox.filter.project);
+    if !lines.is_empty() {
+        text(b, Role::Heading { level: 2 }, &words.say(Word::NeedsAnswered, &[]));
+        super::ask::answered_lines(b, &lines, words, bindings);
+    }
     super::needs::decided(b, root, words, bindings, times);
     crate::confirm::main(b, root, words, bindings, rows);
     b.close();
@@ -398,6 +403,9 @@ fn entry(
         b.name(&name);
         control(b, bindings, Role::Link, &name, update_act(card, task));
         b.close();
+    }
+    if !update && let Some(outcome) = root.pages().needs().refused(card.object) {
+        crate::confirm::answer_refusal(b, words, outcome);
     }
     b.close();
 }

@@ -718,7 +718,7 @@ fn goal_states() {
             Some(b"Nothing is left in your pool to fund a goal.".as_slice())),
         ("held by chats", true, None, 0, 100, false, &[4, 2, 8][..],
             Some("Nothing is left in your pool to fund a goal: your open chats hold it. Close one you’ve finished with, and you can start this.".as_bytes())),
-        ("refused", true, None, 100, 0, true, &[4, 2, 8][..], Some(b"Limit reached".as_slice())),
+        ("refused", true, None, 100, 0, true, &[4, 2, 8][..], Some(b"Limit reached: words are at most 65 bytes".as_slice())),
         ("no ways", false, None, 100, 0, false, &[][..], None),
     ] {
         let mut root = f::GoalCase { ways, funds, reserved, ..f::GoalCase::READY }.root();
