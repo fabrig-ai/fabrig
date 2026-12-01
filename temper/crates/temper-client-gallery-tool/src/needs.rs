@@ -367,7 +367,7 @@ pub fn domain(name: &str) -> Domain {
                                     number: 1,
                                     task,
                                     at: 0,
-                                    reach: temper_protocol_reaches::reach_record(&reach),
+                                    reach: temper_protocol_reaches::reach_record(&reach), answered: None, suggestion: None,
                                 },
                         )
                         .expect("one asked row");
@@ -606,8 +606,9 @@ fn approval(name: &str, me: u64) -> temper_client_protocol_wire::v1::Approvals {
         } else {
             None
         },
+        bound: None,
     };
-    w::Approvals { rows: List::from_boxed(Box::new([row])), more: 0 }
+    w::Approvals { rows: List::from_boxed(Box::new([row])), more: 0, follows: List::with_capacity(0) }
 }
 
 fn classes(root: &mut Domain, read: skein_lib::Token, name: &str, out: &mut Queue<Request>) {

@@ -440,11 +440,15 @@ fn every_way_file_row_reads_in_its_place() {
             assert!(names.insert(name), "{place:?} lists {name} twice");
             assert!(row.applies.note().len() + row.line.len() <= 160, "{place:?} {name}: description too long");
             if let Place::Takes = place {
-                let body = format!(
-                    "headline = 'Exit'\nstart = 'land'\ntakes = ['{name}']\n[tasks.land]\nexecutor = 'change'\nproducer = 'handed'\ninto = 'base'\n"
-                );
+                let start = if name == "diff" {
+                    "executor = 'change'\nproducer = 'handed'\ninto = 'base'\n"
+                } else {
+                    "executor = { agent = 'implementer' }\nholds = ['branch']\n"
+                };
+                let body = format!("headline = 'Exit'\nstart = 'first'\ntakes = ['{name}']\n[tasks.first]\n{start}");
                 let way = read_way(b"example", body.as_bytes()).expect("each documented offer input reads");
-                assert_eq!(way.takes[0].name(), name.as_bytes());
+                let [take] = way.takes.as_ref() else { panic!("expected just {name}") };
+                assert_eq!(take.name(), name.as_bytes());
                 continue;
             }
             let mut exercised = false;

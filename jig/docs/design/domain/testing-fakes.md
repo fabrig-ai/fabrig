@@ -144,23 +144,21 @@ more than one world needs them (skein/docs/foundation/testing-strategy.md, secti
     default: the kept commit's fork is rehearsed in `World::finish`,
     after the closing oracle, and from `Drop` where no `finish` ran.
   - **The conformance harness:** `Harness::check_store(&self) ->
-    Result<(), Violation>`, over a cold snapshot (`cold_snapshot`), with
-    four methods each application gives: `rehearse(domain: &mut
-    Self::Domain)`, before its start begins, which makes the start stop
-    before the switch; `rehearsed(domain: &Self::Domain) -> bool`, it
-    stopped there; `refused(domain: &Self::Domain) -> Option<String>`,
-    its start's refusal in its `Debug` form; and `start_phase(domain:
-    &Self::Domain) -> String`, the phase its start is in, which names a
-    refusal's phase and a stalled start's, so that no finding parses a
-    phase out of a refusal's text. Every application of the harness
-    gives them from its own root: jig's test root, the example
-    application's root (`../examples.md`, 4) and temper's. The per-commit
-    check clones the application's configuration, so that associated
-    type is `Clone`, and builds its peers and systems afresh
-    (`Application::peers` and `Application::systems`, from the
-    configuration and the harness's seed), never a copy of the live
-    ones: the cold readback (`Application::cold`) gives the fresh peers
-    what the store holds, its start stops before the switch, so no
+    Result<(), Violation>`, over a cold snapshot (`cold_snapshot`), the
+    kit's own (`testing.md`, 5.1): it reads where the rehearsing start
+    stands from the application's port, as the engine reports it, each
+    phase as it begins and its refusal with its phase and first failure,
+    so that no finding parses a phase out of a refusal's text; it stops
+    the start at its switch, which it doesn't carry to the store, or at
+    its opening where no switch comes, and the root keeps no rehearsing
+    mode. Every application of the harness is rehearsed the same way:
+    jig's test root, the example application's root (`../examples.md`,
+    4) and temper's. The per-commit check clones the application's
+    configuration, so that associated type is `Clone`, and builds a fresh
+    root, fresh scripted peers from the scenario's scripts and fresh
+    systems' fakes from the configuration and the harness's seed, never a
+    copy of the live ones: the cold readback gives the fresh peers and
+    fakes what the store holds, its start stops before the switch, so no
     connector reaches its system, and a fake's pending calls and a peer's
     held outputs hold reply capabilities no copy may duplicate. Its
     verdict is the start's alone: it runs no outside inspection of the
@@ -175,8 +173,8 @@ more than one world needs them (skein/docs/foundation/testing-strategy.md, secti
   - **A restart the run makes anyway is its commit's check:** in a
     commit-cut sweep (`Cut::EachCommitFrom`, `fork_cuts`, the core
     world's `World::sweep`), each child's cold restart is a start over
-    its commit's store, so a refusal there is the finding, read through
-    `refused` (the core world's `start_failure()`), naming the commit it
+    its commit's store, so a refusal there is the finding, read from the
+    application's port (the core world's `start_failure()`), naming the commit it
     restarted from, and the parent counts each such commit `restarted`:
     those sweeps check every commit, at no second start's cost. The core
     world's sweep takes a commit's cut as `Cut::Durable(n)`, one per

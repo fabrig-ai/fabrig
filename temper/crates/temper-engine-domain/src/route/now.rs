@@ -58,14 +58,7 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
                     temper_engine_domain_procedures::workspace::documents::directory_index(
                         &workspace.run.workspace.repositories,
                     ),
-                    if item.writable {
-                        None
-                    } else {
-                        match item.start {
-                            Some(commit) => Some(forge::BriefCommit(commit)),
-                            None => None,
-                        }
-                    },
+                    forge_route::documents::brief(&domain.forge, context.task, context.requester, item),
                 ))
             } else {
                 None

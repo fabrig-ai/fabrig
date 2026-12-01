@@ -555,6 +555,46 @@ const ENDS: &[EndWords] = &[
 fn id(number: u16) -> PhraseId {
     PhraseId { owner: owner(), number }
 }
+const KEY_TABLE_FULL: u16 = 230;
+
+#[must_use]
+pub fn key_table_full(words: &Words, full: jig_client::TableFull) -> Box<[u8]> {
+    let name = jig_client::words::full_table_phrase(full.table);
+    let holes = [Hole::Name(copy_of(name.as_bytes())), Hole::Number(u64::from(full.figure))];
+    words.book().say(words.language, id(KEY_TABLE_FULL), &holes).expect("checked account phrase").text
+}
+
+fn extend_key_table_full(shapes: &mut List<PhraseShape>, phrases: &mut List<Phrase>) {
+    let id = id(KEY_TABLE_FULL);
+    // The carried-values table has the longest name in the closed vocabulary.
+    let bytes = u32::try_from(jig_client::words::full_table_phrase(jig_client::FullTable::Carried).len())
+        .expect("a table name fits");
+    shapes
+        .push(PhraseShape {
+            id,
+            holes: Box::new([
+                HoleShape { kind: HoleKind::Name, bytes },
+                HoleShape { kind: HoleKind::Number, bytes: 0 },
+            ]),
+            plural: None,
+        })
+        .expect("account shape fits");
+    phrases
+        .push(Phrase {
+            id,
+            forms: Box::new([Form {
+                class: PluralClass::Other,
+                segments: Box::new([
+                    Segment::Text(copy_of(b"The key could not be stored: ")),
+                    Segment::Hole { index: 0, kind: HoleKind::Name },
+                    Segment::Text(copy_of(b" are full, at most ")),
+                    Segment::Hole { index: 1, kind: HoleKind::Number },
+                    Segment::Text(copy_of(b".")),
+                ]),
+            }]),
+        })
+        .expect("account phrase fits");
+}
 #[must_use]
 pub fn say(words: &Words, word: Word, holes: &[Hole]) -> Box<[u8]> {
     let number = if word == Word::OwnCount {
@@ -601,6 +641,7 @@ pub fn say(words: &Words, word: Word, holes: &[Hole]) -> Box<[u8]> {
     words.book().say(words.language, id(number), holes).expect("checked account phrase").text
 }
 pub(crate) fn extend(shapes: &mut List<PhraseShape>, phrases: &mut List<Phrase>, name_bytes: u32, text_bytes: u32) {
+    extend_key_table_full(shapes, phrases);
     for (index, (_, literal)) in ROWS.iter().enumerate() {
         let id = id(u16::try_from(index).expect("account words fit"));
         shapes.push(PhraseShape { id, holes: Box::new([]), plural: None }).expect("account shapes fit");
@@ -691,7 +732,7 @@ pub(crate) fn extend(shapes: &mut List<PhraseShape>, phrases: &mut List<Phrase>,
     }
 }
 pub(crate) fn capacity(words: &Words) -> Option<u32> {
-    let mut most = 0;
+    let mut most = words.book().capacity(id(KEY_TABLE_FULL))?;
     for number in 0..u16::try_from(ROWS.len()).ok()? {
         most = most.max(words.book().capacity(id(number))?);
     }

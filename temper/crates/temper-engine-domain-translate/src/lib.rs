@@ -22,16 +22,24 @@ pub mod calls;
 pub mod change_delegate;
 pub mod change_llm;
 pub mod change_plan;
+pub mod change_relay;
 pub mod configuration;
+pub mod copy_decisions;
+pub mod copy_news;
 pub mod document;
 pub mod landing_policy;
 pub mod landing_result;
+pub mod members;
+pub mod offered_goals;
 pub mod prepare;
 pub mod project_settings;
 pub mod project_ways;
 pub mod push;
+pub mod remember;
 #[cfg(test)]
 mod tests;
+pub mod tier_words;
+pub mod workspaces;
 
 fn append(out: &mut skein_lib::List<u8>, bytes: &[u8]) {
     for byte in bytes {

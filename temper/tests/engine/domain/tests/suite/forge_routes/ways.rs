@@ -549,6 +549,55 @@ fn hand_it_over(world: &mut World, legacy: &engine::Assignment, original: &[u8],
     assert!(row.ci.is_some_and(|ci| ci.head == translate::commit(head) && ci.status == Status::Passed));
 }
 
+#[test]
+fn a_goal_in_a_way_milestone_waits_for_both_siblings() {
+    let mut world = work::method_world(
+        work::unadopted(),
+        &[
+            (b".temper/ways.toml", b"offer = ['milestone']\n[default]\nmilestone = 'milestone'\n"),
+            (b".temper/ways/milestone.toml", work::GATHER),
+            (work::CHARTER, work::CHARTER_WORDS),
+        ],
+    );
+    let run_spend = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
+    hello_goal_worker(&mut world, Token::new(7), 0, run_spend, Box::new([]));
+    let gather =
+        start(&mut world, 106, start_request(w::Command::Milestone, 200_000, b"Polish the examples"), MILESTONE);
+
+    let mut request = start_request(w::Command::Goal, 40_000, b"Polish the first example");
+    request.milestone = Some(gather);
+    let at = world.assigned.len();
+    let first = start(&mut world, 107, request.clone(), MILESTONE);
+    let first_run = next_assignment(&mut world, at);
+    assert_eq!(first_run.task, first);
+
+    request.words = b"Polish the second example".as_slice().into();
+    let second = start(&mut world, 108, request.clone(), MILESTONE);
+    let second_run = next_assignment(&mut world, at + 1);
+    assert_eq!(second_run.task, second);
+
+    request.words = b"Review both examples".as_slice().into();
+    request.after = List::from_boxed(Box::new([second, first]));
+    let task = start(&mut world, 109, request, MILESTONE);
+    let row = live_task(&world, task);
+    assert_eq!(row.dependencies.as_ref(), &[second, first]);
+    assert_eq!(row.waiting_on.as_ref(), &[second, first]);
+    settle(&mut world);
+    assert!(!world.assigned.iter().any(|run| run.task == task));
+
+    goal_landing::finish_goal(&mut world, &first_run);
+    settle(&mut world);
+    assert_eq!(live_task(&world, task).waiting_on.as_ref(), &[second]);
+    assert!(!world.assigned.iter().any(|run| run.task == task));
+
+    goal_landing::finish_goal(&mut world, &second_run);
+    let goal = next_assignment(&mut world, at + 2);
+    assert_eq!(goal.task, task);
+    assert!(live_task(&world, task).waiting_on.is_empty());
+    goal_landing::finish_goal(&mut world, &goal);
+    world.close();
+}
+
 fn milestone(world: &mut World) {
     // The project asks about tests; the milestone's classes allow the goal to decide.
     super::decided::classes(
@@ -589,9 +638,10 @@ fn milestone(world: &mut World) {
             why: b"It covers the changed example.".as_slice().into(),
             paths: Box::new([]),
             under: 0,
+            answers: None,
         }),
     );
-    assert!(matches!(answer, engine::CallAnswer::Decided { took: Some(words), reach: Some(reach) }
+    assert!(matches!(answer, engine::CallAnswer::Decided { took: Some(words), reach: Some(reach), feedback: None, }
         if words.as_ref() == b"Focused" && reach.decided()));
 
     let child = delegate_change(world, &goal, 109, b"Revise the example on the goal branch");

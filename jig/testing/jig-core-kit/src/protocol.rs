@@ -245,6 +245,15 @@ impl Stand {
         }
     }
 
+    /// Take up a staged opaque scripted call at the testing protocol stand.
+    pub fn scripted_take_up(&mut self, ask: requests::Ask) -> Vec<root::Event> {
+        match self.take_up(ask) {
+            TakeUp::Echo(events) => events,
+            TakeUp::Dropped => Vec::new(),
+            TakeUp::Manual(..) => unreachable!("the scripted worker answers its own fixture calls"),
+        }
+    }
+
     pub fn forget_relay(&mut self, channel: Token, task: u64, attempt: u64, name: &[u8]) {
         let Some(parts) = jig_protocol_charter::call_key(name, attempt) else { return };
         let key = core::CallKey { task, attempt, completion: parts.completion, position: parts.position };

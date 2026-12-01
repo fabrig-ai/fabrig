@@ -77,6 +77,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 w::Request::DismissMaking(_)
                 | w::Request::MakeRepository(_)
                 | w::Request::OpenChange(_)
+                | w::Request::Attend(_)
                 | w::Request::AcceptOffer(_)
                 | w::Request::StartWork(_)
                 | w::Request::MoveWork(_)
@@ -204,17 +205,17 @@ fn print(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> j
     let bytes = if json {
         let bounds = skein_json::writer::Limits { depth: 8, length: limits.tools.text };
         let mut measure = skein_json::writer::Encoder::measure(&bounds);
-        encode(word, why, kept, operation.word, &mut measure);
+        encode(word, why.as_ref(), kept, operation.word, &mut measure);
         let Ok(size) = measure.measured() else { return render::failure(b"result limit", true, 1) };
         let mut out = skein_json::writer::Encoder::write(size, &bounds);
-        encode(word, why, kept, operation.word, &mut out);
+        encode(word, why.as_ref(), kept, operation.word, &mut out);
         let bytes = out.finish();
         if kept { render::outcome::newline(&bytes) } else { bytes }
     } else {
         let mut measure = render::Text::measure();
-        text(word, why, kept, operation.word, &mut measure);
+        text(word, why.as_ref(), kept, operation.word, &mut measure);
         let mut out = render::Text::writing_exact(measure);
-        text(word, why, kept, operation.word, &mut out);
+        text(word, why.as_ref(), kept, operation.word, &mut out);
         out.finish()
     };
     if bytes.len() > usize::try_from(limits.tools.text).expect("text fits") {
@@ -226,7 +227,7 @@ fn print(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> j
         jig::Printed { file: jig::FileEnd::Keep, status, stdout: Box::default(), stderr: bytes }
     }
 }
-fn text(word: &[u8], why: Option<(&[u8], &[u8])>, kept: bool, operation: &[u8], out: &mut render::Text) {
+fn text(word: &[u8], why: Option<&RefusalWords>, kept: bool, operation: &[u8], out: &mut render::Text) {
     if kept {
         out.put(b"kept: ");
         out.put(operation);
@@ -243,7 +244,7 @@ fn text(word: &[u8], why: Option<(&[u8], &[u8])>, kept: bool, operation: &[u8], 
 }
 fn encode(
     word: &[u8],
-    why: Option<(&[u8], &[u8])>,
+    why: Option<&RefusalWords>,
     kept: bool,
     operation: &[u8],
     out: &mut skein_json::writer::Encoder,
@@ -268,7 +269,7 @@ fn encode(
     }
 }
 
-type RefusalWords = (&'static [u8], &'static [u8]);
+type RefusalWords = (&'static [u8], Box<[u8]>);
 type AnswerWords = (&'static [u8], Option<RefusalWords>, u8);
 fn answer_words(answer: w::Outcome, end: bool) -> Option<AnswerWords> {
     Some(match answer {
@@ -278,7 +279,7 @@ fn answer_words(answer: w::Outcome, end: bool) -> Option<AnswerWords> {
             (b"remove_refused", Some(temper_client_domain_forge::forge::forges::connect_refusal(&value.why)), 2)
         }
         w::Outcome::EndRefused(value) if end => match &value.why {
-            w::EndRefusal::NotOffered => (b"end_refused", Some((b"not_offered", b"not offered")), 2),
+            w::EndRefusal::NotOffered => (b"end_refused", Some((b"not_offered", b"not offered".as_slice().into())), 2),
         },
         w::Outcome::Unknown => (b"unknown", None, 1),
         w::Outcome::Removed
@@ -299,6 +300,8 @@ fn answer_words(answer: w::Outcome, end: bool) -> Option<AnswerWords> {
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
         | w::Outcome::OfferLanding(_)
+        | w::Outcome::Attended
+        | w::Outcome::OfferStarted(_)
         | w::Outcome::LandRefused(_)
         | w::Outcome::Tier(_)
         | w::Outcome::NotTheirs

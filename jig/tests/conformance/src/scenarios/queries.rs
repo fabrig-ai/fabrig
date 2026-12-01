@@ -1,5 +1,6 @@
 //! Query deliveries and ended pages checked against the durable index.
 use super::{World, ask, check};
+use crate::SendStory;
 use crate::{Neighbours, Store};
 use jig_conformance::{referee::Violation, scenarios::Action};
 use jig_domain_core::{self as core, documents, reads};
@@ -30,20 +31,21 @@ fn indexed(store: &Store) -> Vec<u64> {
         .collect()
 }
 fn read(world: &mut World, from: Option<reads::Cursor>) {
-    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
+    world.send_story(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party {
             reply: ReplyTo::new(Token::new(READ)),
-            sign_in: world.peers.peers.parties[0].sign_in.expect("signed in"),
+            sign_in: world.peers.parties[0].sign_in.expect("signed in"),
         },
         read: reads::Read::Tasks { query: query(), live: None, ended: from },
     })));
 }
+#[expect(clippy::too_many_lines, reason = "the scenario action table keeps its read and watch phases in one match")]
 pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Result<bool, Violation> {
     match action {
         Action::WatchQuery => {
-            if *phase < 2 && world.peers.children.is_empty() {
+            if *phase < 2 && world.systems.children.is_empty() {
                 let mut intent = jig_test_profile::fixtures::create_chat(
-                    world.peers.peers.creating.as_ref().expect("fixture creating authority"),
+                    &world.systems.creating,
                     1,
                     0,
                     b"query task".as_slice().into(),
@@ -59,8 +61,8 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
                 *phase += 1;
                 return Ok(true);
             }
-            if world.peers.children.is_empty() {
-                world.peers.children = world
+            if world.systems.children.is_empty() {
+                world.systems.children = world
                     .store
                     .rows
                     .values()
@@ -70,15 +72,16 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
                     })
                     .collect();
             }
-            world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
+            world.send_story(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
                 watcher: Token::new(WATCH),
-                sign_in: world.peers.peers.parties[0].sign_in.expect("signed in"),
+                sign_in: world.peers.parties[0].sign_in.expect("signed in"),
                 subject: documents::Watched::Query { query: query() },
                 window: documents::Window { rows: 4, after: None },
             })));
         }
         Action::EndTask => {
-            let task = *world.peers.children.iter().find(|task| !super::ended(world, **task)).expect("live query task");
+            let task =
+                *world.systems.children.iter().find(|task| !super::ended(world, **task)).expect("live query task");
             if *phase == 0 && !world.peers.assignments.iter().any(|(assigned, _)| *assigned == task) {
                 world.advance(6_000_000_000);
                 *phase = 1;
@@ -93,20 +96,20 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
         }
         Action::ReadEnded => {
             if *phase == 0 {
-                world.peers.query.found.clear();
+                world.systems.query.found.clear();
                 *phase = 1;
                 read(world, Some(reads::Cursor::Store { scope: reads::Scope::Tasks { query: query() }, after: None }));
                 return Ok(true);
             }
-            if let Some(next) = world.peers.query.next.take() {
+            if let Some(next) = world.systems.query.next.take() {
                 read(world, Some(next));
                 return Ok(true);
             }
             check(
-                world.peers.query.found == indexed(&world.store),
+                world.systems.query.found == indexed(&world.store),
                 "ended query differs from its durable party index",
             )?;
-            world.peers.query.checks += 1;
+            world.systems.query.checks += 1;
         }
         Action::Compound
         | Action::CompoundAgain
@@ -153,59 +156,41 @@ fn line(store: &Store, line: &documents::TaskLine) {
     };
     assert_eq!((line.project, line.requester), (owner.project, owner.requester));
 }
-pub(crate) fn delivered(peers: &mut Neighbours, store: &Store, delivery: &root::Delivery) {
-    match delivery {
-        root::Delivery::Party(core::engine::party::Out::Delivery { watcher, document })
-            if *watcher == Token::new(WATCH) =>
-        {
-            let documents::Document::Lines(lines) = document.as_ref() else { panic!("watched query") };
-            for value in &lines.lines {
-                line(store, value);
-            }
-            peers.query.deliveries += 1;
+pub(crate) fn delivered(
+    peers: &mut Neighbours,
+    store: &Store,
+    watches: &[(Token, Box<documents::Document>)],
+    reads: &[(u64, reads::Answer)],
+) {
+    for (watcher, document) in watches {
+        if *watcher != Token::new(WATCH) {
+            continue;
         }
-        root::Delivery::Party(core::engine::party::Out::Read { reply, answer })
-            if *reply == ReplyTo::new(Token::new(READ)) =>
-        {
-            let reads::Answer::Tasks(page) = answer else { panic!("ended query page: {answer:?}") };
-            let reads::EndedGroup::Rows { rows, next, .. } = &page.ended else { panic!("ended index") };
-            for value in rows {
-                line(store, value);
-                peers.query.found.push(value.chip.number);
-            }
-            peers.query.next.clone_from(next);
+        let documents::Document::Lines(lines) = document.as_ref() else { panic!("watched query") };
+        for value in &lines.lines {
+            line(store, value);
         }
-        root::Delivery::AssignedJob { .. }
-        | root::Delivery::Link { .. }
-        | root::Delivery::ProjectMade { .. }
-        | root::Delivery::EngineApplication(_)
-        | root::Delivery::Host { .. }
-        | root::Delivery::CallBusy { .. }
-        | root::Delivery::ApplicationDocument { .. }
-        | root::Delivery::ApplicationRead { .. }
-        | root::Delivery::Application { .. }
-        | root::Delivery::Projection { .. }
-        | root::Delivery::Message { .. }
-        | root::Delivery::Party(_)
-        | root::Delivery::CallAnswer { .. }
-        | root::Delivery::Assigned { .. }
-        | root::Delivery::Assemble(_)
-        | root::Delivery::Hosting(_)
-        | root::Delivery::System { .. }
-        | root::Delivery::LostRead { .. }
-        | root::Delivery::Store(_)
-        | root::Delivery::Connector(..)
-        | root::Delivery::Resume(_)
-        | root::Delivery::ConnectorLoad { .. }
-        | root::Delivery::Procedure { .. } => {}
+        peers.query.deliveries += 1;
+    }
+    for (reply, answer) in reads {
+        if *reply != READ {
+            continue;
+        }
+        let reads::Answer::Tasks(page) = answer else { panic!("ended query page: {answer:?}") };
+        let reads::EndedGroup::Rows { rows, next, .. } = &page.ended else { panic!("ended index") };
+        for value in rows {
+            line(store, value);
+            peers.query.found.push(value.chip.number);
+        }
+        peers.query.next.clone_from(next);
     }
 }
 pub(super) fn check_ending(world: &World) -> Result<(), Violation> {
     check(
-        world.peers.children.len() == 3
+        world.systems.children.len() == 3
             && indexed(&world.store).len() == 3
-            && world.peers.query.checks == 3
-            && world.peers.query.deliveries >= 4,
+            && world.systems.query.checks == 3
+            && world.systems.query.deliveries >= 4,
         "query was not watched and read across all three task ends and restarts",
     )
 }

@@ -1407,6 +1407,14 @@ fn assert_prepare_hold(limits: &StoryLimits, reason: &str) {
     let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("hold account") };
     let words = std::str::from_utf8(words).expect("account words");
     assert!(words.contains(reason), "{words}");
+    assert!(words.len() <= skein_lib::usize_of(tasks::HOLD_ACCOUNT_BYTES), "{words}");
+    assert!(
+        words.ends_with(&format!(
+            "; resolve this reason, then task release {0} --hold {1}; or task cancel {0} REASON",
+            task.number, task.revisions.hold,
+        )),
+        "{words}"
+    );
 }
 
 #[test]
@@ -1421,7 +1429,7 @@ fn an_undeclared_prepare_holds_the_landing_with_its_reason() {
 fn a_refused_prepare_holds_the_landing_with_authority_findings() {
     assert_prepare_hold(
         &StoryLimits { turn: true, refuse_prepare: true, ..StoryLimits::default() },
-        "executor outside its delegation authority",
+        "job 1 is outside the deployment's rules; an owner of the deployment adds it to the rules",
     );
 }
 

@@ -115,6 +115,7 @@ fn again(value: p::Again) -> w::KeyedAnswer {
             held,
             room_at: skein_codec::convert::wall_to_record(&room_at),
         }),
+        p::Again::TableFull(full) => w::KeyedAnswer::TableFull(super::table_full_to_record(&full)),
         p::Again::NotReady => w::KeyedAnswer::NotReady,
     }
 }

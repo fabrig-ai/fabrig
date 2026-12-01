@@ -68,7 +68,7 @@ mod temper_dir_goal;
 mod ways;
 #[path = "forge_routes/work.rs"]
 mod work;
-pub(crate) use work::seeded_copy_accepts;
+pub(crate) use work::{seeded_copy_accepts, seeded_multiple_exits};
 
 #[path = "forge_routes/context_projects.rs"]
 mod context_projects;
@@ -139,6 +139,7 @@ mod held_change;
 pub(crate) mod landing;
 mod milestone_branch;
 pub(super) mod milestones;
+mod narrowed_executors;
 #[path = "forge_routes/producer_failure.rs"]
 mod producer_failure;
 mod question_target;

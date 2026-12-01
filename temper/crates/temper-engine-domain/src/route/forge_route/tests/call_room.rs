@@ -15,6 +15,8 @@ use temper_engine_domain_forge_change as change;
 
 const CHANGE: u64 = 51;
 const ENTRY: u64 = 101;
+// One entry fills the outbox in this fixture.
+const OUTBOX_ENTRIES: u32 = 1;
 const HEAD: [u8; 32] = [3; 32];
 const BASE: [u8; 32] = [4; 32];
 const RIGHT: Token = Token::new(501);
@@ -66,7 +68,7 @@ fn fixture_with_deletion(full: bool, proposal: bool, deleting: bool) -> (Domain,
         }));
     }
     let mut limits = crate::tests::resume_fixture::limits();
-    limits.forge.entries = 1;
+    limits.forge.entries = OUTBOX_ENTRIES;
     limits.authority.segments = 8;
     let mut records = skein_lib::List::with_capacity(4);
     for row in [
@@ -327,7 +329,7 @@ fn a_described_call_keeps_its_room_while_a_change_tries_to_open() {
     let second = CallKey { position: 1, ..key };
     assert_ne!(key, second);
     call(&mut domain, &env, second, &mut decision);
-    assert_eq!(rendered(&mut domain, &env, decision), CallAnswer::Unavailable);
+    assert_eq!(rendered(&mut domain, &env, decision), CallAnswer::OutboxFull { entries: OUTBOX_ENTRIES });
     assert!(domain.work.is_empty());
     assert_wait(&open(&mut domain, &env));
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -364,7 +366,8 @@ fn a_call_answers_unavailable_with_no_room_or_room_promised_to_a_waiter() {
         }
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         call(&mut domain, &env, key, &mut decision);
-        assert_eq!(rendered(&mut domain, &env, decision), CallAnswer::Unavailable);
+        assert_eq!(rendered(&mut domain, &env, decision), CallAnswer::OutboxFull { entries: OUTBOX_ENTRIES });
+        assert!(crate::route::call_answer(&domain, key).is_none());
         assert!(domain.forge_effects.is_empty());
         assert!(domain.work.is_empty());
         assert_unheld(&domain, key);

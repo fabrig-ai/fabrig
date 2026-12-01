@@ -542,7 +542,9 @@ impl Component {
                 return;
             }
             people::Reply::Again(people::Again::NotReady) => w::ApprovalSignInAnswer::NotReady,
-            people::Reply::Again(people::Again::Busy | people::Again::Full { .. }) => w::ApprovalSignInAnswer::Busy,
+            people::Reply::Again(people::Again::Busy | people::Again::Full { .. } | people::Again::TableFull(_)) => {
+                w::ApprovalSignInAnswer::Busy
+            }
             people::Reply::Full { sign_ins, earliest } => {
                 let expires = self.approval.live.get(&digest).expect("reserved approval").expires;
                 w::ApprovalSignInAnswer::Full(w::ApprovalFull {

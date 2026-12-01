@@ -3,6 +3,7 @@ use crate::{Script, world::Settings};
 use jig_channel_kit::fixtures as channel;
 use jig_client_protocol_kit::native::NativeClient;
 use skein_io::kernel::Fd;
+use std::sync::OnceLock;
 
 pub(crate) mod drawn;
 pub(crate) mod park;
@@ -38,6 +39,21 @@ pub(crate) fn client(chat: Chat, root: Fd, seed: u64, script: Script) -> NativeC
     client
 }
 
+// Only the fixture document and wire tables are shared; each start has its own files and runtime.
+pub(crate) fn prepared(chat: Chat) -> &'static jig_test_service::Prepared {
+    static FINITE: OnceLock<jig_test_service::Prepared> = OnceLock::new();
+    static OPEN: OnceLock<jig_test_service::Prepared> = OnceLock::new();
+    static DRAWN: OnceLock<jig_test_service::Prepared> = OnceLock::new();
+    static DELEGATE_WAIT: OnceLock<jig_test_service::Prepared> = OnceLock::new();
+    let fixture = match chat {
+        Chat::Finite | Chat::FiniteText => &FINITE,
+        Chat::OpenText => &OPEN,
+        Chat::Drawn => &DRAWN,
+        Chat::DelegateWait => &DELEGATE_WAIT,
+    };
+    fixture.get_or_init(|| jig_test_service::prepare(&document(chat)).expect("prepared one-process fixture"))
+}
+
 pub(crate) fn document(chat: Chat) -> Vec<u8> {
     let engine = engine_document();
     let engine = match chat {
@@ -66,12 +82,12 @@ fn engine_document() -> String {
         .replace(r#""people.projects":2"#, r#""people.projects":2,"authority.projects":1"#)
 }
 pub(crate) fn store_limits() -> jig_test_service::limits::Limits {
-    static LIMITS: std::sync::OnceLock<jig_test_service::limits::Limits> = std::sync::OnceLock::new();
+    static LIMITS: OnceLock<jig_test_service::limits::Limits> = OnceLock::new();
     *LIMITS.get_or_init(profile)
 }
 /// The deployment's configured model names, by which the store keeps a role's models.
 pub(crate) fn store_names() -> &'static [jig_domain_core::settings::ModelName] {
-    static NAMES: std::sync::OnceLock<Box<[jig_domain_core::settings::ModelName]>> = std::sync::OnceLock::new();
+    static NAMES: OnceLock<Box<[jig_domain_core::settings::ModelName]>> = OnceLock::new();
     NAMES.get_or_init(|| jig_protocol_store::codec::names(&engine().llm.models()))
 }
 fn profile() -> jig_test_service::limits::Limits {

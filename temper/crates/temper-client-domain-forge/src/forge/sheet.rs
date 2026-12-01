@@ -1230,6 +1230,7 @@ fn connect_refused(why: w::ForgeRefusal) -> Refused {
         w::ForgeRefusal::Role => Refused::Role,
         w::ForgeRefusal::NotConnected => Refused::NotConnected,
         w::ForgeRefusal::Busy => Refused::Busy,
+        w::ForgeRefusal::Full(full) => Refused::Words(super::words::forge_full(super::forges::wire_full(&full))),
         w::ForgeRefusal::NoSuchForge
         | w::ForgeRefusal::NotTaken
         | w::ForgeRefusal::Connected

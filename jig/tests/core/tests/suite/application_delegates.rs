@@ -174,3 +174,75 @@ fn a_root_made_delegate_uses_no_edge_but_the_runs_delegation_still_does() {
     let row = live_row(&world, child);
     assert_eq!((row.work, row.recipe.as_deref()), (parent, None));
 }
+
+/// Exercise a connector's real keyed application part in the core world.
+pub(super) fn party_part(world: &mut World, key: u8, revision: u64, op: jig::ops::Op) -> jig::ops::party::Outcome {
+    let scope = jig::requests::ApplicationScope::Project(PROJECT);
+    world.domain.stage_application_part(jig::requests::PartyIntent::one(scope, op));
+    world.send(root::Event::Application {
+        reply_to: ReplyTo::new(Token::new(u64::from(key))),
+        sign_in: world.sign_in.expect("signed in"),
+        key: [key; 16],
+        scope,
+        number: CONNECTOR,
+        digest: [key; 32],
+        value: jig_test_connector::ApplicationRequest {
+            object: 1,
+            revision,
+            value: 1,
+            release: Some(jig_test_connector::ApplicationRelease { task: 1, revision: 0, again: None }),
+        },
+        carried: None,
+    });
+    world.domain.take_application_part_answer().expect("connector's part was answered")
+}
+
+pub(super) fn party_recipe(name: &[u8], member: &jig::ops::party::Member) -> tasks::Recipe {
+    use jig::ops::party::{Contract, TaskExecutor};
+    let executor = match member.executor {
+        TaskExecutor::Agent { charter } => tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(charter)),
+        TaskExecutor::Procedure { connector, code } => tasks::RecipeExecutor::Procedure { connector, code },
+        other @ TaskExecutor::Person(_) => panic!("not an executor in these recipes: {other:?}"),
+    };
+    let Contract::Report { words } = member.contract else { panic!("report fixture") };
+    tasks::Recipe {
+        name: name.into(),
+        template: tasks::RecipeTemplate {
+            executor,
+            contract: tasks::Contract::Report { words },
+            flags: tasks::Flags {
+                ended_by: match member.flags.ended_by {
+                    jig::ops::party::EndedBy::Result => tasks::EndedBy::Result,
+                    jig::ops::party::EndedBy::Requester => tasks::EndedBy::Requester,
+                    other => panic!("not an ending in these recipes: {other:?}"),
+                },
+                conversation: member.flags.conversation,
+                listed: member.flags.listed,
+                retention: tasks::Retention::Kept,
+            },
+            label: member.label,
+            shallower: 1,
+            budget: tasks::TemplateBudget::Given,
+            deadline: tasks::TemplateDeadline::Given,
+            tracked: member.tracked,
+            grace: None,
+            llm: None,
+            resources: Box::new([]),
+            wake: None,
+        },
+        delegates: Box::new([]),
+        gathers: None,
+        parameters: Box::new([]),
+    }
+}
+
+pub(super) fn party_work(member: &mut jig::ops::party::Member, set: &[u8], recipes: Box<[tasks::Recipe]>) {
+    member.recipe = Some(recipes[0].name.clone());
+    member.recipes = Some(Box::new(tasks::Recipes {
+        name: set.into(),
+        source: Box::new([]),
+        revision: 1,
+        parameters: Box::new([]),
+        recipes,
+    }));
+}

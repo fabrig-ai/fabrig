@@ -24,8 +24,8 @@ fn the_night_scales_staging_under_an_observed_requirement_without_an_agent() {
 fn the_nights_scale_entry_survives_the_commits_around_its_admission() {
     let baseline = night(17, Cut::None);
     let entry = baseline
-        .peers
-        .entries
+        .systems
+        .entries()
         .iter()
         .filter_map(|(commit, kind)| (*kind == 2).then_some(*commit))
         .min()
@@ -60,7 +60,7 @@ fn the_alert_storm_reaches_triage_and_the_person_accepts_the_production_restart(
 
 pub(super) fn assert_alert(world: &jig_conformance::Harness<jig_ops_world::conformance::Ops>) {
     assert!(!world.outcome().stopped, "crashes {:?}: {}", world.outcome().crashes, world.trace.join("\n"));
-    assert!(world.peers.results.contains(&5), "on-call read the incident report");
+    assert!(world.systems.outside.results.contains(&5), "on-call read the incident report");
     let ended = |number| {
         world
             .store
@@ -90,7 +90,7 @@ pub(super) fn assert_alert(world: &jig_conformance::Harness<jig_ops_world::confo
             }
         }
     }
-    let (_, incident, association) = world.peers.lead_commits.first().expect("durable lead association");
+    let (_, incident, association) = world.systems.outside.lead_commits.first().expect("durable lead association");
     assert_eq!(incident.lead, Some(5));
     assert_eq!(incident.alerts.as_ref(), &[12]);
     assert_eq!(association.task, 2);
@@ -111,58 +111,41 @@ pub(super) fn assert_alert(world: &jig_conformance::Harness<jig_ops_world::confo
     );
 }
 
-fn result_world() -> jig_conformance::Harness<jig_ops_world::conformance::Ops> {
-    use jig_domain_core as core;
-
-    use jig_ops_domain as root;
-    use jig_ops_world::conformance::{Config, Ops, Story};
-    use skein_lib::{ReplyTo, Token};
-    let mut world = jig_conformance::Harness::<Ops>::new(Config::new(176, Story::Alert), 176);
-    world.drain().expect("cold root");
-    world.send(root::Event::Party(core::engine::party::In::Act {
-        act: Box::new({
-            let intent = jig_ops_world::conformance::chat(b"a result reading story");
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(177)),
-                    sign_in: world.peers.sign_in.expect("signed in"),
-                    key: [177; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-    }));
-    for _ in 0..128 {
-        world.iterate().expect("scripted chat starts");
-        if world.peers.has_active_agent() {
-            break;
-        }
-    }
-    assert!(world.peers.has_active_agent(), "assigned scripted chat");
-    world
+fn protocol_chat() -> jig_ops_world::direct::Driver {
+    let mut driver = jig_ops_world::direct::Driver::started_with_store(176);
+    driver.chat();
+    driver
 }
 
 #[test]
 fn a_run_whose_result_does_not_decode_fails_its_attempt_as_invalid() {
     use jig_domain_core as core;
+    use jig_domain_host as host;
     use jig_domain_tasks as tasks;
     use jig_ops_domain as root;
-    let mut world = result_world();
-    let (task, attempt) = world.peers.assignments[0];
-    for event in world.peers.finish_result(world.clock(), b"not a smith result") {
-        world.send(event);
-    }
-    world.drain().expect("invalid result is answered");
-    let Some(root::Record::Core(core::Record::Core(core::CoreRecord::Terminal(terminal)))) =
-        world.store.rows.get(&root::Key::Core(core::Key::Core(core::CoreKey::Terminal { task, attempt })))
-    else {
-        panic!("durable failed attempt");
-    };
+    let mut driver = protocol_chat();
+    driver.send_agent(host::FromAgent::Finished {
+        owner: driver.owner,
+        turns: 0,
+        spent: 0,
+        read: None,
+        finish: host::Finish::Ended { outcome: b"not a smith result".as_slice().into() },
+    });
+    driver.send_agent(host::FromAgent::Gone { owner: driver.owner, detail: Box::new([]) });
+    driver.settle();
+    let terminal = driver
+        .transactions
+        .iter()
+        .flat_map(|(_, writes)| writes)
+        .find_map(|write| match write {
+            root::Write::Save(root::Record::Core(core::Record::Core(core::CoreRecord::Terminal(terminal)))) => {
+                Some(terminal)
+            }
+            _ => None,
+        })
+        .expect("durable failed attempt");
     assert_eq!(terminal.end, tasks::End::Failed(tasks::Class::Invalid));
+    driver.check_store();
 }
 
 #[test]
@@ -172,16 +155,11 @@ fn a_stale_attempts_decoded_answer_is_fenced_and_decides_nothing() {
     use jig_domain_tasks as tasks;
     use jig_ops_domain as root;
     use skein_lib::Token;
-    let mut world = result_world();
-    let (task, live) = world.peers.assignments[0];
-    let attempt = live.checked_sub(1).expect("earlier attempt");
-    world.drain().expect("the live assignment is settled before the stale answer arrives");
-    let live_key = root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)));
-    let terminal = |attempt| root::Key::Core(core::Key::Core(core::CoreKey::Terminal { task, attempt }));
-    let before = world.store.rows.get(&live_key).expect("live task").clone();
-    let before_terminal = world.store.rows.get(&terminal(live)).cloned();
-    let answer = world.peers.host_up(host::LinkUp::Answer {
-        run: Token::new(task),
+    let mut driver = protocol_chat();
+    let (task, live) = driver.assignment.expect("released assignment on the worker link");
+    let attempt = live.raw().checked_sub(1).expect("earlier attempt");
+    let answer = driver.host_up(host::LinkUp::Answer {
+        run: task,
         attempt: Token::new(attempt),
         answer: host::RunAnswer {
             read: None,
@@ -194,56 +172,93 @@ fn a_stale_attempts_decoded_answer_is_fenced_and_decides_nothing() {
             },
         },
     });
-    let jig_ops_domain::Event::Host { input: jig_domain_core::engine::host::In::Ended(ended), .. } = &answer else {
+    let root::Event::Host { input: core::engine::host::In::Ended(ended), .. } = &answer else {
         panic!("result decoded at arrival");
     };
-    assert_eq!(ended.end, Some(jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid)));
-    world.send(answer);
-    world.drain().expect("stale answer discarded at the fleet fence");
-    assert_eq!(world.store.rows.get(&live_key), Some(&before));
-    assert!(!world.store.rows.contains_key(&terminal(attempt)));
-    assert_eq!(world.store.rows.get(&terminal(live)), before_terminal.as_ref());
+    assert_eq!(ended.end, Some(tasks::End::Failed(tasks::Class::Invalid)));
+    let before = driver.transactions.len();
+    driver.send(answer);
+    driver.settle();
+    assert_eq!(driver.transactions.len(), before, "no live task change or terminal for either attempt");
+    driver.check_store();
+}
+
+fn connector_call(
+    tool: &[u8],
+    input: &[u8],
+    writes: bool,
+) -> jig_conformance::Harness<jig_ops_world::conformance::Ops> {
+    use jig_domain_core as core;
+    use jig_fake_workers::{Call, Script};
+    use jig_ops_world::conformance::{Config, Story, chat, fixture};
+    use skein_lib::{ReplyTo, Token};
+    let config = Config::new(176, Story::Alert);
+    let mut fixture = fixture::<jig_ops_world::conformance::Ops>(&config);
+    fixture.workers[0].scripts.push(Box::new([
+        Script::Call(Call::Opaque { name: b"call".as_slice().into(), tool: tool.into(), input: input.into(), writes }),
+        Script::Wait,
+    ]));
+    let mut world = jig_conformance::Harness::with_trace(config, fixture, 176, true);
+    world.drain().expect("signed in");
+    let intent = chat(b"a result reading story");
+    world.give(core::Event::Party(core::engine::party::In::Act {
+        act: Box::new(jig_domain_contract::ops::Act {
+            by: jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(177)),
+                sign_in: world.systems.outside.sign_in.expect("signed in"),
+                key: [177; 16],
+            },
+            scope: intent.scope,
+            ops: intent.ops,
+            compound: intent.compound,
+        }),
+        carrying: None,
+        models: Box::new([]),
+    }));
+    world
+}
+
+fn relay_error(world: &jig_conformance::Harness<jig_ops_world::conformance::Ops>, error: bool) -> bool {
+    let answer = format!("answer: Host {{ error: {error},");
+    world
+        .trace
+        .iter()
+        .any(|line| line.starts_with("output ") && line.contains("Engine(Relayed {") && line.contains(&answer))
 }
 
 #[test]
 fn an_ops_call_that_does_not_decode_is_answered_naming_the_field() {
-    let mut world = result_world();
-    let answers = world.peers.call_answers.len();
-    let commits = world.outcome().commits;
-    for event in
-        world.peers.tool_call(world.clock(), b"effect_restart", br#"{"environment":"production","operation":77}"#, true)
-    {
-        world.send(event);
-    }
+    let mut world = connector_call(b"effect_restart", br#"{"environment":"production","operation":77}"#, true);
     for _ in 0..128 {
-        world.iterate().expect("undecodable effect answered");
-        if world.peers.call_answers.len() > answers {
+        world.iterate().expect("scripted chat starts");
+        if !world.peers.assignments.is_empty() {
             break;
         }
     }
+    let commits = world.outcome().commits;
+    world.drain().expect("undecodable effect answered");
     assert_eq!(world.outcome().commits, commits, "an undecodable call decides nothing");
-    assert_eq!(
-        world.peers.call_answers[answers],
-        (true, b"effect_restart: the field service is missing".as_slice().into())
-    );
-    world.drain().expect("scripted run settles after the answer");
-    assert!(world.peers.entries.is_empty(), "an undecodable effect admits no outbox entry");
+    let [(_, _, _, text)] = world.peers.workers[0].call_answers.as_slice() else {
+        panic!("one error at the worker");
+    };
+    assert_eq!(text.as_ref(), b"effect_restart: the field service is missing");
+    assert!(relay_error(&world, true), "the connector relayed a tool error");
+    assert!(world.systems.outside.entries.is_empty(), "an undecodable effect admits no outbox entry");
 }
 
 #[test]
 fn an_ops_read_is_decoded_outside_the_root_and_answered() {
-    let mut world = result_world();
-    let answers = world.peers.call_answers.len();
-    for event in world.peers.tool_call(
-        world.clock(),
+    let mut world = connector_call(
         b"read_logs",
         br#"{"environment":"production","service":"checkout","from":0,"through":0,"max_bytes":256,"filter":""}"#,
         false,
-    ) {
-        world.send(event);
-    }
+    );
     world.drain().expect("decoded read answered");
-    let (error, text) = &world.peers.call_answers[answers];
-    assert!(!error, "the authenticated task admits its connector read");
+    let (task, attempt) = world.peers.assignments[0];
+    let [(caller, activation, _, text)] = world.peers.workers[0].call_answers.as_slice() else {
+        panic!("one answer at the worker");
+    };
+    assert_eq!((*caller, *activation), (task, attempt));
     assert_eq!(text.as_ref(), b"baseline", "the production log read is answered unchanged");
+    assert!(relay_error(&world, false), "the authenticated task admits its connector read");
 }

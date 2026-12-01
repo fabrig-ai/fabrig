@@ -167,6 +167,41 @@ pub(super) fn plan(
     out
 }
 
+/// Read just the workspace inputs of a surviving attempt, without planning another brief.
+pub(crate) fn reattached(core: &Core, env: &Env<Limits>, task: u64, attempt: u64) -> Option<parts::Preparation> {
+    let run = core.tasks.run_context(task)?;
+    let workspace_policy = match run.executor {
+        ops::Executor::Agent { .. } => {
+            let policy = &core.charter_of(task).policy;
+            Some(parts::WorkspacePolicy {
+                tools: policy.tools,
+                inspect: policy.inspect,
+                modify: policy.modify,
+                shell: policy.shell,
+            })
+        }
+        ops::Executor::Job { .. } => None,
+        ops::Executor::Procedure { .. } | ops::Executor::Person(_) => return None,
+    };
+    let write_verdict = write_verdict(core, env, &run, workspace_policy);
+    Some(parts::Preparation {
+        task,
+        project: run.project,
+        requester: run.requester,
+        root: run.root,
+        attempt,
+        executor: run.executor,
+        workspace_policy,
+        write_verdict,
+        spec: run.spec,
+        saved: run.saved,
+        documents: Box::new([]),
+        core: Box::new([]),
+        slots: 0,
+        budget: 0,
+    })
+}
+
 fn write_verdict(
     core: &Core,
     env: &Env<Limits>,

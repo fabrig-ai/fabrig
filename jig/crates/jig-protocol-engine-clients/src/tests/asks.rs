@@ -139,10 +139,14 @@ fn an_application_record_is_routed_with_its_digest() {
     );
 }
 #[test]
-fn a_third_exchange_past_the_client_s_bound_is_busy() {
-    let mut exchange = Exchange::new();
+fn a_keyed_ask_past_sign_in_room_names_the_table() {
+    // Pin the sign-in's room independently of the global exchange bound.
+    const SIGN_IN_ROOM: u32 = 2;
+    let mut env = f::env();
+    env.limits.exchanges_per_client = SIGN_IN_ROOM;
+    let mut exchange = Exchange::with_env(env);
     let body = f::keyed(w::Owner::Jig, jig_client_protocol_wire::VERSION, f::encode_ask(&f::start()));
-    for _ in 0..2_u32 {
+    for _ in 0..SIGN_IN_ROOM {
         exchange.send(crate::Message::Request(body.clone()));
         exchange.authenticate();
         let Some(Request::Party(_)) = exchange.out.pop() else {
@@ -152,7 +156,10 @@ fn a_third_exchange_past_the_client_s_bound_is_busy() {
     let owner = exchange.send(crate::Message::Request(body));
     exchange.authenticate();
     assert!(exchange.out.is_empty());
-    assert_eq!(exchange.response(owner), (200, b"\x02".as_slice()));
+    assert_eq!(
+        exchange.answer(owner),
+        w::KeyedAnswer::TableFull(w::TableFull { table: w::FullTable::SignInExchanges, figure: SIGN_IN_ROOM })
+    );
 }
 
 fn cut(exchange: &mut Exchange, owner: Token) {
@@ -222,15 +229,19 @@ fn a_resend_takes_one_exchange_and_receives_the_parked_asks_answer() {
 }
 
 #[test]
-fn a_parked_ask_still_counts_toward_the_global_exchange_bound() {
+fn a_parked_ask_can_fill_the_global_exchange_table() {
+    const GLOBAL_ROOM: u32 = 1; // One parked exchange leaves no global credit.
     let mut env = f::env();
-    env.limits.exchanges = 1;
+    env.limits.exchanges = GLOBAL_ROOM;
     let mut exchange = Exchange::with_env(env);
     let (owner, _) = exchange.ask();
     cut(&mut exchange, owner);
     let other = send_ask(&mut exchange, [6; 16]);
     assert!(exchange.out.is_empty(), "global limit keeps a new ask out of the core");
-    assert_eq!(exchange.answer(other), w::KeyedAnswer::Busy);
+    assert_eq!(
+        exchange.answer(other),
+        w::KeyedAnswer::TableFull(w::TableFull { table: w::FullTable::Exchanges, figure: GLOBAL_ROOM })
+    );
 }
 
 #[test]

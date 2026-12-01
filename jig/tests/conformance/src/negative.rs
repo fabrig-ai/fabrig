@@ -44,7 +44,7 @@ pub enum Fault {
 #[must_use]
 pub fn world(fault: Fault) -> jig_conformance::Harness<Testing> {
     let scenario = (fault == Fault::StaleVerdict).then_some(jig_conformance::scenarios::Scenario::ChangedJudge);
-    jig_conformance::Harness::new(Config::new(31, false, 2, scenario).broken(fault), 31)
+    crate::world(Config::new(31, false, 2, scenario).broken(fault), 31)
 }
 
 type EngineOutput = Output<root::Write, Delivery>;
@@ -135,9 +135,31 @@ pub(crate) fn released(
 ) -> Vec<EngineOutput> {
     let mut corrupt = Vec::new();
     for output in outputs {
-        if config.fault == Fault::StalledStart && matches!(&output, Output::Deliver(Delivery::Start { .. })) {
+        if config.fault == Fault::StalledStart
+            && matches!(&output, Output::Deliver(Delivery::Held(root::Delivery::Store(_))))
+        {
             continue;
         }
+        let output = match (config.fault, output) {
+            (
+                Fault::WrongRestart,
+                Output::Deliver(Delivery::Peer(core::Peer::Application(core::engine::application::Out::Start {
+                    phase: Some(core::start::Phase::LoadCore),
+                }))),
+            ) => Output::Deliver(Delivery::Peer(core::Peer::Application(core::engine::application::Out::Start {
+                phase: Some(core::start::Phase::RestoreConnector { connector: 2 }),
+            }))),
+            (
+                Fault::WrongRestart,
+                Output::Deliver(Delivery::Held(root::Delivery::Store(core::engine::store::Out::Load {
+                    range: core::engine::store::Range::Start { after: None, .. },
+                    ..
+                }))),
+            ) if domain.start_phase() == Some(core::start::Phase::LoadCore) => {
+                Output::Deliver(Delivery::Held(root::Delivery::ConnectorLoad { number: 2, after: None }))
+            }
+            (_, output) => output,
+        };
         let Output::Commit { number, writes } = output else {
             corrupt.push(output);
             continue;
@@ -204,18 +226,12 @@ pub(crate) fn released(
 }
 
 pub(crate) fn delivery(fault: Fault, mut delivery: Delivery) -> Delivery {
-    match (&mut delivery, fault) {
-        (Delivery::Start { phase: phase @ core::start::Phase::LoadCore, out }, Fault::WrongRestart) => {
-            *phase = core::start::Phase::RestoreConnector { connector: 2 };
-            *out = jig_test_store::StoreOut::ConnectorLoad { number: 2, after: None };
-        }
-        (
-            Delivery::Held(root::Delivery::System { call: connector::SystemRequest::Apply { effect, .. }, .. }),
-            Fault::WrongKind,
-        ) => {
-            effect.kind += 1;
-        }
-        _ => {}
+    if let (
+        Delivery::Held(root::Delivery::System { call: connector::SystemRequest::Apply { effect, .. }, .. }),
+        Fault::WrongKind,
+    ) = (&mut delivery, fault)
+    {
+        effect.kind += 1;
     }
     delivery
 }

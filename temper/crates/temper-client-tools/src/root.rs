@@ -32,6 +32,7 @@ pub struct Root {
     opens: crate::change::open::Opens,
     landings: crate::landing::Landings,
     devices: crate::push::Devices,
+    attention: crate::attention::Attention,
     findings: crate::finding::Findings,
     follows: crate::follow::Follows,
     tiers: crate::tier::Tiers,
@@ -106,6 +107,7 @@ impl Root {
             opens: crate::change::open::Opens::new(),
             landings: crate::landing::Landings::new(),
             devices: crate::push::Devices::new(),
+            attention: crate::attention::Attention::new(rows),
             findings: crate::finding::Findings::new(),
             follows: crate::follow::Follows::new(),
             tiers: crate::tier::Tiers::new(),
@@ -230,6 +232,7 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 .expect("bounded calls");
             let active = active
                 .saturating_add(root.devices.calls())
+                .saturating_add(root.attention.calls())
                 .saturating_add(root.tiers.calls())
                 .saturating_add(root.opens.calls())
                 .saturating_add(root.ways.calls())
@@ -249,6 +252,8 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 let called = runner::Called { number, call_number, call, json, value };
                 if crate::push::owns(&called.call) {
                     crate::push::call(&mut root.devices, &root.client, env, called, &mut child);
+                } else if crate::attention::owns(&called.call) {
+                    crate::attention::call(&mut root.attention, &root.client, env, called, &mut child);
                 } else if crate::finding::owns(&called.call) {
                     crate::finding::call(&mut root.findings, &root.client, env, called, &mut child);
                 } else if crate::making::owns(&called.call) {
@@ -537,6 +542,7 @@ fn route_owner(
                 legacy_start(root, env, legacy, child);
             }
             crate::push::told(&mut root.devices, &root.client, env, &told, child);
+            crate::attention::told(&mut root.attention, &root.client, env, &told, child);
             crate::finding::told(&mut root.findings, &root.client, env, &told, child);
             crate::making::told(&mut root.maker, &root.client, env, &told, child);
             crate::tier::told(&mut root.tiers, env, &told, child);
@@ -556,6 +562,7 @@ fn route_owner(
     if me_changed {
         crate::way::ready(&mut root.ways, &root.client, env, child);
         crate::push::ready(&mut root.devices, &root.client, env, child);
+        crate::attention::ready(&mut root.attention, &root.client, env, child);
         crate::finding::ready(&mut root.findings, &root.client, env, child);
         crate::drafts::ready(&mut root.drafts, &root.client, env, child);
         crate::change::open::ready(&mut root.opens, &root.client, env, child);
@@ -655,6 +662,12 @@ pub struct Parts;
 impl jig::render::Parts for Parts {
     fn task_details_read(&self, project: u32, task: u64) -> Option<jig_client::Readable> {
         Some(crate::copy::read(project, task))
+    }
+    fn task_details_has_copy(&self, page: &jig_client::Readout) -> Option<bool> {
+        crate::copy::present(page)
+    }
+    fn recorded_copy_chat(&self, task: &jig_client::contract::Task) -> bool {
+        crate::copy::recorded_chat(task)
     }
     fn task_details_watch(&self, task: u64) -> Option<jig_client::Watchable> {
         Some(crate::copy::watch(task))

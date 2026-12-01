@@ -239,11 +239,12 @@ fn approvals(name: &str) -> Box<[u8]> {
                 can_sign: List::with_capacity(0),
                 can_sign_more: 0,
                 size: Some(w::ApprovalSize { files: 4, additions: 142, deletions: 18, cut: false }),
+                bound: None,
             })
             .expect("two approvals");
         }
     }
-    wire::approvals(&w::Approvals { rows, more: 0 })
+    wire::approvals(&w::Approvals { rows, more: 0, follows: List::with_capacity(0) })
 }
 
 /// The mockup's decisions name tasks, not standing-role records the client cannot read.
@@ -305,6 +306,7 @@ fn decision_row(task: u64, wall: Wall) -> w::Decision {
             away: false,
         },
         facts: Some(w::DecidedTask { title: title.as_bytes().into(), milestone: None, ended: None }),
+        answered: None,
     }
 }
 pub(crate) fn needs_decisions(project: u32) -> Box<[u8]> {
@@ -357,6 +359,7 @@ fn decisions(name: &str, project: u32) -> Box<[u8]> {
                     away: false,
                 },
                 facts: Some(w::DecidedTask { title: b"coupons goal".as_slice().into(), milestone: None, ended: None }),
+                answered: None,
             }
         } else {
             decision_row(101, now(name))

@@ -1081,8 +1081,21 @@ fn set_up_refused_line(binary: &str, number: u16, why: temper_engine_domain_forg
         SetUpRefusal::NotOffered => "not offered",
         SetUpRefusal::Busy => "busy",
         SetUpRefusal::Invalid => "invalid: the organization, repository or project name is empty or too long",
+        SetUpRefusal::Full(full) => {
+            let why = full_forge_table(full);
+            return format!("{binary} serve: forge {number}: set up refused: {why}\n");
+        }
     };
     format!("{binary} serve: forge {number}: set up refused: {why}\n")
+}
+
+fn full_forge_table(full: temper_engine_domain_forge::ForgeFull) -> String {
+    use temper_engine_domain_forge::ForgeTable;
+    let table = match full.table {
+        ForgeTable::Forges => "forge.forges",
+        ForgeTable::SetupRuns => "setup.runs",
+    };
+    format!("{table} full (configured: {})", full.figure)
 }
 
 fn setup_stopped_line(binary: &str, number: u16, why: temper_engine_service::SetupStopped) -> String {
@@ -1091,6 +1104,7 @@ fn setup_stopped_line(binary: &str, number: u16, why: temper_engine_service::Set
         SetupStopped::NotPrepared => format!("prepare it with `{binary} forge prepare`"),
         SetupStopped::Missing => "setup host missing".into(),
         SetupStopped::Busy => "setup host busy".into(),
+        SetupStopped::Full(full) => full_forge_table(full),
         SetupStopped::Removal { path, errno } => {
             format!("removing the handover: {}: errno {errno}", super::path(&path).display())
         }

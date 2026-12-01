@@ -530,8 +530,8 @@ fn budget(file: &mut File, table: Table, raw: Value) -> Option<u64> {
     found
 }
 
-fn amount(text: &[u8]) -> Option<u64> {
-    let point = bytes::find(text, b".")?;
+pub(crate) fn amount(text: &[u8]) -> Option<u64> {
+    let Some(point) = bytes::find(text, b".") else { return bytes::decimal(text)?.checked_mul(100) };
     let whole = bytes::decimal(text.get(..point)?)?;
     let fraction = text.get(point.checked_add(1)?..)?;
     let digits = bytes::decimal(fraction)?;

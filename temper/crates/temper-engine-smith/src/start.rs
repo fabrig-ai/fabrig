@@ -125,6 +125,18 @@ pub fn charter(assignment: &engine::Assignment) -> run::Charter {
     charter_with_history(assignment, !assignment.transcript.is_empty())
 }
 
+fn stock_copy_chat(assignment: &engine::Assignment) -> bool {
+    if assignment.charter != temper_engine_domain::room::COPY_CHAT_CHARTER {
+        return false;
+    }
+    for repository in &assignment.workspace.repositories {
+        if repository.copy.is_some() {
+            return true;
+        }
+    }
+    false
+}
+
 fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::Charter {
     let mut sections = List::with_capacity(assignment.sections.len().try_into().expect("bounded brief sections"));
     for item in &assignment.sections {
@@ -134,13 +146,17 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
             .expect("bounded brief sections");
     }
     let policy = &assignment.run.policy;
-    let declarations = crate::calls::tools_for_charter(
-        assignment.charter,
-        policy.call_timeout,
-        policy.tools,
-        assignment.run.authority.tools,
-        assignment.run.ended_by == tasks::EndedBy::Standing,
-    );
+    let declarations = if stock_copy_chat(assignment) {
+        crate::calls::copy_chat_tools(policy.call_timeout, policy.tools, assignment.run.authority.tools)
+    } else {
+        crate::calls::tools_for_charter(
+            assignment.charter,
+            policy.call_timeout,
+            policy.tools,
+            assignment.run.authority.tools,
+            assignment.run.ended_by == tasks::EndedBy::Standing,
+        )
+    };
     let mut tools = List::with_capacity(u32::try_from(declarations.len()).expect("bounded host tools"));
     for tool in declarations {
         tools

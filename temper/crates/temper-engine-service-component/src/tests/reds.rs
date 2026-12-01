@@ -102,6 +102,7 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         behind_wait: None,
         room: None,
         opened_source: None,
+        handed_documents: None,
         source: None,
         source_head: None,
         prepared_base: None,
@@ -352,6 +353,7 @@ fn an_attempt_without_a_push_destination_is_refused_admission() {
     let (mut service, run) = fixtures::claimed_chat();
     let before = service.engine.as_ref().unwrap().domain.deployment().commits;
     let bytes = payload::ask(&v1::Ask::Admit(v1::Admit {
+        documents_parent: None,
         documents: None,
         offer: None,
         rewind: false,

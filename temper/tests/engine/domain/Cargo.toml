@@ -22,6 +22,7 @@ temper-protocol-reaches.workspace = true
 temper-client-protocol-wire.workspace = true
 temper-client-tools.workspace = true
 jig-protocol-engine-clients.workspace = true
+jig-engine-clients-kit.workspace = true
 jig-client-protocol-wire.workspace = true
 jig-client-protocol-link.workspace = true
 jig-client.workspace = true
@@ -65,6 +66,8 @@ temper-engine-forge-world = { path = "../forge" }
 skein-fake-forge-domain.workspace = true
 smith-domain.workspace = true
 smith-domain-run.workspace = true
+smith-charter.workspace = true
+smith-protocol-translate.workspace = true
 smith-domain-session.workspace = true
 smith-domain-tools.workspace = true
 
@@ -82,7 +85,6 @@ temper-limits-fixtures.workspace = true
 temper-reference-settings.workspace = true
 temper-engine-service-startup.workspace = true
 smith-transcript.workspace = true
-jig-engine-clients-kit.workspace = true
 jig-client-kit.workspace = true
 jig-people-kit.workspace = true
 jig-tasks-kit.workspace = true

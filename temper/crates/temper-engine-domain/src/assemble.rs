@@ -328,8 +328,15 @@ fn plan_forge_section(
     plan: &mut List<parts::Section>,
 ) -> Token {
     let kind = forge_kind_number(&forge_brief_kind(source));
-    // A chat's documents guide must not displace the brief it needs to work.
-    let required = if let forge::BriefSource::Documents { head, .. } = source { head.is_some() } else { true };
+    // An owner can work without the guide, but a change needs to know its pinned input.
+    let required = if let forge::BriefSource::Documents { from, .. } = source {
+        match from {
+            forge::DocumentsBrief::Chat | forge::DocumentsBrief::Work => false,
+            forge::DocumentsBrief::Goal(_) | forge::DocumentsBrief::Handed(_) => true,
+        }
+    } else {
+        true
+    };
     let token = bind(domain, task, kind, true);
     domain.work.push(Work::Forge(forge::Event::PlanBrief { section: token, source, partner }));
     plan.push(parts::Section {
@@ -352,7 +359,7 @@ pub(crate) fn finish_brief_plan(
     context: &parts::Preparation,
     workspace: parts::Workspace,
     design: Option<forge::DotGoal>,
-    documents: Option<(u64, Option<forge::BriefCommit>)>,
+    documents: Option<(u64, forge::DocumentsBrief)>,
 ) {
     let parent = match context.requester {
         ops::Party::Task(parent) => Some(parent),
@@ -368,11 +375,11 @@ pub(crate) fn finish_brief_plan(
             plan_forge_section(domain, context.task, source, None, 5, limit, &mut plan);
         }
         let mut home_documents = None;
-        if let Some((directory, head)) = documents {
+        if let Some((directory, from)) = documents {
             if design.is_some() {
                 home_documents = Some(directory);
             } else {
-                let source = forge::BriefSource::Documents { directory, head };
+                let source = forge::BriefSource::Documents { directory, from };
                 plan_forge_section(domain, context.task, source, None, 5, forge::DOCUMENTS_SECTION_BYTES, &mut plan);
             }
         }

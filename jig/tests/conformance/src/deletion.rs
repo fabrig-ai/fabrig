@@ -1,6 +1,7 @@
 //! Store-family deletion stories (jig/docs/design/domain/people/acts.md, 2, and jig/docs/design/domain/people/README.md, 7).
-use crate::{Config, Testing, actions::World};
-use jig_conformance::{Cut, Harness};
+use crate::SendStory;
+use crate::{Config, actions::World};
+use jig_conformance::Cut;
 use jig_domain_accounts as accounts;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
@@ -32,22 +33,24 @@ fn drain(world: &mut World) {
 const PARTY_REPLY_BASE: u64 = 9000;
 
 fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
-    world.send(jig_core_kit::fixtures::party_ask(
+    world.send_story(jig_core_kit::fixtures::party_ask(
         PARTY_REPLY_BASE,
-        world.peers.peers.parties[0].sign_in.expect("owner signed in"),
+        world.peers.parties[0].sign_in.expect("owner signed in"),
         key,
         ask,
     ));
     drain(world);
 }
 fn remove_project(world: &mut World, key: u8) {
-    world.send(root::Event::Engine(jig_domain_core::Event::Application(jig_core_kit::fixtures::deployment_event(
-        1,
-        [key; 16],
-        ReplyTo::new(Token::new(9500 + u64::from(key))),
-        jig_domain_contract::requests::ApplicationScope::Project(1),
-        jig_domain_contract::ops::Op::RemoveProject { grace: None },
-    ))));
+    world.send_story(root::Event::Engine(jig_domain_core::Event::Application(
+        jig_core_kit::fixtures::deployment_event(
+            1,
+            [key; 16],
+            ReplyTo::new(Token::new(9500 + u64::from(key))),
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        ),
+    )));
     drain(world);
 }
 fn row(world: &World, task: u64) -> &tasks::TaskRecord {
@@ -78,7 +81,7 @@ fn ready(world: &mut World) {
     assert!(!world.peers.assignments.is_empty(), "initial chat assigned");
 }
 fn adoption(world: &mut World) {
-    world.send(root::Event::Connector {
+    world.send_story(root::Event::Connector {
         number: 1,
         event: connector::Event::Adopt {
             project: 1,
@@ -96,7 +99,7 @@ fn adoption(world: &mut World) {
 }
 fn proposal_rows(world: &mut World) {
     let (task, attempt) = world.peers.assignments[0];
-    world.send(root::Event::EffectCall {
+    world.send_story(root::Event::EffectCall {
         to: ReplyTo::new(Token::new(9802)),
         key: core::CallKey { task, attempt, completion: 1, position: 0 },
         number: 1,
@@ -132,7 +135,7 @@ fn core_rows(world: &mut World) {
     crate::actions::say(world, 30);
     drain(world);
     let task = world.peers.assignments[0].0;
-    world.send(root::Event::connector_up(
+    world.send_story(root::Event::connector_up(
         jig_core_kit::fixtures::CONNECTOR,
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             fence: None,
@@ -181,12 +184,8 @@ fn people_rows(world: &mut World) {
             jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
         ),
     );
-    let chat = jig_test_profile::fixtures::create_chat(
-        world.peers.peers.creating.as_ref().expect("creating fixture"),
-        1,
-        0,
-        b"ended conversation".as_slice().into(),
-    );
+    let chat =
+        jig_test_profile::fixtures::create_chat(&world.systems.creating, 1, 0, b"ended conversation".as_slice().into());
     ask(world, 35, chat);
     let other = world
         .store
@@ -243,7 +242,7 @@ fn task_rows(world: &mut World) {
     let mut authority = row(world, task).authority.clone();
     authority.budget.spend = 10;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(crate::actions::run_act(
+    world.send_story(crate::actions::run_act(
         world,
         core::CallKey { task, attempt, completion: 1, position: 0 },
         ReplyTo::new(Token::new(9800)),
@@ -313,7 +312,7 @@ fn task_rows(world: &mut World) {
         ),
     );
     assert!(world.store.rows.keys().any(|key| matches!(key, root::Key::Core(core::Key::Tasks(tasks::Key::Stub(_))))));
-    world.send(root::Event::Connector {
+    world.send_story(root::Event::Connector {
         number: 1,
         event: connector::Event::System(connector::SystemEvent::Pool {
             path: jig_test_connector_kit::path(1, 2),
@@ -345,7 +344,7 @@ fn task_rows(world: &mut World) {
 }
 fn note_rows(world: &mut World) {
     let (task, attempt) = world.peers.assignments[0];
-    world.send(crate::actions::run_act(
+    world.send_story(crate::actions::run_act(
         world,
         core::CallKey { task, attempt, completion: 1, position: 0 },
         ReplyTo::new(Token::new(9801)),
@@ -375,7 +374,7 @@ fn note_rows(world: &mut World) {
 /// Build the family's rows through admitted engine requests before arming deletion cuts.
 #[must_use]
 pub fn prepared(family: Family, seed: u64) -> World {
-    let mut world = Harness::<Testing>::new(Config::new(seed, false, 2, None).deleting(), seed);
+    let mut world = crate::world(Config::new(seed, false, 2, None).deleting(), seed);
     ready(&mut world);
     match family {
         Family::Core => core_rows(&mut world),

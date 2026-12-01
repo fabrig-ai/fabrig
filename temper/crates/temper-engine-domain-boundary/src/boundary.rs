@@ -1,7 +1,7 @@
 //! The engine boundary, wrapping its typed peers (jig's domain/root.md, 2).
 //! Window pages carry whole or cut turns (temper/docs/design/domain/root.md, 7).
 use crate::HostRequest;
-pub use crate::approvals::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, YourReview};
+pub use crate::approvals::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, YourReview};
 use crate::{Delivery, Key, Range, Record, Write};
 use alloc::boxed::Box;
 use jig_domain_core as core;
@@ -478,6 +478,7 @@ pub enum Application {
     Checkpoint,
     OpenChange(forge::OpenChange),
     AcceptOffer(forge::AcceptOffer),
+    Attend(forge::Attend),
     StartWork(Box<StartWork>),
     MoveWork { task: u64 },
     Tier(forge::TierActRequest),
@@ -519,6 +520,7 @@ pub enum ApplicationAnswer {
     Reachable(forge::ReachableAnswer),
     Try(TryAnswer),
     Dismiss(forge::DismissAnswer),
+    Attend(forge::AttendAnswer),
     Looked(forge::LookedAnswer),
     SetAway(forge::SetAwayAnswer),
     SetDraft(forge::SetDraftAnswer),
@@ -877,6 +879,15 @@ pub enum Request {
         /// never retained here.
         accounts::Request,
     ),
+    /// The engine's start phase, or the opening of decisions.
+    Start {
+        phase: Option<jig_domain_core::start::Phase>,
+    },
+    /// The engine's first refusal, before the root releases Stop.
+    StartRefused {
+        phase: jig_domain_core::start::Phase,
+        failure: jig_domain_core::start::Failure,
+    },
     ToChild(Released),
     /// A forge input the drain does not decide, returned to its owner (jig's
     /// `domain/engine/restart.md`, 5).
@@ -993,6 +1004,7 @@ pub fn delivery_output(delivery: Delivery) -> Request {
         | Delivery::ProjectReleased { .. }
         | Delivery::FindingsOwned { .. }
         | Delivery::ForgeCommitted { .. }
+        | Delivery::MilestoneNext { .. }
         | Delivery::TakeForgeAdoption { .. }
         | Delivery::Hosting(_)
         | Delivery::Resume(_)

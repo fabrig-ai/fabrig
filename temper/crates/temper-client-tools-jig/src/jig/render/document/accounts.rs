@@ -448,13 +448,7 @@ fn end(value: c::AccountEnd, out: &mut Encoder) {
             });
             match refusal {
                 R::Held { provider } | R::Provider { provider } => number(b"provider", u64::from(provider), out),
-                R::NotKept { why } => {
-                    out.key(b"why");
-                    out.string(match why {
-                        c::AccountKeyFailure::TooLong => b"too_long",
-                        c::AccountKeyFailure::NotStored => b"not_stored",
-                    });
-                }
+                R::NotKept { why } => key_failure(why, out),
                 R::Limit { bound } => {
                     out.key(b"bound");
                     out.string(match bound {
@@ -490,6 +484,19 @@ fn end(value: c::AccountEnd, out: &mut Encoder) {
     }
     out.object_end();
 }
+fn key_failure(why: c::AccountKeyFailure, out: &mut Encoder) {
+    out.key(b"why");
+    match why {
+        c::AccountKeyFailure::TooLong => out.string(b"too_long"),
+        c::AccountKeyFailure::NotStored => out.string(b"not_stored"),
+        c::AccountKeyFailure::Full(full) => {
+            let name = jig_client::words::full_table_phrase(full.table);
+            let figure = skein_lib::Decimal::of(u64::from(full.figure));
+            out.string_parts(&[b"full: ", name.as_bytes(), b", at most ", figure.as_bytes()]);
+        }
+    }
+}
+
 fn models(me: &c::Me, project: Option<u32>, out: &mut Encoder, cut: &mut Cut, window: &mut Window) {
     window.cut |= me.cut || me.providers_cut;
     out.key(b"models");
@@ -658,5 +665,25 @@ fn wall(key: &[u8], value: Option<skein_lib::Wall>, out: &mut Encoder) {
     match value {
         Some(wall) => out.unsigned(wall.as_nanos()),
         None => out.null(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Encoder, c, end};
+
+    #[test]
+    fn an_account_refusal_names_the_full_key_table() {
+        // Figure sent by the accounts component (jig/docs/design/protocol/llm.md, 5.1).
+        const DRIVER_ACCOUNTS: u32 = 16;
+        let full = jig_client::TableFull { table: jig_client::FullTable::KeySources, figure: DRIVER_ACCOUNTS };
+        let refusal = c::AccountRefusal::NotKept { why: c::AccountKeyFailure::Full(full) };
+        let value = c::AccountEnd::Refused { refusal };
+        let bounds = skein_json::writer::Limits { depth: 32, length: u32::MAX };
+        let mut measure = Encoder::measure(&bounds);
+        end(value, &mut measure);
+        let mut out = Encoder::write(measure.measured().expect("bounded terminal result"), &bounds);
+        end(value, &mut out);
+        assert_eq!(out.finish().as_ref(), br#"{"refused":"not_kept","why":"full: the key sources, at most 16"}"#);
     }
 }

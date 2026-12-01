@@ -407,8 +407,8 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
             continue;
         }
         let was_queued = crate::holds::queued(domain, task);
+        let was_kept = crate::run::ends::for_record(task).blocks_claims();
         let task = task_mut(domain, dependent).expect("dependent snapshot is live");
-        let was_kept = crate::run::ends::for_record(&task.record).blocks_claims();
         let mut remaining = List::with_capacity(env.limits.dependencies);
         for &waiting in &task.record.waiting_on {
             if waiting != number {

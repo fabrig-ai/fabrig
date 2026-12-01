@@ -199,6 +199,17 @@ fn milestone_goal() -> (World, u64, engine::Assignment) {
     (world, milestone, run)
 }
 
+pub(in crate::forge_routes) fn milestone_goal_with_relay() -> (World, u64, engine::Assignment, u64) {
+    let (mut world, milestone, goal) = milestone_goal();
+    let change = delegated(
+        &mut world,
+        &goal,
+        91,
+        one_change(ChangeCall { questions: Some(ChangeQuestions::Up), ..change(None) }),
+    );
+    (world, milestone, goal, change)
+}
+
 #[test]
 fn a_milestone_goal_refuses_a_goal_without_an_agent_edge() {
     let (mut world, _, run) = milestone_goal();

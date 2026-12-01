@@ -25,7 +25,7 @@ fn setting(paths: &[&[u8]]) -> s::Follow {
         },
     }
 }
-fn world(queue: u32) -> World {
+pub(super) fn world(queue: u32) -> World {
     let mut world = World::following(401, queue);
     world.keep_follow(1, Some(setting(&[b"src", b"include"])));
     world.run_for(3);
@@ -33,13 +33,13 @@ fn world(queue: u32) -> World {
     world.take_calls();
     world
 }
-fn row(world: &World) -> &top::FollowRow {
+pub(super) fn row(world: &World) -> &top::FollowRow {
     let Some(top::Stored::Follow(row)) = world.stored().get(&top::Key::Follow { project: 5, follow: 1 }) else {
         panic!("durable follow")
     };
     row
 }
-fn push(world: &mut World, path: &[u8], content: &[u8]) -> Commit {
+pub(super) fn push(world: &mut World, path: &[u8], content: &[u8]) -> Commit {
     world.push_as(b"main", path, content, 2);
     let after = translate::commit(world.branch(b"main"));
     world.run_for(POLL);

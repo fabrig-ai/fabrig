@@ -1,12 +1,13 @@
 //! Real Ops domain on the conformance loop, retaining scripted non-person peers
 //! (client/domain/testing.md, 5; examples.md, 10).
 use crate::conformance::Store;
-use crate::conformance::{self, Config, Delivery, Ops, Systems};
+use crate::conformance::{self, Config, Ops, Systems as OpsSystems};
 use jig_client_kit::harness::Observed;
 use jig_client_kit::joint::truth::Truth;
-use jig_conformance::{Application, Clock, Input, Output, referee};
+use jig_conformance::Systems as Ports;
+use jig_conformance::{Application, Clock, Harness, Input, Opaque, Output, Played, Reading, referee};
 use jig_domain_core as core;
-use jig_domain_core::engine::store as engine_store;
+use jig_domain_core::engine::host;
 use jig_domain_people as people;
 use jig_ops_domain as root;
 use skein_lib::Time;
@@ -22,8 +23,8 @@ pub enum Milestone {
     MoveEnd,
 }
 
-pub struct Peers {
-    pub conformance: conformance::Peers,
+pub struct Systems {
+    pub conformance: OpsSystems,
     pub packets: Vec<root::Output>,
     pub truth: Truth,
     pub observations: Vec<Observed>,
@@ -39,121 +40,10 @@ pub struct Peers {
     pub alert_news: Vec<(bool, jig_ops_domain_observability::Alert)>,
     replay_news: bool,
     applied: u64,
-    tree_tasks: u32,
     delayed_infrastructure: Vec<(u64, root::Output)>,
 }
 
-// The most held of this world's stories, all binaries counting:
-// 72,017,730 bytes at jig 4cd5d46966, in
-// fuzzy_joint::p_story_survives_seeded_commit_crashes_and_random_presses.
-// A ceiling, a quarter above, rounded up to two significant digits
-// (skein's testing-strategy.md, 6); it moves by hand only in the commit
-// of a real change that passes it, never on a type's size.
-const OPS_JOINT_HEAP_CEILING: u64 = 91_000_000;
-
 pub struct OpsApplication;
-
-/// Project only actual durable core rows into the reusable jig observer/store face.
-/// Connector rows remain with Ops's own conformance referee.
-#[must_use]
-pub fn core_store(store: &Rows) -> super::reads::Store {
-    let mut values = super::reads::Store::default();
-    for row in store.rows.values() {
-        match row {
-            root::Record::Core(record) => {
-                let row = jig_test_domain::Record::Core(record.clone());
-                values.rows.insert(row.key(), row);
-            }
-            root::Record::Infrastructure(_) | root::Record::Observability(_) => {}
-        }
-    }
-    values.applied = store.applied;
-    values
-}
-
-fn task_row(store: &super::reads::Store, number: u64) -> Option<&jig_domain_tasks::TaskRecord> {
-    store.rows.values().find_map(|record| match record {
-        jig_test_domain::Record::Core(core::Record::Tasks(
-            jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
-        )) if task.number == number => Some(task.as_ref()),
-        jig_test_domain::Record::Core(_) | jig_test_domain::Record::Connector { .. } => None,
-    })
-}
-
-/// The independent store supplies real withdrawn proposal history too. The
-/// core world's minimal read peer intentionally does not select this family.
-fn read_page(store: &Rows, range: &core::reads::Range, tree_tasks: u32) -> engine_store::Answer {
-    let store = core_store(store);
-    let core::reads::Scope::Proposal { proposer: core::documents::Proposer::Task(task), proposal } = range.scope else {
-        return super::reads::page(&store, range, tree_tasks);
-    };
-    let mut ordered = std::collections::BTreeMap::new();
-    for record in store.rows.values() {
-        let jig_test_domain::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::History(history))) = record
-        else {
-            continue;
-        };
-        let Some(kept) = &history.proposal else { continue };
-        if kept.proposer != task || kept.number != proposal {
-            continue;
-        }
-        let Some(owner) = task_row(&store, history.task) else { continue };
-        let mut ancestors = Vec::new();
-        let mut parent = owner.requester;
-        while let jig_domain_tasks::Party::Task(number) = parent {
-            assert!(!ancestors.contains(&number), "actual task ancestry is acyclic");
-            ancestors.push(number);
-            let Some(row) = task_row(&store, number) else { break };
-            parent = row.requester;
-        }
-        let row = core::reads::Row {
-            value: core::Record::Tasks(jig_domain_tasks::Stored::History(history.clone())),
-            owner: Some(Box::new(owner.clone())),
-            summary: None,
-            ancestors: ancestors.into(),
-            related: None,
-            unjoined: None,
-            ended_read: None,
-            linked: Box::new([]),
-            inbox: None,
-        };
-        ordered.insert(core::reads::row_key(&row).expect("actual history position"), row);
-    }
-    let mut candidates: Vec<_> = ordered
-        .into_iter()
-        .filter(|(position, _)| match &range.after {
-            Some(after) => {
-                if range.backwards {
-                    position < after
-                } else {
-                    position > after
-                }
-            }
-            None => true,
-        })
-        .collect();
-    if range.backwards {
-        candidates.reverse();
-    }
-    let mut rows = Vec::new();
-    let mut bytes = 0;
-    let mut last = None;
-    let mut more = false;
-    for (position, row) in candidates {
-        let size = row.owned_bytes().expect("whole actual history row pricing");
-        if rows.len() == range.rows as usize || size > range.bytes - bytes {
-            if rows.is_empty() {
-                return engine_store::Answer::Failed(engine_store::Failure::Busy);
-            }
-            more = true;
-            break;
-        }
-        bytes += size;
-        last = Some(position);
-        rows.push(row);
-    }
-    engine_store::Answer::Rows(engine_store::Rows::Read { rows: rows.into(), next: if more { last } else { None } })
-}
 
 fn client_owned(delivery: &root::Output) -> bool {
     match delivery {
@@ -196,40 +86,80 @@ impl Application for OpsApplication {
     type Domain = root::Domain;
     type Store = Store;
     type Config = Config;
-    type PeerSetup = <Ops as Application>::PeerSetup;
     type Systems = Systems;
-    type Peers = Peers;
     type Event = root::Event;
-    type Delivery = Delivery;
+    type Output = Box<root::Output>;
 
     fn build(config: &Config) -> root::Domain {
         Ops::build(config)
     }
-    fn rehearse(domain: &mut root::Domain) {
-        Ops::rehearse(domain);
+    fn step(domain: &mut root::Domain, config: &Config, clock: Clock, input: Input<root::Event>) {
+        Ops::step(domain, config, clock, input);
     }
-    fn rehearsed(domain: &root::Domain) -> bool {
-        Ops::rehearsed(domain)
+    fn release(domain: &mut root::Domain, config: &Config, clock: Clock) -> Vec<Output<root::Write, Self::Output>> {
+        Ops::release(domain, config, clock)
     }
-    fn refused(domain: &root::Domain) -> Option<String> {
-        Ops::refused(domain)
+    fn due(domain: &root::Domain, config: &Config, clock: Clock) -> Option<root::Event> {
+        Ops::due(domain, config, clock)
     }
-    fn start_phase(domain: &root::Domain) -> String {
-        Ops::start_phase(domain)
+    fn reclaim(domain: &mut root::Domain) {
+        Ops::reclaim(domain);
     }
-    fn systems(config: &Config, seed: u64) -> Systems {
-        Ops::systems(config, seed)
+    fn peer(output: Self::Output) -> Played<Self> {
+        if client_owned(&output) {
+            return Played::Own(output);
+        }
+        match Ops::peer(output) {
+            Played::Peer(peer) => Played::Peer(peer),
+            Played::Back(event) => Played::Back(event),
+            Played::Own(output) => Played::Own(output),
+        }
     }
-    fn bootstrap(config: &Config) -> (Store, Self::PeerSetup) {
-        Ops::bootstrap(config)
+    fn event(event: core::Event) -> root::Event {
+        Ops::event(event)
     }
-    fn peers(config: &Config, seed: u64, setup: &Self::PeerSetup) -> Peers {
-        let mut conformance = Ops::peers(config, seed, setup);
-        // Interactive navigation and the post-action health wait outlive the
-        // inline scenario's 2,000 iterations; keep their joint allowance finite.
-        conformance.observer.referee.policy.story_steps = 20_000;
-        Peers {
-            conformance,
+}
+
+#[must_use]
+pub fn world(config: Config, seed: u64) -> Harness<OpsApplication> {
+    let fixture = conformance::fixture(&config);
+    Harness::with_trace(config, fixture, seed, false)
+}
+
+impl std::ops::Deref for Systems {
+    type Target = OpsSystems;
+    fn deref(&self) -> &Self::Target {
+        &self.conformance
+    }
+}
+impl std::ops::DerefMut for Systems {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.conformance
+    }
+}
+
+impl Systems {
+    pub(super) fn inbound(&mut self, store: &Rows, event: &mut root::Event) {
+        if let root::Event::Party(core::engine::party::In::Act { act, carrying: None, .. }) = event
+            && let jig_domain_contract::ops::Actor::Party { sign_in, key, .. } = &act.by
+        {
+            let intent = people::PartyIntent { scope: act.scope, ops: act.ops.clone(), compound: act.compound };
+            self.keyed_asks.push((*sign_in, *key, intent));
+        }
+        if let root::Event::Application { sign_in, key, value, digest, .. } = event {
+            self.application_asks.push((*sign_in, *key, value.clone(), *digest));
+        }
+        if let root::Event::Party(core::engine::party::In::Delivered { watcher }) = event {
+            self.protocol.acknowledged(*watcher);
+        }
+        self.conformance.inbound(store, event);
+    }
+}
+
+impl Ports<OpsApplication> for Systems {
+    fn new(config: &Config, seed: u64) -> Self {
+        Self {
+            conformance: OpsSystems::new(config, seed),
             packets: Vec::new(),
             truth: Truth::default(),
             observations: Vec::new(),
@@ -241,172 +171,109 @@ impl Application for OpsApplication {
             alert_news: Vec::new(),
             replay_news: false,
             applied: 0,
-            tree_tasks: config.limits().engine.tasks.tree_tasks,
             delayed_infrastructure: Vec::new(),
         }
     }
-    fn policy(peers: &Peers) -> &referee::Policy {
-        Ops::policy(&peers.conformance)
+
+    fn cold(&mut self, store: &Rows, clock: Clock) -> Result<(), referee::Violation> {
+        self.packets.clear();
+        self.protocol.restarted();
+        self.replay_news = true;
+        self.conformance.cold(store, clock)
     }
 
-    fn start(config: &Config, store: &mut Rows) -> Vec<root::Event> {
-        Ops::start(config, store)
-    }
-    fn cold(peers: &mut Peers, store: &Rows, clock: Clock) -> Result<(), referee::Violation> {
-        peers.packets.clear();
-        peers.protocol.restarted();
-        peers.replay_news = true;
-        Ops::cold(&mut peers.conformance, store, clock)?;
-        Ok(())
-    }
-    fn timers(config: &Config) -> Vec<root::Event> {
-        Ops::timers(config)
-    }
-    fn step(domain: &mut root::Domain, config: &Config, clock: Clock, input: Input<root::Event>) {
-        Ops::step(domain, config, clock, input);
-    }
-    fn release(domain: &mut root::Domain, config: &Config, clock: Clock) -> Vec<Output<root::Write, Delivery>> {
-        Ops::release(domain, config, clock)
-    }
-    fn inbound(
-        peers: &mut Peers,
-        store: &Rows,
-        clock: Clock,
-        event: &mut root::Event,
-    ) -> Result<(), referee::Violation> {
-        if let root::Event::Party(core::engine::party::In::Act { act, carrying: None, .. }) = event
-            && let jig_domain_contract::ops::Actor::Party { sign_in, key, .. } = &act.by
-        {
-            let intent = people::PartyIntent { scope: act.scope, ops: act.ops.clone(), compound: act.compound };
-            peers.keyed_asks.push((*sign_in, *key, intent));
-        }
-        if let root::Event::Application { sign_in, key, value, digest, .. } = event {
-            peers.application_asks.push((*sign_in, *key, value.clone(), *digest));
-        }
-        if let root::Event::Party(core::engine::party::In::Delivered { watcher }) = event {
-            peers.protocol.acknowledged(*watcher);
-        }
-        Ops::inbound(&mut peers.conformance, store, clock, event)?;
-        Ok(())
-    }
     fn deliver(
-        peers: &mut Peers,
-        systems: &mut Systems,
+        &mut self,
         store: &mut Rows,
         clock: Clock,
-        delivery: Delivery,
-    ) -> Result<Vec<Input<root::Event>>, referee::Violation> {
-        let delivery = match delivery {
-            Delivery::Root(value) => *value,
-            other @ Delivery::Results { .. } => {
-                return Ops::deliver(&mut peers.conformance, systems, store, clock, other);
-            }
-        };
-        if let root::Output::Store(engine_store::Out::Load { load, range }) = delivery {
-            let result = match range {
-                range @ (engine_store::Range::Start { .. }
-                | engine_store::Range::Window { .. }
-                | engine_store::Range::Notes(_)) => {
-                    return Ops::deliver(
-                        &mut peers.conformance,
-                        systems,
-                        store,
-                        clock,
-                        Delivery::Root(Box::new(root::Output::Store(engine_store::Out::Load { load, range }))),
-                    );
-                }
-                engine_store::Range::Read(range) => read_page(store, &range, peers.tree_tasks),
-                range @ (engine_store::Range::Record(_) | engine_store::Range::Proposal { .. }) => {
-                    conformance::point(store, &range)
-                }
-            };
-            return Ok(vec![Input::Event(root::Event::Store(root::Store::Engine(engine_store::In::Loaded {
-                load,
-                result,
-            })))]);
-        }
-        match &delivery {
+        mut delivery: Box<root::Output>,
+    ) -> Result<Vec<root::Event>, referee::Violation> {
+        match delivery.as_mut() {
             root::Output::ApplicationDocument { document, .. }
             | root::Output::ApplicationRead { answer: Ok(document), .. } => {
-                conformance::client_document(&mut peers.conformance, store, document);
+                self.conformance.client_document(store, document);
             }
-            root::Output::ApplicationRead { answer: Err(_), .. }
-            | root::Output::IncidentAssociationRefused { .. }
-            | root::Output::Application { .. }
-            | root::Output::Commit { .. }
-            | root::Output::ConnectorLoad(_)
-            | root::Output::Store(_)
-            | root::Output::Party(_)
-            | root::Output::PartyNow(_)
-            | root::Output::Account(_)
-            | root::Output::Observability(_)
-            | root::Output::Infrastructure(_)
-            | root::Output::Read { .. }
-            | root::Output::Host { .. }
-            | root::Output::Assemble(_)
-            | root::Output::ToChild(_)
-            | root::Output::EngineApplication(_)
-            | root::Output::ProjectMade { .. }
-            | root::Output::Stop => {}
+            root::Output::Application { to, outcome } => {
+                let reply = std::mem::replace(to, skein_lib::ReplyTo::new(skein_lib::Token::new(0))).into_token();
+                *to = skein_lib::ReplyTo::new(reply);
+                self.conformance.application_answer(reply.raw(), outcome);
+            }
+            _ => {}
         }
-        // The genuine external system has a finite response latency. Keep its
-        // original Apply and let P see the committed restarting panel meanwhile.
-        if let root::Output::Infrastructure(jig_ops_domain_infrastructure::SystemRequest::Apply { .. }) = &delivery {
-            peers
-                .delayed_infrastructure
-                .push((clock.now.checked_add(1_000_000_000).expect("finite system response"), delivery));
+        // The finite response latency lets the person see the restarting panel.
+        if let root::Output::Infrastructure(jig_ops_domain_infrastructure::SystemRequest::Apply { .. }) = *delivery {
+            self.delayed_infrastructure
+                .push((clock.now.checked_add(1_000_000_000).expect("finite system response"), *delivery));
             return Ok(Vec::new());
         }
         if client_owned(&delivery) {
-            peers.packets.push(delivery);
+            self.packets.push(*delivery);
             Ok(Vec::new())
         } else {
-            Ops::deliver(&mut peers.conformance, systems, store, clock, Delivery::Root(Box::new(delivery)))
+            self.conformance.deliver(store, clock, delivery)
         }
     }
+    fn hosting(
+        &mut self,
+        store: &Rows,
+        clock: Clock,
+        part: host::Assemble,
+    ) -> Result<Vec<root::Event>, referee::Violation> {
+        self.conformance.hosting(store, clock, part)
+    }
+    fn call(
+        &mut self,
+        store: &Rows,
+        clock: Clock,
+        call: Opaque,
+        number: u32,
+    ) -> Result<Vec<root::Event>, referee::Violation> {
+        self.conformance.call(store, clock, call, number)
+    }
+    fn ended(
+        &mut self,
+        domain: &root::Domain,
+        store: &Rows,
+        clock: Clock,
+        channel: host::Channel,
+        ended: Box<host::Ended>,
+    ) -> Result<Reading<OpsApplication>, referee::Violation> {
+        let Reading { event, end, invalid } = self.conformance.ended(domain, store, clock, channel, ended)?;
+        Ok(Reading { event, end, invalid })
+    }
     fn poll(
-        peers: &mut Peers,
-        systems: &mut Systems,
+        &mut self,
         store: &mut Rows,
         clock: Clock,
         ready: bool,
-    ) -> Result<Vec<Input<root::Event>>, referee::Violation> {
-        let mut events = Ops::poll(&mut peers.conformance, systems, store, clock, ready)?;
-        if ready && peers.replay_news {
-            peers.replay_news = false;
-            for (own, alert) in &peers.alert_news {
-                events.push(Input::Event(root::Event::Observability(jig_ops_domain_observability::Event::System(
+        ports: &mut Vec<core::Event>,
+    ) -> Result<Vec<root::Event>, referee::Violation> {
+        let mut events = self.conformance.poll(store, clock, ready, ports)?;
+        if ready && self.replay_news {
+            self.replay_news = false;
+            for (own, alert) in &self.alert_news {
+                events.push(root::Event::Observability(jig_ops_domain_observability::Event::System(
                     jig_ops_domain_observability::SystemEvent::Alert { own: *own, alert: alert.clone() },
-                ))));
+                )));
             }
         }
-        let delayed = std::mem::take(&mut peers.delayed_infrastructure);
+        let delayed = std::mem::take(&mut self.delayed_infrastructure);
         for (due, delivery) in delayed {
             if clock.now >= due {
-                events.extend(Ops::deliver(
-                    &mut peers.conformance,
-                    systems,
-                    store,
-                    clock,
-                    Delivery::Root(Box::new(delivery)),
-                )?);
+                events.extend(self.conformance.deliver(store, clock, Box::new(delivery))?);
             } else {
-                peers.delayed_infrastructure.push((due, delivery));
+                self.delayed_infrastructure.push((due, delivery));
             }
         }
         Ok(events)
     }
-    fn submitted(peers: &mut Peers, store: &Rows, clock: Clock) -> Result<(), referee::Violation> {
-        Ops::submitted(&mut peers.conformance, store, clock)?;
-        Ok(())
-    }
     fn observed(
-        peers: &mut Peers,
-        _: &Systems,
+        &mut self,
         store: &Rows,
         clock: Clock,
+        peers: &jig_conformance::peers::Peers,
     ) -> Result<Vec<referee::Observed>, referee::Violation> {
-        if peers.applied != store.applied {
+        if self.applied != store.applied {
             for row in store.rows.values() {
                 let milestone = match row {
                     root::Record::Core(core::Record::Core(core::CoreRecord::ProposalDecision(decision)))
@@ -430,70 +297,53 @@ impl Application for OpsApplication {
                     root::Record::Core(_) | root::Record::Infrastructure(_) | root::Record::Observability(_) => None,
                 };
                 if let Some(milestone) = milestone
-                    && !peers.milestones.iter().any(|(found, _)| *found == milestone)
+                    && !self.milestones.iter().any(|(found, _)| *found == milestone)
                 {
-                    peers.milestones.push((milestone, store.applied));
+                    self.milestones.push((milestone, store.applied));
                 }
             }
-            peers.applied = store.applied;
+            self.applied = store.applied;
+            let rows = conformance::store::projected_rows(store);
+            self.observations.extend(self.truth.applied(jig_core_kit::store_peer::DurableSnapshot {
+                commit: rows.applied,
+                at: Time::from_nanos(clock.now),
+                rows: rows.rows,
+            }));
         }
-        conformance::observed_with(&mut peers.conformance, store, clock, |view| {
-            peers.observations.extend(
-                peers.truth.applied(jig_core_kit::store_peer::DurableSnapshot {
-                    commit: view.applied,
-                    at: Time::from_nanos(clock.now),
-                    rows: view
-                        .rows
-                        .values()
-                        .map(|row| {
-                            let row = jig_test_domain::Record::Core((*row).clone());
-                            (row.key(), row)
-                        })
-                        .collect(),
-                }),
-            );
-        })
-    }
-    fn ready(domain: &root::Domain) -> bool {
-        Ops::ready(domain)
-    }
-    fn quiescent(domain: &root::Domain) -> bool {
-        Ops::quiescent(domain)
-    }
-    fn reclaim(domain: &mut root::Domain) {
-        Ops::reclaim(domain);
-    }
-    fn maximum(_: &Config) -> u64 {
-        OPS_JOINT_HEAP_CEILING
+        self.conformance.observed(store, clock, peers)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jig_conformance::Durable;
 
     #[test]
     fn shared_projection_matches_separate_observers_at_one_revision() {
-        let world = conformance::night(17, jig_conformance::Cut::None);
+        let mut world = conformance::night(17, jig_conformance::Cut::None);
         let config = Config::new(17, conformance::Story::Night);
         let clock = world.clock();
-        let (_, setup) = OpsApplication::bootstrap(&config);
-        let mut shared = OpsApplication::peers(&config, 17, &setup);
-        let mut separate = OpsApplication::peers(&config, 17, &setup);
-        OpsApplication::cold(&mut shared, &world.store, clock).expect("shared cold observer");
-        OpsApplication::cold(&mut separate, &world.store, clock).expect("separate cold observer");
-
-        let expected = Ops::observed(&mut separate.conformance, &world.systems, &world.store, clock)
-            .expect("independent core observer");
-        let rows = core_store(&world.store);
-        let expected_client = separate.truth.applied(jig_core_kit::store_peer::DurableSnapshot {
-            commit: rows.applied,
+        let mut joint = Systems::new(&config, 17);
+        let expected = world.systems.observed(&world.store, clock, &world.peers).expect("inline observations");
+        let mut truth = Truth::default();
+        let view = world.store.view(true);
+        let client = truth.applied(jig_core_kit::store_peer::DurableSnapshot {
+            commit: view.applied,
             at: Time::from_nanos(clock.now),
-            rows: rows.rows,
+            rows: view
+                .rows
+                .values()
+                .map(|row| {
+                    let row = jig_test_domain::Record::Core((*row).clone());
+                    (row.key(), row)
+                })
+                .collect(),
         });
-        let observed =
-            OpsApplication::observed(&mut shared, &world.systems, &world.store, clock).expect("shared observers");
-        assert_eq!(observed, expected);
-        assert_eq!(shared.observations, expected_client);
+        let mut inline = OpsSystems::new(&config, 17);
+        let observed = joint.observed(&world.store, clock, &world.peers).expect("joint observations");
+        assert_eq!(observed, inline.observed(&world.store, clock, &world.peers).expect("isolated inline observations"));
+        assert!(expected.is_empty(), "the inline world already observed this revision");
+        assert_eq!(joint.observations, client);
     }
 }

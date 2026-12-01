@@ -738,7 +738,9 @@ impl World {
                 engine::Request::Worker(
                     engine::WorkerRequest::Deliver(Delivery::Providers(_)) | engine::WorkerRequest::Settings(_),
                 )
-                | engine::Request::Party(engine::PartyRequest::Deliver(Delivery::Providers(_))) => {}
+                | engine::Request::Party(engine::PartyRequest::Deliver(Delivery::Providers(_)))
+                | engine::Request::Start { .. }
+                | engine::Request::StartRefused { .. } => {}
                 engine::Request::Worker(engine::WorkerRequest::Deliver(delivery))
                 | engine::Request::Party(engine::PartyRequest::Deliver(delivery)) => {
                     panic!("unexpected role-world delivery {delivery:?}")

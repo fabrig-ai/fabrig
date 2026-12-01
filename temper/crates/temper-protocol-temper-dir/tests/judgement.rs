@@ -1283,7 +1283,12 @@ mod fuzzy {
                 &mut rng,
                 &[
                     ("['diff']", "['diff', 'diff']", 3, "`takes` names `diff` twice"),
-                    ("['diff']", "['words']", 3, "`takes`: this temper-engine takes no `words` from an offer"),
+                    (
+                        "['diff']",
+                        "['words']",
+                        6,
+                        "`producer`: a handed change must be the start of a way taking `[\"diff\"]`",
+                    ),
                     ("['diff']", "'diff'", 3, "`takes`: an array of distinct offer input names"),
                 ],
             );

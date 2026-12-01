@@ -75,3 +75,18 @@ fn a_linked_ops_root_signs_in_through_the_byte_face() {
     }
     panic!("not live: {:?}", root.client().link());
 }
+
+#[test]
+fn a_joint_party_reply_crosses_the_byte_face_without_a_kit_party() {
+    let (mut world, _) = linked_conversation(511);
+    let engine = &world.front().engine;
+    assert!(engine.peers.parties.is_empty(), "the fixture does not script a party beside the byte front");
+    assert!(engine.peers.replies.is_empty(), "the kit did not take the client's replies");
+    assert!(
+        engine.store.rows.values().any(|row| matches!(
+            row,
+            root::Record::Core(jig_domain_core::Record::People(jig_domain_people::Stored::SignIn { person: 1, .. }))
+        )),
+        "the signed-in person reached the engine through the bytes"
+    );
+}

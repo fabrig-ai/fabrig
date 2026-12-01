@@ -23,9 +23,12 @@ impl Component {
         let Some(owner) = self.owner(exchange) else {
             return;
         };
-        let active = self.active(sign_in);
-        if active >= env.limits.exchanges_per_client || self.admitted() >= env.limits.exchanges {
-            self.respond(exchange, routes::busy());
+        if self.active(sign_in) >= env.limits.exchanges_per_client {
+            self.respond(exchange, routes::table_full(w::FullTable::SignInExchanges, env.limits.exchanges_per_client));
+            return;
+        }
+        if self.admitted() >= env.limits.exchanges {
+            self.respond(exchange, routes::table_full(w::FullTable::Exchanges, env.limits.exchanges));
             return;
         }
         let Ok(keyed) = w::Keyed::decode(&env.limits.wire, &mut skein_lib::Reader::new(body)) else {
@@ -332,8 +335,9 @@ impl Component {
         kind: Option<crate::CarriedKind>,
         out: &mut Queue<Request>,
     ) {
-        if self.pending.carried.len() == self.pending.carried.capacity() {
-            self.respond(exchange, routes::busy());
+        let room = self.pending.carried.capacity();
+        if self.pending.carried.len() == room {
+            self.respond(exchange, routes::table_full(w::FullTable::Carried, room));
             return;
         }
         let (family, version) = match &request {

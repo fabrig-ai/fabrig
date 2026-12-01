@@ -1,7 +1,7 @@
 //! Home's needs (temper/docs/design/client/pages/home.md, 1.1; home-across-projects.md, 1).
 mod lines;
 
-use super::ask;
+use super::{ask, follow_need};
 use crate::{
     bindings::Bindings,
     look,
@@ -66,7 +66,7 @@ fn existing(
         }
         let question = match need {
             needs::Need::Card(card) => ask::question(&ask::read(card, w), w),
-            needs::Need::Approval(_) => Some(super::home::need_words(need, w).1),
+            needs::Need::Approval(_) | needs::Need::Follow { .. } => Some(super::home::need_words(need, w).1),
         };
         if let Some(question) = question {
             ask::text(b, Role::Paragraph, &question, look::ASK_QUESTION);
@@ -84,6 +84,11 @@ fn existing(
                 }
             }
             needs::Need::Approval(row) => super::approval::size(b, row, w),
+            needs::Need::Follow { row, .. } => {
+                if first {
+                    follow_need::context(b, row, w);
+                }
+            }
         }
         if first && let needs::Need::Approval(row) = need {
             for line in &super::approval::sentences(row, super::approval::viewer(root), w) {
@@ -165,6 +170,7 @@ fn existing_acts(
             }
             tell(b, &need, w, bindings, false, linked);
         }
+        needs::Need::Follow { row, .. } => follow_need::acts(b, row, w, bindings),
     }
 }
 
@@ -223,6 +229,9 @@ fn from(
         }
         needs::Need::Approval(row) => {
             (row.title.clone(), Some(row.task), Some(row.project), super::approval::when(row, w, times))
+        }
+        needs::Need::Follow { row, .. } => {
+            (row.title.clone(), row.task, Some(row.project), follow_need::when(row, w, times))
         }
     };
     b.open(Role::Paragraph);
@@ -364,6 +373,7 @@ fn more(
                 let when = match need {
                     needs::Need::Card(card) => ask::need_when(card, w, times),
                     needs::Need::Approval(row) => super::approval::when(row, w, times),
+                    needs::Need::Follow { row, .. } => follow_need::when(row, w, times),
                 };
                 b.text(Run::Plain, &when);
             }

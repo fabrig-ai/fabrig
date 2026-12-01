@@ -136,7 +136,7 @@ fn explain_push(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let branch = name(BRANCH);
     d.admit(&branch, Operation::Push { before: None, after: TIP }, Sender::Attempt { task: DELEGATE, attempt: 1 }, out)
         .expect("a push can be admitted before the branch has its first head");
-    assert_eq!(d.observe(&branch, Some(TIP), Actor::Unknown, out), Seen::Explained { order: 1 });
+    assert_eq!(d.observe(&branch, Some(TIP), Actor::Unknown, env.wall, out), Seen::Explained { order: 1 });
     drain(d, env, out);
 }
 

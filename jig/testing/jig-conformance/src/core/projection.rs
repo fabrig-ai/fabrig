@@ -26,7 +26,8 @@ struct Row {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Fact {
     Newest(u32),
-    Task(u64, Box<r::Task>),
+    Task(u64, r::TaskSnapshot),
+    PartyWork(u64, u64),
     PlacedHold(u64, r::PlacedHold),
     ReadPosition((u64, u64), u64),
     Writer(r::Name, u64, u64),
@@ -43,7 +44,10 @@ impl Fact {
         match self {
             Self::Newest(value) => snapshot.newest = snapshot.newest.max(*value),
             Self::Task(key, value) => {
-                snapshot.tasks.insert(*key, (**value).clone());
+                snapshot.tasks.insert(*key, value.clone());
+            }
+            Self::PartyWork(task, person) => {
+                snapshot.party_work.insert(*task, *person);
             }
             Self::PlacedHold(key, value) => {
                 snapshot.placed_holds.insert(*key, *value);
@@ -70,12 +74,14 @@ impl Fact {
 
 impl Row {
     fn project(key: &core::Key, record: &core::Record) -> Option<Self> {
-        let snapshot = super::snapshot::project(&BTreeMap::from([(key.clone(), record)]));
+        // The keyed join supplies role evidence after all rows are projected.
+        let snapshot = super::snapshot::project(std::iter::once((key, record)), |_| None);
         let mut facts = Vec::new();
         if snapshot.newest != 0 {
             facts.push(Fact::Newest(snapshot.newest));
         }
-        facts.extend(snapshot.tasks.into_iter().map(|(key, value)| Fact::Task(key, Box::new(value))));
+        facts.extend(snapshot.tasks.into_iter().map(|(key, value)| Fact::Task(key, value)));
+        facts.extend(snapshot.party_work.into_iter().map(|(task, person)| Fact::PartyWork(task, person)));
         facts.extend(snapshot.placed_holds.into_iter().map(|(key, value)| Fact::PlacedHold(key, value)));
         facts.extend(snapshot.read_positions.into_iter().map(|(key, value)| Fact::ReadPosition(key, value)));
         facts.extend(snapshot.writers.into_iter().map(|(name, task, attempt)| Fact::Writer(name, task, attempt)));
@@ -175,9 +181,13 @@ impl Projection {
             row.append(&mut snapshot);
         }
         for task in snapshot.tasks.values_mut() {
-            task.tracked |= self
-                .rows
-                .contains_key(&core::Key::Core(core::CoreKey::Projection(core::ProjectionKey::Goal(task.number))));
+            if !task.tracked
+                && self
+                    .rows
+                    .contains_key(&core::Key::Core(core::CoreKey::Projection(core::ProjectionKey::Goal(task.number))))
+            {
+                task.tracked = true;
+            }
         }
         self.joins.resolve(&mut snapshot, get);
         snapshot

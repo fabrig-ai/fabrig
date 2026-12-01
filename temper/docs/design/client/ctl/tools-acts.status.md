@@ -3,6 +3,12 @@
 2026-11-30. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
 
+- **Departs:** 1, the `task cancel` row: on a chat holding a copy, a
+  same-key retry is replayed only from the kept request. A fresh rebuild
+  after the close cannot reconstruct the move list, so it is refused
+  instead of getting its first answer: jig compares the whole intent
+  before replaying a key.
+
 
 
 - **Not yet:** 1: `draft list`, `draft ready` and `draft not-ready`,

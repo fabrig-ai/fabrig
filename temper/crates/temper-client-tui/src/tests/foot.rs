@@ -2323,8 +2323,14 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     matched: 0,
                     away: false,
                 };
-                let asked =
-                    w::Asked { number: 1, task: 9, at: 0, reach: temper_protocol_reaches::reach_record(&reach) };
+                let asked = w::Asked {
+                    number: 1,
+                    task: 9,
+                    at: 0,
+                    reach: temper_protocol_reaches::reach_record(&reach),
+                    answered: None,
+                    suggestion: None,
+                };
                 let document = w::Decisions {
                     project: 1,
                     rows: List::with_capacity(0),
@@ -2373,6 +2379,7 @@ fn walk_review(root: &mut Domain) {
         Event::Forge(d::forge::Event::Approvals {
             event: d::forge::approvals::Event::Rows {
                 more: 0,
+                follows: Box::new([]),
                 rows: Box::new([d::forge::approvals::Row {
                     task: 81,
                     project: 1,
@@ -2397,6 +2404,7 @@ fn walk_review(root: &mut Domain) {
                     can_sign: Box::new([]),
                     can_sign_more: 0,
                     size: None,
+                    bound: None,
                 }]),
             },
         }),
@@ -2581,6 +2589,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
         Box::new([
             NeedRow {
                 object: c::ObjectKey::Task(9),
+                overdue: false,
                 since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::Question,
                 project: b"Hello".as_slice().into(),
@@ -2588,6 +2597,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
             },
             NeedRow {
                 object: c::ObjectKey::Task(9),
+                overdue: false,
                 since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::Money,
                 project: b"Demo".as_slice().into(),
@@ -2595,6 +2605,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
             },
             NeedRow {
                 object: c::ObjectKey::Task(9),
+                overdue: false,
                 since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::SignOff,
                 project: b"Hello".as_slice().into(),
@@ -2602,6 +2613,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
             },
             NeedRow {
                 object: c::ObjectKey::Task(9),
+                overdue: false,
                 since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::Other,
                 project: b"Demo".as_slice().into(),
@@ -2611,6 +2623,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
     } else {
         Box::new([NeedRow {
             object: c::ObjectKey::Task(9),
+            overdue: false,
             since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
             mark: NeedMark::Question,
             project: b"Hello".as_slice().into(),

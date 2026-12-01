@@ -18,7 +18,7 @@ const GIVE: &[u8] = b"headline = 'Give it'\nstart = 'change'\n[tasks.change]\nex
 const GOAL_FILE: &str =
     "headline = 'Get it done'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
 const GOAL: &[u8] = GOAL_FILE.as_bytes();
-const GATHER: &[u8] = b"headline = 'Bring the pieces together'\nstart = 'milestone'\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+pub(super) const GATHER: &[u8] = b"headline = 'Bring the pieces together'\nstart = 'milestone'\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
 const BOUND: u64 = 256;
 const SHARE_WAY: &[u8] = b"share-batch";
 const SHARE_RECIPE_PRIORITY: u32 = 5;
@@ -148,7 +148,7 @@ pub(super) fn call(command: Command, way: Option<&[u8]>) -> StartWork {
     }
 }
 
-fn application(world: &mut World, key: u8, reply: u64, request: Application) -> ApplicationAnswer {
+fn send_application(world: &mut World, key: u8, reply: u64, request: Application) {
     world.send(engine::Event::Party(engine::PartyInput::Application {
         scope: people::ApplicationScope::Project(PROJECT),
         reply_to: ReplyTo::new(Token::new(reply)),
@@ -158,6 +158,10 @@ fn application(world: &mut World, key: u8, reply: u64, request: Application) -> 
         carried: None,
         request,
     }));
+}
+
+fn application(world: &mut World, key: u8, reply: u64, request: Application) -> ApplicationAnswer {
+    send_application(world, key, reply, request);
     for _ in 0..BOUND {
         if let Some((_, answer)) =
             world.work_answers.as_ref().expect("recording work answers").iter().rev().find(|(to, _)| to.raw() == reply)
@@ -832,7 +836,7 @@ fn a_milestone_refuses_a_goal_deadline_past_its_own() {
 }
 
 #[test]
-fn a_milestones_later_goal_does_not_take_start_overrides() {
+fn a_milestone_goal_keeps_its_dependency_and_inherits_its_deadline() {
     let mut world = method_world(unadopted_with(&bounded_defaults(ROLE_CEILING)), METHOD);
     let live = prerequisite(&mut world, 151);
     let mut milestone = call(Command::Milestone, Some(b"gather"));
@@ -845,7 +849,7 @@ fn a_milestones_later_goal_does_not_take_start_overrides() {
     child.after = Box::new([live]);
     let (task, _, _) = started(start(&mut world, 153, child), b"gather");
     let row = live_task(&world, task);
-    assert!(row.dependencies.is_empty());
+    assert_eq!(row.dependencies.as_ref(), &[live]);
     assert_eq!(row.authority.budget.deadline, Some(CEILING), "jig inherits the parent ceiling, not the override");
 }
 
@@ -1139,7 +1143,8 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
 
 #[path = "work/use_tools.rs"]
 mod use_tools;
+pub(super) use use_tools::milestone_goal_with_relay;
 
 #[path = "work/copies.rs"]
 mod copies;
-pub(crate) use copies::seeded_copy_accepts;
+pub(crate) use copies::{seeded_copy_accepts, seeded_multiple_exits};

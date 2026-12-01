@@ -34,6 +34,8 @@ pub struct FollowEntry {
     pub state: FollowState,
     pub word: bool,
     pub remake: bool,
+    /// A standing role has not yet been told that this change ended.
+    pub notice_owed: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FollowQuestion {
@@ -159,6 +161,9 @@ pub(crate) fn row_bytes(row: &FollowRow) -> Option<u64> {
 /// A new requester remakes only the prefix before an independently ended entry (follows.md, 4).
 pub fn remaking(row: &mut FollowRow) {
     row.questions = Box::new([]);
+    for entry in &mut row.queue {
+        entry.notice_owed = false;
+    }
     for entry in &mut row.queue {
         if let FollowState::Ended(_) = entry.state {
             break;

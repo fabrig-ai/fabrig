@@ -192,6 +192,7 @@ fn event_in(
             engine::fire(domain.engine_at(env), &env.with(env.limits.engine), timer, &mut out);
             engine_out(domain, env, decision, out, work);
         }
+        Event::Continue => unreachable!("the root takes its own continuation"),
         Event::InfrastructureTimer => {
             let mut out = Queue::uncapped();
             infrastructure::fire(&mut domain.infrastructure, &env.with(env.limits.infrastructure), &mut out);
@@ -225,6 +226,7 @@ pub(crate) fn engine_out(
                 application::Out::Numbered { commits } => domain.restored_commits = Some(commits),
                 application::Out::Start { phase } => {
                     domain.start = crate::domain::StartState::Reported(phase);
+                    now(domain, Output::EngineApplication(application::Out::Start { phase }));
                     #[cfg(test)]
                     if let Some(phase) = phase {
                         domain.start_phases.push(phase).expect("the start's finite phase list");
@@ -353,7 +355,7 @@ fn application_held(decision: &mut Decision<Write, Output>, value: application::
     match value {
         application::Out::FundingPolicy { .. } | application::Out::SoleOwner { .. } => {}
         application::Out::Facts { .. } | application::Out::TaskWatch(_) => unreachable!("no in-process consumer"),
-        application::Out::ProjectMade { project, .. } => held(decision, Output::ProjectMade { project }),
+        application::Out::ProjectMade { project, period } => held(decision, Output::ProjectMade { project, period }),
         other @ (application::Out::Drained
         | application::Out::Restarting { .. }
         | application::Out::Acted { .. }

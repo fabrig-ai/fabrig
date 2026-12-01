@@ -1,4 +1,7 @@
 //! Accept an offer, as the requester of a copy (temper/docs/design/domain/copies/offers.md, 3).
+mod delegate;
+pub(crate) mod milestone;
+
 use super::{
     Decision, Domain, Limits, core, forge, forge_route, opened, people, tasks,
     work::{self, Admission},
@@ -28,11 +31,15 @@ pub(super) fn admitted(
     env: &Env<Limits>,
     decision: &mut Decision,
     admission: Admission,
+    caller: milestone::Caller,
     person: u64,
     call: forge::AcceptOffer,
     holder: Option<&tasks::RunContext>,
     creating: Option<&work::CreatingOffer>,
 ) {
+    if milestone::resume_admitted(domain, env, decision, admission, person, caller, call) {
+        return;
+    }
     if holder.is_none() && domain.forge.copy(call.task).is_none() {
         // Release erases the copy's live row; jig's ended task still names its holds.
         let read = crate::boundary::Read::LandHolder(ReadHolder { admission, call });
@@ -56,8 +63,8 @@ pub(super) fn admitted(
             return;
         }
     };
-    let Selected { offer, repair } = selected;
-    match check_exit(domain, env, decision, call.project, &offer.offer) {
+    let Selected { offer, repair, after } = selected;
+    match check_exit(domain, env, decision, call.project, person, &offer.offer) {
         ExitCheck::Stale { reason, replacement } => {
             domain.forge.refuse_stale_offer(&judge, request, token, retention, call, reason, replacement, &mut out);
         }
@@ -65,7 +72,14 @@ pub(super) fn admitted(
             let why = forge::ApplicationOutcome::CoreRefused(people::Refusal::Unknown);
             domain.forge.opening(&judge, request, token, retention, Some(why), &mut out);
         }
-        ExitCheck::Kept => {
+        ExitCheck::Delegate(exit) => {
+            if milestone::gathering(&exit) {
+                milestone::start(domain, env, admission, person, caller, call, offer, after, *exit, creating, &mut out);
+            } else {
+                delegate::start(domain, env, admission, person, call, &offer, after, *exit, creating, &mut out);
+            }
+        }
+        ExitCheck::Landing => {
             if let Some(change) = repair {
                 domain.forge.repair_opening(&judge, request, token, retention, &offer, change, &mut out);
             } else {
@@ -207,6 +221,7 @@ pub(super) fn legacy_change_text(holder: &tasks::RunContext) -> Option<&[u8]> {
 struct Selected {
     offer: forge::HandedOffer,
     repair: Option<u64>,
+    after: Option<u64>,
 }
 
 fn select(
@@ -239,34 +254,100 @@ fn select(
         return Err(No::NotRequester { person: requester });
     }
     let copy = copy.ok_or(No::NoOffer)?;
-    let offer = copy.offer.as_ref().ok_or(No::NoOffer)?;
-    if call.offer == 0 || call.offer > offer.number {
-        return Err(No::NoOffer);
+    if let Some(start) = copy.milestone_start(call.offer) {
+        return Err(No::Started { task: start.milestone });
     }
-    if call.offer < offer.number || offer.state == forge::CopyOfferState::Superseded {
-        return Err(No::Superseded { newest: offer.number });
-    }
+    let Some(offer) = copy.offer(call.offer) else {
+        return Err(missing_offer(copy, call.offer));
+    };
     match offer.state {
         forge::CopyOfferState::Retired => return Err(No::Retired),
         forge::CopyOfferState::Landed => return Err(No::Landed),
-        forge::CopyOfferState::Standing | forge::CopyOfferState::Superseded => {}
+        forge::CopyOfferState::Superseded => return Err(No::Superseded { newest: offer.number }),
+        forge::CopyOfferState::Started { task } | forge::CopyOfferState::Starting { task } => {
+            return Err(No::Started { task });
+        }
+        forge::CopyOfferState::Standing => {}
     }
+    let mut after = None;
     let repair = if let Some(change) = copy.change
         && !change.landed
     {
-        match offer.repairs {
-            Some(repair) if repair.change == change.task => Some(change.task),
-            Some(_) | None => return Err(No::Busy { change: change.task }),
+        if offer.recipe_digest.is_some() {
+            if let Some(task) = domain.engine.task_context(change.task)
+                && !matches_ended(&task.phase)
+            {
+                after = Some(change.task);
+            }
+            None
+        } else {
+            match offer.repairs {
+                Some(repair) if repair.change == change.task => Some(change.task),
+                Some(_) | None => return Err(No::Busy { change: change.task }),
+            }
         }
     } else {
         None
     };
     let offer = forge::HandedOffer { holder: call.task, repository: copy.repository, offer: offer.clone() };
-    Ok(Selected { offer, repair })
+    Ok(Selected { offer, repair, after })
+}
+
+fn matches_ended(phase: &tasks::Phase) -> bool {
+    match phase {
+        tasks::Phase::Ended(_) => true,
+        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } | tasks::Phase::Closing(_) => false,
+    }
+}
+
+/// Ordinary changes may begin from a dependency's pushed head. A handed
+/// work waits for the landing terminal instead (copies/offers.md, 3.2).
+pub(super) fn awaiting_landing(domain: &Domain, task: u64) -> bool {
+    let Some(row) = domain.engine.task_context(task) else { return false };
+    if row.work_root != Some(task) || row.pending.is_empty() {
+        return false;
+    }
+    match row.requester {
+        tasks::Party::Task(holder) => domain.forge.copy(holder).is_some(),
+        tasks::Party::Person(_) | tasks::Party::Deployment { .. } => false,
+    }
+}
+
+fn missing_offer(copy: &forge::CopyRecord, number: u32) -> forge::LandRefusal {
+    use forge::LandRefusal as No;
+    if number == 0 {
+        return No::NoOffer;
+    }
+    for old in &copy.older_offers {
+        if old.number == number {
+            if let Some(task) = old.started {
+                return No::Started { task };
+            }
+            if let Some(newest) = copy.newest_for_way(old.way.as_deref()) {
+                return No::Superseded { newest: newest.number };
+            }
+            if old.landing
+                && let Some(newest) = &copy.offer
+            {
+                // A code re-offer may have changed the landing way's name.
+                return No::Superseded { newest: newest.number };
+            }
+            return No::NoOffer;
+        }
+    }
+    if let Some(newest) = &copy.offer
+        && number < newest.number
+        && (copy.tracked_from == 0 || number < copy.tracked_from)
+    {
+        // The earlier single-slot layout did not keep superseded offers by number.
+        return No::Superseded { newest: newest.number };
+    }
+    No::NoOffer
 }
 
 enum ExitCheck {
-    Kept,
+    Landing,
+    Delegate(Box<work::DelegateExit>),
     Unread,
     Stale { reason: forge::LandRefusal, replacement: Option<forge::OfferExit> },
 }
@@ -276,21 +357,31 @@ fn check_exit(
     env: &Env<Limits>,
     decision: &mut Decision,
     project: u32,
+    person: u64,
     offer: &forge::CopyOffer,
 ) -> ExitCheck {
-    let Some(way) = &offer.way else { return ExitCheck::Kept }; // The old Pair has no exit to re-read.
+    let Some(way) = &offer.way else { return ExitCheck::Landing }; // The old Pair has no exit to re-read.
+    let kind = if offer.recipe_digest.is_some() { ExitKind::Delegate } else { ExitKind::Landing };
     let Ok(catalog) = work::catalog(domain, project) else { return ExitCheck::Unread };
     let Ok(offered) = exits(&catalog) else { return ExitCheck::Unread };
     for exit in &offered {
-        if &exit.name == way && exit.kind == ExitKind::Landing {
+        if &exit.name == way && exit.kind == kind {
             let Ok(current) = select_exit(&catalog, Some(way)) else { return ExitCheck::Unread };
             let origin = catalog.origin();
             let revision = origin.revision;
-            let Ok(current) = work::capture_exit(domain, env, decision, project, origin, &current) else {
+            let Ok(current) =
+                work::capture_exit(domain, env, decision, project, person, origin, current, offer.goals.clone())
+            else {
                 return ExitCheck::Unread;
             };
-            if current.recipe == offer.recipe && current.spend == offer.spend {
-                return ExitCheck::Kept;
+            if current.offer.recipe == offer.recipe
+                && current.offer.recipe_digest == offer.recipe_digest
+                && current.offer.spend == offer.spend
+            {
+                return match current.delegate {
+                    Some(work) => ExitCheck::Delegate(work),
+                    None => ExitCheck::Landing,
+                };
             }
             let reason = forge::LandRefusal::RecipeChanged {
                 way: way.clone(),
@@ -298,7 +389,7 @@ fn check_exit(
                 current_revision: revision,
                 again: None,
             };
-            return ExitCheck::Stale { reason, replacement: Some(current) };
+            return ExitCheck::Stale { reason, replacement: Some(current.offer) };
         }
     }
     let mut names = List::with_capacity(u32::try_from(offered.len()).expect("bounded exits"));
@@ -306,9 +397,14 @@ fn check_exit(
         names.push(exit.name).expect("one name per exit");
     }
     let reason = forge::LandRefusal::WayNotExit { way: way.clone(), exits: names.into_boxed(), again: None };
-    let replacement = match select_exit(&catalog, None) {
-        Ok(current) => work::capture_exit(domain, env, decision, project, catalog.origin(), &current).ok(),
-        Err(_) => None,
+    let replacement = if kind == ExitKind::Landing
+        && let Ok(current) = select_exit(&catalog, None)
+        && let Ok(current) =
+            work::capture_exit(domain, env, decision, project, person, catalog.origin(), current, Box::default())
+    {
+        Some(current.offer)
+    } else {
+        None
     };
     ExitCheck::Stale { reason, replacement }
 }
@@ -320,6 +416,16 @@ fn refused(call: forge::AcceptOffer, reason: forge::LandRefusal) -> forge::Appli
 // The synchronous Create part establishes provenance before a due procedure can take the source.
 pub(super) fn creation(domain: &mut Domain, env: &Env<Limits>, request: Token, outcome: &people::Outcome) {
     let people::Outcome::Created { first, .. } = outcome else { return };
+    if let Some(start) = domain.forge.opening_delegate(request) {
+        if let Some(commit) = start.documents {
+            domain.work.push(super::Work::Forge(forge::Event::StartDocuments {
+                task: *first,
+                source: start.holder,
+                commit,
+            }));
+        }
+        return;
+    }
     if domain.forge.opening_offer(request).is_none() {
         return;
     }
@@ -361,6 +467,8 @@ mod tests {
             let mut row = forge::CopyRecord::new(task, 1, [1; 32]);
             row.next_offer = 3;
             row.offer = Some(forge::CopyOffer {
+                kept_at: skein_lib::Wall::EPOCH,
+                goals: Box::default(),
                 documents: None,
                 number: 2,
                 commit: [2; 32],
@@ -376,6 +484,7 @@ mod tests {
                 spend: None,
                 prompt: Box::new([]),
                 hook: None,
+                recipe_digest: None,
             });
             if busy {
                 row.change = Some(CopyChange { task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None });

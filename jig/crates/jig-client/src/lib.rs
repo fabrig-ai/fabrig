@@ -17,9 +17,9 @@ pub use client::{
 };
 pub use jig_client_domain::Limits as DomainLimits;
 pub use jig_client_domain::{
-    AccountCounts, Answered, Ask, Asker, Backoff, Document, Down, Family, Handle, Held, Key, Latest, Link, Outcome,
-    Pending, Progress, Readable, Readout, Retry, Spoken, State, StreamBound, StreamsFull, Told, Up, Watchable, Why,
-    contract,
+    AccountCounts, Answered, Ask, Asker, Backoff, Document, Down, Family, FullTable, Handle, Held, Key, Latest, Link,
+    Outcome, Pending, Progress, Readable, Readout, Retry, Spoken, State, StreamBound, StreamsFull, TableFull, Told, Up,
+    Watchable, Why, contract,
 };
 pub use jig_client_protocol_link::{
     Approval, ApprovalCode, ApprovalKind, ApprovalState, AskedLink, AuthorizeWhy, Authorized, Decided, Loopback,

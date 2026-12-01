@@ -92,6 +92,8 @@ pub(super) fn admitted(
         return;
     }
     let Some(row) = row else { return no_documents(decision, env, reply, task, &admission.query) };
+    // Before the first save the chat's ref pins this head, afterward the
+    // work's ref pins it. The forge reads files and history by commit either way.
     let Some(head) = row.head else { return no_documents(decision, env, reply, task, &admission.query) };
     let repository = row.repository;
     let reading = match Reading::start(reply, task, repository, head, admission.query) {

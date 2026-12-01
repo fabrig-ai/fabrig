@@ -1,10 +1,10 @@
 //! Compound decisions are judged against the first independently observed ask.
-use super::{Promise, Snapshot, Task, Violation, require};
+use super::{Promise, Snapshot, TaskSnapshot, Violation, require};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Compound {
-    baseline: BTreeMap<u64, Option<Task>>,
+    baseline: BTreeMap<u64, Option<TaskSnapshot>>,
     changed: Option<(u64, BTreeSet<u64>)>,
 }
 impl Compound {

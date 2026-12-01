@@ -2,6 +2,7 @@
 //! temper/docs/design/domain/worker/checkouts.md, A landed dependency's catch-up).
 use alloc::boxed::Box;
 use skein_lib::Token;
+pub use temper_protocol_ways::goals;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RunRed {
@@ -44,7 +45,9 @@ pub enum Ask {
         expected: Option<[u8; 32]>,
         commit: [u8; 32],
         copy: temper_engine_domain_forge::CopyPush,
+        goals: goals::Delivery,
         documents: Option<crate::DocumentsChange>,
+        documents_parent: Option<[u8; 32]>,
     },
     Landed {
         head: [u8; 32],

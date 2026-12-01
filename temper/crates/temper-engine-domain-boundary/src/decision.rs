@@ -48,7 +48,7 @@ pub enum Delivery {
         agents: Box<temper_engine_domain_forge::settings::AgentFigures>,
         revision: u32,
     },
-    /// A need's push, held behind its decision's commit (attention.md, 7.2).
+    /// A need's push, held behind its decision's commit (domain/forge/being-told.md, 2).
     Push(crate::Push),
     /// The project's ways (temper/docs/design/domain/forge/change/branch-path.md).
     Ways {
@@ -134,6 +134,11 @@ pub enum Delivery {
     /// Release a committed connector entry to its client.
     ForgeCommitted {
         entry: u64,
+    },
+    /// Continue the accept only after the preceding act and its place commit.
+    MilestoneNext {
+        request: Token,
+        place: u8,
     },
     /// Let the forge read an adoption only once its role seed is committed.
     TakeForgeAdoption {
@@ -594,6 +599,7 @@ impl Decision {
             | Delivery::ProjectMade { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::ForgeCommitted { .. }
+            | Delivery::MilestoneNext { .. }
             | Delivery::TakeForgeAdoption { .. }
             | Delivery::ForgeCall { .. }
             | Delivery::Bound { .. }
@@ -744,6 +750,8 @@ pub fn resume(journal: &mut Journal, out: &mut Queue<Output>) {
             | crate::Output::Busy(_)
             | crate::Output::Restarting { .. }
             | crate::Output::LimitSettingsCommitted { .. }
+            | crate::Output::Start { .. }
+            | crate::Output::StartRefused { .. }
             | crate::Output::Drained
             | crate::Output::Connect { .. }
             | crate::Output::Replace { .. }
@@ -858,7 +866,7 @@ fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {
         },
         // The core admits these with the same document bounds as Delivery::Read.
         // Their held-output payload is priced by core reads::answer_bound.
-        crate::HostDelivery::Settings { .. } => true,
+        crate::HostDelivery::Settings { .. } | crate::HostDelivery::Message { .. } => true,
         crate::HostDelivery::See { answer, .. } => match answer.as_ref() {
             crate::SeeAnswer::Call { answer, .. } => {
                 bytes_within(crate::store::call_answer_bytes(answer), limits.transcript_bytes)

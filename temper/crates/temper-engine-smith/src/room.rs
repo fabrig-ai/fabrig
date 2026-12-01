@@ -12,6 +12,10 @@ use temper_engine_domain::room::{Cost, HostPart};
 
 /// Measure the frame, models and declarations independently of either receiving bound.
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the room table measures generic, status and copy-chat declarations together"
+)]
 pub fn host_part(
     limits: Option<&run::Limits>,
     allowance: u64,
@@ -88,6 +92,13 @@ pub fn host_part(
         family: STATUS_FAMILY,
         cost: charter_room::Cost { rendered: status.rendered, owned: status.owned, encoded: status.encoded },
     });
+    let message = Tools(jig_domain_core::ToolFamilies::JIG.message.0);
+    for tool in crate::calls::copy_chat_tools(Duration::from_secs(1), message, message) {
+        if tool.name.as_ref() == b"decided" {
+            charter.grants.host_tools = Box::new([tool]);
+            table.copy_answer = difference(measure(&charter, limits, &endpoints), fixed);
+        }
+    }
     let widest = temper_engine_domain::RunPolicy::EVERY_FAMILY;
     for spec in crate::calls::SPECS {
         use crate::calls::Offer;

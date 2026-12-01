@@ -97,10 +97,166 @@ impl Engine {
         self.core.check_make(limits, make)
     }
 
+    /// Authority and accounting to compose a delegate within the current executor ceilings.
+    #[must_use]
+    pub fn handed_down(&self, task: u64) -> Option<procedures::DelegationContext> {
+        self.core.handed_down(task)
+    }
+
+    /// The person whose sign-in is still live at this decision.
+    #[must_use]
+    pub fn signed_in_party(&self, sign_in: u64, now: Time, wall: Wall) -> Option<u64> {
+        self.core.people.person(sign_in, now, wall)
+    }
+
+    /// Whether the engine is draining to a stop.
+    #[must_use]
+    pub fn stopping(&self) -> bool {
+        self.core.stopping()
+    }
+
+    /// Current authority offered to a party forming a work, before the next admission.
+    ///
+    /// # Errors
+    /// The party has no configured project role.
+    pub fn person_creating_offer(
+        &self,
+        project: u32,
+        person: u64,
+        tree_tasks: u32,
+    ) -> Result<crate::authority::Authority, crate::people::Refusal> {
+        self.core.creating_offer(project, person, tree_tasks)
+    }
+
+    /// The workspace facts needed when a surviving attempt makes another offer.
+    #[must_use]
+    pub fn workspace_preparation(
+        &self,
+        env: &Env<Limits>,
+        task: u64,
+        attempt: u64,
+    ) -> Option<contract::parts::Preparation> {
+        crate::routing::run::briefs::reattached(&self.core, env, task, attempt)
+    }
+
+    /// Prepare a connector-judged answer as this conversation, still subject to Jig's checks.
+    #[must_use]
+    pub fn run_answer(
+        &self,
+        key: crate::CallKey,
+        to: skein_lib::ReplyTo,
+        asker: u64,
+        question: u64,
+        words: Box<[u8]>,
+    ) -> Option<host::Hosting> {
+        self.core.run_answer(key, to, asker, question, words)
+    }
+
+    /// Whether this live agent task admits the named tool family to its run.
+    #[must_use]
+    pub fn task_tool_offered(&self, task: u64, tool: crate::authority::Tools) -> bool {
+        let Some(row) = self.core.tasks.task(task) else { return false };
+        let crate::tasks::Executor::Agent { .. } = row.executor else { return false };
+        self.core.charter_of(task).policy.tools.0 & row.authority.tools.0 & tool.0 != 0
+    }
+
+    /// Read the committed part of an exact keyed call.
+    #[must_use]
+    pub fn replay_call(&self, key: crate::CallKey) -> Option<crate::CallReplay> {
+        self.core.replay_call(key)
+    }
+
+    /// A conversation's own open question, addressed to its current person.
+    #[must_use]
+    pub fn chat_question_asker(&self, chat: u64, person: u64, question: u64) -> Option<u64> {
+        let row = self.core.tasks.task(chat)?;
+        if self.core.conversation_requester(row) != Some(person) {
+            return None;
+        }
+        let ticket = self.core.tasks.question_ticket(chat, question)?;
+        if ticket.asked == chat
+            && ticket.by.is_none()
+            && self.core.people.question_person(chat, question) == Some(person)
+        {
+            Some(ticket.asker)
+        } else {
+            None
+        }
+    }
+
+    /// The person whose live conversation this is, in an open project.
+    #[must_use]
+    pub fn live_conversation_requester(&self, task: u64) -> Option<u64> {
+        let row = self.core.tasks.task(task)?;
+        if !self.core.open_project(row.project) {
+            return None;
+        }
+        match row.phase {
+            crate::tasks::Phase::Closing(_) | crate::tasks::Phase::Ended(_) => None,
+            crate::tasks::Phase::Waiting | crate::tasks::Phase::Active(_) | crate::tasks::Phase::Held { .. } => {
+                self.core.conversation_requester(row)
+            }
+        }
+    }
+
+    /// Live and ended delegate counts, as reported by a gathering.
+    #[must_use]
+    pub fn task_delegate_counts(&self, task: u64) -> Option<(u32, u32, u32, u32)> {
+        let row = self.core.tasks.task(task)?;
+        let ended = row.ended_delegates;
+        Some((self.core.tasks.live_delegate_count(row), ended.done, ended.failed, ended.cancelled))
+    }
+
+    /// A retained ended reference, without opening the task's stored body.
+    #[must_use]
+    pub fn task_end_status(&self, task: u64) -> Option<crate::tasks::Status> {
+        Some(self.core.tasks.stub(task)?.phase)
+    }
+
+    /// Report the task's effective hold words, including derived waits.
+    #[must_use]
+    pub fn task_hold_words(&self, task: u64) -> Option<Box<[u8]>> {
+        let row = self.core.tasks.task(task)?;
+        Some(crate::tasks::hold_words(Some(&self.core.tasks), row)?.bytes)
+    }
+
+    /// The person's own current attention entries in one project.
+    #[must_use]
+    pub fn project_needs(&self, project: u32, person: u64) -> Box<[jig_domain_core_vocabulary::people::Entry]> {
+        let Some(inbox) = self.core.people.inbox_needs(person) else { return Box::new([]) };
+        let mut kept = skein_lib::List::with_capacity(u32::try_from(inbox.len()).expect("bounded inbox"));
+        for entry in inbox {
+            if entry.project == project {
+                kept.push(entry).expect("subset of the inbox");
+            }
+        }
+        kept.into_boxed()
+    }
+
+    /// The asker of a still unanswered question named by an inbox entry.
+    #[must_use]
+    pub fn open_question_asker(&self, link: u64, message: u64) -> Option<u64> {
+        let ticket = self.core.tasks.question_ticket(link, message)?;
+        if ticket.by.is_none() { Some(ticket.asker) } else { None }
+    }
+
     /// Whether the engine holds the task's record.
     #[must_use]
     pub fn has_task(&self, task: u64) -> bool {
         self.core.tasks.task(task).is_some()
+    }
+
+    /// The task's own wait facts, without the task document's line limit.
+    #[must_use]
+    pub fn task_wait_facts(&self, task: u64) -> Box<[crate::Wait]> {
+        let Some(row) = self.core.tasks.task(task) else { return Box::new([]) };
+        self.core.inspection_wait_facts(row)
+    }
+
+    /// Delegation gains and omissions from the completed start.
+    #[must_use]
+    pub fn settings_brought(&self) -> &crate::settings::Brought {
+        self.core.settings_brought()
     }
 }
 
@@ -232,6 +388,7 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
                 && engine.core.pending_calls.get(&key) != Some(&crate::CallHolder::Application) => {}
         Event::Hosting(
             input @ (host::Hosting::Act { .. }
+            | host::Hosting::ApplicationAnswer { .. }
             | host::Hosting::Read { .. }
             | host::Hosting::Decided { .. }
             | host::Hosting::Subscribe { .. }),

@@ -472,7 +472,7 @@ fn a_push_on_a_branch_without_a_previous_head_creates_its_baseline() {
             &mut out,
         )
         .unwrap();
-        assert_eq!(d.observe(&name(C), Some(PUSH), Actor::Unknown, &mut out), Seen::Explained { order: 1 });
+        assert_eq!(d.observe(&name(C), Some(PUSH), Actor::Unknown, env().wall, &mut out), Seen::Explained { order: 1 });
         assert_eq!(d.writes.get(&name(C)).unwrap().head, Some(PUSH));
     }
 }

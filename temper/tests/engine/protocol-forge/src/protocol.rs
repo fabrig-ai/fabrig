@@ -828,12 +828,14 @@ impl Protocol {
                 | top::Request::GoalUntopic { .. }
                 | top::Request::ProjectionFailed { .. }
                 | top::Request::LandingNews { .. }
+                | top::Request::WorkLanded { .. }
                 | top::Request::AskDropped { .. }
                 | top::Request::LandingDecision { .. }
                 | top::Request::Decided { .. }
                 | top::Request::StatusRun { .. }
                 | top::Request::FollowRun { .. }
                 | top::Request::CancelFollow { .. }
+                | top::Request::FollowStalled { .. }
                 | top::Request::TierRun { .. }
                 | top::Request::TierDecision { .. }
                 | top::Request::FileRedFinding { .. }

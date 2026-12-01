@@ -48,8 +48,73 @@ pub struct Decided {
     pub why: Box<[u8]>,
     pub overturned: bool,
     pub reach: Reach,
+    pub answered: Option<DecisionAnswer>,
+    pub suggestion: Option<Suggestion>,
     pub goal: Option<u64>,
 }
+
+/// A question of the chat's work, at its judged head (temper/docs/design/domain/copies/following.md, 4–5).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DecisionAnswer {
+    pub asker: u64,
+    pub question: u64,
+    pub head: Option<Box<[u8]>>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Suggestion {
+    pub options: Box<[Box<[u8]>]>,
+    pub took: u8,
+    pub why: Box<[u8]>,
+}
+
+/// The retained addition to the ordinary decided reply for a named question.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum DecidedFeedback {
+    NotCopy,
+    NotOpen(u64),
+    NotWork(u64),
+    AlreadyJudged(u64),
+    Answered { asker: u64, question: u64 },
+    Meanwhile(u64),
+    NotSent(u64),
+    Suggested { question: u64, choice: Box<[u8]> },
+}
+
+impl DecidedFeedback {
+    #[must_use]
+    pub fn owned_bytes(&self) -> u64 {
+        match self {
+            Self::Suggested { choice, .. } => skein_lib::len_u64(choice.len()),
+            Self::NotCopy
+            | Self::NotOpen(_)
+            | Self::NotWork(_)
+            | Self::AlreadyJudged(_)
+            | Self::Answered { .. }
+            | Self::Meanwhile(_)
+            | Self::NotSent(_) => 0,
+        }
+    }
+}
+
+#[must_use]
+pub fn decided_answer_bytes(took: Option<&[u8]>, feedback: Option<&DecidedFeedback>) -> Option<u64> {
+    let words = match took {
+        Some(words) => skein_lib::len_u64(words.len()),
+        None => 0,
+    };
+    words.checked_add(match feedback {
+        Some(feedback) => feedback.owned_bytes(),
+        None => 0,
+    })
+}
+
+/// A kept question judgement for the root to render or settle in jig.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum QuestionDecision {
+    Answer { asker: u64, question: u64, words: Box<[u8]> },
+    Suggest { question: u64, choice: Box<[u8]> },
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DecidedCall {
     pub question: Box<[u8]>,
@@ -59,6 +124,7 @@ pub struct DecidedCall {
     pub kind: Kind,
     pub paths: Box<[Box<[u8]>]>,
     pub under: u8,
+    pub answers: Option<u64>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SetAwayAnswer {
@@ -82,6 +148,7 @@ pub struct DecisionView {
     pub overturned: bool,
     pub reach: Reach,
     pub facts: Option<DecidedTask>,
+    pub answered: Option<DecisionAnswer>,
     pub goal: Option<u64>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -101,6 +168,8 @@ pub struct AskedView {
     pub task: u64,
     pub at: Wall,
     pub reach: Reach,
+    pub answered: Option<DecisionAnswer>,
+    pub suggestion: Option<Suggestion>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AwaysView {

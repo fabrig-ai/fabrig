@@ -103,7 +103,7 @@
   scope, with no fields, its window unused; on the wire `Watching`'s
   `devices`, after its last variant, one subject for the deployment and
   each watcher's own rows, as `away`. Its document, `Devices`
-  (`../../domain/forge/attention.md`, 7.1): `rows`, at most 8, each
+  (`../../domain/forge/being-told.md`, 1): `rows`, at most 8, each
   `DeviceRow { number, label, at, endpoint }`, in number order. *The
   client watches it* while Telling you is open (`../pages/told.md`), and
   `temper ctl push list` reads it (`../ctl/tools-reads.md`, 1).
@@ -139,6 +139,24 @@
   it or its milestone has its words amended. The client reads no task for
   a row (`../pages/home-decisions.md`, 1). The fields change the client
   wire's layout, its version frozen (`../../protocol/wires.md`, 9).
+  *A chat's answers and suggestions*
+  (`../../domain/copies/following.md`, 4, 5 and 7): `Decision` and
+  `Asked` each end with `answered`, an option `= none` of `Answered {
+  asker: u64, question: u64, head: option bytes 64 }`, and `Asked` then
+  with `suggestion`, an option `= none` of `Suggestion { options: list 6
+  bytes 120, took: u8, why: bytes 400 }`.
+- **A chat attended, `Attend { chat: u64, leave: bool = false }`:** a
+  request of the forge family, answered `Attended` or refused unknown
+  (`../../domain/copies/following.md`, 6); the chat's copy record ends
+  with `attended: bool = false`.
+- **A person's standing offers, the subject `offers`:** of the party's
+  own scope, with no fields, its window unused, on the wire `Watching`'s
+  `offers`, after its last variant, one subject for the deployment and
+  each watcher's own rows, as `dismissed`. Its document, `Offers`
+  (`../../domain/copies/following.md`, 7): `rows`, at most 64, each
+  `StandingOffer { chat, number, way, title, prompt, attended }`, newest
+  last, and `cut`. `temper ctl offer list` reads it
+  (`../ctl/tools-reads.md`, 1).
 ## 7. Findings
 - **A project's findings, the subject `findings`:** of the project's
   scope, for a party with a role there; on the wire `Watching`'s
@@ -425,14 +443,43 @@
     u32, how many more can past those. Each is an `ApprovalPerson`:
     `person`, u64, the deployment's person number, and `name`, at most 64
     bytes, empty where none is known;
-  - `size`, option, last, `ApprovalSize`: the pull request's size at the
+  - `size`, option, `ApprovalSize`: the pull request's size at the
     head its reviews were read at, as the forge counts it
     (`../../domain/forge/change/questions.md`, 2): `files`, `additions`
     and `deletions`, u32 each, a count past 4294967295 kept at it; and
     `cut`, bool, whether one was; none where the forge gave none;
+  - `bound`, option u64 with the default none, last: the instant the
+    change's `sign-off` wait goes overdue, its record's bound as jig's
+    core lists it, its readiness floored plus `waits.sign_off_ms`
+    (`../../domain/forge/waits.md`, 4); none where the change reports no
+    sign-off wait. It is the row's bound, *overdue* (jig's
+    `client/domain/contract/documents.md`, 1, *an inbox*), so a client
+    marks the card overdue past it as it marks an inbox need (`README.md`,
+    4.1);
 
-  then `more`, the rows past the bound. Times are nanoseconds since the
-  epoch. Every client of the party's watches it once, for the session (`../pages/needs-you.md`, 1, *What the client
+  then `more`, the rows past the bound; then `follows`, list 8 with the
+  default empty, last: the follows whose person owner is the watcher
+  and which ask them to start or skip a landing whose change ended
+  without landing (`../../domain/forge/follows.md`, 4, *Its owner is
+  asked*), one row a follow, by project then follow number, each a
+  `FollowNeed`:
+  - `project`, u32; `follow`, u32, its number; `task`, option u64, the
+    follow's task;
+  - `title`, at most 256 bytes, the follow's `follow list` line's head,
+    `follow N: SOURCE BRANCH → TARGET TBRANCH`
+    (`../../domain/forge/follows.md`, 7), cut at 256 bytes with `…`;
+  - `after`, fixed 32, the oldest entry ended without landing, as
+    `FollowEntry.after`; `change`, option u64, its change; `words`, at
+    most 512 bytes, its state's words, its change's result's first line,
+    cut with `…`; `others`, u32, how many more of its entries are ended
+    without landing;
+  - `since`, u64, and `bound`, u64: the follow's owner wait's *since*,
+    as the top keeps it, and the instant it goes overdue, *since* plus
+    `waits.sign_off_ms` (`../../domain/forge/waits.md`, 12), the same
+    while the follow's task is held, when its report names none.
+
+  A stopped follow, with no live task, gives no row. Times are
+  nanoseconds since the epoch. Every client of the party's watches it once, for the session (`../pages/needs-you.md`, 1, *What the client
   keeps*). The engine fills `kind` and `address` from the
   forge's configuration as it does a change's panel's pull request's
   (`served.md`, 2).

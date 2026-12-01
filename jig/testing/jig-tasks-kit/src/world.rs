@@ -668,6 +668,7 @@ impl World {
             | Event::DecideSettingsProposal { .. }
             | Event::WithdrawProposal { .. }
             | Event::StalledProposal { .. }
+            | Event::CloseConversation { .. }
             | Event::CarvePool { .. }
             | Event::ResizePool { .. }
             | Event::ResizePeriod { .. }
@@ -702,6 +703,7 @@ impl World {
             | Event::Defer { .. }
             | Event::PersonQuestion { .. }
             | Event::PersonQuestionAnswer { .. }
+            | Event::ApplicationQuestionAnswer { .. }
             | Event::PassQuestion { .. }
             | Event::AnswerOfferedQuestion { .. }
             | Event::Talk { .. }
@@ -756,6 +758,7 @@ impl World {
             Event::Message { operation: tasks::Message { word, .. }, .. }
             | Event::PersonQuestion { word, .. }
             | Event::PersonQuestionAnswer { word, .. }
+            | Event::ApplicationQuestionAnswer { operation: tasks::Message { word, .. }, .. }
             | Event::AnswerOfferedQuestion { word, .. }
             | Event::Talk { operation: tasks::Message { word, .. }, .. }
             | Event::AuthorizedMessage { operation: tasks::Message { word, .. }, .. }
@@ -797,6 +800,7 @@ impl World {
             | Event::MoveToNewest { .. }
             | Event::Move { .. }
             | Event::Compound { .. }
+            | Event::CloseConversation { .. }
             | Event::Propose { .. }
             | Event::ProposePerson { .. }
             | Event::WithdrawPersonProposal { .. }

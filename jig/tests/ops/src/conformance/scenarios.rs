@@ -1,21 +1,19 @@
 //! Shared scenarios at ops' root, host capability and production boundaries
 //! (`jig/docs/design/domain/testing.md`, 5).
-use super::{Config, Ops, Peers, Store, Story, core, infra, obs, production, root};
+use super::{Config, Ops, Outside, Story, core, infra, obs, production, root};
 use jig_conformance::scenarios::{Action, Scenario, ScenarioApplication};
 use jig_conformance::{
-    Application, Clock, Harness, Input,
+    Harness, Input, Systems as Ports,
     referee::{Promise, Violation},
 };
 use jig_domain_contract::{ops, requests::ApplicationScope};
 use jig_domain_core::engine::application;
-use jig_domain_core::engine::host::{Assemble, Hosting};
-use jig_domain_host as host;
+use jig_domain_core::engine::host::Hosting;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_fake_workers as workers;
-use skein_lib::{Duration, List, ReplyTo, Time, Token, Wall};
+use skein_lib::{Duration, List, ReplyTo, Token, Wall};
 use smith_transcript::Record;
-use std::collections::{BTreeMap, VecDeque};
 type World = Harness<Ops>;
 type Inputs = Vec<Input<root::Event>>;
 mod pool;
@@ -24,9 +22,10 @@ pub(super) mod reads;
 /// Scenario peers retain only their own scripts, requests and observations.
 pub(super) struct State {
     kind: Scenario,
-    starts: VecDeque<workers::Assignment>,
-    workers: BTreeMap<Token, workers::Worker>,
-    turns: BTreeMap<Token, u32>,
+    reads: usize,
+    watches: usize,
+    replies: usize,
+    acks: Vec<Token>,
     late: bool,
     hold: bool,
     pending: Vec<infra::SystemRequest>,
@@ -40,16 +39,15 @@ pub(super) struct State {
     found: Vec<u64>,
     query_deliveries: u32,
     query_checks: u32,
-    spent: u64,
-    acknowledged: u32,
 }
 impl State {
     pub(super) fn new(kind: Scenario) -> Self {
         Self {
             kind,
-            starts: VecDeque::new(),
-            workers: BTreeMap::new(),
-            turns: BTreeMap::new(),
+            reads: 0,
+            watches: 0,
+            replies: 0,
+            acks: Vec::new(),
             late: false,
             hold: false,
             pending: Vec::new(),
@@ -63,124 +61,77 @@ impl State {
             found: Vec::new(),
             query_deliveries: 0,
             query_checks: 0,
-            spent: 0,
-            acknowledged: 0,
         }
-    }
-    pub(super) fn assigned(&self, owner: Token) -> Option<(u64, u64)> {
-        self.workers.get(&owner).and_then(|worker| worker.seen.last()).map(|a| (a.task, a.attempt))
     }
     pub(super) fn answer(&mut self, part: core::CallPart) {
         self.parts.push(part);
     }
-    pub(super) fn cold(&mut self) {
-        self.starts.clear();
-        self.workers.clear();
-        self.turns.clear();
-    }
-    pub(super) fn agent(&mut self, request: host::ToAgent) -> Vec<host::FromAgent> {
-        match request {
-            host::ToAgent::Start { owner, start } => {
-                let mut assignment = self.starts.pop_front().expect("released host assignment");
-                assignment.transcript = start.turns;
-                let mut script = vec![workers::Script::Wait];
-                if self.kind == Scenario::RunBudget {
-                    // The host reports aggregate session and sub-agent charges.
-                    for cost in [2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1] {
-                        script.push(workers::Script::Turn { body: Box::new([]), cost, read: None });
-                    }
-                } else if assignment.transcript.is_empty() {
-                    script.extend([
-                        workers::Script::Turn { body: Box::new([]), cost: 1, read: None },
-                        workers::Script::Wait,
-                    ]);
-                }
-                script.push(workers::Script::Finish { report: Box::new([]) });
-                let mut worker = workers::Worker::new(0, 1, vec![script.into_boxed_slice()]);
-                // The own worker's hub has said hello. This script stands in for its agent only.
-                assert!(matches!(worker.tick(Time::ZERO).as_slice(), [workers::Up::Hello { .. }]));
-                worker.assign(assignment);
-                self.workers.insert(owner, worker);
-                self.turns.insert(owner, 0);
-                vec![host::FromAgent::Decoded { owner, contract: 1 }, host::FromAgent::Started { owner, agent: owner }]
-            }
-            host::ToAgent::Message { agent, name, words, .. } => {
-                if let Some(worker) = self.workers.get_mut(&agent) {
-                    let assignment = worker.seen.last().expect("hosted assignment");
-                    worker.message(assignment.task, assignment.attempt, name.raw(), words);
-                }
-                Vec::new()
-            }
-            host::ToAgent::Acknowledge { agent, turn } => {
-                if let Some(worker) = self.workers.get_mut(&agent) {
-                    let assignment = worker.seen.last().expect("hosted assignment");
-                    worker.acknowledge_turn(assignment.task, assignment.attempt, turn);
-                }
-                Vec::new()
-            }
-            host::ToAgent::Drain { agent, grace: _ } | host::ToAgent::Cancel { agent } => {
-                if let Some(worker) = self.workers.remove(&agent) {
-                    self.spent += worker.actual_spent;
-                    self.acknowledged += worker.turn_acks;
-                }
-                vec![host::FromAgent::Gone { owner: agent, detail: Box::new([]) }]
-            }
-            host::ToAgent::AcknowledgePart { .. }
-            | host::ToAgent::Renewals { .. }
-            | host::ToAgent::Grant { .. }
-            | host::ToAgent::Answer { .. } => Vec::new(),
-        }
-    }
-    pub(super) fn poll(&mut self, clock: Clock) -> Vec<host::FromAgent> {
-        let mut events = Vec::new();
-        for (&owner, worker) in &mut self.workers {
-            for up in worker.tick(Time::from_nanos(clock.now)) {
-                let report = match up {
-                    workers::Up::Turn { turn, spent, read, opens_window, .. } => {
-                        self.turns.insert(owner, turn);
-                        host::FromAgent::Turn {
-                            owner,
-                            turn: host::Turn {
-                                turn,
-                                spent,
-                                read: read.map(Token::new),
-                                body: transcript(turn, spent),
-                                opens_window,
-                                refused: Box::new([]),
-                            },
-                        }
-                    }
-                    workers::Up::Answer { spent, read, end, .. } => host::FromAgent::Finished {
-                        owner,
-                        turns: self.turns[&owner],
-                        spent,
-                        read: read.map(Token::new),
-                        finish: match end {
-                            workers::End::Finished(_) => host::Finish::Ended {
-                                outcome: super::scripts::result(
-                                    smith_charter::Form::Report,
-                                    None,
-                                    b"shared work finished",
-                                    &[],
-                                ),
-                            },
-                            workers::End::Parked => host::Finish::Parked,
-                            workers::End::Failed(_) => {
-                                host::Finish::Failed { failure: host::RunFailure::Cancelled, model: None }
-                            }
-                        },
-                    },
-                    workers::Up::Hello { .. }
-                    | workers::Up::Lost { .. }
-                    | workers::Up::Writing { .. }
-                    | workers::Up::Text { .. }
-                    | workers::Up::Call { .. } => unreachable!("inline turn and result script"),
-                };
-                events.push(report);
+
+    pub(super) fn observed(&mut self, peers: &jig_conformance::peers::Peers) {
+        for (_, reply) in &peers.replies[self.replies..] {
+            if let people::Reply::Outcome(outcome) = reply {
+                self.answers.push(outcome.clone());
             }
         }
-        events
+        self.replies = peers.replies.len();
+        for (watcher, _) in &peers.watches[self.watches..] {
+            self.acks.push(*watcher);
+            if watcher.raw() == 7090 {
+                self.query_deliveries += 1;
+            }
+        }
+        self.watches = peers.watches.len();
+        for (to, answer) in &peers.reads[self.reads..] {
+            if *to == 7091
+                && let core::reads::Answer::Tasks(page) = answer
+                && let core::reads::EndedGroup::Rows { rows, next, .. } = &page.ended
+            {
+                self.found.extend(rows.iter().map(|line| line.chip.number));
+                self.next.clone_from(next);
+            }
+        }
+        self.reads = peers.reads.len();
     }
+
+    pub(super) fn acknowledgements(&mut self) -> Vec<Token> {
+        std::mem::take(&mut self.acks)
+    }
+}
+
+pub(super) fn worker_scripts(kind: Scenario) -> Vec<Box<[workers::Script]>> {
+    use workers::Script;
+    [
+        b"shared caller".as_slice(),
+        b"shared delegate",
+        b"query task",
+        b"conversation",
+        b"standing batch",
+        b"pool holder",
+        b"party choice",
+        b"run choice",
+    ]
+    .iter()
+    .map(|cue| {
+        let mut script = vec![Script::ForBrief { contains: (*cue).into() }, Script::Wait];
+        let costs: &[u64] = if kind == Scenario::RunBudget { &[2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1] } else { &[1] };
+        let mut spent = 0;
+        for (index, &cost) in costs.iter().enumerate() {
+            spent += cost;
+            let turn = u32::try_from(index + 1).expect("fixture turn count");
+            script.push(Script::Turn { body: transcript(turn, spent), cost, read: None });
+        }
+        if kind == Scenario::Grace {
+            // This agent does not answer a request to finish during grace.
+            script.push(Script::WaitResult);
+        } else {
+            if kind != Scenario::RunBudget {
+                script.push(Script::Wait);
+            }
+            script.push(Script::Finish { report: b"shared work finished".as_slice().into() });
+        }
+        script.into_boxed_slice()
+    })
+    .collect()
 }
 
 fn transcript(turn: u32, spent: u64) -> Box<[u8]> {
@@ -210,10 +161,10 @@ fn transcript(turn: u32, spent: u64) -> Box<[u8]> {
 }
 
 fn state(world: &World) -> &State {
-    world.peers.scenario.as_ref().expect("shared scenario")
+    world.systems.outside.scenario.as_ref().expect("shared scenario")
 }
 fn state_mut(world: &mut World) -> &mut State {
-    world.peers.scenario.as_mut().expect("shared scenario")
+    world.systems.outside.scenario.as_mut().expect("shared scenario")
 }
 fn check(holds: bool, why: &str) -> Result<(), Violation> {
     if holds { Ok(()) } else { Err(Violation { promise: Promise::Lost, why: why.into() }) }
@@ -236,13 +187,13 @@ fn ended(world: &World, task: u64) -> bool {
     matches!(row(world, task).phase, tasks::Phase::Ended(_))
 }
 fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
-    world.send(root::Event::Party(core::engine::party::In::Act {
+    world.give(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
                 by: jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(6000 + u64::from(key))),
-                    sign_in: world.peers.sign_in.expect("on-call signed in"),
+                    sign_in: world.systems.outside.sign_in.expect("on-call signed in"),
                     key: [key; 16],
                 },
                 scope: intent.scope,
@@ -254,17 +205,17 @@ fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
         models: Box::new([]),
     }));
 }
+fn assigned(world: &World, task: u64) -> Option<u64> {
+    let tasks::Phase::Active(tasks::Active::Running { attempt }) = row(world, task).phase else { return None };
+    world.peers.workers[0].seen.iter().any(|seen| (seen.task, seen.attempt) == (task, attempt)).then_some(attempt)
+}
+
 fn message(world: &mut World, task: u64) {
-    let worker = state_mut(world)
-        .workers
-        .values_mut()
-        .find(|worker| worker.seen.iter().any(|assignment| assignment.task == task))
-        .unwrap_or_else(|| panic!("independent host for task {task}"));
-    let a = worker.seen.last().expect("assignment");
-    worker.message(a.task, a.attempt, 100, b"continue".as_slice().into());
+    let attempt = assigned(world, task).unwrap_or_else(|| panic!("independent host for task {task}"));
+    world.peers.workers[0].message(task, attempt, 100, b"continue".as_slice().into());
 }
 fn wait_for_host(world: &mut World, task: u64) -> Result<(), Violation> {
-    if !ended(world, task) && !state(world).workers.values().any(|worker| worker.seen.iter().any(|a| a.task == task)) {
+    if !ended(world, task) && assigned(world, task).is_none() {
         world.advance(6_000_000_000);
         world.drain()?;
         world.advance(1_000_000_000);
@@ -303,13 +254,16 @@ fn effect(world: &mut World, completion: u32, proposal: bool) {
     } else {
         infra::Effect::Restart { service, operation: 1 }
     };
-    world.send(root::Event::Effect {
-        to: ReplyTo::new(Token::new(7000 + u64::from(completion))),
-        key: core::CallKey { task, attempt, completion, position: 0 },
-        effect,
-        deadline: Wall::from_nanos(world.clock().now + 1_000_000_000),
-        proposal: proposal.then(|| b"on-call decides".as_slice().into()),
-    });
+    super::send(
+        world,
+        root::Event::Effect {
+            to: ReplyTo::new(Token::new(7000 + u64::from(completion))),
+            key: core::CallKey { task, attempt, completion, position: 0 },
+            effect,
+            deadline: Wall::from_nanos(world.clock().now + 1_000_000_000),
+            proposal: proposal.then(|| b"on-call decides".as_slice().into()),
+        },
+    );
 }
 fn run_act(call: core::CallKey, reply: ReplyTo, project: u32, op: ops::Op) -> root::Event {
     root::Event::Engine(core::Event::Hosting(Hosting::Act {
@@ -351,12 +305,15 @@ fn delegate(world: &mut World, count: usize) -> Result<(), Violation> {
             wake: Some(tasks::WakePolicy::DEFAULT),
         })
         .collect();
-    world.send(run_act(
-        core::CallKey { task, attempt, completion: 1, position: 0 },
-        ReplyTo::new(Token::new(8120)),
-        1,
-        ops::Op::Create { batch: ops::Batch::Tasks(batch) },
-    ));
+    super::send(
+        world,
+        run_act(
+            core::CallKey { task, attempt, completion: 1, position: 0 },
+            ReplyTo::new(Token::new(8120)),
+            1,
+            ops::Op::Create { batch: ops::Batch::Tasks(batch) },
+        ),
+    );
     world.drain()?;
     let children = match state(world).parts.last() {
         Some(core::CallPart::Delegated(members)) => members.iter().map(|member| member.task).collect(),
@@ -377,6 +334,9 @@ impl ScenarioApplication for Ops {
         config.limits.infrastructure.retry_after_seconds = 1;
         Some(config)
     }
+    fn fixture(config: &Config) -> jig_conformance::Fixture<Self> {
+        super::fixture(config)
+    }
     #[expect(clippy::too_many_lines, reason = "each shared action translates to ops' outside vocabulary")]
     fn action(world: &mut World, action: Action) -> Result<(), Violation> {
         match action {
@@ -393,7 +353,7 @@ impl ScenarioApplication for Ops {
                     service: obs::Service::new(b"staging".as_slice().into(), b"checkout".as_slice().into()),
                 });
                 for event in events {
-                    super::observations::fact(&mut world.peers.observed, &event);
+                    super::observations::fact(&mut world.systems.outside.observed, &event);
                     world.send(root::Event::Observability(obs::Event::System(event)));
                 }
                 world.drain()?;
@@ -412,16 +372,10 @@ impl ScenarioApplication for Ops {
                 let clock = world.clock();
                 state_mut(world).replaying = true;
                 for call in std::mem::take(&mut state_mut(world).pending) {
-                    for input in Ops::deliver(
-                        &mut world.peers,
-                        &mut world.systems,
-                        &mut world.store,
-                        clock,
-                        super::Delivery::Root(Box::new(root::Output::Infrastructure(call))),
-                    )? {
-                        if let Input::Event(event) = input {
-                            world.send(event);
-                        }
+                    for event in
+                        world.systems.deliver(&mut world.store, clock, Box::new(root::Output::Infrastructure(call)))?
+                    {
+                        world.send(event);
                     }
                 }
                 state_mut(world).replaying = false;
@@ -454,7 +408,7 @@ impl ScenarioApplication for Ops {
                     service: obs::Service::new(b"staging".as_slice().into(), b"checkout".as_slice().into()),
                 });
                 for event in events {
-                    super::observations::fact(&mut world.peers.observed, &event);
+                    super::observations::fact(&mut world.systems.outside.observed, &event);
                     world.send(root::Event::Observability(obs::Event::System(event)));
                 }
             }
@@ -584,28 +538,31 @@ impl ScenarioApplication for Ops {
             }
             Action::RunAmend => {
                 let (task, attempt) = parent(world);
-                world.send(run_act(
-                    core::CallKey { task, attempt, completion: 2, position: 0 },
-                    ReplyTo::new(Token::new(8002)),
-                    1,
-                    ops::Op::Amend {
-                        task: state(world).children[0],
-                        revision: 0,
-                        change: ops::Amending::Tasks {
-                            amendment: Box::new(tasks::Amendment {
-                                spec: Some(tasks::Spec {
-                                    job: None,
-                                    asks: false,
-                                    words: b"run choice".as_slice().into(),
-                                    parameters: Box::new([]),
-                                    inputs: Box::new([]),
+                super::send(
+                    world,
+                    run_act(
+                        core::CallKey { task, attempt, completion: 2, position: 0 },
+                        ReplyTo::new(Token::new(8002)),
+                        1,
+                        ops::Op::Amend {
+                            task: state(world).children[0],
+                            revision: 0,
+                            change: ops::Amending::Tasks {
+                                amendment: Box::new(tasks::Amendment {
+                                    spec: Some(tasks::Spec {
+                                        job: None,
+                                        asks: false,
+                                        words: b"run choice".as_slice().into(),
+                                        parameters: Box::new([]),
+                                        inputs: Box::new([]),
+                                    }),
+                                    ..jig_test_profile::fixtures::unchanged(b"run evidence")
                                 }),
-                                ..jig_test_profile::fixtures::unchanged(b"run evidence")
-                            }),
-                            keep_parameters: false,
+                                keep_parameters: false,
+                            },
                         },
-                    },
-                ));
+                    ),
+                );
             }
             Action::Conversation { forgettable } => {
                 let mut member = jig_test_profile::fixtures::conversation_member(forgettable);
@@ -817,10 +774,8 @@ impl ScenarioApplication for Ops {
                 "grace cancelled before its retained deadline",
             ),
             Scenario::RunBudget => check(
-                state(world).spent + state(world).workers.values().map(|worker| worker.actual_spent).sum::<u64>() == 19
-                    && state(world).acknowledged
-                        + state(world).workers.values().map(|worker| worker.turn_acks).sum::<u32>()
-                        == 12,
+                world.peers.workers.iter().map(|worker| worker.actual_spent).sum::<u64>() == 19
+                    && world.peers.workers.iter().map(|worker| worker.turn_acks).sum::<u32>() == 12,
                 "priced completions did not share one run allowance",
             ),
             Scenario::RacingDecisions => check(
@@ -858,70 +813,7 @@ impl ScenarioApplication for Ops {
     }
 }
 
-pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output) {
-    let Some(state) = &mut peers.scenario else { return };
-    match output {
-        root::Output::Host { output: root::HostOutput::Link(host::LinkDown::Assign { assignment }), .. } => {
-            let task = assignment.assignment.run.raw();
-            let attempt = assignment.assignment.attempt.raw();
-            let snapshot = super::observations::snapshot(store);
-            let proof = store
-                .rows
-                .values()
-                .find_map(|record| match record {
-                    root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof))) if proof.task == task => {
-                        Some(proof)
-                    }
-                    root::Record::Core(_) | root::Record::Observability(_) | root::Record::Infrastructure(_) => None,
-                })
-                .expect("durable run proof");
-            state.starts.push_back(workers::Assignment {
-                task,
-                attempt,
-                conversation: proof.conversation,
-                budget: snapshot.tasks[&task].run_reserved,
-                transcript: assignment.turns.clone(),
-                messages: assignment.messages.iter().map(|message| message.name.raw()).collect(),
-            });
-        }
-        root::Output::Assemble(Assemble::Answer { part, .. }) => state.parts.push(part.clone()),
-        root::Output::Party(core::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) => {
-            state.answers.push(outcome.clone());
-        }
-        root::Output::Party(core::engine::party::Out::Delivery { watcher, .. }) if *watcher == Token::new(7090) => {
-            state.query_deliveries += 1;
-        }
-        root::Output::Party(core::engine::party::Out::Read { reply, answer: core::reads::Answer::Tasks(page) })
-            if *reply == ReplyTo::new(Token::new(7091)) =>
-        {
-            if let core::reads::EndedGroup::Rows { rows, next, .. } = &page.ended {
-                state.found.extend(rows.iter().map(|line| line.chip.number));
-                state.next.clone_from(next);
-            }
-        }
-        root::Output::EngineApplication(_)
-        | root::Output::ProjectMade { .. }
-        | root::Output::ApplicationDocument { .. }
-        | root::Output::ApplicationRead { .. }
-        | root::Output::IncidentAssociationRefused { .. }
-        | root::Output::Application { .. }
-        | root::Output::Commit { .. }
-        | root::Output::ConnectorLoad(_)
-        | root::Output::Store(_)
-        | root::Output::Party(_)
-        | root::Output::PartyNow(_)
-        | root::Output::Account(_)
-        | root::Output::Observability(_)
-        | root::Output::Infrastructure(_)
-        | root::Output::Read { .. }
-        | root::Output::Host { .. }
-        | root::Output::ToChild(_)
-        | root::Output::Assemble(_)
-        | root::Output::Stop => {}
-    }
-}
-
-pub(super) fn infrastructure(peers: &mut Peers, call: &infra::SystemRequest) -> Option<Inputs> {
+pub(super) fn infrastructure(peers: &mut Outside, call: &infra::SystemRequest) -> Option<Inputs> {
     let state = peers.scenario.as_mut()?;
     if let infra::SystemRequest::Apply { key, attempt, .. } = call {
         if !state.replaying && (state.late || state.hold) {

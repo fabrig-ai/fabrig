@@ -2,7 +2,7 @@
 
 pub use jig_domain_core_vocabulary::start::*;
 
-mod delegation;
+pub(crate) mod delegation;
 pub(crate) mod first;
 mod inbox;
 mod links;
@@ -28,6 +28,7 @@ pub(crate) struct Script {
     sequence: u64,
     waiting: Option<Continuation>,
     pub(crate) held: crate::Queue<crate::Output>,
+    brought: Option<crate::settings::Brought>,
     waiting_tasks: crate::Queue<tasks::Request>,
     pub(crate) sweep: crate::Queue<people::Stored>,
     port: port::State,
@@ -49,6 +50,7 @@ impl Script {
             sequence: 0,
             waiting: None,
             held: crate::Queue::uncapped(),
+            brought: None,
             waiting_tasks: crate::Queue::uncapped(),
             projections: None,
             sweep: crate::Queue::uncapped(),

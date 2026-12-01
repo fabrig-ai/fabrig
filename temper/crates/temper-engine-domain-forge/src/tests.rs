@@ -38,6 +38,7 @@ mod findings;
 pub(crate) mod fixtures;
 mod flight;
 pub(crate) mod follow_check;
+mod follows_waits;
 mod goal_branch;
 mod goal_plan;
 mod goal_start;
@@ -681,6 +682,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LinkNoted { .. }
         | Request::PersonLinkNoted { .. }
         | Request::Waits { .. }
+        | Request::FollowStalled { .. }
         | Request::PartMarked { .. }
         | Request::Marked { .. }
         | Request::Adopted { .. }
@@ -709,6 +711,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ProjectionFailed { .. }
         | Request::GoalUntopic { .. }
         | Request::LandingNews { .. }
+        | Request::WorkLanded { .. }
         | Request::AskDropped { .. }
         | Request::LandingReady { .. }
         | Request::LandingDecision { .. }
@@ -801,6 +804,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LinkNoted { .. }
         | Request::PersonLinkNoted { .. }
         | Request::Waits { .. }
+        | Request::FollowStalled { .. }
         | Request::PartMarked { .. }
         | Request::Marked { .. }
         | Request::Resource { .. }
@@ -830,6 +834,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ProjectionFailed { .. }
         | Request::GoalUntopic { .. }
         | Request::LandingNews { .. }
+        | Request::WorkLanded { .. }
         | Request::AskDropped { .. }
         | Request::LandingReady { .. }
         | Request::LandingDecision { .. }
@@ -915,6 +920,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LinkNoted { .. }
         | Request::PersonLinkNoted { .. }
         | Request::Waits { .. }
+        | Request::FollowStalled { .. }
         | Request::PartMarked { .. }
         | Request::Marked { .. }
         | Request::Resource { .. }
@@ -944,6 +950,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ProjectionFailed { .. }
         | Request::GoalUntopic { .. }
         | Request::LandingNews { .. }
+        | Request::WorkLanded { .. }
         | Request::AskDropped { .. }
         | Request::LandingReady { .. }
         | Request::LandingDecision { .. }

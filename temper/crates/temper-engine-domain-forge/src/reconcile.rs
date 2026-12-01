@@ -209,6 +209,7 @@ impl Reconciliation {
                 | crate::ApplicationOutcome::Opened { .. }
                 | crate::ApplicationOutcome::OpenRefused(_)
                 | crate::ApplicationOutcome::OfferLanding { .. }
+                | crate::ApplicationOutcome::OfferStarted { .. }
                 | crate::ApplicationOutcome::LandRefused { .. }
                 | crate::ApplicationOutcome::Work(_)
                 | crate::ApplicationOutcome::MakeRefused(_) => Ok(()),

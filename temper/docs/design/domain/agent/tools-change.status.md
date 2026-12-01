@@ -1,6 +1,6 @@
 # tools-change: status
 
-2026-11-27. Where the tree's code lags or departs from [tools-change.md](tools-change.md).
+2026-11-30. Where the tree's code lags or departs from [tools-change.md](tools-change.md).
 
 
 
@@ -20,4 +20,3 @@ real-model or browser outcome.
   refused, because `temper-engine-smith/src/answers.rs` renders
   `model outside the charter` without that detail although the typed
   refusal retains it. No reason is recorded.
-

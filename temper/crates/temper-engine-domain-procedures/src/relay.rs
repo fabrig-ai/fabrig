@@ -24,6 +24,7 @@ pub fn apply(
     env: &Env<Limits>,
     task: u64,
     mut decision: ProcedureStep,
+    creating_delegate: bool,
 ) -> ProcedureStep {
     let Some(row) = forge.procedure_context(task) else { return decision };
     let offered = row.procedure_offered.unwrap_or(0);
@@ -92,12 +93,18 @@ pub fn apply(
         blocker = Some(*dependency);
         break;
     }
+    let can_ask = match row.requester {
+        tasks::Party::Task(_) => true,
+        tasks::Party::Person(_) => (!creating_delegate || env.limits.tasks.batch > 1) && decision.end == StepEnd::Wait,
+        tasks::Party::Deployment { .. } => false,
+    };
     let heard = change::RelayHeard {
         revision: row.revisions.spec,
         amended: amended.as_slice(),
         message_bytes: usize::try_from(env.limits.tasks.message_bytes).expect("message bound"),
         asked: asked.as_slice(),
         answer,
+        can_ask,
         ended: ended.as_slice(),
         released,
         dependency: blocker,
@@ -113,6 +120,7 @@ pub fn apply(
         amend_delegate(forge, env, task, reason, &relayed.questions, &mut decision);
     }
     let mut notice = None;
+    let mut person_question = false;
     for act in &relayed.acts {
         match act {
             change::RelayAct::Answer { asker, number, words } => {
@@ -129,14 +137,13 @@ pub fn apply(
                     .expect("relay respects message room");
             }
             change::RelayAct::Held { question, blocked } => {
-                let tasks::Party::Task(target) = row.requester else {
-                    unreachable!("only a task's change relays questions")
-                };
-                notice = Some(held_notice(target, *question, *blocked));
+                if let tasks::Party::Task(target) = row.requester {
+                    notice = Some(held_notice(target, *question, *blocked));
+                }
             }
             change::RelayAct::Delivered { question, since, asker } => {
                 let tasks::Party::Task(target) = row.requester else {
-                    unreachable!("only a task's change relays questions")
+                    continue;
                 };
                 let mut words = answer_notice(*question);
                 append(&mut words, b", held since ");
@@ -149,22 +156,28 @@ pub fn apply(
                     .expect("relay reserves ordinary room for delivery and its notice together");
             }
             change::RelayAct::Ask { asker, number, reasons } => {
-                let tasks::Party::Task(target) = row.requester else {
-                    unreachable!("only a task's change relays questions")
-                };
                 let question =
                     find_question(&relayed.questions.open, *asker, *number).expect("an asked question stays open");
-                messages
-                    .push(Op::Message {
-                        task: target,
-                        kind: tasks::MessageKind::Question,
-                        words: question_words(&question.words, reasons, env.limits.tasks.message_bytes),
-                    })
-                    .expect("relay respects message room");
+                match row.requester {
+                    tasks::Party::Task(target) => messages
+                        .push(Op::Message {
+                            task: target,
+                            kind: tasks::MessageKind::Question,
+                            words: question_words(&question.words, reasons, env.limits.tasks.message_bytes),
+                        })
+                        .expect("relay respects message room"),
+                    tasks::Party::Person(person) => {
+                        messages
+                            .push(person_question_op(env, row, person, question))
+                            .expect("one operation for a person question");
+                        person_question = true;
+                    }
+                    tasks::Party::Deployment { .. } => {}
+                }
             }
             change::RelayAct::Left { asker, number, line, answered } => {
                 let tasks::Party::Task(target) = row.requester else {
-                    unreachable!("only a task's change relays questions")
+                    continue;
                 };
                 messages
                     .push(Op::Message {
@@ -215,7 +228,7 @@ pub fn apply(
     }
     append_ops(&mut decision, messages.into_boxed());
     if relayed.questions != *questions || relayed.more || !passed.acts.is_empty() {
-        let passing = Passing { words: passed, replies };
+        let passing = Passing { words: passed, replies, person_question };
         if let Some(pending) = changes.get_mut(&(task, step)) {
             pending.relayed = Some(relayed);
             pending.passing = Some(passing);
@@ -235,6 +248,64 @@ pub fn apply(
         }
     }
     decision
+}
+
+fn person_question_op(env: &Env<Limits>, row: &tasks::RunContext, person: u64, question: &change::Open) -> Op {
+    let change = skein_lib::Decimal::of(row.task);
+    let number = skein_lib::Decimal::of(question.number);
+    let words = skein_lib::bytes::concat(&[
+        b"Change ",
+        change.as_bytes(),
+        b" asks (question ",
+        number.as_bytes(),
+        b"): ",
+        &question.words,
+    ]);
+    Op::Create {
+        batch: jig_domain_contract::ops::Batch::Tasks(Box::new([question_task(
+            env,
+            row.authority.clone(),
+            person,
+            &words,
+        )])),
+    }
+}
+
+fn question_task(
+    env: &Env<Limits>,
+    mut authority: tasks::Authority,
+    person: u64,
+    words: &[u8],
+) -> jig_domain_contract::procedures::Delegate {
+    authority.tools = tasks::Tools(0);
+    authority.grants = Box::new([]);
+    authority.budget.spend = 0;
+    authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    jig_domain_contract::procedures::Delegate {
+        recipe: None,
+        recipes: None,
+        charter: None,
+        charter_scope: tasks::CharterScope::Project,
+        executor: tasks::Executor::Person(tasks::PersonAddress::Person(person)),
+        spec: tasks::Spec {
+            job: None,
+            asks: false,
+            words: fit(words, skein_lib::usize_of(env.limits.tasks.spec_bytes), "…".as_bytes()),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+        },
+        contract: tasks::Contract::Report { words: env.limits.tasks.message_bytes.min(env.limits.tasks.result_bytes) },
+        authority,
+        deadline: tasks::Deadline::Named,
+        llm: None,
+        symbolic_grants: Box::new([]),
+        dependencies: Box::new([]),
+        wake: Some(tasks::WakePolicy::DEFAULT),
+        tracked: None,
+        label: 0,
+        flags: tasks::Flags::PLAIN,
+        budget: jig_domain_contract::procedures::Budget::Named,
+    }
 }
 
 fn answer_notice(question: u64) -> List<u8> {
@@ -409,12 +480,16 @@ pub fn take<'a>(
         replies.push(reply.clone()).expect("retained replies");
     }
     let bound = env.limits.tasks.message_bytes;
-    let accepts_answer = match questions.open.first() {
-        Some(question) => question.stands == change::Stands::Asked,
-        None => false,
-    };
     for word in &row.inbox {
         if word.number > offered {
+            continue;
+        }
+        if questions.route != change::Route::None
+            && answer.is_none()
+            && let Some(open) = questions.open.first()
+            && let Some(reply) = temper_engine_domain_translate::change_relay::answer_word(open, row.requester, word)
+        {
+            answer = Some(reply);
             continue;
         }
         let kind = match word.kind {
@@ -446,26 +521,16 @@ pub fn take<'a>(
             | tasks::MessageKind::News { .. } => continue,
         };
         let tasks::Party::Task(target) = word.from else { continue };
-        if questions.route != change::Route::None {
-            if word.kind == tasks::MessageKind::Question
-                && asking_delegate(delegate, target)
-                && questions.open.len().saturating_add(usize::try_from(asked.len()).expect("bounded questions"))
-                    < change::QUESTIONS_OPEN
-            {
-                asked
-                    .push(change::Asked { asker: target, number: word.number, words: &word.words })
-                    .expect("question room checked");
-                continue;
-            }
-            // Jig has already admitted the answer against this relay's one question credit.
-            if let tasks::MessageKind::Answer { question } = word.kind
-                && word.from == row.requester
-                && accepts_answer
-                && answer.is_none()
-            {
-                answer = Some(change::RelayAnswer { question, words: &word.words });
-                continue;
-            }
+        if questions.route != change::Route::None
+            && word.kind == tasks::MessageKind::Question
+            && asking_delegate(delegate, target)
+            && questions.open.len().saturating_add(usize::try_from(asked.len()).expect("bounded questions"))
+                < change::QUESTIONS_OPEN
+        {
+            asked
+                .push(change::Asked { asker: target, number: word.number, words: &word.words })
+                .expect("question room checked");
+            continue;
         }
         if word.kind == tasks::MessageKind::Words
             && word.from == row.requester
@@ -626,6 +691,7 @@ pub struct Passing {
     pub words: change::Passed,
     /// If admission instead holds and consumes the inbox, none of these replies went out.
     pub replies: Box<[change::Reply]>,
+    pub person_question: bool,
 }
 
 #[derive(Debug)]

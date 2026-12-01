@@ -470,6 +470,18 @@ impl Domain {
         record(self, number)
     }
 
+    /// Install the kinds the parent checked at Link and return both durable rows, without
+    /// republishing the task or changing its last-change wall (domain/engine/settings-store.md, 1).
+    #[must_use]
+    pub fn restore_delegation(&mut self, number: u64, kinds: Box<[crate::AuthorityExecutor]>) -> (Stored, Stored) {
+        assert!(self.checked(), "bringing delegation follows the link check and precedes activation");
+        let task = task_mut(self, number).expect("widened task is live");
+        let published = task.published.as_mut().expect("restored task has a published row");
+        published.authority.delegation.kinds.clone_from(&kinds);
+        task.record.authority.delegation.kinds = kinds;
+        (Stored::Live(Box::new(task.record.clone())), cold(task))
+    }
+
     /// The park an uninterrupted timer activation can carry through its next park.
     #[must_use]
     pub fn quiet_wake(&self, number: u64) -> Option<crate::NewsWait> {
@@ -712,23 +724,31 @@ impl Domain {
     /// into the root or retained after this call's decision.
     #[must_use]
     pub fn delegation(&self, task: u64) -> Option<crate::DelegationContext> {
-        let (record, deciding, tasks_left) = self.delegation_row(task)?;
+        let (record, deciding, tasks_left) = self.delegation_state(task)?;
         Some(crate::DelegationContext {
             project: record.project,
             requester: record.requester,
             deciding,
             authority: record.authority.clone(),
             numbers: record.numbers,
-            tasks_left,
+            tasks_left: tasks_left.unwrap_or(0),
         })
     }
 
-    /// Borrow the same row and read its decision standing and remaining task room.
+    /// Borrow the row and its decision standing when its allotment covers the tasks already made.
     #[must_use]
     pub fn delegation_row(&self, task: u64) -> Option<(&TaskRecord, bool, u32)> {
+        let (row, deciding, tasks_left) = self.delegation_state(task)?;
+        Some((row, deciding, tasks_left?))
+    }
+
+    fn delegation_state(&self, task: u64) -> Option<(&TaskRecord, bool, Option<u32>)> {
         let record = record(self, task)?;
-        let tasks_left = crate::context::tasks_left(record)?;
-        let deciding = !crate::run::ends::pending(&[], record.flags).open()
+        // A party-funded work can take the tree over this task's own allotment.
+        // Keep its context for calls, but do not let it decide for delegates.
+        let tasks_left = crate::context::tasks_left(record);
+        let deciding = tasks_left.is_some()
+            && !crate::run::ends::pending(&[], record.flags).open()
             && !crate::run::ends::kept(self, task).blocks_claims()
             && match record.phase {
                 Phase::Waiting | Phase::Active(_) => match record.executor {
@@ -845,7 +865,20 @@ pub fn step_with_charters(
             crate::compound::compound(
                 domain,
                 env,
-                crate::compound::Compound { reply_to, by, project, operations, period, pool_budget, period_budget },
+                crate::compound::Compound {
+                    reply_to,
+                    operations,
+                    context: crate::CompoundContext { by, project, period, pool_budget, period_budget },
+                    conversation: None,
+                },
+                out,
+            );
+        }
+        Event::CloseConversation { reply_to, task, operations, context } => {
+            crate::compound::compound(
+                domain,
+                env,
+                crate::compound::Compound { reply_to, operations, context, conversation: Some(task) },
                 out,
             );
         }
@@ -1116,6 +1149,9 @@ pub fn step_with_charters(
                 out,
             );
         }
+        Event::ApplicationQuestionAnswer { reply_to, project, asked, question, operation } => {
+            crate::questions::application_answer(domain, env, reply_to, project, (asked, question), operation, out);
+        }
         Event::Talk { reply_to, project, operation } => {
             crate::inbox::talk(domain, env, reply_to, project, operation, out);
         }
@@ -1367,8 +1403,10 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::escalation::fire(domain, env, out);
     crate::holds::expire(domain, env, out);
     if let Some(number) = domain.alarms.expire(env.now)
-        && let Some(task) = task_mut(domain, number)
+        && let Some(row) = record(domain, number)
     {
+        let question = crate::run::ends::own_question(row);
+        let task = task_mut(domain, number).expect("expiry names a live task");
         match task.record.phase {
             Phase::Active(Active::Due | Active::Idle) if crate::person::deadline(task).is_some() => {
                 out.push(Request::PersonStallDue { task: number });
@@ -1378,7 +1416,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                 activate(domain, number, out);
             }
             Phase::Active(Active::BackingOff { .. }) => {
-                task.record.phase = crate::run::ends::for_record(&task.record)
+                task.record.phase = crate::run::ends::for_question(&task.record, question)
                     .amended(task.record.executor, Phase::Active(Active::Due));
                 let due = task.record.phase == Phase::Active(Active::Due);
                 publish(domain, env, number, out);
@@ -1639,6 +1677,7 @@ pub(crate) fn publish_claim(
         Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Ended(_) => false,
     };
     milestone(domain, env, number, sources, out);
+    let question = crate::run::ends::question_at(domain, number);
     let task = task_mut(domain, number).expect("published task is live");
     crate::person::waiting(&mut task.record, env);
     let held = match task.record.phase {
@@ -1650,7 +1689,7 @@ pub(crate) fn publish_claim(
         Some(before) => held.is_some() && before.placed != task.record.placed,
         None => false,
     };
-    let unavailable = crate::run::ends::for_record(&task.record).blocks_claims()
+    let unavailable = crate::run::ends::for_question(&task.record, question).blocks_claims()
         || match task.record.phase {
             Phase::Held { .. } | Phase::Closing(_) | Phase::Ended(_) => true,
             Phase::Waiting | Phase::Active(_) => false,
@@ -1759,15 +1798,17 @@ pub(crate) fn save_cold(task: &Task, out: &mut Queue<Request>) {
         }
     };
     if changed {
-        out.push(Request::Save {
-            record: Stored::LiveCold {
-                number: task.record.number,
-                spec: Box::new(task.record.spec.clone()),
-                contract: task.record.contract.clone(),
-                authority: task.record.authority.clone(),
-                instructions: task.record.instructions.clone(),
-            },
-        });
+        out.push(Request::Save { record: cold(task) });
+    }
+}
+
+fn cold(task: &Task) -> Stored {
+    Stored::LiveCold {
+        number: task.record.number,
+        spec: Box::new(task.record.spec.clone()),
+        contract: task.record.contract.clone(),
+        authority: task.record.authority.clone(),
+        instructions: task.record.instructions.clone(),
     }
 }
 
@@ -1945,7 +1986,7 @@ pub(crate) fn make_admitted(
         crate::recipes::record_made(&env.limits, &mut old.record, &batch);
         old.record.delegates = append(env.limits.delegates, &old.record.delegates, &batch);
         let root_number = root.expect("task creator has a tree root");
-        let source_period = crate::funders::original_period(domain, number).expect("admitted creator has a period");
+        let source_period = crate::funders::tree_period(domain, number).expect("admitted creator has a tree period");
         let current_period = crate::funders::original_period(domain, root_number).expect("live root has a period");
         let archived = if source_period == current_period {
             None
@@ -2001,7 +2042,8 @@ pub(crate) fn make_admitted(
                 waiting.push(*dependency).expect("admitted pending dependencies");
             }
         }
-        let charters = match domain.works.get(&inherited_work) {
+        let inherited = if new.recipes.is_some() { None } else { domain.works.get(&inherited_work) };
+        let charters = match inherited {
             Some(work) => work.charters,
             None => domain.newest_project_charters(new.project),
         };

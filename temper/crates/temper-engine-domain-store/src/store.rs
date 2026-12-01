@@ -51,12 +51,14 @@ impl Changed {
 }
 
 /// Typed call feedback; amendment details are joined from the decoded tool.
+/// The outbox room refusal is render-only (temper/docs/design/domain/forge/room.md, 5).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CallAnswer {
     /// The named decision keeps the taken option, or asks the person (domain/forge/attention.md, 5).
     Decided {
         took: Option<Box<[u8]>>,
         reach: Option<temper_protocol_reaches::Reach>,
+        feedback: Option<temper_engine_domain_forge::DecidedFeedback>,
     },
     /// A fresh task read; it never becomes a durable call part.
     TaskRead(Box<Result<jig_domain_core::reads::run_task::TaskRead, tasks::Refusal>>),
@@ -233,6 +235,10 @@ pub enum CallAnswer {
     Remember(Box<Remembered>),
     /// A settings part or refusal, answered without a record (domain/agent/ask-temper.md, 2).
     Parts(Box<PartsAnswer>),
+    /// The forge's outbox offers no room for this call.
+    OutboxFull {
+        entries: u32,
+    },
     /// The named tool is deferred to a later engine route.
     Unavailable,
 }
@@ -416,7 +422,7 @@ impl CallAnswer {
             }
             Self::NoteRecalled { entries, more } => Part::NoteRecalled { entries: entries.clone(), more: *more },
             Self::NoteRefused(why) => Part::NoteRefused(*why),
-            Self::Parts(_) | Self::Document(_) | Self::Remember(_) => {
+            Self::Parts(_) | Self::Document(_) | Self::Remember(_) | Self::OutboxFull { .. } => {
                 unreachable!("render-only feedback has no core record")
             }
             Self::Unavailable => Part::Unavailable,
@@ -1100,10 +1106,9 @@ pub fn call_answer_bytes(answer: &CallAnswer) -> Option<u64> {
                 unreachable!("finding reads have no retained answer")
             }
         },
-        CallAnswer::Decided { took, .. } => Some(match took {
-            Some(words) => skein_lib::len_u64(words.len()),
-            None => 0,
-        }),
+        CallAnswer::Decided { took, feedback, .. } => {
+            temper_engine_domain_forge::decided_answer_bytes(took.as_deref(), feedback.as_ref())
+        }
         CallAnswer::Document(documented) => documented_bytes(documented),
         CallAnswer::Remember(remembered) => remembered_bytes(remembered),
         CallAnswer::Parts(parts) => {
@@ -1146,6 +1151,7 @@ pub fn call_answer_bytes(answer: &CallAnswer) -> Option<u64> {
         CallAnswer::ForgeEffect { .. }
         | CallAnswer::ForgeEffectRefused(_)
         | CallAnswer::HoldOwner { .. }
+        | CallAnswer::OutboxFull { .. }
         | CallAnswer::Unavailable
         | CallAnswer::SettingsRefused(_)
         | CallAnswer::Proposed { .. }

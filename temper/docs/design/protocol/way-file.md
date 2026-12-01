@@ -176,11 +176,8 @@ gathers; `build` is an agent``.
   work has a priority (`../domain/ways/README.md`, 3):
   ``.temper/ways/fast.toml:12: `priority`: only tracked work has a
   priority; `review` isn't tracked``.
-- **Later goals' members,** refused by name until the build that reads
-  them: in `takes`, `documents`
-  (`../draft/one-door.execution.md`, C2) and `branch` and `words` (C3):
-  ``.temper/ways/hand-off.toml:5: `takes`: this temper-engine takes no
-  `words` from an offer``.
+- **Every value of `takes` is read** (4.4), each by its placement rule;
+  none is refused by name.
 
 ### 3.3 The guardrails
 
@@ -262,29 +259,33 @@ of at most 4 tables `{ role, people, freshness }`:
 (`../draft/one-door.md`, 4.2); the chat's exits are the ways `offer`
 names that have it, in `offer`'s order (`temper-dir.md`, 3.1).
 
-| Value | What the way's work gets | Read |
-|---|---|---|
-| `diff` | the offered commit lands, as a change from the chat's offer ref | by this build |
-| `documents` | the chat's documents at the offer's commit of them | refused by name (3.2), C2's |
-| `branch` | its branch starts at the offered commit | refused by name, C3's |
-| `words` | the offer's title and body, as its request | refused by name, C3's |
+| Value | What the way's work gets |
+|---|---|
+| `diff` | the offered commit lands, as a change from the chat's offer ref |
+| `documents` | the chat's documents at the offer's commit of them: an agent's or each gathered goal's own documents start there; a change's agents read them, read-only (`../domain/documents/README.md`, 2 and 5) |
+| `branch` | its branch starts at the offered commit (`../domain/copies/offers.md`, 3.2) |
+| `words` | the offer's title and body, as its request; a way without `words` gets the title alone |
 
 - **An exit's kind is its recipe's, not its name's:** a way whose
   `start` is a change with `producer = "handed"` and whose `takes` is
   `["diff"]` is a **landing exit**, its accept the person's change
   (`../domain/copies/offers.md`, 3); any other way with `takes` is a
-  **delegate exit**, which no build accepts before C3. `land` is only
-  the stock's name for a landing exit, reserved by nothing.
+  **delegate exit**, its accept starting the way's work beneath the chat
+  (`../domain/copies/offers.md`, 3.2). `land` is only the stock's name
+  for a landing exit, reserved by nothing.
 - **What combines:** `diff` alone; `branch` with `words` or `documents`,
   never with `diff`; `words` and `documents` with each other. A fault
   names both: ``.temper/ways/land.toml:6: `takes`: `diff` takes nothing
   beside it, so `words` can't join it``.
 - **Where each may stand:** `diff` only on a way whose `start` is a
   change with `producer = "handed"`; `branch` only on one whose start
-  holds a branch; `documents` only on one whose start is an agent or a
-  gathering: ``.temper/ways/fast.toml:5: `takes`: `diff` needs a start
-  that is a handed change; `build` is an agent``. A handed change whose
-  way doesn't take `diff` is refused (3.2).
+  holds a branch; `documents` only on one whose start is an agent, a
+  gathering, or a change whose producer is an agent:
+  ``.temper/ways/fast.toml:5: `takes`: `diff` needs a start that is a
+  handed change; `build` is an agent``, ``.temper/ways/fast.toml:5:
+  `takes`: `documents` needs a start that is an agent, a gathering or a
+  change an agent produces; `land` is a handed change``. A handed change
+  whose way doesn't take `diff` is refused (3.2).
 - **At most one landing exit** among the ways `offer` names, judged with
   `ways.toml` (9): ``.temper/ways.toml:2: `offer` names two landing
   exits, `land` and `ship`; a project offers one``.
@@ -566,8 +567,10 @@ each a whole line from its first byte:
   change `into = "base"`, `producer = "handed"`, `gates = []` and
   `landing = { ci = true, up_to_date = true }`; its `[reaches]` present
   and empty, so that every decision asks, even when away. Hand it over
-  and Milestone take nothing yet: their `takes` come with the build that
-  accepts a delegate exit (`../draft/one-door.execution.md`, C3).
+  and Milestone take `["words", "documents"]` (`../draft/one-door.md`,
+  4.2), so both are a chat's delegate exits, offered in that order after
+  `land`, and still started directly by `change start` and `milestone
+  new`.
 - **The stock `[chat]`:** `executor = { agent = "chat" }`, `contract =
   "report"`, `holds = ["copy"]` and `conversation = true`, with no model.
 - **Their charters are the deployment's,** by name (3.1): `implementer`,
@@ -629,9 +632,9 @@ Focused, with fuzzy where it says, in the reader's crate.
 - **The stock ways** read and judge with no fault against the stock's
   charters, and `land`'s, Hand it over's, Milestone's and the stock
   `[chat]`'s recipes are 8's.
-- **`takes` and the exits** (4.4): `diff` read; `documents`, `branch`
-  and `words` refused by name; each combination and placement fault with
-  its line; a handed change outside a landing exit refused; two landing
+- **`takes` and the exits** (4.4): each value read where it may stand,
+  `documents` on an agent's, a gathering's and an agent-produced
+  change's start; each combination and placement fault with its line; a handed change outside a landing exit refused; two landing
   exits offered refused; a landing exit named as a command's default
   refused; the kind of each stock way and of a project's own.
 - **`[chat]`** (6.1): read as written and left out; each member's fault,
@@ -734,9 +737,13 @@ Focused, with fuzzy where it says, in the reader's crate.
   judged as any revision is. fabrig's `.temper/` holds neither.
 - **Records:** a work's record and a copy's offers written by the build
   that offered Pair keep reading (`../domain/copies/offers.md`, 8).
+- **`takes`' `words`, `documents` and `branch`** are format 1's too, read
+  first by the build of C3 (`../draft/one-door.execution.md`); the build
+  before refused each by name as a later build's, so a project landing
+  one keeps its last good revision there. The stock Hand it over and
+  Milestone take them from this build, in temper's own files, which no
+  project's revision holds. fabrig's `.temper/` ways take `diff` alone.
 
 ## 12. Later
 
-- **`takes`' `documents`, `branch` and `words`** (`../draft/one-door.execution.md`,
-  C2 and C3).
 - **A role's name** beyond `owner`, with the pages' pass.

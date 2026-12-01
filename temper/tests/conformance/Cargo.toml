@@ -9,6 +9,9 @@ publish.workspace = true
 
 [dependencies]
 jig-domain-contract.workspace = true
+jig-domain-accounts.workspace = true
+jig-domain-brief.workspace = true
+jig-fake-parties.workspace = true
 jig-test-profile.workspace = true
 skein-world.workspace = true
 skein-forge.workspace = true
@@ -30,6 +33,9 @@ jig-conformance.workspace = true
 jig-fake-workers.workspace = true
 
 temper-engine-domain-world = { path = "../engine/domain" }
+
+[dev-dependencies]
+jig-protocol-charter.workspace = true
 
 [lints.rust] # harness: tools/lints/design.md, 2.2
 unsafe_code = "forbid"

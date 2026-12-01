@@ -7,6 +7,7 @@ pub(crate) mod approvals;
 mod asks;
 pub(crate) mod calendar;
 pub(crate) mod checkpoints;
+mod copy_hearing;
 pub(crate) mod copy_read;
 mod diagnostics;
 pub(crate) mod documents_read;
@@ -228,7 +229,20 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             domain.work.push(Work::Engine(core::Event::Party(party::In::Whose { reply_to, sign_in })));
         }
         Event::Party(crate::PartyInput::Act { act, carrying, models, kinds }) => {
-            party_act(domain, act, carrying, models, kinds);
+            if let Actor::Party { sign_in, key, .. } = act.by
+                && applications::pending_milestone(domain, env, sign_in, key).is_some()
+            {
+                let carried = match carrying {
+                    Some(core::Carrying::Key(value)) => Some(value),
+                    Some(core::Carrying::Application { carried, .. }) => carried,
+                    Some(core::Carrying::Settings(_) | core::Carrying::Proposed(_) | core::Carrying::Model(_))
+                    | None => None,
+                };
+                let Actor::Party { reply, .. } = act.by else { unreachable!("party key conflict") };
+                applications::key_conflict(out, reply, carried);
+            } else {
+                party_act(domain, act, carrying, models, kinds);
+            }
         }
         Event::Party(crate::PartyInput::SignOut { reply_to, sign_in }) => {
             domain.work.push(Work::Engine(core::Event::Party(party::In::SignOut { reply_to, sign_in })));
@@ -238,7 +252,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         }
         Event::Party(crate::PartyInput::Application { reply_to, sign_in, key, digest, scope, request, carried }) => {
             let admission = applications::Admission { reply_to, sign_in, key, digest, scope, carried };
-            applications::start(domain, admission, request);
+            applications::start_client(domain, env, admission, request, out);
         }
         Event::Party(crate::PartyInput::ForgeRead { reply, sign_in, scope, query }) => {
             domain.work.push(Work::ForgeRead { reply, sign_in, scope, query });
@@ -939,6 +953,7 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
     let contexts = domain.forge.procedure_contexts();
     let mut live = List::with_capacity(contexts.len());
     let mut closers = List::with_capacity(contexts.len());
+    let mut follow_holds = List::with_capacity(contexts.len());
     let mut writers = skein_lib::Set::with_capacity(domain.limits.tasks.tasks);
     for context in &contexts {
         if can_write(&context.phase) {
@@ -946,13 +961,22 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
         }
         if let tasks::Executor::Procedure {
             connector,
-            code: code @ (forge_route::CHANGE_CODE | forge_route::LANDING_CODE | forge_route::GOAL_CLOSER_CODE),
+            code:
+                code @ (forge_route::CHANGE_CODE
+                | forge_route::LANDING_CODE
+                | forge_route::GOAL_CLOSER_CODE
+                | forge_route::FOLLOW_CODE
+                | forge_route::AFTER_LANDING_CODE),
         } = context.executor
             && connector == domain.config.forge_connector
         {
             live.push(context.task).expect("bounded procedures");
             if code == forge_route::GOAL_CLOSER_CODE {
                 closers.push((context.task, context.project)).expect("bounded procedures");
+            } else if code == forge_route::FOLLOW_CODE
+                && let tasks::Phase::Held { why, .. } = context.phase
+            {
+                follow_holds.push((context.task, why)).expect("bounded follow holds");
             }
         }
     }
@@ -963,6 +987,9 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
     }
     for (task, project) in closers.into_boxed() {
         domain.forge.bind_closer_project(task, project);
+    }
+    for (task, why) in follow_holds.into_boxed() {
+        forge_route::follow_route::held_wait(&mut domain.forge, task, why);
     }
     domain.forge.prepare_room_catch_up(&writers);
     domain.forge.prepare_wait_catch_up(live);

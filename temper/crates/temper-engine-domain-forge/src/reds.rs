@@ -22,6 +22,11 @@ impl Domain {
         }
         Some(self.hold(name)?.task)
     }
+    /// All open goal reds, ordered by goal and key.
+    pub fn open_reds(&self) -> alloc::collections::btree_map::Iter<'_, (u64, Box<[u8]>), Red> {
+        self.reds.iter()
+    }
+
     pub fn reds(&self, goal: u64) -> impl DoubleEndedIterator<Item = (&(u64, Box<[u8]>), &Red)> {
         let start = Bound::Included((goal, Box::default()));
         let end = match goal.checked_add(1) {

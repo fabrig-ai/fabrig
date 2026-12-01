@@ -48,11 +48,12 @@ fn stopping_keeps_the_printed_link_live_and_unspent() {
 }
 
 #[test]
-fn a_mint_past_the_mints_in_flight_is_refused_busy() {
+fn a_mint_past_mint_room_names_the_full_table() {
+    const MINT_ROOM: u32 = 1; // One outstanding mint fills the table.
     const FIRST: Token = Token::new(100);
     const NEXT: Token = Token::new(101);
     let mut env = fixtures::env();
-    env.limits.mints = 1;
+    env.limits.mints = MINT_ROOM;
     env.limits.providers = 1;
     let mut settings = fixtures::linked_settings();
     let identity = settings.link.clone().expect("identity");
@@ -65,7 +66,10 @@ fn a_mint_past_the_mints_in_flight_is_refused_busy() {
     let Some(Request::Party(_)) = out.pop() else { panic!("first mint admitted") };
     component.down(&env, Event::Mint { exchange: NEXT, identity }, &mut out);
     let Some(Request::MintRefused { exchange, why }) = out.pop() else { panic!("busy mint") };
-    assert_eq!((exchange, why), (NEXT, crate::MintRefusal::Busy));
+    assert_eq!(
+        (exchange, why),
+        (NEXT, crate::MintRefusal::Full(people::TableFull { table: people::FullTable::Mints, figure: MINT_ROOM }))
+    );
     assert!(out.is_empty());
 }
 

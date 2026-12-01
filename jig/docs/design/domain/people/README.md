@@ -386,7 +386,11 @@ entry naming the task or proposal it is and its project:
   reading a question leaves it open for its person. No task answers it
   for them: the asked task's own answer to a question that waits in its
   person's inbox is refused, naming that its person answers it there,
-  so a conversation never answers for its person; the person's answer
+  so a conversation never answers for its person by its run's own
+  answer. The application may answer as it: an answer it makes for the
+  conversation's run, the outcome of a host-tool call of that run it
+  judged, is admitted as the conversation's, settling the question here,
+  the conversation hearing no notice of its own answer; the person's answer
   reaches the asking task as its requester's answer, and the asked task
   hears a notice naming the question answered, with the answer words cut
   at 256 bytes on a UTF-8 boundary and marked when cut (../tasks/lifecycle-endings.md, 1). A
@@ -530,9 +534,11 @@ entry naming the task or proposal it is and its project:
   it has not ended when the grace ends (../tasks/changes.md). Any client
   may compose the same request itself; the engine knows no close.
 - **Closed by the deployment,** where no client is there: a connector
-  granted it makes the deployment's `Close` (`acts.md`, 3), the same close with
-  every delegate cancelled, none moved, since no party says which to
-  keep. The core composes it from the conversation's live delegates in
+  granted it makes the deployment's `Close` (`acts.md`, 3), the same close
+  with each delegate its person funds moved to them, since that is work
+  they started beneath the conversation and fund (`../tasks/recipes.md`,
+  3), and every other delegate cancelled, since no party says which of
+  those to keep. The core composes it from the conversation's live delegates in
   the decision that admits it, and the application gives the grace,
   its template's: the engine still reads no template.
 - **Closed with its project:** a project's deletion (`acts.md`, 2) closes each

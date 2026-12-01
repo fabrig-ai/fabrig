@@ -450,8 +450,8 @@ fn defer_creation(
     crate::effects::resources::defer(core, env, reply_to, kind, (batch, bindings), out, deadline)
 }
 
-// Messages find their reader before entering the task child. The direct-answer
-// policy applies to questions a conversation receives without a passed mark.
+// Route before admission. A question reaching a conversation keeps its pass
+// mark, but the direct-answer policy lets the requesting person answer it.
 #[expect(clippy::result_large_err, reason = "a refused entrance reports the addressed task")]
 fn question_event(core: &Core, limits: &Limits, event: tasks::Event) -> Result<tasks::Event, tasks::Request> {
     let tasks::Event::Message { reply_to, project, mut operation } = event else { return Ok(event) };
@@ -460,7 +460,6 @@ fn question_event(core: &Core, limits: &Limits, event: tasks::Event) -> Result<t
     }
     if core.person_answers
         && operation.word.kind == tasks::MessageKind::Question
-        && operation.word.passed.is_none()
         && let Some(row) = core.tasks.task(operation.task)
         && let Some(person) = core.conversation_requester(row)
     {

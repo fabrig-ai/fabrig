@@ -163,7 +163,7 @@ pub(crate) fn route(
             if core.tasks.task(task).is_none() {
                 return crate::routing::run::results::closed_subject(core, work, request, project, task);
             }
-            if let Err(why) = close(core, work, request, project, task, grace, reason) {
+            if let Err(why) = close(core, env, work, request, project, task, grace, reason) {
                 refused(work, request, why);
             }
         }
@@ -263,8 +263,10 @@ fn refused(work: &mut Queue<Work>, request: Token, why: people::Refusal) {
         outcome: people::Outcome::refused(why),
     })));
 }
+#[expect(clippy::too_many_arguments, reason = "the close carries the original keyed request and its subject")]
 fn close(
     core: &mut Core,
+    env: &Env<Limits>,
     work: &mut Queue<Work>,
     request: Token,
     project: u32,
@@ -278,31 +280,46 @@ fn close(
     }
     match &row.phase {
         tasks::Phase::Ended(ending) => return Err(crate::routing::refusals::ended(ending)),
-        tasks::Phase::Closing(closing) => return Err(crate::routing::refusals::ended(&closing.ending)),
+        tasks::Phase::Closing(closing) | tasks::Phase::Held { was: tasks::Was::Closing(closing), .. } => {
+            return Err(crate::routing::refusals::ended(&closing.ending));
+        }
         tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => {}
     }
     if !row.flags.conversation {
         return Err(people::Refusal::NotOffered);
     }
-    match row.requester {
-        tasks::Party::Person(_) => {}
-        tasks::Party::Task(_) | tasks::Party::Deployment { .. } => return Err(people::Refusal::NotOffered),
-    }
+    let tasks::Party::Person(person) = row.requester else { return Err(people::Refusal::NotOffered) };
     if core.person_task_flights() == core.person_task_capacity {
         return Err(people::Refusal::Limit { which: people::LimitKind::LiveTasks });
     }
     let mut operations = List::with_capacity(
         u32::try_from(row.delegates.len()).expect("bounded delegates").checked_add(1).expect("bounded delegates"),
     );
-    for delegate in &row.delegates {
-        operations
-            .push(tasks::Operation::Cancel(tasks::Cancel {
-                task: *delegate,
+    let admission = tasks::CompoundAdmission::new(&core.tasks, 0);
+    let party = Party { request, person, project, role: core.people.role(person, project) };
+    for &delegate in &row.delegates {
+        let move_it = if let Some(child) = admission.task(delegate)
+            && child.work == delegate
+            && let tasks::Funder::Pool { project: funded, person: funder, .. } = child.funder
+            && funded == project
+            && funder == person
+        {
+            core.move_admit(party.task(delegate), env.limits.tasks.tree_tasks, env.limits.tasks.depth, &admission)
+                .is_ok()
+        } else {
+            false
+        };
+        let operation = if move_it {
+            tasks::Operation::Move(tasks::Move { task: delegate, reason: reason.clone() })
+        } else {
+            tasks::Operation::Cancel(tasks::Cancel {
+                task: delegate,
                 grace: None,
                 message: None,
                 reason: reason.clone(),
-            }))
-            .expect("one per delegate");
+            })
+        };
+        operations.push(operation).expect("one per delegate");
     }
     operations
         .push(tasks::Operation::Cancel(tasks::Cancel { task, grace, message: None, reason }))
@@ -321,14 +338,17 @@ fn close(
     }
     let request = core
         .fly_person_task(request, PersonTaskRoute::Compound { project, operations: operations.len(), first_message });
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Compound {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::CloseConversation {
         reply_to: ReplyTo::new(request),
-        by: tasks::Party::Deployment { project },
-        project,
+        task,
         operations,
-        period: core.period(project),
-        pool_budget: 0,
-        period_budget: core.period_budget(project),
+        context: tasks::CompoundContext {
+            by: tasks::Party::Deployment { project },
+            project,
+            period: core.period(project),
+            pool_budget: core.pool_budget(project, person),
+            period_budget: core.period_budget(project),
+        },
     })));
     Ok(())
 }

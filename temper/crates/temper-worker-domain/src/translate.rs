@@ -38,6 +38,7 @@ pub(crate) fn spec(workstream: u64, task: u64, run: u64, workspace: wire::Worksp
             identity: item.identity,
             account: item.account,
             reference: item.reference,
+            destination: item.destination,
             start: if let Some(start) = item.start { Some(git::Commit::new(start)) } else { None },
             writable: item.writable,
         }))

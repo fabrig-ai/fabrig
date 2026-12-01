@@ -138,7 +138,7 @@ pub struct Engine {
 
 pub use temper_service_core::agent::Declaration as Agent;
 
-/// Checked push key and destinations (domain/forge/attention.md, 7.3).
+/// Checked push key and destinations (domain/forge/being-told.md, 3).
 #[derive(Debug)]
 pub struct Push {
     pub key: skein_push::Vapid,

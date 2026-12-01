@@ -105,7 +105,7 @@ by the client, not by a route:
 | *signed out* | the sign-in page (`sign-in.md`, section 7), under its "Sign in" the line "to continue to **FORGE**", its `then` the authorization's address, so Google's return lands back at step 1 |
 | refused *unknown client* or *unknown redirect* | "This sign-in can’t continue": "The site that sent you here asked temper to send you back to an address temper doesn’t know. Nothing was sent anywhere.", and "Back to sign in"; no address is followed |
 | refused *malformed*, *no provider* or *not a person* | the same heading, its paragraph open (`sign-in.md`, section 9) |
-| *not ready*, *busy* or a locally *lost* exchange | "temper couldn’t sign you in just now": "It is starting or stopping, or signing many people in at once. Nothing was kept: try again in a moment." |
+| *not ready*, *busy* or a locally *lost* exchange | "temper couldn’t sign you in just now": "It is starting or stopping, or signing many people in at once. Nothing was kept: try again in a moment."; a busy naming a full table, *table full*, says it as `sign-in.md`, section 4's full table does |
 
 - **FORGE** is the forge as the client names it (`../client/forge/deployment.md`
   ): "Forgejo at HOST", or "Forgejo on this machine" for an owned

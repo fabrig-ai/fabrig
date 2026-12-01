@@ -89,7 +89,7 @@ pub(crate) use temper_engine_domain_procedures::landing::Unavailable as LandingU
 pub(super) mod reds;
 pub(crate) use reds::landed_for_run;
 pub use reds::{RunRed, reds_for_run};
-pub(crate) mod documents;
+pub(crate) use temper_engine_domain_translate::workspaces::documents;
 pub(crate) mod project_charters;
 pub(crate) mod push_admission;
 pub(super) mod reads;
@@ -112,7 +112,7 @@ pub(crate) mod way_catch_up;
 pub(super) mod work_change;
 
 #[cfg(test)]
-mod tests;
+pub(in crate::route) mod tests;
 
 /// A closing task's saved-work branches, from its record's saved set.
 pub(crate) fn saved_branches(
@@ -156,6 +156,11 @@ pub(crate) fn restore_page(
     let forge_env = crate::translate::environment_forge(env);
     for row in rows {
         let Record::Forge { row } = row else { unreachable!("the forge's live range returns only forge rows") };
+        if let forge::Stored::Copy(copy) = row.as_ref() {
+            for start in &copy.milestones {
+                domain.milestone_restores.push((copy.task, start.offer));
+            }
+        }
         let mut output = Queue::uncapped();
         match domain.forge.restore_start_row(&forge_env, domain.config.forge_connector, *row, &mut output) {
             forge::RestoreRow::Kept => outputs(domain, env, decision, &mut output),
@@ -355,7 +360,13 @@ pub(crate) fn effect_call(
     let flight = match describe_agent(domain, env, key, repository, resource, write) {
         Ok(flight) => flight,
         Err(skein_forge::api::Error::Busy) => {
-            super::relay_call(domain, &env.limits, decision, to, CallAnswer::Unavailable);
+            super::relay_call(
+                domain,
+                &env.limits,
+                decision,
+                to,
+                CallAnswer::OutboxFull { entries: env.limits.forge.entries },
+            );
             return;
         }
         Err(why) => {
@@ -640,7 +651,7 @@ pub(crate) fn task_holdings_in(
     holdings
 }
 
-/// The connector cannot read the task's way; give it the parent base with the hold.
+/// The connector cannot read the task's way; resolve its start and base with the hold.
 pub(super) fn hold_goal_at_base(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -752,6 +763,7 @@ pub(crate) fn subscribe_documents(domain: &mut Domain, env: &Env<Limits>, assign
     if let Some(item) = &assignment.workspace.documents
         && !item.writable
         && let Some(row) = domain.forge.change(assignment.workstream)
+        && row.handed_documents.is_none()
         && let Some(goal) = row.goal
         && goal != assignment.task
     {
@@ -1726,6 +1738,7 @@ pub(super) fn append_change_replies(
         env,
         task,
         decision,
+        false,
     )
 }
 
@@ -2036,7 +2049,15 @@ fn delegate_change_step(
         domain.work.push(super::procedure_step(connector, task, step, code, decision));
         return;
     }
-    let mut decision = append_change_replies(domain, env, task, ProcedureStep::new(StepEnd::Wait));
+    let mut decision = temper_engine_domain_procedures::relay::apply(
+        &domain.forge,
+        &mut domain.forge_delegating,
+        connector,
+        env,
+        task,
+        ProcedureStep::new(StepEnd::Wait),
+        true,
+    );
     if let StepEnd::Hold(_) | StepEnd::HoldFrom { .. } = &decision.end {
         domain.work.push(super::procedure_step(connector, task, step, code, decision));
         return;
@@ -2078,9 +2099,23 @@ fn delegate_change_step(
             )
             .expect("one forge procedure delegate");
     }
-    append_ops(&mut decision, Box::new([create(delegate)]));
+    append_change_delegate(&mut decision, delegate);
     decision.started_from = producer_started_from(domain, env, task, kind);
     domain.work.push(super::procedure_step(connector, task, step, code, decision));
+}
+
+// Jig admits one create batch per step. The relay's person task, if any, is first.
+fn append_change_delegate(decision: &mut ProcedureStep, delegate: jig_domain_core::Delegate) {
+    for op in &mut decision.ops {
+        if let Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(batch) } = op {
+            let mut members = List::from_boxed(core::mem::replace(batch, Box::new([])));
+            members.raise(members.len().saturating_add(1));
+            members.push(delegate).expect("the relay reserved room for the change delegate");
+            *batch = members.into_boxed();
+            return;
+        }
+    }
+    append_ops(decision, Box::new([create(delegate)]));
 }
 
 fn producer_started_from(domain: &Domain, env: &Env<Limits>, task: u64, kind: forge_change::Delegate) -> Box<[u64]> {
@@ -2402,8 +2437,8 @@ fn outputs_judging(
             forge::Request::PersonLinkNoted { forge, person, note } => {
                 super::diagnostics::emit(domain, crate::Fact::PersonLink { forge, person, note });
             }
-            forge::Request::Decided { to, key, took, reach } => {
-                decide_call(domain, env, decision, to, core_call(key), CallAnswer::Decided { took, reach });
+            forge::Request::Decided { to, key, took, reach, question } => {
+                super::decided::judged(domain, env, decision, to, core_call(key), took, reach, question);
             }
 
             forge::Request::MakingCopied { key } => {
@@ -2615,6 +2650,9 @@ fn outputs_judging(
             }
             forge::Request::MarkedForges => domain.mark_forges(),
             forge::Request::PartMarked { task } => super::parts::marked(domain, task),
+            forge::Request::FollowStalled { task, words } => {
+                holds::hold_as(domain, task, tasks::Hold::Stalled, &words);
+            }
             forge::Request::Waits { task, waits } => {
                 // A forge record and its panel can outlive the procedure that owns its waits.
                 if let Some(context) = domain.forge.procedure_context(task)
@@ -2849,6 +2887,7 @@ fn outputs_judging(
                 }
             }
             forge::Request::LandingNews { task, member, step } => landing_route::tell(domain, env, task, member, step),
+            forge::Request::WorkLanded { change, merge } => super::copy_hearing::landed(domain, env, change, merge),
             forge::Request::AskDropped { change, words } => landing_route::tell_change(domain, env, change, &words),
             forge::Request::FileRedFinding { task, follow, mut finding } => {
                 if let Some(follow) = follow {

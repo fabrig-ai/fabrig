@@ -50,7 +50,7 @@ fn hand_it_over_takes_its_drawn_stops() {
     decided::away(&mut world, true, None);
     let producer = producer_for(&mut world, change);
     let answer = world.scripted_call(&producer, 103, decided::tool(Kind::Implementation));
-    assert_eq!(answer, engine::CallAnswer::Decided { took: None, reach: None });
+    assert_eq!(answer, engine::CallAnswer::Decided { took: None, reach: None, feedback: None });
     assert!(decided::rows(&world).is_empty(), "stock work does not judge for its requester");
     let next = world.assigned.len();
     let before = world.merges;

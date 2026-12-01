@@ -35,6 +35,7 @@ fn waiting() -> (Harness, Token, u64, u64) {
     assert_eq!(
         *ask,
         wire::Ask::Admit {
+            documents_parent: None,
             documents: None,
             offer: None,
             rewind: false,
@@ -100,9 +101,9 @@ fn a_push_is_refused_on_each_failure_to_obtain_admission() {
 #[test]
 fn an_offer_refusal_reaches_the_agent_as_the_delivery_refusal() {
     const OFFERED: Commit = Commit::new([2; 32]);
-    const WORDS: &[u8] = b"way `ship` isn't one of this chat's exits; its exits: land";
+    const WORDS: &[u8] = b"documents/goals.md:9: `After:` names `pages`, which no goal before this one is";
     let mut h = prepared_items(copy_items());
-    let hold = landed::delivering_fields(&mut h, &[(b"title", b"checked"), (b"body", b""), (b"way", b"ship")]);
+    let hold = landed::delivering_fields(&mut h, &[(b"title", b"checked"), (b"body", b""), (b"way", b"milestone")]);
     let rows = h.step(Event::Done { owner: hold, done: Done::Unchanged });
     let [Request::Io { op: Op::FinishHook { commit, .. }, .. }] = rows.as_ref() else {
         panic!("check the saved commit: {rows:?}")
@@ -127,6 +128,7 @@ fn an_offer_refusal_reaches_the_agent_as_the_delivery_refusal() {
     assert_eq!(
         *ask,
         wire::Ask::Admit {
+            documents_parent: None,
             documents: None,
             branch: b"offer".as_slice().into(),
             tag: COPY_TAG,
@@ -134,7 +136,8 @@ fn an_offer_refusal_reaches_the_agent_as_the_delivery_refusal() {
             commit: head.raw(),
             rewind: false,
             offer: Some(wire::OfferFacts {
-                way: Some(b"ship".as_slice().into()),
+                goals: temper_worker_domain_checkout::goals::Delivery::None,
+                way: Some(b"milestone".as_slice().into()),
                 hook: None,
                 finish: wire::FinishHook::Same,
                 title: b"checked".as_slice().into(),

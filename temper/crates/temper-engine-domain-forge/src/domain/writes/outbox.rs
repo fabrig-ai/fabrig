@@ -107,8 +107,16 @@ impl Plan {
     pub(crate) fn admit(self, d: &mut Domain, entry: &Entry, out: &mut Queue<Request>) {
         let sender = Sender::Entry { task: entry.task, entry: entry.number };
         for target in [self.head, self.base].into_iter().flatten() {
-            d.admit_with_head(&target.name, target.operation, sender, target.initial, None, out)
-                .expect("write room checked");
+            d.admit_with_head(
+                &target.name,
+                target.operation,
+                sender,
+                target.initial,
+                None,
+                skein_lib::Wall::EPOCH,
+                out,
+            )
+            .expect("write room checked");
         }
     }
 }

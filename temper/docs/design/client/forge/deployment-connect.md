@@ -109,7 +109,11 @@ This document holds connecting a forge, split from [`deployment.md`](deployment.
     `role`, "Only the deployment's owner connects a forge."; `no such
     forge`, "No forge N is configured."; `not taken`, "Forge N does not
     take an App."; `connected`, "GitHub is connected already."; `busy`,
-    "temper is busy with forge N: try again when it ends."; `no key`,
+    "temper is busy with forge N: try again when it ends."; `full` of
+    `forges`, "temper keeps at most N forges: remove one before adding
+    another.", and of `setup_runs`, "temper is setting up at most N
+    forges at once: try again when one ends.", N the figure in digits,
+    the same words wherever `ForgeRefusal` or a set up refused is said; `no key`,
     "The key did not reach temper: paste it again."; unknown past the
     retention, "It is not known whether the App was connected: see
     Forges.". Its install is Connecting's, as for temper's App.

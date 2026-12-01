@@ -170,7 +170,18 @@ fn call_checks(domain: &Domain, task: u64, attempt: u64, tool: &crate::Tool) -> 
     use jig_domain_core::ToolKind;
     use jig_domain_core_vocabulary::notes::{Recall, Scope};
     let mut checks = List::with_capacity(5);
-    if let Some(kind) = super::tool_kind(tool) {
+    let kind = if let crate::Tool::Decided(call) = tool
+        && call.answers.is_some()
+        && domain.forge.copy(task).is_some()
+        && let Some(run) = domain.engine.task_context(task)
+        && let ops::Executor::Agent { charter: temper_engine_domain_room::COPY_CHAT_CHARTER } = run.executor
+        && domain.engine.task_tool_offered(task, domain.config.tool_families.message)
+    {
+        Some(ToolKind::Message { target: task })
+    } else {
+        super::tool_kind(tool)
+    };
+    if let Some(kind) = kind {
         checks.push(host::CallCheck::Tool(kind)).expect("one tool family");
     }
     if let crate::Tool::Document { .. } = tool

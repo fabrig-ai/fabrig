@@ -39,6 +39,7 @@ use skein_lib::{Wall, bytes};
 pub struct Facts {
     pub name: Box<[u8]>,
     pub words: Option<Box<[u8]>>,
+    /// The requester: the accepting person’s chat for a milestone started from an offer.
     pub maker: contract::Requester,
     pub whole: Option<Wall>,
     pub made: Wall,

@@ -4,6 +4,10 @@
 
 
 - **Not yet:**
+  1: the conformance harness's store check reads the rehearsing start
+  from the application's port and stops it at its switch or its opening,
+  with no rehearsing mode in a root. [in flight: change 27130]
+- **Not yet:**
   1.1: `jig_inspect::check_outcomes` and `Taking`, the judge of one
   task's records past their bound. [in flight: change 24527]
   1.1, 1.2: `jig_inspect::records` judges every live task's outcomes in

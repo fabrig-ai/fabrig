@@ -44,9 +44,21 @@ pub(super) fn take_up(
     let ask = domain.host_calls.take_ask(&owner).expect("take up the one staged ask");
     let attempt = asking.attempt.raw();
     let answer = match *ask {
-        Ask::Admit { tag, branch, expected, commit, copy, documents } => {
+        Ask::Admit { tag, branch, expected, commit, copy, goals, documents, documents_parent } => {
             forge_route::push_admission::ask(
-                domain, env, decision, asking, context, tag, &branch, expected, commit, copy, documents,
+                domain,
+                env,
+                decision,
+                asking,
+                context,
+                tag,
+                &branch,
+                expected,
+                commit,
+                copy,
+                goals,
+                documents,
+                documents_parent,
             );
             return;
         }

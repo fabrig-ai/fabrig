@@ -1270,22 +1270,40 @@ pub const fn forge_mode(mode: super::forges::Mode) -> &'static [u8] {
     }
 }
 #[must_use]
-pub const fn set_up_refusal(why: super::forges::SetUpRefusal) -> &'static [u8] {
+pub fn set_up_refusal(why: super::forges::SetUpRefusal) -> Box<[u8]> {
     use super::forges::SetUpRefusal;
-    match why {
+    copy_of(match why {
         SetUpRefusal::NotOffered => b"not offered",
         SetUpRefusal::NotUnderTheBox => b"not under the box",
         SetUpRefusal::Busy => b"busy",
         SetUpRefusal::Invalid => b"invalid: the organization, repository or project name is empty or too long",
-    }
+        SetUpRefusal::Full(full) => return forge_full(full),
+    })
 }
 #[must_use]
-pub const fn set_up_outcome(outcome: super::forges::SetUpOutcome) -> &'static [u8] {
+pub fn set_up_outcome(outcome: super::forges::SetUpOutcome) -> Box<[u8]> {
     use super::forges::SetUpOutcome;
-    match outcome {
+    copy_of(match outcome {
         SetUpOutcome::SettingUp => b"setting up",
-        SetUpOutcome::Refused(why) => set_up_refusal(why),
+        SetUpOutcome::Refused(why) => return set_up_refusal(why),
         SetUpOutcome::Unknown => b"unknown",
+    })
+}
+
+/// The same capacity words for both forge and set up refusals (client/forge/deployment-connect.md, 1).
+#[must_use]
+pub fn forge_full(full: super::forges::ForgeFull) -> Box<[u8]> {
+    use super::forges::ForgeTable;
+    let figure = skein_lib::Decimal::of(u64::from(full.figure));
+    match full.table {
+        ForgeTable::Forges => {
+            join_words(&[b"temper keeps at most ", figure.as_bytes(), b" forges: remove one before adding another."])
+        }
+        ForgeTable::SetupRuns => join_words(&[
+            b"temper is setting up at most ",
+            figure.as_bytes(),
+            b" forges at once: try again when one ends.",
+        ]),
     }
 }
 /// ctl's line after a set up refused "not under the box" (client/ctl/areas.md).
@@ -1574,6 +1592,7 @@ pub fn app_refusal(why: super::github::Answer, forge: u16) -> Option<Box<[u8]>> 
         Answer::Refused(F::NoKey) => join_words(&[b"The key did not reach temper: paste it again."]),
         Answer::Refused(F::FirstIsBot) => join_words(&[b"That organization has the name of temper's bot on this forge, and on Forgejo users and organizations share names: name another organization."]),
         Answer::Refused(F::NotConnected) => join_words(&[b"Connect the App first."]),
+        Answer::Refused(F::Full(full)) => forge_full(super::forges::wire_full(&full)),
         Answer::NoAccess => join_words(&[
             b"GitHub refused temper's read of the App's repositories: the App may be suspended. See Forges.",
         ]),
@@ -1732,6 +1751,8 @@ pub fn sheet_outcome(outcome: &temper_client_protocol_wire::v1::Outcome) -> Box<
         | Outcome::Opened(_)
         | Outcome::OpenRefused(_)
         | Outcome::OfferLanding(_)
+        | Outcome::Attended
+        | Outcome::OfferStarted(_)
         | Outcome::LandRefused(_)
         | Outcome::Started(_)
         | Outcome::WorkRefused(_)

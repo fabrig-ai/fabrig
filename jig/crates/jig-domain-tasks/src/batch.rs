@@ -316,6 +316,18 @@ fn check_with_result_proposal(
     };
     check_members(domain, limits, creator, batch, parent, maker, places, reads_project, bindings)?;
     domain.check_recipes(limits, creator, origin, batch, None)?;
+    if parent.is_some() && origin == RecipeOrigin::Party {
+        for new in batch {
+            if new.recipes.is_some()
+                && !match new.funder {
+                    crate::Funder::Pool { person, .. } => Some(person) == maker,
+                    crate::Funder::Task(_) | crate::Funder::Period { .. } | crate::Funder::Recurring { .. } => false,
+                }
+            {
+                return Err(problem(Some(new.number), Refusal::Funding));
+            }
+        }
+    }
     crate::holds::check_batch(domain, limits, creator, batch)?;
     if !crate::funders::can_reserve(domain, creator, batch, result_proposal, direct_finish, pool) {
         return Err(problem(None, Refusal::Funding));
@@ -406,7 +418,7 @@ fn check_members(
     for (at, new) in batch.iter().enumerate() {
         assert!(new.deadline == crate::Deadline::Named, "root resolves every made deadline");
         let number = Some(new.number);
-        if !crate::flags::valid(new.flags, new.executor, creator)
+        if !crate::flags::valid(new.flags, new.executor, creator, new.recipes.is_some())
             || (new.flags.ended_by == crate::EndedBy::Standing && new.tracked.is_some())
         {
             return Err(problem(number, Refusal::Contract));

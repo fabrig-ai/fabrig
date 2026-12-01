@@ -5,7 +5,7 @@ The browser's push notifications are split from [the browser overview](README.md
 ## 1. Being pushed
 
 What the browser does for Telling you (`../pages/told.md`;
-`../../domain/forge/attention.md`, section 7). Push is the browser's,
+`../../domain/forge/being-told.md`). Push is the browser's,
 through its push service (Web Push); the page and the module stay as
 they are, and two small root files carry the rest.
 
@@ -13,8 +13,8 @@ they are, and two small root files carry the rest.
   temper's, hand-written, its scope the origin's root. It does two
   things and nothing else, with no fetch handler and no cache, so the
   page loads as it does without it:
-  - *a push* shows a notification: its payload's JSON (`../../domain/forge/attention.md`,
-    7.2), its `title` the notification's title and its `body` its body,
+  - *a push* shows a notification: its payload's JSON (`../../domain/forge/being-told.md`,
+    2), its `title` the notification's title and its `body` its body,
     its tag `project-N` so that a newer count replaces an older one, its
     data the project; a payload it can't read shows "temper" and
     "Something needs you.", since a browser shows one for every push;

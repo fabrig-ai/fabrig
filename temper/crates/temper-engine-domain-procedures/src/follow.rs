@@ -16,6 +16,61 @@ use temper_engine_domain_limits::Limits;
 use temper_engine_domain_translate::{CHANGE_CODE, change_llm, change_plan::prepared_parameter_conflict};
 mod acts;
 
+fn record_end(entry: &mut forge::FollowEntry, end: &tasks::Ending, role_owned: bool) {
+    if let forge::FollowState::Ended(_) = entry.state {
+    } else {
+        entry.notice_owed = role_owned;
+    }
+    entry.state = forge::FollowState::Ended(ending(end));
+}
+
+fn end_notices(requester: tasks::Party, env: &Env<Limits>, row: &mut forge::FollowRow) -> Box<[Op]> {
+    let tasks::Party::Task(owner) = requester else { return Box::new([]) };
+    let mut messages = List::with_capacity(env.limits.tasks.batch);
+    for entry in &mut row.queue {
+        if messages.room() == 0 {
+            break;
+        }
+        if !entry.notice_owed {
+            continue;
+        }
+        let forge::FollowState::Ended(reason) = &entry.state else { continue };
+        let Some(change) = entry.change else { continue };
+        let words =
+            end_words(row.follow, change, reason, &entry.after, skein_lib::usize_of(env.limits.tasks.message_bytes));
+        messages.push(Op::Message { task: owner, kind: tasks::MessageKind::Words, words }).expect("notice room");
+        entry.notice_owed = false;
+    }
+    messages.into_boxed()
+}
+
+/// Format a role's ended-change notice within its message bound.
+#[must_use]
+pub fn end_words(follow: u32, change: u64, reason: &[u8], after: &Commit, bound: usize) -> Box<[u8]> {
+    use skein_lib::{Decimal, bytes};
+    let prefix = bytes::concat(&[
+        b"Follow ",
+        Decimal::of(u64::from(follow)).as_bytes(),
+        b"'s change ",
+        Decimal::of(change).as_bytes(),
+        b" ended without landing: ",
+    ]);
+    let suffix =
+        bytes::concat(&[b"\n\nStart it again or skip it with your follow tool: landing ", &commit_text(after), b"."]);
+    let mark = "…".as_bytes();
+    let fixed = prefix.len().saturating_add(suffix.len());
+    let room = bound.saturating_sub(fixed);
+    let words = if reason.len() <= room {
+        reason.into()
+    } else if room < mark.len() {
+        mark.into()
+    } else {
+        forge::text::fit(reason, room, mark)
+    };
+    let words = bytes::concat(&[&prefix, &words, &suffix]);
+    forge::text::fit(&words, bound, mark)
+}
+
 /// Shared tail planner for start and skip of an ended entry. Keeps every owner's word.
 #[must_use]
 pub fn remake_tail(forge: &forge::Domain, row: &mut forge::FollowRow, from: usize, ended: u64) -> Box<[Op]> {
@@ -60,13 +115,20 @@ pub fn refresh(forge: &forge::Domain, row: &mut forge::FollowRow) {
             continue;
         }
         let Some(task) = forge.procedure_context(change) else { continue };
+        let role_owned = !matches_person(setting.owner);
         entry.state = match &task.phase {
             tasks::Phase::Held { source, .. } => forge::FollowState::Held(match source.as_deref() {
                 Some(tasks::HoldSource::Account { words, .. }) => words.clone(),
                 Some(_) | None => b"dependency or task hold".as_slice().into(),
             }),
-            tasks::Phase::Closing(closing) => forge::FollowState::Ended(ending(&closing.ending)),
-            tasks::Phase::Ended(end) => forge::FollowState::Ended(ending(end)),
+            tasks::Phase::Closing(closing) => {
+                record_end(entry, &closing.ending, role_owned);
+                continue;
+            }
+            tasks::Phase::Ended(end) => {
+                record_end(entry, end, role_owned);
+                continue;
+            }
             tasks::Phase::Waiting | tasks::Phase::Active(_) => {
                 if let Some(dependency) = task.pending.first() {
                     forge::FollowState::WaitsFor(*dependency)
@@ -563,6 +625,7 @@ pub struct Plan {
     pub decision: ProcedureStep,
 }
 
+#[expect(clippy::too_many_lines, reason = "the follow chooses its retained notices and admitted batch in order")]
 pub fn plan(
     forge: &forge::Domain,
     connector: u16,
@@ -576,6 +639,22 @@ pub fn plan(
     let Some(setting) = forge.follow(row.project, row.follow).cloned() else { return Ok(None) };
     let act = row.pending.clone();
     let mut decision = ProcedureStep::new(StepEnd::Wait);
+    let notices = end_notices(context.requester, env, &mut row);
+    if !notices.is_empty() {
+        let Some((connector, code, step)) = forge.offered_step(task) else { return Ok(None) };
+        let mut more = false;
+        for entry in &row.queue {
+            more |= entry.notice_owed;
+        }
+        append_ops(&mut decision, notices);
+        return Ok(Some(Plan {
+            connector,
+            code,
+            step,
+            pending: Pending { row, made: Box::new([]), act, asked: Box::new([]), more },
+            decision,
+        }));
+    }
     let mut made = List::with_capacity(env.limits.tasks.batch);
     let mut batch = List::with_capacity(env.limits.tasks.batch);
     answer_questions(forge, env, &mut row, &mut decision);
@@ -844,9 +923,14 @@ pub fn saved(flights: &Flights, forge: &forge::Domain, work: &mut Queue<Work>, r
     {
         refresh(forge, &mut row);
         if let tasks::Phase::Ended(end) = &task.phase {
+            let role_owned = if let Some(setting) = forge.follow(row.project, row.follow) {
+                !matches_person(setting.owner)
+            } else {
+                false
+            };
             for entry in &mut row.queue {
                 if entry.change == Some(number) && !entry.remake {
-                    entry.state = forge::FollowState::Ended(ending(end));
+                    record_end(entry, end, role_owned);
                 }
             }
             for question in &mut row.questions {

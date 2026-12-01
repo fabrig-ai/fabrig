@@ -200,6 +200,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             work: n,
             repository: REPO,
             reference: b"refs/temper/temper/1/d1".as_slice().into(),
+            source: None,
             head: None,
             saved: None,
         }),
@@ -282,6 +283,8 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
                 matched: 0,
                 away: false,
             },
+            answered: None,
+            suggestion: None,
         }),
         RecordKind::Device => Stored::Device(Device {
             party: n,
@@ -364,6 +367,7 @@ fn follows_restore_with_per_project_and_queue_bounds() {
         state: FollowState::NotMade,
         word: false,
         remake: false,
+        notice_owed: false,
     };
     full.queue = vec![entry.clone(); usize::try_from(LIMITS.follow_queue).expect("queue bound")].into_boxed_slice();
     restore(&mut d, Stored::Follow(full.clone()));

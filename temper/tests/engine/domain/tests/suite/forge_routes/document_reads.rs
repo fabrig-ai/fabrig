@@ -15,6 +15,13 @@ const SAVES: u64 = 52;
 const OTHER: u64 = 17;
 
 fn goal_with_room() -> (World, u64) {
+    let mut world = world_with_room();
+    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+    let (world, goal, _) = super::goal_branch::running_goal_in(world);
+    (world, goal.task)
+}
+
+fn world_with_room() -> World {
     let mut world = World::configured_limits(
         true,
         true,
@@ -26,9 +33,7 @@ fn goal_with_room() -> (World, u64) {
     )
     .with_forge_pages(b"https://docs.example/forge/");
     world.adopt();
-    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let (world, goal, _) = super::goal_branch::running_goal_in(world);
-    (world, goal.task)
+    world
 }
 
 fn file(path: &[u8], content: &[u8]) -> raw::File {
@@ -55,6 +60,7 @@ fn seed(world: &mut World, task: u64, head: Commit, reference: &[u8], kept: bool
             work: task,
             repository,
             reference: reference.into(),
+            source: None,
             head: Some(head),
             saved: Some(saved),
         })),
@@ -264,4 +270,99 @@ fn documents_read_preserves_task_visibility_and_uses_only_a_matching_kept_copy()
         world.tick();
     }
     panic!("documents did not return the task's refusal");
+}
+
+#[test]
+fn offered_documents_keep_the_pinned_history_before_and_after_the_first_save() {
+    use super::work_documents::{edit, invite_next, park_with_documents, record, save};
+    const CHAT: u64 = 10;
+    let mut world = world_with_room();
+    let request = super::goal_branch::goal_request(&world, true);
+    let people::Outcome::Created { first: work, last, .. } = milestones::ask(&mut world, 90, request) else {
+        panic!("the work starts while its worker is absent")
+    };
+    assert_eq!(work, last);
+    assert_eq!(world.assigned, []);
+    let read_ref = format!("refs/temper/temper/{work}/d{CHAT}").into_bytes().into_boxed_slice();
+    let write_ref = format!("refs/temper/temper/{work}/d{work}").into_bytes().into_boxed_slice();
+    let older = fake::root_commit(&mut world.fake, &world.fake_env.limits, Box::new([file(NAME, b"draft\n")])).unwrap();
+    let offered = commit(&mut world, older, Box::new([file(NAME, b"offered\n")]));
+    let chat_tip = commit(&mut world, offered, Box::new([file(NAME, b"newer than the offer\n")]));
+    assert_eq!(
+        world.external(
+            1,
+            raw::Op::Git(raw::Git::PushRef { reference: read_ref.clone(), commit: chat_tip, expected: None })
+        ),
+        raw::Answer::Pushed(raw::Pushed::Pushed)
+    );
+    let source = forge_top::Documents {
+        work: CHAT,
+        repository: forge_world::REPO,
+        reference: read_ref.clone(),
+        head: Some(translate::commit(chat_tip)),
+        source: None,
+        saved: None,
+    };
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::Restore {
+        record: forge_top::Stored::Documents(source),
+    })));
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::StartDocuments {
+        task: work,
+        source: CHAT,
+        commit: translate::commit(offered),
+    })));
+    world.until(Until::Ready);
+    world.crash_restart(work);
+    world.sign_in();
+
+    let head = show(&mut world, work, None).expect("the offered head before the work has a ref");
+    assert_eq!(head.commit, translate::commit(offered));
+    assert_eq!(head.files[0].bytes.as_ref(), b"offered\n");
+    let history = versions(&mut world, work, 1);
+    assert_eq!(history.commits.iter().map(|v| v.commit).collect::<Vec<_>>(), [offered, older].map(translate::commit));
+
+    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+    let first = reviews::next_assignment(&mut world, 0);
+    assert_eq!(first.task, work);
+    let item = first.workspace.documents.as_ref().unwrap();
+    assert_eq!(item.reference, read_ref);
+    assert_eq!(item.destination.as_deref(), Some(write_ref.as_ref()));
+    assert_eq!(item.start, Some(translate::commit(offered)));
+    assert!(item.writable);
+    let timer = world.scripted_call(
+        &first,
+        97,
+        engine::Tool::Subscribe {
+            kind: tasks::SubscriptionKind::Timer { at: Wall::from_nanos(u64::MAX), period: None },
+        },
+    );
+    assert!(matches!(timer, engine::CallAnswer::Subscribed { .. }), "{timer:?}");
+    park_with_documents(&mut world, &first, forge_top::CopyLanding::Unchanged);
+    assert_eq!(record(&world, work).unwrap().source, Some(CHAT));
+    assert!(record(&world, work).unwrap().saved.is_none());
+
+    let saving = invite_next(&mut world, &first, 95);
+    let edit = edit(NAME, temper_protocol_worker_wire::v1::DocumentEdit::Changed);
+    let owned = save(&mut world, &saving, Some(offered), NAME, b"owned\n", edit);
+    let row = record(&world, work).unwrap();
+    assert_eq!(row.source, None);
+    assert_eq!(row.reference, write_ref);
+    assert_eq!(row.head, Some(translate::commit(owned)));
+    let head = show(&mut world, work, None).expect("the work's own head");
+    assert_eq!(head.files[0].bytes.as_ref(), b"owned\n");
+    let at = forge_top::commit_text(&translate::commit(older));
+    let draft = show(&mut world, work, Some(&at)).expect("the work keeps the chat's older version");
+    assert_eq!(draft.files[0].bytes.as_ref(), b"draft\n");
+    let history = versions(&mut world, work, 1);
+    assert_eq!(
+        history.commits.iter().map(|v| v.commit).collect::<Vec<_>>(),
+        [owned, offered, older].map(translate::commit)
+    );
+    park_with_documents(&mut world, &saving, forge_top::CopyLanding::Landed { commit: translate::commit(owned) });
+    let later = invite_next(&mut world, &saving, 96);
+    let item = later.workspace.documents.as_ref().unwrap();
+    assert_eq!(item.reference, write_ref);
+    assert_eq!(item.destination, None);
+    assert_eq!(item.start, Some(translate::commit(owned)));
+    world.close();
 }

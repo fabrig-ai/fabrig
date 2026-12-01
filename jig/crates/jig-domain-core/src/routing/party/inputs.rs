@@ -44,7 +44,8 @@ pub(crate) fn begin(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, mut
     flight.ids = ids.into_boxed();
     flight.stubs = List::with_capacity(capacity);
     if core.creating_inputs_flights() == core.flight_people_capacity {
-        pool_again(&mut routed.work, request, people::Again::Busy);
+        let full = people::TableFull { table: people::FullTable::CreationFlights, figure: core.flight_people_capacity };
+        pool_again(&mut routed.work, request, people::Again::TableFull(full));
         return;
     }
     retain(core, &env.limits, routed, request, flight);

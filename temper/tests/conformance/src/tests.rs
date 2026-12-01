@@ -1,7 +1,8 @@
 use super::*;
+use jig_conformance::{Systems, referee as r};
+use skein_lib::Token;
 
 const TASK: u64 = 1;
-const ATTEMPT: u64 = 2;
 const HEAD: skein_forge::api::Commit = [7; 32];
 const RESTART: Clock = Clock { now: 1 };
 
@@ -18,17 +19,18 @@ fn a_commit_feed_matches_whole_projection_through_stories_and_cold_restarts() {
 
 #[test]
 fn shared_policy_refreshes_adapter_edits_and_replaces_referee_edits() {
-    let mut world = jig_conformance::Harness::<Temper>::new(Config::new(71, None), 71);
+    let config = Config::new(71, None);
+    let mut world = Harness::<Temper>::new(config, fixture(&config), 71);
     world.drain().expect("faithful startup");
     let before = world.referee.policy.clone();
-    world.peers.policy.delivery_bound = 1234;
+    world.peers.observer.referee.policy.delivery_bound = 1234;
     world.iterate().expect("edited scenario policy");
     assert_eq!(world.referee.policy.delivery_bound, 1234);
     assert_eq!(before.delivery_bound, 60_000_000_000);
     world.referee.policy.delivery_bound = 999;
     world.iterate().expect("refresh the complete independent policy again");
     assert_eq!(world.referee.policy.delivery_bound, 1234);
-    assert_eq!(world.peers.policy.delivery_bound, 1234);
+    assert_eq!(world.peers.observer.referee.policy.delivery_bound, 1234);
 }
 
 #[test]
@@ -51,25 +53,10 @@ fn indexed_effect_evidence_matches_whole_rows_for_each_origin_and_cold_retry() {
 #[test]
 fn a_worker_reports_its_unchanged_push_head_after_an_engine_restart() {
     let config = Config::new(71, Some(jig_conformance::scenarios::Scenario::Grace));
-    let (_, setup) = Temper::bootstrap(&config);
-    let mut peers = Temper::peers(&config, 71, &setup);
-    peers.reported.insert(TASK, HEAD);
-    Temper::cold(&mut peers, &Store::new(), RESTART).expect("cold peer evidence");
-    let event = link::worker_event(
-        &mut peers,
-        workers::Up::Answer {
-            channel: link::CHANNEL,
-            task: TASK,
-            attempt: ATTEMPT,
-            spent: 0,
-            end: workers::End::Parked,
-            read: None,
-            refused: Box::new([]),
-        },
-    );
-    let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Up { parts, .. }, .. }) = event else {
-        panic!("worker answer reaches the engine");
-    };
+    let mut systems = Neighbours::new(&config, 71);
+    systems.state.reported.insert(TASK, HEAD);
+    systems.cold(&Store::new(), RESTART).expect("cold protocol stand");
+    let parts = systems.state.parts(TASK);
     assert_eq!(
         parts.pushed,
         Box::new([forge::Pushed {
@@ -218,4 +205,45 @@ fn expense_observations_keep_lost_turns_before_sorted_task_totals() {
             r::Observed::Spend { task: 3, spent: 12, lost_bound: 6 },
         ]
     );
+}
+
+#[test]
+fn scripted_opaque_forge_call_reaches_its_worker() {
+    use std::fmt::Write as _;
+    let config = Config::new(71, None);
+    let mut fixture = fixture(&config);
+    let activation = fixture.store.header().runs + 1;
+    let name =
+        jig_protocol_charter::call_name(&jig_protocol_charter::CallKey { activation, completion: 1, position: 0 });
+    fixture.workers[0].scripts = vec![Box::new([
+        workers::Script::Call(workers::Call::Opaque {
+            name,
+            tool: b"read_forge".as_slice().into(),
+            input: br#"{"repository":"org/repo","what":"branch","branch":"main"}"#.as_slice().into(),
+            writes: false,
+        }),
+        workers::Script::Park,
+    ])];
+    let mut world = Harness::<Temper>::new(config, fixture, 71);
+    world.drain().expect("script's opaque call and terminal settle");
+    assert!(
+        world
+            .systems
+            .state
+            .protocol
+            .answers
+            .iter()
+            .any(|(_, answer)| matches!(answer, engine::CallAnswer::ForgeRead(_))),
+        "Temper's decoder admitted the forge read: {:?}",
+        world.systems.state.protocol.answers
+    );
+    let (_, _, _, text) =
+        world.peers.workers[0].call_answers.first().expect("relayed answer reached the scripted worker");
+    let head = world.systems.forge.head;
+    let mut expected = String::new();
+    for byte in &head[..20] {
+        write!(expected, "{byte:02x}").expect("format a commit byte");
+    }
+    assert_eq!(text.as_ref(), expected.as_bytes(), "decoded main branch reached the worker");
+    world.finish().expect("referee accepts the opaque call");
 }

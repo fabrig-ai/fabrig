@@ -1,7 +1,7 @@
 //! Journal barriers and cold starts (jig/docs/design/domain/engine/restart.md).
 use super::{Domain, Env, Event, Limits, Output, Released, Store, core, fixture, step, take};
 use crate::{Key, Range, Record, Write};
-use core::engine::{Resume, store};
+use core::engine::{Resume, application, store};
 use core::start::Phase;
 use jig_domain_core::test_access;
 use skein_lib::{List, Map, Token};
@@ -27,14 +27,28 @@ pub(super) fn empty_connector(range: Range) -> Event {
 pub(super) fn load_core(domain: &mut Domain, env: &Env<Limits>) -> Token {
     step(domain, env, Event::Restart { pending: false });
     let outputs = take(domain, env);
-    let [Output::Store(store::Out::Load { load, range: store::Range::Start { ranges, after: None } })] =
-        outputs.as_ref()
+    let [
+        Output::EngineApplication(application::Out::Start { phase: Some(Phase::LoadCore) }),
+        Output::Store(store::Out::Load { load, range: store::Range::Start { ranges, after: None } }),
+    ] = outputs.as_ref()
     else {
         panic!("the start asks for the core first: {outputs:?}")
     };
     assert_eq!(ranges.as_ref(), core::RestoreRange::LIVE);
     assert_eq!(domain.start_phase(), Some(Phase::LoadCore));
     *load
+}
+
+fn take_without_start(domain: &mut Domain, env: &Env<Limits>) -> Box<[Output]> {
+    let outputs = take(domain, env);
+    let mut kept = List::with_capacity(u32::try_from(outputs.len()).expect("bounded output count"));
+    for output in outputs {
+        if let Output::EngineApplication(application::Out::Start { .. }) = output {
+            continue;
+        }
+        kept.push(output).expect("at most the original output count");
+    }
+    kept.into_boxed()
 }
 
 pub(super) fn settings_items(domain: &Domain) -> Box<[store::Item]> {
@@ -183,7 +197,11 @@ fn a_restored_charter_fits_before_the_start_leaves_load_core() {
             assert!(test_access::core(&domain.engine).current.changed(setting));
         } else {
             assert!(!domain.ready());
-            let [Output::Stop] = outputs.as_ref() else { panic!("oversize restore: {outputs:?}") };
+            let [Output::EngineApplication(application::Out::Refused { phase: Phase::LoadCore, .. }), Output::Stop] =
+                outputs.as_ref()
+            else {
+                panic!("oversize restore: {outputs:?}")
+            };
             assert_eq!(
                 domain.start_failure(),
                 Some((
@@ -204,18 +222,18 @@ fn the_seed_and_its_start_continuation_share_one_decision() {
     assert!(!domain.ready(), "the root must start before accepting work");
     let load = load_core(&mut domain, &env);
     step(&mut domain, &env, page(load, Box::new([]), None));
-    let outputs = take(&mut domain, &env);
+    let outputs = take_without_start(&mut domain, &env);
     let [Output::Commit { number, writes }] = outputs.as_ref() else { panic!("one seed commit") };
     assert!(!writes.is_empty());
     assert!(!domain.ready());
     assert!(take(&mut domain, &env).is_empty(), "the continuation waits for the seed");
     step(&mut domain, &env, Event::Store(Store::Committed { number: *number, fill: 0 }));
-    let outputs = take(&mut domain, &env);
+    let outputs = take_without_start(&mut domain, &env);
     let [Output::ToChild(Released::Resume(resume))] = outputs.as_ref() else { panic!("one durable seed continuation") };
     assert!(!domain.ready(), "a released continuation still needs its input");
     step(&mut domain, &env, Event::Released(Released::Resume(*resume)));
     assert_eq!(domain.start_phase(), Some(Phase::LoadInbox));
-    let outputs = take(&mut domain, &env);
+    let outputs = take_without_start(&mut domain, &env);
     let [Output::Store(store::Out::Load { .. })] = outputs.as_ref() else { panic!("the inbox load follows the seed") };
 }
 
@@ -239,8 +257,12 @@ fn a_recorded_fit_failure_stops_at_its_start_phase() {
             .expect("two identities");
     }
     step(&mut domain, &env, page(load, items.into_boxed(), None));
-    let outputs = take(&mut domain, &env);
-    let [Output::Stop] = outputs.as_ref() else { panic!("the recorded fit failure stops the root: {outputs:?}") };
+    let outputs = take_without_start(&mut domain, &env);
+    let [Output::EngineApplication(application::Out::Refused { phase: Phase::LoadCore, .. }), Output::Stop] =
+        outputs.as_ref()
+    else {
+        panic!("the recorded fit failure stops the root: {outputs:?}")
+    };
     assert_eq!(domain.start_phase(), Some(Phase::LoadCore));
     assert_eq!(
         domain.start_failure(),
@@ -275,7 +297,7 @@ fn restoring_numbering_keeps_the_next_page_and_numbers_the_first_commit() {
             Some(store::Cursor { interval: cursor.interval, after: cursor.after.clone() }),
         ),
     );
-    let outputs = take(&mut domain, &env);
+    let outputs = take_without_start(&mut domain, &env);
     let [Output::Store(store::Out::Load { load: next, range: store::Range::Start { after: Some(after), .. } })] =
         outputs.as_ref()
     else {
@@ -286,7 +308,7 @@ fn restoring_numbering_keeps_the_next_page_and_numbers_the_first_commit() {
     let items = settings_items(&domain);
     step(&mut domain, &env, page(*next, items, None));
     for _ in 0..16_u32 {
-        let outputs = take(&mut domain, &env);
+        let outputs = take_without_start(&mut domain, &env);
         match outputs.as_ref() {
             [Output::Store(store::Out::Load { load, range: store::Range::Start { after: None, .. } })] => {
                 step(&mut domain, &env, page(*load, Box::new([]), None));
@@ -338,27 +360,33 @@ fn a_rehearsing_snapshot_stops_before_switch_while_a_normal_start_switches() {
     let snapshot = rows.clone();
 
     let (mut rehearsal, _) = fixture();
-    rehearsal.rehearse();
-    assert!(!rehearsal.rehearsed());
     step(&mut rehearsal, &env, Event::Restart { pending: false });
-    assert!(drive(&mut rehearsal, &env, &mut rows, false).is_none());
-    assert!(rehearsal.rehearsed());
+    assert!(drive_start(&mut rehearsal, &env, &mut rows, false, true).is_none());
     assert_eq!(rehearsal.start_phase(), Some(Phase::Switch));
     assert_eq!(rehearsal.start_failure(), None);
     assert!(!rehearsal.ready());
     assert!(rows.iter().eq(snapshot.iter()), "a rehearsal makes no start mark");
-    assert!(take(&mut rehearsal, &env).is_empty(), "no switch or effect follows a rehearsal");
+    assert!(take(&mut rehearsal, &env).is_empty(), "no effect follows an unanswered switch");
 
     let (mut restarted, _) = fixture();
     step(&mut restarted, &env, Event::Restart { pending: false });
     assert!(drive(&mut restarted, &env, &mut rows, false).is_none());
-    assert!(!restarted.rehearsed());
     assert!(restarted.ready());
     assert_eq!(restarted.start_phase(), None);
 }
 
 /// Serve an empty application's durable snapshot, cutting only after Wires.
 pub(super) fn drive(domain: &mut Domain, env: &Env<Limits>, rows: &mut Map<Key, Record>, cut: bool) -> Option<Resume> {
+    drive_start(domain, env, rows, cut, false)
+}
+
+fn drive_start(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    rows: &mut Map<Key, Record>,
+    cut: bool,
+    stop_before_switch: bool,
+) -> Option<Resume> {
     let mut wires = false;
     for _ in 0..64_u32 {
         for output in take(domain, env) {
@@ -379,7 +407,9 @@ pub(super) fn drive(domain: &mut Domain, env: &Env<Limits>, rows: &mut Map<Key, 
                 }
                 Output::ConnectorLoad(range) => step(domain, env, empty_connector(range)),
                 Output::Store(store::Out::Switch) => {
-                    assert!(!domain.rehearsed(), "a rehearsal emits no switch request");
+                    if stop_before_switch {
+                        return None;
+                    }
                     step(domain, env, switched());
                 }
                 Output::Commit { number, mut writes } => {
@@ -403,7 +433,7 @@ pub(super) fn drive(domain: &mut Domain, env: &Env<Limits>, rows: &mut Map<Key, 
                 }
                 Output::ToChild(Released::Resume(continuation)) if wires && cut => return Some(continuation),
                 Output::ToChild(child) => step(domain, env, Event::Released(child)),
-                Output::Account(_) => {}
+                Output::Account(_) | Output::EngineApplication(application::Out::Start { .. }) => {}
                 other @ (Output::ProjectMade { .. }
                 | Output::EngineApplication(_)
                 | Output::ApplicationDocument { .. }
@@ -421,7 +451,7 @@ pub(super) fn drive(domain: &mut Domain, env: &Env<Limits>, rows: &mut Map<Key, 
                 | Output::Stop) => panic!("an empty start only loads and commits: {other:?}"),
             }
         }
-        if domain.ready() || domain.rehearsed() {
+        if domain.ready() {
             return None;
         }
     }

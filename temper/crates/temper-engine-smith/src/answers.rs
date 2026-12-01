@@ -731,6 +731,66 @@ fn ask_reason(text: &mut Text, reach: Option<temper_protocol_reaches::Reach>) ->
     }
 }
 
+fn decided_feedback(
+    mut text: Text,
+    feedback: &temper_engine_domain_forge::DecidedFeedback,
+    choice: Option<&[u8]>,
+    reach: Option<temper_protocol_reaches::Reach>,
+) -> Result<HostAnswer, Problem> {
+    use temper_engine_domain_forge::DecidedFeedback;
+    let error = match feedback {
+        DecidedFeedback::NotCopy => {
+            text.add(b"answers: only a chat answers its work's questions")?;
+            true
+        }
+        DecidedFeedback::NotOpen(question) => refused_question(&mut text, *question, b" is not open in your inbox")?,
+        DecidedFeedback::NotWork(question) => refused_question(&mut text, *question, b" is not from your work")?,
+        DecidedFeedback::AlreadyJudged(question) => {
+            refused_question(&mut text, *question, b" was judged by your call already")?
+        }
+        DecidedFeedback::Answered { asker, question } => {
+            text.add(b"Decided: your answer ")?;
+            text.add(choice.ok_or(Problem::Missing(b"the taken option"))?)?;
+            text.add(b" went to task ")?;
+            text.number(*asker)?;
+            text.add(b"'s question ")?;
+            text.number(*question)?;
+            text.add(b".")?;
+            false
+        }
+        DecidedFeedback::Meanwhile(question) => {
+            text.add(b"Decided, but question ")?;
+            text.number(*question)?;
+            text.add(b" was answered meanwhile.")?;
+            false
+        }
+        DecidedFeedback::NotSent(question) => {
+            text.add(b"Decided, but question ")?;
+            text.number(*question)?;
+            text.add(b" could not be answered.")?;
+            true
+        }
+        DecidedFeedback::Suggested { question, choice } => {
+            text.add(b"Ask: ")?;
+            ask_reason(&mut text, reach)?;
+            text.add(b". Your suggestion ")?;
+            text.add(choice)?;
+            text.add(b" waits beside question ")?;
+            text.number(*question)?;
+            text.add(b" for your person.")?;
+            false
+        }
+    };
+    text.finish(error)
+}
+
+fn refused_question(text: &mut Text, question: u64, reason: &[u8]) -> Result<bool, Problem> {
+    text.add(b"answers: question ")?;
+    text.number(question)?;
+    text.add(reason)?;
+    Ok(true)
+}
+
 #[expect(clippy::too_many_lines, reason = "one exhaustive durable answer vocabulary")]
 fn rendered(
     answer: &CallAnswer,
@@ -744,7 +804,10 @@ fn rendered(
         CallAnswer::Red(answer) => return Ok(crate::red::render(answer, HostAnswer::CAPACITY)),
         CallAnswer::Finding(answer) => return Ok(crate::finding::render(answer, HostAnswer::CAPACITY)),
         CallAnswer::Follow(answer) => return Ok(crate::follow::render(answer, HostAnswer::CAPACITY)),
-        CallAnswer::Decided { took: choice, reach } => {
+        CallAnswer::Decided { took: choice, reach, feedback } => {
+            if let Some(feedback) = feedback {
+                return decided_feedback(text, feedback, choice.as_deref(), *reach);
+            }
             match choice {
                 Some(words) => {
                     text.add(b"Decided: carry on with ")?;
@@ -788,6 +851,12 @@ fn rendered(
             // A core refusal never addresses a connector.
             let refusal = answer.core_part(0).into_refusal().expect("refused core call answer");
             core_refused(&mut text, &refusal, tool)?;
+            true
+        }
+        CallAnswer::OutboxFull { entries } => {
+            text.add(b"Unavailable for now: the forge's outbox is full, at most ")?;
+            text.number(u64::from(*entries))?;
+            text.add(b" entries; try again once its writes settle.")?;
             true
         }
         CallAnswer::ForgeEffect { entry, outcome, .. } => {
@@ -1252,8 +1321,10 @@ fn finding_text(text: &mut Text, finding: authority::Finding) -> Result<(), Prob
         Finding::Oversized => text.add(b"too large"),
         Finding::UnknownProject => text.add(b"unknown project"),
         Finding::UnknownRole => text.add(b"unknown role"),
-        Finding::Authority { source, lacks } => authority_lacks(text, source, lacks),
-        Finding::Executor { source } => missing_authority(text, source, b"executor permission", b"delegation.kinds"),
+        Finding::Authority { source, lacks, executor } => authority_lacks(text, source, lacks, executor),
+        Finding::Executor { source, executor } => {
+            missing_authority_for(text, source, b"executor permission", b"delegation.kinds", executor)
+        }
         Finding::Tasks { source } => missing_authority(text, source, b"task allowance", b"delegation.tasks"),
         Finding::Spend { source } => missing_authority(text, source, b"spend allowance", b"budget.spend"),
         Finding::Price { source } => missing_authority(text, source, b"effect price", b"budget.spend"),
@@ -1294,8 +1365,25 @@ fn missing_authority(
     dimension: &[u8],
     setting: &[u8],
 ) -> Result<(), Problem> {
+    missing_authority_for(text, source, dimension, setting, None)
+}
+
+fn missing_authority_for(
+    text: &mut Text,
+    source: authority::Source,
+    dimension: &[u8],
+    setting: &[u8],
+    executor: Option<tasks::AuthorityExecutor>,
+) -> Result<(), Problem> {
     text.add(b"missing ")?;
     text.add(dimension)?;
+    if let Some(executor) = executor {
+        let (kind, number) = executor.words();
+        text.add(b" for ")?;
+        text.add(kind)?;
+        text.add(b" ")?;
+        text.number(u64::from(number))?;
+    }
     text.add(b" (")?;
     text.add(authority_source(source))?;
     text.add(b".")?;
@@ -1303,24 +1391,29 @@ fn missing_authority(
     text.add(b")")
 }
 
-fn authority_lacks(text: &mut Text, source: authority::Source, lacks: authority::Lacks) -> Result<(), Problem> {
+fn authority_lacks(
+    text: &mut Text,
+    source: authority::Source,
+    lacks: authority::Lacks,
+    executor: Option<tasks::AuthorityExecutor>,
+) -> Result<(), Problem> {
     let mut first = true;
-    for (missing, dimension, setting) in [
-        (lacks.tools, b"tool permission".as_slice(), b"tools".as_slice()),
-        (lacks.grants, b"resource grant", b"grants"),
-        (lacks.executors, b"executor permission", b"delegation.kinds"),
-        (lacks.tasks, b"task allowance", b"delegation.tasks"),
-        (lacks.depth, b"descendant depth", b"delegation.depth"),
-        (lacks.spend, b"spend allowance", b"budget.spend"),
-        (lacks.deadline, b"deadline", b"budget.deadline"),
-        (lacks.notes, b"note scope", b"notes"),
-        (lacks.models, b"model permission", b"models"),
+    for (missing, dimension, setting, named) in [
+        (lacks.tools, b"tool permission".as_slice(), b"tools".as_slice(), None),
+        (lacks.grants, b"resource grant", b"grants", None),
+        (lacks.executors, b"executor permission", b"delegation.kinds", executor),
+        (lacks.tasks, b"task allowance", b"delegation.tasks", None),
+        (lacks.depth, b"descendant depth", b"delegation.depth", None),
+        (lacks.spend, b"spend allowance", b"budget.spend", None),
+        (lacks.deadline, b"deadline", b"budget.deadline", None),
+        (lacks.notes, b"note scope", b"notes", None),
+        (lacks.models, b"model permission", b"models", None),
     ] {
         if missing {
             if !first {
                 text.add(b", ")?;
             }
-            missing_authority(text, source, dimension, setting)?;
+            missing_authority_for(text, source, dimension, setting, named)?;
             first = false;
         }
     }

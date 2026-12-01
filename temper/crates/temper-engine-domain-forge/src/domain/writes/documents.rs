@@ -29,7 +29,40 @@ fn reference(name: &Name) -> Option<(Repository, Box<[u8]>)> {
     Some((Repository { forge: name.forge, repository: name.repository }, crate::items::branch_bytes(name)?))
 }
 
+/// In the decision that creates the work, the chat's ref still pins the offer's commit.
+pub(in crate::domain) fn start(
+    d: &mut Domain,
+    task: u64,
+    source: u64,
+    commit: Commit,
+    bound: u32,
+    out: &mut Queue<Request>,
+) {
+    let Some((repository, reference)) = d.start_documents_ref(task, source, bound) else { return };
+    let row = Documents { work: task, repository, reference, head: Some(commit), saved: None, source: Some(source) };
+    d.documents.insert(task, row.clone()).expect("one documents record per work");
+    out.push(Request::Save { record: Stored::Documents(row), read_afresh: None, release: None });
+}
+
 impl Domain {
+    /// Preflight an offer's documents in the decision creating its new work.
+    #[must_use]
+    pub fn can_start_documents(&self, task: u64, source: u64, bound: u32) -> bool {
+        self.start_documents_ref(task, source, bound).is_some()
+    }
+
+    fn start_documents_ref(&self, task: u64, source: u64, bound: u32) -> Option<(Repository, Box<[u8]>)> {
+        if self.documents.contains_key(&task) || self.documents.len() == self.documents.capacity() {
+            return None;
+        }
+        let chat = self.documents.get(&source)?;
+        if chat.head.is_none() || chat.source.is_some() {
+            return None;
+        }
+        let reference = crate::routing::documents_sibling(&chat.reference, source, task, bound)?;
+        Some((chat.repository, reference))
+    }
+
     /// The record of the work's documents, if it has saved or tried to save them.
     #[must_use]
     pub fn documents(&self, work: u64) -> Option<&Documents> {
@@ -43,6 +76,7 @@ impl Domain {
         limits: &Limits,
         name: &Name,
         expected: Option<Commit>,
+        source_head: Option<Commit>,
         commit: Commit,
         sender: Sender,
         change: DocumentsChange,
@@ -50,31 +84,36 @@ impl Domain {
     ) -> Result<(), Box<[u8]>> {
         let Sender::Attempt { task, .. } = sender else { return Err(NO_PUSH.into()) };
         let Some((repository, reference)) = reference(name) else { return Err(NO_PUSH.into()) };
-        let head = if let Some(row) = self.documents.get(&task) {
+        let (head, inherited) = if let Some(row) = self.documents.get(&task) {
             if row.repository != repository || row.reference != reference {
                 return Err(b"this reference is not the work's documents ref".as_slice().into());
             }
-            row.head
+            (row.head, row.source.is_some())
         } else {
             if self.documents.len() == self.documents.capacity() {
                 return Err(b"there is no room for the work's documents record".as_slice().into());
             }
-            None
+            (None, false)
         };
         if self.documents_push_waiting(name, sender) {
             return Err(WAITING.into());
         }
-        if expected != head {
+        let lease = if inherited { None } else { head };
+        let parent = if inherited { head } else { None };
+        if expected != lease || source_head != parent {
             return Err(b"the expected head is not the documents' lease".as_slice().into());
         }
-        if expected == Some(commit) {
+        if inherited && super::known_head(self, name).is_some() {
+            return Err(b"the new work's documents ref is not absent".as_slice().into());
+        }
+        if head == Some(commit) {
             return Err(b"the commit is already the documents' head".as_slice().into());
         }
         let operation = Operation::Push { before: expected, after: commit };
-        let Ok(order) = self.admit_with_head(name, operation, sender, head, None, out) else {
+        let Ok(order) = self.admit_with_head(name, operation, sender, lease, None, Wall::EPOCH, out) else {
             return Err(super::room_account(self, limits, name));
         };
-        if expected.is_some() {
+        if head.is_some() {
             self.pending_documents_changes
                 .insert((task, order), change.clone())
                 .expect("one change per admitted write");
@@ -143,6 +182,12 @@ impl Domain {
         self.documents.get(&task)?.head
     }
 
+    /// The ref is absent while the head still belongs to the source.
+    fn documents_lease(&self, task: u64) -> Option<Commit> {
+        let row = self.documents.get(&task)?;
+        if row.source.is_some() { None } else { row.head }
+    }
+
     /// Confirm a reported push or schedule its full-ref readback.
     pub fn tell_documents_push(
         &mut self,
@@ -158,8 +203,9 @@ impl Domain {
             return if self.documents_were_told(name, sender, &outcome, true) { Ok(()) } else { Err(NO_PUSH) };
         }
         let Operation::Push { before, after } = entry.operation else { unreachable!("the documents entry is a push") };
+        let previous = self.documents_head(task);
         let (state, head) = match &outcome {
-            CopyLanding::Landed { commit } if *commit == after && before == self.documents_head(task) => {
+            CopyLanding::Landed { commit } if *commit == after && before == self.documents_lease(task) => {
                 (WriteState::Confirmed, Some(after))
             }
             CopyLanding::Landed { .. } => return Err(b"the landed commit is not the admitted documents push"),
@@ -183,7 +229,7 @@ impl Domain {
         }
         save(row, out);
         if !state.unsettled() {
-            settle_change(self, task, order, before, head, out);
+            settle_change(self, task, order, previous, head, out);
         }
         if state == WriteState::Sent {
             super::readback::finished(self, name, order, false);
@@ -201,8 +247,12 @@ impl Domain {
         out: &mut Queue<Request>,
     ) {
         let Sender::Attempt { task, .. } = sender else { return };
-        let absent_unchanged = outcome == CopyLanding::Unchanged && !self.documents.contains_key(&task);
-        if !(absent_unchanged || self.documents_were_told(name, sender, &outcome, false)) {
+        let has_own_record = match self.documents.get(&task) {
+            Some(row) => row.source.is_none(),
+            None => false,
+        };
+        let nothing_saved = outcome == CopyLanding::Unchanged && !has_own_record;
+        if !(nothing_saved || self.documents_were_told(name, sender, &outcome, false)) {
             keep_save(self, name, task, at, outcome.clone(), None, out);
         }
         let Some(why) = failure_words(&outcome) else { return };
@@ -260,7 +310,8 @@ pub(super) fn settle_readback(
     };
     // A later save at the same lease can already have moved the record.
     // A late readback confirms this entry but cannot move the head back.
-    let head = if state == WriteState::Confirmed && d.documents_head(task) == before {
+    let previous = d.documents_head(task);
+    let head = if state == WriteState::Confirmed && d.documents_lease(task) == before {
         if !keep_save(d, name, task, at, CopyLanding::Landed { commit: after }, Some(after), out) {
             return false;
         }
@@ -280,7 +331,7 @@ pub(super) fn settle_readback(
         row.head = Some(head);
     }
     save(row, out);
-    settle_change(d, task, order, before, head, out);
+    settle_change(d, task, order, previous, head, out);
     true
 }
 
@@ -296,7 +347,10 @@ fn keep_save(
     let Some((repository, reference)) = reference(name) else { return false };
     if !d.documents.contains_key(&work)
         && d.documents
-            .insert(work, Documents { work, repository, reference: reference.clone(), head: None, saved: None })
+            .insert(
+                work,
+                Documents { work, repository, reference: reference.clone(), head: None, saved: None, source: None },
+            )
             .is_err()
     {
         return false;
@@ -307,6 +361,7 @@ fn keep_save(
     }
     if let Some(commit) = confirmed {
         row.head = Some(commit);
+        row.source = None;
     }
     row.saved = Some(CopySave { at, outcome });
     out.push(Request::Save { record: Stored::Documents(row.clone()), read_afresh: None, release: None });

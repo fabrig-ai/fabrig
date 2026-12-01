@@ -1,5 +1,5 @@
 use jig_conformance::{
-    Application, Cut,
+    Cut,
     scenarios::{self, Scenario},
 };
 use temper_conformance_world::{Config, Temper};

@@ -180,9 +180,42 @@ impl Core {
             tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
         }
     }
+    /// A procedure's requester needs direct answers enabled unless a question passed to them.
+    pub(crate) fn procedure_answers_off(&self, row: &tasks::TaskRecord, ticket: Option<tasks::QuestionTicket>) -> bool {
+        match row.executor {
+            tasks::Executor::Procedure { .. } if !self.person_answers => {}
+            tasks::Executor::Procedure { .. }
+            | tasks::Executor::Agent { .. }
+            | tasks::Executor::Job { .. }
+            | tasks::Executor::Person(_) => return false,
+        }
+        if let Some(ticket) = ticket
+            && ticket.asked == row.number
+            && ticket.asker != row.number
+            && let tasks::QuestionAnswerer::Person(person) = ticket.first
+            && row.requester == tasks::Party::Person(person)
+        {
+            // A settled position retains its first reader, not the pass mark.
+            if ticket.by.is_some() {
+                return false;
+            }
+            if let Some(passed) = ticket.passed {
+                return !passed.requester;
+            }
+        }
+        true
+    }
+
     /// The recorded person reader, or the person who answers under the direct-answer policy.
-    pub(crate) fn question_requester(&self, row: &tasks::TaskRecord, message: u64) -> Option<u64> {
-        if let Some(ticket) = self.tasks.question_ticket(row.number, message) {
+    pub(crate) fn question_requester(
+        &self,
+        row: &tasks::TaskRecord,
+        ticket: Option<tasks::QuestionTicket>,
+    ) -> Option<u64> {
+        if self.procedure_answers_off(row, ticket) {
+            return None;
+        }
+        if let Some(ticket) = ticket {
             if let tasks::QuestionAnswerer::Person(person) = ticket.first {
                 return Some(person);
             }
@@ -279,7 +312,11 @@ impl Core {
         match row.requester {
             tasks::Party::Person(person) => {
                 for line in &row.question_lines {
-                    if line.answer.is_some() || self.question_requester(row, line.message) != Some(person) {
+                    if line.answer.is_some() {
+                        continue;
+                    }
+                    let ticket = self.tasks.question_ticket(row.number, line.message);
+                    if self.question_requester(row, ticket) != Some(person) {
                         continue;
                     }
                     let mut at = None;

@@ -34,21 +34,21 @@ fn ask(sign_in: u64, key: u8, value: infrastructure::ApplicationRequest) -> root
 
 #[test]
 fn an_application_request_reaches_infrastructure_and_waits_for_its_commit() {
-    let mut world = Harness::<Ops>::new(Config::new(713, Story::Night), 713);
+    let mut world = jig_ops_world::conformance::world(Config::new(713, Story::Night), 713);
     world.drain().expect("ops startup");
-    let sign_in = world.peers.sign_in.expect("signed in project owner");
+    let sign_in = world.systems.outside.sign_in.expect("signed in project owner");
     world.store.fault(jig_fake_store::Fault::Hold { commits: 1 });
-    world.send(request(sign_in));
+    jig_ops_world::conformance::send(&mut world, request(sign_in));
     world.drain().expect("decision waits for durable completion");
-    assert_eq!(world.peers.application_answers.len(), 0);
+    assert_eq!(world.systems.outside.application_answers.len(), 0);
     world.release_commits();
     world.drain().expect("release application terminal");
-    assert_eq!(world.peers.application_answers, [infrastructure::ApplicationOutcome::Unknown]);
+    assert_eq!(world.systems.outside.application_answers, [infrastructure::ApplicationOutcome::Unknown]);
     let applied = world.store.applied;
-    world.send(request(sign_in));
+    jig_ops_world::conformance::send(&mut world, request(sign_in));
     world.drain().expect("replay application terminal");
     assert_eq!(
-        world.peers.application_answers,
+        world.systems.outside.application_answers,
         [infrastructure::ApplicationOutcome::Unknown, infrastructure::ApplicationOutcome::Unknown]
     );
     assert_eq!(world.store.applied, applied, "the connector did not decide a replay");
@@ -58,9 +58,9 @@ fn an_application_request_reaches_infrastructure_and_waits_for_its_commit() {
 fn moving_an_environments_end_is_durable_revision_checked_and_replayed_after_restart() {
     use jig_ops_fake_production as production;
     let config = Config::new(714, Story::Night).application_answers(8);
-    let mut world = Harness::<Ops>::new(config, 714);
+    let mut world = jig_ops_world::conformance::world(config, 714);
     world.drain().expect("ops startup");
-    let sign_in = world.peers.sign_in.expect("signed in owner");
+    let sign_in = world.systems.outside.sign_in.expect("signed in owner");
     let environment = infrastructure::Environment::new(b"pool".as_slice().into(), b"preview".as_slice().into());
     let name = production::EnvironmentName::new("pool", "preview");
     let created_by = production::Key::procedure([7; 16], 90, 1);
@@ -77,28 +77,34 @@ fn moving_an_environments_end_is_durable_revision_checked_and_replayed_after_res
     world.drain().expect("fresh environment");
     let value = infrastructure::ApplicationRequest { environment: environment.clone(), revision: 0, until: 200 };
     world.store.fault(jig_fake_store::Fault::Hold { commits: 1 });
-    world.send(ask(sign_in, 7, value.clone()));
+    jig_ops_world::conformance::send(&mut world, ask(sign_in, 7, value.clone()));
     world.drain().expect("held decision");
-    assert_eq!(world.peers.application_answers.len(), 0);
+    assert_eq!(world.systems.outside.application_answers.len(), 0);
     assert_eq!(world.systems.production.read_environment(&name).expect("live environment").until, 100);
     world.release_commits();
     world.drain().expect("durable end and answer");
     let now = infrastructure::EnvironmentEnd { revision: 1, until: 200 };
     let kept = infrastructure::ApplicationOutcome::MovedEnd { environment: environment.clone(), now };
-    assert_eq!(world.peers.application_answers.as_slice(), std::slice::from_ref(&kept));
+    assert_eq!(world.systems.outside.application_answers.as_slice(), std::slice::from_ref(&kept));
     assert_eq!(world.systems.production.read_environment(&name).expect("live environment").until, 200);
-    world.send(ask(sign_in, 8, infrastructure::ApplicationRequest { until: 300, ..value.clone() }));
+    jig_ops_world::conformance::send(
+        &mut world,
+        ask(sign_in, 8, infrastructure::ApplicationRequest { until: 300, ..value.clone() }),
+    );
     world.drain().expect("stale request refused");
     assert_eq!(
-        world.peers.application_answers.last(),
+        world.systems.outside.application_answers.last(),
         Some(&infrastructure::ApplicationOutcome::Moved { environment: environment.clone(), now })
     );
     let cut = world.store.applied + 1;
     world.cut(jig_conformance::Cut::AfterCommit(cut));
-    world.send(ask(sign_in, 9, infrastructure::ApplicationRequest { revision: 1, until: 150, ..value.clone() }));
+    jig_ops_world::conformance::send(
+        &mut world,
+        ask(sign_in, 9, infrastructure::ApplicationRequest { revision: 1, until: 150, ..value.clone() }),
+    );
     world.drain().expect("recover a durable end whose backend call and answer were lost");
     assert_eq!(world.outcome().crashes.last(), Some(&cut));
-    assert_eq!(world.peers.application_answers.len(), 2, "the second terminal was lost with its completion");
+    assert_eq!(world.systems.outside.application_answers.len(), 2, "the second terminal was lost with its completion");
     assert_eq!(
         world.systems.production.read_environment(&name).expect("saved end reconciled after restart").until,
         150
@@ -109,9 +115,9 @@ fn moving_an_environments_end_is_durable_revision_checked_and_replayed_after_res
     world.crash().expect("cold restart");
     world.drain().expect("restore kept ends and outcomes");
     let writes = world.store.applied;
-    world.send(ask(sign_in, 7, value));
+    jig_ops_world::conformance::send(&mut world, ask(sign_in, 7, value));
     world.drain().expect("replay original terminal");
-    assert_eq!(world.peers.application_answers.last(), Some(&kept));
+    assert_eq!(world.systems.outside.application_answers.last(), Some(&kept));
     assert_eq!(world.store.applied, writes, "replay makes no decision");
     assert_eq!(world.systems.production.end_changes.iter().filter(|change| change.applied).count(), made);
     assert_eq!(world.systems.production.read_environment(&name).expect("replay preserves newer end").until, 150);
@@ -140,16 +146,19 @@ fn replacement(
     world.drain().expect("replacement advances the connector's own revision");
     let now = infrastructure::EnvironmentEnd { revision: 3, until: 250 };
     let value = infrastructure::ApplicationRequest { environment: environment.clone(), revision: 2, until: 300 };
-    world.send(ask(sign_in, 10, value.clone()));
+    jig_ops_world::conformance::send(world, ask(sign_in, 10, value.clone()));
     world.drain().expect("old creation's revision refused");
     assert_eq!(
-        world.peers.application_answers.last(),
+        world.systems.outside.application_answers.last(),
         Some(&infrastructure::ApplicationOutcome::Moved { environment: environment.clone(), now })
     );
-    world.send(ask(sign_in, 11, infrastructure::ApplicationRequest { revision: 3, ..value }));
+    jig_ops_world::conformance::send(
+        world,
+        ask(sign_in, 11, infrastructure::ApplicationRequest { revision: 3, ..value }),
+    );
     world.drain().expect("current creation's end moves");
     assert_eq!(
-        world.peers.application_answers.last(),
+        world.systems.outside.application_answers.last(),
         Some(&infrastructure::ApplicationOutcome::MovedEnd {
             environment,
             now: infrastructure::EnvironmentEnd { revision: 4, until: 300 }

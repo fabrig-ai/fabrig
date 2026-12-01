@@ -6,6 +6,7 @@ use jig_domain_core::{documents, reads};
 use skein_lib::{Env, List, ReplyTo};
 use temper_engine_domain_forge::settings;
 
+use temper_engine_domain_see::ViewAddress;
 use temper_engine_domain_translate::project_ways::{self, not_drawn};
 
 pub(crate) use temper_engine_domain_reporting::way_pages::Flight;
@@ -108,7 +109,7 @@ pub(crate) fn read_as(
             }
             return;
         }
-        Address::Unknown => not_drawn(&[
+        ViewAddress::Unknown => not_drawn(&[
             b"no view ",
             &line,
             "; views: way NAME · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".as_bytes(),

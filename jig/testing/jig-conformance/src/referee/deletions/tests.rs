@@ -77,7 +77,7 @@ fn baseline() -> (Referee, Snapshot) {
         story_steps: 100,
     });
     let snapshot = Snapshot {
-        tasks: BTreeMap::from([(TASK, task(TASK))]),
+        tasks: BTreeMap::from([(TASK, task(TASK).into())]),
         receipts: BTreeSet::from([Receipt::Task(TASK), Receipt::Ended(TASK)]),
         read_positions: BTreeMap::from([((3, TASK), 4)]),
         ..Snapshot::default()
@@ -186,7 +186,7 @@ fn a_new_task_in_a_closed_project_fails() {
         let (mut referee, mut snapshot) = removed();
         referee.observe(AT, Observed::Restart).expect("restart keeps closure");
         referee.observe(AT, Observed::ProjectRemoved { project: PROJECT }).expect("resend keeps evidence");
-        snapshot.tasks.insert(number, task(number));
+        snapshot.tasks.insert(number, task(number).into());
         let result = referee.observe(AT, Observed::Durable { number: 3, snapshot });
         if number == TASK {
             result.expect("known task remains while deletion runs");
@@ -199,7 +199,7 @@ fn a_new_task_in_a_closed_project_fails() {
     let (mut referee, mut snapshot) = removed();
     let mut unrelated = task(8);
     unrelated.project = 2;
-    snapshot.tasks.insert(8, unrelated);
+    snapshot.tasks.insert(8, unrelated.into());
     referee.observe(AT, Observed::Durable { number: 3, snapshot }).expect("another project still takes tasks");
 }
 

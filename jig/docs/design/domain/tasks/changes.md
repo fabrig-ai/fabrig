@@ -279,5 +279,7 @@
   then itself cancelled with a grace; a project's goals are reordered at
   once; a held task is amended and released. The deployment's compound,
   a connector's act in its name (../people/acts.md, 3) or a project's
-  deletion (../people/acts.md, 2), only cancels: an operation of another
-  kind, or on a task of another project, refuses it whole.
+  deletion (../people/acts.md, 2), only cancels, but for the deployment's
+  `Close`, which moves to the conversation's person each live delegate
+  they fund (../people/acts.md, 3): an operation of another kind, or on a
+  task of another project, refuses it whole.

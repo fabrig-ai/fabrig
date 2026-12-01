@@ -365,6 +365,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 | w::Request::TryAccount(_)
                 | w::Request::Dismiss(_)
                 | w::Request::OpenChange(_)
+                | w::Request::Attend(_)
                 | w::Request::AcceptOffer(_)
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)
@@ -483,6 +484,8 @@ fn answer(value: &Answered, limits: &Limits) -> Option<Answer> {
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
         | w::Outcome::OfferLanding(_)
+        | w::Outcome::Attended
+        | w::Outcome::OfferStarted(_)
         | w::Outcome::LandRefused(_)
         | w::Outcome::Tier(_)
         | w::Outcome::NotTheirs
@@ -555,7 +558,7 @@ fn text(pending: &Pending, answer: &Answer, kept: bool, limits: &Limits, out: &m
             out.put(b"\ntemper ctl DIR forge list --until settled\n");
         }
         Answer::Refused(why) => {
-            out.put(domain::connect_refusal(why).1);
+            out.put(&domain::connect_refusal(why).1);
             out.put(b"\n");
         }
         Answer::Entrance(why) => {
@@ -612,6 +615,9 @@ fn json(answer: &Answer, kept: bool, pending: &Pending, out: &mut Encoder) {
             out.object_start();
             out.key(b"why");
             out.string(domain::connect_refusal(why).0);
+            if let w::ForgeRefusal::Full(full) = why {
+                super::full_json(domain::wire_full(full), out);
+            }
             out.object_end();
         }
         Answer::Entrance(why) => {

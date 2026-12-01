@@ -29,8 +29,8 @@ cleanup wait the same way, in the same line.
   bounded by its holders' owners, and held only once they have all
   ended (section 4).
 - **Agent calls do not wait:** a call that finds no room is answered
-  `Unavailable` at once, and the room its check finds is its own until
-  its entry is kept (section 5).
+  `Unavailable` at once, in words naming the outbox and its figure, and
+  the room its check finds is its own until its entry is kept (section 5).
 - **A hold only for what can never fit** (section 6).
 - **A waiting change says so** on its panel (section 7).
 
@@ -231,10 +231,17 @@ no room still waits, or is answered `Unavailable`, as a value (sections
 
 Decided by the user, 2026-11-16.
 
-- **No room, `Unavailable`:** an agent's forge call (`effect_forge`:
+- **No room, unavailable for now:** an agent's forge call (`effect_forge`:
   an issue, a comment or a status) whose description finds no free
-  room, or finds a waiter that could be asked, is answered `Unavailable`
-  at once, with no hold and no person; its agent may try again. A
+  room, or finds a waiter that could be asked, is answered at once, with
+  no hold and no person; its agent may try again. Its answer names the
+  table and its figure (`../../draft/bounded-waits.md`, 7): `Unavailable
+  for now: the forge's outbox is full, at most N entries; try again
+  once its writes settle.`, N `forge.entries`, an error, never the bare
+  `This engine tool is unavailable.`. The answer is made for the call
+  and kept nowhere, as before: its words cross to the agent as jig's
+  relayed text, so no stored or wire form changes and nothing converts
+  (2026-11-30). A
   holder's acceptance of a proposed effect that finds none is answered
   `Wait`, its proposal kept, as jig's `describe_busy` does now.
 - **Why it does not wait:** a call's entry number is jig's, given as the

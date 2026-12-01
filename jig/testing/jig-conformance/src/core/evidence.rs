@@ -1,15 +1,89 @@
 //! Evidence supplied by an adapter without linking its root or connectors.
 use crate::referee as r;
 use jig_domain_core_vocabulary as core;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque, btree_map};
 
 /// Borrowed core records, submitted mutations, and connector evidence.
 #[derive(Debug, Default)]
 pub struct Store<'a> {
     pub applied: u64,
-    pub rows: BTreeMap<core::Key, &'a core::Record>,
+    pub rows: Rows<'a>,
     pub pending: VecDeque<Commit<'a>>,
     pub effects: Effects,
+}
+
+/// Core rows in key order, borrowed for the lifetime of one observation.
+#[derive(Debug)]
+pub struct Rows<'a>(RowIndex<'a>);
+
+#[derive(Debug)]
+enum RowIndex<'a> {
+    Map(BTreeMap<core::Key, &'a core::Record>),
+    Ordered(Vec<(&'a core::Key, &'a core::Record)>),
+}
+
+impl Default for Rows<'_> {
+    fn default() -> Self {
+        Self(RowIndex::Map(BTreeMap::new()))
+    }
+}
+
+impl<'a> From<BTreeMap<core::Key, &'a core::Record>> for Rows<'a> {
+    fn from(rows: BTreeMap<core::Key, &'a core::Record>) -> Self {
+        Self(RowIndex::Map(rows))
+    }
+}
+
+impl<'a> Rows<'a> {
+    /// The adapter already has unique keys in ascending core key order.
+    /// Retain those keys by reference instead of sorting and rebuilding a tree.
+    pub fn ordered(rows: impl IntoIterator<Item = (&'a core::Key, &'a core::Record)>) -> Self {
+        Self(RowIndex::Ordered(rows.into_iter().collect()))
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&core::Key, &'a core::Record)> {
+        match &self.0 {
+            RowIndex::Map(rows) => RowIter::Map(rows.iter()),
+            RowIndex::Ordered(rows) => RowIter::Ordered(rows.iter()),
+        }
+    }
+
+    pub fn keys(&self) -> impl Iterator<Item = &core::Key> {
+        self.iter().map(|(key, _)| key)
+    }
+
+    pub fn values(&self) -> impl Iterator<Item = &'a core::Record> {
+        self.iter().map(|(_, row)| row)
+    }
+
+    #[must_use]
+    pub fn get(&self, key: &core::Key) -> Option<&'a core::Record> {
+        match &self.0 {
+            RowIndex::Map(rows) => rows.get(key).copied(),
+            RowIndex::Ordered(rows) => rows.binary_search_by(|(found, _)| (*found).cmp(key)).ok().map(|i| rows[i].1),
+        }
+    }
+
+    #[must_use]
+    pub fn contains_key(&self, key: &core::Key) -> bool {
+        self.get(key).is_some()
+    }
+}
+
+enum RowIter<'s, 'a> {
+    Map(btree_map::Iter<'s, core::Key, &'a core::Record>),
+    Ordered(std::slice::Iter<'s, (&'a core::Key, &'a core::Record)>),
+}
+
+impl<'s, 'a: 's> Iterator for RowIter<'s, 'a> {
+    type Item = (&'s core::Key, &'a core::Record);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            Self::Map(rows) => rows.next().map(|(key, row)| (key, *row)),
+            Self::Ordered(rows) => rows.next().copied(),
+        }
+    }
 }
 
 /// One atomic decision in the application's store.
@@ -52,7 +126,7 @@ pub fn view<'a, R: 'a, W: 'a>(
 ) -> Store<'a> {
     Store {
         applied,
-        rows: rows.into_iter().filter_map(row).map(|row| (row.key(), row)).collect(),
+        rows: Rows(RowIndex::Map(rows.into_iter().filter_map(row).map(|row| (row.key(), row)).collect())),
         pending: pending.into_iter().map(|(number, writes)| commit(number, writes, &mut write)).collect(),
         ..Store::default()
     }

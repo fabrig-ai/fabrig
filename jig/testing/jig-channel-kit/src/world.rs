@@ -439,7 +439,7 @@ pub(crate) fn answer_parties(
                         parties::Reply::Again(parties::Again::Busy)
                     }
                     people::Reply::Again(reason) => parties::Reply::Again(match reason {
-                        people::Again::Busy => parties::Again::Busy,
+                        people::Again::Busy | people::Again::TableFull(_) => parties::Again::Busy,
                         people::Again::Full { held, room_at } => parties::Again::Full { held, room_at },
                         people::Again::NotReady => parties::Again::NotReady,
                     }),

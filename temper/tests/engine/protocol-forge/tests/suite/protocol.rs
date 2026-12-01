@@ -15,6 +15,7 @@ fn change_row() -> top::ChangeRow {
         behind_wait: None,
         room: None,
         opened_source: None,
+        handed_documents: None,
         source: None,
         source_head: None,
         prepared_base: None,
@@ -637,12 +638,14 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::ApplicationAgain { .. }
                 | top::Request::FollowAnswer { .. }
                 | top::Request::LandingNews { .. }
+                | top::Request::WorkLanded { .. }
                 | top::Request::AskDropped { .. }
                 | top::Request::LandingReady { .. }
                 | top::Request::LandingDecision { .. }
                 | top::Request::StatusRun { .. }
                 | top::Request::FollowRun { .. }
                 | top::Request::CancelFollow { .. }
+                | top::Request::FollowStalled { .. }
                 | top::Request::TierRun { .. }
                 | top::Request::TierDecision { .. }
                 | top::Request::FileRedFinding { .. }

@@ -177,7 +177,7 @@ pub(crate) const SPECS: [Spec; 34] = [
     crate::finding::SPEC,
     crate::red::SPEC,
     crate::follow::SPEC,
-    Spec { name: b"decided", description: b"May you decide for your person? Act only if decided; else see how to ask.", schema: br#"{"type":"object","additionalProperties":false,"properties":{"question":{"type":"string","description":"Up to 400 bytes."},"options":{"type":"array","minItems":2,"maxItems":6,"items":{"type":"string"},"description":"Up to 120 bytes each."},"took":{"type":"integer","minimum":0,"maximum":5,"description":"Index from 0."},"why":{"type":"string","description":"Up to 400 bytes."},"kind":{"type":"string","enum":["wording","retry","implementation","tests","dependency","departure","money","irreversible","rules","other","findings"],"description":"Kind of decision."},"paths":{"type":"array","maxItems":16,"items":{"type":"string"},"description":"Repository-relative, each 1-256 bytes, no leading /."},"under":{"type":"integer","minimum":1,"maximum":20,"description":"Project item for paths, work item for kind (project if no way); a matching path item wins."}},"required":["question","options","took","why","kind"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.control) },
+    Spec { name: b"decided", description: b"May you decide for your person? Act only if decided; else see how to ask.", schema: br#"{"type":"object","additionalProperties":false,"properties":{"question":{"type":"string","description":"Max 400B."},"options":{"type":"array","minItems":2,"maxItems":6,"items":{"type":"string"},"description":"Max 120B each."},"took":{"type":"integer","minimum":0,"maximum":5,"description":"0-based."},"why":{"type":"string","description":"Max 400B."},"kind":{"type":"string","enum":["wording","retry","implementation","tests","dependency","departure","money","irreversible","rules","other","findings"],"description":"Class."},"paths":{"type":"array","maxItems":16,"items":{"type":"string"},"description":"Repo-relative; 1-256B each."},"under":{"type":"integer","minimum":1,"maximum":20,"description":"Project item for paths, work item for kind (project if no way); a matching path item wins."},"answers":{"type":"integer","minimum":1,"description":"Your copy chat's open work question."}},"required":["question","options","took","why","kind"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.control) },
     Spec { name: b"goal", description: b"Track one goal from a way, or only for work to agree first (set agree) or a read-only survey. For a repository change, call change.", schema: br#"{"type":"object","additionalProperties":false,"properties":{"way":{"type":"string","description":"Role: way named in your grant."},"ci":{"type":"boolean","description":"Role: base CI."},"up_to_date":{"type":"boolean","description":"Role: base up to date."},"approvals":{"type":"array","maxItems":4,"description":"Role: base approvals. Empty for none.","items":{"type":"object","additionalProperties":false,"properties":{"role":{"oneOf":[{"const":"owner"},{"type":"integer","minimum":0,"maximum":4294967295}]},"people":{"type":"integer"}},"required":["role","people"]}},"recipe":{"type":"string","description":"Recipe, not for advisors."},"words":{"type":"string"},"advisor":{"type":"boolean","description":"From a goal: survey only."},"agree":{"type":"boolean","description":"Ask the requester to agree first."}},"required":["words"]}"#, effect: run::HostEffect::Write, whole: Some(GOAL_WHOLE), offer: Offer::Family(FAMILIES.delegate) },
     Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"way":{"type":"string","description":"Way named in your standing role's grant."},"ci":{"type":"boolean"},"up_to_date":{"type":"boolean"},"approvals":{"type":"array","items":{"type":"object","properties":{"role":{"oneOf":[{"const":"owner"},{"type":"integer"}]},"people":{"type":"integer"}},"required":["role","people"]}},"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief: files and exact text where it matters."},"repository":{"type":"string","description":"owner/name; omit if sole writable."}},"required":["words"]}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Family(FAMILIES.delegate) },
     Spec { name: b"delegate", description: b"Batch direct delegates within authority. tracked {priority}: goals, lower first. Repository changes: call change.", schema: br#"{"type":"object","properties":{"batch":{"type":"array","description":"Tasks.","items":{"type":"object","properties":{"executor":{"type":"object","description":"Whole form: read_docs search \"delegate executor\" on host-tools."},"spec":{"type":"object","properties":{"words":{"type":"string"}},"required":["words"],"description":"More: parameters, inputs. read_docs search \"delegate spec\" on host-tools."},"contract":{"type":"object","description":"Whole form: read_docs search \"delegate contract\" on host-tools."},"authority":{"type":"object","description":"Whole: tools, grants, delegation, budget, notes. Whole form: read_docs search \"delegate authority\" on host-tools."}},"required":["executor","spec","contract","authority"],"description":"More: deadline_seconds, tracked, dependencies, wake, llm, symbolic_grants. read_docs search \"delegate\" on host-tools."}}},"required":["batch"]}"#, effect: run::HostEffect::Write, whole: Some(DELEGATE_WHOLE), offer: Offer::Family(FAMILIES.delegate) },
@@ -228,7 +228,7 @@ pub(crate) const SPECS: [Spec; 34] = [
 /// The complete host-tool registry, with exact schemas and write effects.
 #[must_use]
 pub fn tools(timeout: Duration) -> Box<[run::HostTool]> {
-    offered_tools(timeout, tasks::Tools(u64::MAX), tasks::Tools(u64::MAX), true, true)
+    offered_tools(timeout, tasks::Tools(u64::MAX), tasks::Tools(u64::MAX), true, true, false)
 }
 
 /// Each family requires both the charter and authority; asking charters keep their own tools.
@@ -240,7 +240,16 @@ pub(crate) fn tools_for(
     authority: tasks::Tools,
     standing: bool,
 ) -> Box<[run::HostTool]> {
-    offered_tools(timeout, charter, authority, false, standing)
+    offered_tools(timeout, charter, authority, false, standing, false)
+}
+
+/// Stock copy chats may name a question with `decided`, without the Control family.
+pub(crate) fn copy_chat_tools(
+    timeout: Duration,
+    charter: tasks::Tools,
+    authority: tasks::Tools,
+) -> Box<[run::HostTool]> {
+    offered_tools(timeout, charter, authority, false, false, true)
 }
 
 pub(crate) const STATUS_CHARTER: u32 = 9;
@@ -279,6 +288,7 @@ fn offered_tools(
     authority: tasks::Tools,
     full: bool,
     standing: bool,
+    copy_chat: bool,
 ) -> Box<[run::HostTool]> {
     let asking = engine::asking(charter);
     let plan = authority.0 & jig_domain_core::ToolFamilies::JIG.control.0 != 0;
@@ -287,15 +297,32 @@ fn offered_tools(
         if asking && !full && spec.name == b"propose_settings" {
             continue;
         }
-        if !full && !spec.offer.allows(charter, authority) {
+        let tool = if full || spec.offer.allows(charter, authority) {
+            declaration(spec, timeout, plan, standing)
+        } else if copy_chat && spec.name == b"decided" && Offer::Family(FAMILIES.message).allows(charter, authority) {
+            copy_chat_decided(spec, timeout)
+        } else {
             continue;
-        }
-        tools.push(declaration(spec, timeout, plan, standing)).expect("fixed tool list");
+        };
+        tools.push(tool).expect("fixed tool list");
     }
     if asking && !full && ASK_PROPOSE_SETTINGS.offer.allows(charter, authority) {
         tools.push(declaration(ASK_PROPOSE_SETTINGS, timeout, false, standing)).expect("fixed tool list");
     }
     tools.into_boxed()
+}
+
+fn copy_chat_decided(spec: Spec, timeout: Duration) -> run::HostTool {
+    let mut tool = declaration(spec, timeout, false, false);
+    let required = b"\"required\":[";
+    let at = bytes::find(&tool.schema, required).expect("decided has required fields").saturating_add(required.len());
+    tool.schema = bytes::concat(&[
+        tool.schema.get(..at).expect("declared schema prefix"),
+        b"\"answers\",",
+        tool.schema.get(at..).expect("declared schema suffix"),
+    ]);
+    tool.description = bytes::copy_of(b"Judge an answer; send or save it.");
+    tool
 }
 
 pub(crate) fn declaration(spec: Spec, timeout: Duration, plan: bool, standing: bool) -> run::HostTool {
@@ -637,7 +664,17 @@ fn decided(value: &Value) -> Result<temper_engine_domain_forge::DecidedCall, Pro
             u8::try_from(number).expect("1 to 20")
         }
     };
-    Ok(forge::DecidedCall { question, options: options.into_boxed(), took, why, kind, paths, under })
+    let answers = match value.field(b"answers")? {
+        None => None,
+        Some(value) => {
+            let question = value.number(b"answers")?;
+            if question == 0 {
+                return Err(Problem::Range(b"answers: question number at least 1"));
+            }
+            Some(question)
+        }
+    };
+    Ok(forge::DecidedCall { question, options: options.into_boxed(), took, why, kind, paths, under, answers })
 }
 
 fn number(value: &Value, field: &'static [u8]) -> Result<u64, Problem> {

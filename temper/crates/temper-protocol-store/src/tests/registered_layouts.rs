@@ -1047,6 +1047,7 @@ fn a_held_answer_in_an_earlier_layout_defaults_to_no_question_or_blocker() {
         number: 21,
         line: b"Which path?".as_slice().into(),
         words: b"Which path?".as_slice().into(),
+        person: None,
         stands: Stands::Held {
             answer: b"Use the path.".as_slice().into(),
             question: 50,
@@ -1244,18 +1245,22 @@ fn a_copy_offer_in_the_previous_layout_defaults_its_exit_hook_and_documents() {
     use temper_engine_domain_forge_vocabulary::{CopyOffer, CopyOfferState, CopyRecord, FinishHook, Stored};
 
     let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
-    let current_offer = family.current.lines().find(|line| line.starts_with("record CopyOffer {")).unwrap();
-    let before = family.current.replacen(
-        current_offer,
+    let single_offer = family.current.replacen(" recipe_digest: option fixed 32 = none", "", 1).replacen(
+        " offers: list 16 CopyExitOffer = [] older_offers: list 256 OlderOffer = [] tracked_from: u32 = 0 milestones: list 16 MilestoneStart = []",
+        "",
+        1,
+    );
+    let single_offer_line = single_offer.lines().find(|line| line.starts_with("record CopyOffer {")).unwrap();
+    let unnamed_offer = single_offer.replacen(
+        single_offer_line,
         "record CopyOffer { number: u32 commit: fixed 32 base: fixed 32 finish: FinishHook title: bytes 256 body: bytes 16384 repairs: option CopyRepair = none state: CopyOfferState }",
         1,
     );
-    assert_ne!(before, family.current, "the old offer has no exit or hook fields");
-    let old = schema::parse(before.as_bytes()).unwrap();
     let new = schema::parse(family.current.as_bytes()).unwrap();
-    let old_root = old.root(b"Row", Some(b"copy")).unwrap();
     let new_root = new.root(b"Row", Some(b"copy")).unwrap();
     let mut old_offer = CopyOffer {
+        kept_at: skein_lib::Wall::EPOCH,
+        goals: Box::default(),
         documents: Some([6; 32]),
         number: 1,
         commit: [4; 32],
@@ -1271,31 +1276,39 @@ fn a_copy_offer_in_the_previous_layout_defaults_its_exit_hook_and_documents() {
         spend: Some(105),
         prompt: b"Land this?".as_slice().into(),
         hook: Some(b"0123456789abcdef0123456789abcdef01234567".as_slice().into()),
+        recipe_digest: None,
     };
     let mut copy = CopyRecord::new(7, 15, old_offer.base);
     copy.offer_head = old_offer.commit;
     copy.next_offer = 2;
     copy.offer = Some(old_offer.clone());
-    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
-    let mut work = Workspace::new();
-    assert!(work.fit(&write_old));
-    let mut earlier = skein_lib::Buffer::with_capacity(4096);
-    write_old.convert(&records::encode(&Stored::Copy(Box::new(copy.clone()))), &mut earlier, &mut work).unwrap();
-
-    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("the added members have defaults");
-    assert!(work.fit(&read_old));
-    let mut current = skein_lib::Buffer::with_capacity(4096);
-    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
-    old_offer.way = None;
-    old_offer.revision = 0;
-    old_offer.recipe = Box::new([]);
-    old_offer.spend = None;
-    old_offer.prompt = Box::new([]);
-    old_offer.hook = None;
-    old_offer.documents = None;
-    copy.offer = Some(old_offer);
-    assert_eq!(records::decode(current.as_slice(), &bounds), Ok(Stored::Copy(Box::new(copy))));
+    let bytes = records::encode(&Stored::Copy(Box::new(copy.clone())));
+    for (named, text) in [(true, single_offer), (false, unnamed_offer)] {
+        let old = schema::parse(text.as_bytes()).unwrap();
+        let old_root = old.root(b"Row", Some(b"copy")).unwrap();
+        let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+        let mut work = Workspace::new();
+        assert!(work.fit(&write_old));
+        let mut earlier = skein_lib::Buffer::with_capacity(4096);
+        write_old.convert(&bytes, &mut earlier, &mut work).unwrap();
+
+        let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("the added members have defaults");
+        assert!(work.fit(&read_old));
+        let mut current = skein_lib::Buffer::with_capacity(4096);
+        read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+        if !named {
+            old_offer.way = None;
+            old_offer.revision = 0;
+            old_offer.recipe = Box::new([]);
+            old_offer.spend = None;
+            old_offer.prompt = Box::new([]);
+            old_offer.hook = None;
+            old_offer.documents = None;
+            copy.offer = Some(old_offer.clone());
+        }
+        assert_eq!(records::decode(current.as_slice(), &bounds), Ok(Stored::Copy(Box::new(copy.clone()))));
+    }
 }
 
 #[test]
@@ -1496,4 +1509,61 @@ fn goal_plan_and_hold_from_the_previous_layout_keep_their_keys_and_values() {
     writer.tag(55).u64(7);
     let key = writer.finish().unwrap();
     assert_eq!(crate::keys::decode(&key, &fixtures::LIMITS), Some(d::Key::KeptDocuments { work: 7 }));
+}
+
+#[test]
+fn documents_and_change_rows_from_before_offer_documents_read_without_a_source_or_pin() {
+    use super::fixtures;
+    use skein_codec::layout::{Mode, Plan, Workspace};
+    use temper_engine_domain_forge_change as c;
+    use temper_engine_domain_forge_vocabulary as d;
+
+    let current = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current;
+    let documents = current.lines().find(|line| line.starts_with("record Documents {")).unwrap();
+    let prior = current
+        .replace(documents, &documents.replace(" source: option u64 = none", ""))
+        .replace(" handed_documents: option HandedDocuments = none", "")
+        .replace("record HandedDocuments { task: u64 commit: fixed 32 }\n", "");
+    let old = skein_codec::schema::parse(prior.as_bytes()).unwrap();
+    let new = skein_codec::schema::parse(current.as_bytes()).unwrap();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let (cold, _) = fixtures::change_row(c::State::Opening { requested: false }).split();
+    let documents = d::Documents {
+        work: cold.task,
+        repository: cold.repository,
+        reference: b"refs/temper/7/d7".as_slice().into(),
+        head: Some([4; 32]),
+        source: None,
+        saved: None,
+    };
+    for (variant, row, seeded) in [
+        (
+            b"documents".as_slice(),
+            d::Stored::Documents(documents.clone()),
+            d::Stored::Documents(d::Documents { source: Some(10), ..documents }),
+        ),
+        (
+            b"change_cold".as_slice(),
+            d::Stored::ChangeCold(Box::new(cold.clone())),
+            d::Stored::ChangeCold(Box::new(d::ChangeCold {
+                handed_documents: Some(d::HandedDocuments { task: 10, commit: [4; 32] }),
+                ..cold
+            })),
+        ),
+    ] {
+        let before = old.root(b"Row", Some(variant)).unwrap();
+        let after = new.root(b"Row", Some(variant)).unwrap();
+        let upgrade = Plan::derive(&old, before, &[], &new, after, &[]).expect("old records upgrade");
+        let write_old = Plan::between(Mode::Read, &new, after, &[], &old, before, &[]).unwrap();
+        let mut work = Workspace::new();
+        let mut prior_bytes = skein_lib::Buffer::with_capacity(4096);
+        assert!(work.fit(&write_old));
+        write_old.convert(&crate::records::encode(&row), &mut prior_bytes, &mut work).unwrap();
+        let mut restored = skein_lib::Buffer::with_capacity(4096);
+        assert!(work.fit(&upgrade));
+        upgrade.convert(prior_bytes.as_slice(), &mut restored, &mut work).unwrap();
+        assert_eq!(crate::records::decode(restored.as_slice(), &bounds), Ok(row));
+        let bytes = crate::records::encode(&seeded);
+        assert_eq!(crate::records::decode(&bytes, &bounds), Ok(seeded));
+    }
 }

@@ -1,4 +1,4 @@
-use jig_conformance::{Application, Cut};
+use jig_conformance::Cut;
 use temper_conformance_world::stories::{self, Story};
 use temper_conformance_world::{Config, Temper};
 #[test]

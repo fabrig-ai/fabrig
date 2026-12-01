@@ -213,7 +213,8 @@ impl Value {
 }
 #[derive(Debug)]
 pub struct Defaults {
-    /// Executors brought to live projects at startup, not part of the stored settings.
+    /// Executors brought at startup to changed rules and configured policies, live project policies,
+    /// and live tasks. This list is not part of the stored settings.
     pub brought: Box<[authority::Executor]>,
     pub charters: Box<[Charter]>,
     pub templates: Box<[Template]>,
@@ -243,6 +244,54 @@ impl Clone for Defaults {
         }
     }
 }
+/// What a start brought of `Defaults::brought`, and where it could not
+/// (jig/docs/design/domain/engine/settings-store.md, 1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Brought {
+    /// Executors some holder gained, in `Defaults::brought`'s order.
+    pub executors: Box<[authority::Executor]>,
+    /// Settings that gained one, ascending as `Setting` orders.
+    pub gained: Box<[Setting]>,
+    /// Live tasks that gained one.
+    pub tasks: u32,
+    /// Each list left lacking one it was to gain, ascending by `Lacking`.
+    pub left: Box<[Left]>,
+}
+
+// The start report's shared contract defines a default empty result.
+impl core::default::Default for Brought {
+    fn default() -> Self {
+        Self { executors: Box::new([]), gained: Box::new([]), tasks: 0, left: Box::new([]) }
+    }
+}
+
+/// A list a start could not bring every executor to.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Left {
+    pub list: Lacking,
+    /// The executors it lacks and was to gain, in `Defaults::brought`'s order.
+    pub executors: Box<[authority::Executor]>,
+    /// Its own bound, or its setting's widened value failed its check and was kept whole.
+    pub why: LeftBy,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum Lacking {
+    /// A rules or policy ceiling.
+    Ceiling(Setting),
+    /// One of a policy's roles, by number.
+    Role { setting: Setting, role: u32 },
+    /// A live task's delegation.
+    Task(u64),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LeftBy {
+    /// `authority.executors` for a setting's list, `tasks.executor_kinds` for a task's.
+    Bound,
+    Check,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Default {
     pub value: Value,
@@ -926,7 +975,7 @@ pub fn revision_bound(limits: &crate::Limits) -> Option<u64> {
 
 /// The first start or a revision's largest write set, including its deployment
 /// header, one steady-state history erase, a list's account record, and room
-/// for startup's project policy saves and project charter erasures (domain/engine/settings-store.md, 1;
+/// for startup's delegation saves and project charter erasures (domain/engine/settings-store.md, 1;
 /// domain/engine/settings-catalogue.md, 2; domain/engine/project-charters.md, 3 and 8).
 #[must_use]
 pub fn writes_bound(limits: &crate::Limits) -> Option<u32> {
@@ -938,10 +987,24 @@ pub fn writes_bound(limits: &crate::Limits) -> Option<u32> {
     first
         .max(count.checked_mul(4)?.checked_add(8)?.checked_add(limits.settings.versions.checked_mul(2)?)?)
         .checked_add(withdrawal_writes(limits)?)?
+        // Link does not move running work. Its 2 * tasks live/cold rows fit
+        // inside move_writes' 3 * tasks, without using release cleanup's room.
         .checked_add(move_writes(limits)?)?
-        .checked_add(limits.authority.projects.checked_mul(2)?)?
+        .checked_add(brought_settings_writes(limits)?)?
+        .checked_add(limits.authority.projects)?
         .checked_add(limits.people.holdings.checked_mul(2)?.checked_add(2)?)?
         .checked_add(1)
+}
+
+/// One rules row and one changed configured policy and live policy per project slot.
+fn brought_settings_writes(limits: &crate::Limits) -> Option<u32> {
+    limits.authority.projects.checked_mul(2)?.checked_add(1)
+}
+
+/// Room reserved at Link: changed settings and both the live and cold rows per task.
+#[must_use]
+pub fn brought_writes(limits: &crate::Limits) -> Option<u32> {
+    brought_settings_writes(limits)?.checked_add(limits.tasks.tasks.checked_mul(2)?)
 }
 
 /// A party withdrawal takes five writes. A task withdrawal takes two activity

@@ -51,12 +51,6 @@ impl Worker {
         }
     }
 
-    pub(crate) fn cold(&mut self) {
-        self.hub = host::Hub::new(&self.limits);
-        self.opened = false;
-        self.retry.clear();
-    }
-
     fn env(&self, now: Time) -> Env<host::Limits> {
         Env { now, wall: Wall::EPOCH, limits: self.limits }
     }
@@ -104,6 +98,7 @@ impl Worker {
     pub(crate) fn deliver(&mut self, now: Time, channel: Channel, down: HostOutput) -> Vec<Output> {
         assert_eq!(channel, CHANNEL, "down on the own worker's channel");
         match down {
+            HostOutput::Engine(_) => unreachable!("the protocol driver takes encoded releases"),
             HostOutput::Link(down) => return self.step(now, host::Event::Down(down)),
             HostOutput::TurnBusy { run, attempt, turn } => self.retry.insert(Retry::Turn(run, attempt, turn)),
             HostOutput::PartBusy { run, attempt, part } => self.retry.insert(Retry::Part(run, attempt, part)),

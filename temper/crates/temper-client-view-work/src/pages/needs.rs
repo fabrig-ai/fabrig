@@ -1,7 +1,7 @@
 //! Open needs in order, with one card shown in the browser (temper/docs/design/client/pages/README.md).
 #[cfg(test)]
 mod limit_tests;
-use super::ask;
+use super::{ask, follow_need};
 use crate::{
     bindings::Bindings,
     look,
@@ -197,6 +197,9 @@ fn flow(
                 temper_client_domain::pages::findings::Need::Existing(needs::Need::Approval(row)) => {
                     approval(b, root, row, w, bindings, times, sign_in);
                 }
+                temper_client_domain::pages::findings::Need::Existing(need @ needs::Need::Follow { row, .. }) => {
+                    follow(b, root, *need, row, w, bindings, times);
+                }
                 temper_client_domain::pages::findings::Need::Finding(card) => {
                     super::findings::main(b, root, card, w, bindings, times);
                 }
@@ -207,25 +210,7 @@ fn flow(
             b.style(look::NEED_ROW);
             b.bind(bindings.insert(other.open()));
             from_all(b, root, *other, w, bindings, times);
-            let question = match other {
-                temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)) => {
-                    let asked = ask::read(card, w);
-                    match asked.kind {
-                        ask::Kind::Held => Some(crate::shared::hold_sentence(card.document(), w)),
-                        ask::Kind::PersonTask => None,
-                        ask::Kind::Question if ask::title_in_from(card) => None,
-                        ask::Kind::Words | ask::Kind::Question | ask::Kind::Funds { .. } | ask::Kind::Proposal => {
-                            Some(crate::shared::need_line(&needs::Need::Card(card), w).words)
-                        }
-                    }
-                }
-                temper_client_domain::pages::findings::Need::Existing(need) => {
-                    Some(crate::shared::need_line(need, w).words)
-                }
-                temper_client_domain::pages::findings::Need::Finding(card) => Some(card.row.title.clone()),
-                temper_client_domain::pages::findings::Need::Row(_) => None,
-            };
-            if let Some(question) = question {
+            if let Some(question) = closed_short(other, w) {
                 ask::text(b, Role::Text, &question, look::ASK_QUESTION);
             }
             b.close();
@@ -237,6 +222,30 @@ fn flow(
         ask::text(b, Role::Heading { level: 2 }, &w.say(Word::NeedsAnswered, &[]), look::HOME_HEAD);
         ask::answered_lines(b, lines, w, bindings);
         b.close();
+    }
+}
+
+fn closed_short(need: &temper_client_domain::pages::findings::Need<'_>, w: &Words) -> Option<Box<[u8]>> {
+    match need {
+        temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)) => {
+            let asked = ask::read(card, w);
+            match asked.kind {
+                ask::Kind::Held => Some(crate::shared::hold_sentence(card.document(), w)),
+                ask::Kind::PersonTask => None,
+                ask::Kind::Question if ask::title_in_from(card) => None,
+                ask::Kind::Words | ask::Kind::Question | ask::Kind::Funds { .. } | ask::Kind::Proposal => {
+                    Some(crate::shared::need_line(&needs::Need::Card(card), w).words)
+                }
+            }
+        }
+        temper_client_domain::pages::findings::Need::Existing(need @ needs::Need::Approval(_)) => {
+            Some(crate::shared::need_line(need, w).words)
+        }
+        temper_client_domain::pages::findings::Need::Existing(needs::Need::Follow { row, .. }) => {
+            Some(follow_need::question(row, w))
+        }
+        temper_client_domain::pages::findings::Need::Finding(card) => Some(card.row.title.clone()),
+        temper_client_domain::pages::findings::Need::Row(_) => None,
     }
 }
 
@@ -451,11 +460,15 @@ fn from(
     times: &mut Times,
     linked: bool,
 ) {
-    let row = match need {
-        needs::Need::Card(card) => super::inbox::need_row(root, card.object),
-        needs::Need::Approval(_) => None,
+    let (row, overdue) = match need {
+        needs::Need::Card(card) => {
+            let row = super::inbox::need_row(root, card.object);
+            (row, super::inbox::overdue(row, times))
+        }
+        needs::Need::Approval(row) => (None, super::inbox::overdue_at(row.bound, times)),
+        needs::Need::Follow { row, .. } => (None, super::inbox::overdue_at(Some(row.bound), times)),
     };
-    let overdue = if super::inbox::overdue(row, times) { super::inbox::overdue_words(w) } else { Box::default() };
+    let overdue = if overdue { super::inbox::overdue_words(w) } else { Box::default() };
     if linked
         && let Some(group) =
             root.pages().needs().findings().group(temper_client_domain::pages::findings::Need::Existing(need))
@@ -495,6 +508,9 @@ fn from(
         }
         needs::Need::Approval(row) => {
             (row.title.clone(), Some(row.task), Some(row.project), super::approval::when(row, w, times))
+        }
+        needs::Need::Follow { row, .. } => {
+            (row.title.clone(), row.task, Some(row.project), follow_need::when(row, w, times))
         }
     };
     let later =
@@ -569,6 +585,24 @@ fn approval(
         Act::Go { address: Address::Task { task: row.task } },
         look::ASK_QUIET,
     );
+    b.close();
+}
+
+fn follow(
+    b: &mut Builder,
+    root: &Domain,
+    need: needs::Need<'_>,
+    row: &temper_client_domain::forge::approvals::FollowNeed,
+    w: &Words,
+    bindings: &mut Bindings,
+    times: &mut Times,
+) {
+    b.open(Role::Slot);
+    b.style(look::ASK);
+    from(b, root, need, w, bindings, times, true);
+    ask::text(b, Role::Heading { level: 1 }, &follow_need::question(row, w), look::FLOW_Q);
+    follow_need::context(b, row, w);
+    follow_need::acts(b, row, w, bindings);
     b.close();
 }
 

@@ -11,6 +11,7 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
+temper-protocol-ways.workspace = true
 jig-domain-contract.workspace = true
 jig-domain-core.workspace = true
 jig-domain-host.workspace = true

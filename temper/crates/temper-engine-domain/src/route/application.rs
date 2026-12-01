@@ -54,6 +54,7 @@ pub(super) fn keep_head(domain: &mut Domain, outputs: &Queue<core::Request>) {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "application port reports are matched in one place")]
 pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, report: Out) {
     match report {
         Out::RequestRefused { request, problem } => {
@@ -77,6 +78,8 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         Out::FundingPeriod { project, period } => funding_period(domain, env, project, period),
         Out::Status { .. } => unreachable!("status is taken by the synchronous exchange"),
         Out::Start { phase } => {
+            assert!(super::now(domain, crate::Request::Start { phase }), "start report fits the door");
+            domain.door_count = domain.door_count.checked_add(1).expect("bounded immediate start reports");
             domain.start_phase = phase;
             domain.start_report = if phase.is_some() { Some(forge::Report::new(env.now)) } else { None };
             #[cfg(test)]

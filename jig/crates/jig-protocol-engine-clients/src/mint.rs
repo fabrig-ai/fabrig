@@ -18,7 +18,9 @@ impl Component {
             Some(MintRefusal::NotApplication)
         } else if !identity_fits(&identity, env.limits.identity_bytes) {
             Some(MintRefusal::Bound)
-        } else if self.pending.mints.len() == env.limits.mints || self.admitted() >= env.limits.exchanges {
+        } else if self.pending.mints.len() == env.limits.mints {
+            Some(MintRefusal::Full(people::TableFull { table: people::FullTable::Mints, figure: env.limits.mints }))
+        } else if self.admitted() >= env.limits.exchanges {
             Some(MintRefusal::Busy)
         } else {
             None
@@ -107,6 +109,7 @@ impl Component {
                 let refusal = match why {
                     people::Again::NotReady => MintRefusal::NotReady,
                     people::Again::Busy | people::Again::Full { .. } => MintRefusal::Busy,
+                    people::Again::TableFull(full) => MintRefusal::Full(full),
                 };
                 if !self.mint_refused(exchange, refusal, out) {
                     // Retry answers give the same secret back without extending its expiry.

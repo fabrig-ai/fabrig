@@ -306,6 +306,16 @@ fn setup_answers_print_their_words_json_and_status() {
             2,
         ),
         (
+            w::Outcome::SetUpRefused(w::SetUpRefused { why: w::SetUpRefusal::Full(w::ForgeFull { table: w::ForgeTable::Forges, figure: 4 }) }),
+            b"refused: temper keeps at most 4 forges: remove one before adding another.\n",
+            2,
+        ),
+        (
+            w::Outcome::SetUpRefused(w::SetUpRefused { why: w::SetUpRefusal::Full(w::ForgeFull { table: w::ForgeTable::SetupRuns, figure: 2 }) }),
+            b"refused: temper is setting up at most 2 forges at once: try again when one ends.\n",
+            2,
+        ),
+        (
             w::Outcome::SetUpRefused(
                 w::SetUpRefused { why: w::SetUpRefusal::NotOffered },
             ),
@@ -346,6 +356,14 @@ fn setup_answers_print_their_words_json_and_status() {
             if json {
                 assert!(bytes.starts_with(b"{"));
                 if let w::Outcome::SetUpRefused(ref refusal) = outcome
+                    && let w::SetUpRefusal::Full(full) = &refusal.why
+                {
+                    let expected = match full.table {
+                        w::ForgeTable::Forges => br#"{"refused":{"why":"full","table":"forges","figure":4}}"#.as_slice(),
+                        w::ForgeTable::SetupRuns => br#"{"refused":{"why":"full","table":"setup_runs","figure":2}}"#.as_slice(),
+                    };
+                    assert_eq!(bytes.as_ref(), expected);
+                } else if let w::Outcome::SetUpRefused(ref refusal) = outcome
                     && refusal.why == w::SetUpRefusal::NotUnderTheBox
                 {
                     assert_eq!(bytes.as_ref(), b"{\"refused\":{\"why\":\"not_under_the_box\"},\"next\":\"Start temper with `temper box` to set one up here.\"}");
@@ -1344,6 +1362,7 @@ fn lifecycle_answers(words: &[&str], answers: &[(w::Outcome, &[u8], &[u8], u8)])
                 | w::Request::TriageFinding(_)
                 | w::Request::SetDraft(_)
                 | w::Request::OpenChange(_)
+                | w::Request::Attend(_)
                 | w::Request::AcceptOffer(_)
                 | w::Request::StartWork(_)
                 | w::Request::MoveWork(_)

@@ -2,7 +2,7 @@
 
 Kind: reference
 
-Chats: start one, read its conversation, close it.
+Chats: start, read, attend or close one.
 
 ## chat show
 
@@ -79,4 +79,17 @@ Key: --key KEY, required.
 Every live delegate that `--move` does not name is cancelled with
 the chat. A `--move` naming no live delegate fails, `move is not a
 live delegate` (exit 1).
+```
+
+## chat attend
+
+```
+chat attend CHAT [--leave]
+  CHAT (chat): a number; required. Your chat holding a copy
+  --leave: a switch. Forget the lease instead of renewing it
+Attend your chat for 90 seconds, or leave it
+Prints: `attended: chat N` or `left: chat N`; unknown chat exits 2
+--json: the record chat-attendance.
+Key: none.
+Sends one request; it does not keep renewing the lease.
 ```

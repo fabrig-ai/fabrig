@@ -17,6 +17,7 @@ use temper_client_domain::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum First {
     Full,
+    None,
     Choice(usize),
     Release,
     Review,
@@ -27,7 +28,7 @@ impl First {
     pub(super) fn choice(self) -> Option<usize> {
         match self {
             Self::Choice(index) => Some(index),
-            Self::Full | Self::Release | Self::Review | Self::Backlog | Self::Answer => None,
+            Self::Full | Self::None | Self::Release | Self::Review | Self::Backlog | Self::Answer => None,
         }
     }
 }
@@ -165,6 +166,12 @@ fn line(root: &Domain, need: f::Need<'_>, w: &Words) -> Option<Line> {
             since: Some(row.since),
             first: if super::can_review(row) { First::Review } else { First::Answer },
         }),
+        f::Need::Existing(n::Need::Follow { row, .. }) => Some(Line {
+            text: super::follow_need::question(row, w),
+            kind: Word::FollowNeedKind,
+            since: Some(row.since),
+            first: First::None,
+        }),
         f::Need::Finding(card) => Some(Line {
             text: card.row.title.clone(),
             kind: findings::kind_word(&card.row),
@@ -225,7 +232,7 @@ fn draw(
             b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
             b.text(Run::Plain, &age);
         }
-        if line.first != First::Answer {
+        if line.first != First::Answer && line.first != First::None {
             b.text(Run::Plain, b" ");
             first_act(b, root, need, line.first, w, bindings);
         }
@@ -297,6 +304,6 @@ fn first_act(b: &mut Builder, root: &Domain, need: f::Need<'_>, first: First, w:
             }
         }
         First::Answer => link(b, bindings, need, &w.say(Word::Answer, &[])),
-        First::Full => {}
+        First::Full | First::None => {}
     }
 }

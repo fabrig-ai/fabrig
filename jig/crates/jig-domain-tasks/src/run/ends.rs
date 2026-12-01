@@ -41,12 +41,16 @@ pub(crate) fn kept(domain: &Domain, task: u64) -> Kept {
     }
 }
 
-/// Publication borrows its row mutably; closing keeps cancellation's partial result.
 pub(crate) fn for_record(row: &crate::TaskRecord) -> Kept {
+    for_question(row, own_question(row))
+}
+
+/// Publication borrows its row mutably; the question was read before that borrow.
+pub(crate) fn for_question(row: &crate::TaskRecord, question: Option<u64>) -> Kept {
     match row.phase {
         Phase::Active(_) | Phase::Held { was: Was::Active(_), .. } => {
             let mut kept = pending(&row.waiting_on, row.flags)
-                .with_question(own_question(row))
+                .with_question(question)
                 .with_owing(row.spec.asks && !row.asked_requester);
             kept.agent_delegates = match row.executor {
                 Executor::Agent { .. } => !row.delegates.is_empty(),
@@ -69,13 +73,9 @@ pub(crate) fn pending(dependencies: &[u64], flags: Flags) -> Kept {
 /// The oldest unanswered question addressed to this task's requester (domain/tasks/lifecycle-endings.md, 1).
 #[must_use]
 pub fn own_question(row: &crate::TaskRecord) -> Option<u64> {
-    question(&row.questions, row.requester)
-}
-
-pub(crate) fn question(credits: &[crate::QuestionCredit], requester: crate::Party) -> Option<u64> {
     let mut first = None;
-    for credit in credits {
-        if credit.asked == requester {
+    for credit in &row.questions {
+        if credit.addressed() == row.requester {
             first = Some(match first {
                 Some(old) => core::cmp::min(old, credit.number),
                 None => credit.number,
@@ -83,6 +83,10 @@ pub(crate) fn question(credits: &[crate::QuestionCredit], requester: crate::Part
         }
     }
     first
+}
+
+pub(crate) fn question_at(domain: &Domain, task: u64) -> Option<u64> {
+    own_question(record(domain, task)?)
 }
 
 /// Each caller asks its own question; a new reason to keep a task answers every one.

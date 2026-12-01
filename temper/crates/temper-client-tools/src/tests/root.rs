@@ -7,8 +7,25 @@ fn procedure_wait_vocabulary_names_only_known_codes() {
     const UNKNOWN: u32 = u32::MAX;
     let parts = super::Parts;
     assert_eq!(parts.wait_step(waits::CHANGE_CHECKING), Some(b"checking".as_slice()));
+    assert_eq!(parts.wait_step(501), None);
+    for (code, name) in [
+        (502, b"making its branch".as_slice()),
+        (503, b"dispatching".as_slice()),
+        (504, b"waiting for a runner".as_slice()),
+        (505, b"running".as_slice()),
+        (506, b"reading its report".as_slice()),
+        (507, b"probing".as_slice()),
+        (508, b"posting its verdict".as_slice()),
+        (509, b"deleting its branch".as_slice()),
+    ] {
+        assert_eq!(parts.wait_step(code), Some(name));
+    }
     assert_eq!(parts.wait_thing(waits::THING_TASK), Some((b"task".as_slice(), b" ".as_slice())));
     assert_eq!(parts.wait_thing(waits::THING_PULL), Some((b"pull request".as_slice(), b" #".as_slice())));
+    assert_eq!(parts.wait_step(401), Some(b"reading its source".as_slice()));
+    assert_eq!(parts.wait_step(402), Some(b"watching its source".as_slice()));
+    assert_eq!(parts.wait_step(403), Some(b"waiting for its owner".as_slice()));
+    assert_eq!(parts.wait_thing(17), Some((b"person".as_slice(), b" ".as_slice())));
     assert_eq!(parts.wait_step(UNKNOWN), None);
     assert_eq!(parts.wait_thing(UNKNOWN), None);
 }

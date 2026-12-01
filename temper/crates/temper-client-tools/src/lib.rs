@@ -12,6 +12,7 @@ mod generated {
 
 pub mod adopt;
 mod amend;
+mod attention;
 mod change;
 mod charter;
 mod checkpoint;

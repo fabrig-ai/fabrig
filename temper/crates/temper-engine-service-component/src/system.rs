@@ -191,7 +191,7 @@ impl Service {
     pub fn checkpoint_outcome(&self) -> Option<&crate::checkpoint::Outcome> {
         self.engine.as_ref()?.checkpoint_outcome()
     }
-    /// Push hosts awaiting this send's resolution (domain/forge/attention.md, 7.3).
+    /// Push hosts awaiting this send's resolution (domain/forge/being-told.md, 3).
     #[must_use]
     #[expect(clippy::type_complexity, reason = "resolution pairs an exchange token with its host and port")]
     pub fn unresolved_pushes(&self) -> Box<[(Token, Box<[u8]>, u16)]> {
