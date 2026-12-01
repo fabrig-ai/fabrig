@@ -245,7 +245,7 @@ supplies it: the page computes none (jig's `client/domain/contract/documents.md`
   | missing | "its branch is missing on the forge" |
   | closed | "its pull request was closed on the forge" |
   | retargeted | "its pull request was retargeted on the forge" |
-  | failed | "a delegate or a write failed for good" |
+  | failed | "a change stopped: its agent failed, or the forge refused a push" |
   | rejected | "a person rejected a gate" |
 
   The reasons are `../line.md`, 1's and `../line.md`, 2's, in the panel's measure (`../forge/README.md`,
