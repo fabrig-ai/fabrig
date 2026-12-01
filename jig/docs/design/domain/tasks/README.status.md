@@ -29,11 +29,8 @@ scripted program.
 
 `README.md`, section 3 and `changes.md` and `messages.md`, sections 1, 2, 3 and 6 and `proposals.md` have no known gap in run reasons,
 their retention across kept continuations and retries, offered-message
-fences, a run prepared again for every reason waiting at its claim, or an
-entry left undecided: one its run covered waits for a change and is
-offered at the next wake, one it did not cover or refused wakes the task
-again (`wake.rs`, `after_run`), and a restart wakes an idle holder only
-for an entry its last run wasn't offered. A choice's `later` is checked with
+fences, or a run prepared again for every reason waiting at its claim.
+An entry left undecided is `proposals.status.md`'s. A choice's `later` is checked with
 its first choice, and an amended choice without it removes the old one.
 Resumed parts, documents per part, choices per wake kind and offering a
 message with its part remain `README.md`, section 8's later work.

@@ -131,7 +131,9 @@ questions, is `../engine/waits.md`, 2 and 4.
   are its backstop and the bound's checks are a question's alone. A
   `holding` defer of a connector's holding is admitted by the same
   checks, at the generation the task keeps, the calling attempt its
-  attempt.
+  attempt; one of jig's own, a proposal or an escalation waiting for
+  the task or a message it keeps (`holdings.md`, 2), by the same checks
+  too, an `at` before a proposal's or an escalation's stall.
 - **Each `until`'s condition,** checked and installed in the act's own
   commit:
   - *answer:* Q must be a live credit of this task's own. Its credit is
@@ -146,7 +148,8 @@ questions, is `../engine/waits.md`, 2 and 4.
     person task's answer and a change landing are each a task's end.
     Met by its notice of T's end; dead by its notice `unreadable`.
   - *at:* TIME after the act's instant, at most six hours after it,
-    and, for a question, before N's bound; a timer subscription, once,
+    and, for a question, before N's bound, for a proposal or an
+    escalation, before its stall (`proposals.md`, 7); a timer subscription, once,
     numbered by the core, in the same room. Met when it fires.
 
   A deferral's watch or timer is an ordinary subscription of the
@@ -194,6 +197,7 @@ questions, is `../engine/waits.md`, 2 and 4.
   | task | `Refused: until task T: ` then the watch's own refusal, as `subscribe` answers it |
   | at, past | `Refused: until at: the time is not after now` |
   | at, bound | `Refused: until at: the time is not before question N's bound, B` (B in Unix-epoch nanoseconds) |
+  | at, stall | `Refused: until at: the time is not before SUBJECT's stall, B` (B as above) |
   | at, six hours | `Refused: until at: the time is more than six hours ahead, past H` (H in Unix-epoch nanoseconds) |
   | at, room | as `subscribe` answers a full subscription room |
   | circle | `Refused: deferring question N so would close a circle of deferrals` |
@@ -344,8 +348,6 @@ questions, is `../engine/waits.md`, 2 and 4.
 
 ## 8. Open questions
 
-- Deferring proposals, escalations and words as holdings
-  (`holdings.md`, 10).
 - A reminder inside the run: `wait` answering that a question is still
   open before it parks, which crosses smith's boundary (the draft, 12).
 - What `until` can name beyond an answer, a task and a time.

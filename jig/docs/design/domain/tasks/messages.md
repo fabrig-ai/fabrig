@@ -170,10 +170,26 @@ again when a run leaves one undecided only as 6 says.
   - *In front of every run.* Every run that starts from a brief shows
     them, whole, in its waiting section (../engine/briefs.md, 1.3);
     `words` is among its reasons while one is kept (6); one left
-    unrecorded by a run that parks idle wakes the task once
-    (`lifecycle.md`, 2); and the task's document lists them
+    unrecorded is reminded (*Kept, they are held*, below); and the
+    task's document lists them
     (`../../client/domain/contract/documents.md`, section 1). They end
     with the task.
+  - *Kept, they are held:* each kept message, these words, a kept answer
+    and a kept failed result (below), is a holding of jig's
+    (`holdings.md`, 2), its subject `message M`, M the number `mark_read`
+    takes. Delivered, it is unheard, in the inbox under the rules above;
+    the fence that keeps it hears it, with that attempt and the fence's
+    wall instant as its receipt; kept, it is owed until recorded or
+    deferred, reminded at the park after it was heard, always, then
+    every 30 minutes (`holdings.md`, 6), no try spent:
+    `You heard message M and left it: record it with mark_read or a note's records, or defer it naming what you wait for.`
+    Deferred with `message`'s defer form naming `message M`
+    (`deferrals.md`, 3), it reminds nothing until met, its met entry
+    `Your deferral of message M is met: CAUSE. You deferred it because WHY. Record it, or defer it again.`,
+    or dead, when it is owed and due its reminder at once. Its recording
+    settles it (`holdings.md`, 5). Its holding is kept on it as an added
+    `droppable` member, none by default; one an earlier build kept is
+    read as heard at the first restore, its pace mark that instant.
   - *Why:* a run that read a person's words adding work, then parked or
     was stopped without carrying them into a spec or a note, left them
     nowhere a later run reads (dev.fabrig.ai, 2026-11-18: two of four
@@ -196,8 +212,7 @@ again when a run leaves one undecided only as 6 says.
     a question past the bound are refused at their sender's entrance.
   - *In front of every run:* every run that starts from a brief shows it
     whole, naming the question it answers (../engine/briefs.md, 1.3),
-    and one left unrecorded by a run that parks idle wakes the task
-    once, as words do (`lifecycle.md`, 2). It gives its runs no reason:
+    and one left unrecorded is reminded, as words are. It gives its runs no reason:
     `answer` is always offered and chooses no part (6), so a run it
     wakes reads what its other reasons choose, and `words` stays the
     reason of words alone. The task's document lists its words alone
@@ -218,6 +233,21 @@ again when a run leaves one undecided only as 6 says.
     long run and noted it pending; every later run trusted the note, and
     the goal waited three hours on an answered question, its closer held
     on the note's `Left:` line).
+- **A delegate's failed result stays until a run records it**
+  (`temper/docs/design/draft/hint-backstop.md`, 10). In a task that keeps
+  words, a result (1) saying a delegate failed is kept when a turn's
+  fence takes it, as an answer is: whole, beside the unrecorded words and
+  answers in one order with them, oldest first, counted in the inbox's
+  bound by the slot and bytes it took in the room its delegate kept,
+  shown in every brief's waiting section naming its delegate
+  (../engine/briefs.md, 1.3), and held as they are, until a run records
+  it by `mark_read` or a note's `records`. It gives its runs no reason
+  beyond its kind's, and the task's document lists words alone. A done
+  or cancelled result is taken at its fence as before. Kept results are
+  stored in a `droppable` member of their own, as kept answers are, so a
+  store an earlier build wrote reads with none. Why: a run that read why
+  its delegate failed and parked without carrying it into a spec or a
+  note left it nowhere a later run reads.
 - **Within what a run reads.** Every message an inbox admits fits a
   run's message bound as it is rendered (smith's `protocol/limits-derivation.md`,
   1.9), so no run refuses one as too large: words and questions larger
@@ -302,8 +332,7 @@ of any kind, with no try spent (`deferrals.md`, 4 and 5; `holdings.md`,
 
 A proposal or an escalation waiting for its decision always wakes a
 task: no policy may keep a decision from whoever must make it. One a run
-was offered under a part that covered it and left undecided wakes the
-task again only when it changes (6).
+left undecided is its holding's (`proposals.md`, 7; 6 below).
 
 **An escalation waiting for a task makes every message wake it.** While
 an escalation waits for a task's decision, from its arrival until it is
@@ -654,34 +683,28 @@ those parts are for.
   run's start nor relayed to it, no fence takes it, and when the run ends it
   is judged again as if it arrived then (3), when it may wake the next run,
   which then runs for its kind.
-- **An entry left undecided waits for a change, once a run covered it.**
-  When a run ends with a proposal or an escalation still waiting for its
-  task's decision, what the run was offered decides:
-  - *covered:* the run was offered the entry's kind (a part it read names
-    the kind in its `on`; or its charter has no parts, or its task has
-    instructions of its own, so it read its instructions for every kind).
-    The run had the entry and left it, so the entry doesn't wake the task
-    again by itself. It is offered to the task's next run, whatever wakes
-    it, its kind among that run's reasons (3), and it wakes the task
-    when it changes: a new hold of its held task or a new holder makes a
-    new entry, which wakes as an entry's arrival does (`proposals.md`).
-    For an escalation, every message the task's inbox admits while it
-    waits is such a change and wakes the task, whatever its policy says
-    of the kind (3): a delegate's result that would ride along, its
-    person delegate's among them, news, or a notice of its held task.
-    For a proposal, a message about it, such as a notice, wakes by its
-    own kind.
-  - *not covered:* no part the run read names the kind, as a cut whose
-    part is for `first` alone names no escalation. The task is woken
-    again for the entry's kind, as an unread message would wake it, and
-    its next run reads the part for it.
-  - An entry the run refused (2) wakes the task again, covered or not.
+- **An entry left undecided is its holding's** (`proposals.md`, 7). When
+  a run ends with a proposal or an escalation still waiting for its
+  task's decision, whether a fence heard it decides, not the parts the
+  run was offered:
+  - *unheard,* no fence of the run took it, refused or past the run's
+    page among them: it wakes the task again for its kind, as an unread
+    message would, and its next run reads the part for it;
+  - *heard:* it is owed, reminded at that park and every 30 minutes
+    after (`holdings.md`, 6), and offered to the task's next run,
+    whatever wakes it, its kind among that run's reasons (3). It wakes
+    the task when it changes too: a new hold of its held task or a new
+    holder makes a new entry, which wakes as an entry's arrival does;
+    for an escalation, every message the task's inbox admits while it
+    waits, whatever its policy says of the kind (3); for a proposal, a
+    message about it, by its own kind;
+  - *deferred:* it wakes nothing until its deferral is met or dies
+    (`deferrals.md`, 4).
 
   The held task and its entry are unchanged either way, and the entry's
-  stall and routing stay in force (`proposals.md`). The task keeps the kinds
-  its last run was offered (`../../protocol/store/records.md`), so a
-  restart wakes an idle holder only for an entry its last run wasn't
-  offered.
+  stall and routing stay in force (`proposals.md`). A restart wakes an
+  idle holder for an unheard entry, and arms its reminders from the
+  heard ones' pace marks.
 - **The set,** as the store keeps it, is bits: bit 0 for `first`, then
   bits 1 to 13 for the kinds that choose parts, in the order above; no
   other bit is set (`../../protocol/store/records.md`).

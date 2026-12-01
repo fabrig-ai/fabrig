@@ -197,8 +197,9 @@ program its endpoint names (`../../protocol/configuration-engine.md`, section 1)
   kind does (../tasks/messages.md, 2 and 6).
 - **An entry left undecided** when a run ends, a proposal or an
   escalation still waiting for the task's decision, wakes the task again,
-  its reasons that entry's kind, unless the run was offered its kind: then
-  it waits for a change, and is offered at the next wake (../tasks/messages.md, 6).
+  its reasons that entry's kind, unless a fence of the run heard it: then
+  it is reminded at the park and every 30 minutes, and is offered at the
+  next wake (../tasks/messages.md, 6; ../tasks/proposals.md, 7).
 - **The first activation ends** when a run parks idle or finishes: the
   task's next runs hold no `first` among their reasons and take its
   `later` (../tasks/messages.md, 6). A run parked kept, and a failed attempt, leave it
