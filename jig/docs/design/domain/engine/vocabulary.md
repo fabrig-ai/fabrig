@@ -203,7 +203,7 @@ what the engine hears and asks for; what the core decides with inside is its own
   acts without an input only at a timer). While the engine is not idle and not stopping, `due`
   answers it once no other timer is due, under either `Admit`, and `next_deadline` answers
   `now`; `fire` of it makes the fleet's next placement or relay resumed, deletions advanced,
-  loads waiting for room resumed, as the core's resumption does today. While it stops, the
+  loads and reads waiting for room resumed (`decisions.md`, 1.3). While it stops, the
   root's decision is `finish` and `seal` alone (`../root.md`, 3).
 - **Why `finish` and `seal` are two.** A root calls `finish` at each point its hand-offs run dry,
   routes what it appends (connectors' projections answer, and write), and calls it again; only
@@ -222,7 +222,8 @@ what the engine hears and asks for; what the core decides with inside is its own
 - **`idle(engine)`** says the engine has nothing to do until an input comes or a deadline passes
   (`temper/docs/design/draft/jig-domain-api.md`, 4.4): it owes no finishing (the six reasons of
   `../root.md`, 3), and, while the core is not stopping, its fleet has nothing ready to resume, a
-  placement counting only while the core is not settling, as the fleet's resumption places. What
+  placement counting only while the core is not settling, as the fleet's resumption places, and
+  no read waits for room its read lane now has (`decisions.md`, 1.3). What
   waits for a peer's answer (a load, a host's record, a connector's answer) or for a deadline
   leaves it idle. Not idle, the engine has a decision to make now; a root makes it by firing
   `Timer::Advance` (`../root.md`, 3). The core's broader quiescence, nothing in flight at all, stays the core's own: no root, kit

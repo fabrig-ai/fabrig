@@ -248,8 +248,8 @@ Nothing the core decides depends on a view arriving.
   (`../../client/domain/contract/parts.md`, 5): a watch whose making
   answered a part `Busy` for want of the core's load slots waits on them,
   and one with a part a connector answered `Busy` waits on that connector.
-  The core marks a watch waiting on its slots changed once they have room,
-  and a watch waiting on a connector at the connector's `parts::Up::Freed`,
+  The core marks a watch waiting on its slots changed once they have room
+  with no read waiting for it (`decisions.md`, 1.3), and a watch waiting on a connector at the connector's `parts::Up::Freed`,
   routed by the root through `Event::Connector`; a making that answers no part
   busy ends the wait. What a watch waits on is kept with it, bounded by the
   watches. A connector sends `Freed` once the loads that refused a part have

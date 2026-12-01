@@ -107,7 +107,9 @@ party reads is therefore never lost by a crash.
   (`../../../domain/people/acts.md`, 2, *Marked deleted*). Its other
   reads, requests and watches are unknown, as a project never made.
 - **Refused** for what the party may not see, as unknown; when the
-  engine's loads are full, as busy; when the sign-in has ended, as
+  engine's loads are full and as many reads already wait for them, as
+  busy, a read short of that waiting its turn
+  (`../../../domain/engine/decisions.md`, 1.3); when the sign-in has ended, as
   signed out (../client/sign-in.md, section 1); in a version the engine does not
   serve, as version not served (`README.md`, section 6); where the row at the read's
   position needs more joins than any read allows, as too linked, naming

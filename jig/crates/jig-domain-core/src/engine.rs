@@ -401,5 +401,7 @@ pub fn idle(engine: &Engine) -> bool {
     let core = &engine.core;
     !(core.finish_owed()
         || !core.stopping()
-            && (core.fleet.ready_to_resume(!core.settling()) || crate::admission::deletion::ready(core)))
+            && (core.fleet.ready_to_resume(!core.settling())
+                || crate::admission::deletion::ready(core)
+                || core.loads.waiting_read_ready()))
 }
