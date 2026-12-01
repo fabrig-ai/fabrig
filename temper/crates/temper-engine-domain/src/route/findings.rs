@@ -444,7 +444,7 @@ fn news(domain: &mut Domain, task: u64, subscription: u64, words: Box<[u8]>) {
             subscription,
             topic: subscription,
             class: tasks::NewsClass::Wakes,
-            each: false,
+            each: true,
             words,
         }),
     );
