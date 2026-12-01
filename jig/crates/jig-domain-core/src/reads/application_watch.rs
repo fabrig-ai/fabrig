@@ -58,7 +58,8 @@ impl TaskWatches {
 
 pub(crate) fn open(core: &mut Core, task: u64, party: u64, account: u32) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    if !core.stopping && visible(core, task, party).is_some() && !core.application_watches.watches.contains_key(&task) {
+    if !core.stopping() && visible(core, task, party).is_some() && !core.application_watches.watches.contains_key(&task)
+    {
         let _prior = core
             .application_watches
             .watches
@@ -84,10 +85,10 @@ fn visible(core: &Core, task: u64, party: u64) -> Option<&tasks::TaskRecord> {
 }
 
 pub(crate) fn finish(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>) {
-    if !core.application_watches.owed(core.stopping) {
+    if !core.application_watches.owed(core.stopping()) {
         return;
     }
-    if core.stopping {
+    if core.stopping() {
         for (task, _) in &core.application_watches.watches {
             out.push(Output::Port(delivery(TaskWatch::Ended { task: *task })));
         }

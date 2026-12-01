@@ -73,7 +73,7 @@ pub(crate) fn route(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, 
             work.push(Work::Tasks(event));
         }
     }
-    let token = core.fly_person_task(
+    let token = core.flights.fly_person_task(
         route.request,
         PersonTaskRoute::Compound { project: route.project, operations: operations.len(), first_message },
     );

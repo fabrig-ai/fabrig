@@ -213,7 +213,7 @@ impl Core {
             self.bring_tasks(env, &eligible, &mut report, &mut saves);
         }
         save(saves, before_link, out);
-        self.start.brought = Some(report.finish(&given));
+        self.lifecycle.script_mut().brought = Some(report.finish(&given));
     }
 
     fn bring_tasks(

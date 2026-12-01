@@ -108,7 +108,7 @@ fn open(core: &mut Core, limits: &Limits, sign_in: u64, watcher: u64, subject: W
 }
 
 fn named(core: &Core, watcher: u64) -> &Subject {
-    let binding = core.named_watch(Token::new(watcher)).expect("admitted watch");
+    let binding = core.flights.named_watch(Token::new(watcher)).expect("admitted watch");
     &core.view_names.get(binding.subject).expect("bound subject").subject
 }
 
@@ -154,16 +154,16 @@ fn an_unwatched_party_token_can_open_a_new_watch() {
     let (mut core, limits, sign_in, _) = signed_core();
     let watcher = Token::new(30);
     assert_eq!(frame_party(&open(&mut core, &limits, sign_in, watcher.raw(), Watched::Frame)), 1);
-    let first = core.watch_flight_id(watcher).expect("first watch flight");
+    let first = core.flights.watch_flight_id(watcher).expect("first watch flight");
     let duplicate = open(&mut core, &limits, sign_in, watcher.raw(), Watched::Frame);
     assert_eq!(duplicate.len(), 1);
     assert_watch_refusal(&duplicate[0], WatchRefusal::Busy);
-    assert_eq!(core.watch_flight_id(watcher), Some(first));
+    assert_eq!(core.flights.watch_flight_id(watcher), Some(first));
 
     assert!(watch_outputs(&mut core, &limits, CoreEvent::Party(In::Unwatch { watcher })).is_empty());
     let ended = watch_outputs(&mut core, &limits, CoreEvent::Party(In::Delivered { watcher }));
     assert_one_watch_ending(&ended, views::End::Unwatched);
-    assert_eq!(core.watch_flight_id(watcher), None);
+    assert_eq!(core.flights.watch_flight_id(watcher), None);
     // An unknown unwatch still acknowledges the party, without closing a child watch.
     let again = watch_outputs(&mut core, &limits, CoreEvent::Party(In::Unwatch { watcher }));
     assert_eq!(again.len(), 1);
@@ -171,12 +171,12 @@ fn an_unwatched_party_token_can_open_a_new_watch() {
     for event in [In::Delivered { watcher }, In::StreamDelivered { watcher }] {
         assert!(watch_outputs(&mut core, &limits, CoreEvent::Party(event)).is_empty());
     }
-    assert_eq!(core.watch_flights(), 0);
+    assert_eq!(core.flights.watch_flights(), 0);
 
     assert_eq!(frame_party(&open(&mut core, &limits, sign_in, watcher.raw(), Watched::Frame)), 1);
-    let second = core.watch_flight_id(watcher).expect("new watch flight");
+    let second = core.flights.watch_flight_id(watcher).expect("new watch flight");
     assert_ne!(first, second);
-    assert!(core.watch_binding(first).is_none());
+    assert!(core.flights.watch_binding(first).is_none());
 }
 
 #[test]
@@ -188,7 +188,7 @@ fn a_watch_refused_by_views_does_not_reserve_its_party_token() {
     assert_eq!(refused.len(), 1);
     assert_watch_refusal(&refused[0], WatchRefusal::Busy);
     assert_eq!(core.views.watchers(), 1);
-    assert_eq!(core.watch_flight_id(Token::new(31)), None);
+    assert_eq!(core.flights.watch_flight_id(Token::new(31)), None);
 
     limits.views.watchers_per_party = 2;
     assert_eq!(frame_party(&open(&mut core, &limits, sign_in, 31, Watched::Frame)), 1);
@@ -258,7 +258,7 @@ fn an_own_subject_of_an_ended_sign_in_is_refused_signed_out() {
     ] {
         let out = open(&mut core, &limits, sign_in, 30, subject);
         assert_watch_refusal(&out[0], WatchRefusal::SignedOut);
-        assert!((core.watch_flights() == 0), "{label}");
+        assert!((core.flights.watch_flights() == 0), "{label}");
     }
 }
 
@@ -286,7 +286,7 @@ fn watching_accounts() -> (Core, Limits) {
 }
 
 fn accounts_marked(core: &Core) -> bool {
-    core.changed_views.contains(&core.named_watch(Token::new(30)).unwrap().subject)
+    core.changed_views.contains(&core.flights.named_watch(Token::new(30)).unwrap().subject)
 }
 
 fn hello() -> fleet::Event {
@@ -493,9 +493,9 @@ fn a_delivered_watch_permits_idle_but_an_unanswered_request_does_not() {
     drop(open(&mut core, &limits, sign_in, 30, Watched::Frame));
     let _committed = core.counters.next_commit();
     assert!(core.quiescent(true), "a retained watch awaits no answer");
-    let owner = core.effect_owner();
+    let owner = core.flights.effect_owner();
     assert!(!core.quiescent(true), "a staged effect still needs its answer");
-    drop(core.land_kind(owner, flight::Kind::EffectStaging));
+    drop(core.flights.land_kind(owner, flight::Kind::EffectStaging));
     assert!(core.quiescent(true));
     drop(watch_outputs(
         &mut core,
@@ -541,9 +541,9 @@ fn an_application_wait_permits_idle_while_its_effect_is_unanswered() {
     let (request, token) = application.expect("admitted application");
     let _committed = core.counters.next_commit();
     assert!(core.quiescent(true), "external application action is a permitted wait");
-    let effect = core.effect_owner();
+    let effect = core.flights.effect_owner();
     assert!(!core.quiescent(true), "active application work still prevents idle");
-    drop(core.land_kind(effect, flight::Kind::EffectStaging));
+    drop(core.flights.land_kind(effect, flight::Kind::EffectStaging));
     assert!(core.quiescent(true));
     drop(watch_connector_outputs(
         &mut core,

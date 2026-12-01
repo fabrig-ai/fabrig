@@ -195,7 +195,7 @@ fn job_with_planners(holds: Box<[tasks::Name]>, limits: &Limits, planners: &[u16
     row.authority.budget.spend = 0;
     fixtures::make_batch(&mut core, limits, tasks::Party::Task(2), Box::new([row]));
     assert!(core.tasks.task(1).is_some(), "job fixture");
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     (core, *limits)
 }
 
@@ -356,13 +356,13 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
 #[test]
 fn a_due_job_is_remembered_until_decisions_open_and_preparation_is_ready() {
     let (mut core, limits) = due_job();
-    core.opened = false;
+    core.lifecycle.set_opened_for_test(false);
     assert!(fire_activation(&mut core, &limits, 1).is_empty());
     assert_eq!(core.due.len(), 1);
     assert!(!core.due_ready(core.run_now, core.run_wall));
     assert!(core.contexts.is_empty());
     assert!(core.transcripts.is_empty());
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     assert!(core.due_ready(core.run_now, core.run_wall));
 }
 

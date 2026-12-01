@@ -24,7 +24,7 @@ fn documents(prefix: &[u8]) -> Box<[crate::Document]> {
 fn fixture(sections: u32) -> (Core, Limits) {
     let (mut core, limits) = tree_with_sections(&[SERVING], brief::Limits { sections, ..limits().brief });
     core.current.test_charter_mut(1).documents = documents(b"old");
-    core.settling = true; // Inspect completed briefs without advancing to claim.
+    core.lifecycle.set_settling_for_test(true); // Inspect completed briefs without advancing to claim.
     (core, limits)
 }
 

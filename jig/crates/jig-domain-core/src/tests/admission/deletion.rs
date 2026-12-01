@@ -42,7 +42,7 @@ fn outcome(core: &Core, mut work: Queue<Work>) -> people::Outcome {
     let Some(Work::People(people::Event::Decided { request, outcome })) = work.pop() else {
         panic!("one deletion answer")
     };
-    assert_eq!(core.people_request(request).unwrap_or(request), Token::new(90));
+    assert_eq!(core.flights.people_request(request).unwrap_or(request), Token::new(90));
     assert!(work.is_empty());
     outcome
 }
@@ -457,7 +457,7 @@ fn a_root_finishing_under_a_grace_is_not_asked_again() {
 
 fn resume_graced(core: &mut Core, limits: &Limits, grace: Duration) {
     deletion::restore_project(core, 1, people::DeletionStep::Tasks, Some(grace));
-    core.start.phase = Some(crate::start::Phase::Open);
+    core.lifecycle.script_mut().place_in_phase(crate::start::Phase::Open);
     let closed = resume_fleet(core, &environment(limits));
     assert!(closed.is_empty());
     assert!(core.tasks.task(CHAT).unwrap().grace.is_none());
@@ -736,7 +736,7 @@ fn a_freed_name_restores_beside_its_new_holder() {
 fn a_kept_deletion_resumes_at_its_tasks_step_after_open() {
     let (mut core, limits) = closing_tree();
     deletion::restore_project(&mut core, 1, people::DeletionStep::Tasks, None);
-    core.start.phase = Some(crate::start::Phase::Open);
+    core.lifecycle.script_mut().place_in_phase(crate::start::Phase::Open);
     let _closed = resume_fleet(&mut core, &environment(&limits));
     assert!(!closing(&core, 1));
     let mut out = Queue::uncapped();
@@ -752,7 +752,7 @@ fn a_kept_deletion_resumes_at_its_tasks_step_after_open() {
 fn a_kept_deletion_resumes_at_its_rows_step_after_open() {
     let (mut core, limits) = core();
     deletion::restore_project(&mut core, 1, people::DeletionStep::Rows, None);
-    core.start.phase = Some(crate::start::Phase::Open);
+    core.lifecycle.script_mut().place_in_phase(crate::start::Phase::Open);
     let closed = resume_fleet(&mut core, &environment(&limits));
     let closed = collect(closed);
     assert!(!contains_policy(&closed));
@@ -771,7 +771,7 @@ fn a_kept_deletion_resumes_at_its_rows_step_after_open() {
 fn a_kept_deletion_resumes_at_its_release_step_after_open() {
     let (mut core, limits) = core();
     deletion::restore_project(&mut core, 1, people::DeletionStep::Release, None);
-    core.start.phase = Some(crate::start::Phase::Open);
+    core.lifecycle.script_mut().place_in_phase(crate::start::Phase::Open);
     let closed = resume_fleet(&mut core, &environment(&limits));
     let closed = collect(closed);
     assert!(!contains_policy(&closed));
@@ -790,7 +790,7 @@ fn a_kept_deletion_resumes_at_its_release_step_after_open() {
 fn the_load_and_link_start_checks_names_after_hiding_deletions() {
     for deleting in [false, true] {
         let (mut core, limits) = restored_projects();
-        core.start.phase = Some(crate::start::Phase::LoadCore);
+        core.lifecycle.script_mut().place_in_phase(crate::start::Phase::LoadCore);
         if deleting {
             deletion::restore_project(&mut core, 1, people::DeletionStep::Tasks, None);
         }
@@ -811,7 +811,7 @@ fn the_load_and_link_start_checks_names_after_hiding_deletions() {
 fn a_load_and_link_deletion_waits_until_open_completes() {
     let (mut core, limits) = core();
     deletion::restore_project(&mut core, 1, people::DeletionStep::Release, None);
-    core.start.phase = Some(crate::start::Phase::Open);
+    core.lifecycle.script_mut().place_in_phase(crate::start::Phase::Open);
     let closed = resume_fleet(&mut core, &environment(&limits));
     assert!(released_connectors(&collect(closed)).is_empty());
     let mut out = Queue::uncapped();

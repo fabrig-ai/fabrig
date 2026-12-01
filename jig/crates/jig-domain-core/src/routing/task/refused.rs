@@ -38,7 +38,7 @@ pub(crate) fn compound_refused(
     out: &mut Queue<Output>,
 ) {
     let request = reply_to.into_token();
-    let flight = core.land_task(request);
+    let flight = core.flights.land_task(request);
     if let Some(Flight::Internal(Internal::Deletion { project })) = flight {
         crate::admission::deletion::compound_done(core, project);
         return;
@@ -60,7 +60,7 @@ pub(crate) fn refused(
 ) {
     let token = reply_to.into_token();
     core.tasks.unpin_reports(token);
-    if let Some(flight) = core.land_task_answer(token) {
+    if let Some(flight) = core.flights.land_task_answer(token) {
         refuse_flight(core, env, token, flight, problem, pending, out);
         return;
     }
@@ -94,7 +94,7 @@ fn answer_refused(
             },
             end: end.clone(),
         });
-        let token = core.internal(Internal::Acknowledge);
+        let token = core.flights.internal(Internal::Acknowledge);
         super::follow(
             core,
             env,
@@ -121,7 +121,7 @@ fn refuse_flight(
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
-    core.discard_settings_offer(token);
+    core.flights.discard_settings_offer(token);
     match flight {
         Flight::Claim(claim) => super::terminals::claim_failed(core, env, claim.task, pending, out),
         Flight::Delegating { request, route: (key, _, _, _) } => {

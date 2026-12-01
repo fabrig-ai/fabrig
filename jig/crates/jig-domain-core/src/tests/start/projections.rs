@@ -322,7 +322,7 @@ fn pieces_in_any_order_finalize_to_the_default_projection() {
         started.start_projections_link(&mut super::Queue::uncapped());
         assert_eq!(started.start_failure(), None);
         assert_eq!(started.projections.get(&1), expected.projections.get(&1));
-        assert!(started.start.projections.is_none());
+        assert!(started.lifecycle.script().projections().is_none());
     }
 }
 
@@ -330,7 +330,7 @@ fn pieces_in_any_order_finalize_to_the_default_projection() {
 fn orphan_task_refuses_at_link_with_its_key() {
     let (mut core, limits) = loaded();
     assert_eq!(restore_fixture(&mut core, &limits, task(2)), Restored::Live);
-    let assembly = core.start.projections.as_ref().expect("assembly").get(&1).expect("orphan");
+    let assembly = core.lifecycle.script().projections().expect("assembly").get(&1).expect("orphan");
     assert!(assembly.header.is_none());
     assert_eq!(
         assembly.tasks.get(&2),

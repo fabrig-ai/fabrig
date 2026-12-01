@@ -247,7 +247,7 @@ fn a_project_read_flags_withdrawn_models_and_skips_holes() {
         .changes
         .insert(Setting::Model(RETIRED_NUMBER), Changed { value: Some(Value::Model(Box::new(row))), revision: 2 })
         .unwrap();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     let mut engine = Engine::from_core(core);
     let mut out = Queue::uncapped();
     engine::step(
@@ -381,7 +381,7 @@ fn a_rename_tells_each_settings_connector_the_new_name_in_that_decision() {
 }
 
 fn start_describing(engine: &mut Engine, env: &Env<Limits>, origin: effects::EffectOrigin) -> (Token, Queue<Request>) {
-    let owner = engine.core.effect_owner();
+    let owner = engine.core.flights.effect_owner();
     let mut out = Queue::uncapped();
     engine::step(engine, env, Event::Connector(DECLARER, Up::Effects(effects::Up::Start { owner, origin })), &mut out);
     (owner, out)

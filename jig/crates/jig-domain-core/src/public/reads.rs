@@ -40,7 +40,7 @@ enum State {
 
 /// A read waits on one barrier at a time; each recheck takes a fresh flight id.
 fn hold(core: &mut Core, read: Token) -> Output {
-    let token = core.fly(Flight::ResumePublic { read });
+    let token = core.flights.fly(Flight::ResumePublic { read });
     Output::Port(Request::Held(Peer::Resume(Resume(token))))
 }
 
@@ -107,7 +107,7 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
                 goals.push(project.goal_of(task).expect("admitted task has a goal")).expect("one goal per task");
             }
             let public = public.clone();
-            let token = core.fly(Flight::PublicAnswer { read: id.token() });
+            let token = core.flights.fly(Flight::PublicAnswer { read: id.token() });
             core.judgements.asked(connector, crate::judgements::Subject::Public(token));
             Output::Port(Request::Ask(
                 contract::Connector(connector),
@@ -130,7 +130,7 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
 }
 
 pub(crate) fn answered(core: &mut Core, token: Token, answer: Option<PublicApplication>) -> Queue<Output> {
-    let Some(Flight::PublicAnswer { read }) = core.land_kind(token, Kind::PublicAnswer) else {
+    let Some(Flight::PublicAnswer { read }) = core.flights.land_kind(token, Kind::PublicAnswer) else {
         return Queue::uncapped();
     };
     let id = Id::from_token(read);

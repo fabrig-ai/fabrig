@@ -97,7 +97,7 @@ fn hold_answer(core: &mut Core, to: ReplyTo, call: SettledCall, out: &mut Queue<
 fn keep(core: &mut Core, continuation: Continuation, bytes: u64, out: &mut Queue<Request>) {
     let link = &mut core.hosting.port;
     link.bytes = link.bytes.checked_add(bytes).expect("held continuation bytes fit u64");
-    let token = core.fly(Flight::ResumeHost { continuation: Box::new(continuation), bytes });
+    let token = core.flights.fly(Flight::ResumeHost { continuation: Box::new(continuation), bytes });
     out.push(Request::Held(Peer::Resume(Resume(token))));
 }
 

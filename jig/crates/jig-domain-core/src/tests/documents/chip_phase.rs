@@ -210,7 +210,7 @@ fn chip_changes_refresh_inline_inbox_and_named_documents() {
             CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(watcher) }),
         );
     }
-    let subject = core.named_watch(Token::new(30)).expect("inbox binding").subject;
+    let subject = core.flights.named_watch(Token::new(30)).expect("inbox binding").subject;
     core.touch_task_number(&limits, 2);
     assert!(core.changed_views.contains(&subject), "a chip touch alone marks the inbox");
     watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: 2, why: tasks::Hold::Budget }));

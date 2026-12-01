@@ -178,11 +178,12 @@ pub(crate) fn tag_notes(
             notes::Request::Load { owner, range } => {
                 load(core, env, work, &mut out, owner, range);
             }
-            notes::Request::Written { owner, name, revision, change } => match core.take_note(owner) {
+            notes::Request::Written { owner, name, revision, change } => match core.flights.take_note(owner) {
                 Some(NoteRoute::Call { to, key, records }) => {
                     if !records.is_empty() {
-                        let token =
-                            core.fly_call(to.into_token(), RoutedCall::RecordNote { key, name, revision, change });
+                        let token = core
+                            .flights
+                            .fly_call(to.into_token(), RoutedCall::RecordNote { key, name, revision, change });
                         work.push(Work::Tasks(tasks::Event::RecordWords {
                             reply_to: ReplyTo::new(token),
                             task: key.task,
@@ -224,7 +225,7 @@ pub(crate) fn tag_notes(
                 }
                 None => {}
             },
-            notes::Request::Deleted { owner, name } => match core.take_note(owner) {
+            notes::Request::Deleted { owner, name } => match core.flights.take_note(owner) {
                 Some(NoteRoute::Person { request }) => {
                     work.push(Work::People(people::Event::Decided {
                         request,
@@ -245,7 +246,7 @@ pub(crate) fn tag_notes(
                 }
                 None => {}
             },
-            notes::Request::Recalled { owner, entries, more } => match core.take_note(owner) {
+            notes::Request::Recalled { owner, entries, more } => match core.flights.take_note(owner) {
                 Some(NoteRoute::Call { to, key, .. }) => {
                     let part = match recalled(core, key.task, entries, more) {
                         Some(Answer::Recalled { entries, more }) => CallPart::NoteRecalled { entries, more },
@@ -275,7 +276,7 @@ pub(crate) fn tag_notes(
                     more,
                 })))),
             },
-            notes::Request::Indexed { owner, lines, more } => match core.take_note(owner) {
+            notes::Request::Indexed { owner, lines, more } => match core.flights.take_note(owner) {
                 Some(NoteRoute::Brief { task }) => work.push(Work::BriefNotes { task, lines, more }),
                 Some(NoteRoute::Preferences { task }) => {
                     append(crate::routing::run::preferences::indexed(core, env, work, task, lines, more), &mut out);
@@ -293,7 +294,7 @@ pub(crate) fn tag_notes(
                     }))));
                 }
             },
-            notes::Request::Refused { owner, why } => match core.take_note(owner) {
+            notes::Request::Refused { owner, why } => match core.flights.take_note(owner) {
                 Some(NoteRoute::Call { to, key, .. }) => match why {
                     notes::Refusal::Busy => {
                         core.release_pending_call(key);
@@ -372,7 +373,7 @@ pub(crate) fn tag_notes(
 pub(crate) fn abandon_preparation(core: &mut Core, task: u64) {
     let _pending = core.pending_note_briefs.remove(&task);
     let mut owner = None;
-    for (id, flight) in &core.flights {
+    for (id, flight) in core.flights.iter() {
         if let Flight::Note(
             NoteRoute::Brief { task: preparing }
             | NoteRoute::Preferences { task: preparing }
@@ -385,7 +386,7 @@ pub(crate) fn abandon_preparation(core: &mut Core, task: u64) {
         }
     }
     if let Some(owner) = owner {
-        *core.flights.get_mut(owner).expect("pending notes route") = Flight::Note(NoteRoute::AbandonedPreparation);
+        core.flights.abandon_preparation(owner);
     }
 }
 

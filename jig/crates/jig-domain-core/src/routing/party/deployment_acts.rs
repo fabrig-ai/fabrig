@@ -97,7 +97,7 @@ pub(crate) fn start(
     if !valid {
         return answer(act.by, source, carried, not_offered);
     }
-    if core.stopping {
+    if core.stopping() {
         return answer(act.by, source, carried, people::Outcome::Again(people::Again::NotReady));
     }
     assert!(core.key_input.is_none(), "one key admission at a time");
@@ -243,7 +243,7 @@ fn account(
     change: people::AccountChange,
 ) {
     let holder = accounts::Holder::Deployment;
-    let request = core.fly(crate::routing::flight::Flight::Key { request, route: None });
+    let request = core.flights.fly(crate::routing::flight::Flight::Key { request, route: None });
     match super::key_routes::admitted(core, request, holder, None, change) {
         Ok(change) => work.push(Work::Account(accounts::Event::Change { request, holder, change })),
         Err(why) => {
@@ -286,7 +286,7 @@ fn close(
         return Err(people::Refusal::NotOffered);
     }
     let tasks::Party::Person(person) = row.requester else { return Err(people::Refusal::NotOffered) };
-    if core.person_task_flights() == core.person_task_capacity {
+    if core.flights.person_task_flights() == core.person_task_capacity {
         return Err(people::Refusal::Limit { which: people::LimitKind::LiveTasks });
     }
     let mut operations = List::with_capacity(
@@ -334,6 +334,7 @@ fn close(
         }
     }
     let request = core
+        .flights
         .fly_person_task(request, PersonTaskRoute::Compound { project, operations: operations.len(), first_message });
     work.push(Work::Tasks(tasks::Event::CloseConversation {
         reply_to: ReplyTo::new(request),

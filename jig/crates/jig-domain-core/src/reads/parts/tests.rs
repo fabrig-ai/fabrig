@@ -72,7 +72,7 @@ fn fixture(executor: tasks::Executor, priorities: &[Option<u32>]) -> (Engine, En
         },
     );
     core.part_kinds = Box::new([inbox_kind(core.connectors[0])]);
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     (Engine::from_core(core), Env { now: Time::ZERO, wall: Wall::EPOCH, limits })
 }
 

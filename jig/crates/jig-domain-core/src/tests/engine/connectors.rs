@@ -374,7 +374,7 @@ fn a_kept_effect_names_its_tasks_project() {
     let mut goal = crate::tests::new_row(core, TASK, funder, Some(TRACKED));
     goal.project = OTHER_PROJECT;
     fixtures::make_batch(core, &env.limits, tasks::Party::Person(PERSON), Box::new([goal]));
-    let owner = core.effect_owner();
+    let owner = core.flights.effect_owner();
     let mut out = Queue::uncapped();
     let start = effects::Up::Start { owner, origin: effects::EffectOrigin::Projection { goal: TASK, entry: None } };
     engine::step(&mut engine, &env, Event::Connector(DECLARER, Up::Effects(start)), &mut out);
@@ -600,7 +600,7 @@ fn settings_outputs_use_the_application_port_and_brief_asks_use_the_connector_po
 #[test]
 fn terminal_notifications_only_reach_their_declarer() {
     let (_, mut engine, env) = port_twins();
-    let token = engine.core.internal(crate::routing::flight::Internal::Acknowledge);
+    let token = engine.core.flights.internal(crate::routing::flight::Internal::Acknowledge);
     let mut tasks = Queue::uncapped();
     tasks.push(tasks::Request::Acknowledged {
         reply_to: ReplyTo::new(token),
@@ -948,7 +948,7 @@ fn a_topic_notifies_only_its_connector() {
         } else {
             crate::RoutedCall::Subscribe { key: CALL, subscription: SUBSCRIPTION, topic: Some((EMPTY.0, TOPIC)) }
         };
-        let reply_to = ReplyTo::new(core.fly_call(OWNER, route));
+        let reply_to = ReplyTo::new(core.flights.fly_call(OWNER, route));
         let answer = if accepted {
             tasks::Request::Done { reply_to }
         } else {

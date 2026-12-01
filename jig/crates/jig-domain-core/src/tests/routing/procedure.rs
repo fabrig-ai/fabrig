@@ -13,7 +13,7 @@ const REPLY: Token = Token::new(u64::MAX);
 
 fn world() -> (Core, Env<Limits>) {
     let (mut core, limits) = tree_core();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     (core, Env { now: Time::ZERO, wall: Wall::from_nanos(12), limits })
 }
 

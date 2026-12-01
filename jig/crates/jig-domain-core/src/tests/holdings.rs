@@ -584,9 +584,9 @@ fn an_answer_for_a_finished_procedure_holdings_flight_is_ignored() {
 fn a_procedure_holdings_answer_leaves_an_unrelated_flight_live() {
     use crate::routing::flight::{Flight, Internal};
     let (mut core, env) = party_core_declaring(&[SYMBOL_CONNECTOR]);
-    let request = core.internal(Internal::Admission);
+    let request = core.flights.internal(Internal::Admission);
     assert_ignored_procedure_answer(&mut core, &env, request);
-    let Some(Flight::Internal(Internal::Admission)) = core.land_task(request) else {
+    let Some(Flight::Internal(Internal::Admission)) = core.flights.land_task(request) else {
         panic!("the original flight can still land");
     };
 }

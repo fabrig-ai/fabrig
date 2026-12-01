@@ -463,7 +463,7 @@ fn make_retained_watch(core: &mut Core, limits: &Limits) -> Queue<Output> {
         .insert(WatchedSubject { subject: Subject::Task { task: RETAINED_TASK }, watchers: 1 })
         .expect("one watched subject");
     let window = window();
-    let watcher = core.fly(Flight::Watch {
+    let watcher = core.flights.fly(Flight::Watch {
         watcher: WATCHER,
         binding: WatchBinding {
             party: OWNER,

@@ -171,7 +171,7 @@ impl Core {
                 )
             }
         };
-        let request = self.fly_person_task(request, route);
+        let request = self.flights.fly_person_task(request, route);
         Ok(crate::routing::flight::bind(event, request))
     }
 }

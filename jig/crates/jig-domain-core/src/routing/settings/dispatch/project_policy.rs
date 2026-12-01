@@ -111,7 +111,7 @@ pub(super) fn commit(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, it
             for pool in &resize.pools {
                 if (pool.to < pool.from) == cuts {
                     routed.work.push(Work::Tasks(tasks::Event::ResizePool {
-                        reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+                        reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Admission)),
                         project,
                         period,
                         person: pool.person,
@@ -134,7 +134,7 @@ pub(super) fn commit(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, it
 
 fn resize_period(core: &mut Core, routed: &mut Routed, project: u32, period: u64, budget: u64) {
     routed.work.push(Work::Tasks(tasks::Event::ResizePeriod {
-        reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+        reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Admission)),
         project,
         period,
         budget,

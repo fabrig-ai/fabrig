@@ -158,7 +158,7 @@ fn assert_fresh_brief_tail(cut: bool) {
     }
     let tail_claim = tail_claim.expect("planned tail claim");
     assert_eq!((tail_claim.size, tail_claim.limit), (u32::try_from(expected.len()).unwrap(), 90));
-    core.settling = true; // Inspect the brief before it advances to the run.
+    core.lifecycle.set_settling_for_test(true); // Inspect the brief before it advances to the run.
     watch_connector_outputs(
         &mut core,
         &limits,

@@ -135,17 +135,13 @@ pub use jig_domain_core_vocabulary::{
 /// section 10.1); the hand-off bound also validates restored projection history.
 #[derive(Hash, Debug)]
 #[expect(clippy::partial_pub_fields, reason = "the keyed escalation route remains private to the core")]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "pending generation, worker placement, settling, stopping and role-table fullness are independent facts"
-)]
 pub struct Core {
     pub(crate) build: Box<str>,
     pub(crate) part_kinds: Box<[jig_domain_core_vocabulary::PartKind]>,
     pub(crate) ended_groups: ended_groups::Marks,
     erasures: erase::Erasures,
     deletions: deletion::Deletions,
-    pub(crate) start: start::Script,
+    pub(crate) lifecycle: start::Lifecycle,
     person_answers: bool,
     routes: u32,
     judgements: judgements::Pending,
@@ -167,10 +163,6 @@ pub struct Core {
     pub(crate) own_worker: Option<u32>,
     pub(crate) charter_room: Option<settings::charter_room::Room>,
     pub(crate) charter_admission: Option<settings::charter_room::HostPart>,
-    pub(crate) stopping: bool,
-    pub(crate) settling: bool,
-    pub(crate) restart_said: bool,
-    pub(crate) draining: Option<bool>,
     pub(crate) question_activity: Map<(u64, u64), jig_domain_tasks::ActivityLine>,
     pub(crate) census_progress: Map<u64, inbox::Progress>,
     pub(crate) census_position: Option<(u64, u64, u64)>,
@@ -185,9 +177,7 @@ pub struct Core {
     pub(crate) application_input: Option<routing::application_routes::Input>,
     pub(crate) task_capacity_mark: u64,
     pub(crate) settings_holders: u32,
-    pub(crate) opened: bool,
     told_sole_owner: Option<u64>,
-    pub(crate) start_pending: bool,
     pub(crate) restart_attempts: u32,
     hosting: engine::hosts::State,
     /// Application connectors addressed only by number.
@@ -197,7 +187,6 @@ pub struct Core {
     pub(crate) jobs: Box<[jig_domain_link::JobBound]>,
     /// Subjects owned by the parent; the child echoes each watch token.
     pub(crate) view_names: skein_lib::Slab<WatchedSubject>,
-    party_watches: Map<skein_lib::Token, skein_lib::Token>,
     pub(crate) changed_views: skein_lib::Set<skein_lib::Id<WatchedSubject>>,
     pub(crate) application_watches: reads::application_watch::TaskWatches,
     pub(crate) changed_watches: skein_lib::Set<skein_lib::Token>,
@@ -209,11 +198,10 @@ pub struct Core {
     pub(crate) dependency_results: Map<u64, Box<[RetainedResult]>>,
     /// Retained result positions waiting to be delivered.
     pub ending_positions: Map<u64, u64>,
-    /// Child requests awaiting their typed continuation.
     pub(crate) flight_people_capacity: u32,
     pub(crate) flight_tasks_capacity: u32,
-    pub(crate) flights: skein_lib::Slab<flight::Flight>,
-    settings_offer: Option<flight::SettingsOffer>,
+    /// Child requests awaiting their typed continuation.
+    pub(crate) flights: flight::Flights,
     pub(crate) person_task_capacity: u32,
     pub(crate) adoptions: Map<resources::Key, resources::Adoption>,
     pub(crate) resource_roles: Map<resources::Key, effects::connector::ResourceRole>,
@@ -230,7 +218,6 @@ pub struct Core {
     settings_brought: settings::Brought,
     pub(crate) settings_restore: settings::restart::Restore,
     brought: Box<[jig_domain_authority::Executor]>,
-    pub(crate) restore_failure: Option<start::Failure>,
     /// Names seeded or restored with the project policies (domain/model.md, 6.1).
     pub(crate) names: Map<u32, Box<str>>,
     visibility: admission::visibility::Visibility,
@@ -285,8 +272,6 @@ pub struct Core {
     /// Claims awaiting completion of their route: attempt and prepared offered kinds.
     /// Due task numbers. A deferred cold notes read waits for load room.
     pub(crate) due: Map<u64, bool>,
-    /// Host adoption events held through startup.
-    pub(crate) adopted: Queue<jig_domain_fleet::Event>,
     /// The task hub.
     pub tasks: jig_domain_tasks::Domain,
     /// Policy and authority.
@@ -469,10 +454,6 @@ impl Core {
             own_worker: config.own_worker,
             charter_room: config.charter_room,
             charter_admission: config.charter_admission,
-            stopping: false,
-            settling: false,
-            restart_said: false,
-            draining: None,
             question_activity: Map::with_capacity(inbox::question_capacity(limits).expect("validated question bound")),
             census_progress: Map::with_capacity(limits.people.people),
             census_position: None,
@@ -495,17 +476,14 @@ impl Core {
             application_input: None,
             task_capacity_mark: 0,
             settings_holders: 0,
-            start: start::Script::new(),
-            opened: false,
+            lifecycle: start::Lifecycle::new(),
             told_sole_owner: None,
-            start_pending: false,
             restart_attempts: limits.fleet.attempts,
             hosting: engine::hosts::State::new(limits),
             counters: Counters::bootstrap(config.deployment),
             seed_owners: config.owners.clone(),
             seed_projects: config.seed_projects,
             view_names: skein_lib::Slab::with_capacity(limits.views.watchers),
-            party_watches: Map::with_capacity(limits.views.watchers),
             changed_views: skein_lib::Set::with_capacity(limits.views.watchers),
             application_watches: reads::application_watch::TaskWatches::new(limits.tasks.tasks),
             changed_watches: skein_lib::Set::with_capacity(limits.views.watchers),
@@ -521,8 +499,7 @@ impl Core {
             ending_positions: Map::with_capacity(limits.tasks.tasks),
             flight_people_capacity: limits.people.pending,
             flight_tasks_capacity: limits.tasks.tasks,
-            flights: skein_lib::Slab::with_capacity(u32::MAX),
-            settings_offer: None,
+            flights: flight::Flights::new(limits),
             person_task_capacity: limits.people.pending,
             adoptions: Map::uncapped(),
             resource_roles: Map::with_capacity(limits.tasks.resource_reports),
@@ -566,7 +543,6 @@ impl Core {
             restoring_proofs: Map::with_capacity(limits.tasks.tasks),
             unreported_restored: Map::with_capacity(limits.tasks.tasks),
             due: Map::with_capacity(limits.tasks.tasks),
-            adopted: Queue::uncapped(),
             tasks: {
                 let mut tasks = jig_domain_tasks::Domain::new(
                     &limits.tasks,
@@ -592,7 +568,6 @@ impl Core {
             settings_brought: settings::Brought::default(),
             settings_restore: settings::restart::Restore::new(limits),
             brought,
-            restore_failure: None,
             authority,
             people: jig_domain_people::Domain::new(
                 &limits.people,

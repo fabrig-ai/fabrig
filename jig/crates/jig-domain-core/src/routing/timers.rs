@@ -56,7 +56,7 @@ impl Core {
             Timer::Brief => self.brief.next_deadline(),
             Timer::Account => self.accounts.next_deadline(),
             Timer::Retention => {
-                if self.ready() && self.start_opened() && !self.settling {
+                if self.ready() && self.start_opened() && !self.settling() {
                     self.erasures.deadline()
                 } else {
                     None

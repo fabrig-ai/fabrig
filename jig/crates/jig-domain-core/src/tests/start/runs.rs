@@ -122,7 +122,7 @@ pub(in crate::tests) fn wires(core: &mut Core, env: &Env<crate::Limits>, out: &m
     step_phase(core.start_sweep(env, SweepInput::Finished, out), Phase::Switch);
     step_phase(core.start_done(env, Phase::Switch, out), Phase::Wires);
     let Action::Commit(token) = core.start_done(env, Phase::Wires, out) else { panic!("durable Wires") };
-    assert!(core.adopted.is_empty());
+    assert!(core.lifecycle.adoptions_idle());
     assert!(!core.start_opened());
     token
 }
@@ -148,7 +148,7 @@ fn restored_claims_adopt_and_engine_claims_settle_before_open() {
         let mut out = Queue::uncapped();
         let token = wires(&mut core, &env, &mut out);
         step_phase(core.start_resume(&env, token, &mut out), Phase::AdoptRuns);
-        assert_eq!(core.adopted.len(), 2);
+        assert_eq!(core.lifecycle.adoption_count(), 2);
         assert_eq!(core.restored_worker_claims(), if in_process { None } else { Some((WORKER, 1)) });
         let _action = core.start_done(&env, Phase::AdoptRuns, &mut out);
         assert_eq!(core.tasks.task(ENGINE).expect("engine task").refusals, 1);
@@ -170,7 +170,7 @@ fn stored_worker_claims_past_attempts_refuse_before_any_are_delivered() {
     assert_eq!(found, expected);
     assert_eq!(core.start_failure(), Some(expected));
     assert_eq!(core.start_phase(), Some(Phase::AdoptRuns));
-    assert_eq!(core.adopted.len(), 2);
+    assert_eq!(core.lifecycle.adoption_count(), 2);
     assert!(!core.start_opened());
 }
 
@@ -254,7 +254,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
         core.brief_sections
             .insert(DUE, crate::routing::run::briefs::Sections::Complete(Box::new([])))
             .expect("pending brief");
-        let request = core.fly(crate::routing::flight::Flight::Claim(Box::new(pending)));
+        let request = core.flights.fly(crate::routing::flight::Flight::Claim(Box::new(pending)));
         let mut writes = crate::routing::step(
             &mut core,
             &env,
@@ -319,9 +319,10 @@ fn a_cold_start_repeats_adoption() {
     let (mut core, env) = loaded(false, 1);
     let token = wires(&mut core, &env, &mut out);
     step_phase(core.start_resume(&env, token, &mut out), Phase::AdoptRuns);
-    assert_eq!(core.adopted.len(), 2);
+    assert_eq!(core.lifecycle.adoption_count(), 2);
     for (event, expected) in core
-        .adopted
+        .lifecycle
+        .adoptions()
         .iter()
         .zip([(ENGINE, ATTEMPT, fleet::HostKind::Engine), (WORKER, ATTEMPT, fleet::HostKind::Worker)])
     {

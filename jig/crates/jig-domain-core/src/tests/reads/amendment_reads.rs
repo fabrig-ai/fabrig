@@ -161,7 +161,7 @@ fn busy_and_stale_amendment_loads_leave_the_target_unchanged() {
             );
         }
         assert_eq!(core.tasks.task(TARGET), Some(&before), "{label}");
-        assert!((core.result_read_flights() == 0), "{label}");
+        assert!((core.flights.result_read_flights() == 0), "{label}");
     }
 }
 
@@ -171,7 +171,7 @@ fn owner_cleanup_drops_all_waiting_amendments_and_late_answers() {
     let request = agent_read(&mut core, &limits);
     // Use the same owner cleanup as preparation and run departure.
     crate::routing::run::results::clear(&mut core, AMENDER);
-    assert_eq!(core.result_read_flights(), 0);
+    assert_eq!(core.flights.result_read_flights(), 0);
     assert!(!core.pending_calls.contains_key(&CALL));
     let out = watch_store_outputs(&mut core, &limits, ended_answer(request, None, false));
     assert!(out.is_empty());

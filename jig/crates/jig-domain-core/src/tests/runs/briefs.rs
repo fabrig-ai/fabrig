@@ -468,7 +468,7 @@ fn a_claim_answer_cannot_resume_a_stale_or_different_flight() {
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     for taken in [true, false] {
         let (mut engine, env, request) = awaiting_claim();
-        let party = engine.core.fly(Flight::Party { request: Token::new(TASK) });
+        let party = engine.core.flights.fly(Flight::Party { request: Token::new(TASK) });
         let before = hash.hash_one(&engine.core);
         assert!(judged(&mut engine, &env, SERVING, party, FIRST_WORKSPACE, taken).is_empty());
         assert_eq!(hash.hash_one(&engine.core), before, "another kind leaves both flights alone");
@@ -654,7 +654,7 @@ fn a_writer_wait_lands_the_claim_and_restores_the_previous_proof() {
     let out = write_plan(&mut engine, &env, Some(write), Box::new([slot.clone()]), Box::new([]));
     let (request, attempt) = claim_choice(&out, &[]);
     assert!(engine.core.current_proof(TASK, attempt));
-    assert!(!engine.core.flights_idle());
+    assert!(!engine.core.flights.idle());
     assert_ne!(request, Token::new(TASK));
 
     // The writer is free at plan admission but busy when tasks takes the slot.
@@ -677,7 +677,7 @@ fn a_writer_wait_lands_the_claim_and_restores_the_previous_proof() {
     };
     assert_eq!(failure.reason().as_ref(), b"claim: refused");
     assert!(engine.core.flights.get(skein_lib::Id::from_token(request)).is_none());
-    assert!(engine.core.flights_idle());
+    assert!(engine.core.flights.idle());
     assert_eq!(engine.core.proofs.get(&TASK), Some(&proof));
     assert!(!engine.core.replaced.contains_key(&TASK));
     assert_eq!(engine.core.tasks.writer(&slot).unwrap().writer, tasks::Writer::Effect { entry: IN_FLIGHT });
@@ -827,7 +827,7 @@ fn assert_effects_hold(engine: &Engine) {
 }
 
 pub(super) fn assert_no_claim(core: &Core, task: u64) {
-    for (_, flight) in &core.flights {
+    for (_, flight) in core.flights.iter() {
         if let Flight::Claim(claim) = flight {
             assert_ne!(claim.task, task, "the task has no claim flight");
         }
@@ -1072,7 +1072,7 @@ fn a_child_refusal_drops_sections_not_admitted_to_gathering() {
 #[test]
 fn a_notes_index_from_an_abandoned_preparation_cannot_plan_the_replacement_brief() {
     let (mut engine, env) = agent(&[SERVING], 6);
-    engine.core.opened = true;
+    engine.core.lifecycle.set_opened_for_test(true);
     crate::routing::children::remember_due(&mut engine.core, TASK, false);
     let mut batch = Queue::uncapped();
     engine::fire(&mut engine, &env, Timer::Activate, &mut batch);
@@ -1137,10 +1137,10 @@ fn stale_preparation_abandons_a_plan_or_drops_each_held_part() {
             }
         }
         if advances == 3 {
-            engine.core.settling = true;
+            engine.core.lifecycle.set_settling_for_test(true);
             sized(&mut engine, &env, TASK, HOME, 8);
             sized(&mut engine, &env, TASK, PULL, 9);
-            engine.core.settling = false;
+            engine.core.lifecycle.set_settling_for_test(false);
         }
         let mut out = Queue::uncapped();
         step_core_for_test(

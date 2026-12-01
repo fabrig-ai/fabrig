@@ -104,13 +104,13 @@ pub(crate) fn admitted(
 fn take(core: &mut Core, request: Token, always_unused: bool) -> Result<u64, people::Refusal> {
     let carried = core.key_input.take().ok_or(people::Refusal::NotOffered)?;
     let flight = Flight { number: carried.number, always_unused };
-    *core.key_mut(request).expect("account continuation").1 = Some(flight);
+    *core.flights.key_mut(request).expect("account continuation").1 = Some(flight);
     Ok(carried.number)
 }
 
 /// A finish is always unused. Only a kept key or adopted moved record consumes its value.
 pub(crate) fn finished(core: &mut Core, request: Token, outcome: &people::Outcome) -> Option<(Token, Option<u64>)> {
-    let (request, carried) = core.take_key(request)?;
+    let (request, carried) = core.flights.take_key(request)?;
     let unused = unused(carried, outcome);
     Some((request, unused))
 }

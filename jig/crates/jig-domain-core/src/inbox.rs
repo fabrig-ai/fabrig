@@ -521,7 +521,7 @@ pub(crate) fn seen_conversation_loaded(
     busy: bool,
 ) -> Queue<crate::Output> {
     let Some((party, people::Seen::Conversation { task, .. })) =
-        core.people.seen_context(core.people_request(request).expect("party route"))
+        core.people.seen_context(core.flights.people_request(request).expect("party route"))
     else {
         return Queue::uncapped();
     };
@@ -538,7 +538,7 @@ pub(crate) fn seen_conversation_loaded(
         } else if !core.loads.room(&env.limits) {
             people::Event::Decided { request, outcome: people::Outcome::Again(people::Again::Busy) }
         } else {
-            let request = core.fly(crate::routing::flight::Flight::EndedMark {
+            let request = core.flights.fly(crate::routing::flight::Flight::EndedMark {
                 request,
                 route: crate::routing::ended_marks::Loaded {
                     task,

@@ -19,7 +19,7 @@ const ALL_SCOPES: u32 = TASKS + 2;
 
 fn ready() -> (Core, Limits) {
     let (mut core, limits) = core();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     make_task(&mut core, &limits, FIRST);
     make_task(&mut core, &limits, SECOND);
     runs::run_choice::host(&mut core, &limits, CHANNEL, &[b"scripted"]);
@@ -127,7 +127,7 @@ fn four_ready() -> (Core, Limits) {
     limits.tasks.project_tasks = 4;
     limits.tasks.tree_tasks = 4;
     let mut core = core_with_limits(&limits);
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     for task in 1..=4 {
         make_task(&mut core, &limits, task);
     }
@@ -196,7 +196,7 @@ fn cold_goals() -> (Core, Limits) {
     let bounds = brief::Limits { sections: 6, ..limits().brief };
     let (mut core, mut limits) = super::briefs::tree_core_with_sections(&[PLANNER], bounds);
     limits.load_slots = 1;
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     let funder = tasks::Funder::Period { project: PROJECT, period: 1 };
     let rows = GOALS.map(|task| new_row(&core, task, funder, Some(1)));
     fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new(rows));
@@ -511,10 +511,10 @@ fn refused_notes_room_returns_due_without_a_replacement_load() {
     same_accounting(&before, row);
     assert_eq!(core.counters.deployment().runs, runs);
     assert!(core.contexts.is_empty());
-    assert_eq!(core.result_read_flights(), 0);
+    assert_eq!(core.flights.result_read_flights(), 0);
     assert!(core.dependency_results.is_empty());
     assert!(core.transcripts.is_empty());
-    assert_eq!(core.note_flights(), 0);
+    assert_eq!(core.flights.note_flights(), 0);
     assert!(core.pending_note_briefs.is_empty(), "the one-shot activation marker was consumed");
     assert_eq!(core.due.len(), DEFERRED);
 }
@@ -671,7 +671,7 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
         fixture_window(&mut engine.core, u64::from(n) + 100, (1, 1));
     }
     assert!(!test_access::core(&engine).loads.room(&limits));
-    assert_eq!(test_access::core(&engine).note_flights(), 0);
+    assert_eq!(test_access::core(&engine).flights.note_flights(), 0);
     engine::step(
         &mut engine,
         &env,
@@ -686,7 +686,7 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
     );
     assert!(out.is_empty(), "the store, not the engine, issues the continuation");
     assert!(!test_access::core(&engine).loads.room(&limits), "the nonterminal page keeps its slot");
-    assert_eq!(test_access::core(&engine).note_flights(), 0);
+    assert_eq!(test_access::core(&engine).flights.note_flights(), 0);
     engine::step(
         &mut engine,
         &env,
@@ -708,7 +708,7 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
     let notes_page = notes_page.expect("notes take the freed slot in the same decision");
     assert_ne!(notes_page, token);
     assert!(!test_access::core(&engine).loads.room(&limits), "notes now hold the last slot");
-    assert!(test_access::core(&engine).note_flights() > 0, "all three turns reached the brief");
+    assert!(test_access::core(&engine).flights.note_flights() > 0, "all three turns reached the brief");
     let window = test_access::core(&engine).transcripts.get(&FIRST).unwrap();
     assert!(window.loaded);
     assert_eq!(window.turns.len(), 3);
@@ -884,7 +884,7 @@ fn cold_notes_wait_for_a_window_to_release_its_slot() {
     assert_eq!(after.phase, tasks::Phase::Active(tasks::Active::Preparing));
     same_accounting(&before, after);
     assert!(core.contexts.contains_key(&FIRST));
-    assert_eq!(core.note_flights(), 1);
+    assert_eq!(core.flights.note_flights(), 1);
     assert_ne!(core.due(core.run_now, core.run_wall), Some(Timer::Activate), "no reactivation to poll load room");
     let out = failed(&mut core, &limits, window);
     assert!(load(&out).is_some(), "the queued page takes the freed slot without a new activation");
@@ -897,5 +897,5 @@ fn stopping_releases_a_notes_reader_waiting_for_room() {
     let out = failed(&mut core, &limits, window);
     assert!(load(&out).is_none(), "stopping does not issue the queued page");
     assert!(!core.notes.busy(), "the child received a terminal for its unsent page");
-    assert_eq!(core.note_flights(), 0);
+    assert_eq!(core.flights.note_flights(), 0);
 }

@@ -100,7 +100,7 @@ pub(crate) fn amend_route(
             routed.work.push(Work::Tasks(event));
         }
     }
-    let request = core.fly_person_task(request, PersonTaskRoute::Amended { task, released });
+    let request = core.flights.fly_person_task(request, PersonTaskRoute::Amended { task, released });
     routed.work.push(Work::Tasks(tasks::Event::Amend {
         reads_project: false,
         operation: tasks::Amend { funder, task, message, stop_run, amendment: Box::new(amendment) },
@@ -156,7 +156,7 @@ pub(crate) fn stop_request(
                 }));
                 return;
             };
-            let request = core.fly_person_task(request, PersonTaskRoute::Stop(task));
+            let request = core.flights.fly_person_task(request, PersonTaskRoute::Stop(task));
             routed.work.push(Work::Tasks(tasks::Event::Place {
                 reply_to: ReplyTo::new(request),
                 hold: tasks::PlacedHold {
@@ -215,7 +215,7 @@ pub(crate) fn conclude_request(core: &mut Core, env: &Env<Limits>, routed: &mut 
         );
         return;
     }
-    let request = core.fly_person_task(party.request, PersonTaskRoute::Conclude(task));
+    let request = core.flights.fly_person_task(party.request, PersonTaskRoute::Conclude(task));
     routed.work.push(Work::Tasks(tasks::Event::Conclude { reply_to: ReplyTo::new(request), by: party.person, task }));
 }
 
@@ -251,7 +251,7 @@ pub(crate) fn cancel_request(
             } else {
                 None
             };
-            let request = core.fly_person_task(request, PersonTaskRoute::Cancel(task));
+            let request = core.flights.fly_person_task(request, PersonTaskRoute::Cancel(task));
             routed.work.push(Work::Tasks(tasks::Event::Cancel {
                 reply_to: ReplyTo::new(request),
                 by: tasks::Party::Person(person),
@@ -289,7 +289,7 @@ pub(crate) fn release_request(
                     return;
                 }
             };
-            let request = core.fly_person_task(request, PersonTaskRoute::Release(task));
+            let request = core.flights.fly_person_task(request, PersonTaskRoute::Release(task));
             routed.work.push(Work::Tasks(tasks::Event::Release {
                 reply_to: ReplyTo::new(request),
                 by: tasks::Party::Person(person),
@@ -313,7 +313,7 @@ pub(crate) fn measure_request(
     if let Err(why) = measure_admit(core, &env.limits, party, task, revision) {
         return pool_refused(&mut routed.work, party.request, why);
     }
-    let request = core.fly_person_task(party.request, PersonTaskRoute::Release(task));
+    let request = core.flights.fly_person_task(party.request, PersonTaskRoute::Release(task));
     routed.work.push(Work::Tasks(tasks::Event::Measure {
         reply_to: ReplyTo::new(request),
         by: tasks::Party::Person(party.person),
@@ -407,7 +407,7 @@ pub(crate) fn move_request(
         &tasks::CompoundAdmission::new(&core.tasks, 0),
     ) {
         Ok(()) => {
-            let token = core.fly(crate::routing::flight::Flight::Moving { request, task });
+            let token = core.flights.fly(crate::routing::flight::Flight::Moving { request, task });
             routed.work.push(Work::Tasks(tasks::Event::Move {
                 operation: tasks::Move { task, reason },
                 reply_to: ReplyTo::new(token),
@@ -436,7 +436,7 @@ pub(crate) fn lift_request(
     let admission = lift_admit(core, person, hold, revision);
     match admission {
         Ok(()) => {
-            let request = core.fly_person_task(request, PersonTaskRoute::Lift(hold));
+            let request = core.flights.fly_person_task(request, PersonTaskRoute::Lift(hold));
             routed.work.push(Work::Tasks(tasks::Event::Lift {
                 reply_to: ReplyTo::new(request),
                 by: tasks::Party::Person(person),
@@ -506,7 +506,7 @@ pub(crate) fn leave_request(core: &mut Core, routed: &mut Routed, party: Party, 
         Some(people::Role::Owner | people::Role::Maintainer) => true,
         Some(people::Role::Member | people::Role::Observer | people::Role::Policy { .. }) | None => false,
     };
-    let token = core.fly_person_task(party.request, PersonTaskRoute::Leave(task));
+    let token = core.flights.fly_person_task(party.request, PersonTaskRoute::Leave(task));
     routed.work.push(Work::Tasks(tasks::Event::Leave {
         reply_to: ReplyTo::new(token),
         project: party.project,

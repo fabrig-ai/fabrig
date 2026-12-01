@@ -697,7 +697,7 @@ pub(crate) fn plan_note_index(
 
 pub(super) fn mark_preparing(core: &mut Core, work: &mut Queue<Work>, task: u64) {
     work.push(Work::Tasks(tasks::Event::Prepare {
-        reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Acknowledge)),
+        reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Acknowledge)),
         task,
     }));
 }

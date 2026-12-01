@@ -104,8 +104,8 @@ impl Core {
 
     pub(crate) fn touch_project_parties(&mut self, project: u32) {
         self.touch_project_objects(project);
-        let mut parties = List::with_capacity(self.watch_flights());
-        for (_, flight) in &self.flights {
+        let mut parties = List::with_capacity(self.flights.watch_flights());
+        for (_, flight) in self.flights.iter() {
             let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
             if self.people.role(binding.party, project).is_some() {
                 parties.push(binding.party).expect("one party per watch");
@@ -195,7 +195,7 @@ fn touch_task_views(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
             tasks::Party::Person(_) | tasks::Party::Deployment { .. } => break,
         };
     }
-    for (_, flight) in &core.flights {
+    for (_, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         let subject = &core.view_names.get(binding.subject).expect("bound subject").subject;
         let touched = match subject {
@@ -297,8 +297,8 @@ pub(crate) fn touch_people_event(core: &mut Core, limits: &Limits, event: &peopl
             }
         }
         people::Event::Waiting { source, entries } => {
-            let mut parties = List::with_capacity(core.watch_flights());
-            for (_, flight) in &core.flights {
+            let mut parties = List::with_capacity(core.flights.watch_flights());
+            for (_, flight) in core.flights.iter() {
                 let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
                 let old = core.people.cached_waiting(&limits.people, binding.party);
                 let mut touched = core.people.source_needs(binding.party, *source)
@@ -386,7 +386,7 @@ pub(crate) fn retention_owed(core: &Core) -> bool {
 }
 
 fn timeless_ending(core: &Core, watcher: Token, binding: &crate::WatchBinding) -> Option<views::End> {
-    if core.stopping {
+    if core.stopping() {
         Some(views::End::Stopping)
     } else if core.people.sign_in_person(binding.sign_in) != Some(binding.party) {
         Some(views::End::SignedOut)
@@ -400,7 +400,7 @@ pub(crate) fn endings_owed(core: &Core) -> bool {
     if core.view_names.is_empty() {
         return false;
     }
-    for (id, flight) in &core.flights {
+    for (id, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         let watcher = &id.token();
         if !core.views.is_closing(*watcher) && timeless_ending(core, *watcher, binding).is_some() {
@@ -411,7 +411,7 @@ pub(crate) fn endings_owed(core: &Core) -> bool {
 }
 
 fn ending(core: &Core, watcher: Token, binding: &crate::WatchBinding, env: &Env<Limits>) -> Option<views::End> {
-    if core.stopping {
+    if core.stopping() {
         Some(views::End::Stopping)
     } else if core.people.person(binding.sign_in, env.now, env.wall) != Some(binding.party) {
         Some(views::End::SignedOut)
@@ -452,7 +452,7 @@ pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Output
     let changed = core::mem::replace(&mut core.changed_views, Set::with_capacity(env.limits.views.watchers));
     let watched = core::mem::replace(&mut core.changed_watches, Set::with_capacity(env.limits.views.watchers));
     for watcher in &watched {
-        let Some(binding) = core.watch_binding(*watcher) else { continue };
+        let Some(binding) = core.flights.watch_binding(*watcher) else { continue };
         // The subject's mark already covers this watch.
         if !changed.contains(&binding.subject) {
             append(super::routes::route_view(core, env, views::Event::WatchChanged { watcher: *watcher }), &mut out);
@@ -472,8 +472,8 @@ pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
         crate::routing::stopping::drained(core, &mut out);
         return out;
     }
-    let mut any = core.draining == Some(true) && (core.watch_flights() == 0);
-    for (id, flight) in &core.flights {
+    let mut any = core.lifecycle.draining() && (core.flights.watch_flights() == 0);
+    for (id, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         let watcher = &id.token();
         if !core.views.is_closing(*watcher) && ending(core, *watcher, binding, env).is_some() {
@@ -485,8 +485,8 @@ pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
         return Queue::uncapped();
     }
     let mut out = Queue::uncapped();
-    let mut pending = skein_lib::Map::with_capacity(core.watch_flights());
-    for (id, flight) in &core.flights {
+    let mut pending = skein_lib::Map::with_capacity(core.flights.watch_flights());
+    for (id, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { watcher: external, binding } = flight else { continue };
         let watcher = &id.token();
         if !core.views.is_closing(*watcher)
@@ -519,7 +519,7 @@ fn inbox_visibility(core: &Core, party: u64, project: u32) -> Option<views::End>
 }
 
 pub(crate) fn watch_visibility(core: &Core, watcher: Token) -> Option<views::End> {
-    let binding = core.watch_binding(watcher)?;
+    let binding = core.flights.watch_binding(watcher)?;
     visibility_end(core, watcher, binding)
 }
 

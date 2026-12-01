@@ -11,7 +11,7 @@ const ENTRY: u64 = 1;
 #[test]
 fn a_held_delegates_escalation_prepares_its_requesters_next_run() {
     let (mut core, limits) = make_tree();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     runs::run_choice::host(&mut core, &limits, Token::new(7), &[b"scripted"]);
     watch_outputs(&mut core, &limits, CoreEvent::Account(accounts::Event::Want));
     watch_outputs(

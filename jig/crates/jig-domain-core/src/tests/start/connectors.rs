@@ -133,20 +133,20 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
     let (mut core, env) = fresh();
     to_connectors(&mut core, &env);
     // An internal output fixture pins the same held queue used by loading decisions.
-    core.start.held.push(Output::Port(Request::Ask(
+    core.lifecycle.script_mut().hold(Output::Port(Request::Ask(
         contract::Connector(2),
         contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp),
     )));
-    assert_eq!(core.start.held.len(), 1);
+    assert_eq!(core.lifecycle.script().held().len(), 1);
     let Some(Output::Port(Request::Ask(
         contract::Connector(connector),
         contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp),
-    ))) = core.start.held.pop()
+    ))) = core.lifecycle.script_mut().pop_held()
     else {
         panic!("typed held connector ask")
     };
     assert_eq!(connector, 2);
-    core.start.held.push(Output::Port(Request::Ask(
+    core.lifecycle.script_mut().hold(Output::Port(Request::Ask(
         contract::Connector(connector),
         contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp),
     )));
@@ -162,9 +162,9 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
     step_phase(core.start_done(&env, Phase::Switch, &mut out), Phase::Wires);
     let Action::Commit(wires) = core.start_done(&env, Phase::Wires, &mut out) else { panic!("Wires commits") };
     assert!(out.is_empty());
-    assert_eq!(core.start.held.len(), 2);
+    assert_eq!(core.lifecycle.script().held().len(), 2);
     step_phase(core.start_resume(&env, wires, &mut out), Phase::AdoptRuns);
-    assert!(core.start.held.is_empty());
+    assert!(core.lifecycle.script().held().is_empty());
     let Some(Output::Port(Request::Ask(
         contract::Connector(2),
         contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp),

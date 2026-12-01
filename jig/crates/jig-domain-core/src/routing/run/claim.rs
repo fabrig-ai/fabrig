@@ -95,7 +95,7 @@ pub(super) fn begin(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, 
         claim.remaining.push(part).expect("counted workspace");
     }
     let ready = if claim.remaining.is_empty() { Some(claim.ready()) } else { None };
-    let request = core.fly(Flight::Claim(Box::new(claim)));
+    let request = core.flights.fly(Flight::Claim(Box::new(claim)));
     if let Some(ready) = ready {
         return check(core, env, work, request, ready);
     }
@@ -156,7 +156,7 @@ pub(crate) fn answered(
 }
 
 fn current(core: &Core, env: &Env<Limits>, task: u64, run: &RunCheck) -> Option<tasks::Reasons> {
-    if core.stopping || core.settling {
+    if core.stopping() || core.settling() {
         return None;
     }
     let context = super::parts::preparation_facts(core, core.contexts.get(&task)?)?;
@@ -251,8 +251,7 @@ pub(crate) fn fits(core: &Core, request: Token, task: u64, attempt: u64) -> bool
 
 // The caller already found this claim by its id.
 fn retire(core: &mut Core, request: Token) {
-    core.flights.retire(Id::from_token(request));
-    core.flights.reclaim();
+    core.flights.reclaim(Id::from_token(request));
 }
 
 pub(crate) fn discard(core: &mut Core, task: u64, out: &mut Queue<Output>) {

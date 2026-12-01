@@ -1589,7 +1589,7 @@ fn a_run_measures_only_a_delegate_at_the_seen_hold_revision() {
 
 fn person_task_flight(core: &mut Core, token: Token) -> Option<PersonTaskRoute> {
     let mut found = None;
-    for (id, flight) in &core.flights {
+    for (id, flight) in core.flights.iter() {
         if let flight::Flight::PersonTask { request, .. } = flight
             && *request == token
         {
@@ -1597,7 +1597,7 @@ fn person_task_flight(core: &mut Core, token: Token) -> Option<PersonTaskRoute> 
             break;
         }
     }
-    let flight::Flight::PersonTask { route, .. } = core.land_task(found?.token())? else { return None };
+    let flight::Flight::PersonTask { route, .. } = core.flights.land_task(found?.token())? else { return None };
     Some(route)
 }
 

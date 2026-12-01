@@ -31,7 +31,7 @@ pub(crate) fn start(
             return rejected(core, *act, carrying, reply);
         }
     }
-    if core.stopping || (carrying.is_none() && !core.ready()) {
+    if core.stopping() || (carrying.is_none() && !core.ready()) {
         return rejected(core, *act, carrying, people::Reply::Again(people::Again::NotReady));
     }
     let op = if let [op] = act.ops.as_slice()

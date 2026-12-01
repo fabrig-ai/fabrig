@@ -15,7 +15,7 @@ use skein_lib::{Env, List, Queue, ReplyTo};
 
 pub(crate) fn lifted(core: &mut Core, env: &Env<Limits>, reply_to: ReplyTo, released: u32, out: &mut Queue<Output>) {
     let token = reply_to.into_token();
-    let Some(Flight::PersonTask { request, route: PersonTaskRoute::Lift(hold) }) = core.land_task(token) else {
+    let Some(Flight::PersonTask { request, route: PersonTaskRoute::Lift(hold) }) = core.flights.land_task(token) else {
         return;
     };
     append_people(
@@ -77,7 +77,7 @@ pub(crate) fn sent(
 
 pub(crate) fn deferred(core: &mut Core, reply_to: ReplyTo, question: u64, out: &mut Queue<Output>) {
     if let Some(Flight::Call { request, route: crate::RoutedCall::Message(key), .. }) =
-        core.land_task(reply_to.into_token())
+        core.flights.land_task(reply_to.into_token())
     {
         call_decision(
             core,
@@ -192,7 +192,7 @@ pub(crate) fn acknowledged(
     out: &mut Queue<Output>,
 ) {
     let token = reply_to.into_token();
-    let _flight = core.land_task(token);
+    let _flight = core.flights.land_task(token);
     if let Some(proof) = core.proofs.get_mut(&task) {
         if let Some(terminal) = &mut proof.terminal {
             if parked {

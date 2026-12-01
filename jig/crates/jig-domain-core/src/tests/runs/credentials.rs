@@ -4,7 +4,7 @@ use jig_domain_link::{Form, Hello, Scheme};
 #[test]
 fn a_run_waits_while_a_credential_it_needs_is_unusable() {
     let (mut core, limits) = core();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     make_task(&mut core, &limits, 1);
     let mut placed = Queue::uncapped();
     fleet::step(

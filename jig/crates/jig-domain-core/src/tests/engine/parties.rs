@@ -178,11 +178,11 @@ fn a_resume_does_not_consume_a_live_party_flight() {
 
     let env = environment();
     let mut engine = fresh_engine(&env.limits);
-    let token = engine.core.fly(Flight::Party { request: REPLY });
+    let token = engine.core.flights.fly(Flight::Party { request: REPLY });
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, Event::Resume(Resume(token)), &mut out);
     assert!(out.is_empty());
-    let Some(Flight::Party { request }) = engine.core.land_kind(token, Kind::Party) else {
+    let Some(Flight::Party { request }) = engine.core.flights.land_kind(token, Kind::Party) else {
         panic!("a Resume leaves a live party flight in place");
     };
     assert_eq!(request, REPLY);

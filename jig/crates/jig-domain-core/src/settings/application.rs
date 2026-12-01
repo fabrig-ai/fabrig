@@ -627,7 +627,7 @@ fn finish_proposal(
     let proposal = u64::from(key.1);
     let event = match key.0 {
         people::Proposer::Party(proposer) => {
-            let request = core.fly_goal(request, crate::GoalRoute::Deciding { proposer, proposal, by: person });
+            let request = core.flights.fly_goal(request, crate::GoalRoute::Deciding { proposer, proposal, by: person });
             tasks::Event::DecidePersonProposal {
                 reply_to: skein_lib::ReplyTo::new(request),
                 proposer,
@@ -640,7 +640,7 @@ fn finish_proposal(
         }
         people::Proposer::Task(proposer) => {
             let message = crate::fresh(&mut core.counters, crate::Family::Message).expect("preflighted outcome number");
-            let request = core.fly_person_proposal(crate::PersonProposalRoute::Deciding {
+            let request = core.flights.fly_person_proposal(crate::PersonProposalRoute::Deciding {
                 request,
                 proposer,
                 proposal,

@@ -3,7 +3,7 @@
 
 use crate::Core;
 use alloc::boxed::Box;
-use skein_lib::{Id, Token};
+use skein_lib::{Id, Map, Queue, Slab, SlabIter, Time, Token};
 
 #[derive(Hash, Debug)]
 pub(crate) enum Flight {
@@ -61,30 +61,132 @@ pub(crate) enum Internal {
 /// A proposal save carries no reply token. Only one offering waits for its save
 /// or refusal, and the refusal must come from the request that owns it.
 #[derive(Hash, Debug)]
-pub(crate) struct SettingsOffer {
+struct SettingsOffer {
     request: Token,
     flight: Token,
+}
+
+/// The core's live continuations and their indexes (jig/docs/design/domain/engine/state.md, 2).
+#[derive(Hash, Debug)]
+pub(crate) struct Flights {
+    slots: Slab<Flight>,
+    party_watches: Map<Token, Token>,
+    settings_offer: Option<SettingsOffer>,
+}
+
+impl Flights {
+    pub(crate) fn new(limits: &crate::Limits) -> Self {
+        Self {
+            slots: Slab::with_capacity(u32::MAX),
+            party_watches: Map::with_capacity(limits.views.watchers),
+            settings_offer: None,
+        }
+    }
+
+    pub(crate) fn get(&self, id: Id<Flight>) -> Option<&Flight> {
+        self.slots.get(id)
+    }
+
+    pub(crate) fn get_mut(&mut self, id: Id<Flight>) -> Option<&mut Flight> {
+        self.slots.get_mut(id)
+    }
+
+    pub(crate) fn iter(&self) -> SlabIter<'_, Flight> {
+        self.slots.iter()
+    }
+
+    // A sweep selects and moves each batch before a retry or refusal can change the tasks' reports.
+    pub(crate) fn ready_batches(
+        &mut self,
+        tasks: &jig_domain_tasks::Domain,
+        expiry: Option<Time>,
+    ) -> Queue<(Id<Flight>, crate::effects::resources::Batch)> {
+        let mut ready = Queue::uncapped();
+        for (id, flight) in &mut self.slots {
+            let Flight::AwaitingResources(slot) = flight else { continue };
+            let Some(batch) = slot.as_ref() else { continue };
+            if batch.ready(tasks, expiry)
+                && let Some(batch) = slot.take()
+            {
+                ready.push((id, batch));
+            }
+        }
+        ready
+    }
+
+    pub(crate) fn begin_effect(&mut self, id: Id<Flight>, route: crate::effects::Flight) {
+        let slot = self.slots.get_mut(id).expect("start retains the staged slot");
+        *slot = Flight::Effect { route: Box::new(route) };
+    }
+
+    pub(crate) fn abandon_preparation(&mut self, id: Id<Flight>) {
+        let slot = self.slots.get_mut(id).expect("pending notes route");
+        *slot = Flight::Note(super::NoteRoute::AbandonedPreparation);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> u32 {
+        self.slots.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.slots.is_empty()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_settings_offer(&self) -> bool {
+        self.settings_offer.is_some()
+    }
+
+    /// Includes the two indexes when tests compare live flights without the vacant slots.
+    #[cfg(test)]
+    pub(crate) fn indexes(&self) -> (&Map<Token, Token>, Option<(Token, Token)>) {
+        let offer = match &self.settings_offer {
+            Some(offer) => Some((offer.request, offer.flight)),
+            None => None,
+        };
+        (&self.party_watches, offer)
+    }
 }
 
 impl Core {
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub const fn inspection_flight_capacity(&self) -> u32 {
-        self.flights.capacity()
+        self.flights.slots.capacity()
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     /// Returns the next slot cursor, the continuation's token, kind, and owning task if any.
     #[must_use]
     pub fn inspection_flight(&self, from: u32) -> Option<(u32, Token, &'static str, Option<u64>)> {
-        let (next, id, flight) = self.flights.live_from(from)?;
+        let (next, id, flight) = self.flights.slots.live_from(from)?;
         let (kind, owner) = flight.inspection_owner()?;
         Some((next, id.token(), kind, owner))
     }
 
+    /// Uncommitted batches waiting for connector reports (domain/tasks/holds.md, 2).
+    #[must_use]
+    pub fn awaiting_resources_flights(&self) -> u32 {
+        self.flights.count(Kind::AwaitingResources)
+    }
+
+    /// The parent application request naming connector state while this party part
+    /// awaits its answer (jig/docs/design/domain/connectors-facts.md, 1.5).
+    #[must_use]
+    pub fn application_part_request(&self, token: Token) -> Option<Token> {
+        match self.flights.get(Id::from_token(token)) {
+            Some(Flight::PartyPart { application, .. }) => Some(*application),
+            Some(_) | None => None,
+        }
+    }
+}
+
+impl Flights {
     // Party requests may wait on external actions; their active work has separate flights.
-    pub(crate) fn flights_idle(&self) -> bool {
-        for (_, flight) in &self.flights {
+    pub(crate) fn idle(&self) -> bool {
+        for (_, flight) in &self.slots {
             match flight.kind() {
                 Kind::Party | Kind::Key | Kind::Application | Kind::Watch | Kind::PublicAnswer | Kind::Resume => {}
                 Kind::ProcedureCreation
@@ -108,7 +210,7 @@ impl Core {
 
     pub(crate) fn person_task_flights(&self) -> u32 {
         let mut count = 0_u32;
-        for (_, flight) in &self.flights {
+        for (_, flight) in &self.slots {
             if let Flight::PersonTask { .. } = flight {
                 count = count.checked_add(1).expect("live flight count");
             }
@@ -118,7 +220,7 @@ impl Core {
 
     pub(crate) fn procedure_proposal_flights(&self) -> u32 {
         let mut count = 0_u32;
-        for (_, flight) in &self.flights {
+        for (_, flight) in &self.slots {
             if let Flight::ProcedureProposal { .. } = flight {
                 count = count.checked_add(1).expect("live flight count");
             }
@@ -148,7 +250,7 @@ impl Core {
 
     pub(crate) fn fly(&mut self, flight: Flight) -> Token {
         let watcher = if let Flight::Watch { watcher, .. } = &flight { Some(*watcher) } else { None };
-        let token = self.flights.insert(flight).expect("continuations grow with admitted work").token();
+        let token = self.slots.insert(flight).expect("continuations grow with admitted work").token();
         if let Some(watcher) = watcher {
             let prior = self.party_watches.insert(watcher, token).expect("watch count checked at admission");
             assert!(prior.is_none(), "one flight per party watcher");
@@ -156,9 +258,9 @@ impl Core {
         token
     }
 
-    pub(crate) fn reclaim_flight(&mut self, id: Id<Flight>) {
-        self.flights.retire(id);
-        self.flights.reclaim();
+    pub(crate) fn reclaim(&mut self, id: Id<Flight>) {
+        self.slots.retire(id);
+        self.slots.reclaim();
     }
 }
 
@@ -399,7 +501,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
     }
 }
 
-impl Core {
+impl Flights {
     pub(crate) fn take_ended_mark(&mut self, token: Token) -> Option<(Token, super::ended_marks::Loaded)> {
         match self.land_kind(token, Kind::EndedMark) {
             Some(Flight::EndedMark { request, route }) => Some((request, route)),
@@ -407,7 +509,7 @@ impl Core {
         }
     }
     pub(crate) fn key_mut(&mut self, token: Token) -> Option<(Token, &mut Option<super::party::key_routes::Flight>)> {
-        match self.flights.get_mut(Id::from_token(token)) {
+        match self.slots.get_mut(Id::from_token(token)) {
             Some(Flight::Key { request, route }) => Some((*request, route)),
             Some(_) | None => None,
         }
@@ -419,7 +521,7 @@ impl Core {
         }
     }
     pub(crate) fn application_mut(&mut self, token: Token) -> Option<(Token, &mut super::application_routes::Flight)> {
-        match self.flights.get_mut(Id::from_token(token)) {
+        match self.slots.get_mut(Id::from_token(token)) {
             Some(Flight::Application { request, route }) => Some((*request, route)),
             Some(_) | None => None,
         }
@@ -438,28 +540,23 @@ impl Core {
     }
     #[cfg(test)]
     pub(crate) fn key_flights(&self) -> u32 {
-        self.count_flights(Kind::Key)
+        self.count(Kind::Key)
     }
     pub(crate) fn watch_flights(&self) -> u32 {
-        self.count_flights(Kind::Watch)
+        self.count(Kind::Watch)
     }
     pub(crate) fn result_read_flights(&self) -> u32 {
-        self.count_flights(Kind::ResultRead)
+        self.count(Kind::ResultRead)
     }
     pub(crate) fn creating_inputs_flights(&self) -> u32 {
-        self.count_flights(Kind::CreatingInputs)
+        self.count(Kind::CreatingInputs)
     }
     pub(crate) fn creating_flights(&self) -> u32 {
-        self.count_flights(Kind::Creating)
-    }
-    /// Uncommitted batches waiting for connector reports (domain/tasks/holds.md, 2).
-    #[must_use]
-    pub fn awaiting_resources_flights(&self) -> u32 {
-        self.count_flights(Kind::AwaitingResources)
+        self.count(Kind::Creating)
     }
     #[cfg(test)]
     pub(crate) fn note_flights(&self) -> u32 {
-        self.count_flights(Kind::Note)
+        self.count(Kind::Note)
     }
     pub(crate) fn take_result_read(&mut self, token: Token) -> Option<super::run::results::ResultRead> {
         match self.land_kind(token, Kind::ResultRead) {
@@ -480,19 +577,19 @@ impl Core {
     }
 
     pub(crate) fn watch_binding(&self, token: Token) -> Option<&crate::WatchBinding> {
-        match self.flights.get(Id::from_token(token)) {
+        match self.slots.get(Id::from_token(token)) {
             Some(Flight::Watch { binding, .. }) => Some(binding),
             Some(_) | None => None,
         }
     }
     pub(crate) fn watch_binding_mut(&mut self, token: Token) -> Option<&mut crate::WatchBinding> {
-        match self.flights.get_mut(Id::from_token(token)) {
+        match self.slots.get_mut(Id::from_token(token)) {
             Some(Flight::Watch { binding, .. }) => Some(binding),
             Some(_) | None => None,
         }
     }
     pub(crate) fn watcher(&self, token: Token) -> Option<Token> {
-        match self.flights.get(Id::from_token(token)) {
+        match self.slots.get(Id::from_token(token)) {
             Some(Flight::Watch { watcher, .. }) => Some(*watcher),
             Some(_) | None => None,
         }
@@ -531,7 +628,7 @@ impl Core {
 }
 
 #[cfg(test)]
-impl Core {
+impl Flights {
     pub(crate) fn named_watch(&self, watcher: Token) -> Option<&crate::WatchBinding> {
         self.watch_binding(self.watch_flight_id(watcher)?)
     }
@@ -541,19 +638,9 @@ impl Core {
     }
 }
 
-impl Core {
-    /// The parent application request naming connector state while this party part
-    /// awaits its answer (jig/docs/design/domain/connectors-facts.md, 1.5).
-    #[must_use]
-    pub fn application_part_request(&self, token: Token) -> Option<Token> {
-        match self.flights.get(Id::from_token(token)) {
-            Some(Flight::PartyPart { application, .. }) => Some(*application),
-            Some(_) | None => None,
-        }
-    }
-
+impl Flights {
     pub(crate) fn people_request(&self, token: Token) -> Option<Token> {
-        match self.flights.get(Id::from_token(token)) {
+        match self.slots.get(Id::from_token(token)) {
             Some(Flight::Party { request }) => Some(*request),
             Some(Flight::PartyPart { original, .. }) => Some(*original),
             Some(_) | None => None,
@@ -633,7 +720,7 @@ impl Flight {
     }
 }
 
-impl Core {
+impl Flights {
     pub(crate) fn land_kind(&mut self, token: Token, kind: Kind) -> Option<Flight> {
         self.land_matching(token, &[kind])
     }
@@ -648,12 +735,12 @@ impl Core {
 
     fn land_matching(&mut self, token: Token, kinds: &[Kind]) -> Option<Flight> {
         let id = Id::from_token(token);
-        let slot = self.flights.get_mut(id)?;
+        let slot = self.slots.get_mut(id)?;
         if !kinds.contains(&slot.kind()) {
             return None;
         }
         let flight = core::mem::replace(slot, Flight::Retired);
-        self.reclaim_flight(id);
+        self.reclaim(id);
         if let Flight::Watch { watcher, .. } = &flight {
             let indexed = self.party_watches.remove(watcher);
             assert!(indexed == Some(token), "watch flight owns its party watcher entry");
@@ -666,10 +753,10 @@ impl Core {
     }
 }
 
-impl Core {
-    fn count_flights(&self, kind: Kind) -> u32 {
+impl Flights {
+    fn count(&self, kind: Kind) -> u32 {
         let mut count = 0_u32;
-        for (_, flight) in &self.flights {
+        for (_, flight) in &self.slots {
             if flight.kind() == kind {
                 count = count.checked_add(1).expect("live flight count");
             }

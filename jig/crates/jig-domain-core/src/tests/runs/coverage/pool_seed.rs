@@ -176,9 +176,9 @@ fn a_pool_seed_requires_an_open_project_policy_and_a_current_role() {
     open_period(&mut core, &env, PERIOD_BUDGET);
     carve_pool(&mut core, &env, SERVICE, 7000);
     let before = core.counters.deployment;
-    core.start.consumed = false;
+    core.lifecycle.script_mut().reset_consumed();
     assert!(core.pool_seed(POOL_PROJECT, SERVICE).is_none());
-    assert!(core.start.consumed, "even a refused seed is an operational input");
+    assert!(core.lifecycle.script().consumed(), "even a refused seed is an operational input");
     assert_eq!(core.counters.deployment, before);
     core.projects.clear();
     assert!(core.pool_seed(POOL_PROJECT, ALICE).is_none());

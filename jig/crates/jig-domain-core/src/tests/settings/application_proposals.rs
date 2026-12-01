@@ -834,9 +834,11 @@ fn a_settings_offering_is_discarded_only_by_its_own_request_refusal() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let caller = Token::new(94);
     let request = core
+        .flights
         .fly_goal(caller, GoalRoute::Offering { proposal: 7, to: people::Role::Owner.number(), stubs: Box::default() });
-    core.stage_settings_offer(request, Proposer::Party(1), 7, offered_set(&core));
+    core.flights.stage_settings_offer(request, Proposer::Party(1), 7, offered_set(&core));
     let other = core
+        .flights
         .fly_goal(caller, GoalRoute::Offering { proposal: 8, to: people::Role::Owner.number(), stubs: Box::default() });
     for (token, kept) in [(other, true), (request, false)] {
         let mut child = Queue::uncapped();
@@ -845,7 +847,7 @@ fn a_settings_offering_is_discarded_only_by_its_own_request_refusal() {
             problem: tasks::Problem::new(None, tasks::Refusal::Busy),
         });
         drop(crate::routing::task::tag_task_outputs(&mut core, &env, child));
-        assert_eq!(core.settings_offer.is_some(), kept);
+        assert_eq!(core.flights.has_settings_offer(), kept);
     }
     assert!(core.flights.is_empty());
 }
@@ -855,7 +857,7 @@ fn offer(core: &mut Core, proposer: Proposer, number: u32) -> Box<[Output]> {
     let by = match proposer {
         Proposer::Party(by) | Proposer::Task(by) => by,
     };
-    core.stage_settings_offer(Token::new(94), proposer, number, offered_set(core));
+    core.flights.stage_settings_offer(Token::new(94), proposer, number, offered_set(core));
     let mut out = Queue::uncapped();
     let row = match proposer {
         Proposer::Party(_) => tasks::Stored::PersonProposal(Box::new(tasks::PersonProposal {

@@ -98,7 +98,8 @@ pub(crate) fn start_restore(core: &mut Core, limits: &Limits, mut row: Projectio
     };
     let key = row.key();
     let Some(goal) = fit_row(core, limits, &row) else { return false };
-    let assemblies = core.start.projections.get_or_insert(Map::with_capacity(core.projections.capacity()));
+    let assemblies =
+        core.lifecycle.script_mut().projections.get_or_insert(Map::with_capacity(core.projections.capacity()));
     if !assemblies.contains_key(&goal) {
         let held = assemblies.len();
         if !core.start_room(
@@ -109,7 +110,8 @@ pub(crate) fn start_restore(core: &mut Core, limits: &Limits, mut row: Projectio
         ) {
             return false;
         }
-        core.start
+        core.lifecycle
+            .script_mut()
             .projections
             .as_mut()
             .expect("assembly table")
@@ -125,7 +127,14 @@ pub(crate) fn start_restore(core: &mut Core, limits: &Limits, mut row: Projectio
             )
             .expect("projection assembly room");
     }
-    let state = core.start.projections.as_mut().expect("assembly table").get_mut(&goal).expect("assembly admitted");
+    let state = core
+        .lifecycle
+        .script_mut()
+        .projections
+        .as_mut()
+        .expect("assembly table")
+        .get_mut(&goal)
+        .expect("assembly admitted");
     match row {
         ProjectionRecord::GoalHot { goal, pending, changed, fed_at } => {
             assert!(state.header.is_none(), "duplicate projection {key:?}");
@@ -222,7 +231,7 @@ impl Core {
 
     #[expect(clippy::too_many_lines, reason = "bounded assembly joins every projection part and repairs its header")]
     pub(crate) fn start_projections_link(&mut self, out: &mut skein_lib::Queue<Output>) {
-        let Some(mut assemblies) = self.start.projections.take() else { return };
+        let Some(mut assemblies) = self.lifecycle.script_mut().projections.take() else { return };
         for _ in 0..assemblies.len() {
             let (&goal, _) = assemblies.first().expect("bounded assembly walk");
             let mut state = assemblies.remove(&goal).expect("assembled projection");

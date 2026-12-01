@@ -105,7 +105,7 @@ fn window() -> Window {
 fn watched(subject: Subject) -> (Core, Token) {
     let (mut core, _) = crate::tests::core();
     let name = core.view_names.insert(WatchedSubject { subject, watchers: 1 }).unwrap();
-    let watcher = core.fly(crate::routing::flight::Flight::Watch {
+    let watcher = core.flights.fly(crate::routing::flight::Flight::Watch {
         watcher: Token::new(90),
         binding: WatchBinding {
             party: PARTY,
@@ -170,7 +170,7 @@ fn subject_partitions_preserve_watch_routing() {
 fn subject_partitions_preserve_gathered_marks() {
     for row in rows() {
         let (mut core, watcher) = watched(row.subject.clone());
-        let name = core.watch_binding(watcher).unwrap().subject;
+        let name = core.flights.watch_binding(watcher).unwrap().subject;
         let touches: [fn(&mut Core); 8] = [
             |core| core.touch_party(PARTY),
             |core| core.touch_party(OTHER_PARTY),

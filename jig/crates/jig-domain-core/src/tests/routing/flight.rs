@@ -55,7 +55,7 @@ fn pending(core: &mut Core, limits: &Limits) -> Token {
     );
     while let Some(row) = out.pop() {
         if let people::Request::Route { request, .. } = row {
-            return core.fly(Flight::Party { request });
+            return core.flights.fly(Flight::Party { request });
         }
     }
     panic!("one pending party request")
@@ -117,10 +117,10 @@ fn an_unknown_done_is_ignored_and_an_unknown_refusal_returns_the_payload() {
 #[test]
 fn a_stale_reply_cannot_continue_the_flight_that_reuses_its_slot() {
     let (mut core, limits) = core();
-    let stale = core.internal(Internal::Admission);
+    let stale = core.flights.internal(Internal::Admission);
     assert!(outputs(&mut core, &limits, tasks::Request::Done { reply_to: ReplyTo::new(stale) }).is_empty());
     pending_call(&mut core);
-    let current = core.fly_call(Token::new(99), RoutedCall::Introduce(key()));
+    let current = core.flights.fly_call(Token::new(99), RoutedCall::Introduce(key()));
     assert_ne!(stale, current);
     assert!(outputs(&mut core, &limits, tasks::Request::Done { reply_to: ReplyTo::new(stale) }).is_empty());
     assert_eq!(core.flights.len(), 1);
@@ -199,10 +199,10 @@ fn a_task_terminal_leaves_another_live_stage_untouched() {
     ];
     let (mut core, limits) = core();
     for (name, flight, request) in rows {
-        let token = core.fly(flight);
+        let token = core.flights.fly(flight);
         assert!(outputs(&mut core, &limits, request(ReplyTo::new(token))).is_empty(), "{name}");
         assert!(core.flights.get(skein_lib::Id::from_token(token)).is_some(), "{name}: unrelated flight survived");
-        core.reclaim_flight(skein_lib::Id::from_token(token));
+        core.flights.reclaim(skein_lib::Id::from_token(token));
     }
 }
 
@@ -210,9 +210,9 @@ fn a_task_terminal_leaves_another_live_stage_untouched() {
 fn a_late_word_answer_does_not_consume_a_reused_slot() {
     const CALLER: Token = Token::new(99);
     let (mut core, limits) = core();
-    let retired = core.fly_call(CALLER, RoutedCall::MarkRead(key()));
-    core.reclaim_flight(skein_lib::Id::from_token(retired));
-    let live = core.fly_call(CALLER, RoutedCall::MarkRead(key()));
+    let retired = core.flights.fly_call(CALLER, RoutedCall::MarkRead(key()));
+    core.flights.reclaim(skein_lib::Id::from_token(retired));
+    let live = core.flights.fly_call(CALLER, RoutedCall::MarkRead(key()));
     let answer = tasks::Request::WordsRecorded {
         reply_to: ReplyTo::new(retired),
         task: key().task,
@@ -248,7 +248,7 @@ fn person_task_move_and_make_replies_return_the_original_keyed_outcome() {
                 people::Outcome::Created { first: 6, last: 7, given: None },
             ),
         };
-        let token = core.fly(flight);
+        let token = core.flights.fly(flight);
         let reply = if kind == 2 {
             tasks::Request::Made { reply_to: ReplyTo::new(token), tasks: Box::new([6, 7]) }
         } else {
@@ -265,7 +265,7 @@ fn person_origin_and_task_origin_proposals_choose_their_own_party_reply() {
         let (mut core, limits) = core();
         let request = pending(&mut core, &limits);
         let (token, reply, proposer) = if task_origin {
-            let token = core.fly_person_proposal(PersonProposalRoute::Deciding {
+            let token = core.flights.fly_person_proposal(PersonProposalRoute::Deciding {
                 request,
                 proposer: 1,
                 proposal: 3,
@@ -275,7 +275,7 @@ fn person_origin_and_task_origin_proposals_choose_their_own_party_reply() {
             });
             (token, true, Proposer::Task(1))
         } else {
-            let token = core.fly_goal(request, GoalRoute::Deciding { proposer: 1, proposal: 3, by: 1 });
+            let token = core.flights.fly_goal(request, GoalRoute::Deciding { proposer: 1, proposal: 3, by: 1 });
             (token, false, Proposer::Party(1))
         };
         let reply = if reply {
@@ -312,7 +312,7 @@ fn person_origin_and_task_origin_proposals_choose_their_own_party_reply() {
 fn an_effect_proposal_refusal_drops_the_connector_owner_before_answering_the_call() {
     let (mut core, limits) = core();
     pending_call(&mut core);
-    let token = core.fly(Flight::Call {
+    let token = core.flights.fly(Flight::Call {
         request: Token::new(99),
         route: RoutedCall::Propose { key: key(), proposal: 3 },
         effect: Some((1, Token::new(88))),
@@ -343,7 +343,7 @@ fn an_effect_proposal_refusal_drops_the_connector_owner_before_answering_the_cal
 #[test]
 fn a_procedure_proposal_refusal_uses_its_owner_and_retires_the_followup() {
     let (mut core, limits) = core();
-    let token = core.fly(Flight::ProcedureProposal {
+    let token = core.flights.fly(Flight::ProcedureProposal {
         owner: Token::new(88),
         route: crate::effects::ProcedureProposal { task: 1, step: 2, connector: 1, proposal: 3 },
     });
@@ -370,7 +370,7 @@ fn a_procedure_proposal_refusal_uses_its_owner_and_retires_the_followup() {
 fn person_and_task_escalations_choose_their_own_terminal() {
     let (mut core, limits) = core();
     let request = pending(&mut core, &limits);
-    let token = core.fly(Flight::PersonEscalation(crate::routing::PersonEscalation {
+    let token = core.flights.fly(Flight::PersonEscalation(crate::routing::PersonEscalation {
         request,
         requester: 1,
         person: 1,
@@ -392,8 +392,9 @@ fn person_and_task_escalations_choose_their_own_terminal() {
     );
     assert_eq!(outcome(&out), people::Outcome::refused(people::Refusal::NoFurther));
     pending_call(&mut core);
-    let token =
-        core.fly_call(Token::new(99), RoutedCall::Escalation { key: key(), task: 4, revision: 2, passed_up: true });
+    let token = core
+        .flights
+        .fly_call(Token::new(99), RoutedCall::Escalation { key: key(), task: 4, revision: 2, passed_up: true });
     let mut out = outputs(
         &mut core,
         &limits,
@@ -416,7 +417,7 @@ fn person_and_task_escalations_choose_their_own_terminal() {
 fn internal_repair_and_delegate_refusals_notify_only_resource_connectors() {
     for repair in [false, true] {
         let (mut core, limits) = tree_core_with_write_hold();
-        let token = core.internal(if repair { Internal::Repair { number: 91 } } else { Internal::Delegate });
+        let token = core.flights.internal(if repair { Internal::Repair { number: 91 } } else { Internal::Delegate });
         let mut out = outputs(
             &mut core,
             &limits,
@@ -452,7 +453,7 @@ fn an_ended_load_resumes_its_party_and_a_stale_load_leaves_the_next_read_pending
     let (mut core, limits) = core();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let request = pending(&mut core, &limits);
-    let stale = core.fly(Flight::ResultRead(crate::routing::run::results::ResultRead {
+    let stale = core.flights.fly(Flight::ResultRead(crate::routing::run::results::ResultRead {
         why: crate::routing::run::results::ReadFor::DeploymentClose { request, project: 1 },
         ids: Box::new([12]),
         at: 0,
@@ -468,7 +469,7 @@ fn an_ended_load_resumes_its_party_and_a_stale_load_leaves_the_next_read_pending
     let Peer::Party(engine::party::Out::Reply { to, reply }) = held else { panic!("party load answer") };
     assert_eq!(to, ReplyTo::new(Token::new(77)));
     assert_eq!(reply, people::Reply::Again(people::Again::Busy));
-    let current = core.fly(Flight::ResultRead(crate::routing::run::results::ResultRead {
+    let current = core.flights.fly(Flight::ResultRead(crate::routing::run::results::ResultRead {
         why: crate::routing::run::results::ReadFor::Preparation { task: 1, last_message: 0 },
         ids: Box::new([13]),
         at: 0,
@@ -482,7 +483,7 @@ fn an_ended_load_resumes_its_party_and_a_stale_load_leaves_the_next_read_pending
     assert_ne!(stale_load, load);
     assert!(crate::routing::step_store(&mut core, &env, ended_answer(stale_load, None, true)).is_empty());
     assert!(core.flights.get(skein_lib::Id::from_token(current)).is_some());
-    drop(core.take_result_read(current));
+    drop(core.flights.take_result_read(current));
     loads::cancel_waiting_result(&mut core, current);
     assert!(core.flights.is_empty());
 }
@@ -491,7 +492,7 @@ fn an_ended_load_resumes_its_party_and_a_stale_load_leaves_the_next_read_pending
 fn a_refused_staged_effect_releases_its_owner_and_late_descriptions_leave_the_next_owner_untouched() {
     let (mut core, limits) = core();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    let owner = core.effect_owner();
+    let owner = core.flights.effect_owner();
     assert!(!core.quiescent(true));
     let mut out = connector_step(
         &mut core,
@@ -511,13 +512,13 @@ fn a_refused_staged_effect_releases_its_owner_and_late_descriptions_leave_the_ne
     };
     assert_eq!(dropped, owner);
     assert!(core.flights.is_empty());
-    let current = core.effect_owner();
+    let current = core.flights.effect_owner();
     assert_ne!(owner, current);
     assert!(
         connector_step(&mut core, &env, 1, contract::Up::Effects(contract::effects::Up::Busy { owner }),).is_empty()
     );
     assert!(core.flights.get(skein_lib::Id::from_token(current)).is_some());
-    drop(core.land_kind(current, flight::Kind::EffectStaging));
+    drop(core.flights.land_kind(current, flight::Kind::EffectStaging));
     assert!(core.flights.is_empty());
 }
 
@@ -570,7 +571,7 @@ fn seen_intent(seen: people::Seen) -> requests::PartyIntent {
 fn an_application_part_uses_the_people_childs_request_when_its_core_handle_differs() {
     let (mut core, limits) = core();
     let waiting = pending(&mut core, &limits);
-    let staged = core.effect_owner();
+    let staged = core.flights.effect_owner();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let (request, token) = admit_application(&mut core, &env, requests::ApplicationScope::Own);
     let mut engine = Engine::from_core(core);
@@ -606,13 +607,13 @@ fn an_application_part_uses_the_people_childs_request_when_its_core_handle_diffe
         &mut out,
     );
     assert!(out.pop().is_some());
-    assert!(engine.core.application_mut(request).is_none());
+    assert!(engine.core.flights.application_mut(request).is_none());
     let mut stale = Queue::uncapped();
     engine::step(&mut engine, &env, part_input(request, seen_intent(people::Seen::Results { through: 2 })), &mut stale);
     assert!(stale.is_empty());
     let core = &mut engine.core;
-    drop(core.land_kind(waiting, flight::Kind::Party));
-    drop(core.land_kind(staged, flight::Kind::EffectStaging));
+    drop(core.flights.land_kind(waiting, flight::Kind::Party));
+    drop(core.flights.land_kind(staged, flight::Kind::EffectStaging));
     assert!(core.flights.is_empty());
 }
 
@@ -701,7 +702,7 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     assert_eq!(core.application_part_request(request), Some(application));
     assert_eq!(core.application_part_request(application), None);
     assert_eq!(core.application_part_request(waiting), None);
-    assert!(core.application_mut(application).expect("live application").1.part.is_some());
+    assert!(core.flights.application_mut(application).expect("live application").1.part.is_some());
     assert!(out.is_empty());
     let outcome = people::Outcome::Adopted { project: 1 };
     let decided = Event::Connector(
@@ -724,7 +725,7 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     assert_eq!(parent, application);
     assert_eq!(outcome, people::Outcome::Adopted { project: 1 });
     assert_eq!(test_access::core(&engine).application_part_request(request), None);
-    assert!(engine.core.application_mut(application).expect("live application").1.part.is_none());
+    assert!(engine.core.flights.application_mut(application).expect("live application").1.part.is_none());
     assert!(out.is_empty());
     engine::step(
         &mut engine,
@@ -740,17 +741,17 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
         APPLICATION_CONNECTOR.0,
         contract::Up::Requests(requests::Up::Decided { request: application, outcome: Ok(token) }),
     ));
-    let current = core.effect_owner();
+    let current = core.flights.effect_owner();
     assert_ne!(current, request);
     assert_eq!(core.application_part_request(request), None);
-    drop(core.land_kind(current, flight::Kind::EffectStaging));
-    drop(core.land_kind(waiting, flight::Kind::Party));
+    drop(core.flights.land_kind(current, flight::Kind::EffectStaging));
+    drop(core.flights.land_kind(waiting, flight::Kind::Party));
     assert!(core.flights.is_empty());
 }
 
 fn due_procedure() -> (Core, Env<Limits>) {
     let (mut core, limits) = tree_core();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut parent = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
     parent.executor = tasks::Executor::Procedure { connector: 2, code: 1 };
@@ -776,7 +777,7 @@ fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
     drop(fire(&mut core, &env, Timer::Activate));
     send_task(&mut core, &env.limits, tasks::Event::WakeProcedure { task: 1 });
     let read = core.tasks.procedure_offered(1);
-    let token = core.internal(Internal::Delegate);
+    let token = core.flights.internal(Internal::Delegate);
     let mut out = crate::routing::effect::procedure::apply(
         &mut core,
         &env,
@@ -811,8 +812,8 @@ fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
 #[test]
 fn a_refused_procedure_step_lands_only_its_procedure_flight() {
     let (mut core, env) = due_procedure();
-    let procedure = core.internal(Internal::Delegate);
-    let funding = core.internal(Internal::Funding);
+    let procedure = core.flights.internal(Internal::Delegate);
+    let funding = core.flights.internal(Internal::Funding);
     // Step 2 does not match the tasks child's next attempt.
     for (token, kept) in [(procedure, false), (funding, true)] {
         let out = crate::routing::effect::procedure::apply(

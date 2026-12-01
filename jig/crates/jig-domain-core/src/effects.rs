@@ -21,13 +21,18 @@ pub(crate) mod resources;
 use crate::{
     CallHolder, CallKey, CallPart, CallRecord, Core, CoreRecord, Family, Limits, Output, Record, ToolKind, Write,
     fresh,
-    routing::{Work, effect::procedure::ProcedureCall, flight::Flight as Continuation, run::Proposing},
+    routing::{
+        Work,
+        effect::procedure::ProcedureCall,
+        flight::{Flight as Continuation, Flights},
+        run::Proposing,
+    },
 };
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract as contract;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, Id, List, Map, Queue, ReplyTo, Slab, Token, Wall};
+use skein_lib::{Env, Id, List, Map, Queue, ReplyTo, Token, Wall};
 
 enum Making {
     Projection { goal: u64, entry: Option<u64> },
@@ -164,7 +169,7 @@ pub(crate) fn effect_roster(core: &Core, project: Option<u32>) -> Option<contrac
 
 fn drop_staged(core: &mut Core, out: &mut Queue<Output>, number: u16, owner: Token, task: u64) {
     drop_effect(out, number, owner, effect_roster(core, task_project(core, task)));
-    core.reclaim_flight(Id::from_token(owner));
+    core.flights.reclaim(Id::from_token(owner));
 }
 fn drop_effect(out: &mut Queue<Output>, number: u16, owner: Token, roster: Option<contract::settings::Roster>) {
     drop_with(out, number, owner, roster, connector::EffectRefusal::Unavailable);
@@ -215,7 +220,7 @@ pub(crate) fn start(
         }
         EffectOrigin::Accept { to, key, proposal, by } => {
             if !begin_acceptance(core, key, &proposal) {
-                core.reclaim_flight(id);
+                core.flights.reclaim(id);
                 return out;
             }
             let ask = contract::effects::Ask::DescribeProposal {
@@ -295,7 +300,7 @@ pub(crate) fn start(
                     effect_roster(core, task_project(core, task)),
                     connector::EffectRefusal::Obsolete,
                 );
-                core.reclaim_flight(id);
+                core.flights.reclaim(id);
                 return out;
             }
             start_flight(core, id, number, EffectOrigin::Procedure { task, step, entry });
@@ -367,11 +372,10 @@ fn propose_start(core: &mut Core, id: Id<Continuation>, number: u16, proposing: 
 
 fn start_flight(core: &mut Core, id: Id<Continuation>, connector: u16, origin: EffectOrigin) {
     // The start path retains this slot until it either drops or advances it.
-    let slot = core.flights.get_mut(id).expect("start retains the staged slot");
-    *slot = Continuation::Effect { route: Box::new(Flight::Describing(Some(Describing { connector, origin }))) };
+    core.flights.begin_effect(id, Flight::Describing(Some(Describing { connector, origin })));
 }
 
-fn describing(flights: &mut Slab<Continuation>, id: Id<Continuation>) -> Option<(&mut Flight, Describing)> {
+fn describing(flights: &mut Flights, id: Id<Continuation>) -> Option<(&mut Flight, Describing)> {
     let Continuation::Effect { route } = flights.get_mut(id)? else { return None };
     let route = route.as_mut();
     let request = match route {
@@ -410,7 +414,7 @@ pub(crate) fn up(
             let id = Id::from_token(owner);
             let answer = authority::Given { judge, verdict, at, state };
             if let Some(judging) = judged(core, &env.limits, id, answer, guarded) {
-                core.reclaim_flight(id);
+                core.flights.reclaim(id);
                 complete(core, env, work, &mut out, owner, judging);
             }
         }
@@ -431,7 +435,7 @@ pub(crate) fn up(
             closed(core, &env.limits, work, task, source);
         }
         contract::effects::Up::Owner { request } => {
-            let owner = core.effect_owner();
+            let owner = core.flights.effect_owner();
             out.push(Output::Port(Request::Ask(
                 contract::Connector(source),
                 contract::Ask::Effects(contract::effects::Ask::Owner { request, owner }),
@@ -536,7 +540,7 @@ pub(crate) fn adopted(
 fn describe_busy(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out: &mut Queue<Output>, owner: Token) {
     let id = Id::from_token(owner);
     if let Some((_, flight)) = describing(&mut core.flights, id) {
-        core.reclaim_flight(id);
+        core.flights.reclaim(id);
         drop_with(
             out,
             flight.connector,
@@ -569,7 +573,7 @@ fn describe_busy(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out
 fn describe_refused(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out: &mut Queue<Output>, owner: Token) {
     let id = Id::from_token(owner);
     if let Some((_, flight)) = describing(&mut core.flights, id) {
-        core.reclaim_flight(id);
+        core.flights.reclaim(id);
         drop_with(
             out,
             flight.connector,
@@ -648,7 +652,7 @@ fn described(
         }
     }
     if judging.judges.is_empty() {
-        core.reclaim_flight(id);
+        core.flights.reclaim(id);
         complete(core, env, work, out, owner, judging);
         return;
     }
@@ -878,7 +882,7 @@ fn complete(
     let task = origin.task();
     for resource in held_resources(core, &description) {
         work.push(Work::Tasks(tasks::Event::EffectInFlight {
-            reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::EffectInFlight)),
+            reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::EffectInFlight)),
             task,
             resource,
             entry,
@@ -1089,13 +1093,13 @@ fn complete_accept(
     let message = fresh(&mut core.counters, Family::Message).expect("acceptance message admitted");
     let token = to.into_token();
     let flight = match key {
-        Some(key) => core.fly_call(token, crate::RoutedCall::Decide { key, proposal: proposal.number }),
+        Some(key) => core.flights.fly_call(token, crate::RoutedCall::Decide { key, proposal: proposal.number }),
         None => {
             let person = match by {
                 tasks::Party::Person(person) => person,
                 tasks::Party::Task(_) | tasks::Party::Deployment { .. } => unreachable!("person accepter"),
             };
-            core.fly_person_proposal(crate::PersonProposalRoute::Deciding {
+            core.flights.fly_person_proposal(crate::PersonProposalRoute::Deciding {
                 request: token,
                 proposer: proposal.proposer,
                 proposal: proposal.number,
@@ -1388,7 +1392,7 @@ pub(crate) fn procedure_propose(
         purpose: description.purpose,
     };
     if core.proposal_admit_action(context.project, &action, env.wall).is_err()
-        || core.procedure_proposal_flights() >= env.limits.tasks.tasks
+        || core.flights.procedure_proposal_flights() >= env.limits.tasks.tasks
     {
         drop_with(
             out,
@@ -1433,7 +1437,7 @@ pub(crate) fn procedure_propose(
         procedure_wait(core, work, task, step);
         return;
     };
-    let token = core.fly(crate::routing::flight::Flight::ProcedureProposal {
+    let token = core.flights.fly(crate::routing::flight::Flight::ProcedureProposal {
         owner,
         route: ProcedureProposal { task, step, connector, proposal },
     });
@@ -1474,7 +1478,7 @@ pub(crate) fn procedure_proposed(
     }
     tasks::Event::Procedure {
         reads_project: false,
-        reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Delegate)),
+        reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Delegate)),
         task: route.task,
         step: route.step,
         read: core.tasks.procedure_offered(route.task),
@@ -1485,7 +1489,7 @@ pub(crate) fn procedure_proposed(
 fn procedure_wait(core: &mut Core, work: &mut Queue<Work>, task: u64, step: u64) {
     work.push(Work::Tasks(tasks::Event::Procedure {
         reads_project: false,
-        reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Delegate)),
+        reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Delegate)),
         task,
         step,
         read: core.tasks.procedure_offered(task),

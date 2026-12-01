@@ -348,7 +348,7 @@ fn idle_does_not_count_placement_while_settling() {
 fn idle_does_not_count_effect_staging() {
     let mut engine = fresh_engine(&limits());
     let _header = engine.core.decision_header(false);
-    let _owner = engine.core.effect_owner();
+    let _owner = engine.core.flights.effect_owner();
     assert!(!test_access::core(&engine).quiescent(true));
     assert!(engine::idle(&engine), "the effect waits for the rest of its input");
 }
@@ -1039,7 +1039,7 @@ fn task_waiting_for_more_than_the_document_shows() -> (Engine, Env<Limits>) {
         }
         fixtures::make_batch(&mut core, &limits, tasks::Party::Person(READER), Box::new([row]));
     }
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     read_people(&mut engine, &env, None);

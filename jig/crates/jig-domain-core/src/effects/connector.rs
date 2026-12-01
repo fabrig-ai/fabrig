@@ -196,7 +196,7 @@ impl Core {
     fn repair_period_open(&mut self, project: u32, funder: tasks::Funder) -> (Option<OpenPeriod>, Option<CarvePool>) {
         let open = if self.tasks.funding(funder).is_none() {
             Some(OpenPeriod {
-                reply_to: ReplyTo::new(self.internal(crate::routing::flight::Internal::Admission)),
+                reply_to: ReplyTo::new(self.flights.internal(crate::routing::flight::Internal::Admission)),
                 project,
                 period: self.period(project),
                 budget: self.period_budget(project),

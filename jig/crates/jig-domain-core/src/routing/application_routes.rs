@@ -206,7 +206,7 @@ pub(crate) fn admitted(
     let token = Token::new(number);
     let facts = party_facts(core, person, scope, env.limits.tasks.tree_tasks);
     let named_tasks = crate::request_context::read(core, &named_tasks);
-    let request = core.fly(super::flight::Flight::Application {
+    let request = core.flights.fly(super::flight::Flight::Application {
         request,
         route: Flight { connector, token, part: None, person, sign_in, scope, carried },
     });
@@ -256,7 +256,7 @@ pub(crate) fn continued(
     request: Token,
     named: &[u64],
 ) -> Queue<Output> {
-    let Some((_, flight)) = core.application_mut(request) else { return empty() };
+    let Some((_, flight)) = core.flights.application_mut(request) else { return empty() };
     if flight.connector != source {
         return empty();
     }
@@ -283,14 +283,14 @@ pub(crate) fn part(
     request: Token,
     intent: people::PartyIntent,
 ) -> Queue<Output> {
-    let Some((original, flight)) = core.application_mut(request) else { return empty() };
+    let Some((original, flight)) = core.flights.application_mut(request) else { return empty() };
     assert!(flight.part.is_none(), "one synchronous core part at a time");
     let connector = flight.connector;
     let (person, sign_in) = (flight.person, flight.sign_in);
     if core.people.person(sign_in, env.now, env.wall) != Some(person) {
         return answer(connector, request, people::Outcome::Again(people::Again::Busy), false);
     }
-    let original = core.people_request(original).expect("application party route");
+    let original = core.flights.people_request(original).expect("application party route");
     let closed = match intent.single() {
         Some(Op::Cancel { task, .. }) => match core.tasks.task(*task) {
             None => true,
@@ -306,7 +306,7 @@ pub(crate) fn part(
     let admitted = people::application_part(&mut core.people, &env.with(env.limits.people), original, intent);
     match admitted {
         Ok(route) => {
-            core.application_mut(request).expect("application part owner").1.part = Some(closed);
+            core.flights.application_mut(request).expect("application part owner").1.part = Some(closed);
             let mut child = Queue::uncapped();
             child.push(route);
             super::party::people::tag_people_part(core, env, child, work, Some((request, original, connector)))
@@ -331,7 +331,7 @@ pub(crate) fn finished(
     request: Token,
     outcome: Result<Token, people::Again>,
 ) -> Queue<Output> {
-    let Some((request, flight)) = core.take_application(request) else { return empty() };
+    let Some((request, flight)) = core.flights.take_application(request) else { return empty() };
     assert!(flight.part.is_none(), "core part settled before whole outcome");
     let (outcome, unused) = match outcome {
         Ok(token) => {

@@ -92,7 +92,7 @@ pub(crate) fn make_project_request(
                 holdings: Box::new([people::Holding { person: maker, role: people::Role::Owner }]),
             }));
             routed.work.push(Work::Tasks(tasks::Event::OpenPeriod {
-                reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+                reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Admission)),
                 project,
                 period: 1,
                 budget,

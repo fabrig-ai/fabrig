@@ -112,7 +112,7 @@ impl Core {
             && let Some(ticket) = self.tasks.question_ticket(task, question)
         {
             if crate::acts::at_question_offer(ticket, task, project, person, self.people.role(person, project)) {
-                let request = self.fly(Flight::Saying { request, task, question: Some(question) });
+                let request = self.flights.fly(Flight::Saying { request, task, question: Some(question) });
                 return Ok(tasks::Event::AnswerOfferedQuestion {
                     reply_to: skein_lib::ReplyTo::new(request),
                     project,
@@ -124,7 +124,8 @@ impl Core {
             {
                 let notice = fresh(&mut self.counters, Family::Message)
                     .ok_or(people::Refusal::Limit { which: people::LimitKind::Arithmetic })?;
-                let request = self.fly(Flight::Saying { request, task: ticket.asker, question: Some(question) });
+                let request =
+                    self.flights.fly(Flight::Saying { request, task: ticket.asker, question: Some(question) });
                 return Ok(tasks::Event::PersonQuestionAnswer {
                     reply_to: skein_lib::ReplyTo::new(request),
                     project,
@@ -136,7 +137,7 @@ impl Core {
                 });
             }
         }
-        let request = self.fly(Flight::Saying { request, task, question });
+        let request = self.flights.fly(Flight::Saying { request, task, question });
         let event = match question {
             Some(_) => tasks::Event::Message {
                 reply_to: skein_lib::ReplyTo::new(request),
@@ -242,7 +243,7 @@ impl Core {
             }
         }
         if proof.crossed && kind == fleet::HostKind::Worker {
-            self.adopted.push(fleet::Event::Cross {
+            self.lifecycle.hold_adoption(fleet::Event::Cross {
                 reply_to: skein_lib::ReplyTo::new(Token::new(task)),
                 run: Token::new(task),
                 attempt: Token::new(attempt),
@@ -278,7 +279,7 @@ impl Core {
                 grants.push(fleet_grant(grant)).expect("credential grant room");
             }
         }
-        self.adopted.push(fleet::Event::Adopt {
+        self.lifecycle.hold_adoption(fleet::Event::Adopt {
             worker: position,
             holds: holds.into_boxed(),
             grants: grants.into_boxed(),
@@ -305,7 +306,7 @@ impl Core {
         let id = Id::from_token(request);
         let Flight::Goal { request, .. } = self.flights.get(id)? else { return None };
         let request = *request;
-        self.reclaim_flight(id);
+        self.flights.reclaim(id);
         let outcome = super::refusals::person_task_refusal(self, None, why);
         Some(people::Event::Decided { request, outcome })
     }
@@ -325,7 +326,7 @@ impl Core {
         };
         assert!(*named == proposal, "proposal identity");
         let (request, to, stubs) = (*caller, *to, core::mem::replace(stubs, Box::new([])));
-        self.reclaim_flight(id);
+        self.flights.reclaim(id);
         (people::Event::Decided { request, outcome: people::Outcome::Proposed { proposal, to } }, stubs)
     }
 
@@ -351,7 +352,7 @@ impl Core {
                         None => people::Outcome::Withdrawn { proposal: number },
                     },
                 };
-                self.reclaim_flight(id);
+                self.flights.reclaim(id);
                 return event;
             }
             Some(Flight::Goal { request, route: GoalRoute::Deciding { proposer: named, proposal, by } }) => {
@@ -362,7 +363,7 @@ impl Core {
                 return people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) };
             }
         };
-        self.reclaim_flight(id);
+        self.flights.reclaim(id);
         let choice = match outcome {
             tasks::ProposalOutcome::Accepted => people::ProposalChoice::Accepted,
             tasks::ProposalOutcome::Rejected => people::ProposalChoice::Rejected,
@@ -512,7 +513,7 @@ impl Core {
             context.inbox = inbox.into_boxed();
             context.last_message = word.number;
         }
-        match self.land_task(request) {
+        match self.flights.land_task(request) {
             Some(Flight::Call { request, route: RoutedCall::Message(key), .. }) => {
                 SentRoute::Call { request, key, message: word.number }
             }
@@ -521,15 +522,17 @@ impl Core {
                 let outcome = match question {
                     None => people::Outcome::Said { task, message: word.number },
                     Some(question) => {
-                        let asked =
-                            match self.people.pending_operation(self.people_request(request).expect("party route")) {
-                                Some(Op::Message {
-                                    task,
-                                    kind: jig_domain_contract::ops::MessageKind::Answer { .. },
-                                    ..
-                                }) => *task,
-                                Some(_) | None => task,
-                            };
+                        let asked = match self
+                            .people
+                            .pending_operation(self.flights.people_request(request).expect("party route"))
+                        {
+                            Some(Op::Message {
+                                task,
+                                kind: jig_domain_contract::ops::MessageKind::Answer { .. },
+                                ..
+                            }) => *task,
+                            Some(_) | None => task,
+                        };
                         people::Outcome::QuestionAnswered { task: asked, question, message: word.number }
                     }
                 };

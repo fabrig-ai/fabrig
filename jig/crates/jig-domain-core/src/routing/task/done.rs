@@ -18,7 +18,7 @@ pub(crate) fn done(
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
-    if let Some(flight) = core.land_task_answer(reply_to.into_token()) {
+    if let Some(flight) = core.flights.land_task_answer(reply_to.into_token()) {
         complete(core, env, flight, pending, out);
     }
 }
@@ -63,7 +63,7 @@ pub(crate) fn complete(
             super::follow(core, env, event, pending);
         }
         Flight::Goal { request, route: GoalRoute::Accepting { proposer, proposal, by } } => {
-            let token = core.fly_goal(request, GoalRoute::Deciding { proposer, proposal, by });
+            let token = core.flights.fly_goal(request, GoalRoute::Deciding { proposer, proposal, by });
             super::follow(
                 core,
                 env,
@@ -82,7 +82,7 @@ pub(crate) fn complete(
         Flight::PersonProposal(PersonProposalRoute::Accepting {
             request, person, proposer, proposal, message, ..
         }) => {
-            let token = core.fly_person_proposal(PersonProposalRoute::Deciding {
+            let token = core.flights.fly_person_proposal(PersonProposalRoute::Deciding {
                 request,
                 proposer,
                 proposal,
@@ -177,7 +177,7 @@ fn call_done(
             (key, part)
         }
         RoutedCall::Accepting { key, proposer, proposal, message } => {
-            let token = core.fly_call(request, RoutedCall::Decide { key, proposal });
+            let token = core.flights.fly_call(request, RoutedCall::Decide { key, proposal });
             super::follow(
                 core,
                 env,

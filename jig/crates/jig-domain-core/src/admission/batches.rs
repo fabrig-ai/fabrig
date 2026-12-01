@@ -214,7 +214,7 @@ impl Core {
         match reply {
             Some(reply) => reply,
             None => {
-                let token = self.internal(crate::routing::flight::Internal::Admission);
+                let token = self.flights.internal(crate::routing::flight::Internal::Admission);
                 ReplyTo::new(token)
             }
         }

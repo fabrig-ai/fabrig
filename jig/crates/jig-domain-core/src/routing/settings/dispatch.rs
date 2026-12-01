@@ -538,11 +538,11 @@ pub(crate) fn propose_admitted(
     assert!(fresh == u64::from(number), "same proposal sequence");
     super::restore::proposal_value(core, request, &mut change);
     let heads = s::proposal_heads(&change.items);
-    let request = core.fly_goal(
+    let request = core.flights.fly_goal(
         request,
         crate::GoalRoute::Offering { proposal: fresh, to: people::Role::Owner.number(), stubs: Box::new([]) },
     );
-    core.stage_settings_offer(request, people::Proposer::Party(person), number, *change);
+    core.flights.stage_settings_offer(request, people::Proposer::Party(person), number, *change);
     routed.work.push(Work::Tasks(jig_domain_tasks::Event::ProposePerson {
         reply_to: ReplyTo::new(request),
         proposal: jig_domain_tasks::PersonProposal {
@@ -733,7 +733,7 @@ fn keep_set(core: &mut Core, proposer: people::Proposer, number: u64, pending: b
         if core.settings_proposals.contains_key(&key) {
             return;
         }
-        let (offered_by, offered, mut value) = core.offered_settings().expect("admitted held set");
+        let (offered_by, offered, mut value) = core.flights.offered_settings().expect("admitted held set");
         assert!(offered_by == proposer && offered == number, "same proposal set");
         if value.key.is_none() && has_application(&value.items) {
             let key = core.current.keys;
@@ -913,8 +913,8 @@ pub(crate) fn propose_run(
     }
     let fresh = crate::fresh(&mut core.counters, crate::Family::Message).expect("preflighted proposal number");
     assert!(fresh == next, "same proposal sequence");
-    let token = core.fly_call(to.into_token(), crate::RoutedCall::Propose { key, proposal: next });
-    core.stage_settings_offer(token, people::Proposer::Task(key.task), number, set);
+    let token = core.flights.fly_call(to.into_token(), crate::RoutedCall::Propose { key, proposal: next });
+    core.flights.stage_settings_offer(token, people::Proposer::Task(key.task), number, set);
     work.push(Work::Tasks(tasks::Event::Propose { reply_to: ReplyTo::new(token), proposal }));
     Queue::uncapped()
 }

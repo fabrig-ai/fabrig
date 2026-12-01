@@ -10,7 +10,7 @@ pub(crate) fn room(core: &Core, task: u64, most: u32) -> bool {
 }
 
 pub(crate) fn next(core: &mut Core, task: u64, most: u32) -> Option<HostWork> {
-    if core.stopping || core.relaying.contains_key(&task) || !room(core, task, most) {
+    if core.stopping() || core.relaying.contains_key(&task) || !room(core, task, most) {
         return None;
     }
     let proof = core.proofs.get(&task)?;

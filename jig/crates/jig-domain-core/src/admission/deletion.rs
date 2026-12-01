@@ -117,7 +117,7 @@ pub(crate) fn restored(core: &mut Core) -> bool {
     for (&project, name) in &core.names {
         for (&other, previous) in &core.names {
             if project != other && people::same_name(name, previous) {
-                core.restore_failure = Some(crate::start::Failure::ProjectPolicy { project });
+                core.lifecycle.record_restore_failure(crate::start::Failure::ProjectPolicy { project });
                 return false;
             }
         }
@@ -324,7 +324,7 @@ fn cancel(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: 
         return;
     }
     // This synchronous child decision owns its terminal; no people flight is retained.
-    let token = core.internal(crate::routing::flight::Internal::Deletion { project });
+    let token = core.flights.internal(crate::routing::flight::Internal::Deletion { project });
     core.deletions.live.get_mut(&project).expect("kept deletion").compound = Some(token);
     crate::routing::deletion_work(
         core,
@@ -377,7 +377,7 @@ fn rows(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u3
 
 /// Continue a project's deletion once its notes are dropped.
 pub(crate) fn notes_dropped(core: &mut Core, env: &Env<Limits>, owner: Token, out: &mut Queue<Output>) {
-    if let Some(crate::routing::NoteRoute::Deletion { project }) = core.take_note(owner) {
+    if let Some(crate::routing::NoteRoute::Deletion { project }) = core.flights.take_note(owner) {
         let state = core.deletions.live.get_mut(&project).expect("kept deletion");
         state.notes = None;
         state.step = people::DeletionStep::Release;

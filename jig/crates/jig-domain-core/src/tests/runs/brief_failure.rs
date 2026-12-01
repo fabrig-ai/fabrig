@@ -98,7 +98,7 @@ fn a_required_child_section_keeps_its_failure_and_releases_preparation() {
 #[test]
 fn an_exhausted_run_number_counts_as_permanent_and_tells_the_root() {
     let (mut core, limits) = make_tree();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     runs::run_choice::host(&mut core, &limits, Token::new(7), &[b"scripted"]);
     runs::run_choice::account(&mut core, &limits, accounts::Event::Want);
     runs::run_choice::granted(&mut core, &limits, 1);
@@ -132,7 +132,7 @@ fn a_full_result_read_table_pauses_with_its_reason() {
     };
     let (mut core, limits) = preparing();
     for task in 10..10 + core.flight_tasks_capacity {
-        core.fly(Flight::ResultRead(ResultRead {
+        core.flights.fly(Flight::ResultRead(ResultRead {
             why: ReadFor::Preparation { task: u64::from(task), last_message: 0 },
             ids: Box::new([12]),
             at: 0,

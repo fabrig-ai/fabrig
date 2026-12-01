@@ -68,7 +68,7 @@ fn touch(core: &mut Core, change: Change) {
     if core.view_names.is_empty() {
         return;
     }
-    for (id, _) in &core.flights {
+    for (id, _) in core.flights.iter() {
         let watcher = id.token();
         let Some((connector, _, scope, party, _)) = super::routes::application_subject(core, watcher) else {
             continue;

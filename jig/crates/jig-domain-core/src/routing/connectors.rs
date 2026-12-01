@@ -84,7 +84,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             }
             resources::Up::ProcedureHoldings { request, holdings, refused } => {
                 core.judgements.answered(source, Subject::ProcedureHoldings(request));
-                if core.stopping || core.settling {
+                if core.stopping() || core.settling() {
                     return stopping::empty();
                 }
                 delegation::procedure_holdings(core, env, work, request, source, holdings, refused)
@@ -216,7 +216,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 unreachable!("seed requests answer at the engine entrance")
             }
             procedures::Up::Step { task, step, code, decision } => {
-                if core.stopping || core.settling {
+                if core.stopping() || core.settling() {
                     return stopping::empty();
                 }
                 delegation::procedure_step(

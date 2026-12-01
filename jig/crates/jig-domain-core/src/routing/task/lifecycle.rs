@@ -245,7 +245,7 @@ pub(crate) fn activate(core: &mut Core, task: u64) {
         core.wait_alarms.changed(task);
     }
     let needs_load = core.pending_note_briefs.get(&task) == Some(&crate::routing::NoteBrief::Activation);
-    if core.settling || needs_load {
+    if core.settling() || needs_load {
         let _pending = core.pending_note_briefs.remove(&task);
     }
     crate::routing::children::remember_due(core, task, needs_load);

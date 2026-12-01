@@ -93,7 +93,7 @@ impl Core {
         if !self.reserve_call(key, CallHolder::Routed) {
             return None;
         }
-        Some(self.fly_call(token, RoutedCall::Subscribe { key, subscription, topic: Some((connector, topic)) }))
+        Some(self.flights.fly_call(token, RoutedCall::Subscribe { key, subscription, topic: Some((connector, topic)) }))
     }
 }
 
@@ -361,7 +361,7 @@ pub(crate) enum NoteBrief {
 
 impl Core {
     pub(crate) fn begin_note_route(&mut self, route: NoteRoute) -> Token {
-        self.fly(flight::Flight::Note(route))
+        self.flights.fly(flight::Flight::Note(route))
     }
 }
 
@@ -408,8 +408,8 @@ pub(crate) fn step_store(core: &mut Core, env: &Env<Limits>, input: crate::engin
         }
         In::Fill { bytes } => {
             if hold_store_report(core) {
-                if !core.stopping && core.start_failure().is_none() {
-                    core.start.fill = Some(bytes);
+                if !core.stopping() && core.start_failure().is_none() {
+                    core.lifecycle.script_mut().report_fill(bytes);
                 }
                 return Queue::uncapped();
             }
@@ -417,8 +417,8 @@ pub(crate) fn step_store(core: &mut Core, env: &Env<Limits>, input: crate::engin
         }
         In::Census(value) => {
             if hold_store_report(core) {
-                if !core.stopping && core.start_failure().is_none() {
-                    core.start.census = Some(value);
+                if !core.stopping() && core.start_failure().is_none() {
+                    core.lifecycle.script_mut().report_census(value);
                 }
                 return Queue::uncapped();
             }
@@ -601,7 +601,7 @@ pub(crate) fn drain_siblings(
     for _ in 0..remaining {
         // A resumed preparation may be stale or need no notes operation.
         // Drain its continuations before waking the next waiter while notes is idle.
-        if resume_notes && work.is_empty() && !core.stopping && !core.settling {
+        if resume_notes && work.is_empty() && !core.stopping() && !core.settling() {
             effect::note::resume_brief(core, work);
         }
         let Some(next) = work.pop() else { break };
@@ -648,7 +648,7 @@ pub(crate) fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Output>
                     | Request::Now(_),
                 )
                 | Output::Host(_) => {
-                    core.start.held.push(request);
+                    core.lifecycle.script_mut().hold(request);
                 }
             }
         }
@@ -692,7 +692,7 @@ pub(crate) fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Output> 
     let oldest = core.current.oldest;
     core.run_now = env.now;
     core.run_wall = env.wall;
-    if core.stopping {
+    if core.stopping() {
         return stopping::empty();
     }
     let mut child = Queue::uncapped();
@@ -820,7 +820,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             view::routes::open_run(core, env, watcher, sign_in, task, turn, offset)
         }
         CoreEvent::Party(PartyIn::Unwatch { watcher }) => {
-            let Some(watcher) = core.watch_flight_id(watcher) else {
+            let Some(watcher) = core.flights.watch_flight_id(watcher) else {
                 let mut out = Queue::uncapped();
                 out.push(Output::Port(Request::Held(Peer::Party(PartyOut::WatchEnded {
                     watcher,
@@ -831,11 +831,11 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             route_view(core, env, views::Event::EndWatch { watcher, end: views::End::Unwatched })
         }
         CoreEvent::Party(PartyIn::Delivered { watcher }) => {
-            let Some(watcher) = core.watch_flight_id(watcher) else { return Queue::uncapped() };
+            let Some(watcher) = core.flights.watch_flight_id(watcher) else { return Queue::uncapped() };
             route_view(core, env, views::Event::Delivered { watcher })
         }
         CoreEvent::Party(PartyIn::StreamDelivered { watcher }) => {
-            let Some(watcher) = core.watch_flight_id(watcher) else { return Queue::uncapped() };
+            let Some(watcher) = core.flights.watch_flight_id(watcher) else { return Queue::uncapped() };
             view::routes::stream_delivered(core, env, watcher)
         }
         CoreEvent::RunCall { run, attempt, call } => view::routes::run_call(core, env, run, attempt, call),
@@ -920,10 +920,10 @@ fn route_application(
         }
         In::Charters { set, followers } => core.take_project_charters(env, set, &followers),
         In::Settling => {
-            core.settling = true;
+            core.lifecycle.begin_settling();
             stopping::empty()
         }
-        In::StartRecurring { .. } | In::Period { .. } if core.settling => stopping::empty(),
+        In::StartRecurring { .. } | In::Period { .. } if core.settling() => stopping::empty(),
         In::Stopping => stopping::start(core, env, work),
         In::Act { act, carrying, models } => match act.by {
             Actor::Deployment { reply: Some(_), .. } => {
@@ -969,7 +969,7 @@ fn unused_act_carrying(carrying: Option<crate::Carrying>, out: Queue<Output>) ->
 #[expect(clippy::too_many_lines, reason = "the timer vocabulary routes each owner's requests exhaustively")]
 pub(crate) fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Output> {
     if timer == Timer::Advance {
-        if core.stopping {
+        if core.stopping() {
             return stopping::empty();
         }
         return resume_fleet(core, env);

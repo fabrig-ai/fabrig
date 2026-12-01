@@ -30,8 +30,11 @@ impl Core {
         if let Some(failure) = self.start_failure() {
             return Action::Refused(failure);
         }
-        assert!(self.start.phase == Some(done) && self.start.waiting.is_none(), "start phase completed in order");
-        if self.stopping || (done == Phase::Link && !crate::settings::application::defaults_received(self)) {
+        assert!(
+            self.lifecycle.script().phase == Some(done) && self.lifecycle.script().waiting.is_none(),
+            "start phase completed in order"
+        );
+        if self.stopping() || (done == Phase::Link && !crate::settings::application::defaults_received(self)) {
             return Action::Idle;
         }
         let next = match done {
@@ -48,7 +51,7 @@ impl Core {
                 // The first start commit (Wires at the latest) saves the header.
                 // Do not dirty it here: a loaded header is not a first-start seed.
                 for kind in crate::runs::waits::STARTUP_KINDS {
-                    let _kept = self.counters.deployment.set_wait_floor(kind, self.start.at);
+                    let _kept = self.counters.deployment.set_wait_floor(kind, self.lifecycle.script().at);
                 }
                 if self.counters.dirty() && self.kinds.is_empty() {
                     super::first::start_seed(self, env, out);
@@ -124,8 +127,8 @@ impl Core {
                     }
                 }
                 // Each restored claim is delivered once before the fleet opens placement.
-                for _ in 0..self.adopted.len() {
-                    let event = self.adopted.pop().expect("restored claims are bounded by live tasks");
+                for _ in 0..self.lifecycle.adoption_count() {
+                    let event = self.lifecycle.pop_adoption().expect("restored claims are bounded by live tasks");
                     let mut child = crate::routing::step(self, env, crate::CoreEvent::Fleet(event));
                     for _ in 0..child.len() {
                         out.push(child.pop().expect("bounded fleet outputs"));
@@ -139,8 +142,8 @@ impl Core {
                 Phase::Open
             }
             Phase::Open => {
-                self.opened = true;
-                self.settings_brought = self.start.brought.take().unwrap_or_default();
+                self.lifecycle.open();
+                self.settings_brought = self.lifecycle.script_mut().brought.take().unwrap_or_default();
                 out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsBrought(Box::new(
                     self.settings_brought.clone(),
                 ))))));
@@ -155,7 +158,7 @@ impl Core {
                     self.tell_funding_policy_change(project, None, out);
                     self.tell_funding_period_change(project, self.period(project), None, out);
                 }
-                self.start.phase = None;
+                self.lifecycle.script_mut().phase = None;
                 crate::settings::facts::revision(self, &env.limits, out);
                 for &connector in &self.connectors {
                     out.push(Output::Port(Request::Ask(
@@ -174,13 +177,16 @@ impl Core {
         if let Some(failure) = self.start_failure() {
             return Action::Refused(failure);
         }
-        assert!(self.start.phase == Some(Phase::Sweep) && self.start.waiting.is_none(), "sweep waits for its commit");
-        if self.stopping {
+        assert!(
+            self.lifecycle.script().phase == Some(Phase::Sweep) && self.lifecycle.script().waiting.is_none(),
+            "sweep waits for its commit"
+        );
+        if self.stopping() {
             return Action::Idle;
         }
         match input {
             SweepInput::Next => {
-                let Some(record) = self.start.sweep.pop() else { return Action::Idle };
+                let Some(record) = self.lifecycle.script_mut().sweep.pop() else { return Action::Idle };
                 match &record {
                     // The sweep erases only expired rows (jig/docs/design/domain/engine/restart.md).
                     people::Stored::Policy { .. }
@@ -198,7 +204,7 @@ impl Core {
                 }
                 let mut child = Queue::uncapped();
                 self.people.start_sweep_row(
-                    &Env { wall: self.start.at, ..env.with(env.limits.people) },
+                    &Env { wall: self.lifecycle.script().at, ..env.with(env.limits.people) },
                     &record,
                     &mut child,
                 );
@@ -218,14 +224,14 @@ impl Core {
                 self.start_commit(AfterCommit::SweepPage)
             }
             SweepInput::Finished => {
-                assert!(self.start.sweep.is_empty(), "sweep rows finish before the switch");
+                assert!(self.lifecycle.script().sweep.is_empty(), "sweep rows finish before the switch");
                 self.start_ask(Phase::Switch)
             }
         }
     }
 
     pub(crate) fn start_resumed(&mut self, env: &Env<Limits>, after: AfterCommit, out: &mut Queue<Output>) -> Resumed {
-        self.start.waiting = None;
+        self.lifecycle.script_mut().waiting = None;
         match after {
             AfterCommit::AdoptRuns => Resumed::Adopted(self.start_adopting(env, out)),
             AfterCommit::LoadInbox => {
@@ -244,11 +250,11 @@ impl Core {
         assert!(self.people.start_complete(&env.with(env.limits.people)), "linked people complete after durable Wires");
         let _adoption = self.start_ask(Phase::AdoptRuns);
         self.tell_restored_proofs(out);
-        for _ in 0..self.start.held.len() {
-            let request = self.start.held.pop().expect("start output held through Wires");
+        for _ in 0..self.lifecycle.script().held.len() {
+            let request = self.lifecycle.script_mut().held.pop().expect("start output held through Wires");
             out.push(request);
         }
-        let pending = core::mem::replace(&mut self.start.waiting_tasks, Queue::uncapped());
+        let pending = core::mem::replace(&mut self.lifecycle.script_mut().waiting_tasks, Queue::uncapped());
         crate::routing::start_task_outputs(self, env, pending, out);
         let mut activated = crate::routing::step(self, env, crate::CoreEvent::Tasks(tasks::Event::Restored));
         for _ in 0..activated.len() {
@@ -272,10 +278,10 @@ impl Core {
     #[cfg(test)]
     pub(crate) fn start_resume(&mut self, env: &Env<Limits>, resume: Resume, out: &mut Queue<Output>) -> Action {
         use crate::routing::flight::Kind;
-        if self.start.waiting != Some(resume) {
+        if self.lifecycle.script().waiting != Some(resume) {
             return Action::Idle;
         }
-        match self.land_kind(resume.0, Kind::Resume) {
+        match self.flights.land_kind(resume.0, Kind::Resume) {
             Some(Flight::ResumeStart(after)) => match self.start_resumed(env, after, out) {
                 Resumed::Drive(action) => action,
                 Resumed::SweepPage => Action::Step(Phase::Sweep),
@@ -287,17 +293,17 @@ impl Core {
     }
 
     fn start_store_reports(&mut self) {
-        if let Some(census) = self.start.census.take() {
+        if let Some(census) = self.lifecycle.script_mut().census.take() {
             self.census = Some(census);
             self.touch_deployment();
         }
-        if let Some(bytes) = self.start.fill.take() {
+        if let Some(bytes) = self.lifecycle.script_mut().fill.take() {
             self.fill = bytes;
         }
     }
 
     pub(crate) fn start_collect_failure(&mut self) {
-        if self.start.phase.is_none() || self.start.failure.is_some() {
+        if self.lifecycle.script().phase.is_none() || self.lifecycle.script().failure.is_some() {
             return;
         }
         let failure = if let Some(failure) = self.people.restore_failure() {
@@ -333,7 +339,7 @@ impl Core {
                 record: Key::Accounts(failure.key),
                 linked: Linked::Record(Key::Accounts(failure.target)),
             })
-        } else if let Some(failure) = &self.restore_failure {
+        } else if let Some(failure) = self.lifecycle.restore_failure() {
             Some(failure.clone())
         } else {
             match self.accounts.restore_limit() {
@@ -347,7 +353,7 @@ impl Core {
     }
 
     fn start_link(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) {
-        if self.start.failure.is_some() {
+        if self.lifecycle.script().failure.is_some() {
             return;
         }
         if let Some((task, party, _)) = self.census_position {
@@ -357,7 +363,7 @@ impl Core {
             });
             return;
         }
-        if let Some((record, target)) = self.start.missing.clone() {
+        if let Some((record, target)) = self.lifecycle.script().missing.clone() {
             let _refused = self.start_refuse(Failure::Link { record, linked: Linked::Record(target) });
             return;
         }
@@ -372,7 +378,7 @@ impl Core {
         let mut child = Queue::uncapped();
         crate::routing::step::step_tasks(self, env, tasks::Event::Check, &mut child);
         self.start_collect_failure();
-        if self.start.failure.is_some() {
+        if self.lifecycle.script().failure.is_some() {
             return;
         }
         if let Err(failure) = self.start_cross_links() {
@@ -381,7 +387,7 @@ impl Core {
         }
         let mut accounts = crate::routing::want_accounts(self, env);
         self.start_collect_failure();
-        if self.start.failure.is_some() {
+        if self.lifecycle.script().failure.is_some() {
             return;
         }
         for _ in 0..accounts.len() {
@@ -400,20 +406,20 @@ impl Core {
                     out.push(Output::Port(Request::Write(Write::Save(crate::Record::Tasks(record)))));
                 }
                 tasks::Request::Released { revision } => self.release_revision(env, revision, out),
-                request => self.start.waiting_tasks.push(request),
+                request => self.lifecycle.script_mut().waiting_tasks.push(request),
             }
         }
     }
 
     fn start_ask(&mut self, phase: Phase) -> Action {
-        self.start.phase = Some(phase);
+        self.lifecycle.script_mut().phase = Some(phase);
         Action::Step(phase)
     }
 
     fn start_commit(&mut self, after: AfterCommit) -> Action {
-        let token = self.fly(Flight::ResumeStart(after));
+        let token = self.flights.fly(Flight::ResumeStart(after));
         let resume = Resume(token);
-        self.start.waiting = Some(resume);
+        self.lifecycle.script_mut().waiting = Some(resume);
         Action::Commit(resume)
     }
 }

@@ -220,7 +220,7 @@ fn sent_words_follow_prepared_parts_and_always_complete_their_route() {
         };
         let request = Token::new(11);
         let key = CallKey { task: 2, attempt: 1, completion: 1, position: 0 };
-        let flight = core.fly_call(request, RoutedCall::Message(key));
+        let flight = core.flights.fly_call(request, RoutedCall::Message(key));
         let route = core.sent(flight, 1, &word, limits.tasks.inbox_messages, limits.tasks.tasks);
         let SentRoute::Call { request: completed, key: caller, message } = route else {
             panic!("{name}: sent word completes its call");
@@ -232,7 +232,7 @@ fn sent_words_follow_prepared_parts_and_always_complete_their_route() {
             expected.last_message = 1;
         }
         assert_eq!(core.contexts.get(&1), Some(&expected), "{name}: prepared snapshot");
-        assert!(core.land_task(flight).is_none(), "{name}: route consumed once");
+        assert!(core.flights.land_task(flight).is_none(), "{name}: route consumed once");
     }
 }
 

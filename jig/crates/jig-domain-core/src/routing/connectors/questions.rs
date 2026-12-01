@@ -80,7 +80,7 @@ fn make_prepared(
 }
 
 fn question_reply(core: &mut Core, connector: u16, request: Token, by: QuestionBy, task: u64) -> ReplyTo {
-    ReplyTo::new(core.internal(Internal::PersonQuestion(Making { connector, request, task, by })))
+    ReplyTo::new(core.flights.internal(Internal::PersonQuestion(Making { connector, request, task, by })))
 }
 
 fn prepare(core: &mut Core, env: &Env<Limits>, question: PersonQuestion) -> Result<Prepared, PersonQuestionRefused> {

@@ -280,7 +280,7 @@ fn a_made_sign_in_settles_with_its_sources_first_answer() {
         CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER }),
     ));
     drop(finish_watch_outputs(&mut core, &env.limits));
-    let subject = core.named_watch(WATCHER).expect("accounts watch").subject;
+    let subject = core.flights.named_watch(WATCHER).expect("accounts watch").subject;
     assert!(core.changed_views.is_empty());
 
     let awaiting = document(&core, &env, ALICE);
@@ -830,7 +830,7 @@ fn a_hosts_program_email_is_kept_and_marks_the_holders_accounts() {
         }
     }
     assert_eq!(saved, Some(core::slice::from_ref(&expected)));
-    let subject = core.named_watch(WATCHER).expect("accounts watch").subject;
+    let subject = core.flights.named_watch(WATCHER).expect("accounts watch").subject;
     assert!(core.changed_views.contains(&subject));
     assert_eq!(document(&core, &env, ALICE).accounts.get(0).expect("holder account").number, OWN);
     for (state, email) in [(LoginState::NotSignedIn, None), (LoginState::Usable, None)] {

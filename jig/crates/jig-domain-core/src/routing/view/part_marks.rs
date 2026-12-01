@@ -53,7 +53,7 @@ fn touch(core: &mut Core, task: u64, input: Input) {
             let _new = core.changed_views.insert(name).expect("bounded part input marks");
         }
     }
-    for (name, flight) in &core.flights {
+    for (name, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         if !binding.inbox_needs.as_slice().contains(&task) {
             continue;

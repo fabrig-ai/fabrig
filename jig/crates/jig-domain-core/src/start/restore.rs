@@ -18,7 +18,7 @@ impl Core {
             Some(Phase::LoadInbox) => self.restore_inbox_row(&env.limits, &record),
             Some(Phase::Sweep) => {
                 let Record::People(row) = record else { unreachable!("people sweep range") };
-                self.start.sweep.push(row);
+                self.lifecycle.script_mut().sweep.push(row);
                 return Restore::Swept;
             }
             Some(Phase::LoadCore | Phase::RestoreConnector { .. }) => match record {
@@ -46,7 +46,7 @@ impl Core {
                         || self.authority.policy(project).is_none()
                         || self.visibility.public.insert(project, ()).is_err()
                     {
-                        self.restore_failure = Some(crate::start::Failure::ProjectPolicy { project });
+                        self.lifecycle.record_restore_failure(crate::start::Failure::ProjectPolicy { project });
                         false
                     } else {
                         crate::public::restored(self, project);

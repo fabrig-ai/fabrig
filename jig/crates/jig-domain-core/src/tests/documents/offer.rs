@@ -487,7 +487,7 @@ fn watching() -> (Core, Limits) {
 }
 
 fn marked(core: &Core) -> bool {
-    core.changed_views.contains(&core.named_watch(WATCHER).unwrap().subject)
+    core.changed_views.contains(&core.flights.named_watch(WATCHER).unwrap().subject)
 }
 
 #[test]

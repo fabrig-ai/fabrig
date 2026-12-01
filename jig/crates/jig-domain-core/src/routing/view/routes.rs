@@ -194,7 +194,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                         continue;
                     }
                     Ok(documents::Document::Inbox(inbox)) => {
-                        let binding = core.watch_binding_mut(watcher).expect("bound inbox watch");
+                        let binding = core.flights.watch_binding_mut(watcher).expect("bound inbox watch");
                         binding.inbox_tasks = documents::inbox_tasks(&inbox, &env.limits);
                         let name = binding.subject;
                         let subject = &core.view_names.get(name).expect("bound inbox subject").subject;
@@ -237,7 +237,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 Some((connector, subject, _, _, _)) => {
                     out.push(Output::Port(Request::Held(Peer::Party(
                         crate::engine::party::Out::ApplicationDelivery {
-                            watcher: core.watcher(watcher).expect("bound watcher"),
+                            watcher: core.flights.watcher(watcher).expect("bound watcher"),
                             connector,
                             subject,
                         },
@@ -246,7 +246,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 None => {
                     let document = documents.remove(&watcher).expect("delivery follows construction");
                     out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Delivery {
-                        watcher: core.watcher(watcher).expect("bound watcher"),
+                        watcher: core.flights.watcher(watcher).expect("bound watcher"),
                         document: Box::new(document),
                     }))));
                 }
@@ -255,7 +255,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 out.push(watch_ended(core, watcher, why));
             }
             views::Request::Refused { watcher, refusal } => {
-                let external = core.watcher(watcher).expect("bound watcher");
+                let external = core.flights.watcher(watcher).expect("bound watcher");
                 forget_watch(core, watcher);
                 let why = match refusal {
                     views::Refusal::Busy => WatchRefusal::Busy,
@@ -266,12 +266,12 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 }))));
             }
             views::Request::Stream { watcher, turn, revision, from, to, text, cut, mut call, mut writing } => {
-                let binding = core.watch_binding(watcher).expect("stream has a bound watcher");
+                let binding = core.flights.watch_binding(watcher).expect("stream has a bound watcher");
                 let subject = &core.view_names.get(binding.subject).expect("bound stream subject").subject;
                 let Subject::Run { task } = subject else { unreachable!("only runs stream text") };
                 crate::reads::withheld::live(core, binding.party, *task, &mut call, &mut writing);
                 out.push(Output::Port(Request::Now(Peer::Party(crate::engine::party::Out::RunText {
-                    watcher: core.watcher(watcher).expect("bound watcher"),
+                    watcher: core.flights.watcher(watcher).expect("bound watcher"),
                     turn,
                     revision,
                     from,
@@ -290,7 +290,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
 fn watch_ended(core: &mut Core, watcher: Token, why: views::End) -> Output {
     use crate::engine::party;
 
-    let external = core.watcher(watcher).expect("bound watcher");
+    let external = core.flights.watcher(watcher).expect("bound watcher");
     let value = match application_subject(core, watcher) {
         Some((connector, subject, _, _, _)) => {
             party::Out::ApplicationWatchEnded { watcher: external, connector, subject, why }
@@ -412,7 +412,7 @@ fn open_follow(
         window.rows.min(env.limits.documents.rows)
     };
     let window = Window { rows, ..window };
-    if core.watch_flight_id(watcher).is_some() || core.watch_flights() >= env.limits.views.watchers {
+    if core.flights.watch_flight_id(watcher).is_some() || core.flights.watch_flights() >= env.limits.views.watchers {
         return refused_subject(watcher, &subject, WatchRefusal::Busy);
     }
     if let Some(why) = admission(core, env, party, &subject, &window) {
@@ -449,7 +449,7 @@ fn open_follow(
         }
     };
     let view_window = views::Window { rows: window.rows, after: None };
-    let watcher = core.fly(crate::routing::flight::Flight::Watch {
+    let watcher = core.flights.fly(crate::routing::flight::Flight::Watch {
         watcher,
         binding: WatchBinding {
             party,
@@ -522,7 +522,7 @@ pub(super) fn application_subject(
     core: &Core,
     watcher: Token,
 ) -> Option<(u16, Token, jig_domain_people::ApplicationScope, u64, Window)> {
-    let binding = core.watch_binding(watcher)?;
+    let binding = core.flights.watch_binding(watcher)?;
     let subject = &core.view_names.get(binding.subject)?.subject;
     match subject.shape() {
         SubjectShape::Application { scope, connector, subject } => {
@@ -534,7 +534,7 @@ pub(super) fn application_subject(
 
 /// Marks are gathered until all of the decision's connector handoffs finish.
 pub(crate) fn marked(core: &mut Core, connector: u16, subjects: List<Token>) -> Queue<Output> {
-    for (_, flight) in &core.flights {
+    for (_, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         let subject = &core.view_names.get(binding.subject).expect("bound application subject").subject;
         let touched = match subject.shape() {
@@ -551,7 +551,7 @@ pub(crate) fn marked(core: &mut Core, connector: u16, subjects: List<Token>) -> 
 }
 
 fn withdraw_terminal(core: &mut Core, watcher: Token) {
-    let Some(binding) = core.watch_binding(watcher) else { return };
+    let Some(binding) = core.flights.watch_binding(watcher) else { return };
     if let Subject::Terminal { .. } = core.view_names.get(binding.subject).expect("bound subject").subject {
         let party = binding.party;
         core.accounts.withdraw_terminal(party, watcher);
@@ -562,7 +562,7 @@ fn forget_watch(core: &mut Core, watcher: Token) {
     let _marked = core.changed_watches.remove(&watcher);
     withdraw_terminal(core, watcher);
     let Some(crate::routing::flight::Flight::Watch { binding, .. }) =
-        core.land_kind(watcher, crate::routing::flight::Kind::Watch)
+        core.flights.land_kind(watcher, crate::routing::flight::Kind::Watch)
     else {
         return;
     };
@@ -575,7 +575,7 @@ fn forget_watch(core: &mut Core, watcher: Token) {
 }
 
 fn watch_closed(core: &Core, watcher: Token) -> bool {
-    match core.watch_binding(watcher) {
+    match core.flights.watch_binding(watcher) {
         Some(binding) => {
             closed_subject(core, binding.party, &core.view_names.get(binding.subject).expect("bound subject").subject)
         }
@@ -590,7 +590,7 @@ fn watch_document(
     now: skein_lib::Time,
     wall: skein_lib::Wall,
 ) -> Result<documents::Document, views::End> {
-    let binding = core.watch_binding(watcher).ok_or(views::End::Gone)?;
+    let binding = core.flights.watch_binding(watcher).ok_or(views::End::Gone)?;
     if core.people.person(binding.sign_in, now, wall) != Some(binding.party) {
         return Err(views::End::SignedOut);
     }
@@ -729,7 +729,7 @@ pub(crate) fn run_call(
 
 fn changed_run(core: &mut Core, env: &Env<Limits>, run: Token, out: &mut Queue<Output>) {
     let mut named = None;
-    for (_, flight) in &core.flights {
+    for (_, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         let subject = &core.view_names.get(binding.subject).expect("bound current-run subject").subject;
         match subject.shape() {
@@ -767,7 +767,7 @@ fn append_stream(requests: Queue<Output>, out: &mut Queue<Output>) {
 
 // Task facts serve both final task and final tree documents, through the same load.
 pub(crate) fn retained_task(core: &Core, watcher: Token) -> Option<u64> {
-    let binding = core.watch_binding(watcher)?;
+    let binding = core.flights.watch_binding(watcher)?;
     retained_subject(&core.view_names.get(binding.subject)?.subject)
 }
 
@@ -804,13 +804,13 @@ pub(crate) fn retained_made(
             views::Request::Deliver { .. } => {
                 let document = document.expect("ready retained document");
                 out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Delivery {
-                    watcher: core.watcher(watcher).expect("bound watcher"),
+                    watcher: core.flights.watcher(watcher).expect("bound watcher"),
                     document: Box::new(document),
                 }))));
                 return out;
             }
             views::Request::Ended { end, .. } => {
-                let external = core.watcher(watcher).expect("bound watcher");
+                let external = core.flights.watcher(watcher).expect("bound watcher");
                 forget_watch(core, watcher);
                 out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::WatchEnded {
                     watcher: external,
@@ -845,7 +845,7 @@ pub(crate) fn parts_made(
     while let Some(request) = child.pop() {
         if let views::Request::Deliver { watcher } = request {
             out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Delivery {
-                watcher: core.watcher(watcher).expect("bound parts watcher"),
+                watcher: core.flights.watcher(watcher).expect("bound parts watcher"),
                 document: Box::new(document.take().expect("ready parts document")),
             }))));
         } else {

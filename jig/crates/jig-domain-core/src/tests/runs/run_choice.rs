@@ -129,7 +129,7 @@ fn ready(none: bool) -> (Core, Limits) {
     config.settings.llm_providers.providers = Box::new([config.settings.llm_providers.providers[0].clone(), provider]);
     let mut core = seeded_core(config, &limits).expect("fixture core configuration");
     core.people = base.people;
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     restore_key_account(&mut core, &limits, 0, 1, 1);
     if !none {
         restore_key_account(&mut core, &limits, 3, 2, 2);
@@ -428,7 +428,7 @@ fn restored_claims_pass_their_worker_setting_as_a_position() {
         core.proofs.insert(TASK, proof).unwrap();
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         core.adopt(&env, TASK, 7, 0);
-        let position = match core.adopted.pop().expect("restored claim") {
+        let position = match core.lifecycle.pop_adoption().expect("restored claim") {
             fleet::Event::Adopt { worker, .. } if !crossed => worker,
             fleet::Event::Cross { worker, .. } if crossed => worker,
             other => panic!("restored claim: {other:?}"),
@@ -561,7 +561,7 @@ fn a_due_procedure_steps_before_a_due_agent() {
     const LATER: Wall = Wall::from_nanos(1);
     for (same_goal, later) in [(true, false), (true, true), (false, false)] {
         let (mut core, limits) = tree_core();
-        core.opened = true;
+        core.lifecycle.set_opened_for_test(true);
         let (creator, funder, agent_priority, procedure_priority) = if same_goal {
             let mut goal = new_row(&core, GOAL, PERIOD, Some(1));
             goal.numbers.budget = 300;
@@ -640,7 +640,7 @@ fn a_lower_numbered_goals_waiting_run_starts_first() {
         (Some(1), Some(1), EARLIER, OLDER),
     ] {
         let (mut core, limits) = tree_core();
-        core.opened = true;
+        core.lifecycle.set_opened_for_test(true);
         for (task, priority, since) in [(OLDER, older_priority, EARLIER), (NEWER, newer_priority, newer_since)] {
             let row = new_row(&core, task, tasks::Funder::Period { project: 1, period: 1 }, priority);
             fixtures::make_batch_at(&mut core, &limits, tasks::Party::Person(1), Box::new([row]), since);
@@ -803,7 +803,7 @@ fn adoption_uses_recorded_sources_through_refresh_and_removal() {
             account(&mut core, &limits, accounts::Event::Limited { account: 2, reset: None });
         }
         core.adopt(&Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, TASK, 7, 0);
-        let fleet::Event::Adopt { holds, grants, .. } = core.adopted.pop().unwrap() else {
+        let fleet::Event::Adopt { holds, grants, .. } = core.lifecycle.pop_adoption().unwrap() else {
             panic!("recorded adoption")
         };
         assert_eq!(holds.as_ref(), [fleet::GrantName { table: GrantTable::Accounts, account: 2 }]);
@@ -816,7 +816,9 @@ fn adoption_uses_recorded_sources_through_refresh_and_removal() {
     core.proofs.get_mut(&TASK).unwrap().accounts[0] =
         authority::AccountBinding { provider: 1, account: 99, source: 99 };
     core.adopt(&Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, TASK, 7, 0);
-    let fleet::Event::Adopt { grants, .. } = core.adopted.pop().unwrap() else { panic!("removed source history") };
+    let fleet::Event::Adopt { grants, .. } = core.lifecycle.pop_adoption().unwrap() else {
+        panic!("removed source history")
+    };
     assert!(grants.is_empty(), "the usable source 1 cannot replace removed source 99");
 }
 
@@ -1153,7 +1155,7 @@ fn a_progress_count_leaves_due_task_watches_unmarked() {
     );
     let subject =
         core.view_names.insert(WatchedSubject { subject: Subject::Task { task: TASK }, watchers: 1 }).unwrap();
-    core.fly(flight::Flight::Watch {
+    core.flights.fly(flight::Flight::Watch {
         watcher: Token::new(99),
         binding: WatchBinding {
             party: 1,
@@ -2024,7 +2026,7 @@ fn crossed_claim() -> (Core, Env<Limits>) {
 fn crossed_callback(worked: bool) -> (u32, u32, tasks::End) {
     let (mut core, mut env) = crossed_claim();
     core.adopt(&env, OPEN_TASK, OPEN_ATTEMPT, 0);
-    let fleet::Event::Cross { reply_to, run, attempt, .. } = core.adopted.pop().unwrap() else {
+    let fleet::Event::Cross { reply_to, run, attempt, .. } = core.lifecycle.pop_adoption().unwrap() else {
         panic!("crossed claim")
     };
     // Exercise the parent's handling of either fleet terminal while its
@@ -2058,7 +2060,9 @@ fn a_crossed_claim_passes_its_committed_turns_or_calls_to_the_fleet() {
             core.call_parts.insert(call, CallPart::Controlled).unwrap();
         }
         core.adopt(&env, OPEN_TASK, OPEN_ATTEMPT, kept);
-        let fleet::Event::Cross { worked, .. } = core.adopted.pop().unwrap() else { panic!("crossed claim") };
+        let fleet::Event::Cross { worked, .. } = core.lifecycle.pop_adoption().unwrap() else {
+            panic!("crossed claim")
+        };
         assert_eq!(worked, expected);
     }
 }
@@ -3322,7 +3326,7 @@ fn account_wait_counts_from_the_later_source_reset_or_retry() {
 #[test]
 fn the_bound_alarm_counts_two_hours_from_an_unmoved_account_reset() {
     let (mut core, limits) = ready(false);
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     suspended_on_second(&mut core, &limits);
     let reset = Duration::from_secs(3_600).as_nanos();
     let start = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };

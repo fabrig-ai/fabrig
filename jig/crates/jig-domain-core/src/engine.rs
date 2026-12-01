@@ -316,7 +316,7 @@ fn step_connector(
 }
 
 fn resume(core: &mut Core, env: &Env<Limits>, resume: Resume, out: &mut Queue<Request>) {
-    match core.land_kind(resume.0, Kind::Resume) {
+    match core.flights.land_kind(resume.0, Kind::Resume) {
         Some(Flight::ResumeHost { continuation, bytes }) => hosts::resume(core, env, *continuation, bytes, out),
         Some(Flight::ResumePublic { read }) => core_event(core, env, CoreEvent::PublicResume { read }, out),
         Some(Flight::ResumeStart(after)) => {

@@ -25,7 +25,7 @@ pub(in crate::engine) fn call(
 ) {
     engine.core.start_input();
     let Call { run, attempt, name, tool, writes, deadline, decoded } = call;
-    let open = !engine.core.stopping && engine.core.start_failure().is_none();
+    let open = !engine.core.stopping() && engine.core.start_failure().is_none();
     let to = match fleet::admit_call(
         &mut engine.core.fleet,
         &env.limits.fleet,
@@ -114,7 +114,7 @@ pub(in crate::engine) fn call(
             let part = if recorded { core.call_parts.get(&key) } else { None };
             let disposition = disposition(part);
             if disposition == requests::Disposition::Fresh {
-                if core.settling && !recorded {
+                if core.settling() && !recorded {
                     drop_owner(connector, owner, out);
                     answered(core, to, None, out);
                     return;
@@ -237,7 +237,7 @@ pub(in crate::engine) fn rendered(
     if core.start_failure().is_some() {
         return;
     }
-    if core.stopping {
+    if core.stopping() {
         answered(core, to, None, out);
         return;
     }

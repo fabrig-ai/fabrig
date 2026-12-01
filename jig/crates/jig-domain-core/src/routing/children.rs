@@ -77,7 +77,7 @@ pub(crate) fn tag_fleet(
         let Some(next) = pending.pop() else { break };
         let request = match next {
             fleet::Request::Discharged => {
-                if !core.restart_said && core.counters.deployment.restart_wait_ms.take().is_some() {
+                if !core.lifecycle.restart_said() && core.counters.deployment.restart_wait_ms.take().is_some() {
                     core.counters.header = crate::numbers::Header::Dirty;
                 }
                 continue;
@@ -209,7 +209,7 @@ pub(crate) fn tag_fleet(
                 let _answered = to.into_token();
                 core.remember_unpriced_terminal(run, attempt, tasks::End::Recheck);
                 out.push(Output::Host(HostWork::DropAssignment { task: run.raw() }));
-                let token = core.internal(super::flight::Internal::Acknowledge);
+                let token = core.flights.internal(super::flight::Internal::Acknowledge);
                 append_tasks(
                     core,
                     env,
@@ -238,7 +238,7 @@ pub(crate) fn tag_fleet(
                 let _: Option<u64> = core.unreported_restored.remove(&run.raw());
                 core.remember_unpriced_terminal(run, attempt, tasks::End::Refused);
                 out.push(Output::Host(HostWork::DropAssignment { task: run.raw() }));
-                let token = core.internal(super::flight::Internal::Acknowledge);
+                let token = core.flights.internal(super::flight::Internal::Acknowledge);
                 append_tasks(
                     core,
                     env,
@@ -264,7 +264,7 @@ pub(crate) fn tag_fleet(
                     window: env.limits.fleet.restart_wait,
                 });
                 core.remember_unpriced_terminal(run, attempt, end.clone());
-                let token = core.internal(super::flight::Internal::Acknowledge);
+                let token = core.flights.internal(super::flight::Internal::Acknowledge);
                 append_tasks(
                     core,
                     env,
@@ -306,7 +306,7 @@ pub(crate) fn tag_fleet(
                     tasks::End::Failed(tasks::Class::Lost)
                 };
                 core.remember_unpriced_terminal(run, attempt, end.clone());
-                let token = core.internal(super::flight::Internal::Acknowledge);
+                let token = core.flights.internal(super::flight::Internal::Acknowledge);
                 append_tasks(
                     core,
                     env,
@@ -331,7 +331,7 @@ pub(crate) fn tag_fleet(
                 }
                 if !core.claim_bindings_usable(run.raw(), attempt.raw()) {
                     core.remember_unpriced_terminal(run, attempt, tasks::End::Recheck);
-                    let token = core.internal(super::flight::Internal::Acknowledge);
+                    let token = core.flights.internal(super::flight::Internal::Acknowledge);
                     append_tasks(
                         core,
                         env,
@@ -376,7 +376,7 @@ pub(crate) fn tag_fleet(
                 if !deliver {
                     continue;
                 }
-                if !core.stopping
+                if !core.stopping()
                     && let Some(proof) = core.proofs.get_mut(&run.raw())
                     && proof.attempt == attempt.raw()
                 {
@@ -464,7 +464,7 @@ pub(crate) fn tag_fleet(
             }
             fleet::Request::Turned { run, attempt, turn } => {
                 let number = turn.turn;
-                if !core.stopping {
+                if !core.stopping() {
                     let (mut routed, accepted) = super::run::payloads::route_turn(core, env, run, attempt, turn);
                     for _ in 0..routed.len() {
                         out.push(routed.pop().expect("turn output count"));
@@ -480,7 +480,7 @@ pub(crate) fn tag_fleet(
                 }
                 continue;
             }
-            fleet::Request::Answered { terminal, .. } if core.stopping => {
+            fleet::Request::Answered { terminal, .. } if core.stopping() => {
                 forget_answer_part(terminal.part, &mut out);
                 continue;
             }
@@ -839,7 +839,7 @@ pub(crate) fn route_fleet(
     {
         let mut out = Queue::uncapped();
         core.remember_unpriced_terminal(*run, *attempt, tasks::End::Recheck);
-        let token = core.internal(super::flight::Internal::Acknowledge);
+        let token = core.flights.internal(super::flight::Internal::Acknowledge);
         append_tasks(
             core,
             env,
@@ -1118,7 +1118,7 @@ mod tests {
         );
         super::super::step::step_tasks(&mut core, &env, tasks::Event::Check, &mut child);
         assert!(child.is_empty(), "the due task links without writes");
-        core.start.phase = Some(crate::start::Phase::AdoptRuns);
+        core.lifecycle.script_mut().place_in_phase(crate::start::Phase::AdoptRuns);
         let mut out = Queue::uncapped();
         append_tasks(&mut core, &env, tasks::Event::Restored, &mut out);
         assert!(core.due.contains_key(&1), "durable Wires leaves the task due while adopting runs");

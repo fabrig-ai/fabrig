@@ -253,8 +253,8 @@ impl Core {
     }
 
     pub(crate) fn finish_restored_settings(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) -> bool {
-        if self.settings_restore.ready || self.restore_failure.is_some() {
-            return self.restore_failure.is_none();
+        if self.settings_restore.ready || self.lifecycle.restore_failure().is_some() {
+            return self.lifecycle.restore_failure().is_none();
         }
         if let Err(failure) = self.restored_charter_room(&env.limits) {
             self.refuse_restore(crate::start::Failure::CharterRoom(failure));
@@ -411,9 +411,7 @@ impl Core {
     }
 
     pub(crate) fn refuse_restore(&mut self, request: crate::start::Failure) {
-        if self.restore_failure.is_none() {
-            self.restore_failure = Some(request);
-        }
+        self.lifecycle.keep_restore_failure(request);
         self.start_collect_failure();
     }
 
@@ -427,7 +425,7 @@ impl Core {
         }))));
     }
     fn tell_start_catalogue(&mut self, out: &mut Queue<Output>) {
-        if !self.settings_restore.catalogue_told && self.restore_failure.is_none() {
+        if !self.settings_restore.catalogue_told && self.lifecycle.restore_failure().is_none() {
             self.tell_catalogue(out);
             self.settings_restore.catalogue_told = true;
         }
@@ -515,7 +513,7 @@ impl Core {
         assert!(work.is_empty(), "restored needs start no task work");
         for _ in 0..fleet_out.len() {
             assert!(!self.start_opened(), "only the start can release held hellos");
-            self.start.held.push(fleet_out.pop().expect("held hello outputs"));
+            self.lifecycle.script_mut().hold(fleet_out.pop().expect("held hello outputs"));
         }
     }
 
@@ -569,7 +567,7 @@ impl Core {
     }
 
     fn prepare_application_release(&mut self, out: &mut Queue<Output>) -> bool {
-        if self.restore_failure.is_some() {
+        if self.lifecycle.restore_failure().is_some() {
             return false;
         }
         // Reference checking sees this release's supplied defaults, while tasks

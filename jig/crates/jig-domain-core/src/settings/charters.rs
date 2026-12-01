@@ -320,7 +320,7 @@ impl Core {
     }
 
     fn activations_open(&self) -> bool {
-        self.ready() && self.start_opened() && !self.stopping && !self.settling
+        self.ready() && self.start_opened() && !self.stopping() && !self.settling()
     }
 
     fn due_before(&self, left: u64, right: u64) -> bool {

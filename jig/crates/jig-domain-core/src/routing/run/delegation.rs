@@ -306,7 +306,7 @@ fn fly_delegate_holdings(
     asks: List<(u16, Box<[HoldingsNeed]>)>,
 ) -> Queue<Output> {
     let from = route.key.task;
-    let request = core.fly(crate::routing::flight::Flight::CreatingDelegates { request, route: Some(route) });
+    let request = core.flights.fly(crate::routing::flight::Flight::CreatingDelegates { request, route: Some(route) });
     let mut out = Queue::uncapped();
     for (connector, members) in asks.into_boxed() {
         out.push(Output::Port(Request::Ask(
@@ -360,7 +360,7 @@ pub(crate) fn delegate_holdings(
     }
     let request = *caller;
     let Some(flight) = route.take() else { return Queue::uncapped() };
-    core.reclaim_flight(id);
+    core.flights.reclaim(id);
     finish_delegate_holdings(core, env, work, request, flight)
 }
 
@@ -394,7 +394,7 @@ fn finish_delegate_holdings(
     match flight.kind {
         BatchKind::Delegation { stubs, given, checked } => {
             crate::admission::deadlines::resolve(&mut flight.members, env.wall);
-            let request = core.fly(crate::routing::flight::Flight::Delegating {
+            let request = core.flights.fly(crate::routing::flight::Flight::Delegating {
                 request,
                 route: (flight.key, stubs, given, checked),
             });
@@ -637,7 +637,7 @@ pub(crate) fn procedure_step(
         [] => {
             work.push(Work::Tasks(tasks::Event::Procedure {
                 reads_project: false,
-                reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Delegate)),
+                reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Delegate)),
                 task,
                 step,
                 read: core.tasks.procedure_offered(task),
@@ -768,7 +768,7 @@ pub(crate) fn procedure_step(
                     .expect("one holdings request per member");
             }
             core.tasks.begin_procedure_holdings(task, step);
-            let request = core.fly(crate::routing::flight::Flight::ProcedureCreation {
+            let request = core.flights.fly(crate::routing::flight::Flight::ProcedureCreation {
                 route: Some(ProcedureCreation {
                     task,
                     step,
@@ -838,8 +838,7 @@ pub(crate) fn procedure_holdings(
         return Queue::uncapped();
     }
     let flight = route.take().expect("the last answer takes the route");
-    core.flights.retire(id);
-    core.flights.reclaim();
+    core.flights.reclaim(id);
     let ProcedureCreation { task, step, decision, members, checked, refused, failed, .. } = flight;
     core.tasks.end_procedure_holdings(task, step);
     if let Some(refused) = refused {
@@ -881,7 +880,7 @@ fn finish_procedure_holdings(
     crate::admission::deadlines::resolve(&mut decision.batch, env.wall);
     work.push(Work::Tasks(tasks::Event::Procedure {
         reads_project: false,
-        reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Delegate)),
+        reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Delegate)),
         task,
         step,
         read: core.tasks.procedure_offered(task),
@@ -909,7 +908,7 @@ pub(crate) fn start_recurring(
     let period = core.period(project);
     if core.tasks.funding(tasks::Funder::Period { project, period }).is_none() {
         work.push(Work::Tasks(tasks::Event::OpenPeriod {
-            reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+            reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Admission)),
             project,
             period,
             budget: core.period_budget(project),
@@ -920,7 +919,7 @@ pub(crate) fn start_recurring(
         reads_project: false,
         maker: None,
         places: Box::new([]),
-        reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+        reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Admission)),
         creator: tasks::Party::Deployment { project },
         batch: Box::new([tasks::New {
             recipe: None,
@@ -978,7 +977,7 @@ pub(crate) fn route_period(
             Some(row) => row.period,
             None => {
                 work.push(Work::Tasks(tasks::Event::OpenPeriod {
-                    reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+                    reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Admission)),
                     project,
                     period,
                     budget,

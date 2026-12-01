@@ -43,7 +43,7 @@ pub(crate) fn begin(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, mut
     }
     flight.ids = ids.into_boxed();
     flight.stubs = List::with_capacity(capacity);
-    if core.creating_inputs_flights() == core.flight_people_capacity {
+    if core.flights.creating_inputs_flights() == core.flight_people_capacity {
         let full = people::TableFull { table: people::FullTable::CreationFlights, figure: core.flight_people_capacity };
         pool_again(&mut routed.work, request, people::Again::TableFull(full));
         return;
@@ -59,7 +59,7 @@ fn retain(core: &mut Core, limits: &Limits, routed: &mut Routed, request: Token,
         pool_again(&mut routed.work, request, people::Again::Busy);
         return;
     }
-    let request = core.fly(crate::routing::flight::Flight::CreatingInputs { request, route: flight });
+    let request = core.flights.fly(crate::routing::flight::Flight::CreatingInputs { request, route: flight });
     let point = crate::loads::point::Point::PartyInput { request, task };
     assert!(crate::loads::try_point(core, limits, &mut routed.out, point), "input load room checked");
 }
@@ -70,7 +70,7 @@ pub(crate) struct Loaded {
 }
 pub(crate) fn loaded(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, loaded: Loaded) {
     let Loaded { request, row, busy } = loaded;
-    let Some((request, mut flight)) = core.take_creating_inputs(request) else { return };
+    let Some((request, mut flight)) = core.flights.take_creating_inputs(request) else { return };
     if busy {
         pool_again(&mut routed.work, request, people::Again::Busy);
         return;

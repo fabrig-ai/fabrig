@@ -12,7 +12,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, Id, List, Queue, ReplyTo, Time};
+use skein_lib::{Env, List, Queue, ReplyTo, Time};
 
 /// An uncommitted whole batch, awaiting connector reports.
 #[derive(Hash, Debug)]
@@ -129,7 +129,7 @@ pub(crate) fn defer(
     let deadline = deadline.unwrap_or(env.now.saturating_add(env.limits.tasks.hold_wait));
     let checked = crate::settings::binding::executors(&batch, bindings);
     let batch = Batch { reply_to, kind, members: batch, checked, deadline };
-    let _flight = core.fly(Flight::AwaitingResources(Some(batch)));
+    let _flight = core.flights.fly(Flight::AwaitingResources(Some(batch)));
     None
 }
 
@@ -210,29 +210,20 @@ fn normalize(core: &Core, limits: &tasks::Limits, batch: &mut [tasks::New]) {
     }
 }
 
-// A sweep selects and moves each batch in one match, before any retry or refusal
-// can change the tasks' reports.
-fn ready_batches(core: &mut Core, expiry: Option<Time>) -> Queue<(Id<Flight>, Batch)> {
-    let mut ready = Queue::uncapped();
-    for (id, flight) in &mut core.flights {
-        let Flight::AwaitingResources(slot) = flight else { continue };
-        let Some(batch) = slot.as_ref() else { continue };
-        let ready_now = match expiry {
-            Some(now) => batch.deadline <= now,
-            None => reported(&core.tasks, &batch.members),
-        };
-        if ready_now && let Some(batch) = slot.take() {
-            ready.push((id, batch));
+impl Batch {
+    pub(crate) fn ready(&self, tasks: &tasks::Domain, expiry: Option<Time>) -> bool {
+        match expiry {
+            Some(now) => self.deadline <= now,
+            None => reported(tasks, &self.members),
         }
     }
-    ready
 }
 
 pub(crate) fn resume(core: &mut Core, work: &mut Queue<Work>) {
-    let mut ready = ready_batches(core, None);
+    let mut ready = core.flights.ready_batches(&core.tasks, None);
     for _ in 0..ready.len() {
         let (id, batch) = ready.pop().expect("ready batch count");
-        core.reclaim_flight(id);
+        core.flights.reclaim(id);
         work.push(Work::Resources(batch));
     }
 }
@@ -240,7 +231,7 @@ pub(crate) fn resume(core: &mut Core, work: &mut Queue<Work>) {
 /// Earliest deadline among uncommitted batches (domain/tasks/holds.md, 2).
 pub(crate) fn next_deadline(core: &Core) -> Option<Time> {
     let mut next: Option<Time> = None;
-    for (_, flight) in &core.flights {
+    for (_, flight) in core.flights.iter() {
         let Flight::AwaitingResources(Some(batch)) = flight else { continue };
         next = Some(match next {
             Some(next) => next.min(batch.deadline),
@@ -252,11 +243,11 @@ pub(crate) fn next_deadline(core: &Core) -> Option<Time> {
 
 /// Decide every expired batch, naming only members whose reports never came.
 pub(crate) fn expire(core: &mut Core, env: &Env<Limits>) -> Queue<tasks::Request> {
-    let mut expired = ready_batches(core, Some(env.now));
+    let mut expired = core.flights.ready_batches(&core.tasks, Some(env.now));
     let mut out = Queue::uncapped();
     for _ in 0..expired.len() {
         let (id, batch) = expired.pop().expect("expired batch count");
-        core.reclaim_flight(id);
+        core.flights.reclaim(id);
         let mut missing = List::with_capacity(env.limits.tasks.batch);
         for member in &batch.members {
             if !reported(&core.tasks, core::slice::from_ref(member)) {

@@ -197,7 +197,7 @@ pub(in crate::tests) fn context(task: u64, charter: u32) -> Box<tasks::RunContex
 #[test]
 fn a_full_store_work_lane_does_not_delay_a_procedure() {
     let (mut core, limits) = core();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     make_task(&mut core, &limits, 1);
     let mut procedure = new_row(&core, 2, tasks::Funder::Period { project: 1, period: 1 }, None);
     procedure.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
@@ -225,7 +225,7 @@ fn a_full_store_work_lane_does_not_delay_a_procedure() {
 #[test]
 fn take_due_skips_an_unusable_account_and_starts_a_procedure() {
     let (mut core, limits) = core();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     make_task(&mut core, &limits, 1);
     let mut procedure = new_row(&core, 2, tasks::Funder::Period { project: 1, period: 1 }, None);
     procedure.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
