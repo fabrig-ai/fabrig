@@ -1588,6 +1588,10 @@ fn landing_member(
     {
         let value = w::Member {
             head: member.head,
+            settled: match member.settled {
+                Some(value) => Some(landing_views::settlement(value)),
+                None => None,
+            },
             left: match member.left {
                 Some(value) => Some(landing_views::left(value, limits)?),
                 None => None,

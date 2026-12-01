@@ -1854,7 +1854,7 @@ fn claim_decision(d: &mut Domain, env: &Env<Limits>, task: u64, released: bool, 
         stepped.decision
     };
     if row != prior {
-        crate::landing_history::transition(d, env.wall, &prior, &row, out);
+        crate::landing_history::transition(d, env.wall, &prior, &row, &[], out);
         save(d, env, row, out);
     }
     if let policy::Decision::Hold(policy::Hold::Claimed { .. }) = decision {
@@ -1972,7 +1972,7 @@ fn read_decision(d: &mut Domain, env: &Env<Limits>, task: u64, step: ReadStep, o
         }
     };
     if row != prior {
-        crate::landing_history::transition(d, env.wall, &prior, &row, out);
+        crate::landing_history::transition(d, env.wall, &prior, &row, &[], out);
         if row.landing.round.ending.is_some() && prior.landing.round.ending.is_none() {
             end_runs(d, env, &prior, &mut row, crate::history::GateVerdict::Superseded, None, out);
         }
@@ -4121,7 +4121,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             }
         }
     }
-    crate::landing_history::transition(d, env.wall, &prior, &row, out);
+    crate::landing_history::transition(d, env.wall, &prior, &row, &outcomes, out);
     let decision = stepped.decision;
     crate::landing_proofs::search(d, env.wall, &prior, &row, out);
     if (row.landing.round.ending.is_some()
@@ -6828,7 +6828,7 @@ pub(crate) fn closing(
     }
     let prior = row.clone();
     row.landing = policy::leave(row.landing, task);
-    crate::landing_history::transition(d, env.wall, &prior, &row, out);
+    crate::landing_history::transition(d, env.wall, &prior, &row, &[], out);
     if row.landing.members.len() != prior.landing.members.len() {
         remap_members(d, &mut row, &prior);
     }
@@ -6910,7 +6910,7 @@ pub(crate) fn end_row(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Qu
             emit(out, Request::WakeProcedure { task: member.change });
         }
     }
-    crate::landing_history::transition(d, env.wall, &prior, &row, out);
+    crate::landing_history::transition(d, env.wall, &prior, &row, &[], out);
     save(d, env, row, out);
     for member in told.into_boxed() {
         emit(out, Request::LandingNews { task, member, step: crate::LandingNews::Landed });

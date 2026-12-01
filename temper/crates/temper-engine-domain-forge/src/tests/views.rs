@@ -215,7 +215,11 @@ fn list(d: &Domain, ended: bool) -> LandingsView {
 #[test]
 fn a_landing_view_shows_its_member_gate_and_turn() {
     let mut d = setup();
-    outputs(&mut d, Event::Restore { record: Stored::Landing(row(61, policy::Phase::Proving)) });
+    let mut prepared = row(61, policy::Phase::Proving);
+    let settlement =
+        policy::Settlement { earlier: false, count: 3, files: Box::new([Box::from(b"one".as_slice())]), cut: true };
+    prepared.landing.members[0].settled = Some(settlement.clone());
+    outputs(&mut d, Event::Restore { record: Stored::Landing(prepared) });
     outputs(&mut d, Event::Restore { record: Stored::Landing(row(62, policy::Phase::Turn { at: env().wall })) });
     d.landing.restore_memberships().unwrap();
     let got = view(&d, 61);
@@ -227,6 +231,7 @@ fn a_landing_view_shows_its_member_gate_and_turn() {
         (51, Some(1), Some(fixtures::BASE), Some(fixtures::HEAD))
     );
     assert_eq!(member.branch.as_ref(), b"temper/51");
+    assert_eq!(member.settled.as_ref(), Some(&settlement));
     assert_eq!(
         member.gates[0],
         LandingGate {

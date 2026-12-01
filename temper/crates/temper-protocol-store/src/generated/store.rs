@@ -10236,6 +10236,28 @@ pub fn history_with_to_domain(record: crate::v25::HistoryWith) -> temper_engine_
 }
 
 #[must_use]
+pub fn history_hooks_left_to_record(value: &temper_engine_domain_forge_landing::HooksLeft) -> crate::v25::HistoryHooksLeft {
+    match value {
+        temper_engine_domain_forge_landing::HooksLeft::Left => crate::v25::HistoryHooksLeft::Left,
+        temper_engine_domain_forge_landing::HooksLeft::None => crate::v25::HistoryHooksLeft::None,
+        temper_engine_domain_forge_landing::HooksLeft::Failed => crate::v25::HistoryHooksLeft::Failed,
+        temper_engine_domain_forge_landing::HooksLeft::Time => crate::v25::HistoryHooksLeft::Time,
+        temper_engine_domain_forge_landing::HooksLeft::Deadline => crate::v25::HistoryHooksLeft::Deadline,
+    }
+}
+
+#[must_use]
+pub fn history_hooks_left_to_domain(record: crate::v25::HistoryHooksLeft) -> temper_engine_domain_forge_landing::HooksLeft {
+    match record {
+        crate::v25::HistoryHooksLeft::Left => temper_engine_domain_forge_landing::HooksLeft::Left,
+        crate::v25::HistoryHooksLeft::None => temper_engine_domain_forge_landing::HooksLeft::None,
+        crate::v25::HistoryHooksLeft::Failed => temper_engine_domain_forge_landing::HooksLeft::Failed,
+        crate::v25::HistoryHooksLeft::Time => temper_engine_domain_forge_landing::HooksLeft::Time,
+        crate::v25::HistoryHooksLeft::Deadline => temper_engine_domain_forge_landing::HooksLeft::Deadline,
+    }
+}
+
+#[must_use]
 pub fn history_ask_to_record(value: &temper_engine_domain_forge_vocabulary::history::Ask) -> crate::v25::HistoryAsk {
     match value {
         temper_engine_domain_forge_vocabulary::history::Ask::Resolution => crate::v25::HistoryAsk::Resolution,
@@ -10554,9 +10576,16 @@ pub fn history_what_to_record(value: &temper_engine_domain_forge_vocabulary::his
             job: history_job_to_record(field_000000),
             outcome: crate::records::by_hand::history_job_outcome_to_record(field_000001)
         }),
-        temper_engine_domain_forge_vocabulary::history::What::Conflict { with: field_000000, files: field_000001 } => crate::v25::HistoryWhat::Conflict(crate::v25::HistoryConflict {
+        temper_engine_domain_forge_vocabulary::history::What::Conflict { with: field_000000, files: field_000001, left: field_000002 } => crate::v25::HistoryWhat::Conflict(crate::v25::HistoryConflict {
             with: history_with_to_record(field_000000),
-            files: *field_000001
+            files: *field_000001,
+            left: match field_000002 {
+                Some(item) => {
+                    let converted = history_hooks_left_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
         temper_engine_domain_forge_vocabulary::history::What::Asked { ask: field_000000, task: field_000001, gate: field_000002 } => crate::v25::HistoryWhat::Asked(crate::v25::HistoryAsked {
             ask: history_ask_to_record(field_000000),
@@ -10672,6 +10701,10 @@ pub fn history_what_to_record(value: &temper_engine_domain_forge_vocabulary::his
         temper_engine_domain_forge_vocabulary::history::What::After { verdict: field_000000 } => crate::v25::HistoryWhat::After(crate::v25::HistoryAfter {
             verdict: history_after_verdict_to_record(field_000000)
         }),
+        temper_engine_domain_forge_vocabulary::history::What::Settled { with: field_000000, files: field_000001 } => crate::v25::HistoryWhat::Settled(crate::v25::HistorySettled {
+            with: history_with_to_record(field_000000),
+            files: *field_000001
+        }),
     })
 }
 
@@ -10755,10 +10788,17 @@ pub fn history_what_to_domain(record: crate::v25::HistoryWhat) -> temper_engine_
             }
         },
         crate::v25::HistoryWhat::Conflict(held) => {
-            let crate::v25::HistoryConflict { with: field_000000, files: field_000001 } = held;
+            let crate::v25::HistoryConflict { with: field_000000, files: field_000001, left: field_000002 } = held;
             temper_engine_domain_forge_vocabulary::history::What::Conflict {
                 with: history_with_to_domain(field_000000),
-                files: field_000001
+                files: field_000001,
+                left: match field_000002 {
+                    Some(item) => {
+                        let converted = history_hooks_left_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                }
             }
         },
         crate::v25::HistoryWhat::Asked(held) => {
@@ -10927,6 +10967,13 @@ pub fn history_what_to_domain(record: crate::v25::HistoryWhat) -> temper_engine_
             let crate::v25::HistoryAfter { verdict: field_000000 } = held;
             temper_engine_domain_forge_vocabulary::history::What::After {
                 verdict: history_after_verdict_to_domain(field_000000)
+            }
+        },
+        crate::v25::HistoryWhat::Settled(held) => {
+            let crate::v25::HistorySettled { with: field_000000, files: field_000001 } = held;
+            temper_engine_domain_forge_vocabulary::history::What::Settled {
+                with: history_with_to_domain(field_000000),
+                files: field_000001
             }
         },
     }

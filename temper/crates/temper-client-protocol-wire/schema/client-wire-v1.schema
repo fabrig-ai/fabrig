@@ -347,7 +347,9 @@ record HistoryJobFailed { class: HistoryJobFailure }
 enum HistoryJobOutcome { done, conflict, failed: HistoryJobFailed, lost, timeout, cancelled }
 record HistoryJobEnded { job: HistoryJob outcome: HistoryJobOutcome }
 enum HistoryWith { branch, earlier }
-record HistoryConflict { with: HistoryWith files: u32 }
+enum HistoryHooksLeft { left, none, failed, time, deadline }
+record HistoryConflict { with: HistoryWith files: u32 left: option HistoryHooksLeft = none }
+record HistorySettled { with: HistoryWith files: u32 }
 enum HistoryAsk { resolution, repair, judgement }
 record HistoryAsked { ask: HistoryAsk task: u64 gate: option u16 }
 enum HistoryDelegateOutcome { pushed, passed, refused, nothing, failed, cancelled }
@@ -379,7 +381,7 @@ record HistoryHold { on: HistoryOn reason: bytes 256 by: option HistoryBy }
 enum HistoryAfterVerdict { verified, red, cleared, uncleared }
 record HistoryAfter { verdict: HistoryAfterVerdict }
 record HistoryUnreadyStep { why: HistoryUnready }
-enum HistoryWhat { ready, unready: HistoryUnreadyStep, joined: HistoryJoined, departed: HistoryDeparted, selected, update: HistoryUpdate, updated: HistoryUpdated, job: HistoryJobStarted, job_ended: HistoryJobEnded, conflict: HistoryConflict, asked: HistoryAsked, answered: HistoryAnswered, pushed, delivered: HistoryDelivered, paused: HistoryPaused, resumed, formed: HistoryFormed, round_ended: HistoryRoundEnded, gate: HistoryGate, gate_ended: HistoryGateEnded, proved: HistoryProved, search, searched: HistorySearched, probe, probe_ended: HistoryProbeEnded, turn: HistoryTurn, landed, recorded: HistoryRecorded, ended: HistoryEnded, landing_ended: HistoryLandingEnded, held: HistoryHold, released: HistoryHold, after: HistoryAfter }
+enum HistoryWhat { ready, unready: HistoryUnreadyStep, joined: HistoryJoined, departed: HistoryDeparted, selected, update: HistoryUpdate, updated: HistoryUpdated, job: HistoryJobStarted, job_ended: HistoryJobEnded, conflict: HistoryConflict, asked: HistoryAsked, answered: HistoryAnswered, pushed, delivered: HistoryDelivered, paused: HistoryPaused, resumed, formed: HistoryFormed, round_ended: HistoryRoundEnded, gate: HistoryGate, gate_ended: HistoryGateEnded, proved: HistoryProved, search, searched: HistorySearched, probe, probe_ended: HistoryProbeEnded, turn: HistoryTurn, landed, recorded: HistoryRecorded, ended: HistoryEnded, landing_ended: HistoryLandingEnded, held: HistoryHold, released: HistoryHold, after: HistoryAfter, settled: HistorySettled }
 record HistoryEvent { project: u32 number: u64 at: u64 source_at: option u64 change: u64 repository: HistoryRepository landing: option HistoryInLanding head: option fixed 32 base: option fixed 32 operation: u64 attempt: u32 what: HistoryWhat }
 record HistoryPage { events: list 32 HistoryEvent after: option fixed 17 upper: u64 whole_since: option u64 }
 record HistoryGone { from: u64 first: option u64 }
@@ -502,7 +504,8 @@ enum LandingLeave { conflict, head_moved: MovedHead, cancelled, held, refused: R
 record PrefixGate { number: u64 blocking: bool verdict: Ci }
 record PrefixJudgement { prefix: fixed 32 verdict: Ci gates: list 64 PrefixGate }
 record TrainLanding { task: u64 member: u64 round: u16 step: LandingStep title: bytes 256 ready_since: u64 probe: option fixed 32 goal: option ChangeFrom chat: option ChangeFrom milestone: option ChangeFrom }
-record Member { change: u64 forge: u16 owner: bytes 1024 name: bytes 1024 branch: bytes 1024 landing: bytes 1024 pull: option Pull base: option fixed 32 candidate: option fixed 32 landed: option fixed 32 gates: list 8 GateProof head: option fixed 32 left: option LandingLeave judgement: option PrefixJudgement }
+record LandingSettlement { count: u32 files: list 8 bytes 4096 cut: bool }
+record Member { change: u64 forge: u16 owner: bytes 1024 name: bytes 1024 branch: bytes 1024 landing: bytes 1024 pull: option Pull base: option fixed 32 candidate: option fixed 32 landed: option fixed 32 gates: list 8 GateProof head: option fixed 32 left: option LandingLeave judgement: option PrefixJudgement settled: option LandingSettlement = none }
 enum LandingWaitFor { nothing, release, ready, turn, prepare, prefixes, open, close, delete, post, run, receipt, judgement, merge, record, ancestry, read, room }
 enum LandingWaitThen { hold, pass_up, overdue, give_up }
 record LandingWaitAt { at: u64 then: LandingWaitThen }

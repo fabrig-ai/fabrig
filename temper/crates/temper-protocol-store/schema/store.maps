@@ -589,7 +589,9 @@ record HistoryUpdated
 record HistoryJobStarted
 record HistoryJobEnded
 enum HistoryWith = h::With
+enum HistoryHooksLeft = l::HooksLeft
 record HistoryConflict
+record HistorySettled
 enum HistoryAsk = h::Ask
 record HistoryAsked
 enum HistoryAnswer = h::Answer

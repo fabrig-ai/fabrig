@@ -247,7 +247,7 @@ HistoryAsked: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 HistoryBlamed: ceilings encoded=74 decoded=0; at_most(3) encoded=74 decoded=0
 HistoryBy: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 HistoryCommit: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
-HistoryConflict: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
+HistoryConflict: ceilings encoded=7 decoded=0; at_most(3) encoded=7 decoded=0
 HistoryDelegateOutcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryDelivered: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryDeparted: ceilings encoded=77 decoded=0; at_most(3) encoded=77 decoded=0
@@ -263,6 +263,7 @@ HistoryGateRefused: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 HistoryGateVerdict: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryGone: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 HistoryHold: ceilings encoded=271 decoded=256; at_most(3) encoded=18 decoded=3
+HistoryHooksLeft: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryInLanding: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 HistoryJob: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryJobEnded: ceilings encoded=3 decoded=0; at_most(3) encoded=3 decoded=0
@@ -295,6 +296,7 @@ HistoryRepository: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 HistoryRoundCause: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryRoundEnded: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistorySearched: ceilings encoded=67 decoded=0; at_most(3) encoded=67 decoded=0
+HistorySettled: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 HistoryTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 HistoryTurn: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 HistoryUnready: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -328,12 +330,13 @@ LandingLast: ceilings encoded=4101 decoded=4096; at_most(3) encoded=8 decoded=3
 LandingLeave: ceilings encoded=75 decoded=0; at_most(3) encoded=75 decoded=0
 LandingLine: ceilings encoded=20169 decoded=20160; at_most(3) encoded=258 decoded=189
 LandingOpen: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
-LandingPanel: ceilings encoded=305076 decoded=312704; at_most(3) encoded=2203 decoded=2952
+LandingPanel: ceilings encoded=567556 decoded=576192; at_most(3) encoded=2296 decoded=3243
 LandingPattern: ceilings encoded=69705 decoded=69888; at_most(3) encoded=33 decoded=60
 LandingPhase: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LandingRound: ceilings encoded=107642 decoded=109120; at_most(3) encoded=446 decoded=558
 LandingRule: ceilings encoded=70686 decoded=71174; at_most(3) encoded=96 decoded=123
 LandingSearch: ceilings encoded=103998 decoded=105536; at_most(3) encoded=377 decoded=549
+LandingSettlement: ceilings encoded=32809 decoded=32896; at_most(3) encoded=30 decoded=57
 LandingStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LandingSubject: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 LandingWait: ceilings encoded=309 decoded=256; at_most(3) encoded=56 decoded=3
@@ -380,7 +383,7 @@ MakingFailed: ceilings encoded=264 decoded=256; at_most(3) encoded=11 decoded=3
 MakingMade: ceilings encoded=1036 decoded=1024; at_most(3) encoded=15 decoded=3
 MakingState: ceilings encoded=1037 decoded=1024; at_most(3) encoded=16 decoded=3
 ManagedForge: ceilings encoded=8727 decoded=8702; at_most(3) encoded=40 decoded=15
-Member: ceilings encoded=24217 decoded=24576; at_most(3) encoded=541 decoded=369
+Member: ceilings encoded=57027 decoded=57472; at_most(3) encoded=572 decoded=426
 MilestoneAnswer: ceilings encoded=73 decoded=0; at_most(3) encoded=73 decoded=0
 MilestoneGoal: ceilings encoded=16905 decoded=16896; at_most(3) encoded=15 decoded=6
 MilestoneLanding: ceilings encoded=24 decoded=0; at_most(3) encoded=24 decoded=0

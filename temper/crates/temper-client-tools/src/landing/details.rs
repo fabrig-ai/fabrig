@@ -108,6 +108,9 @@ pub(super) fn member_text(value: &w::Member, round: Option<&w::LandingRound>, ou
         out.put(&hex(head));
         out.put(b"\n");
     }
+    if let Some(settled) = &value.settled {
+        settlement_text(settled, out);
+    }
     if let Some(judgement) = &value.judgement {
         out.put(b"  judgement at ");
         out.put(&hex(&judgement.prefix));
@@ -127,6 +130,26 @@ pub(super) fn member_text(value: &w::Member, round: Option<&w::LandingRound>, ou
         left_text(left, out);
         out.put(b"\n");
     }
+}
+fn settlement_text(value: &w::LandingSettlement, out: &mut Text) {
+    out.put(b"  settled in the stack: ");
+    if value.count == 0 {
+        out.put(b"files unknown\n");
+        return;
+    }
+    out.number(u64::from(value.count));
+    out.put(b" files");
+    let mut separator = b": ".as_slice();
+    for file in &value.files {
+        out.put(separator);
+        out.put(file);
+        separator = b", ";
+    }
+    if value.cut {
+        out.put(separator);
+        out.put("…".as_bytes());
+    }
+    out.put(b"\n");
 }
 fn left_text(value: &w::LandingLeave, out: &mut Text) {
     match value {
@@ -260,6 +283,21 @@ fn bound_json(value: &w::SearchBound, out: &mut Encoder) {
 pub(super) fn member_json(value: &w::Member, out: &mut Encoder) {
     out.key(b"head");
     optional_hex(value.head.as_ref(), out);
+    if let Some(settled) = &value.settled {
+        out.key(b"settled");
+        out.object_start();
+        out.key(b"count");
+        out.unsigned(u64::from(settled.count));
+        out.key(b"files");
+        out.array_start();
+        for file in &settled.files {
+            out.string(file);
+        }
+        out.array_end();
+        out.key(b"cut");
+        out.boolean(settled.cut);
+        out.object_end();
+    }
     out.key(b"left");
     match &value.left {
         Some(value) => left_json(value, out),

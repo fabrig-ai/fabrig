@@ -603,7 +603,9 @@ record HistoryUpdated { outcome: HistoryUpdateOutcome forge_base: option fixed 3
 record HistoryJobStarted { job: HistoryJob task: u64 }
 record HistoryJobEnded { job: HistoryJob outcome: HistoryJobOutcome }
 enum HistoryWith { branch, earlier }
-record HistoryConflict { with: HistoryWith files: u32 }
+enum HistoryHooksLeft { left, none, failed, time, deadline }
+record HistoryConflict { with: HistoryWith files: u32 left: option HistoryHooksLeft = none }
+record HistorySettled { with: HistoryWith files: u32 }
 enum HistoryAsk { resolution, repair, judgement }
 record HistoryAsked { ask: HistoryAsk task: u64 gate: option u16 }
 enum HistoryAnswer { pushed, passed, refused, nothing, failed, cancelled }
@@ -635,7 +637,7 @@ record HistoryHold { on: HistoryOn reason: bytes 256 by: option HistoryBy }
 enum HistoryAfterVerdict { verified, red, cleared, uncleared }
 record HistoryAfter { verdict: HistoryAfterVerdict }
 record HistoryUnreadyStep { why: HistoryUnready }
-enum HistoryWhat { ready, unready: HistoryUnreadyStep, joined: HistoryJoined, departed: HistoryDeparted, selected, update: HistoryUpdate, updated: HistoryUpdated, job: HistoryJobStarted, job_ended: HistoryJobEnded, conflict: HistoryConflict, asked: HistoryAsked, answered: HistoryAnswered, pushed, delivered: HistoryDelivered, paused: HistoryPaused, resumed, formed: HistoryFormed, round_ended: HistoryRoundEnded, gate: HistoryGate, gate_ended: HistoryGateEnded, proved: HistoryProved, search, searched: HistorySearched, probe, probe_ended: HistoryProbeEnded, turn: HistoryTurn, landed, recorded: HistoryRecorded, ended: HistoryEnded, landing_ended: HistoryLandingEnded, held: HistoryHold, released: HistoryHold, after: HistoryAfter }
+enum HistoryWhat { ready, unready: HistoryUnreadyStep, joined: HistoryJoined, departed: HistoryDeparted, selected, update: HistoryUpdate, updated: HistoryUpdated, job: HistoryJobStarted, job_ended: HistoryJobEnded, conflict: HistoryConflict, asked: HistoryAsked, answered: HistoryAnswered, pushed, delivered: HistoryDelivered, paused: HistoryPaused, resumed, formed: HistoryFormed, round_ended: HistoryRoundEnded, gate: HistoryGate, gate_ended: HistoryGateEnded, proved: HistoryProved, search, searched: HistorySearched, probe, probe_ended: HistoryProbeEnded, turn: HistoryTurn, landed, recorded: HistoryRecorded, ended: HistoryEnded, landing_ended: HistoryLandingEnded, held: HistoryHold, released: HistoryHold, after: HistoryAfter, settled: HistorySettled }
 record HistoryEvent { project: u32 number: u64 at: u64 source_at: option u64 change: u64 repository: Repository landing: option HistoryInLanding head: option fixed 32 base: option fixed 32 operation: u64 attempt: u32 what: HistoryWhat }
 record HistoryChange { project: u32 change: u64 number: u64 landing: option u64 }
 record HistoryLanding { project: u32 landing: u64 number: u64 change: u64 }

@@ -306,7 +306,7 @@ fn end_unmade(
                 member.told = member.landed.is_some();
             }
         }
-        crate::landing_history::transition(d, env.wall, &prior, &row, out);
+        crate::landing_history::transition(d, env.wall, &prior, &row, &[], out);
         for (index, (old, member)) in prior.landing.members.iter().zip(&row.landing.members).enumerate() {
             if old.landed.is_none()
                 && let Some(prefix) = member.landed

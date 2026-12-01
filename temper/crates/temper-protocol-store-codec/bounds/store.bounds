@@ -271,7 +271,7 @@ HistoryAsk: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryAsked: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 HistoryBy: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 HistoryChange: ceilings encoded=29 decoded=0; at_most(3) encoded=29 decoded=0
-HistoryConflict: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
+HistoryConflict: ceilings encoded=7 decoded=0; at_most(3) encoded=7 decoded=0
 HistoryDelivered: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryDeparted: ceilings encoded=77 decoded=0; at_most(3) encoded=77 decoded=0
 HistoryDeparture: ceilings encoded=76 decoded=0; at_most(3) encoded=76 decoded=0
@@ -283,6 +283,7 @@ HistoryGate: ceilings encoded=34 decoded=0; at_most(3) encoded=34 decoded=0
 HistoryGateEnded: ceilings encoded=35 decoded=0; at_most(3) encoded=35 decoded=0
 HistoryGateVerdict: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryHold: ceilings encoded=271 decoded=256; at_most(3) encoded=18 decoded=3
+HistoryHooksLeft: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryInLanding: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 HistoryJob: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryJobEnded: ceilings encoded=3 decoded=0; at_most(3) encoded=3 decoded=0
@@ -312,6 +313,7 @@ HistoryRecordedState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded
 HistoryRoundCause: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryRoundEnded: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistorySearched: ceilings encoded=67 decoded=0; at_most(3) encoded=67 decoded=0
+HistorySettled: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 HistoryTurn: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 HistoryUnready: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryUnreadyStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

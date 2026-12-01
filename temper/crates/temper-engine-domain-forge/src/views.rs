@@ -187,6 +187,7 @@ impl Domain {
             head: member.head,
             left: member.left,
             judgement: self.prefix_judgement(row, member),
+            settled: member.settled.clone(),
         })
     }
     fn landing_wait(&self, task: u64, limits: &Limits) -> Option<LandingWait> {

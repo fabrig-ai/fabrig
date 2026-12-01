@@ -5,6 +5,7 @@ use c = temper_engine_domain_forge_change
 use d = temper_engine_domain
 use h = crate::family
 use history = temper_engine_domain_forge::history
+use prep = temper_engine_domain_forge::preparation
 use ways = temper_engine_domain::ways
 use reach = temper_protocol_reaches
 use api = skein_forge::api
@@ -267,7 +268,9 @@ record HistoryJobFailed
 enum HistoryJobOutcome = history::JobOutcome
 record HistoryJobEnded
 enum HistoryWith = history::With
+enum HistoryHooksLeft = prep::HooksLeft
 record HistoryConflict
+record HistorySettled
 enum HistoryAsk = history::Ask
 record HistoryAsked
 enum HistoryDelegateOutcome = history::Answer
@@ -361,6 +364,7 @@ enum LandingLeave by hand
 record PrefixGate by hand
 record PrefixJudgement = f::PrefixJudgement { gates slice }
 record TrainLanding = f::TrainLanding { ready_since via s::wall }
+record LandingSettlement by hand
 record Member by hand
 enum LandingWaitFor = f::LandingWaitFor
 enum LandingWaitThen = wait::AtBound

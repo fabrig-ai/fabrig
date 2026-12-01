@@ -341,7 +341,7 @@ fn a_conflicting_update_and_its_resolution_have_distinct_intervals() {
         [
             h::What::Update { style: api::UpdateStyle::Merge, forge_base: Some(base) },
             h::What::Updated { outcome: h::UpdateOutcome::Conflict, forge_base: None },
-            h::What::Conflict { with: h::With::Branch, files: 0 },
+            h::What::Conflict { with: h::With::Branch, files: 0, left: None },
             h::What::Asked { ask: h::Ask::Resolution, task: CHILD, gate: None },
             h::What::Answered { ask: h::Ask::Resolution, outcome: h::Answer::Pushed },
         ]
@@ -490,7 +490,7 @@ fn a_merge_refused_for_conflict_records_it_once_when_the_write_settles() {
     let conflicts: Vec<_> =
         effects(&world).into_iter().filter(|event| matches!(event.what, h::What::Conflict { .. })).collect();
     assert_eq!(conflicts.len(), 1);
-    assert_eq!(conflicts[0].what, h::What::Conflict { with: h::With::Branch, files: 0 });
+    assert_eq!(conflicts[0].what, h::What::Conflict { with: h::With::Branch, files: 0, left: None });
     assert_eq!(conflicts[0].head, Some(translate::commit(world.branch(BRANCH))));
     world.restart();
     step(&mut world, 81);

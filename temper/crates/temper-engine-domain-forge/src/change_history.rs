@@ -235,7 +235,7 @@ pub(crate) fn observed_pull(d: &mut Domain, wall: Wall, task: u64, pull: &Pull, 
 }
 
 pub(crate) fn conflict(d: &mut Domain, wall: Wall, row: &mut ChangeRow, out: &mut Queue<Request>) {
-    let mut event = step(d, row, history::What::Conflict { with: history::With::Branch, files: 0 });
+    let mut event = step(d, row, history::What::Conflict { with: history::With::Branch, files: 0, left: None });
     event.head = row.change.last_head;
     event.base = base(d, row);
     write(d, wall, row, event, out);
