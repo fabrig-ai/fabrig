@@ -3,7 +3,7 @@ use jig_ops_domain_infrastructure as infra;
 use jig_ops_domain_observability as obs;
 use jig_ops_fake_production as production;
 
-pub struct Systems {
+pub struct Production {
     pub production: production::Production,
     pub now: u64,
 }
@@ -73,7 +73,7 @@ fn obs_production_key(key: obs::Key) -> production::Key {
     }
 }
 
-impl Systems {
+impl Production {
     pub fn infrastructure(&mut self, call: infra::SystemRequest) -> Vec<infra::SystemEvent> {
         match call {
             infra::SystemRequest::Service { service } => {

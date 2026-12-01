@@ -449,7 +449,9 @@ pub(super) fn completed_store_for(settings: settings::Engine) -> crate::store::S
                 )
                 | root::Request::Account(jig_domain_accounts::Request::Signing(
                     jig_domain_accounts::Signing::Restored,
-                )) => {}
+                ))
+                | root::Request::Start { .. }
+                | root::Request::StartRefused { .. } => {}
                 request @ (root::Request::MakingCopied { .. }
                 | root::Request::PlaygroundActs { .. }
                 | root::Request::ResetAct { .. }
@@ -1123,7 +1125,14 @@ pub fn settle_root(
                     {
                         crate::route::request(engine, root::Request::Worker(root::WorkerRequest::Deliver(delivery)));
                     } else {
-                        delivered.push(delivery);
+                        let mut decoded = delivery;
+                        if let root::Delivery::Host(host) = decoded {
+                            decoded = match crate::tools::send_host(host) {
+                                Ok((channel, down)) => root::Delivery::Link { channel, down },
+                                Err(host) => root::Delivery::Host(host),
+                            };
+                        }
+                        delivered.push(decoded);
                     }
                 }
                 root::Request::Party(root::PartyRequest::Deliver(root::Delivery::WebReply { to, reply }))
@@ -1134,7 +1143,7 @@ pub fn settle_root(
                         jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::SettingsChanged { revision: 2 })
                     );
                 }
-                root::Request::Party(_) => {}
+                root::Request::Party(_) | root::Request::Start { .. } | root::Request::StartRefused { .. } => {}
                 request @ root::Request::Worker(_) => crate::route::request(engine, request),
                 request @ (root::Request::Store(_)
                 | root::Request::Account(_)
@@ -1999,6 +2008,17 @@ pub fn forge_connecting(
     request: temper_client_protocol_wire::v1::Request,
     bundle: Secret,
 ) {
+    let answer = carried_forge_answer(service, bearer, key, request, bundle);
+    assert_eq!(answer, temper_client_protocol_wire::v1::Outcome::Connecting);
+}
+
+pub fn carried_forge_answer(
+    service: &mut crate::Service,
+    bearer: &[u8],
+    key: u8,
+    request: temper_client_protocol_wire::v1::Request,
+    bundle: Secret,
+) -> temper_client_protocol_wire::v1::Outcome {
     use jig_client_protocol_wire as j;
     use skein_lib::Reader;
     use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -2028,8 +2048,7 @@ pub fn forge_connecting(
     else {
         panic!("family terminal")
     };
-    let answer = w::Answer::decode(&w::CEILINGS, &mut Reader::new(answer.record.as_ref())).unwrap().outcome;
-    assert_eq!(answer, w::Outcome::Connecting);
+    w::Answer::decode(&w::CEILINGS, &mut Reader::new(answer.record.as_ref())).unwrap().outcome
 }
 
 mod kernel;

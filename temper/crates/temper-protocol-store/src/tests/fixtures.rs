@@ -613,7 +613,7 @@ pub fn payloads() -> List<top::CallPayload> {
                 away: false,
             }),
         ] {
-            rows.push(top::CallPayload::Decided { took: took.clone(), reach }).expect("fixture room");
+            rows.push(top::CallPayload::Decided { took: took.clone(), reach, feedback: None }).expect("fixture room");
         }
     }
     for made in [
@@ -948,6 +948,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         behind_wait: None,
         room: None,
         opened_source: None,
+        handed_documents: None,
         source: None,
         source_head: None,
         prepared_base: None,

@@ -4,7 +4,7 @@ use crate::route::forge_route::landed_for_run;
 use crate::{Domain, reds_for_run};
 use jig_domain_contract::ops::RunContext;
 
-pub use temper_engine_domain_boundary::wire::{Answer, Ask, Asking, CheckResults, Flake, Verdict};
+pub use temper_engine_domain_boundary::wire::{Answer, Ask, Asking, CheckResults, Flake, Verdict, goals};
 
 /// Read an admitted ask without deciding or recording anything.
 #[must_use]

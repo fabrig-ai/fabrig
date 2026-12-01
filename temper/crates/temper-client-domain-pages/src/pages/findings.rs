@@ -640,7 +640,7 @@ impl needs::Session {
         }
         rows.into_boxed()
     }
-    /// Every open needs row, plus the approvals and findings merged by `all`.
+    /// Every open needs row, plus the approvals, follow asks and findings merged by `all`.
     /// Unread rows concern no known findings (client/pages/home.md, 1, Counted).
     #[must_use]
     pub fn counted(&self, inbox: &Inbox, approvals: &forge::approvals::Approvals) -> super::home::Needs {

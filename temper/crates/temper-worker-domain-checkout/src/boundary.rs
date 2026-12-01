@@ -262,9 +262,18 @@ pub struct OfferTarget {
 #[derive(PartialEq, Eq, Debug)]
 pub enum Admission {
     Ordinary,
-    Offer { message: Message, finish: FinishHook, way: Option<Box<[u8]>>, hook: Option<Box<[u8]>> },
+    Offer {
+        message: Message,
+        finish: FinishHook,
+        way: Option<Box<[u8]>>,
+        hook: Option<Box<[u8]>>,
+        goals: crate::goals::Delivery,
+    },
     Rewind,
-    Documents(crate::documents::Change),
+    Documents {
+        change: crate::documents::Change,
+        parent: Option<Commit>,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

@@ -313,7 +313,10 @@ fn a_delegation_refusal_names_the_role_and_its_ceiling() {
     let ops::Why::Denied { answer, findings } = why.refused.why else { panic!("authority's delegation refusal") };
     assert_eq!(answer, authority::Answer::Refuse);
     for source in [authority::Source::Task, authority::Source::Project, authority::Source::Deployment] {
-        assert!(findings.contains(&authority::Finding::Executor { source }), "{findings:?}");
+        assert!(
+            findings.contains(&authority::Finding::Executor { source, executor: Some(role.contract()) }),
+            "{findings:?}"
+        );
         assert!(names.contains(&authority::ExecutorFinding { member: 0, executor: role, source }), "{names:?}");
     }
 }
@@ -419,10 +422,22 @@ fn a_fresh_delegation_denial_names_executors_without_recording_them() {
     let expected = CallPart::DelegationDenied {
         answer: authority::Answer::Refuse,
         findings: Box::new([
-            authority::Finding::Executor { source: authority::Source::Task },
-            authority::Finding::Executor { source: authority::Source::Task },
-            authority::Finding::Executor { source: authority::Source::Project },
-            authority::Finding::Executor { source: authority::Source::Deployment },
+            authority::Finding::Executor {
+                source: authority::Source::Task,
+                executor: Some(authority::Executor::Charter(charter).contract()),
+            },
+            authority::Finding::Executor {
+                source: authority::Source::Task,
+                executor: Some(authority::Executor::Role(role).contract()),
+            },
+            authority::Finding::Executor {
+                source: authority::Source::Project,
+                executor: Some(authority::Executor::Role(role).contract()),
+            },
+            authority::Finding::Executor {
+                source: authority::Source::Deployment,
+                executor: Some(authority::Executor::Role(role).contract()),
+            },
         ]),
     };
     assert_eq!(part, expected);

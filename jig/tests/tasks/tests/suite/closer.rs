@@ -90,7 +90,10 @@ fn a_delegates_closer_must_be_named_by_its_own_delegation() {
     member.flags.ended_by = EndedBy::Closer(tasks::Closer { connector: 1, code: 6 });
     let key = world.call_key(1);
     let limits = world.env().limits.engine;
-    let findings = Box::new([jig_domain_authority::Finding::Executor { source: jig_domain_authority::Source::Task }]);
+    let findings = Box::new([jig_domain_authority::Finding::Executor {
+        source: jig_domain_authority::Source::Task,
+        executor: Some(tasks::AuthorityExecutor::Procedure(6)),
+    }]);
     assert_eq!(
         domain_test::core_mut(&mut world.domain).delegate_preflight(
             &limits,

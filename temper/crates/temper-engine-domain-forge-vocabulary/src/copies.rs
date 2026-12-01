@@ -1,7 +1,40 @@
-//! A holder's durable copy, its latest offer and the facts of a turn (temper/docs/design/domain/copies/README.md, 2).
+//! A holder's durable copy, its offers and the facts of a turn (temper/docs/design/domain/copies/README.md, 2).
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
-use skein_lib::Wall;
+use skein_lib::{Duration, Wall};
+
+/// A person's standing offers (temper/docs/design/domain/copies/following.md, 7).
+pub const OFFERS_SUBJECT: u64 = 1 << 57;
+pub const STANDING_OFFERS: u32 = 64;
+pub const ATTEND_LEASE: Duration = Duration::from_secs(90);
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Attend {
+    pub chat: u64,
+    pub leave: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum AttendAnswer {
+    Attended,
+    Unknown,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct StandingOffer {
+    pub chat: u64,
+    pub number: u32,
+    pub way: Option<Box<[u8]>>,
+    pub title: Box<[u8]>,
+    pub prompt: Option<Box<[u8]>>,
+    pub attended: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Offers {
+    pub rows: Box<[StandingOffer]>,
+    pub cut: bool,
+}
 
 const COPY_SUBJECT_BIT: u64 = 1 << 63;
 
@@ -26,10 +59,13 @@ pub struct CopyView {
     pub saved: Option<CopySaveView>,
     pub conflicts: Box<[Box<[u8]>]>,
     pub offer: Option<CopyOfferView>,
+    pub offers: Box<[CopyOfferView]>,
     pub change: Option<CopyChangeView>,
     pub asks: Box<[CopyAsk]>,
     pub state: CopyState,
     pub exits: Box<[CopyExitView]>,
+    pub started: Box<[CopyStartedView]>,
+    pub attended: bool,
 }
 
 impl CopyView {
@@ -39,11 +75,16 @@ impl CopyView {
             .saturating_add(self.branch.len())
             .saturating_add(size_of_val(self.conflicts.as_ref()))
             .saturating_add(size_of_val(self.asks.as_ref()))
-            .saturating_add(size_of_val(self.exits.as_ref()));
+            .saturating_add(size_of_val(self.exits.as_ref()))
+            .saturating_add(size_of_val(self.offers.as_ref()))
+            .saturating_add(size_of_val(self.started.as_ref()));
+        for work in &self.started {
+            size = size.saturating_add(work.way.len()).saturating_add(work.state.len());
+        }
         for path in &self.conflicts {
             size = size.saturating_add(path.len());
         }
-        if let Some(offer) = &self.offer {
+        for offer in self.offer.iter().chain(self.offers.iter()) {
             size = size.saturating_add(offer.title.len());
             if let Some(prompt) = &offer.prompt {
                 size = size.saturating_add(prompt.len());
@@ -123,6 +164,7 @@ pub enum CopySaveOutcome {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyOfferView {
+    pub goals: Box<[OfferGoal]>,
     pub number: u32,
     pub commit: Commit,
     pub documents: Option<Commit>,
@@ -136,6 +178,47 @@ pub struct CopyOfferView {
 pub struct CopyChangeView {
     pub task: u64,
     pub state: Box<[u8]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyStartedView {
+    pub offer: u32,
+    pub way: Box<[u8]>,
+    pub task: u64,
+    pub state: Box<[u8]>,
+    pub milestone: Option<CopyWorkMilestone>,
+    pub reds: Box<[CopyWorkRed]>,
+    pub questions: Box<[CopyWorkQuestion]>,
+    pub answered: u32,
+    pub cut: bool,
+}
+
+pub const COPY_WORK_REDS: u32 = 1024;
+pub const COPY_WORK_QUESTIONS: u32 = 128;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct CopyWorkMilestone {
+    pub goals: u32,
+    pub landed: u32,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyWorkRed {
+    pub goal: u64,
+    pub key: Box<[u8]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyWorkQuestion {
+    pub task: u64,
+    pub number: u64,
+    pub suggestion: Option<CopyWorkSuggestion>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyWorkSuggestion {
+    pub took: Box<[u8]>,
+    pub why: Box<[u8]>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -154,7 +237,12 @@ pub struct CopyRecord {
     pub offer_head: Commit,
     pub saved: Option<CopySave>,
     pub next_offer: u32,
+    /// The latest landing offer, including the single offer of an older layout.
     pub offer: Option<CopyOffer>,
+    pub offers: Box<[CopyExitOffer]>,
+    pub older_offers: Box<[OlderOffer]>,
+    /// Before this number the old layout kept no way history. Zero means not initialized.
+    pub tracked_from: u32,
     pub change: Option<CopyChange>,
     pub due: Option<CopyDue>,
     pub conflicts: Box<[Box<[u8]>]>,
@@ -162,9 +250,109 @@ pub struct CopyRecord {
     pub asks: Box<[u64]>,
     pub saves_after: u32,
     pub turn: Option<CopyTurn>,
+    pub milestones: Box<[MilestoneStart]>,
+}
+
+/// The way catalogue names at most this many ways in a revision.
+pub const COPY_EXIT_LIMIT: u32 = 16;
+pub const COPY_OFFER_HISTORY: u32 = 256;
+
+/// Bound the unfinished accepts retained by one copy, including superseded offers.
+pub const COPY_MILESTONE_LIMIT: u32 = COPY_EXIT_LIMIT;
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyExitOffer {
+    pub offer: CopyOffer,
+    pub saves_after: u32,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OlderOffer {
+    pub number: u32,
+    pub way: Option<Box<[u8]>>,
+    /// A re-offer may carry the checked commit to the new landing way.
+    pub landing: bool,
+    pub started: Option<u64>,
 }
 
 impl CopyRecord {
+    /// An offer's started task is a root of this chat's work (temper/docs/design/domain/copies/following.md, 2).
+    #[must_use]
+    pub fn started(&self, task: u64) -> bool {
+        if let Some(offer) = &self.offer
+            && offer.state.started() == Some(task)
+        {
+            return true;
+        }
+        for entry in &self.offers {
+            if entry.offer.state.started() == Some(task) {
+                return true;
+            }
+        }
+        for entry in &self.older_offers {
+            if entry.started == Some(task) {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[must_use]
+    #[expect(clippy::manual_find, reason = "step lookups use loops, not callbacks")]
+    pub fn milestone_start(&self, offer: u32) -> Option<&MilestoneStart> {
+        for start in &self.milestones {
+            if start.offer == offer {
+                return Some(start);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn offer(&self, number: u32) -> Option<&CopyOffer> {
+        if let Some(offer) = &self.offer
+            && offer.number == number
+        {
+            return Some(offer);
+        }
+        for entry in &self.offers {
+            if entry.offer.number == number {
+                return Some(&entry.offer);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn newest_for_way(&self, way: Option<&[u8]>) -> Option<&CopyOffer> {
+        if let Some(offer) = &self.offer
+            && offer.way.as_deref() == way
+        {
+            return Some(offer);
+        }
+        for entry in &self.offers {
+            if entry.offer.way.as_deref() == way {
+                return Some(&entry.offer);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn mutable_offer(&mut self, number: u32) -> Option<&mut CopyOffer> {
+        if let Some(offer) = &mut self.offer
+            && offer.number == number
+        {
+            return Some(offer);
+        }
+        for entry in &mut self.offers {
+            if entry.offer.number == number {
+                return Some(&mut entry.offer);
+            }
+        }
+        None
+    }
+
     #[must_use]
     pub fn new(task: u64, repository: u64, base: Commit) -> Self {
         Self {
@@ -176,14 +364,41 @@ impl CopyRecord {
             saved: None,
             next_offer: 1,
             offer: None,
+            offers: Box::default(),
+            older_offers: Box::default(),
+            tracked_from: 0,
             change: None,
             due: None,
             conflicts: Box::new([]),
             asks: Box::new([]),
             saves_after: 0,
             turn: None,
+            milestones: Box::default(),
         }
     }
+}
+
+/// A milestone accept's checkpoint (temper/docs/design/domain/copies/offers.md, 3.3).
+/// The accepting party's key and the length of `made` name the next act.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct MilestoneStart {
+    pub offer: u32,
+    pub project: u32,
+    pub person: u64,
+    /// The core's numbered session, never its credential.
+    pub sign_in: u64,
+    pub key: [u8; 16],
+    pub digest: [u8; 32],
+    /// None means `AsAllowed`.
+    pub budget: Option<u64>,
+    pub milestone: u64,
+    pub way: Box<[u8]>,
+    pub after: Option<u64>,
+    pub documents: Option<Commit>,
+    pub goals: Box<[OfferGoal]>,
+    pub made: Box<[u64]>,
+    /// Set before issuing the compensating Cancel.
+    pub refusal: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -269,6 +484,8 @@ pub struct OfferFacts {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyOffer {
+    pub kept_at: Wall,
+    pub goals: Box<[OfferGoal]>,
     pub documents: Option<Commit>,
     pub number: u32,
     pub commit: Commit,
@@ -281,9 +498,22 @@ pub struct CopyOffer {
     pub way: Option<Box<[u8]>>,
     pub revision: u64,
     pub recipe: Box<[u8]>,
+    pub recipe_digest: Option<[u8; 32]>,
     pub spend: Option<u64>,
     pub prompt: Box<[u8]>,
     pub hook: Option<Box<[u8]>>,
+}
+
+/// A milestone's goal, with its budget resolved at offer admission.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OfferGoal {
+    pub name: Box<[u8]>,
+    pub title: Box<[u8]>,
+    pub after: Box<[Box<[u8]>]>,
+    pub budget: u64,
+    /// The file's budget line, or none for the way's `gathers` recipe.
+    pub budget_line: Option<u32>,
+    pub words: Box<[u8]>,
 }
 
 /// The admitted creation remembers the offer it judged, not the ref's later head.
@@ -300,6 +530,18 @@ pub enum CopyOfferState {
     Superseded,
     Landed,
     Retired,
+    Started { task: u64 },
+    Starting { task: u64 },
+}
+
+impl CopyOfferState {
+    #[must_use]
+    pub const fn started(self) -> Option<u64> {
+        match self {
+            Self::Started { task } => Some(task),
+            Self::Standing | Self::Superseded | Self::Landed | Self::Retired | Self::Starting { .. } => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -345,7 +587,7 @@ pub struct CopyTurn {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CopyWrite {
-    Offer { base: Commit, facts: OfferFacts, repairs: Option<CopyRepair>, exit: Option<OfferExit> },
+    Offer { base: Commit, facts: OfferFacts, repairs: Option<CopyRepair>, exit: Option<Box<OfferExit>> },
     Rewind { from: Commit, onto: Commit },
 }
 
@@ -354,17 +596,21 @@ pub struct CopyPush {
     pub offer: Option<OfferFacts>,
     pub rewind: bool,
     /// Resolved by the engine at admission, never supplied by the worker.
-    pub exit: Option<OfferExit>,
+    pub exit: Option<Box<OfferExit>>,
 }
 
 /// The exit as read when the checked delivery's write was admitted.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OfferExit {
+    pub goals: Box<[OfferGoal]>,
     pub way: Box<[u8]>,
     pub revision: u64,
     pub recipe: Box<[u8]>,
+    pub recipe_digest: Option<[u8; 32]>,
     pub spend: Option<u64>,
     pub prompt: Box<[u8]>,
+    /// The admission catalogue, used to make room if ways have changed.
+    pub offered_ways: Box<[Box<[u8]>]>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

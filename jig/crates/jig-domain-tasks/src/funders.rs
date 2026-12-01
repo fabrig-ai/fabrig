@@ -683,9 +683,27 @@ pub(crate) fn original_period(domain: &Domain, number: u64) -> Option<Period> {
     None
 }
 
-/// Lifetime tree allotment for the creator's own funding period.
+/// Placement follows the requester tree across independently funded work roots.
+pub(crate) fn tree_period(domain: &Domain, mut number: u64) -> Option<Period> {
+    for _ in 0..domain.names.len() {
+        let row = record(domain, number)?;
+        number = match row.funder {
+            Funder::Task(funder) => funder,
+            Funder::Pool { .. } if row.work == number => match row.requester {
+                crate::Party::Task(parent) => parent,
+                crate::Party::Person(_) | crate::Party::Deployment { .. } => return original_period(domain, number),
+            },
+            Funder::Pool { .. } | Funder::Period { .. } | Funder::Recurring { .. } => {
+                return original_period(domain, number);
+            }
+        };
+    }
+    None
+}
+
+/// Lifetime tree allotment for the creator's placement period.
 pub(crate) fn tree_made(domain: &Domain, creator: u64, root: u64) -> Option<u32> {
-    let source = original_period(domain, creator)?;
+    let source = tree_period(domain, creator)?;
     let current = original_period(domain, root)?;
     if source == current {
         return Some(record(domain, root)?.made);

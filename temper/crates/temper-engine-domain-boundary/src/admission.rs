@@ -110,6 +110,7 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::Decided { .. }
             | forge::Event::Looked { .. }
             | forge::Event::Dismiss { .. }
+            | forge::Event::Attend { .. }
             | forge::Event::Application { .. }
             | forge::Event::ApplicationAnswered { .. }
             | forge::Event::ForgetProjection { .. }
@@ -135,6 +136,7 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::Claim { .. }
             | forge::Event::CopyAssigned { .. }
             | forge::Event::CopyAnswered { .. }
+            | forge::Event::StartDocuments { .. }
             | forge::Event::DocumentsAnswered { .. }
             | forge::Event::Answered { .. }
             | forge::Event::Finished { .. }

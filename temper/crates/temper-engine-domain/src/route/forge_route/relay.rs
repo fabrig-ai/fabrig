@@ -1,4 +1,5 @@
-//! The root's half of a change's relay (temper/docs/design/domain/forge/change/questions.md, 1).
+//! The root's half of a change's relay (temper/docs/design/domain/forge/change/questions.md, 1;
+//! temper/docs/design/domain/copies/README.md, 5).
 pub(super) use super::forge::relay_route::questions_held;
 use super::forge::relay_route::{find_question, has_ask};
 use super::{Box, Domain, Env, Limits, List, ProcedureStep, StepEnd, append, forge_change as change, holds, tasks};
@@ -104,6 +105,57 @@ pub(in crate::route) fn delegate_state(
 mod tests {
     use super::*;
 
+    fn question(stands: change::Stands) -> change::Questions {
+        change::Questions {
+            route: change::Route::Up,
+            open: Box::new([change::Open {
+                asker: 50,
+                number: 9,
+                line: b"Which one?".as_slice().into(),
+                words: b"Which one?".as_slice().into(),
+                person: None,
+                stands,
+            }]),
+            ..change::Questions::default()
+        }
+    }
+
+    #[test]
+    fn take_accepts_only_the_person_requesters_answer_to_an_asked_question() {
+        let (domain, env, task) =
+            crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: super::super::CHANGE_CODE });
+        let mut row = domain.engine.task_context(task).expect("change context");
+        row.requester = tasks::Party::Person(1);
+        for (from, kind, stands, expected) in [
+            (row.requester, tasks::MessageKind::Answer { question: 11 }, change::Stands::Asked, true),
+            (tasks::Party::Person(2), tasks::MessageKind::Answer { question: 11 }, change::Stands::Asked, false),
+            (row.requester, tasks::MessageKind::Words, change::Stands::Asked, false),
+            (row.requester, tasks::MessageKind::Answer { question: 11 }, change::Stands::Taken, false),
+        ] {
+            let words = b"Keep both";
+            row.inbox = Box::new([tasks::Word {
+                number: 12,
+                from,
+                kind,
+                words: words.as_slice().into(),
+                at: env.wall,
+                hits: 1,
+                eligible: true,
+                passed: None,
+            }]);
+            let questions = question(stands);
+            let taken = temper_engine_domain_procedures::relay::take(&row, 12, &questions, None, None, &env);
+            assert!(taken.replies.is_empty());
+            assert!(taken.words.is_empty());
+            if expected {
+                let answer = taken.answer.expect("requester's answer taken");
+                assert_eq!((answer.question, answer.words), (11, words.as_slice()));
+            } else {
+                assert!(taken.answer.is_none());
+            }
+        }
+    }
+
     #[test]
     fn take_refuses_an_answer_before_the_question_is_asked() {
         let (domain, mut env, task) =
@@ -129,6 +181,7 @@ mod tests {
                 number: 9,
                 line: b"Which one?".as_slice().into(),
                 words: b"Which one?".as_slice().into(),
+                person: None,
                 stands: change::Stands::Taken,
             }]),
             ..change::Questions::default()

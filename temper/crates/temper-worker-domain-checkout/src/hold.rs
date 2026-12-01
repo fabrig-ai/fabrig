@@ -3929,6 +3929,15 @@ fn documents_fit(spec: &Spec, limits: &Limits) -> bool {
         {
             return false;
         }
+        if let Some(destination) = &item.destination
+            && (!item.writable
+                || item.start.is_none()
+                || *destination == item.reference
+                || !named(destination, limits)
+                || !crate::documents::valid_reference(destination))
+        {
+            return false;
+        }
         for repo in &spec.repositories {
             if repo.name == item.name {
                 return false;

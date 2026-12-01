@@ -103,7 +103,7 @@ pub(super) fn close_bound() -> jig_domain_link::JobBound {
     }
 }
 
-fn make_change(
+pub(super) fn make_change(
     world: &mut World,
     goal: &engine::Assignment,
     branch: &[u8],

@@ -1439,6 +1439,19 @@ pub enum AuthorityExecutor {
     Role(/** Project-role permission number; not a current task `Executor` variant. */ u32),
 }
 
+impl AuthorityExecutor {
+    /// The executor's kind in words and its permission number.
+    #[must_use]
+    pub const fn words(self) -> (&'static [u8], u32) {
+        match self {
+            Self::Charter(number) => (b"charter", number),
+            Self::Procedure(number) => (b"procedure", number),
+            Self::Role(number) => (b"role", number),
+            Self::Job(number) => (b"job", number),
+        }
+    }
+}
+
 /// `Authority`'s permitted executors, lifetime task capacity and depth carried with a task; current
 /// topology limits are checked separately. (domain/tasks/README.md, sections 2–3).
 /// (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1).

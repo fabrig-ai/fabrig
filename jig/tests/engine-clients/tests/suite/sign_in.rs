@@ -297,14 +297,19 @@ fn a_mint_with_a_name_past_its_bound_is_refused_as_bound() {
     assert_mint_refused(identity, MintRefusal::Bound);
 }
 #[test]
-fn a_mint_the_people_child_answers_busy_is_refused_busy() {
+fn a_people_table_refusal_reaches_the_mint_caller() {
+    const PENDING_ROOM: u32 = 8; // The people child's reported pending room.
+    let full = jig_domain_people::TableFull { table: jig_domain_people::FullTable::PendingKeys, figure: PENDING_ROOM };
     let mut peer = peer();
     let exchange = peer.mint(fixtures::application_person());
     let Some(jig_domain_core::engine::party::In::SignIn { reply_to, .. }) = peer.take_party() else {
         panic!("sign-in")
     };
-    peer.event(Event::Reply { to: reply_to, reply: jig_domain_people::Reply::Again(jig_domain_people::Again::Busy) });
-    assert_eq!(peer.mint_refusal(exchange), Some(MintRefusal::Busy));
+    peer.event(Event::Reply {
+        to: reply_to,
+        reply: jig_domain_people::Reply::Again(jig_domain_people::Again::TableFull(full)),
+    });
+    assert_eq!(peer.mint_refusal(exchange), Some(MintRefusal::Full(full)));
     assert_eq!(peer.digest_kept(), None);
 }
 
@@ -559,7 +564,9 @@ fn busy_and_full_return_the_same_printed_link_and_it_can_sign_in() {
                 earliest: earliest.as_nanos(),
                 link_until: 299_000_000_000,
             }),
-            jig_domain_people::Reply::Again(jig_domain_people::Again::Full { .. })
+            jig_domain_people::Reply::Again(
+                jig_domain_people::Again::Full { .. } | jig_domain_people::Again::TableFull(_),
+            )
             | jig_domain_people::Reply::SignedIn { .. }
             | jig_domain_people::Reply::Signer(_)
             | jig_domain_people::Reply::SignedOut
@@ -675,6 +682,23 @@ fn admission_full_answers_busy_and_leaves_the_link_open() {
     assert!(peer.minted(mint).is_some());
     complete_sign_in(&mut peer);
     assert_eq!(peer.printed_link(), link);
+}
+
+#[test]
+fn retained_answers_full_is_only_busy_to_a_mint() {
+    const ANSWER_ROOM: u32 = 3; // The people child's reported retained-answer room.
+    let mut peer = peer();
+    let exchange = peer.mint(fixtures::application_person());
+    let to = pending_reply(&mut peer);
+    peer.answer_request(
+        to,
+        jig_domain_people::Reply::Again(jig_domain_people::Again::Full {
+            held: ANSWER_ROOM,
+            room_at: skein_lib::Wall::EPOCH,
+        }),
+    );
+    assert_eq!(peer.mint_refusal(exchange), Some(MintRefusal::Busy));
+    assert_eq!(peer.digest_kept(), None);
 }
 
 #[test]

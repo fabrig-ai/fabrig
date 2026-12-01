@@ -20,8 +20,13 @@ enum Source { task, role, project, deployment }
 record Lacks { tools: bool grants: bool executors: bool tasks: bool depth: bool spend: bool deadline: bool notes: bool models: bool }
 record Judge { connector: u16 requirement: u16 parameters: u32 }
 enum Answer { allow, wait, propose, refuse }
-record FindingAuthority { source: Source lacks: Lacks }
-record FindingExecutor { source: Source }
+record Charter { charter: u32 }
+record Code { code: u32 }
+record Role { role: u32 }
+record AuthorityJob { kind: u32 }
+enum AuthorityExecutor { charter: Charter, procedure: Code, role: Role, job: AuthorityJob }
+record FindingAuthority { source: Source lacks: Lacks executor: option AuthorityExecutor = none }
+record FindingExecutor { source: Source executor: option AuthorityExecutor = none }
 record FindingTasks { source: Source }
 record FindingSpend { source: Source }
 record FindingGrant { source: Source }

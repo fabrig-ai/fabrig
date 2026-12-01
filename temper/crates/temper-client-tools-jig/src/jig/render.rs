@@ -272,6 +272,14 @@ pub trait Parts: core::fmt::Debug {
     fn task_details_read(&self, _project: u32, _task: u64) -> Option<jig_client::Readable> {
         None
     }
+    /// Copy presence in a served task-details record; None is not an absence of a copy.
+    fn task_details_has_copy(&self, _page: &Readout) -> Option<bool> {
+        None
+    }
+    /// Whether the retained task identifies itself as a copy chat after its copy has gone.
+    fn recorded_copy_chat(&self, _task: &contract::Task) -> bool {
+        false
+    }
     /// Watch the supplemental document beside its task, for the offered condition.
     fn task_details_watch(&self, _task: u64) -> Option<jig_client::Watchable> {
         None
@@ -757,13 +765,5 @@ fn single_task(reading: &crate::jig::runner::reads::Reading) -> bool {
 
 /// Print ctl's amount: a hundred spend units, with two decimals.
 pub fn amount(value: u64, out: &mut Text) {
-    out.number(value.checked_div(100).expect("nonzero divisor"));
-    let tail = value.checked_rem(100).expect("nonzero divisor");
-    let tens = tail.checked_div(10).expect("nonzero divisor");
-    let ones = tail.checked_rem(10).expect("nonzero divisor");
-    out.put(&[b'.', digit(tens), digit(ones)]);
-}
-
-fn digit(value: u64) -> u8 {
-    b'0'.checked_add(u8::try_from(value).expect("one digit")).expect("ASCII digit")
+    out.amount(value);
 }

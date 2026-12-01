@@ -109,7 +109,11 @@ fn a_zero_depth_delegate_is_refused_for_depth_alone_without_a_child() {
                 driver.answered(951),
                 Some(&engine::CallAnswer::DelegationDenied {
                     answer: authority::Answer::Propose,
-                    findings: Box::new([authority::Finding::Authority { source: authority::Source::Task, lacks }]),
+                    findings: Box::new([authority::Finding::Authority {
+                        source: authority::Source::Task,
+                        lacks,
+                        executor: None
+                    }]),
                 })
             );
             assert_eq!(

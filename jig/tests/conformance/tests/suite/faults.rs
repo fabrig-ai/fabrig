@@ -9,7 +9,7 @@ fn held_commits_keep_assignments_and_party_answers_behind_their_barrier() {
     world.store.fault(StoreFault::Hold { commits: 1 });
     world.drain().expect("held commit conforms");
     assert_eq!(world.peers.assignments.len(), 0);
-    assert_eq!(world.peers.answers, 0);
+    assert_eq!(world.peers.replies.len(), 0);
     world.release_commits();
     world.drain().expect("released commits conform");
     assert_eq!(world.peers.assignments.len(), 1);
@@ -21,7 +21,7 @@ fn a_failed_commit_stops_the_engine_before_a_peer_sees_its_outputs() {
     world.store.fault(StoreFault::Fail { commit: 2 });
     assert!(world.drain().expect("failure conforms").stopped);
     assert_eq!(world.peers.assignments.len(), 0);
-    assert_eq!(world.peers.answers, 0);
+    assert_eq!(world.peers.replies.len(), 0);
     world.crash().expect("cold store retains only durable evidence");
     world.drain().expect("restart after failed commit conforms");
     assert_eq!(world.peers.assignments.len(), 1);
@@ -34,7 +34,7 @@ fn duplicate_party_requests_keep_one_task_and_one_reserved_activation() {
     actions::duplicate(&mut world);
     world.drain().expect("duplicate conforms");
     assert_eq!(world.peers.assignments.len(), 1);
-    assert_eq!(world.peers.answers, 3);
+    assert_eq!(world.peers.replies.len(), 3);
 }
 
 #[test]
@@ -65,12 +65,12 @@ fn the_engine_decides_ahead_while_effect_commits_are_held() {
     actions::effect(&mut world, 2);
     world.drain().expect("second held effect conforms");
     assert!(world.store.applied >= before + 2);
-    assert_eq!((world.systems[0].observed()).len(), 0);
+    assert_eq!((world.systems.fakes[0].observed()).len(), 0);
     world.release_commits();
     world.drain().expect("released decisions conform");
     world.release_commits();
     world.drain().expect("released attempts conform");
-    assert_eq!(world.systems[0].observed().iter().filter(|effect| effect.applied).count(), 2);
+    assert_eq!(world.systems.fakes[0].observed().iter().filter(|effect| effect.applied).count(), 2);
 }
 
 #[test]

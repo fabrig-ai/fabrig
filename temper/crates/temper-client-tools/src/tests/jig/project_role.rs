@@ -6,7 +6,7 @@ use crate::{
 use jig_client::contract as c;
 use skein_lib::List;
 
-pub(in crate::tests) const GIVE: &[&str] = &["project", "role", "5", "12", "owner", "--key", "give-role"];
+pub(in crate::tests) use temper_fixtures::tool_calls::PROJECT_ROLE_CALL as GIVE;
 pub(super) const PROJECT: u32 = 5;
 const ROSTER: &[(u64, c::HeldRole)] = &[(1, c::HeldRole::Owner), (9, c::HeldRole::Member)];
 

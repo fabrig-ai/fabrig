@@ -478,6 +478,7 @@ impl World {
                 why: b"Within the landing rule.".as_slice().into(),
                 overturned: false,
                 facts: None,
+                answered: None,
                 goal: None,
             })
             .expect("bounded density fixture");
@@ -504,7 +505,11 @@ impl World {
     }
 
     fn approval_rows(&mut self) {
-        let document = w::Approvals { rows: List::from_boxed(self.approvals.clone().into_boxed_slice()), more: 0 };
+        let document = w::Approvals {
+            rows: List::from_boxed(self.approvals.clone().into_boxed_slice()),
+            more: 0,
+            follows: List::with_capacity(0),
+        };
         self.family(forge::approvals::watch(&self.env.limits.forge), wire::approvals(&document));
     }
 
@@ -832,7 +837,7 @@ fn check_approval_sizes(world: &mut World, view: &mut temper_client_view::View) 
         .iter()
         .filter_map(|need| match need {
             needs::Need::Approval(row) => Some(row.size),
-            needs::Need::Card(_) => None,
+            needs::Need::Card(_) | needs::Need::Follow { .. } => None,
         })
         .collect();
     if expected.is_empty() {
@@ -1217,6 +1222,7 @@ fn approval(project: u32, rng: &mut Rng) -> w::ApprovalRow {
         can_sign: List::with_capacity(0),
         can_sign_more: 0,
         size,
+        bound: None,
     }
 }
 fn budget() -> c::Budget {

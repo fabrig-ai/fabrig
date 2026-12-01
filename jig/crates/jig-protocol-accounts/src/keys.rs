@@ -1,6 +1,7 @@
 //! LLM keys move from carried values to Source rows before they are granted
 //! (domain/accounts-sources.md, 2, and domain/accounts.md, 5; protocol/store/secrets.md).
 use crate::table;
+use accounts::{FullTable, KeyFailure, TableFull};
 use jig_domain_core_vocabulary::accounts;
 use jig_domain_link::Form;
 use skein_lib::{Map, Secret, Time, Token, sha256};
@@ -63,7 +64,7 @@ impl Keys {
                 .insert(source, Source { digest: None, generation: 0, readable: false, existing: false })
                 .is_err()
         {
-            return failed(source);
+            return full(source, FullTable::KeySources, self.sources.capacity());
         }
         let exchange = Token::new(self.next);
         let Some(next) = self.next.checked_add(1) else { return failed(source) };
@@ -71,7 +72,7 @@ impl Keys {
         let pending = Waiting::Reading { source, carried, replaces: digest, generation };
         if self.waiting.insert(exchange, pending).is_err() {
             self.discard_unkept(source);
-            return failed(source);
+            return full(source, FullTable::KeyAdoptions, self.waiting.capacity());
         }
         Next::Store { exchange, request: Store::Get { carried } }
     }
@@ -90,10 +91,7 @@ impl Keys {
         };
         if value.len() > skein_lib::length::usize_of(self.token_bytes) {
             self.discard_unkept(source);
-            return Some(Next::Child(accounts::FromComponent::KeepFailed {
-                account: source,
-                why: accounts::KeyFailure::TooLong,
-            }));
+            return Some(refusal(source, KeyFailure::TooLong));
         }
         self.waiting
             .insert(exchange, Waiting::Adopting { source, value, generation })
@@ -175,7 +173,13 @@ impl Keys {
     }
 }
 fn failed(source: u32) -> Next {
-    Next::Child(accounts::FromComponent::KeepFailed { account: source, why: accounts::KeyFailure::NotStored })
+    refusal(source, KeyFailure::NotStored)
+}
+fn full(source: u32, table: FullTable, figure: u32) -> Next {
+    refusal(source, KeyFailure::Full(TableFull { table, figure }))
+}
+fn refusal(source: u32, why: KeyFailure) -> Next {
+    Next::Child(accounts::FromComponent::KeepFailed { account: source, why })
 }
 fn event(source: u32, generation: u64, now: Time) -> accounts::FromComponent {
     accounts::FromComponent::Granted {
@@ -185,6 +189,9 @@ fn event(source: u32, generation: u64, now: Time) -> accounts::FromComponent {
         valid: Time::from_nanos(u64::MAX).saturating_since(now),
     }
 }
+#[cfg(test)]
+mod tests;
+
 fn granted(source: u32, generation: u64, value: Secret, now: Time) -> Next {
     Next::Granted {
         event: event(source, generation, now),

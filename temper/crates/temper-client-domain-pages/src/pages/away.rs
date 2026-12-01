@@ -209,12 +209,12 @@ fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32
     }
     let Some(form) = shown else { return };
     for row in form.rows {
-        if row.project != project
-            || row.number != number
-            || row.overturned
-            || row.state != super::decided::DecisionTask::Live
-        {
+        if row.project != project || row.number != number || row.overturned {
             continue;
+        }
+        let task = overturn_target(root.pages(), project, number).unwrap_or(row.task);
+        if task == row.task && row.state != super::decided::DecisionTask::Live {
+            return;
         }
         let Some(request) = decided::overturn(project, number, &env.limits.forge) else { return };
         let words = decided::overturn_words(&row.question, &row.took, row.goal);
@@ -223,13 +223,23 @@ fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32
         }
         root.pages_mut().serial = root.pages().serial.checked_add(1).expect("page keys fit");
         let key = Key { asker: Owner::Pages.asker(), number: root.pages().serial };
-        root.pages_mut().overturns.pending =
-            Some(Overturn { key, project, number, task: row.task, words: Some(words) });
+        root.pages_mut().overturns.pending = Some(Overturn { key, project, number, task, words: Some(words) });
         root.pages_mut().shown = root.pages().shown.checked_add(1).expect("pages shown fits");
         root.request(env, crate::pages::Request::Client(jig_client::Event::Send { key, name: None, request }));
         return;
     }
 }
+fn overturn_target(pages: &Pages, project: u32, number: u32) -> Option<u64> {
+    if let super::decided::Document::Delivered(document) = pages.decisions(project) {
+        for row in &document.rows {
+            if row.number == number {
+                return Some(decided::overturn_target(row));
+            }
+        }
+    }
+    None
+}
+
 fn overturn_told(
     pages: &mut Pages,
     env: &Env<Limits>,

@@ -325,7 +325,8 @@ fn a_repositorys_account_reaches_the_workers_domain() {
     let mut repositories = List::with_capacity(1);
     let repository = original.repositories.get(0).unwrap().clone();
     repositories.push(wire::Repository { account: Some(19), ..repository }).unwrap();
-    let items = wire::Items { documents: None, repositories, rerun: None, hook_timeout_max_seconds: 3600 };
+    let items =
+        wire::Items { read_goals: false, documents: None, repositories, rerun: None, hook_timeout_max_seconds: 3600 };
     let bytes = temper_protocol_worker_wire::items(&items);
     let decoded = wire::Items::decode(&limits, &mut skein_lib::Reader::new(&bytes)).unwrap();
     assert_eq!(translate::workspace(Some(&decoded)), expected);
@@ -445,6 +446,7 @@ fn documents_assignment_reaches_the_worker_with_every_member() {
         let mut run = fixtures::assignment_with(home.clone());
         let reference = b"refs/temper/7/d7".as_slice();
         run.workspace.documents = Some(Box::new(root::DocumentsItem {
+            destination: None,
             tag: home.tag,
             name: b"documents-2".as_slice().into(),
             provider: home.provider,
@@ -468,6 +470,7 @@ fn documents_assignment_reaches_the_worker_with_every_member() {
         assert_eq!(
             worker.documents,
             Some(DocumentsItem {
+                destination: None,
                 tag: home.tag,
                 name: b"documents-2".as_slice().into(),
                 remote: b"https://forge.example/acme/shop.git".as_slice().into(),
@@ -539,6 +542,7 @@ fn documents_admission_carries_all_edits_and_the_cut_patch_to_the_engine() {
     let branch = b"refs/temper/7/d7".as_slice();
     let patch = b"--- a/design.md\n+++ b/design.md\n@@ -1 +1 @@\n-Old\n+New\n".as_slice();
     let ask = worker::Ask::Admit {
+        documents_parent: None,
         tag: 7,
         branch: branch.into(),
         expected: Some([2; 32]),
@@ -560,6 +564,8 @@ fn documents_admission_carries_all_edits_and_the_cut_patch_to_the_engine() {
     assert_eq!(
         decoded,
         Some(root::wire::Ask::Admit {
+            goals: root::wire::goals::Delivery::NotRead,
+            documents_parent: None,
             tag: 7,
             branch: branch.into(),
             expected: Some([2; 32]),

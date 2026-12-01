@@ -383,6 +383,7 @@ fn a_live_asker_and_the_held_change_report_none() {
             number: 1,
             line: b"Which branch?".as_slice().into(),
             words: b"Which branch?".as_slice().into(),
+            person: None,
             stands: change::Stands::Asked,
         }]),
         ..change::Questions::default()
@@ -406,6 +407,7 @@ fn held_answer(number: u64, question: u64, blocked: Option<change::Blocked>) -> 
         number,
         line: b"Which branch?".as_slice().into(),
         words: b"Which branch?".as_slice().into(),
+        person: None,
         stands: change::Stands::Held { answer: b"Use main".as_slice().into(), question, blocked },
     }
 }
@@ -472,6 +474,7 @@ fn a_held_answer_reports_its_current_blocker_beside_the_live_producer() {
             message_bytes: 4096,
             asked: &[],
             answer: None,
+            can_ask: false,
             ended: &[],
             released: false,
             dependency: None,

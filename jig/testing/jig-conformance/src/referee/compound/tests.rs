@@ -1,4 +1,5 @@
 use super::*;
+use crate::referee::Task;
 use crate::referee::{Observed, Phase, Policy, Referee, Scope, Source};
 
 const AT: u64 = 0;
@@ -49,7 +50,8 @@ fn referee() -> (Referee, Snapshot) {
         uncertainty_bound: 30,
         story_steps: 100,
     });
-    let snapshot = Snapshot { tasks: BTreeMap::from([(1, task(1)), (2, task(2))]), ..Snapshot::default() };
+    let snapshot =
+        Snapshot { tasks: BTreeMap::from([(1, task(1).into()), (2, task(2).into())]), ..Snapshot::default() };
     referee.observe(AT, Observed::Durable { number: 1, snapshot: snapshot.clone() }).expect("baseline tasks");
     referee.observe(AT, Observed::CompoundAsked { tasks: vec![1, 2] }).expect("independent ask");
     (referee, snapshot)
@@ -117,7 +119,7 @@ fn a_root_release_names_only_its_placed_subtree_and_preserves_other_causes() {
         if number == 2 {
             row.source = Source::Task(1);
         }
-        before.tasks.insert(number, row);
+        before.tasks.insert(number, row.into());
     }
     before.placed_holds.insert(100, PlacedHold { root: Some(1), lifted: false });
     let mut after = before.clone();

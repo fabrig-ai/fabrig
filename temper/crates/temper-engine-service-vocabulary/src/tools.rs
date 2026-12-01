@@ -315,3 +315,28 @@ pub fn settled(answer: core::SettledAnswer) -> host::Relayed {
         }
     }
 }
+
+/// Translate the typed host output to exactly the notification sent on the link.
+///
+/// # Errors
+/// Returns an output that still needs a protocol component to act on it.
+pub fn send_host(delivery: Box<engine::HostDelivery>) -> Result<(Token, host::LinkDown), Box<engine::HostDelivery>> {
+    match *delivery {
+        engine::HostDelivery::Message { channel, run, attempt, word } => {
+            Ok((channel, temper_engine_domain_translate::message(run, attempt, &word)))
+        }
+        engine::HostDelivery::Answer { channel, task, attempt, name, call } => Ok((
+            channel,
+            host::LinkDown::Relayed {
+                run: Token::new(task),
+                attempt: Token::new(attempt),
+                call: name,
+                answer: settled(call.answer),
+            },
+        )),
+        engine::HostDelivery::Asked { .. }
+        | engine::HostDelivery::Render { .. }
+        | engine::HostDelivery::See { .. }
+        | engine::HostDelivery::Settings { .. } => Err(delivery),
+    }
+}

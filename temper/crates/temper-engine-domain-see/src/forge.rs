@@ -175,6 +175,7 @@ pub fn read_head(answer: &CallAnswer) -> Option<api::Commit> {
         | CallAnswer::Document(_)
         | CallAnswer::Remember(_)
         | CallAnswer::Parts(_)
+        | CallAnswer::OutboxFull { .. }
         | CallAnswer::Unavailable => None,
     }
 }

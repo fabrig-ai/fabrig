@@ -78,8 +78,9 @@ This document holds the forge's request records, split from [`records.md`](recor
   repository at set up; or `nothing`. Its outcome, `Answer`'s: *setting up*, the box asked
   for the forge's group; *set up refused*, with why: not offered (the
   forge's connection does not offer it, or no such forge), not under
-  the box, busy (`../../protocol/forge/engine.md`, 8),
-  or invalid, a name Forgejo
+  the box, busy (`../../protocol/forge/engine.md`, 8), full, a
+  `ForgeFull` as `ForgeRefusal`'s (below), a new forge past
+  `forge.forges` or `setup.runs` full, or invalid, a name Forgejo
   would refuse (the org a login of at most 40 bytes, the repository
   1 to 100 bytes of letters, digits, `.`, `_` or `-`, neither `.` nor
   `..`; skein `skein/docs/design/forge/setup/forgejo.md`, 1.9) or past the engine's
@@ -164,7 +165,7 @@ This document holds the forge's request records, split from [`records.md`](recor
   *forge refused*, `too large`, the family's bound reached; or *unknown*,
   no longer held, which the subject `status` answers.
 - **`AddDevice`:** of the party's own scope, from a person
-  (`../../domain/forge/attention.md`, 7.1): `endpoint`, 1 to 1,024
+  (`../../domain/forge/being-told.md`, 1): `endpoint`, 1 to 1,024
   bytes; `p256dh`, 65 bytes; `auth`, 16 bytes; `label`, 1 to 60 bytes of
   UTF-8. The browser takes them from its push subscription, the keys
   as `PushSubscription.getKey` gives them; `temper ctl push add` from a
@@ -176,7 +177,7 @@ This document holds the forge's request records, split from [`records.md`](recor
   push services), `malformed` (a key or the label) or `too_many`; or
   *unknown*, no longer held, which the subject `devices` answers.
 - **`RemoveDevice`:** of the party's own scope
-  (`../../domain/forge/attention.md`, 7.1): `number`, u32. Its outcome:
+  (`../../domain/forge/being-told.md`, 1): `number`, u32. Its outcome:
   *removed*, `device_removed`, no fields, once the row's erasure has
   committed; *device refused*, `unknown`, the party holds no such
   device; or *unknown*, no longer held.
@@ -319,8 +320,13 @@ This document holds the forge's request records, split from [`records.md`](recor
   whose key or tokens `Replace` replaces; `not connected`, an `Install`
   or an `Accept` on a forge with no App, or a `Replace` on a forge
   neither connected nor stopped, nor connecting; `busy`, a run holding
-  the forge (a `Replace` on a connecting forge among them), or
-  `setup.runs` full; `no key`, a `Connect` or a `Replace` that takes a
+  the forge (a `Replace` on a connecting forge among them); `full`, a
+  fixed table full, naming it and its figure
+  (`../../draft/bounded-waits.md`, 7), on the wire `full: ForgeFull`,
+  `record ForgeFull { table: ForgeTable figure: u32 }`, `enum ForgeTable
+  { forges, setup_runs }`: `forges`, a new forge past `forge.forges`
+  (`../../protocol/forge/engine.md`, 2), and `setup_runs`, `setup.runs`
+  full; `no key`, a `Connect` or a `Replace` that takes a
   carried value and has none; `first is bot`, a `ForgejoAdmin` `Connect`
   whose `first` organization is the bot's login, case-folded
   (`../../protocol/setup/reconcile.md`, 5). Its carried value, if any, is named unused

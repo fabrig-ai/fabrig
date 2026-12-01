@@ -142,6 +142,7 @@ fn fill_named(root: &mut d::Domain, mut out: Queue<Request>, title: &[u8]) {
                                 away: false,
                             }),
                             facts: None,
+                            answered: None,
                         };
                         family(
                             root,

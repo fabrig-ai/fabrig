@@ -25,6 +25,7 @@ pub(super) fn decision(number: u32, at: u64) -> w::Decision {
             away: false,
         },
         facts: Some(w::DecidedTask { title: b"A useful task title".as_slice().into(), milestone: None, ended: None }),
+        answered: None,
     }
 }
 pub(super) fn record(values: &[w::Decision]) -> Family {

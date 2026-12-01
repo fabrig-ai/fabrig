@@ -256,27 +256,20 @@ fn denied(answer: authority::Answer, findings: &[authority::Finding]) -> Rendere
     parts.push(Box::from(status)).expect("status slot");
     for finding in findings {
         match finding {
-            authority::Finding::Authority { lacks, .. } => {
-                for (missing, name) in [
-                    (lacks.tools, b"tools".as_slice()),
-                    (lacks.grants, b"grants"),
-                    (lacks.executors, b"executors"),
-                    (lacks.tasks, b"tasks"),
-                    (lacks.depth, b"depth"),
-                    (lacks.spend, b"spend"),
-                    (lacks.deadline, b"deadline"),
-                    (lacks.notes, b"notes"),
-                    (lacks.models, b"models"),
-                ] {
-                    if missing {
-                        parts.push(text(&[b"; missing ", name], true).text).expect("component slot");
-                    }
-                }
+            authority::Finding::Authority { source, lacks, executor } => {
+                authority_parts(&mut parts, *source, *lacks, *executor);
+            }
+            authority::Finding::Executor { executor: Some(executor), .. } => {
+                let (kind, number) = executor.words();
+                let number = Decimal::of(u64::from(number));
+                parts
+                    .push(text(&[b"; executor ", kind, b" ", number.as_bytes(), b" not permitted"], true).text)
+                    .expect("finding slot");
             }
             other @ (authority::Finding::Oversized
             | authority::Finding::UnknownProject
             | authority::Finding::UnknownRole
-            | authority::Finding::Executor { .. }
+            | authority::Finding::Executor { executor: None, .. }
             | authority::Finding::Tasks { .. }
             | authority::Finding::Spend { .. }
             | authority::Finding::Arithmetic
@@ -312,6 +305,54 @@ fn denied(answer: authority::Answer, findings: &[authority::Finding]) -> Rendere
     }
     Rendered { error: true, text: writer.finish() }
 }
+fn authority_parts(
+    parts: &mut List<Box<[u8]>>,
+    source: authority::Source,
+    lacks: authority::Lacks,
+    executor: Option<core::tasks::AuthorityExecutor>,
+) {
+    for (missing, name, named) in [
+        (lacks.tools, b"tools".as_slice(), None),
+        (lacks.grants, b"grants", None),
+        (lacks.executors, b"executors", executor),
+        (lacks.tasks, b"tasks", None),
+        (lacks.depth, b"depth", None),
+        (lacks.spend, b"spend", None),
+        (lacks.deadline, b"deadline", None),
+        (lacks.notes, b"notes", None),
+        (lacks.models, b"models", None),
+    ] {
+        if !missing {
+            continue;
+        }
+        let rendered = if let Some(executor) = named {
+            let (kind, number) = executor.words();
+            let number = Decimal::of(u64::from(number));
+            let setting: &[u8] = match source {
+                authority::Source::Task => b"task authority",
+                authority::Source::Role => b"project role authority",
+                authority::Source::Project => b"project policy.ceiling",
+                authority::Source::Deployment => b"rules.ceiling",
+            };
+            text(
+                &[
+                    b"; missing executor permission for ",
+                    kind,
+                    b" ",
+                    number.as_bytes(),
+                    b" (",
+                    setting,
+                    b".delegation.kinds)",
+                ],
+                true,
+            )
+        } else {
+            text(&[b"; missing ", name], true)
+        };
+        parts.push(rendered.text).expect("component slot");
+    }
+}
+
 fn finding_text(finding: &authority::Finding) -> &'static [u8] {
     match finding {
         authority::Finding::Oversized => b"input too large",

@@ -46,15 +46,17 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
             ApplicationOut::Indexed { .. } | ApplicationOut::Recalled { .. } | ApplicationOut::NotesRefused { .. } => {
                 stop::unavailable(engine, b"accounts");
             }
-            ApplicationOut::RecipesMoved { .. } | ApplicationOut::ChartersRefused { .. } => {}
+            // The root keeps the start state; the service handles a refusal on Stop.
+            ApplicationOut::Start { .. }
+            | ApplicationOut::Refused { .. }
+            | ApplicationOut::RecipesMoved { .. }
+            | ApplicationOut::ChartersRefused { .. } => {}
             ApplicationOut::ProjectMade { .. }
             | ApplicationOut::Drained
             | ApplicationOut::Restarting { .. }
             | ApplicationOut::Acted { .. }
             | ApplicationOut::Read { .. }
             | ApplicationOut::Numbered { .. }
-            | ApplicationOut::Start { .. }
-            | ApplicationOut::Refused { .. }
             | ApplicationOut::RequestRefused { .. }
             | ApplicationOut::BriefFailed { .. }
             | ApplicationOut::RestoreRefused

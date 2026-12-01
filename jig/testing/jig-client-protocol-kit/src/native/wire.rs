@@ -185,7 +185,10 @@ impl Wire {
                     }
                     w::KeyedAnswer::FinalAnswer(value) => compound::receipt(*exchange, *words, value.record.as_ref()),
                     w::KeyedAnswer::NotServed(_) | w::KeyedAnswer::SignedOut => vec![Receipt::Parked],
-                    w::KeyedAnswer::Busy | w::KeyedAnswer::NotReady | w::KeyedAnswer::AnswersFull(_) => {
+                    w::KeyedAnswer::Busy
+                    | w::KeyedAnswer::NotReady
+                    | w::KeyedAnswer::AnswersFull(_)
+                    | w::KeyedAnswer::TableFull(_) => {
                         vec![Receipt::Answer {
                             attempt: *exchange,
                             final_answer: false,

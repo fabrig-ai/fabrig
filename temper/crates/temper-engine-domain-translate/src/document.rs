@@ -1,7 +1,9 @@
 //! Pure section assembly (temper/docs/design/domain/agent/ask-temper.md, 3).
 use alloc::boxed::Box;
 use skein_lib::{List, Writer};
-use temper_engine_domain_store::{DocumentAction, DocumentRefusal};
+use temper_engine_domain_store::{
+    CallAnswer, DocumentAction, DocumentOutcome, DocumentRefusal, Documented, NoteFamily,
+};
 
 /// The note a document call leaves: its description and whole body.
 #[derive(Debug)]
@@ -195,3 +197,90 @@ fn joined(
     out.put(b"\n").expect("joined size");
     Ok(out.finish())
 }
+
+/// The call's words join the note family's durable result (domain/agent/ask-temper.md, 3).
+#[derive(Hash, Debug)]
+pub struct DocumentFlight {
+    pub action: DocumentAction,
+    pub heading: Box<[u8]>,
+    pub checked: Option<NoteFamily>,
+}
+
+impl DocumentFlight {
+    /// Join the retained document heading and action to the note write answer.
+    #[must_use]
+    pub fn join(&self, answer: CallAnswer) -> CallAnswer {
+        let outcome = match answer {
+            CallAnswer::NoteWritten { name, revision, lines, added, removed, first, .. } => {
+                DocumentOutcome::Written { name, revision, lines, added, removed, first }
+            }
+            CallAnswer::NoteRefused(why) => DocumentOutcome::Refused(match why {
+                jig_domain_core_vocabulary::notes::Refusal::Moved { .. }
+                | jig_domain_core_vocabulary::notes::Refusal::Missing => DocumentRefusal::Moved,
+                jig_domain_core_vocabulary::notes::Refusal::Busy => DocumentRefusal::Busy,
+                jig_domain_core_vocabulary::notes::Refusal::PastBound { bytes, bound } => {
+                    DocumentRefusal::PastBound { bytes, bound }
+                }
+                jig_domain_core_vocabulary::notes::Refusal::Oversized
+                | jig_domain_core_vocabulary::notes::Refusal::Full
+                | jig_domain_core_vocabulary::notes::Refusal::Exists
+                | jig_domain_core_vocabulary::notes::Refusal::RevisionExhausted
+                | jig_domain_core_vocabulary::notes::Refusal::PastEnd { .. } => DocumentRefusal::Note(why),
+            }),
+            CallAnswer::ToolDenied { answer, findings } => match self.checked {
+                Some(family) => DocumentOutcome::Refused(DocumentRefusal::Denied { family, answer, findings }),
+                None => return CallAnswer::ToolDenied { answer, findings },
+            },
+            answer @ (CallAnswer::Follow(_)
+            | CallAnswer::Finding(_)
+            | CallAnswer::Red(_)
+            | CallAnswer::Decided { .. }
+            | CallAnswer::TaskRead(_)
+            | CallAnswer::SettingsRefused(_)
+            | CallAnswer::HoldOwner { .. }
+            | CallAnswer::Again { .. }
+            | CallAnswer::PassedUp { .. }
+            | CallAnswer::Revised { .. }
+            | CallAnswer::Amended { .. }
+            | CallAnswer::Moved { .. }
+            | CallAnswer::ForgeEffect { .. }
+            | CallAnswer::ForgeEffectRefused(_)
+            | CallAnswer::ForgeEffectDenied { .. }
+            | CallAnswer::ForgeRead(_)
+            | CallAnswer::EscalationDecided { .. }
+            | CallAnswer::EscalationRefused(_)
+            | CallAnswer::Proposed { .. }
+            | CallAnswer::ProposalDecided { .. }
+            | CallAnswer::ProposalRefused(_)
+            | CallAnswer::Controlled
+            | CallAnswer::ControlRefused(_)
+            | CallAnswer::EffectRefused(_)
+            | CallAnswer::ControlDenied { .. }
+            | CallAnswer::WordsRecorded { .. }
+            | CallAnswer::Sent { .. }
+            | CallAnswer::Introduced
+            | CallAnswer::MessageRefused(_)
+            | CallAnswer::Subscribed { .. }
+            | CallAnswer::Unsubscribed
+            | CallAnswer::SubscriptionRefused(_)
+            | CallAnswer::ForgeSubscriptionRefused { .. }
+            | CallAnswer::Delegated(_)
+            | CallAnswer::DelegationDenied { .. }
+            | CallAnswer::DelegationRefused(_)
+            | CallAnswer::ReadRepositoryRefused { .. }
+            | CallAnswer::SubscriptionRepositoryRefused { .. }
+            | CallAnswer::ChangeRefused { .. }
+            | CallAnswer::NoteDeleted { .. }
+            | CallAnswer::NoteRecalled { .. }
+            | CallAnswer::Document(_)
+            | CallAnswer::Remember(_)
+            | CallAnswer::Parts(_)
+            | CallAnswer::OutboxFull { .. }
+            | CallAnswer::Unavailable) => return answer,
+        };
+        CallAnswer::Document(Box::new(Documented { action: self.action, heading: self.heading.clone(), outcome }))
+    }
+}
+
+#[cfg(test)]
+mod tests;

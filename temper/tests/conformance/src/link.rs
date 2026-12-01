@@ -2,18 +2,13 @@
 //! link records, engine tools called by name and their relayed answers
 //! (jig's `domain/hosts/README.md`, 2, and `domain/hosts/hub.md`, 4). The engine world's protocol stand
 //! decodes, renders and reads outcomes, as jig's worlds do.
-use crate::{Peers, Temper, send, systems::REPOSITORY};
+use crate::{Temper, neighbours::StoryState, send, systems::REPOSITORY};
 use jig_conformance::{Harness, referee as r};
-use jig_domain_host as host;
-use jig_domain_link::Phase;
-use jig_domain_tasks as tasks;
-use jig_fake_workers as workers;
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api::Commit;
-use skein_lib::{Duration, Time, Token};
+use skein_lib::Token;
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge;
-use temper_engine_domain_world::protocol;
 use temper_engine_forge_world::translate;
 
 /// The one scripted worker's channel.
@@ -26,15 +21,15 @@ const RETRY: u64 = 1_000_000_000;
 /// lost engine.
 pub fn call(world: &mut Harness<Temper>, task: u64, attempt: u64, name: u64, body: engine::Call) {
     if matches!(body.tool, engine::Tool::Propose { .. }) {
-        world.peers.observed.push(r::Observed::ProposeAsked { proposer: r::Source::Task(task) });
+        world.systems.state.observed.push(r::Observed::ProposeAsked { proposer: r::Source::Task(task) });
     }
     if let engine::Tool::Amend { target, revision, .. } = &body.tool {
-        world.peers.observed.push(r::Observed::Named { task: *target, revision: r::Revision::Spec(*revision) });
+        world.systems.state.observed.push(r::Observed::Named { task: *target, revision: r::Revision::Spec(*revision) });
     }
     let now = world.clock().now;
-    world.peers.calls.insert(name, (task, attempt, body.clone()));
-    world.peers.retries.insert(name, now + RETRY);
-    let event = world.peers.protocol.call(Token::new(CHANNEL), task, attempt, name, body);
+    world.systems.state.calls.insert(name, (task, attempt, body.clone()));
+    world.systems.state.retries.insert(name, now + RETRY);
+    let event = world.systems.state.protocol.call(Token::new(CHANNEL), task, attempt, name, body);
     send(world, event);
 }
 
@@ -47,8 +42,8 @@ pub(crate) fn push(
 ) -> Result<Commit, r::Violation> {
     let item = &run.workspace.repositories[0];
     assert_eq!(item.push.as_deref(), Some(branch));
-    let expected = world.systems.domain.branch(REPOSITORY, branch).expect("push destination");
-    let commit = world.systems.delivery_commit(expected, body);
+    let expected = world.systems.forge.domain.branch(REPOSITORY, branch).expect("push destination");
+    let commit = world.systems.forge.delivery_commit(expected, body);
     let mut asking = engine::wire::Asking {
         channel: Token::new(CHANNEL),
         run: Token::new(run.task),
@@ -57,13 +52,15 @@ pub(crate) fn push(
     };
     let started = world.outcome().iterations;
     loop {
-        let generation = world.peers.generation;
+        let generation = world.systems.forge.generation;
         // The protocol stand supplies the decoded ask of this assigned run.
         send(
             world,
             engine::Event::Worker(engine::WorkerInput::Ask {
                 asking,
                 decoded: Some(Box::new(engine::wire::Ask::Admit {
+                    goals: engine::wire::goals::Delivery::NotRead,
+                    documents_parent: None,
                     documents: None,
                     tag: item.tag,
                     branch: branch.into(),
@@ -74,24 +71,24 @@ pub(crate) fn push(
             }),
         );
         world.drain_from(started)?;
-        if let Some((answered, result)) = world.peers.push_reply.take() {
+        if let Some((answered, result)) = world.systems.state.push_reply.take() {
             assert_eq!(answered, asking, "push admission reply addresses this ask");
             result.map_err(|why| r::Violation { promise: r::Promise::Lost, why })?;
             break;
         }
-        if world.peers.generation == generation {
+        if world.systems.forge.generation == generation {
             return Err(r::Violation { promise: r::Promise::Lost, why: format!("no answer for push ask {asking:?}") });
         }
         // A cold cut can lose the answer. The worker still holds the commit and lease.
         asking.number += 1;
     }
     let op = raw::Op::Git(raw::Git::Push { branch: branch.into(), expected: Some(expected), commit });
-    assert_eq!(world.systems.external(world.clock(), op), raw::Answer::Pushed(raw::Pushed::Pushed));
+    assert_eq!(world.systems.forge.external(world.clock(), op), raw::Answer::Pushed(raw::Pushed::Pushed));
     Ok(translate::commit(commit))
 }
 
 /// Only the released answer lets the scripted worker send the push to the forge.
-pub(crate) fn push_answer(peers: &mut Peers, asking: engine::wire::Asking, answer: &engine::wire::Answer) {
+pub(crate) fn push_answer(peers: &mut StoryState, asking: engine::wire::Asking, answer: &engine::wire::Answer) {
     let result = match answer {
         engine::wire::Answer::Admitted => Ok(()),
         engine::wire::Answer::Unadmitted { words } => {
@@ -103,7 +100,7 @@ pub(crate) fn push_answer(peers: &mut Peers, asking: engine::wire::Asking, answe
 }
 
 /// The calls whose answers are overdue, asked again.
-pub(crate) fn retried(peers: &mut Peers, now: u64) -> Vec<engine::Event> {
+pub(crate) fn retried(peers: &mut StoryState, now: u64) -> Vec<engine::Event> {
     let due: Vec<_> = peers.retries.iter().filter_map(|(name, at)| (*at <= now).then_some(*name)).collect();
     let mut events = Vec::new();
     for name in due {
@@ -113,177 +110,4 @@ pub(crate) fn retried(peers: &mut Peers, now: u64) -> Vec<engine::Event> {
         }
     }
     events
-}
-
-/// Translate one scripted worker report into the hub's link vocabulary.
-/// temper's parts ride beside an answer: the heads the scenario pushed for
-/// that task, and a produced change's result.
-pub(crate) fn worker_event(peers: &mut Peers, up: workers::Up) -> engine::Event {
-    match up {
-        workers::Up::Hello { channel, slots, stop_bound, hosting } => {
-            assert_eq!(stop_bound, Duration::from_millis(100), "the stand's hello keeps the worker's stop bound");
-            let hosting = hosting
-                .into_iter()
-                .map(|(task, attempt, answered)| {
-                    protocol::hosting(task, attempt, if answered { Phase::Answered } else { Phase::Active })
-                })
-                .collect();
-            protocol::hello_slots(Token::new(channel), slots, hosting)
-        }
-        workers::Up::Writing { .. } => panic!("conformance scripts report no provisional writing"),
-        workers::Up::Lost { channel } => protocol::lost(Token::new(channel)),
-        workers::Up::Turn { channel, task, attempt, turn, spent, read, body, opens_window, refused } => {
-            assert!(refused.is_empty(), "conformance scripts refuse no message");
-            let turn =
-                host::Turn { opens_window, refused: Box::new([]), turn, spent, read: read.map(Token::new), body };
-            let up = host::LinkUp::Turn { run: Token::new(task), attempt: Token::new(attempt), turn };
-            protocol::up(Token::new(channel), up, engine::Parts::none())
-        }
-        workers::Up::Answer { channel, task, attempt, spent, end, read, refused } => {
-            assert!(read.is_none() && refused.is_empty(), "conformance scripts read and refuse no message");
-            let mut end = match end {
-                workers::End::Finished(words) => {
-                    tasks::End::Finished { result: tasks::TaskResult::Report { words }, cancel_delegates: false }
-                }
-                workers::End::Parked => tasks::End::Parked,
-                workers::End::Failed(code) => panic!("unbound host failure {code:?}"),
-            };
-            let mut pushed: Box<[forge::Pushed]> = Box::new([]);
-            if let Some(commit) = peers.reported.get(&task) {
-                pushed = Box::new([forge::Pushed {
-                    tag: forge::tag(temper_engine_forge_world::REPO.forge, temper_engine_forge_world::REPO.repository),
-                    commit: *commit,
-                    checked: true,
-                }]);
-            }
-            if matches!(end, tasks::End::Finished { .. })
-                && let Some(commit) = peers.produced.get(&task)
-            {
-                end = tasks::End::Finished {
-                    result: tasks::TaskResult::Change {
-                        title: jig_domain_tasks::ChangeTitle::new(b"Change".as_slice().into()),
-                        connector: 0,
-                        kind: 2,
-                        resource: temper_engine_domain_forge::tag(
-                            temper_engine_forge_world::REPO.forge,
-                            temper_engine_forge_world::REPO.repository,
-                        ),
-                        words: b"pushed".as_slice().into(),
-                    },
-                    cancel_delegates: false,
-                };
-                pushed = Box::new([forge::Pushed {
-                    tag: forge::tag(temper_engine_forge_world::REPO.forge, temper_engine_forge_world::REPO.repository),
-                    commit: *commit,
-                    checked: true,
-                }]);
-            }
-            let parts = engine::Parts { pushed, ..engine::Parts::none() };
-            peers.protocol.answer(Token::new(channel), task, attempt, spent, end, parts)
-        }
-        workers::Up::Call { .. } => panic!("scenarios send typed calls"),
-        workers::Up::Text { .. } => panic!("conformance scripts write no provisional text"),
-    }
-}
-
-/// The worker's evidence of one assignment: its slot, the referee's view of
-/// the reservation and conversation, and the words the start carried.
-pub(crate) fn assigned(peers: &mut Peers, channel: Token, assignment: engine::Assignment) {
-    assert_eq!(channel.raw(), CHANNEL);
-    peers.observed.push(r::Observed::Assigned {
-        task: assignment.task,
-        attempt: assignment.attempt,
-        conversation: assignment.conversation,
-        resumed: !assignment.transcript.is_empty(),
-        budget: assignment.run.budget,
-        settings: assignment.run.revision,
-    });
-    for word in &assignment.messages {
-        peers.observed.push(r::Observed::Reached(r::Receipt::Word(assignment.task, word.number)));
-    }
-    peers.worker.assign(workers::Assignment {
-        conversation: assignment.conversation,
-        task: assignment.task,
-        attempt: assignment.attempt,
-        budget: assignment.run.budget,
-        transcript: assignment.transcript.clone(),
-        messages: assignment.messages.iter().map(|word| word.number).collect(),
-    });
-    peers.expenses.refresh(&peers.worker.expenses);
-    if !peers.assignments.iter().any(|a| a.task == assignment.task && a.attempt == assignment.attempt) {
-        peers.assignments.push(assignment);
-    }
-}
-
-/// One record of the hub's link down to the worker, and the durable
-/// receipts its release requires.
-pub(crate) fn down(peers: &mut Peers, now: Time, down: host::LinkDown) -> Vec<r::Receipt> {
-    match down {
-        host::LinkDown::Sources { sources } => {
-            assert!(sources.is_empty(), "this fixture declares no program sources");
-            Vec::new()
-        }
-        host::LinkDown::Check { .. } | host::LinkDown::SignOut { .. } => {
-            panic!("this fixture declares no program sources")
-        }
-        host::LinkDown::TurnKept { run, attempt, turn } => {
-            peers.worker.acknowledge_turn(run.raw(), attempt.raw(), turn);
-            vec![r::Receipt::Turn(run.raw(), attempt.raw(), turn)]
-        }
-        host::LinkDown::Acknowledge { run, attempt } => {
-            peers.worker.acknowledge_answer(run.raw(), attempt.raw());
-            vec![r::Receipt::Terminal(run.raw(), attempt.raw())]
-        }
-        host::LinkDown::Cancel { run, attempt } => {
-            peers.worker.cancel(run.raw(), attempt.raw());
-            Vec::new()
-        }
-        host::LinkDown::Message { run, attempt, name, words, .. } => {
-            let receipt = r::Receipt::Word(run.raw(), name.raw());
-            peers.observed.push(r::Observed::Reached(receipt.clone()));
-            peers.worker.message(run.raw(), attempt.raw(), name.raw(), words);
-            vec![receipt]
-        }
-        host::LinkDown::Relayed { call, answer, .. } => relayed(peers, now, &call, answer),
-        // The scripted worker carries no jobs, grant values or application asks.
-        // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
-        host::LinkDown::Pause { .. }
-        | host::LinkDown::PartKept { .. }
-        | host::LinkDown::Asked { .. }
-        | host::LinkDown::AssignJob { .. }
-        | host::LinkDown::Grant { .. } => Vec::new(),
-        host::LinkDown::ReadUsage { .. } => panic!("this fixture requests no usage reads"),
-        host::LinkDown::ReadList { .. } => panic!("this fixture requests no account lists"),
-        host::LinkDown::Assign { .. } => panic!("temper's root hands assignments as typed deliveries"),
-    }
-}
-
-/// A relayed answer ends its call; a busy one is asked again later. The
-/// stand renders each answer as its call's name, so a replayed call maps
-/// back to the typed answer the root decided.
-fn relayed(peers: &mut Peers, now: Time, call: &[u8], answer: host::Relayed) -> Vec<r::Receipt> {
-    let name = u64::from_be_bytes(call.try_into().expect("the world names calls by eight bytes"));
-    let text = match answer {
-        host::Relayed::Answer { error: false, text } => text,
-        host::Relayed::Answer { error: true, .. } | host::Relayed::Busy => {
-            peers.retries.insert(name, now.as_nanos() + RETRY);
-            return Vec::new();
-        }
-    };
-    // A render lost with its engine is made again; the settled one is the last.
-    let (_, answer) =
-        peers.protocol.answers.iter().rev().find(|(named, _)| *named == text).expect("the stand rendered every answer");
-    let answer = answer.clone();
-    // A call asked again may be answered twice; the worker took the first.
-    let Some((task, attempt, body)) = peers.calls.remove(&name) else { return Vec::new() };
-    peers.retries.remove(&name);
-    if let engine::CallAnswer::Proposed { proposal, .. } = &answer {
-        peers.pending_proposal = Some(*proposal);
-    }
-    let mut requires = Vec::new();
-    if !matches!(answer, engine::CallAnswer::ForgeEffectDenied { answer: jig_domain_authority::Answer::Wait, .. }) {
-        requires.push(r::Receipt::Call(task, attempt, body.completion, body.position));
-    }
-    peers.answers.push(answer);
-    requires
 }

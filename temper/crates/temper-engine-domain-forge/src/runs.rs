@@ -17,31 +17,43 @@ pub(crate) fn busy(
     commit: api::Commit,
     inputs: &[api::Input],
 ) -> bool {
+    blocking(d, repository, workflow, commit, inputs, None).is_some()
+}
+
+/// A tier waits for a dispatch of its exact inputs as well as an incompatible one.
+pub(crate) fn blocking(
+    d: &crate::Domain,
+    repository: api::Repository,
+    workflow: &[u8],
+    commit: api::Commit,
+    inputs: &[api::Input],
+    tier: Option<u64>,
+) -> Option<u64> {
     for (_, follow) in &d.landing.flights {
-        if follow.conflicts(repository, workflow, commit, inputs) {
-            return true;
+        if follow.conflicts(repository, workflow, commit, inputs, tier) {
+            return Some(follow.task);
         }
     }
     for (_, follow) in &d.landing.faults {
-        if follow.conflicts(repository, workflow, commit, inputs) {
-            return true;
+        if follow.conflicts(repository, workflow, commit, inputs, tier) {
+            return Some(follow.task);
         }
     }
     for (_, row) in &d.tiers {
         if let Some(follow) = crate::tiers::in_flight(d, row)
-            && follow.conflicts(repository, workflow, commit, inputs)
+            && follow.conflicts(repository, workflow, commit, inputs, tier)
         {
-            return true;
+            return Some(follow.task);
         }
     }
     for (_, row) in &d.changes {
         if let Some(follow) = crate::follow_check::in_flight(d, row)
-            && follow.conflicts(repository, workflow, commit, inputs)
+            && follow.conflicts(repository, workflow, commit, inputs, tier)
         {
-            return true;
+            return Some(follow.task);
         }
     }
-    false
+    None
 }
 
 /// The shared LF-terminated selection encoding (domain/landing-search-by-test.md, 3).
@@ -242,6 +254,7 @@ impl Follow {
         workflow: &[u8],
         commit: api::Commit,
         inputs: &[api::Input],
+        tier: Option<u64>,
     ) -> bool {
         let live = match self.outcome {
             Some(policy::Verdict::Passed | policy::Verdict::Failed) => false,
@@ -250,7 +263,10 @@ impl Follow {
         live && self.repository == repository
             && self.workflow.as_ref() == workflow
             && self.commit == commit
-            && self.inputs.as_ref() != inputs
+            && match tier {
+                Some(task) => self.task != task,
+                None => self.inputs.as_ref() != inputs,
+            }
     }
 
     /// Take the next committed write; the caller records the supplied entry number.

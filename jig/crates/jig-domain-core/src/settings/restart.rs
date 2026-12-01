@@ -1,6 +1,7 @@
 //! Settings restore precedes live work; stored defaults survive until its holders are known (domain/engine/settings-store.md, 1, and domain/engine/settings.md, 8).
 use crate::engine::application;
 use crate::engine::{Peer, Request};
+use crate::start::delegation::Deployment;
 use crate::{
     Core, CoreKey, CoreRecord, HeldLimit, Limits, Output, Write,
     settings::{
@@ -467,13 +468,7 @@ impl Core {
     }
     pub(crate) fn tell_replaced_settings(&mut self, env: &Env<Limits>, rules: bool, charters: bool) {
         if rules {
-            let mut facts = Queue::uncapped();
-            crate::routing::step::step_authority(
-                self,
-                authority::Event::Rules(Box::new(self.current.rules().clone())),
-                &mut facts,
-            );
-            assert!(facts.is_empty(), "rules replacement has no policy lifecycle fact");
+            self.tell_rules();
         }
         let versions = charters || self.tasks.newest() != self.current.newest();
         if versions {
@@ -524,6 +519,16 @@ impl Core {
         }
     }
 
+    pub(crate) fn tell_rules(&mut self) {
+        let mut facts = Queue::uncapped();
+        crate::routing::step::step_authority(
+            self,
+            authority::Event::Rules(Box::new(self.current.rules().clone())),
+            &mut facts,
+        );
+        assert!(facts.is_empty(), "rules replacement has no policy lifecycle fact");
+    }
+
     fn restored_items(&self) -> List<Item> {
         let count = self.settings_restore.pending.len();
         let mut items = List::with_capacity(count);
@@ -559,7 +564,7 @@ impl Core {
     }
 
     pub(crate) fn commit_restored_settings(&mut self, env: &Env<Limits>, room: u32) -> Queue<Output> {
-        self.write_restored_settings(env, room)
+        self.write_restored_settings(env, room).0
     }
 
     fn prepare_application_release(&mut self, out: &mut Queue<Output>) -> bool {
@@ -588,24 +593,28 @@ impl Core {
     }
 
     #[expect(clippy::too_many_lines, reason = "the startup decision records each release item and its replaced state")]
-    pub(crate) fn write_restored_settings(&mut self, env: &Env<Limits>, room: u32) -> Queue<Output> {
+    pub(crate) fn write_restored_settings(
+        &mut self,
+        env: &Env<Limits>,
+        room: u32,
+    ) -> (Queue<Output>, Option<Deployment>) {
         let mut out = Queue::uncapped();
         if !self.prepare_application_release(&mut out) {
             if self.settings_restore.held {
                 self.tell_start_catalogue(&mut out);
             }
-            return out;
+            return (out, None);
         }
         let oldest_before = self.current.oldest;
         let previous = self.current.newest();
         let release = self.settings_restore.release.is_some() || super::application::defaults_changed(self);
         if release && previous.checked_add(1).is_none() {
             let _refused = self.refuse_settings(Failure { setting: Setting::Rules, fault: Fault::Count, detail: None });
-            return out;
+            return (out, None);
         }
         if release && !crate::routing::settings::dispatch::withdrawal_room(self, None) {
             let _refused = self.refuse_settings(Failure { setting: Setting::Rules, fault: Fault::Count, detail: None });
-            return out;
+            return (out, None);
         }
         let newest = if release { previous.checked_add(1).expect("release number preflighted") } else { previous };
         let reserve = if release { super::withdrawal_writes(&env.limits).expect("withdrawal room") } else { 0 };
@@ -644,11 +653,11 @@ impl Core {
         let plan = self.held.plan_release(&self.current, &version_items, newest, &after, &env.limits);
         if after.len() > env.limits.settings.revisions {
             self.refuse_held(HeldLimit::Revisions, after.len(), env.limits.settings.revisions);
-            return out;
+            return (out, None);
         }
         if plan.versions() > env.limits.settings.versions {
             self.refuse_held(HeldLimit::Versions, plan.versions(), env.limits.settings.versions);
-            return out;
+            return (out, None);
         }
         // No writes leave a refused start. Archive orphan heads and apply the
         // single preflighted version plan before bounded history pruning.
@@ -658,10 +667,14 @@ impl Core {
         if keep_previous {
             self.held.heads.insert(previous, self.current.head.clone()).expect("release heads preflighted");
         }
-        if self.settings_restore.position == DefaultsPosition::Stored {
+        let delegation = if self.settings_restore.position == DefaultsPosition::Stored {
             core::mem::swap(&mut self.current.defaults, &mut self.settings_restore.defaults);
+            let delegation = Deployment::released(self, &self.settings_restore.defaults, &env.limits);
             self.settings_unnamed = jig_domain_core_vocabulary::settings::names::restore(&mut self.current);
-        }
+            Some(delegation)
+        } else {
+            None
+        };
         if release {
             self.current.head = Head {
                 number: newest,
@@ -758,7 +771,7 @@ impl Core {
         self.settings_restore.ready = true;
         self.settings_restore.catalogue_told = true;
         self.settings_restore.applications = super::application::Starting::Saved;
-        out
+        (out, delegation)
     }
 }
 fn save(record: Record) -> Write {

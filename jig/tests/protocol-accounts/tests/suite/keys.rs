@@ -49,6 +49,30 @@ fn a_removed_key_is_withdrawn_and_erased() {
     assert_eq!(world.get(SecretOwner::Source, 7), None);
 }
 #[test]
+fn a_full_source_table_leaves_the_new_key_carried() {
+    use jig_domain_accounts::{FullTable, TableFull};
+    const ACCOUNTS: u32 = 1; // Both tables use the driver's accounts limit (protocol/llm.md, 5.1).
+    const FIRST: u32 = 7;
+    const NEW: u32 = 8;
+    let mut limits = jig_protocol_accounts_world::fixtures::limits();
+    limits.accounts = ACCOUNTS;
+    let mut world = World::configured(limits, skein_lib::Map::with_capacity(0));
+    let held = world.carry(b"first");
+    world.keep(FIRST, held, false);
+    let carried = world.carry(b"new");
+    world.keep(NEW, carried, false);
+    assert_eq!(
+        world.heard.last(),
+        Some(&FromComponent::KeepFailed {
+            account: NEW,
+            why: KeyFailure::Full(TableFull { table: FullTable::KeySources, figure: ACCOUNTS }),
+        })
+    );
+    assert_eq!(world.get(SecretOwner::Application, carried), Some(Secret::new(b"new".as_slice().into())));
+    assert_eq!(world.get(SecretOwner::Source, u64::from(NEW)), None);
+}
+
+#[test]
 fn a_stale_adopt_keeps_the_old_llm_key_and_returns_the_carried_value() {
     let mut world = World::new();
     let first = world.carry(&[7; 32]);

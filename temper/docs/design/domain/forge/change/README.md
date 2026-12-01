@@ -180,7 +180,7 @@ the branch:
   the branch while the change lives (`../branches.md`, 3). That doesn't stop the change,
   which steps at the head it reads (`drift.md`, 1).
 - **A prepared landing:** where the goal's branch holds the goal's own
-  `.goal/`, its landing is made with bytes parameter 21, its *source*,
+  `.goal/`, its landing is made with bytes parameter 22, its *source*,
   the goal's branch: a change of its own branch, holding its prepared
   heads, made by job kind 5 from the source's tip, whose repairs,
   resolutions and updates go to its source (`../goal-plan.md`, 4).
@@ -204,6 +204,15 @@ or, where it holds no `.temper/hooks/`, the project's `close_job`
 (`../../../protocol/hooks.md`, 4.2 and 4.3). Bytes parameter 20, the
 hook's path an earlier engine's closer wrote where its read found one,
 is read as no parameter and never written.
+
+The documents a change was handed, by an accept of a chat's offer for a
+way taking `documents` (`../../copies/offers.md`, 3.2), are bytes
+parameter 23, `TASK:COMMIT`, the chat and the commit of its documents
+the offer keeps: each of the change's agent runs reads them read-only
+(`../../documents/README.md`, 5). Bytes parameter 21 is a way's change
+text (`../../ways/README.md`, 6) and 22 a prepared landing's source.
+A value in another form refuses the change's start as a malformed
+parameter; without it the change reads no handed documents.
 
 The red landing a change repairs is carried as bytes parameter 12, its merge
 commit as 40 or 64 lowercase hexadecimal digits. The start keeps it with the

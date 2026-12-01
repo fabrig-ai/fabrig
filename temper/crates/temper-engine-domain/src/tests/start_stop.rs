@@ -169,7 +169,9 @@ fn held_work(
                 );
             }
             Some(
-                Request::Store(StoreRequest::Catalogue { .. }) | Request::Party(crate::PartyRequest::Catalogue { .. }),
+                Request::Store(StoreRequest::Catalogue { .. })
+                | Request::Party(crate::PartyRequest::Catalogue { .. })
+                | Request::Start { .. },
             ) => {}
             Some(request) => held.push(request),
             None if before_mark || phase == Some(Phase::AdoptRuns) || expected == 0 => break,

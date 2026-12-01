@@ -7,6 +7,7 @@ extern crate alloc;
 
 pub mod changes_from;
 pub mod closer;
+pub mod copy;
 pub mod decided;
 pub mod documents;
 pub mod milestones;

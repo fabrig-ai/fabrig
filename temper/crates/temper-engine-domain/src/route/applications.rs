@@ -6,7 +6,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::requests::{NamedTask, PartyFacts, PartyKind};
 use jig_domain_core as core;
 use jig_domain_core_vocabulary::people;
-use skein_lib::{Duration, Env, ReplyTo, Token};
+use skein_lib::{Duration, Env, Queue, ReplyTo, Token};
 
 /// The application's admission as the core decides it, before its owner is named.
 pub(super) struct Admission {
@@ -16,6 +16,48 @@ pub(super) struct Admission {
     pub(super) digest: [u8; 32],
     pub(super) scope: people::ApplicationScope,
     pub(super) carried: Option<core::Carried>,
+}
+
+pub(super) fn start_client(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    admission: Admission,
+    request: Application,
+    out: &mut Queue<Request>,
+) {
+    if let Some((holder, start)) = pending_milestone(domain, env, admission.sign_in, admission.key) {
+        let same = if let Application::AcceptOffer(call) = request {
+            super::land_offer::milestone::same_request(holder, start, admission.digest, call)
+        } else {
+            false
+        };
+        if !same {
+            key_conflict(out, admission.reply_to, admission.carried);
+            return;
+        }
+    }
+    start(domain, admission, request);
+}
+
+pub(super) fn pending_milestone<'a>(
+    domain: &'a Domain,
+    env: &Env<Limits>,
+    sign_in: u64,
+    key: [u8; 16],
+) -> Option<(u64, &'a forge::MilestoneStart)> {
+    if !domain.forge.has_milestone_accepts() {
+        return None;
+    }
+    let person = domain.engine.signed_in_party(sign_in, env.now, env.wall)?;
+    domain.forge.milestone_accept(person, key)
+}
+
+pub(super) fn key_conflict(out: &mut Queue<Request>, to: ReplyTo, carried: Option<core::Carried>) {
+    if let Some(carried) = carried {
+        out.push(unused_carried(carried));
+    }
+    let reply = people::Reply::Refused(people::Refusal::KeyConflict);
+    out.push(Request::Party(PartyRequest::Deliver(Delivery::WebReply { to, reply })));
 }
 
 pub(super) fn start(domain: &mut Domain, admission: Admission, request: Application) {
@@ -53,7 +95,8 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         | Application::Try { .. }
         | Application::AddDevice(_)
         | Application::LinkAccount(_)
-        | Application::RemoveDevice { .. } => people::ApplicationScope::Own,
+        | Application::RemoveDevice { .. }
+        | Application::Attend(_) => people::ApplicationScope::Own,
         Application::Dismiss {
             what:
                 forge::PersonFact::ToBegin { project }
@@ -72,7 +115,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         }
     };
     let carried = match &request {
-        Application::Try { .. } => {
+        Application::Try { .. } | Application::Attend(_) => {
             return_unused(domain, carried);
             None
         }
@@ -97,6 +140,9 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
     };
     if request == Application::Forge(forge::Ask::StartPlayground) {
         domain.application_playground = Some(super::playground::Context { sign_in, key, carried });
+    }
+    if let Application::AcceptOffer(_) = &request {
+        domain.milestone_caller = Some(super::land_offer::milestone::Caller { sign_in, key, digest });
     }
     domain.application_carried = carried;
     let named_tasks = named_tasks(domain, &request);
@@ -127,6 +173,7 @@ fn named_tasks(domain: &Domain, request: &Application) -> Box<[u64]> {
         | Application::Follow { .. }
         | Application::Forge(_)
         | Application::Dismiss { .. }
+        | Application::Attend(_)
         | Application::Looked { .. }
         | Application::SetAway { .. }
         | Application::Overturn { .. }
@@ -179,11 +226,13 @@ pub(super) fn admitted(
             );
         }
         Application::AcceptOffer(call) => {
+            let caller = domain.milestone_caller.take().expect("the accept has its original key");
             super::land_offer::admitted(
                 domain,
                 env,
                 decision,
                 super::work::Admission { request, token, retention },
+                caller,
                 person,
                 call,
                 super::work::named(named_tasks, call.task),
@@ -295,6 +344,10 @@ pub(super) fn admitted(
         Application::Looked { project } => {
             domain.work.push(Work::Forge(forge::Event::Looked { request, token, party: person, project }));
         }
+        Application::Attend(call) => {
+            let authorized = super::copy_read::chat_person(domain, call.chat) == Some(person);
+            domain.work.push(Work::Forge(forge::Event::Attend { request, token, party: person, call, authorized }));
+        }
         Application::Dismiss { what } => {
             domain.work.push(Work::Forge(forge::Event::Dismiss { request, token, party: person, what }));
         }
@@ -326,19 +379,19 @@ fn answer_application(
     token: Token,
     answer: forge::Answered,
 ) {
-    let mut out = skein_lib::Queue::uncapped();
+    let mut out = Queue::uncapped();
     domain.forge.answer_application(request, token, answer, &mut out);
     forge_route::outputs(domain, env, decision, &mut out);
 }
 
 fn return_unused(domain: &mut Domain, carried: Option<core::Carried>) {
     if let Some(carried) = carried {
-        let delivery = Delivery::CarriedUnused { number: carried.number };
-        assert!(
-            super::now(domain, Request::Party(PartyRequest::Deliver(delivery))),
-            "carried value output door reserved"
-        );
+        assert!(super::now(domain, unused_carried(carried)), "carried value output door reserved");
     }
+}
+
+fn unused_carried(carried: core::Carried) -> Request {
+    Request::Party(PartyRequest::Deliver(Delivery::CarriedUnused { number: carried.number }))
 }
 
 fn keep_trial_answer(
@@ -378,6 +431,7 @@ pub(super) fn drop(domain: &mut Domain, owner: Token) {
         assert_eq!(*held, owner, "drop names the application owner");
         domain.application = None;
         domain.application_playground = None;
+        domain.milestone_caller = None;
         domain.application_carried = None;
     }
 }
@@ -430,6 +484,7 @@ pub(super) fn answer(domain: &Domain, token: Token) -> Option<ApplicationAnswer>
         Some(forge::Answered::Install(answer)) => Some(ApplicationAnswer::Install(answer)),
         Some(forge::Answered::LinkAccount(answer)) => Some(ApplicationAnswer::LinkAccount(answer)),
         Some(forge::Answered::Dismiss(answer)) => Some(ApplicationAnswer::Dismiss(answer)),
+        Some(forge::Answered::Attend(answer)) => Some(ApplicationAnswer::Attend(answer)),
         Some(forge::Answered::Looked(answer)) => Some(ApplicationAnswer::Looked(answer)),
         Some(forge::Answered::SetDraft(answer)) => Some(ApplicationAnswer::SetDraft(answer)),
         Some(forge::Answered::SetAway(answer)) => Some(ApplicationAnswer::SetAway(answer)),

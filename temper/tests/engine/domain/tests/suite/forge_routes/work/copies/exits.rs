@@ -2,7 +2,9 @@
 use super::*;
 use jig_domain_core::test_access;
 
-const STOCK: &[u8] = b"- `land`, a landing exit: Land what you and the agent made. The change you made together, checked by CI, lands in main. Deliver with way `land`.";
+const STOCK: &[u8] = b"- `land`, a landing exit: Land what you and the agent made. The change you made together, checked by CI, lands in main. Deliver with way `land`.\n\
+- `hand-it-over`, a delegate exit: Hand it over. Describe a change. One agent writes it, another reviews it, and temper lands it. Deliver with way `hand-it-over`.\n\
+- `milestone`, a delegate exit: Milestone. Design first. Each goal is built on its own branch and lands when done. Deliver with way `milestone`.";
 const SHIP: &[u8] = b".temper/ways/ship.toml";
 const HANDOFF: &[u8] = b".temper/ways/deliver.toml";
 const CHAT_CHARTER: &[u8] = b".temper/charters/chat.md";
@@ -23,7 +25,7 @@ fn start_chat(world: &mut World) -> engine::Assignment {
 }
 
 #[test]
-fn only_copy_chat_briefs_list_the_stock_exit() {
+fn only_copy_chat_briefs_list_the_stock_exits() {
     let mut world = world();
     let chat = start_chat(&mut world);
     assert_eq!(section(&chat).as_deref(), Some(STOCK));
@@ -38,7 +40,29 @@ fn only_copy_chat_briefs_list_the_stock_exit() {
 }
 
 #[test]
-fn a_restored_pair_lists_the_stock_exit() {
+fn a_project_with_direct_only_hand_it_over_and_milestone_lists_land_alone() {
+    let mut world = method_world(
+        unadopted(),
+        &[
+            (WAY_FILE, b"offer = ['land', 'hand-it-over', 'milestone']"),
+            (EXIT_FILE, LAND_AT_ONCE),
+            (b".temper/ways/hand-it-over.toml", b"headline='Hand it over'\nstart='change'\n[tasks.change]\nexecutor='change'\ninto='base'\nproducer='build'\n[tasks.build]\nexecutor={agent='careful'}\ncontract='change'"),
+            (b".temper/ways/milestone.toml", b"headline='Milestone'\nstart='milestone'\n[tasks.milestone]\nexecutor='gathering'\ngathers='goal'\n[tasks.goal]\nexecutor={agent='careful'}"),
+            (CHAT_CHARTER, CHARTER_WORDS),
+            (CHARTER, CHARTER_WORDS),
+        ],
+    );
+    let chat = start_chat(&mut world);
+    assert_eq!(
+        section(&chat).as_deref(),
+        Some(b"- `land`, a landing exit: Land it. Deliver with way `land`.".as_slice())
+    );
+    reply(&mut world, &chat, engine::Parts::none());
+    world.close();
+}
+
+#[test]
+fn a_restored_pair_lists_the_stock_exits() {
     let mut world = world();
     let chat = start_chat(&mut world);
     reply(&mut world, &chat, engine::Parts::none());

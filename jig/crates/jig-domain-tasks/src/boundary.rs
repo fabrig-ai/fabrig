@@ -607,6 +607,13 @@ pub enum Event {
         pool_budget: u64,
         period_budget: u64,
     },
+    /// The deployment closes one person's conversation. Candidate moves that cannot be made become cancellations.
+    CloseConversation {
+        reply_to: ReplyTo,
+        task: u64,
+        operations: List<crate::Operation>,
+        context: crate::CompoundContext,
+    },
     /// Latest connector admission rule for this individual resource.
     Resource {
         name: Name,
@@ -878,6 +885,14 @@ pub enum Event {
         question: u64,
         notice: u64,
         word: Word,
+    },
+    /// The core admitted an application-made answer as the conversation asked, not as its person.
+    ApplicationQuestionAnswer {
+        reply_to: ReplyTo,
+        project: u32,
+        asked: u64,
+        question: u64,
+        operation: Message,
     },
     /// A person's words whose project standing was admitted by the core; retains that actor.
     AuthorizedMessage {

@@ -79,12 +79,12 @@ fn a_projectless_task_has_only_stripped_deployment_authority() {
         inbox: vec![],
         proposal: None,
     };
-    let observe = |task| {
+    let observe = |task: Task| {
         Referee::new(policy.clone()).observe(
             0,
             Observed::Durable {
                 number: 1,
-                snapshot: Snapshot { tasks: BTreeMap::from([(1, task)]), ..Snapshot::default() },
+                snapshot: Snapshot { tasks: BTreeMap::from([(1, task.into())]), ..Snapshot::default() },
             },
         )
     };
@@ -196,7 +196,7 @@ fn procedure_and_projection_keys_are_judged_as_distinct_effects() {
             0,
             Observed::Durable {
                 number: 1,
-                snapshot: Snapshot { tasks: BTreeMap::from([(1, task)]), decisions, ..Snapshot::default() },
+                snapshot: Snapshot { tasks: BTreeMap::from([(1, task.into())]), decisions, ..Snapshot::default() },
             },
         )
         .expect("both named decisions are authorized");
@@ -222,4 +222,36 @@ fn procedure_and_projection_keys_are_judged_as_distinct_effects() {
             Promise::Once
         );
     }
+}
+
+#[test]
+fn restart_stage_uses_the_configured_order_not_the_connector_number() {
+    use crate::core::peers::restart_position;
+    use jig_domain_core_vocabulary::start::Phase;
+    let configured = [0];
+    let stage = |phase| Observed::RestartStage {
+        position: restart_position(phase, &configured).expect("known connector").expect("counted phase"),
+    };
+    let mut referee = Referee::new(Policy {
+        deployment: Scope::default(),
+        projects: BTreeMap::new(),
+        people: BTreeMap::new(),
+        projections: BTreeMap::new(),
+        effect_accepters: BTreeSet::new(),
+        requirements: Vec::new(),
+        implications: BTreeSet::new(),
+        kinds: BTreeMap::new(),
+        owned: Vec::new(),
+        participating: BTreeSet::new(),
+        mechanics: BTreeSet::new(),
+        delivery_bound: 20,
+        uncertainty_bound: 30,
+        story_steps: 10,
+    });
+    let restore = Phase::RestoreConnector { connector: 0 };
+    let fault = referee.observe(0, stage(restore)).expect_err("RestoreConnector cannot precede LoadCore");
+    assert_eq!(fault.promise, Promise::Order);
+    referee.observe(0, stage(Phase::LoadCore)).expect("load core");
+    referee.observe(0, stage(restore)).expect("restore configured connector zero after LoadCore");
+    assert!(restart_position(Phase::RestoreConnector { connector: 1 }, &configured).is_err());
 }

@@ -672,6 +672,104 @@ pub(super) fn person(world: &mut World, key: u8, ask: jig_domain_people::PartyIn
 }
 
 #[test]
+fn a_goals_held_landing_prepares_after_start_brings_its_job() {
+    use jig_domain_core::settings::{Brought, Setting};
+
+    // This turn delegates prepare job 1; it does not use the copy finish job.
+    const PREPARE: authority::Executor = authority::Executor::Job(1);
+    fn without_prepare(kinds: &[authority::Executor]) -> Box<[authority::Executor]> {
+        kinds.iter().copied().filter(|kind| *kind != PREPARE).collect()
+    }
+    let mut old = goal_branch::stock_defaults();
+    let policy = &mut old.policies.get_mut(&1).expect("stock policy").policy;
+    policy.ceiling.delegation.kinds = without_prepare(&policy.ceiling.delegation.kinds);
+    for role in &mut policy.roles {
+        role.authority.delegation.kinds = without_prepare(&role.authority.delegation.kinds);
+    }
+    old.rules.ceiling.delegation.kinds = without_prepare(&old.rules.ceiling.delegation.kinds);
+    old.brought = without_prepare(&old.brought);
+    let mut world = World::configured_stock_turn(
+        &old,
+        &stock::box_model(),
+        &temper_engine_domain_world::forge_routes::box_limits(),
+    )
+    .with_landing_deployment(Box::new([]));
+    world.adopt();
+    goal_landing::project_plan(&mut world);
+    let spend = old.rules.maximum_run_spend;
+    super::super::goal_closes::hello_goal_worker(&mut world, Token::new(7), 0, spend, Box::new([prepare_bound()]));
+    world.manual_prepare_jobs();
+    let template = old.templates.iter().find(|template| template.number == 4).expect("goal template");
+    let ask = goal_branch::stock_request(&world, template);
+    let goal = assigned_chat(&mut world, 92, ask);
+    let branch = format!("temper/{0}/g{0}", goal.task);
+    let main = goal_branch::branch_tip(&mut world, b"main");
+    world.run_push_edit(&goal, branch.as_bytes(), b"fixed", b"fixed in the goal", 1);
+    let answer = goal_landing::mine(&mut world, &goal, 95, br#"{"words":"Land the goal","branch":"mine"}"#);
+    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal landing admitted: {answer:?}") };
+    let member = made[0].task;
+    let (landing, revision) = held_for_prepare(&mut world, member);
+    assert_eq!(goal_branch::branch_tip(&mut world, b"main"), main);
+    assert!(world.jobs.is_empty(), "prepare was refused");
+
+    let mut next = goal_branch::stock_defaults();
+    next.brought = Box::new([PREPARE]);
+    world.drain_cut();
+    world.restart_with_delegation_defaults(&next);
+    world.until(Until::Ready);
+    assert_eq!(
+        live_task(&world, goal.task).phase,
+        tasks::Phase::Active(tasks::Active::Running { attempt: goal.attempt }),
+        "the worker still hosts the goal's original attempt"
+    );
+    assert_eq!(held_for_prepare(&mut world, member), (landing, revision), "start leaves the existing hold intact");
+    tiers::sign_in(&mut world);
+    person(
+        &mut world,
+        98,
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: landing, revision, again: None },
+        ),
+    );
+    assert_eq!(await_prepare(&mut world), landing);
+    answer_prepare(&mut world);
+    await_landed(&mut world, landing);
+    assert_landed(&world, landing, &[member]);
+    assert_ne!(goal_branch::branch_tip(&mut world, b"main"), main);
+    let brought = world.root.settings_brought();
+    assert_eq!(brought.executors.as_ref(), [PREPARE]);
+    assert_eq!(brought.gained.as_ref(), [Setting::ProjectPolicy { project: 1 }]);
+    assert!(brought.tasks > 0 && brought.left.is_empty(), "{brought:?}");
+
+    world.drain_cut();
+    world.restart_same();
+    world.until(Until::Ready);
+    assert_eq!(*world.root.settings_brought(), Brought::default());
+    assert_landed(&world, landing, &[member]);
+    world.close();
+}
+
+fn held_for_prepare(world: &mut World, member: u64) -> (u64, u64) {
+    for _ in 0..PAIR_TICKS {
+        for row in landing_rows(world) {
+            let landing = row.landing.task;
+            if row.landing.members.iter().any(|entry| entry.change == member)
+                && let Some(task) = task_row(world, landing)
+                && let tasks::Phase::Held { source: Some(source), .. } = &task.phase
+                && let tasks::HoldSource::Account { words, .. } = source.as_ref()
+            {
+                let words = std::str::from_utf8(words).expect("hold words");
+                assert!(words.contains("job 1"), "{words}");
+                return (landing, task.revisions.hold);
+            }
+        }
+        world.tick();
+    }
+    panic!("goal's landing did not hold: {:?}", goal_landing::row(world, member));
+}
+
+#[test]
 #[expect(
     clippy::too_many_lines,
     reason = "the same story checks admission, effects and replay through the scoped acts"

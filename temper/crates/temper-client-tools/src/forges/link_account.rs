@@ -146,7 +146,7 @@ enum Answer {
     Cleared,
     Start(w::Link),
     Linked(w::Linked),
-    Refused { why: &'static [u8], words: &'static [u8] },
+    Refused { why: &'static [u8], words: Box<[u8]> },
 }
 
 fn decode(family: &Family, pending: &Pending, limits: &Limits) -> Option<Answer> {
@@ -185,7 +185,7 @@ fn decode(family: &Family, pending: &Pending, limits: &Limits) -> Option<Answer>
         }
         w::Outcome::LinkRefused(value) => {
             let (why, words) = refusal(value.why);
-            Some(Answer::Refused { why, words })
+            Some(Answer::Refused { why, words: Box::from(words) })
         }
         w::Outcome::Adopted(_)
         | w::Outcome::CoreRefused(_)
@@ -232,7 +232,9 @@ fn decode(family: &Family, pending: &Pending, limits: &Limits) -> Option<Answer>
         | w::Outcome::Unread
         | w::Outcome::WorkMoved(_)
         | w::Outcome::OfferLanding(_)
-        | w::Outcome::LandRefused(_) => None,
+        | w::Outcome::LandRefused(_)
+        | w::Outcome::OfferStarted(_)
+        | w::Outcome::Attended => None,
     }
 }
 

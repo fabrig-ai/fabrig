@@ -8,16 +8,21 @@ use std::collections::BTreeMap;
 /// Translate the core and child rows without consulting live domain state.
 #[must_use]
 pub fn snapshot(records: &BTreeMap<core::Key, &core::Record>) -> r::Snapshot {
-    let mut snapshot = project(records);
+    let mut snapshot = project(records.iter().map(|(key, record)| (key, *record)), |project| {
+        records.get(&core::Key::People(people::Key::Roles(project))).copied()
+    });
     resolve(&mut snapshot, records);
     snapshot
 }
 
 /// Project only the facts contributed by each row, before cross-row resolution.
 #[expect(clippy::too_many_lines, reason = "one outside translation covers the durable row vocabulary")]
-pub(super) fn project(records: &BTreeMap<core::Key, &core::Record>) -> r::Snapshot {
+pub(super) fn project<'a>(
+    records: impl IntoIterator<Item = (&'a core::Key, &'a core::Record)>,
+    roles: impl Fn(u32) -> Option<&'a core::Record>,
+) -> r::Snapshot {
     let mut snapshot = r::Snapshot::default();
-    for (key, &record) in records {
+    for (key, record) in records {
         if let Some(name) = super::naming::naming(key, record) {
             if let core::Record::Accounts(jig_domain_accounts::Stored::Account { uses: Some(uses), .. }) = record {
                 for payer in uses {
@@ -60,7 +65,13 @@ pub(super) fn project(records: &BTreeMap<core::Key, &core::Record>) -> r::Snapsh
                 snapshot.party_proposals.insert(row.number, row.proposer);
             }
             core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)) => {
-                snapshot.tasks.insert(row.number, super::task(row, records));
+                snapshot.tasks.insert(row.number, super::task_with_roles(row, || roles(row.project)).into());
+                if row.work == row.number
+                    && let tasks::Party::Task(_) = row.requester
+                    && let tasks::Funder::Pool { person, .. } = row.funder
+                {
+                    snapshot.party_work.insert(row.number, person);
+                }
                 if let tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(holder), entry, .. } =
                     row.escalation
                 {
@@ -171,8 +182,11 @@ pub(super) fn project(records: &BTreeMap<core::Key, &core::Record>) -> r::Snapsh
 /// Resolve facts whose meaning depends on more than one current row.
 pub(super) fn resolve(snapshot: &mut r::Snapshot, records: &BTreeMap<core::Key, &core::Record>) {
     for task in snapshot.tasks.values_mut() {
-        task.tracked |=
-            records.contains_key(&core::Key::Core(core::CoreKey::Projection(core::ProjectionKey::Goal(task.number))));
+        if !task.tracked
+            && records.contains_key(&core::Key::Core(core::CoreKey::Projection(core::ProjectionKey::Goal(task.number))))
+        {
+            task.tracked = true;
+        }
     }
     let mut authority_acceptances = records
         .values()

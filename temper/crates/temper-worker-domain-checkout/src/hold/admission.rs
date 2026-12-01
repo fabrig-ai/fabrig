@@ -4,14 +4,14 @@ use super::{
     Asked, Hold, Holding, Push, PushStep, State, To, borrowed, branch_of, candidate, design, nth, offer, place, tips,
 };
 use crate::git::{Commit, Done, Fault, Into, Missing, Op, Want};
-use crate::{Admission, FinishHook, Landing, Limits, Message, Request};
+use crate::{Admission, FinishHook, Landing, Limits, Message, Request, goals};
 use alloc::boxed::Box;
 use skein_lib::{Env, Id, Queue, Writer};
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub(super) enum Target {
     Branch { repository: u32 },
-    Offer { repository: u32, finish: FinishHook, hook: Option<Box<[u8]>> },
+    Offer { repository: u32, finish: FinishHook, hook: Option<Box<[u8]>>, goals: goals::Delivery },
     Prefix { repository: u32, member: u32 },
     Design { delivery: design::Delivery },
 }
@@ -169,7 +169,8 @@ pub(super) fn request(
     out: &mut Queue<Request>,
 ) -> State {
     let admission = match &mut target {
-        Target::Offer { finish, hook, .. } => Admission::Offer {
+        Target::Offer { finish, hook, goals, .. } => Admission::Offer {
+            goals: core::mem::replace(goals, goals::Delivery::NotRead),
             message: Message { title: push.message.title.clone(), body: push.message.body.clone() },
             finish: *finish,
             hook: hook.take(),

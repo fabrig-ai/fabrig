@@ -2218,6 +2218,12 @@ pub enum Word {
     WelcomeRenameLater,
     WelcomeDefaultUnnamed,
     WelcomePlanAccount,
+    FollowNeedKind,
+    FollowNeedQuestion,
+    FollowNeedEnded,
+    FollowNeedOneMore,
+    FollowNeedMore,
+    FollowNeedCommands,
     ApprovalKind,
     ApprovalQuestion,
     ApprovalForgejo,
@@ -2430,7 +2436,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3005;
+const PHRASES: u32 = 3012;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2460,10 +2466,10 @@ const PHRASES: u32 = 3005;
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
-const SEGMENTS: u32 = 5620;
+const SEGMENTS: u32 = 5641;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69913;
-const ALL: [Word; 2250] = [
+const ENGLISH_BYTES: u32 = 70139;
+const ALL: [Word; 2256] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -4582,6 +4588,12 @@ const ALL: [Word; 2250] = [
     Word::WelcomeRenameLater,
     Word::WelcomeDefaultUnnamed,
     Word::WelcomePlanAccount,
+    Word::FollowNeedKind,
+    Word::FollowNeedQuestion,
+    Word::FollowNeedEnded,
+    Word::FollowNeedOneMore,
+    Word::FollowNeedMore,
+    Word::FollowNeedCommands,
     Word::ApprovalKind,
     Word::ApprovalQuestion,
     Word::ApprovalForgejo,
@@ -4728,6 +4740,12 @@ impl Word {
             Self::ViewBefore => 4256,
             Self::ViewAfter => 4257,
             Self::NightMode => 4180,
+            Self::FollowNeedKind => 10166,
+            Self::FollowNeedQuestion => 10167,
+            Self::FollowNeedEnded => 10168,
+            Self::FollowNeedOneMore => 10169,
+            Self::FollowNeedMore => 10170,
+            Self::FollowNeedCommands => 10171,
             Self::ApprovalKind => 4121,
             Self::ApprovalQuestion => 4122,
             Self::ApprovalForgejo => 4123,
@@ -7166,6 +7184,19 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if word == Word::ApprovalSets {
         return Ok(APPROVAL_SET_NAMES_BYTES);
     }
+    if word == Word::FollowNeedEnded {
+        return temper_client_protocol_wire::v1::CEILINGS.follow_need_words.checked_add(1).ok_or(Invalid::Overflow);
+    }
+    if word == Word::FollowNeedCommands {
+        // The skip command holds two decimal u32s, 64 hex digits and its fixed words.
+        return Ok(133);
+    }
+    if word == Word::FollowNeedQuestion {
+        return Ok(12);
+    }
+    if word == Word::HomeAskLine && !last {
+        return Ok(joined.max(temper_client_protocol_wire::v1::CEILINGS.follow_need_title));
+    }
     // Eight 64-byte names, conjunctions and the count of others; both parts fit together.
     if [
         Word::ApprovalJoin,
@@ -7699,6 +7730,12 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ViewBefore => (&[b"Before"], &[]),
         Word::ViewAfter => (&[b"After"], &[]),
         Word::NightMode => (&[b"Night mode"], &[]),
+        Word::FollowNeedKind => (&[b"a follow"], &[]),
+        Word::FollowNeedQuestion => (&[b"Start or skip landing ", b"?"], &[Name]),
+        Word::FollowNeedEnded => (&[b"Its change ended without landing: ", b""], &[Name]),
+        Word::FollowNeedOneMore => (&[b"One more of its landings ended so too."], &[]),
+        Word::FollowNeedMore => (&[b"", b" more of its landings ended so too."], &[Number]),
+        Word::FollowNeedCommands => (&[b"Start it again with ", b", or skip it with ", b"."], &[Name, Name]),
         Word::ApprovalKind => (&[b"an approval"], &[]),
         Word::ApprovalQuestion => (&[b"Approve ", b" on ", b""], &[Name, Name]),
         Word::ApprovalForgejo => (&[b"Forgejo"], &[]),

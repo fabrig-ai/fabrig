@@ -7,6 +7,7 @@ use jig_domain_core::test_access;
 pub use tables::check_room_census;
 
 use jig_domain_tasks as tasks;
+use skein_lib::Time;
 use skein_world::inspect::{Inspection, Wake};
 use temper_engine_domain::Domain;
 use temper_engine_domain_forge as forge;
@@ -77,6 +78,7 @@ struct View<'a> {
     forge: &'a forge::Domain,
     root: Option<&'a Domain>,
     calls: Vec<Call>,
+    read_retries: Vec<(u64, Time)>,
 }
 
 struct Call {
@@ -104,7 +106,13 @@ impl<'a> View<'a> {
                 Call { number, task, read: matches!(owner, CallOwner::Read(_)), answered }
             })
             .collect();
-        Self { forge, root, calls }
+        // The retry readers belong to this frozen snapshot, not to an individual wait.
+        let read_retries = forge
+            .inspection_retry_readers()
+            .iter()
+            .filter_map(|&owner| Some((forge.inspection_read_task(owner)?, forge.inspection_read_retry(owner)?)))
+            .collect();
+        Self { forge, root, calls, read_retries }
     }
 
     fn ended(&self, task: u64) -> bool {
@@ -178,10 +186,8 @@ impl<'a> View<'a> {
                 resource.repository.forge, resource.repository.repository, resource.what
             )));
         }
-        for owner in self.forge.inspection_retry_readers() {
-            if self.forge.inspection_read_task(owner) == Some(task)
-                && let Some(at) = self.forge.inspection_read_retry(owner)
-            {
+        for &(reader, at) in &self.read_retries {
+            if reader == task {
                 wakes.push(Wake::Timer(at));
             }
         }

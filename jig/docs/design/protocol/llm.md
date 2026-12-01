@@ -240,7 +240,14 @@ the engine's own slots' worker, in the engine's process (service.md, section 2)
   table (5.3) at start, and from a request as it is added or replaced.
   The tables of key sources and pending adoptions each use the driver's
   `accounts` limit; a key that needs a place in a full table is answered
-  `NotStored`. A *none* source holds nothing.
+  `Full`, a `TableFull` naming the table, `key_sources` or
+  `key_adoptions`, and that limit
+  (`../client/domain/contract/answers.md`, 1, *busy*): the account's
+  refusal *not kept* carries it on the client wire as
+  `AccountKeyFailure`'s variant `full: TableFull`, and the act that
+  added the key is answered busy, *table full*, the same table and
+  figure. `NotStored` stays for a key the store keeps nothing of and a
+  stale adopt. A *none* source holds nothing.
 
 ### 5.2 The translation
 

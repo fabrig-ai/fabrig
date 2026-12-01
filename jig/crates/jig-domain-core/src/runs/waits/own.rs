@@ -412,7 +412,7 @@ pub(super) fn task_question(
     row: &TaskRecord,
     credit: &tasks::QuestionCredit,
 ) -> Option<Wait> {
-    if credit.offer.is_none() && credit.asked != row.requester {
+    if credit.offer.is_none() && credit.addressed() != row.requester {
         return None;
     }
     let (holder, at) = question_place(core, row, credit)?;

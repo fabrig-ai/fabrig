@@ -18,19 +18,37 @@ pub fn workspace(
 ) -> Option<DocumentsItem> {
     let tasks::Executor::Agent { .. } = context.executor else { return None };
     let home = forge.home(context.project)?;
-    let (work, writable) = match inherited {
-        Some((row, kind)) => (reading_goal(row, kind)?, false),
-        None if writing(forge, context.task, home.provider, designs, repositories) => (context.task, true),
-        None => return None,
-    };
-    let reference = reference(home, root, work, env.limits.forge.name_bytes)?;
-    forge.documents_item(
-        home,
-        work,
-        reference,
-        forge::routing::documents_directory(directory_index(repositories)),
-        writable,
-    )
+    let bound = env.limits.forge.name_bytes;
+    let name = forge::routing::documents_directory(directory_index(repositories));
+    if let Some((row, kind)) = inherited {
+        let work = reading_goal(row, kind)?;
+        if let Some(pin) = row.handed_documents {
+            let source_root = match forge.task_context(pin.task) {
+                Some(source) => source.root,
+                None => root,
+            };
+            let read = reference(home, source_root, pin.task, bound)?;
+            return forge.documents_item(home, name, read, Some(pin.commit), false, None);
+        }
+        let read = reference(home, root, work, bound)?;
+        let branch = full_name(home.provider, &read, bound)?;
+        let head = forge.branch_head(&branch)?;
+        return forge.documents_item(home, name, read, Some(head), false, None);
+    }
+    if !writing(forge, context.task, home.provider, designs, repositories) {
+        return None;
+    }
+    let work = context.task;
+    let own = reference(home, root, work, bound)?;
+    let saved = forge.documents(work);
+    if let Some(saved) = saved {
+        if let Some(source) = saved.source {
+            let read = reference(home, root, source, bound)?;
+            return forge.documents_item(home, name, read, saved.head, true, Some(own));
+        }
+        return forge.documents_item(home, name, own, saved.head, true, None);
+    }
+    forge.documents_item(home, name, own, None, true, None)
 }
 
 fn writing(

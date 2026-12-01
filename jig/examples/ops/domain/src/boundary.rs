@@ -106,6 +106,8 @@ pub enum Event {
     Restart {
         pending: bool,
     },
+    /// Finish work already owed by the root.
+    Continue,
     /// One due core timer.
     Timer(core::Timer),
     /// One observability retry deadline.
@@ -132,10 +134,22 @@ pub enum Event {
 /// One delivery to a host on the workers' channel.
 #[derive(Debug)]
 pub enum HostOutput {
+    /// Typed release for the in-process conformance port.
+    Engine(Box<host::Down>),
     Link(LinkDown),
-    TurnBusy { run: Token, attempt: Token, turn: u32 },
-    PartBusy { run: Token, attempt: Token, part: u32 },
-    Refuse { hello: Option<fleet::HelloRefused> },
+    TurnBusy {
+        run: Token,
+        attempt: Token,
+        turn: u32,
+    },
+    PartBusy {
+        run: Token,
+        attempt: Token,
+        part: u32,
+    },
+    Refuse {
+        hello: Option<fleet::HelloRefused>,
+    },
 }
 
 /// A timer retains its owner's identity through the root's admission.
@@ -153,7 +167,7 @@ pub enum Timer {
 #[derive(Debug)]
 pub enum Output {
     /// A made project, released after its commit.
-    ProjectMade { project: u32 },
+    ProjectMade { project: u32, period: core::engine::application::FundingPeriod },
     /// One whole connector-owned document held behind the journal's barrier.
     ApplicationDocument { watcher: Token, document: ClientDocument },
     /// One connector-owned read terminal after all reflected commits are durable.

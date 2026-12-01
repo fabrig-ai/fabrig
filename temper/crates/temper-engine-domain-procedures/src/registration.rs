@@ -417,6 +417,7 @@ pub fn start(
                 questions: forge_change::Questions { route, ..forge_change::Questions::default() },
                 effect_account: None,
                 producer_failure: None,
+                handed_documents: forge::routing::handed_documents(&context.spec.parameters).ok()?,
                 temper_dir_fault: None,
                 runner_ci: None,
                 close_at: None,

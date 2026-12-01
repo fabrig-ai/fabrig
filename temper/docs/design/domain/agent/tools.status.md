@@ -2,6 +2,9 @@
 
 2026-11-30. Where the tree's code lags or departs from [tools.md](tools.md).
 
+- **Design departs:** 7, *decided*: the stock copy chat inherits a coder’s tools, so it is offered `decided` under Message, in its `answers` form alone, and not under the control family.
+
+
 
 - **Not yet:** the `finding` tool: its declaration to the charters naming the delegate family, its decoding, its acts dispatched to the forge, and its answers [in flight: change 750].
 

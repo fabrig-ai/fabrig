@@ -20,6 +20,9 @@ pub(crate) fn party_held(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
         }
         party::Out::Reply { to, reply } => {
             let token = to.into_token();
+            if domain.milestone_replies.remove(&token) {
+                return;
+            }
             let to = skein_lib::ReplyTo::new(token);
             if domain.playground_calls.awaiting(&token) {
                 super::playground::reply(domain, env, decision, token, reply);
@@ -40,6 +43,9 @@ pub(crate) fn party_held(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
         }
         party::Out::Applied { to, token, .. } => {
             let right = to.into_token();
+            if domain.milestone_replies.remove(&right) {
+                return;
+            }
             let to = skein_lib::ReplyTo::new(right);
             if domain.playground_calls.awaiting(&right) {
                 let outcome = domain.forge.application_answer(token);

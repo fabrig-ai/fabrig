@@ -239,12 +239,18 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     crate::release(&mut domain, &env, &mut out);
     let released = out.into_boxed();
     let [
-        Request::Deliver(Delivery::ProjectMade { project: 2 }),
+        Request::Deliver(Delivery::ProjectMade {
+            project: 2,
+            period: application::FundingPeriod { number: 1, began: skein_lib::Wall::EPOCH, next: None, period_spend: 0 },
+        }),
         Request::Deliver(Delivery::Store(store::Out::Load {
             range: store::Range::Notes(notes::Range::Project { project: PROJECT, after: None }),
             ..
         })),
-        Request::Deliver(Delivery::ProjectMade { project: 3 }),
+        Request::Deliver(Delivery::ProjectMade {
+            project: 3,
+            period: application::FundingPeriod { number: 1, began: skein_lib::Wall::EPOCH, next: None, period_spend: 0 },
+        }),
     ] = released.as_ref()
     else {
         panic!("one held load at its place: {released:?}");

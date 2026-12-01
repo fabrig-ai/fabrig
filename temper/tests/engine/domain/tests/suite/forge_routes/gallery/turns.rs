@@ -53,7 +53,7 @@ fn hotfix_overtakes_older_ready_work_and_decides_implementation() {
     let reach = decided::reach(Kind::Implementation, Class::Decide, false);
     assert_eq!(
         world.scripted_call(&producer, 104, decided::tool(Kind::Implementation)),
-        engine::CallAnswer::Decided { took: Some(b"Small".as_slice().into()), reach: Some(reach) },
+        engine::CallAnswer::Decided { took: Some(b"Small".as_slice().into()), reach: Some(reach), feedback: None },
     );
     let decisions = decided::rows(&world);
     let [decision] = decisions.as_slice() else { panic!("one decision: {decisions:?}") };

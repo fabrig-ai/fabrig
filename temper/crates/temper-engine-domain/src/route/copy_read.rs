@@ -1,15 +1,24 @@
 //! A holder's readable copy (temper/docs/design/domain/copies/README.md, 6; offers.md, 7).
 use super::{Decision, Delivery, Domain, Limits, Work, emit, forge, people};
 use alloc::boxed::Box;
-
 use jig_domain_core::{
     self as core, documents,
     reads::{Answer, ApplicationFacts, Reader},
 };
 use jig_domain_core_vocabulary::views::End;
+
 use skein_lib::{Env, List, ReplyTo, Token};
 
 use temper_engine_domain_reporting::copies;
+use temper_engine_domain_views::copy::{self, Copies};
+
+pub(super) fn chat_person(domain: &Domain, task: u64) -> Option<u64> {
+    domain.engine.live_conversation_requester(task)
+}
+
+pub(super) fn scope(domain: &Domain) -> Copies<'_> {
+    Copies { engine: &domain.engine, forge: &domain.forge, depth: domain.limits.tasks.depth }
+}
 
 #[derive(Debug, Hash)]
 pub(super) enum Destination {
@@ -100,9 +109,15 @@ pub(super) fn answered(
         return deliver(domain, env, decision, pending.to, Err(End::Gone));
     };
     let Some(root) = facts.root else { return deliver(domain, env, decision, pending.to, Err(End::Gone)) };
-    let Some((view, change)) = view(domain, env, row, root, facts.hold_words.as_deref()) else {
+    let Some((mut view, change)) = view(domain, env, row, root, facts.hold_words.as_deref()) else {
         return deliver(domain, env, decision, pending.to, Ok(None));
     };
+    let task = pending.task;
+    if let Some(person) = chat_person(domain, task) {
+        view.attended = domain.forge.attended(person, task, env.wall);
+    }
+    let copy = domain.forge.copy(task).expect("the copy used for this view");
+    view.started = copy::started(&scope(domain), copy, row.project, task, pending.party);
     if let Some(task) = change {
         issue(
             domain,

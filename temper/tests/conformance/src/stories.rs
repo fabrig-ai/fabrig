@@ -1,7 +1,7 @@
 //! Temper's task and forge stories, judged outside the engine after every cut.
 use crate::{Config, Temper, link, observations::Store, scenarios, send};
 use jig_conformance::{
-    Application, Cut, Harness, Outcome,
+    Cut, Harness, Outcome,
     referee::{Promise, Violation},
     scenarios::{Action, ScenarioApplication},
 };
@@ -60,13 +60,13 @@ pub(super) fn wait(world: &mut World, done: impl Fn(&World) -> bool) -> Result<(
         if Temper::ready(&world.domain) && done(world) {
             return Ok(());
         }
-        if world.peers.story == Some(Story::GoalIssue) && projection_held(world) {
+        if world.systems.state.story == Some(Story::GoalIssue) && projection_held(world) {
             return Err(Violation {
                 promise: Promise::Lost,
                 why: format!(
                     "native projection is held for a person: issue={:?}; uncertain={:?}",
                     issue_row(world),
-                    world.peers.uncertain
+                    world.systems.state.uncertain
                 ),
             });
         }
@@ -77,7 +77,7 @@ pub(super) fn wait(world: &mut World, done: impl Fn(&World) -> bool) -> Result<(
         why: format!(
             "story did not settle; change={:?}, assignments={:?}, tail={:?}; issue={:?}; calls={:?}; tasks={:?}; forge={:?}",
             change_row(&world.store),
-            world.peers.assignments.iter().map(|run| (run.task, run.attempt)).collect::<Vec<_>>(),
+            world.systems.state.assignments.iter().map(|run| (run.task, run.attempt)).collect::<Vec<_>>(),
             &world.trace[world.trace.len().saturating_sub(5)..], issue_row(world),
             world.store.rows.values().filter(|row| matches!(row,root::Record::Core(core::Record::Core(core::CoreRecord::Call(_))))).collect::<Vec<_>>(),
             world.store.rows.values().filter(|row| matches!(row,root::Record::Core(core::Record::Tasks(_)))).collect::<Vec<_>>(),
@@ -91,7 +91,7 @@ fn landed(world: &World) -> bool {
 fn review(world: &mut World) -> Result<(), Violation> {
     wait(world, |world| change_row(&world.store).is_some_and(|row| row.pull.is_some()))?;
     let number = change_row(&world.store).and_then(|row| row.pull).expect("opened pull");
-    let answer = world.systems.external_as(
+    let answer = world.systems.forge.external_as(
         world.clock(),
         2,
         raw::Op::Write(raw::Write::Review {
@@ -105,10 +105,10 @@ fn review(world: &mut World) -> Result<(), Violation> {
 fn positive_change(world: &mut World, repair: bool) -> Result<(), Violation> {
     if repair {
         // Only the producer's change fails; the deployment starts healthy.
-        world.systems.external(
+        world.systems.forge.external(
             world.clock(),
             raw::Op::Write(raw::Write::Status {
-                commit: world.systems.domain.branch(b"org/repo", b"main").expect("initial main"),
+                commit: world.systems.forge.domain.branch(b"org/repo", b"main").expect("initial main"),
                 context: b"build".as_slice().into(),
                 state: raw::Check::Passed,
                 description: Box::new([]),
@@ -116,7 +116,7 @@ fn positive_change(world: &mut World, repair: bool) -> Result<(), Violation> {
             }),
         );
     }
-    world.systems.failed = repair;
+    world.systems.forge.failed = repair;
     scenarios::change(world, 1)?;
     if repair {
         wait(world, |world| {
@@ -124,23 +124,24 @@ fn positive_change(world: &mut World, repair: bool) -> Result<(), Violation> {
                 .is_some_and(|row| matches!(row.delegate, Some((_, change::Delegate::Repair(change::Repair::Ci)))))
         })?;
         let child = change_row(&world.store).and_then(|row| row.delegate).expect("repair requested").0;
-        wait(world, |world| world.peers.assignments.iter().any(|run| run.task == child))?;
-        let run = world.peers.assignments.iter().rev().find(|run| run.task == child).expect("repair run").clone();
+        wait(world, |world| world.systems.state.assignments.iter().any(|run| run.task == child))?;
+        let run =
+            world.systems.state.assignments.iter().rev().find(|run| run.task == child).expect("repair run").clone();
         let branch = change_row(&world.store).expect("change").branch.clone();
-        world.systems.failed = false;
+        world.systems.forge.failed = false;
         let repaired = link::push(world, &run, &branch, b"repaired head")?;
         world.drain()?;
-        world.systems.external(
+        world.systems.forge.external(
             world.clock(),
             raw::Op::Write(raw::Write::Status {
-                commit: world.systems.domain.branch(b"org/repo", &branch).expect("repaired branch"),
+                commit: world.systems.forge.domain.branch(b"org/repo", &branch).expect("repaired branch"),
                 context: b"build".as_slice().into(),
                 state: raw::Check::Passed,
                 description: Box::new([]),
                 link: Box::new([]),
             }),
         );
-        world.peers.produced.insert(child, repaired);
+        world.systems.state.reported.insert(child, repaired);
         scenarios::wake(world, child)?;
         world.drain()?;
     }
@@ -148,14 +149,14 @@ fn positive_change(world: &mut World, repair: bool) -> Result<(), Violation> {
     review(world)?;
     wait(world, landed)?;
     require(
-        world.systems.effects.iter().filter(|effect| effect.kind == 4 && effect.applied).count() == 1,
+        world.systems.forge.effects.iter().filter(|effect| effect.kind == 4 && effect.applied).count() == 1,
         "change was not merged exactly once",
     )?;
     require(change_row(&world.store).is_some_and(|row| row.change.repairs == u32::from(repair)), "wrong repair count")?;
     let row = change_row(&world.store).expect("landed change");
     let task = row.task;
     let raw::Answer::Pull(pull) =
-        world.systems.inspect(&raw::Read::Pull { number: row.pull.expect("pull") }).expect("landed pull")
+        world.systems.forge.inspect(&raw::Read::Pull { number: row.pull.expect("pull") }).expect("landed pull")
     else {
         panic!("native pull answer");
     };
@@ -179,7 +180,7 @@ fn positive_change(world: &mut World, repair: bool) -> Result<(), Violation> {
         && matches!(row.phase,tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Change {..}))))
         })
     })?;
-    let chat = world.peers.assignments[0].task;
+    let chat = world.systems.state.assignments[0].task;
     if world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(chat)))) {
         scenarios::wake(world, chat)?;
         wait(world, |world| scenarios::chat_parked(world, chat))?;
@@ -198,50 +199,50 @@ fn positive_change(world: &mut World, repair: bool) -> Result<(), Violation> {
     Ok(())
 }
 fn other_hand(world: &mut World) -> Result<(), Violation> {
-    world.systems.hold = true;
+    world.systems.forge.hold = true;
     scenarios::change(world, 1)?;
-    wait(world, |world| world.systems.delayed_merge())?;
+    wait(world, |world| world.systems.forge.delayed_merge())?;
     let row = change_row(&world.store).expect("the affected change");
     let task = row.task;
     let branch = row.branch.clone();
     Temper::action(world, Action::OtherHand)?;
-    let foreign_head = world.systems.domain.branch(b"org/repo", &branch).expect("foreign branch head");
+    let foreign_head = world.systems.forge.domain.branch(b"org/repo", &branch).expect("foreign branch head");
     require(
-        world.systems.native_observations.iter().any(|observation| {
+        world.systems.forge.native_observations.iter().any(|observation| {
             matches!(observation,
             Observation::Moved { branch: moved, to, by: 4, .. } if moved == &branch && *to == foreign_head)
         }),
         "the native forge did not observe another actor's movement of that branch",
     )?;
-    world.systems.hold = false;
-    world.systems.release_late(world.clock());
+    world.systems.forge.hold = false;
+    world.systems.forge.release_late(world.clock());
     wait(world, |world| {
         world.store.rows.values().any(|record|matches!(record,root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) if row.number == task && matches!(row.phase,tasks::Phase::Held {..})))
     })?;
     require(
-        world.systems.effects.iter().filter(|effect| effect.kind == 4).all(|effect| !effect.applied),
+        world.systems.forge.effects.iter().filter(|effect| effect.kind == 4).all(|effect| !effect.applied),
         "stale merge overwrote the foreign push",
     )?;
     require(
-        world.systems.domain.branch(b"org/repo", &branch) == Some(foreign_head),
+        world.systems.forge.domain.branch(b"org/repo", &branch) == Some(foreign_head),
         "holding the affected task did not preserve the foreign branch head",
     )
 }
 fn lost_merge(world: &mut World) -> Result<(), Violation> {
     scenarios::change(world, 1)?;
-    wait(world, |world| world.systems.effects.iter().any(|effect| effect.kind == 4 && effect.applied))?;
-    require(!world.systems.uncertain.is_empty(), "lost merge supplied no outside uncertainty evidence")?;
-    let head = world.systems.domain.branch(b"org/repo", b"main").expect("landed main");
+    wait(world, |world| world.systems.forge.effects.iter().any(|effect| effect.kind == 4 && effect.applied))?;
+    require(!world.systems.forge.uncertain.is_empty(), "lost merge supplied no outside uncertainty evidence")?;
+    let head = world.systems.forge.domain.branch(b"org/repo", b"main").expect("landed main");
     world.crash()?;
     wait(world, landed)?;
-    require(world.systems.domain.branch(b"org/repo", b"main") == Some(head), "restart changed the merged head")?;
+    require(world.systems.forge.domain.branch(b"org/repo", b"main") == Some(head), "restart changed the merged head")?;
     require(
-        world.systems.effects.iter().filter(|effect| effect.kind == 4 && effect.applied).count() == 1,
+        world.systems.forge.effects.iter().filter(|effect| effect.kind == 4 && effect.applied).count() == 1,
         "lost merge answer caused a second merge",
     )
 }
 fn person_words(world: &mut World) -> Result<(), Violation> {
-    let task = world.peers.assignments[0].task;
+    let task = world.systems.state.assignments[0].task;
     scenarios::ask(
         world,
         81,
@@ -255,9 +256,7 @@ fn person_words(world: &mut World) -> Result<(), Violation> {
         ),
     );
     world.drain()?;
-    if !world
-        .peers
-        .worker
+    if !world.peers.workers[0]
         .messages
         .iter()
         .any(|(to, _, _, words)| *to == task && words.as_ref() == b"Check the edge case")
@@ -281,13 +280,11 @@ fn person_words(world: &mut World) -> Result<(), Violation> {
     }
 
     wait(world, |world| {
-        world
-            .peers
-            .worker
+        world.peers.workers[0]
             .messages
             .iter()
             .any(|(to, _, _, words)| *to == task && words.as_ref() == b"Check the edge case")
-            || world.peers.assignments.iter().any(|run| {
+            || world.systems.state.assignments.iter().any(|run| {
                 run.task == task && run.messages.iter().any(|word| word.words.as_ref() == b"Check the edge case")
             })
     })?;
@@ -312,11 +309,11 @@ fn projection_held(world: &World) -> bool {
 }
 
 fn goal_run(world: &mut World, goal: u64) -> Result<engine::Assignment, Violation> {
-    wait(world, |world| world.peers.assignments.iter().any(|run| run.task == goal))?;
-    let run = world.peers.assignments.iter().rev().find(|run| run.task == goal).expect("goal run").clone();
+    wait(world, |world| world.systems.state.assignments.iter().any(|run| run.task == goal))?;
+    let run = world.systems.state.assignments.iter().rev().find(|run| run.task == goal).expect("goal run").clone();
     let branch = run.workspace.repositories[0].push.as_ref().expect("goal workspace branch");
-    world.systems.create(world.clock(), branch);
-    world.peers.reported.insert(goal, world.systems.head);
+    world.systems.forge.create(world.clock(), branch);
+    world.systems.state.reported.insert(goal, world.systems.forge.head);
     Ok(run)
 }
 
@@ -329,6 +326,7 @@ fn lost_open_settles(world: &mut World, goal: u64) -> Result<(), Violation> {
     require(
         !world
             .systems
+            .forge
             .native_observations
             .iter()
             .any(|event| matches!(event, Observation::Opened { kind: raw::Kind::Issue, by: 1, .. })),
@@ -340,7 +338,7 @@ fn lost_open_settles(world: &mut World, goal: u64) -> Result<(), Violation> {
     reason = "one complete goal story tracks its plan, subtree milestones and final closure"
 )]
 fn goal_issue(world: &mut World) -> Result<(), Violation> {
-    let chat = world.peers.assignments[0].clone();
+    let chat = world.systems.state.assignments[0].clone();
     scenarios::ask(
         world,
         81,
@@ -354,7 +352,7 @@ fn goal_issue(world: &mut World) -> Result<(), Violation> {
         world,
         82,
         temper_engine_domain_world::walking::goal_from(
-            crate::chat(&world.peers, &world.store, 1, b"Fix the small bug through a milestone"),
+            crate::chat(&world.systems.state, &world.store, 1, b"Fix the small bug through a milestone"),
             people::TaskExecutor::Agent { charter: 1 },
             jig_test_profile::fixtures::Goal { budget: 100, priority: 3, deadline: None },
         ),
@@ -370,7 +368,7 @@ fn goal_issue(world: &mut World) -> Result<(), Violation> {
     let mut authority = run.run.authority.clone();
     authority.budget.spend = 10;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.systems.external_as(
+    world.systems.forge.external_as(
         world.clock(),
         2,
         raw::Op::Write(raw::Write::Comment {
@@ -425,30 +423,43 @@ fn goal_issue(world: &mut World) -> Result<(), Violation> {
     };
     let tool = engine::Tool::Delegate { batch: Box::new([milestone]) };
     crate::link::call(world, goal, run.attempt, 8301, engine::Call { completion: 301, position: 0, tool });
-    wait(world, |world| world.peers.assignments.iter().any(|run| run.task != chat.task && run.task != goal))?;
-    let child =
-        world.peers.assignments.iter().find(|run| run.task != chat.task && run.task != goal).expect("milestone").task;
-    let branch =
-        world.peers.assignments.iter().find(|run| run.task == child).expect("milestone run").workspace.repositories[0]
-            .push
-            .clone()
-            .expect("milestone workspace branch");
-    world.systems.create(world.clock(), &branch);
-    world.peers.reported.insert(child, world.systems.head);
+    wait(world, |world| world.systems.state.assignments.iter().any(|run| run.task != chat.task && run.task != goal))?;
+    let child = world
+        .systems
+        .state
+        .assignments
+        .iter()
+        .find(|run| run.task != chat.task && run.task != goal)
+        .expect("milestone")
+        .task;
+    let branch = world
+        .systems
+        .state
+        .assignments
+        .iter()
+        .find(|run| run.task == child)
+        .expect("milestone run")
+        .workspace
+        .repositories[0]
+        .push
+        .clone()
+        .expect("milestone workspace branch");
+    world.systems.forge.create(world.clock(), &branch);
+    world.systems.state.reported.insert(child, world.systems.forge.head);
     scenarios::wake(world, child)?;
     wait(world, |world| world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(child)))))?;
     scenarios::wake(world, goal)?;
     wait(world, |world| {
         world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(goal))))
-            && world.systems.native_observations.iter().any(|event| {
+            && world.systems.forge.native_observations.iter().any(|event| {
                 matches!(event,
             Observation::Closed {number: n,by: 1,..} if *n == number)
             })
     })?;
-    require(world.systems.native_observations.iter().any(|event| matches!(event,
+    require(world.systems.forge.native_observations.iter().any(|event| matches!(event,
         Observation::Revised {number: n,body,..} if *n == number && body.windows(b"First milestone".len()).any(|part| part == b"First milestone"))), "goal projection omitted its milestone")?;
     require(
-        world.systems.native_observations.iter().any(|event| {
+        world.systems.forge.native_observations.iter().any(|event| {
             matches!(event,
         Observation::Closed {number: n,by: 1,..} if *n == number)
         }),
@@ -457,6 +468,7 @@ fn goal_issue(world: &mut World) -> Result<(), Violation> {
     require(
         world
             .systems
+            .forge
             .native_observations
             .iter()
             .filter(|event| matches!(event, Observation::Opened { kind: raw::Kind::Issue, by: 1, .. }))
@@ -466,7 +478,7 @@ fn goal_issue(world: &mut World) -> Result<(), Violation> {
     )
 }
 fn issue_creation(world: &mut World) -> Result<(), Violation> {
-    let run = world.peers.assignments[0].clone();
+    let run = world.systems.state.assignments[0].clone();
     let tool = engine::Tool::EffectForge {
         repository: temper_engine_forge_world::REPO,
         resource: forge::What::Repository,
@@ -478,15 +490,15 @@ fn issue_creation(world: &mut World) -> Result<(), Violation> {
     };
     crate::link::call(world, run.task, run.attempt, 8401, engine::Call { completion: 401, position: 0, tool });
     wait(world, |world| {
-        world.systems.effects.iter().any(|effect| effect.kind == 8 && effect.applied) || creation_held(world)
+        world.systems.forge.effects.iter().any(|effect| effect.kind == 8 && effect.applied) || creation_held(world)
     })?;
     if creation_held(world) {
         return require(
-            world.systems.effects.iter().filter(|effect| effect.kind == 8 && effect.applied).count() == 0,
+            world.systems.forge.effects.iter().filter(|effect| effect.kind == 8 && effect.applied).count() == 0,
             "held creation was repeated",
         );
     }
-    require(!world.systems.uncertain.is_empty(), "lost issue supplied no outside uncertainty evidence")?;
+    require(!world.systems.forge.uncertain.is_empty(), "lost issue supplied no outside uncertainty evidence")?;
     world.crash()?;
     wait(world, |world| {
         world.store.rows.values().any(|record| matches!(record,
@@ -496,6 +508,7 @@ fn issue_creation(world: &mut World) -> Result<(), Violation> {
     require(
         world
             .systems
+            .forge
             .native_observations
             .iter()
             .filter(|event| matches!(event, Observation::Opened { kind: raw::Kind::Issue, by: 1, .. }))
@@ -518,14 +531,15 @@ fn creation_held(world: &World) -> bool {
 /// # Errors
 /// Returns the first broken outside promise or unmet story ending.
 pub fn run(story: Story, cut: Cut, seed: u64) -> Result<Outcome, Violation> {
-    let mut world = Harness::<Temper>::new(Config::for_story(seed, story), seed);
+    let config = Config::for_story(seed, story);
+    let mut world = Harness::<Temper>::new(config, crate::fixture(&config), seed);
     world.cut(cut);
     world.drain()?;
     Temper::action(&mut world, Action::Ready)?;
-    let chat = world.peers.assignments[0].clone();
+    let chat = world.systems.state.assignments[0].clone();
     let branch = chat.workspace.repositories[0].push.as_ref().expect("chat workspace branch");
-    world.systems.create(world.clock(), branch);
-    world.peers.reported.insert(chat.task, world.systems.head);
+    world.systems.forge.create(world.clock(), branch);
+    world.systems.state.reported.insert(chat.task, world.systems.forge.head);
     match story {
         Story::ReviewedChange => positive_change(&mut world, false)?,
         Story::RepairCi => positive_change(&mut world, true)?,
@@ -535,17 +549,19 @@ pub fn run(story: Story, cut: Cut, seed: u64) -> Result<Outcome, Violation> {
         Story::GoalIssue => {
             if let Err(error) = goal_issue(&mut world) {
                 if !projection_held(&world)
-                    || !world.peers.held.iter().any(|(key, kind)| {
-                        issue_row(&world).is_some_and(|issue| issue.goal == key.task)
-                            && matches!(kind, 7 | 8)
-                            && world.peers.uncertain.contains_key(key)
-                    })
+                    || !jig_conformance::Durable::view(&world.store, true).effects.held_effects.iter().any(
+                        |(_, key)| {
+                            issue_row(&world).is_some_and(|issue| issue.goal == key.task)
+                                && matches!(world.systems.state.uncertain.get(key), Some(7 | 8))
+                        },
+                    )
                 {
                     return Err(error);
                 }
                 require(
                     world
                         .systems
+                        .forge
                         .native_observations
                         .iter()
                         .filter(|event| matches!(event, Observation::Opened { kind: raw::Kind::Issue, by: 1, .. }))

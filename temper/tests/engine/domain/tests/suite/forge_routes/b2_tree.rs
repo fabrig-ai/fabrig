@@ -877,7 +877,7 @@ fn person_answers(world: &mut World, chat: u64, question: u64) {
     person_answers_with(world, chat, question, GO_AHEAD);
 }
 
-fn person_answers_with(world: &mut World, chat: u64, question: u64, words: &[u8]) {
+pub(super) fn person_answers_with(world: &mut World, chat: u64, question: u64, words: &[u8]) {
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
             let intent = jig_domain_people::PartyIntent::one(

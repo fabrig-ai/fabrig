@@ -1,7 +1,9 @@
 //! A task's live decision for its person (temper/docs/design/domain/forge/attention.md, 5–6).
 use super::{CallAnswer, CallKey, Decision, Domain, Env, Limits, ReplyTo, Work, decide_call, forge};
+use alloc::boxed::Box;
 use jig_domain_contract::ops::Parameter;
 use jig_domain_core_vocabulary::tasks;
+use temper_engine_domain_translate::copy_decisions;
 use temper_protocol_reaches::Classes;
 
 /// Text parameter of the work's recipes (temper/docs/design/domain/ways/README.md, 6).
@@ -16,27 +18,108 @@ pub(crate) fn call(
     call: forge::DecidedCall,
     context: &tasks::RunContext,
 ) {
-    if let Some(party) = person(domain.config.forge_connector, context) {
-        let work_classes = match work_classes(context) {
-            Ok(classes) => classes,
-            Err(note) => {
-                super::diagnostics::emit(domain, crate::Fact::WorkClassesUnreadable(note));
-                None
+    let mut answered = None;
+    let mut force = always(&context.spec.words);
+    let party = if let Some(question) = call.answers {
+        match copy_decisions::chat_question(&domain.engine, &domain.forge, env.limits.tasks.depth, key.task, question) {
+            Ok((party, _, answer)) => {
+                if let Some(asker) = domain.engine.task_context(answer.asker) {
+                    force |= always(&asker.spec.words);
+                }
+                answered = Some(answer);
+                Some(party)
             }
-        };
-        domain.work.push(Work::Forge(forge::Event::Decided {
-            to,
-            key: crate::translate::named_call(key),
-            party,
-            project: context.project,
-            task: key.task,
-            always: always(&context.spec.words),
-            work_classes,
-            call,
-        }));
+            Err(feedback) => {
+                decide_call(
+                    domain,
+                    env,
+                    decision,
+                    to,
+                    key,
+                    CallAnswer::Decided { took: None, reach: None, feedback: Some(feedback) },
+                );
+                return;
+            }
+        }
     } else {
-        decide_call(domain, env, decision, to, key, CallAnswer::Decided { took: None, reach: None });
-    }
+        person(domain.config.forge_connector, context)
+    };
+    let Some(party) = party else {
+        decide_call(domain, env, decision, to, key, CallAnswer::Decided { took: None, reach: None, feedback: None });
+        return;
+    };
+    let work_classes = match work_classes(context) {
+        Ok(classes) => classes,
+        Err(note) => {
+            super::diagnostics::emit(domain, crate::Fact::WorkClassesUnreadable(note));
+            None
+        }
+    };
+    domain.work.push(Work::Forge(forge::Event::Decided {
+        to,
+        key: crate::translate::named_call(key),
+        party,
+        project: context.project,
+        task: key.task,
+        always: force,
+        work_classes,
+        answered,
+        call,
+    }));
+}
+
+/// Settle the admitted question before routing jig's writes. Its part is jig's own; the
+/// complementary decided payload is saved with it and supplies the reply on replay.
+#[expect(clippy::too_many_arguments, reason = "the named request and its judgement are routed together")]
+pub(super) fn judged(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    to: ReplyTo,
+    key: CallKey,
+    took: Option<Box<[u8]>>,
+    reach: Option<temper_protocol_reaches::Reach>,
+    question: Option<forge::QuestionDecision>,
+) {
+    use forge::{DecidedFeedback as Feedback, QuestionDecision};
+    let feedback = match question {
+        Some(QuestionDecision::Answer { asker, question, words }) => {
+            let token = to.into_token();
+            if let Some(answer) = domain.engine.run_answer(key, ReplyTo::new(token), asker, question, words) {
+                let routed = super::forge_route::step_engine(domain, env, super::core::Event::Hosting(answer));
+                if let Some(super::core::CallReplay::Core(part)) = domain.engine.replay_call(key) {
+                    let feedback = if let super::core::CallPart::Sent { .. } = part {
+                        Feedback::Answered { asker, question }
+                    } else if let super::core::CallPart::MessageRefused(problem) = part
+                        && let tasks::Refusal::QuestionAnswered { .. } = problem.why
+                    {
+                        Feedback::Meanwhile(question)
+                    } else {
+                        Feedback::NotSent(question)
+                    };
+                    let answer = CallAnswer::Decided { took, reach, feedback: Some(feedback) };
+                    assert!(
+                        super::keep_connector_answer(domain, key, answer) == Ok(None),
+                        "reserved named decision payload"
+                    );
+                }
+                super::route_engine_requests(domain, env, decision, routed);
+                return;
+            }
+            decide_call(
+                domain,
+                env,
+                decision,
+                ReplyTo::new(token),
+                key,
+                CallAnswer::Decided { took, reach, feedback: Some(Feedback::NotSent(question)) },
+            );
+            return;
+        }
+        Some(QuestionDecision::Suggest { question, choice }) => Some(Feedback::Suggested { question, choice }),
+        None => None,
+    };
+    decide_call(domain, env, decision, to, key, CallAnswer::Decided { took, reach, feedback });
 }
 
 fn work_classes(row: &tasks::RunContext) -> Result<Option<Classes>, crate::WorkClassesDiagnostic> {
@@ -61,7 +144,18 @@ pub(crate) fn person(forge: u16, row: &tasks::RunContext) -> Option<u64> {
         tasks::Party::Task(_) => {
             let parent = row.lineage.first()?;
             if tasks::gathering::executor(parent.executor) {
-                return requesting_person(parent.requester);
+                return match parent.requester {
+                    tasks::Party::Person(person) => Some(person),
+                    tasks::Party::Task(chat) => {
+                        let ancestor = row.lineage.get(1)?;
+                        if ancestor.task == chat && ancestor.flags.conversation {
+                            requesting_person(ancestor.requester)
+                        } else {
+                            None
+                        }
+                    }
+                    tasks::Party::Deployment { .. } => None,
+                };
             }
             let change = tasks::Executor::Procedure { connector: forge, code: super::forge_route::CHANGE_CODE };
             if parent.executor == change {

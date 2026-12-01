@@ -566,12 +566,11 @@ fn check(
         word.eligible = false;
         for credit in &task.questions {
             if credit.number == question {
-                if let Some(passed) = credit.passed {
-                    word.from = Party::Task(passed.task);
-                    word.eligible = word.from == task.requester;
-                } else {
-                    word.eligible = credit.asked == task.requester;
+                let addressed = credit.addressed();
+                if credit.passed.is_some() {
+                    word.from = addressed;
                 }
+                word.eligible = addressed == task.requester;
             }
         }
     }
@@ -667,11 +666,7 @@ pub(crate) fn apply_message(
     if let Some(source) = asked_by {
         let credit = question_credit(domain, source, number, &prepared.word);
         let source_row = task_mut(domain, source).expect("referenced questioner remains live");
-        let addressed = match credit.passed {
-            Some(passed) => passed.task,
-            None => number,
-        };
-        source_row.record.asked_requester |= source_row.record.requester == Party::Task(addressed);
+        source_row.record.asked_requester |= source_row.record.requester == credit.addressed();
         crate::activity::append(
             &mut source_row.record,
             prepared.activity_word.at,
@@ -690,8 +685,9 @@ pub(crate) fn apply_message(
         }
         credits.push(credit).expect("answer room reserved");
         source_row.record.questions = credits.into_boxed();
-        source_row.record.phase = crate::run::ends::for_record(&source_row.record)
-            .amended(source_row.record.executor, source_row.record.phase.clone());
+        let kept = crate::run::ends::kept(domain, source);
+        let row = &mut task_mut(domain, source).expect("referenced questioner remains live").record;
+        row.phase = kept.amended(row.executor, row.phase.clone());
         publish(domain, env, source, out);
     }
     crate::wake::after_message(domain, env, number, prepared.previous, prepared.word.clone(), out);

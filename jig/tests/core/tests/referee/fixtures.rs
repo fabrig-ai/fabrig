@@ -99,7 +99,7 @@ pub(super) fn decision() -> Decision {
 
 pub(super) fn snapshot() -> Snapshot {
     Snapshot {
-        tasks: BTreeMap::from([(1, task(1))]),
+        tasks: BTreeMap::from([(1, task(1).into())]),
         receipts: BTreeSet::from([Receipt::Task(1), Receipt::Claim(1, 1), Receipt::Outbox(1, key(), 1)]),
         decisions: vec![decision()],
         ..Snapshot::default()

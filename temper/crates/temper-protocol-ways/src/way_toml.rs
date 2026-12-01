@@ -339,8 +339,8 @@ fn as_array(value: Value, tables: bool) -> Option<Array> {
 }
 
 #[expect(clippy::disallowed_methods, reason = "the TOML schema forbids all Unicode control characters")]
-fn control_free(text: &[u8]) -> bool {
-    let text = core::str::from_utf8(text).expect("TOML decodes only UTF-8 strings");
+pub(crate) fn control_free(text: &[u8]) -> bool {
+    let text = core::str::from_utf8(text).expect("the reader has checked UTF-8");
     for character in text.chars() {
         if character.is_control() {
             return false;

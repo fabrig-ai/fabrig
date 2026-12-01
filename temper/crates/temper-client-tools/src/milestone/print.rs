@@ -231,6 +231,12 @@ fn show_text(reading: &Reading, me: Option<&c::Me>, parts: &dyn render::Parts, o
     }
     out.put(b"made by ");
     maker(facts.maker, reading, me, out);
+    if let c::Requester::Task(_) = facts.maker
+        && let c::Funder::Pool { person, .. } = task.budget.funder
+    {
+        out.put(b" for person ");
+        out.number(person);
+    }
     out.put(b" \xc2\xb7 ");
     render::document::clock::minute(facts.made, out);
     out.put(b"\n");

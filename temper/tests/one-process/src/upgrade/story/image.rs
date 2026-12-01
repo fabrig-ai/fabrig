@@ -15,7 +15,8 @@ const README: &str = "# Settled upgrade image
 
 Made by `upgrade::the_settled_image_matches_the_story` in the one-process
 world's focused suite: story A, its uncertain forge write, then a drained stop.
-This is the current build's fixture, not the once-kept baseline.
+This is the current build's fixture. Upgrade replay reads the kept image
+in `../settled/` without rewriting it.
 
 Rewrite with `TEMPER_TEST_UPGRADE_IMAGE=1 cargo nextest run -p
 temper-one-process-world --test suite -E

@@ -1,7 +1,6 @@
 //! Retained accounts of procedure decisions and resource holds
 //! (temper/docs/design/domain/forge/change/repairs.md and temper/docs/design/domain/forge/change/drift.md, 1 and temper/docs/design/domain/forge/branches.md).
 
-pub(super) use super::forge::hold_words::findings;
 use super::{
     Domain, EffectDescription, Env, Limits, List, ProcedureStep, append, append_change_replies, authority, forge, tasks,
 };
@@ -96,8 +95,8 @@ pub(crate) fn refused_step(
     let connector = domain.config.forge_connector;
     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
     append(&mut words, if code == 3 { b"Landing prepare delegate refused" } else { b"Delegate refused" });
-    findings(&mut words, findings_);
-    recovery(domain, task, &mut words);
+    let hold = domain.forge.procedure_context(task).expect("held procedure").revisions.hold.saturating_add(1);
+    forge::hold_words::findings_with_recovery(task, hold, &mut words, findings_, None);
     let decision = decision(domain, env, task, words.into_boxed());
     let decision = append_change_replies(domain, env, task, decision);
     domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
@@ -186,6 +185,9 @@ pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
         let words = match domain.forge.procedure_context(task) {
             Some(context) if super::prepared_parameter_conflict(&context.spec.parameters) => {
                 Some(b"malformed prepared landing parameter 22: another source or producer was also given.".as_slice())
+            }
+            Some(context) if forge::routing::handed_documents(&context.spec.parameters).is_err() => {
+                Some(b"malformed handed documents parameter 23: expected TASK:COMMIT.".as_slice())
             }
             Some(context) => super::close::refusal(domain, context),
             None => None,

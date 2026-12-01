@@ -1573,6 +1573,7 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                         | root::Application::StartWork(_)
                         | root::Application::MoveWork { .. }
                         | root::Application::OpenChange(_)
+                        | root::Application::Attend(_)
                         | root::Application::AcceptOffer(_)
                         | root::Application::Tier(_)
                         | root::Application::Follow { .. }
@@ -4162,6 +4163,13 @@ fn their_documents_encode() {
         assert_eq!(got.rows.as_slice(), &[w::AwayRow { project: PROJECT, since: 11, until, landed: 4, off, main: 2 }]);
     }
     for (overturned, goal) in [(false, None), (true, Some(REPAIR_GOAL))] {
+        let linked =
+            overturned.then_some(forge::DecisionAnswer { asker: 61, question: 78, head: Some(Box::from([b'3'; 64])) });
+        let suggestion = overturned.then_some(forge::Suggestion {
+            options: Box::new([b"First".as_slice().into(), b"Second".as_slice().into()]),
+            took: 1,
+            why: b"Fits".as_slice().into(),
+        });
         let row = forge::DecisionView {
             goal,
             number: 12,
@@ -4185,6 +4193,7 @@ fn their_documents_encode() {
                 milestone: Some(forge::ChangeFrom { task: 50, title: b"Milestone title".as_slice().into() }),
                 ended: Some(forge::DecidedEnd { at: skein_lib::Wall::from_nanos(46), done: true }),
             }),
+            answered: linked.clone(),
         };
         let bytes = family::document(
             forge::Document::Decisions(forge::DecisionsView {
@@ -4203,6 +4212,8 @@ fn their_documents_encode() {
                         matched: 0,
                         away: false,
                     },
+                    answered: linked.clone(),
+                    suggestion: suggestion.clone(),
                 }]),
                 cut: overturned,
             }),
@@ -4213,7 +4224,21 @@ fn their_documents_encode() {
         let got = wire::decode_decisions(&bytes, &w::CEILINGS).unwrap();
         assert_eq!(got.project, PROJECT);
         assert_eq!(got.cut, overturned);
+        let answered = match linked {
+            Some(linked) => Some(w::Answered { asker: linked.asker, question: linked.question, head: linked.head }),
+            None => None,
+        };
+        let suggestion = match suggestion {
+            Some(suggestion) => Some(w::Suggestion {
+                options: List::from_boxed(suggestion.options),
+                took: suggestion.took,
+                why: suggestion.why,
+            }),
+            None => None,
+        };
         assert_eq!(got.asked.len(), 1);
+        assert_eq!(got.asked.as_slice()[0].answered, answered);
+        assert_eq!(got.asked.as_slice()[0].suggestion, suggestion);
         assert_eq!(
             (got.asked.as_slice()[0].number, got.asked.as_slice()[0].task, got.asked.as_slice()[0].at),
             (13, 52, 45)
@@ -4255,6 +4280,7 @@ fn their_documents_encode() {
                     milestone: Some(w::ChangeFrom { task: 50, title: b"Milestone title".as_slice().into() }),
                     ended: Some(w::DecidedEnd { at: 46, done: true }),
                 }),
+                answered,
             }]
         );
     }
@@ -4443,6 +4469,7 @@ fn trials_encode_the_whole_document_in_its_order_and_with_its_bounds() {
 #[test]
 #[expect(clippy::too_many_lines, reason = "the same document pins row fields, optional sizes and delivery bounds")]
 fn approvals_encode_each_row_with_its_kind_and_files_address() {
+    const SIGN_OFF_AT: skein_lib::Wall = skein_lib::Wall::from_nanos(86_400_000_000_009);
     let forgejo = fixtures::forges().first().unwrap().clone();
     let mut github = forgejo.clone();
     github.number = 2;
@@ -4499,11 +4526,12 @@ fn approvals_encode_each_row_with_its_kind_and_files_address() {
                 2 => Some(root::ApprovalSize { files: u32::MAX, additions: 142, deletions: 18, cut: true }),
                 _ => None,
             },
+            bound: if forge == 1 { Some(SIGN_OFF_AT) } else { None },
         })
         .unwrap();
     }
     let rows = rows.into_boxed();
-    let document = root::Approvals { rows, more: 6 };
+    let document = root::Approvals { rows, more: 6, follows: Box::new([]) };
     let bytes = family::approvals(document.clone(), &forges, &w::CEILINGS).unwrap();
     let decoded = wire::decode_approvals(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(decoded.more, 6);
@@ -4542,6 +4570,11 @@ fn approvals_encode_each_row_with_its_kind_and_files_address() {
             None => None,
         };
         assert_eq!(size, row.size);
+        let bound = match actual.bound {
+            Some(at) => Some(skein_lib::Wall::from_nanos(at)),
+            None => None,
+        };
+        assert_eq!(bound, row.bound);
     }
     for limits in [w::Limits { approvals_rows: 3, ..w::CEILINGS }, w::Limits { approval_row_title: 0, ..w::CEILINGS }] {
         assert!(family::approvals(document.clone(), &forges, &limits).is_none());

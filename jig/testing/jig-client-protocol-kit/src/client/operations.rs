@@ -102,7 +102,9 @@ impl Story {
     #[must_use]
     pub fn worker_started_with(&self, task: u64, message: u64) -> bool {
         self.engine.driver.world.peers.as_ref().expect("workers").workers.iter().any(|worker| {
-            worker.seen.iter().any(|assignment| assignment.task == task && assignment.messages.contains(&message))
+            worker.seen.iter().any(|assignment| {
+                assignment.task == task && assignment.messages.iter().any(|word| word.name == message)
+            })
         })
     }
 }

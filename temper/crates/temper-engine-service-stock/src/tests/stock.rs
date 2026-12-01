@@ -365,7 +365,7 @@ mod set;
 fn the_coordinator_prioritizes_relayed_questions() {
     let set = crate::stock::charter_set();
     assert!(set.goal.unwrap().contains("read your report note and the task tree first"));
-    assert!(set.coordinator.unwrap().contains("answer before you go on with anything else"));
+    assert!(set.coordinator.unwrap().contains("answer or defer before you go on with anything else"));
     assert!(set.coordinator.unwrap().contains("in the answer form naming its question"));
 }
 
@@ -403,6 +403,18 @@ fn the_implementer_leaves_failures_in_work_it_started_from() {
 }
 
 #[test]
+fn the_goal_defers_questions_it_cannot_answer_yet() {
+    let engine = engine(&generated());
+    let coordinator = engine.charters.iter().find(|charter| charter.number == 5).unwrap();
+    let part = coordinator.parts.iter().find(|part| part.on.contains(jig_domain_tasks::Reasons::QUESTION)).unwrap();
+    assert!(part.on.contains(jig_domain_tasks::Reasons::FIRST));
+    let words = core::str::from_utf8(&part.instructions).unwrap();
+    assert!(words.contains(
+        "defer it, with `message`'s `defer` form\n  to its asker, naming what you wait for (the answer to the question you\n  passed up, a task, or a time) and why. Never leave a question open without\n  answering or deferring it."
+    ));
+}
+
+#[test]
 fn the_coordinator_waits_for_started_from_dependencies_before_answering() {
     let engine = engine(&generated());
     let coordinator = engine.charters.iter().find(|charter| charter.number == 5).unwrap();
@@ -411,9 +423,9 @@ fn the_coordinator_waits_for_started_from_dependencies_before_answering() {
     assert!(words.contains("`after` permits starting from checked, unlanded work,\n  named by `[Started from …]`"));
     assert!(words.contains("Failures there belong to that dependency, not a red\n  to record"));
     assert!(words.contains("If delivery passes, answer: leave it under `## Left`"));
-    assert!(words.contains("If refused,\n  `subscribe` to the dependency; answer only once it lands"));
-    assert!(words.contains("The engine relays your\n  answer at once to the producer that started from it"));
-    assert!(words.contains("its next run first merges\n  g's landing tip, then delivers"));
+    assert!(words.contains("If refused,\n  defer the question until the dependency ends; answer only once it lands"));
+    assert!(words.contains("The engine relays your answer at once to the producer that started from it"));
+    assert!(words.contains("its next run first merges g's landing tip, then delivers"));
 }
 
 #[test]

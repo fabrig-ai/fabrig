@@ -1,6 +1,4 @@
 //! The asking family's memory call (temper/docs/design/domain/agent/ask-temper.md, 4).
-mod flight;
-pub(crate) use flight::RememberFlight;
 
 use super::{CallKey, Decision, Delivery, Domain, Env, Limits, Request, emit};
 use crate::boundary::Read;
@@ -10,6 +8,7 @@ use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core_vocabulary::notes;
 use skein_lib::{Id, List, Queue, ReplyTo, Token};
+use temper_engine_domain_reporting::calls::RememberFlight;
 
 /// A remember call loading its person's whole index and, for a change, its entry.
 #[derive(Hash, Debug)]

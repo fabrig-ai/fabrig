@@ -44,6 +44,20 @@ fn held(holding: &Holding) -> &Held {
     holding.documents.as_deref().expect("documents in this hold")
 }
 
+impl Held {
+    fn write_ref(&self) -> &[u8] {
+        self.item.destination.as_deref().unwrap_or(&self.item.reference)
+    }
+
+    fn lease(&self) -> Option<Commit> {
+        if self.item.destination.is_some() { None } else { self.head }
+    }
+
+    fn source_head(&self) -> Option<Commit> {
+        if self.item.destination.is_some() { self.head } else { None }
+    }
+}
+
 fn op(holding: &Holding, operation: Operation) -> Op {
     let item = &held(holding).item;
     Op::Documents {
@@ -58,10 +72,11 @@ fn op(holding: &Holding, operation: Operation) -> Op {
 }
 
 pub(super) fn prepare(holding: &Holding) -> Op {
-    let item = &held(holding).item;
+    let documents = held(holding);
+    let item = &documents.item;
     op(
         holding,
-        match item.start {
+        match documents.head {
             Some(start) => Operation::Prepare {
                 start,
                 remote: item.remote.clone(),
@@ -144,10 +159,10 @@ pub(super) fn answer(
             op(
                 holding,
                 Operation::Push {
-                    reference: item.reference.clone(),
+                    reference: documents.write_ref().into(),
                     remote: item.remote.clone(),
                     commit,
-                    expected: documents.head,
+                    expected: documents.lease(),
                     identity: item.identity,
                     account: item.account,
                 },
@@ -160,7 +175,7 @@ pub(super) fn answer(
             holding,
             id,
             push,
-            landing(Landing::Unadmitted { words: admission::refusal(&item.reference, &why) }),
+            landing(Landing::Unadmitted { words: admission::refusal(documents.write_ref(), &why) }),
             asked,
             env,
             out,
@@ -202,10 +217,10 @@ pub(super) fn pushed(
                 holding,
                 id,
                 super::count(holding.repositories.len()),
-                item.reference.clone(),
-                documents.head,
+                documents.write_ref().into(),
+                documents.lease(),
                 commit,
-                Admission::Documents(changes),
+                Admission::Documents { change: changes, parent: documents.source_head() },
                 out,
             );
             return State::Pushing { push, step: PushStep::Documents(Step::Admit { files, commit }), asked };
@@ -225,7 +240,7 @@ pub(super) fn pushed(
                 op(
                     holding,
                     Operation::Tip {
-                        reference: item.reference.clone(),
+                        reference: documents.write_ref().into(),
                         remote: item.remote.clone(),
                         identity: item.identity,
                         account: item.account,
@@ -279,6 +294,9 @@ pub(super) fn told(
                 && let Landing::Landed { commit } = landing.as_ref()
             {
                 let documents = holding.documents.as_deref_mut().expect("documents in this hold");
+                if let Some(destination) = documents.item.destination.take() {
+                    documents.item.reference = destination;
+                }
                 documents.head = Some(*commit);
                 documents.files = files;
             }

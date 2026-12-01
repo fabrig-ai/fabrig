@@ -636,7 +636,11 @@ impl Project {
                 let record = f::Trials { rows: List::with_capacity(0) };
                 record.encode(&f::CEILINGS).expect("trials within ceilings")
             }
-            f::Watch::Approvals => wire::approvals(&f::Approvals { rows: List::with_capacity(0), more: 0 }),
+            f::Watch::Approvals => wire::approvals(&f::Approvals {
+                rows: List::with_capacity(0),
+                more: 0,
+                follows: List::with_capacity(0),
+            }),
             f::Watch::Devices => wire::devices(&f::Devices { rows: List::with_capacity(0) }),
             other => panic!("unexpected family watch: {other:?}"),
         }
@@ -694,6 +698,7 @@ impl Project {
                     milestone: Some(from(1000, "Decision milestone")),
                     ended: Some(f::DecidedEnd { at: RECENT, done: true }),
                 }),
+                answered: None,
             })
             .unwrap();
         }

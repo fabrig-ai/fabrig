@@ -227,6 +227,7 @@ fn restored(request: &Ask) -> bool {
         | w::Request::FileFinding(_)
         | w::Request::HandFinding(_)
         | w::Request::OpenChange(_)
+        | w::Request::Attend(_)
         | w::Request::AcceptOffer(_)
         | w::Request::TierAct(_)
         | w::Request::TriageFinding(_)

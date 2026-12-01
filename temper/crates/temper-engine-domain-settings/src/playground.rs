@@ -130,6 +130,7 @@ pub fn adopted(calls: &mut Calls, work: &mut Queue<Work>, token: Token, outcome:
                 | forge::ApplicationOutcome::Opened { .. }
                 | forge::ApplicationOutcome::OpenRefused(_)
                 | forge::ApplicationOutcome::OfferLanding { .. }
+                | forge::ApplicationOutcome::OfferStarted { .. }
                 | forge::ApplicationOutcome::LandRefused { .. }
                 | forge::ApplicationOutcome::Follow(_)
                 | forge::ApplicationOutcome::CoreRefused(_)
@@ -150,6 +151,7 @@ pub fn adopted(calls: &mut Calls, work: &mut Queue<Work>, token: Token, outcome:
             | forge::Answered::TriageFinding(_)
             | forge::Answered::Looked(_)
             | forge::Answered::Dismiss(_)
+            | forge::Answered::Attend(_)
             | forge::Answered::RemoveForge(_)
             | forge::Answered::StartPlayground(_)
             | forge::Answered::EndPlayground(_)

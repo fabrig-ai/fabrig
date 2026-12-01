@@ -40,6 +40,8 @@ pub struct ApprovalRow {
     pub can_sign: Box<[ApprovalPerson]>,
     pub can_sign_more: u32,
     pub size: Option<ApprovalSize>,
+    /// When the sign-off wait goes overdue.
+    pub bound: Option<Wall>,
 }
 
 /// The forge's counts narrowed for an approval row (client/forge/records.md, `approvals`).
@@ -65,12 +67,36 @@ pub struct ApprovalPerson {
     pub name: Box<[u8]>,
 }
 
+/// One follow waiting on its person owner (temper/docs/design/client/forge/records.md, 12).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FollowNeed {
+    pub project: u32,
+    pub follow: u32,
+    pub task: Option<u64>,
+    pub title: Box<[u8]>,
+    pub after: [u8; 32],
+    pub change: Option<u64>,
+    pub words: Box<[u8]>,
+    pub others: u32,
+    pub since: Wall,
+    pub bound: Wall,
+}
+
+impl FollowNeed {
+    /// Deeply owned row bytes in one whole delivery.
+    #[must_use]
+    pub fn owned_bytes(&self) -> usize {
+        size_of::<Self>().saturating_add(self.title.len()).saturating_add(self.words.len())
+    }
+}
+
 /// One watcher's approvals document (client/forge/records.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Approvals {
     pub rows: Box<[ApprovalRow]>,
     /// The rows past the bound.
     pub more: u32,
+    pub follows: Box<[FollowNeed]>,
 }
 
 impl Approvals {
@@ -94,6 +120,9 @@ impl Approvals {
             for set in &row.sets {
                 bytes = bytes.saturating_add(set.name.len());
             }
+        }
+        for row in &self.follows {
+            bytes = bytes.saturating_add(row.owned_bytes());
         }
         bytes
     }

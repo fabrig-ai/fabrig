@@ -1,6 +1,7 @@
 headline = "Hand it over"
 line = "Describe a change. One agent writes it, another reviews it, and temper lands it."
 start = "change"
+takes = ["words", "documents"]
 
 [tasks.change]
 executor = "change"

@@ -2414,6 +2414,7 @@ impl World {
         self.ask_admission(
             attempt,
             worker_wire::Admit {
+                documents_parent: None,
                 documents: None,
                 offer: None,
                 rewind: false,
@@ -2884,6 +2885,17 @@ impl World {
 
     pub fn restart_same(&mut self) {
         self.restart_domain(crate::oracle::config::copy(&self.restart_config), true);
+    }
+
+    /// Restart a release over the same store and peers, changing only its rules,
+    /// policy 1 and brought list. The existing project's policy stays in the store.
+    pub fn restart_with_delegation_defaults(&mut self, defaults: &jig_domain_core::settings::Defaults) {
+        let mut config = crate::oracle::config::copy(&self.restart_config);
+        config.core.defaults.rules = defaults.rules.clone();
+        config.core.defaults.brought.clone_from(&defaults.brought);
+        let policy = defaults.policies.get(&1).expect("stock policy 1");
+        config.core.defaults.policies.insert(1, policy.clone()).expect("stock policy 1 fits");
+        self.restart_domain(config, true);
     }
 
     /// Crash at a tick boundary, not a drained cut (draft/reconciling-start.md, 7).
@@ -3487,9 +3499,11 @@ impl World {
                             && matches!(
                                 answer,
                                 engine::ApplicationAnswer::Work(_)
+                                    | engine::ApplicationAnswer::Attend(_)
                                     | engine::ApplicationAnswer::Adopt(
                                         forge_top::ApplicationOutcome::CoreRefused(_)
                                             | forge_top::ApplicationOutcome::OfferLanding { .. }
+                                            | forge_top::ApplicationOutcome::OfferStarted { .. }
                                             | forge_top::ApplicationOutcome::LandRefused { .. }
                                     )
                             ) =>
@@ -3542,7 +3556,9 @@ impl World {
                 | engine::Request::Setup { .. }
                 | engine::Request::Party(_)
                 | engine::Request::Store(_)
-                | engine::Request::Busy(_) => {}
+                | engine::Request::Busy(_)
+                | engine::Request::Start { .. }
+                | engine::Request::StartRefused { .. } => {}
                 engine::Request::LinkStart { forge, person, request, client, place } => {
                     let Some(exchange) = &mut self.link_exchange else { panic!("unexpected link start") };
                     assert_eq!((forge, &client, &place), (exchange.forge, &exchange.client, &exchange.place));
@@ -4902,12 +4918,19 @@ impl World {
         }
         assert!(self.root.ready(), "restart oracle opens the cold root");
         self.oracle_settle();
-        snapshot.compare_rows_after_restart(&self.store.rows).unwrap_or_else(|finding| panic!("{finding}"));
+        let delegation = crate::oracle::RestartDelegation::from_config(&self.restart_config, &self.env.limits);
+        snapshot.compare_rows_after_restart(&self.store.rows, delegation).unwrap_or_else(|finding| panic!("{finding}"));
         crate::oracle::compare_forges(forges, self.root.forges()).unwrap_or_else(|finding| panic!("{finding}"));
         for (index, (sign_in, read)) in snapshot.queries.iter().enumerate() {
             let wall = self.env.wall;
             let answer = self.oracle_read(*sign_in, read.clone());
-            snapshot.compare_answer_at(index, answer, wall).unwrap_or_else(|finding| panic!("{finding}"));
+            let delegation = crate::oracle::RestartDelegation::from_config(&self.restart_config, &self.env.limits);
+            let checked = if snapshot.session_expired(*sign_in, wall) {
+                snapshot.compare_answer_at(index, answer, wall)
+            } else {
+                snapshot.compare_answer_after_restart(index, answer, delegation)
+            };
+            checked.unwrap_or_else(|finding| panic!("{finding}"));
         }
         for ((sign_in, project, subject), before) in subjects.iter().zip(documents) {
             let expired = snapshot.session_expired(*sign_in, self.env.wall);
@@ -4993,6 +5016,10 @@ impl World {
             self.tick();
         }
         panic!("restart oracle party read did not answer");
+    }
+
+    pub(crate) fn forge_connector(&self) -> u16 {
+        self.restart_config.core.connectors[0]
     }
 
     /// One authenticated forge document, using a fresh watch identity for each subject.

@@ -183,6 +183,14 @@ fn each_forge_refusal_is_said_in_forge_md_words() {
         (w::ForgeRefusal::Connected, "GitHub is connected already."),
         (w::ForgeRefusal::NotConnected, "Connect the App first."),
         (w::ForgeRefusal::Busy, "temper is busy with forge 2: try again when it ends."),
+        (
+            w::ForgeRefusal::Full(w::ForgeFull { table: w::ForgeTable::Forges, figure: 4 }),
+            "temper keeps at most 4 forges: remove one before adding another.",
+        ),
+        (
+            w::ForgeRefusal::Full(w::ForgeFull { table: w::ForgeTable::SetupRuns, figure: 2 }),
+            "temper is setting up at most 2 forges at once: try again when one ends.",
+        ),
         (w::ForgeRefusal::NoKey, "The key did not reach temper: paste it again."),
     ] {
         let pasted = b"fake-private-key-refused";

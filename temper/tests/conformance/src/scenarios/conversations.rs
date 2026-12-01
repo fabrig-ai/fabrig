@@ -57,7 +57,7 @@ pub(super) fn action(world: &mut World, action: Action) {
             );
         }
         Action::Turn => {
-            world.peers.children = [KEPT, RELEASED]
+            world.systems.state.children = [KEPT, RELEASED]
                 .map(|words| {
                     world
                         .store
@@ -77,7 +77,7 @@ pub(super) fn action(world: &mut World, action: Action) {
             release(world);
         }
         Action::MarkTurns => {
-            for (index, task) in world.peers.children.clone().into_iter().enumerate() {
+            for (index, task) in world.systems.state.children.clone().into_iter().enumerate() {
                 ask(
                     world,
                     if index == 0 { MARK_KEPT } else { MARK_RELEASED },
@@ -140,19 +140,20 @@ pub(super) fn action(world: &mut World, action: Action) {
 }
 
 fn release(world: &mut World) {
-    for index in 0..world.peers.children.len() {
+    for index in 0..world.systems.state.children.len() {
         finish(world, index);
     }
 }
 
 pub(super) fn finish(world: &mut World, index: usize) {
-    let task = world.peers.children[index];
-    let attempt = world.peers.assignments.iter().rev().find(|a| a.task == task).expect("conversation assigned").attempt;
-    world.peers.worker.message(task, attempt, HOST_MESSAGE, b"continue conversation".as_slice().into());
+    let task = world.systems.state.children[index];
+    let attempt =
+        world.systems.state.assignments.iter().rev().find(|a| a.task == task).expect("conversation assigned").attempt;
+    world.peers.workers[0].message(task, attempt, HOST_MESSAGE, b"continue conversation".as_slice().into());
 }
 
 pub(super) fn close(world: &mut World, index: usize) -> Result<(), Violation> {
-    let task = world.peers.children[index];
+    let task = world.systems.state.children[index];
     check(super::chat_parked(world, task), "the chat did not park before closing")?;
     ask(
         world,
@@ -166,8 +167,8 @@ pub(super) fn close(world: &mut World, index: usize) -> Result<(), Violation> {
 }
 
 pub(super) fn check_ending(world: &World) -> Result<(), Violation> {
-    let kept = world.peers.children[0];
-    let forgotten = world.peers.children[1];
+    let kept = world.systems.state.children[0];
+    let forgotten = world.systems.state.children[1];
     check(
         world.store.rows.get(&root::Key::Core(core::Key::People(people::Key::EndedRead { party: PARTY, task: kept })))
             == Some(&root::Record::Core(core::Record::People(people::Stored::EndedRead {

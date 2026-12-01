@@ -133,6 +133,7 @@ fn ended_change(repository: Repository) -> forge::Stored {
         settling: false,
         behind_wait: None,
         opened_source: None,
+        handed_documents: None,
         source: None,
         source_head: None,
         prepared_base: None,
@@ -511,6 +512,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
             | forge::ApplicationOutcome::Opened { .. }
             | forge::ApplicationOutcome::OpenRefused(_)
             | forge::ApplicationOutcome::OfferLanding { .. }
+            | forge::ApplicationOutcome::OfferStarted { .. }
             | forge::ApplicationOutcome::LandRefused { .. }
             | forge::ApplicationOutcome::MakeRefused(_)
             | forge::ApplicationOutcome::Work(_) => false,

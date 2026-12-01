@@ -67,7 +67,9 @@ fn route_engine_outputs(
                 application::Out::Facts { .. } | application::Out::TaskWatch(_) => {
                     unreachable!("no in-process consumer")
                 }
-                application::Out::ProjectMade { project, .. } => hold(decision, Delivery::ProjectMade { project }),
+                application::Out::ProjectMade { project, period } => {
+                    hold(decision, Delivery::ProjectMade { project, period });
+                }
                 other @ (application::Out::Drained
                 | application::Out::Restarting { .. }
                 | application::Out::Acted { .. }
@@ -148,11 +150,14 @@ fn route_engine_outputs(
                 domain.now.push(crate::Request::Staged(ask));
             }
             core::Request::AskDecided(..) => unreachable!("typed call parts go to the local connector"),
-            core::Request::Ask(connector, ask) => match connector.0 {
-                1 => work.push(Work::Connector { number: 1, event: connector::Event::Ask(ask) }),
-                2 => work.push(Work::Connector { number: 2, event: connector::Event::Ask(ask) }),
-                _ => unreachable!("engine asks a configured connector"),
-            },
+            core::Request::Ask(connector, ask) => {
+                let event = scripted_part_answer(domain, ask);
+                match connector.0 {
+                    1 => work.push(Work::Connector { number: 1, event }),
+                    2 => work.push(Work::Connector { number: 2, event }),
+                    _ => unreachable!("engine asks a configured connector"),
+                }
+            }
             core::Request::Held(Peer::Connector(connector, released)) => {
                 hold(decision, Delivery::Connector(connector, released));
             }
@@ -161,14 +166,38 @@ fn route_engine_outputs(
     }
 }
 
+// The scripted create keeps its exact answer for the world, then uses the
+// fake's existing application continuation to finish the keyed request.
+fn scripted_part_answer(domain: &mut Domain, ask: jig::Ask) -> connector::Event {
+    use jig_domain_people::Outcome;
+    if let jig::Ask::Requests(jig::requests::Ask::PartAnswered { request, outcome }) = &ask
+        && let Some((expected, saved)) = &mut domain.scripted_part_reply
+        && *expected == *request
+    {
+        let answer = if let Outcome::Created { .. } = outcome {
+            connector::ApplicationCoreAnswer::Released
+        } else {
+            connector::ApplicationCoreAnswer::Refused(connector::application_core::Refusal::NotOffered)
+        };
+        *saved = Some(outcome.clone());
+        connector::Event::ApplicationCore { request: *request, answer }
+    } else {
+        connector::Event::Ask(ask)
+    }
+}
+
 fn application_now(domain: &mut Domain, report: application::Out) {
     match report {
         application::Out::Start { phase } => {
             domain.start_phase = phase;
             domain.start_opened = phase.is_none();
+            domain.now.push(crate::Request::ApplicationNow(application::Out::Start { phase }));
         }
         application::Out::Numbered { commits } => domain.decision_numbering = Some(commits),
-        application::Out::Refused { phase, failure } => domain.start_failure = Some((phase, failure)),
+        application::Out::Refused { phase, failure } => {
+            domain.start_failure = Some((phase, failure.clone()));
+            domain.now.push(crate::Request::ApplicationNow(application::Out::Refused { phase, failure }));
+        }
         application::Out::Workers(workers) => domain.now.push(crate::Request::Workers(workers)),
         application::Out::Providers(_)
         | application::Out::RestoreRefused
@@ -289,10 +318,16 @@ pub(super) fn route_connector(
                 hold(decision, Delivery::ApplicationRead { reply, number, answer });
             }
             connector::Out::ApplicationRelease { request, project, release } => {
-                let intent = jig::requests::PartyIntent::one(
-                    jig::requests::ApplicationScope::Project(project),
-                    jig::ops::Op::Release { task: release.task, revision: release.revision, again: release.again },
-                );
+                let intent = match domain.scripted_part.take() {
+                    Some(intent) => {
+                        domain.scripted_part_reply = Some((request, None));
+                        intent
+                    }
+                    None => jig::requests::PartyIntent::one(
+                        jig::requests::ApplicationScope::Project(project),
+                        jig::ops::Op::Release { task: release.task, revision: release.revision, again: release.again },
+                    ),
+                };
                 work.push(Work::Engine(core::Event::Connector(
                     jig::Connector(number),
                     jig::Up::Requests(jig::requests::Up::Part { request, intent }),

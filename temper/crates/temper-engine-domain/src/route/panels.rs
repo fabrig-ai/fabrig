@@ -114,6 +114,7 @@ pub(crate) fn document(
                                 document @ (Document::Landing(_)
                                 | Document::Landings(_)
                                 | Document::Devices(_)
+                                | Document::Offers(_)
                                 | Document::Follows(_)
                                 | Document::Aways(_)
                                 | Document::Decisions(_)
@@ -193,6 +194,10 @@ fn panel(
 ) -> Option<Document> {
     if connector != domain.config.forge_connector {
         return None;
+    }
+    if subject == forge::OFFERS_SUBJECT && scope == ApplicationScope::Own {
+        let scope = super::copy_read::scope(domain);
+        return Some(Document::Offers(temper_engine_domain_views::copy::offers(&scope, env.wall, party)));
     }
     if let ApplicationScope::Project(project) = scope
         && let Some(filter) = forge::findings::findings_filter(subject, project)

@@ -138,6 +138,7 @@ impl Core {
             }
             Phase::Open => {
                 self.opened = true;
+                self.settings_brought = self.start.brought.take().unwrap_or_default();
                 self.run_wall = env.wall;
                 self.run_now = env.now;
                 crate::runs::waits::alarm::restore(self);

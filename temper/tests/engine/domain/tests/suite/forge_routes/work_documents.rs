@@ -41,7 +41,7 @@ pub(super) fn assert_line(run: &engine::Assignment, line: &str) {
     assert_eq!(section.body, engine::BriefBody::Text(line.as_bytes().into()));
 }
 
-fn record(world: &World, work: u64) -> Option<&forge_top::Documents> {
+pub(super) fn record(world: &World, work: u64) -> Option<&forge_top::Documents> {
     match world.store.rows.get(&Key::Forge(forge_top::Key::Documents { work })) {
         Some(Record::Forge { row }) => {
             let forge_top::Stored::Documents(documents) = row.as_ref() else { panic!("documents row") };
@@ -62,6 +62,7 @@ fn ask_documents(
     world.ask_admission(
         (CHANNEL, run.task, run.attempt),
         wire::Admit {
+            documents_parent: None,
             tag: item.tag,
             branch: reference.into(),
             expected,
@@ -103,13 +104,18 @@ pub(super) fn save(
     };
     let commit = translate::commit(version);
     let item = run.workspace.documents.as_ref().expect("writer's documents");
+    let (branch, expected, documents_parent) = match &item.destination {
+        Some(destination) => (destination.clone(), None, parent.map(translate::commit)),
+        None => (item.reference.clone(), parent, None),
+    };
     assert_eq!(
         world.ask_admission(
             (CHANNEL, run.task, run.attempt),
             wire::Admit {
+                documents_parent,
                 tag: item.tag,
-                branch: item.reference.clone(),
-                expected: parent.map(translate::commit),
+                branch: branch.clone(),
+                expected: expected.map(translate::commit),
                 commit,
                 offer: None,
                 rewind: false,
@@ -119,11 +125,7 @@ pub(super) fn save(
         Some(wire::Answer::Admitted)
     );
     assert_eq!(
-        world.external_at(
-            REPO,
-            1,
-            raw::Op::Git(raw::Git::PushRef { reference: item.reference.clone(), commit: version, expected: parent })
-        ),
+        world.external_at(REPO, 1, raw::Op::Git(raw::Git::PushRef { reference: branch, commit: version, expected })),
         raw::Answer::Pushed(raw::Pushed::Pushed)
     );
     assert_eq!(tell(world, run, wire::DocumentsLanding::Landed(wire::Commit { commit })), Some(wire::Answer::Kept));
@@ -146,7 +148,7 @@ fn refused(words: &[u8]) -> wire::Answer {
     wire::Answer::Unadmitted(wire::Unadmitted { words: words.into() })
 }
 
-fn park_with_documents(world: &mut World, run: &engine::Assignment, outcome: forge_top::CopyLanding) {
+pub(super) fn park_with_documents(world: &mut World, run: &engine::Assignment, outcome: forge_top::CopyLanding) {
     world.scripted_read_inbox(run);
     let mut end = world.protocol.answer(
         CHANNEL,
@@ -168,14 +170,14 @@ fn park_with_documents(world: &mut World, run: &engine::Assignment, outcome: for
     world.until(Until::Ready);
 }
 
-fn invite_next(world: &mut World, previous: &engine::Assignment) -> engine::Assignment {
+pub(super) fn invite_next(world: &mut World, previous: &engine::Assignment, key: u8) -> engine::Assignment {
     let task = previous.task;
     if let Some(next) = world.assigned.iter().find(|run| run.task == task && run.attempt > previous.attempt) {
         return next.clone();
     }
     let outcome = milestones::ask(
         world,
-        95,
+        key,
         people::PartyIntent::one(
             ApplicationScope::Project(1),
             Op::Message { task, kind: MessageKind::Words, words: b"Continue with the plan".as_slice().into() },
@@ -413,7 +415,7 @@ fn a_goal_designers_documents_settle_before_the_delivery_and_reach_its_next_runs
     assert_failed_save(&world, designer.task, commit);
     let digits = forge_top::commit_text(&commit);
     let short = std::str::from_utf8(&digits[..12]).unwrap();
-    let next = invite_next(&mut world, &designer);
+    let next = invite_next(&mut world, &designer, 95);
     assert!(next.attempt > designer.attempt);
     assert_eq!(next.workspace.documents.as_ref().unwrap().start, Some(commit));
     assert_design_home(&next, &goal_line("documents"));
@@ -482,4 +484,126 @@ fn a_restored_goals_hold_selects_its_plan_location() {
         }
         world.close();
     }
+}
+
+const PIN_TEXT: &[u8] = b"10:1a2b3c4d5e6f00112233445566778899aabbccdd";
+const HANDED_LINE: &str = "The documents you were handed are the read-only directory documents in your workspace, at 1a2b3c4d5e6f as task 10 saved them when it offered this work.";
+
+fn handed_world(gate: Gate) -> (World, engine::Assignment, Box<[u8]>) {
+    let mut world = World::configured_limits(
+        true,
+        true,
+        true,
+        1000,
+        gate,
+        None,
+        StoryLimits {
+            brief: Some(temper_limits_fixtures::small().root.brief),
+            result_bytes: Some(512),
+            ..StoryLimits::default()
+        },
+    );
+    world.adopt();
+    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+    goal_branch::running_goal_in(world)
+}
+
+fn handed_change(world: &mut World, goal: &engine::Assignment, base: &[u8], value: &[u8]) -> u64 {
+    super::close_change::make_change(
+        world,
+        goal,
+        base,
+        b"",
+        Some(tasks::Parameter::Bytes { name: forge_top::routing::HANDED_DOCUMENTS, value: value.into() }),
+    )
+}
+
+fn assert_handed(world: &World, goal: u64, change: u64, run: &engine::Assignment) {
+    let row = world.store.change(change).expect("a change with a documents pin");
+    let pin = row.handed_documents.expect("the change keeps the offer's documents");
+    assert_eq!(pin.task, 10);
+    assert_eq!(forge_top::commit_text(&pin.commit).as_ref(), &PIN_TEXT[3..]);
+    assert_eq!(row.goal, Some(goal), "handed documents take precedence over a goal's plan");
+    assert_eq!(run.workstream, change);
+    let item = run.workspace.documents.as_ref().expect("handed documents in the assignment");
+    assert_eq!(item.start, Some(pin.commit));
+    assert_eq!(item.reference.as_ref(), format!("refs/temper/temper/{goal}/d10").as_bytes());
+    assert_eq!(item.name.as_ref(), b"documents");
+    assert!(!item.writable);
+    assert_eq!(item.destination, None);
+    assert_line(run, HANDED_LINE);
+    assert_eq!(topic_for(world, run.task, goal), None);
+    assert_eq!(topic_for(world, run.task, pin.task), None);
+}
+
+#[test]
+fn handed_documents_go_to_the_producer_review_and_repair_without_corrections() {
+    use temper_engine_domain_forge_change::Delegate;
+    for repair in [false, true] {
+        let (mut world, goal, _) = handed_world(Gate { agent: !repair, ..Gate::default() });
+        let prior = save(&mut world, &goal, None, CONTRACTS, CONTENT, edit(CONTRACTS, wire::DocumentEdit::Added));
+        let change = handed_change(&mut world, &goal, b"main", PIN_TEXT);
+        let producer = reviews::next_assignment(&mut world, 1);
+        let row = world.store.change(change).unwrap();
+        assert_eq!(row.delegate, Some((producer.task, Delegate::Produce)));
+        assert_handed(&world, goal.task, change, &producer);
+
+        save(
+            &mut world,
+            &goal,
+            Some(prior),
+            CONTRACTS,
+            b"Corrected goal plan\n",
+            edit(CONTRACTS, wire::DocumentEdit::Changed),
+        );
+        assert_eq!(topic_for(&world, producer.task, goal.task), None);
+        let head = reviews::produce(&mut world, &producer, &row.branch);
+        let head = skein_fake_forge_domain::commit_count(&head).unwrap();
+        let status = if repair { raw::Check::Failed } else { raw::Check::Passed };
+        goal_landing::status(&mut world, head, status);
+        let delegate = reviews::next_assignment(&mut world, 2);
+        let kind = world.store.change(change).unwrap().delegate;
+        if repair {
+            assert_eq!(kind, Some((delegate.task, Delegate::Repair(temper_engine_domain_forge_change::Repair::Ci))));
+        } else {
+            assert!(matches!(kind, Some((task, Delegate::Gate { .. })) if task == delegate.task));
+        }
+        assert_handed(&world, goal.task, change, &delegate);
+        world.close();
+    }
+}
+
+#[test]
+fn a_resolution_reads_the_same_handed_documents_as_its_producer() {
+    use temper_engine_domain_forge_change::Delegate;
+    let (mut world, goal, _) = handed_world(Gate::default());
+    let change = handed_change(&mut world, &goal, b"main", PIN_TEXT);
+    let producer = reviews::next_assignment(&mut world, 1);
+    let row = world.store.change(change).unwrap();
+    let base = fake::advance(&mut world.fake, &world.fake_env, REPO, b"main", b"file", b"conflicting base", 1).unwrap();
+    let head = reviews::produce(&mut world, &producer, &row.branch);
+    let head = skein_fake_forge_domain::commit_count(&head).unwrap();
+    goal_landing::status(&mut world, head, raw::Check::Passed);
+    let resolution = reviews::next_assignment(&mut world, 2);
+    assert_eq!(
+        world.store.change(change).unwrap().delegate,
+        Some((resolution.task, Delegate::Resolve { base: translate::commit(base) }))
+    );
+    assert_handed(&world, goal.task, change, &resolution);
+    world.close();
+}
+
+#[test]
+fn a_malformed_handed_documents_parameter_refuses_the_change_start() {
+    let (mut world, goal, _) = handed_world(Gate::default());
+    let change = handed_change(&mut world, &goal, b"main", b"10:1a2b3c4d5e6f");
+    world.until(Until::Ready);
+    assert!(world.store.change(change).is_none());
+    let tasks::Phase::Held { source: Some(account), .. } = &live_task(&world, change).phase else {
+        panic!("a malformed parameter holds the start");
+    };
+    let tasks::HoldSource::Account { words, .. } = account.as_ref() else { panic!("a malformed parameter account") };
+    assert!(words.starts_with(b"malformed handed documents parameter 23: expected TASK:COMMIT"));
+    assert_eq!(world.assigned.len(), 1, "no producer starts");
+    world.close();
 }

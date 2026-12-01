@@ -79,6 +79,11 @@ impl World {
                 }
             }
             top::Event::Landing { row } => self.hold_task(row.landing.task),
+            top::Event::Follow { row } => {
+                if let Some(task) = row.task {
+                    self.hold_task(task);
+                }
+            }
             top::Event::Project { view, .. } => self.hold_task(view.goal),
             top::Event::ProjectDesired { goal, .. } | top::Event::FailProjection { goal, .. } => self.hold_task(*goal),
             top::Event::Subscribe { subscription } => self.hold_task(subscription.task),

@@ -10,6 +10,9 @@ use jig_domain_link as link;
 use skein_lib::{Env, Token};
 
 pub(crate) fn delivery(domain: &Domain, env: &Env<Limits>, channel: Channel, down: Down) -> Output {
+    if domain.conformance {
+        return Output::Host { channel, output: HostOutput::Engine(Box::new(down)) };
+    }
     let output = match down {
         Down::Link(down, _) => HostOutput::Link(down),
         Down::Assign(assignment) => match crate::assemble::encode_assignment(domain, env, &assignment) {

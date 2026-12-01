@@ -18,6 +18,7 @@ temper-client-protocol-wire.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-forge-closer.workspace = true
+temper-engine-domain-forge-issues.workspace = true
 temper-engine-domain-store.workspace = true
 
 [dev-dependencies]

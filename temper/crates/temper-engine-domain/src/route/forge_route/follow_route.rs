@@ -178,3 +178,14 @@ pub(in crate::route) fn member_changed(domain: &mut Domain, requester: tasks::Pa
 pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
     follow::saved(&domain.follow_steps, &domain.forge, &mut domain.work, record);
 }
+
+pub(in crate::route) fn held_wait(forge: &mut forge::Domain, task: u64, why: tasks::Hold) {
+    if why == tasks::Hold::Stalled {
+        forge.stall_follow_wait(task);
+    } else {
+        forge.hold_follow_wait(task);
+    }
+}
+
+#[cfg(test)]
+mod tests;

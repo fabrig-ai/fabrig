@@ -68,7 +68,7 @@ impl World {
             root::Delivery::Resume(_) | root::Delivery::Connector(..) => {
                 unreachable!("the root resumes its held start continuation")
             }
-            root::Delivery::ProjectMade { project } => self.project_made.push((self.store.applied, project)),
+            root::Delivery::ProjectMade { project, .. } => self.project_made.push((self.store.applied, project)),
             root::Delivery::EngineApplication(application::Out::Acted { to, outcome }) => {
                 self.act_answers.push((to.into_token(), outcome));
             }

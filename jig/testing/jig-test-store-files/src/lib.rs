@@ -4,6 +4,7 @@ mod disk;
 mod files;
 pub use files::Files;
 mod durable;
+pub mod evidence;
 mod store;
 pub use store::{Fault, KillFrom, Pending, ReadbackFinding, Store, StoreImage, component_limits};
 #[doc(hidden)]

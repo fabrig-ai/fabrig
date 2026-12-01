@@ -35,7 +35,7 @@ impl Core {
             authority::Finding::ResourceUnavailable => {
                 people::Refusal::Authority { proposable, lacking: people::Lack::ResourceUnavailable }
             }
-            authority::Finding::Authority { source, lacks } => {
+            authority::Finding::Authority { source, lacks, .. } => {
                 let cap = self.source_cap(ask, source);
                 let lacking = if lacks.spend {
                     people::Lack::Budget { needs: request_spend(&ask.request), left: source_spend(ask, source, &cap) }

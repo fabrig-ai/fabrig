@@ -266,8 +266,7 @@ pub(super) fn wanted(root: &dyn Root) -> List<u32> {
             } else {
                 if let Some(inbox) = &pages.inbox {
                     let project = match pages.needs.shown(inbox, root.forge().approvals()) {
-                        Some(super::needs::Need::Card(card)) => card.project,
-                        Some(super::needs::Need::Approval(row)) => Some(row.project),
+                        Some(need) => need.project(),
                         None => None,
                     };
                     if let Some(project) = project {
@@ -324,11 +323,7 @@ fn launchpad_projects(root: &dyn Root) -> List<u32> {
     }
     if let Some(inbox) = &pages.inbox {
         for need in pages.needs.needs(inbox, root.forge().approvals()) {
-            let project = match need {
-                super::needs::Need::Card(card) => card.project,
-                super::needs::Need::Approval(row) => Some(row.project),
-            };
-            if let Some(project) = project
+            if let Some(project) = need.project()
                 && !wanted.as_slice().contains(&project)
             {
                 wanted.push(project).expect("four needs' projects");

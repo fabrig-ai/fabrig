@@ -99,7 +99,7 @@ fn floorless_golden_rehearsal_refuses_before_decoding() {
 fn the_settled_image_matches_the_story() {
     let scratch = skein_scratch::Scratch::new("settled-upgrade-image");
     temper_one_process_world::upgrade::story::settled_image(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/settled"),
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/settled-current"),
         scratch.path(),
     );
 }

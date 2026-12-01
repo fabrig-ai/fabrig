@@ -1,16 +1,18 @@
 # A chat's exits, its offers, and accepting one
 
-Provisional, 2026-11-29, from `../../draft/archive/pair.md`, sections 3.4 to
+Provisional, 2026-11-29, revised 2026-11-30, from `../../draft/archive/pair.md`, sections 3.4 to
 3.7 (`../../draft/archive/pair.execution.md`, P1), and `../../draft/one-door.md`,
-4.1 to 4.3 and 5's first item (`../../draft/one-door.execution.md`, C1).
+4.1 to 4.3 and 5 (`../../draft/one-door.execution.md`, C1 and C3).
 What a chat (`README.md`) offers when it delivers, and for which of its
 exits; how its person accepts an offer, by code, with no agent turn; how
-the change a landing exit opens is repaired while the chat is open; and
-how the copy moves onto the base once that change lands. The change
-itself is temper's change procedure (`../forge/change/README.md`),
-opened as `OpenChange` opens one (`../forge/change/opened.md`). In this
-build every exit is a landing exit (`../../protocol/way-file.md`, 4.4);
-delegate exits come with C3.
+the change a landing exit opens is repaired while the chat is open; how
+the copy moves onto the base once that change lands; and how accepting a
+delegate exit starts its way's work beneath the chat, a milestone's
+goals among it. The change a landing exit opens is temper's change
+procedure (`../forge/change/README.md`), opened as `OpenChange` opens
+one (`../forge/change/opened.md`); a delegate exit's work is its way's
+(`../ways/README.md`), started as a work beneath the chat (jig's
+`domain/tasks/recipes.md`, 3).
 
 ## 1. In one page
 
@@ -23,12 +25,20 @@ delegate exits come with C3.
   recipe it was read at, a prompt computed by code, and its words.
 - **Accepting is its person's act** (3): `temper ctl task accept TASK
   OFFER --budget B --key K`. Code checks the offer is the newest for
-  its way, stands, and was offered at the way the project offers now,
-  runs the `finish` hook only where it is another hook (4), and opens a
-  change of the person's own from exactly that commit into the base,
-  funded apart; the queue lands it.
-- **One change in flight** (3): a new offer is accepted once that change
-  has ended, or as its repair.
+  its way, stands, and was offered at the way the project offers now.
+  For a landing exit (3.1) it runs the `finish` hook only where it is
+  another hook (4), and opens a change of the person's own from exactly
+  that commit into the base, funded apart; the queue lands it. For a
+  delegate exit (3.2) it starts the way's work beneath the chat, the
+  chat its requester and the person its funder, with what the way takes:
+  the offer's words, the chat's documents, a branch at its commit.
+- **A milestone's goals** (2.1, 3.3) are the chat's goals file, `<documents>/goals.md`, kept on
+  its offer and shown in its prompt; accepting makes the milestone, its
+  goals and its whole at once.
+- **One change of its own in flight** (3): a landing exit's offer is
+  accepted once that change has ended, or as its repair; a delegate
+  exit's is accepted meanwhile, its work starting once that change has
+  landed.
 - **Its repairs are the copy's** while the chat is open (5): a red CI or
   a review asking for changes holds the change for the chat, asks the
   person once, and their yes wakes the agent; its repair's offer,
@@ -81,13 +91,21 @@ delegate exits come with C3.
   this chat's exits; its exits: land``; so is one naming none where the
   project offers no landing exit, ``this project's ways offer no
   landing exit, so nothing delivered can be offered``, and one made
-  while the project's `.temper/` is unread. A chat whose record is the
-  stock Pair's of the build before offers for its record's `offers`
-  recipe, whatever it names (8).
+  while the project's `.temper/` is unread. A delivery for an exit whose
+  start is a gathering is checked for its goals there too (2.1). A chat
+  whose record is the stock Pair's of the build before offers for its
+  record's `offers` recipe, whatever it names (8).
 - **Pinned, then kept:** the offer ref holds the offer's commit before
   the offer is kept, and the offer is kept as that push's write settles
   at the commit, dropped where it doesn't, so nothing is offered whose
-  commit isn't pinned and checked.
+  commit isn't pinned and checked. Every passing delivery moves the
+  offer ref, whatever its exit, so it holds the newest offer's commit;
+  an older standing offer's commit stays pinned by the copy, which moves
+  only forward, each save and delivery a child of its head, until a
+  replay (6), which retires every standing offer first. Nothing reads
+  the offer ref at an accept: a landing exit's change keeps the offer's
+  commit (3.1, step 5), and a delegate exit's work takes the commit the
+  offer keeps.
   The documents commit waits in a row keyed by the offer ref and write order
   until the push settles.
 - **The host keeps it** on the copy's record, numbered from 1 per copy:
@@ -98,64 +116,162 @@ delegate exits come with C3.
   outcome, passed, since only a passing check makes an offer, binding
   the commit, the base and the documents' commit; its
   **way**, and the repository revision its exit was read at; its
-  **recipe**, the exit's start recipe as the resolution writes it, the
-  change text (`../../protocol/way-file.md`, 7.1), and that recipe's
-  `budget` where it sets one; its **prompt** (below); the change it
+  **recipe**: for a landing exit, the exit's start recipe as the
+  resolution writes it, the change text (`../../protocol/way-file.md`,
+  7.1), and that recipe's `budget` where it sets one; for a delegate
+  exit, the digest of the work's recipes as the resolution writes them
+  (`../ways/README.md`, 4), and what the prompt says it may spend; its
+  **goals**, for an exit whose start is a gathering (2.1); its
+  **prompt** (below); the change it
   repairs and the head that repair started from, where it was made in a
   repair's turn (5); its words, the title and the description, as the
   delivery gave them; and its state: standing, superseded by a newer
-  number, landed, or retired (6).
-- **One standing offer per way:** a newer delivery for the same exit
-  supersedes it; edits after an offer are saved to the copy
-  (`README.md`, 3), and the offer stands for its commit. A chat has one
-  exit in this build, so its record keeps one offer, as the build before
-  kept.
+  number, landed (3.1), starting or started, naming the work it started
+  (3.2), or retired (6).
+- **One standing offer per exit:** a newer delivery for the same exit
+  supersedes it, and offers for different exits stand side by side;
+  edits after an offer are saved to the copy (`README.md`, 3), and the
+  offer stands for its commit. The record keeps each exit's newest offer
+  whole, at most one per way `offer` names, and, for each older offer
+  within the copy's last 256, its number and its way, so that an accept
+  of it is refused naming its way's newest (3.1, step 1).
 - **Its prompt,** computed by code as the offer is kept, never written
   by the agent, and drawn as kept: the question its exit's kind asks,
-  `Land this?` for a landing exit; then ` It lands ` and what the
-  recipe's resolved criteria wait for, joined by `, ` in this order:
+  `Land this?` for a landing exit, and for a delegate exit `Start this
+  milestone?` where its start is a gathering, else `Hand this over?`;
+  for a milestone, ` Its goals: ` and each goal's name in the file's
+  order, with `, after ` and the names its `After:` gives joined by ` and
+  `, the goals joined by `; ` and ended by `.`; then where the work lands
+  and what that waits for: ` It lands ` where the recipe that lands into
+  the base is the start itself (a landing exit's change, a change, or a
+  start holding a branch into the base), ` Each goal lands ` where it is
+  the gathering's `gathers` recipe, ` Its changes land ` where it is the
+  change recipe an agent start's `delegates` names first, or ` It lands
+  nothing by itself.` where none lands into the base; and, for the first
+  three, what that recipe's resolved criteria wait for, joined by `, ` in
+  this order:
   `after CI` where `ci`, `once up to date` where `up_to_date`, `after its
   review` or `after its N reviews` for the blocking gates of the change
   text that no rule alone adds, and `after N approvals` for each
   approval, `after 1 approval` for one; `at once` where none; then `.`;
-  then, where the recipe sets a budget, ` It may spend up to AMOUNT.`,
+  then, where the start recipe sets a budget, ` It may spend up to
+  AMOUNT.`, and for a milestone, the sum of its goals' budgets (2.1),
   AMOUNT printed as `temper ctl` prints a budget. The stock `land`'s:
-  `Land this? It lands after CI, once up to date.` The floor's rules,
+  `Land this? It lands after CI, once up to date.`; the stock Hand it
+  over's: `Hand this over? It lands after CI, once up to date, after its
+  review.`; the stock Milestone's, with three goals: `Start this
+  milestone? Its goals: shape; reads, after shape; pages, after shape
+  and reads. Each goal lands after CI, once up to date. It may spend up
+  to 60.` The floor's rules,
   which may add waits by the paths a change touches, are the change's
   to compute when it starts, not the prompt's.
 - **What its person reads** (`README.md`, 6): its number, its way, its
   commit, its title cut at 60 characters, how many saves came after it,
-  and its prompt.
+  its prompt, and, for a milestone, each goal's name, title, waits and
+  budget.
+
+### 2.1 A milestone's goals
+
+An exit whose start is a gathering makes a milestone and its goals at
+the accept (3.3), the goals as the chat cut them
+(`../../draft/one-door.md`, 5): a file of the chat's documents
+(`../documents/README.md`, 3), `<documents>/goals.md`, its **goals
+file**, `<documents>` the directory's name in the run's workspace, read by one reader of
+temper's ways crate.
+
+```
+# Goals
+
+## shape: The store's new shape
+Budget: 20
+
+Rewrite the store to the shape the draft names.
+
+## reads: Reads of the new shape
+After: shape
+Budget: 20
+
+The reads the pages draw.
+```
+
+- **Its form:** UTF-8, at most 16,384 bytes. Lines before the first
+  goal's heading are its own words, never read. A goal is a heading
+  line `## NAME: TITLE`, NAME a name as a way's tasks' are
+  (`../../protocol/temper-dir.md`, 4), unique in the file, TITLE 1 to
+  120 bytes with no control character; then, on the lines straight
+  after it, in either order and each at most once, `After: NAME, NAME`,
+  1 to 16 names of goals before it in the file, none twice, and `Budget:
+  AMOUNT`, an amount as a start's `--budget` takes it
+  (`../../client/ctl/areas-goals.md`); then its words, every line up to
+  the next goal's heading, blank lines at either end dropped, at most
+  4,096 bytes. 1 to 16 goals.
+- **Its faults,** the first in line order, each `<documents>/goals.md:LINE: WHY`:
+  ``<documents>/goals.md:1: holds no goal; a goal begins with a line `## NAME:
+  TITLE` ``, a heading of another form, a name twice, ``<documents>/goals.md:9:
+  `After:` names `pages`, which no goal before this one is``, a budget
+  that isn't an amount, a seventeenth goal, a bound passed.
+- **Read at each delivery** by the worker, from the documents directory
+  as that delivery saves it (`../documents/README.md`, 4), where it
+  holds the goals file: the goals, or the first fault, ride on the offer
+  push's ask beside the finish relation (2, *How the host hears it*).
+  The chat's assignment carries what an older worker's layout can't
+  keep, so its run waits for a worker that reads them
+  (`README.md`, 7).
+- **Checked at admission,** for an exit whose start is a gathering
+  alone, after its exit is read (2, *Its exit, at admission*): no
+  goals file, ``way `milestone` makes its goals from
+  <documents>/goals.md, which you haven't written``; its fault, as the reader gives
+  it; a goal with no `Budget:` where the way's `gathers` recipe sets no
+  budget, ``<documents>/goals.md:4: goal `reads` gives no `Budget:`, and way
+  `milestone` sets none for its goals``; and a title past 60 characters,
+  since it is the milestone's name (`../milestones.md`, 3), ``way
+  `milestone` names its milestone by your title, at most 60 characters;
+  yours has 72``. Each is refused, nothing pushed to the offer, the
+  refusal reaching the agent as the delivery's does. For any other exit
+  the goals are not read.
+- **Kept on the offer** whole, each goal's name, title, waits, budget,
+  the line its budget came from (its own or the recipe's), and words.
 
 ## 3. Accepting an offer
 
 `temper ctl task accept TASK OFFER --budget B --key K`, Land this's
 `task land` renamed, sent as the client wire's keyed `AcceptOffer` (8).
-The engine decides it in one step, with no agent turn:
+The engine decides it with no agent turn: in one step for a landing
+exit (3.1) and a delegate exit (3.2), and in one step per act for a
+milestone (3.3).
+
+### 3.1 Refusals, and a landing exit
 
 1. **Refusals, in order, nothing made:** a task that isn't a chat, or
    has ended; a sender who isn't its requester; an offer it has never
-   made; one superseded, naming the newest; one retired, saying its base
-   moved; one landed; while another change of the chat's is live, any
-   offer but a repair of that change (5), naming the change. Then, for
+   made; one superseded, naming the newest of its way; one retired,
+   saying its base moved; one landed; one starting or started, naming
+   its work, ``offer 5 started task 812``; for a landing exit's offer,
+   while another change of the chat's is live, any offer but a repair
+   of that change (5), naming the change. Then, for
    an offer that names its way, at the project's newest good revision:
    its way **no longer offered** as an exit of its kind, naming the way
    and the exits offered, ``way `land` is no longer an exit in acme; its
-   exits: ship``; or its **recipe changed**, the exit's start recipe
+   exits: ship``; or its **recipe changed**, the exit's start recipe, or
+   for a delegate exit the work's recipes' digest or what it may spend,
    there not the one the offer keeps, naming the way and both revisions,
    ``way `land` changed at revision 14 since offer 3 was made at revision
-   12``. A replay under the same key answers the first answer, as every
-   keyed request's (jig's `domain/people/acts.md`, 1).
-2. **Offered again, by code:** either of the last two refusals, where
-   the newest revision offers a landing exit, makes in the same step a
-   new offer of the same commit for that exit, its recipe and prompt
-   read afresh, its receipt the refused offer's, and the refusal names
-   it: ``…; offer 4 stands for the same commit``. The chat hears both as
-   news kept for its next turn (5, *Told*). Nothing is pushed: the offer
-   ref already holds the commit.
+   12``. Then, for a milestone, a `--budget` below its goals' sum,
+   ``offer 6's goals need 60; --budget gives 40``. A replay under the
+   same key answers the first answer, as every keyed request's (jig's
+   `domain/people/acts.md`, 1).
+2. **Offered again, by code:** either of the way's two refusals, where
+   the newest revision offers a landing exit, for a landing exit's
+   offer, or still offers the offer's way as a delegate exit, for a
+   delegate exit's, makes in the same step a new offer of the same
+   commit for that exit, its recipe and prompt read afresh, its goals
+   and receipt the refused offer's, and the refusal names it: ``…; offer
+   4 stands for the same commit``. The chat hears both as news kept for
+   its next turn (5, *Told*). Nothing is pushed: the copy and the offer
+   ref already hold the commit.
 3. **A repair of the live change** updates that change (5), and the
    answer names it.
-4. **Otherwise it opens the change** as `OpenChange` does
+4. **Otherwise, for a landing exit, it opens the change** as `OpenChange` does
    (`../forge/change/opened.md`, 3), by the same builder: the person's
    own, its requester, root and funder, funded by `--budget`, reserved
    from the person's pool; into the repository's landing branch; with
@@ -190,6 +306,93 @@ The engine decides it in one step, with no agent turn:
   2); a newer offer, a replay and a close each refuse in step 1. A turn
   running meanwhile changes nothing of what lands
   (`../../draft/archive/pair.status.md`, *Design departs*).
+
+### 3.2 A delegate exit
+
+After 3.1's refusals, an offer for a delegate exit starts its way's
+work beneath the chat, in the step that admits it
+(`../../draft/one-door.md`, 4.3 and 5):
+
+- **Its work** is made from the way's recipes, resolved at the project's
+  newest good revision as a start of the person's own is
+  (`../ways/README.md`, 4), the digest the offer keeps, by one act of
+  the person's that the host makes for them: a party's `Delegate`
+  beneath the chat, through the application's part, its one member the
+  way's `start` recipe filled as 2 and 6 of `../ways/README.md` fill a
+  start's and carrying the work's recipes, a **work started beneath the
+  chat** (jig's `domain/tasks/recipes.md`, 3). No agent's tool reaches
+  it, the chat's included.
+- **Requested by the chat, funded by the person:** its requester is the
+  chat, so its results and questions reach the chat; its funder is the
+  person, `--budget` reserved from their pool in the step that admits
+  it, what is left at its end going back there; the chat's budget pays
+  none of it. Its authority is checked live, against the person's
+  project role and the project's policy, as a start of their own is,
+  and never against the chat's, which allows no task beneath it (jig's
+  `domain/authority-checks.md`, 1.4). jig's refusals of the creation
+  come back whole, as a start's do, and make nothing.
+- **What `takes` gives it** (`../../protocol/way-file.md`, 4.4):
+  - *words:* its spec's words, the offer's title, then a blank line and
+    the description; a way without `words` gets the title alone;
+  - *documents:* where the offer keeps a documents commit, an agent
+    start's own documents start at it, and a change start's agents read
+    it read-only, by parameter 23 (`../documents/README.md`, 2 and 5);
+    an offer with none gives none;
+  - *branch:* the start's branch is made at the offer's commit, not at
+    its base's tip, its base still the repository's landing branch, so
+    it catches up as any branch does (`../forge/branches.md`, 1);
+  - its repository, always the copy's.
+- **After the chat's own change:** where a change of the chat's is live
+  at the accept, the start depends on it, so the work starts once that
+  change has landed. So a draft the project's guide keeps in the
+  repository, offered for the landing exit, lands before the work that
+  cites it (`../../draft/one-door.md`, 3.3). That change failing or
+  closed holds the work, as a goal waiting on a failed one is held
+  (`../milestones.md`, 4).
+- **Linked:** the offer is started, naming the work's root; the copy's
+  record lists, for each offer it started, the work's root, for `task
+  show`. The answer names it, `started: task 812`, and, where it waits,
+  `, once change 790 lands`.
+- **Keyed and never twice,** as 3.1: a started offer is refused (3.1,
+  step 1), and the key's record answers a replay, after a restart too.
+- **No fence,** as 3.1: the work takes the commit and the documents'
+  commit the offer keeps, never a ref.
+- **Its life:** its questions wait with the chat for its person, as a
+  chat's delegates' do (jig's `domain/people/README.md`, 5); closing the
+  chat moves it to the person (`README.md`, 5).
+
+### 3.3 A milestone
+
+An exit whose start is a gathering (`../milestones.md`) makes the
+milestone, its goals and its whole in one accept, by three acts of the
+person's that the host makes in order, each a step of its own:
+
+1. **The milestone,** as 3.2: the gathering beneath the chat, funded by
+   `--budget`, its name the offer's title and its words the description
+   (`../milestones.md`, 3).
+2. **Its goals,** each of 2.1 in the file's order, one party's
+   `Delegate` beneath the milestone from its `gathers` recipe, as `goal
+   start --milestone` makes one (`../milestones.md`, 4): its words its
+   title, then a blank line and its words; its budget its own or its
+   recipe's; its dependencies the goals its `After:` names, as made,
+   and the chat's live change where 3.2 found one; its documents
+   starting at the offer's documents commit.
+3. **Whole,** jig's `Conclude` (`../milestones.md`, 6).
+
+- **Resumed, not repeated:** each act is keyed by the accept's key and
+  its place, and the copy's record keeps the accept's progress, the
+  offer starting, its key, the milestone and each goal made so far, so a
+  restart between two acts goes on at the next, and a replay of the
+  accept answers its first answer.
+- **A refusal after the milestone is made** cancels the milestone, its
+  tree with it, its reason ``offer 6's goal `reads` was refused: WHY``,
+  and the accept answers that refusal, WHY jig's; the offer stands
+  again, so its person may accept it with what it lacked.
+- **The answer,** once whole: `started: milestone 812, goals 813 814
+  815`, with 3.2's wait where there is one.
+- **Its goals ask the chat,** their questions passing the milestone to
+  it and waiting with it for its person (jig's
+  `domain/tasks/gatherings.md`, 4; `../milestones.md`, 5).
 
 ## 4. The finish job
 
@@ -291,8 +494,9 @@ As both clients will draw them (`../../draft/archive/pair.md`, 3.7;
 running; paused, parked; asks you, a hold on the chat or on its change
 waiting for the person; landing, its change live; landed, its change
 landed since the last turn; closed, its chat ended while its record
-stays. The wire's names for them stay as the build before gave them. The
-record goes with its refs (`README.md`, 2), keeping no snapshot: then
+stays. The wire's names for them stay as the build before gave them. Its
+work's states, and whether it is attended, are `following.md`, 6 and
+7. The record goes with its refs (`README.md`, 2), keeping no snapshot: then
 `task show` prints the ended task alone, as any task's.
 
 ## 8. Upgrades
@@ -304,6 +508,15 @@ record goes with its refs (`README.md`, 2), keeping no snapshot: then
   it is read, from the record's `offers` recipe, as that build's was, and
   its receipt's hook unknown. Such an offer is accepted as that build
   landed one (3, step 4), with neither of step 1's way refusals.
+- **Offers per exit:** the record's one offer of the build before reads
+  as its landing exit's; the offers of other exits, the older offers'
+  numbers and ways, an offer's goals, its delegate recipe's digest, its
+  starting progress and its started work are members with defaults
+  (none), so no version moves and the build before's record reads
+  whole. A store this build wrote is read by the build before only where
+  it holds no member that build lacks: going back past this build takes
+  the previous generation, as for any member a build adds
+  (`../documents/README.md`, 11).
 - **The old Pair's record:** a work whose record holds the stock Pair's
   recipes, its holder's naming its change recipe in `offers`
   (`../ways/README.md`, 6), keeps offering for that recipe and landing
@@ -316,7 +529,10 @@ record goes with its refs (`README.md`, 2), keeping no snapshot: then
   declare, a turn that replays or merges the change's head starts in a
   form an older worker's layout can't keep, and a delivery's `way` and
   hook's identity ride on the push's ask with defaults, so none of it is
-  placed there (`../../protocol/wires.md`, 5 and 8).
+  placed there (`../../protocol/wires.md`, 5 and 8). A delivery's goals
+  (2.1) ride on the push's ask with a default, none read, and a chat's
+  assignment of this build carries what a worker of the build before
+  can't keep, so a chat's runs wait for a worker that reads the goals file.
 - **Clients:** `AcceptOffer`, `LandOffer` renamed, its answer and
   refusals, and the copy's record with the chat's exits and offers are
   on the client's wire, its version frozen: a client of another layout
@@ -344,6 +560,30 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   offer's commit while a later delivery moves the offer ref; the
   change's text, words, funds and link; a replay under the key; an
   accepted offer refused a second time.
+- **Offers per exit:** a landing exit's and two delegate exits' offers
+  standing side by side, each superseded by its own exit's newer one
+  alone; an accept of a superseded one naming its way's newest; an older
+  standing offer accepted after a later delivery moved the offer ref;
+  each delegate prompt form, the stock Hand it over's and Milestone's
+  word for word.
+- **A milestone's goals** (2.1): the reader's form and each fault with
+  its line, fuzzy over any file within the bounds read the same twice;
+  at admission, none written, a fault, a goal with no budget and a
+  recipe with none, a title past 60 characters, each refused with
+  nothing pushed to the offer; a delegate exit whose start isn't a
+  gathering ignoring them.
+- **A delegate exit** (3.2): a hand-over accepted as a work beneath the
+  chat, requested by it and funded from the person's pool, its words
+  and its documents read-only at the offer's commit; an agent start's
+  documents started at it; a `branch` start's branch made at the
+  offer's commit; the person's role refusing it, nothing made; accepted
+  while the chat's change is live, starting once it lands, and held once
+  it fails; a replay; a started offer refused.
+- **A milestone** (3.3): the milestone, its goals with their waits,
+  budgets and documents, and its whole, in order; a restart between two
+  acts going on at the next; a goal refused, the milestone cancelled and
+  the offer standing again; `--budget` below the goals' sum refused;
+  the goals' questions waiting with the chat for its person.
 - **The finish job:** `same` and `none` running none; `other` passing,
   refused with its tail, refused for a tracked file changed; the job not
   placed on a worker that doesn't declare it.
@@ -364,9 +604,8 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
 
 ## 10. Later
 
-- **Delegate exits** (`../../draft/one-door.execution.md`, C3), each
-  way's offer then pinned in a ref of its own, and a way taking an
-  offer's documents.
+- **A goal added to a chat's milestone** after its accept, which its
+  whole forbids: another offer starts other work.
 - **Duplicate checks** between `deliver` and `finish` beyond the link
   rule, the user's "tbd" (`../../draft/archive/pair.md`, opening).
 - **A replay after a conflict** tried again, or offered to the agent as

@@ -22,6 +22,7 @@ fn room_for_one_passes_then_tells_in_order_without_touching_questions() {
                 number: 3,
                 words: b"Which?\nOptions".as_slice().into(),
                 line: b"Which?".as_slice().into(),
+                person: None,
                 stands,
             }]),
             waiting: Box::new([]),

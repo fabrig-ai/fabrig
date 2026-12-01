@@ -196,7 +196,7 @@ pub(super) fn finish_job(world: &mut World, job: &host::JobAssignment, result: &
     world.send(event);
 }
 
-fn landed(world: &mut World, task: u64, branch: &[u8], base: u64) {
+pub(super) fn landed(world: &mut World, task: u64, branch: &[u8], base: u64) {
     for _ in 0..STEPS {
         if matches!(change_row(world, task).change.state, change::State::Landed { .. }) {
             break;

@@ -89,11 +89,14 @@ stored setting naming it is refused, not read, naming the setting
   kept change's place is (`../queues.md`). Its requester, a goal among
   them, is woken by the question, which its run reads labelled with how
   to answer (`../../agent/README.md`, 4). A run that ends without
-  answering leaves the question shown in every later run's brief, and
-  its requester is woken again while it awaits nothing else (jig's
-  `domain/engine/briefs.md`, 1.2, and `domain/tasks/lifecycle.md`, 2),
-  so a requester with nothing else to wait for is never left idle with
-  the change's question.
+  answering leaves the question shown in every later run's brief (jig's
+  `domain/engine/briefs.md`, 1.2). Seen and left without a word, it
+  reminds its requester once (jig's `domain/tasks/stuck.md`, 5); a
+  requester that can't answer it yet defers it until what it waits for,
+  which wakes it then (jig's `domain/tasks/deferrals.md`, 3 and 4), as
+  the stock goal's words ask (`../../agent/charter.md`, 4). Behind
+  both, the question's bound passes it up (jig's
+  `domain/tasks/messages.md`, 2).
 - **The answer relayed down.** The requester's answer, in the answer
   form to the change's question, is relayed at the step that takes it.
   A fresh requester run finds that durable question number and its authorized

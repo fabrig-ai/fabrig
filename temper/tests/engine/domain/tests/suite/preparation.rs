@@ -195,6 +195,9 @@ fn parked_windows_checked(
         limits.fleet.slots = places;
         limits.fleet.workstreams = places;
         limits.fleet.attempts = places;
+        // Two keyed requests hold the work loads; leave a key for the mark
+        // that must reach load admission, not be refused at people.pending.
+        limits.people.pending = limits.loads.loads.checked_add(1).expect("one key beyond the held loads");
     }
     let mut driver = Driver::configured(Store::new(), [walking::config(91), walking::config(91)], &limits);
     let initial_commit = driver.store.applied;
@@ -768,9 +771,15 @@ fn ended_tasks_wait_for_a_load_slot_and_keep_arrival_order() {
         }),
     );
     preparation_commits(&mut driver);
-    assert!(driver.delivered.iter().any(|delivery| matches!(delivery,
-        engine::Delivery::WebReply { to, reply: people::Reply::Again(people::Again::Busy) } if *to == ReplyTo::new(mark))),
-        "other ended reads still answer busy on a full table");
+    let mark_reply = driver.delivered.iter().find_map(|delivery| match delivery {
+        engine::Delivery::WebReply { to, reply } if *to == ReplyTo::new(mark) => Some(reply),
+        _ => None,
+    });
+    assert_eq!(
+        mark_reply,
+        Some(&people::Reply::Again(people::Again::Busy)),
+        "other ended reads still answer busy when all work loads are occupied"
+    );
     let (last, key) = parked.last().expect("third task");
     assert_eq!(result_tasks(&driver), [] as [u64; 0]);
     // A later-issued result must still wait behind this earlier decision's commit.

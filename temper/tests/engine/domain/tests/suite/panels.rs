@@ -546,6 +546,8 @@ fn parties_driver() -> (Driver, [(u64, u64); 2]) {
                     matched: 0,
                     away: false,
                 },
+                answered: None,
+                suggestion: None,
             })),
         });
     }
@@ -669,6 +671,7 @@ fn decided_is_the_asking_partys_own() {
                         away: false
                     },
                     facts: None,
+                    answered: None,
                 }]),
                 asked: Box::new([]),
                 cut: false,

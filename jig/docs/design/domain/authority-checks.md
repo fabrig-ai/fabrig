@@ -37,6 +37,32 @@ and what the budget given `AsAllowed`, if any, resolved to (`authority-budgets.m
   check alike. Only the source differs: a task's authority and what it
   has left; or a party's role's authority and what their pool has left
   (1.4); or, for an acceptance, the accepter's (`authority.md`, section 9).
+- **A missing executor is named.** A batch refused, or answered
+  propose, because a delegate's executor is missing from somewhere
+  names that executor alongside the holder that lacks it: the
+  creator's own delegation, its role, the project's policy or the
+  deployment's rules (the finding's source). For a batch whose closer
+  is missing, the executor named is the closer's procedure. Its words
+  can then say what to widen and who can widen it:
+  - a role or the project's policy: the project's owners;
+  - the rules: an owner of the deployment;
+  - a task's own delegation, which keeps what it was made with: the
+    next start, where the executor is one the application brings and
+    the policy holds it (`engine/settings-store.md`, 1); otherwise the
+    task is cancelled and made again.
+
+  A batch refused because a delegate's own delegation names an
+  executor beyond the project's policy's or the deployment's rules'
+  ceiling names the first such executor, in the delegation's order,
+  with the ceiling that lacks it: the project's owners or an owner of
+  the deployment widen it. A delegate an application composes from its
+  creator's own authority never meets this. It reads that authority
+  through `Core::handed_down`, which leaves out what the ceilings no
+  longer hold (`authority.md`, section 6, *Effective authority*), so
+  only a run that names such an executor itself is refused.
+
+  A finding stored before findings named their executor names none,
+  and its words stay the generic ones.
 - **Propose is an answer, not a proposal.** A batch answered propose is
   refused, naming what it lacked and whether a proposal could be
   accepted; who would accept it is the offer's to say
@@ -138,6 +164,19 @@ pool has left.
   the task has left, capped by their role's spend. Beyond either, it is
   refused, naming what it lacked, and makes no claim of a proposal:
   proposing one is later (tasks/gatherings.md, section 7).
+- **A work started beneath a task** (tasks/recipes.md, section 3), a
+  party's `Delegate` whose batch carries recipes, which the
+  application's part alone gives, is 1.1's once, with the party as its
+  creator, as their `Create` is: each task fits under their role's
+  authority, its delegation's kinds naming its executor; its budget is
+  reserved from their pool, the party its funder, and a budget given
+  `AsAllowed` resolves against their pool, capped by their role's
+  spend. The task it is made beneath gives only its place: it is that
+  task's delegate, counted in its tree's depth and tasks as any
+  delegate is, and that task's authority and what it has left are not
+  read. So a task whose authority allows no task beneath it, temper's
+  chat (`temper/docs/design/domain/copies/README.md`, 4), still starts
+  nothing of its own while its person starts work beneath it.
 - **A party's root has someone to escalate to.** A party becomes a
   root's requester, by a batch, a move or an acceptance, only while its
   escalations have a holder (people/acts.md, 1); otherwise the request is

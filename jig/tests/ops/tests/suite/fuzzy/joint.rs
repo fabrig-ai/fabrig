@@ -218,8 +218,8 @@ fn assert_durable_withdrawal(engine: &jig_conformance::Harness<jig_ops_world::jo
     let proposal = history[0].proposal.as_ref().expect("whole supplied withdrawal history");
     assert_eq!(proposal.proposer, 6);
     assert_eq!(proposal.state, tasks::ProposalState::Withdrawn);
-    assert!(engine.peers.conformance.entries.is_empty(), "no restart outbox was committed");
-    assert!(engine.peers.conformance.accepted.is_empty(), "P supplied no acceptance");
+    assert!(engine.systems.conformance.outside.entries.is_empty(), "no restart outbox was committed");
+    assert!(engine.systems.conformance.outside.accepted.is_empty(), "P supplied no acceptance");
     let result = engine
         .store
         .rows
@@ -268,7 +268,7 @@ fn assert_durable_restart(engine: &OpsEngine, lead: u64, remedy: u64) {
     assert_eq!(accepted[0].choice, jig_domain_people::ProposalChoice::Accepted);
     assert_eq!(accepted[0].kind, jig_domain_tasks::ProposalKind::Effect);
     assert!(accepted[0].created.is_none(), "acceptance funds the original effect, not a new task");
-    let values = &engine.peers.conformance.documents;
+    let values = &engine.systems.conformance.outside.documents;
     assert!(values.iter().all(|(commit, _)| *commit <= engine.store.applied));
     for phase in [
         jig_ops_domain_infrastructure::ProcedurePhase::EffectOutstanding,
@@ -391,7 +391,7 @@ fn move_end(world: &mut StoryWorld, q: ClientId, reload: bool) {
         assert!(
             retired,
             "actual original reply loss: asks {:?} lost {} crashes {:?}",
-            front.engine.peers.application_asks,
+            front.engine.systems.application_asks,
             front.lost_final_answers,
             front.engine.outcome().crashes
         );
@@ -548,7 +548,7 @@ fn assert_durable_end(
     assert_eq!(markers[0].0.person, 1);
     assert_eq!(markers[0].2, answers[0].0);
     let requests: Vec<_> = engine
-        .peers
+        .systems
         .application_bytes
         .iter()
         .filter(|(key, _)| *key == markers[0].0.key)
@@ -558,7 +558,7 @@ fn assert_durable_end(
     let digest: [u8; 32] = Sha256::digest(requests[0]).into();
     assert!(requests.iter().all(|bytes| *bytes == requests[0]), "retries preserve the exact opaque request");
     let request = engine
-        .peers
+        .systems
         .application_asks
         .iter()
         .find(|(_, key, _, _)| *key == markers[0].0.key)
@@ -670,7 +670,7 @@ fn position(world: &mut StoryWorld, wanted: Milestone) -> u64 {
     world
         .front()
         .engine
-        .peers
+        .systems
         .milestones
         .iter()
         .find_map(|(milestone, commit)| (*milestone == wanted).then_some(*commit))
@@ -686,7 +686,7 @@ fn assert_recovered(world: &mut StoryWorld, commit: u64) {
     assert_eq!(front.disconnects, 1);
     assert_eq!(front.reconnects, 1);
     assert!(!front.engine.outcome().stopped);
-    front.engine.peers.protocol.check().expect("all consumed packets retain their actual ACK");
+    front.engine.systems.protocol.check().expect("all consumed packets retain their actual ACK");
 }
 
 fn assert_acceptance_key(world: &mut StoryWorld, replayed: bool) {
@@ -695,7 +695,7 @@ fn assert_acceptance_key(world: &mut StoryWorld, replayed: bool) {
     let remedy = remediation(&front.engine, incident_lead(&front.engine));
     let requests: Vec<_> = front
         .engine
-        .peers
+        .systems
         .keyed_asks
         .iter()
         .filter(|(_, _, ask)| {
@@ -748,7 +748,7 @@ fn assert_acceptance_key(world: &mut StoryWorld, replayed: bool) {
 
 fn assert_retries(world: &mut StoryWorld) {
     let front = world.front();
-    let requests = &front.engine.peers.application_asks;
+    let requests = &front.engine.systems.application_asks;
     assert!(requests.len() >= 2, "actual pending whole request was replayed after reload: {requests:?}");
     assert!(requests.iter().all(|request| request == &requests[0]), "same authenticated key, whole request and digest");
     let key = requests[0].1;

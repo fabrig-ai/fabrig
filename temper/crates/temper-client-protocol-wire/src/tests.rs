@@ -5,6 +5,7 @@ mod drafts;
 mod drift;
 mod findings;
 mod fixtures;
+mod follow_needs;
 mod landing_waits;
 mod opened;
 mod parts;
@@ -807,6 +808,30 @@ fn connect_outcomes_round_trip() {
     for outcome in outcomes.into_boxed() {
         let record = v1::Answer { outcome };
         assert_eq!(v1::Answer::decode(&limits, &mut Reader::new(&crate::answer(&record))).unwrap(), record);
+    }
+}
+
+#[test]
+fn full_forge_and_setup_refusals_round_trip_without_moving_old_tags() {
+    // Answer version (u16), outcome tag, refusal tag, table tag, configured figure (u32).
+    let version = v1::VERSION.to_be_bytes();
+    let limits = fixtures::limits();
+    for (tag, table, figure) in [(0, v1::ForgeTable::Forges, 4), (1, v1::ForgeTable::SetupRuns, 2)] {
+        let full = v1::ForgeFull { table, figure };
+        let connect = v1::Outcome::ConnectRefused(v1::ConnectRefused { why: v1::ForgeRefusal::Full(full.clone()) });
+        let setup = v1::Outcome::SetUpRefused(v1::SetUpRefused { why: v1::SetUpRefusal::Full(full) });
+        for (outcome, tail) in [(connect, [11, 8, tag]), (setup, [5, 4, tag])] {
+            let mut bytes = skein_lib::Writer::new(9);
+            bytes.put(&version).unwrap();
+            bytes.put(&tail).unwrap();
+            bytes.put(&figure.to_be_bytes()).unwrap();
+            let bytes = bytes.finish();
+            let mut reader = Reader::new(&bytes);
+            let answer = v1::Answer::decode(&limits, &mut reader).expect("full refusal decodes");
+            assert!(reader.is_empty());
+            assert_eq!(answer, v1::Answer { outcome });
+            assert_eq!(crate::answer(&answer), bytes);
+        }
     }
 }
 
@@ -1977,6 +2002,7 @@ fn decision_at_bounds() -> v1::Decision {
             away: false,
         },
         facts: None,
+        answered: None,
     }
 }
 
@@ -2141,34 +2167,9 @@ fn approvals_round_trip_each_review_of_yours_and_their_watch() {
         (v1::ApprovalYours::TooFew, None, Some(saturated)),
         (v1::ApprovalYours::OtherRole, None, None),
     ] {
-        rows.push(v1::ApprovalRow {
-            task: u64::MAX,
-            project: u32::MAX,
-            goal,
-            forge: u16::MAX,
-            kind: v1::Kind::Forgejo,
-            owner: Box::new([b'o'; 1024]),
-            name: Box::new([b'n'; 1024]),
-            pull: u64::MAX,
-            address: Box::new([b'a'; 2048]),
-            title: Box::new([b't'; 256]),
-            since: u64::MAX,
-            scope: 0,
-            rule: 1,
-            role: 2,
-            required: 3,
-            counted: 1,
-            sets: List::from_boxed(Box::new([v1::ApprovalSet { number: 1, name: Box::new([b's'; 40]) }])),
-            whole: true,
-            yours,
-            signed: approval_people(1),
-            can_sign: approval_people(9),
-            can_sign_more: 3,
-            size,
-        })
-        .expect("four rows fit");
+        rows.push(approval_row(yours, goal, size)).expect("four rows fit");
     }
-    let document = v1::Approvals { rows, more: 7 };
+    let document = v1::Approvals { rows, more: 7, follows: List::with_capacity(0) };
     let bytes = crate::approvals(&document);
     assert_eq!(crate::decode_approvals(&bytes, &limits), Some(document));
     assert_eq!(crate::decode_approvals(&fixtures::trailing(&bytes), &limits), None, "trailing byte refused");
@@ -2184,6 +2185,83 @@ fn approvals_round_trip_each_review_of_yours_and_their_watch() {
     let watch = v1::Watching { watch: v1::Watch::Approvals };
     let bytes = crate::watching(&watch);
     assert_eq!(crate::decode_watching(&bytes, &limits), Some(watch));
+}
+
+fn approval_row(yours: v1::ApprovalYours, goal: Option<u64>, size: Option<v1::ApprovalSize>) -> v1::ApprovalRow {
+    v1::ApprovalRow {
+        task: u64::MAX,
+        project: u32::MAX,
+        goal,
+        forge: u16::MAX,
+        kind: v1::Kind::Forgejo,
+        owner: Box::new([b'o'; 1024]),
+        name: Box::new([b'n'; 1024]),
+        pull: u64::MAX,
+        address: Box::new([b'a'; 2048]),
+        title: Box::new([b't'; 256]),
+        since: u64::MAX,
+        scope: 0,
+        rule: 1,
+        role: 2,
+        required: 3,
+        counted: 1,
+        sets: List::from_boxed(Box::new([v1::ApprovalSet { number: 1, name: Box::new([b's'; 40]) }])),
+        whole: true,
+        yours,
+        signed: approval_people(1),
+        can_sign: approval_people(9),
+        can_sign_more: 3,
+        size,
+        bound: None,
+    }
+}
+
+fn bounded_approvals() -> v1::Approvals {
+    let with_bound = v1::ApprovalRow { bound: Some(u64::MAX), ..approval_row(v1::ApprovalYours::Counts, None, None) };
+    let without_bound = approval_row(v1::ApprovalYours::NoAccount, None, None);
+    v1::Approvals {
+        rows: List::from_boxed(Box::new([with_bound, without_bound])),
+        more: 0,
+        follows: List::with_capacity(0),
+    }
+}
+
+#[test]
+fn approval_rows_round_trip_an_optional_bound() {
+    let document = bounded_approvals();
+    assert_eq!(crate::decode_approvals(&crate::approvals(&document), &v1::CEILINGS), Some(document));
+}
+
+#[test]
+fn earlier_approval_rows_default_the_bound_to_none() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    // Two rows at the schema's ceiling (~6 KiB each), plus the document envelope.
+    const ROOM: u32 = 16 * 1024;
+    let source = crate::CLIENT_SCHEMA;
+    let (prefix, field) = source.split_once(" size: option ApprovalSize bound:").unwrap();
+    let (_, suffix) = field.split_once(" }").unwrap();
+    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" size: option ApprovalSize }", suffix.as_bytes()]);
+    let old = schema::parse(&previous).unwrap();
+    let new = schema::parse(source.as_bytes()).unwrap();
+    let old_root = old.root(b"Approvals", None).unwrap();
+    let new_root = new.root(b"Approvals", None).unwrap();
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("bound defaults to none");
+    let mut document = bounded_approvals();
+    let mut work = Workspace::new();
+    let mut earlier = Buffer::with_capacity(ROOM);
+    let mut current = Buffer::with_capacity(ROOM);
+    assert!(work.fit(&write_old));
+    write_old.convert(&crate::approvals(&document), &mut earlier, &mut work).unwrap();
+    assert!(work.fit(&read_old));
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    document.rows.get_mut(0).unwrap().bound = None;
+    assert_eq!(crate::decode_approvals(current.as_slice(), &v1::CEILINGS), Some(document));
 }
 
 fn approval_people(first: u64) -> List<v1::ApprovalPerson> {

@@ -13,8 +13,8 @@ const ACCOUNT_SERVICE_SIGN_IN: u64 = 12;
 const NEXT_SIGN_IN: u64 = 12;
 const FRESH_SECOND_SIGN_IN: u64 = 30;
 use jig_domain_people::{
-    AccountHolder, Again, Entry, EntryKind, Holding, IdentityKey, InitialOwner, Outcome, PartyIntent, ProposalChoice,
-    ProposalDecision, Proposer, Refusal, Reply, Role, Seed, Whom,
+    AccountHolder, Again, Entry, EntryKind, FullTable, Holding, IdentityKey, InitialOwner, Outcome, PartyIntent,
+    ProposalChoice, ProposalDecision, Proposer, Refusal, Reply, Role, Seed, TableFull, Whom,
 };
 use jig_people_world::{
     Settings, World,
@@ -438,13 +438,17 @@ fn a_person_task_handed_back_is_taken_by_another_holder() {
 
 #[test]
 fn transient_root_wait_keeps_one_route_and_each_waiter_receives_one_reply() {
+    const WAITERS: u32 = 3;
     let mut world = World::new(Settings::calm(7));
     member(&mut world);
     world.defer_routes(true);
-    let calls = (0..3).map(|_| world.ask(SIGN_IN, [1; 16], b"hello")).collect::<Vec<_>>();
+    let calls = (0..WAITERS).map(|_| world.ask(SIGN_IN, [1; 16], b"hello")).collect::<Vec<_>>();
     let extra = world.ask(SIGN_IN, [1; 16], b"hello");
     world.commit_all();
-    assert_eq!(world.reply(extra), Some(Reply::Again(Again::Busy)));
+    assert_eq!(
+        world.reply(extra),
+        Some(Reply::Again(Again::TableFull(TableFull { table: FullTable::Waiters, figure: WAITERS })))
+    );
     assert_eq!(world.stats().routes, 1);
     world.decide_deferred();
     world.commit_all();

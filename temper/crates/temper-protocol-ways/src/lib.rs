@@ -4,6 +4,7 @@
 extern crate alloc;
 
 mod fault;
+pub mod goals;
 mod way_checks;
 mod way_defaults;
 mod way_exits;

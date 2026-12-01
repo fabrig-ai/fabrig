@@ -30,6 +30,8 @@ impl Judgement {
             reach: self.reach,
             overturned: false,
             goal: None,
+            answered: None,
+            suggestion: None,
         }
     }
 }

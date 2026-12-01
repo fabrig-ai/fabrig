@@ -85,6 +85,13 @@ pub enum HostDelivery {
         ask: AskHow,
         answer: CallAnswer,
     },
+    /// The committed typed word before transport rendering.
+    Message {
+        channel: Token,
+        run: Token,
+        attempt: Token,
+        word: jig_domain_contract::ops::Word,
+    },
     Answer {
         channel: Token,
         task: u64,

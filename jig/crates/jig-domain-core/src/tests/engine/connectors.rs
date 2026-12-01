@@ -783,7 +783,7 @@ fn an_accepted_named_subscribe_notifies_only_for_a_topic() {
         let mut work = Queue::uncapped();
         let event = core.run_act(CALL, ReplyTo::new(OWNER), ops::Op::Subscribe { kind }, None).expect("run task");
         let engine::host::Hosting::Act { act, carrying, models } = event else { panic!("run act") };
-        let requests = calls::act(core, &env, &mut work, *act, carrying, &models);
+        let requests = calls::act(core, &env, &mut work, *act, carrying, &models, false);
         let Some(Work::Event(CoreEvent::Tasks(tasks::Event::Subscribe { reply_to, .. }))) = work.pop() else {
             panic!("a task subscription was routed: {requests:?}");
         };

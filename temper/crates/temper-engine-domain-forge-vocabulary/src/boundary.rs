@@ -47,10 +47,25 @@ pub enum BriefSource {
     Pull { item: BriefItem, head: BriefCommit },
     /// A goal's design delivery and plan, or why a task can only read its project's adopted home.
     Home { repository: skein_forge::api::Repository, design: bool, dot_goal: DotGoal, documents: Option<u64> },
-    /// The copy's own documents, or a change's read-only snapshot of its goal's plan.
-    Documents { directory: u64, head: Option<BriefCommit> },
+    /// The documents appearing in this workspace.
+    Documents { directory: u64, from: DocumentsBrief },
     /// The chat's exits from the project's newest good ways revision.
     Exits { project: u32 },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DocumentsBrief {
+    Chat,
+    Work,
+    Goal(BriefCommit),
+    Handed(HandedDocuments),
+}
+
+/// The immutable offer snapshot named by the change's bytes parameter.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct HandedDocuments {
+    pub task: u64,
+    pub commit: skein_forge::api::Commit,
 }
 
 /// The connector's bounded section, or a failed gather.
@@ -328,6 +343,7 @@ pub enum Answered {
     Accept(AcceptAnswer),
     Reachable(ReachableAnswer),
     Dismiss(crate::DismissAnswer),
+    Attend(crate::AttendAnswer),
     Looked(crate::LookedAnswer),
     SetAway(crate::SetAwayAnswer),
     Overturn(crate::OverturnAnswer),
@@ -356,7 +372,21 @@ pub enum ForgeRefusal {
     /// A first repository's organization named as the bot's login: Forgejo's users and organizations
     /// share names (protocol/setup/reconcile.md, 5).
     FirstIsBot,
+    Full(ForgeFull),
 }
+
+/// The configured capacity of a forge admission table (temper/docs/design/client/forge/records-requests.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ForgeFull {
+    pub table: ForgeTable,
+    pub figure: u32,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ForgeTable {
+    Forges,
+    SetupRuns,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ConnectAnswer {
     Connecting,
@@ -875,6 +905,7 @@ pub enum ApplicationOutcome {
     Work(WorkOutcome),
     OfferLanding { task: u64 },
     LandRefused { task: u64, offer: u32, reason: LandRefusal },
+    OfferStarted { task: u64, after: Option<u64>, goals: Box<[u64]> },
 }
 
 /// A way request's retained answer. Replaying the key does not reread the way.
@@ -934,6 +965,9 @@ pub enum LandRefusal {
     HeadMoved { change: u64 },
     WayNotExit { way: Box<[u8]>, exits: Box<[Box<[u8]>]>, again: Option<u32> },
     RecipeChanged { way: Box<[u8]>, offered_revision: u64, current_revision: u64, again: Option<u32> },
+    DelegateNotAccepted,
+    Started { task: u64 },
+    Words { words: Box<[u8]> },
 }
 
 /// The repository facts shown by the adoption's terminal (client/forge/records.md).
@@ -1279,6 +1313,7 @@ pub struct ChangeRow {
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
     pub opened_source: Option<ChangeSource>,
+    pub handed_documents: Option<HandedDocuments>,
     pub source: Option<Box<[u8]>>,
     pub source_head: Option<skein_forge::api::Commit>,
     pub prepared_base: Option<skein_forge::api::Commit>,
@@ -1407,6 +1442,7 @@ pub struct CiRecheck {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
     pub opened_source: Option<ChangeSource>,
+    pub handed_documents: Option<HandedDocuments>,
     pub source: Option<Box<[u8]>>,
     pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     pub task: u64,
@@ -1507,6 +1543,7 @@ impl ChangeRow {
             behind_wait,
             room,
             opened_source,
+            handed_documents,
             source,
             source_head,
             prepared_base,
@@ -1579,6 +1616,7 @@ impl ChangeRow {
         (
             ChangeCold {
                 opened_source,
+                handed_documents,
                 source,
                 way_policy,
                 task,
@@ -1662,6 +1700,7 @@ impl ChangeRow {
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
             opened_source,
+            handed_documents,
             source,
             way_policy,
             task: cold_task,
@@ -1743,6 +1782,7 @@ impl ChangeRow {
             behind_wait,
             room,
             opened_source,
+            handed_documents,
             source,
             source_head,
             prepared_base,
@@ -2273,10 +2313,21 @@ pub struct NamedCall {
 /// The connector's part of a named answer; core decisions remain outside it.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CallPayload {
-    Follow { follow: u32, refusal: Option<Box<[u8]>> },
+    Follow {
+        follow: u32,
+        refusal: Option<Box<[u8]>>,
+    },
     Finding(Box<crate::FindingReply>),
-    Decided { took: Option<Box<[u8]>>, reach: Option<temper_protocol_reaches::Reach> },
-    Effect { entry: u64, deadline: skein_lib::Wall, outcome: Option<skein_forge_client::Outcome> },
+    Decided {
+        took: Option<Box<[u8]>>,
+        reach: Option<temper_protocol_reaches::Reach>,
+        feedback: Option<crate::DecidedFeedback>,
+    },
+    Effect {
+        entry: u64,
+        deadline: skein_lib::Wall,
+        outcome: Option<skein_forge_client::Outcome>,
+    },
     Refused(skein_forge::api::Error),
     Read(Box<Result<skein_forge::api::Answer, skein_forge::api::Error>>),
     Red(Box<crate::RedReply>),
@@ -2345,6 +2396,8 @@ pub struct Documents {
     pub reference: Box<[u8]>,
     pub head: Option<skein_forge::api::Commit>,
     pub saved: Option<crate::CopySave>,
+    /// The offering task until the work has a ref of its own.
+    pub source: Option<u64>,
 }
 
 /// The edits waiting on one admitted documents correction (temper/docs/design/domain/documents/README.md, 5).
@@ -2563,7 +2616,6 @@ pub enum Key {
     ProposedEffect(u64),
     Repository(skein_forge::api::Repository),
     Hold(Name),
-    LimitHold(u64),
     Names(u64),
     Subscription { task: u64, topic: Topic },
     BranchHead(Name),
@@ -2596,9 +2648,9 @@ pub enum Key {
     Away { party: u64, project: u32 },
     Decided { project: u32, number: u32 },
     Closer(u64),
-    Device { party: u64, number: u32 },
     LandedDraft { repository: skein_forge::api::Repository, path: Box<[u8]> },
     Follow { project: u32, follow: u32 },
+    Device { party: u64, number: u32 },
     Red { goal: u64, key: Box<[u8]> },
     RedNumber,
     RedPass { change: u64, key: Box<[u8]> },
@@ -2606,10 +2658,10 @@ pub enum Key {
     ChangeHot(u64),
     Milestone(u64),
     PersonBrief { party: u64, project: u32 },
+    LimitHold(u64),
     Writes(Name),
     // Store family 53 follows Writes in the startup walk.
     DotTemperRevision { project: u32 },
-    RepositoryRevision { forge: u16, repository: u32 },
     // Store family 54 follows DotTemperRevision in the startup walk.
     Copy(u64),
     KeptDocuments { work: u64 },
@@ -2617,6 +2669,7 @@ pub enum Key {
     PendingDocumentsChange { work: u64, order: u64 },
     PendingOfferDocuments { name: Name, order: u64 },
     Escalation { task: u64 },
+    RepositoryRevision { forge: u16, repository: u32 },
     PersonLink { forge: u16, person: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
@@ -2684,6 +2737,7 @@ pub enum SetUpRefusal {
     NotUnderTheBox,
     Busy,
     Invalid,
+    Full(ForgeFull),
 }
 /// Installation information for the deployment's page (protocol/forge/engine.md, 4).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -2700,10 +2754,12 @@ pub struct ChangeDependencies {
     pub pending: Box<[u64]>,
 }
 
-/// The root's interpretation of a held branch's parent destination
-/// (temper/docs/design/protocol/way-file.md, 4.2).
+/// A held branch's making when it does not start at the landing branch's tip
+/// (temper/docs/design/protocol/way-file.md, 4.2 and 4.4).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum GoalBase {
+    /// Start from this commit, with the repository's landing branch as the base.
+    Offered(skein_forge::api::Commit),
     Parent(Name),
     Refused(Box<[u8]>),
 }
@@ -2745,7 +2801,7 @@ pub enum Event {
         task: u64,
         signed: Box<[SignOff]>,
     },
-    /// The service's terminal for a push (attention.md, 7.2).
+    /// The service's terminal for a push (domain/forge/being-told.md, 2).
     Pushed {
         party: u64,
         device: u32,
@@ -2781,6 +2837,7 @@ pub enum Event {
         task: u64,
         always: bool,
         work_classes: Option<temper_protocol_reaches::Classes>,
+        answered: Option<crate::DecisionAnswer>,
         call: crate::DecidedCall,
     },
     MakingStarted {
@@ -3039,6 +3096,14 @@ pub enum Event {
         party: u64,
         what: crate::PersonFact,
     },
+    /// A chat lease, after the root has checked its requester.
+    Attend {
+        request: Token,
+        token: Token,
+        party: u64,
+        call: crate::Attend,
+        authorized: bool,
+    },
     /// The core's answer to the application's adoption part.
     ApplicationAnswered {
         request: Token,
@@ -3138,7 +3203,7 @@ pub enum Event {
         task: u64,
         resource: jig_domain_contract::resources::Name,
     },
-    /// Take a goal branch whose recipe supplies its base rather than the adoption.
+    /// Take a goal branch with a resolved start commit or non-default base.
     HoldGoal {
         entry: u64,
         task: u64,
@@ -3163,6 +3228,12 @@ pub enum Event {
         task: u64,
         attempt: u64,
         work: Box<crate::CopyWork>,
+    },
+    /// Seed new work at the documents commit of an accepted offer.
+    StartDocuments {
+        task: u64,
+        source: u64,
+        commit: skein_forge::api::Commit,
     },
     /// The final save of a writable documents item, from its fenced attempt.
     DocumentsAnswered {
@@ -3579,6 +3650,7 @@ pub enum Request {
         key: NamedCall,
         took: Option<Box<[u8]>>,
         reach: Option<temper_protocol_reaches::Reach>,
+        question: Option<crate::QuestionDecision>,
     },
     MakingCopied {
         key: crate::MakingKey,
@@ -3668,6 +3740,11 @@ pub enum Request {
         task: u64,
         member: u16,
         step: LandingNews,
+    },
+    /// A change newly logged into its repository's landing branch.
+    WorkLanded {
+        change: u64,
+        merge: skein_forge::api::Commit,
     },
     AskDropped {
         change: u64,
@@ -3772,6 +3849,11 @@ pub enum Request {
     Waits {
         task: u64,
         waits: List<jig_domain_core_vocabulary::Reported>,
+    },
+    /// The follow's source read exhausted its step figure.
+    FollowStalled {
+        task: u64,
+        words: Box<[u8]>,
     },
     /// Changed panel subjects, bounded by `MARKED` (domain/root.md, 9).
     Marked {
@@ -4106,12 +4188,14 @@ pub struct TierGoal {
     pub started: Option<skein_lib::Time>,
 }
 /// Why a tier's run is held (temper/docs/design/domain/after-landing-runs.md, section 2).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum TierHeld {
     /// Past the project's `tier_retries`: the last runner fault's kind.
     Faults(landing::Fault),
     /// Waiting or blocked for a runner past `forge.change_policy.runner_wait_ms`.
     RunnerWait,
+    /// A step or room wait held without changing the run or its fault budget.
+    Stalled(Box<[u8]>),
 }
 /// Family 28's policy and task (temper/docs/design/domain/after-landing-storage.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

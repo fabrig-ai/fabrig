@@ -30,6 +30,7 @@ const SIX_NEEDS: u32 = 6;
 // Two hours after the landing, at 09:42; a brief is written at 07:42.
 const MINUTE: u64 = 60_000_000_000;
 const NOW: Wall = Wall::from_nanos(582 * MINUTE);
+const NEED_DUE: Wall = Wall::from_nanos(582 * MINUTE + 1);
 const BRIEF_AT: u64 = 462 * MINUTE;
 const SENTENCE: &str = "3 changes landed overnight.";
 const LEDE: &str = "csv-export is two of three tasks in; one waits on you.";
@@ -159,7 +160,8 @@ fn home_projects(
     lede: &[u8],
     across: bool,
 ) -> Domain {
-    home_team(brief, chats, goals, needs, playground, address, lede, across, None)
+    let needs = if needs { entries() } else { List::with_capacity(0) };
+    home_team(brief, chats, goals, &needs, playground, address, lede, across, None)
 }
 #[expect(clippy::too_many_arguments, reason = "the fixture supplies independent public reads for two projects")]
 #[expect(clippy::too_many_lines, reason = "the fixture supplies Home's independent public reads and brief")]
@@ -167,7 +169,7 @@ fn home_team(
     brief: Option<bool>,
     chats: &[c::TaskLine],
     goals: &[c::TaskLine],
-    needs: bool,
+    needs: &List<c::InboxEntry>,
     playground: Option<(Option<u32>, w::PlaygroundState)>,
     address: Address,
     lede: &[u8],
@@ -289,8 +291,8 @@ fn home_team(
                     continue;
                 }
                 let mut document = inbox();
-                if needs {
-                    document.needs = if team.is_some() { team::entries() } else { entries() };
+                if !needs.is_empty() {
+                    document.needs = needs.clone();
                     if across {
                         for (index, entry) in document.needs.iter_mut().enumerate() {
                             if !chat || index == 1 {
@@ -334,6 +336,12 @@ fn home_team(
                 let record = family(wire::project_status(&parts));
                 assert!(d::forge::status::document(&record, f::limits().forge).is_some(), "status decodes");
                 Up::FamilyDelivered { watch, record, digest: [0; 32] }
+            }
+            // Approval rows are delivered separately when a case needs them.
+            jig_client::Down::Open { subject, .. }
+                if Some(&subject) == d::forge::approvals::watch(&f::limits().forge).as_ref() =>
+            {
+                continue;
             }
             jig_client::Down::Open { watch, .. } => Up::WatchEnded { watch, end: c::WatchEnd::Unknown },
             jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } }
@@ -381,8 +389,8 @@ fn home_team(
                     read,
                     result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(Box::new(
                         c::InboxPage {
-                            rows: if needs && group == c::InboxReadGroup::Needs {
-                                let mut entries = if team.is_some() { team::entries() } else { entries() };
+                            rows: if group == c::InboxReadGroup::Needs {
+                                let mut entries = needs.clone();
                                 if across {
                                     for entry in entries.iter_mut() {
                                         entry.project = Some(OTHER_PROJECT);
@@ -816,7 +824,105 @@ fn the_launchpad_says_each_state() {
     }
     draw_states(&mut failures, view.into_words());
     assert!(failures.is_empty(), "launchpad rows: {failures:?}");
+    needs_at_the_bound();
+    follow_at_the_bound();
 }
+
+fn follow_at_the_bound() {
+    use temper_client_view_kit::needs::{FOLLOW_SHORT, FOLLOW_TITLE, approvals_with_follows, follow_need};
+    const ONE_HOUR_AGO: Wall = Wall::from_nanos((582 - 60) * MINUTE);
+    let mut root = home(Some(false), &[]);
+    let follow = d::forge::approvals::FollowNeed { since: ONE_HOUR_AGO, bound: NEED_DUE, ..follow_need() };
+    approvals_with_follows(&mut root, &[], 0, &[follow]);
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: 150 });
+    let mut view = build(&root, &tui);
+    let before = body(view.tree());
+    let expected = skein_lib::bytes::concat(&[
+        "• Demo   ".as_bytes(),
+        FOLLOW_TITLE.as_bytes(),
+        b": ",
+        FOLLOW_SHORT.as_bytes(),
+        " · asked 1 h ago".as_bytes(),
+    ]);
+    let row = need_row_words(&before, "• ".as_bytes());
+    assert!(row.starts_with(&expected), "before bound: {row:?}");
+    assert!(skein_lib::bytes::find(row, b"overdue").is_none());
+    assert_eq!(view.tick(), Some(NEED_DUE));
+    crate::build(&mut view, &tui, &root, NEED_DUE, &mut Queue::uncapped());
+    let after = body(view.tree());
+    let row = need_row_words(&after, "• ".as_bytes());
+    assert!(row.starts_with(&skein_lib::bytes::concat(&[&expected, " · overdue".as_bytes()])), "at the bound: {row:?}");
+}
+
+fn bounded_needs_home() -> Domain {
+    use temper_client_view_kit::{home as kit, needs};
+    let object = needs::object(1);
+    let c::ReadValue::Question(mut question) = kit::home_need_page(object) else { panic!("a question fixture") };
+    question.task.title = needs::words("csv-export");
+    question.words = needs::words("comma or semicolon?");
+    let mut row = kit::need_row(object, c::ReadValue::Question(question));
+    row.bound = Some(c::waits::Bound::At { at: NEED_DUE, then: c::AtBound::Overdue });
+    let entries = List::from_boxed(Box::new([row]));
+    let mut root = home_team(
+        Some(false),
+        &[],
+        &[],
+        &entries,
+        None,
+        Address::Home { project: PROJECT },
+        LEDE.as_bytes(),
+        false,
+        None,
+    );
+    needs::approvals(&mut root, &[d::forge::approvals::Row { bound: Some(NEED_DUE), ..needs::approval_row() }], 0);
+    root
+}
+
+fn need_row_words<'a>(lines: &'a List<Box<[u8]>>, marker: &[u8]) -> &'a [u8] {
+    for line in lines {
+        if line.starts_with(marker) {
+            return line;
+        }
+    }
+    panic!("missing need with marker {marker:?}: {lines:?}");
+}
+
+fn needs_at_the_bound() {
+    let root = bounded_needs_home();
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: 110 });
+    let mut view = build(&root, &tui);
+    let before = body(view.tree());
+    for (mark, line) in [
+        ("? ", "? Hello   csv-export: comma or semicolon? · asked 9 h 42 min ago"),
+        ("✓ ", "✓ Hello   A change: Approve A change on Forgejo · asked 9 h 42 min ago"),
+    ] {
+        let row = need_row_words(&before, mark.as_bytes());
+        assert!(row.starts_with(line.as_bytes()), "before bound: {row:?}");
+        assert!(skein_lib::bytes::find(row, b"overdue").is_none());
+    }
+    assert_eq!(view.tick(), Some(NEED_DUE), "the bound comes before the next change of age");
+    crate::build(&mut view, &tui, &root, NEED_DUE, &mut Queue::uncapped());
+    let tree = view.tree();
+    let after = body(tree);
+    for (mark, line) in [
+        ("? ", "? Hello   csv-export: comma or semicolon? · asked 9 h 42 min ago · overdue"),
+        ("✓ ", "✓ Hello   A change: Approve A change on Forgejo · asked 9 h 42 min ago · overdue"),
+    ] {
+        let row = need_row_words(&after, mark.as_bytes());
+        assert!(row.starts_with(line.as_bytes()), "at the bound: {row:?}");
+    }
+    let mut count = 0_u32;
+    for node in tree.nodes() {
+        if node.role == Role::Text && f::text(tree, node).as_ref() == " · overdue".as_bytes() {
+            assert_eq!(node.styles.as_slice(), [look::SIGNAL]);
+            count = count.checked_add(1).unwrap();
+        }
+    }
+    assert_eq!(count, 2);
+}
+
 fn draw(part: launchpad::Launchpad, columns: u16, needs: u32) -> crate::View {
     draw_with_words(part, columns, needs, f::words())
 }
@@ -869,6 +975,7 @@ fn draw_states(failures: &mut List<&'static str>, mut words: crate::words::Words
             needs
                 .push(launchpad::NeedRow {
                     object: c::ObjectKey::Task(9),
+                    overdue: false,
                     since: None,
                     mark: match number {
                         0 => NeedMark::Question,
@@ -1026,6 +1133,7 @@ fn the_launchpads_are_their_goldens() {
         if !empty && !name.starts_with("launchpad-team-") {
             part.needs = Box::new([launchpad::NeedRow {
                 object: c::ObjectKey::Task(9),
+                overdue: true,
                 since: Some(Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::Question,
                 project: b"Hello".as_slice().into(),
@@ -1035,6 +1143,7 @@ fn the_launchpads_are_their_goldens() {
                 part.needs = Box::new([
                     launchpad::NeedRow {
                         object: c::ObjectKey::Task(9),
+                        overdue: true,
                         since: Some(Wall::from_nanos(562 * MINUTE)),
                         mark: NeedMark::Question,
                         project: b"Hello".as_slice().into(),
@@ -1042,6 +1151,7 @@ fn the_launchpads_are_their_goldens() {
                     },
                     launchpad::NeedRow {
                         object: c::ObjectKey::Task(9),
+                        overdue: false,
                         since: Some(Wall::from_nanos(562 * MINUTE)),
                         mark: NeedMark::Money,
                         project: b"shop".as_slice().into(),
@@ -1049,6 +1159,7 @@ fn the_launchpads_are_their_goldens() {
                     },
                     launchpad::NeedRow {
                         object: c::ObjectKey::Task(9),
+                        overdue: true,
                         since: Some(Wall::from_nanos(562 * MINUTE)),
                         mark: NeedMark::SignOff,
                         project: b"Hello".as_slice().into(),
@@ -1056,6 +1167,7 @@ fn the_launchpads_are_their_goldens() {
                     },
                     launchpad::NeedRow {
                         object: c::ObjectKey::Task(9),
+                        overdue: false,
                         since: Some(Wall::from_nanos(562 * MINUTE)),
                         mark: NeedMark::Other,
                         project: b"shop".as_slice().into(),
@@ -1122,6 +1234,7 @@ fn rows_keep_their_hint_in_the_room() {
         part.left_off.get_mut(0).unwrap().title = title.as_bytes().into();
         part.needs = Box::new([launchpad::NeedRow {
             object: c::ObjectKey::Task(9),
+            overdue: false,
             since: None,
             mark: NeedMark::Question,
             project: b"shop".as_slice().into(),
@@ -1327,7 +1440,7 @@ fn list_home() -> Domain {
         Some(false),
         &[line(CHAT, b"Newest", 4, false), line(OLDER_CHAT, b"Older", 3, false)],
         &[goal(7, 2, PARTY, false)],
-        true,
+        &team::entries(),
         None,
         Address::Home { project: PROJECT },
         LEDE.as_bytes(),
@@ -1620,6 +1733,7 @@ fn needs_age_is_a_hint_cut_from_the_end_and_keeps_the_soonest_tick() {
             mark: NeedMark::Question,
             project: b"Hello".as_slice().into(),
             words: b"csv-export: comma or semicolon?".as_slice().into(),
+            overdue: false,
             since,
         }]);
         let view = draw(part, columns, 1);
@@ -1642,6 +1756,13 @@ fn needs_age_is_a_hint_cut_from_the_end_and_keeps_the_soonest_tick() {
         assert!(skein_lib::bytes::find(&line, expected.as_bytes()).is_some(), "{line:?}");
         assert_eq!(age_hint, since.is_some() && columns == 110);
     }
+
+    let overdue = bounded_needs_home();
+    let after_due = Wall::from_nanos(NEED_DUE.as_nanos().checked_add(1).unwrap());
+    let part = launchpad::read(&overdue, &Tui::new(f::ADDRESS), &f::words(), after_due);
+    let view = draw(part, 50, 2);
+    let lines = body(view.tree());
+    assert_eq!(need_row_words(&lines, b"? "), "? Hello   csv-export: comma or… · overdue".as_bytes());
 }
 
 #[test]

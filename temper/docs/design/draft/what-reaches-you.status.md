@@ -43,13 +43,13 @@ files'.
     must be replaced, and a person task asking an act stays among the
     cards. The terminal's inbox lists no Only you (`../client/tui/pages/README.md`
     ), a later part of `what-reaches-you.md`, section 11's too, temper/tui's.
-  - 9: carried by `../domain/forge/attention.md`, section 7,
+  - 9: carried by `../domain/forge/being-told.md`,
     `../client/pages/told.md`, `../client/web/push.md`, 1,
     `../protocol/configuration/engine.md`'s `push` and
     `../client/ctl/tools.md`'s `push` tools, milestone N3b of
     `whole-story.execution.md`, but for these. Mail where push can't
-    reach and the digest are designed (`../domain/forge/attention.md`,
-    7.4) and not built: N3b's nice part, left when push took the six
+    reach and the digest are designed (`../domain/forge/being-told.md`,
+    4) and not built: N3b's nice part, left when push took the six
     changes the milestone was given. A sign-off's wait
     (`../domain/forge/change/questions.md`, 2) pushes nothing, being no
     jig need; its push is not built. No design runs a fake push

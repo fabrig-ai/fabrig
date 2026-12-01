@@ -203,7 +203,7 @@ pub(super) fn progress(
     }
     if other_actor(d, name, tip) || super::checked(d, name, order, head, tip) {
         if mode == WriterRead::Answered {
-            super::settle(d, name, order, WriteState::Refused, None, None, out);
+            super::settle(d, name, order, WriteState::Refused, None, None, skein_lib::Wall::EPOCH, out);
         }
         return;
     }

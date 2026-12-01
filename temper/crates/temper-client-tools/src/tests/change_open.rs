@@ -358,6 +358,48 @@ fn task_accept_sends_a_key_and_prints_the_change() {
 }
 
 #[test]
+fn task_accept_prints_a_started_task_and_its_landing_dependency() {
+    for (after, words, json) in [
+        (None, "started: task 8\n", "{\"task\":8}\n"),
+        (Some(7), "started: task 8, once change 7 lands\n", "{\"task\":8,\"after\":7}\n"),
+    ] {
+        for (with_json, expected) in [(false, words), (true, json)] {
+            let mut root = f::signed_in(f::PARTY);
+            let flags = if with_json { &["--budget", "30", "--json"][..] } else { &["--budget", "30"][..] };
+            let call = root.submit(f::extended(ACCEPT, flags).as_slice());
+            root.adoption_answer(
+                call,
+                w::Outcome::OfferStarted(w::OfferStarted { task: 8, after, goals: List::with_capacity(0) }),
+            );
+            let answer = root.answer(call).unwrap();
+            assert_eq!((answer.status, answer.stdout.as_ref()), (0, expected.as_bytes()));
+        }
+    }
+}
+
+#[test]
+fn task_accept_prints_the_milestone_and_ordered_goals() {
+    for (json, expected) in [
+        (false, "started: milestone 8, goals 9 11 12, once change 7 lands\n"),
+        (true, "{\"task\":8,\"goals\":[9,11,12],\"after\":7}\n"),
+    ] {
+        let mut root = f::signed_in(f::PARTY);
+        let flags = if json { &["--budget", "60", "--json"][..] } else { &["--budget", "60"][..] };
+        let call = root.submit(f::extended(ACCEPT, flags).as_slice());
+        root.adoption_answer(
+            call,
+            w::Outcome::OfferStarted(w::OfferStarted {
+                task: 8,
+                goals: List::from_boxed(Box::new([9, 11, 12])),
+                after: Some(7),
+            }),
+        );
+        let answer = root.answer(call).unwrap();
+        assert_eq!((answer.status, answer.stdout.as_ref()), (0, expected.as_bytes()));
+    }
+}
+
+#[test]
 fn task_accept_requires_exactly_one_budget() {
     for flags in [&[][..], &["--budget", "5.00", "--as-allowed"][..]] {
         usage(f::extended(ACCEPT, flags).as_slice(), "task accept needs either --budget AMOUNT or --as-allowed\n");
@@ -371,9 +413,26 @@ fn task_accept_prints_its_ordered_refusal_vocabulary() {
         (w::LandRefusal::Ended, "task 5 has ended\n"),
         (w::LandRefusal::NotRequester(w::OfferRequester { person: 4 }), "only person 4 accepts task 5's offers\n"),
         (w::LandRefusal::NoOffer, "task 5 has made no offer 2\n"),
-        (w::LandRefusal::Superseded(w::SupersededOffer { newest: 3 }), "offer 2 is superseded by offer 3\n"),
+        (w::LandRefusal::Superseded(w::SupersededOffer { newest: 5 }), "offer 2 is superseded by offer 5\n"),
         (w::LandRefusal::Retired, "offer 2 is retired: its base moved\n"),
         (w::LandRefusal::Landed, "offer 2 has landed\n"),
+        (w::LandRefusal::Started(w::OfferWork { task: 8 }), "offer 2 started task 8\n"),
+        (
+            w::LandRefusal::DelegateNotAccepted,
+            "offer 2 is a delegate exit's offer and isn't accepted by this build yet\n",
+        ),
+        (
+            w::LandRefusal::Words(w::OfferRefusalWords {
+                words: b"offer 2's goals need 60; --budget gives 40".as_slice().into(),
+            }),
+            "offer 2's goals need 60; --budget gives 40\n",
+        ),
+        (
+            w::LandRefusal::Words(w::OfferRefusalWords {
+                words: b"offer 2's goal `reads` was refused: budget needs 20; 19 left".as_slice().into(),
+            }),
+            "offer 2's goal `reads` was refused: budget needs 20; 19 left\n",
+        ),
         (w::LandRefusal::Busy(w::CopyBusy { change: 7 }), "task 5's change 7 is still landing\n"),
         (
             w::LandRefusal::WayNotExit(w::WayNotExit {

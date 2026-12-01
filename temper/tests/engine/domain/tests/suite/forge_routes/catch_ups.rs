@@ -190,7 +190,9 @@ fn catch_ups(world: &World, goal: u64) -> Vec<u64> {
         .values()
         .filter_map(|r| match r {
             Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)))
-                if row.requester == tasks::Party::Task(goal) && row.spec.words.starts_with(b"Catch goal ") =>
+                if row.requester == tasks::Party::Task(goal)
+                    && (row.spec.words.starts_with(b"Catch goal ")
+                        || row.spec.words.starts_with(b"Catch milestone ")) =>
             {
                 Some(row.number)
             }
@@ -201,14 +203,18 @@ fn catch_ups(world: &World, goal: u64) -> Vec<u64> {
     tasks
 }
 
-fn await_catch_up(world: &mut World, goal: u64, index: usize, base_name: &[u8], tip: u64) -> u64 {
+pub(super) fn await_catch_up(world: &mut World, goal: u64, index: usize, base_name: &[u8], tip: u64) -> u64 {
     for _ in 0..STEPS {
         if let Some(task) = catch_ups(world, goal).get(index) {
             let row = live_task(world, *task);
             let hex = forge_top::commit_text(&translate::commit(tip));
             let base_name = std::str::from_utf8(base_name).expect("branch name");
             let hex = std::str::from_utf8(&hex[..12]).expect("twelve hex digits");
-            assert_eq!(row.spec.words.as_ref(), format!("Catch goal {goal} up from {base_name} at {hex}.").as_bytes());
+            let kind = if tasks::gathering::executor(live_task(world, goal).executor) { "milestone" } else { "goal" };
+            assert_eq!(
+                row.spec.words.as_ref(),
+                format!("Catch {kind} {goal} up from {base_name} at {hex}.").as_bytes()
+            );
             assert_eq!(row.recipe, None, "a catch-up is not a way edge");
             return *task;
         }

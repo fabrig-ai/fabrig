@@ -51,7 +51,7 @@ pub(crate) enum StartState {
 #[derive(Debug)]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "rehearsal selection and completion are independent of journal writes and stop reporting"
+    reason = "boundary selection, journal writes, and stop reporting are independent"
 )]
 pub struct Domain {
     pub(crate) deployment: [u8; 16],
@@ -73,8 +73,7 @@ pub struct Domain {
     next_token: u64,
     pub(crate) wrote: bool,
     pub(crate) stopped_reported: bool,
-    pub(crate) rehearsing: bool,
-    pub(crate) rehearsed: bool,
+    pub(crate) conformance: bool,
     #[cfg(test)]
     pub(crate) start_phases: skein_lib::List<core::start::Phase>,
     pub(crate) start: StartState,
@@ -176,8 +175,7 @@ impl Domain {
             next_token: 1,
             wrote: false,
             stopped_reported: false,
-            rehearsing: false,
-            rehearsed: false,
+            conformance: false,
             #[cfg(test)]
             start_phases: skein_lib::List::with_capacity(32),
             start: StartState::Unselected,
@@ -186,15 +184,9 @@ impl Domain {
         })
     }
 
-    /// Stop the next start before the switch (jig/docs/design/examples.md, 4).
-    pub fn rehearse(&mut self) {
-        self.rehearsing = true;
-    }
-
-    /// The rehearsal served every phase through the sweep and reached the switch.
-    #[must_use]
-    pub const fn rehearsed(&self) -> bool {
-        self.rehearsed
+    /// Release typed host outputs and let the conformance loop drive timers.
+    pub fn conformance(&mut self) {
+        self.conformance = true;
     }
 
     /// The phase currently selected by the core's start.
@@ -295,6 +287,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             }
         }
         Event::Store(Store::Failed { number }) => domain.journal.failed(number),
+        Event::Continue => decide(domain, env, Work::Finish),
         other @ (Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
@@ -378,11 +371,46 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, timer: crate::Timer) {
     let _waiting = crate::try_step(domain, env, event);
 }
 
+/// The work owed now, selected under the same admission as the root.
+#[must_use]
+pub fn due(domain: &Domain, env: &Env<Limits>) -> Option<Event> {
+    if domain.journal.stopped() {
+        return None;
+    }
+    if domain.stopping {
+        if !core::idle(&domain.engine) {
+            return Some(Event::Continue);
+        }
+        return None;
+    }
+    if !domain.ready() {
+        return None;
+    }
+    let admit = if crate::admission::admits(domain, &env.limits) { Admit::All } else { Admit::Finishing };
+    if let Some(timer) = core::due(&domain.engine, env.now, env.wall, admit) {
+        return Some(Event::Timer(timer));
+    }
+    if let Some(at) = observability::next_deadline(&domain.observability)
+        && at <= env.now
+    {
+        return Some(Event::ObservabilityTimer);
+    }
+    if let Some(at) = infrastructure::next_deadline(&domain.infrastructure)
+        && at <= env.now
+    {
+        return Some(Event::InfrastructureTimer);
+    }
+    None
+}
+
 /// Iterate drains only the journal: one commit and a bounded ordered release.
 pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) {
     if domain.journal.stopped() {
         if !domain.stopped_reported {
             domain.stopped_reported = true;
+            if let Some((phase, failure)) = domain.start_failure.clone() {
+                out.push(Output::EngineApplication(application::Out::Refused { phase, failure }));
+            }
             out.push(Output::Stop);
         }
         return;
@@ -393,14 +421,10 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
     let mut ready = Queue::uncapped();
     let _released = domain.journal.release(&mut ready);
     for _ in 0..ready.len() {
-        let output = ready.pop().expect("journal release count");
-        if let Output::Store(engine_store::Out::Switch) = output
-            && domain.rehearsing
-        {
-            domain.rehearsed = true;
-        } else {
-            out.push(output);
-        }
+        out.push(ready.pop().expect("journal release count"));
+    }
+    if domain.conformance {
+        return;
     }
     if domain.stopping {
         if !core::idle(&domain.engine) {

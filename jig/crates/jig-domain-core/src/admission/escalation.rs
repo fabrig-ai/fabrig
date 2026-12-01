@@ -96,7 +96,7 @@ fn standing_requester(row: &tasks::TaskRecord) -> bool {
         return false;
     }
     for credit in &row.questions {
-        if credit.asked == row.requester {
+        if credit.addressed() == row.requester {
             return false;
         }
     }

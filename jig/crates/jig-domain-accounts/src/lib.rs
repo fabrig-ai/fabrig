@@ -36,6 +36,7 @@ pub use facts::{
     KIND_PLAN, KIND_RENEWS, KIND_USAGE, KIND_WORKSPACE, ORIGIN_ANSWER, ORIGIN_LIMIT, ORIGIN_PROGRAM, ORIGIN_REFRESH,
     ORIGIN_SIGN_IN, ORIGIN_USAGE_READ, SHARE_WHOLE, WINDOW_LIMITED, WINDOW_OPEN, WINDOW_WARNED, audience,
 };
+pub use jig_domain_contract::ops::party::{FullTable, TableFull};
 pub use keys::{KEY_VALID, PROGRAM_VALID};
 pub use lending::{LentEnd, LoginEnd, LoginExit, TerminalLogin};
 pub use limits::{Limits, TERMINALS, valid};

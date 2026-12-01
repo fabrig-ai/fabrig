@@ -12,6 +12,7 @@ pub struct Item {
     pub identity: u32,
     pub account: Option<u64>,
     pub reference: Box<[u8]>,
+    pub destination: Option<Box<[u8]>>,
     pub start: Option<git::Commit>,
     pub writable: bool,
     pub task: u64,

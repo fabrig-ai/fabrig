@@ -315,6 +315,7 @@ macro_rules! start_fixture {
                             Request::ToChild(released) => {
                                 engine::try_step(domain, env, Event::Released(released)).unwrap()
                             }
+                            Request::Start { .. } | Request::StartRefused { .. } => {}
                             request @ (Request::ForgeKept(_)
                             | Request::ForgeGone { .. }
                             | Request::ChoosePlace { .. }
@@ -537,6 +538,7 @@ macro_rules! start_fixture {
                                     return Some(call);
                                 }
                                 engine::Request::Stop => panic!("start stopped: {:?}", root.start_stop()),
+                                engine::Request::Start { .. } | engine::Request::StartRefused { .. } => {}
                                 request @ (engine::Request::Unsettled(_)
                                 | engine::Request::Bound { .. }
                                 | engine::Request::BoxRemove { .. }
