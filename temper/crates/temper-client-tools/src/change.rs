@@ -40,7 +40,7 @@ pub const READ: Tool = Tool {
     ]],
     keyed: Keyed::Never,
     area: 6,
-    notes: b"Outstanding landing-rule approval lists each requirement, counted people,\nreview heads, remaining count and unmapped reviews, then the pull for review.\nUnread/incomplete evidence differs from zero qualifying approvals.\nNext: `temper ctl DIR change show TASK --until landed`; held, `temper ctl DIR\ntask show N`; verifying/red, `temper ctl DIR change show TASK --until cleared`;\nlanded, its merge. No-change completion prints `result: completed, no change`\nand that task-show command for its report.\nUnmet waits: `not met: ended`, `not met: ended: cancelled` or\n`not met: ended: failed` (exit 3); landing waits at a hold: `not met: held` (3).\nGone record: last 8 history events and the all-events read (0), up to 16 pages,\nnaming more. Empty history: record and history gone (2). JSON: events/read\nor history: gone. A wait without a panel: `no change panel for task N` (2).\nRead the forge for its diff, reviews and logs.\n",
+    notes: b"Outstanding landing-rule approval lists each requirement, counted people,\nreview heads, remaining count and unmapped reviews, then the pull for review.\nUnread/incomplete evidence differs from zero qualifying approvals.\nSign-offs are listed separately, with the person, review head and time.\nNext: `temper ctl DIR change show TASK --until landed`; held, `temper ctl DIR\ntask show N`; verifying/red, `temper ctl DIR change show TASK --until cleared`;\nlanded, its merge. No-change completion prints `result: completed, no change`\nand that task-show command for its report.\nUnmet waits: `not met: ended`, `not met: ended: cancelled` or\n`not met: ended: failed` (exit 3); landing waits at a hold: `not met: held` (3).\nGone record: last 8 history events and the all-events read (0), up to 16 pages,\nnaming more. Empty history: record and history gone (2). JSON: events/read\nor history: gone. A wait without a panel: `no change panel for task N` (2).\nRead the forge for its diff, reviews and logs.\n",
 };
 #[derive(Debug)]
 pub(crate) struct Changes {
@@ -1104,6 +1104,7 @@ fn encode(panel: &w::ChangePanel, digest: Option<Digest>, holds: &Holds, out: &m
     out.string(ci(&panel.ci));
     encode_gates(panel, out);
     encode_approvals(panel, out);
+    encode_signed(panel, out);
     for (key, used) in
         [(b"repairs".as_slice(), &panel.repairs), (b"resolutions", &panel.resolutions), (b"updates", &panel.updates)]
     {
@@ -1261,6 +1262,22 @@ fn encode_approvals(panel: &w::ChangePanel, out: &mut Encoder) {
     }
     out.array_end();
 }
+fn encode_signed(panel: &w::ChangePanel, out: &mut Encoder) {
+    out.key(b"signed");
+    out.array_start();
+    for sign in &panel.signed {
+        out.object_start();
+        out.key(b"person");
+        out.unsigned(sign.party);
+        out.key(b"head");
+        out.string(&words::source_commit(&sign.head));
+        out.key(b"at");
+        out.string(&skein_lib::Wall::from_nanos(sign.at).utc_second());
+        out.object_end();
+    }
+    out.array_end();
+}
+
 fn encode_holds(holds: &Holds, out: &mut Encoder) {
     if holds.completion == Completion::NoChange {
         out.key(b"result");
@@ -1593,6 +1610,15 @@ fn text_checks(panel: &w::ChangePanel, out: &mut Text) {
         out.put(b"\n");
     }
     text_approvals(panel, out);
+    for sign in &panel.signed {
+        out.put(b"signed: person ");
+        out.number(sign.party);
+        out.put(b" at head ");
+        out.put(&words::source_commit(&sign.head));
+        out.put(b" \xc2\xb7 ");
+        out.put(&skein_lib::Wall::from_nanos(sign.at).utc_second());
+        out.put(b"\n");
+    }
     for (i, (label, used)) in
         [(b"repairs ".as_slice(), &panel.repairs), (b"resolutions ", &panel.resolutions), (b"updates ", &panel.updates)]
             .iter()

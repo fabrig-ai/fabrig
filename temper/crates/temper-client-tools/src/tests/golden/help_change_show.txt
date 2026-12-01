@@ -11,6 +11,7 @@ Key: none.
 Outstanding landing-rule approval lists each requirement, counted people,
 review heads, remaining count and unmapped reviews, then the pull for review.
 Unread/incomplete evidence differs from zero qualifying approvals.
+Sign-offs are listed separately, with the person, review head and time.
 Next: `temper ctl DIR change show TASK --until landed`; held, `temper ctl DIR
 task show N`; verifying/red, `temper ctl DIR change show TASK --until cleared`;
 landed, its merge. No-change completion prints `result: completed, no change`

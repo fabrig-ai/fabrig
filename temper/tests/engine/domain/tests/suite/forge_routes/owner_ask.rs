@@ -232,6 +232,10 @@ fn assert_withdrawn(world: &mut World, change: u64, form: &documents::PersonTask
     );
 }
 
+fn watched_panel(world: &World, watcher: Token) -> &forge_top::Panel {
+    &world.panels.iter().rev().find(|(token, _)| *token == watcher).expect("watched change panel").1
+}
+
 #[test]
 fn a_queued_ci_edit_lands_with_the_owner_who_approved_its_ask() {
     let (mut world, change, head) = waiting_change();
@@ -244,8 +248,49 @@ fn a_queued_ci_edit_lands_with_the_owner_who_approved_its_ask() {
     assert_eq!(asks(&world, change), [form.task.number]);
     sign_off_wait(&mut world, change, form.task.number);
     assert_sign_off_before_ask(&mut world, change, form.task.number);
+    let watcher = Token::new(394);
+    world.send(engine::Event::Party(engine::PartyInput::Watch {
+        watcher,
+        sign_in: sign_in(&world),
+        subject: documents::Watched::Application {
+            scope: people::ApplicationScope::Project(PROJECT),
+            connector: 0,
+            subject: Token::new(change),
+        },
+        window: documents::Window { rows: 0, after: None },
+    }));
+    world.advance_ticks(20);
+    assert!(watched_panel(&world, watcher).signed.is_empty());
+    world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
+
+    world.held_merge_calls = Some(Vec::new());
     approve(&mut world, form.task.number);
+    assert_eq!(world.held_merge_calls.as_ref().unwrap().len(), 1);
+    assert_eq!(world.merges, 0);
+    let at = change_row(&world, change).owner_signed.expect("recorded answer").at;
+    let signed = [forge_top::ChangesSigned { person: owner, head, at, name: None }];
+    assert_eq!(watched_panel(&world, watcher).signed.as_ref(), signed);
+    let mut delivered = world.panels.len();
+    world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
+
+    world.release_merge_calls();
+    // A watch sends no further panel until the current delivery is acknowledged.
+    for _ in 0..200 {
+        world.tick();
+        if world.panels.len() != delivered {
+            delivered = world.panels.len();
+            if matches!(watched_panel(&world, watcher).step, forge_top::PanelStep::Landed { .. }) {
+                break;
+            }
+            world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
+        }
+    }
+    settle(&mut world);
     assert_landed_by(&world, change, owner, head);
+    let panel = watched_panel(&world, watcher);
+    assert!(matches!(panel.step, forge_top::PanelStep::Landed { .. }), "{panel:?}");
+    assert_eq!(panel.signed.as_ref(), signed);
+    world.send(engine::Event::Party(engine::PartyInput::Unwatch { watcher }));
     world.close();
 }
 

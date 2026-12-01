@@ -800,6 +800,10 @@ pub fn panel(value: forge::Panel, forges: &crate::forges::Forges, limits: &w::Li
     let gates = panel_gates(value.gates)?;
     let approvals = panel_approvals(value.approvals, limits)?;
     let unmapped_reviews = panel_unmapped(value.unmapped_reviews, limits)?;
+    let mut signed = List::with_capacity(u32::try_from(value.signed.len()).ok()?);
+    for sign in &value.signed {
+        signed.push(maps::changes_signed_to_record(sign)).ok()?;
+    }
     let record = w::ChangePanel {
         way: maps::way_to_record(&value.way),
         in_landing: value.in_landing,
@@ -826,6 +830,7 @@ pub fn panel(value: forge::Panel, forges: &crate::forges::Forges, limits: &w::Li
         ci: maps::ci_to_record(&value.ci),
         gates,
         approvals,
+        signed,
         unmapped_reviews,
         repairs: maps::used_to_record(&value.repairs),
         resolutions: maps::used_to_record(&value.resolutions),

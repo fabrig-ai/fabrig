@@ -32,6 +32,7 @@ pub(super) fn panel(step: w::Step) -> w::ChangePanel {
         ci_required: true,
         ci: w::Ci::Pending,
         approvals: List::with_capacity(0),
+        signed: List::with_capacity(0),
         unmapped_reviews: List::with_capacity(0),
         gates: List::with_capacity(0),
         repairs: used.clone(),
@@ -261,10 +262,11 @@ fn checking_text_and_json_name_pull_head_gates_bounds_and_same_digest() {
     contains(&text.stdout, b"pull request #1 \xc2\xb7 http://127.0.0.1:3000/qa/pilot-20261026/pulls/1\nstep: checking\nhead 1111111111111111111111111111111111111111 \xc2\xb7 CI pending\ngates: none\n");
     contains(&text.stdout, b"repairs 0 of 3 \xc2\xb7 resolutions 0 of 3 \xc2\xb7 updates 0 of 5\n");
     contains(&text.stdout, b"next: temper ctl DIR change show 2 --until landed\n");
+    assert!(skein_lib::bytes::find(&text.stdout, b"signed:").is_none());
     let call = root.submit(&["change", "show", "2", "--project", "1", "--json"]);
     deliver(&mut root, panel(w::Step::Checking));
     let json = root.answer(call).unwrap();
-    let expected = br#"{"task":2,"forge":3,"owner":"qa","name":"pilot-20261026","branch":"temper/2-readme","landing":"main","head":"1111111111111111111111111111111111111111","source":null,"pull":{"number":1,"address":"http://127.0.0.1:3000/qa/pilot-20261026/pulls/1"},"step":"checking","merge":null,"queue":null,"repair":null,"hold":null,"runs":null,"ci_required":true,"ci":"pending","gates":[],"approvals":[],"unmapped_reviews":[],"repairs":{"used":0,"limit":3},"resolutions":{"used":0,"limit":3},"updates":{"used":0,"limit":5},"questions":{"route":"none","taken":0,"limit":4,"open":[]}"#;
+    let expected = br#"{"task":2,"forge":3,"owner":"qa","name":"pilot-20261026","branch":"temper/2-readme","landing":"main","head":"1111111111111111111111111111111111111111","source":null,"pull":{"number":1,"address":"http://127.0.0.1:3000/qa/pilot-20261026/pulls/1"},"step":"checking","merge":null,"queue":null,"repair":null,"hold":null,"runs":null,"ci_required":true,"ci":"pending","gates":[],"approvals":[],"unmapped_reviews":[],"signed":[],"repairs":{"used":0,"limit":3},"resolutions":{"used":0,"limit":3},"updates":{"used":0,"limit":5},"questions":{"route":"none","taken":0,"limit":4,"open":[]}"#;
     assert!(json.stdout.starts_with(expected));
     let mut document = skein_lib::Writer::new(expected.len() + 1);
     document.put(expected).unwrap();
@@ -1290,6 +1292,36 @@ fn approval_wait_text_and_json_send_the_person_to_the_pull_request() {
             assert!(skein_lib::bytes::find(&answer.stdout, b"--until landed").is_none());
         }
     }
+}
+
+#[test]
+fn a_sign_off_follows_the_review_lines_and_changes_the_digest() {
+    let mut root = f::signed_in(f::PARTY);
+    let mut parts = approval_parts();
+    let call = root.submit(&["change", "show", "2", "--project", "1", "--json"]);
+    deliver(&mut root, parts.clone());
+    let before = f::last_digest(&root.answer(call).unwrap().stdout);
+
+    parts.signed = List::with_capacity(1);
+    parts.signed.push(w::ChangesSigned { party: 7, head: [0xab; 32], at: 5_123_456_789, name: None }).unwrap();
+    let call = root.submit(&["change", "show", "2", "--project", "1"]);
+    deliver(&mut root, parts.clone());
+    let text = root.answer(call).unwrap();
+    assert_eq!(text.status, 0);
+    let approval = skein_lib::bytes::find(&text.stdout, b"approval:").unwrap();
+    let unmapped = skein_lib::bytes::find(&text.stdout, b"uncounted review:").unwrap();
+    let signed = skein_lib::bytes::find(&text.stdout, b"signed:").expect("sign-off line");
+    assert!(approval < unmapped && unmapped < signed);
+    contains(&text.stdout, b"signed: person 7 at head abababababababababababababababababababababababababababababababab \xc2\xb7 1970-01-01T00:00:05Z\n");
+
+    let call = root.submit(&["change", "show", "2", "--project", "1", "--json"]);
+    deliver(&mut root, parts);
+    let json = root.answer(call).unwrap();
+    assert_eq!(json.status, 0);
+    contains(&json.stdout, br#""signed":[{"person":7,"head":"abababababababababababababababababababababababababababababababab","at":"1970-01-01T00:00:05Z"}]"#);
+    let after = f::last_digest(&json.stdout);
+    assert_ne!(before, after);
+    contains(&text.stdout, &after);
 }
 
 fn satisfied_approval_parts() -> w::ChangePanel {

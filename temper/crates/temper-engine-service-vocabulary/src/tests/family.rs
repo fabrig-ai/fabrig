@@ -730,6 +730,7 @@ fn panel() -> forge::Panel {
         ci_required: true,
         ci: change::Status::Pending,
         approvals: Box::new([]),
+        signed: Box::new([]),
         unmapped_reviews: Box::new([]),
         gates: Box::new([
             forge::PanelGate {
@@ -817,6 +818,7 @@ fn a_panel_encodes_and_decodes_back_whole() {
         ci: w::Ci::Pending,
         gates,
         approvals: List::with_capacity(0),
+        signed: List::with_capacity(0),
         unmapped_reviews: List::with_capacity(0),
         repairs: w::Used { used: 1, limit: 3 },
         resolutions: w::Used { used: 2, limit: 4 },
