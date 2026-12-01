@@ -32,7 +32,7 @@ fn world_with_files(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u
     restore_adoption(world)
 }
 
-fn restore_adoption(mut world: World) -> World {
+pub(super) fn restore_adoption(mut world: World) -> World {
     world.until(Until::ForgeReplies);
     world.restart_same();
     world.until(Until::ForgeReplies);
@@ -53,7 +53,7 @@ fn before_adoption_as(
     before_adoption_sized(owner, mode, sign_off, files, StoryLimits::default())
 }
 
-fn before_adoption_sized(
+pub(super) fn before_adoption_sized(
     owner: &people::IdentityKey,
     mode: forge_top::Mode,
     sign_off: Option<bool>,
@@ -104,7 +104,7 @@ fn connected() -> World {
     world(forge_top::Mode::Connected, None)
 }
 
-fn request_changes(world: &mut World, task: u64) {
+pub(super) fn request_changes(world: &mut World, task: u64) {
     fake::grant(&mut world.fake, b"org/repo", 7, raw::Permission::Write);
     let pull = change_row(world, task).pull.expect("pull opened at original head");
     assert!(matches!(

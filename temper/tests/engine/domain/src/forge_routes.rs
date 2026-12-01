@@ -361,6 +361,8 @@ pub struct StoryLimits {
     pub notes: Option<authority::Scopes>,
     /// The chat may delegate to its owner's role before goal narrowing.
     pub person_executor: bool,
+    /// The project policy includes maintainer and member roles, without adding landing rules.
+    pub collaborator_roles: bool,
     /// An external procedure makes a change through its committed batch.
     pub procedure_batch: bool,
     pub tier: Option<crate::tier_runs::Tier>,
@@ -892,7 +894,7 @@ impl World {
             let mut landings = skein_lib::Map::with_capacity(limits.authority.projects);
             let mut landing_rules =
                 engine::LandingRules { deployment: Box::default(), projects: skein_lib::Map::with_capacity(1) };
-            if approval.is_some() || agent_gate || owner_gate {
+            if approval.is_some() || agent_gate || owner_gate || timing.collaborator_roles {
                 limits.authority.roles = 3;
             }
             if documents.is_some() {
@@ -1097,7 +1099,7 @@ impl World {
                 policy.ceiling.tools = authority::Tools(tools.unwrap_or(1023));
                 policy.ceiling.grants.clone_from(&rules.ceiling.grants);
                 policy.projections.clone_from(&rules.ceiling.grants);
-                if approval.is_some() || agent_gate || owner_gate {
+                if approval.is_some() || agent_gate || owner_gate || timing.collaborator_roles {
                     let mut maintainer = policy.roles[0].clone();
                     maintainer.number = 1;
                     let mut member = maintainer.clone();

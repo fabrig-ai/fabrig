@@ -84,12 +84,26 @@ pub(super) fn pushed_path_change_after_adoption(
 }
 
 fn pushed_path_change_as_after_adoption(
-    mut world: World,
+    world: World,
     landing: &[u8],
     edits: &[(&[u8], &[u8])],
     base_edit: Option<&[u8]>,
     pull_author: Option<u64>,
 ) -> (World, u64, u64, u64) {
+    let (mut world, task, head, base, result) =
+        pushed_path_change_before_result(world, landing, edits, base_edit, pull_author);
+    world.send(result);
+    (world, task, head, base)
+}
+
+/// The producer has pushed, but the root has not heard its result yet.
+pub(super) fn pushed_path_change_before_result(
+    mut world: World,
+    landing: &[u8],
+    edits: &[(&[u8], &[u8])],
+    base_edit: Option<&[u8]>,
+    pull_author: Option<u64>,
+) -> (World, u64, u64, u64, engine::Event) {
     let start = world.fake.branch(b"org/repo", b"main").expect("initial main");
     if landing != b"main" {
         assert_eq!(
@@ -185,8 +199,7 @@ fn pushed_path_change_as_after_adoption(
         },
         engine::Parts::none(),
     );
-    world.send(event);
-    (world, task, head, base)
+    (world, task, head, base, event)
 }
 
 fn assert_no_update_or_delegate(world: &World, task: u64) {
