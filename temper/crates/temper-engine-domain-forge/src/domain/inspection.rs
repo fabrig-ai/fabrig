@@ -148,6 +148,13 @@ impl Domain {
         super::read_session::inspection_bound(self, task)
     }
 
+    /// Whether a current head and base pair is known to be short of the owners' sign-off.
+    #[must_use]
+    pub fn inspection_temper_dir_owner_short(&self, task: u64) -> bool {
+        let Some(row) = self.changes.get(&task) else { return false };
+        self.temper_dir_owner_short(row)
+    }
+
     /// A caller's bound when the last read was a view behind its expected state.
     #[must_use]
     pub fn inspection_change_behind(&self, task: u64) -> Option<Wall> {
