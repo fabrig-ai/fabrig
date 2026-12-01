@@ -101,8 +101,9 @@ kernel with `io_uring_disabled` set, or macOS (Apple Silicon, from macOS
   record completes, or waits again if it would still block: a readiness
   that another reader took first is no failure.
 - **A descriptor the backend did not make** (an inherited standard
-  stream, the signalfd startup opened) keeps its flags: changing them
-  would change them for every process that shares it. A socket's
+  stream, the signalfd startup opened, a held listener or root a
+  `Spawn` gives its child) keeps its flags: changing them would change
+  them for every process that shares it. A socket's
   `Recv` and `Send` on it ask not to block, call by call
   (`MSG_DONTWAIT`), and are attempted at once as on the backend's own.
   Any other record on it waits for readiness first, then makes its one
