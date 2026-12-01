@@ -297,13 +297,22 @@
     finding P/N's blame to landing COMMIT." or "Moved finding P/N's
     blame to no landing.", COMMIT its first twelve digits
     (`../red-repairs.md`, section 3);
+  - `{"act": "defer", "number", "until", "why"}`, `until` an object
+    naming one of `answer` (a question number), `task` (a task number)
+    and `at` (Unix-epoch nanoseconds), as `message`'s `defer` form takes
+    it, and `why` as `hand` takes it, by the task holding the finding's
+    live holding: "Deferred finding P/N until UNTIL: WHY.", UNTIL `the
+    answer to question Q`, `task T ends` or `Unix-epoch ns TIME`
+    (`../finding-holdings.md`, 6);
   - `{"act": "list", "state", "mine"}`, both optional: the project's
     areas, a line each, `NAME (OWNER, HOLDER): WORDS`, its triager's
     line, then its findings newest first, a line each, `P/N STATE KIND
-    SEVERITY AREA HOLDER: TITLE`, cut to the answer's bound with `and K
-    more`;
+    SEVERITY AREA HOLDER DELIVERY: TITLE`, DELIVERY its holding's state
+    as `../finding-holdings.md`, 9 gives it, cut to the answer's bound
+    with `and K more`;
   - `{"act": "show", "number"}`: one finding whole, as `temper ctl
-    finding show` prints it.
+    finding show` prints it, its holding's line among it
+    (`../finding-holdings.md`, 9).
 
   `HOLDER` is `task N`, `party N` or `role N`, by `../areas.md`, section
   4. Its refusals are `../areas.md`, section 7's words, and
@@ -314,7 +323,8 @@
   in a red finding's outlook (`../red-findings.md`, section 4, *Read by
   its holder*). `repair` and `blame` came with the host tools'
   contract's next version, and `escalate` and `answered` with the one
-  after; a `finding` call of a version before is handed on unchanged.
+  after, and `defer` with the next one again; a `finding` call of a
+  version before is handed on unchanged.
 
 - **`red`,** of the delegate family, declared where `finding` is, so
   that a goal's coordinator records the failures its branch carries
