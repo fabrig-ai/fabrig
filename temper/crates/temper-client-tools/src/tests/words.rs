@@ -47,6 +47,7 @@ fn every_shown_is_in_the_vocabulary() {
                             b"person-tasks",
                             b"results",
                             b"replies",
+                            b"offers",
                         ]
                         .join(&b'|')
                 } else if argument.kind == Kind::Order {

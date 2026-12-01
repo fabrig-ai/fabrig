@@ -10,22 +10,18 @@ use jig_client::{Family, Watchable, contract as c};
 use skein_json::writer::Encoder;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
-pub(super) fn watch(subject: Subject) -> Watchable {
+#[must_use]
+pub fn watch(subject: Subject) -> Watchable {
     match subject {
         Subject::Offers => attention::offers_watch(),
-        Subject::Decided(project) => Watchable::Family {
-            scope: c::Scope::Project(project),
-            window: c::Window { rows: 0, after: None },
-            record: Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::watching(&w::Watching { watch: w::Watch::Decided(w::DecidedSubject { project }) }),
-            },
-        },
+        Subject::Decided(project) => {
+            crate::watch(c::Scope::Project(project), w::Watch::Decided(w::DecidedSubject { project }))
+        }
     }
 }
 
-pub(super) fn delivery(subject: Subject, record: &Family, inbox: &mut Inbox) -> bool {
+#[must_use]
+pub fn delivery(subject: Subject, record: &Family, inbox: &mut Inbox) -> bool {
     match subject {
         Subject::Offers => {
             let Some(offers) = attention::decode_offers(record, &w::CEILINGS) else { return false };
@@ -63,7 +59,7 @@ fn decided(project: u32, record: &Family, inbox: &mut Inbox) -> bool {
     true
 }
 
-pub(super) fn offers_text(inbox: &Inbox, out: &mut Text) {
+pub fn offers_text(inbox: &Inbox, out: &mut Text) {
     let Some(offers) = offers(inbox) else { return };
     let mut any = false;
     for row in &offers.rows {
@@ -86,7 +82,7 @@ pub(super) fn offers_text(inbox: &Inbox, out: &mut Text) {
     }
 }
 
-pub(super) fn offers_json(inbox: &Inbox, out: &mut Encoder) {
+pub fn offers_json(inbox: &Inbox, out: &mut Encoder) {
     let offers = offers(inbox);
     if !inbox.offers_only() && !any_shown(inbox, offers.as_ref()) {
         return;

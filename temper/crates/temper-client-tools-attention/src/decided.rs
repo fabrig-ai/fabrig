@@ -1,22 +1,20 @@
 //! Decided for you (temper/docs/design/client/ctl/tools-reads.md, 1; tools-acts.md, 1).
 mod print;
 
-use crate::{
-    jig::{
-        self,
-        call::{Call, number},
-        render::{self, Text},
-        runner::{Called, Out},
-        table::{Keyed, Kind, Occurs::Required, Tool, flag, positional},
-    },
-    root::Limits,
-};
+use crate::{family, finish, jig};
 use alloc::boxed::Box;
+use jig::{
+    Limits,
+    call::number,
+    render::{self, Text},
+    runner::{Called, Out},
+    table::{Keyed, Kind, Occurs::Required, Tool, flag, positional},
+};
 use jig_client::{
     Answered, Ask, Client, Event, Handle, Key, Latest, Outcome, Readable, Readout, State, Told, Why, contract as c,
 };
-use skein_lib::{Decimal, Env, Map, Queue, Reader, RequestKey, Rng, bytes::concat, sha256::Sha256};
-use temper_client_domain_forge::{forge, forge::decided, owner::Owner};
+use skein_lib::{Decimal, Map, Queue, Reader, RequestKey, Rng, bytes::concat, sha256::Sha256};
+use temper_client_domain_forge::{Limits as DomainLimits, forge, forge::decided, owner::Owner};
 use temper_client_protocol_wire::{
     self as wire,
     v1::{self as w, Record},
@@ -24,7 +22,7 @@ use temper_client_protocol_wire::{
 
 const PROJECT: jig::table::Argument =
     flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project's Decided for you");
-pub(crate) const LIST: Tool = Tool {
+pub const LIST: Tool = Tool {
     name: b"decided list",
     line: b"Read what was decided for you and what asked you",
     prints: b"Decided rows, then asked rows, with any chat answers or suggestions; says when more rows exist",
@@ -35,7 +33,7 @@ pub(crate) const LIST: Tool = Tool {
     notes: b"Reads only your rows. Use a decided row's number with decided overturn.\n",
 };
 
-pub(crate) const OVERTURN: Tool = Tool {
+pub const OVERTURN: Tool = Tool {
     name: b"decided overturn",
     line: b"Overturn a decision and tell the work it concerned",
     prints: b"`overturned: row N, told task T`; refusals exit 2",
@@ -50,7 +48,7 @@ pub(crate) const OVERTURN: Tool = Tool {
 };
 
 #[derive(Debug)]
-pub(crate) struct Decisions {
+pub struct Decisions {
     waiting: Queue<Called>,
     watching: Map<Handle, Watching>,
     reading: Map<Handle, Overturn>,
@@ -81,7 +79,8 @@ enum Sending {
 }
 
 impl Decisions {
-    pub(crate) fn new(rows: u32, seed: u64) -> Self {
+    #[must_use]
+    pub fn new(rows: u32, seed: u64) -> Self {
         Self {
             waiting: Queue::with_capacity(rows),
             watching: Map::with_capacity(rows),
@@ -91,7 +90,8 @@ impl Decisions {
         }
     }
 
-    pub(crate) fn calls(&self) -> usize {
+    #[must_use]
+    pub fn calls(&self) -> usize {
         skein_lib::usize_of(self.waiting.len())
             .saturating_add(skein_lib::usize_of(self.watching.len()))
             .saturating_add(skein_lib::usize_of(self.reading.len()))
@@ -99,37 +99,47 @@ impl Decisions {
     }
 }
 
-fn tool(call: &Call) -> &'static Tool {
-    crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool")
-}
-
-pub(crate) fn owns(call: &Call) -> bool {
-    let name = tool(call).name;
+#[must_use]
+pub fn owns(name: &[u8]) -> bool {
     name == LIST.name || name == OVERTURN.name
 }
 
-pub(crate) fn call(state: &mut Decisions, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
-    if jig::argv::check(crate::table::TOOLS, &called.call, &env.limits.tools).is_err() {
+pub fn call(
+    state: &mut Decisions,
+    me: Option<&c::Me>,
+    forge_limits: forge::Limits,
+    limits: &Limits,
+    table: &[&Tool],
+    called: Called,
+    out: &mut Queue<Out>,
+) {
+    if jig::argv::check(table, &called.call, limits).is_err() {
         fail(called, b"invalid decided call", 1, out);
         return;
     }
     state.waiting.push(called);
-    ready(state, client, env, out);
+    ready(state, me, forge_limits, table, out);
 }
 
-pub(crate) fn ready(state: &mut Decisions, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>) {
-    let Some(me) = crate::forge::me(client) else { return };
+pub fn ready(
+    state: &mut Decisions,
+    me: Option<&c::Me>,
+    forge_limits: forge::Limits,
+    table: &[&Tool],
+    out: &mut Queue<Out>,
+) {
+    let Some(me) = me else { return };
     for _ in 0..state.waiting.len() {
         let called = state.waiting.pop().expect("counted waiting calls");
         let Some(project) = jig::runner::reads::project(&called.call, me) else {
             fail(called, b"unknown project", 1, out);
             continue;
         };
-        let Some(subject) = decided::watch(project, &env.limits.domain.forge) else {
+        let Some(subject) = decided::watch(project, &forge_limits) else {
             fail(called, b"could not open Decided for you", 1, out);
             continue;
         };
-        let number = if tool(&called.call).name == OVERTURN.name {
+        let number = if table.get(usize::from(called.call.tool)).expect("parsed tool").name == OVERTURN.name {
             Some(u32::try_from(number(&called.call, 1).expect("checked row number")).expect("bounded row number"))
         } else {
             None
@@ -144,9 +154,17 @@ fn handle(called: &Called, slot: u32) -> Handle {
     Handle { asker: Owner::Forge.asker(), number: (u64::from(called.call_number) << 32_u32) | u64::from(slot) }
 }
 
-pub(crate) fn told(state: &mut Decisions, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
+pub fn told(
+    state: &mut Decisions,
+    client: &Client,
+    domain: &DomainLimits,
+    limits: &Limits,
+    diagnostic_prefix: &[u8],
+    told: &Told,
+    out: &mut Queue<Out>,
+) {
     match told {
-        Told::Changed { handle } => latest(state, client, &env.limits, *handle, out),
+        Told::Changed { handle } => latest(state, client, domain, limits, *handle, out),
         Told::Ended { handle, why } => {
             if let Some(watching) = state.watching.remove(handle) {
                 out.push(Out::Client { event: Event::Unwatch { handle: *handle } });
@@ -162,19 +180,26 @@ pub(crate) fn told(state: &mut Decisions, client: &Client, env: &Env<Limits>, to
         }
         Told::Page { handle, page } => {
             if let Some(act) = state.reading.remove(handle) {
-                target_read(state, &env.limits, act, page, out);
+                target_read(state, domain.forge, act, page, out);
             }
         }
         Told::Answered { key, outcome } => {
             if let Some(sending) = state.sending.remove(key) {
-                answer(state, &env.limits, sending, outcome, out);
+                answer(state, domain.forge, limits, diagnostic_prefix, sending, outcome, out);
             }
         }
         Told::Link { .. } | Told::Pending { .. } | Told::Kept { .. } | Told::Dropped { .. } | Told::Text { .. } => {}
     }
 }
 
-fn latest(state: &mut Decisions, client: &Client, limits: &Limits, handle: Handle, out: &mut Queue<Out>) {
+fn latest(
+    state: &mut Decisions,
+    client: &Client,
+    domain: &DomainLimits,
+    limits: &Limits,
+    handle: Handle,
+    out: &mut Queue<Out>,
+) {
     if !state.watching.contains_key(&handle) {
         return;
     }
@@ -185,13 +210,13 @@ fn latest(state: &mut Decisions, client: &Client, limits: &Limits, handle: Handl
     let watching = state.watching.remove(&handle).expect("checked decisions watch");
     out.push(Out::Client { event: Event::Unwatch { handle } });
     if let Some(Latest::Family(record)) = doc.latest
-        && let Some(document) = decided::document(record, limits.domain.forge)
+        && let Some(document) = decided::document(record, domain.forge)
         && document.project == watching.project
     {
         if let Some(number) = watching.number {
-            prepare(state, limits, watching.called, &document, number, out);
+            prepare(state, domain.client.domain.text, watching.called, &document, number, out);
         } else {
-            let printed = print::list(&document, watching.called.json, &limits.tools);
+            let printed = print::list(&document, watching.called.json, limits);
             finish(watching.called, printed, out);
         }
     } else {
@@ -201,7 +226,7 @@ fn latest(state: &mut Decisions, client: &Client, limits: &Limits, handle: Handl
 
 fn prepare(
     state: &mut Decisions,
-    limits: &Limits,
+    message_bytes: u32,
     called: Called,
     document: &w::Decisions,
     number: u32,
@@ -222,9 +247,7 @@ fn prepare(
         return;
     }
     let target = decided::overturn_target(row);
-    let Ok(words) =
-        c::Text::new(decided::overturn_words(&row.question, &row.took, row.goal), limits.domain.client.domain.text)
-    else {
+    let Ok(words) = c::Text::new(decided::overturn_words(&row.question, &row.took, row.goal), message_bytes) else {
         fail(called, b"overturn message does not fit", 2, out);
         return;
     };
@@ -246,7 +269,13 @@ fn row(document: &w::Decisions, number: u32) -> Option<&w::Decision> {
     None
 }
 
-fn target_read(state: &mut Decisions, limits: &Limits, act: Overturn, page: &Readout, out: &mut Queue<Out>) {
+fn target_read(
+    state: &mut Decisions,
+    forge_limits: forge::Limits,
+    act: Overturn,
+    page: &Readout,
+    out: &mut Queue<Out>,
+) {
     let task = if let Readout::Jig(c::ReadResult::Value(value)) = page
         && let Some((task, _)) = render::read_task(value)
         && task.chip.task == act.target
@@ -269,12 +298,12 @@ fn target_read(state: &mut Decisions, limits: &Limits, act: Overturn, page: &Rea
         fail(act.called, &concat(&[b"could not read task ", target.as_bytes()]), 2, out);
         return;
     }
-    let Some(request) = decided::overturn(act.project, act.number, &limits.domain.forge) else {
+    let Some(request) = decided::overturn(act.project, act.number, &forge_limits) else {
         fail(act.called, b"could not encode overturn", 1, out);
         return;
     };
     let name = match &act.called.call.key {
-        Some(key) => crate::key::engine(key),
+        Some(key) => jig::key::named(temper_client_domain_forge::key::TOOLS, key),
         None => {
             let low = u128::from(state.names.next_u64());
             let high = u128::from(state.names.next_u64()) << 64_u32;
@@ -286,10 +315,18 @@ fn target_read(state: &mut Decisions, limits: &Limits, act: Overturn, page: &Rea
     out.push(Out::Client { event: Event::Send { key, name: Some(name), request } });
 }
 
-fn answer(state: &mut Decisions, limits: &Limits, sending: Sending, outcome: &Outcome, out: &mut Queue<Out>) {
+fn answer(
+    state: &mut Decisions,
+    forge_limits: forge::Limits,
+    limits: &Limits,
+    diagnostic_prefix: &[u8],
+    sending: Sending,
+    outcome: &Outcome,
+    out: &mut Queue<Out>,
+) {
     match sending {
         Sending::Overturn { act, name } => {
-            let answer = forge_answer(outcome, limits);
+            let answer = forge_answer(outcome, forge_limits);
             if answer == Some(w::Outcome::Overturned) {
                 tell_task(state, act, name, out);
             } else if let Some(w::Outcome::OverturnRefused(refused)) = answer {
@@ -299,7 +336,7 @@ fn answer(state: &mut Decisions, limits: &Limits, sending: Sending, outcome: &Ou
                 };
                 fail(act.called, words, 2, out);
             } else {
-                overturn_failed(act.called, outcome, limits, out);
+                overturn_failed(act.called, outcome, limits, diagnostic_prefix, out);
             }
         }
         Sending::Message { called, number, target } => {
@@ -317,17 +354,17 @@ fn answer(state: &mut Decisions, limits: &Limits, sending: Sending, outcome: &Ou
                 | Outcome::Unsent
                 | Outcome::Full { .. }
                 | Outcome::Lost => {
-                    let printed = other_outcome(outcome, &jig::rows::MESSAGE, false, limits);
+                    let printed = other_outcome(outcome, &jig::rows::MESSAGE, false, limits, diagnostic_prefix);
                     Some(Box::from(printed.stderr.strip_suffix(b"\n").unwrap_or(&printed.stderr)))
                 }
             };
-            let printed = print::overturned(number, target, message.as_deref(), called.json, &limits.tools);
+            let printed = print::overturned(number, target, message.as_deref(), called.json, limits);
             finish(called, printed, out);
         }
     }
 }
 
-fn overturn_failed(called: Called, outcome: &Outcome, limits: &Limits, out: &mut Queue<Out>) {
+fn overturn_failed(called: Called, outcome: &Outcome, limits: &Limits, diagnostic_prefix: &[u8], out: &mut Queue<Out>) {
     match outcome {
         Outcome::Answered(Answered::Jig(c::Answer::Refused { refusal, .. })) => {
             fail(called, &refusal_words(refusal, limits), 2, out);
@@ -341,18 +378,18 @@ fn overturn_failed(called: Called, outcome: &Outcome, limits: &Limits, out: &mut
         | Outcome::Unsent
         | Outcome::Full { .. }
         | Outcome::Lost => {
-            let printed = other_outcome(outcome, &OVERTURN, called.json, limits);
+            let printed = other_outcome(outcome, &OVERTURN, called.json, limits, diagnostic_prefix);
             finish(called, printed, out);
         }
     }
 }
 
-fn forge_answer(outcome: &Outcome, limits: &Limits) -> Option<w::Outcome> {
+fn forge_answer(outcome: &Outcome, forge_limits: forge::Limits) -> Option<w::Outcome> {
     let Outcome::Answered(Answered::Family(record)) = outcome else { return None };
     if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
         return None;
     }
-    let bounds = forge::wire_limits(&limits.domain.forge)?;
+    let bounds = forge::wire_limits(&forge_limits)?;
     let mut reader = Reader::new(&record.bytes);
     let answer = w::Answer::decode(&bounds, &mut reader).ok()?;
     reader.is_empty().then_some(answer.outcome)
@@ -378,7 +415,7 @@ fn tell_task(state: &mut Decisions, act: Overturn, name: RequestKey, out: &mut Q
 }
 
 fn refusal_words(refusal: &c::Refusal, limits: &Limits) -> Box<[u8]> {
-    let book = render::document::phrasebook(limits.tools.text);
+    let book = render::document::phrasebook(limits.text);
     let mut measure = Text::measure();
     render::acts::refusal(refusal, &book, &mut measure);
     let mut out = Text::writing_exact(measure);
@@ -386,13 +423,16 @@ fn refusal_words(refusal: &c::Refusal, limits: &Limits) -> Box<[u8]> {
     out.finish()
 }
 
-fn other_outcome(outcome: &Outcome, tool: &'static Tool, json: bool, limits: &Limits) -> jig::Printed {
-    let request = Ask::Family {
-        scope: c::Scope::Own,
-        record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: Box::default() },
-    };
+fn other_outcome(
+    outcome: &Outcome,
+    tool: &'static Tool,
+    json: bool,
+    limits: &Limits,
+    diagnostic_prefix: &[u8],
+) -> jig::Printed {
+    let request = Ask::Family { scope: c::Scope::Own, record: family(Box::default()) };
     let operation = render::outcome::Operation::for_call(&request, tool);
-    render::outcome::print(&operation, outcome, json, None, &limits.tools, crate::root::DIAGNOSTIC_PREFIX)
+    render::outcome::print(&operation, outcome, json, None, limits, diagnostic_prefix)
 }
 
 fn refuse_row(called: Called, number: u32, why: &[u8], out: &mut Queue<Out>) {
@@ -403,8 +443,4 @@ fn refuse_row(called: Called, number: u32, why: &[u8], out: &mut Queue<Out>) {
 fn fail(called: Called, words: &[u8], status: u8, out: &mut Queue<Out>) {
     let printed = render::failure(words, called.json, status);
     finish(called, printed, out);
-}
-
-fn finish(called: Called, printed: jig::Printed, out: &mut Queue<Out>) {
-    out.push(Out::Printed { number: called.number, printed });
 }

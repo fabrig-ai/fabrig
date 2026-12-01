@@ -1,31 +1,29 @@
 //! Chat leases and standing offers (temper/docs/design/client/ctl/tools-acts.md, 1; tools-reads.md, 1).
-use crate::{
-    jig::{
-        self,
-        call::{Call, Project, Value, number, value},
-        render::{self, Text},
-        runner::{Called, Out},
-        table::{
-            Keyed, Kind,
-            Occurs::{Optional, Required},
-            Tool, flag, positional, switch,
-        },
-    },
-    root::Limits,
-};
+use crate::{family, finish, jig, watch};
 use alloc::boxed::Box;
+use jig::{
+    Limits,
+    call::{Call, Project, Value, number, value},
+    render::{self, Text},
+    runner::{Called, Out},
+    table::{
+        Keyed, Kind,
+        Occurs::{Optional, Required},
+        Tool, flag, positional, switch,
+    },
+};
 use jig_client::{
     Ask, Client, Event, Family, Handle, Key, Latest, Outcome, Readable, Readout, State, Told, Watchable, contract as c,
 };
 use skein_json::writer::{self, Encoder};
-use skein_lib::{Env, Map, Queue, Reader};
+use skein_lib::{Map, Queue, Reader};
 use temper_client_domain_forge::{forge, owner::Owner};
 use temper_client_protocol_wire::{
     self as wire,
     v1::{self as w, Record},
 };
 
-pub(crate) const ATTEND: Tool = Tool {
+pub const ATTEND: Tool = Tool {
     name: b"chat attend",
     line: b"Attend your chat for 90 seconds, or leave it",
     prints: b"`attended: chat N` or `left: chat N`; unknown chat exits 2",
@@ -39,7 +37,7 @@ pub(crate) const ATTEND: Tool = Tool {
     notes: b"Sends one request; it does not keep renewing the lease.\n",
 };
 
-pub(crate) const OFFERS: Tool = Tool {
+pub const OFFERS: Tool = Tool {
     name: b"offer list",
     line: b"List the standing offers of your chats",
     prints: b"Each offer's chat, number, way, title, prompt and whether its chat is attended, newest last",
@@ -52,7 +50,7 @@ pub(crate) const OFFERS: Tool = Tool {
 };
 
 #[derive(Debug)]
-pub(crate) struct Attention {
+pub struct Attention {
     waiting: Queue<Called>,
     sent: Map<Key, (Called, w::Attend)>,
     watching: Map<Handle, Listing>,
@@ -75,7 +73,8 @@ struct Filtering {
 }
 
 impl Attention {
-    pub(crate) fn new(rows: u32) -> Self {
+    #[must_use]
+    pub fn new(rows: u32) -> Self {
         Self {
             waiting: Queue::with_capacity(rows),
             sent: Map::with_capacity(rows),
@@ -84,7 +83,8 @@ impl Attention {
         }
     }
 
-    pub(crate) fn calls(&self) -> usize {
+    #[must_use]
+    pub fn calls(&self) -> usize {
         skein_lib::usize_of(self.waiting.len())
             .saturating_add(skein_lib::usize_of(self.sent.len()))
             .saturating_add(skein_lib::usize_of(self.watching.len()))
@@ -92,31 +92,42 @@ impl Attention {
     }
 }
 
-fn name(call: &Call) -> &[u8] {
-    crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name
+#[must_use]
+pub fn owns(name: &[u8]) -> bool {
+    name == ATTEND.name || name == OFFERS.name
 }
 
-pub(crate) fn owns(call: &Call) -> bool {
-    name(call) == ATTEND.name || name(call) == OFFERS.name
-}
-
-pub(crate) fn call(state: &mut Attention, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
-    if jig::argv::check(crate::table::TOOLS, &called.call, &env.limits.tools).is_err() {
+pub fn call(
+    state: &mut Attention,
+    me: Option<&c::Me>,
+    forge_limits: forge::Limits,
+    limits: &Limits,
+    table: &[&Tool],
+    called: Called,
+    out: &mut Queue<Out>,
+) {
+    if jig::argv::check(table, &called.call, limits).is_err() {
         let printed = render::failure(b"invalid chat attendance or offer list call", called.json, 1);
         finish(called, printed, out);
         return;
     }
     state.waiting.push(called);
-    ready(state, client, env, out);
+    ready(state, me, forge_limits, table, out);
 }
 
-pub(crate) fn ready(state: &mut Attention, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>) {
-    let Some(me) = crate::forge::me(client) else { return };
+pub fn ready(
+    state: &mut Attention,
+    me: Option<&c::Me>,
+    forge_limits: forge::Limits,
+    table: &[&Tool],
+    out: &mut Queue<Out>,
+) {
+    let Some(me) = me else { return };
     for _ in 0..state.waiting.len() {
         let called = state.waiting.pop().expect("counted waiting calls");
         let serial = u64::from(called.call_number) << 32_u32;
-        let bounds = forge::wire_limits(&env.limits.domain.forge).expect("checked limits");
-        if name(&called.call) == ATTEND.name {
+        let bounds = forge::wire_limits(&forge_limits).expect("checked limits");
+        if table.get(usize::from(called.call.tool)).expect("parsed tool").name == ATTEND.name {
             let call = w::Attend {
                 chat: number(&called.call, 0).expect("checked chat number"),
                 leave: value(&called.call, 1).is_some(),
@@ -147,15 +158,7 @@ pub(crate) fn ready(state: &mut Attention, client: &Client, env: &Env<Limits>, o
 }
 
 pub(super) fn offers_watch() -> Watchable {
-    Watchable::Family {
-        scope: c::Scope::Own,
-        window: c::Window { rows: 0, after: None },
-        record: family(wire::watching(&w::Watching { watch: w::Watch::Offers })),
-    }
-}
-
-fn family(bytes: Box<[u8]>) -> Family {
-    Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes }
+    watch(c::Scope::Own, w::Watch::Offers)
 }
 
 fn project(call: &Call, me: &c::Me) -> Result<Option<u32>, ()> {
@@ -174,15 +177,23 @@ fn project(call: &Call, me: &c::Me) -> Result<Option<u32>, ()> {
     }
 }
 
-pub(crate) fn told(state: &mut Attention, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
+pub fn told(
+    state: &mut Attention,
+    client: &Client,
+    forge_limits: forge::Limits,
+    limits: &Limits,
+    diagnostic_prefix: &[u8],
+    told: &Told,
+    out: &mut Queue<Out>,
+) {
     match told {
         Told::Answered { key, outcome } => {
             if let Some((called, call)) = state.sent.remove(key) {
-                let printed = answer(&call, outcome, called.json, &env.limits);
+                let printed = answer(&call, outcome, called.json, forge_limits, limits, diagnostic_prefix);
                 finish(called, printed, out);
             }
         }
-        Told::Changed { handle } => latest(state, client, &env.limits, *handle, out),
+        Told::Changed { handle } => latest(state, client, forge_limits, limits, *handle, out),
         Told::Ended { handle, .. } => {
             if let Some(listing) = state.watching.remove(handle) {
                 let printed = render::failure(b"offers watch ended", listing.called.json, 2);
@@ -194,7 +205,7 @@ pub(crate) fn told(state: &mut Attention, client: &Client, env: &Env<Limits>, to
                 match included(page, filtering.chat, filtering.project) {
                     Ok(include) => {
                         filtering.included.insert(filtering.chat, include).expect("one entry per offered chat");
-                        filter(state, filtering, &env.limits, out);
+                        filter(state, filtering, limits, out);
                     }
                     Err(()) => {
                         let printed = render::failure(b"could not read the offer's chat", filtering.called.json, 2);
@@ -207,12 +218,19 @@ pub(crate) fn told(state: &mut Attention, client: &Client, env: &Env<Limits>, to
     }
 }
 
-fn answer(call: &w::Attend, outcome: &Outcome, json: bool, limits: &Limits) -> jig::Printed {
+fn answer(
+    call: &w::Attend,
+    outcome: &Outcome,
+    json: bool,
+    forge_limits: forge::Limits,
+    limits: &Limits,
+    diagnostic_prefix: &[u8],
+) -> jig::Printed {
     match outcome {
         Outcome::Answered(jig_client::Answered::Family(record))
             if record.family == wire::FORGE && record.version == wire::CLIENT_VERSION =>
         {
-            let bounds = forge::wire_limits(&limits.domain.forge).expect("checked limits");
+            let bounds = forge::wire_limits(&forge_limits).expect("checked limits");
             let mut reader = Reader::new(&record.bytes);
             if let Ok(answer) = w::Answer::decode(&bounds, &mut reader)
                 && reader.is_empty()
@@ -239,12 +257,19 @@ fn answer(call: &w::Attend, outcome: &Outcome, json: bool, limits: &Limits) -> j
                 &Ask::Family { scope: c::Scope::Own, record: family(Box::new([])) },
                 &ATTEND,
             );
-            render::outcome::print(&operation, outcome, json, None, &limits.tools, crate::root::DIAGNOSTIC_PREFIX)
+            render::outcome::print(&operation, outcome, json, None, limits, diagnostic_prefix)
         }
     }
 }
 
-fn latest(state: &mut Attention, client: &Client, limits: &Limits, handle: Handle, out: &mut Queue<Out>) {
+fn latest(
+    state: &mut Attention,
+    client: &Client,
+    forge_limits: forge::Limits,
+    limits: &Limits,
+    handle: Handle,
+    out: &mut Queue<Out>,
+) {
     if !state.watching.contains_key(&handle) {
         return;
     }
@@ -254,7 +279,7 @@ fn latest(state: &mut Attention, client: &Client, limits: &Limits, handle: Handl
     }
     let listing = state.watching.remove(&handle).expect("checked offers watch");
     out.push(Out::Client { event: Event::Unwatch { handle } });
-    let Some(offers) = listed_offers(document.latest, limits) else {
+    let Some(offers) = listed_offers(document.latest, forge_limits) else {
         let printed = render::failure(b"invalid offers document", listing.called.json, 1);
         finish(listing.called, printed, out);
         return;
@@ -279,9 +304,9 @@ fn latest(state: &mut Attention, client: &Client, limits: &Limits, handle: Handl
     }
 }
 
-fn listed_offers(latest: Option<&Latest>, limits: &Limits) -> Option<w::Offers> {
+fn listed_offers(latest: Option<&Latest>, forge_limits: forge::Limits) -> Option<w::Offers> {
     let Some(Latest::Family(record)) = latest else { return None };
-    decode_offers(record, &forge::wire_limits(&limits.domain.forge)?)
+    decode_offers(record, &forge::wire_limits(&forge_limits)?)
 }
 
 pub(super) fn decode_offers(record: &Family, limits: &w::Limits) -> Option<w::Offers> {
@@ -321,7 +346,7 @@ fn included(page: &Readout, chat: u64, project: u32) -> Result<bool, ()> {
 
 fn attendance(call: &w::Attend, json: bool, limits: &Limits) -> jig::Printed {
     let bytes = if json {
-        let bounds = writer::Limits { depth: 1, length: limits.tools.text };
+        let bounds = writer::Limits { depth: 1, length: limits.text };
         let mut measure = Encoder::measure(&bounds);
         attendance_json(call, &mut measure);
         let Ok(size) = measure.measured() else { return render::failure(b"attendance result limit", json, 1) };
@@ -347,7 +372,7 @@ fn attendance_json(call: &w::Attend, out: &mut Encoder) {
 
 fn print_offers(offers: &w::Offers, only: Option<&Map<u64, bool>>, json: bool, limits: &Limits) -> jig::Printed {
     let bytes = if json {
-        let bounds = writer::Limits { depth: 4, length: limits.tools.text };
+        let bounds = writer::Limits { depth: 4, length: limits.text };
         let mut measure = Encoder::measure(&bounds);
         offers_json(offers, only, &mut measure);
         let Ok(size) = measure.measured() else { return render::failure(b"offers result limit", json, 1) };
@@ -452,8 +477,4 @@ fn optional_text(value: Option<&[u8]>, out: &mut Encoder) {
 
 fn success(bytes: Box<[u8]>) -> jig::Printed {
     jig::Printed { file: jig::FileEnd::Keep, status: 0, stdout: bytes, stderr: Box::default() }
-}
-
-fn finish(called: Called, printed: jig::Printed, out: &mut Queue<Out>) {
-    out.push(Out::Printed { number: called.number, printed });
 }

@@ -250,15 +250,31 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 root.next = call_number.checked_add(1);
                 root.patience
                     .insert(call_number, (number, env.now.saturating_add(crate::limits::call_deadline(&call))));
-                let forge = crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name
-                    == crate::adopt::ROW.name;
+                let table = crate::table::TOOLS;
+                let name = table.get(usize::from(call.tool)).expect("parsed tool").name;
                 let called = runner::Called { number, call_number, call, json, value };
                 if crate::push::owns(&called.call) {
                     crate::push::call(&mut root.devices, &root.client, env, called, &mut child);
-                } else if crate::attention::owns(&called.call) {
-                    crate::attention::call(&mut root.attention, &root.client, env, called, &mut child);
-                } else if crate::decided::owns(&called.call) {
-                    crate::decided::call(&mut root.decisions, &root.client, env, called, &mut child);
+                } else if crate::attention::owns(name) {
+                    crate::attention::call(
+                        &mut root.attention,
+                        crate::forge::me(&root.client),
+                        env.limits.domain.forge,
+                        &env.limits.tools,
+                        table,
+                        called,
+                        &mut child,
+                    );
+                } else if crate::decided::owns(name) {
+                    crate::decided::call(
+                        &mut root.decisions,
+                        crate::forge::me(&root.client),
+                        env.limits.domain.forge,
+                        &env.limits.tools,
+                        table,
+                        called,
+                        &mut child,
+                    );
                 } else if crate::finding::owns(&called.call) {
                     crate::finding::call(&mut root.findings, &root.client, env, called, &mut child);
                 } else if crate::making::owns(&called.call) {
@@ -281,7 +297,7 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                     crate::forges::call(&mut root.forges, &root.client, env, called, &mut child);
                 } else if crate::drafts::owns(&called.call) {
                     crate::drafts::call(&mut root.drafts, &root.client, env, called, &mut child);
-                } else if forge {
+                } else if name == crate::adopt::ROW.name {
                     crate::forge::call(&mut root.adopter, &root.client, &env.limits, called, &mut child);
                 } else {
                     runner::call(&mut root.runner, &root.client, &tools_env(env), called, &mut child);
@@ -547,8 +563,24 @@ fn route_owner(
                 legacy_start(root, env, legacy, child);
             }
             crate::push::told(&mut root.devices, &root.client, env, &told, child);
-            crate::attention::told(&mut root.attention, &root.client, env, &told, child);
-            crate::decided::told(&mut root.decisions, &root.client, env, &told, child);
+            crate::attention::told(
+                &mut root.attention,
+                &root.client,
+                env.limits.domain.forge,
+                &env.limits.tools,
+                DIAGNOSTIC_PREFIX,
+                &told,
+                child,
+            );
+            crate::decided::told(
+                &mut root.decisions,
+                &root.client,
+                &env.limits.domain,
+                &env.limits.tools,
+                DIAGNOSTIC_PREFIX,
+                &told,
+                child,
+            );
             crate::finding::told(&mut root.findings, &root.client, env, &told, child);
             crate::making::told(&mut root.maker, &root.client, env, &told, child);
             crate::tier::told(&mut root.tiers, env, &told, child);
@@ -568,8 +600,10 @@ fn route_owner(
     if me_changed {
         crate::way::ready(&mut root.ways, &root.client, env, child);
         crate::push::ready(&mut root.devices, &root.client, env, child);
-        crate::attention::ready(&mut root.attention, &root.client, env, child);
-        crate::decided::ready(&mut root.decisions, &root.client, env, child);
+        let me = crate::forge::me(&root.client);
+        let table = crate::table::TOOLS;
+        crate::attention::ready(&mut root.attention, me, env.limits.domain.forge, table, child);
+        crate::decided::ready(&mut root.decisions, me, env.limits.domain.forge, table, child);
         crate::finding::ready(&mut root.findings, &root.client, env, child);
         crate::drafts::ready(&mut root.drafts, &root.client, env, child);
         crate::change::open::ready(&mut root.opens, &root.client, env, child);

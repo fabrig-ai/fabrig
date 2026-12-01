@@ -12,12 +12,10 @@ mod generated {
 
 pub mod adopt;
 mod amend;
-mod attention;
 mod change;
 mod charter;
 mod checkpoint;
 mod copy;
-mod decided;
 mod demo;
 mod documents;
 mod drafts;
@@ -26,7 +24,7 @@ mod follow;
 mod forge;
 mod forges;
 mod goal;
-mod inbox;
+use temper_client_tools_attention::{attention, decided, inbox};
 pub use temper_client_tools_jig::jig;
 pub mod key;
 pub mod landing;
