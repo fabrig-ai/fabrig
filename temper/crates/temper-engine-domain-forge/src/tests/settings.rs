@@ -820,27 +820,18 @@ fn landing_fields_and_gate_names_are_judged() {
     batch_zero.batch = 0;
     let mut batch_past = default.clone();
     batch_past.batch = u16::try_from(BOUNDS.landing_members + 1).expect("tiny bound");
-    let mut timeout_low = default.clone();
-    timeout_low.check_timeout_ms = Some(999);
-    let mut timeout_high = default.clone();
-    timeout_high.check_timeout_ms = Some(86_400_001);
     let mut gate_low = default.clone();
     gate_low.gate_timeout_ms = 59_999;
     let mut gate_high = default.clone();
     gate_high.gate_timeout_ms = 86_400_001;
     let mut attempts = default.clone();
     attempts.landing_attempts = 0;
-    let mut job = default.clone();
-    job.merge_job = Some(b"tools/../merge".as_slice().into());
     for (value, field) in [
         (batch_zero, b"batch".as_slice()),
         (batch_past, b"batch"),
-        (timeout_low, b"check_timeout_ms"),
-        (timeout_high, b"check_timeout_ms"),
         (gate_low, b"gate_timeout_ms"),
         (gate_high, b"gate_timeout_ms"),
         (attempts, b"landing_attempts"),
-        (job, b"merge_job"),
     ] {
         let refusal = judge(&Item { kind: 4, scope: PROJECT, number: 1, value: Some(Value::Landing(value)) }, &BOUNDS)
             .expect_err("invalid landing");

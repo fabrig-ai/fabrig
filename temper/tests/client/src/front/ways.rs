@@ -210,10 +210,7 @@ fn configured(
                         combine_other: engine::Combine::Squash,
                         gate_timeout: skein_lib::Duration::from_millis(3_600_000),
                         landing_attempts: engine::LANDING_ATTEMPTS,
-                        check_timeout: None,
                         by: temper_landing_fixtures::Way::Queue,
-                        close_job: None,
-                        merge_job: None,
                         repositories: Box::new([temper_landing_fixtures::RepositoryChecks {
                             repository: skein_forge::api::Repository { forge: fixtures::FORGE, repository: 7 },
                             gates: Box::new([]),

@@ -91,9 +91,6 @@ fn configured(verification_bound_ms: u64, wait: temper_engine_domain_forge_chang
                     batch: 1,
                     combine_main: engine::Combine::Merge,
                     combine_other: engine::Combine::Squash,
-                    check_timeout: None,
-                    close_job: None,
-                    merge_job: None,
                     by: temper_landing_fixtures::Way::Queue,
                     repositories: Box::new([temper_landing_fixtures::RepositoryChecks {
                         repository: TARGET,

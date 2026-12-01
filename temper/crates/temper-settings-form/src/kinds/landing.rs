@@ -134,11 +134,8 @@ pub(super) fn landing(d: &Decoder<'_>, at: u32) -> Result<w::ProjectLanding, Err
             batch: u16::try_from(number(d, &f, b"batch", 1)?).or(Err(error(b"batch", b"u16 bound")))?,
             combine_main,
             combine_other,
-            merge_job: None,
-            close_job: None,
             landing_attempts: u8::try_from(number(d, &f, b"landing_attempts", 3)?)
                 .or(Err(error(b"landing_attempts", b"u8 bound")))?,
-            check_timeout_ms: None,
             copy_idle_ask_seconds: copy_idle_ask_seconds(d, &f)?,
             live_copies_per_person: live_copies_per_person(d, &f)?,
             temper_dir_sign_off: boolean(d, &f, b"temper_dir_sign_off", true)?,

@@ -35,10 +35,7 @@ pub struct ProjectLanding {
     pub batch: u16,
     pub combine_main: Combine,
     pub combine_other: Combine,
-    pub merge_job: Option<Box<[u8]>>,
-    pub close_job: Option<Box<[u8]>>,
     pub landing_attempts: u8,
-    pub check_timeout_ms: Option<u64>,
     pub hook_timeout_max_seconds: u32,
     pub temper_dir_sign_off: bool,
     /// Unset is `rerun` at the deployment's figure.
@@ -59,10 +56,7 @@ impl Default for ProjectLanding {
             batch: 1,
             combine_main: Combine::Merge,
             combine_other: Combine::Squash,
-            merge_job: None,
-            close_job: None,
             landing_attempts: 3,
-            check_timeout_ms: None,
             hook_timeout_max_seconds: 3_600,
             temper_dir_sign_off: SIGN_OFF_DEFAULT,
             flakes: None,
@@ -253,11 +247,6 @@ pub fn judge_landing(v: &ProjectLanding, b: &Bounds) -> Result<(), Refusal> {
     if u32::from(v.batch) > b.landing_members {
         return Err(refuse(b"batch", b"passes forge.landing_members"));
     }
-    if let Some(ms) = v.check_timeout_ms
-        && !(1_000..=86_400_000).contains(&ms)
-    {
-        return Err(refuse(b"check_timeout_ms", b"must be 1000 to 86400000"));
-    }
     if !(1..=86_400).contains(&v.hook_timeout_max_seconds) {
         return Err(refuse(b"hook_timeout_max_seconds", b"must be 1 to 86400"));
     }
@@ -269,13 +258,6 @@ pub fn judge_landing(v: &ProjectLanding, b: &Bounds) -> Result<(), Refusal> {
     judge_gate_timeout(v.gate_timeout_ms)?;
     if v.landing_attempts == 0 {
         return Err(refuse(b"landing_attempts", b"must be 1 to 255"));
-    }
-    for (field, path) in [(b"merge_job".as_slice(), &v.merge_job), (b"close_job".as_slice(), &v.close_job)] {
-        if let Some(path) = path
-            && !job_path(path)
-        {
-            return Err(refuse(field, b"must be a relative path of 1 to 4096 bytes without NUL or .. segments"));
-        }
     }
     if !(3_600..=31_536_000).contains(&v.copy_idle_ask_seconds) {
         return Err(refuse(b"copy_idle_ask_seconds", b"must be 3600 to 31536000"));
@@ -298,14 +280,6 @@ pub fn judge_landing(v: &ProjectLanding, b: &Bounds) -> Result<(), Refusal> {
         }
     }
     Ok(())
-}
-/// A relative tooling path, within the setting's path bound.
-#[must_use]
-pub fn job_path(path: &[u8]) -> bool {
-    if path.is_empty() || path.len() > 4096 || path.first() == Some(&b'/') || path.contains(&0) {
-        return false;
-    }
-    segments(path, false)
 }
 /// Check kind 4's gate timeout, whether set by the project or its repository.
 /// # Errors
@@ -349,7 +323,7 @@ fn check(name: &[u8], workflow: &[u8], ignored: &[Box<[u8]>], b: &RepositoryGate
         if path.is_empty() {
             return Err(refuse(b"ignored", b"must be whole path segments"));
         }
-        if !segments(path, true) {
+        if !segments(path) {
             return Err(refuse(b"ignored", b"must be whole path segments"));
         }
     }
@@ -482,12 +456,12 @@ impl RepositoryGateBounds {
     }
 }
 
-fn segments(value: &[u8], whole: bool) -> bool {
+fn segments(value: &[u8]) -> bool {
     let mut length = 0_usize;
     let mut dots = true;
     for byte in value {
         if *byte == b'/' {
-            if (whole && length == 0) || (dots && (length == 2 || (whole && length == 1))) {
+            if length == 0 || (dots && length <= 2) {
                 return false;
             }
             length = 0;
@@ -497,7 +471,7 @@ fn segments(value: &[u8], whole: bool) -> bool {
             dots &= *byte == b'.';
         }
     }
-    !(whole && length == 0) && !(dots && (length == 2 || (whole && length == 1)))
+    length != 0 && !(dots && length <= 2)
 }
 
 /// Retained nested allocations, priced with the setting's row at admission.
