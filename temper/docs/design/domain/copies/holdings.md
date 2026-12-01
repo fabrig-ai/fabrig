@@ -120,7 +120,9 @@ A fence that commits after a settle reopens nothing
   entry wakes the holder; dead, it is owed again; either way the owner
   hears `deferral_ended` and the record says owed.
 - **A work line,** settled as it is heard, is never deferred: a `defer`
-  naming one is refused as no holding of the task's.
+  naming one still live, which jig admits as any connector holding's,
+  settles it on its `deferred`, since naming it shows the chat has it;
+  one already settled is refused as no holding of the task's.
 
 ## 6. The backstop
 
