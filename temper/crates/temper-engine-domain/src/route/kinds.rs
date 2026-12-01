@@ -448,30 +448,11 @@ fn approval_for_project(
 }
 
 fn eligible_roster(domain: &Domain, members: &[Member], forge: u16, role: u32) -> u32 {
-    let link = domain.forge.link(forge);
     let mut count = 0_u32;
     for member in members {
-        if member.role.number() != role {
-            continue;
-        }
-        let user = match link {
-            Some(link) if link.person == member.number => link.user,
-            Some(_) | None => {
-                let Some((identity_forge, user)) = temper_engine_domain_forge::key_user(&member.identity) else {
-                    continue;
-                };
-                if identity_forge != forge {
-                    continue;
-                }
-                if let Some(link) = link
-                    && link.user == user
-                {
-                    continue;
-                }
-                user
-            }
-        };
-        if !domain.forge.is_writer(forge, user) {
+        if member.role.number() == role
+            && super::forge_route::forge_human(domain, forge, member.number, &member.identity)
+        {
             count = count.checked_add(1).expect("bounded scope roster");
         }
     }

@@ -10,7 +10,6 @@ publish.workspace = true
 [dependencies]
 jig-domain-core.workspace = true
 jig-domain-core-vocabulary.workspace = true
-jig-domain-tasks.workspace = true
 skein-lib.workspace = true
 
 [dev-dependencies]

@@ -812,7 +812,7 @@ fn a_replacement_claim_keeps_a_call_decision_without_a_rendered_answer() {
 }
 
 #[test]
-fn a_replacement_claim_pairs_settled_answers_with_their_typed_parts() {
+fn a_replacement_claim_pairs_settled_answers_with_their_call_parts() {
     let (mut engine, env) = agent(&[], 6);
     let core = &mut engine.core;
     let previous = fresh(&mut core.counters, Family::Run).unwrap();

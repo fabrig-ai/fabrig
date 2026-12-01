@@ -5,7 +5,7 @@
     clippy::disallowed_methods,
     reason = "test fixtures build and compare way and grant values with ordinary Rust"
 )]
-use jig_domain_tasks::Reasons;
+use jig_domain_contract::ops::Reasons;
 use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_ways::{
     AgentCharter, Approval, CatchUp, Combine, ContractKind, Edge, Executor, Fault, Freshness, Grant, GrantValue,

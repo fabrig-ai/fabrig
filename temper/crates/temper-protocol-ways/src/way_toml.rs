@@ -3,7 +3,7 @@ use crate::fault::Report;
 use crate::way_names::Place;
 use crate::{FAULTS, FILE_BYTES, Fault, Name};
 use alloc::boxed::Box;
-use jig_domain_core_vocabulary::people::settings::is_name;
+use jig_domain_contract::recipes::is_name;
 use skein_lib::{Decimal, List, Set, bytes};
 use skein_toml::{Array, Document, Entry, Limit, Limits, Table, Value, ValueKind, Why};
 

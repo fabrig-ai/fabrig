@@ -283,11 +283,9 @@ fn forge_person(
     forge: u16,
     user: u64,
 ) -> Option<(u64, people::Role)> {
-    if let Some(link) = domain.forge.link(forge)
-        && link.user == user
-    {
+    if let Some(person) = domain.forge.linked_person(forge, user) {
         for member in &roster.members {
-            if member.number == link.person {
+            if member.number == person {
                 return Some((member.number, member.role));
             }
         }
@@ -303,18 +301,14 @@ fn forge_person(
 }
 
 fn person_forge_user(domain: &Domain, forge: u16, person: u64, identity: &lifecycle::IdentityKey) -> Option<u64> {
-    if let Some(link) = domain.forge.link(forge)
-        && link.person == person
-    {
-        return Some(link.user);
+    if let Some(user) = domain.forge.linked_user(forge, person) {
+        return Some(user);
     }
     let (identity_forge, user) = forge::key_user(identity)?;
     if identity_forge != forge {
         return None;
     }
-    if let Some(link) = domain.forge.link(forge)
-        && link.user == user
-    {
+    if domain.forge.linked_person(forge, user).is_some() {
         return None;
     }
     Some(user)

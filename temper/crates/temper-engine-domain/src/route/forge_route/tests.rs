@@ -906,93 +906,43 @@ fn forge_people_with_link(
 
 #[test]
 fn a_persons_link_shadows_the_seed_in_both_forge_lookups_without_moving_roles() {
-    use super::forge;
-    use jig_domain_people as people;
-    let (mut domain, env) = forge_people_with_link(
-        forge::user_key(1, 7),
-        None,
-        Some(people::IdentityKey { provider: 3, subject: b"owner".as_slice().into() }),
-    );
-    assert_eq!(
-        temper_engine_domain_translate::forge_people::forge_person(
-            &test_access::core(domain.test_engine()).people,
-            &domain.forge,
-            5,
-            1,
-            7
-        ),
-        Some((1, people::Role::Maintainer))
-    );
-    assert_eq!(
-        temper_engine_domain_translate::forge_people::person_forge_user(
-            &test_access::core(domain.test_engine()).people,
-            &domain.forge,
-            5,
-            1,
-            1
-        ),
-        Some(7)
-    );
+    use super::{forge, forge_human, forge_person, people, person_forge_user};
+    use jig_domain_core_vocabulary::people::IdentityKey;
+
+    const PROJECT: u32 = 5;
+    const FORGE: u16 = 1;
+    const OTHER_FORGE: u16 = 3;
+    const USER: u64 = 7;
+    const SEEDED: u64 = 1;
+    const LINKED: u64 = 2;
+
+    let seed = forge::user_key(FORGE, USER);
+    let owner = IdentityKey { provider: 3, subject: b"owner".as_slice().into() };
+    let (mut domain, env) = forge_people_with_link(seed.clone(), None, Some(owner.clone()));
+    let roster = domain.engine.project_roster(PROJECT);
+    assert_eq!(forge_person(&domain, &roster, FORGE, USER), Some((SEEDED, people::Role::Maintainer)));
+    assert_eq!(person_forge_user(&domain, FORGE, SEEDED, &seed), Some(USER));
+
     restore_forge(
         &mut domain,
         &env,
-        forge::Stored::PersonLink(forge::PersonLink { forge: 1, person: 2, user: 7, at: 11 }),
+        forge::Stored::PersonLink(forge::PersonLink { forge: FORGE, person: LINKED, user: USER, at: 11 }),
     );
-    assert_eq!(
-        temper_engine_domain_translate::forge_people::forge_person(
-            &test_access::core(domain.test_engine()).people,
-            &domain.forge,
-            5,
-            1,
-            7
-        ),
-        Some((2, people::Role::Owner))
-    );
-    assert_eq!(
-        temper_engine_domain_translate::forge_people::person_forge_user(
-            &test_access::core(domain.test_engine()).people,
-            &domain.forge,
-            5,
-            1,
-            2
-        ),
-        Some(7)
-    );
-    assert!(temper_engine_domain_translate::forge_people::forge_human(
-        &test_access::core(domain.test_engine()).people,
-        &domain.forge,
-        5,
-        1,
-        2
-    ));
-    assert_eq!(
-        temper_engine_domain_translate::forge_people::person_forge_user(
-            &test_access::core(domain.test_engine()).people,
-            &domain.forge,
-            5,
-            1,
-            1
-        ),
-        None
-    );
-    assert!(!temper_engine_domain_translate::forge_people::forge_human(
-        &test_access::core(domain.test_engine()).people,
-        &domain.forge,
-        5,
-        1,
-        1
-    ));
-    assert_eq!(test_access::core(domain.test_engine()).people.role(1, 5), Some(people::Role::Maintainer));
-    assert_eq!(
-        temper_engine_domain_translate::forge_people::forge_person(
-            &test_access::core(domain.test_engine()).people,
-            &domain.forge,
-            5,
-            3,
-            7
-        ),
-        None
-    );
+    let roster = domain.engine.project_roster(PROJECT);
+    assert_eq!(forge_person(&domain, &roster, FORGE, USER), Some((LINKED, people::Role::Owner)));
+    assert_eq!(person_forge_user(&domain, FORGE, LINKED, &owner), Some(USER));
+    assert!(forge_human(&domain, FORGE, LINKED, &owner));
+    assert_eq!(person_forge_user(&domain, FORGE, SEEDED, &seed), None);
+    assert!(!forge_human(&domain, FORGE, SEEDED, &seed));
+    let mut seeded_role = None;
+    for member in &roster.members {
+        if member.number == SEEDED {
+            seeded_role = Some(member.role);
+            break;
+        }
+    }
+    assert_eq!(seeded_role, Some(people::Role::Maintainer));
+    assert_eq!(forge_person(&domain, &roster, OTHER_FORGE, USER), None);
 }
 
 #[test]

@@ -3,7 +3,7 @@
 use crate::way_names::{GrantLine, Name as SchemaName, Place};
 use crate::{Fault, Name, way_toml::name_words};
 use alloc::boxed::Box;
-use jig_domain_core_vocabulary::people::settings::is_name;
+use jig_domain_contract::recipes::is_name;
 use skein_lib::{List, Overflow, Writer, bytes};
 
 const WAYS: &[u8] = GrantLine::Ways.name();

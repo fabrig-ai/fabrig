@@ -17,7 +17,6 @@ jig-domain-contract.workspace = true
 jig-domain-core.workspace = true
 jig-domain-core-vocabulary.workspace = true
 jig-domain-host.workspace = true
-jig-domain-people.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-room.workspace = true

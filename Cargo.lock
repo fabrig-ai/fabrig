@@ -7264,7 +7264,6 @@ version = "0.0.0"
 dependencies = [
  "jig-domain-core",
  "jig-domain-core-vocabulary",
- "jig-domain-tasks",
  "jig-test-profile",
  "skein-lib",
 ]
@@ -7311,7 +7310,6 @@ dependencies = [
  "jig-domain-core",
  "jig-domain-core-vocabulary",
  "jig-domain-host",
- "jig-domain-people",
  "jig-domain-tasks",
  "jig-tasks-kit",
  "skein-forge",
@@ -8630,9 +8628,7 @@ dependencies = [
 name = "temper-protocol-ways"
 version = "0.0.0"
 dependencies = [
- "jig-domain-core-vocabulary",
- "jig-domain-people",
- "jig-domain-tasks",
+ "jig-domain-contract",
  "skein-lib",
  "skein-toml",
  "temper-protocol-reaches",
