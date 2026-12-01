@@ -588,6 +588,10 @@ fn preparing(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) ->
     if new_round {
         landing.preparation = landing.preparation.checked_add(1).expect("round fits u16");
     }
+    // A visible prefix is not an unreported delivery while its job can still answer.
+    if facts.preparation == crate::Preparation::Running {
+        return wait(landing, None, Awaited::Prepare);
+    }
     let mut found = false;
     for (index, (member, fresh)) in landing.members.iter_mut().zip(&facts.members).enumerate() {
         if !active(member) {
@@ -638,7 +642,6 @@ fn preparing(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) ->
         let main = from.expect("round base");
         let head = member.head.expect("round head");
         match facts.preparation {
-            crate::Preparation::Running => return wait(landing, None, Awaited::Prepare),
             crate::Preparation::Failed if member.asked == Some(landing.preparation) && !found => {
                 let why = Hold::Prepare;
                 landing.phase = Phase::Held { was: Box::new(landing.phase), why };
@@ -649,6 +652,7 @@ fn preparing(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) ->
                 return wait(landing, Some(poll_at(limits, now)), Awaited::Prefixes);
             }
             crate::Preparation::Absent | crate::Preparation::Idle | crate::Preparation::Failed => {}
+            crate::Preparation::Running => unreachable!("live prepare waits before taking prefixes"),
         }
         if let Some(decision) = asked_again(&mut landing, position(index), head, main, limits, now) {
             return done(landing, decision);

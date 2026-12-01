@@ -163,8 +163,15 @@ fn a_prepare_job_waits_and_its_branch_supplies_the_candidate() {
     f.preparation = crate::Preparation::Running;
     assert_eq!(decide(&one.landing, &f).decision, Decision::Wait { until: None, on: Awaited::Prepare });
     f.members[0].candidate = Some((NEW, crate::Combine::Merge));
-    let two = decide(&one.landing, &f);
+    f.members[0].settled = Some(crate::Settlement { earlier: false, count: 0, files: Box::new([]), cut: false });
+    let visible = decide(&one.landing, &f);
+    assert_eq!(visible.decision, Decision::Wait { until: None, on: Awaited::Prepare });
+    assert_eq!(visible.landing.members[0].candidate, None, "a live job can still report how it prepared the prefix");
+    f.preparation = crate::Preparation::Idle;
+    f.members[0].settled = None;
+    let two = decide(&visible.landing, &f);
     assert_eq!(two.landing.members[0].candidate, Some(NEW));
+    assert_eq!(two.landing.members[0].settled, None, "the job reported a clean combination");
     assert_eq!(two.landing.members[0].head, Some(HEAD));
     assert_eq!(two.landing.phase, Phase::Proving);
 }
@@ -674,6 +681,8 @@ fn a_stack_of_three_prepares_once_and_proves_only_its_top() {
     f.preparation = crate::Preparation::Running;
     assert_eq!(decide(&prepare.landing, &f).decision, Decision::Wait { until: None, on: Awaited::Prepare });
     found(&mut f);
+    assert_eq!(decide(&prepare.landing, &f).decision, Decision::Wait { until: None, on: Awaited::Prepare });
+    f.preparation = crate::Preparation::Idle;
     let open = decide(&prepare.landing, &f);
     assert_eq!(open.decision, Decision::Open);
     assert_eq!(open.landing.preparation, 1);
