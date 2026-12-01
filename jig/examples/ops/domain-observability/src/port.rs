@@ -500,7 +500,7 @@ fn say_system(domain: &mut Domain, env: &Env<Limits>, mut system: Queue<Request>
             }
             Request::Make { key } => out.push(Out::Held(Held::AfterCommit(Box::new(Event::Make { key })))),
             Request::WakeProcedure { task } => {
-                out.push(Out::Held(Held::AfterCommit(Box::new(Event::WakeReleased { task }))))
+                out.push(Out::Held(Held::AfterCommit(Box::new(Event::WakeReleased { task }))));
             }
             Request::WatchDecision { task, step, decision } => watch_step(domain, out, task, Some(step), decision),
             Request::Triage { watch, alerts, delegate, .. } => {

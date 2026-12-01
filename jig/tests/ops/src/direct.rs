@@ -343,7 +343,7 @@ impl Driver {
                     self.events.extend(store::connector_rows(&self.start_rows, &root::Range::Observability));
                 }
                 root::Output::Jig(Peer::Store(core::engine::store::Out::Switch)) => {
-                    self.events.push_back(store::switched())
+                    self.events.push_back(store::switched());
                 }
                 other @ (root::Output::ApplicationDocument { .. }
                 | root::Output::Application { .. }
