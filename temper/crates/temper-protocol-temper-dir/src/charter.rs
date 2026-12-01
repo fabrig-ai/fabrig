@@ -4,9 +4,10 @@ use alloc::boxed::Box;
 use alloc::string::ToString;
 use jig_domain_core_vocabulary::tasks::{REASON_NAMES, Reasons};
 use jig_domain_core_vocabulary::{CharterPart, ProjectCharter, limits::parts_owned_bytes};
-use skein_lib::{Decimal, List, Writer, bytes, len_u64};
+use skein_lib::{Decimal, List, bytes, len_u64};
 use temper_charter_set::FormatFault;
 use temper_engine_domain_room::WakeRoom;
+use temper_protocol_ways::judgement::grouped;
 
 /// Room left for a project charter by one named settings charter.
 #[derive(Debug, Hash, PartialEq, Eq)]
@@ -178,18 +179,4 @@ fn wake_words(charter: &[u8], wake: WakeRoom, bytes: u64) -> Box<[u8]> {
         b"` leaves them ",
         &grouped(wake.bytes.unwrap_or(0)),
     ])
-}
-
-fn grouped(value: u64) -> Box<[u8]> {
-    let digits = Decimal::of(value);
-    let digits = digits.as_bytes();
-    let commas = digits.len().saturating_sub(1).checked_div(3).expect("nonzero group size");
-    let mut out = Writer::new(digits.len().saturating_add(commas));
-    for (index, &digit) in digits.iter().enumerate() {
-        if index != 0 && digits.len().saturating_sub(index).is_multiple_of(3) {
-            out.put(b",").expect("comma counted");
-        }
-        out.put(&[digit]).expect("digit counted");
-    }
-    out.finish()
 }

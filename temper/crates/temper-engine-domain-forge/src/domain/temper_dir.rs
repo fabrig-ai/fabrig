@@ -680,8 +680,8 @@ fn next(d: &mut Domain, env: &Env<Limits>, owner: Token, mut pending: PendingSte
     let pair = Pair::at(&pending).expect("judgement has endpoints");
     let reader = if let Some(head) = pending.temper_dir.faulted_head.take() {
         // Both judgements must use the deployment's current charters.
-        if let Some(red) = tree_fault(d, repo, &head, &env.limits) {
-            if let Some(below) = tree_fault(d, repo, &reader, &env.limits) {
+        if let Some(red) = tree_fault(d, repo, &head, &env.limits, None) {
+            if let Some(below) = tree_fault(d, repo, &reader, &env.limits, Some(&reader)) {
                 inherited(&mut pending, pair.base, &below);
             } else {
                 pending.temper_dir.fact = change::TemperDir::Fault { head: pair.head };
@@ -691,7 +691,7 @@ fn next(d: &mut Domain, env: &Env<Limits>, owner: Token, mut pending: PendingSte
             return;
         }
         head
-    } else if let Some(fault) = tree_fault(d, repo, &reader, &env.limits) {
+    } else if let Some(fault) = tree_fault(d, repo, &reader, &env.limits, None) {
         let base = match pending.temper_dir.base_listing.take() {
             Some(base) => base,
             None => {
@@ -709,7 +709,7 @@ fn next(d: &mut Domain, env: &Env<Limits>, owner: Token, mut pending: PendingSte
             pending.temper_dir.reading = Some(base);
             ask(d, env, owner, pending, StepStage::TemperDir, read, out);
             return;
-        } else if let Some(below) = tree_fault(d, repo, &base, &env.limits) {
+        } else if let Some(below) = tree_fault(d, repo, &base, &env.limits, Some(&base)) {
             inherited(&mut pending, pair.base, &below);
         } else {
             pending.temper_dir.fact = change::TemperDir::Fault { head: pair.head };
@@ -741,11 +741,12 @@ pub(crate) fn tree_fault(
     repo: skein_forge::api::Repository,
     reader: &Reading,
     limits: &Limits,
+    laid_on: Option<&Reading>,
 ) -> Option<Verdict> {
     if tree_uncovered(reader) {
         return None;
     }
-    let verdict = judge_tree(d, repo, reader, limits);
+    let verdict = judge_tree(d, repo, reader, limits, laid_on);
     if verdict.faults.is_empty() { None } else { Some(verdict) }
 }
 

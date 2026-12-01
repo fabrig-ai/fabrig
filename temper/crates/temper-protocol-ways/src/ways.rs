@@ -1,4 +1,5 @@
 //! The way and offer readers (temper/docs/design/protocol/way-file.md, 2, 7 and 9).
+use crate::fault::grouped;
 use crate::way_checks::{agree, check_handed, depth, find};
 use crate::way_defaults::defaults;
 use crate::way_exits::read_takes;
@@ -6,11 +7,11 @@ use crate::way_names::{Name as SchemaName, Place};
 use crate::way_reaches::reaches;
 use crate::way_recipe::{chat, tasks};
 use crate::way_stock::stock_chat;
-use crate::way_toml::{File, line, name_words, unknown};
+use crate::way_toml::{File, control_free, line, name_words, unknown};
 use crate::{Command, Defaults, Fault, Name, WAYS, WAYS_TOML, Way, WaysToml};
 use alloc::boxed::Box;
 use jig_domain_contract::recipes::is_name;
-use skein_lib::{List, Set, bytes};
+use skein_lib::{List, Set, bytes, len_u64};
 use skein_toml::Value;
 
 /// Read the repository's offers and defaults without a tree's link checks.
@@ -37,12 +38,12 @@ pub fn read_way(name: &[u8], body: &[u8]) -> Result<Way, Box<[Fault]>> {
     if !is_name(name) {
         file.faults.add(0, name_words(name));
     }
-    let parsed = way(&mut file, name);
+    let parsed = way(&mut file, name, false);
     if file.faults.count() == 0 { Ok(parsed) } else { Err(file.faults.boxed(&way_path(name))) }
 }
 
 /// Read a way at the file stage, retaining ordered faults for judgement.
-pub fn way(file: &mut File, name: &[u8]) -> Way {
+pub fn way(file: &mut File, name: &[u8], hold_line: bool) -> Way {
     if name == b"chat" {
         file.faults.add(
             0,
@@ -56,11 +57,7 @@ pub fn way(file: &mut File, name: &[u8]) -> Way {
     } else {
         Box::default()
     };
-    let description = if let Some(raw) = file.value(root, b"line") {
-        file.text(raw, b"line", 480, b"1 to 480 bytes of text with no control character")
-    } else {
-        None
-    };
+    let description = description(file, hold_line);
     let start = if let Some(raw) = file.required(root, b"start", 0) {
         file.name(raw, b"start", b"a starting recipe name").unwrap_or_default()
     } else {
@@ -104,6 +101,32 @@ pub fn way(file: &mut File, name: &[u8]) -> Way {
         depth(file, &parsed);
     }
     parsed
+}
+
+const LINE_BYTES: usize = 160;
+const ELLIPSIS: &[u8] = "…".as_bytes();
+
+fn description(file: &mut File, hold_line: bool) -> Option<Box<[u8]>> {
+    let value = file.value(file.root(), b"line")?;
+    if let Some(raw) = file.string(value)
+        && !raw.is_empty()
+        && control_free(raw)
+    {
+        if raw.len() <= LINE_BYTES {
+            return Some(bytes::copy_of(raw));
+        }
+        if !hold_line {
+            return Some(bytes::concat(&[
+                bytes::utf8_prefix(raw, LINE_BYTES.saturating_sub(ELLIPSIS.len())),
+                ELLIPSIS,
+            ]));
+        }
+        let why = bytes::concat(&[b"`line` is ", &grouped(len_u64(raw.len())), b" bytes; at most 160"]);
+        file.faults.add(line(value.line), why);
+    } else {
+        file.bad(value, b"line", b"1 to 160 bytes of text with no control character");
+    }
+    None
 }
 
 /// Read the names in `offer` before checking links or reading defaults.

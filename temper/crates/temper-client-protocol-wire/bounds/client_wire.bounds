@@ -63,7 +63,7 @@ ChangesSigned: ceilings encoded=309 decoded=256; at_most(3) encoded=56 decoded=3
 ChangesSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 CharterView: ceilings encoded=1104 decoded=1184; at_most(3) encoded=64 decoded=120
 CharterWords: ceilings encoded=124 decoded=120; at_most(3) encoded=7 decoded=3
-ChatExit: ceilings encoded=654 decoded=636; at_most(3) encoded=30 decoded=12
+ChatExit: ceilings encoded=334 decoded=316; at_most(3) encoded=30 decoded=12
 ChatPart: ceilings encoded=519 decoded=512; at_most(3) encoded=10 decoded=3
 CheckpointFailed: ceilings encoded=264 decoded=256; at_most(3) encoded=14 decoded=6
 CheckpointPath: ceilings encoded=132 decoded=128; at_most(3) encoded=7 decoded=3
@@ -83,7 +83,7 @@ ConnectStopped: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 Connected: ceilings encoded=1036 decoded=1024; at_most(3) encoded=15 decoded=3
 Connection: ceilings encoded=1037 decoded=1024; at_most(3) encoded=22 decoded=3
 CopyAddresses: ceilings encoded=8260 decoded=8448; at_most(3) encoded=25 decoded=57
-CopyAnswer: ceilings encoded=95417655 decoded=99660768; at_most(3) encoded=1945 decoded=4024
+CopyAnswer: ceilings encoded=95397175 decoded=99640288; at_most(3) encoded=1945 decoded=4024
 CopyAsk: ceilings encoded=1044 decoded=1024; at_most(3) encoded=23 decoded=3
 CopyBusy: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyChange: ceilings encoded=28 decoded=16; at_most(3) encoded=15 decoded=3
@@ -405,7 +405,7 @@ OfferRefusalWords: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 deco
 OfferRequester: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OfferStarted: ceilings encoded=149 decoded=128; at_most(3) encoded=45 decoded=24
 OfferWork: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-OfferedWay: ceilings encoded=4524 decoded=4600; at_most(3) encoded=50 decoded=66
+OfferedWay: ceilings encoded=4204 decoded=4280; at_most(3) encoded=50 decoded=66
 Offers: ceilings encoded=543431 decoded=545792; at_most(3) encoded=115 decoded=219
 OpenAmount: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OpenBudget: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -554,7 +554,7 @@ Stop: ceilings encoded=1228 decoded=1296; at_most(3) encoded=90 decoded=129
 Stopped: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 Suggestion: ceilings encoded=1153 decoded=1216; at_most(3) encoded=33 decoded=60
 SupersededOffer: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-TaskDetailsAnswer: ceilings encoded=95418730 decoded=99661792; at_most(3) encoded=1999 decoded=4027
+TaskDetailsAnswer: ceilings encoded=95398250 decoded=99641312; at_most(3) encoded=1999 decoded=4027
 TaskDetailsRead: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 TemplateGoal: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 TierAct: ceilings encoded=1029 decoded=1024; at_most(3) encoded=8 decoded=3
@@ -594,7 +594,7 @@ Way: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 WayNotExit: ceilings encoded=2349 decoded=3104; at_most(3) encoded=37 decoded=60
 WayRole: ceilings encoded=497 decoded=480; at_most(3) encoded=20 decoded=3
 WayView: ceilings encoded=32886 decoded=37568; at_most(3) encoded=304 decoded=783
-Ways: ceilings encoded=294716 decoded=305280; at_most(3) encoded=205 decoded=525
+Ways: ceilings encoded=274236 decoded=284800; at_most(3) encoded=205 decoded=525
 WaysPanel: ceilings encoded=42145562 decoded=42172280; at_most(3) encoded=1919 decoded=5007
 WaysRead: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 WaysState: ceilings encoded=269 decoded=256; at_most(3) encoded=16 decoded=3

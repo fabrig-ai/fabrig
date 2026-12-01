@@ -295,7 +295,7 @@ fn advance(
             } else if reading.next().is_some() {
                 return true;
             } else {
-                let verdict = crate::domain::temper_dir::judge_tree(d, repository, reading, &env.limits);
+                let verdict = crate::domain::temper_dir::judge_tree(d, repository, reading, &env.limits, Some(reading));
                 let judged = if reading.ci_present() == Some(false) {
                     Ok(Box::default())
                 } else if let Some(words) = temper_revision::fault_words(&verdict) {

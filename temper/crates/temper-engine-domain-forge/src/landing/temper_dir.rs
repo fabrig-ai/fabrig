@@ -61,6 +61,7 @@ struct Tree {
 #[derive(Hash, Debug)]
 struct TreeJudgement {
     charter_revision: u64,
+    laid_on_self: bool,
     fault: Option<Verdict>,
 }
 
@@ -476,15 +477,18 @@ impl Check {
         limits: &Limits,
         repo: skein_forge::api::Repository,
         commit: Commit,
+        laid_on_self: bool,
     ) -> Option<&Verdict> {
         let tree = self.trees.get_mut(&commit).expect("judge a read tree");
         if match &tree.judged {
-            Some(judged) => judged.charter_revision != d.charter_revision,
+            Some(judged) => judged.charter_revision != d.charter_revision || judged.laid_on_self != laid_on_self,
             None => true,
         } {
+            let laid_on = if laid_on_self { Some(&tree.reading) } else { None };
             tree.judged = Some(TreeJudgement {
                 charter_revision: d.charter_revision,
-                fault: tree_fault(d, repo, &tree.reading, limits),
+                laid_on_self,
+                fault: tree_fault(d, repo, &tree.reading, limits, laid_on),
             });
         }
         tree.judged.as_ref()?.fault.as_ref()
@@ -510,7 +514,7 @@ fn assess(
     if let Some(read) = check.read(env, tree, false) {
         return Assessment::Read { commit: tree, read };
     }
-    if check.fault(d, &env.limits, repo, tree).is_none() {
+    if check.fault(d, &env.limits, repo, tree, false).is_none() {
         return Assessment::Judged(pass(check, true, head.ci));
     }
     if !any_touch(&check.touches) {
@@ -519,7 +523,7 @@ fn assess(
     if let Some(read) = check.read(env, tip, false) {
         return Assessment::Read { commit: tip, read };
     }
-    if let Some(fault) = check.fault(d, &env.limits, repo, tip) {
+    if let Some(fault) = check.fault(d, &env.limits, repo, tip, true) {
         let words = inherited_words(tip, fault);
         let departing = departing(row, &check.touches, None);
         return Assessment::Judged(Judgement::Fault(CandidateFault { departing, why: policy::Leave::Held, words }));
@@ -607,7 +611,7 @@ fn search(
         if let Some(read) = check.read(env, prefix, false) {
             return Assessment::Read { commit: prefix, read };
         }
-        if check.fault(d, &env.limits, repo, prefix).is_some() {
+        if check.fault(d, &env.limits, repo, prefix, false).is_some() {
             red = mid;
         } else {
             green = mid;
@@ -620,7 +624,7 @@ fn search(
     } else {
         suspects.get(green.saturating_sub(1)).expect("green suspect").prefix
     };
-    let fault = check.fault(d, &env.limits, repo, red).expect("red boundary faults");
+    let fault = check.fault(d, &env.limits, repo, red, false).expect("red boundary faults");
     let why = policy::Leave::TemperDir { red, green };
     let words = fault_words(FaultAt::Boundary { red, green }, fault, 65_536).expect("bounded fault account");
     let departing = departing(row, &check.touches, Some(suspect.unit));

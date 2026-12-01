@@ -16,6 +16,26 @@ const HOOK: &[u8] = b".temper/hooks/deliver";
 pub(super) const FORGE_MODES: [Mode; 2] = [Mode::Fake, Mode::Connected];
 const OWNER_ROLE: u32 = jig_domain_people::Role::Owner.number();
 
+#[test]
+fn a_landed_way_with_a_long_line_is_taken_into_the_home_revision() {
+    use temper_revision::{GOOD, WAYS, World, file};
+
+    let mut body = format!("line = '{}'\n", "x".repeat(300)).into_bytes();
+    body.extend_from_slice(GOOD);
+    let mut forge = World::new(1, vec![file(WAYS, &body)]);
+    forge.restore_home();
+    let tip = forge.tip();
+    forge.trigger(Some(tip));
+    forge.settle();
+
+    let revision = forge.revision();
+    assert_eq!((revision.number, revision.commit, revision.method), (1, Some(tip), true));
+    assert!(revision.refused.is_none(), "{:?}", revision.refused);
+    let [retained] = revision.files.as_ref() else { panic!("expected one retained file: {revision:?}") };
+    assert_eq!(retained.path.as_ref(), WAYS);
+    assert_eq!(retained.bytes.as_ref(), body);
+}
+
 fn fixture(state: policy::State, way: Way, base: &[u8]) -> Domain {
     let mut d = fixtures::adopted_domain();
     let mut row = fixtures::opening_row();
