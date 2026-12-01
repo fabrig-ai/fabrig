@@ -846,6 +846,8 @@ impl Protocol {
                 | top::Request::ChangeRelayStalled { .. }
                 | top::Request::RelayRefusal { .. }
                 | top::Request::Reviewed { .. }
+                | top::Request::OwnerApproval { .. }
+                | top::Request::WithdrawOwnerAsk { .. }
                 | top::Request::News { .. }
                 | top::Request::Read { .. }
                 | top::Request::BriefReady { .. }
