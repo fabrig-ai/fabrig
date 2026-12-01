@@ -637,7 +637,6 @@ fn names(d: &mut Domain, repository: Repository, groups: &mut Queue<Box<[Key]>>,
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "retirement visits each bounded volatile table once")]
 pub(super) fn retire(d: &mut Domain, repository: Repository) {
     let mut keys = List::with_capacity(d.ci_news.len());
     for (key, _) in &d.ci_news {
@@ -729,15 +728,7 @@ pub(super) fn retire(d: &mut Domain, repository: Repository) {
     for key in keys.into_boxed() {
         d.adoptions.remove(&key);
     }
-    let mut keys = List::with_capacity(d.capabilities.len());
-    for (key, row) in &d.capabilities {
-        if row.repository == repository {
-            keys.push(*key).expect("bounded capabilities");
-        }
-    }
-    for key in keys.into_boxed() {
-        d.capabilities.remove(&key);
-    }
+    crate::capabilities::release_repository(d, repository);
     super::goal_branch::release_repository(d, repository);
     super::outage::release_repository(d, repository);
     crate::brief::release_repository(d, repository);

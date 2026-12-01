@@ -467,16 +467,6 @@ impl World {
     fn begin_close_refusal(&self, f: &mut Faults, number: u64) {
         if self.close_refusal_due(f, number) {
             let goal = f.fire(kinds::CLOSE_REFUSED);
-            // The close is still in the client's table while it handles the
-            // refusal and tries to admit the capability refresh's first read.
-            if let Some(scenario) = f.close_refusal_exclusion
-                && !self.root.forge().inspection_client().has_room()
-            {
-                f.ledger.leave_out(scenario, kinds::CLOSE_REFUSED, self.env.now);
-                f.ledger.ineligible(kinds::CLOSE_REFUSED);
-                eprintln!("close refusal: pull {number} left out by {scenario}");
-                return;
-            }
             f.close_refusal = Some(CloseRefusal {
                 number,
                 goal,
