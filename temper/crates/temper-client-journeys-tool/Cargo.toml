@@ -39,6 +39,7 @@ skein-fake-machine.workspace = true
 skein-ui-screen.workspace = true
 skein-ui-web.workspace = true
 temper-client-journeys-kit.workspace = true
+temper-recordings.workspace = true
 jig-client-shell-web.workspace = true
 jig-client-test-records.workspace = true
 jig-client.workspace = true

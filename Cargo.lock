@@ -6416,6 +6416,7 @@ dependencies = [
  "temper-engine-service-startup",
  "temper-fake",
  "temper-qa-tool",
+ "temper-recordings",
  "temper-shell",
  "temper-worker-service",
 ]

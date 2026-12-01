@@ -1049,8 +1049,8 @@ package = "fabrig-boundary"
 filter = "binary(=repository) & test(=journeys::ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form)"
 [[fixture.reader]]
 pair = "default"
-package = "fabrig-boundary"
-filter = "binary(=repository) & test(=journeys::widget_commits_the_b0_tree_before_waiting_on_checks)"
+package = "temper-client-journeys-tool"
+filter = "binary(=committed_recipes) & test(=widget_commits_the_b0_tree_before_waiting_on_checks)"
 
 # The system twin plays llm.json against the seeded forge and person.
 # takes.json also gives the oracle the walk’s recorded values; llm-base.json feeds regeneration.
@@ -1071,8 +1071,8 @@ package = "fabrig-boundary"
 filter = "binary(=repository) & test(=journeys::b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form)"
 [[fixture.reader]]
 pair = "default"
-package = "fabrig-boundary"
-filter = "binary(=repository) & test(=journeys::b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks)"
+package = "temper-client-journeys-tool"
+filter = "binary(=committed_recipes) & test(=b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks)"
 
 # suite/frames.rs: fixture(tasks) copies TASKS as hexadecimal filenames; frames/round_trip.rs
 # calls fixture.
