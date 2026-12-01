@@ -52,6 +52,7 @@ pub struct Store {
     observed_through: u64,
     observed_lengths: BTreeMap<u64, u64>,
     observed_cold: BTreeMap<root::Key, root::Record>,
+    secrets: super::secrets::StoreSearch,
 }
 #[derive(Debug)]
 pub enum Observed {
@@ -226,7 +227,7 @@ impl Store {
                     // record; the store, its snapshots and its logs hold none
                     // (jig's protocol/store/secrets.md).
                     if !in_generation(&path).is_some_and(|suffix| suffix.starts_with(b"secrets/")) {
-                        super::secrets::check(&bytes, "store bytes")?;
+                        self.secrets.check(&bytes)?;
                     }
                     if let Some(validated) = self.validated.get_mut(&path)
                         && at < validated.bytes
