@@ -1,6 +1,7 @@
 """Check a snapshot of the current working tree (tools/pre-pr/design.md, 1)."""
 from collections import defaultdict
 from contextlib import nullcontext
+from difflib import SequenceMatcher
 import fnmatch
 from functools import cache
 import glob
@@ -455,63 +456,421 @@ def workspace_wide(path):
             or path.startswith('.cargo/'))
 
 
-def external_locks(text):
-    """The registry and git packages a Cargo.lock pins, by name, version and source."""
-    return {(package['name'], package['version'], package['source'])
-            for package in tomllib.loads(text).get('package', []) if package.get('source')}
+def table(document, key):
+    """Read an optional TOML table, refusing a value of another shape."""
+    if not isinstance(document, dict):
+        raise ValueError(f'expected a table containing {key}')
+    value = document.get(key, {})
+    if not isinstance(value, dict):
+        raise ValueError(f'{key} is not a table')
+    return value
 
 
-def lock_moves_externals(repository, env, base, root):
-    """Whether Cargo.lock moved a package from outside the workspace since base.
-
-    A workspace member's own edges in the lock come with its manifest, which selects it already.
-    """
-    try:
-        before = checked_git(['show', f'{base}:Cargo.lock'], repository, env).decode()
-        return external_locks(before) != external_locks((root / 'Cargo.lock').read_text())
-    except (ValueError, OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-        return True
-
-
-def manifest_beyond_members(text):
-    """The root manifest without its members and the workspace's own path dependencies."""
-    manifest = tomllib.loads(text)
-    workspace = manifest.get('workspace', {})
-    workspace.pop('members', None)
-    dependencies = workspace.get('dependencies', {})
-    for name in [name for name, value in dependencies.items() if isinstance(value, dict) and 'path' in value]:
-        del dependencies[name]
-    return manifest
+def same_toml(before, after):
+    """Compare TOML values without treating a boolean as an integer."""
+    if type(before) is not type(after):
+        return False
+    if isinstance(before, dict):
+        return before.keys() == after.keys() and all(same_toml(before[key], after[key]) for key in before)
+    if isinstance(before, list):
+        return len(before) == len(after) and all(same_toml(old, new) for old, new in zip(before, after))
+    return before == after
 
 
-def root_manifest_moves_more(repository, env, base, root):
-    """Whether the root manifest changed beyond adding or removing the workspace's own crates."""
-    try:
-        before = checked_git(['show', f'{base}:Cargo.toml'], repository, env).decode()
-        return manifest_beyond_members(before) != manifest_beyond_members((root / 'Cargo.toml').read_text())
-    except (ValueError, OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-        return True
+def changed_keys(before, after):
+    """The keys added, removed or changed in two TOML tables."""
+    return {key for key in before.keys() | after.keys() if not same_toml(before.get(key), after.get(key))}
 
 
-def close_nextest_config(text):
-    """The nextest settings close uses: top-level keys and the default and fuzzy profiles."""
-    config = tomllib.loads(text)
-    profiles = config.get('profile')
-    if isinstance(profiles, dict):
-        for name in profiles.keys() - {'default', 'fuzzy'}:
-            del profiles[name]
-        if not profiles:
-            del config['profile']
-    return config
+def changed_tables(before, after):
+    """Find changed keys and require a table wherever one is present."""
+    keys = changed_keys(before, after)
+    for key in sorted(keys):
+        if not isinstance(before.get(key, {}), dict) or not isinstance(after.get(key, {}), dict):
+            raise ValueError(f'{key} is not a table')
+    return keys
 
 
-def nextest_moves_close(repository, env, base, root):
-    """Whether the nextest settings close uses changed since base."""
-    try:
-        before = checked_git(['show', f'{base}:.config/nextest.toml'], repository, env).decode()
-        return close_nextest_config(before) != close_nextest_config((root / '.config/nextest.toml').read_text())
-    except (ValueError, OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-        return True
+def lock_dependency(reference, by_name):
+    """Resolve Cargo's name, name and version, or name, version and source."""
+    name, *qualifiers = reference.split(' ', 2)
+    matches = by_name[name]
+    if qualifiers:
+        matches = [key for key in matches if key[1] == qualifiers[0]]
+    if len(qualifiers) == 2:
+        matches = [key for key in matches if qualifiers[1] == f'({key[2]})']
+    if len(matches) != 1:
+        raise ValueError(f'lock dependency {name!r} has no unique entry')
+    return matches[0]
+
+
+def lock_graph(document):
+    """Read lock entries and resolve their edges within this version of the lock."""
+    version = document.get('version')
+    if set(document) - {'version', 'package'} or type(version) is not int or version not in (3, 4):
+        raise ValueError('unsupported lock format')
+    entries, by_name = {}, defaultdict(list)
+    rows = document.get('package', [])
+    if not isinstance(rows, list):
+        raise ValueError('lock packages must be an array')
+    for row in rows:
+        if not isinstance(row, dict) or set(row) - {'name', 'version', 'source', 'checksum', 'dependencies'}:
+            raise ValueError('unsupported lock entry')
+        key = (row.get('name'), row.get('version'), row.get('source'))
+        if (not all(isinstance(part, str) and part for part in key[:2])
+                or not all(isinstance(row[field], str) and row[field]
+                           for field in ('source', 'checksum') if field in row) or key in entries):
+            raise ValueError('invalid or duplicate lock entry')
+        references = row.get('dependencies', [])
+        if not isinstance(references, list) or not all(isinstance(ref, str) for ref in references):
+            raise ValueError('invalid lock dependencies')
+        entries[key] = (references, row.get('checksum'))
+        by_name[key[0]].append(key)
+    return {key: (frozenset(lock_dependency(ref, by_name) for ref in references), checksum)
+            for key, (references, checksum) in entries.items()}
+
+
+def lock_users(graph, moved, packages):
+    """Walk reverse lock edges up to the workspace members that use them."""
+    consumers = defaultdict(set)
+    local_names = set()
+    for key, (dependencies, _) in graph.items():
+        name, _, source = key
+        if source is None and name in packages:
+            if name in local_names:
+                raise ValueError(f'lock has multiple local entries for {name}')
+            local_names.add(name)
+        for dependency in dependencies:
+            consumers[dependency].add(key)
+    seen, pending, selected = set(moved), list(moved), set()
+    while pending:
+        key = pending.pop()
+        name, _, source = key
+        if source is None and name in packages:
+            selected.add(name)
+        else:
+            new = consumers[key] - seen
+            seen.update(new)
+            pending.extend(new)
+    return selected
+
+
+def lock_effect(before, after, packages):
+    """Select workspace lock entries and users of changed external entries."""
+    if before.get('version') != after.get('version'):
+        raise ValueError('lock format version changed')
+    old, new = lock_graph(before), lock_graph(after)
+    removed = old.keys() - new.keys()
+    bumped = {key for key, entry in new.items() if old.get(key) != entry}
+    if not (removed or bumped):
+        return set(), 'lock entries unchanged'
+    selected = lock_users(new, bumped, packages) | lock_users(old, removed, packages)
+    moved = removed | bumped
+    external = {key for key in moved if key[2] is not None}
+    removed_external = [key for key in removed if key[2] is not None]
+    added_external = [key for key in new.keys() - old.keys() if key[2] is not None]
+    if len(removed_external) == len(added_external) == 1:
+        name, version, source = removed_external[0]
+        new_name, new_version, new_source = added_external[0]
+        if (name, source) == (new_name, new_source):
+            return selected, f'{name} {version} to {new_version}'
+    if len(external) == 1:
+        key = next(iter(external))
+        name, version, _ = key
+        verb = 'removed' if key in removed else 'added' if key not in old else 'changed'
+        return selected, f'{name} {version} lock entry {verb}'
+    if len(moved) == 1:
+        name, version, _ = next(iter(moved))
+        return selected, f'{name} {version} lock entry changed'
+    return selected, f'{len(moved)} lock entries changed'
+
+
+def profile_package_changes(before, after):
+    """Find changed package overrides and check the remaining profile settings."""
+    names = set()
+    old_profiles, new_profiles = table(before, 'profile'), table(after, 'profile')
+    for profile in sorted(old_profiles.keys() | new_profiles.keys()):
+        old, new = table(old_profiles, profile), table(new_profiles, profile)
+        if changed_keys(old, new) - {'package'}:
+            raise ValueError(f'profile.{profile} settings outside package overrides changed')
+        names.update(changed_tables(table(old, 'package'), table(new, 'package')))
+    return names
+
+
+def profiled_packages(names, packages, read_lock):
+    """Select the named members and workspace users of named lock entries."""
+    external = names - packages.keys()
+    selected = names - external
+    if any(not re.fullmatch(r'[A-Za-z0-9_-]+', name) for name in external):
+        raise ValueError('package profile override uses a selector other than a name')
+    for base in (False, True):
+        if not external:
+            break
+        graph = read_lock(base)
+        moved = {key for key in graph if key[0] in external}
+        selected.update(lock_users(graph, moved, packages))
+        external -= {key[0] for key in moved}
+    if external:
+        raise ValueError(f'cannot resolve package profile overrides for {", ".join(sorted(external))}')
+    return selected
+
+
+def workspace_dependency_users(keys, manifests):
+    """Find inherited dependencies by their manifest keys, including aliases and targets."""
+    selected = set()
+    sections = ('dependencies', 'dev-dependencies', 'build-dependencies', 'dev_dependencies', 'build_dependencies')
+    for name, manifest in manifests.items():
+        scopes = [manifest, *table(manifest, 'target').values()]
+        dependencies = (value for scope in scopes for section in sections
+                        for key, value in table(scope, section).items() if key in keys)
+        if any(isinstance(value, dict) and value.get('workspace') is True for value in dependencies):
+            selected.add(name)
+    return selected
+
+
+def dependency_spec(dependencies, key):
+    """Read an inherited dependency's options, including shorthand versions."""
+    value = dependencies.get(key, {})
+    if isinstance(value, str):
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f'workspace dependency {key} is not a version or a table')
+    return value
+
+
+def workspace_dependency_effect(before, after, keys, packages, read_lock):
+    """Select path members and lock users affected by unified features."""
+    selected, feature_packages = set(), set()
+    for key in sorted(keys):
+        old, new = dependency_spec(before, key), dependency_spec(after, key)
+        old_name, new_name = old.get('package', key), new.get('package', key)
+        for value, name in ((old, old_name), (new, new_name)):
+            if not isinstance(name, str) or not name:
+                raise ValueError(f'workspace dependency {key} has no package name')
+            if 'path' in value and name in packages:
+                selected.add(name)
+        features = ('features', 'default-features')
+        old_features = {field: old[field] for field in features if field in old}
+        new_features = {field: new[field] for field in features if field in new}
+        if not same_toml(old_features, new_features) or (old_name != new_name and old_features):
+            if key in before:
+                feature_packages.add(old_name)
+            if key in after:
+                feature_packages.add(new_name)
+    if feature_packages:
+        for at_base in (False, True):
+            graph = read_lock(at_base)
+            moved = {entry for entry in graph if entry[0] in feature_packages}
+            selected.update(lock_users(graph, moved, packages))
+    return selected
+
+
+def workspace_lint_users(manifests):
+    """Find members that inherit workspace lint levels."""
+    selected = set()
+    for name, manifest in manifests.items():
+        inherits = table(manifest, 'lints').get('workspace', False)
+        if not isinstance(inherits, bool):
+            raise ValueError(f'{name} has an invalid lints.workspace setting')
+        if inherits:
+            selected.add(name)
+    return selected
+
+
+def workspace_manifest_effect(before, after, packages, read_lock):
+    """Select members affected by workspace dependency and lint settings."""
+    old, new = table(before, 'workspace'), table(after, 'workspace')
+    changes = changed_keys(old, new)
+    if changes - {'members', 'dependencies', 'lints'} or ('workspace' in before) != ('workspace' in after):
+        raise ValueError('workspace settings changed')
+    old_lints, new_lints = table(old, 'lints'), table(new, 'lints')
+    lint_changes = changed_keys(old_lints, new_lints)
+    if lint_changes - {'rust', 'clippy', 'rustdoc'}:
+        raise ValueError('unknown workspace lint settings changed')
+    old_deps, new_deps = table(old, 'dependencies'), table(new, 'dependencies')
+    keys = changed_keys(old_deps, new_deps)
+    selected, reasons = set(), []
+    listings = changes & {'members', 'lints'}
+    if listings:
+        reasons.append('change to workspace ' + ' and '.join(sorted(listings)))
+    if keys or 'rust' in lint_changes:
+        manifests = {name: tomllib.loads(Path(package['manifest_path']).read_text())
+                     for name, package in packages.items()}
+    if 'rust' in lint_changes:
+        selected.update(workspace_lint_users(manifests))
+    if keys:
+        reasons.append('workspace dependencies ' + ', '.join(sorted(keys)))
+        selected.update(workspace_dependency_users(keys, manifests))
+        selected.update(workspace_dependency_effect(old_deps, new_deps, keys, packages, read_lock))
+    return selected, reasons
+
+
+def cargo_config_effect(before, after, packages, read_lock, *, manifest):
+    """Select the build packages affected by the root manifest or Cargo configuration."""
+    profiles = profile_package_changes(before, after)
+    reasons = ['package profile overrides for ' + ', '.join(sorted(profiles))] if profiles else []
+    remaining = changed_keys(before, after) - {'profile', 'workspace' if manifest else 'alias'}
+    if remaining:
+        raise ValueError(f'{", ".join(sorted(remaining))} settings changed')
+    selected = profiled_packages(profiles, packages, read_lock)
+    if manifest:
+        workspace_packages, workspace_reasons = workspace_manifest_effect(before, after, packages, read_lock)
+        selected.update(workspace_packages)
+        reasons.extend(workspace_reasons)
+    elif not same_toml(before.get('alias'), after.get('alias')):
+        reasons.append('alias table')
+    return selected, ' and '.join(reasons) or 'settings unchanged'
+
+
+@cache
+def one_process():
+    """Use the runner's filter grammar and nextest binary names."""
+    return runpy.run_path(str(TIERS / 'one_process.py'))
+
+
+def close_nextest_config(document):
+    """Keep the top-level settings and the default and fuzzy profiles."""
+    profiles = {key: value for key, value in table(document, 'profile').items() if key in ('default', 'fuzzy')}
+    return {key: value for key, value in document.items() if key != 'profile'}, profiles
+
+
+def nextest_binaries(packages, runner):
+    """Read each workspace test binary's filter fields from Cargo targets."""
+    for name, package in packages.items():
+        for target in package['targets']:
+            binary_id = runner['target_binary_id'](package, target)
+            if binary_id is not None:
+                kind = target['kind'][0]
+                if binary_id == name and kind != 'proc-macro':
+                    kind = 'lib'
+                yield dict(package=name, binary=target['name'], binary_id=binary_id, kind=kind)
+
+
+def nextest_overrides(profile):
+    """Read the overrides the runner uses, in file order."""
+    overrides = profile.get('overrides', [])
+    if not isinstance(overrides, list) or not all(isinstance(item, dict) for item in overrides):
+        raise ValueError('overrides must be an array of tables')
+    return [override for override in overrides if 'platform' not in override]
+
+
+def toml_key(value):
+    """Make TOML values hashable for alignment, ignoring table key order."""
+    if isinstance(value, dict):
+        return frozenset((key, toml_key(item)) for key, item in value.items())
+    if isinstance(value, list):
+        return tuple(toml_key(item) for item in value)
+    return type(value), value
+
+
+def match_overrides(previous, current, groups, binaries, compile_filter):
+    """Select filter matches of changed overrides and overrides using changed groups."""
+    old, new = nextest_overrides(previous), nextest_overrides(current)
+    alignment = SequenceMatcher(None, list(map(toml_key, old)), list(map(toml_key, new)), autojunk=False)
+    changed = [override for tag, start_old, end_old, start_new, end_new in alignment.get_opcodes()
+               if tag != 'equal' for override in old[start_old:end_old] + new[start_new:end_new]]
+    group_users = [override for override in old + new if override.get('test-group') in groups]
+    selected = set()
+    for override in changed + group_users:
+        match = compile_filter(override.get('filter', 'all()'))
+        selected.update((binary['package'], binary['binary_id']) for binary in binaries if match(binary))
+    return selected, bool(changed)
+
+
+def nextest_effect(before, after, packages):
+    """Select the binaries whose filter, override or test group can change."""
+    old, old_profiles = close_nextest_config(before)
+    new, new_profiles = close_nextest_config(after)
+    if same_toml(old, new) and same_toml(old_profiles, new_profiles):
+        return set(), 'close settings unchanged'
+    if old_profiles.keys() != new_profiles.keys():
+        raise ValueError('a close profile was added or removed')
+    old_groups, new_groups = table(old, 'test-groups'), table(new, 'test-groups')
+    groups = changed_tables(old_groups, new_groups)
+    top = changed_keys(old, new) - {'test-groups'}
+    if top:
+        raise ValueError(f'top-level {", ".join(sorted(top))} settings changed')
+
+    runner = one_process()
+    binaries = list(nextest_binaries(packages, runner))
+    selected, reasons = set(), []
+    old_default = table(old_profiles, 'default').get('default-filter', 'all()')
+    new_default = table(new_profiles, 'default').get('default-filter', 'all()')
+
+    @cache
+    def compile_filter(expression, specialize=False):
+        if not isinstance(expression, str):
+            raise ValueError('nextest filter must be a string')
+        return runner['filterset'](expression, specialize=specialize)
+
+    for name in sorted(old_profiles):
+        previous, current = table(old_profiles, name), table(new_profiles, name)
+        if changed_keys(previous, current) - {'default-filter', 'overrides'}:
+            raise ValueError(f'{name} profile settings changed')
+        old_filter = previous.get('default-filter', old_default)
+        new_filter = current.get('default-filter', new_default)
+        match_old, match_new = compile_filter(old_filter, True), compile_filter(new_filter, True)
+        if previous.get('default-filter') != current.get('default-filter') and old_filter != new_filter:
+            reasons.append(f'{name} filter')
+            selected.update((binary['package'], binary['binary_id']) for binary in binaries
+                            if match_old(binary) != match_new(binary))
+        matches, moved = match_overrides(previous, current, groups, binaries, compile_filter)
+        selected.update(matches)
+        if moved:
+            reasons.append(f'{name} overrides')
+    if groups:
+        reasons.append('test groups ' + ', '.join(sorted(groups)))
+    return selected, ' and '.join(reasons) or 'close settings unchanged'
+
+
+def workspace_effects(root, inputs, packages, repository, env, base):
+    """Map shared inputs to the planner's build packages and test-only targets."""
+    builds, tests, wide = set(), set(), False
+    shared = {path for path in inputs if workspace_wide(path)}
+
+    @cache
+    def base_text(path):
+        if not base:
+            raise ValueError('no base for comparison')
+        offline = dict(env, GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1')
+        blob = git(['show', f'{base}:{path}'], repository, offline)
+        if blob.returncode:
+            raise ValueError('base blob unavailable')
+        return blob.stdout.decode()
+
+    @cache
+    def read_lock(at_base):
+        source = base_text('Cargo.lock') if at_base else (root / 'Cargo.lock').read_text()
+        return lock_graph(tomllib.loads(source))
+
+    for path in sorted(shared):
+        try:
+            if path not in ('Cargo.lock', 'Cargo.toml', '.config/nextest.toml', '.cargo/config.toml', '.cargo/config'):
+                raise ValueError('shared build input changed')
+            before = tomllib.loads(base_text(path))
+            after = tomllib.loads((root / path).read_text())
+            if path == '.config/nextest.toml':
+                selected, detail = nextest_effect(before, after, packages)
+                if selected:
+                    flags = one_process()['target_flags']
+                    tests.update((name, tuple(flags(binary_id))) for name, binary_id in selected)
+                count = "1 test program's package" if len(selected) == 1 else f"{len(selected)} test programs' packages"
+            else:
+                if path == 'Cargo.lock':
+                    selected, detail = lock_effect(before, after, packages)
+                else:
+                    selected, detail = cargo_config_effect(before, after, packages, read_lock,
+                                                          manifest=path == 'Cargo.toml')
+                builds.update(selected)
+                count = '1 package' if len(selected) == 1 else f'{len(selected)} packages'
+            print(f'pre-pr: {path}: {first_line(detail)} selects {count}', flush=True)
+        except tomllib.TOMLDecodeError:
+            wide = True
+            print(f'pre-pr: every package: {path} (unparsable TOML)', flush=True)
+        except (ValueError, OSError, RecursionError, TypeError) as error:
+            wide = True
+            print(f'pre-pr: every package: {path} ({first_line(error)})', flush=True)
+    return dict(wide=wide, build_packages=builds, test_targets=tests, shared_inputs=shared)
 
 
 def code_inputs(paths, data, root, *, local_manifests=False, globs=None):
@@ -1476,16 +1835,10 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
                 with (root / 'tools/tiers/layers.toml').open('rb') as file:
                     layers = tomllib.load(file)
             inputs = code_inputs(package_paths, data, root, globs=globs)
-            wide = [p for p in inputs if workspace_wide(p)]
-            if base_id and counts_source:
-                # Narrow workspace-wide inputs to the settings shared by close's packages and profiles.
-                narrow = {'Cargo.lock': lock_moves_externals, 'Cargo.toml': root_manifest_moves_more,
-                          '.config/nextest.toml': nextest_moves_close}
-                wide = [p for p in wide if p not in narrow or narrow[p](*counts_source, base_id, root)]
-            if wide and packages:
-                print(f"pre-pr: every package: {', '.join(wide)} changed", flush=True)
+            repository, git_env = counts_source if counts_source is not None else (root, env)
+            effects = workspace_effects(root, inputs, packages, repository, git_env, base_id)
             try:
-                groups = plan['package_plan'](root, inputs, packages, layers, declarations, wide=bool(wide))
+                groups = plan['package_plan'](root, inputs, packages, layers, declarations, **effects)
             except plan['InvalidPathReader'] as error:
                 line, binary = error.args
                 detail = f'pre-pr: {READ_BY_TESTS}:{line}: {binary} names no test binary'

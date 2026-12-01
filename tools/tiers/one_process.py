@@ -96,8 +96,8 @@ def default_lanes():
     return os.cpu_count() or 1
 
 
-def filterset(expression):
-    """Compile precisely the filterset subset in design.md, 11.3."""
+def filterset(expression, *, specialize=False):
+    """Compile the subset in design.md, 11.3. Specialization keeps unknown predicates."""
     position = 0
 
     def space():
@@ -174,8 +174,13 @@ def filterset(expression):
             match = lambda value: pattern in value
         else:
             match = lambda value: fnmatch.fnmatchcase(value, pattern)
-        # Before linking, a case name is unknown: either polarity could match.
-        return lambda test: name not in test or bool(match(test[name])) != negated
+
+        def predicate(test):
+            if name in test:
+                return bool(match(test[name])) != negated
+            # Before linking, a case name is unknown: either polarity could match.
+            return (name, operator, matcher, negated) if specialize else True
+        return predicate
 
     def intersection(negated):
         child = atom(negated)
@@ -189,6 +194,19 @@ def filterset(expression):
             child = combine(child, right, either=negated)
 
     def combine(left, right, either):
+        if specialize:
+            def partial(test):
+                first = left(test)
+                if first is either:
+                    return first
+                second = right(test)
+                if isinstance(first, bool) or second is either:
+                    return second
+                if isinstance(second, bool) or first == second:
+                    return first
+                return ('or' if either else 'and', first, second)
+
+            return partial
         if either:
             return lambda test: left(test) or right(test)
         return lambda test: left(test) and right(test)
