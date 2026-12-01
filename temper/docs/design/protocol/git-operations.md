@@ -823,7 +823,7 @@ check out having fetched them (1.5).
 ```
 git merge-base --all HEAD <theirs>
 git rev-list --objects --no-object-names --missing=print <theirs>^{tree} <merge base>^{tree} ...
-git -c remote.origin.promisor=true fetch origin --filter=blob:none --stdin     each batch's ids on stdin, with the identity's header (section 5)
+git -c remote.origin.promisor=true -c fetch.negotiationAlgorithm=noop fetch origin --filter=blob:none --stdin     each batch's ids on stdin, with the identity's header (section 5)
 ```
 
 - **The merge bases,** each a line of the first invocation's stdout; exit
@@ -832,7 +832,9 @@ git -c remote.origin.promisor=true fetch origin --filter=blob:none --stdin     e
   object's id: read as a stream, never kept whole, since a tree lists
   every file. It fetches nothing (`--missing=print`).
 - **The fetch** is git's own form, as 1.5's lazy fetch runs it, a batch
-  of ids at a time, into the worker's directory's objects, where the run's
+  of ids at a time, advertising no commits (`noop` negotiation, as git's
+  lazy fetch does): a commit held whose tree names a missing blob tells
+  the forge the blob is held, and git refuses what it sends, into the worker's directory's objects, where the run's
   git finds them through the view's alternates (1.13); none enters the
   store. All of it runs under the operation's one remote deadline (`git.md`,
   section 7), and a fetch's failure ends it, classified by `git.md`, section 6's
