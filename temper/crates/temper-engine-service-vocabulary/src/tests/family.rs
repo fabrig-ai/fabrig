@@ -5713,8 +5713,15 @@ fn a_findings_document_translates_every_delivery_state() {
     use skein_lib::Wall;
     use w::{FindingDeferUntil as Until, FindingDelivery as WireDelivery, FindingHoldingState as WireState};
 
-    let held =
-        |state, raised| Some(Delivery::Held { task: 17817, generation: 2, since: Wall::from_nanos(10), state, raised });
+    let held = |state, raised| {
+        Some(Delivery::Held(forge::HoldingView {
+            task: 17817,
+            generation: 2,
+            since: Wall::from_nanos(10),
+            state,
+            raised,
+        }))
+    };
     let wire_held = |state, raised| {
         Some(WireDelivery::Held(w::FindingHeld { task: 17817, generation: 2, since: 10, state, raised }))
     };

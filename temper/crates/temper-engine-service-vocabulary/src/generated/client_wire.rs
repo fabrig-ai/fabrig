@@ -815,16 +815,22 @@ pub fn finding_holding_state_to_record(value: &temper_engine_domain_forge::findi
 }
 
 #[must_use]
+pub fn finding_held_to_record(value: &temper_engine_domain_forge::HoldingView) -> temper_client_protocol_wire::v1::FindingHeld {
+    let temper_engine_domain_forge::HoldingView { task: field_000000, generation: field_000001, since: field_000002, state: field_000003, raised: field_000004 } = value;
+    temper_client_protocol_wire::v1::FindingHeld {
+        task: *field_000000,
+        generation: *field_000001,
+        since: skein_codec::convert::wall_to_record(field_000002),
+        state: finding_holding_state_to_record(field_000003),
+        raised: *field_000004
+    }
+}
+
+#[must_use]
 pub fn finding_delivery_to_record(value: &temper_engine_domain_forge::Delivery) -> temper_client_protocol_wire::v1::FindingDelivery {
     match value {
         temper_engine_domain_forge::Delivery::Unknown => temper_client_protocol_wire::v1::FindingDelivery::Unknown,
-        temper_engine_domain_forge::Delivery::Held { task: field_000000, generation: field_000001, since: field_000002, state: field_000003, raised: field_000004 } => temper_client_protocol_wire::v1::FindingDelivery::Held(temper_client_protocol_wire::v1::FindingHeld {
-            task: *field_000000,
-            generation: *field_000001,
-            since: skein_codec::convert::wall_to_record(field_000002),
-            state: finding_holding_state_to_record(field_000003),
-            raised: *field_000004
-        }),
+        temper_engine_domain_forge::Delivery::Held(held) => temper_client_protocol_wire::v1::FindingDelivery::Held(finding_held_to_record(held)),
     }
 }
 
@@ -2706,7 +2712,7 @@ pub fn copy_ask_to_record(value: &temper_engine_domain_forge::CopyAsk) -> temper
 }
 
 pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Result<temper_client_protocol_wire::v1::CopyAnswer, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008, exits: field_000009, offers: field_000010, started: field_000011, attended: field_000012 } = value;
+    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008, exits: field_000009, offers: field_000010, started: field_000011, attended: field_000012, repair_holding: field_000013 } = value;
     Ok(temper_client_protocol_wire::v1::CopyAnswer {
         branch: field_000000.clone(),
         head: *field_000001,
@@ -2783,13 +2789,20 @@ pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Re
             }
             translated
         },
-        attended: *field_000012
+        attended: *field_000012,
+        repair_holding: match field_000013 {
+            Some(item) => {
+                let converted = finding_held_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 
 #[must_use]
 pub fn documents_summary_to_record(value: &temper_engine_domain::DocumentsSummary) -> temper_client_protocol_wire::v1::DocumentsSummary {
-    let temper_engine_domain::DocumentsSummary { reference: field_000000, head: field_000001, saved: field_000002 } = value;
+    let temper_engine_domain::DocumentsSummary { reference: field_000000, head: field_000001, saved: field_000002, unsaved_holding: field_000003 } = value;
     temper_client_protocol_wire::v1::DocumentsSummary {
         reference: field_000000.clone(),
         head: match field_000001 {
@@ -2802,6 +2815,13 @@ pub fn documents_summary_to_record(value: &temper_engine_domain::DocumentsSummar
         saved: match field_000002 {
             Some(item) => {
                 let converted = copy_saved_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        unsaved_holding: match field_000003 {
+            Some(item) => {
+                let converted = finding_held_to_record(item);
                 Some(converted)
             }
             None => None,

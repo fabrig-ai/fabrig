@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x8d, 0xfe, 0x6e, 0x48, 0xe9, 0xe9, 0x84, 0x54, 0xe2, 0xab, 0x3c, 0xba, 0xdc, 0x2e, 0x4c, 0x1a, 0xed, 0xb0, 0x3c,
-    0xad, 0xd3, 0x5c, 0x96, 0x38, 0xbe, 0x8c, 0xee, 0x96, 0x72, 0xf7, 0x29, 0xcf,
+    0x52, 0xe8, 0x83, 0xdc, 0xaa, 0x09, 0xfd, 0x83, 0x52, 0xf6, 0x02, 0xa0, 0x37, 0x18, 0x49, 0x2e, 0xd6, 0x41, 0xa4,
+    0x78, 0x29, 0xf9, 0x68, 0xa8, 0xd6, 0xc4, 0x9c, 0x0d, 0xca, 0x75, 0x0e, 0x18,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3888,11 +3888,13 @@ pub mod paths {
     pub const COPY_ANSWER_OFFERS: Path = Path::new("CopyAnswer.offers");
     pub const COPY_ANSWER_STARTED: Path = Path::new("CopyAnswer.started");
     pub const COPY_ANSWER_ATTENDED: Path = Path::new("CopyAnswer.attended");
+    pub const COPY_ANSWER_REPAIR_HOLDING: Path = Path::new("CopyAnswer.repair_holding");
     pub const COPY_ANSWER_VERSION: Path = Path::new("CopyAnswer (version)");
     pub const COPY_ANSWER_TAIL: Path = Path::new("CopyAnswer (tail)");
     pub const DOCUMENTS_SUMMARY_REFERENCE: Path = Path::new("DocumentsSummary.reference");
     pub const DOCUMENTS_SUMMARY_HEAD: Path = Path::new("DocumentsSummary.head");
     pub const DOCUMENTS_SUMMARY_SAVED: Path = Path::new("DocumentsSummary.saved");
+    pub const DOCUMENTS_SUMMARY_UNSAVED_HOLDING: Path = Path::new("DocumentsSummary.unsaved_holding");
     pub const DOCUMENTS_SUMMARY_TAIL: Path = Path::new("DocumentsSummary (tail)");
     pub const TASK_DETAILS_ANSWER_COPY: Path = Path::new("TaskDetailsAnswer.copy");
     pub const TASK_DETAILS_ANSWER_DOCUMENTS: Path = Path::new("TaskDetailsAnswer.documents");
@@ -28640,6 +28642,7 @@ pub struct CopyAnswer {
     pub offers: List<StandingOffer>,
     pub started: List<CopyStarted>,
     pub attended: bool,
+    pub repair_holding: Option<FindingHeld>,
 }
 
 // Record: CopyAnswer.
@@ -28666,11 +28669,13 @@ impl CopyAnswer {
         skein_codec::bounds::Node::Named("CopyStarted"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_answer_started), item: 18, size: size_of::<CopyStarted>() },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 4, 6, 8, 10, 12, 13, 15, 17, 19, 20] },
+        skein_codec::bounds::Node::Named("FindingHeld"),
+        skein_codec::bounds::Node::Option { item: 21 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 4, 6, 8, 10, 12, 13, 15, 17, 19, 20, 22] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 207;
+    pub const ENCODED_AT_ZERO: u64 = 247;
 }
 
 impl Record for CopyAnswer {
@@ -28709,6 +28714,7 @@ impl Record for CopyAnswer {
         field::write(field::Sequence { limit: limits.copy_answer_offers.min(CEILINGS.copy_answer_offers), minimum: 51, item: field::Nested }, &self.offers, limits, out, paths::COPY_ANSWER_OFFERS)?;
         field::write(field::Sequence { limit: limits.copy_answer_started.min(CEILINGS.copy_answer_started), minimum: 34, item: field::Nested }, &self.started, limits, out, paths::COPY_ANSWER_STARTED)?;
         field::write(field::Boolean, &self.attended, limits, out, paths::COPY_ANSWER_ATTENDED)?;
+        field::write(field::Optional { item: field::Nested }, &self.repair_holding, limits, out, paths::COPY_ANSWER_REPAIR_HOLDING)?;
         Ok(())
     }
 
@@ -28728,6 +28734,7 @@ impl Record for CopyAnswer {
             offers: field::read(field::Sequence { limit: limits.copy_answer_offers.min(CEILINGS.copy_answer_offers), minimum: 51, item: field::Nested }, limits, reader, paths::COPY_ANSWER_OFFERS)?,
             started: field::read(field::Sequence { limit: limits.copy_answer_started.min(CEILINGS.copy_answer_started), minimum: 34, item: field::Nested }, limits, reader, paths::COPY_ANSWER_STARTED)?,
             attended: field::read(field::Boolean, limits, reader, paths::COPY_ANSWER_ATTENDED)?,
+            repair_holding: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_ANSWER_REPAIR_HOLDING)?,
         })
     }
 }
@@ -28738,6 +28745,7 @@ pub struct DocumentsSummary {
     pub reference: Box<[u8]>,
     pub head: Option<[u8; 32]>,
     pub saved: Option<CopySaved>,
+    pub unsaved_holding: Option<FindingHeld>,
 }
 
 // Record: DocumentsSummary.
@@ -28748,11 +28756,13 @@ impl DocumentsSummary {
         skein_codec::bounds::Node::Option { item: 1 },
         skein_codec::bounds::Node::Named("CopySaved"),
         skein_codec::bounds::Node::Option { item: 3 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
+        skein_codec::bounds::Node::Named("FindingHeld"),
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 47;
+    pub const ENCODED_AT_ZERO: u64 = 87;
 }
 
 impl Record for DocumentsSummary {
@@ -28780,6 +28790,7 @@ impl Record for DocumentsSummary {
         field::write(field::Bytes { limit: limits.documents_summary_reference.min(CEILINGS.documents_summary_reference) }, &self.reference, limits, out, paths::DOCUMENTS_SUMMARY_REFERENCE)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.head, limits, out, paths::DOCUMENTS_SUMMARY_HEAD)?;
         field::write(field::Optional { item: field::Nested }, &self.saved, limits, out, paths::DOCUMENTS_SUMMARY_SAVED)?;
+        field::write(field::Optional { item: field::Nested }, &self.unsaved_holding, limits, out, paths::DOCUMENTS_SUMMARY_UNSAVED_HOLDING)?;
         Ok(())
     }
 
@@ -28788,6 +28799,7 @@ impl Record for DocumentsSummary {
             reference: field::read(field::Bytes { limit: limits.documents_summary_reference.min(CEILINGS.documents_summary_reference) }, limits, reader, paths::DOCUMENTS_SUMMARY_REFERENCE)?,
             head: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::DOCUMENTS_SUMMARY_HEAD)?,
             saved: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DOCUMENTS_SUMMARY_SAVED)?,
+            unsaved_holding: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DOCUMENTS_SUMMARY_UNSAVED_HOLDING)?,
         })
     }
 }
@@ -28810,7 +28822,7 @@ impl TaskDetailsAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 258;
+    pub const ENCODED_AT_ZERO: u64 = 338;
 }
 
 impl Record for TaskDetailsAnswer {

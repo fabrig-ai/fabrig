@@ -21,6 +21,7 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
     }
     w::CopyAnswer {
         attended: false,
+        repair_holding: None,
         started: List::with_capacity(0),
         offers: List::with_capacity(0),
         branch: b"temper/7/p7".as_slice().into(),
@@ -380,6 +381,7 @@ fn task_show_json_joins_exits_and_offers_to_the_task() {
 fn task_show_adds_the_settled_documents_summary() {
     let head = [0x4a; 32];
     let summary = w::DocumentsSummary {
+        unsaved_holding: None,
         reference: b"refs/temper/temper/41/d41".as_slice().into(),
         head: Some(head),
         saved: Some(w::CopySaved { at: AT, outcome: w::CopySaveOutcome::Moved }),

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0x4e, 0xb3, 0x3c, 0x09, 0x1e, 0x34, 0x26, 0xb1, 0x01, 0x3f, 0x91, 0xd2, 0xaa, 0xdb, 0xf6, 0x61, 0x03, 0xac, 0x7b,
-    0x70, 0x12, 0x02, 0x4f, 0xa3, 0x72, 0x06, 0x65, 0x5e, 0x9b, 0x78, 0x4f, 0x2a,
+    0xd8, 0x73, 0x00, 0x24, 0x1b, 0x45, 0xc9, 0x63, 0x89, 0xb2, 0xff, 0xbe, 0x07, 0x31, 0xa9, 0x35, 0x0d, 0xc4, 0x4e,
+    0x14, 0x91, 0x31, 0x35, 0xac, 0x5e, 0x43, 0x3e, 0x07, 0x72, 0xcd, 0x16, 0xd0,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -638,7 +638,9 @@ pub mod paths {
     pub const ADMIT_DOCUMENTS_PARENT: Path = Path::new("Admit.documents_parent");
     pub const ADMIT_TAIL: Path = Path::new("Admit (tail)");
     pub const DOCUMENTS_LANDING_TAG: Path = Path::new("DocumentsLanding (tag)");
+    pub const DOCUMENTS_SAVE_PHASE_TAG: Path = Path::new("DocumentsSavePhase (tag)");
     pub const DOCUMENTS_END_LANDING: Path = Path::new("DocumentsEnd.landing");
+    pub const DOCUMENTS_END_PHASE: Path = Path::new("DocumentsEnd.phase");
     pub const DOCUMENTS_END_TAIL: Path = Path::new("DocumentsEnd (tail)");
     pub const ASK_TAG: Path = Path::new("Ask (tag)");
     pub const RED_KEY: Path = Path::new("Red.key");
@@ -3760,6 +3762,7 @@ pub enum DocumentsLanding {
     Moved,
     Explained(PushFailure),
     Failed,
+    Unchanged,
 }
 
 // Record: DocumentsLanding.
@@ -3769,7 +3772,8 @@ impl DocumentsLanding {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("PushFailure"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -3803,6 +3807,7 @@ impl Record for DocumentsLanding {
             Self::Moved => field::put(out, &[1], paths::DOCUMENTS_LANDING_TAG),
             Self::Explained(value) => { field::put(out, &[2], paths::DOCUMENTS_LANDING_TAG)?; value.write(limits, out) },
             Self::Failed => field::put(out, &[3], paths::DOCUMENTS_LANDING_TAG),
+            Self::Unchanged => field::put(out, &[4], paths::DOCUMENTS_LANDING_TAG),
         }
     }
 
@@ -3813,7 +3818,65 @@ impl Record for DocumentsLanding {
             1 => Ok(Self::Moved),
             2 => Ok(Self::Explained(PushFailure::read(limits, reader)?)),
             3 => Ok(Self::Failed),
-            4..=u8::MAX => Err(Problem { path: paths::DOCUMENTS_LANDING_TAG, reason: skein_codec::Reason::Tag }),
+            4 => Ok(Self::Unchanged),
+            5..=u8::MAX => Err(Problem { path: paths::DOCUMENTS_LANDING_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: DocumentsSavePhase.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum DocumentsSavePhase {
+    Delivery,
+    RunEnd,
+}
+
+// Record: DocumentsSavePhase.
+impl DocumentsSavePhase {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for DocumentsSavePhase {
+    type Limits = Limits;
+    const TAIL: Path = paths::DOCUMENTS_SAVE_PHASE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DocumentsSavePhase")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DocumentsSavePhase")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Delivery => field::put(out, &[0], paths::DOCUMENTS_SAVE_PHASE_TAG),
+            Self::RunEnd => field::put(out, &[1], paths::DOCUMENTS_SAVE_PHASE_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::DOCUMENTS_SAVE_PHASE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Delivery),
+            1 => Ok(Self::RunEnd),
+            2..=u8::MAX => Err(Problem { path: paths::DOCUMENTS_SAVE_PHASE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -3822,17 +3885,20 @@ impl Record for DocumentsLanding {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct DocumentsEnd {
     pub landing: DocumentsLanding,
+    pub phase: Option<DocumentsSavePhase>,
 }
 
 // Record: DocumentsEnd.
 impl DocumentsEnd {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("DocumentsLanding"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+        skein_codec::bounds::Node::Named("DocumentsSavePhase"),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 33;
+    pub const ENCODED_AT_ZERO: u64 = 35;
 }
 
 impl Record for DocumentsEnd {
@@ -3858,12 +3924,14 @@ impl Record for DocumentsEnd {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Nested, &self.landing, limits, out, paths::DOCUMENTS_END_LANDING)?;
+        field::write(field::Optional { item: field::Nested }, &self.phase, limits, out, paths::DOCUMENTS_END_PHASE)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             landing: field::read(field::Nested, limits, reader, paths::DOCUMENTS_END_LANDING)?,
+            phase: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DOCUMENTS_END_PHASE)?,
         })
     }
 }
@@ -4352,6 +4420,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "DocumentsEnd", nodes: DocumentsEnd::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentsItem", nodes: DocumentsItem::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentsLanding", nodes: DocumentsLanding::SHAPE },
+    skein_codec::bounds::Declaration { name: "DocumentsSavePhase", nodes: DocumentsSavePhase::SHAPE },
     skein_codec::bounds::Declaration { name: "EditedDocument", nodes: EditedDocument::SHAPE },
     skein_codec::bounds::Declaration { name: "Entries", nodes: Entries::SHAPE },
     skein_codec::bounds::Declaration { name: "Entry", nodes: Entry::SHAPE },

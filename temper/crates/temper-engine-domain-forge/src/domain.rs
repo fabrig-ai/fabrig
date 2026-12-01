@@ -28,6 +28,7 @@ mod ci_news;
 pub(crate) mod connection_wait;
 mod copy_attention;
 pub(crate) mod copy_branch;
+mod copy_holdings;
 
 pub(crate) mod copy_repair;
 #[cfg(test)]
@@ -321,7 +322,7 @@ pub struct Domain {
     pub(crate) aways: Map<(u64, u32), crate::Away>,
     pub(crate) decisions: Map<(u32, u32), crate::Decided>,
     pub(crate) findings: Option<Box<Map<(u32, u32), crate::Finding>>>,
-    pub(crate) finding_due: Set<(skein_lib::Wall, u32, u32)>,
+    pub(crate) holding_due: Set<(skein_lib::Wall, crate::HoldingOwner)>,
     pub(crate) escalations: Map<u64, crate::Escalation>,
     pub(crate) repairs_asked: Set<u64>,
     pub(crate) reds: Map<(u64, Box<[u8]>), crate::Red>,
@@ -1206,7 +1207,7 @@ impl Domain {
             aways: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             decisions: Map::with_capacity(l.decided()),
             findings: None,
-            finding_due: Set::with_capacity(l.findings()),
+            holding_due: Set::with_capacity(l.findings().saturating_add(l.tasks.saturating_mul(2))),
             escalations: Map::uncapped(),
             repairs_asked: Set::with_capacity(l.findings()),
             reds: Map::with_capacity(l.branch_reds.checked_mul(l.holds).expect("checked red capacity")),
@@ -9367,7 +9368,7 @@ fn release_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<
         emit(out, Request::Refused { task });
         return ReleasedStep::NotOffered;
     };
-    copy_repair::yes(d, &row, out);
+    copy_repair::yes(d, env.wall, &row, out);
     let before = crate::panel::ready(&row);
     let owes_readback = release_owes_readback(d, env, &row) || produced_nothing(&row).is_some();
     let due = take_release_step(d, task);
@@ -9622,6 +9623,7 @@ fn settle_effects(
         emit(out, Request::Up(jig::Up::Effects(jig::effects::Up::Closed { task })));
         return;
     }
+    d.close_copy_holdings(task, out);
     crate::goal_plan::releasing(d, task);
     leave_room_change(d, task, out);
     crate::room::release_started(d, task, env.wall);
@@ -9737,6 +9739,7 @@ fn release(
     row.failed = false;
     d.releases.insert(task, row.clone()).expect("release capacity checked");
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Release(row) });
+    d.close_copy_holdings(task, out);
     crate::goal_plan::releasing(d, task);
     leave_room_change(d, task, out);
     crate::room::release_started(d, task, env.wall);
@@ -12063,7 +12066,9 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
                     "distinct restored accept keys"
                 );
             }
-            d.copies.insert(row.task, *row).expect("restored copy room checked");
+            let task = row.task;
+            let previous = d.copies.insert(task, *row).expect("restored copy room checked");
+            copy_holdings::restore_copy(d, task, previous.as_ref());
         }
         Stored::Hold(row) => {
             d.holds.insert(row.name.clone(), row).expect("restored hold within limits");
@@ -12122,7 +12127,9 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         }
         Stored::KeptDocuments(row) => d.goal_plans.restore(row),
         Stored::Documents(row) => {
-            d.documents.insert(row.work, row).expect("bounded documents on restore");
+            let work = row.work;
+            let previous = d.documents.insert(work, row).expect("bounded documents on restore");
+            copy_holdings::restore_documents(d, work, previous.as_ref());
         }
         Stored::PendingOfferDocuments(row) => {
             d.pending_offer_documents.insert((row.name, row.order), row.commit).expect("one commit per admitted offer");

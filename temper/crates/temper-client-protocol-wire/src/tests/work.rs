@@ -160,6 +160,7 @@ fn work_wire_round_trips_without_moving_existing_tags() {
 fn copy_answer() -> w::CopyAnswer {
     w::CopyAnswer {
         attended: false,
+        repair_holding: None,
         started: List::with_capacity(0),
         offers: List::with_capacity(0),
         branch: b"temper/7/p7".as_slice().into(),
@@ -363,6 +364,7 @@ fn documents_reads_and_answers_round_trip_at_the_frozen_version() {
     let answer = w::TaskDetailsAnswer {
         copy: None,
         documents: Some(w::DocumentsSummary {
+            unsaved_holding: None,
             reference: b"refs/temper/1/d7".as_slice().into(),
             head: Some([6; 32]),
             saved: Some(w::CopySaved { at: 91, outcome: w::CopySaveOutcome::Landed }),

@@ -573,7 +573,13 @@ fn finding_tool_list_names_a_file_area_without_an_owner() {
 fn finding_show_and_list_print_every_delivery_state() {
     use f::findings::{DeferUntil, HoldingState};
     let held = |state, raised| {
-        Some(f::Delivery::Held { task: 17817, generation: 2, since: Wall::from_nanos(10), state, raised })
+        Some(f::Delivery::Held(f::HoldingView {
+            task: 17817,
+            generation: 2,
+            since: Wall::from_nanos(10),
+            state,
+            raised,
+        }))
     };
     let deferred =
         |until| held(HoldingState::Deferred { until, words: b"grouping with 2/162".as_slice().into() }, false);

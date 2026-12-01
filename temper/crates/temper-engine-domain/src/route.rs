@@ -482,6 +482,9 @@ pub(crate) fn route_engine_requests(
                     && let tasks::Executor::Agent { .. } = row.executor
                 {
                     findings::holdings::ended(domain, env, decision, row.project, row.number);
+                    let mut out = Queue::uncapped();
+                    domain.forge.copy_holder_ended(row.number, &mut out);
+                    forge_route::outputs(domain, env, decision, &mut out);
                 }
                 findings::escalating::saved(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {

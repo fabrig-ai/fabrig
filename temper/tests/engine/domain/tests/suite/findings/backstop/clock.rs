@@ -384,3 +384,72 @@ fn a_due_page_is_one_commit_and_its_news_keeps_whole_subjects() {
         ]
     );
 }
+
+#[test]
+fn one_restored_backstop_pages_findings_and_documents_together() {
+    let mut limits = limits();
+    limits.forge.tasks = 40;
+    limits.forge.findings_per_project = 40;
+    limits.tasks.inbox_messages = 40;
+    let (mut driver, run) = configured_driver(&limits, configuration(), 0, 1);
+    super::super::home::adopt(&mut driver, super::super::home::TESTS);
+    disconnect(&mut driver, &run);
+    settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
+    file_at(&mut driver, None, 1);
+    let first = due(&driver, 1);
+    let finding = row(&driver, 1).clone();
+    let mut rows = vec![];
+    for number in 2..=20 {
+        rows.push(Record::Forge {
+            row: Box::new(forge::Stored::Finding(forge::Finding { number, ..finding.clone() })),
+        });
+    }
+    // Twelve copies are earlier than the findings; eight are later. A
+    // separate alarm for copies could not keep these two mixed pages.
+    for number in 0..20 {
+        let work = 100 + number;
+        let mut holding = forge::FindingHolding::started(1, work, driver.env.wall);
+        // Fixture document owners are not live agents: retry the refused
+        // offer rather than manufacturing a subscription for a dead worker.
+        holding.state = forge::HoldingState::Blocked;
+        holding.due = Some(if number < 12 { Wall::from_nanos(first.as_nanos() - 1) } else { first });
+        rows.push(Record::Forge {
+            row: Box::new(forge::Stored::Documents(forge::Documents {
+                work,
+                repository: skein_forge::api::Repository { forge: 1, repository: 2 },
+                reference: format!("refs/temper/test/{work}/d{work}").into_bytes().into_boxed_slice(),
+                head: None,
+                saved: None,
+                source: None,
+                unsaved_holding: Some(forge::CopyHolding {
+                    holding,
+                    line: b"Documents were not saved".as_slice().into(),
+                }),
+                ending: None,
+            })),
+        });
+    }
+    driver.store.seed(rows.into_boxed_slice(), Box::new([]));
+    driver.reopen(driver.restart_configuration());
+    driver.settle();
+    let before = driver.transactions.len();
+    at(&mut driver, first);
+    let mut pages = vec![];
+    for writes in &driver.transactions[before..] {
+        let mut findings = Vec::new();
+        let mut documents = Vec::new();
+        for write in writes {
+            if let Write::Save(Record::Forge { row }) = write {
+                match row.as_ref() {
+                    forge::Stored::Finding(row) => findings.push(row.number),
+                    forge::Stored::Documents(row) => documents.push(row.work),
+                    _ => {}
+                }
+            }
+        }
+        if !(findings.is_empty() && documents.is_empty()) {
+            pages.push((findings, documents));
+        }
+    }
+    assert_eq!(pages, [((1..=20).collect(), (100..112).collect()), (vec![], (112..120).collect())]);
+}

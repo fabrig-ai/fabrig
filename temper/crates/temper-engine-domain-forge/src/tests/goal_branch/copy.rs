@@ -351,6 +351,8 @@ fn pending_offer_documents_survive_restart_and_leave_with_the_settled_write() {
             &mut before,
             Event::Restore {
                 record: Stored::Documents(Documents {
+                    ending: None,
+                    unsaved_holding: None,
                     work: HOLDER,
                     reference: b"refs/temper/temper/7/d8".as_slice().into(),
                     repository: REPO,

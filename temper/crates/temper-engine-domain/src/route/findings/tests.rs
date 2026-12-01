@@ -1060,7 +1060,7 @@ fn a_blocked_hold_is_retried_in_place_even_after_another_refusal() {
     assert_eq!((blocked.holder, blocked.generation, &blocked.state), (Some(task), 1, &forge::HoldingState::Blocked));
 
     env.wall = blocked.due.unwrap();
-    backstop::pass(&mut domain, &env, &mut decision, &[(1, 2)]);
+    backstop::pass(&mut domain, &env, &mut decision, &[forge::HoldingOwner::Finding { project: 1, number: 2 }]);
     let offers: Box<[_]> = domain
         .work
         .iter()
@@ -1080,7 +1080,7 @@ fn a_blocked_hold_is_retried_in_place_even_after_another_refusal() {
 
     env.limits.tasks.inbox_messages = 2;
     env.wall = again.due.unwrap();
-    backstop::pass(&mut domain, &env, &mut decision, &[(1, 2)]);
+    backstop::pass(&mut domain, &env, &mut decision, &[forge::HoldingOwner::Finding { project: 1, number: 2 }]);
     super::super::route_into(&mut domain, &env, &mut decision);
     let delivered = holding(&domain);
     assert_eq!(delivered.due, Some(skein_lib::Wall::from_nanos(env.wall.as_nanos() + PACE)));

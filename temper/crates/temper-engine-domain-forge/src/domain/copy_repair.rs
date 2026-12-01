@@ -3,7 +3,7 @@ use super::{ChangeRow, Domain, Env, Limits, PendingStep, Request, change, emit};
 use crate::{Class, CopyDue, CopyUpdate, FinishHook, HandedOffer, LandRefusal, News, Topic};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
-use skein_lib::{Decimal, Queue, bytes};
+use skein_lib::{Decimal, Queue, Wall, bytes};
 
 pub(super) fn live_holder(d: &Domain, row: &ChangeRow) -> Option<u64> {
     let holder = super::handed_holder(d, row)?;
@@ -27,6 +27,7 @@ pub(super) fn held(d: &mut Domain, row: &ChangeRow, out: &mut Queue<Request>) {
     if hold.cause != (change::Cause::Copy { holder }) {
         return;
     }
+    super::copy_holdings::settle(d, holder, crate::CopyHoldingKind::Repair(row.task), out);
     if let Some(copy) = d.copies.get_mut(&holder) {
         copy.due = Some(CopyDue::Repair { change: row.task, head });
         super::copy_branch::save(copy, out);
@@ -40,24 +41,33 @@ pub(super) fn held(d: &mut Domain, row: &ChangeRow, out: &mut Queue<Request>) {
     );
 }
 
-pub(super) fn yes(d: &Domain, row: &ChangeRow, out: &mut Queue<Request>) {
+pub(super) fn yes(d: &mut Domain, since: Wall, row: &ChangeRow, out: &mut Queue<Request>) {
     let change::State::Held { was, hold } = &row.change.state else { return };
     let change::State::WaitingCopy { holder, head } = **was else { return };
-    if live_holder(d, row) != Some(holder) || row.copy_update.is_some() {
+    if live_holder(d, row) != Some(holder) || row.copy_update.is_some() || row.change.released.is_some() {
+        return;
+    }
+    if hold.cause != (change::Cause::Copy { holder }) {
         return;
     }
     let Some(person) = row.person else { return };
+    let person = Decimal::of(person);
+    let head = crate::commit_text(&head);
+    let number = Decimal::of(row.task);
+    let line =
+        bytes::concat(&[b"Person ", person.as_bytes(), b" asks you to repair it at ", &head, b": ", &hold.words]);
+    super::copy_holdings::start(d, holder, crate::CopyHoldingKind::Repair(row.task), since, &line, out);
     news(
         d,
         holder,
         Class::Wakes,
         &bytes::concat(&[
             b"Person ",
-            Decimal::of(person).as_bytes(),
+            person.as_bytes(),
             b" asks you to repair change ",
-            Decimal::of(row.task).as_bytes(),
+            number.as_bytes(),
             b" at ",
-            &crate::commit_text(&head),
+            &head,
             b": ",
             &hold.words,
         ]),
@@ -97,6 +107,7 @@ pub(crate) fn validate(d: &Domain, offer: &HandedOffer, task: u64) -> Result<Cop
 pub(crate) fn accept(d: &mut Domain, env: &Env<Limits>, task: u64, update: CopyUpdate, out: &mut Queue<Request>) {
     let mut row = d.change(task).expect("validated copy repair").clone();
     let held = super::matches_held(&row.change.state);
+    super::copy_holdings::settle(d, update.holder, crate::CopyHoldingKind::Repair(task), out);
     row.copy_update = Some(Box::new(update));
     super::fence_release(d, env, &mut row, out);
     super::save_queue_change(d, env, None, row, out);

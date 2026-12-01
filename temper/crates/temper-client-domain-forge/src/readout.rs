@@ -6,6 +6,7 @@ use skein_lib::{Wall, bytes};
 use temper_client_protocol_wire::v1 as w;
 
 pub mod follow;
+pub mod holding;
 
 /// Append the copy section of the task's text document.
 pub fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
@@ -83,6 +84,12 @@ pub fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
     out.put(b"\nattended: ");
     out.put(if copy.attended { b"yes" } else { b"no" });
     out.put(b"\n");
+    if let Some(held) = &copy.repair_holding
+        && let Some(change) = &copy.change
+    {
+        let subject = bytes::concat(&[b"repair of change ", skein_lib::Decimal::of(change.task).as_bytes()]);
+        holding::work_holding(&subject, held, out);
+    }
 }
 
 fn work_text(work: &w::CopyStarted, out: &mut Text) {
@@ -174,6 +181,10 @@ pub fn copy_json(copy: &w::CopyAnswer, out: &mut Encoder) {
     links_json(copy, out);
     out.key(b"attended");
     out.boolean(copy.attended);
+    if let Some(held) = &copy.repair_holding {
+        out.key(b"holding");
+        holding::json(Some(&w::FindingDelivery::Held(held.clone())), out);
+    }
     out.object_end();
 }
 
@@ -255,6 +266,9 @@ pub fn documents_text(documents: Option<&w::DocumentsSummary>, out: &mut Text) {
         out.put(b", no save");
     }
     out.put(b"\n");
+    if let Some(held) = &documents.unsaved_holding {
+        holding::work_holding(b"unsaved documents", held, out);
+    }
 }
 
 /// Append the documents member of the task's JSON document.
@@ -279,6 +293,10 @@ pub fn documents_json(documents: Option<&w::DocumentsSummary>, out: &mut Encoder
         out.object_end();
     } else {
         out.null();
+    }
+    if let Some(held) = &documents.unsaved_holding {
+        out.key(b"holding");
+        holding::json(Some(&w::FindingDelivery::Held(held.clone())), out);
     }
     out.object_end();
 }

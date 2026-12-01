@@ -2416,6 +2416,22 @@ pub struct Documents {
     pub saved: Option<crate::CopySave>,
     /// The offering task until the work has a ref of its own.
     pub source: Option<u64>,
+    pub unsaved_holding: Option<crate::CopyHolding>,
+    pub ending: Option<DocumentsEnding>,
+}
+
+/// A final push settled before the run reports its documents save.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DocumentsEnding {
+    pub attempt: u64,
+    pub save: crate::CopySave,
+}
+
+/// The worker tells a push on either delivery or run end.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DocumentsSavePhase {
+    Delivery,
+    RunEnd,
 }
 
 /// The edits waiting on one admitted documents correction (temper/docs/design/domain/documents/README.md, 5).
@@ -3748,9 +3764,9 @@ pub enum Request {
         task: u64,
         generation: u64,
     },
-    /// One page of findings due for the backstop, earliest first.
-    FindingBackstop {
-        findings: Box<[(u32, u32)]>,
+    /// One page of holdings due for the backstop, earliest first.
+    HoldingBackstop {
+        owners: Box<[crate::HoldingOwner]>,
     },
     /// A live repair passed its wall deadline; ask jig to fail it once per start.
     FailRepair {

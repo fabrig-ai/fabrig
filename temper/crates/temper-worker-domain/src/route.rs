@@ -466,8 +466,8 @@ fn from_checkout(domain: &mut Domain, env: &Env<Limits>, request: checkout::Requ
                 domain, env, client, hold, repository, branch, expected, commit, admission, out,
             );
         }
-        checkout::Request::TellDocuments { client, hold, outcome } => {
-            crate::push_admission::settled(domain, env, client, hold, *outcome, out);
+        checkout::Request::TellDocuments { client, hold, outcome, phase } => {
+            crate::push_admission::settled(domain, env, client, hold, (*outcome, phase), out);
         }
         checkout::Request::WithdrawAdmission { client } => crate::push_admission::withdraw(domain, client),
         checkout::Request::DependencyLanded { client, head } => {
