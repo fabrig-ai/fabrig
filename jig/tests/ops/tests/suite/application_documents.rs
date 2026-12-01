@@ -7,7 +7,8 @@ use jig_ops_world::conformance;
 fn an_incidents_subject_follows_an_alert_to_its_resolution() {
     let world = conformance::documents(17);
     let incidents: Vec<_> = world
-        .peers
+        .systems
+        .outside
         .documents
         .iter()
         .filter_map(|(commit, document)| {
@@ -20,7 +21,7 @@ fn an_incidents_subject_follows_an_alert_to_its_resolution() {
             }
         })
         .collect();
-    assert!(incidents.len() >= 2, "whole incident updates: {:?}", world.peers.documents);
+    assert!(incidents.len() >= 2, "whole incident updates: {:?}", world.systems.outside.documents);
     assert_eq!(incidents[0].1.state, obs::IncidentState::Alerting);
     let (_, resolved, health) = incidents.last().expect("resolved incident");
     assert_eq!(resolved.state, obs::IncidentState::Resolved);
@@ -41,7 +42,8 @@ fn an_incidents_subject_follows_an_alert_to_its_resolution() {
 fn a_remediations_panel_says_restarting_then_waiting_for_healthy() {
     let world = conformance::documents(17);
     let panels: Vec<_> = world
-        .peers
+        .systems
+        .outside
         .documents
         .iter()
         .filter_map(|(_, document)| {
@@ -73,7 +75,7 @@ fn a_remediations_panel_says_restarting_then_waiting_for_healthy() {
         );
     }
     assert!(
-        world.peers.ended_documents.contains(&(1200 + panels[waiting].0)),
+        world.systems.outside.ended_documents.contains(&(1200 + panels[waiting].0)),
         "the panel ends with live procedure state"
     );
     assert!(!world.outcome().stopped);

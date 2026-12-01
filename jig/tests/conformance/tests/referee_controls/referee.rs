@@ -177,7 +177,8 @@ fn position_snapshot(
             pools: Vec::new(),
             inbox: Vec::new(),
             proposal: None,
-        },
+        }
+        .into(),
     );
     snapshot.read_positions.insert((1, 5), 2);
     snapshot.read_positions.insert((2, 5), 7);

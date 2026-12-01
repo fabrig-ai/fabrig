@@ -32,6 +32,7 @@ pub fn class(event: &Event) -> Class {
         Event::Restart { .. }
         | Event::Store(..)
         | Event::Released(..)
+        | Event::Continue
         | Event::ObservabilityTimer
         | Event::InfrastructureTimer
         | Event::CallAnswered { .. } => Class::Taken,

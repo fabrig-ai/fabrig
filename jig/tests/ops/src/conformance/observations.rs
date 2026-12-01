@@ -1,5 +1,5 @@
 //! Durable-row translations and independent production evidence for jig's referee.
-use jig_conformance::{core as conformance, referee as r};
+use jig_conformance::referee as r;
 use jig_ops_domain as root;
 use jig_ops_domain_infrastructure as infra;
 use jig_ops_domain_observability as obs;
@@ -104,29 +104,6 @@ pub fn observer(configuration: &root::Config, environment_chat: bool) -> jig_con
 
 pub use super::store::Store;
 
-pub(super) fn core_store(store: &Store) -> jig_conformance::core::Store<'_> {
-    let mut view = conformance::view(
-        store.applied,
-        store.rows.values(),
-        store.pending.iter().map(|pending| (pending.number, pending.writes.as_ref())),
-        |row| match row {
-            root::Record::Core(row) => Some(row),
-            root::Record::Infrastructure(_) | root::Record::Observability(_) => None,
-        },
-        core_write,
-    );
-    view.effects = effects(store);
-    view
-}
-
-pub(super) fn core_write(write: &jig_fake_store::Write<root::Key, root::Record>) -> conformance::Write<'_> {
-    match write {
-        jig_fake_store::Write::Save { row: root::Record::Core(row), .. } => conformance::Write::Save(row),
-        jig_fake_store::Write::Erase(root::Key::Core(key)) => conformance::Write::Erase(key.clone()),
-        jig_fake_store::Write::Save { .. } | jig_fake_store::Write::Erase(_) => conformance::Write::Other,
-    }
-}
-
 pub fn effects(store: &Store) -> jig_conformance::core::Effects {
     let mut snapshot = jig_conformance::core::Effects::default();
     for record in store.rows.values() {
@@ -162,15 +139,5 @@ pub fn effects(store: &Store) -> jig_conformance::core::Effects {
             root::Record::Core(_) | root::Record::Infrastructure(_) | root::Record::Observability(_) => {}
         }
     }
-    snapshot
-}
-
-pub fn snapshot(store: &Store) -> r::Snapshot {
-    let view = core_store(store);
-    let mut snapshot = jig_conformance::core::snapshot(&view.rows);
-    snapshot.receipts.extend(view.effects.receipts);
-    snapshot.attempts.extend(view.effects.attempts);
-    snapshot.held_effects.extend(view.effects.held_effects);
-    snapshot.decisions = view.effects.decisions;
     snapshot
 }

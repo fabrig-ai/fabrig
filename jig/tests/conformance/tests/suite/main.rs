@@ -7,6 +7,7 @@ mod application;
 mod deletion;
 mod faults;
 mod memory;
+mod ports;
 mod referee;
 mod restart;
 mod scenarios;

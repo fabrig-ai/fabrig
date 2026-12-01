@@ -15,6 +15,11 @@ const STEPS: u32 = 1000; // The goal-change world's bound for landing and hold r
 const QUESTION: &[u8] = b"Which behavior?\nKeep the design or widen it? I recommend the design.";
 const SECOND: &[u8] = b"May I widen the scope?\nKeep it small or add a file? I recommend keeping it small.";
 const ANSWER: &[u8] = b"Keep the design.";
+const RETAINED_WORDS: &str = "Keep the examples short.";
+const WAKE_WORDS: &[u8] = b"Use the house style for headings.";
+// One minute, as in the host deferral story in question_deferrals.rs.
+const TIMER_DELAY: Duration = Duration::from_secs(60);
+const DEFER_REASON: &str = "I need time to check the design";
 const DEPENDENCY_ANSWER: &[u8] = b"Continue now; C orders the merge.";
 const A_REPORT: &[u8] = b"Done: added A.\n## Left\n- none";
 const B_REPORT: &[u8] = b"Done: added B.\n## Left\n- none";
@@ -698,26 +703,22 @@ fn a_change_past_its_questions_holds_and_the_goal_releases_it() {
     finish_story(&mut story);
 }
 
-fn fresh_goal(story: &mut Story) {
-    story.world.until(Until::Ready);
-    story.world.scripted_read_inbox(&story.goal);
-    park(&mut story.world, &story.goal);
-    story.world.until(Until::Ready);
-    story.world.send(engine::Event::Party(engine::PartyInput::Act {
+fn send_goal_words(world: &mut World, task: u64, key: u8, words: &[u8]) {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
             let intent = jig_domain_people::PartyIntent::one(
                 jig_domain_contract::requests::ApplicationScope::Project(1),
                 jig_domain_contract::ops::Op::Message {
-                    task: story.goal.task,
-                    words: ANSWER.into(),
+                    task,
+                    words: words.into(),
                     kind: jig_domain_contract::ops::MessageKind::Words,
                 },
             );
             jig_domain_contract::ops::Act {
                 by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(96)),
-                    sign_in: story.world.signed_in.expect("owner session"),
-                    key: [96; 16],
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [key; 16],
                 },
                 scope: intent.scope,
                 ops: intent.ops,
@@ -728,6 +729,14 @@ fn fresh_goal(story: &mut Story) {
         models: Box::new([]),
         kinds: Box::new([]),
     }));
+}
+
+fn fresh_goal(story: &mut Story) {
+    story.world.until(Until::Ready);
+    story.world.scripted_read_inbox(&story.goal);
+    park(&mut story.world, &story.goal);
+    story.world.until(Until::Ready);
+    send_goal_words(&mut story.world, story.goal.task, 96, ANSWER);
     for _ in 0..STEPS {
         story.world.tick();
         if let Some(run) = story
@@ -780,15 +789,34 @@ fn waiting_text(run: &engine::Assignment) -> Option<&[u8]> {
     })
 }
 
-fn assert_waiting_question(run: &engine::Assignment, asker: u64, number: u64, words: &[u8]) {
-    let heading = format!(
+fn waiting_question_heading(asker: u64, number: u64) -> String {
+    format!(
         "Questions asked of you, still open, oldest first:\nTask {asker} asks (question {number}); answer with message target={asker}, form=answer, question={number}:\n"
-    );
+    )
+}
+
+fn assert_waiting_question(run: &engine::Assignment, asker: u64, number: u64, words: &[u8]) {
+    let heading = waiting_question_heading(asker, number);
     assert_eq!(waiting_text(run), Some([heading.as_bytes(), words, b"\n"].concat().as_slice()));
 }
 
-#[test]
-fn a_stock_goal_keeps_a_passed_up_question_in_front_of_each_fresh_run() {
+fn assert_waiting_met_deferral(run: &engine::Assignment, asker: u64, number: u64, at: skein_lib::Wall) {
+    let heading = waiting_question_heading(asker, number);
+    let deferral = format!("Deferred until Unix-epoch ns {}, because {DEFER_REASON}. It is met.\n", at.as_nanos());
+    let expected = [heading.as_bytes(), deferral.as_bytes(), QUESTION, b"\n"].concat();
+    assert_eq!(waiting_text(run).map(String::from_utf8_lossy), Some(String::from_utf8_lossy(&expected)));
+}
+
+struct StockQuestion {
+    world: World,
+    change: u64,
+    producer: engine::Assignment,
+    question: u64,
+    first: engine::Assignment,
+    up: u64,
+}
+
+fn stock_question() -> StockQuestion {
     let (mut world, goal, _) = super::goal_branch::running_stock_goal();
     let change = super::questions::make_change(&mut world, &goal, 93, engine::ChangeQuestions::Up);
     let producer = super::questions::next_producer(&mut world, change);
@@ -804,6 +832,12 @@ fn a_stock_goal_keeps_a_passed_up_question_in_front_of_each_fresh_run() {
         .find(|word| word.from == tasks::Party::Task(change) && word.kind == tasks::MessageKind::Question)
         .expect("start carries the change's question")
         .number;
+    StockQuestion { world, change, producer, question, first, up }
+}
+
+#[test]
+fn a_stock_goal_is_reminded_once_of_a_passed_up_question() {
+    let StockQuestion { mut world, change, producer, question, first, up } = stock_question();
     assert_eq!(waiting_text(&first), None, "start question is not repeated");
     let defaults = super::goal_branch::stock_defaults();
     let charter = defaults.charters.iter().find(|charter| charter.number == 5).expect("stock coordinator");
@@ -813,25 +847,126 @@ fn a_stock_goal_keeps_a_passed_up_question_in_front_of_each_fresh_run() {
     );
     world.scripted_read_inbox(&first);
     park(&mut world, &first);
-    for _ in 0..STEPS {
-        world.tick();
-        if live_task(&world, goal.task).last_answer == Some(first.attempt) {
-            break;
-        }
-    }
-    assert!(
-        matches!(
-            live_task(&world, goal.task).phase,
-            tasks::Phase::Active(tasks::Active::Due | tasks::Active::Preparing)
-        ),
-        "question is due, or already preparing, never idle"
-    );
     let next = next_goal_run(&mut world, &first);
+    assert_question_entry(
+        &world,
+        &next,
+        change,
+        &tasks::MessageKind::QuestionReminder { question: up },
+        &format!("Question {up} is still open: answer it, or defer it naming what you wait for."),
+    );
     assert_waiting_question(&next, change, up, QUESTION);
-    assert!(live_task(&world, goal.task).reasons.contains(tasks::Reasons::QUESTION));
+
+    world.scripted_read_inbox(&next);
+    park(&mut world, &next);
+    world.until(Until::Ready);
+    for _ in 0..STEPS {
+        assert_goal_idle(&world, &next);
+        world.tick();
+    }
+    assert_goal_idle(&world, &next);
+
+    // A words wake gives the goal something to read and leave unrecorded.
+    send_goal_words(&mut world, next.task, 95, RETAINED_WORDS.as_bytes());
+    let reading = next_goal_run(&mut world, &next);
+    assert_waiting_question(&reading, change, up, QUESTION);
+    let retained = reading.messages.iter().find(|word| word.words.as_ref() == RETAINED_WORDS.as_bytes());
+    let Some(tasks::Word { from: tasks::Party::Person(owner), number: message, .. }) = retained else {
+        panic!("the goal starts with the requester's words to retain");
+    };
+    world.scripted_read_inbox(&reading);
+    park(&mut world, &reading);
+    // The unrecorded words have their own one wake; let it park before the next message.
+    let unrecorded = next_goal_run(&mut world, &reading);
+    park(&mut world, &unrecorded);
+    world.until(Until::Ready);
+    assert_goal_idle(&world, &unrecorded);
+
+    send_goal_words(&mut world, unrecorded.task, 96, WAKE_WORDS);
+    let fresh = next_goal_run(&mut world, &unrecorded);
+    assert!(
+        fresh.messages.iter().any(|word| word.kind == tasks::MessageKind::Words && word.words.as_ref() == WAKE_WORDS)
+    );
+    assert!(fresh.transcript.is_empty(), "the goal charter starts fresh");
+    let heading = waiting_question_heading(change, up);
+    let words = format!(
+        "\n\nWords sent to you, not yet recorded, oldest first:\nPerson {owner} wrote (message {message}); once it is in a spec or a note, mark_read messages=[{message}], or name {message} in that note's records:\n{RETAINED_WORDS}\n"
+    );
+    let expected = [heading.as_bytes(), QUESTION, words.as_bytes()].concat();
+    assert_eq!(waiting_text(&fresh).map(String::from_utf8_lossy), Some(String::from_utf8_lossy(&expected)));
+    world.goal_answer(&fresh, 110, change, up, ANSWER);
+    resumed(&mut world, &producer, change, question, ANSWER);
+    world.close();
+}
+
+#[test]
+fn a_stock_goal_defers_a_passed_up_question_until_a_time() {
+    let StockQuestion { mut world, change, producer, question, first, up } = stock_question();
+    let due = world.env.now.saturating_add(TIMER_DELAY);
+    let at = skein_lib::Wall::from_nanos(due.as_nanos());
+    let answer = world.scripted_call(
+        &first,
+        105,
+        engine::Tool::Message {
+            target: change,
+            form: engine::MessageForm::Defer { question: up, until: tasks::DeferUntil::At { at } },
+            words: DEFER_REASON.as_bytes().into(),
+        },
+    );
+    assert_eq!(answer, engine::CallAnswer::Sent { message: up, deferred: true, passed: None });
+    park(&mut world, &first);
+    world.until(Until::Ready);
+    while world.env.now.saturating_add(world.tick_interval) < due {
+        assert_deferred_goal_idle(&world, &first, up);
+        world.tick();
+    }
+    assert_deferred_goal_idle(&world, &first, up);
+    world.tick();
+    assert_eq!(world.env.now, due, "the next tick reaches the deferral's time");
+    let next = next_goal_run(&mut world, &first);
+    assert_question_entry(
+        &world,
+        &next,
+        change,
+        &tasks::MessageKind::DeferralMet { question: up },
+        &format!(
+            "Your deferral of question {up} is met: the time you named has come. You deferred it because {DEFER_REASON}. Answer it, or defer it again."
+        ),
+    );
+    assert_waiting_met_deferral(&next, change, up, at);
     world.goal_answer(&next, 110, change, up, ANSWER);
     resumed(&mut world, &producer, change, question, ANSWER);
     world.close();
+}
+
+fn assert_question_entry(world: &World, run: &engine::Assignment, change: u64, kind: &tasks::MessageKind, words: &str) {
+    let mut entries = run.messages.iter().filter(|word| &word.kind == kind);
+    let entry = entries.next().expect("start carries the question entry");
+    assert!(entries.next().is_none(), "start carries the question entry once");
+    assert_eq!(entry.from, tasks::Party::Task(change));
+    assert_eq!(entry.words.as_ref(), words.as_bytes());
+    assert!(live_task(world, run.task).reasons.contains(tasks::Reasons::QUESTION));
+}
+
+fn assert_goal_idle(world: &World, previous: &engine::Assignment) {
+    assert_eq!(
+        live_task(world, previous.task).phase,
+        tasks::Phase::Active(tasks::Active::Idle),
+        "goal stays idle after attempt {}",
+        previous.attempt
+    );
+    assert!(world.assigned.iter().all(|run| run.task != previous.task || run.attempt <= previous.attempt));
+}
+
+fn assert_deferred_goal_idle(world: &World, run: &engine::Assignment, question: u64) {
+    assert_goal_idle(world, run);
+    let holding = live_task(world, run.task)
+        .question_lines
+        .iter()
+        .find(|line| line.message == question)
+        .and_then(|line| line.holding.as_ref())
+        .expect("the goal holds the question");
+    assert_eq!((holding.reminder, holding.reminded), (None, false));
 }
 
 fn next_goal_run(world: &mut World, previous: &engine::Assignment) -> engine::Assignment {

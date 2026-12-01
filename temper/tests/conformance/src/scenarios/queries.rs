@@ -1,6 +1,6 @@
 //! Query deliveries and ended pages checked against the durable index.
 use super::{World, ask, check};
-use crate::{Peers, observations::Store};
+use crate::{neighbours::StoryState, observations::Store};
 use jig_conformance::{referee::Violation, scenarios::Action};
 use jig_domain_core::{self as core, documents, reads};
 use jig_domain_people as people;
@@ -42,25 +42,25 @@ fn read(world: &mut World, from: Option<reads::Cursor>) {
         world,
         root::Event::Party(root::PartyInput::Read {
             reply_to: ReplyTo::new(Token::new(READ)),
-            sign_in: world.peers.sign_in.expect("signed in"),
+            sign_in: world.systems.state.sign_in.expect("signed in"),
             read: Box::new(reads::Read::Tasks { query: query(), live: None, ended: from }),
         }),
     );
 }
 fn query_task(world: &World) -> people::PartyIntent {
-    temper_engine_domain_world::walking::as_report(crate::chat(&world.peers, &world.store, 1, b"query task"))
+    temper_engine_domain_world::walking::as_report(crate::chat(&world.systems.state, &world.store, 1, b"query task"))
 }
 
 pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Result<bool, Violation> {
     match action {
         Action::WatchQuery => {
-            if *phase < READY && world.peers.children.is_empty() {
+            if *phase < READY && world.systems.state.children.is_empty() {
                 ask(world, if *phase == INITIAL { FIRST_QUERY_CHAT } else { SECOND_QUERY_CHAT }, query_task(world));
                 *phase += 1;
                 return Ok(true);
             }
-            if world.peers.children.is_empty() {
-                world.peers.children = world
+            if world.systems.state.children.is_empty() {
+                world.systems.state.children = world
                     .store
                     .rows
                     .values()
@@ -74,15 +74,21 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
                 world,
                 root::Event::Party(root::PartyInput::Watch {
                     watcher: Token::new(WATCH),
-                    sign_in: world.peers.sign_in.expect("signed in"),
+                    sign_in: world.systems.state.sign_in.expect("signed in"),
                     subject: documents::Watched::Query { query: query() },
                     window: documents::Window { rows: 4, after: None },
                 }),
             );
         }
         Action::EndTask => {
-            let task = *world.peers.children.iter().find(|task| !super::ended(world, **task)).expect("live query task");
-            if *phase == INITIAL && !world.peers.assignments.iter().any(|a| a.task == task) {
+            let task = *world
+                .systems
+                .state
+                .children
+                .iter()
+                .find(|task| !super::ended(world, **task))
+                .expect("live query task");
+            if *phase == INITIAL && !world.systems.state.assignments.iter().any(|a| a.task == task) {
                 world.advance(ADOPTION_WAIT);
                 *phase = WAITING;
                 return Ok(true);
@@ -96,23 +102,23 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
         }
         Action::ReadEnded => {
             if *phase == INITIAL {
-                world.peers.query.found.clear();
+                world.systems.state.query.found.clear();
                 *phase = WAITING;
                 read(world, Some(reads::Cursor::Store { scope: reads::Scope::Tasks { query: query() }, after: None }));
                 return Ok(true);
             }
-            if let Some(next) = world.peers.query.next.take() {
+            if let Some(next) = world.systems.state.query.next.take() {
                 read(world, Some(next));
                 return Ok(true);
             }
-            super::check_lazy(world.peers.query.found == indexed(&world.store), || {
+            super::check_lazy(world.systems.state.query.found == indexed(&world.store), || {
                 format!(
                     "ended query differs from its durable party index: found={:?}, index={:?}",
-                    world.peers.query.found,
+                    world.systems.state.query.found,
                     indexed(&world.store)
                 )
             })?;
-            world.peers.query.checks += 1;
+            world.systems.state.query.checks += 1;
         }
         Action::Compound
         | Action::CompoundAgain
@@ -159,7 +165,7 @@ fn line(store: &Store, line: &documents::TaskLine) {
     };
     assert_eq!((line.project, line.requester), (owner.project, owner.requester));
 }
-pub(crate) fn delivered(peers: &mut Peers, store: &Store, delivery: &root::Delivery) {
+pub(crate) fn delivered(peers: &mut StoryState, store: &Store, delivery: &root::Delivery) {
     if let root::Delivery::Document { watcher, document } = delivery
         && *watcher == Token::new(WATCH)
     {
@@ -184,10 +190,10 @@ pub(crate) fn delivered(peers: &mut Peers, store: &Store, delivery: &root::Deliv
 
 pub(super) fn check_ending(world: &World) -> Result<(), Violation> {
     check(
-        world.peers.children.len() == 3
+        world.systems.state.children.len() == 3
             && indexed(&world.store).len() == 3
-            && world.peers.query.checks == 3
-            && world.peers.query.deliveries >= 4,
+            && world.systems.state.query.checks == 3
+            && world.systems.state.query.deliveries >= 4,
         "query was not watched and read across all three task ends and restarts",
     )
 }

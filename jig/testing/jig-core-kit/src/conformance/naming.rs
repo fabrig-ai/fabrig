@@ -1,62 +1,8 @@
 //! The testing connector's durable ownership and the shared core projection.
+#[cfg(test)]
 use super::{connector, r, root};
 
-/// Project and task ownership in the testing root's durable rows.
-#[must_use]
-pub fn naming(key: &root::Key, record: &root::Record) -> Option<r::Naming> {
-    let root::Key::Connector { key: connector_key, .. } = key else {
-        let (root::Key::Core(key), root::Record::Core(record)) = (key, record) else { return None };
-        return jig_conformance::core::naming::naming(key, record);
-    };
-    let mut project = None;
-    let mut task = None;
-    match connector_key {
-        connector::RecordKey::SettingDefault { scope, .. }
-        | connector::RecordKey::SettingChange { scope, .. }
-        | connector::RecordKey::SettingReplaced { scope, .. }
-        | connector::RecordKey::SettingProposal { scope, .. } => project = (*scope != 0).then_some(*scope),
-        connector::RecordKey::Adoption { project: owner, .. } => project = Some(*owner),
-        connector::RecordKey::Procedure(owner)
-        | connector::RecordKey::ProcedureDelegateOutcome(owner)
-        | connector::RecordKey::Result(owner)
-        | connector::RecordKey::Task(owner)
-        | connector::RecordKey::Subscription { task: owner, .. } => task = Some(*owner),
-        connector::RecordKey::Outbox(key) | connector::RecordKey::Made(key) => task = Some(key.task),
-        connector::RecordKey::ApplicationObject(_)
-        | connector::RecordKey::ApplicationAnswer(_)
-        | connector::RecordKey::Pool(_)
-        | connector::RecordKey::Proposal(_) => {}
-    }
-    if let root::Record::Connector { record, .. } = record {
-        match record {
-            connector::Record::SettingDefault { scope, .. }
-            | connector::Record::SettingChange { scope, .. }
-            | connector::Record::SettingReplaced { scope, .. }
-            | connector::Record::SettingProposal { scope, .. } => project = (*scope != 0).then_some(*scope),
-            connector::Record::Proposal { project: owner_project, task: owner_task, .. }
-            | connector::Record::Task { project: owner_project, task: owner_task, .. } => {
-                project = Some(*owner_project);
-                task = Some(*owner_task);
-            }
-            connector::Record::Procedure(row) => project = Some(row.project),
-            connector::Record::ApplicationObject { .. }
-            | connector::Record::ApplicationAnswer { .. }
-            | connector::Record::ProcedureDelegateOutcome { .. }
-            | connector::Record::Result { .. }
-            | connector::Record::Adoption { .. }
-            | connector::Record::Subscription { .. }
-            | connector::Record::Pool { .. }
-            | connector::Record::Outbox(_)
-            | connector::Record::Made { .. } => {}
-        }
-    }
-    (project.is_some() || task.is_some()).then(|| r::Naming {
-        row: r::Row::Application(format!("{key:?}")),
-        project,
-        task,
-        outlives: None,
-    })
-}
+pub use jig_test_store_files::evidence::naming;
 #[cfg(test)]
 mod tests {
     use super::*;

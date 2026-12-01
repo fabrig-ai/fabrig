@@ -1,5 +1,5 @@
 use jig_conformance::{
-    Cut, Harness,
+    Cut,
     referee::Promise,
     scenarios::{self, Scenario},
     store_check::StoreChecks,
@@ -44,7 +44,7 @@ fn a_shared_story_checks_its_kept_commit_at_the_end_and_replays_it() {
 fn the_kept_writer_defect_refuses_start_as_the_run_ends() {
     const SEED: u64 = 28;
     let mut world =
-        Harness::<Testing>::new(Config::new(SEED, false, 2, None).broken(negative::Fault::UnlinkedTask), SEED);
+        jig_conformance_world::world(Config::new(SEED, false, 2, None).broken(negative::Fault::UnlinkedTask), SEED);
     let observed = world.drain().expect_err("the live referee independently rejects the writer's authority");
     assert_eq!(observed.promise, Promise::Authority);
     assert_eq!(world.outcome().checked, 0, "the default does not rehearse during a drain");
@@ -121,7 +121,7 @@ fn a_stalled_start_names_its_commit_and_phase() {
 
 #[test]
 fn checking_a_store_changes_none_of_the_live_world() {
-    let mut world = Harness::<Testing>::new(Config::new(31, false, 2, None), 31);
+    let mut world = jig_conformance_world::world(Config::new(31, false, 2, None), 31);
     world.drain().expect("startup");
     actions::effect(&mut world, 1);
     world.drain().expect("an effect gives the live system state unlike a fresh fake");

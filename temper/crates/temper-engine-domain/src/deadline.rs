@@ -1,6 +1,69 @@
 //! Child timers available to the root's fire pass, on the injected clock.
 use crate::{Domain, Limits, domain::timer_admit};
-use jig_domain_core::engine;
+use jig_domain_core::{Timer, engine};
+
+/// The root's due input: a fire pass or resumption of an owner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Due {
+    Fire,
+    Resume,
+}
+
+/// The next pass that can make progress at the supplied clock, without probing
+/// the root. Released journal values and store acknowledgements come first.
+#[must_use]
+pub fn due(domain: &Domain, env: &Env<Limits>) -> Option<Due> {
+    if domain.journal.stopped() || domain.start_stop().is_some() {
+        return None;
+    }
+    if !domain.work.is_empty()
+        || ((domain.start_wall.is_some() || domain.opened) && !domain.store_answers.is_empty())
+        || (domain.start_runtime() && !domain.stopping && !domain.openings.is_empty())
+    {
+        return Some(Due::Resume);
+    }
+    if !domain.stopping
+        && !domain.settling.active()
+        && let Some(report) = &domain.start_report
+        && report.deadline() <= env.now
+    {
+        return Some(Due::Fire);
+    }
+    if !domain.start_runtime() || !crate::domain::admits(domain, &env.limits) {
+        return None;
+    }
+    if domain.stopping {
+        return if engine::idle(&domain.engine) { None } else { Some(Due::Resume) };
+    }
+    let timer = engine::due(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits));
+    match timer {
+        Some(Timer::Advance | Timer::Activate) | None => {}
+        Some(
+            Timer::People
+            | Timer::WaitBounds
+            | Timer::Tasks
+            | Timer::Resources
+            | Timer::Fleet
+            | Timer::Brief
+            | Timer::Account
+            | Timer::Retention
+            | Timer::Answers,
+        ) => return Some(Due::Fire),
+    }
+    if let Some(at) = domain.deadline(env, false)
+        && at <= env.now
+    {
+        return Some(Due::Fire);
+    }
+    if domain.ready()
+        && (domain.forge.is_ready()
+            || timer == Some(Timer::Advance)
+            || (!domain.settling.active() && timer == Some(Timer::Activate)))
+    {
+        return Some(Due::Resume);
+    }
+    None
+}
 use skein_lib::{Duration, Env, Time, Wall};
 
 impl Domain {

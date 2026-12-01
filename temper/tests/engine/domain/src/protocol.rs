@@ -242,6 +242,8 @@ fn fixture_call(
 }
 
 impl Protocol {
+    pub const TOOL_CONTRACT: u16 = temper_engine_smith::wire::VERSION;
+
     pub fn admit(
         &mut self,
         attempt: (Token, u64, u64),
@@ -377,6 +379,79 @@ impl Protocol {
         engine::Event::Worker(engine::WorkerInput::Call { channel, call: Box::new(call) })
     }
 
+    /// Read an opaque call with the service's decoder and the run's configured bounds.
+    #[must_use]
+    pub fn opaque(domain: &engine::Domain, limits: &engine::Limits, channel: Token, up: host::LinkUp) -> engine::Event {
+        let host::LinkUp::Call { run, attempt, .. } = up else { panic!("opaque call") };
+        let call = temper_engine_service_vocabulary::tools::decode_configured(
+            up,
+            domain.models(),
+            &domain.catalogue(),
+            &domain.repository_identities(run.raw()),
+            limits,
+            domain.attempt_reply_bound(run, attempt),
+        );
+        engine::Event::Worker(engine::WorkerInput::Call { channel, call: Box::new(call) })
+    }
+
+    /// A scripted producer announces the same result form a model would return.
+    #[must_use]
+    pub fn change_outcome() -> Box<[u8]> {
+        use smith_domain_run::outcome::{Change, Declared, Field};
+        smith_protocol_translate::encode_result(
+            &Declared::Change(Change {
+                fields: Box::new([
+                    Field { name: b"title".as_slice().into(), value: b"Change".as_slice().into() },
+                    Field { name: b"body".as_slice().into(), value: b"pushed".as_slice().into() },
+                ]),
+            }),
+            &smith_charter::CEILINGS,
+        )
+        .expect("bounded scripted Change outcome")
+    }
+
+    /// Read the head part sent beside a scripted result using Temper's worker wire.
+    #[must_use]
+    pub fn pushed_part(tag: u64, commit: skein_forge::api::Commit) -> engine::Parts {
+        use temper_protocol_worker_wire::v1::{self, Record};
+        let mut landed = skein_lib::List::with_capacity(1);
+        landed.push(v1::Landed { tag, commit, checked: true }).expect("one pushed head");
+        let left = v1::Left { replayed: skein_lib::List::with_capacity(0), landed };
+        let bytes = left.encode(&v1::CEILINGS).expect("bounded head part");
+        let decoded = v1::Left::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("head part decodes");
+        temper_engine_service_vocabulary::translate::parts(Some(decoded), None, None)
+    }
+
+    /// Read a scripted terminal through the same parts and result translation as the service.
+    #[must_use]
+    pub fn scripted_end(
+        domain: &engine::Domain,
+        channel: Token,
+        ended: core::engine::host::Ended,
+        parts: engine::Parts,
+    ) -> (engine::Event, Option<tasks::End>, bool) {
+        use core::engine::host::Answer;
+        let core::engine::host::Ended { run, attempt, answer, end, .. } = ended;
+        let mut link = match answer {
+            Answer::Run(answer) if end.is_none() && matches!(answer.ending, host::Ending::Ended { .. }) => {
+                temper_engine_service_vocabulary::tools::answer(
+                    domain,
+                    host::LinkUp::Answer { run, attempt, answer: *answer },
+                    parts,
+                )
+            }
+            answer => domain.decode_answer(run, attempt, answer, parts),
+        };
+        let engine::Link::Ended { ended, .. } = &mut link else { unreachable!("terminal is decoded") };
+        if !ended.invalid
+            && let Some(end) = end
+        {
+            ended.end = Some(end);
+        }
+        let (end, invalid) = (ended.end.clone(), ended.invalid);
+        (engine::Event::Worker(engine::WorkerInput::Link { channel, link }), end, invalid)
+    }
+
     /// Read the worker stand's opaque outcome before stepping the root.
     pub fn take_end(&mut self, answer: &host::RunAnswer) -> Option<tasks::End> {
         match &answer.ending {
@@ -424,12 +499,28 @@ impl Protocol {
         )
     }
 
+    /// Give link readers the same notification that the service sends on the wire.
+    #[must_use]
+    pub fn wire_output(request: engine::Request) -> engine::Request {
+        match request {
+            engine::Request::Worker(engine::WorkerRequest::Deliver(engine::Delivery::Host(delivery))) => {
+                let delivery = match temper_engine_service_vocabulary::tools::send_host(delivery) {
+                    Ok((channel, down)) => engine::Delivery::Link { channel, down },
+                    Err(delivery) => engine::Delivery::Host(delivery),
+                };
+                engine::Request::Worker(engine::WorkerRequest::Deliver(delivery))
+            }
+            request => request,
+        }
+    }
+
     /// Play one root request this layer answers; return any other to the caller.
     ///
     /// # Errors
     /// Returns the request when it is not the protocol layer's to answer.
     #[expect(clippy::too_many_lines, reason = "the protocol fixture routes each root request at one boundary")]
     pub fn play(&mut self, request: engine::Request) -> Result<Vec<engine::Event>, Box<engine::Request>> {
+        let request = Self::wire_output(request);
         match request {
             engine::Request::Party(engine::PartyRequest::Catalogue { models }) => {
                 self.catalogue.clone_from(&models);
@@ -512,6 +603,7 @@ impl Protocol {
                     }
                     other @ (engine::HostDelivery::Settings { .. }
                     | engine::HostDelivery::See { .. }
+                    | engine::HostDelivery::Message { .. }
                     | engine::HostDelivery::Answer { .. }) => Err(Box::new(engine::Request::Worker(
                         engine::WorkerRequest::Deliver(engine::Delivery::Host(Box::new(other))),
                     ))),
@@ -563,6 +655,8 @@ impl Protocol {
             | engine::Request::Busy(_)
             | engine::Request::Unsettled(_)
             | engine::Request::Restarting { .. }
+            | engine::Request::Start { .. }
+            | engine::Request::StartRefused { .. }
             | engine::Request::Drained
             | engine::Request::Stop) => Err(Box::new(other)),
         }

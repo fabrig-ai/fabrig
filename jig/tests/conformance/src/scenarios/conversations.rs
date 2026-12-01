@@ -37,7 +37,7 @@ pub(super) fn action(world: &mut World, action: Action) {
             );
         }
         Action::Turn => {
-            world.peers.children = [KEPT, RELEASED]
+            world.systems.children = [KEPT, RELEASED]
                 .map(|words| {
                     world
                         .store
@@ -57,7 +57,7 @@ pub(super) fn action(world: &mut World, action: Action) {
             release(world);
         }
         Action::MarkTurns => {
-            for (index, task) in world.peers.children.clone().into_iter().enumerate() {
+            for (index, task) in world.systems.children.clone().into_iter().enumerate() {
                 ask(
                     world,
                     if index == 0 { MARK_KEPT } else { MARK_RELEASED },
@@ -120,17 +120,16 @@ pub(super) fn action(world: &mut World, action: Action) {
 }
 
 fn release(world: &mut World) {
-    for index in 0..world.peers.children.len() {
+    for index in 0..world.systems.children.len() {
         finish(world, index);
     }
 }
 
 pub(super) fn finish(world: &mut World, index: usize) {
-    let task = world.peers.children[index];
+    let task = world.systems.children[index];
     let (_, attempt) =
         *world.peers.assignments.iter().rev().find(|(number, _)| *number == task).expect("conversation assigned");
     let worker = world
-        .peers
         .peers
         .workers
         .iter_mut()
@@ -140,7 +139,7 @@ pub(super) fn finish(world: &mut World, index: usize) {
 }
 
 pub(super) fn cancel(world: &mut World, index: usize) -> Result<(), Violation> {
-    let task = world.peers.children[index];
+    let task = world.systems.children[index];
     check(
         matches!(world.store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)))),
         Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))))
@@ -159,8 +158,8 @@ pub(super) fn cancel(world: &mut World, index: usize) -> Result<(), Violation> {
 }
 
 pub(super) fn check_ending(world: &World) -> Result<(), Violation> {
-    let kept = world.peers.children[0];
-    let forgotten = world.peers.children[1];
+    let kept = world.systems.children[0];
+    let forgotten = world.systems.children[1];
     check(
         world.store.rows.get(&root::Key::Core(core::Key::People(people::Key::EndedRead { party: PARTY, task: kept })))
             == Some(&root::Record::Core(core::Record::People(people::Stored::EndedRead {

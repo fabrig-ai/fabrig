@@ -1326,6 +1326,8 @@ pub(crate) fn stage_now(domain: &mut Domain, out: &mut Queue<Request>) {
                 | crate::StoreRequest::Engine(_)
                 | crate::StoreRequest::PartRead { .. },
             )
+            | Request::Start { .. }
+            | Request::StartRefused { .. }
             | Request::ToChild(_)
             | Request::Busy(_)
             | Request::Unsettled(_)
@@ -1352,6 +1354,9 @@ pub fn release(domain: &mut Domain, _env: &Env<Limits>, out: &mut Queue<Request>
         domain.stop_pending = false;
         domain.door_pass = false;
         domain.door_count = 0;
+        if let Some(StartStop::Core { phase: Some(phase), failure }) = domain.start_stop() {
+            out.push(Request::StartRefused { phase, failure });
+        }
         out.push(Request::Stop);
         return;
     }

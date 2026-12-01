@@ -449,7 +449,9 @@ pub(super) fn completed_store_for(settings: settings::Engine) -> crate::store::S
                 )
                 | root::Request::Account(jig_domain_accounts::Request::Signing(
                     jig_domain_accounts::Signing::Restored,
-                )) => {}
+                ))
+                | root::Request::Start { .. }
+                | root::Request::StartRefused { .. } => {}
                 request @ (root::Request::MakingCopied { .. }
                 | root::Request::PlaygroundActs { .. }
                 | root::Request::ResetAct { .. }
@@ -1123,7 +1125,14 @@ pub fn settle_root(
                     {
                         crate::route::request(engine, root::Request::Worker(root::WorkerRequest::Deliver(delivery)));
                     } else {
-                        delivered.push(delivery);
+                        let mut decoded = delivery;
+                        if let root::Delivery::Host(host) = decoded {
+                            decoded = match crate::tools::send_host(host) {
+                                Ok((channel, down)) => root::Delivery::Link { channel, down },
+                                Err(host) => root::Delivery::Host(host),
+                            };
+                        }
+                        delivered.push(decoded);
                     }
                 }
                 root::Request::Party(root::PartyRequest::Deliver(root::Delivery::WebReply { to, reply }))
@@ -1134,7 +1143,7 @@ pub fn settle_root(
                         jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::SettingsChanged { revision: 2 })
                     );
                 }
-                root::Request::Party(_) => {}
+                root::Request::Party(_) | root::Request::Start { .. } | root::Request::StartRefused { .. } => {}
                 request @ root::Request::Worker(_) => crate::route::request(engine, request),
                 request @ (root::Request::Store(_)
                 | root::Request::Account(_)

@@ -46,8 +46,11 @@ impl Joins {
     pub(super) fn resolve<'a>(&self, snapshot: &mut r::Snapshot, get: impl Fn(&core::Key) -> Option<&'a core::Record>) {
         for &(number, project, person) in self.named_people.values() {
             if let Some(task) = snapshot.tasks.get_mut(&number) {
-                task.executor =
+                let executor =
                     super::super::named_executor(person, get(&core::Key::People(people::Key::Roles(project))));
+                if task.executor != executor {
+                    task.executor = executor;
+                }
             }
         }
         let mut authority: Vec<_> = self.authority.values().copied().collect();

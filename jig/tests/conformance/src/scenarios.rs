@@ -2,6 +2,7 @@
 mod conversations;
 pub(crate) mod lifecycle;
 pub(crate) mod queries;
+use crate::SendStory;
 use crate::{Config, Testing, actions::World};
 use jig_conformance::referee::{Promise, Violation};
 use jig_conformance::scenarios::{Action, Scenario, ScenarioApplication};
@@ -34,28 +35,31 @@ const PARTY_REPLY_BASE: u64 = 6000;
 
 fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
     if world.domain.ready() {
-        world.send(party_ask(&world.peers, key, ask));
+        world.send_story(party_ask(&world.store, key, ask));
     } else {
-        world.peers.pending_asks.push((key, ask));
+        world.systems.pending_asks.push((key, ask));
     }
 }
 
-pub(crate) fn party_ask(peers: &crate::Neighbours, key: u8, ask: jig_domain_people::PartyIntent) -> root::Event {
-    jig_core_kit::fixtures::party_ask(
-        PARTY_REPLY_BASE,
-        peers.peers.parties[0].sign_in.expect("scripted sign-in"),
-        key,
-        ask,
-    )
+pub(crate) fn party_ask(store: &crate::Store, key: u8, ask: jig_domain_people::PartyIntent) -> root::Event {
+    let sign_in = store
+        .rows
+        .values()
+        .find_map(|row| match row {
+            root::Record::Core(core::Record::People(people::Stored::SignIn { number, person: 1, .. })) => Some(*number),
+            _ => None,
+        })
+        .expect("scripted sign-in");
+    jig_core_kit::fixtures::party_ask(PARTY_REPLY_BASE, sign_in, key, ask)
 }
 
 fn effect(world: &mut World, completion: u32, proposal: bool) {
     let (task, attempt) = parent(world);
     let mut effect = jig_core_kit::world::World::effect();
-    if world.peers.scenario == Some(Scenario::OtherHand) {
+    if world.systems.scenario == Some(Scenario::OtherHand) {
         effect.condition = Some(0);
     }
-    world.send(root::Event::EffectCall {
+    world.send_story(root::Event::EffectCall {
         to: ReplyTo::new(Token::new(7000 + u64::from(completion))),
         key: core::CallKey { task, attempt, completion, position: 0 },
         number: 1,
@@ -75,7 +79,7 @@ fn named_part(world: &World, completion: u32) -> Option<&core::CallPart> {
 }
 
 fn pool(world: &mut World, slots: u32) {
-    world.send(root::Event::Connector {
+    world.send_story(root::Event::Connector {
         number: 1,
         event: connector::Event::System(connector::SystemEvent::Pool {
             path: jig_test_connector_kit::path(1, 2),
@@ -86,10 +90,10 @@ fn pool(world: &mut World, slots: u32) {
 }
 
 fn release_writes(world: &mut World) {
-    world.peers.hold_writes = false;
-    for (number, call) in std::mem::take(&mut world.peers.pending_writes) {
-        let event = world.systems[usize::from(number - 1)].answer(call, jig_test_system::Fault::None);
-        world.send(root::Event::Connector { number, event: connector::Event::System(event) });
+    world.systems.hold_writes = false;
+    for (number, call) in std::mem::take(&mut world.systems.pending_writes) {
+        let event = world.systems.fakes[usize::from(number - 1)].answer(call, jig_test_system::Fault::None);
+        world.send_story(root::Event::Connector { number, event: connector::Event::System(event) });
     }
 }
 
@@ -97,7 +101,6 @@ fn message(world: &mut World, task: u64) {
     let (task, attempt) =
         *world.peers.assignments.iter().rev().find(|(number, _)| *number == task).expect("independent assignment");
     let worker = world
-        .peers
         .peers
         .workers
         .iter_mut()
@@ -130,6 +133,10 @@ impl ScenarioApplication for Testing {
         ))
     }
 
+    fn fixture(config: &Config) -> jig_conformance::Fixture<Self> {
+        crate::fixture(config)
+    }
+
     fn action(world: &mut World, action: Action) -> Result<(), Violation> {
         let mut continuation = Continuation::new(action);
         while continuation.advance(world)? {
@@ -139,18 +146,18 @@ impl ScenarioApplication for Testing {
     }
 
     fn check(world: &World, scenario: Scenario) -> Result<(), Violation> {
-        let applied = world.systems[0].observed().iter().filter(|effect| effect.applied).count();
+        let applied = world.systems.fakes[0].observed().iter().filter(|effect| effect.applied).count();
         match scenario {
             Scenario::Compound | Scenario::Grace => lifecycle::check_ending(world, scenario),
             Scenario::QueryWatchedWhileTasksEnd => queries::check_ending(world),
             Scenario::ConversationEndsWhileRead => conversations::check_ending(world),
             Scenario::RacingDecisions => crate::actions::check_racing_decisions(world),
             Scenario::LateCopy => check(
-                applied == 1 && world.systems[0].observed().len() == 2,
+                applied == 1 && world.systems.fakes[0].observed().len() == 2,
                 "late and retried copies did not make one effect",
             ),
             Scenario::OtherHand => check(
-                applied == 0 && world.systems[0].state(&jig_test_connector_kit::path(1, 1)) == Some(13),
+                applied == 0 && world.systems.fakes[0].state(&jig_test_connector_kit::path(1, 1)) == Some(13),
                 "conditional retry overwrote another participant",
             ),
             Scenario::UncertainRestarts => {
@@ -163,7 +170,7 @@ impl ScenarioApplication for Testing {
             ),
             Scenario::NarrowingPolicy => check(
                 applied == 1
-                    && world.peers.pending_proposal.is_some_and(|number| {
+                    && world.systems.pending_proposal.is_some_and(|number| {
                         world.store.rows.contains_key(&root::Key::Connector {
                             number: 1,
                             key: connector::RecordKey::Proposal(number),
@@ -172,19 +179,19 @@ impl ScenarioApplication for Testing {
                 "narrowing changed a committed flight or consumed its waiting proposal",
             ),
             Scenario::ShrinkingPool => check(
-                world.peers.assignments.len() == 4 && world.peers.children.iter().all(|task| ended(world, *task)),
+                world.peers.assignments.len() == 4 && world.systems.children.iter().all(|task| ended(world, *task)),
                 "pool did not retain its holders and eventually serve its waiter",
             ),
             Scenario::StandingTask => {
                 check(world.peers.assignments.len() == 6, "standing task did not run across five periods")
             }
             Scenario::RunBudget => {
-                let spent: u64 = world.peers.peers.workers.iter().map(|worker| worker.actual_spent).sum();
+                let spent: u64 = world.peers.workers.iter().map(|worker| worker.actual_spent).sum();
                 check(
-                    spent == 20 && world.peers.peers.workers.iter().map(|worker| worker.turn_acks).sum::<u32>() == 12,
+                    spent == 20 && world.peers.workers.iter().map(|worker| worker.turn_acks).sum::<u32>() == 12,
                     &format!(
                         "sessions and sub-agents did not consume the one run allowance: spent={spent}, acks={}, assignments={:?}",
-                        world.peers.peers.workers.iter().map(|worker| worker.turn_acks).sum::<u32>(),
+                        world.peers.workers.iter().map(|worker| worker.turn_acks).sum::<u32>(),
                         world.peers.assignments
                     ),
                 )
@@ -267,7 +274,7 @@ impl Continuation {
                         panic!("race delegation refused");
                     };
                     let task = numbers[0].task;
-                    world.peers.children.push(task);
+                    world.systems.children.push(task);
                     ask(
                         world,
                         90,
@@ -310,19 +317,19 @@ impl Continuation {
                     }
                     _ => {
                         check(!world.peers.assignments.is_empty(), "caller was not assigned")?;
-                        if world.peers.scenario == Some(Scenario::Compound)
+                        if world.systems.scenario == Some(Scenario::Compound)
                             && lifecycle::prepare(world, &mut self.phase)?
                         {
                             return Ok(true);
                         }
-                        world.peers.initial_assignments = world.peers.assignments.len();
-                        world.peers.lifecycle.ready = world.outcome().commits;
+                        world.systems.initial_assignments = world.peers.assignments.len();
+                        world.systems.lifecycle.ready = world.outcome().commits;
                         return Ok(false);
                     }
                 },
                 Action::FillPool => match self.phase {
                     0 => {
-                        world.send(root::Event::Connector {
+                        world.send_story(root::Event::Connector {
                             number: 1,
                             event: connector::Event::Adopt {
                                 project: 1,
@@ -340,7 +347,7 @@ impl Continuation {
                         authority.budget.spend = 10;
                         authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
                         let (task, attempt) = parent(world);
-                        world.send(crate::actions::run_act(
+                        world.send_story(crate::actions::run_act(
                             world,
                             core::CallKey { task, attempt, completion, position: 0 },
                             ReplyTo::new(Token::new(8000 + u64::from(completion))),
@@ -392,13 +399,13 @@ impl Continuation {
                         else {
                             panic!("delegate refused: {:?}", named_part(world, self.completion));
                         };
-                        world.peers.children.push(members[0].task);
+                        world.systems.children.push(members[0].task);
                         self.completion += 1;
                         self.tries = 0;
                         self.phase = if self.completion <= 3 { 1 } else { 3 };
                     }
                     3 if world
-                        .peers
+                        .systems
                         .children
                         .iter()
                         .filter(|child| world.peers.assignments.iter().any(|(task, _)| task == *child))
@@ -421,7 +428,7 @@ impl Continuation {
                 },
                 Action::FinishHolder(index) => {
                     if self.phase == 0 {
-                        self.task = world.peers.children[skein_lib::length::usize_of(index)];
+                        self.task = world.systems.children[skein_lib::length::usize_of(index)];
                         self.phase = 1;
                     }
                     if self.phase < 4 && self.wake(world) {
@@ -454,7 +461,7 @@ impl Continuation {
                         else {
                             panic!("proposal refused: {:?}", world.peers.calls);
                         };
-                        world.peers.pending_proposal = Some(*proposal);
+                        world.systems.pending_proposal = Some(*proposal);
                         return Ok(false);
                     }
                 },
@@ -470,9 +477,8 @@ impl Continuation {
                             },
                             None,
                         );
-                        world.send(subscribe);
+                        world.send_story(subscribe);
                         let worker = world
-                            .peers
                             .peers
                             .workers
                             .iter_mut()
@@ -492,7 +498,7 @@ impl Continuation {
                     let mut child = authority.clone();
                     child.budget.spend = 10;
                     child.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-                    world.send(root::Event::Engine(jig_domain_core::Event::Application(
+                    world.send_story(root::Event::Engine(jig_domain_core::Event::Application(
                         application::In::StartRecurring {
                             project: 1,
                             authority,
@@ -563,14 +569,14 @@ impl Continuation {
                         5 => {
                             check(ended(world, self.task), "standing batch did not finish")?;
                             self.before = world.peers.assignments.len();
-                            world.send(root::Event::Engine(jig_domain_core::Event::Application(
+                            world.send_story(root::Event::Engine(jig_domain_core::Event::Application(
                                 application::In::Period { project: 1, period, budget: 1000, next: None },
                             )));
                             self.phase = 6;
                             return Ok(true);
                         }
                         6 => {
-                            world.send(root::Event::Engine(jig_domain_core::Event::Application(
+                            world.send_story(root::Event::Engine(jig_domain_core::Event::Application(
                                 application::In::Period { project: 1, period, budget: 1000, next: None },
                             )));
                             self.phase = 7;
@@ -626,32 +632,32 @@ impl Continuation {
 
 fn atomic(world: &mut World, action: Action) -> Result<(), Violation> {
     match action {
-        Action::Late => world.peers.next_fault = jig_test_system::Fault::Late,
+        Action::Late => world.systems.next_fault = jig_test_system::Fault::Late,
         Action::Effect(completion) => effect(world, completion, false),
         Action::DeliverLate => {
             for index in 0..2 {
-                while let Some(event) = world.systems[index].deliver_late() {
-                    world.send(root::Event::Connector {
+                while let Some(event) = world.systems.fakes[index].deliver_late() {
+                    world.send_story(root::Event::Connector {
                         number: u16::try_from(index + 1).expect("two systems"),
                         event: connector::Event::System(event),
                     });
                 }
             }
         }
-        Action::OtherHand => world.systems[0].other_hand(&jig_test_connector_kit::path(1, 1), 13),
-        Action::HoldWrites => world.peers.hold_writes = true,
+        Action::OtherHand => world.systems.fakes[0].other_hand(&jig_test_connector_kit::path(1, 1), 13),
+        Action::HoldWrites => world.systems.hold_writes = true,
         Action::ReleaseWrites => release_writes(world),
         Action::CheckDeadline => check_deadline(world)?,
         Action::ChangeJudge => {
-            world.systems[1].other_hand(&jig_test_connector_kit::path(1, 1), 14);
-            let event = world.systems[1].answer(
+            world.systems.fakes[1].other_hand(&jig_test_connector_kit::path(1, 1), 14);
+            let event = world.systems.fakes[1].answer(
                 connector::SystemRequest::ReadFact {
                     resource: jig_test_connector_kit::path(1, 1),
                     observed: Wall::from_nanos(world.clock().now),
                 },
                 jig_test_system::Fault::None,
             );
-            world.send(root::Event::Connector { number: 2, event: connector::Event::System(event) });
+            world.send_story(root::Event::Connector { number: 2, event: connector::Event::System(event) });
         }
         Action::ShrinkPool => {
             pool(world, 1);
@@ -676,7 +682,7 @@ fn atomic(world: &mut World, action: Action) -> Result<(), Violation> {
             ),
         ),
         Action::AcceptProposal => {
-            let proposal = world.peers.pending_proposal.expect("waiting proposal");
+            let proposal = world.systems.pending_proposal.expect("waiting proposal");
             ask(
                 world,
                 44,
@@ -729,11 +735,11 @@ fn check_deadline(world: &mut World) -> Result<(), Violation> {
             root::Record::Core(_) | root::Record::Connector { .. } => None,
         })
         .expect("durable uncertain attempt");
-    if let Some(saved) = world.peers.saved_deadline {
+    if let Some(saved) = world.systems.saved_deadline {
         check(deadline == saved, "cold restart changed the uncertain deadline")?;
         check(world.clock().now < saved.as_nanos(), "restarts passed the uncertain deadline")?;
     } else {
-        world.peers.saved_deadline = Some(deadline);
+        world.systems.saved_deadline = Some(deadline);
     }
     Ok(())
 }

@@ -1,8 +1,9 @@
 //! A client's observations are checked against independently submitted store rows.
-use super::{Input, Peers, Store, core, infra, obs, root};
+use super::{Outside, Store, core, infra, obs, root};
+use jig_conformance::Input;
 use skein_lib::Token;
 
-pub fn submitted(peers: &mut Peers, store: &Store) {
+pub fn submitted(peers: &mut Outside, store: &Store) {
     let pending = store.pending.back().expect("submitted transaction");
     for write in &pending.writes {
         if let jig_fake_store::Write::Save { row, .. } = write
@@ -17,7 +18,7 @@ pub fn submitted(peers: &mut Peers, store: &Store) {
     }
 }
 
-pub fn leads_submitted(peers: &mut Peers, store: &Store) {
+pub fn leads_submitted(peers: &mut Outside, store: &Store) {
     let pending = store.pending.back().expect("submitted transaction");
     for write in &pending.writes {
         let jig_fake_store::Write::Save { row: root::Record::Observability(obs::Record::Incident(incident)), .. } =
@@ -47,7 +48,7 @@ pub fn leads_submitted(peers: &mut Peers, store: &Store) {
     }
 }
 
-pub fn delivered(peers: &mut Peers, store: &Store, document: root::ClientDocument) {
+pub fn delivered(peers: &mut Outside, store: &Store, document: root::ClientDocument) {
     let commit = peers
         .document_rows
         .iter()
@@ -75,7 +76,7 @@ pub fn delivered(peers: &mut Peers, store: &Store, document: root::ClientDocumen
     peers.documents.push((commit, document));
 }
 
-pub fn poll(peers: &mut Peers, store: &Store) -> Vec<Input<root::Event>> {
+pub fn poll(peers: &mut Outside, store: &Store) -> Vec<Input<root::Event>> {
     let Some(sign_in) = peers.sign_in else { return Vec::new() };
     let mut events = Vec::new();
     for row in store.rows.values() {
@@ -111,7 +112,7 @@ pub fn poll(peers: &mut Peers, store: &Store) -> Vec<Input<root::Event>> {
 }
 
 // Read only the outside client's delivered values, never connector state.
-pub fn restarting(peers: &Peers, number: u64) -> bool {
+pub fn restarting(peers: &Outside, number: u64) -> bool {
     peers.documents.iter().any(|(_, document)| {
         matches!(document, root::ClientDocument::Infrastructure(document) if matches!(document.as_ref(), infra::ClientDocument::Panel { task, state, .. } if *task == number && state.phase == infra::ProcedurePhase::EffectOutstanding))
     })

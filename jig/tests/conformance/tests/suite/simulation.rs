@@ -1,15 +1,15 @@
-use jig_conformance::Harness;
-use jig_conformance_world::{Config, Testing};
+use jig_conformance_world::Config;
+use jig_conformance_world::SendStory;
 
 #[test]
 fn a_testing_engine_runs_against_independent_parties_workers_and_two_systems() {
     for engine in [false, true] {
-        let mut world = Harness::<Testing>::new(Config::new(17, engine, 2, None), 17);
+        let mut world = jig_conformance_world::world(Config::new(17, engine, 2, None), 17);
         let result = world.drain().expect("application conforms");
         assert!(!result.stopped);
         assert!(result.commits > 0);
         assert_eq!(world.peers.assignments.len(), 1, "outcome {result:?}, trace {:?}", world.trace);
-        assert_eq!(world.peers.answers, 2);
+        assert_eq!(world.peers.replies.len(), 2);
         assert!(world.peers.start_phases.contains(&jig_domain_core::start::Phase::RestoreConnector { connector: 1 }));
         assert!(world.peers.start_phases.contains(&jig_domain_core::start::Phase::RestoreConnector { connector: 2 }));
     }
@@ -18,10 +18,10 @@ fn a_testing_engine_runs_against_independent_parties_workers_and_two_systems() {
 #[test]
 fn the_system_observes_the_committed_effect_of_the_calling_task() {
     use skein_lib::{ReplyTo, Token, Wall};
-    let mut world = Harness::<Testing>::new(Config::new(18, false, 1, None), 18);
+    let mut world = jig_conformance_world::world(Config::new(18, false, 1, None), 18);
     world.drain().expect("assigned conforming caller");
     let (task, attempt) = world.peers.assignments[0];
-    world.send(jig_test_domain::Event::EffectCall {
+    world.send_story(jig_test_domain::Event::EffectCall {
         to: ReplyTo::new(Token::new(77)),
         key: jig_domain_core::CallKey { task, attempt, completion: 1, position: 0 },
         number: 1,
@@ -30,7 +30,7 @@ fn the_system_observes_the_committed_effect_of_the_calling_task() {
         proposal: None,
     });
     world.drain().expect("effect conforms");
-    assert_eq!(world.systems[0].observed().len(), 1);
-    assert!(world.systems[0].observed()[0].applied);
-    assert_eq!(world.systems[0].observed()[0].kind, 5);
+    assert_eq!(world.systems.fakes[0].observed().len(), 1);
+    assert!(world.systems.fakes[0].observed()[0].applied);
+    assert_eq!(world.systems.fakes[0].observed()[0].kind, 5);
 }

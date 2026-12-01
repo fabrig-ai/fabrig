@@ -12,7 +12,6 @@ use jig_domain_tasks as tasks;
 use skein_lib::Token;
 use temper_engine_domain_forge as forge;
 pub(crate) use temper_engine_domain_translate::CHANGE_RESULT_ENVELOPE_BYTES;
-use temper_engine_domain_translate::message;
 pub use temper_engine_domain_translate::{inbox_sender, inbox_words};
 
 /// A worker's answer part, inert until the fleet hands the answer on.
@@ -262,7 +261,7 @@ pub(crate) fn delivery(
             crate::Delivery::AssignedJob { channel, workspace, job }
         }
         port::Down::Message { run, attempt, word } => {
-            crate::Delivery::Link { channel, down: message(run, attempt, &word) }
+            crate::Delivery::Host(Box::new(crate::HostDelivery::Message { channel, run, attempt, word }))
         }
         port::Down::Relayed { run, attempt, call, answer } => relayed(domain, channel, run, attempt, call, answer),
         port::Down::Link(down) => crate::Delivery::Link { channel, down },
@@ -301,22 +300,19 @@ fn relayed(
     answer: Option<core::SettledCall>,
 ) -> crate::Delivery {
     let answer = if domain.settling.active() { None } else { answer };
-    let answer = match answer {
-        None => host::Relayed::Busy,
-        Some(value) => match value.answer {
-            core::SettledAnswer::Host { error, body } => host::Relayed::Answer { error, text: body },
-            core::SettledAnswer::Delivery { .. } => {
-                return crate::Delivery::Host(Box::new(crate::HostDelivery::Answer {
-                    channel,
-                    task: run.raw(),
-                    attempt: attempt.raw(),
-                    name: call,
-                    call: value,
-                }));
-            }
+    match answer {
+        None => crate::Delivery::Link {
+            channel,
+            down: host::LinkDown::Relayed { run, attempt, call, answer: host::Relayed::Busy },
         },
-    };
-    crate::Delivery::Link { channel, down: host::LinkDown::Relayed { run, attempt, call, answer } }
+        Some(call_value) => crate::Delivery::Host(Box::new(crate::HostDelivery::Answer {
+            channel,
+            task: run.raw(),
+            attempt: attempt.raw(),
+            name: call,
+            call: call_value,
+        })),
+    }
 }
 
 pub(crate) fn forget(domain: &mut Domain, part: Token) {

@@ -12,6 +12,7 @@ test = false
 doctest = false
 
 [dependencies]
+jig-client-test-records = { path = "../../testing/jig-client-test-records" }
 jig-domain-contract.workspace = true
 jig-test-profile.workspace = true
 jig-conformance.workspace = true
@@ -67,6 +68,5 @@ jig-protocol-engine-clients.workspace = true
 jig-client-domain.workspace = true
 jig-client-protocol-wire.workspace = true
 jig-client-protocol-link.workspace = true
-jig-client-test-records = { path = "../../testing/jig-client-test-records" }
 jig-client-test-values.workspace = true
 jig-client-kit.workspace = true
