@@ -37,7 +37,7 @@ fn chat() -> (CallsWorld, u64, ClientId) {
 }
 
 /// Commit the same call/result messages that a worker's session sends.
-fn commit(world: &mut CallsWorld, task: u64, rows: &[Row<'_>], text: Option<&[u8]>) {
+fn commit(world: &mut CallsWorld, task: u64, rows: &[Row<'_>], text: Option<&[u8]>) -> u32 {
     let driver = &mut world.front().engine;
     let run = driver.task(task).expect("running task");
     let attempt = run.attempt;
@@ -81,17 +81,18 @@ fn commit(world: &mut CallsWorld, task: u64, rows: &[Row<'_>], text: Option<&[u8
     driver.send(temper_engine_domain_world::protocol::turn(WORKER, task, attempt, number, spent, None, &body));
     // The turn can commit while the renderer still owes an answer.
     driver.pump();
+    number
 }
 
-fn check_template(world: &mut CallsWorld, task: u64) {
+fn check_template(world: &mut CallsWorld, task: u64, turn: u32) {
     // The next model completion is the one making the settings read.
-    let completion = world.front().engine.task(task).expect("running task").turn.checked_add(1).expect("completion");
+    let completion = turn.checked_add(1).expect("completion");
     world.front().hold_host_read(task, completion, SETTINGS.0, SETTINGS.1);
 }
 
 fn begin_checking(world: &mut CallsWorld, task: u64, person: ClientId) {
-    commit(world, task, &[], Some(b"Checking the configuration."));
-    check_template(world, task);
+    let turn = commit(world, task, &[], Some(b"Checking the configuration."));
+    check_template(world, task, turn);
     follow(world, person, vec![see(Find::exactly_named(Role::Disclosure, b"Checking template 2"))]);
 }
 
@@ -203,8 +204,8 @@ fn calls_across_turns_read_as_one_line() {
 #[test]
 fn calls_delivered_one_turn_at_a_time_keep_one_line() {
     let (mut world, task, person) = chat();
-    commit(&mut world, task, &[HOLD], None);
-    check_template(&mut world, task);
+    let turn = commit(&mut world, task, &[HOLD], None);
+    check_template(&mut world, task, turn);
     follow(&mut world, person, vec![see(Find::exactly_named(Role::Disclosure, b"Read the page hold"))]);
     lines(&world, person, &[b"Read the page hold"]);
     commit(&mut world, task, &[CHANGE], None);
