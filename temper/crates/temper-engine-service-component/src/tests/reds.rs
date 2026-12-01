@@ -124,30 +124,7 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         asks: Box::new([]),
         handed: 0,
         previous: None,
-        change: change::Change {
-            ended_held: None,
-            early: change::Early::None,
-            way: change::Way::Queue,
-
-            task,
-            state: change::State::Producing { requested: false },
-            gates: Box::new([]),
-            clean: Box::new([]),
-            gate_failures: Box::new([]),
-            released_resolution: false,
-            released: None,
-            repairs: 0,
-            resolutions: 0,
-            updates: 0,
-            stale: None,
-            since: skein_lib::Wall::EPOCH,
-            ready_since: None,
-            owns_turn: false,
-            last_head: None,
-            last_checked: None,
-            last_checked_by: None,
-            clock: None,
-        },
+        change: producing_change(task),
         pull: None,
         pending: None,
         effect: change::EffectResult::None,
@@ -196,6 +173,34 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         merge_result: None,
         history: None,
         follow_check: None,
+    }
+}
+
+fn producing_change(task: u64) -> temper_engine_domain_forge_change::Change {
+    use temper_engine_domain_forge_change as change;
+    change::Change {
+        ended_held: None,
+        early: change::Early::None,
+        way: change::Way::Queue,
+
+        task,
+        state: change::State::Producing { requested: false },
+        gates: Box::new([]),
+        clean: Box::new([]),
+        gate_failures: Box::new([]),
+        released_resolution: false,
+        released: None,
+        repairs: 0,
+        resolutions: 0,
+        updates: 0,
+        stale: None,
+        since: skein_lib::Wall::EPOCH,
+        ready_since: None,
+        owns_turn: false,
+        last_head: None,
+        last_checked: None,
+        last_checked_by: None,
+        clock: None,
     }
 }
 
