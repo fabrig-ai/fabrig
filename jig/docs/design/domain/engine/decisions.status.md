@@ -8,7 +8,3 @@
   established allowance covers settings-proposal withdrawals alone,
   excluding the remaining state writes, closing the project and cancellation
   operations. No reason is recorded.
-- **Not yet:** 1.3: a retained task's watch, when its construction loads
-  the task, takes a read past `load_slots` while the lane has room, so it
-  can take the two reads erasure's walks keep, and an erasure walk then
-  finds no room [in flight: change 28549].
