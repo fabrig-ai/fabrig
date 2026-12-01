@@ -38,8 +38,8 @@ fn facts() -> work::Facts {
     }
 }
 
-fn goal(task: u64, activity: Wall, milestone: Option<u64>, ended_at: Option<Wall>) -> work::Goal {
-    work::Goal { task, live: ended_at.is_none(), activity, milestone, ended_at }
+fn goal(task: u64, milestone: Option<u64>, ended_at: Option<Wall>) -> work::Goal {
+    work::Goal { task, live: ended_at.is_none(), milestone, ended_at }
 }
 
 fn landing(task: u64, belongs: Belongs, at: Wall, milestone: Option<u64>) -> work::Landing {
@@ -66,14 +66,14 @@ fn stand_takes_the_first_sixteen_of_works_order() {
     const LAST: u64 = FIRST + CARDS - 1;
     let mut facts = facts();
     for task in FIRST..=LAST {
-        facts.goals.push(goal(task, NOW, None, None)).unwrap();
+        facts.goals.push(goal(task, None, None)).unwrap();
     }
-    facts.needs = list(&[crate::pages::attention::Need { tasks: list(&[LAST]), question: true, at: EARLIER }]);
+    facts.needs = list(&[crate::pages::attention::Need { tasks: list(&[FIRST]), question: true, at: EARLIER }]);
     let placed = work::place(&facts, NOW);
     let stand = home::stand(&facts, &placed, None);
     let mut expected = List::uncapped();
-    expected.push(Item::Goal(LAST)).unwrap();
-    for task in FIRST..FIRST + LINES - 1 {
+    expected.push(Item::Goal(FIRST)).unwrap();
+    for task in (LAST + 2 - LINES..=LAST).rev() {
         expected.push(Item::Goal(task)).unwrap();
     }
     let mut items = List::uncapped();
@@ -90,12 +90,12 @@ fn stand_takes_the_first_sixteen_of_works_order() {
 
 fn active_pieces() -> work::Facts {
     let mut facts = facts();
-    facts.milestones = list(&[work::Milestone { task: MILESTONE, live: true, activity: NOW, ended_at: None }]);
-    facts.goals = list(&[goal(OWN_GOAL, LATER, None, None)]);
+    facts.milestones = list(&[work::Milestone { task: MILESTONE, live: true, ended_at: None }]);
+    facts.goals = list(&[goal(OWN_GOAL, None, None)]);
     facts.chats = list(&[work::Chat { task: CHAT, activity: CUTOFF, draft: false }]);
     facts.changes = list(&[work::Change {
         task: QUEUED,
-        at: work::Where::Queued { place: 1, since: NOW },
+        at: work::Where::Queued { place: 1 },
         belongs: Belongs::Chat(CHAT),
         signed: None,
     }]);
@@ -123,19 +123,18 @@ fn stand_counts_goals_by_their_first_held_main_landing() {
         }
         assert_eq!(
             counts.as_slice(),
-            [(Item::Milestone(MILESTONE), count), (Item::Goal(OWN_GOAL), count), (Item::Chat(CHAT), count),]
+            [(Item::Chat(CHAT), count), (Item::Goal(OWN_GOAL), count), (Item::Milestone(MILESTONE), count)]
         );
     }
 }
 
 fn ended_pieces() -> work::Facts {
     let mut facts = facts();
-    facts.milestones =
-        list(&[work::Milestone { task: ENDED_MILESTONE, live: false, activity: LATER, ended_at: Some(LATER) }]);
+    facts.milestones = list(&[work::Milestone { task: ENDED_MILESTONE, live: false, ended_at: Some(LATER) }]);
     facts.goals = list(&[
-        goal(ENDED_GOAL, NEWEST, None, Some(NEWEST)),
-        goal(NESTED_GOAL, NOW, Some(ENDED_MILESTONE), Some(NOW)),
-        goal(BEFORE_GOAL, EARLIER, None, Some(EARLIER)),
+        goal(ENDED_GOAL, None, Some(NEWEST)),
+        goal(NESTED_GOAL, Some(ENDED_MILESTONE), Some(NOW)),
+        goal(BEFORE_GOAL, None, Some(EARLIER)),
     ]);
     facts.landed_default = list(&[
         landing(FIRST_CHANGE, Belongs::Nothing, NOW, None),

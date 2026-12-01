@@ -4285,7 +4285,10 @@ fn their_documents_encode() {
             took: 1,
             why: b"Fits".as_slice().into(),
         });
+        let goal_title: Option<Box<[u8]>> =
+            if goal.is_some() { Some(b"Repair the parser test".as_slice().into()) } else { None };
         let row = forge::DecisionView {
+            goal_title: goal_title.clone(),
             goal,
             number: 12,
             task: 51,
@@ -4373,6 +4376,7 @@ fn their_documents_encode() {
         assert_eq!(
             got.rows.as_slice(),
             &[w::Decision {
+                goal_title,
                 goal,
                 number: 12,
                 task: 51,

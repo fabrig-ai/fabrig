@@ -422,7 +422,7 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
             "3 queued",
             "main red",
             "In flight · 3",
-            "what needs attention first, then newest activity",
+            "what needs attention first, then newest started",
             "goal",
             "membership-handoff",
             "Task by task",

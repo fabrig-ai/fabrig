@@ -38,7 +38,7 @@
   inbox has answered, the column is empty, so that "Nothing needs you."
   never flashes, and what it said stands through each refresh after that.
   - *The column,* as the mock's `.col.narrow.flow`: 600 wide, centred,
-    gap 32; 720 wide on a wide page's list.
+    gap 32; the one column's width on a wide page's list (`../web/look.md`, 7).
   - *Its intro,* `temper-needs-intro`, while a card is open: the kicker
     "Needs you · all projects" unfiltered, "Needs you · PROJECT" filtered
     by a project; the level-1 heading, Home's needs sentence over the open
@@ -72,7 +72,11 @@
       the unfiltered address; TITLE, a link to the task, · kind · age, as
       Home's, " · later" with it; the kind "a question", "a proposal",
       "held", "a person task", "an approval", or "funds" for a held task
-      whose reason is `HoldReason::Budget`. The goal or the role a need
+      whose reason is `HoldReason::Budget`. Its work's names, TITLE and the
+      milestone's and the goal's below, are in the page's sans, 500, 14 px,
+      in ink, with no underline, so that what the need comes from reads
+      first; the chip, the separators, its kind and its age stay muted mono
+      (the walk of Home of 2026-12-01), on Home's cards as here. The goal or the role a need
       comes from and who asked it join the line as their reads come
       (`../../draft/surfaces.md`, 4). *Its milestone* (`../../draft/milestones.md`,
       5.3): where the card's task is under a milestone, the milestone and

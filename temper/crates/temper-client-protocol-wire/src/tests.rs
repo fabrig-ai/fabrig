@@ -2232,6 +2232,7 @@ fn aways_rows_are_bounded_at_construction_and_decode() {
 fn decision_at_bounds() -> v1::Decision {
     v1::Decision {
         goal: None,
+        goal_title: None,
         number: u32::MAX,
         task: u64::MAX,
         at: u64::MAX,
@@ -2255,11 +2256,14 @@ fn decision_at_bounds() -> v1::Decision {
 
 #[test]
 fn decision_task_facts_round_trip_at_their_bounds() {
-    // records.md, 6: both chip titles fit in 256 bytes.
+    // temper/docs/design/client/forge/records.md, 6: each chip title fits in 256 bytes.
     const CHIP_TITLE: usize = 256;
     let limits = fixtures::limits();
-    for done in [false, true] {
+    let goal_title: Box<[u8]> = Box::new([b'g'; CHIP_TITLE]);
+    for (done, goal_title) in [(false, None), (true, Some(goal_title))] {
         let row = v1::Decision {
+            goal_title,
+            goal: done.then_some(u64::MAX),
             facts: Some(v1::DecidedTask {
                 title: Box::new([b't'; CHIP_TITLE]),
                 milestone: Some(v1::ChangeFrom { task: u64::MAX, title: Box::new([b'm'; CHIP_TITLE]) }),

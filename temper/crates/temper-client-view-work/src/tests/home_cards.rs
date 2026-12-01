@@ -176,6 +176,7 @@ fn decided_rows_cut_task_and_milestone_titles_not_the_question() {
     let cut = format!("{}…", vec!["abcd"; 16].join(" "));
     let row = d::pages::decided::DecisionLine {
         goal: None,
+        goal_title: None,
         project: f::PROJECT,
         number: 1,
         task: 9,

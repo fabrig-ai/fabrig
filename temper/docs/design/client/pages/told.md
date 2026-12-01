@@ -10,7 +10,7 @@ no placeholder. Mail and the digest have no row: they are not built
 - **Its address,** `Told`, at `/told`, of no project: the person's menu
   (`../view-navigation.md`, 1) and, on a phone, the `Accounts` tab's last row
   (`settings.md`, 1) open it. It takes the rail's frame and the column of
-  Deployment's tabs, 720 wide, with no kicker and no tabs, under its own
+  Deployment's tabs, the one column's width (`../web/look.md`, 7), with no kicker and no tabs, under its own
   level-1 heading, "Telling you", and its lede, "When something needs
   you, temper pushes to the devices you turn this on for: how many things
   wait, and in which project, never what they say." No entry of the rail
