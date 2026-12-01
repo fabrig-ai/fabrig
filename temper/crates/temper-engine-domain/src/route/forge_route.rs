@@ -74,6 +74,7 @@ fn message_room(step: &ProcedureStep, batch: u32) -> u32 {
 mod closer_route;
 pub(crate) mod copy_idle;
 pub(crate) mod follow_route;
+pub(super) mod owner_answer;
 pub(crate) use closer_route::{
     Pending as CloserStep, goal_report, made as closer_made, refused as closer_refused, resume_closer_step,
     start_closer_step,
@@ -4540,13 +4541,13 @@ fn outputs_judging(
                 }
             }
             forge::Request::Reviewed { task, evidence, temper_dir: Some(owner) } => {
-                let reviews = if let Some(row) = domain.forge.change(task) {
-                    landing_reviewers(domain, env, row, &evidence)
+                let (reviews, signed) = if let Some(row) = domain.forge.change(task) {
+                    (landing_reviewers(domain, env, row, &evidence), owner_answer::eligible(domain, row))
                 } else {
-                    None
+                    (None, None)
                 };
                 let reviewers = if let Some(reviews) = &reviews { reviews.reviewers.as_ref() } else { &[] };
-                domain.forge.temper_dir_reviewed(&super::environment_forge(env), owner, reviewers, out);
+                domain.forge.temper_dir_reviewed(&super::environment_forge(env), owner, (reviewers, signed), out);
             }
             forge::Request::Reviewed { task, evidence, temper_dir: None } => {
                 retain_review_wait(domain, env, task, &evidence);
@@ -5201,7 +5202,8 @@ fn keep_sign_offs(
 ) {
     let row = domain.forge.change(change).expect("admitted change");
     let reviewers = landing_reviewers(domain, env, row, evidence).expect("admitted reviewers");
-    let signed = domain.forge.landing_sign_offs(task, head, evidence, &reviewers.reviewers);
+    let reviews = (reviewers.reviewers.as_ref(), owner_answer::eligible(domain, row));
+    let signed = domain.forge.landing_sign_offs(task, head, evidence, reviews);
     domain.work.push(Work::Forge(forge::Event::Signed { task: change, signed }));
 }
 
@@ -5234,7 +5236,7 @@ fn judge_effect(
                 *task,
                 state,
                 evidence,
-                &reviewers.reviewers,
+                (&reviewers.reviewers, owner_answer::eligible(domain, row)),
             );
             let verdict = match verdict {
                 Some(forge::JudgeVerdict::Met) => authority::Verdict::Met,
@@ -5268,7 +5270,7 @@ fn judge_effect(
                     *task,
                     evidence.facts.head.unwrap_or(state),
                     &evidence.facts,
-                    &reviewers.reviewers,
+                    (&reviewers.reviewers, owner_answer::eligible(domain, row)),
                 ) {
                     Some(forge::JudgeVerdict::Met) => {}
                     Some(forge::JudgeVerdict::Refuse) => return (authority::Verdict::Refuse, guarded),

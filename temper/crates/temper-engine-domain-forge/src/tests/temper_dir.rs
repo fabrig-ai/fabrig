@@ -271,7 +271,7 @@ fn a_partial_comparison_waits_for_the_owner_with_temper_at_either_tip() {
         let (owner, evidence) = review.expect("known presence and an incomplete comparison require mapped reviews");
         assert_eq!(evidence.temper_dir, TemperDirEvidence { check: TemperDirCheck::Uncovered, sign_off: true });
         let mut out = Queue::uncapped();
-        d.temper_dir_reviewed(&env(), owner, &[], &mut out);
+        d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
         let requests = collected(out);
         assert!(matches!(decision(&requests).0, Decision::Wait { .. }));
         assert!(d.temper_dir_owner_short(d.change(CHANGE).expect("fixture change")));
@@ -675,13 +675,16 @@ fn methodless_ci_changes_wait_for_an_owner_even_with_sign_off_off() {
         d.temper_dir_reviewed(
             &env(),
             owner,
-            &[Reviewer {
-                person: 8,
-                role: jig_domain_people::Role::Owner.number(),
-                head: HEAD,
-                verdict: skein_forge::api::Verdict::Approve,
-                at: env().wall,
-            }],
+            (
+                &[Reviewer {
+                    person: 8,
+                    role: jig_domain_people::Role::Owner.number(),
+                    head: HEAD,
+                    verdict: skein_forge::api::Verdict::Approve,
+                    at: env().wall,
+                }],
+                None,
+            ),
             &mut out,
         );
         merged(&out.into_boxed(), BASE, expected);
@@ -706,9 +709,152 @@ fn ci_additions_and_removals_wait_even_without_an_owner_on_the_forge() {
         let (owner, evidence) = owner_check(&requests);
         assert_eq!(evidence, TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: head_ci } });
         let mut out = Queue::uncapped();
-        d.temper_dir_reviewed(&env(), owner, &[], &mut out);
+        d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
         let requests = collected(out);
         assert!(matches!(decision(&requests).0, Decision::Wait { .. }), "{mode:?}, adding: {head_ci}");
         assert!(d.temper_dir_owner_short(d.change(CHANGE).expect("fixture change")));
     }
+}
+
+const OWNERS_ASK: u64 = 81;
+const SIGNER: u64 = 8;
+
+fn owner_ask_fixture() -> Domain {
+    let mut d = fixture(first(), Way::Queue, b"main");
+    let row = d.changes.get_mut(&CHANGE).unwrap();
+    row.owner_ask = Some(OwnerAsk { task: OWNERS_ASK, revision: 1, head: HEAD, since: env().wall });
+    d
+}
+
+fn end_owner_ask(d: &mut Domain, end: OwnerAskEnd) -> Box<[Request]> {
+    outputs(d, Event::OwnerAskEnded { change: CHANGE, task: OWNERS_ASK, end })
+}
+
+fn signed_in_temper(d: &mut Domain) -> SignOff {
+    let at = Wall::from_nanos(42);
+    let signed = SignOff { person: SIGNER, head: HEAD, at };
+    let requests = end_owner_ask(d, OwnerAskEnd::Approved { by: SIGNER, at });
+    for request in &requests {
+        if let Request::Save { record: Stored::ChangeHot(row), .. } = request
+            && row.task == CHANGE
+            && row.owner_signed == Some(signed)
+            && row.owner_ask.is_none()
+        {
+            return signed;
+        }
+    }
+    panic!("the answer saves the signer and clears the ask");
+}
+
+fn ci_owner_check(d: &mut Domain) -> Token {
+    gather(d, BASE, Status::Passed);
+    ci_roots(d, false, true);
+    compare(d, BASE, CI, true);
+    owner_check(&read_ci_file(d)).0
+}
+
+#[test]
+fn a_temper_answer_signs_only_the_guard_at_its_own_head() {
+    const WRITER: u64 = 82;
+    let mut d = owner_ask_fixture();
+    let signed = signed_in_temper(&mut d);
+    let owner = ci_owner_check(&mut d);
+    let mut out = Queue::uncapped();
+    d.temper_dir_reviewed(&env(), owner, (&[], Some(signed)), &mut out);
+    let expected = TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: true } };
+    let requested = collected(out);
+    merged(&requested, BASE, expected);
+    let evidence = decision(&requested).1.unwrap();
+    let judge = |d: &Domain, signer| d.judge_landing(5, 5, 0, CHANGE, HEAD, evidence, (&[], signer));
+    assert_eq!(judge(&d, Some(signed)), Some(JudgeVerdict::Met));
+    assert_eq!(d.landing_sign_offs(CHANGE, HEAD, evidence, (&[], Some(signed))).as_ref(), &[signed]);
+    assert_eq!(judge(&d, None), Some(JudgeVerdict::Wait), "a former owner supplies no eligible sign-off");
+    assert!(d.landing_sign_offs(CHANGE, HEAD, evidence, (&[], None)).is_empty());
+
+    d.changes.get_mut(&CHANGE).unwrap().change.clean = Box::new([HEAD]);
+    let moved = ChangeEvidence {
+        head: Some(MOVED),
+        temper_dir: TemperDirEvidence {
+            check: TemperDirCheck::Passed { tree: MOVED, ci: CiEvidence { touched: true, present: true } },
+            ..evidence.temper_dir
+        },
+        ..evidence.clone()
+    };
+    assert_eq!(d.judge_landing(5, 5, 0, CHANGE, MOVED, &moved, (&[], Some(signed))), Some(JudgeVerdict::Wait));
+
+    let mut rule = standing::rule();
+    rule.approvals = Box::new([crate::settings::RuleApproval {
+        role: jig_domain_people::Role::Owner.number(),
+        people: 1,
+        freshness: JudgeFreshness::Clean,
+    }]);
+    standing::keep(&mut d, 5, 1, rule);
+    assert_eq!(judge(&d, Some(signed)), Some(JudgeVerdict::Wait), "a rule's owner approval still needs the forge");
+
+    // Record a delegate's push at the next head without landing the old one.
+    let row = d.changes.get_mut(&CHANGE).unwrap();
+    row.delegate = Some((WRITER, Delegate::Produce));
+    let name = crate::tiers::name(REPO, &row.branch);
+    outputs(&mut d, Event::Hold { entry: 0, task: CHANGE, resource: name.clone(), from: None });
+    outputs(
+        &mut d,
+        Event::Claim {
+            task: WRITER,
+            attempt: 1,
+            writes: Box::new([name.clone()]),
+            designs: Box::new([]),
+            holders: Box::new([CHANGE]),
+        },
+    );
+    fixtures::admit_push(&mut d, &name, WRITER, 1, Some(HEAD), MOVED);
+    outputs(&mut d, Event::Answered { task: WRITER, attempt: 1, pushed: Box::new([(name, MOVED, true)]) });
+    let row = d.change(CHANGE).unwrap();
+    assert_eq!(row.change.last_head, Some(MOVED));
+    assert!(row.owner_signed.is_none(), "accepting a new head clears the old sign-off");
+}
+
+#[test]
+fn a_forge_owner_request_wins_over_the_temper_approval() {
+    let mut d = owner_ask_fixture();
+    let signed = signed_in_temper(&mut d);
+    let owner = ci_owner_check(&mut d);
+    let requested = Reviewer {
+        person: SIGNER + 1,
+        role: jig_domain_people::Role::Owner.number(),
+        head: HEAD,
+        verdict: skein_forge::api::Verdict::RequestChanges,
+        at: Wall::from_nanos(51),
+    };
+    let mut out = Queue::uncapped();
+    d.temper_dir_reviewed(&env(), owner, (&[requested], Some(signed)), &mut out);
+    assert_eq!(decision(&collected(out)).0, Decision::Delegate(Delegate::Repair(Repair::Review { head: HEAD })));
+}
+
+#[test]
+fn a_declined_owner_ask_repairs_with_the_admitted_words() {
+    const JIG_REASON: &str = "Its person declared failure without a reason.";
+    const LAST_WHOLE: usize = OWNER_WORDS - 1;
+    let long = "界".repeat(1_500);
+    for (words, expected) in
+        [(long.as_bytes(), &long.as_bytes()[..LAST_WHOLE]), (JIG_REASON.as_bytes(), JIG_REASON.as_bytes())]
+    {
+        let mut d = owner_ask_fixture();
+        end_owner_ask(&mut d, OwnerAskEnd::Declined { words: words.into() });
+        let requests = gather(&mut d, BASE, Status::Passed);
+        let repair = Repair::Owner { head: HEAD };
+        assert_eq!(decision(&requests).0, Decision::Delegate(Delegate::Repair(repair)));
+        let row = d.change(CHANGE).unwrap();
+        assert_eq!(row.owner_words.as_deref(), Some(expected));
+        assert!(row.owner_ask.is_none());
+        let brief = change_words::repair_words(row, repair, None, &[], 8192).unwrap();
+        assert!(skein_lib::bytes::find(&brief, expected).is_some());
+    }
+}
+
+#[test]
+fn a_cancelled_owner_ask_does_not_change_the_row() {
+    let mut d = owner_ask_fixture();
+    let before = d.change(CHANGE).unwrap().clone();
+    assert!(end_owner_ask(&mut d, OwnerAskEnd::Cancelled).is_empty());
+    assert_eq!(d.change(CHANGE), Some(&before));
 }

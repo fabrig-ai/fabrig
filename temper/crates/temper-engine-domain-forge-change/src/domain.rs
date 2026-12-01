@@ -2242,7 +2242,7 @@ fn repairing(
         }
     }
     if !requested {
-        if let Repair::TemperDir { head } = why {
+        if let Repair::TemperDir { head } | Repair::Owner { head } = why {
             let Some(observed) = facts.branch else { return waiting(change, facts, now, limits) };
             if observed != head {
                 return take_pushed_head(change, observed, now);

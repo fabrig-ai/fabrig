@@ -5949,7 +5949,7 @@ pub(crate) fn judge(
     criterion: crate::Criterion,
     head: api::Commit,
     evidence: &crate::ChangeEvidence,
-    reviewers: &[crate::Reviewer],
+    reviews: (&[crate::Reviewer], Option<crate::SignOff>),
 ) -> Option<crate::JudgeVerdict> {
     for member in &row.landing.members {
         if !crate::domain::repository_fresh(d, repository(member)) {
@@ -5999,7 +5999,7 @@ pub(crate) fn judge(
             head,
             clean.as_slice(),
             evidence,
-            reviewers,
+            reviews,
             (&change.change.gates, change.spec_revision),
         ));
     }

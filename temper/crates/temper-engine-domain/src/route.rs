@@ -249,7 +249,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 let Actor::Party { reply, .. } = act.by else { unreachable!("party key conflict") };
                 applications::key_conflict(out, reply, carried);
             } else {
-                party_act(domain, act, carrying, models, kinds);
+                party_act(domain, env, act, carrying, models, kinds);
             }
         }
         Event::Party(crate::PartyInput::SignOut { reply_to, sign_in }) => {
@@ -478,6 +478,7 @@ pub(crate) fn route_engine_requests(
                 crate::decided::saved(domain, &record, &amended);
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
+                forge_route::owner_answer::saved(domain, &record);
                 findings::escalating::saved(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
                     drop(domain.catch_up_making.remove(&row.number));
@@ -949,12 +950,15 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
 /// Screen application-specific values before asking the core.
 fn party_act(
     domain: &mut Domain,
+    env: &Env<Limits>,
     mut act: Box<Act>,
     carrying: Option<core::Carrying>,
     models: Box<[Box<[u8]>]>,
     kinds: Box<[crate::KindValue]>,
 ) {
     let refusal = if let Some(why) = roster_refusal(domain, &act) {
+        Some(why)
+    } else if let Some(why) = forge_route::owner_answer::refusal(domain, env, &act) {
         Some(why)
     } else {
         settings_carrying_refusal(domain, carrying.as_ref(), kinds)

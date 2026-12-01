@@ -588,7 +588,7 @@ fn the_turns_owner_sign_off_judges_each_covered_prefix() {
     let prefix = members[0].facts.head.unwrap();
     let owner = owner_at(turn.head);
     let judge = |evidence: &ChangeEvidence, reviewers: &[Reviewer]| {
-        turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, evidence.head.unwrap(), evidence, reviewers)
+        turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, evidence.head.unwrap(), evidence, (reviewers, None))
     };
     assert_eq!(judge(&members[1].facts, &[]), Some(JudgeVerdict::Met));
     assert_eq!(judge(&members[0].facts, &[]), Some(JudgeVerdict::Wait));
@@ -612,6 +612,26 @@ fn the_turns_owner_sign_off_judges_each_covered_prefix() {
 }
 
 #[test]
+fn the_turn_counts_a_temper_sign_off_at_the_members_head() {
+    let mut turn = Turn::new(false, true, false);
+    enable_sign_off(&mut turn);
+    let signed = SignOff { person: 8, head: turn.head, at: env().wall };
+    turn.d.changes.get_mut(&FIRST).unwrap().owner_signed = Some(signed);
+    let requests = turn.step(91, ReadFault::None);
+    let members = evidence(&requests, 91);
+    let facts = &members[0].facts;
+    let prefix = facts.head.unwrap();
+    assert_ne!(prefix, signed.head);
+    for (eligible, verdict, kept) in
+        [(Some(signed), JudgeVerdict::Met, [signed].as_slice()), (None, JudgeVerdict::Wait, [].as_slice())]
+    {
+        let reviews: (&[Reviewer], _) = (&[], eligible);
+        assert_eq!(turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, prefix, facts, reviews), Some(verdict));
+        assert_eq!(turn.d.landing_sign_offs(TASK, prefix, facts, reviews).as_ref(), kept);
+    }
+}
+
+#[test]
 fn the_turn_requires_sign_off_without_judging_a_hooks_only_tree() {
     const ENTRY: u64 = 91;
     let mut turn = Turn::with_path(false, b".temper/hooks/deliver", false, &[]);
@@ -620,7 +640,7 @@ fn the_turn_requires_sign_off_without_judging_a_hooks_only_tree() {
     let members = evidence(&requests, ENTRY);
     let judge = |member: &LandingEvidence, reviewers: &[Reviewer]| {
         let facts = &member.facts;
-        turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, facts.head.unwrap(), facts, reviewers)
+        turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, facts.head.unwrap(), facts, (reviewers, None))
     };
     assert!(turn.reads.contains(&Read::Compare { before: turn.base, after: turn.head }));
     assert!(!turn.reads.iter().any(|read| matches!(read, Read::File { path, .. } if path.starts_with(b".temper/"))));
@@ -651,7 +671,8 @@ fn the_turn_requires_an_owner_for_ci_even_with_sign_off_off() {
         at: env().wall,
     };
     let facts = &members[0].facts;
-    let judge = |reviewers: &[Reviewer]| turn.d.judge_landing(5, 5, 0, TASK, facts.head.unwrap(), facts, reviewers);
+    let judge =
+        |reviewers: &[Reviewer]| turn.d.judge_landing(5, 5, 0, TASK, facts.head.unwrap(), facts, (reviewers, None));
     assert_eq!(judge(&[]), Some(JudgeVerdict::Wait));
     assert_eq!(
         judge(&[Reviewer { role: jig_domain_people::Role::Member.number(), ..owner }]),

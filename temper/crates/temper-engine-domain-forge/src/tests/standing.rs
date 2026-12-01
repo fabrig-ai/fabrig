@@ -75,7 +75,7 @@ fn reviewers() -> [Reviewer; 1] {
 }
 
 fn judged(d: &Domain, requirement: u16, evidence: &ChangeEvidence, reviewers: &[Reviewer]) -> Option<JudgeVerdict> {
-    d.judge_landing(5, requirement, 0, CHANGE, HEAD, evidence, reviewers)
+    d.judge_landing(5, requirement, 0, CHANGE, HEAD, evidence, (reviewers, None))
 }
 
 fn landing(d: &mut Domain) {
@@ -156,11 +156,11 @@ fn a_stale_review_neither_authorizes_nor_refuses_a_merge() {
             };
             for status in [change::Status::Passed, change::Status::Failed] {
                 evidence.gates[0].status = status;
-                assert_eq!(d.judge_landing(5, 5, 0, task, HEAD, &evidence, &[]), Some(JudgeVerdict::Wait));
+                assert_eq!(d.judge_landing(5, 5, 0, task, HEAD, &evidence, (&[], None)), Some(JudgeVerdict::Wait));
             }
             evidence.gates[0].revision = 1;
             evidence.gates[0].status = change::Status::Passed;
-            assert_eq!(d.judge_landing(5, 5, 0, task, HEAD, &evidence, &[]), Some(JudgeVerdict::Met));
+            assert_eq!(d.judge_landing(5, 5, 0, task, HEAD, &evidence, (&[], None)), Some(JudgeVerdict::Met));
         }
     }
 }
@@ -208,13 +208,13 @@ fn the_landing_rules_meet_wait_and_refuse_as_their_criteria() {
     landing(&mut d);
     for (status, expected) in [(Passed, Met), (Pending, Wait), (Failed, Refuse)] {
         evidence.gates[0].status = status;
-        assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, &old_reviewers), Some(expected));
+        assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, (&old_reviewers, None)), Some(expected));
     }
     let mut ci = rule();
     ci.ci = true;
     keep(&mut d, 0, 1, ci);
     evidence.ci = Failed;
-    assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, &[]), Some(Met), "landing CI judges its receipts");
+    assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, (&[], None)), Some(Met), "landing CI judges its receipts");
 }
 
 #[test]
@@ -313,8 +313,8 @@ fn a_branch_no_enforcing_rule_covers_meets_both() {
     landing(&mut d);
     for requirement in [5, 6] {
         assert_eq!(judged(&d, requirement, &evidence, &[]), Some(JudgeVerdict::Met));
-        assert_eq!(d.judge_landing(5, requirement, 0, 61, HEAD, &evidence, &[]), Some(JudgeVerdict::Met));
-        assert_eq!(d.judge_landing(5, requirement, 0, 61, [9; 32], &evidence, &[]), None);
+        assert_eq!(d.judge_landing(5, requirement, 0, 61, HEAD, &evidence, (&[], None)), Some(JudgeVerdict::Met));
+        assert_eq!(d.judge_landing(5, requirement, 0, 61, [9; 32], &evidence, (&[], None)), None);
     }
 }
 
@@ -332,7 +332,7 @@ fn up_to_date_by_the_landing_rules() {
     ] {
         evidence.contains_base = status;
         assert_eq!(judged(&d, 6, &evidence, &[]), Some(expected));
-        assert_eq!(d.judge_landing(5, 6, 0, 61, HEAD, &evidence, &[]), Some(expected));
+        assert_eq!(d.judge_landing(5, 6, 0, 61, HEAD, &evidence, (&[], None)), Some(expected));
     }
     keep(&mut d, 0, 1, rule());
     evidence.contains_base = change::Status::Failed;
@@ -413,11 +413,11 @@ fn project_rules_add_to_the_deployments() {
     row.landing.members = Box::new([first, second]);
     landing_routes::restore_landing(&mut d, row);
 
-    assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, &[]), Some(JudgeVerdict::Refuse));
+    assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, (&[], None)), Some(JudgeVerdict::Refuse));
     evidence.head = Some([8; 32]);
     evidence.ci = change::Status::Failed;
     assert_eq!(
-        d.judge_landing(5, 5, 0, 61, [8; 32], &evidence, &[]),
+        d.judge_landing(5, 5, 0, 61, [8; 32], &evidence, (&[], None)),
         Some(JudgeVerdict::Met),
         "member's base selects its rules"
     );
@@ -513,7 +513,7 @@ fn requirement_5_is_guarded_and_6_observed() {
         assert!(!d.guards_landing(5, 6, parameters));
         for requirement in [5, 6] {
             assert_eq!(
-                d.judge_landing(5, requirement, parameters, CHANGE, HEAD, &evidence, &[]),
+                d.judge_landing(5, requirement, parameters, CHANGE, HEAD, &evidence, (&[], None)),
                 Some(JudgeVerdict::Met)
             );
         }
@@ -526,7 +526,7 @@ fn owner_attached_requirements_1_to_4_wait_without_a_criteria_table() {
     for requirement in 1..=4 {
         for parameters in [0, u32::MAX] {
             assert_eq!(
-                domain.judge_landing(5, requirement, parameters, CHANGE, HEAD, &evidence, &reviewers()),
+                domain.judge_landing(5, requirement, parameters, CHANGE, HEAD, &evidence, (&reviewers(), None)),
                 Some(JudgeVerdict::Wait)
             );
             assert!(!domain.guards_landing(5, requirement, parameters));

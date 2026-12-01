@@ -3407,6 +3407,12 @@ pub enum Event {
         task: u64,
         head: skein_forge::api::Commit,
     },
+    /// A linked owner ask ended (temper/docs/design/domain/forge/temper-dir.md, 5.3).
+    OwnerAskEnded {
+        change: u64,
+        task: u64,
+        end: OwnerAskEnd,
+    },
     /// Re-derive the queue after the root keeps changed review facts (domain/forge/queues.md).
     ReviewsChanged {
         task: u64,
@@ -4402,6 +4408,14 @@ pub struct OwnerAsk {
     pub revision: u64,
     pub head: skein_forge::api::Commit,
     pub since: skein_lib::Wall,
+}
+
+/// A linked ask's ending as admitted by jig (temper/docs/design/domain/forge/temper-dir.md, 5.3).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum OwnerAskEnd {
+    Approved { by: u64, at: skein_lib::Wall },
+    Declined { words: Box<[u8]> },
+    Cancelled,
 }
 
 /// The byte bound for an owner's request for changes in temper.

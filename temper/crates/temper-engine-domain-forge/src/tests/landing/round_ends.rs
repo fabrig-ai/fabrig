@@ -1421,11 +1421,14 @@ fn way_prefix(freshness: temper_engine_domain_forge_change::Freshness) {
     assert_eq!(evidence.len(), 2);
     assert_eq!(evidence[0].change, fixtures::CHANGE);
     assert!(evidence[0].facts.touched.covers_way_rule(0));
-    assert_eq!(w.d.judge_landing(5, 5, 0, TASK, GREEN, &evidence[0].facts, &[]), Some(JudgeVerdict::Wait));
+    assert_eq!(w.d.judge_landing(5, 5, 0, TASK, GREEN, &evidence[0].facts, (&[], None)), Some(JudgeVerdict::Wait));
     let approvals = [Reviewer { at: w.env.wall, person: 7, role: 0, head: GREEN, verdict: api::Verdict::Approve }];
-    assert_eq!(w.d.judge_landing(5, 5, 0, TASK, GREEN, &evidence[0].facts, &approvals), Some(JudgeVerdict::Met));
-    assert_eq!(w.d.judge_landing(5, 5, 0, TASK, RED, &evidence[1].facts, &[]), Some(JudgeVerdict::Met));
-    assert_eq!(w.d.landing_sign_offs(TASK, GREEN, &evidence[0].facts, &approvals).len(), 1);
+    assert_eq!(
+        w.d.judge_landing(5, 5, 0, TASK, GREEN, &evidence[0].facts, (&approvals, None)),
+        Some(JudgeVerdict::Met)
+    );
+    assert_eq!(w.d.judge_landing(5, 5, 0, TASK, RED, &evidence[1].facts, (&[], None)), Some(JudgeVerdict::Met));
+    assert_eq!(w.d.landing_sign_offs(TASK, GREEN, &evidence[0].facts, (&approvals, None)).len(), 1);
     w.effect(entry);
     assert_eq!(w.main, RED);
 }

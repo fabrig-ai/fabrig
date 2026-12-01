@@ -1453,11 +1453,11 @@ impl Domain {
         task: u64,
         head: skein_forge::api::Commit,
         evidence: &crate::ChangeEvidence,
-        reviewers: &[crate::Reviewer],
+        reviews: (&[crate::Reviewer], Option<crate::SignOff>),
     ) -> Option<crate::JudgeVerdict> {
         match requirement {
-            5 => self.judge_held_landing(false, task, head, evidence, reviewers),
-            6 => self.judge_held_landing(true, task, head, evidence, reviewers),
+            5 => self.judge_held_landing(false, task, head, evidence, reviews),
+            6 => self.judge_held_landing(true, task, head, evidence, reviews),
             // temper/docs/design/domain/forge/change/gates.md, 2: requirements 1 to 4 attached
             // by owners wait; their parameters no longer index a criteria table.
             1..=4 => Some(crate::JudgeVerdict::Wait),
@@ -2880,6 +2880,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 }
             }
         }
+        Event::OwnerAskEnded { change, task, end } => temper_dir::owner_ask_ended(d, env, change, task, end, out),
         Event::ReviewsChanged { task } => reviews_changed(d, env, task, out),
         Event::ReviewRequested { task, head } => {
             if let Some(row) = d.changes.get_mut(&task)
@@ -12552,6 +12553,12 @@ fn save_change_parts_marking(d: &mut Domain, out: &mut Queue<Request>, mut row: 
         let current = d.changes.get_mut(&row.task).expect("saved change is retained");
         current.regate = None;
         current.delegate_words = None;
+    }
+    if let Some(signed) = row.owner_signed
+        && row.change.last_head != Some(signed.head)
+    {
+        row.owner_signed = None;
+        d.changes.get_mut(&row.task).expect("saved change").owner_signed = None;
     }
     if let Some(recheck) = row.ci_recheck
         && (row.frozen() || row.change.last_head != Some(recheck.job.head))

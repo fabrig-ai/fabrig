@@ -1461,7 +1461,7 @@ fn the_turn_judges_path_approvals_from_its_complete_candidate_comparison() {
                     61,
                     fixtures::HEAD,
                     &evidence.first().expect("single member").facts,
-                    &reviewers
+                    (&reviewers, None)
                 ),
                 Some(expected),
                 "{path:?}, before {before:?}, after {after:?}, changed {changed}, refused {refused}"

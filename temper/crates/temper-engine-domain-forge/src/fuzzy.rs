@@ -149,9 +149,10 @@ fn sign_offs_are_a_bounded_ordered_union_and_times_do_not_change_verdicts() {
         let reviewers = reviewers.into_boxed();
         let retimed = retimed.into_boxed();
         let approvals = approvals.into_boxed();
-        let signed = judge::sign_offs(&approvals, head, &clean, &reviewers);
+        let mut criteria = List::uncapped();
         let mut counted = BTreeSet::new();
         for (role, freshness) in &approvals {
+            criteria.push(Criterion::Approval { role: *role, people: 1, freshness: *freshness }).unwrap();
             let (people, _) = judge::approval_count(*role, *freshness, head, &clean, &reviewers);
             for review in people {
                 counted.insert(review.person);
@@ -159,12 +160,13 @@ fn sign_offs_are_a_bounded_ordered_union_and_times_do_not_change_verdicts() {
             for people in [0, 1, 2, 8] {
                 let criterion = Criterion::Approval { role: *role, people, freshness: *freshness };
                 assert_eq!(
-                    judge::judge(criterion, &repository, head, &clean, &evidence, &reviewers, (&[], 0)),
-                    judge::judge(criterion, &repository, head, &clean, &evidence, &retimed, (&[], 0)),
+                    judge::judge(criterion, &repository, head, &clean, &evidence, (&reviewers, None), (&[], 0)),
+                    judge::judge(criterion, &repository, head, &clean, &evidence, (&retimed, None), (&[], 0)),
                     "seed {seed}: timestamps cannot change approval verdicts"
                 );
             }
         }
+        let signed = judge::sign_offs(criteria.as_slice(), head, &clean, (&reviewers, None));
         assert_eq!(signed.len(), counted.len().min(SIGN_OFFS), "seed {seed}");
         let mut seen = BTreeSet::new();
         let mut previous = None;
@@ -611,9 +613,9 @@ fn way_rules_never_weaken_a_floor_wait_or_refusal() {
         }
         for requirement in [5, 6] {
             d.changes.get_mut(&task).unwrap().way_policy = None;
-            let floor = d.judge_landing(5, requirement, 0, task, head, &facts, reviews).unwrap();
+            let floor = d.judge_landing(5, requirement, 0, task, head, &facts, (reviews, None)).unwrap();
             d.changes.get_mut(&task).unwrap().way_policy = Some(Box::new(policy.clone()));
-            let with_way = d.judge_landing(5, requirement, 0, task, head, &facts, reviews).unwrap();
+            let with_way = d.judge_landing(5, requirement, 0, task, head, &facts, (reviews, None)).unwrap();
             match floor {
                 JudgeVerdict::Met => {}
                 JudgeVerdict::Wait => assert_ne!(with_way, JudgeVerdict::Met, "seed {seed}, requirement {requirement}"),

@@ -42,7 +42,7 @@ fn a_way_sign_off_controls_queue_and_turn_admission_and_is_counted_at_merge() {
         assert_eq!(panel.approvals[0].remaining, Some(u32::from(!met)));
         assert_eq!(panel.approvals[0].counted.as_ref(), reviews);
         assert_eq!(judged(&d, 5, &evidence, reviews), Some(expected));
-        let signed = d.landing_sign_offs(CHANGE, HEAD, &evidence, reviews);
+        let signed = d.landing_sign_offs(CHANGE, HEAD, &evidence, (reviews, None));
         if met {
             assert_eq!(signed.as_ref(), [SignOff { person: owner.person, head: HEAD, at: owner.at }]);
         } else {

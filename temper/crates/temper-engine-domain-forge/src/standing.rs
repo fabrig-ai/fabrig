@@ -7,7 +7,7 @@ use temper_engine_domain_forge_change as change;
 
 use crate::{
     ChangeEvidence, ChangeRow, Criterion, Domain, GateCandidate, JudgeFreshness, JudgeVerdict, Limits, Repository,
-    Requires, Reviewer, TemperDirCheck, TemperDirEvidence, Touched,
+    Requires, Reviewer, SignOff, TemperDirCheck, TemperDirEvidence, Touched,
     change_way::{ChangeWay, WAY_RULE_SCOPE, WayRequirements, way_gate, way_gate_number},
     domain::branch_resource_name,
     gates, judge, landing, settings,
@@ -242,12 +242,12 @@ impl Domain {
         task: u64,
         head: skein_forge::api::Commit,
         evidence: &ChangeEvidence,
-        reviewers: &[Reviewer],
+        reviews: (&[Reviewer], Option<SignOff>),
     ) -> Option<JudgeVerdict> {
         if !crate::domain::repository_reads::change_fresh(self, task) {
             return Some(JudgeVerdict::Wait);
         }
-        match self.held_landing_verdict(up_to_date, task, head, evidence, reviewers) {
+        match self.held_landing_verdict(up_to_date, task, head, evidence, reviews) {
             Some((verdict, _criterion)) => Some(verdict),
             None => None,
         }
@@ -266,33 +266,39 @@ impl Domain {
         if self.landing.rows.contains_key(&task) {
             return None;
         }
-        let (JudgeVerdict::Refuse, Some(Criterion::Approval { role, freshness, .. })) =
-            self.held_landing_verdict(false, task, head, evidence, reviewers)?
+        // Only forge verdicts can request a repair here; the temper answer has its own path.
+        let (JudgeVerdict::Refuse, Some(criterion)) =
+            self.held_landing_verdict(false, task, head, evidence, (reviewers, None))?
         else {
             return None;
         };
         let row = self.changes.get(&task)?;
-        let (_, requested) = judge::approval_count(role, freshness, head, &row.change.clean, reviewers);
-        requested
+        match criterion {
+            Criterion::Approval { role, freshness, .. } => {
+                judge::approval_count(role, freshness, head, &row.change.clean, reviewers).1
+            }
+            Criterion::TemperDirOwner => {
+                judge::temper_dir_approval(head, &row.change.clean, (reviewers, None), evidence.reviews_complete).1
+            }
+            Criterion::Ci | Criterion::UpToDate | Criterion::Gate { .. } | Criterion::WayGate { .. } => None,
+        }
     }
 
-    fn landing_change(&self, task: u64, head: skein_forge::api::Commit) -> Option<&ChangeRow> {
-        let landing = self.landing.rows.get(&task);
-        let mut change_task = task;
-        if let Some(row) = landing {
-            let mut found = false;
+    fn landing_change(
+        &self,
+        task: u64,
+        head: skein_forge::api::Commit,
+    ) -> Option<(&ChangeRow, Option<skein_forge::api::Commit>)> {
+        if let Some(row) = self.landing.rows.get(&task) {
             for member in &row.landing.members {
                 if member.candidate == Some(head) {
-                    change_task = member.change;
-                    found = true;
-                    break;
+                    return Some((self.changes.get(&member.change)?, member.head));
                 }
             }
-            if !found {
-                return None;
-            }
+            None
+        } else {
+            Some((self.changes.get(&task)?, Some(head)))
         }
-        self.changes.get(&change_task)
     }
 
     /// The enforcing approvals covering the exact merge evidence, including a turn member's.
@@ -302,34 +308,21 @@ impl Domain {
         task: u64,
         head: skein_forge::api::Commit,
         evidence: &ChangeEvidence,
-        reviewers: &[Reviewer],
-    ) -> Box<[crate::SignOff]> {
-        let Some(row) = self.landing_change(task, head) else { return Box::new([]) };
+        reviews: (&[Reviewer], Option<SignOff>),
+    ) -> Box<[SignOff]> {
+        let Some((row, own_head)) = self.landing_change(task, head) else { return Box::new([]) };
         let Some(criteria) = self.landing_criteria(row, head, evidence, false) else { return Box::new([]) };
-        let mut approvals = List::uncapped();
-        for criterion in criteria {
-            match criterion {
-                Criterion::Approval { role, freshness, .. } => {
-                    approvals.push((role, freshness)).expect("admitted criteria");
-                }
-                Criterion::Ci | Criterion::UpToDate | Criterion::Gate { .. } | Criterion::WayGate { .. } => {}
-            }
-        }
         let mut clean = List::uncapped();
         for commit in &row.change.clean {
             clean.push(*commit).expect("admitted clean history");
         }
-        if let Some(landing) = self.landing.rows.get(&task) {
-            for member in &landing.landing.members {
-                if member.candidate == Some(head) {
-                    if let Some(commit) = member.head {
-                        clean.push(commit).expect("admitted landing member");
-                    }
-                    break;
-                }
-            }
+        if self.landing.rows.contains_key(&task)
+            && let Some(commit) = own_head
+        {
+            clean.push(commit).expect("admitted landing member");
         }
-        judge::sign_offs(&approvals.into_boxed(), head, clean.as_slice(), reviewers)
+        let reviews = (reviews.0, owner_at(row, own_head, reviews.1));
+        judge::sign_offs(&criteria, head, clean.as_slice(), reviews)
     }
 
     /// A project's one clean owner approval for a change touching `.temper/`.
@@ -345,15 +338,7 @@ impl Domain {
         let project = repository.project;
         let forge = repository.provider.forge;
         let needs_owner = ci || (evidence.sign_off && self.temper_dir_sign_off_in_force(project, forge));
-        if needs_owner {
-            Some(Criterion::Approval {
-                role: jig_domain_people::Role::Owner.number(),
-                people: 1,
-                freshness: JudgeFreshness::Clean,
-            })
-        } else {
-            None
-        }
+        if needs_owner { Some(Criterion::TemperDirOwner) } else { None }
     }
 
     fn landing_criteria(
@@ -433,10 +418,10 @@ impl Domain {
         task: u64,
         head: skein_forge::api::Commit,
         evidence: &ChangeEvidence,
-        reviewers: &[Reviewer],
+        reviews: (&[Reviewer], Option<SignOff>),
     ) -> Option<(JudgeVerdict, Option<Criterion>)> {
         let landing = self.landing.rows.get(&task);
-        let row = self.landing_change(task, head)?;
+        let (row, own_head) = self.landing_change(task, head)?;
         let repository = self.repositories.get(&row.repository)?;
         let criteria = self.landing_criteria(row, head, evidence, up_to_date)?;
         let goal = landing.is_none() && crate::domain::temper_dir::covers_goal(self, row, repository);
@@ -487,16 +472,17 @@ impl Domain {
                 }
             }
         }
+        let reviews = (reviews.0, owner_at(row, own_head, reviews.1));
         for criterion in criteria {
             let verdict = match landing {
-                Some(landing) => landing::judge(self, landing, criterion, head, evidence, reviewers)?,
+                Some(landing) => landing::judge(self, landing, criterion, head, evidence, reviews)?,
                 None => judge::judge(
                     criterion,
                     repository,
                     head,
                     &row.change.clean,
                     evidence,
-                    reviewers,
+                    reviews,
                     (&row.change.gates, row.spec_revision),
                 ),
             };
@@ -508,6 +494,16 @@ impl Domain {
         }
         Some((result, None))
     }
+}
+
+/// A temper approval never follows the clean history, including under the turn.
+pub(crate) fn owner_at(
+    row: &ChangeRow,
+    head: Option<skein_forge::api::Commit>,
+    eligible: Option<SignOff>,
+) -> Option<SignOff> {
+    let signed = eligible?;
+    if head == Some(signed.head) && row.owner_signed == Some(signed) { Some(signed) } else { None }
 }
 
 impl Domain {

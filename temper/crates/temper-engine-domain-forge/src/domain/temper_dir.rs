@@ -11,8 +11,8 @@ pub(crate) use path_bound::judge as judge_tree;
 
 use super::{PendingStep, StepStage, finish_step, gather_read, prepared_head, step_evidence};
 use crate::{
-    ChangeRow, CiEvidence, Criterion, Domain, DotGoal, Limits, Repository, Request, Reviewer, Role, TemperDirCheck,
-    TemperDirEvidence, dot_goal, judge,
+    ChangeRow, CiEvidence, Domain, DotGoal, Limits, OwnerAskEnd, Repository, Request, Reviewer, Role, SignOff,
+    TemperDirCheck, TemperDirEvidence, dot_goal, judge, standing::owner_at,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -914,6 +914,45 @@ fn passed(
     }
 }
 
+pub(super) fn owner_ask_ended(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    change: u64,
+    task: u64,
+    end: OwnerAskEnd,
+    out: &mut Queue<Request>,
+) {
+    let Some(mut row) = d.changes.get(&change).cloned() else { return };
+    let Some(ask) = row.owner_ask else { return };
+    if row.frozen() || ask.task != task || row.change.last_head != Some(ask.head) {
+        return;
+    }
+    let before = crate::panel::ready(&row);
+    let owned = row.change.owns_turn;
+    match end {
+        OwnerAskEnd::Cancelled => return,
+        OwnerAskEnd::Approved { by, at } => {
+            row.owner_signed = Some(SignOff { person: by, head: ask.head, at });
+            row.owner_words = None;
+        }
+        OwnerAskEnd::Declined { words } => {
+            row.owner_signed = None;
+            row.owner_words = Some(crate::owner_words(&words));
+            let repair = change::State::Repairing { requested: false, why: change::Repair::Owner { head: ask.head } };
+            if let change::State::Held { was, .. } = &mut row.change.state {
+                **was = repair;
+            } else {
+                row.change.state = repair;
+            }
+            row.change.owns_turn = false;
+        }
+    }
+    row.owner_ask = None;
+    super::wake_after_turn(d, &row, owned);
+    super::save_queue_change(d, env, before, row, out);
+    d.procedure_wakes.insert(change, true).expect("one pending wake per change");
+}
+
 impl Domain {
     pub(crate) fn temper_dir_owner_short(&self, row: &ChangeRow) -> bool {
         let Some(pass) = self.temper_dir_passes.get(&row.task) else { return false };
@@ -927,7 +966,7 @@ impl Domain {
         &mut self,
         env: &Env<Limits>,
         owner: Token,
-        reviewers: &[Reviewer],
+        reviews: (&[Reviewer], Option<SignOff>),
         out: &mut Queue<Request>,
     ) {
         let before = out.len();
@@ -936,29 +975,20 @@ impl Domain {
         let Some(repository) = self.repository(row.repository) else { return };
         let judged = pending.temper_dir.judged.expect("only a passed check asks for sign-off");
         let head = judged.tree;
-        if let Some(Criterion::Approval { role, freshness, people }) =
-            self.temper_dir_sign_off(repository, evidence(self, row, &pending))
-        {
-            pending.temper_dir.fact = match judge::approval(
-                role,
-                people,
-                freshness,
-                head,
-                &row.change.clean,
-                reviewers,
-                pending.reviews_complete,
-            ) {
-                crate::JudgeVerdict::Met => change::TemperDir::Passed,
-                crate::JudgeVerdict::Wait => change::TemperDir::AwaitingOwner {
-                    until: skein_lib::Wall::from_nanos(
-                        env.wall.as_nanos().saturating_add(env.limits.queue_window.as_nanos()),
-                    ),
-                },
-                crate::JudgeVerdict::Refuse => {
-                    let (_, requested) = judge::approval_count(role, freshness, head, &row.change.clean, reviewers);
-                    change::TemperDir::OwnerRequested { head: requested.expect("approval refusal names a review") }
-                }
-            };
+        if self.temper_dir_sign_off(repository, evidence(self, row, &pending)).is_some() {
+            let reviews = (reviews.0, owner_at(row, Some(judged.pair.head), reviews.1));
+            pending.temper_dir.fact =
+                match judge::temper_dir_approval(head, &row.change.clean, reviews, pending.reviews_complete) {
+                    (crate::JudgeVerdict::Met, _) => change::TemperDir::Passed,
+                    (crate::JudgeVerdict::Wait, _) => change::TemperDir::AwaitingOwner {
+                        until: skein_lib::Wall::from_nanos(
+                            env.wall.as_nanos().saturating_add(env.limits.queue_window.as_nanos()),
+                        ),
+                    },
+                    (crate::JudgeVerdict::Refuse, requested) => {
+                        change::TemperDir::OwnerRequested { head: requested.expect("approval refusal names a review") }
+                    }
+                };
         }
         if let Some(pass) = self.temper_dir_passes.get_mut(&pending.task)
             && Some(pass.judged.pair) == Pair::at(&pending)
