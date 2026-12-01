@@ -10,8 +10,3 @@
 - **Not yet:** *Its tokens*: `tui-faint` and `tui-hint` are not drawn
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].
-- **Not yet:** *Its tokens*: `tui-faint` is not drawn on the command
-  list's commands the box's words don't begin [in flight: change
-  29837].
-- **Not yet:** *Its tokens*: `tui-hint` is not drawn on the launchpad's
-  "Reading PROJECT…" [in flight: change 29841].
