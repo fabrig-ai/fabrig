@@ -104,9 +104,9 @@ answers to a run's reads.
   its loads are in flight, a window's later pages keeping the load its
   first page took. Parties' and runs' reads are admitted apart, under
   the same figure (`core.load_slots`), by the reads they hold, as their
-  own room: a read that needs a flight at that bound is answered busy.
-  Neither waits on the other's room. Erasure's walks read past that
-  bound, in two more reads the lane keeps for them, so a retention or a
+  own room: a read that needs a flight at that bound waits for one
+  (below). Neither waits on the other's room. Erasure's walks read past
+  that bound, in two more reads the lane keeps for them, so a retention or a
   deletion never waits on parties' reads, and an erasure page answered
   busy or failed is asked again at once. So the read lane holds
   `load_slots` and those two, and a root that translates the engine's
@@ -138,6 +138,54 @@ answers to a run's reads.
     a time, and sends it once a load frees, after the ended tasks' loads
     waiting then; a stopping engine drops it, and the deletion's kept
     step takes the page up again after the restart.
+- **A read waits for room,** in the order asked. A read a reader asks
+  (a party's, an application's for a party, a run's as itself or as its
+  person: every `Reader` the core's `reads::start` takes) that needs a
+  read flight while the lane holds `load_slots` reads, or while another
+  read waits, joins the engine's queue of waiting reads instead of being
+  answered busy. A read answered from live state, or refused, needs no
+  flight and answers at once, whatever waits.
+  - **Bounded by the same figure:** the queue holds at most `load_slots`
+    reads, so the engine holds at most twice `load_slots` reads at once
+    and a read waits behind at most `load_slots` asked before it. A read
+    that would join a full queue is answered busy at once, as every read
+    at the bound was before: that is the only busy read room gives (a
+    party's `busy`, a run's `Why::Busy`, which its application renders).
+    It has no figure of its own: a new one would be the user's to set,
+    and the lane's figure already bounds what the store serves.
+  - **Kept as asked:** a waiting read keeps its reader and its read as
+    they came, and nothing it was found to see.
+  - **Started in order:** room frees at the iteration's reclaim, a
+    retired read counting until then. While a read waits and the lane has
+    room, the engine is not idle (`vocabulary.md`, 2.1), and its
+    `Timer::Advance` asks the waiting reads again from the start, oldest
+    first, until the lane holds `load_slots` reads or none waits. Each is
+    admitted then on live state as a new read would be: its reader's
+    checks run again (an ended sign-in answers signed out, a lost role or
+    an unknown task answers unknown, an attempt no longer current answers
+    nothing), and one that needs no flight answers and takes no room, so
+    the next starts. A read the queue starts takes room the queue found;
+    it never joins the queue again.
+  - **Not overtaken:** while a read waits, the lane counts as full to
+    anything else that would take a read flight within `load_slots`: a
+    new read joins behind the waiting ones; a watch's making waits on
+    slots and an ended task's watch is refused, as at a full lane
+    (`views.md`; its 2 for parts); a settings restore's page answers
+    busy. A watch waiting on slots is marked once the lane has room with
+    no read waiting. A read is a request its reader waits on; a watch is
+    paced and never told what it missed, so the reads go first.
+    Erasure's walks keep their two reads, and the work lane its own room.
+  - **Not kept:** the queue is never stored; a restart starts with none,
+    and its readers ask again as for any read in flight at a restart. A
+    stopping engine answers each waiting read busy, as past the bound, and
+    queues no more.
+  - **Why the engine waits, and not the reader:** the engine alone knows
+    when room frees and in which order reads came, so a read waits once,
+    in its place. Turned down: an agent's read tool asking again after a
+    pause, within a bound of its own. Its bound would be a timeout the
+    user owns, it keeps no order, so a tool asking again could lose every
+    freed slot to quicker readers, and it would mend one tool where every
+    reader, party or run, meets the same bound.
 - **Busy is a load that failed.** A load of an ended task is answered
   with its row, with none, or busy: the store could not serve it, its
   answer `Failed` or `Busy` (`vocabulary.md`, 2.4). So is any other load
