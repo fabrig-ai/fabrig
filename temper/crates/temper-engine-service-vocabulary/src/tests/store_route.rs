@@ -3,7 +3,7 @@ use crate::store::route::{self, CommitStop, LoadKind, LoadRefusal, LoadTable, Lo
 use ::core::mem::size_of;
 use jig_domain_core as core;
 use jig_domain_core::engine::store as engine_store;
-use jig_domain_core::test_access;
+use jig_domain_core::{fleet, notes, people, tasks, test_access};
 use jig_protocol_store as store;
 use skein_lib::{Queue, Token};
 use smith_transcript::Record;
@@ -129,7 +129,7 @@ fn each_root_range_asks_the_store_as_the_table_maps_it() {
         engine::Range::Forge,
         engine::Range::Core(engine::CoreRange::TaskResult { task: 7 }),
         engine::Range::Core(engine::CoreRange::Turns { task: 7, attempt: 2 }),
-        engine::Range::Core(engine::CoreRange::ApplicationNotes(jig_domain_notes::Range::Entry { name: 5 })),
+        engine::Range::Core(engine::CoreRange::ApplicationNotes(notes::Range::Entry { name: 5 })),
     ];
     for (index, range) in ranges.into_iter().enumerate() {
         let request = route::down(&mut fixtures::routes(), load(range, None, 4, 4096)).unwrap();
@@ -167,7 +167,7 @@ fn check_range(index: usize, request: store::Request) {
         }
         7 => {
             let store::Request::Get { key: store::Get::Jig(key), .. } = request else { panic!("retained row get") };
-            assert_eq!(key, core::Key::Tasks(jig_domain_tasks::Key::Ended(7)));
+            assert_eq!(key, core::Key::Tasks(tasks::Key::Ended(7)));
         }
         8 => {
             let store::Request::Transcript { read, rows: 4, bytes: 4096, .. } = request else { panic!("transcript") };
@@ -175,7 +175,7 @@ fn check_range(index: usize, request: store::Request) {
         }
         9 => {
             let store::Request::Load {
-                range: store::Load::Notes(jig_domain_notes::Range::Entry { name: 5 }),
+                range: store::Load::Notes(notes::Range::Entry { name: 5 }),
                 after: None,
                 rows: 4,
                 bytes: 4096,
@@ -427,8 +427,8 @@ fn account_continuations_stay_in_jigs_restore_interval() {
 
 #[test]
 fn people_and_task_continuations_cross_into_jigs_later_interval() {
-    use jig_domain_people::{ActKey, Key as People, RequestKey};
-    use jig_domain_tasks::Key as Tasks;
+    use people::{ActKey, Key as People, RequestKey};
+    use tasks::Key as Tasks;
     // The same two-row, 8 KiB page as the account continuation fixture above.
     const PAGE_ROWS: u32 = 2;
     const PAGE_BYTES: u32 = 8192;
@@ -472,7 +472,7 @@ fn people_and_task_continuations_cross_into_jigs_later_interval() {
 #[test]
 fn a_task_page_keeps_projections_then_live_tasks_and_drops_calls() {
     let projection = projection_row();
-    let task = core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(fixtures::task_record(1))));
+    let task = core::Record::Tasks(tasks::Stored::Live(Box::new(fixtures::task_record(1))));
     let mut routes = fixtures::routes();
     let Ok(store::Request::Restore { owner, .. }) =
         route::down(&mut routes, load(engine::Range::Core(engine::CoreRange::Tasks), None, 4, 8192))
@@ -496,7 +496,7 @@ fn a_task_page_keeps_projections_then_live_tasks_and_drops_calls() {
     let (_, rows, next) = page(&mut out);
     assert_eq!(rows.as_ref(), [engine::Record::Core(projection), engine::Record::Core(task)]);
     assert_eq!(next, None);
-    let after = engine::Key::Core(core::Key::Tasks(jig_domain_tasks::Key::Live(1)));
+    let after = engine::Key::Core(core::Key::Tasks(tasks::Key::Live(1)));
     let Ok(store::Request::Restore { after: Some(cursor), .. }) =
         route::down(&mut routes, load(engine::Range::Core(engine::CoreRange::Tasks), Some(after), 4, 8192))
     else {
@@ -540,7 +540,7 @@ fn a_census_cursor_is_its_index_rows_key_and_interval() {
         results: Box::new([core::ReadResults { party: 4, after: 0 }, core::ReadResults { party: 8, after: 0 }]),
         questions: Box::new([]),
     };
-    let index = core::Key::Tasks(jig_domain_tasks::Key::Result { party: 8, position: 2 });
+    let index = core::Key::Tasks(tasks::Key::Result { party: 8, position: 2 });
     let mut routes = fixtures::routes();
     let Ok(store::Request::Restore { owner, after: Some(cursor), .. }) =
         route::down(&mut routes, load(engine::Range::Census(census), Some(engine::Key::Core(index.clone())), 4, 8192))
@@ -550,7 +550,7 @@ fn a_census_cursor_is_its_index_rows_key_and_interval() {
     assert_eq!(cursor.interval, 2);
     assert_eq!(cursor.after, store::keys::encode(&index, u32::MAX).unwrap());
     let rows = Box::new([ended_row(5), ended_row(5), ended_row(3)]);
-    let last = core::Key::Tasks(jig_domain_tasks::Key::Result { party: 8, position: 5 });
+    let last = core::Key::Tasks(tasks::Key::Result { party: 8, position: 5 });
     let mut out = Queue::with_capacity(2);
     route::up(
         &mut routes,
@@ -564,13 +564,13 @@ fn a_census_cursor_is_its_index_rows_key_and_interval() {
     let (_, rows, next) = page(&mut out);
     assert_eq!(rows.len(), 3);
     for (row, number) in rows.iter().zip([5, 5, 3]) {
-        assert_eq!(row.key(), engine::Key::Core(core::Key::Tasks(jig_domain_tasks::Key::Ended(number))));
+        assert_eq!(row.key(), engine::Key::Core(core::Key::Tasks(tasks::Key::Ended(number))));
     }
     assert_eq!(next, Some(engine::Key::Core(last)));
 }
 
 fn ended_row(number: u64) -> store::Row {
-    store::Row::Jig(core::Record::Tasks(jig_domain_tasks::Stored::Ended(Box::new(fixtures::task_record(number)))))
+    store::Row::Jig(core::Record::Tasks(tasks::Stored::Ended(Box::new(fixtures::task_record(number)))))
 }
 
 fn projection_row() -> core::Record {
@@ -578,8 +578,8 @@ fn projection_row() -> core::Record {
         goal: 1,
         task: core::ProjectionTaskHot {
             number: 1,
-            requester: jig_domain_tasks::Party::Deployment { project: 1 },
-            phase: jig_domain_tasks::Phase::Waiting,
+            requester: tasks::Party::Deployment { project: 1 },
+            phase: tasks::Phase::Waiting,
         },
     }))
 }
@@ -590,7 +590,7 @@ const REVISION: u64 = 3;
 const LOAD_OUTPUTS: u32 = 2;
 
 struct DecidedRows {
-    live: Option<jig_domain_tasks::TaskRecord>,
+    live: Option<tasks::TaskRecord>,
     history: Option<core::Record>,
     expected: Box<[core::Record]>,
 }
@@ -623,9 +623,9 @@ fn a_task_proposal_load_without_its_pointer_is_empty() {
 fn a_task_proposal_load_without_its_history_is_empty() {
     assert_decided_load(DecidedRows { live: Some(proposal_owner()), history: None, expected: Box::new([]) });
 }
-fn proposal_owner() -> jig_domain_tasks::TaskRecord {
+fn proposal_owner() -> tasks::TaskRecord {
     let mut live = fixtures::task_record(TASK);
-    live.proposal_rows = Box::new([jig_domain_tasks::ProposalRow { proposal: PROPOSAL, revision: REVISION }]);
+    live.proposal_rows = Box::new([tasks::ProposalRow { proposal: PROPOSAL, revision: REVISION }]);
     live
 }
 #[test]
@@ -782,7 +782,7 @@ fn point_answer(out: &mut Queue<Up>) -> (Token, engine_store::Answer) {
 #[test]
 fn a_full_point_room_answers_failed_to_records_and_proposals() {
     let mut routes = fixtures::routes();
-    let record = |task| engine_store::Range::Record(core::Key::Tasks(jig_domain_tasks::Key::Ended(task)));
+    let record = |task| engine_store::Range::Record(core::Key::Tasks(tasks::Key::Ended(task)));
     route::down(&mut routes, point(record(7))).expect("first point slot");
     route::down(&mut routes, point(record(8))).expect("second point slot");
     let mut out = Queue::with_capacity(1);
@@ -811,12 +811,9 @@ fn a_full_point_room_answers_failed_to_records_and_proposals() {
 #[test]
 fn point_keys_are_gets_and_an_unreadable_record_answers_once() {
     for key in [
-        core::Key::Tasks(jig_domain_tasks::Key::Ended(7)),
-        core::Key::People(jig_domain_people::Key::EndedRead { task: 7, party: 8 }),
-        core::Key::Core(core::CoreKey::ProposalDecision {
-            proposer: jig_domain_people::Proposer::Party(8),
-            proposal: 9,
-        }),
+        core::Key::Tasks(tasks::Key::Ended(7)),
+        core::Key::People(people::Key::EndedRead { task: 7, party: 8 }),
+        core::Key::Core(core::CoreKey::ProposalDecision { proposer: people::Proposer::Party(8), proposal: 9 }),
         core::Key::Core(core::CoreKey::EscalationDecision { task: 7, revision: 2 }),
     ] {
         let mut routes = fixtures::routes();
@@ -838,7 +835,6 @@ fn point_keys_are_gets_and_an_unreadable_record_answers_once() {
 }
 
 fn assert_decided_load(rows: DecidedRows) {
-    use jig_domain_tasks as tasks;
     let mut routes = fixtures::routes();
     let range = engine_store::Range::Proposal { task: TASK, proposal: PROPOSAL };
     let Ok(store::Request::Get { owner, key }) = route::down(&mut routes, point(range)) else { panic!("live lookup") };
@@ -864,8 +860,8 @@ fn assert_decided_load(rows: DecidedRows) {
     assert!(routes.idle());
 }
 
-fn stored_live(row: Option<jig_domain_tasks::TaskRecord>) -> Option<store::Row> {
-    Some(store::Row::Jig(core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(row?)))))
+fn stored_live(row: Option<tasks::TaskRecord>) -> Option<store::Row> {
+    Some(store::Row::Jig(core::Record::Tasks(tasks::Stored::Live(Box::new(row?)))))
 }
 fn stored_history(row: Option<core::Record>) -> Option<store::Row> {
     Some(store::Row::Jig(row?))
@@ -1228,7 +1224,7 @@ fn startup_calls_and_proofs_with_zero_identities_reach_the_root_unchanged() {
         account_terminal: false,
         window: None,
         crossed: false,
-        host: jig_domain_fleet::HostKind::Engine,
+        host: fleet::HostKind::Engine,
         offered: None,
         outstanding: Box::new([]),
         turn: None,
@@ -1374,10 +1370,8 @@ fn archive_turn_pages_keep_the_longest_prefix_and_its_exact_resume_key() {
 #[test]
 fn bulk_task_drops_and_decision_erases_reach_the_store() {
     let escalation = core::Key::Core(core::CoreKey::EscalationDecision { task: 7, revision: 2 });
-    let proposal = core::Key::Core(core::CoreKey::ProposalDecision {
-        proposer: jig_domain_people::Proposer::Party(3),
-        proposal: 9,
-    });
+    let proposal =
+        core::Key::Core(core::CoreKey::ProposalDecision { proposer: people::Proposer::Party(3), proposal: 9 });
     let request = engine::StoreRequest::Commit {
         number: 4,
         writes: Box::new([
@@ -1423,8 +1417,8 @@ fn a_missing_owner_reaches_the_root_before_its_page() {
     let Ok(store::Request::Restore { owner, .. }) = route::down(&mut routes, load(range, None, 4, 8192)) else {
         panic!("startup census")
     };
-    let record = core::Key::Tasks(jig_domain_tasks::Key::Result { party: 7, position: 1 });
-    let target = core::Key::Tasks(jig_domain_tasks::Key::Ended(5));
+    let record = core::Key::Tasks(tasks::Key::Result { party: 7, position: 1 });
+    let target = core::Key::Tasks(tasks::Key::Ended(5));
     let mut out = Queue::uncapped();
     route::up(
         &mut routes,
@@ -1631,7 +1625,6 @@ fn the_components_census_is_handed_to_the_root_whole() {
 
 #[test]
 fn an_engine_notes_page_keeps_its_cursor_flag_and_refuses_an_oversized_row() {
-    use jig_domain_notes as notes;
     let (mut root, _, _) = fixtures::store_limits();
     root.notes.load_rows = 1;
     root.loads.rows = 2;
@@ -1740,7 +1733,7 @@ fn exhausted_load_tokens_fail_windows_and_notes() {
     let mut out = Queue::with_capacity(1);
     for (range, kind, task) in [
         (engine_store::Range::Window { task: 7, from: (1, 1) }, LoadKind::Window, Some(7)),
-        (engine_store::Range::Notes(jig_domain_notes::Range::Entry { name: 7 }), LoadKind::Notes, None),
+        (engine_store::Range::Notes(notes::Range::Entry { name: 7 }), LoadKind::Notes, None),
     ] {
         let (answer, note) = route::down(&mut routes, point(range)).unwrap_err().answer();
         out.push(answer);
