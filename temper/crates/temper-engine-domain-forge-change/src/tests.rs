@@ -828,11 +828,8 @@ fn a_released_failed_resolution_decides_from_fresh_facts_despite_the_stale_failu
                 Status::Unknown,
                 false,
                 Way::Queue,
-                State::Held {
-                    was: Box::new(State::WaitingProducer { base: BASE }),
-                    hold: crate::Hold::new(Cause::Stalled, at(3600)),
-                },
-                Decision::Hold(Cause::Stalled),
+                State::WaitingProducer { base: BASE },
+                Decision::Wait { until: Some(at(3630)) },
                 0,
                 Some(NEW),
             ),
@@ -840,11 +837,8 @@ fn a_released_failed_resolution_decides_from_fresh_facts_despite_the_stale_failu
                 Status::Pending,
                 false,
                 Way::Queue,
-                State::Held {
-                    was: Box::new(State::WaitingProducer { base: BASE }),
-                    hold: crate::Hold::new(Cause::Stalled, at(3600)),
-                },
-                Decision::Hold(Cause::Stalled),
+                State::WaitingProducer { base: BASE },
+                Decision::Wait { until: Some(at(3630)) },
                 0,
                 Some(NEW),
             ),
@@ -883,7 +877,7 @@ fn a_released_failed_resolution_decides_from_fresh_facts_despite_the_stale_failu
             assert_eq!(reset.decision, Decision::None, "{terminal}");
             assert_eq!(reset.change.state, State::WaitingProducer { base: BASE }, "{terminal}");
             assert_eq!(reset.change.resolutions, 1, "{terminal}");
-            // A live pushing task must not stall even long after the release.
+            // A live task is exempt; otherwise the moved head starts its wait here.
             let next = step(&reset.change, &fresh, &stale, at(3600), &LIMITS);
             assert_eq!(next.decision, decision, "{terminal}, {mergeable:?}, {way:?}, live={live}");
             assert_eq!(next.change.state, state, "{terminal}");
