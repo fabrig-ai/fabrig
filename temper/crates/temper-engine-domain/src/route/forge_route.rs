@@ -2654,18 +2654,7 @@ fn outputs_judging(
                 holds::hold_as(domain, task, tasks::Hold::Stalled, &words);
             }
             forge::Request::Waits { task, waits } => {
-                // A forge record and its panel can outlive the procedure that owns its waits.
-                if let Some(context) = domain.forge.procedure_context(task)
-                    && match context.phase {
-                        tasks::Phase::Ended(_) => false,
-                        tasks::Phase::Waiting
-                        | tasks::Phase::Active(_)
-                        | tasks::Phase::Held { .. }
-                        | tasks::Phase::Closing(_) => true,
-                    }
-                {
-                    super::forge_up(domain, Up::Procedures(procedures::Up::Waits { task, waits }));
-                }
+                super::forge_up(domain, Up::Procedures(procedures::Up::Waits { task, waits }));
             }
             forge::Request::Marked { tasks } => {
                 const {

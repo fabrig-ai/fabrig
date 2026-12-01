@@ -468,7 +468,10 @@ fn a_holder_has_no_context_outside_restoration() {
     let answers = ask_contexts(&mut engine, &env, DECLARER, Box::new([CHILD, ROOT]));
     assert_eq!(
         answers.as_ref(),
-        &[requests::NamedTask { task: CHILD, context: None }, requests::NamedTask { task: ROOT, context: None },]
+        &[
+            requests::NamedTask { task: CHILD, context: None, handed_down: None },
+            requests::NamedTask { task: ROOT, context: None, handed_down: None },
+        ]
     );
 }
 
@@ -533,7 +536,9 @@ fn a_phase_move_reaches_the_resource_connector_once() {
         Event::Connector(DECLARER, Up::Resources(resources::Up::Hold { fence: None, task: ROOT, why, source: None })),
         &mut out,
     );
-    let context = test_access::core(&engine).tasks.task_context(ROOT).expect("held task");
+    let core = test_access::core(&engine);
+    let mut context = core.tasks.task_context(ROOT).expect("held task");
+    context.handed_down = core.handed_down(ROOT);
     assert_eq!(context.phase, ops::Phase::Held { was: ops::Was::Active(ops::Active::Due), why, source: None });
     assert_hold_notices(&out, &[(DECLARER, resources::Ask::HolderMoved { task: ROOT, context })]);
 }

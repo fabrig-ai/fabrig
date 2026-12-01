@@ -363,19 +363,19 @@ fn a_held_jig_call_replay_needs_no_render_context() {
             panic!("each reply has an engine continuation");
         };
         crate::try_step(&mut root, &env, Event::Released(resume)).unwrap();
-        let Request::Worker(WorkerRequest::Deliver(Delivery::Link { channel, down })) = release_replay(&mut root, &env)
-        else {
-            panic!("the saved bytes go straight to the worker");
-        };
-        assert_eq!(channel, CHANNEL);
         assert_eq!(
-            down,
-            host::LinkDown::Relayed {
-                run,
-                attempt,
-                call: name.into(),
-                answer: host::Relayed::Answer { error: false, text: words.into() },
-            }
+            release_replay(&mut root, &env),
+            Request::Worker(WorkerRequest::Deliver(Delivery::Host(Box::new(crate::HostDelivery::Answer {
+                channel: CHANNEL,
+                task,
+                attempt: ATTEMPT,
+                name: name.into(),
+                call: core::SettledCall {
+                    serial: 1,
+                    tool: tool.into(),
+                    answer: core::SettledAnswer::Host { error: false, body: words.into() },
+                },
+            }))))
         );
     }
 }

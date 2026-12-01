@@ -375,7 +375,10 @@ fn a_seed_exchange_returns_the_same_project_seed_without_advancing_other_work() 
 fn a_delegate_seed_carries_its_live_owners_delegation() {
     let (mut reference, _) = fixture();
     let (core, limits) = fixture();
-    let expected = core.tasks.delegation(TASK).expect("live agent owner");
+    let stored = core.tasks.delegation(TASK).expect("live agent owner");
+    let mut expected = stored.clone();
+    // The owner's stored closer kind is outside the seed's current ceilings.
+    expected.authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(1)]);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut engine = Engine::from_core(core);
     let (seed, delegation) =
@@ -383,6 +386,7 @@ fn a_delegate_seed_carries_its_live_owners_delegation() {
     let seed = seed.expect("funded repair seed");
     assert_eq!(Some(seed.as_ref()), reference.repair_seed(1).as_ref());
     assert_eq!(delegation.as_deref(), Some(&expected));
+    assert_eq!(test_access::core(&engine).tasks.delegation(TASK), Some(stored));
     let delegation = delegation.expect("live owner's delegation");
     let number = seed.number();
     let asked = goal(&delegation, BUDGET);

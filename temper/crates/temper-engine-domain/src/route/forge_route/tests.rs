@@ -3088,8 +3088,10 @@ fn an_uncleared_cancelled_change_names_cancellation() {
 }
 
 fn offer_procedure(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, task: u64) {
-    let context = test_access::core(&domain.engine).tasks.run_context(task).unwrap();
-    let (_, _, step) = test_access::core(&domain.engine).tasks.procedure_due(task).unwrap();
+    let core = test_access::core(&domain.engine);
+    let mut context = core.tasks.run_context(task).unwrap();
+    context.handed_down = core.handed_down(task);
+    let (_, _, step) = core.tasks.procedure_due(task).unwrap();
     let mut decision = super::Decision::decide(&mut domain.journal, &env.limits.journal);
     super::super::asks::ask(
         domain,

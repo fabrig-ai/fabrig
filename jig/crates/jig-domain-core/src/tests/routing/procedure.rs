@@ -207,7 +207,9 @@ fn the_engine_coalesces_delegate_moves_and_step_made_covers_its_own_move() {
     else {
         panic!("one final move after the result, with no Start in this decision: {asks:?}");
     };
-    assert_eq!(Some(context.as_ref()), core.tasks.task_context(TASK).as_deref());
+    let mut expected = core.tasks.task_context(TASK).expect("live requester");
+    expected.handed_down = core.handed_down(TASK);
+    assert_eq!(context.as_ref(), expected.as_ref());
     assert!(context.delegates.is_empty());
     assert_eq!(context.ended_delegates.cancelled, 1);
     let started = start(&mut core, &env);

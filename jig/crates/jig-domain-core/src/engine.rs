@@ -463,7 +463,7 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Que
                 SeedAsk::Procedure { project } => (core.procedure_seed(project), None),
                 SeedAsk::RepairOrProcedure { project } => (core.repair_or_procedure_seed(project), None),
                 SeedAsk::Delegate { project, owner } => {
-                    (core.repair_or_procedure_seed(project), core.tasks.delegation(owner))
+                    (core.repair_or_procedure_seed(project), core.handed_down(owner))
                 }
                 SeedAsk::Pool { project, person } => (core.pool_seed(project, person), None),
                 SeedAsk::ApplicationDelegate { task } => (core.application_delegate_seed(task), None),

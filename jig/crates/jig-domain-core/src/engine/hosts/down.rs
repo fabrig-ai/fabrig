@@ -86,10 +86,48 @@ fn emit_batch(
             )) => {
                 procedures.insert((task, connector)).expect("one candidate per procedure requester");
             }
-            Output::Port(value) => out.push(value),
+            Output::Port(mut value) => {
+                if let Request::Ask(_, ask) = &mut value
+                    && let Some(context) = delegation_context(ask)
+                {
+                    context.handed_down = core.handed_down(context.task);
+                }
+                out.push(value);
+            }
             Output::Host(work) => translate(core, work, pending, out),
         }
     }
+}
+
+fn delegation_context(ask: &mut Ask) -> Option<&mut jig_domain_contract::ops::RunContext> {
+    if let Ask::Procedures(ask) = ask {
+        return match ask {
+            procedures::Ask::Start { context, .. }
+            | procedures::Ask::Made { context }
+            | procedures::Ask::Messaged { context, .. }
+            | procedures::Ask::Held { context }
+            | procedures::Ask::Released { context }
+            | procedures::Ask::Closing { context }
+            | procedures::Ask::Restored { context } => Some(context),
+            procedures::Ask::StepMade { context, .. } | procedures::Ask::StepRefused { context, .. } => {
+                context.as_deref_mut()
+            }
+            procedures::Ask::Seeded { .. }
+            | procedures::Ask::PersonSeeded { .. }
+            | procedures::Ask::DelegateMoved { .. }
+            | procedures::Ask::Ended { .. }
+            | procedures::Ask::WaitsRefused { .. } => None,
+        };
+    }
+    if let Ask::Resources(
+        resources::Ask::Hold { context, .. }
+        | resources::Ask::HoldTaken { context, .. }
+        | resources::Ask::HoldClaimed { context, .. },
+    ) = ask
+    {
+        return Some(context);
+    }
+    None
 }
 
 // Several child task decisions can land in one engine decision. In particular,
@@ -104,7 +142,8 @@ fn finish_holder_moves(core: &Core, output_start: u32, mut moved: Set<(u64, u16)
         }
     }
     for &(task, connector) in &moved {
-        if let Some(context) = core.tasks.task_context(task) {
+        if let Some(mut context) = core.tasks.task_context(task) {
+            context.handed_down = core.handed_down(task);
             out.push(Request::Ask(Connector(connector), Ask::Resources(resources::Ask::HolderMoved { task, context })));
         }
     }
@@ -117,7 +156,7 @@ fn finish_delegate_moves(core: &Core, output_start: u32, moved: &Set<(u64, u16)>
         return;
     }
     for &(task, connector) in moved {
-        let Some(context) = core.tasks.task_context(task) else { continue };
+        let Some(mut context) = core.tasks.task_context(task) else { continue };
         let mut covered = false;
         for request in out.iter().skip(skein_lib::usize_of(output_start)) {
             if let Request::Ask(Connector(owner), Ask::Procedures(ask)) = request
@@ -127,6 +166,7 @@ fn finish_delegate_moves(core: &Core, output_start: u32, moved: &Set<(u64, u16)>
             }
         }
         if !covered {
+            context.handed_down = core.handed_down(task);
             out.push(Request::Ask(
                 Connector(connector),
                 Ask::Procedures(procedures::Ask::DelegateMoved { task, context }),

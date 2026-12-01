@@ -34,6 +34,7 @@ fn a_call_names_live_and_unknown_tasks_in_order() {
     let row = tests::new_row(&engine.core, LIVE, tasks::Funder::Task(1), None);
     fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Task(1), Box::new([row]));
     let expected = engine.core.tasks.run_context(LIVE).expect("named live task");
+    let handed_down = engine.core.handed_down(LIVE);
     let out = host(&mut engine, &env, FIRST, staged_call(attempt, Box::new([LIVE, UNKNOWN]))).into_boxed();
     let [Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Call { named_tasks, answering, .. }))] = out.as_ref()
     else {
@@ -42,8 +43,8 @@ fn a_call_names_live_and_unknown_tasks_in_order() {
     assert_eq!(
         named_tasks.as_ref(),
         &[
-            requests::NamedTask { task: LIVE, context: Some(expected) },
-            requests::NamedTask { task: UNKNOWN, context: None },
+            requests::NamedTask { task: LIVE, context: Some(expected), handed_down },
+            requests::NamedTask { task: UNKNOWN, context: None, handed_down: None },
         ]
     );
     assert_eq!(*answering, None, "no question named");
@@ -225,7 +226,14 @@ fn a_decoded_ask_names_the_live_task_at_take_up() {
     else {
         panic!("one take-up: {out:?}");
     };
-    assert_eq!(named_tasks.as_ref(), &[requests::NamedTask { task: RUN.raw(), context: Some(caller.context.clone()) }]);
+    assert_eq!(
+        named_tasks.as_ref(),
+        &[requests::NamedTask {
+            task: RUN.raw(),
+            context: Some(caller.context.clone()),
+            handed_down: Some(caller.delegation.clone()),
+        }]
+    );
 }
 
 #[test]

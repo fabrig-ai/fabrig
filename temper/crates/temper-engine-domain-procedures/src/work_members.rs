@@ -33,7 +33,7 @@ pub struct Making<'a> {
     pub call: &'a Start,
     pub requester: Requester,
     pub offer: Option<&'a CreatingOffer>,
-    pub caller: Option<&'a tasks::RunContext>,
+    pub caller: Option<&'a tasks::DelegationContext>,
 }
 
 pub fn make(
@@ -246,8 +246,17 @@ fn authority(
             (offered, deadline_task)
         }
         Requester::Task(number) => {
-            let task = parent.or(values.caller).ok_or(Refusal::Core(people::Refusal::Unknown))?;
-            (parent_authority(task), Some(number))
+            let context = if let Some(caller) = values.caller {
+                Some(caller)
+            } else if let Some(parent) = parent {
+                parent.handed_down.as_ref()
+            } else {
+                None
+            };
+            let context = context.ok_or(Refusal::Core(people::Refusal::Unknown))?;
+            let mut authority = context.authority.clone();
+            authority.delegation.tasks = authority.delegation.tasks.min(context.tasks_left);
+            (authority, Some(number))
         }
     };
     let budget = budget(&mut authority, recipe, values.call.values.budget);

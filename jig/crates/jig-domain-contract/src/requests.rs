@@ -87,6 +87,8 @@ impl PartyIntent {
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Caller {
     pub context: Box<RunContext>,
+    /// Delegation within today's rules and project executor ceilings, for composing new delegates.
+    /// The caller's stored authority is in `context`.
     pub delegation: DelegationContext,
     /// Whether the calling task's project still takes requests in this decision.
     pub project_open: bool,
@@ -109,6 +111,8 @@ pub struct NamedTask {
     pub task: u64,
     /// `None` when the task is not live or outside the scope of the exchange.
     pub context: Option<Box<RunContext>>,
+    /// The live task's delegation within the current executor ceilings, if its context is supplied.
+    pub handed_down: Option<DelegationContext>,
 }
 
 /// A question the calling task names as one it answers.

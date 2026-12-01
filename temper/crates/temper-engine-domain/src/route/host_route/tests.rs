@@ -3,7 +3,6 @@ use crate::tests::guides::{ATTEMPT, CHANNEL, claimed_in};
 use jig_domain_authority::{Answer, Executor, ExecutorFinding, Source};
 use jig_domain_core::{self as core, CallPart, test_access};
 use jig_domain_fleet as fleet;
-use jig_domain_host::{LinkDown, Relayed};
 use skein_lib::Queue;
 
 #[test]
@@ -92,17 +91,19 @@ fn a_change_refusal_keeps_the_named_producer_words() {
     crate::try_step(&mut domain, &env, crate::Event::Worker(rendered)).unwrap();
     assert_eq!(
         crate::tests::host_ports::next(&mut domain, &env),
-        Request::Worker(crate::WorkerRequest::Deliver(Delivery::Link {
+        Request::Worker(crate::WorkerRequest::Deliver(Delivery::Host(Box::new(HostDelivery::Answer {
             channel: CHANNEL,
-            down: LinkDown::Relayed {
-                run,
-                attempt,
-                call: NAME.into(),
-                answer: Relayed::Answer {
+            task,
+            attempt: ATTEMPT,
+            name: NAME.into(),
+            call: SettledCall {
+                serial: 1,
+                tool: TOOL.into(),
+                answer: SettledAnswer::Host {
                     error: true,
-                    text: b"Change member 1: producer charter 12; denied".as_slice().into()
+                    body: b"Change member 1: producer charter 12; denied".as_slice().into(),
                 },
             },
-        }))
+        }))))
     );
 }

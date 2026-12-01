@@ -179,6 +179,7 @@ pub fn delegate(
 ) -> Result<Delegate, Short> {
     let context = forge.procedure_context(row.task).cloned().ok_or(Short::Terms)?;
     let goal = context.goal.as_ref().ok_or(Short::Terms)?;
+    let handed_down = context.handed_down.as_ref().ok_or(Short::Terms)?;
     let room = context.tasks_left.min(goal.tasks_left);
     if room < 2 {
         return Err(Short::Tasks { left: room });
@@ -193,7 +194,8 @@ pub fn delegate(
         .saturating_sub(context.numbers.spent_below)
         .saturating_sub(context.numbers.reserved);
     let spend = available.checked_div(2).expect("nonzero divisor");
-    let origin = ChangeOrigin { authority: context.authority.clone(), tasks_left: context.tasks_left, source: None };
+    let origin =
+        ChangeOrigin { authority: handed_down.authority.clone(), tasks_left: context.tasks_left, source: None };
     let subject = view::subject(&context, row.goal);
     let (kind, draft) = match step {
         c::Step::Close => {
@@ -261,7 +263,7 @@ pub fn delegate(
         kinds.push(*kind).expect("uncapped executor list");
     }
     let close = tasks::AuthorityExecutor::Job(forge::CLOSE_KIND);
-    if context.authority.delegation.kinds.contains(&close) && !kinds.as_slice().contains(&close) {
+    if handed_down.authority.delegation.kinds.contains(&close) && !kinds.as_slice().contains(&close) {
         kinds.push(close).expect("uncapped executor list");
     }
     delegate.authority.delegation.kinds = kinds.into_boxed();

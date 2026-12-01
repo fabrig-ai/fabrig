@@ -27,7 +27,8 @@ fn read_scoped(core: &Core, named: &[u64], include_context: bool) -> Box<[NamedT
     let mut tasks = List::with_capacity(u32::try_from(named.len()).expect("bounded named tasks"));
     for &task in named {
         let context = if include_context { core.tasks.task_context(task) } else { None };
-        tasks.push(NamedTask { task, context }).expect("one entry per named task number");
+        let handed_down = if context.is_some() { core.handed_down(task) } else { None };
+        tasks.push(NamedTask { task, context, handed_down }).expect("one entry per named task number");
     }
     tasks.into_boxed()
 }

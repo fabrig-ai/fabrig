@@ -175,6 +175,17 @@ pub(in crate::route) fn member_changed(domain: &mut Domain, requester: tasks::Pa
     follow::member_changed(&domain.follow_steps, &domain.forge, &mut domain.work, requester);
 }
 
+/// Refresh the role's pending end notice while the member closes.
+pub(in crate::route) fn member_closing(domain: &mut Domain, requester: tasks::Party) {
+    if let tasks::Party::Task(follow) = requester
+        && let Some(row) = domain.forge.follow_task(follow)
+        && let Some(setting) = domain.forge.follow(row.project, row.follow)
+        && let forge::settings::FollowOwner::Task(_) = setting.owner
+    {
+        member_changed(domain, requester);
+    }
+}
+
 pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
     follow::saved(&domain.follow_steps, &domain.forge, &mut domain.work, record);
 }

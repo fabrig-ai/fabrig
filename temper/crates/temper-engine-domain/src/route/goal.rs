@@ -219,7 +219,8 @@ pub(super) fn member(
     let mut call = work::tool::creation(context.project, crate::WorkCommand::Goal, brief);
     let spend = goal_spend(context).or(Err(ChangeRefused::Refusal(tasks::Refusal::Funding)))?;
     call.values.budget = Some(tasks::TemplateBudget::Amount(spend));
-    let values = work::Making { call: &call, requester: work::Requester::Task(row.task), offer: None, caller: None };
+    let values =
+        work::Making { call: &call, requester: work::Requester::Task(row.task), offer: None, caller: Some(context) };
     match work::make(domain, env.wall, row, recipe, values) {
         Ok(mut member) => {
             member.delegate.spec.asks = agreed;

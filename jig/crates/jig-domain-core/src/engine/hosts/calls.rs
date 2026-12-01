@@ -156,7 +156,7 @@ pub(in crate::engine) fn call(
 pub(super) fn caller(core: &Core, limits: &Limits, task: u64) -> Option<Box<requests::Caller>> {
     use jig_domain_contract::ops::Party;
 
-    let delegation = core.tasks.delegation(task)?;
+    let delegation = core.handed_down(task)?;
     let context = core.tasks.run_context(task)?;
     let project = delegation.project;
     let tools = core.call_tools(context.executor);

@@ -23,7 +23,8 @@ pub(super) fn member(
     let repository = repository(domain, context.project, change)?;
     let mut call = creation(&repository, change);
     call.values.budget = Some(tasks::TemplateBudget::Amount(spend));
-    let values = work::Making { call: &call, requester: work::Requester::Task(task), offer: None, caller: None };
+    let values =
+        work::Making { call: &call, requester: work::Requester::Task(task), offer: None, caller: Some(context) };
     let mut member = match work::make(domain, env.wall, run, change.recipe.as_deref(), values) {
         Ok(member) => member.delegate,
         Err(why) => return Err(work::tool::refused(why)),

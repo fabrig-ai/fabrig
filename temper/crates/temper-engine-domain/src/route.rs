@@ -669,6 +669,14 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 kinds::read(domain, env, decision, reply, sign_in, scope, query);
             }
             Work::Connector(connector, up) => {
+                // The forge can produce its first report while its make is queued.
+                // Check after that make's notices. An ended procedure's row can still appear in panels.
+                if connector.0 == domain.config.forge_connector
+                    && let Up::Procedures(procedures::Up::Waits { task, .. }) = &up
+                    && domain.forge.procedure_context(*task).is_none()
+                {
+                    continue;
+                }
                 let routed = forge_route::step_engine(domain, env, core::Event::Connector(connector, up));
                 route_engine_requests(domain, env, decision, routed);
             }

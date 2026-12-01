@@ -6,7 +6,6 @@ use crate::{
     StoreRequest, Tool, WorkerInput, WorkerRequest,
 };
 use jig_domain_core as core;
-use jig_domain_host as host;
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Env, List, Queue, Token, Wall};
@@ -90,15 +89,17 @@ fn a_staged_retry_replays_only_the_settled_bytes() {
     crate::try_step(&mut root, &env, arrival(task, ATTEMPT, b"see", Tool::Unavailable)).unwrap();
     assert_eq!(
         next(&mut root, &env),
-        Request::Worker(WorkerRequest::Deliver(Delivery::Link {
+        Request::Worker(WorkerRequest::Deliver(Delivery::Host(Box::new(HostDelivery::Answer {
             channel: CHANNEL,
-            down: host::LinkDown::Relayed {
-                run: Token::new(task),
-                attempt: Token::new(ATTEMPT),
-                call: CALL.into(),
-                answer: host::Relayed::Answer { error: false, text: b"first answer".as_slice().into() },
+            task,
+            attempt: ATTEMPT,
+            name: CALL.into(),
+            call: core::SettledCall {
+                serial: 1,
+                tool: b"see".as_slice().into(),
+                answer: core::SettledAnswer::Host { error: false, body: b"first answer".as_slice().into() },
             },
-        }))
+        }))))
     );
     assert!(root.host_calls.renders_empty());
 }
@@ -200,15 +201,17 @@ fn refused_note(rows: Box<[crate::Record]>, expected: &[u8]) {
     crate::try_step(&mut root, &env, Event::Store(StoreInput::Loaded { owner, rows, next: None })).unwrap();
     assert_eq!(
         next(&mut root, &env),
-        Request::Worker(WorkerRequest::Deliver(Delivery::Link {
+        Request::Worker(WorkerRequest::Deliver(Delivery::Host(Box::new(HostDelivery::Answer {
             channel: CHANNEL,
-            down: host::LinkDown::Relayed {
-                run: Token::new(task),
-                attempt: Token::new(ATTEMPT),
-                call: CALL.into(),
-                answer: host::Relayed::Answer { error: true, text: expected.into() },
+            task,
+            attempt: ATTEMPT,
+            name: CALL.into(),
+            call: core::SettledCall {
+                serial: 0,
+                tool: b"propose_settings".as_slice().into(),
+                answer: core::SettledAnswer::Host { error: true, body: expected.into() },
             },
-        }))
+        }))))
     );
 }
 

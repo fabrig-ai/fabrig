@@ -102,6 +102,7 @@ fn change_context(config: &jig_domain_core::Config) -> jig_domain_tasks::RunCont
         contract: Contract::Report { words: RESULT_BYTES },
         requester: tasks::Party::Person(1),
         authority,
+        handed_down: None,
         numbers: tasks::Numbers { budget: 20, spent: 0, spent_below: 0, reserved: 0 },
         tasks_left: 0,
         subscriptions: Box::new([]),

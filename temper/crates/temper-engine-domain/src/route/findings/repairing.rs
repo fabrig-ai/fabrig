@@ -54,8 +54,7 @@ pub(super) fn repair(
     if act.answered.is_none() {
         domain.forge.check_repair_cap(project, repairs.goals)?;
     }
-    let context = domain.engine.handed_down(triager).ok_or(refused(tasks::Refusal::Tree))?;
-    let root = super::super::work::named(named, triager).ok_or(refused(tasks::Refusal::Tree))?.root;
+    let (context, root) = triager_terms(named, triager).ok_or(refused(tasks::Refusal::Tree))?;
     let left = funds_left(context.numbers);
     if left < repairs.goal.budget {
         return Err(words(&[
@@ -73,6 +72,15 @@ pub(super) fn repair(
     let spec = repair_goal_spec(&domain.forge, env.limits.tasks.spec_bytes, &writes, &act.words, repairs.attempts)?;
     let draft = GoalDraft { triager, root, repairs, writes, context, label, flags, spec, answered: act.answered, row };
     super::super::seeds::finding(domain, env, decision, project, draft)
+}
+
+fn triager_terms(named: &[NamedTask], triager: u64) -> Option<(procedures::DelegationContext, u64)> {
+    for fact in named {
+        if fact.task == triager {
+            return Some((fact.handed_down.clone()?, fact.context.as_ref()?.root));
+        }
+    }
+    None
 }
 
 fn decided(

@@ -283,6 +283,8 @@ pub struct RunContext {
     pub requester: Party,
     /// `Exact` carried permission value root translates to authority's independent vocabulary.
     pub authority: Authority,
+    /// Delegation within the current executor ceilings, supplied on procedure and holder notices.
+    pub handed_down: Option<crate::procedures::DelegationContext>,
     /// Borrowed-then-copied authentic financial snapshot for this preparation; root does not mutate
     /// or persist it as a shadow ledger.
     pub numbers: Numbers,

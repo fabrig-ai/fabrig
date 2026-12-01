@@ -164,6 +164,7 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         contract: task.contract.clone(),
         requester: task.requester,
         authority: task.authority.clone(),
+        handed_down: None,
         numbers: task.numbers,
         tasks_left: tasks_left(task).unwrap_or(0),
         subscriptions: task.subscriptions.clone(),

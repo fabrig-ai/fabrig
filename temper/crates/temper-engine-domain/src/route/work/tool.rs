@@ -78,7 +78,8 @@ pub(in crate::route) fn prepare(
     };
     call.command = command;
     let requester = if command == Command::Milestone { Requester::Person(person) } else { requester };
-    let values = super::Making { call, requester, offer: caller.creating_offer.as_deref(), caller: Some(task) };
+    let values =
+        super::Making { call, requester, offer: caller.creating_offer.as_deref(), caller: Some(&caller.delegation) };
     let member = match super::root_member(domain, env, decision, values, selection) {
         Ok(member) => member,
         Err(why) => return Err(role_refused(why)),

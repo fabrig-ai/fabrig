@@ -233,7 +233,8 @@ pub fn prepare(
     if !merge_job {
         return Err(b"the engine declares no merge job kind");
     }
-    let context = branch_holder(forge, connector, env, &target.name).ok_or(b"holder unavailable".as_slice())?;
+    let holder = branch_holder(forge, connector, env, &target.name).ok_or(b"holder unavailable".as_slice())?;
+    let context = holder.handed_down.as_ref().ok_or(b"holder unavailable".as_slice())?;
     if !context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::MERGE_KIND)) {
         return Err(b"its authority does not delegate to the merge job");
     }
@@ -244,14 +245,7 @@ pub fn prepare(
     if context.authority.delegation.depth <= 1 {
         return Err(b"delegation depth");
     }
-    Ok(procedures::DelegationContext {
-        project: context.project,
-        requester: context.requester,
-        deciding: false,
-        authority: context.authority.clone(),
-        numbers: context.numbers,
-        tasks_left: context.tasks_left,
-    })
+    Ok(context.clone())
 }
 
 pub fn draft(

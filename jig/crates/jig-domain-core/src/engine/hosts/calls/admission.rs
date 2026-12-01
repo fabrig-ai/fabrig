@@ -66,9 +66,11 @@ fn check_call(
 }
 
 fn delegation(core: &Core, caller: &Caller, tasks: Box<[authority::Delegate]>) -> Option<(ops::Why, AdmissionDetail)> {
+    // An explicit batch is checked as asked against the stored creator and each live ceiling.
     let mut findings = Queue::uncapped();
     let mut names = Queue::uncapped();
-    let checked = core.check_named_delegation(&caller.delegation, tasks, &mut findings, &mut names);
+    let checked =
+        core.check_named_delegation(&caller.delegation, &caller.context.authority, tasks, &mut findings, &mut names);
     denied(checked.answer, findings, AdmissionDetail::Delegation(names.into_boxed()))
 }
 

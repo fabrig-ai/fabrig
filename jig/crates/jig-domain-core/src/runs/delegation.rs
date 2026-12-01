@@ -331,7 +331,13 @@ impl Core {
             asked.push(authority::Delegate { executor, authority, symbolic }).expect("bounded delegation request");
         }
         let mut findings = Queue::uncapped();
-        let checked = self.check_named_delegation(&context, asked.into_boxed(), &mut findings, executors_refused);
+        let checked = self.check_named_delegation(
+            &context,
+            &context.authority,
+            asked.into_boxed(),
+            &mut findings,
+            executors_refused,
+        );
         if checked.answer != authority::Answer::Allow {
             return Err(Box::new(CallPart::DelegationDenied {
                 answer: checked.answer,
@@ -344,13 +350,14 @@ impl Core {
     pub(crate) fn check_named_delegation(
         &self,
         context: &tasks::DelegationContext,
+        stored_authority: &tasks::Authority,
         members: Box<[authority::Delegate]>,
         findings: &mut Queue<authority::Finding>,
         executors: &mut Queue<authority::ExecutorFinding>,
     ) -> authority::Checked {
         let ask = authority::BatchAsk {
             project: context.project,
-            creator: translate::tasks_authority(&context.authority),
+            creator: translate::tasks_authority(stored_authority),
             numbers: translate::authority_numbers(context.numbers),
             tasks_left: context.tasks_left,
             tasks: members,

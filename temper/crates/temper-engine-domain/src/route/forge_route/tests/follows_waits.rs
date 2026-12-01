@@ -110,7 +110,7 @@ fn a_released_follow_applies_the_skip_kept_while_held() {
     let row = domain.forge.follow_task(task).expect("held follow");
     assert_eq!(row.pending.as_ref(), Some(&act));
     assert_eq!(row.queue.len(), 1);
-    crate::tests::drive_task(
+    let notices = crate::tests::drive_task(
         &mut domain,
         &env,
         jig_domain_tasks::Event::Release {
@@ -119,6 +119,9 @@ fn a_released_follow_applies_the_skip_kept_while_held() {
             operation: jig_domain_tasks::Release { task, revision: None, again: None, message: None },
         },
     );
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, notices);
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
     offer_procedure(&mut domain, &env, task);
     route(&mut domain, &env);
     let row = domain.forge.follow_task(task).expect("released follow");
