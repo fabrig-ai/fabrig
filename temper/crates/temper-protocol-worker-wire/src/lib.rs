@@ -26,6 +26,8 @@ pub const CLOSE_RESULT_BYTES: u32 = 8_192;
 /// Finish's whole job envelope and typed answer (temper/docs/design/domain/worker/jobs.md, 1).
 pub const FINISH_SPEC_BYTES: u32 = 4_096;
 pub const FINISH_RESULT_BYTES: u32 = 8_192;
+/// The write job's whole spec envelope (temper/docs/design/domain/worker/jobs.md, 2).
+pub const WRITE_SPEC_BYTES: u32 = 131_072;
 
 /// Domain bounds shared by both sides of the channel (protocol/channel.md,
 /// section 8).
@@ -70,6 +72,10 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         documents_item_destination_some: bounds.name_bytes,
         job_spec_command: v1::CEILINGS.job_spec_command,
         job_spec_request: v1::CEILINGS.job_spec_request,
+        write_file_path: v1::CEILINGS.write_file_path,
+        write_file_text: v1::CEILINGS.write_file_text,
+        write_request_message: v1::CEILINGS.write_request_message,
+        write_request_files: v1::CEILINGS.write_request_files,
         guide_repository: v1::CEILINGS.guide_repository,
         guide_commit: v1::CEILINGS.guide_commit,
         guide_path: v1::CEILINGS.guide_path,
@@ -215,6 +221,20 @@ pub fn red_head(head: &[u8]) -> bool {
 #[must_use]
 pub fn identity(value: &v1::Identity) -> Secret {
     Secret::new(value.encode(&v1::CEILINGS).expect("identity within ceilings"))
+}
+
+/// Encode the write job's request, also stored verbatim as the change parameter.
+#[must_use]
+pub fn encode_write_request(value: &v1::WriteRequest) -> Box<[u8]> {
+    value.encode(&v1::CEILINGS).expect("write request within schema ceilings")
+}
+
+/// Decode exactly one write request, rejecting extra bytes.
+#[must_use]
+pub fn decode_write_request(bytes: &[u8]) -> Option<v1::WriteRequest> {
+    let mut reader = skein_lib::Reader::new(bytes);
+    let request = v1::WriteRequest::decode(&v1::CEILINGS, &mut reader).ok()?;
+    if reader.is_empty() { Some(request) } else { None }
 }
 
 /// Check configuration's login and author rules (protocol/channel.md, section 6).

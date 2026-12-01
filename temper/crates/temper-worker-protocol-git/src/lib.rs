@@ -15,6 +15,7 @@ pub mod invocation;
 pub mod limits;
 mod operation;
 pub mod output;
+pub mod overlay;
 mod projection;
 pub mod reds;
 pub mod ring;

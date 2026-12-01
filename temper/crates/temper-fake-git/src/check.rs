@@ -7,6 +7,7 @@ use temper_worker_domain_checkout::git;
 use temper_worker_protocol_git::{
     documents::Step as Documents,
     invocation::{self, Command, CopyCommand, Source},
+    overlay::{Dir, Plan, Step as Overlay},
     reds::CheckCommand,
 };
 /// The name and email the commit's environment carries.
@@ -172,6 +173,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::BringsList { .. }
             | Command::IsAncestor { .. }
             | Command::Project(_)
+            | Command::Overlay(_)
             | Command::Push { .. } => return Err(Refusal::Broken("author outside commit")),
         }
         let author = (take(&mut env, b"GIT_AUTHOR_NAME")?, take(&mut env, b"GIT_AUTHOR_EMAIL")?);
@@ -346,6 +348,7 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::ReadMessage { .. }
         | Command::BringsList { .. }
         | Command::Project(_)
+        | Command::Overlay(_)
         | Command::IsAncestor { .. } => None,
     }
 }
@@ -582,6 +585,16 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
             goal: Box::new([]),
         }),
         [b"mktree", b"-z", b"--missing"] => Command::Project(Project::Make { entries: Box::new([]) }),
+        [b"hash-object", b"-w", b"--no-filters", b"--stdin"] => {
+            Command::Overlay(Overlay::Hash { objects: skein_lib::List::with_capacity(0) })
+        }
+        [b"ls-tree", b"-z", b"--full-tree", tree, b"--"] => {
+            invocation::object(tree)?;
+            Command::Overlay(Overlay::List { dir: Dir::Root, tree: (*tree).into(), plan: Box::new(Plan::new(0)) })
+        }
+        [b"mktree", b"--missing", b"-z"] => {
+            Command::Overlay(Overlay::Make { dir: Dir::Root, entries: Box::new([]), plan: Box::new(Plan::new(0)) })
+        }
         [b"rev-parse", b"--verify", tip] if tip.ends_with(b"^{tree}") => {
             let commit = invocation::object(tip.strip_suffix(b"^{tree}")?)?;
             Command::Project(Project::Tip { commit, tree: commit })

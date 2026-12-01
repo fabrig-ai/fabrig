@@ -31,6 +31,7 @@ pub const SETTINGS: [&[u8]; 13] = [
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Command {
     Documents(crate::documents::Step),
+    Overlay(crate::overlay::Step),
     Project(Project),
     Contents(contents::Step),
     TreeMerge(tree_merge::Step),
@@ -196,6 +197,7 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
         | git::Op::Contents { at, .. }
         | git::Op::Merge { at, .. }
         | git::Op::ProjectHead { at, .. }
+        | git::Op::WriteFiles { at, .. }
         | git::Op::Commit { at, .. }
         | git::Op::Push { at, .. }
         | git::Op::PushLeased { at, .. } => at.git.as_deref(),
@@ -236,6 +238,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
             | git::Op::Merge { .. }
             | git::Op::Message { .. }
             | git::Op::ProjectHead { .. }
+            | git::Op::WriteFiles { .. }
             | git::Op::Commit { .. }
             | git::Op::Tracked { .. }
             | git::Op::Documents { .. }
@@ -275,6 +278,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::ReadMessage { .. }
         | Command::BringsList { .. }
         | Command::Project(_)
+        | Command::Overlay(_)
         | Command::CommitTree { .. } => None,
     };
     let prefix = b"fatal: no git on this machine";
@@ -394,6 +398,7 @@ pub(crate) const fn word(command: &Command) -> &'static [u8] {
         Command::WriteTree => b"write-tree",
         Command::CommitTree { .. } => b"commit-tree",
         Command::Project(step) => step.word(),
+        Command::Overlay(step) => step.word(),
         Command::MergeBases { .. } | Command::IsAncestor { .. } => b"merge-base",
         Command::BringsList { .. } => b"rev-list",
         Command::ReadMessage { .. } => b"cat-file",
@@ -452,6 +457,7 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
         | git::Op::Contents { at, .. }
         | git::Op::Merge { at, .. }
         | git::Op::ProjectHead { at, .. }
+        | git::Op::WriteFiles { at, .. }
         | git::Op::Commit { at, .. }
         | git::Op::Push { at, .. }
         | git::Op::PushLeased { at, .. } => at,
@@ -515,6 +521,7 @@ fn arguments_with_blobs(
         | Command::WriteTree
         | Command::Documents(_)
         | Command::Project(_)
+        | Command::Overlay(_)
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
@@ -731,6 +738,7 @@ fn arguments_with_blobs(
             ],
         ),
         Command::Project(step) => step.arguments(&mut out),
+        Command::Overlay(step) => step.arguments(&mut out),
         Command::CommitTree { tree, parent, merging } => {
             words(&mut out, &[b"commit-tree", &hex(*tree), b"-p", &hex(*parent)]);
             if let Some(merging) = merging {

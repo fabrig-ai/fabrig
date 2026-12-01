@@ -48,6 +48,7 @@ impl Access {
                 | git::Op::Tracked { .. }
                 | git::Op::Merge { .. }
                 | git::Op::ProjectHead { .. }
+                | git::Op::WriteFiles { .. }
                 | git::Op::Commit { .. }
                 | git::Op::Push { .. }
                 | git::Op::Documents { .. }
@@ -88,6 +89,7 @@ impl Access {
             | Command::Tracked { .. }
             | Command::WriteTree
             | Command::Project(_)
+            | Command::Overlay(_)
             | Command::CommitTree { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }

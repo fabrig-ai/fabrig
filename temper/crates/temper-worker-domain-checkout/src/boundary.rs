@@ -331,6 +331,11 @@ pub enum Start {
         branch: Box<[u8]>,
         request: Box<HeadSpec>,
     },
+    /// Lay method files over the leased tip without checking out the tree.
+    Write {
+        branch: Box<[u8]>,
+        request: Box<crate::write::Request>,
+    },
 }
 
 /// A prepared landing's inputs (temper/docs/design/domain/worker/jobs.md, 2).
@@ -511,6 +516,7 @@ impl Start {
             | Self::Merge { .. }
             | Self::Prepare { .. }
             | Self::Head { .. }
+            | Self::Write { .. }
             | Self::Merged { .. } => false,
         }
     }

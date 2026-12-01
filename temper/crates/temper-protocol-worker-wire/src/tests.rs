@@ -64,6 +64,10 @@ fn limits_take_each_bound_from_its_source_field() {
             documents_item_destination_some: 16,
             job_spec_command: 4096,
             job_spec_request: 1_048_576,
+            write_file_path: 256,
+            write_file_text: 65_536,
+            write_request_message: 256,
+            write_request_files: 64,
             repository_save_some: 16,
             guide_repository: 256,
             guide_commit: 256,
@@ -505,6 +509,28 @@ fn prefixes_bound_the_branch_count_and_each_name_when_encoded_and_decoded() {
                 v1::paths::PREFIXES_BRANCHES
             );
         }
+    }
+}
+
+#[test]
+fn write_request_round_trips_two_files_and_rejects_other_bytes() {
+    let ask = v1::WriteRequest {
+        message: b"Compose methods".as_slice().into(),
+        files: List::from_boxed(Box::new([
+            v1::WriteFile { path: b".temper/ways.toml".as_slice().into(), text: b"ways".as_slice().into() },
+            v1::WriteFile { path: b".temper/charters/a.md".as_slice().into(), text: b"a\n\0b".as_slice().into() },
+        ])),
+    };
+    let bytes = crate::encode_write_request(&ask);
+    assert_eq!(&bytes[..2], &crate::wire::VERSION.to_be_bytes());
+    assert_eq!(crate::decode_write_request(&bytes), Some(ask));
+    for other in [
+        Box::from(&bytes[..bytes.len() - 1]),
+        skein_lib::bytes::concat(&[&bytes, b"\x00"]),
+        skein_lib::bytes::concat(&[&[0xff, 0xff], &bytes[2..]]),
+        Box::from(b"{}".as_slice()),
+    ] {
+        assert_eq!(crate::decode_write_request(&other), None);
     }
 }
 

@@ -108,6 +108,10 @@ impl<T: Transport> Git<T> {
                 checked.command,
                 Command::CommitTree { .. }
                     | Command::Project(temper_worker_protocol_git::invocation::Project::Make { .. })
+                    | Command::Overlay(
+                        temper_worker_protocol_git::overlay::Step::Make { .. }
+                            | temper_worker_protocol_git::overlay::Step::Hash { .. }
+                    )
                     | Command::Documents(
                         Documents::Hash { .. }
                             | Documents::Tree { .. }
@@ -160,6 +164,7 @@ impl<T: Transport> Git<T> {
                 | Command::DiffIndex { .. }
                 | Command::WriteTree
                 | Command::Project(_)
+                | Command::Overlay(_)
                 | Command::CommitTree { .. }
                 | Command::MergeBases { .. }
                 | Command::ReadMessage { .. }
@@ -251,7 +256,8 @@ impl<T: Transport> Git<T> {
             | Command::IsAncestor { .. } => false,
             Command::Copy(
                 CopyCommand::HookDirectory { .. } | CopyCommand::HookEntries { .. } | CopyCommand::HookLink { .. },
-            ) => name == b"objects" || name == b"temper-tree-links",
+            )
+            | Command::Overlay(_) => name == b"objects" || name == b"temper-tree-links",
             Command::UpdateRef { .. }
             | Command::Fetch { .. }
             | Command::FetchCounts { .. }

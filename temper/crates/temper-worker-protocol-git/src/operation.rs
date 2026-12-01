@@ -282,6 +282,7 @@ impl Operation {
             )
             | Command::Clean
             | Command::Project(_)
+            | Command::Overlay(_)
             | Command::Contents(Contents::Missing { roots: contents::Roots::Projected(_), .. })
             | Command::Copy(crate::copies::Command::Clean) => None,
             Command::Documents(crate::documents::Step::Fetch { .. })
@@ -344,6 +345,7 @@ impl Operation {
     fn has_input(&self) -> bool {
         match self.command {
             Command::Documents(ref step) => step.has_input(),
+            Command::Overlay(ref step) => step.has_input(),
             Command::CommitTree { .. }
             | Command::UpdateIndex { .. }
             | Command::Project(crate::projection::Step::Make { .. })
@@ -402,6 +404,7 @@ impl Operation {
     fn input(&self) -> Box<[u8]> {
         match &self.command {
             Command::Documents(step) => step.input(self.op.as_ref().expect("documents invocation")),
+            Command::Overlay(step) => step.input(self.op.as_ref().expect("overlay invocation")),
             Command::UpdateIndex { paths } => paths.clone(),
             Command::Project(crate::projection::Step::Make { entries }) => entries.clone(),
             Command::Contents(Contents::Fetch { input, .. }) => input.clone(),
@@ -463,6 +466,9 @@ impl Operation {
             | Command::Push { .. } => match &self.op {
                 Some(git::Op::Commit { title, body, .. }) if self.has_input() => invocation::message(title, body),
                 Some(git::Op::ProjectHead { title, .. }) if self.has_input() => invocation::message(title, b""),
+                Some(git::Op::WriteFiles { request, .. }) if self.has_input() => {
+                    invocation::message(&request.message, b"")
+                }
                 Some(
                     git::Op::Store { .. }
                     | git::Op::Keep { .. }
@@ -474,6 +480,7 @@ impl Operation {
                     | git::Op::Point { .. }
                     | git::Op::Fetch { .. }
                     | git::Op::ProjectHead { .. }
+                    | git::Op::WriteFiles { .. }
                     | git::Op::Counts { .. }
                     | git::Op::Create { .. }
                     | git::Op::CheckOut { .. }
@@ -605,6 +612,7 @@ impl Operation {
                         | git::Op::Point { .. }
                         | git::Op::Fetch { .. }
                         | git::Op::ProjectHead { .. }
+                        | git::Op::WriteFiles { .. }
                         | git::Op::Counts { .. }
                         | git::Op::Create { .. }
                         | git::Op::CheckOut { .. }
@@ -623,7 +631,7 @@ impl Operation {
                 }
         };
         let invalid = match &self.command {
-            Command::Documents(_) => child.dropped != 0,
+            Command::Documents(_) | Command::Overlay(_) => child.dropped != 0,
             Command::Copy(crate::copies::Command::HookLink { hook, .. }) => {
                 if child.dropped > 0 && child.exited == Some(kernel::Exit::Code(0)) {
                     return Next::End(git::Done::FinishHook {
@@ -734,6 +742,7 @@ impl Operation {
     fn delimiter(&self) -> u8 {
         match &self.command {
             Command::Project(step) => step.delimiter(),
+            Command::Overlay(step) => step.delimiter(),
             Command::Unmerged
             | Command::DiffPaths { .. }
             | Command::GoalTree { .. }

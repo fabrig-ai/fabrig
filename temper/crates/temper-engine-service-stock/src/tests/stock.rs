@@ -63,13 +63,14 @@ fn stock_items_stay_within_the_stock_numbers() {
 }
 
 #[test]
-fn stock_brings_only_the_copy_chat_executors() {
+fn stock_brings_only_the_copy_chat_and_written_change_executors() {
     use jig_domain_authority::Executor;
-    use temper_engine_domain_forge::{FINISH_KIND, HEAD_KIND};
+    use temper_engine_domain_forge::{FINISH_KIND, HEAD_KIND, WRITE_KIND};
 
     let mut engine = engine(&generated());
     let defaults = crate::stock::Given::Stock.defaults(&engine.llm, engine.limits.core.tasks.result_bytes).unwrap();
-    let expected = [Executor::Charter(17), Executor::Job(FINISH_KIND), Executor::Job(HEAD_KIND)];
+    let expected =
+        [Executor::Charter(17), Executor::Job(FINISH_KIND), Executor::Job(HEAD_KIND), Executor::Job(WRITE_KIND)];
     assert_eq!(defaults.brought.as_ref(), &expected);
     for executor in &expected {
         assert!(crate::stock::DELEGATED_EXECUTORS.contains(executor));

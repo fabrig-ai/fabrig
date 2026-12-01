@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0x4e, 0xb3, 0x3c, 0x09, 0x1e, 0x34, 0x26, 0xb1, 0x01, 0x3f, 0x91, 0xd2, 0xaa, 0xdb, 0xf6, 0x61, 0x03, 0xac, 0x7b,
-    0x70, 0x12, 0x02, 0x4f, 0xa3, 0x72, 0x06, 0x65, 0x5e, 0x9b, 0x78, 0x4f, 0x2a,
+    0x2b, 0x66, 0xc8, 0x2b, 0xdb, 0xb4, 0x1f, 0x4f, 0xde, 0x21, 0x02, 0xe3, 0x2f, 0x44, 0xb9, 0xfa, 0x2f, 0x69, 0xa5,
+    0xcb, 0xb0, 0xbb, 0xdf, 0x5d, 0x3a, 0x1f, 0x21, 0xd4, 0xba, 0x47, 0x70, 0x12,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -84,6 +84,10 @@ pub struct Limits {
     pub red_head: u32,
     pub reds_reds: u32,
     pub unadmitted_words: u32,
+    pub write_file_path: u32,
+    pub write_file_text: u32,
+    pub write_request_message: u32,
+    pub write_request_files: u32,
 }
 
 pub const CEILINGS: Limits = Limits {
@@ -154,6 +158,10 @@ pub const CEILINGS: Limits = Limits {
     red_head: 32,
     reds_reds: 256,
     unadmitted_words: 512,
+    write_file_path: 256,
+    write_file_text: 65_536,
+    write_request_message: 256,
+    write_request_files: 64,
 };
 
 pub const LIMIT_NAMES: &[&str] = &[
@@ -224,6 +232,10 @@ pub const LIMIT_NAMES: &[&str] = &[
     "red_head",
     "reds_reds",
     "unadmitted_words",
+    "write_file_path",
+    "write_file_text",
+    "write_request_message",
+    "write_request_files",
 ];
 
 impl Limits {
@@ -297,6 +309,10 @@ impl Limits {
             self.red_head,
             self.reds_reds,
             self.unadmitted_words,
+            self.write_file_path,
+            self.write_file_text,
+            self.write_request_message,
+            self.write_request_files,
         ].into())
     }
 
@@ -371,6 +387,10 @@ impl Limits {
             red_head: self.red_head.min(most),
             reds_reds: self.reds_reds.min(most),
             unadmitted_words: self.unadmitted_words.min(most),
+            write_file_path: self.write_file_path.min(most),
+            write_file_text: self.write_file_text.min(most),
+            write_request_message: self.write_request_message.min(most),
+            write_request_files: self.write_request_files.min(most),
         }
     }
 }
@@ -443,6 +463,10 @@ const LIMIT_PATHS: &[Path] = &[
     paths::RED_HEAD,
     paths::REDS_REDS,
     paths::UNADMITTED_WORDS,
+    paths::WRITE_FILE_PATH,
+    paths::WRITE_FILE_TEXT,
+    paths::WRITE_REQUEST_MESSAGE,
+    paths::WRITE_REQUEST_FILES,
 ];
 
 pub fn check_limits(limits: &Limits) -> Result<(), Problem> {
@@ -652,6 +676,13 @@ pub mod paths {
     pub const FINISH_REQUEST_HOOK: Path = Path::new("FinishRequest.hook");
     pub const FINISH_REQUEST_PUSH: Path = Path::new("FinishRequest.push");
     pub const FINISH_REQUEST_TAIL: Path = Path::new("FinishRequest (tail)");
+    pub const WRITE_FILE_PATH: Path = Path::new("WriteFile.path");
+    pub const WRITE_FILE_TEXT: Path = Path::new("WriteFile.text");
+    pub const WRITE_FILE_TAIL: Path = Path::new("WriteFile (tail)");
+    pub const WRITE_REQUEST_MESSAGE: Path = Path::new("WriteRequest.message");
+    pub const WRITE_REQUEST_FILES: Path = Path::new("WriteRequest.files");
+    pub const WRITE_REQUEST_VERSION: Path = Path::new("WriteRequest (version)");
+    pub const WRITE_REQUEST_TAIL: Path = Path::new("WriteRequest (tail)");
     pub const PUSHED_COMMIT: Path = Path::new("Pushed.commit");
     pub const PUSHED_TAIL: Path = Path::new("Pushed (tail)");
     pub const FINISH_ANSWER_TAG: Path = Path::new("FinishAnswer (tag)");
@@ -4219,6 +4250,117 @@ impl Record for FinishRequest {
     }
 }
 
+// Type: WriteFile.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WriteFile {
+    pub path: Box<[u8]>,
+    pub text: Box<[u8]>,
+}
+
+// Record: WriteFile.
+impl WriteFile {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, write_file_path) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, write_file_text) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for WriteFile {
+    type Limits = Limits;
+    const TAIL: Path = paths::WRITE_FILE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WriteFile")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WriteFile")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.write_file_path.min(CEILINGS.write_file_path) }, &self.path, limits, out, paths::WRITE_FILE_PATH)?;
+        field::write(field::Bytes { limit: limits.write_file_text.min(CEILINGS.write_file_text) }, &self.text, limits, out, paths::WRITE_FILE_TEXT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            path: field::read(field::Bytes { limit: limits.write_file_path.min(CEILINGS.write_file_path) }, limits, reader, paths::WRITE_FILE_PATH)?,
+            text: field::read(field::Bytes { limit: limits.write_file_text.min(CEILINGS.write_file_text) }, limits, reader, paths::WRITE_FILE_TEXT)?,
+        })
+    }
+}
+
+// Type: WriteRequest.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WriteRequest {
+    pub message: Box<[u8]>,
+    pub files: List<WriteFile>,
+}
+
+// Record: WriteRequest.
+impl WriteRequest {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, write_request_message) },
+        skein_codec::bounds::Node::Named("WriteFile"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, write_request_files), item: 1, size: size_of::<WriteFile>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 10;
+}
+
+impl Record for WriteRequest {
+    type Limits = Limits;
+    const TAIL: Path = paths::WRITE_REQUEST_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WriteRequest")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WriteRequest")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::put(out, &VERSION.to_be_bytes(), paths::WRITE_REQUEST_VERSION)?;
+        field::write(field::Bytes { limit: limits.write_request_message.min(CEILINGS.write_request_message) }, &self.message, limits, out, paths::WRITE_REQUEST_MESSAGE)?;
+        field::write(field::Sequence { limit: limits.write_request_files.min(CEILINGS.write_request_files), minimum: 8, item: field::Nested }, &self.files, limits, out, paths::WRITE_REQUEST_FILES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        field::version(reader, VERSION, paths::WRITE_REQUEST_VERSION)?;
+        Ok(Self {
+            message: field::read(field::Bytes { limit: limits.write_request_message.min(CEILINGS.write_request_message) }, limits, reader, paths::WRITE_REQUEST_MESSAGE)?,
+            files: field::read(field::Sequence { limit: limits.write_request_files.min(CEILINGS.write_request_files), minimum: 8, item: field::Nested }, limits, reader, paths::WRITE_REQUEST_FILES)?,
+        })
+    }
+}
+
 // Type: Pushed.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Pushed {
@@ -4397,6 +4539,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Unadmitted", nodes: Unadmitted::SHAPE },
     skein_codec::bounds::Declaration { name: "Verdict", nodes: Verdict::SHAPE },
     skein_codec::bounds::Declaration { name: "Writable", nodes: Writable::SHAPE },
+    skein_codec::bounds::Declaration { name: "WriteFile", nodes: WriteFile::SHAPE },
+    skein_codec::bounds::Declaration { name: "WriteRequest", nodes: WriteRequest::SHAPE },
 ];
 
 static CEILING_VALUES: &[u32] = &[
@@ -4467,6 +4611,10 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.red_head,
     CEILINGS.reds_reds,
     CEILINGS.unadmitted_words,
+    CEILINGS.write_file_path,
+    CEILINGS.write_file_text,
+    CEILINGS.write_request_message,
+    CEILINGS.write_request_files,
 ];
 
 #[must_use]

@@ -475,6 +475,7 @@ impl World {
             }
             Op::PushLeased { .. } | Op::Tracked { .. } => panic!("this fixture does not run finish"),
             Op::ProjectHead { .. }
+            | Op::WriteFiles { .. }
             | Op::Brings { .. }
             | Op::Look { .. }
             | Op::DiffPaths { .. }

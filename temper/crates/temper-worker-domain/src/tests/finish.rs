@@ -44,6 +44,7 @@ fn assignment(hook: bool, push: bool) -> Event {
             result: 512,
             outdated: false,
             finish: Some(wire::FinishRequest { hook, push }),
+            write: None,
         }),
     }
 }
@@ -109,6 +110,7 @@ fn offer(h: &mut Harness, event: Event) -> Request {
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
             | Op::ProjectHead { .. }
+            | Op::WriteFiles { .. }
             | Op::Tracked { .. }
             | Op::Replay { .. }
             | Op::FinishHook { .. }

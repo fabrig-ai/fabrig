@@ -283,6 +283,15 @@ pub enum Op {
         identity: u32,
         account: Option<u64>,
     },
+    /// Overlay method files on `tip`, making a one-parent commit only if its tree changes.
+    /// No work tree or index is used.
+    WriteFiles {
+        at: Place,
+        tip: Commit,
+        request: Box<crate::write::Request>,
+        identity: u32,
+        account: Option<u64>,
+    },
     /// Set the source tree's root `.goal` entry to the base's. Commit on tip and source
     /// (one parent if identical), or end `Unchanged` if a distinct tip already represents source.
     /// Fetch missing contents of the projected tree before delivery. Does not touch the index, work tree or refs.
@@ -566,7 +575,7 @@ impl Op {
             Op::Message { .. } => Kind::Message,
             Op::Brings { .. } => Kind::Brings,
             Op::DiffPaths { .. } | Op::Tracked { .. } => Kind::DiffPaths,
-            Op::Commit { .. } | Op::ProjectHead { .. } => Kind::Commit,
+            Op::Commit { .. } | Op::ProjectHead { .. } | Op::WriteFiles { .. } => Kind::Commit,
             Op::Push { .. } | Op::PushLeased { .. } => Kind::Push,
         }
     }
@@ -593,7 +602,8 @@ impl Op {
             | Op::Replay { .. }
             | Op::Merge { .. }
             | Op::Contents { .. }
-            | Op::ProjectHead { .. } => true,
+            | Op::ProjectHead { .. }
+            | Op::WriteFiles { .. } => true,
             Op::Commit { snapshot, .. } => snapshot.is_some(),
             Op::Reds { .. }
             | Op::Reset { .. }

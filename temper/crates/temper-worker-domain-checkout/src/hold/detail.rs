@@ -156,6 +156,7 @@ pub(super) fn preparation_detail(
             | Start::Saved { .. }
             | Start::Merge { .. }
             | Start::Head { .. }
+            | Start::Write { .. }
             | Start::Prepare { .. } => unreachable!("only a merged start refuses a head's conflict"),
         };
         let mut hex = Writer::new(hex_length(theirs));

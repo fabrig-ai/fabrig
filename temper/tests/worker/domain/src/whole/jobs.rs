@@ -63,6 +63,8 @@ pub(super) struct World {
     pub(super) cut_message: bool,
     pub(super) pre_merge_trees: Option<git::Trees>,
     pub(super) workspace: Option<Token>,
+    pub(super) write_link: Option<Box<[u8]>>,
+    pub(super) written_links: std::collections::BTreeSet<Vec<u8>>,
     held_push: Option<(Token, git::Op)>,
     pub(super) report: Report,
     pub(super) stops: u32,
@@ -108,6 +110,8 @@ impl World {
             cut_message: false,
             pre_merge_trees: None,
             workspace: None,
+            write_link: None,
+            written_links: std::collections::BTreeSet::new(),
             held_push: None,
             stops: 0,
             report: Report {
@@ -208,6 +212,16 @@ impl World {
                         assert_eq!(*identity, 7, "the repository identity authors the projection");
                         assert_eq!(title, &self.title);
                     }
+                    git::Op::WriteFiles { at, tip, request, identity, .. } => {
+                        assert_eq!(at.repository, self.repository);
+                        assert_eq!(*identity, 7, "the repository identity authors the overlay");
+                        assert_eq!(request.message, self.title);
+                        if let Some(link) = &self.write_link {
+                            translate::mark_link(
+                                &mut self.disk, &translate::path(at), translate::fake(*tip), link,
+                            );
+                        }
+                    }
                     git::Op::Keep { .. } | git::Op::Store { .. }
                     | git::Op::Clone { .. }
                     | git::Op::Reds { .. }
@@ -229,7 +243,13 @@ impl World {
                     | git::Op::Contents { .. }
                     | git::Op::Merge { .. } => {}
                 }
+                let write_at = if let git::Op::WriteFiles { at, .. } = &op { Some(translate::path(at)) } else { None };
                 let done = translate::perform(&mut self.forge, &mut self.disk, op);
+                if let Some(at) = write_at
+                    && let git::Done::Committed { commit } = done
+                {
+                    self.written_links = translate::links(&self.disk, &at, translate::fake(commit));
+                }
                 let done = match done {
                     git::Done::Message { .. } if self.cut_message => git::Done::Message { message: None },
                     done => done,
@@ -307,6 +327,7 @@ impl World {
         let spec = if decoded {
             Ok(wire::JobSpec {
                 finish: None,
+                write: None,
                 command: b"home/tools/check".as_slice().into(),
                 request: b"request".as_slice().into(),
                 refusal: false,

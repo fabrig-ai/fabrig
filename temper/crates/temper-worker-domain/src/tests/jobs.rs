@@ -78,6 +78,7 @@ fn assignment(decoded: bool, writable: bool) -> Event {
     let spec = if decoded {
         Ok(wire::JobSpec {
             finish: None,
+            write: None,
             command: Box::from(b"home/tools/check".as_slice()),
             request: Box::from(b"request".as_slice()),
             refusal: false,
@@ -115,7 +116,9 @@ fn git(h: &mut Harness, initial: Box<[Request]>, stale: bool) -> Box<[Request]> 
                     if stale { Done::Rejected } else { Done::Succeeded }
                 }
                 Op::PushLeased { .. } | Op::Tracked { .. } => panic!("this fixture does not finish"),
-                Op::DiffPaths { .. } | Op::ProjectHead { .. } => panic!("this job scripts no design delivery"),
+                Op::DiffPaths { .. } | Op::ProjectHead { .. } | Op::WriteFiles { .. } => {
+                    panic!("this job scripts no design delivery")
+                }
                 Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy"),
                 Op::Brings { .. } => Done::Brings { brings: false },
                 Op::Message { .. } => panic!("this fixture has no commit messages"),

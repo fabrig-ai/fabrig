@@ -360,6 +360,17 @@ pub fn head_bound() -> jig_domain_link::JobBound {
     }
 }
 
+/// The worker's write kind (temper/docs/design/domain/worker/jobs.md, 2).
+#[must_use]
+pub fn write_bound() -> jig_domain_link::JobBound {
+    jig_domain_link::JobBound {
+        kind: temper_worker_domain::tooling::WRITE_KIND,
+        spec: temper_protocol_worker_wire::WRITE_SPEC_BYTES,
+        result: 512,
+        deadline: skein_lib::Duration::from_secs(600),
+    }
+}
+
 /// The worker's declared kinds, ascending (protocol/services.md, 5).
 #[must_use]
 pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
@@ -381,5 +392,6 @@ pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
             delivers: false,
         },
         temper_worker_domain::tooling::Kind { bound: head_bound(), verb: b"head".as_slice().into(), delivers: true },
+        temper_worker_domain::tooling::Kind { bound: write_bound(), verb: b"write".as_slice().into(), delivers: true },
     ])
 }

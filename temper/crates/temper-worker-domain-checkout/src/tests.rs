@@ -176,6 +176,7 @@ impl Harness {
                 | Op::IsAncestor { .. }
                 | Op::Message { .. }
                 | Op::ProjectHead { .. }
+                | Op::WriteFiles { .. }
                 | Op::Commit { .. } => {
                     panic!("a prepare commits or compares nothing")
                 }
@@ -430,6 +431,7 @@ fn workspace_of(op: &Op) -> Token {
         | Op::Contents { at, .. }
         | Op::Merge { at, .. }
         | Op::ProjectHead { at, .. }
+        | Op::WriteFiles { at, .. }
         | Op::Commit { at, .. }
         | Op::Push { at, .. } => at.workspace,
     }
@@ -1323,7 +1325,7 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             Op::IsAncestor { .. } => Done::IsAncestor { contains: false },
             Op::Merge { .. } => Done::Merged,
             Op::Commit { .. } => Done::Committed { commit: commit(3) },
-            Op::ProjectHead { .. } => panic!("this prepare does not project a head"),
+            Op::ProjectHead { .. } | Op::WriteFiles { .. } => panic!("this prepare does not project a head"),
             Op::Reds { .. }
             | Op::Reset { .. }
             | Op::Pack { .. }
@@ -1491,6 +1493,7 @@ fn a_named_pin_reuses_a_fetched_start_or_push_commit() {
                 | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::ProjectHead { .. }
+                | Op::WriteFiles { .. }
                 | Op::Commit { .. }
                 | Op::Replay { .. }
                 | Op::FinishHook { .. }
@@ -1542,6 +1545,7 @@ fn saved_and_resolution_starts_fetch_the_named_pin_before_checkout() {
                 | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::ProjectHead { .. }
+                | Op::WriteFiles { .. }
                 | Op::Commit { .. }
                 | Op::Replay { .. }
                 | Op::FinishHook { .. }
@@ -1711,6 +1715,7 @@ fn pin_count(ops: &List<Op>) -> usize {
             | Op::Contents { .. }
             | Op::Merge { .. }
             | Op::ProjectHead { .. }
+            | Op::WriteFiles { .. }
             | Op::Commit { .. }
             | Op::Replay { .. }
             | Op::FinishHook { .. }
@@ -1833,6 +1838,7 @@ fn landing_fetch_failures_fail_preparation_and_never_fall_back() {
                     | Op::Contents { .. }
                     | Op::Merge { .. }
                     | Op::ProjectHead { .. }
+                    | Op::WriteFiles { .. }
                     | Op::Commit { .. }
                     | Op::Replay { .. }
                     | Op::FinishHook { .. }
@@ -1860,9 +1866,11 @@ fn supplied_landing_cannot_invent_eligibility_or_change_saved_semantics() {
         let (branch, saved, merge) = match start {
             Start::Branch { .. } => (true, false, false),
             Start::Saved { .. } => (false, true, false),
-            Start::Prepare { .. } | Start::Head { .. } | Start::Merge { .. } | Start::Merged { .. } => {
-                (false, false, true)
-            }
+            Start::Prepare { .. }
+            | Start::Head { .. }
+            | Start::Write { .. }
+            | Start::Merge { .. }
+            | Start::Merged { .. } => (false, false, true),
             Start::Base { .. } | Start::Replay { .. } | Start::Commit { .. } => (false, false, false),
         };
         let mut h = Harness::new(MERGES);
@@ -2657,6 +2665,7 @@ fn assert_account(op: Op, expected: Option<u64>, kind: Kind) {
         | Op::Contents { .. }
         | Op::Merge { .. }
         | Op::ProjectHead { .. }
+        | Op::WriteFiles { .. }
         | Op::Commit { .. } => {
             panic!("an operation that authenticates")
         }
@@ -3590,6 +3599,7 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::ProjectHead { .. }
+                | Op::WriteFiles { .. }
                 | Op::Commit { .. }
                 | Op::Message { .. }
                 | Op::Brings { .. }

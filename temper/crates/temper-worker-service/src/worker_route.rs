@@ -126,17 +126,33 @@ pub fn job_spec(
     bytes: &[u8],
     limits: &temper_protocol_worker_wire::v1::Limits,
 ) -> Result<temper_worker_domain::wire::JobSpec, temper_worker_domain::wire::Undecodable> {
-    let spec = temper_protocol_worker_wire::v1::JobSpec::decode(limits, &mut Reader::new(bytes))
-        .or(Err(temper_worker_domain::wire::Undecodable))?;
+    use temper_protocol_worker_wire as payload;
+    use temper_worker_domain::{tooling, wire};
+    if kind == tooling::WRITE_KIND && skein_lib::len_u64(bytes.len()) > u64::from(payload::WRITE_SPEC_BYTES) {
+        return Err(wire::Undecodable);
+    }
+    let spec = payload::v1::JobSpec::decode(limits, &mut Reader::new(bytes)).or(Err(wire::Undecodable))?;
     let mut spec = translate::job_spec_to_domain(spec);
-    if kind == temper_worker_domain::tooling::FINISH_KIND {
+    if kind == tooling::FINISH_KIND {
         let mut reader = Reader::new(&spec.request);
-        let ask = temper_protocol_worker_wire::v1::FinishRequest::decode(limits, &mut reader)
-            .or(Err(temper_worker_domain::wire::Undecodable))?;
+        let ask = payload::v1::FinishRequest::decode(limits, &mut reader).or(Err(wire::Undecodable))?;
         if !reader.is_empty() {
-            return Err(temper_worker_domain::wire::Undecodable);
+            return Err(wire::Undecodable);
         }
-        spec.finish = Some(temper_worker_domain::wire::FinishRequest { hook: ask.hook, push: ask.push });
+        spec.finish = Some(wire::FinishRequest { hook: ask.hook, push: ask.push });
+    } else if kind == tooling::WRITE_KIND {
+        let request = payload::decode_write_request(&spec.request).ok_or(wire::Undecodable)?;
+        let mut files = List::with_capacity(request.files.len());
+        for file in request.files.into_boxed() {
+            files
+                .push(temper_worker_domain::checkout::write::File { path: file.path, text: file.text })
+                .expect("one file per request entry");
+        }
+        spec.write = Some(Box::new(temper_worker_domain::checkout::write::Request {
+            message: request.message,
+            files: files.into_boxed(),
+        }));
+        spec.request = Box::new([]);
     }
     Ok(spec)
 }

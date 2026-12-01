@@ -44,6 +44,7 @@ mod hold;
 mod limits;
 #[cfg(test)]
 mod tests;
+pub mod write;
 
 pub use boundary::{
     Admission, Candidate, CandidateMember, CandidateSpec, Combination, Conflicts, Event, Failure, FinishHook, HeadSpec,

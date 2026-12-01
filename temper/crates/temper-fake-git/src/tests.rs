@@ -109,7 +109,8 @@ fn spawn(command: &Command) -> k::Spawn {
         | Command::Clean
         | Command::UpdateCounts { .. }
         | Command::DeleteCounts
-        | Command::Project(_) => None,
+        | Command::Project(_)
+        | Command::Overlay(_) => None,
         Command::Tracked { .. } => Some(temper_worker_domain_checkout::git::Kind::DiffPaths),
         Command::Origin { .. } => Some(temper_worker_domain_checkout::git::Kind::Look),
     };
