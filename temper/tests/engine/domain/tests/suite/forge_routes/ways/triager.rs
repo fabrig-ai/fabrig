@@ -83,7 +83,7 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
         world.root.project_temper_revision(PROJECT).filter(|row| row.number > changed.number).cloned()
     });
     rules(&world, &third, removed.number);
-    assert_eq!(live_task(&world, first.task).scope, None);
+    assert_eq!(live_task(&world, first.task).scope(), None);
     park_chat(&mut world, &third);
     let fourth = wake(&mut world, first.task, 107);
     assert!(fourth.run.policy.instructions.starts_with(&stock));
@@ -142,7 +142,10 @@ fn the_start_backfill_moves_an_already_live_triager() {
     world.until(Until::Ready);
     assert_eq!(jig_domain_core::test_access::core(world.root.test_engine()).project_charters(PROJECT), row.number);
     assert_eq!(live_task(&world, triager.task).charters, row.number);
-    assert_eq!(live_task(&world, triager.task).scope, Some(tasks::CharterRef::Project(b"triager".as_slice().into())));
+    assert_eq!(
+        live_task(&world, triager.task).scope().cloned(),
+        Some(tasks::CharterRef::Project(b"triager".as_slice().into()))
+    );
     world.close();
 }
 

@@ -110,7 +110,7 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         reasons,
         ended_by: task.flags.ended_by,
         flags: task.flags,
-        llm: task.llm.clone(),
+        llm: task.llm().cloned(),
         payer,
         task: number,
         root: task.root,

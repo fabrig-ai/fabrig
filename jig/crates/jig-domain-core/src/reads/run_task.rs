@@ -1007,7 +1007,7 @@ mod tests {
             number,
             project: source.project,
             executor: source.executor(),
-            llm: source.llm.clone(),
+            llm: source.llm().cloned(),
             spec: source.spec.clone(),
             contract,
             authority: source.authority.clone(),

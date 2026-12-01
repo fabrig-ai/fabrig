@@ -75,7 +75,7 @@ impl Core {
                         crate::RestoringProof {
                             attempt: task.attempt,
                             turn: task.turn(),
-                            run_spent: task.run_spent,
+                            run_spent: task.run_spent(),
                             last_answer: run.last_answer,
                         },
                     )

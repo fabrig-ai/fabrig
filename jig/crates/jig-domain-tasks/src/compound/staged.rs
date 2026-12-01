@@ -27,14 +27,14 @@ pub struct CompoundTask<'a> {
     pub last_message: u64,
     pub proposal: Option<&'a crate::Proposal>,
     pub inbox: &'a [crate::Word],
-    pub instructions: &'a Option<Box<[u8]>>,
+    pub instructions: Option<&'a [u8]>,
     pub spec: &'a crate::Spec,
     pub wake: crate::WakePolicy,
     pub dependencies: &'a [u64],
     pub waiting_on: &'a [u64],
     pub added: &'a [crate::Added],
     pub authority: &'a crate::Authority,
-    pub llm: &'a Option<crate::LlmChoice>,
+    pub llm: Option<&'a crate::LlmChoice>,
     pub kept_account: Option<u32>,
     pub grace: Option<Grace>,
     pub question: Option<u64>,
@@ -72,12 +72,15 @@ impl CompoundTask<'_> {
                 Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Job { .. } => None,
             },
             taken_by: self.taken_by,
-            instructions: self.instructions.clone(),
+            instructions: match self.instructions {
+                Some(words) => Some(Box::from(words)),
+                None => None,
+            },
             spec: self.spec.clone(),
             wake: self.wake,
             dependencies: self.dependencies.into(),
             authority: self.authority.clone(),
-            llm: self.llm.clone(),
+            llm: self.llm.cloned(),
         }
     }
     fn wake(&mut self, word: &crate::Word) {
@@ -556,13 +559,13 @@ fn project_amend<'a>(row: &mut CompoundTask<'a>, plan: &'a crate::control::Amend
         row.person_offered = false;
     }
     if amendment.instructions.is_some() {
-        row.instructions = &amendment.instructions;
+        row.instructions = amendment.instructions.as_deref();
     }
     if let Some(choice) = &amendment.llm {
         if crate::llm::replaces_account(row.kept_account, choice) {
             row.kept_account = None;
         }
-        row.llm = &amendment.llm;
+        row.llm = Some(choice);
     }
     if let Some(value) = &amendment.spec {
         row.spec = value;
@@ -650,15 +653,15 @@ fn borrowed(base: &TaskRecord, question: Option<u64>) -> CompoundTask<'_> {
         last_message: base.last_message,
         proposal: base.proposal.as_deref(),
         inbox: &base.inbox,
-        instructions: &base.instructions,
+        instructions: base.instructions(),
         spec: &base.spec,
         wake: base.wake,
         dependencies: &base.dependencies,
         waiting_on: &base.waiting_on,
         added: &base.added,
         authority: &base.authority,
-        llm: &base.llm,
-        kept_account: base.kept_account,
+        llm: base.llm(),
+        kept_account: base.kept_account(),
         grace: base.grace.clone(),
         question,
     }

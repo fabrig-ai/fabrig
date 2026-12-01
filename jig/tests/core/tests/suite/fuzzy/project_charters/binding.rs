@@ -266,7 +266,7 @@ fn random_project_sets_and_settings_bind_each_kind_of_creation_and_compose_its_r
                 );
                 let row = fixtures::live_row(&world, made);
                 assert_eq!(row.executor(), tasks::Executor::Agent { charter: target }, "{making:?}");
-                assert_eq!(row.scope, Some(tasks::CharterRef::Project(NAME.into())));
+                assert_eq!(row.scope().cloned(), Some(tasks::CharterRef::Project(NAME.into())));
                 assert_eq!(row.charters, revision);
                 assert_eq!(row.settings.task, world.domain.settings().newest());
                 let run = world.assigned.as_ref().expect("new run");

@@ -504,7 +504,10 @@ fn assert_widened_task(rows: &Rows, core: &Core, writes: &[Write], number: u64, 
             spec: Box::new(expected.spec),
             contract: expected.contract,
             authority: expected.authority,
-            instructions: expected.instructions,
+            instructions: match before.instructions() {
+                Some(words) => Some(Box::from(words)),
+                None => None,
+            },
         }))
     );
 }

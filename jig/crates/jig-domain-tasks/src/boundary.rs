@@ -256,6 +256,23 @@ pub enum ExecutorPart {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AgentPart {
     pub charter: u32,
+    /// The name of the charter in that set, if this task was bound.
+    pub scope: Option<crate::CharterRef>,
+    /// Agent instruction replacement; absent uses the configured charter default.
+    pub instructions: Option<Box<[u8]>>,
+    /// An agent task's LLM choice, kept as given and changed only by an amendment
+    /// (domain/tasks/README.md, section 3 and domain/tasks/changes.md).
+    pub llm: Option<crate::LlmChoice>,
+    /// Main account from the last successful checked claim, independent of its preference.
+    pub kept_account: Option<u32>,
+    /// The task's LLM choice changed while this Open run was live: the next message for it
+    /// stops the run rather than reach it (domain/tasks/changes.md).
+    pub llm_changed: bool,
+    /// Committed cumulative expense of the current attempt; a `new` `Claim` resets only this
+    /// attempt baseline, not total direct spend.
+    pub run_spent: u64,
+    /// Unspent part of this attempt's reserved run allowance, included in `numbers.reserved`.
+    pub run_reserved: u64,
     pub run: HostedRun,
     pub talk: Option<crate::Talk>,
     /// The standing task's current session (jig/docs/design/domain/tasks/standing.md, 7).
@@ -385,6 +402,13 @@ impl ExecutorPart {
         match executor {
             Executor::Agent { charter } => Self::Agent(AgentPart {
                 charter,
+                scope: None,
+                instructions: None,
+                llm: None,
+                kept_account: None,
+                llm_changed: false,
+                run_spent: 0,
+                run_reserved: 0,
                 run: HostedRun::initial(),
                 session: None,
                 talk: None,
@@ -420,7 +444,6 @@ impl ExecutorPart {
 /// Owned durable task state emitted to root storage; root uses `RunContext` for preparation and
 /// does not maintain a mutable copy of this ledger. (domain/tasks/README.md, section 3 and domain/tasks/lifecycle.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-#[expect(clippy::struct_excessive_bools, reason = "independent durable lifecycle facts are explicit")]
 pub struct TaskRecord {
     /// Work root number, unchanged by a move of the task or an ancestor.
     pub work: u64,
@@ -436,8 +459,6 @@ pub struct TaskRecord {
     /// Settings read by this task and its run (domain/engine/settings.md, 3).
     pub settings: SettingsRevision,
     pub charters: u64,
-    /// The name of the charter in that set, if this task was bound.
-    pub scope: Option<crate::CharterRef>,
     /// Opaque application label, immutable after creation.
     pub label: u32,
     /// Immutable engine flags.
@@ -453,13 +474,6 @@ pub struct TaskRecord {
     pub hold: u64,
     /// Newest decided proposal history positions, at most `inbox_messages`.
     pub proposal_rows: Box<[crate::ProposalRow]>,
-    /// Agent instruction replacement; absent uses the configured charter default.
-    pub instructions: Option<Box<[u8]>>,
-    /// An agent task's LLM choice, kept as given and changed only by an amendment
-    /// (domain/tasks/README.md, section 3 and domain/tasks/changes.md).
-    pub llm: Option<crate::LlmChoice>,
-    /// Main account from the last successful checked claim, independent of its preference.
-    pub kept_account: Option<u32>,
     /// A cancel asked this task to finish by a durable deadline.
     pub grace: Option<crate::grace::Grace>,
     /// Independent revisions retained in live and ended records.
@@ -482,9 +496,6 @@ pub struct TaskRecord {
     pub activity: u64,
     /// Actual activation cause, retained through preparation and restart.
     pub due_reason: crate::Why,
-    /// The task's LLM choice changed while this Open run was live: the next message for it
-    /// stops the run rather than reach it (domain/tasks/changes.md).
-    pub llm_changed: bool,
     /// Root-issued commit order for an ended result; zero while live and until the root saves an ending.
     pub result_position: u64,
     /// One bounded semantic held-chat decision and checked revision. Root owns
@@ -497,11 +508,6 @@ pub struct TaskRecord {
     pub project: u32,
     /// Original current requester topology, distinct from the financial funder.
     pub requester: Party,
-    /// Committed cumulative expense of the current attempt; a `new` `Claim` resets only this
-    /// attempt baseline, not total direct spend.
-    pub run_spent: u64,
-    /// Unspent part of this attempt's reserved run allowance, included in `numbers.reserved`.
-    pub run_reserved: u64,
     /// Requester-tree root identity, equal to number for a top-level task.
     pub root: u64,
     /// Structural depth below that root, bounded by `Limits::depth`.
@@ -663,6 +669,50 @@ impl TaskRecord {
     }
 
     // Projections for callers that read every executor, with the absent part at its creation value.
+    #[must_use]
+    pub fn scope(&self) -> Option<&crate::CharterRef> {
+        self.agent()?.scope.as_ref()
+    }
+
+    #[must_use]
+    pub fn instructions(&self) -> Option<&[u8]> {
+        self.agent()?.instructions.as_deref()
+    }
+
+    #[must_use]
+    pub fn llm(&self) -> Option<&crate::LlmChoice> {
+        self.agent()?.llm.as_ref()
+    }
+
+    #[must_use]
+    pub fn kept_account(&self) -> Option<u32> {
+        self.agent()?.kept_account
+    }
+
+    #[must_use]
+    pub fn llm_changed(&self) -> bool {
+        match self.agent() {
+            Some(agent) => agent.llm_changed,
+            None => false,
+        }
+    }
+
+    #[must_use]
+    pub fn run_spent(&self) -> u64 {
+        match self.agent() {
+            Some(agent) => agent.run_spent,
+            None => 0,
+        }
+    }
+
+    #[must_use]
+    pub fn run_reserved(&self) -> u64 {
+        match self.agent() {
+            Some(agent) => agent.run_reserved,
+            None => 0,
+        }
+    }
+
     #[must_use]
     pub fn talk(&self) -> Option<crate::Talk> {
         match self.agent() {

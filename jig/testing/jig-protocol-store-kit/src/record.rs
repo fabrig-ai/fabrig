@@ -48,6 +48,12 @@ fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart
     use jig_domain_tasks as task;
     use skein_lib::Wall;
     if let task::ExecutorPart::Agent(agent) = &mut part {
+        agent.instructions = Some(Box::from(b"instructions".as_slice()));
+        agent.llm = new.llm;
+        agent.kept_account = Some(u32::MAX - 1);
+        agent.llm_changed = true;
+        agent.run_spent = 7;
+        agent.run_reserved = 11;
         agent.refused = Box::new([5]);
         agent.last_reply = 37;
         agent.replies = reply_hints();
@@ -66,10 +72,8 @@ fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart
         placed: None,
         settings: task::SettingsRevision { task: 3, run: Some(2) },
         charters: 0,
-        scope: None,
         added: Box::new([]),
         hold_bound_since: None,
-        kept_account: Some(u32::MAX - 1),
         label: 7,
         flags: task::Flags { conversation: true, ..task::Flags::PLAIN },
         last_activity: Wall::from_nanos(19),
@@ -78,8 +82,6 @@ fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart
         question_lines: task_question_lines(),
         hold: 13,
         proposal_rows: Box::new([task::ProposalRow { proposal: 43, revision: 3 }]),
-        instructions: Some(Box::from(b"instructions".as_slice())),
-        llm: new.llm.clone(),
         grace: Some(task_grace()),
         revisions: task::Revisions { hold: 3, spec: 5, person: 7 },
         created_at: Wall::from_nanos(11),
@@ -91,7 +93,6 @@ fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart
         milestone: 13,
         activity: 29,
         due_reason: task::Why::Message { message: 5 },
-        llm_changed: true,
         result_position: 31,
         escalation: task::Escalation::Waiting {
             revision: 3,
@@ -103,8 +104,6 @@ fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart
         number: new.number,
         project: new.project,
         requester: task::Party::Person(31),
-        run_spent: 7,
-        run_reserved: 11,
         root: 13,
         depth: 1,
         part,

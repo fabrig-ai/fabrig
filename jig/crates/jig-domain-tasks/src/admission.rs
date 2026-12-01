@@ -9,8 +9,8 @@ use skein_lib::{Env, Queue, ReplyTo};
 
 fn check_charge(domain: &Domain, number: u64, cumulative: u64) -> Result<u64, Refusal> {
     let old = record(domain, number).expect("admission recipient live");
-    let delta = cumulative.checked_sub(old.run_spent).ok_or(Refusal::Turn)?;
-    if delta > old.run_reserved {
+    let delta = cumulative.checked_sub(old.run_spent()).ok_or(Refusal::Turn)?;
+    if delta > old.run_reserved() {
         return Err(Refusal::Funding);
     }
     let spent = old.numbers.spent.checked_add(delta).ok_or(Refusal::Funding)?;
@@ -30,10 +30,12 @@ fn post(
     out: &mut Queue<Request>,
 ) {
     let task = task_mut(domain, number).expect("admitted recipient live");
-    let delta = cumulative.checked_sub(task.record.run_spent).expect("monotonic checked");
-    task.record.run_spent = cumulative;
+    let delta = cumulative.checked_sub(task.record.run_spent()).expect("monotonic checked");
+    if let Some(agent) = task.record.agent_mut() {
+        agent.run_spent = cumulative;
+        agent.run_reserved = agent.run_reserved.checked_sub(delta).expect("run allowance checked");
+    }
     task.record.numbers.spent = spent;
-    task.record.run_reserved = task.record.run_reserved.checked_sub(delta).expect("run allowance checked");
     task.record.numbers.reserved = task.record.numbers.reserved.checked_sub(delta).expect("run reservation checked");
     publish(domain, environment, number, out);
 }
@@ -212,7 +214,7 @@ pub(crate) fn activation(
         Ok(spent) => spent,
         Err(why) => return refused(to, Some(number), why, out),
     };
-    let charge = cumulative.checked_sub(old.run_spent).expect("charge preflighted");
+    let charge = cumulative.checked_sub(old.run_spent()).expect("charge preflighted");
     // Admission must skip result follow-ups when the shared ending rule parks it.
     let valid = match &end {
         End::Finished { result, .. } => {

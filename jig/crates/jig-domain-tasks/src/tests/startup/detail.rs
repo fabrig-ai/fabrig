@@ -275,7 +275,7 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
         for (subagent, later) in [(false, false), (true, false), (false, true), (true, true)] {
             let mut source = one_task();
             let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("row") };
-            row.llm = Some(crate::LlmChoice {
+            row.agent_mut().expect("agent fixture").llm = Some(crate::LlmChoice {
                 later: None,
                 account: None,
                 main: if subagent {
@@ -286,7 +286,7 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
                 subagents: if subagent { Box::new([chosen]) } else { Box::new([]) },
             });
             if later {
-                let choice = row.llm.as_mut().unwrap();
+                let choice = row.agent_mut().expect("agent fixture").llm.as_mut().unwrap();
                 choice.later = Some(crate::LlmLater { main: choice.main, subagents: choice.subagents.clone() });
                 choice.main =
                     crate::ModelEffort { model: 0, effort: if efforts[0] == 0 { None } else { Some(0) }, speed: None };
@@ -324,7 +324,7 @@ fn a_retained_speed_restores_under_its_held_charter() {
     let chosen = crate::ModelEffort { model: MODEL, effort: None, speed: Some(speed) };
     let choice = crate::LlmChoice { account: None, main: chosen, subagents: Box::new([]), later: None };
     let Some(Stored::Live(record)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("live task") };
-    record.llm = Some(choice.clone());
+    record.agent_mut().expect("agent fixture").llm = Some(choice.clone());
     let held = crate::CharterModels {
         number: CHARTER,
         resumes: false,
@@ -337,23 +337,17 @@ fn a_retained_speed_restores_under_its_held_charter() {
     restored.send(Event::Charters { newest: NEWEST, charters: Box::new([held, newest]), efforts: Box::new([0]) });
     let checked = restored.send(Event::Check);
     assert_eq!(checked.len(), 0, "{:?}", restored.domain.restore_failure());
-    assert_eq!(restored.domain.task(DUE).unwrap().llm, Some(choice));
+    assert_eq!(restored.domain.task(DUE).unwrap().llm(), Some(&choice));
 }
 
 #[test]
-fn nonagent_choice_is_kept_without_rejudging_admission() {
+fn nonagent_records_restore_without_an_llm_choice() {
     for executor in
         [crate::Executor::Procedure { connector: 1, code: 1 }, crate::Executor::Person(crate::PersonAddress::Person(9))]
     {
         let mut source = one_task();
         let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("row") };
         row.part = crate::ExecutorPart::new(executor);
-        row.llm = Some(crate::LlmChoice {
-            later: None,
-            account: None,
-            main: crate::ModelEffort { model: 7, effort: Some(9), speed: None },
-            subagents: Box::new([]),
-        });
         let mut restored = cold(&source);
         assert_eq!(restored.send(Event::Check).len(), 0);
         assert!(restored.domain.checked());
@@ -568,7 +562,7 @@ fn retained_choices_do_not_rejudge_authority_or_duplicate_models() {
     let mut source = one_task();
     let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("row") };
     let chosen = crate::ModelEffort { model: 0, effort: None, speed: None };
-    row.llm =
+    row.agent_mut().expect("agent fixture").llm =
         Some(crate::LlmChoice { later: None, account: None, main: chosen, subagents: Box::new([chosen, chosen]) });
     row.authority.models = crate::Models::Named(0);
     let mut restored = cold(&source);

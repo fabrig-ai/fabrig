@@ -1353,7 +1353,7 @@ fn an_amended_speed_reads_the_tasks_charter_version() {
         }),
         "{refused:?}"
     );
-    assert_eq!(h.domain.task(TASK).unwrap().llm, Some(choice));
+    assert_eq!(h.domain.task(TASK).unwrap().llm(), Some(&choice));
 }
 
 #[test]
@@ -2002,7 +2002,7 @@ fn a_bound_creation_checks_and_records_the_effective_executor_without_changing_i
         );
         let row = test.domain.task(10).expect("only the effective charter is offered");
         assert_eq!(row.executor(), Executor::Agent { charter: 1 });
-        assert_eq!(row.scope.as_ref(), Some(&reference));
+        assert_eq!(row.scope(), Some(&reference));
         assert_eq!(row.charters, 7);
         assert_eq!(asked.executor, Executor::Agent { charter: 2 });
         assert_eq!(asked.charter.as_ref(), Some(&reference));

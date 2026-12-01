@@ -145,7 +145,7 @@ fn decided_escalation_entries_remain_readable_by_their_holder() {
         });
         let admitted = turn(&mut h, READING_TURN, Some(read), TURN_SPEND, &offered, &[]);
         let holder = h.domain.task(HOLDER).expect("holder live");
-        results.push((name, decided, admitted, holder.turn(), holder.run_spent));
+        results.push((name, decided, admitted, holder.turn(), holder.run_spent()));
         expected.push((name, Some(outcome), Ok(Accepted::New), READING_TURN, TURN_SPEND));
     }
     assert_eq!(results, expected);
@@ -195,7 +195,7 @@ fn decided_proposal_entries_remain_readable_by_their_holder() {
         });
         let admitted = turn(&mut h, READING_TURN, Some(read), TURN_SPEND, &offered, &[]);
         let holder = h.domain.task(HOLDER).expect("holder live");
-        results.push((name, decided, admitted, holder.turn(), holder.run_spent));
+        results.push((name, decided, admitted, holder.turn(), holder.run_spent()));
         expected.push((name, Some(outcome), Ok(Accepted::New), READING_TURN, TURN_SPEND));
     }
     assert_eq!(results, expected);

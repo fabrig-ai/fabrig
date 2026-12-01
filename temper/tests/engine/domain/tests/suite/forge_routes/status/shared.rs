@@ -252,7 +252,7 @@ fn assigned(world: &World, party: u64) -> (forge_top::StatusRunning, engine::Ass
     let (running, delegate) = procedure_and_agent(world, party);
     let agent = run(world);
     assert_eq!(agent.task, delegate);
-    assert_eq!(live_task(world, delegate).kept_account, Some(PROJECT_KEY));
+    assert_eq!(live_task(world, delegate).kept_account(), Some(PROJECT_KEY));
     assert_eq!(agent.run.sources.first(), Some(&Some(PROJECT_SOURCE)));
     (running, agent)
 }
@@ -306,7 +306,7 @@ fn waiting(world: &mut World, party: u64, account: u32) -> forge_top::StatusRunn
     let (running, agent) = procedure_and_agent(world, party);
     let row = live_task(world, agent);
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due), "account wait, not refusal or hold");
-    assert_eq!(row.kept_account, None);
+    assert_eq!(row.kept_account(), None);
     assert!(!world.assigned.iter().any(|run| run.task == agent));
     let reads::Answer::Document(document) = world.party_read(reads::Read::Task { task: agent }) else {
         panic!("waiting task document")
@@ -335,14 +335,14 @@ fn a_shared_projects_members_each_get_their_own_brief_on_their_own_plan() {
     let (first, delegate_a) = procedure_and_agent(&shared.world, a);
     let agent_a = run(&shared.world);
     assert_eq!(agent_a.task, delegate_a);
-    assert_eq!(live_task(&shared.world, delegate_a).kept_account, Some(14));
+    assert_eq!(live_task(&shared.world, delegate_a).kept_account(), Some(14));
     assert_eq!(agent_a.run.sources.first(), Some(&Some(15)));
     shared.land(100, 95, 3);
     shared.look(0, 120, 183);
     let (second, delegate_b) = procedure_and_agent(&shared.world, b);
     let agent_b = run(&shared.world);
     assert_eq!(agent_b.task, delegate_b);
-    assert_eq!(live_task(&shared.world, delegate_b).kept_account, Some(10));
+    assert_eq!(live_task(&shared.world, delegate_b).kept_account(), Some(10));
     assert_eq!(agent_b.run.sources.first(), Some(&Some(11)));
     assert_ne!(first.task, second.task);
 

@@ -404,5 +404,5 @@ fn an_answers_refusals_are_committed_with_its_terminal() {
         _ => false,
     }));
     assert_eq!(core.tasks.task(1).unwrap().turn(), 1, "no invented answer turn");
-    assert_eq!(core.tasks.task(1).unwrap().run_spent, 1, "no invented answer charge");
+    assert_eq!(core.tasks.task(1).unwrap().run_spent(), 1, "no invented answer charge");
 }

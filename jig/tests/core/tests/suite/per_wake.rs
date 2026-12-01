@@ -28,7 +28,7 @@ fn landing_goal(seed: u64) -> (World, (u64, u64)) {
     let task = fixtures::delegate(&mut world, caller, 1, member);
     let run = (task, live_row(&world, task).attempt);
     assert_assignment(&world, task, &landing_instructions(LANDING_FIRST), story::M1, &[]);
-    assert!(live_row(&world, task).instructions.is_none(), "the charter supplies the instructions");
+    assert!(live_row(&world, task).instructions().is_none(), "the charter supplies the instructions");
     assert_eq!(live_row(&world, task).run().expect("hosted fixture").reasons, tasks::Reasons::FIRST);
     assert_eq!(live_row(&world, task).offered(), tasks::Reasons::EMPTY);
     story::park(&mut world, caller, None);
@@ -190,7 +190,7 @@ fn first(seed: u64, parts: bool, later: bool) -> (World, (u64, u64)) {
     let row = live_row(&world, task);
     assert_eq!(row.run().expect("hosted fixture").reasons, tasks::Reasons::FIRST);
     assert_eq!(row.offered(), if parts { tasks::Reasons::EMPTY } else { tasks::Reasons::ALL });
-    let choice = row.llm.as_ref().expect("stored choice");
+    let choice = row.llm().expect("stored choice");
     assert_eq!(choice.main, story::M1);
     assert_eq!(choice.later.as_ref().map(|later| later.main), later.then_some(story::M2));
     let attempt = row.attempt;
@@ -344,7 +344,7 @@ fn question_row(seed: u64, parts: bool) {
     );
     assert_eq!(row.offered(), if parts { tasks::Reasons::QUESTION } else { tasks::Reasons::ALL });
     assert_eq!(row.inbox.as_ref(), [question]);
-    assert_eq!(row.llm.as_ref().expect("original choice retained").main, story::M1);
+    assert_eq!(row.llm().expect("original choice retained").main, story::M1);
     world.close();
 }
 

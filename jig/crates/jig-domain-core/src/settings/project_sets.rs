@@ -89,8 +89,9 @@ impl Core {
         let mut child = Queue::uncapped();
         for number in self.tasks.standing_project_agents(project) {
             let row = self.tasks.task(number).expect("live standing agent");
-            let tasks::Executor::Agent { charter } = row.executor() else { unreachable!("standing agent executor") };
-            let name = match &row.scope {
+            let agent = row.agent().expect("standing agent executor");
+            let charter = agent.charter;
+            let name = match &agent.scope {
                 Some(tasks::CharterRef::Project(name)) => Some(name.as_ref()),
                 Some(tasks::CharterRef::Composed { .. }) => None,
                 None => match self.charter(charter) {

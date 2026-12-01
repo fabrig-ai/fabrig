@@ -401,7 +401,7 @@ fn assert_tasks_codec(before: TaskRecord) {
         spec: Box::new(before.spec.clone()),
         contract: before.contract.clone(),
         authority: before.authority.clone(),
-        instructions: before.instructions.clone(),
+        instructions: before.instructions().map(Box::from),
     };
     let cold = codec::encode(&cold, &limits, &[]).expect("cold record");
     let live = Stored::Live(Box::new(before.clone()));

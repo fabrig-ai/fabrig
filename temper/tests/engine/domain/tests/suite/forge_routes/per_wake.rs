@@ -330,7 +330,7 @@ fn the_reference_goal_reads_its_cut_then_its_questions_part() {
     assert_eq!(next.run.policy.model.effort.as_deref(), Some(b"high".as_slice()), "row 3: later effort");
     assert!(next.messages.contains(&question), "row 3: start carries the question");
     let stored = live_task(&world, first.task);
-    assert_eq!(stored.llm.as_ref(), template.llm.as_ref(), "row 3: original choice retained");
+    assert_eq!(stored.llm(), template.llm.as_ref(), "row 3: original choice retained");
     assert_eq!(stored.revisions.spec, 0, "row 3: no amendment");
     world.close();
 }

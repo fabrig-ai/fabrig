@@ -286,7 +286,7 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     let row = core.tasks.task(1).expect("claimed job");
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
     assert_eq!(row.numbers.reserved, 0);
-    assert_eq!(row.kept_account, None);
+    assert_eq!(row.kept_account(), None);
     let proof = core.runs.proof(1).expect("job proof");
     assert_eq!(proof.conversation, attempt);
     assert!(proof.accounts.is_empty());

@@ -4,7 +4,7 @@ use crate::domain::{Domain, record};
 
 pub(crate) fn next(domain: &Domain, task: u64, after: Option<u64>) -> Option<Word> {
     let task_record = record(domain, task)?;
-    if task_record.llm_changed {
+    if task_record.llm_changed() {
         return None;
     }
     let mut next = None;

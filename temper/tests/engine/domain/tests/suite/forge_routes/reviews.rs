@@ -213,7 +213,7 @@ fn a_floor_review_uses_deployment_words_while_its_producer_binds() {
     let (mut world, _, producer, branch) = change_world_in(world, Change::default());
     assert_eq!(producer.charter, 2);
     let task = live_task(&world, producer.task);
-    assert_eq!(task.scope, Some(jig_domain_tasks::CharterRef::Project(b"implementer".as_slice().into())));
+    assert_eq!(task.scope().cloned(), Some(jig_domain_tasks::CharterRef::Project(b"implementer".as_slice().into())));
     assert_eq!(task.charters, REVISION);
     assert_eq!(producer.run.policy.instructions.as_ref(), PRODUCER);
     let head = produce(&mut world, &producer, &branch);
@@ -221,7 +221,7 @@ fn a_floor_review_uses_deployment_words_while_its_producer_binds() {
     assert_review_head(&world, &reviewer, head);
     assert_eq!(reviewer.charter, 4);
     let task = live_task(&world, reviewer.task);
-    assert_eq!(task.scope, None);
+    assert_eq!(task.scope(), None);
     assert_eq!(task.charters, REVISION);
     assert_eq!(reviewer.run.policy.instructions, deployment);
 }

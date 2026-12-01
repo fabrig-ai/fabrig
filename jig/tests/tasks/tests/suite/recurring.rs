@@ -78,9 +78,9 @@ fn an_occurrence_keeps_its_members_llm_choice() {
     assert_eq!(world.make(Party::Deployment { project: 1 }, vec![master]), Reply::Made(vec![9]));
     world.open_period(1, 100_000);
     batch(&mut world, 9, 1, 10);
-    assert_eq!(world.record(10).llm, Some(llm.clone()));
+    assert_eq!(world.record(10).llm().cloned(), Some(llm.clone()));
     world.restart();
-    assert_eq!(world.record(10).llm, Some(llm));
+    assert_eq!(world.record(10).llm().cloned(), Some(llm));
 }
 
 #[test]

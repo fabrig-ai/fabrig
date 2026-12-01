@@ -288,7 +288,7 @@ fn people_fit_refusal_keeps_the_key_without_failing_the_other_script() {
 fn stored_llm_choice_names_the_task_that_configuration_cannot_hold() {
     let (mut core, env) = loaded();
     let mut row = task();
-    row.llm = Some(tasks::LlmChoice {
+    row.agent_mut().expect("agent fixture").llm = Some(tasks::LlmChoice {
         later: None,
         account: None,
         main: tasks::ModelEffort { model: u8::MAX, effort: None, speed: None },
@@ -405,7 +405,7 @@ fn member() -> tasks::New {
         number: 2,
         project: row.project,
         executor: row.executor(),
-        llm: row.llm,
+        llm: row.llm().cloned(),
         spec: row.spec,
         contract: row.contract,
         authority: row.authority,

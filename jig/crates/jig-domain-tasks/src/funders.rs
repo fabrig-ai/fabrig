@@ -117,7 +117,7 @@ pub(crate) fn can_reserve(
                 if let Some((finishing, charge)) = direct_finish
                     && finishing == number
                 {
-                    let Some(reserved) = after.reserved.checked_sub(funder.run_reserved) else { return false };
+                    let Some(reserved) = after.reserved.checked_sub(funder.run_reserved()) else { return false };
                     let Some(spent) = after.spent.checked_add(charge) else { return false };
                     after.reserved = reserved;
                     after.spent = spent;

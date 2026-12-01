@@ -9,7 +9,6 @@ const AGENT: domain::Executor = domain::Executor::Agent { charter: 11 };
 const JOB: domain::Executor = domain::Executor::Job { kind: 7 };
 const PERSON: domain::Executor = domain::Executor::Person(domain::PersonAddress::Role(7));
 const PROCEDURE: domain::Executor = domain::Executor::Procedure { connector: 1, code: 6 };
-const EXECUTORS: [domain::Executor; 4] = [AGENT, JOB, PERSON, PROCEDURE];
 
 #[derive(Clone)]
 struct FlatTask {
@@ -21,7 +20,6 @@ fn blank(executor: domain::Executor, limits: &wire::Limits) -> FlatTask {
     let mut row = fixtures::task_record_with_part(domain::ExecutorPart::new(executor));
     row.part = domain::ExecutorPart::new(executor);
     // Keep the focus on the executor columns, not on model-number translation.
-    row.llm = None;
     row.proposal = None;
     row.authority.models = domain::Models::NONE;
     FlatTask { ended: record::task_record(&row, limits, None).expect("common columns fit"), parked_result: None }
@@ -60,53 +58,7 @@ impl FlatTask {
             words_woken,
             held_since,
         } = record;
-        let wire::TaskHistory {
-            last_activity,
-            ended_below,
-            ended_delegates,
-            question_lines,
-            hold,
-            placed,
-            proposal_rows,
-            instructions,
-            refused,
-            grace,
-            settings,
-            charters,
-            scope,
-            composed_scope,
-            revisions,
-            created_at,
-            changed,
-            phase_since,
-            run_since,
-            retry_notice,
-            ended_at,
-            revision,
-        } = history;
-        let history = wire::HotHistory {
-            last_activity,
-            ended_below,
-            ended_delegates,
-            question_lines,
-            hold,
-            placed,
-            proposal_rows,
-            refused,
-            grace,
-            settings,
-            charters,
-            scope,
-            composed_scope,
-            revisions,
-            created_at,
-            changed,
-            phase_since,
-            run_since,
-            retry_notice,
-            ended_at,
-            revision,
-        };
+        let (history, instructions) = split_history(history);
         let wire::TaskDefinition {
             label,
             flags,
@@ -171,6 +123,57 @@ impl FlatTask {
         let cold = wire::LiveCold { spec, contract, authority, instructions };
         (row(wire::Value::LiveHot(hot), limits), row(wire::Value::LiveCold(cold), limits))
     }
+}
+
+fn split_history(history: wire::TaskHistory) -> (wire::HotHistory, Option<Box<[u8]>>) {
+    let wire::TaskHistory {
+        last_activity,
+        ended_below,
+        ended_delegates,
+        question_lines,
+        hold,
+        placed,
+        proposal_rows,
+        instructions,
+        refused,
+        grace,
+        settings,
+        charters,
+        scope,
+        composed_scope,
+        revisions,
+        created_at,
+        changed,
+        phase_since,
+        run_since,
+        retry_notice,
+        ended_at,
+        revision,
+    } = history;
+    let hot = wire::HotHistory {
+        last_activity,
+        ended_below,
+        ended_delegates,
+        question_lines,
+        hold,
+        placed,
+        proposal_rows,
+        refused,
+        grace,
+        settings,
+        charters,
+        scope,
+        composed_scope,
+        revisions,
+        created_at,
+        changed,
+        phase_since,
+        run_since,
+        retry_notice,
+        ended_at,
+        revision,
+    };
+    (hot, instructions)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -241,7 +244,6 @@ fn word(number: u64, kind: wire::MessageKind) -> wire::Word {
 
 fn recurring(limit: &wire::Limits, target: &mut FlatTask) {
     let mut fixture = fixtures::recurring_task_record();
-    fixture.llm = None;
     fixture.authority.models = domain::Models::NONE;
     target.ended.record.definition.recurring =
         record::task_record(&fixture, limit, None).expect("recurring fixture fits").record.definition.recurring;
@@ -397,13 +399,49 @@ fn agent() -> [Field; 15] {
     ]
 }
 
+const SCOPES: [Field; 2] = [
+    Field::new(Owner::Agent, TASK_HISTORY_SCOPE, HOT_HISTORY_SCOPE, |row| {
+        row.ended.record.history.scope = Some(b"implementer".as_slice().into());
+    }),
+    Field::new(Owner::Agent, TASK_HISTORY_COMPOSED_SCOPE, HOT_HISTORY_COMPOSED_SCOPE, |row| {
+        row.ended.record.history.composed_scope =
+            Some(wire::CharterComposed { way: b"review".as_slice().into(), recipe: b"review-code".as_slice().into() });
+    }),
+];
+
+fn agent_charter_and_budget() -> [Field; 6] {
+    use Owner::Agent;
+    [
+        Field::new(Agent, TASK_HISTORY_INSTRUCTIONS, LIVE_COLD_INSTRUCTIONS, |row| {
+            row.ended.record.history.instructions = Some(b"Use the evidence".as_slice().into());
+        }),
+        Field::new(Agent, TASK_DEFINITION_LLM, HOT_DEFINITION_LLM, |row| {
+            row.ended.record.definition.llm = Some(wire::LlmChoice {
+                main: wire::ModelEffort { model: 1, effort: Some(2), speed: None },
+                subagents: list([wire::ModelEffort { model: 2, effort: None, speed: None }]),
+                later: Some(wire::LlmLater {
+                    main: wire::ModelEffort { model: 2, effort: None, speed: Some(b"fast".as_slice().into()) },
+                    subagents: list([wire::ModelEffort { model: 1, effort: Some(2), speed: None }]),
+                }),
+                account: Some(31),
+            });
+        }),
+        Field::new(Agent, TASK_DEFINITION_KEPT_ACCOUNT, HOT_DEFINITION_KEPT_ACCOUNT, |row| {
+            row.ended.record.definition.kept_account = Some(41);
+        }),
+        Field::both(Agent, TASK_RUN_LLM_CHANGED, |row| row.ended.record.run.llm_changed = true),
+        Field::both(Agent, TASK_RUN_RUN_SPENT, |row| row.ended.record.run.run_spent = 5),
+        Field::both(Agent, TASK_RUN_RUN_RESERVED, |row| row.ended.record.run.run_reserved = 7),
+    ]
+}
+
 fn fields() -> impl Iterator<Item = Field> {
     person_and_procedure().into_iter().chain(hosted()).chain(agent())
 }
 
 fn full(executor: domain::Executor, limits: &wire::Limits) -> FlatTask {
     let mut task = blank(executor, limits);
-    for field in fields() {
+    for field in fields().chain(agent_charter_and_budget()) {
         if field.owner.keeps(executor) {
             (field.set)(&mut task);
         }
@@ -413,8 +451,13 @@ fn full(executor: domain::Executor, limits: &wire::Limits) -> FlatTask {
 
 pub(super) fn round_trip() {
     let limits = tasks_limits();
-    for executor in EXECUTORS {
-        let row = full(executor, &limits);
+    for (executor, scope) in
+        [(AGENT, Some(&SCOPES[0])), (AGENT, Some(&SCOPES[1])), (JOB, None), (PERSON, None), (PROCEDURE, None)]
+    {
+        let mut row = full(executor, &limits);
+        if let Some(scope) = scope {
+            (scope.set)(&mut row);
+        }
         let (hot, cold) = row.live(&limits);
         let live = tasks::decode_live(&hot, &cold, &limits, &[]).expect("read flat live record");
         let domain::Stored::Live(live_task) = &live else { panic!("expected a live task") };
@@ -426,7 +469,10 @@ pub(super) fn round_trip() {
             spec: Box::new(live_task.spec.clone()),
             contract: live_task.contract.clone(),
             authority: live_task.authority.clone(),
-            instructions: live_task.instructions.clone(),
+            instructions: match live_task.instructions() {
+                Some(words) => Some(Box::from(words)),
+                None => None,
+            },
         };
         assert_eq!(tasks::encode(&cold_record, &limits, &[]), Ok(cold), "{executor:?} cold");
         let ended = row.ended(&limits);
@@ -440,15 +486,23 @@ pub(super) fn round_trip() {
 
 pub(super) fn refuse_foreign_fields() {
     let limits = tasks_limits();
-    for Field { owner, ended, hot, set } in fields() {
-        let executor = owner.other();
-        let mut row = full(executor, &limits);
-        set(&mut row);
-        let problem = |path| Err(wire::Problem { path, reason: skein_codec::Reason::Malformed });
-        let (hot_bytes, cold_bytes) = row.live(&limits);
-        assert_eq!(tasks::decode_live(&hot_bytes, &cold_bytes, &limits, &[]), problem(hot), "{executor:?} hot");
-        if let Some(path) = ended {
-            assert_eq!(tasks::decode(&row.ended(&limits), &limits, &[]), problem(path), "{executor:?} ended");
+    for field in fields() {
+        refuse(&limits, field.owner.other(), &field);
+    }
+    for field in SCOPES.into_iter().chain(agent_charter_and_budget()) {
+        for executor in [JOB, PERSON, PROCEDURE] {
+            refuse(&limits, executor, &field);
         }
+    }
+}
+
+fn refuse(limits: &wire::Limits, executor: domain::Executor, field: &Field) {
+    let mut row = full(executor, limits);
+    (field.set)(&mut row);
+    let problem = |path| Err(wire::Problem { path, reason: skein_codec::Reason::Malformed });
+    let (hot_bytes, cold_bytes) = row.live(limits);
+    assert_eq!(tasks::decode_live(&hot_bytes, &cold_bytes, limits, &[]), problem(field.hot), "{executor:?} live");
+    if let Some(path) = field.ended {
+        assert_eq!(tasks::decode(&row.ended(limits), limits, &[]), problem(path), "{executor:?} ended");
     }
 }

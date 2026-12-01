@@ -2116,10 +2116,9 @@ fn a_closer_in_a_people_batch_round_trips() {
 }
 
 #[test]
-fn task_and_creation_charter_scopes_are_kept_in_hot_and_ended_rows() {
+fn recurring_creation_charter_scopes_are_kept_in_hot_and_ended_rows() {
     use jig_domain_tasks as t;
     let mut task = fixtures::recurring_task_record();
-    task.scope = Some(t::CharterRef::Project(b"implementer".as_slice().into()));
     task.charters = 7;
     task.procedure_mut().expect("procedure task fixture").recurring.as_mut().unwrap().template.batch[0].charter_scope =
         t::CharterScope::Deployment;

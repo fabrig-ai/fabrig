@@ -203,7 +203,7 @@ fn sent_words_follow_prepared_parts_and_always_complete_their_route() {
         let (mut core, limits) = preparing_parts(parts, true);
         if own {
             let mut row = core.tasks.task(1).unwrap().clone();
-            row.instructions = Some(b"own".as_slice().into());
+            row.agent_mut().expect("agent fixture").instructions = Some(b"own".as_slice().into());
             fixtures::restore(&mut core, &limits, Box::new([row]));
         }
         let prepared = core.preparation.context(1).unwrap().clone();

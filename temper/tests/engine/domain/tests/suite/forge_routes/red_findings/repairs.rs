@@ -334,7 +334,7 @@ fn a_named_repair_makes_one_funded_goal_and_routes_two_findings_in_its_kept_deci
     assert_eq!(goal_row.numbers.budget, 20);
     assert_eq!(task(&world, triager.task).numbers.reserved, parent.numbers.reserved + 20);
     assert_eq!((goal_row.tracked, goal_row.label), (Some(7), 2));
-    assert_eq!(goal_row.llm.as_ref().expect("repair story fixture").main.model, 0);
+    assert_eq!(goal_row.llm().expect("repair story fixture").main.model, 0);
     assert_eq!(
         goal_row.flags,
         tasks::Flags {
@@ -449,7 +449,7 @@ fn an_owner_repairs_as_the_triagers_delegate_and_keeps_prior_failing_ids_until_j
     let goal = *goal;
     assert_eq!(task(&world, goal).requester, tasks::Party::Task(triager.task));
     assert_eq!(task(&world, goal).funder, tasks::Funder::Task(triager.task));
-    assert_eq!(task(&world, goal).llm, None, "none takes the charter's current default");
+    assert_eq!(task(&world, goal).llm(), None, "none takes the charter's current default");
     assert!(super::super::decided::rows(&world).is_empty(), "a party repair writes no row");
     let repair = row(&world, 1).repair.as_ref().expect("repair story fixture");
     assert_eq!((repair.goal, repair.attempts, repair.cancelled), (goal, 2, false));

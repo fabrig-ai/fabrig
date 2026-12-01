@@ -380,7 +380,7 @@ pub(crate) fn after_message(
             }
             // A run behind its choice hears nothing more: the message starts the next run
             // (domain/tasks/changes.md).
-            if row.llm_changed {
+            if row.llm_changed() {
                 if !row.run().expect("message for a hosted attempt").narrowing {
                     let row = &mut task_mut(domain, number).expect("message task live").record;
                     row.run_mut().expect("message for a hosted attempt").narrowing = true;

@@ -333,7 +333,7 @@ fn a_way_goal_uses_its_edge_and_an_advisor_is_a_leaf() {
     let row = live_task(&world, child);
     let recipe = test_access::core(world.root.test_engine()).work(run.task).unwrap().named(b"inner").unwrap();
     assert_eq!((row.work, row.recipe.as_deref()), (run.task, Some(b"inner".as_slice())));
-    assert_eq!(row.scope, Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
+    assert_eq!(row.scope().cloned(), Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
     assert_eq!(row.executor(), live_task(&world, run.task).executor());
     assert_eq!(
         (&row.contract, row.flags, row.label),
@@ -397,8 +397,8 @@ fn assert_lens(world: &mut World, change: u64, mut at: usize) {
         if row.requester != tasks::Party::Task(change) || !matches!(row.contract, tasks::Contract::Verdict { .. }) {
             continue;
         }
-        if row.scope.is_none() {
-            assert_eq!(row.llm, None, "the floor's review does not take the way gate's choice");
+        if row.scope().is_none() {
+            assert_eq!(row.llm(), None, "the floor's review does not take the way gate's choice");
             super::super::goal_landing::finish_run(
                 world,
                 &gate,
@@ -406,8 +406,8 @@ fn assert_lens(world: &mut World, change: u64, mut at: usize) {
             );
             continue;
         }
-        assert_eq!(row.scope, Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
-        assert_eq!(row.llm, Some(model_at(0)));
+        assert_eq!(row.scope().cloned(), Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
+        assert_eq!(row.llm().cloned(), Some(model_at(0)));
         return;
     }
     let row = super::super::light_rules::change_row(world, change);
@@ -776,9 +776,9 @@ fn a_change_tool_uses_way_agent_models_and_can_replace_the_producer() {
         );
         let producer = super::super::reviews::producer_for(&mut world, change);
         let row = live_task(&world, producer.task);
-        assert_eq!(row.llm, Some(expected));
+        assert_eq!(row.llm().cloned(), Some(expected));
         assert_eq!(
-            row.scope,
+            row.scope().cloned(),
             Some(tasks::CharterRef::Composed { way: b"nest".as_slice().into(), recipe: b"build".as_slice().into() })
         );
         let at = world.assigned.len();

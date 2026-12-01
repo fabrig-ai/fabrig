@@ -9,7 +9,7 @@ pub(super) enum Layout {
 }
 
 impl Layout {
-    fn path(self, ended: wire::Path, hot: wire::Path) -> wire::Path {
+    pub(super) fn path(self, ended: wire::Path, hot: wire::Path) -> wire::Path {
         match self {
             Self::Ended => ended,
             Self::Hot => hot,
@@ -111,6 +111,25 @@ fn check_hosted(source: &wire::BeforeTalk, layout: Layout) -> Result<(), wire::P
 fn check_agent(source: &wire::BeforeTalk, layout: Layout) -> Result<(), wire::Problem> {
     let run = &source.run;
     let interests = &source.interests;
+    let history = &source.history;
+    let definition = &source.definition;
+    at_default(history.scope.is_none(), layout.path(paths::TASK_HISTORY_SCOPE, paths::HOT_HISTORY_SCOPE))?;
+    at_default(
+        history.composed_scope.is_none(),
+        layout.path(paths::TASK_HISTORY_COMPOSED_SCOPE, paths::HOT_HISTORY_COMPOSED_SCOPE),
+    )?;
+    at_default(
+        history.instructions.is_none(),
+        layout.path(paths::TASK_HISTORY_INSTRUCTIONS, paths::LIVE_COLD_INSTRUCTIONS),
+    )?;
+    at_default(definition.llm.is_none(), layout.path(paths::TASK_DEFINITION_LLM, paths::HOT_DEFINITION_LLM))?;
+    at_default(
+        definition.kept_account.is_none(),
+        layout.path(paths::TASK_DEFINITION_KEPT_ACCOUNT, paths::HOT_DEFINITION_KEPT_ACCOUNT),
+    )?;
+    at_default(!run.llm_changed, paths::TASK_RUN_LLM_CHANGED)?;
+    at_default(run.run_spent == 0, paths::TASK_RUN_RUN_SPENT)?;
+    at_default(run.run_reserved == 0, paths::TASK_RUN_RUN_RESERVED)?;
     at_default(source.session.is_none(), layout.path(paths::BEFORE_TALK_SESSION, paths::LIVE_HOT_SESSION))?;
     at_default(
         source.history.refused.is_empty(),

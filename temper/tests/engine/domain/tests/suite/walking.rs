@@ -88,7 +88,7 @@ fn walking_referee_rejects_duplicate_transaction_keys_and_transcripts() {
         .clone();
     let mut charged = task.clone();
     charged.agent_mut().expect("agent task").turn = 1;
-    charged.run_spent = 3;
+    charged.agent_mut().expect("agent fixture").run_spent = 3;
     charged.numbers.spent = 3;
     let charged = Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(charged))));
     let writes = [Write::Save(charged.clone()), Write::Save(row.clone()), Write::Save(row.clone())];
@@ -353,7 +353,7 @@ fn walking_referee_rejects_missing_or_split_current_claim_turn_and_terminal_proo
     let mut live = task.clone();
     live.phase = tasks::Phase::Active(tasks::Active::Claimed { attempt: task.attempt });
     live.agent_mut().expect("agent task").turn = 0;
-    live.run_spent = 0;
+    live.agent_mut().expect("agent fixture").run_spent = 0;
     let initial = Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(
         temper_engine_domain::RunProof {
             kept_part: 0,
@@ -384,7 +384,7 @@ fn walking_referee_rejects_missing_or_split_current_claim_turn_and_terminal_proo
     WalkingReferee::default().commit(&[claim, Write::Save(initial)]).expect("claim proof shares transaction");
     live.phase = tasks::Phase::Active(tasks::Active::Running { attempt: task.attempt });
     live.agent_mut().expect("agent task").turn = 1;
-    live.run_spent = 3;
+    live.agent_mut().expect("agent fixture").run_spent = 3;
     live.numbers.spent = 3;
     let turn = world
         .store

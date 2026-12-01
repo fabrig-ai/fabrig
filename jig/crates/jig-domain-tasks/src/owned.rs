@@ -475,7 +475,7 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
     bytes(size_of::<TaskRecord>())?
         .checked_add(counts)?
         .checked_add(bytes(task.recipe.as_deref().unwrap_or_default().len())?)?
-        .checked_add(charter_ref_bytes(task.scope.as_ref())?)?
+        .checked_add(charter_ref_bytes(task.scope())?)?
         .checked_add(match task.open_attempt() {
             Some(open) => run_sources_bytes(open.sources.as_ref())?,
             None => 0,
@@ -512,11 +512,11 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
             None => 0,
         })?
         .checked_add(spec_bytes(&task.spec)?)?
-        .checked_add(match &task.instructions {
+        .checked_add(match task.instructions() {
             Some(instructions) => bytes(instructions.len())?,
             None => 0,
         })?
-        .checked_add(llm_bytes(task.llm.as_ref())?)?
+        .checked_add(llm_bytes(task.llm())?)?
         .checked_add(authority_bytes(&task.authority)?)?
         .checked_add(contract_bytes(&task.contract)?)?
         .checked_add(phase_bytes(&task.phase)?)?

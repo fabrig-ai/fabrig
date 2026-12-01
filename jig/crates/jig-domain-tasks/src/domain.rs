@@ -235,7 +235,7 @@ impl Domain {
             }
             let incompatible = match models {
                 None => true,
-                Some(models) => match &row.llm {
+                Some(models) => match row.llm() {
                     None => !crate::llm::any_allowed(models, row.authority.models),
                     Some(choice) => {
                         let mut fits = models.contains(&choice.main.model);
@@ -1887,7 +1887,7 @@ pub(crate) fn save_cold(task: &Task, out: &mut Queue<Request>) {
             previous.spec != task.record.spec
                 || previous.contract != task.record.contract
                 || previous.authority != task.record.authority
-                || previous.instructions != task.record.instructions
+                || previous.instructions() != task.record.instructions()
         }
     };
     if changed {
@@ -1901,7 +1901,10 @@ fn cold(task: &Task) -> Stored {
         spec: Box::new(task.record.spec.clone()),
         contract: task.record.contract.clone(),
         authority: task.record.authority.clone(),
-        instructions: task.record.instructions.clone(),
+        instructions: match task.record.instructions() {
+            Some(words) => Some(Box::from(words)),
+            None => None,
+        },
     }
 }
 
@@ -2149,6 +2152,16 @@ pub(crate) fn make_admitted(
             inherited_work
         };
         let mut part = crate::ExecutorPart::new(crate::bound_executor(new.executor, bindings, at));
+        match &mut part {
+            crate::ExecutorPart::Agent(agent) => {
+                agent.scope = match bindings.get(at) {
+                    Some(Some(binding)) => Some(binding.scope.clone()),
+                    Some(None) | None => None,
+                };
+                agent.llm = new.llm;
+            }
+            crate::ExecutorPart::Procedure(_) | crate::ExecutorPart::Person(_) | crate::ExecutorPart::Job(_) => {}
+        }
         if let Some(template) = new.recurring {
             let crate::ExecutorPart::Procedure(procedure) = &mut part else {
                 unreachable!("recurring template was admitted for a procedure");
@@ -2170,10 +2183,6 @@ pub(crate) fn make_admitted(
             placed: None,
             settings: crate::SettingsRevision { task: domain.newest, run: None },
             charters,
-            scope: match bindings.get(at) {
-                Some(Some(binding)) => Some(binding.scope.clone()),
-                Some(None) | None => None,
-            },
             label: new.label,
             flags: new.flags,
             last_activity: env.wall,
@@ -2182,9 +2191,6 @@ pub(crate) fn make_admitted(
             question_lines: Box::new([]),
             hold: 0,
             proposal_rows: Box::new([]),
-            instructions: None,
-            llm: new.llm,
-            kept_account: None,
             grace: None,
             created_at: env.wall,
             changed: env.wall,
@@ -2196,15 +2202,12 @@ pub(crate) fn make_admitted(
             milestone: 0,
             activity: 0,
             due_reason: crate::Why::Made,
-            llm_changed: false,
             result_position: 0,
             escalation: crate::Escalation::Unheld { revision: 0 },
             proposal: None,
             number,
             project: new.project,
             requester: creator,
-            run_spent: 0,
-            run_reserved: 0,
             root: root.unwrap_or(number),
             depth,
             part,

@@ -39,7 +39,7 @@ pub(crate) fn preparation_offered(core: &Core, context: &tasks::RunContext) -> t
         tasks::Executor::Agent { .. } => offered_kinds(
             core.charter_of(context.task),
             project_words(core, context.task),
-            task.instructions.is_some(),
+            task.instructions().is_some(),
             context.reasons,
             task.flags.ended_by == tasks::EndedBy::Standing,
         ),
@@ -81,8 +81,8 @@ pub(crate) fn preparation_facts(core: &Core, context: &tasks::RunContext) -> Opt
 /// The held project's words and this attempt's overlay, only for run preparation.
 pub(crate) fn project_words(core: &Core, task: u64) -> Option<(&[u8], &[CharterPart], Option<&Overlay>)> {
     let row = core.tasks.task(task)?;
-    let scope = row.scope.as_ref()?;
-    let tasks::Executor::Agent { charter } = row.executor() else { unreachable!("bound agent task") };
+    let agent = row.agent()?;
+    let scope = agent.scope.as_ref()?;
     let (instructions, parts) = match scope {
         tasks::CharterRef::Project(name) => {
             let words = core.project_charter_words(row.project, row.charters, name).expect("held charter binding");
@@ -94,7 +94,7 @@ pub(crate) fn project_words(core: &Core, task: u64) -> Option<(&[u8], &[CharterP
             (words.instructions.as_ref(), words.parts.as_ref())
         }
     };
-    let overlay = core.overlay_at(charter, row.settings.run.unwrap_or(row.settings.task));
+    let overlay = core.overlay_at(agent.charter, row.settings.run.unwrap_or(row.settings.task));
     Some((instructions, parts, overlay))
 }
 

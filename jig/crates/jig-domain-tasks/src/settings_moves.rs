@@ -8,7 +8,7 @@ fn may(task: &TaskRecord, newest: u32, charters: &[CharterModels]) -> bool {
     let Executor::Agent { charter } = task.executor() else { return false };
     let Some(version) = crate::llm::version(charters, charter, newest) else { return false };
     let Some(models) = version.models.as_deref() else { return false };
-    let Some(choice) = &task.llm else { return crate::llm::any_allowed(models, task.authority.models) };
+    let Some(choice) = task.llm() else { return crate::llm::any_allowed(models, task.authority.models) };
     if !takes_choices(version, models, choice.main, &choice.subagents) {
         return false;
     }

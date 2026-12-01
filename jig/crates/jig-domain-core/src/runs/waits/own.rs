@@ -240,7 +240,7 @@ impl Own {
         let wait = if let Phase::Active(tasks::Active::BackingOff { until }) = row.phase {
             // Backoff has a reset but need not have a source to name.
             TaskRunWait::Account {
-                account: row.kept_account,
+                account: row.kept_account(),
                 source: None,
                 why: TaskWaitWhy::Source(TaskSourceState::Later { until: Some(until) }),
             }

@@ -443,10 +443,10 @@ fn task_with_lineage(
         parameters,
         instructions: match row.executor() {
             tasks::Executor::Agent { charter } => {
-                let value = match &row.instructions {
+                let value = match row.instructions() {
                     Some(instructions) => Some(instructions),
                     None => match core.charter_at(charter, row.settings.task) {
-                        Some(charter) => Some(&charter.policy.instructions),
+                        Some(charter) => Some(charter.policy.instructions.as_ref()),
                         None => None,
                     },
                 };
@@ -458,7 +458,7 @@ fn task_with_lineage(
             tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => None,
         },
         llm: core.document_llm(row),
-        kept_account: row.kept_account,
+        kept_account: row.kept_account(),
         run_wait: match row.phase {
             tasks::Phase::Active(tasks::Active::Preparing) => super::task_wait::waiting(core, row),
             tasks::Phase::Active(_)

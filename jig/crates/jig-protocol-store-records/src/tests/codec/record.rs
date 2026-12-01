@@ -164,6 +164,36 @@ fn non_hosted_tasks_write_only_creation_values_for_runs() {
 mod legacy;
 
 #[test]
+fn agent_charter_and_budget_round_trip_live_and_ended() {
+    for scope in [
+        domain::CharterRef::Project(b"implementer".as_slice().into()),
+        domain::CharterRef::Composed { way: b"review".as_slice().into(), recipe: b"review-code".as_slice().into() },
+    ] {
+        let mut task = fixtures::task_record();
+        let agent = task.agent_mut().expect("agent fixture");
+        agent.scope = Some(scope);
+        agent.instructions = Some(b"Use the evidence".as_slice().into());
+        let model = domain::ModelEffort { model: 1, effort: Some(2), speed: None };
+        agent.llm = Some(domain::LlmChoice {
+            main: model,
+            subagents: Box::new([]),
+            later: Some(domain::LlmLater { main: domain::ModelEffort { model: 2, ..model }, subagents: Box::new([]) }),
+            account: Some(31),
+        });
+        agent.kept_account = Some(41);
+        agent.llm_changed = true;
+        agent.run_spent = 5;
+        agent.run_reserved = 7;
+        let live = live_record(task.clone());
+        assert_eq!(saved_tasks(&live), Ok(live));
+        task.phase =
+            domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report { words: b"done".as_slice().into() }));
+        let ended = domain::Stored::Ended(Box::new(task));
+        assert_eq!(saved_tasks(&ended), Ok(ended));
+    }
+}
+
+#[test]
 fn legacy_executor_records_round_trip_byte_for_byte() {
     legacy::round_trip();
 }
@@ -382,14 +412,19 @@ fn a_live_task_record_reads_back_whole() {
         let mut record = fixtures::task_record();
         record.run_mut().expect("hosted fixture").reasons = reasons;
         record.run_mut().expect("hosted fixture").offered = offered;
-        record.llm.as_mut().expect("fixture choice").later = Some(domain::LlmLater {
-            main: domain::ModelEffort { model: 7, effort: Some(1), speed: skein_lib::Name::from_checked(b"standard") },
-            subagents: Box::new([domain::ModelEffort {
-                model: 0,
-                effort: None,
-                speed: skein_lib::Name::from_checked(b"ultrafast"),
-            }]),
-        });
+        record.agent_mut().expect("agent fixture").llm.as_mut().expect("fixture choice").later =
+            Some(domain::LlmLater {
+                main: domain::ModelEffort {
+                    model: 7,
+                    effort: Some(1),
+                    speed: skein_lib::Name::from_checked(b"standard"),
+                },
+                subagents: Box::new([domain::ModelEffort {
+                    model: 0,
+                    effort: None,
+                    speed: skein_lib::Name::from_checked(b"ultrafast"),
+                }]),
+            });
         let row = domain::Stored::Live(Box::new(record));
         assert_eq!(saved_tasks(&row), Ok(row));
     }
@@ -669,8 +704,9 @@ fn each_subscription_kind_reads_back() {
 }
 fn a_task_record_without_optional_values_reads_back() {
     let mut record = fixtures::task_record();
-    record.instructions = None;
-    record.llm = None;
+    let agent = record.agent_mut().expect("agent fixture");
+    agent.instructions = None;
+    agent.llm = None;
     record.grace = None;
     record.run_mut().expect("hosted fixture").run_since = None;
     record.run_mut().expect("hosted fixture").retry_notice = None;

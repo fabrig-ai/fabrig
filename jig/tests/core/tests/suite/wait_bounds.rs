@@ -488,7 +488,7 @@ fn a_waiting_run_is_cancelled_then_held_as_parked_with_its_turn() {
     assert_eq!(held(&world, task, Hold::Waited), "Waited 24 h for news since 2026-11-24T06:07Z.");
     let row = live_row(&world, task);
     assert_eq!(row.tries(), tasks::Tries::NONE);
-    assert_eq!(row.run_spent, 2);
+    assert_eq!(row.run_spent(), 2);
     assert!(matches!(row.phase, Phase::Held { was: tasks::Was::Active(Active::Due), .. }));
     assert!(world.store.rows.values().any(|record| matches!(record,
         root::Record::Core(core::Record::Tasks(tasks::Stored::Activity(line))) if line.task == task && matches!(line.line,

@@ -795,7 +795,7 @@ fn a_source_switch_keeps_the_account_and_committed_conversation() {
     else {
         panic!("task pin")
     };
-    assert_eq!(row.kept_account, Some(account));
+    assert_eq!(row.kept_account(), Some(account));
     let root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof))) =
         &world.store.rows[&root::Key::Core(core::Key::Core(core::CoreKey::RunProof(task)))]
     else {
@@ -826,7 +826,7 @@ fn a_terminal_source_limit_waits_without_a_try_until_resume() {
     assert_eq!(world.assignments.len(), count);
     let row = jig_core_world::fixtures::live_row(&world, task);
     assert_eq!(row.tries(), jig_domain_tasks::Tries::NONE);
-    assert_eq!((row.run_reserved, row.numbers.spent), (0, 1));
+    assert_eq!((row.run_reserved(), row.numbers.spent), (0, 1));
     ask(
         &mut world,
         41,
@@ -845,7 +845,7 @@ fn claim_keeps_pin_and_bindings(world: &World, task: u64, attempt: u64, account:
     world.commits.iter().any(|writes| {
         let pin = writes.iter().any(|write| matches!(write,
             root::Write::Save(root::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(row))))
-            if row.number == task && row.attempt == attempt && row.kept_account == Some(account)));
+            if row.number == task && row.attempt == attempt && row.kept_account() == Some(account)));
         let bindings = writes.iter().any(|write| matches!(write,
             root::Write::Save(root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof))))
             if proof.task == task && proof.attempt == attempt

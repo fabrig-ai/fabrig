@@ -590,7 +590,7 @@ fn a_task_created_without_an_llm_choice_keeps_none_and_its_run_uses_the_default(
             root::Record::Core(_) | root::Record::Connector { .. } => None,
         })
         .expect("durable chat");
-    assert_eq!(chat.llm, None, "its run check resolves the default");
+    assert_eq!(chat.llm(), None, "its run check resolves the default");
     assert_eq!(assignment.run.policy.model.name.as_ref(), b"scripted");
     assert_eq!(assignment.run.policy.model.effort.as_deref(), Some(b"low".as_slice()), "its first declared effort");
 }

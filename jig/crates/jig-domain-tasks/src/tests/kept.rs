@@ -152,7 +152,7 @@ fn an_agent_finish_waits_for_live_delegates_unless_it_cancels_them() {
         assert_eq!(row.turn(), 1);
         assert_eq!(row.run().unwrap().saved.as_ref(), saved.as_ref());
         assert_eq!(row.numbers.spent, 2);
-        assert_eq!(row.run_reserved, 0);
+        assert_eq!(row.run_reserved(), 0);
         assert_eq!(row.last_answer(), Some(1));
         assert_eq!(row.run().unwrap().reasons, crate::Reasons::EMPTY);
         assert!(!h.stored.contains_key(&Key::Ended(1)));

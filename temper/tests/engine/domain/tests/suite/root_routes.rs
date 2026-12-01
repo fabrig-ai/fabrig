@@ -1542,7 +1542,7 @@ fn refused_terminal_clears_fleet_handoff_without_charging_rejected_spend() {
     driver.settle();
     assert_eq!(acknowledged(&driver), 1);
     let task = live(&driver, assignment.task);
-    assert_eq!(task.run_spent, 0);
+    assert_eq!(task.run_spent(), 0);
     assert_eq!(task.numbers.spent, 0);
     assert_eq!(task.tries().invalid, 1);
     assert!(matches!(task.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
@@ -1569,7 +1569,7 @@ fn a_refused_assignment_spends_no_try() {
         panic!("second chat is durable but unplaced");
     };
     assert!(matches!(task.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
-    assert_eq!(task.run_spent, 0);
+    assert_eq!(task.run_spent(), 0);
     assert_eq!(task.numbers.spent, 0);
     assert_eq!(task.tries(), tasks::Tries::NONE);
 }
@@ -3142,7 +3142,7 @@ fn an_agent_changes_a_live_delegates_controls_and_replays_the_answer() {
         revision + 2,
         engine::Changed { tracked: None, fields: engine::Changed::INSTRUCTIONS },
     );
-    assert_eq!(live(&driver, child).instructions.as_deref(), Some(b"Use the full new plan.".as_slice()));
+    assert_eq!(live(&driver, child).instructions(), Some(b"Use the full new plan.".as_slice()));
     assert!(messages_to(&driver, &running).iter().any(|(_, words)| words.as_ref() == b"Use the full new plan."));
     let mut untrack = task_amendment(None, None, b"no longer a goal");
     untrack.tracked = Some(tasks::Tracking::Untracked);
@@ -3318,7 +3318,7 @@ fn a_narrowing_stops_the_old_run_and_offers_the_amendment_to_the_next() {
     );
     let task = live(&driver, child);
     assert_eq!(task.revisions.spec, revision + 1);
-    assert_eq!(task.instructions.as_deref(), Some(b"Take the new direction".as_slice()));
+    assert_eq!(task.instructions(), Some(b"Take the new direction".as_slice()));
     assert_eq!(task.numbers.budget, 5);
     assert!(!task.run().expect("hosted fixture").narrowing);
 }
@@ -3535,10 +3535,7 @@ fn a_delegate_batch_and_its_named_answer_commit_together() {
     let child_row = live(&driver, child);
     assert_eq!(child_row.tracked, Some(1));
     assert_eq!(child_row.spec.words.as_ref(), SPEC);
-    assert_eq!(
-        child_row.llm.as_ref().expect("named LLM").main,
-        tasks::ModelEffort { model: 1, effort: Some(0), speed: None }
-    );
+    assert_eq!(child_row.llm().expect("named LLM").main, tasks::ModelEffort { model: 1, effort: Some(0), speed: None });
     park_task(&mut driver, &parent);
     let run = assigned_task(&driver, child);
     assert_eq!(run.run.policy.model.name.as_ref(), MODEL);
@@ -3982,7 +3979,7 @@ fn bounded_invalid_typed_terminal_preserves_original_root_evidence_and_charges_o
     else {
         panic!("retryable invalid task");
     };
-    assert_eq!(task.run_spent, 8);
+    assert_eq!(task.run_spent(), 8);
     assert_eq!(task.numbers.spent, 8);
     assert_eq!(task.tries().invalid, 1);
     let rows = driver.store.rows.clone();
@@ -4454,7 +4451,7 @@ fn restored_unreported_claim_spends_no_try_without_committed_work() {
         );
         assert_eq!(canonical.end, end);
         assert!(writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) if proof.task == assignment.task && proof.attempt == assignment.attempt && proof.terminal.as_ref() == Some(canonical))), "canonical terminal and proof share one commit");
-        assert!(writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))) if task.number == assignment.task && task.numbers.spent == cumulative && task.run_spent == cumulative && task.last_answer() == Some(assignment.attempt) && task.tries().lost == u32::from(kept_turn))), "canonical terminal and classified try share one commit");
+        assert!(writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))) if task.number == assignment.task && task.numbers.spent == cumulative && task.run_spent() == cumulative && task.last_answer() == Some(assignment.attempt) && task.tries().lost == u32::from(kept_turn))), "canonical terminal and classified try share one commit");
         restored.settle();
         let after: Vec<_> = restored
             .store

@@ -154,7 +154,6 @@ fn generated_live_records_split_and_join_with_each_parts_own_model_names() {
         row.phase_since = skein_lib::Wall::from_nanos(80);
         row.held_since = Some(skein_lib::Wall::from_nanos(40));
         row.spec.words = vec![b'w'; 4096].into();
-        row.instructions = Some(vec![b'i'; usize::try_from(rng.below(100)).unwrap()].into());
         row.authority.models = tasks::Models::Named(1);
         for member in
             &mut row.procedure_mut().expect("procedure task fixture").recurring.as_mut().unwrap().template.batch

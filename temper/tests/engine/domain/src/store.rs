@@ -539,7 +539,7 @@ impl Store {
                         spec: Box::new(row.spec.clone()),
                         contract: row.contract.clone(),
                         authority: row.authority.clone(),
-                        instructions: row.instructions.clone(),
+                        instructions: row.instructions().map(Box::from),
                     },
                 ))));
             }

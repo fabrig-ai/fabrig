@@ -94,7 +94,7 @@ impl WalkingReferee {
                     matches!(write,
                     Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(record)))) if record.number == turn.task
                         && record.attempt == turn.attempt && record.turn() == turn.turn
-                        && record.run_spent == expected.1 && record.numbers.spent == expected.1)
+                        && record.run_spent() == expected.1 && record.numbers.spent == expected.1)
                 });
                 let proven = writes.iter().any(|write| matches!(write,
                     Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) if proof.task == turn.task && proof.attempt == turn.attempt
@@ -280,7 +280,7 @@ impl WalkingReferee {
             return Err("durable transcript differs from worker script");
         }
         let record = task_record(rows, task).ok_or("turn ACK without durable task")?;
-        if record.turn() < turn || record.run_spent < expected.1 || record.numbers.spent < expected.1 {
+        if record.turn() < turn || record.run_spent() < expected.1 || record.numbers.spent < expected.1 {
             return Err("turn ACK before atomic charge");
         }
         if turn > 1 && !self.acknowledged_turns.contains(&(turn - 1)) {
@@ -307,7 +307,7 @@ impl WalkingReferee {
                 Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Terminal { task, attempt }));
             if record.phase != tasks::Phase::Active(tasks::Active::Idle)
                 || record.tries() != tasks::Tries::NONE
-                || record.run_spent != FINAL_SPEND
+                || record.run_spent() != FINAL_SPEND
                 || record.numbers.reserved != 0
                 || !matches!(rows.get(&terminal_key), Some(Record::Core(jig_domain_core::Record::Core(
                     jig_domain_core::CoreRecord::Terminal(terminal)
@@ -386,7 +386,7 @@ impl WalkingReferee {
         if committed.as_ref() != expected || record.numbers.spent != FINAL_SPEND {
             return Err("report or final expense changed");
         }
-        if record.run_spent != FINAL_SPEND || record.numbers.spent_below != 0 || record.numbers.reserved != 0 {
+        if record.run_spent() != FINAL_SPEND || record.numbers.spent_below != 0 || record.numbers.reserved != 0 {
             return Err("ended task retained an expense or reservation");
         }
         let pool = tasks::Funder::Pool { project: 1, person, period: 1 };

@@ -56,7 +56,7 @@ fn an_answers_refusals_are_kept_without_a_turn_or_charge() {
     let agent = row.agent().expect("agent task");
     assert_eq!(&*agent.refused, &[1]);
     assert_eq!(row.inbox.len(), 1);
-    assert_eq!((agent.turn, row.run_spent), (0, 0));
+    assert_eq!((agent.turn, row.run_spent()), (0, 0));
     let mut kept = false;
     for request in &out {
         if let Request::Save { record: crate::Stored::Live(row) } = request {
@@ -541,7 +541,7 @@ fn a_job_recheck_releases_its_attempt_due_without_spending_a_try() {
         assert_eq!(row.phase, crate::Phase::Active(crate::Active::Due));
         assert_eq!(row.tries(), tries);
         assert_eq!(row.last_answer(), Some(1));
-        assert_eq!(row.run_reserved, 0);
+        assert_eq!(row.run_reserved(), 0);
         assert_eq!(row.run().unwrap().refusals, 0);
     }
 }
@@ -574,7 +574,10 @@ fn a_suspended_job_records_its_worker_without_spending_a_try() {
             (row.tries(), row.run().unwrap().refusals, row.run().unwrap().retry_notice.as_ref()),
             (tries, 0, None)
         );
-        assert_eq!((row.last_answer(), row.run_reserved, row.run().unwrap().open_attempt.as_ref()), (Some(1), 0, None));
+        assert_eq!(
+            (row.last_answer(), row.run_reserved(), row.run().unwrap().open_attempt.as_ref()),
+            (Some(1), 0, None)
+        );
         assert_eq!(
             row.suspension(),
             Some(crate::Suspension { worker: 2, since: h.env.wall, until: Wall::from_nanos(130_000_000_000) })

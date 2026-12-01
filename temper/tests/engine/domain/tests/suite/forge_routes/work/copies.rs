@@ -413,7 +413,7 @@ fn project_chat_uses_its_written_recipe_or_the_stock_recipe_with_project_words()
         let (task, answer_source, ignored) = started(start(&mut world, 181, chat_request()), b"chat");
         assert_eq!(answer_source, source);
         assert!(ignored.is_empty());
-        assert_eq!(live_task(&world, task).scope, Some(tasks::CharterRef::Project(charter.into())));
+        assert_eq!(live_task(&world, task).scope().cloned(), Some(tasks::CharterRef::Project(charter.into())));
         let work = test_access::core(world.root.test_engine()).work(task).expect("chat record");
         assert_eq!((work.name.as_ref(), work.revision, &work.source), (b"chat".as_slice(), revision, &source));
         let [recipe] = work.recipes.as_ref() else { panic!("no landing exit: only the chat is recorded") };

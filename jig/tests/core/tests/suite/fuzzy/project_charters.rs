@@ -135,7 +135,7 @@ fn agree(world: &World, newest: u64, live: &BTreeMap<u64, Live>) {
     for (number, task) in live {
         let row = core.tasks.task(*number).expect("model's live agent");
         assert_eq!(row.charters, task.revision);
-        assert_eq!(row.scope, (task.revision != 0).then(|| tasks::CharterRef::Project(NAME.into())));
+        assert_eq!(row.scope().cloned(), (task.revision != 0).then(|| tasks::CharterRef::Project(NAME.into())));
     }
 }
 

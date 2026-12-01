@@ -115,13 +115,13 @@ fn amendment(
         instructions: match row.executor() {
             tasks::Executor::Agent { charter } => {
                 let value = match change {
-                    Some(change) => change.instructions.as_ref().or(row.instructions.as_ref()),
-                    None => row.instructions.as_ref(),
+                    Some(change) => change.instructions.as_deref().or(row.instructions()),
+                    None => row.instructions(),
                 };
                 let value = match value {
                     Some(value) => Some(value),
                     None => match core.charter_at(charter, row.settings.task) {
-                        Some(charter) => Some(&charter.policy.instructions),
+                        Some(charter) => Some(charter.policy.instructions.as_ref()),
                         None => None,
                     },
                 };

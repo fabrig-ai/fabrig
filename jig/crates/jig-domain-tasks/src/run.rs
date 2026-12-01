@@ -145,10 +145,6 @@ fn finish_claim(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, claiming: C
     } = claiming;
     let task = task_mut(domain, number).expect("entrance names task");
     task.record.numbers.reserved = task.record.numbers.reserved.checked_add(budget).expect("available budget");
-    task.record.run_reserved = budget;
-    if let Some(account) = account {
-        task.record.kept_account = Some(account);
-    }
     if task.record.flags.ended_by == crate::EndedBy::Standing {
         if !task.record.run().expect("claim admits only hosted tasks").activation_open
             && crate::talk_state(task.record.talk(), task.record.session(), env.wall) == crate::TalkState::Lapsed
@@ -172,8 +168,12 @@ fn finish_claim(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, claiming: C
     run.retry_notice = None;
     run.invalid_result = None;
     task.record.attempt = attempt;
-    task.record.run_spent = 0;
     if let Some(agent) = task.record.agent_mut() {
+        agent.run_reserved = budget;
+        agent.run_spent = 0;
+        if let Some(account) = account {
+            agent.kept_account = Some(account);
+        }
         agent.turn = 0;
         agent.refused = Box::new([]);
     }
@@ -632,7 +632,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         return out
             .push(Request::Refused { reply_to: to, problem: crate::Problem::live_delegates(number, &old.delegates) });
     }
-    let end_kind = if (narrowed && !old.llm_changed) || closing.is_some() {
+    let end_kind = if (narrowed && !old.llm_changed()) || closing.is_some() {
         crate::EndKind::Cancelled
     } else {
         match &end {
@@ -770,11 +770,16 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     if let Some(tags) = saved {
         run.saved = tags;
     }
-    task.record.numbers.reserved =
-        task.record.numbers.reserved.checked_sub(task.record.run_reserved).expect("run held");
-    task.record.run_reserved = 0;
-    task.record.llm_changed = false;
-    let spent = task.record.run_spent;
+    let (reserved, spent) = match task.record.agent_mut() {
+        Some(agent) => {
+            let reserved = agent.run_reserved;
+            agent.run_reserved = 0;
+            agent.llm_changed = false;
+            (reserved, agent.run_spent)
+        }
+        None => (0, 0),
+    };
+    task.record.numbers.reserved = task.record.numbers.reserved.checked_sub(reserved).expect("run held");
     crate::activity::append(&mut task.record, env.wall, crate::Line::RunEnded { attempt, end: end_kind, spent }, out);
     if let Some(words) = stood {
         crate::activity::append(&mut task.record, env.wall, crate::Line::Stood { attempt, words }, out);

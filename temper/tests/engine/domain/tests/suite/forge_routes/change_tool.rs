@@ -537,7 +537,7 @@ fn change_expands_the_only_repository_field_by_field() {
     assert_eq!(row.wake, tasks::WakePolicy::DEFAULT);
     assert_eq!(row.label, 0);
     assert_eq!(row.flags, tasks::Flags::PLAIN);
-    assert!(row.llm.is_none());
+    assert!(row.llm().is_none());
     assert_eq!(made[0].given, None, "named funding");
     world.until(Until::SecondAssignment);
     assert!(

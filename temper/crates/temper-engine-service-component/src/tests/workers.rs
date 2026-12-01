@@ -1124,7 +1124,6 @@ fn claimed_job() -> (crate::Service, host::JobAssignment) {
     let mut task = fixtures::task_record(1);
     task.part = tasks::ExecutorPart::new(tasks::Executor::Job { kind: merge.kind.0 });
     task.flags = tasks::Flags::PLAIN;
-    task.llm = None;
     task.spec.words = Box::new([]);
     task.spec.parameters = Box::new([]);
     task.spec.inputs = Box::new([]);

@@ -319,7 +319,7 @@ fn expect_bound(core: &Core, executor: Executor, revision: u64) -> &tasks::TaskR
     let row = core.tasks.task(CHILD).expect("child made");
     assert_eq!(row.executor(), executor);
     assert_eq!(row.charters, revision);
-    assert_eq!(row.scope, Some(CharterRef::Project(NAME.into())));
+    assert_eq!(row.scope().cloned(), Some(CharterRef::Project(NAME.into())));
     row
 }
 
@@ -387,7 +387,7 @@ fn explicit_references_bind_before_the_executor_number_or_authority() {
             );
             if offered {
                 let Some(row) = core.tasks.task(CHILD) else { panic!("{reference:?}: {out:?}") };
-                assert_eq!((row.executor(), row.charters, row.scope.as_ref()), (CAREFUL, REVISION, Some(&reference)));
+                assert_eq!((row.executor(), row.charters, row.scope()), (CAREFUL, REVISION, Some(&reference)));
                 assert_eq!(&*words(&core, Reasons::FIRST), b"Be careful.\n\nFirst words");
             } else {
                 expect_refused(&core, &out, Path::Party);
@@ -414,7 +414,7 @@ fn unbound_creations_keep_the_requested_charter() {
         let out = make(&mut core, &env, new);
         let Some(row) = core.tasks.task(CHILD) else { panic!("{out:?}") };
         assert_eq!(row.executor(), executor);
-        assert_eq!(row.scope, None);
+        assert_eq!(row.scope(), None);
         assert_eq!(row.charters, if installed { REVISION } else { 0 });
     }
 }
@@ -505,7 +505,7 @@ fn overlay(words: &[u8], parts: Box<[CharterPart]>) -> Overlay {
 
 fn words(core: &Core, reasons: Reasons) -> Box<[u8]> {
     let row = core.tasks.task(CHILD).expect("live task");
-    run_instructions(core.charter_of(CHILD), project_words(core, CHILD), row.instructions.as_deref(), reasons, false)
+    run_instructions(core.charter_of(CHILD), project_words(core, CHILD), row.instructions(), reasons, false)
 }
 
 #[test]
@@ -1023,10 +1023,7 @@ fn project_and_composed_recipes_bind_from_the_works_held_set() {
             ),
         );
         let Some(row) = core.tasks.task(CHILD) else { panic!("child from {scope:?} refused: {out:?}") };
-        assert_eq!(
-            (row.work, row.charters, row.executor(), row.scope.as_ref()),
-            (PARENT, REVISION, CAREFUL, Some(&scope))
-        );
+        assert_eq!((row.work, row.charters, row.executor(), row.scope()), (PARENT, REVISION, CAREFUL, Some(&scope)));
         assert_eq!(&*words(&core, Reasons::FIRST), b"Be careful.\n\nFirst words");
     }
 }

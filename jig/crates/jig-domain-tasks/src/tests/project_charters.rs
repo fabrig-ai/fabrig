@@ -77,7 +77,7 @@ fn following_ends_the_session_at_rules_without_ending_the_running_attempt() {
     assert_eq!(activity.line, Line::SessionEnded { attempt: ATTEMPT, end: SessionEnd::Rules });
     let mut expected = before;
     expected.charters = NEW;
-    expected.scope = Some(crate::CharterRef::Project(b"role".as_slice().into()));
+    expected.agent_mut().expect("agent fixture").scope = Some(crate::CharterRef::Project(b"role".as_slice().into()));
     expected.agent_mut().expect("agent task").session = None;
     expected.activity = expected.activity.checked_add(1).expect("fixture activity position fits");
     expected.changed = WHEN;

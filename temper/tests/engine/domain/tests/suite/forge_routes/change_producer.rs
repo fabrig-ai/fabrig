@@ -190,7 +190,7 @@ fn a_change_names_its_producer_and_llm_and_its_tasks_run_under_them() {
     let record = live_task(&world, producer.task);
     assert_eq!(record.requester, tasks::Party::Task(change));
     assert_eq!(record.executor(), tasks::Executor::Agent { charter: PRODUCER });
-    assert_eq!(record.llm, Some(choice(SECOND_MODEL)));
+    assert_eq!(record.llm().cloned(), Some(choice(SECOND_MODEL)));
     assert_eq!(producer.charter, PRODUCER);
     assert_eq!(producer.run.policy.model.name.as_ref(), SECOND);
     produce(&mut world, &producer, &branch);
@@ -198,7 +198,7 @@ fn a_change_names_its_producer_and_llm_and_its_tasks_run_under_them() {
     let record = live_task(&world, reviewer.task);
     assert_eq!(record.requester, tasks::Party::Task(change));
     assert_eq!(record.executor(), tasks::Executor::Agent { charter: REVIEWER });
-    assert_eq!(record.llm, Some(choice(0)));
+    assert_eq!(record.llm().cloned(), Some(choice(0)));
     assert_eq!(reviewer.charter, REVIEWER);
     assert_eq!(reviewer.run.policy.model.name.as_ref(), FIRST);
     world.close();
@@ -239,7 +239,7 @@ fn a_change_ignores_a_model_its_producer_s_charter_does_not_offer() {
     let record = live_task(&world, producer.task);
     assert_eq!(record.requester, tasks::Party::Task(change));
     assert_eq!(record.executor(), tasks::Executor::Agent { charter: 1 });
-    assert_eq!(record.llm, None);
+    assert_eq!(record.llm(), None);
     assert_eq!(producer.run.policy.model.name.as_ref(), FIRST);
     assert_eq!(task_rows(&world).len(), before + 2, "one change and its producer are made");
     assert_eq!(world.assigned.len(), PRODUCER_RUN + 1, "only the goal and its producer run");

@@ -416,13 +416,14 @@ fn write_scope(scope: Option<&domain::CharterRef>) -> (Option<Box<[u8]>>, Option
 fn read_scope(
     scope: Option<Box<[u8]>>,
     composed: Option<wire::CharterComposed>,
+    layout: Layout,
 ) -> Result<Option<domain::CharterRef>, wire::Problem> {
     match (scope, composed) {
         (Some(name), None) => Ok(Some(domain::CharterRef::Project(name))),
         (None, Some(wire::CharterComposed { way, recipe })) => Ok(Some(domain::CharterRef::Composed { way, recipe })),
         (None, None) => Ok(None),
         (Some(_), Some(_)) => {
-            Err(wire::Problem { path: wire::paths::TASK_HISTORY_SCOPE, reason: skein_codec::Reason::Malformed })
+            Err(problem(layout.path(wire::paths::TASK_HISTORY_SCOPE, wire::paths::HOT_HISTORY_SCOPE)))
         }
     }
 }
@@ -432,7 +433,7 @@ fn task_history(
     hosted: &domain::HostedRun,
     limits: &wire::Limits,
 ) -> Result<wire::TaskHistory, wire::Problem> {
-    let (scope, composed_scope) = write_scope(source.scope.as_ref());
+    let (scope, composed_scope) = write_scope(source.scope());
     Ok(wire::TaskHistory {
         last_activity: source.last_activity.as_nanos(),
         ended_below: mapped::endings_to_record(&source.ended_below),
@@ -441,7 +442,10 @@ fn task_history(
         hold: source.hold,
         placed: source.placed,
         proposal_rows: proposal_rows(&source.proposal_rows, limits)?,
-        instructions: source.instructions.clone(),
+        instructions: match source.instructions() {
+            Some(words) => Some(Box::from(words)),
+            None => None,
+        },
         refused: refused(source.refused(), limits)?,
         grace: optional_grace(source.grace.as_ref()),
         settings: mapped::settings_revision_to_record(&source.settings),
@@ -479,7 +483,7 @@ fn task_run(
         reasons: hosted.reasons.0,
         offered: hosted.offered.0,
         narrowing: hosted.narrowing,
-        llm_changed: source.llm_changed,
+        llm_changed: source.llm_changed(),
         result_position: source.result_position,
         last_reply: source.last_reply(),
         replies: replies(source.replies(), limits)?,
@@ -489,8 +493,8 @@ fn task_run(
         number: source.number,
         project: source.project,
         requester: mapped::party_to_record(&source.requester),
-        run_spent: source.run_spent,
-        run_reserved: source.run_reserved,
+        run_spent: source.run_spent(),
+        run_reserved: source.run_reserved(),
         open_attempt: super::lifecycle::open(hosted.open_attempt.as_ref())?,
         suspension: super::lifecycle::suspension(hosted.suspension),
         suspended: hosted.suspended,
@@ -510,8 +514,8 @@ fn task_definition(
         root: source.root,
         depth: source.depth,
         executor: mapped::executor_to_record(&source.executor()),
-        llm: value::llm(source.llm.as_ref())?,
-        kept_account: source.kept_account,
+        llm: value::llm(source.llm())?,
+        kept_account: source.kept_account(),
         taken_by: source.taken_by(),
         person_answer: optional_person_answer(source.person_answer().as_ref()),
         person_wait: optional_person_wait(source.person_wait().as_ref()),
@@ -624,6 +628,13 @@ fn read_before_talk_at(
         read_inbox(interests.inbox, interests.unrecorded_answers, limits)?;
     let mut part = domain::ExecutorPart::new(mapped::executor_to_domain(definition.executor));
     if let domain::ExecutorPart::Agent(agent) = &mut part {
+        agent.scope = read_scope(history.scope, history.composed_scope, layout)?;
+        agent.instructions = history.instructions;
+        agent.llm = value::read_llm(definition.llm)?;
+        agent.kept_account = definition.kept_account;
+        agent.llm_changed = run.llm_changed;
+        agent.run_spent = run.run_spent;
+        agent.run_reserved = run.run_reserved;
         agent.session = match session {
             Some(session) => Some(mapped::session_to_domain(session)?),
             None => None,
@@ -699,11 +710,9 @@ fn read_before_talk_at(
         hold: history.hold,
         placed: history.placed,
         proposal_rows: read_proposal_rows(history.proposal_rows),
-        instructions: history.instructions,
         grace: read_optional_grace(history.grace),
         settings: mapped::settings_revision_to_domain(history.settings),
         charters: history.charters,
-        scope: read_scope(history.scope, history.composed_scope)?,
         revisions: mapped::revisions_to_domain(history.revisions),
         created_at: Wall::from_nanos(history.created_at),
         changed: Wall::from_nanos(history.changed),
@@ -714,20 +723,15 @@ fn read_before_talk_at(
         milestone: run.milestone,
         activity: run.activity,
         due_reason: value::read_why(run.due_reason),
-        llm_changed: run.llm_changed,
         result_position: run.result_position,
         escalation: state::read_escalation(run.escalation),
         proposal: read_optional_proposal(run.proposal, limits)?,
         number: run.number,
         project: run.project,
         requester: mapped::party_to_domain(run.requester),
-        run_spent: run.run_spent,
-        run_reserved: run.run_reserved,
         root: definition.root,
         depth: definition.depth,
         part,
-        llm: value::read_llm(definition.llm)?,
-        kept_account: definition.kept_account,
         tracked: definition.tracked,
         spec: value::read_spec(definition.spec, limits)?,
         contract: value::read_contract(definition.contract, limits)?,
@@ -897,7 +901,6 @@ pub fn live_hot(
         placed,
         settings,
         charters,
-        scope,
         label,
         flags,
         last_activity,
@@ -906,9 +909,6 @@ pub fn live_hot(
         question_lines,
         hold,
         proposal_rows,
-        instructions: _,
-        llm,
-        kept_account,
         grace,
         revisions,
         created_at,
@@ -917,18 +917,15 @@ pub fn live_hot(
         held_since,
         ended_at,
         revision,
-        milestone,
-        activity,
-        due_reason,
-        llm_changed,
-        result_position,
-        escalation,
-        proposal,
-        number,
-        project,
-        requester,
-        run_spent,
-        run_reserved,
+        milestone: _,
+        activity: _,
+        due_reason: _,
+        result_position: _,
+        escalation: _,
+        proposal: _,
+        number: _,
+        project: _,
+        requester: _,
         root,
         depth,
         part: _,
@@ -960,7 +957,7 @@ pub fn live_hot(
     } = source;
     let initial = domain::HostedRun::initial();
     let hosted = source.run().unwrap_or(&initial);
-    let (scope, composed_scope) = write_scope(scope.as_ref());
+    let (scope, composed_scope) = write_scope(source.scope());
     let history = wire::HotHistory {
         last_activity: last_activity.as_nanos(),
         ended_below: mapped::endings_to_record(ended_below),
@@ -984,39 +981,15 @@ pub fn live_hot(
         ended_at: value::wall(*ended_at),
         revision: *revision,
     };
-    let run = wire::TaskRun {
-        milestone: *milestone,
-        activity: *activity,
-        open_attempt: super::lifecycle::open(hosted.open_attempt.as_ref())?,
-        suspension: super::lifecycle::suspension(hosted.suspension),
-        suspended: hosted.suspended,
-        restarted: hosted.restarted,
-        news_wait: news_wait(source.news_wait()),
-        due_reason: value::why(*due_reason),
-        reasons: hosted.reasons.0,
-        offered: hosted.offered.0,
-        narrowing: hosted.narrowing,
-        llm_changed: *llm_changed,
-        result_position: *result_position,
-        last_reply: source.last_reply(),
-        replies: replies(source.replies(), limits)?,
-        escalation: state::escalation(escalation),
-        proposal: optional_proposal(proposal.as_deref(), limits, moved)?,
-        result_proposal: source.result_proposal(),
-        number: *number,
-        project: *project,
-        requester: mapped::party_to_record(requester),
-        run_spent: *run_spent,
-        run_reserved: *run_reserved,
-    };
+    let run = task_run(source, hosted, limits, moved)?;
     let definition = wire::HotDefinition {
         label: *label,
         flags: mapped::flags_to_record(flags),
         root: *root,
         depth: *depth,
         executor: mapped::executor_to_record(&source.executor()),
-        llm: value::llm(llm.as_ref())?,
-        kept_account: *kept_account,
+        llm: value::llm(source.llm())?,
+        kept_account: source.kept_account(),
         taken_by: source.taken_by(),
         person_answer: optional_person_answer(source.person_answer().as_ref()),
         person_wait: optional_person_wait(source.person_wait().as_ref()),

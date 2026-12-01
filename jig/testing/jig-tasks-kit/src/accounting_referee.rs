@@ -60,7 +60,7 @@ fn standing_reset(
         || before.number != before.root
         || before.recurring().is_some()
         || !standing
-        || (before.run_reserved != 0 && !ended)
+        || (before.run_reserved() != 0 && !ended)
         || before.numbers.budget != after.numbers.budget
         || after.numbers.spent != 0
         || after.numbers.spent_below != 0
@@ -75,7 +75,7 @@ fn standing_reset(
         || ledger.numbers.budget != before.numbers.budget
         || ledger.numbers.spent_below != before.numbers.spent + before.numbers.spent_below + charge
         || Some(ledger.numbers.reserved)
-            != before.numbers.reserved.checked_sub(if ended { before.run_reserved } else { 0 })
+            != before.numbers.reserved.checked_sub(if ended { before.run_reserved() } else { 0 })
         || ledger.made != before.made
     {
         return None;
@@ -295,7 +295,7 @@ impl Accounting {
     /// of production counters (domain/tasks/lifecycle.md).
     pub fn charged(&mut self, task: u64, cumulative: u64) {
         let old = live(&self.before, task).expect("priced input names a live allocation");
-        self.charged = Some((task, cumulative.checked_sub(old.run_spent).expect("admitted cumulative grows")));
+        self.charged = Some((task, cumulative.checked_sub(old.run_spent()).expect("admitted cumulative grows")));
     }
 
     /// Procedure input observed before its committed attempt and inbox changes.
@@ -378,7 +378,7 @@ impl Accounting {
             {
                 return Err("task expense or descendant posting differs");
             }
-            if task.attempt == old.attempt && task.run_spent != old.run_spent + self.delta(old.number) {
+            if task.attempt == old.attempt && task.run_spent() != old.run_spent() + self.delta(old.number) {
                 return Err("cumulative attempt expense differs");
             }
         }
@@ -417,7 +417,7 @@ impl Accounting {
                             | Stored::PersonProposal(_) => None,
                         })
                         .sum();
-                    if reserved.checked_add(task.run_reserved) != Some(task.numbers.reserved) {
+                    if reserved.checked_add(task.run_reserved()) != Some(task.numbers.reserved) {
                         return Err("task reservation differs from funding links");
                     }
                     if task
@@ -430,7 +430,7 @@ impl Accounting {
                         return Err("recorded expense exceeds allotment");
                     }
                     if !self.before.contains_key(key)
-                        && (task.numbers.spent != 0 || task.numbers.spent_below != 0 || task.run_spent != 0)
+                        && (task.numbers.spent != 0 || task.numbers.spent_below != 0 || task.run_spent() != 0)
                     {
                         return Err("new allocation carries invented expense");
                     }

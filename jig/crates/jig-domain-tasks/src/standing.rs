@@ -53,7 +53,7 @@ pub(crate) fn renew(domain: &mut Domain, env: &Env<Limits>, number: u64, period:
     let Some(spent) = crate::funders::total(task.numbers) else { return };
     let reserved = task.numbers.reserved;
     let made = task.made;
-    if task.run_reserved != 0
+    if task.run_reserved() != 0
         || crate::run::run_attempt(&task.phase).is_some()
         || domain.funding.contains_key(&archived)
         || domain.funding.len() == domain.funding.capacity()

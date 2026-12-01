@@ -58,7 +58,7 @@ impl Domain {
         let task = task_mut(self, number).expect("live follower");
         crate::session::end(&mut task.record, wall, SessionEnd::Rules, out);
         task.record.charters = newest;
-        task.record.scope = match scope {
+        task.record.agent_mut().expect("follower is an agent").scope = match scope {
             Some(name) => Some(CharterRef::Project(name)),
             None => None,
         };

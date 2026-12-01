@@ -25,7 +25,7 @@ pub(crate) fn reads(core: &Core, row: &tasks::TaskRecord, question: bool) -> boo
                 || crate::routing::run::parts::offered_kinds(
                     core.charter_of(row.number),
                     crate::routing::run::parts::project_words(core, row.number),
-                    row.instructions.is_some(),
+                    row.instructions().is_some(),
                     tasks::Reasons::ALL,
                     row.flags.ended_by == tasks::EndedBy::Standing,
                 )

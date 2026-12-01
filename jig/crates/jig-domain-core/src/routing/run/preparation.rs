@@ -99,7 +99,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     let project_words = super::parts::project_words(core, task);
     let row = core.tasks.task(task).expect("live task");
     let standing = row.flags.ended_by == tasks::EndedBy::Standing;
-    let own = row.instructions.as_deref();
+    let own = row.instructions();
     let mut session_end = None;
     let mut reasons = context.reasons;
     if standing {

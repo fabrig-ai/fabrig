@@ -108,12 +108,15 @@ fn settings(task: &crate::TaskRecord) -> Settings {
             crate::Executor::Agent { .. } | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => None,
         },
         taken_by: task.taken_by(),
-        instructions: task.instructions.clone(),
+        instructions: match task.instructions() {
+            Some(words) => Some(Box::from(words)),
+            None => None,
+        },
         spec: task.spec.clone(),
         wake: task.wake,
         dependencies: task.dependencies.clone(),
         authority: task.authority.clone(),
-        llm: task.llm.clone(),
+        llm: task.llm().cloned(),
     }
 }
 
@@ -549,7 +552,7 @@ fn check_amend_fields(
     };
     let changed = spec_changed
         || match &amendment.instructions {
-            Some(instructions) => old.instructions.as_ref() != Some(instructions),
+            Some(instructions) => old.instructions != Some(instructions.as_ref()),
             None => false,
         }
         || dependencies_changed
@@ -562,7 +565,7 @@ fn check_amend_fields(
             None => false,
         }
         || match &amendment.llm {
-            Some(llm) => old.llm.as_ref() != Some(llm) || crate::llm::replaces_account(old.kept_account, llm),
+            Some(llm) => old.llm != Some(llm) || crate::llm::replaces_account(old.kept_account, llm),
             None => false,
         };
     let address_changed = match amendment.addressed {
@@ -585,7 +588,7 @@ fn check_amend_fields(
     let llm_changed = old.flags.ended_by == crate::EndedBy::Requester
         && crate::run::run_attempt(&old.phase).is_some()
         && match &amendment.llm {
-            Some(llm) => old.llm.as_ref() != Some(llm),
+            Some(llm) => old.llm != Some(llm),
             None => false,
         };
     let wordless = old.flags.ended_by == crate::EndedBy::Requester
@@ -668,7 +671,7 @@ fn check_llm(domain: &Domain, old: &crate::CompoundTask<'_>, amendment: &Amendme
     };
     let choice = match &amendment.llm {
         Some(choice) => Some(choice),
-        None if authority.models != old.authority.models => old.llm.as_ref(),
+        None if authority.models != old.authority.models => old.llm,
         None => None,
     };
     match choice {
@@ -736,13 +739,15 @@ pub(crate) fn apply_amend(
     }
     if let Some(instructions) = amendment.instructions {
         crate::session::end(&mut task.record, env.wall, crate::SessionEnd::Rules, out);
-        task.record.instructions = Some(instructions);
+        task.record.agent_mut().expect("instructions admitted for an agent").instructions = Some(instructions);
     }
     if let Some(llm) = amendment.llm {
-        if crate::llm::replaces_account(task.record.kept_account, &llm) {
-            task.record.kept_account = None;
+        let agent = task.record.agent_mut().expect("LLM choice admitted for an agent");
+        if crate::llm::replaces_account(agent.kept_account, &llm) {
+            agent.kept_account = None;
         }
-        task.record.llm = Some(llm);
+        agent.llm = Some(llm);
+        agent.llm_changed |= llm_changed;
     }
     if let Some(spec) = amendment.spec {
         task.record.spec = spec;
@@ -766,7 +771,6 @@ pub(crate) fn apply_amend(
             task.record.revisions.person.checked_add(1).expect("person revision preflighted");
     }
     task.record.last_message = message;
-    task.record.llm_changed |= llm_changed;
     let wake = if let Some(prepared) = prepared {
         task.record.inbox = prepared.inbox;
         crate::activity::message(&mut task.record, &prepared.activity_word, env.limits.inbox_messages, out);

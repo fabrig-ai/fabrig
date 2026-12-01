@@ -312,7 +312,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
     }
     if crate::batch::matches_job(value.executor()) {
         crate::batch::job_member(limits, &value.spec, &value.contract).or(Err(RestoreCause::Accounting))?;
-        if !crate::flags::valid(value.flags, value.executor(), value.requester, false) || value.llm.is_some() {
+        if !crate::flags::valid(value.flags, value.executor(), value.requester, false) {
             return Err(RestoreCause::Accounting);
         }
     } else if value.spec.job.is_some() || crate::batch::job_contract(&value.contract) {
@@ -404,7 +404,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
         }
         count(RestoreBound::AuthorityBytes, bytes, limits.authority_bytes)?;
     }
-    if let Some(instructions) = &value.instructions {
+    if let Some(instructions) = value.instructions() {
         count(RestoreBound::MessageBytes, instructions.len(), limits.message_bytes)?;
     }
     if let Some(parked) = value.parked_result() {
@@ -435,7 +435,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
         count(RestoreBound::Batch, state.last_batch.len(), limits.batch)?;
         batch(&state.template.batch, limits)?;
     }
-    if let Some(choice) = &value.llm {
+    if let Some(choice) = value.llm() {
         shape(choice)?;
     }
     inbox(value, limits)
@@ -635,12 +635,9 @@ pub(super) fn settings(domain: &Domain, value: &TaskRecord) -> Result<(), Restor
 }
 
 pub(super) fn choice(domain: &Domain, value: &TaskRecord) -> Result<(), RestoreCause> {
-    let Some(choice) = &value.llm else { return Ok(()) };
-    let charter = match value.executor() {
-        Executor::Agent { charter } => charter,
-        Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => return Ok(()),
-    };
-    let version = crate::llm::version(&domain.charters, charter, value.settings.task).expect("charter linked");
+    let Some(agent) = value.agent() else { return Ok(()) };
+    let Some(choice) = &agent.llm else { return Ok(()) };
+    let version = crate::llm::version(&domain.charters, agent.charter, value.settings.task).expect("charter linked");
     let models = version.models.as_deref().expect("linked charter offered");
     model(domain, version, models, choice.main)?;
     for chosen in &choice.subagents {

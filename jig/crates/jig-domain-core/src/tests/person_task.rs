@@ -341,7 +341,7 @@ fn a_persons_plan_and_key_choose_the_first_usable_model_and_keep_its_account() {
         let choice = core.run_choice(task).expect("person's account serves projectless task");
         assert_eq!(choice.policy.model.name.as_ref(), b"second");
         assert_eq!(choice.accounts.first().unwrap().account, 1);
-        assert_eq!(core.tasks.task(task).unwrap().llm, None);
+        assert_eq!(core.tasks.task(task).unwrap().llm(), None);
         claim(&mut core, &env, task, Some(1));
         assert_eq!(task_document(&core, &env, task).kept_account, Some(1));
     }

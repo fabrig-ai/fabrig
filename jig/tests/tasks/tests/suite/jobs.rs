@@ -99,7 +99,7 @@ fn a_procedures_job_is_due_once_its_dependency_is_done_and_ends_with_its_result(
     assert_eq!(world.record(PROCEDURE).phase, Phase::Active(Active::Idle));
     world.claim_budget(JOB, 2, 0);
     assert_eq!(world.record(JOB).numbers.reserved, 0);
-    assert_eq!(world.record(JOB).run_reserved, 0);
+    assert_eq!(world.record(JOB).run_reserved(), 0);
     assert_eq!(world.record(JOB).phase, Phase::Active(Active::Running { attempt: 2 }));
     assert_eq!(
         world.terminal(
@@ -354,5 +354,5 @@ fn a_job_claim_reserves_nothing() {
     world.claim_budget(JOB, 1, 0);
     assert_eq!(world.record(JOB).phase, Phase::Active(Active::Running { attempt: 1 }));
     assert_eq!(world.record(JOB).numbers.reserved, 0);
-    assert_eq!(world.record(JOB).run_reserved, 0);
+    assert_eq!(world.record(JOB).run_reserved(), 0);
 }

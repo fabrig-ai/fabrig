@@ -108,7 +108,7 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
     assert_eq!(row.funder, tasks::Funder::Task(TASK));
     assert_eq!(row.numbers, tasks::Numbers { budget: BUDGET, spent: 0, spent_below: 0, reserved: 0 });
     assert_eq!(row.authority, authority);
-    assert_eq!((&row.spec, &row.contract, &row.llm), (&spec, &contract, &llm));
+    assert_eq!((&row.spec, &row.contract, row.llm()), (&spec, &contract, llm.as_ref()));
     assert_eq!((row.tracked, row.label, row.flags), (Some(7), 9, flags));
     assert_eq!(row.holdings, holdings);
     assert_eq!(row.wake, tasks::WakePolicy::DEFAULT);

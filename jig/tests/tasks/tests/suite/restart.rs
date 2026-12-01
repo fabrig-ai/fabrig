@@ -126,7 +126,7 @@ fn make_and_claim_have_independent_before_and_after_durable_cuts() {
     assert!(w.runs.is_empty());
     w.restart();
     assert_eq!(w.record(2).attempt, 0);
-    assert_eq!(w.record(2).kept_account, None);
+    assert_eq!(w.record(2).kept_account(), None);
     assert!(w.activations.contains(&2));
     let reply_to = w.to();
     w.send(Event::Prepare { reply_to, task: 2 });
@@ -149,7 +149,7 @@ fn make_and_claim_have_independent_before_and_after_durable_cuts() {
     assert!(w.runs.is_empty());
     w.restart();
     assert_eq!(w.runs.get(&2), Some(&11));
-    assert_eq!(w.record(2).kept_account, Some(DURABLE_CLAIM_ACCOUNT));
+    assert_eq!(w.record(2).kept_account(), Some(DURABLE_CLAIM_ACCOUNT));
     assert_eq!(w.record(2).phase, Phase::Active(Active::Claimed { attempt: 11 }));
     w.finish(2);
     w.settle(2);
@@ -847,7 +847,8 @@ fn retained_llm_choices_must_fit_the_configured_executor_models() {
         let mut rows = source.records.values().filter(|row| row.key().live()).cloned().collect::<Vec<_>>();
         for row in &mut rows {
             if let Stored::Live(row) = row {
-                row.llm = Some(LlmChoice { later: None, account: None, main, subagents: Box::new([]) });
+                row.agent_mut().expect("agent fixture").llm =
+                    Some(LlmChoice { later: None, account: None, main, subagents: Box::new([]) });
             }
         }
         let mut domain = jig_tasks_world::domain(&LIMITS, 49);

@@ -992,7 +992,7 @@ fn a_usable_terminal_pauses_each_claim_without_spending_a_try() {
     for (attempt, minimum_ms, maximum_ms) in [(7, 500, 1000), (8, 1000, 2000), (9, 2000, 4000)] {
         let claimed = core.tasks.task(TASK).unwrap();
         assert_eq!(claimed.phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
-        assert_eq!(claimed.kept_account, Some(0));
+        assert_eq!(claimed.kept_account(), Some(0));
         assert_eq!(claimed.tries(), tasks::Tries::NONE);
         account(&mut core, &limits, accounts::Event::Limited { account: 1, reset: Some(Time::ZERO) });
         assert!(core.accounts.source(1).unwrap().usable);
@@ -2820,9 +2820,9 @@ fn a_first_later_run_changes_provider_and_its_claim_keeps_the_account() {
     core.settings.current_mut().test_charter_mut(1).policy.resume = false;
     let mut row = core.tasks.task(TASK).unwrap().clone();
     let ledger = *core.tasks.funding(row.funder).unwrap();
-    row.kept_account = Some(0);
+    row.agent_mut().expect("agent fixture").kept_account = Some(0);
     row.run_mut().unwrap().reasons = tasks::Reasons::EMPTY;
-    row.llm = Some(tasks::LlmChoice {
+    row.agent_mut().expect("agent fixture").llm = Some(tasks::LlmChoice {
         account: None,
         main: tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
         subagents: Box::new([]),
@@ -2857,7 +2857,7 @@ fn a_first_later_run_changes_provider_and_its_claim_keeps_the_account() {
             writes: Box::new([]),
         },
     );
-    assert_eq!(core.tasks.task(TASK).unwrap().kept_account, Some(3));
+    assert_eq!(core.tasks.task(TASK).unwrap().kept_account(), Some(3));
 }
 
 #[test]
@@ -3356,7 +3356,7 @@ fn account_wait_counts_from_the_later_source_reset_or_retry() {
     expected.bound = Bound::At { at: plus(reset, limits.waits.account), then: AtBound::Hold };
     assert_eq!(crate::runs::waits::read(&core, &limits, &row).waits.first, Some(expected.clone()));
     row.phase = tasks::Phase::Active(tasks::Active::BackingOff { until: reset });
-    row.kept_account = Some(0);
+    row.agent_mut().expect("agent fixture").kept_account = Some(0);
     expected.object = WaitObject::Run(TaskRunWait::Account {
         account: Some(0),
         source: None,
