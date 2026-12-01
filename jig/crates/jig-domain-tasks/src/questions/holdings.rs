@@ -176,13 +176,13 @@ pub(crate) fn restore_heard(domain: &mut Domain, env: &Env<Limits>) {
         let mut updated = false;
         for position in &mut row.question_lines {
             if inferred.as_slice().contains(&position.message) {
-                position.holding = Some(HoldingState { heard: Some(Heard::LEGACY_SEEN), ..HoldingState::EMPTY });
+                position.holding = Some(HoldingState { heard: Some(Heard::UNDATED), ..HoldingState::EMPTY });
             }
-            updated |= date_legacy_receipt(position.holding.as_mut(), env.wall);
+            updated |= date_undated_receipt(position.holding.as_mut(), env.wall);
         }
         for credit in &mut row.questions {
             if let Some(offer) = &mut credit.offer {
-                updated |= date_legacy_receipt(offer.holding.as_mut(), env.wall);
+                updated |= date_undated_receipt(offer.holding.as_mut(), env.wall);
             }
         }
         if updated {
@@ -191,9 +191,9 @@ pub(crate) fn restore_heard(domain: &mut Domain, env: &Env<Limits>) {
     }
 }
 
-fn date_legacy_receipt(holding: Option<&mut HoldingState>, at: Wall) -> bool {
+fn date_undated_receipt(holding: Option<&mut HoldingState>, at: Wall) -> bool {
     let Some(holding) = holding else { return false };
-    if holding.heard != Some(Heard::LEGACY_SEEN) || holding.mark.is_some() {
+    if holding.heard != Some(Heard::UNDATED) || holding.mark.is_some() {
         return false;
     }
     holding.heard = Some(Heard { attempt: 0, at });

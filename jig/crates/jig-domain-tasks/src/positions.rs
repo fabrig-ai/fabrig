@@ -39,7 +39,7 @@ pub struct Heard {
 
 impl Heard {
     /// A stored seen fact without a receipt. With no mark, restore dates it at the restore wall.
-    pub const LEGACY_SEEN: Self = Self { attempt: 0, at: Wall::EPOCH };
+    pub const UNDATED: Self = Self { attempt: 0, at: Wall::EPOCH };
 }
 
 /// The wait named by a holder, and its pending met entry (jig/docs/design/domain/tasks/deferrals.md, 3 and 5).

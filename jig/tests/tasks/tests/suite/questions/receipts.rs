@@ -65,7 +65,7 @@ fn a_fence_does_not_credit_an_unoffered_or_refused_question() {
 }
 
 #[test]
-fn restore_dates_a_legacy_seen_fact_once() {
+fn restore_dates_an_undated_seen_fact_once() {
     for holder in [REQUESTER, COVERING_TASK] {
         let mut world = if holder == REQUESTER {
             let mut world = asked();
@@ -82,7 +82,7 @@ fn restore_dates_a_legacy_seen_fact_once() {
         } else {
             &mut row.questions[0].offer.as_mut().expect("passed up").holding
         };
-        *slot = Some(HoldingState { heard: Some(Heard::LEGACY_SEEN), ..HoldingState::EMPTY });
+        *slot = Some(HoldingState { heard: Some(Heard::UNDATED), ..HoldingState::EMPTY });
         world.env.wall = FENCED_AT;
         world.restart();
         let kept = held(&world, holder).expect("restored holding").clone();

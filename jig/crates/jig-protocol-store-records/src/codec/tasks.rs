@@ -647,7 +647,7 @@ pub fn holding_state_to_record(value: &domain::HoldingState) -> wire::HoldingSta
 pub fn holding_state_to_domain(record: wire::HoldingState) -> domain::HoldingState {
     let heard = match record.heard {
         Some(heard) => Some(mapped::heard_to_domain(heard)),
-        None if record.seen => Some(domain::Heard::LEGACY_SEEN),
+        None if record.seen => Some(domain::Heard::UNDATED),
         None => None,
     };
     domain::HoldingState {

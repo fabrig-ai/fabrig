@@ -239,7 +239,13 @@ fn a_refused_offer_stays_unheard_and_is_offered_again() {
     assert!(world.next_waiting(HOLDER, None).is_none(), "refused for this attempt");
     assert!(world.record(HOLDER).connector_holdings[0].state.heard.is_none());
     world.terminal(HOLDER, tasks::End::Parked);
-    assert_eq!(numbers(&page(&world, tasks::Reasons::EMPTY)), [*refused], "the next start offers it again");
+    let next = page(&world, tasks::Reasons::EMPTY);
+    assert_eq!(next.len(), 2, "the next start carries the refused offer and the park reminder");
+    assert!(next.iter().any(|word| word.kind == tasks::MessageKind::Holding && word.number == *refused));
+    assert!(next.iter().any(|word| {
+        word.kind == tasks::MessageKind::HoldingReminder
+            && word.words.as_ref() == b"You heard proofread and left it: settle it or defer it."
+    }));
 }
 
 fn refused(world: &mut World, holder: u64, subject: &[u8], line: &[u8]) {
