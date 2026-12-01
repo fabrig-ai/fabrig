@@ -2,7 +2,10 @@
 
 use std::{fs, process::Command};
 
-use fabrig_boundary::codec_arrays::{counted_arrays, findings, parsed_counted_arrays};
+use fabrig_boundary::{
+    codec_arrays::{counted_arrays, findings, parsed_counted_arrays},
+    snapshot::Snapshot,
+};
 
 #[test]
 fn only_fixed_byte_array_types_are_permitted() {
@@ -26,7 +29,11 @@ fn the_prefilter_keeps_every_counted_array_candidate() {
         ("struct Count { flags: [ /* ] */ bool; 4] }", true),
         ("struct Count { flags: [u8x; 4] }", true),
         ("struct Count { flags: [(u8); 4] }", true),
-        ("// [bool; 4]\nconst TEXT: &str = r#\"[u32; 8]\"#;", false),
+        ("// [bool; 4]", false),
+        (r##"const TEXT: &str = r#"[u32; 8]"#;"##, false),
+        (r#"const TEXT: &str = "[bo\x6fl; 4]";"#, false),
+        (r#"const TEXT: &str = "\x5bu32\x3b 8]";"#, false),
+        ("fn slice() -> [u32] { todo!() }", false),
         ("const BYTES: &[u8] = &[0; 4];", true),
         ("#[expect(clippy::too_many_lines, reason = \"[bool; 4]\")] fn fine() {}", false),
     ] {
@@ -60,9 +67,31 @@ fn the_check_reads_tracked_generated_modules_and_skein_codec_fixtures() {
     assert!(status.success());
     fs::write(root.join("one/src/generated/untracked.rs"), "struct Untracked { flags: [bool; 4] }")
         .expect("untracked fixture");
-    let failures = findings(root);
+    let snapshot = Snapshot::tracked(root).expect("list fixture sources");
+    let failures = findings(&snapshot);
     assert_eq!(failures.len(), 3, "{failures:?}");
     for path in tracked.iter().take(3).map(|(path, _)| path) {
         assert!(failures.iter().any(|failure| failure.starts_with(path)), "{path}: {failures:?}");
     }
+}
+
+fn scan_invalid_codec_source(bytes: &[u8]) {
+    let scratch = skein_scratch::Scratch::new("invalid-codec-source");
+    let directory = scratch.path().join("one/src/generated");
+    fs::create_dir_all(&directory).expect("fixture directory");
+    fs::write(directory.join("invalid.rs"), bytes).expect("fixture source");
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture sources");
+    let _ = findings(&snapshot);
+}
+
+#[test]
+#[should_panic(expected = "invalid.rs: stream did not contain valid UTF-8")]
+fn invalid_utf8_with_array_markers_fails() {
+    scan_invalid_codec_source(b"[bool; 4] \xff");
+}
+
+#[test]
+#[should_panic(expected = "invalid.rs: stream did not contain valid UTF-8")]
+fn invalid_utf8_without_array_markers_fails() {
+    scan_invalid_codec_source(b"\xff");
 }

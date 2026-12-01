@@ -3,19 +3,29 @@
 //! Exclusions name ignored functions of their tree (skein/docs/design/testing/sweeps.md, 5).
 //! One tracked-source walk feeds every source rule (tools/crates/design.md, 3).
 
-use std::collections::BTreeSet;
-use std::path::Path;
+use std::{fs, path::Path};
 
-use fabrig_boundary::skein_worlds::{Walk, packages, walk, world_edges};
+use fabrig_boundary::{
+    skein_worlds::{Walk, packages, walk, walk_unfiltered, world_edges},
+    snapshot::Snapshot,
+};
 use serde_json::Value;
+use skein_scratch::Scratch;
+
+fn tree(files: &[(&str, impl AsRef<[u8]>)]) -> (Scratch, Snapshot) {
+    let scratch = Scratch::new("skein-worlds");
+    for (name, source) in files {
+        let file = scratch.path().join(name);
+        fs::create_dir_all(file.parent().expect("fixture source directory")).expect("fixture directory");
+        fs::write(file, source).expect("fixture source");
+    }
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture sources");
+    (scratch, snapshot)
+}
 
 fn fixture(files: &[(&str, &str)]) -> Walk {
-    let paths: Vec<_> = files.iter().map(|(path, _)| *path).collect();
-    let mut read = BTreeSet::new();
-    walk(Path::new("/workspace"), &paths, |path| {
-        assert!(read.insert(path.to_owned()), "{path}: source read twice");
-        files.iter().find(|(name, _)| *name == path).expect("fixture source").1.to_owned()
-    })
+    let (_scratch, snapshot) = tree(files);
+    walk(&snapshot)
 }
 
 #[test]
@@ -190,4 +200,39 @@ fn sweep() { Exclusion::new("some_scenario", "landing train"); Exclusion::new("m
             "temper/crates/x/src/lib.rs:4: exclusion names missing, no #[ignore]d function of temper",
         ]
     );
+}
+
+#[test]
+fn routing_prefilters_agree_with_the_reference_walk() {
+    let (_scratch, snapshot) = tree(&[
+        ("temper/a.rs", r#"fn sweep() { Exclusion::new("scen\x61rio", "work"); }"#),
+        ("temper/b.rs", "#[ignore] fn r#scenario() {}"),
+        ("temper/c.rs", "#[ignore] fn unrelated() {}"),
+        ("smith/a.rs", "#[ignore] fn scenario() {}"),
+        ("smith/b.rs", "// #[ignore] fn scenario() {}\nuse skein_forge_connection::Other;"),
+        ("smith/c.rs", r##"const TEXT: &str = r#"skein_forge_connection::seam"#;"##),
+        ("smith/d.rs", r#"const TEXT: &str = "skein_forge_connection::se\x61m";"#),
+        ("smith/e.rs", "// skein_forge_connection::seam"),
+        ("smith/f.rs", "use skein_forge_connection::{ /* seam */ seam as private };"),
+    ]);
+    let filtered = walk(&snapshot);
+    let unfiltered = walk_unfiltered(&snapshot);
+    assert_eq!(filtered.failures, unfiltered.failures);
+    assert_eq!(filtered.failures, ["smith/f.rs: seam is private to skein-forge-machine-world"]);
+    assert_eq!(filtered.parsed, 4, "only the relevant ignore and three possible seam uses");
+    assert!(filtered.parsed < unfiltered.parsed);
+}
+
+#[test]
+#[should_panic(expected = "invalid.rs: stream did not contain valid UTF-8")]
+fn invalid_utf8_with_a_world_marker_fails() {
+    let (_scratch, snapshot) = tree(&[("skein/invalid.rs", b"skein_forge_connection::seam \xff")]);
+    let _ = walk(&snapshot);
+}
+
+#[test]
+#[should_panic(expected = "invalid.rs: stream did not contain valid UTF-8")]
+fn invalid_utf8_without_a_world_marker_fails() {
+    let (_scratch, snapshot) = tree(&[("skein/invalid.rs", b"\xff")]);
+    let _ = walk(&snapshot);
 }

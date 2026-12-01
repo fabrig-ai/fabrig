@@ -34,6 +34,12 @@ pub mod smith;
 pub mod snapshot;
 pub mod temper_process;
 
+// Git's `*.rs` matches the suffix exactly, including nested paths and a file named `.rs`.
+#[expect(clippy::case_sensitive_file_extension_comparisons, reason = "match Git's case-sensitive pathspec")]
+fn rust_paths(snapshot: &snapshot::Snapshot) -> impl Iterator<Item = &str> {
+    snapshot.paths().iter().map(String::as_str).filter(|path| path.ends_with(".rs"))
+}
+
 /// The destination commit supplied by the landing gate. Local runs choose their own Git base.
 #[must_use]
 pub fn gate_landing_base() -> Option<String> {

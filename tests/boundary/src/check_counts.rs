@@ -1,8 +1,13 @@
 //! Only the kits can record checks (`skein/docs/design/testing/checks.md`, 1).
 
+use std::{collections::BTreeSet, path::Path};
+
 use syn::visit::{self, Visit};
 
-use crate::identifier_line;
+use crate::{
+    identifier_line, rust_paths,
+    snapshot::{Snapshot, Stored},
+};
 
 #[derive(Default)]
 struct Tests {
@@ -32,4 +37,29 @@ pub fn finding(path: &str, line: usize, source: &str, listed: bool) -> Option<St
     let mut tests = Tests::default();
     tests.visit_file(&syntax);
     tests.declares_test.then(|| format!("{path}:{line}: a kit file that counts cannot also declare a test"))
+}
+
+/// Check the tracked sources against the list of kit files allowed to record checks.
+#[must_use]
+pub fn findings(snapshot: &Snapshot, kit_files: &str) -> Vec<String> {
+    let mut remaining: BTreeSet<_> = kit_files.lines().collect();
+    assert_eq!(remaining.len(), kit_files.lines().count(), "each kit file is listed once");
+    let mut findings = Vec::new();
+    for path in rust_paths(snapshot) {
+        let file = Path::new(path);
+        // Like git grep, inspect regular files as stored, not symlink targets.
+        if !matches!(snapshot.stored(file).unwrap_or_else(|error| panic!("{path}: {error}")), Stored::File(_)) {
+            continue;
+        }
+        let source = snapshot.text(file).unwrap_or_else(|error| panic!("{path}: {error}"));
+        if let Some(line) = reference_line(source)
+            && let Some(finding) = finding(path, line, source, remaining.remove(path))
+        {
+            findings.push(finding);
+        }
+    }
+    for path in remaining {
+        findings.push(format!("{path}: listed kit file has no counter use"));
+    }
+    findings
 }
