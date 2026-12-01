@@ -202,6 +202,7 @@ pub fn panel_parts() -> v1::ChangePanel {
         ci_required: true,
         ci: v1::Ci::Unknown,
         approvals: List::with_capacity(0),
+        signed: List::with_capacity(0),
         unmapped_reviews: List::with_capacity(0),
         gates: gates(0),
         repairs: v1::Used { used: 1, limit: 2 },
@@ -337,6 +338,15 @@ pub fn panel_at_bound(field: PanelBound, count: u32) -> Result<v1::ChangePanel, 
                     .expect("review slots");
             }
         }
+        PanelBound::Signed => {
+            parts.signed = List::with_capacity(count);
+            for party in 1..=count {
+                parts
+                    .signed
+                    .push(v1::ChangesSigned { party: u64::from(party), head: [3; 32], at: 9, name: None })
+                    .unwrap();
+            }
+        }
         PanelBound::Owner => {
             parts.owner = field_bytes(count);
         }
@@ -367,6 +377,7 @@ pub enum PanelBound {
     Approvals,
     Counted,
     Unmapped,
+    Signed,
     Owner,
     Name,
     Branch,
@@ -466,6 +477,7 @@ fn approval_lines(field: PanelBound, count: u32) -> List<v1::Approval> {
         | PanelBound::Gates
         | PanelBound::Approvals
         | PanelBound::Unmapped
+        | PanelBound::Signed
         | PanelBound::Owner
         | PanelBound::Name
         | PanelBound::Branch

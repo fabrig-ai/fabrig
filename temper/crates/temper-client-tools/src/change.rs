@@ -29,7 +29,7 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 pub const READ: Tool = Tool {
     name: b"change show",
     line: b"Read a change's way to landing: its pull request, CI and step",
-    prints: b"`change N`, its repository, branch and landing branch, its pull request, step and CI at its head; for an opened change, its source branch, the commit named or `its head`, and the head taking kept; its questions: the route, those taken of its bound, and each open question with where it stands; and a digest",
+    prints: b"`change N`, its repository, branch and landing branch, its pull request, step and CI at its head; its sign-off wait in place of its queue position; for an opened change, its source branch, the commit named or `its head`, and the head taking kept; its questions: the route, those taken of its bound, and each open question with where it stands; and a digest",
     result: b"change",
     forms: &[&[
         positional(b"task", b"TASK", Kind::NumberRange { min: 1, max: u64::MAX }, Required, b"The change task's number"),
@@ -40,7 +40,7 @@ pub const READ: Tool = Tool {
     ]],
     keyed: Keyed::Never,
     area: 6,
-    notes: b"Outstanding landing-rule approval lists each requirement, counted people,\nreview heads, remaining count and unmapped reviews, then the pull for review.\nUnread/incomplete evidence differs from zero qualifying approvals.\nNext: `temper ctl DIR change show TASK --until landed`; held, `temper ctl DIR\ntask show N`; verifying/red, `temper ctl DIR change show TASK --until cleared`;\nlanded, its merge. No-change completion prints `result: completed, no change`\nand that task-show command for its report.\nUnmet waits: `not met: ended`, `not met: ended: cancelled` or\n`not met: ended: failed` (exit 3); landing waits at a hold: `not met: held` (3).\nGone record: last 8 history events and the all-events read (0), up to 16 pages,\nnaming more. Empty history: record and history gone (2). JSON: events/read\nor history: gone. A wait without a panel: `no change panel for task N` (2).\nRead the forge for its diff, reviews and logs.\n",
+    notes: b"Outstanding landing-rule approval lists each requirement, counted people,\nreview heads, remaining count and unmapped reviews, then the pull for review.\nUnread/incomplete evidence differs from zero qualifying approvals.\nSign-offs are listed separately, with the person, review head and time.\nNext: `temper ctl DIR change show TASK --until landed`; held, `temper ctl DIR\ntask show N`; verifying/red, `temper ctl DIR change show TASK --until cleared`;\nlanded, its merge. No-change completion prints `result: completed, no change`\nand that task-show command for its report.\nUnmet waits: `not met: ended`, `not met: ended: cancelled` or\n`not met: ended: failed` (exit 3); landing waits at a hold: `not met: held` (3).\nGone record: last 8 history events and the all-events read (0), up to 16 pages,\nnaming more. Empty history: record and history gone (2). JSON: events/read\nor history: gone. A wait without a panel: `no change panel for task N` (2).\nRead the forge for its diff, reviews and logs.\n",
 };
 #[derive(Debug)]
 pub(crate) struct Changes {
@@ -109,6 +109,7 @@ pub(crate) struct Holds {
     completion: Completion,
     run: Option<Box<[u8]>>,
     question_deferral: Option<c::WaitDeferral>,
+    sign_off_wait: Option<c::Wait>,
 }
 #[derive(Debug)]
 struct Held {
@@ -117,10 +118,11 @@ struct Held {
 }
 impl Holds {
     pub(crate) fn new() -> Self {
-        Self { own: None, run: None, completion: Completion::Unknown, question_deferral: None }
+        Self { own: None, run: None, completion: Completion::Unknown, question_deferral: None, sign_off_wait: None }
     }
     fn task(&mut self, task: &c::Task) {
         self.question_deferral = own_question_deferral(task).cloned();
+        self.sign_off_wait = own_sign_off_wait(task).cloned();
         self.own = if task.chip.phase == c::Phase::Held && task.hold.is_some() {
             let mut measure = Text::measure();
             render::holds::way_out(task, &crate::root::Parts, &mut measure);
@@ -141,6 +143,16 @@ fn own_question_deferral(task: &c::Task) -> Option<&c::WaitDeferral> {
     for wait in &task.waits {
         if wait.task == task.chip.task && wait.kind == c::WaitKind::Question {
             return wait.deferral.as_ref();
+        }
+    }
+    None
+}
+
+#[expect(clippy::manual_find, reason = "step code scans the list without a closure")]
+fn own_sign_off_wait(task: &c::Task) -> Option<&c::Wait> {
+    for wait in &task.waits {
+        if wait.task == task.chip.task && wait.kind == c::WaitKind::SignOff {
+            return Some(wait);
         }
     }
     None
@@ -1085,13 +1097,14 @@ fn encode(panel: &w::ChangePanel, digest: Option<Digest>, holds: &Holds, out: &m
         }
         None => out.null(),
     }
-    encode_progress(panel, out);
+    encode_progress(panel, holds.sign_off_wait.as_ref(), out);
     out.key(b"ci_required");
     out.boolean(panel.ci_required);
     out.key(b"ci");
     out.string(ci(&panel.ci));
     encode_gates(panel, out);
     encode_approvals(panel, out);
+    encode_signed(panel, out);
     for (key, used) in
         [(b"repairs".as_slice(), &panel.repairs), (b"resolutions", &panel.resolutions), (b"updates", &panel.updates)]
     {
@@ -1106,7 +1119,7 @@ fn encode(panel: &w::ChangePanel, digest: Option<Digest>, holds: &Holds, out: &m
     }
     out.object_end();
 }
-fn encode_progress(panel: &w::ChangePanel, out: &mut Encoder) {
+fn encode_progress(panel: &w::ChangePanel, wait: Option<&c::Wait>, out: &mut Encoder) {
     out.key(b"step");
     out.string(step(&panel.step));
     out.key(b"merge");
@@ -1122,21 +1135,11 @@ fn encode_progress(panel: &w::ChangePanel, out: &mut Encoder) {
         }
         out.array_end();
     }
-    out.key(b"queue");
-    match words::queue(&panel.step) {
-        Some(queue) => {
-            out.object_start();
-            out.key(b"place");
-            out.unsigned(u64::from(queue.place));
-            out.key(b"ahead");
-            out.array_start();
-            for task in queue.ahead {
-                out.unsigned(*task);
-            }
-            out.array_end();
-            out.object_end();
-        }
-        None => out.null(),
+    if let Some(wait) = wait {
+        out.key(b"wait");
+        render::document::wait_json(wait, out);
+    } else {
+        encode_queue(&panel.step, out);
     }
     out.key(b"repair");
     match repair(&panel.step) {
@@ -1151,6 +1154,25 @@ fn encode_progress(panel: &w::ChangePanel, out: &mut Encoder) {
     out.key(b"runs");
     match &panel.runs {
         Some(task) => out.unsigned(*task),
+        None => out.null(),
+    }
+}
+
+fn encode_queue(step: &w::Step, out: &mut Encoder) {
+    out.key(b"queue");
+    match words::queue(step) {
+        Some(queue) => {
+            out.object_start();
+            out.key(b"place");
+            out.unsigned(u64::from(queue.place));
+            out.key(b"ahead");
+            out.array_start();
+            for task in queue.ahead {
+                out.unsigned(*task);
+            }
+            out.array_end();
+            out.object_end();
+        }
         None => out.null(),
     }
 }
@@ -1240,6 +1262,22 @@ fn encode_approvals(panel: &w::ChangePanel, out: &mut Encoder) {
     }
     out.array_end();
 }
+fn encode_signed(panel: &w::ChangePanel, out: &mut Encoder) {
+    out.key(b"signed");
+    out.array_start();
+    for sign in &panel.signed {
+        out.object_start();
+        out.key(b"person");
+        out.unsigned(sign.party);
+        out.key(b"head");
+        out.string(&words::source_commit(&sign.head));
+        out.key(b"at");
+        out.string(&skein_lib::Wall::from_nanos(sign.at).utc_second());
+        out.object_end();
+    }
+    out.array_end();
+}
+
 fn encode_holds(holds: &Holds, out: &mut Encoder) {
     if holds.completion == Completion::NoChange {
         out.key(b"result");
@@ -1405,7 +1443,11 @@ fn text_state(panel: &w::ChangePanel, holds: &Holds, out: &mut Text) {
         out.put(b"\n");
     }
     text_holds(panel, holds, out);
-    if let Some(queue) = words::queue(&panel.step) {
+    if let Some(wait) = &holds.sign_off_wait {
+        out.put(b"wait: ");
+        render::document::wait_text(wait, None, &crate::root::Parts, out);
+        out.put(b"\n");
+    } else if let Some(queue) = words::queue(&panel.step) {
         out.put(b"queued: place ");
         out.number(u64::from(queue.place));
         for (i, task) in queue.ahead.iter().enumerate() {
@@ -1568,6 +1610,15 @@ fn text_checks(panel: &w::ChangePanel, out: &mut Text) {
         out.put(b"\n");
     }
     text_approvals(panel, out);
+    for sign in &panel.signed {
+        out.put(b"signed: person ");
+        out.number(sign.party);
+        out.put(b" at head ");
+        out.put(&words::source_commit(&sign.head));
+        out.put(b" \xc2\xb7 ");
+        out.put(&skein_lib::Wall::from_nanos(sign.at).utc_second());
+        out.put(b"\n");
+    }
     for (i, (label, used)) in
         [(b"repairs ".as_slice(), &panel.repairs), (b"resolutions ", &panel.resolutions), (b"updates ", &panel.updates)]
             .iter()

@@ -1,6 +1,6 @@
 # areas-forges: status
 
-2026-11-30. Where the tree's code lags or departs from [areas-forges.md](areas-forges.md).
+2026-12-01. Where the tree's code lags or departs from [areas-forges.md](areas-forges.md).
 
 
 

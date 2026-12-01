@@ -405,6 +405,11 @@ pub(super) fn encode_summary(wait: Option<&c::Wait>, nearest: Option<c::Nearest>
         None => out.null(),
     }
 }
+/// One whole wait object in a result bounded by its caller.
+pub fn wait_json(wait: &c::Wait, out: &mut Encoder) {
+    encode_wait(wait, out, &mut Cut::whole());
+}
+
 fn encode_wait(wait: &c::Wait, out: &mut Encoder, budget: &mut Cut) {
     out.object_start();
     out.key(b"task");

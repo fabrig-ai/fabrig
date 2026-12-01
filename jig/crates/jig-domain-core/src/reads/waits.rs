@@ -1,9 +1,9 @@
 //! A project's waits, scanned from live state (jig/docs/design/client/domain/contract/reads.md, 1.2).
-use super::{Answer, Cursor, WaitPage, WaitPosition, WaitQuery, WaitRow, Why};
-use crate::{Bound, Core, Limits, Wait, WaitObject, documents};
+use super::{Answer, Cursor, WaitPage, WaitPlace, WaitPosition, WaitQuery, WaitRow, Why};
+use crate::{Bound, Core, Limits, Wait, WaitKind, WaitObject, documents};
 use alloc::{boxed::Box, collections::BTreeMap};
-use jig_domain_tasks::{EscalationHolder, Phase};
-use skein_lib::{Env, List, Wall, length::usize_of};
+use jig_domain_tasks::{EscalationHolder, Party, Phase};
+use skein_lib::{Env, List, Map, Wall, length::usize_of};
 
 pub(super) fn read(core: &Core, env: &Env<Limits>, party: u64, query: WaitQuery, after: Option<&Cursor>) -> Answer {
     if core.people.deleted(query.project) {
@@ -21,7 +21,12 @@ pub(super) fn read(core: &Core, env: &Env<Limits>, party: u64, query: WaitQuery,
     let mut window = BTreeMap::new();
     let mut more = false;
     let filter = Filter::new(core, query, now);
-    for candidate in core.tasks.view_tasks().as_ref() {
+    let candidates = core.tasks.view_tasks();
+    let mut below: Map<u64, WaitPlace> =
+        Map::with_capacity(u32::try_from(candidates.len()).expect("bounded live task views"));
+    // Delegates are numbered after their requesters. Scan backwards, carrying
+    // only the earliest place from each subtree to its requester.
+    for candidate in candidates.iter().rev() {
         if candidate.project != query.project {
             continue;
         }
@@ -29,10 +34,19 @@ pub(super) fn read(core: &Core, env: &Env<Limits>, party: u64, query: WaitQuery,
         if let Phase::Ended(_) = row.phase {
             continue;
         }
+        let descendants = below.remove(&row.number);
+        let mut earliest = descendants;
         let mut order = 0_u32;
         for wait in core.inspection_wait_records(row) {
-            let position = WaitPosition::of(&wait, now, order);
+            let mut position = WaitPosition::of(&wait, now, order);
             order = order.checked_add(1).expect("bounded own waits");
+            // Every listed wait counts, even if a filter or the cursor skips it.
+            earliest = Some(position.place.min(earliest.unwrap_or(position.place)));
+            if let Some(place) = descendants
+                && reported(wait.kind)
+            {
+                position.place = position.place.min(place);
+            }
             if let Some(after) = after
                 && position <= after
             {
@@ -51,11 +65,32 @@ pub(super) fn read(core: &Core, env: &Env<Limits>, party: u64, query: WaitQuery,
             }
             assert!(window.insert(position, wait).is_none(), "unique task and wait order");
         }
+        if let (Party::Task(requester), Some(place)) = (row.requester, earliest) {
+            if let Some(previous) = below.get_mut(&requester) {
+                *previous = (*previous).min(place);
+            } else {
+                let _replaced = below.insert(requester, place).expect("at most one place per live task");
+            }
+        }
     }
     if more && window.is_empty() {
         return Answer::None(Why::Busy);
     }
     page(core, &env.limits, party, query, now, window, more)
+}
+
+const fn reported(kind: WaitKind) -> bool {
+    match kind {
+        WaitKind::Step | WaitKind::Room | WaitKind::Turn | WaitKind::SignOff => true,
+        WaitKind::Party
+        | WaitKind::Question
+        | WaitKind::Dependency
+        | WaitKind::Resource
+        | WaitKind::Account
+        | WaitKind::Host
+        | WaitKind::Delegate
+        | WaitKind::News => false,
+    }
 }
 
 fn page(

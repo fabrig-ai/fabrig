@@ -115,6 +115,7 @@ fn limits_take_each_bound_from_its_source_field() {
         v1::Limits {
             change_panel_approvals: 8192,
             change_panel_unmapped_reviews: 256,
+            change_panel_signed: 8,
             landing_exact_value: 8,
             landing_open_value: 8,
             landing_pattern_segments: 3,
@@ -316,6 +317,36 @@ fn each_change_panel_round_trips_unchanged() {
 }
 
 #[test]
+fn an_earlier_change_panel_defaults_to_no_sign_offs() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    const ROOM: u32 = 4096;
+    let source = crate::CLIENT_SCHEMA;
+    let (prefix, suffix) = source.split_once(" source: option PanelSource signed:").unwrap();
+    let (_, after) = suffix.split_once(" }").unwrap();
+    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" source: option PanelSource }", after.as_bytes()]);
+    let old = schema::parse(&previous).unwrap();
+    let new = schema::parse(source.as_bytes()).unwrap();
+    let old_root = old.root(b"ChangePanel", None).unwrap();
+    let new_root = new.root(b"ChangePanel", None).unwrap();
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("signed defaults to an empty list");
+    let mut work = Workspace::new();
+    let mut earlier = Buffer::with_capacity(ROOM);
+    let mut current = Buffer::with_capacity(ROOM);
+    let panel = fixtures::panel_at_bound(fixtures::PanelBound::Signed, 1).unwrap();
+    assert!(work.fit(&write_old));
+    write_old.convert(&crate::change_panel(&panel), &mut earlier, &mut work).unwrap();
+    assert!(work.fit(&read_old));
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    assert_eq!(crate::decode_change_panel(current.as_slice(), &v1::CEILINGS), Some(fixtures::panel_parts()));
+}
+
+#[test]
 fn a_change_panel_of_another_version_is_refused() {
     let limits = fixtures::limits();
     let panel = fixtures::panel_parts();
@@ -358,6 +389,7 @@ fn change_panel_bounds_accept_at_and_refuse_one_past() {
             v1::paths::CHANGE_PANEL_UNMAPPED_REVIEWS,
             limits.change_panel_unmapped_reviews,
         ),
+        (fixtures::PanelBound::Signed, v1::paths::CHANGE_PANEL_SIGNED, limits.change_panel_signed),
         (fixtures::PanelBound::Owner, v1::paths::CHANGE_PANEL_OWNER, fixtures::BOUNDS.field_bytes),
         (fixtures::PanelBound::Name, v1::paths::CHANGE_PANEL_NAME, fixtures::BOUNDS.field_bytes),
         (fixtures::PanelBound::Branch, v1::paths::CHANGE_PANEL_BRANCH, fixtures::BOUNDS.field_bytes),
