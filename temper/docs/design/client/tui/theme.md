@@ -20,7 +20,7 @@
   |---|---|---|---|
   | bg | `#191816` | `#fffefd` | nothing on a terminal: the stand-in for its default background on a journey's page (`journeys.md`, 6.4) |
   | ink | `#e8e3da` | `#34312c` | nothing on a terminal: the stand-in for its default text there |
-  | dim | `#9a9388` | `#7a736a` | the hints, "Connecting", the sign-in's progress, the address, the byline, a run's line, the running line's words, an option's words, the notes |
+  | dim | `#9a9388` | `#7a736a` | the hints, "Connecting", the sign-in's progress, the address, the byline, a run's line, the working row's words, an option's words, the notes |
   | faint | `#6a655c` | `#b5aea3` | the border and the rules, the placeholder, the separators " · " and " / ", the three dots |
   | accent | `#e08a68` | `#b8664e` | the title, the focus, "Offline", "Signed out", "Out of date", "Refused", a refusal, "✦", what needs the person, a failed run, the mark before the person's words with no band |
   | good | `#8fc28f` | `#3f7d4e` | "Live" |
@@ -57,7 +57,7 @@
   | `tui-top` | top | lines | `╭ ╮ ╰ ╯`, `─`, `│`, faint, its title in it, with sides | 1 | signing in's lines; a talk's head |
   | `tui-sections` | body | lines | none | 1 | the launchpad's sections and notes |
   | `tui-pane` | side, `Side { percent: 50 }` | lines | `│` down, faint, no sides, no title | 1 | a chat's draft at half (`pages/design-session.md`, 1) |
-  | `tui-working` | bottom | lines | none | 0 | a chat's running line |
+  | `tui-working` | bottom | lines | none | 0 | a blank row, then the working row, on a chat, a design session and a talk (`pages/chat.md`, 1, *The working row*) |
   | `tui-box` | bottom | lines | `─`, faint, no sides: a rule above, its title in it, one below | 0 | the box, and a send's refusal under it; on a chat, the chat's title, drawn in its rule |
   | `tui-list` | bottom | lines | none | 0 | a list in the quiet line's place |
   | `tui-bottom` | bottom | spread | none | 1 | signing in's bottom row; the quiet line |
@@ -75,7 +75,7 @@
   | `tui-mark-cyan` | `#00C4FE`, both themes | | the mark's cyan cells (`pages/README.md`, 3) |
   | `tui-mark-blue` | `#1B76FD`, both themes | | the mark's blue cells |
   | `tui-mark-violet` | `#8E2CF8`, both themes | | the mark's violet cells |
-  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad a row's kind, time and state, a need's " · asked AGO", "/needs walks them", Start's words, "/needs", "Enter opens · Tab sections · Esc back to the box", and the box's words while its list holds the focus; the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…" |
+  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad a row's kind, time and state, a need's " · asked AGO", "/needs walks them", Start's words, "/needs", "Enter opens · Tab sections · Esc back to the box", and the box's words while its list holds the focus; the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the working row's " · Esc stops it" and "Worked for TIME" |
   | `tui-live` | good | | "Live" |
   | `tui-waiting` | dim | | "Connecting", the sign-in's progress |
   | `tui-down` | accent | | "Offline" and why (`pages/README.md`, *The link's state*), "Signed out", "Out of date", "Refused" |
@@ -94,7 +94,7 @@
   | `tui-run-failed` | accent | | a failed run's description; a shown failed call's result |
   | `tui-result` | none | the mark `└`, faint, with a gap of two columns, so that every row of the item stands three columns after the mark's own (skein's `ui/screen.md`, 3, *a mark*) | a shown call's result (`pages/chat.md`, 1, *Every call shown*) |
   | `tui-dots` | faint | the mark `✦`, accent | the three dots |
-  | `tui-running` | dim | the mark `✦`, accent | the running line |
+  | `tui-running` | dim | the mark `✦`, accent | the working row's "Working" and its time, and a chat's waiting words |
   | `tui-end` | reverse | | the end of the words being written |
   | `tui-field` | none | no label; focused, its value and caret in no paint (`focused_value`) | the box's text area |
   | `tui-list-head` | bold | | a list's head |

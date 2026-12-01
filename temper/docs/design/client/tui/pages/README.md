@@ -100,13 +100,15 @@ the foot and the commands (`../box.md`).
 
 The launchpad's and a chat's, from the bottom up: the
 quiet line, or a list in its place; the box between two rules; on a
-chat, the running line above them.
+chat, a design session and a talk, the working row above them.
 
-- **The running line,** the region `tui-working`: on a chat, while the
-  browser's terminal draws its running line (`../../pages/chat/terminal.md`, 1, *The running line*;
-  `shared::running`), "✦" and its words, "Working", "waiting on 1
-  delegate", "Waiting for an account" (`tui-running`), with no clock and
-  no pulse.
+- **The working row,** the region `tui-working`: a blank row, then the
+  row saying, from the browser terminal's running line
+  (`../../pages/chat/terminal.md`, 1, *The running line*;
+  `shared::running`), that the agent works and for how long, why the
+  chat waits, or how long the last reply took, standing whatever it
+  says so that the conversation never moves for it (`chat.md`, 1, *The
+  working row*).
 - **The box,** the region `tui-box`, framed by two rules across the
   window and no sides (skein's `ui/screen.md`, 5.2): one text area
   (`tui-field`) that submits on Enter, named "Ask temper" on the launchpad
