@@ -192,22 +192,23 @@ file. What is read of the files, and the judgement made of them, is
 
 - **What it covers:** a change into the landing branch of one of the
   project's writable repositories (`adoption.md`, 12), where the probe
-  below finds method and the comparison of the base's tip and its head
-  (`Read::Compare`, `change/gates.md`, 2) touches it, by the paths it gives:
+  below finds method and the walk of its trees (`tree-walk.md`, 2 and 3)
+  touches it, by the paths it gives:
   - **the method:** a path is `.temper/ways.toml` or
     `.temper/areas.toml`, or under `.temper/ways/` or
     `.temper/charters/`; always covered;
-  - **`ci.toml`:** else a path is `.temper/ci.toml`, or the base's tip
-    holds it and the head doesn't, a deletion or a rename that the
-    comparison gives at its new path alone; always covered, in the home
-    and in every other writable repository alike;
+  - **`ci.toml`:** else a path is `.temper/ci.toml`, its removal and a
+    rename away included, since the walk gives both paths of a rename;
+    always covered, in the home and in every other writable repository
+    alike;
   - **`.temper/` alone:** else a path is under `.temper/`; covered where
     the tree that will land holds temper's method, as its listing of
     `.temper/` says;
-  - **unknown:** else the comparison isn't whole (its count past its
-    paths, other endpoints, or failed); covered where the tree that will
-    land, or the base's tip, holds temper's method or `ci.toml`;
-  - **nothing:** else; never covered.
+  - **unknown:** else the walk didn't read `.temper/` whole (past its
+    budget, `tree-walk.md`, 4); covered where the tree that will land,
+    or the base's tip, holds temper's method or `ci.toml`;
+  - **nothing:** else; never covered. A walk that failed gives no
+    category: the change waits, as for a read that fails (below).
 
   A change into any other branch isn't covered either: a goal's branch
   lands whole as the change that lands it into the landing branch
@@ -218,13 +219,14 @@ file. What is read of the files, and the judgement made of them, is
   those commits, from the one listing of `.temper/` each. It keeps the
   result in memory by head and base, never in the store. If neither
   holds method or `ci.toml`, the change is not covered and the check
-  makes no comparison, even if either was present at the merge base. If
-  either holds one, compare and apply the categories above. A failed probe waits and is
+  walks nothing, even if either was present at the merge base. If
+  either holds one, walk and apply the categories above. A failed probe waits and is
   read again at the next step; it never refuses or repairs and is never
   taken as absence. The probe makes no start or timed reads.
-- **Read once per pair:** the comparison is read where a step may
-  decide on it, and kept by head and base in the forge's working set,
-  as `Touched` is (`change/gates.md`, 2), so a pair is compared once.
+- **Read once per pair:** the walk is made where a step may decide on
+  it, from the change's merge base at readiness and from the pinned base
+  tip at a merge (`tree-walk.md`, 2), and kept and joined by its pair in
+  the forge's working set (`tree-walk.md`, 5), so a pair is walked once.
 - **The tree that will land:**
   - **under the queue,** the change's head once it contains the base's
     tip: a covered change is made up to date first, whatever its rules
@@ -267,7 +269,7 @@ file. What is read of the files, and the judgement made of them, is
   inherited (below).
 - **A fault at the turn's candidate:** the round's base, the train's
   tip, is judged; where it faults, the fault is inherited (below). Else
-  the members that changed `.temper/` are those whose own comparison
+  the members that changed `.temper/` are those whose own walk
   touches the method or `.temper/`, or is unknown, and the units holding
   them the suspects:
   - **one suspect unit** is blamed;
@@ -304,8 +306,8 @@ file. What is read of the files, and the judgement made of them, is
 - **A project without temper's method:** where neither tip holds method
   or `ci.toml`,
   a change touching `.temper/` alone, its hooks among them, is not
-  covered and lands without the check judging it; the check compares
-  the tips only for the owners' sign-off where it is in force (5). A
+  covered and lands without the check judging it; the check walks
+  the trees only for the owners' sign-off where it is in force (5). A
   change introducing method or `ci.toml` is still checked before landing.
 - **Judged by the gates before it:** a change of `ci.toml` is gated by
   the gates and tiers its repository runs at this start, never by its

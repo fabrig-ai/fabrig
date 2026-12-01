@@ -332,26 +332,26 @@ merge, kind 4, on a pattern of landing branches (jig's
   asks for (1), requirements 5 and 6 at the merge, the panel's
   requirements (`panel.md`, 1) and the approvals' rows (`questions.md`, 2).
 - **What a change touches** at a head is the paths of its diff from its
-  merge base with the landing branch to that head: the forge's comparison
-  of the landing branch's tip and the head, `Read::Compare { before: tip,
-  after: head }`, which counts from their merge base (skein's
-  `forge/vocabulary.md`, 1.3), so an update bringing the landing branch's own
-  edits into the change touches nothing. A step reads it with the change's
-  review facts, once its base and head are read, wherever a rule covering
-  the branch, enforcing or not, names a set, and nowhere else. The decision
-  that reads it matches its paths against the project's classes as the
-  forge holds them then (`PathSet::matched`, `temper-protocol-reaches`),
-  giving a `Touched { sets, whole }`, in `gates.rs` beside `covers`:
+  merge base with the landing branch to that head, read from their trees
+  (`../tree-walk.md`, 2 and 3), so an update bringing the landing branch's
+  own edits into the change touches nothing, and a rename touches both its
+  paths. A step walks them with the change's review facts, once its base
+  and head are read, wherever a rule covering the branch, enforcing or not,
+  names a set, and nowhere else; the walk enters only the folders the
+  sets' patterns can match. The decision that reads it matches its paths
+  against the project's classes as the forge holds them then
+  (`PathSet::matched`, `temper-protocol-reaches`), giving a
+  `Touched { sets, way_rules, whole }`, in `gates.rs` beside `covers`:
   - `sets`, a u8: bit `n − 1` for set `n` where one of its patterns
     matches one of the paths, and for each number 1 to 6 at which the
     classes hold no set (`../../../protocol/configuration/engine.md`);
-  - `whole`, false where the comparison left a path out (its `changed`
-    past its paths), named other endpoints than asked, or failed; then
-    `sets` has every bit: a change whose files the forge can't give whole
-    touches every set, as an unknown overlap wakes (`../topics.md`, 1.3);
+  - `whole`, false where the walk didn't read every folder the patterns
+    could match, past its budget (`../tree-walk.md`, 4); then `sets` has
+    every bit: a change whose files temper can't read whole touches every
+    set, as an unknown overlap wakes (`../topics.md`, 1.3);
   - `Touched::UNKNOWN`, every bit and `whole` false, for a change whose
-    head has no comparison read: one before its first step reads it, or
-    after a restart until its next does.
+    head has no walk read: one before its first step walks it, after a
+    restart until its next does, or while its walk failed.
   A rule naming sets covers where `touched.sets` holds one of their bits.
 - **At that exact head:** the step's `Touched` is the merge's evidence,
   `ChangeEvidence`'s `touched`, judged with its review facts at the head
@@ -361,9 +361,9 @@ merge, kind 4, on a pattern of landing branches (jig's
   review facts and dropped as they are, for the readers outside a step:
   the panel and the approvals' rows judge a change by the kept one at its
   current head, else `Touched::UNKNOWN`. Under the turn, the turn's merge
-  of a member reads the comparison of its main's tip, read afresh, and its
-  candidate, with the member's reviews, into its `LandingEvidence`'s
-  change evidence (`../../landing-turn.md`, 1).
+  of a member reads the walk of its main's tip, read afresh, and its
+  candidate (`../tree-walk.md`, 2), with the member's reviews, into its
+  `LandingEvidence`'s change evidence (`../../landing-turn.md`, 1).
 - **The `paths` kind and a rule by path are two judgements:** `decided`
   judges whether a choice may be made for a person, on the paths a call
   names (`../attention.md`, 6); the rule judges whether a change may
