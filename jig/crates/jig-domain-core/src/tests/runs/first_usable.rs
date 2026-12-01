@@ -189,7 +189,7 @@ fn only_a_claude_login_runs_without_recording_a_choice() {
     let choice = core.run_choice(TASK).unwrap();
     assert_eq!(choice.policy.model.name.as_ref(), NAMES[2]);
     assert!(choice.policy.alternatives.is_empty(), "no other provider binds yet");
-    assert_eq!(core.tasks.task(TASK).unwrap().llm, None);
+    assert_eq!(core.tasks.task(TASK).unwrap().llm(), None);
     claim(&mut core, &limits);
     key(&mut core, &limits, OPENAI);
     key(&mut core, &limits, THIRD);
@@ -205,7 +205,7 @@ fn only_an_openai_key_takes_the_first_charter_model() {
     let (mut core, limits) = fixture(false);
     key(&mut core, &limits, OPENAI);
     assert_eq!(core.run_choice(TASK).unwrap().policy.model.name.as_ref(), NAMES[0]);
-    assert_eq!(core.tasks.task(TASK).unwrap().llm, None);
+    assert_eq!(core.tasks.task(TASK).unwrap().llm(), None);
 }
 
 #[test]
@@ -342,7 +342,7 @@ fn a_claimed_login_stays_main_when_an_earlier_provider_arrives() {
     claim(&mut core, &limits);
     key(&mut core, &limits, OPENAI);
     assert_eq!(core.run_choice(TASK).unwrap().policy.model.name.as_ref(), NAMES[2]);
-    assert_eq!(core.tasks.task(TASK).unwrap().kept_account, Some(login.number));
+    assert_eq!(core.tasks.task(TASK).unwrap().kept_account(), Some(login.number));
 }
 
 #[test]
@@ -360,7 +360,7 @@ fn a_named_task_waits_for_its_provider() {
     assert_eq!(core.run_choice(TASK), Err(EMPTY));
     key(&mut core, &limits, THIRD);
     assert_eq!(core.run_choice(TASK), Err(EMPTY));
-    assert_eq!(core.tasks.task(TASK).unwrap().llm, Some(named_choice()));
+    assert_eq!(core.tasks.task(TASK).unwrap().llm().cloned(), Some(named_choice()));
     assert_eq!(document(&core, &limits).llm, Some(named_choice()));
     assert_eq!(document(&core, &limits).llm, core.next_llm(core.tasks.task(TASK).unwrap()));
 }

@@ -27,7 +27,7 @@ pub(crate) fn admission(core: &Core, party: u64, query: &TaskQuery) -> Result<()
     Ok(())
 }
 fn executor(row: &tasks::TaskRecord) -> ExecutorKind {
-    match row.executor {
+    match row.executor() {
         tasks::Executor::Agent { .. } => ExecutorKind::Agent,
         tasks::Executor::Procedure { .. } => ExecutorKind::Procedure,
         tasks::Executor::Person(_) => ExecutorKind::Person,

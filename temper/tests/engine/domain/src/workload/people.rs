@@ -377,7 +377,7 @@ impl Driver {
                             .values()
                             .filter_map(|record| {
                                 if let Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) = record {
-                                    Some((row.number, row.requester, &row.phase, row.tries, &row.waiting_on))
+                                    Some((row.number, row.requester, &row.phase, row.tries(), &row.waiting_on))
                                 } else {
                                     None
                                 }

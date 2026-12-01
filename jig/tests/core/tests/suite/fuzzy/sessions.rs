@@ -22,14 +22,14 @@ fn random_wakes_and_restarts_resume_only_warm_sessions_and_record_each_fresh_sta
         let mut run = first;
         for step in 0..12_u8 {
             consume_and_park(&mut world, run);
-            let session = live_row(&world, run.0).session.expect("open work has a session");
+            let session = live_row(&world, run.0).session().expect("open work has a session");
             let previous_ends = ends(&world, run.0).len();
             let seconds = rng.below(541);
             gap(&mut world, seconds);
             if rng.below(2) == 0 {
                 restart(&mut world, child);
                 restarted = true;
-                assert_eq!(live_row(&world, run.0).session, Some(session));
+                assert_eq!(live_row(&world, run.0).session(), Some(session));
             }
             say(&mut world, run.0, 100 + step);
             let assigned = world.assigned.as_ref().expect("standing task's next run");
@@ -46,12 +46,12 @@ fn random_wakes_and_restarts_resume_only_warm_sessions_and_record_each_fresh_sta
             if resumed {
                 resumed_seen = true;
                 assert_eq!(ended.len(), previous_ends);
-                assert_eq!(live_row(&world, run.0).session, Some(session));
+                assert_eq!(live_row(&world, run.0).session(), Some(session));
             } else {
                 fresh_seen = true;
                 assert_eq!(ended.len(), previous_ends + 1);
                 assert_eq!(ended.last(), Some(&(session.first, tasks::SessionEnd::Quiet)));
-                assert_eq!(live_row(&world, run.0).session.expect("fresh record").first, next.1);
+                assert_eq!(live_row(&world, run.0).session().expect("fresh record").first, next.1);
                 let began = world
                     .store
                     .rows
@@ -106,7 +106,7 @@ fn random_talks_words_leaves_and_wakes_pair_talks_and_resume_only_with_a_live_ta
             let mut pairs = crate::sessions::TalkPairs::new(run.0);
             for step in 0..18_u8 {
                 consume_and_park(&mut world, run);
-                let session = live_row(&world, run.0).session;
+                let session = live_row(&world, run.0).session();
                 let seconds = match rng.below(3) {
                     0 => 1,
                     1 => 600,
@@ -114,15 +114,15 @@ fn random_talks_words_leaves_and_wakes_pair_talks_and_resume_only_with_a_live_ta
                 };
                 gap(&mut world, seconds);
                 let action = rng.below(3);
-                let leaves_first = action == 2 && live_row(&world, run.0).talk.is_some();
+                let leaves_first = action == 2 && live_row(&world, run.0).talk().is_some();
                 if !room_for_wake(&world, leaves_first) {
                     // These longer gaps outlast retained requests in this world.
                     // Redraw the wait before either request, not after a refusal.
                     gap(&mut world, if rng.below(2) == 0 { 600 } else { 1_801 });
                 }
                 let row = live_row(&world, run.0);
-                let state = tasks::talk_state(row.talk, row.session, world.wall_time());
-                if action == 0 || row.talk.is_none() && action == 2 {
+                let state = tasks::talk_state(row.talk(), row.session(), world.wall_time());
+                if action == 0 || row.talk().is_none() && action == 2 {
                     crate::sessions::talk(&mut world, run.0, 100 + step);
                 } else {
                     if action == 2 {

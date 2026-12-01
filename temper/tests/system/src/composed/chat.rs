@@ -204,7 +204,7 @@ fn a_stock_chat_reads_then_starts_a_durable_change_without_a_workspace_edit() {
         world.store.rows.values().any(|row| matches!(row,
             engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
                 if row.spec.words.as_ref() == words.as_bytes() && row.requester == tasks::Party::Task(1)
-                    && matches!(row.executor, tasks::Executor::Procedure { code: 2, .. })
+                    && matches!(row.executor(), tasks::Executor::Procedure { code: 2, .. })
         )),
         "the change delegate and its read evidence are durable"
     );

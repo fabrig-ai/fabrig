@@ -761,8 +761,8 @@ fn an_unencodable_charter_ends_the_claimed_attempt_as_invalid() {
     settle(&mut domain, &env);
     let row = test_access::core(&domain.engine).tasks.task(1).expect("claimed chat");
     assert!(row.attempt > 0, "a charter encoding error does not refuse the preparation");
-    assert_eq!(row.tries.invalid, 1);
-    assert_eq!(row.refusals, 0);
+    assert_eq!(row.tries().invalid, 1);
+    assert_eq!(row.run().expect("hosted fixture").refusals, 0);
 }
 
 #[test]

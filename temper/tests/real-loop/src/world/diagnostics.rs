@@ -347,8 +347,9 @@ impl Tasks {
                 kept.parent = parent;
                 kept.phase = phase;
                 kept.closing = closing;
-                kept.reviewer = matches!(task.executor, jig_domain_tasks::Executor::Agent { charter: REVIEW_CHARTER });
-                kept.procedure = matches!(task.executor, jig_domain_tasks::Executor::Procedure { .. });
+                kept.reviewer =
+                    matches!(task.executor(), jig_domain_tasks::Executor::Agent { charter: REVIEW_CHARTER });
+                kept.procedure = matches!(task.executor(), jig_domain_tasks::Executor::Procedure { .. });
                 kept.live = true;
             }
             for row in self.rows.values_mut() {

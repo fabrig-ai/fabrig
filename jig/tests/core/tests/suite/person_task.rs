@@ -93,7 +93,7 @@ fn a_person_without_a_project_runs_on_a_worker_and_restores_live() {
     let attempt = assignment.attempt;
     let row = domain_test::core_mut(&mut world.domain).tasks.task(task).expect("live task");
     assert_eq!(row.project, PROJECT);
-    assert_eq!(row.kept_account, Some(1));
+    assert_eq!(row.kept_account(), Some(1));
     assert_eq!(domain_test::core_mut(&mut world.domain).tasks.payer(task), Some(tasks::Payer::Party(PERSON)));
     world.watches = Some(watches::Parties::new(SEED, world.store.applied, true, world.sign_in.expect("person")));
     watches::open(&mut world, 20, core::documents::Watched::Task { task });
@@ -162,7 +162,7 @@ fn a_projectless_failure_stays_held_and_reaches_no_person() {
     for count in 1..=2 {
         world.end(tasks::End::Failed(tasks::Class::Permanent), 0);
         assert_eq!(
-            domain_test::core_mut(&mut world.domain).tasks.task(task).expect("task held live").tries.permanent,
+            domain_test::core_mut(&mut world.domain).tasks.task(task).expect("task held live").tries().permanent,
             count
         );
         if count == 1 {

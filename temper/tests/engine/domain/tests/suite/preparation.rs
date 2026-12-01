@@ -331,7 +331,7 @@ fn large_window_row(limits: &engine::Limits, name: &str, bytes: u32, around: boo
         }
     }
     assert!(!driver.stopped && driver.root.ready(), "{name}: root remains ready");
-    assert_eq!(driver.task(first.task).expect("woken chat").tries, tasks::Tries::NONE, "{name}: no try spent");
+    assert_eq!(driver.task(first.task).expect("woken chat").tries(), tasks::Tries::NONE, "{name}: no try spent");
     let next = driver.last_assignment();
     assert_eq!((next.task, next.attempt), (first.task, first.attempt + 1), "{name}: assigned at once");
     if cut {
@@ -429,7 +429,7 @@ fn due_windows(checks: Option<&StoreChecks>) {
                 .map(|turn| Box::<[u8]>::from([*key, u8::try_from(turn).expect("short window")]))
                 .collect();
             assert_eq!(next.transcript.as_ref(), expected.as_slice(), "window length {window_len}");
-            assert_eq!(driver.task(next.task).expect("resumed chat").tries, tasks::Tries::NONE, "room spends no try");
+            assert_eq!(driver.task(next.task).expect("resumed chat").tries(), tasks::Tries::NONE, "room spends no try");
             resumed.push(next.task);
             let read = next.messages.last().expect("the wake message is offered").number;
             park_turn(&mut driver, &next, Some(read), b"resumed");
@@ -445,7 +445,7 @@ fn due_windows(checks: Option<&StoreChecks>) {
         }
         for (run, _) in &parked {
             let row = driver.task(run.task).expect("chat remains live");
-            assert_eq!(row.tries, tasks::Tries::NONE, "room spends no try");
+            assert_eq!(row.tries(), tasks::Tries::NONE, "room spends no try");
             assert!(resumed.contains(&run.task), "every chat resumed");
             assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
         }
@@ -594,8 +594,8 @@ fn tasks_due_together_past_the_load_slots_each_read_their_ended_dependency() {
     no_brief_failure(&mut driver);
     for (run, _) in &parked {
         let row = driver.task(run.task).expect("chat remains live");
-        assert_eq!(row.tries, tasks::Tries::NONE, "waiting spends no try");
-        assert!(row.retry_notice.is_none(), "waiting leaves no retry notice");
+        assert_eq!(row.tries(), tasks::Tries::NONE, "waiting spends no try");
+        assert!(row.run().expect("hosted fixture").retry_notice.is_none(), "waiting leaves no retry notice");
         assert!(resumed.contains(&run.task));
     }
 }
@@ -853,7 +853,9 @@ fn an_issued_ended_task_load_that_fails_still_answers_busy_once() {
         }
     }
     assert_eq!(failures.len(), 1, "a failed issued result fails its preparation exactly once");
-    assert!(driver.task(failures[0]).expect("failed preparation").retry_notice.is_some());
+    assert!(
+        driver.task(failures[0]).expect("failed preparation").run().expect("hosted fixture").retry_notice.is_some()
+    );
     driver.pump();
 }
 
@@ -900,7 +902,7 @@ fn a_window_of_any_length_loads_while_another_load_holds_a_slot() {
         let expected: Vec<Box<[u8]>> =
             (1..=window_len).map(|turn| Box::<[u8]>::from([*key, u8::try_from(turn).expect("short window")])).collect();
         assert_eq!(next.transcript.as_ref(), expected.as_slice(), "window length {window_len}");
-        assert_eq!(driver.task(first.task).expect("resumed chat").tries, tasks::Tries::NONE);
+        assert_eq!(driver.task(first.task).expect("resumed chat").tries(), tasks::Tries::NONE);
         driver.send(answer);
         driver.pump();
     }
@@ -966,7 +968,7 @@ fn a_transcript_read_landing_after_a_message_ended_its_preparation_is_dropped() 
             (1..=window_len).map(|turn| Box::<[u8]>::from([b'x', u8::try_from(turn).expect("short window")])).collect();
         assert_eq!(next.transcript.as_ref(), expected.as_slice());
         assert_eq!(next.messages.iter().map(|message| message.words.as_ref()).collect::<Vec<_>>(), [[50], [51]]);
-        assert_eq!(driver.task(first.task).expect("resumed chat").tries, tasks::Tries::NONE);
+        assert_eq!(driver.task(first.task).expect("resumed chat").tries(), tasks::Tries::NONE);
         no_transcript_failure(&mut driver);
     }
 }
@@ -984,7 +986,7 @@ fn an_answer_pushing_more_heads_than_a_task_may_hold_fails_its_run_as_invalid() 
     driver.answer(Token::new(7), run.task, run.attempt, 1, end, parts);
     driver.settle();
     let task = driver.task(run.task).expect("the chat lives on");
-    assert_eq!(task.tries.invalid, 1);
+    assert_eq!(task.tries().invalid, 1);
 }
 
 fn failed_preparation(run: &engine::Assignment, preparation: engine::Preparation) -> engine::Event {
@@ -1033,5 +1035,5 @@ fn a_failed_preparation_retries_by_its_answers_class() {
     let preparation = engine::Preparation::Refused { tag: 3 };
     driver.send(failed_preparation(&run, preparation));
     driver.settle();
-    assert_eq!(driver.task(run.task).expect("the chat lives on").tries.permanent, 1);
+    assert_eq!(driver.task(run.task).expect("the chat lives on").tries().permanent, 1);
 }

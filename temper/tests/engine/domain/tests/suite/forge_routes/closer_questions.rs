@@ -78,7 +78,7 @@ fn passed_up(world: &mut World, goal: u64, closer: u64, landing: u64) -> u64 {
 }
 fn ask(world: &mut World, goal: u64, closer: u64, landing: u64, agent: &engine::Assignment) -> (u64, u64) {
     let number = world.producer_question(agent, 110, QUESTION);
-    let turns = live_task(world, agent.task).turn;
+    let turns = live_task(world, agent.task).turn();
     park_after_turn(world, agent, None, turns);
     let up = passed_up(world, goal, closer, landing);
     assert_eq!(
@@ -241,7 +241,7 @@ fn a_closers_landing_amends_its_live_ci_repair_without_a_producer() {
     let revision = live_task(&world, repair.task).revisions.spec;
     delegate_amendment::amend(&mut world, &goal, landing);
     let message = delegate_amendment::assert_amended(&world, landing, repair.task, &original, revision);
-    let turns = live_task(&world, repair.task).turn;
+    let turns = live_task(&world, repair.task).turn();
     park_after_turn(&mut world, &repair, None, turns);
     // Preparing the next brief can wait for the existing forge rate window.
     let window = world.env.limits.forge.client.window;

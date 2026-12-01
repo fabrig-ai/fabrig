@@ -627,7 +627,7 @@ impl ScenarioApplication for Ops {
                     }
                     check(
                         row(world, task).phase == tasks::Phase::Active(tasks::Active::Idle)
-                            && row(world, task).last_answer.is_some(),
+                            && row(world, task).last_answer().is_some(),
                         "conversation did not park before cancellation",
                     )?;
                     ask(

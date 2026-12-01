@@ -34,7 +34,7 @@ pub(crate) fn saved(core: &mut Core, row: &tasks::TaskRecord, restoring: bool) {
     if core.config.effect_recipients().is_empty() {
         return;
     }
-    let tasks::Executor::Agent { charter } = row.executor else { return };
+    let tasks::Executor::Agent { charter } = row.executor() else { return };
     let key = (row.project, charter, row.label);
     let candidate = (key, row.number);
     let live = match row.phase {

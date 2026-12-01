@@ -302,7 +302,7 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
     let row = live_row(&world, task);
     let phase = row.phase.clone();
     assert_eq!(phase, tasks::Phase::Active(tasks::Active::Due), "the host's only slot is busy");
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     assert!(world.jobs.is_empty(), "the job is queued behind the hosted run");
     world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Settling)));
     world.send(root::Event::Answer {

@@ -41,7 +41,7 @@ pub(crate) fn idle(world: &mut World, role: u64) {
     if matches!(live_task(world, role).phase, tasks::Phase::Active(tasks::Active::Running { .. })) {
         let run = world.assigned.iter().rev().find(|run| run.task == role).expect("fixture value").clone();
         world.scripted_read_inbox(&run);
-        let turns = live_task(world, role).turn;
+        let turns = live_task(world, role).turn();
         park_after_turn(world, &run, None, turns);
         settle(world);
     }
@@ -103,7 +103,7 @@ fn role_follow_is_its_delegate_with_inherited_authority_and_capped_funds() {
     let parent = live_task(&world, role);
     assert_eq!(child.requester, tasks::Party::Task(role));
     assert_eq!(child.funder, tasks::Funder::Task(role));
-    assert_eq!(child.executor, tasks::Executor::Procedure { connector: 0, code: 7 });
+    assert_eq!(child.executor(), tasks::Executor::Procedure { connector: 0, code: 7 });
     let mut authority = parent.authority.clone();
     authority.delegation.depth -= 1;
     authority.budget.spend = 40;
@@ -160,7 +160,7 @@ fn role_question_survives_restart_words_answer_nothing_and_answer_resumes_produc
     assert!(row(&world).questions.is_empty());
     // The same worker's next turn is admitted after reading the relayed answer.
     world.scripted_read_inbox(&producer);
-    assert!(live_task(&world, producer.task).turn > 0);
+    assert!(live_task(&world, producer.task).turn() > 0);
     let words = "é".repeat(usize::try_from(world.env.limits.tasks.message_bytes / 2).expect("message bound"));
     world.producer_question(&producer, 178, words.as_bytes());
     let cut = relayed(&mut world, change);

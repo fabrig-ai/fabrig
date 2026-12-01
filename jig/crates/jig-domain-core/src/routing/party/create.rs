@@ -671,7 +671,7 @@ pub(super) fn parent(core: &Core, env: &Env<Limits>, creation: &Creation) -> Res
         }
         tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => {}
     }
-    match row.executor {
+    match row.executor() {
         tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } => Ok(()),
         tasks::Executor::Person(_) | tasks::Executor::Job { .. } => {
             Err(people::Refusal::Authority { lacking: people::Lack::TaskKind { executor: None }, proposable: None })

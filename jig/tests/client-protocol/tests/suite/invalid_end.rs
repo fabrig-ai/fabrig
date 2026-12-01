@@ -11,10 +11,14 @@ fn ended(end: t::End) -> c::RunEnd {
     world.make(t::Party::Person(1), vec![task(1, &[])]);
     world.claim_task(1);
     world.terminal(1, end);
-    if world.record(1).invalid_result.is_some() {
+    if world.record(1).run().and_then(|run| run.invalid_result).is_some() {
         world.elapse(jig_tasks_kit::RETRY.max.saturating_add(skein_lib::Duration::from_nanos(1)));
         world.claim(1, 2);
-        assert_eq!(world.record(1).invalid_result, None, "the next attempt clears only the current reason");
+        assert_eq!(
+            world.record(1).run().and_then(|run| run.invalid_result),
+            None,
+            "the next attempt clears only the current reason"
+        );
     }
     let line = world
         .records

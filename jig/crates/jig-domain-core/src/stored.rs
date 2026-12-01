@@ -68,18 +68,15 @@ impl Core {
         use jig_domain_tasks as tasks;
         match row {
             jig_domain_tasks::Stored::Live(task) => {
-                let hosted_attempt = match task.executor {
-                    tasks::Executor::Agent { .. } | tasks::Executor::Job { .. } => task.attempt != 0,
-                    tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => false,
-                };
-                if hosted_attempt
+                if let Some(run) = task.run()
+                    && task.attempt != 0
                     && !self.runs.remember_restoring(
                         task.number,
                         crate::RestoringProof {
                             attempt: task.attempt,
-                            turn: task.turn,
-                            run_spent: task.run_spent,
-                            last_answer: task.last_answer,
+                            turn: task.turn(),
+                            run_spent: task.run_spent(),
+                            last_answer: run.last_answer,
                         },
                     )
                 {

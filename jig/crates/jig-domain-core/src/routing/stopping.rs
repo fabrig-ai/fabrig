@@ -23,7 +23,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) 
             continue;
         }
         let Some(record) = core.tasks.task(task) else { continue };
-        let agent = match record.executor {
+        let agent = match record.executor() {
             tasks::Executor::Agent { .. } => true,
             tasks::Executor::Job { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => false,
         };

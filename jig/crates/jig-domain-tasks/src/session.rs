@@ -71,13 +71,15 @@ pub fn session_end(session: Session, wake: SessionWake) -> Option<SessionEnd> {
 }
 
 pub(crate) fn end(record: &mut crate::TaskRecord, at: Wall, end: SessionEnd, out: &mut Queue<crate::Request>) {
-    if let Some(session) = record.session.take() {
+    if let Some(agent) = record.agent_mut()
+        && let Some(session) = agent.session.take()
+    {
         crate::activity::append(record, at, crate::Line::SessionEnded { attempt: session.first, end }, out);
     }
 }
 
 pub(crate) fn work_closed(record: &crate::TaskRecord) -> bool {
-    if record.talk.is_some() || !record.delegates.is_empty() || !record.questions.is_empty() {
+    if record.talk().is_some() || !record.delegates.is_empty() || !record.questions.is_empty() {
         return false;
     }
     if let Some(proposal) = &record.proposal {
@@ -125,7 +127,9 @@ pub fn talk_state(talk: Option<Talk>, session: Option<Session>, at: Wall) -> Tal
 }
 
 pub(crate) fn leave(record: &mut crate::TaskRecord, at: Wall, lapsed: bool, out: &mut Queue<crate::Request>) {
-    if let Some(talk) = record.talk.take() {
+    if let Some(agent) = record.agent_mut()
+        && let Some(talk) = agent.talk.take()
+    {
         crate::activity::append(record, at, crate::Line::TalkEnded { party: talk.party, lapsed }, out);
         end(record, at, SessionEnd::Left, out);
     }

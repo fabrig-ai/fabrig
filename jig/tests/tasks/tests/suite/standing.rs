@@ -13,7 +13,7 @@ fn standing_shape_is_retained_and_malformed_batches_are_refused() {
     let mut world = World::new(863, LIMITS);
     assert_eq!(world.make(Party::Person(1), vec![member()]), Reply::Made(vec![1]));
     assert_eq!(world.record(1).flags.ended_by, EndedBy::Standing);
-    assert_eq!(world.record(1).session, None);
+    assert_eq!(world.record(1).session(), None);
     let record = world.record(1).clone();
     world.restart();
     assert_eq!(world.record(1), &record);
@@ -90,8 +90,8 @@ fn standing_party_batch_survives_restart_and_rejects_tracking() {
     };
     let number = *number;
     assert_eq!(fixtures::live_row(&world, number).flags.ended_by, EndedBy::Standing);
-    assert_eq!(fixtures::live_row(&world, number).session, None);
+    assert_eq!(fixtures::live_row(&world, number).session(), None);
     world.restart(863, false);
     assert_eq!(fixtures::live_row(&world, number).flags.ended_by, EndedBy::Standing);
-    assert_eq!(fixtures::live_row(&world, number).session, None);
+    assert_eq!(fixtures::live_row(&world, number).session(), None);
 }

@@ -103,12 +103,12 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
     }
     let core = test_access::core(&engine);
     let row = core.tasks.task(number).expect("agent goal admitted");
-    assert_eq!(row.executor, tasks::Executor::Agent { charter: 1 });
+    assert_eq!(row.executor(), tasks::Executor::Agent { charter: 1 });
     assert_eq!(row.requester, tasks::Party::Task(TASK));
     assert_eq!(row.funder, tasks::Funder::Task(TASK));
     assert_eq!(row.numbers, tasks::Numbers { budget: BUDGET, spent: 0, spent_below: 0, reserved: 0 });
     assert_eq!(row.authority, authority);
-    assert_eq!((&row.spec, &row.contract, &row.llm), (&spec, &contract, &llm));
+    assert_eq!((&row.spec, &row.contract, row.llm()), (&spec, &contract, llm.as_ref()));
     assert_eq!((row.tracked, row.label, row.flags), (Some(7), 9, flags));
     assert_eq!(row.holdings, holdings);
     assert_eq!(row.wake, tasks::WakePolicy::DEFAULT);
@@ -297,7 +297,7 @@ fn a_seeded_person_task_uses_the_callers_tree_and_needs_its_persons_role() {
             let mut engine = Engine::from_core(core);
             make_goal(&mut engine, &env, made);
             let row = crate::test_access::core(&engine).tasks.task(number).expect("person was made");
-            assert_eq!(row.executor, tasks::Executor::Person(person));
+            assert_eq!(row.executor(), tasks::Executor::Person(person));
             assert_eq!(row.requester, tasks::Party::Task(TASK));
             assert_eq!(row.funder, tasks::Funder::Task(TASK));
             assert_eq!(row.numbers.budget, 0);
@@ -343,7 +343,7 @@ fn a_partys_question_preflights_an_unopened_pool_and_uses_create_authority() {
     let row =
         crate::test_access::core(&engine).tasks.task(number).expect("question created with the newly opened pool");
     assert_eq!(row.requester, tasks::Party::Person(1));
-    assert_eq!(row.executor, tasks::Executor::Person(address));
+    assert_eq!(row.executor(), tasks::Executor::Person(address));
     assert_eq!(row.funder, pool);
     assert_eq!(row.numbers.budget, 0);
     assert!(crate::test_access::core(&engine).tasks.funding(pool).is_some());
@@ -523,7 +523,7 @@ fn an_application_question_returns_the_made_task_or_the_tasks_refusal() {
             let number = outcome.expect("one question made for the run");
             let row = engine.core.tasks.task(number).expect("the answer names the created question");
             assert_eq!(
-                (row.requester, row.funder, row.executor, row.numbers.budget),
+                (row.requester, row.funder, row.executor(), row.numbers.budget),
                 (tasks::Party::Task(TASK), tasks::Funder::Task(TASK), tasks::Executor::Person(address), 0)
             );
         } else {
@@ -549,7 +549,7 @@ fn a_party_question_opens_funding_only_when_it_is_made() {
     let made = question_outcome(&mut engine, &env, by, address).expect("owner's question made");
     let row = engine.core.tasks.task(made).unwrap();
     assert_eq!(
-        (row.requester, row.funder, row.executor, row.numbers.budget),
+        (row.requester, row.funder, row.executor(), row.numbers.budget),
         (tasks::Party::Person(1), pool, tasks::Executor::Person(address), 0)
     );
     assert!(engine.core.tasks.funding(pool).is_some());
@@ -605,7 +605,7 @@ fn check_approval(
     if expected.is_ok() {
         let made = test_access::core(&engine).tasks.task(number).expect("admitted by the making");
         assert_eq!(made.requester, tasks::Party::Task(TASK));
-        assert_eq!(made.executor, tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+        assert_eq!(made.executor(), tasks::Executor::Person(tasks::PersonAddress::Role(0)));
         assert_eq!(made.contract, approval_contract());
     } else {
         assert!(test_access::core(&engine).tasks.task(number).is_none(), "refused by the making");

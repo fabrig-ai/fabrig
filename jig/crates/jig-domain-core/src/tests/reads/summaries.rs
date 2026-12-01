@@ -23,7 +23,7 @@ fn query() -> TaskQuery {
 fn summary() -> tasks::TaskSummary {
     let mut row = fixtures::ended_report(TASK, tasks::Party::Person(1));
     row.spec.words = b"Ship it\nFull specification".as_slice().into();
-    row.executor = tasks::Executor::Procedure { connector: 2, code: 3 };
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 2, code: 3 });
     row.label = 7;
     row.tracked = Some(4);
     row.flags.listed = true;

@@ -208,9 +208,13 @@ fn task_joins(
         }
         match projection {
             Projection::Task => {
-                for numbers in
-                    [&task.dependencies, &task.spec.inputs, &task.references, &task.delegates, &task.result_followups]
-                {
+                for numbers in [
+                    &*task.dependencies,
+                    &*task.spec.inputs,
+                    &*task.references,
+                    &*task.delegates,
+                    task.result_followups(),
+                ] {
                     for &number in numbers {
                         if seen.insert(number).or(Err(Failure::Joins))?
                             && let Some(record) = owner(store, number, spent)?

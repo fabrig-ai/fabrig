@@ -427,7 +427,7 @@ pub(crate) fn start(
                 Some(row) => {
                     row.phase == tasks::Phase::Active(tasks::Active::Due)
                         && row.attempt.checked_add(1) == Some(step)
-                        && match row.executor {
+                        && match row.executor() {
                             tasks::Executor::Procedure { connector, .. } => connector == number,
                             tasks::Executor::Agent { .. }
                             | tasks::Executor::Person(_)
@@ -569,7 +569,7 @@ pub(crate) fn up(
         contract::effects::Up::Outbox { entry, task, outcome, account } => {
             settled(core, work, &mut out, source, entry, task, outcome);
             let procedure = match core.tasks.task(task) {
-                Some(row) => match row.executor {
+                Some(row) => match row.executor() {
                     tasks::Executor::Procedure { .. } => true,
                     tasks::Executor::Agent { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => false,
                 },
@@ -1125,7 +1125,7 @@ fn origin_current(core: &Core, connector: u16, origin: &EffectOrigin) -> bool {
             Some(row) => {
                 row.phase == tasks::Phase::Active(tasks::Active::Due)
                     && row.attempt.checked_add(1) == Some(*step)
-                    && match row.executor {
+                    && match row.executor() {
                         tasks::Executor::Procedure { connector: number, .. } => number == connector,
                         tasks::Executor::Agent { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => {
                             false

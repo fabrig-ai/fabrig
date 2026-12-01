@@ -368,7 +368,7 @@ pub(crate) fn answer_store(
                     root::Record::Core(core::Record::Tasks(
                         jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
                     )) => {
-                        for &name in &task.refused {
+                        for &name in task.refused() {
                             rules.message_refused(task.number, task.attempt, name);
                         }
                     }
@@ -935,7 +935,7 @@ pub(crate) fn provider_choices(store: &Store) -> (Option<u32>, Vec<(u32, u32, u3
             jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
         )) = row
         {
-            task.kept_account
+            task.kept_account()
         } else {
             None
         }

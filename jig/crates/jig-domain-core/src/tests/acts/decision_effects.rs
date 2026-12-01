@@ -130,10 +130,10 @@ fn cancellation_fixture() -> (Core, Limits) {
     ]);
     rows[0].phase = tasks::Phase::Active(tasks::Active::Running { attempt: ROOT });
     rows[0].attempt = ROOT;
-    rows[0].run_since = Some(Wall::EPOCH);
+    rows[0].run_mut().unwrap().run_since = Some(Wall::EPOCH);
     rows[1].phase = tasks::Phase::Active(tasks::Active::Running { attempt: RUNNING });
     rows[1].attempt = RUNNING;
-    rows[1].run_since = Some(Wall::EPOCH);
+    rows[1].run_mut().unwrap().run_since = Some(Wall::EPOCH);
     assert!(!rows[3].proposal_rows.is_empty());
     assert!(rows[1].holdings.is_empty());
     fixtures::restore(&mut core, &limits, rows);

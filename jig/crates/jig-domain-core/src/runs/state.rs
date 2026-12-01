@@ -460,7 +460,7 @@ impl Core {
     pub fn run_admission(&self, task: &tasks::RunContext, wall: Wall, writes: Box<[authority::Write]>) -> RunAdmission {
         let number = task.task;
         let Some(row) = self.tasks.task(number) else { return RunAdmission::Wait(crate::RunWait::Host) };
-        if let tasks::Executor::Person(_) = row.executor {
+        if let tasks::Executor::Person(_) = row.executor() {
             return RunAdmission::Wait(crate::RunWait::Host);
         }
         let choice = self.run_choice(number);

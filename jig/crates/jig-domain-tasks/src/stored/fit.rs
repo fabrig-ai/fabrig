@@ -306,29 +306,22 @@ fn holdings(value: &[crate::Holding], limits: &Limits) -> Result<(), RestoreCaus
 #[expect(clippy::too_many_lines, reason = "one task restore checks every durable field bound")]
 pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCause> {
     if value.flags.ended_by == crate::EndedBy::Standing
-        && (!crate::flags::valid(value.flags, value.executor, value.requester, false) || value.tracked.is_some())
+        && (!crate::flags::valid(value.flags, value.executor(), value.requester, false) || value.tracked.is_some())
     {
         return Err(RestoreCause::Accounting);
     }
-    if crate::batch::matches_job(value.executor) {
+    if crate::batch::matches_job(value.executor()) {
         crate::batch::job_member(limits, &value.spec, &value.contract).or(Err(RestoreCause::Accounting))?;
-        if !crate::flags::valid(value.flags, value.executor, value.requester, false)
-            || value.llm.is_some()
-            || value.recurring.is_some()
-        {
+        if !crate::flags::valid(value.flags, value.executor(), value.requester, false) {
             return Err(RestoreCause::Accounting);
         }
     } else if value.spec.job.is_some() || crate::batch::job_contract(&value.contract) {
         return Err(RestoreCause::Accounting);
     }
-    if let Some(wait) = value.person_wait
+    if let Some(person) = value.person()
+        && let Some(wait) = person.person_wait
         && let Some(offer) = wait.offer
-        && (wait.notice.is_none()
-            || !crate::control::valid_address(offer.holder)
-            || match value.executor {
-                Executor::Person(address) => address == offer.holder,
-                Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Job { .. } => true,
-            })
+        && (wait.notice.is_none() || !crate::control::valid_address(offer.holder) || person.address == offer.holder)
     {
         return Err(RestoreCause::Accounting);
     }
@@ -337,7 +330,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
     contract(&value.contract, limits)?;
     authority(&value.authority, limits)?;
     phase(&value.phase, limits)?;
-    let reason = match &value.retry_notice {
+    let reason = match value.retry_notice() {
         Some(crate::RetryNotice::Failed { reason, .. } | crate::RetryNotice::Refused { reason, .. }) => {
             reason.as_deref()
         }
@@ -347,14 +340,14 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
         count(RestoreBound::PreparationReasonBytes, reason.len(), crate::REASON_BYTES)?;
     }
     count(RestoreBound::Delegates, value.delegates.len(), limits.delegates)?;
-    count(RestoreBound::Batch, value.result_followups.len(), limits.batch)?;
+    count(RestoreBound::Batch, value.result_followups().len(), limits.batch)?;
     count(RestoreBound::References, value.references.len(), limits.references)?;
     count(RestoreBound::Dependencies, value.dependencies.len(), limits.dependencies)?;
     count(RestoreBound::Dependencies, value.waiting_on.len(), limits.dependencies)?;
     count(RestoreBound::Dependencies, value.added.len(), limits.dependencies)?;
-    count(RestoreBound::Dependencies, value.started_from.len(), limits.dependencies)?;
+    count(RestoreBound::Dependencies, value.started_from().len(), limits.dependencies)?;
     count(RestoreBound::InboxMessages, value.questions.len(), limits.inbox_messages)?;
-    count(RestoreBound::InboxMessages, value.connector_holdings.len(), limits.inbox_messages)?;
+    count(RestoreBound::InboxMessages, value.connector_holdings().len(), limits.inbox_messages)?;
     for credit in &value.questions {
         if let Some(offer) = &credit.offer {
             match (&offer.holder, &offer.relay) {
@@ -383,8 +376,8 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
     }
     count(RestoreBound::InboxMessages, value.question_lines.len(), limits.inbox_messages)?;
     count(RestoreBound::InboxMessages, value.proposal_rows.len(), limits.inbox_messages)?;
-    count(RestoreBound::InboxMessages, value.replies.len(), limits.inbox_messages)?;
-    count(RestoreBound::SavedResources, value.saved.len(), limits.saved_resources)?;
+    count(RestoreBound::InboxMessages, value.replies().len(), limits.inbox_messages)?;
+    count(RestoreBound::SavedResources, value.saved().len(), limits.saved_resources)?;
     let refused = u64::from(limits.tasks)
         .checked_mul(2)
         .ok_or(RestoreCause::Accounting)?
@@ -392,7 +385,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
         .ok_or(RestoreCause::Accounting)?
         .checked_add(3)
         .ok_or(RestoreCause::Accounting)?;
-    bound(RestoreBound::RefusedRows, len_u64(value.refused.len()), refused)?;
+    bound(RestoreBound::RefusedRows, len_u64(value.refused().len()), refused)?;
     let (which, holding_bound) = if value.root == value.number {
         (
             RestoreBound::RootHoldings,
@@ -403,7 +396,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
     };
     bound(which, len_u64(value.holdings.len()), holding_bound)?;
     holdings(&value.holdings, limits)?;
-    for saved in &value.saved {
+    for saved in value.saved() {
         count(RestoreBound::AuthoritySegments, saved.path.len(), limits.authority_segments)?;
         let mut bytes = 0_usize;
         for segment in &saved.path {
@@ -411,10 +404,10 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
         }
         count(RestoreBound::AuthorityBytes, bytes, limits.authority_bytes)?;
     }
-    if let Some(instructions) = &value.instructions {
+    if let Some(instructions) = value.instructions() {
         count(RestoreBound::MessageBytes, instructions.len(), limits.message_bytes)?;
     }
-    if let Some(parked) = &value.parked_result {
+    if let Some(parked) = value.parked_result() {
         result(parked, limits)?;
     }
     if let Some(grace) = &value.grace {
@@ -438,11 +431,11 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
             | crate::ProposalState::Withdrawn => {}
         }
     }
-    if let Some(state) = &value.recurring {
+    if let Some(state) = &value.recurring() {
         count(RestoreBound::Batch, state.last_batch.len(), limits.batch)?;
         batch(&state.template.batch, limits)?;
     }
-    if let Some(choice) = &value.llm {
+    if let Some(choice) = value.llm() {
         shape(choice)?;
     }
     inbox(value, limits)
@@ -555,7 +548,7 @@ fn inbox(value: &TaskRecord, limits: &Limits) -> Result<(), RestoreCause> {
     let mut amendments = 0_usize;
     let mut met = 0_usize;
     let mut ordinary_count = 0_usize;
-    for word in value.inbox.iter().chain(value.unrecorded.iter()) {
+    for word in value.inbox.iter().chain(value.unrecorded().iter()) {
         let size = payload(word, limits)?;
         let (which, limit) = payload_bound(value, word, limits);
         count(which, size, limit)?;
@@ -615,7 +608,7 @@ pub(super) fn linked_inbox(domain: &Domain, limits: &Limits, value: &TaskRecord)
         }
     }
     let mut ordinary_count = 0_usize;
-    for word in value.inbox.iter().chain(value.unrecorded.iter()) {
+    for word in value.inbox.iter().chain(value.unrecorded().iter()) {
         if ordinary(&word.kind) {
             ordinary_count = ordinary_count.checked_add(1).ok_or(RestoreCause::Accounting)?;
         }
@@ -626,7 +619,7 @@ pub(super) fn linked_inbox(domain: &Domain, limits: &Limits, value: &TaskRecord)
 }
 
 pub(super) fn settings(domain: &Domain, value: &TaskRecord) -> Result<(), RestoreCause> {
-    match value.executor {
+    match value.executor() {
         Executor::Agent { .. } => {}
         Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => return Ok(()),
     }
@@ -642,12 +635,9 @@ pub(super) fn settings(domain: &Domain, value: &TaskRecord) -> Result<(), Restor
 }
 
 pub(super) fn choice(domain: &Domain, value: &TaskRecord) -> Result<(), RestoreCause> {
-    let Some(choice) = &value.llm else { return Ok(()) };
-    let charter = match value.executor {
-        Executor::Agent { charter } => charter,
-        Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => return Ok(()),
-    };
-    let version = crate::llm::version(&domain.charters, charter, value.settings.task).expect("charter linked");
+    let Some(agent) = value.agent() else { return Ok(()) };
+    let Some(choice) = &agent.llm else { return Ok(()) };
+    let version = crate::llm::version(&domain.charters, agent.charter, value.settings.task).expect("charter linked");
     let models = version.models.as_deref().expect("linked charter offered");
     model(domain, version, models, choice.main)?;
     for chosen in &choice.subagents {

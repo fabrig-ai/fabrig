@@ -64,8 +64,8 @@ pub(crate) fn address_matches(address: tasks::PersonAddress, person: u64, role: 
 }
 
 pub(crate) fn addresses(row: &tasks::TaskRecord) -> Option<(tasks::PersonAddress, Option<tasks::PersonAddress>)> {
-    let tasks::Executor::Person(first) = row.executor else { return None };
-    let offer = match row.person_wait {
+    let tasks::Executor::Person(first) = row.executor() else { return None };
+    let offer = match row.person_wait() {
         Some(tasks::PersonWait { offer: Some(offer), .. }) => Some(offer.holder),
         Some(tasks::PersonWait { offer: None, .. }) | None => None,
     };
@@ -111,7 +111,7 @@ impl Core {
                 return people::Outcome::refused(people::Refusal::Unknown);
             }
         };
-        let refusal = match row.person_answer {
+        let refusal = match row.person_answer() {
             Some(answer) if answer.by != 0 && answer.by <= self.counters.deployment().people => {
                 people::Refusal::Ended { how: people::Ending::Decided { by: answer.by, at: answer.at } }
             }

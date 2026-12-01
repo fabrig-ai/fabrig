@@ -13,7 +13,7 @@ fn wake(world: &mut world::World) {
 }
 fn unchanged(world: &world::World, tries: tasks::Tries, refused: u32) {
     assert_eq!(windows::tries(world), tries, "closing spends no try");
-    assert_eq!(fixtures::live_row(world, windows::proof(world).task).refusals, refused);
+    assert_eq!(fixtures::live_row(world, windows::proof(world).task).run().expect("hosted fixture").refusals, refused);
 }
 fn closed(world: &world::World) {
     assert_eq!(windows::proof(world).window, Some(core::CurrentWindow { attempt: 2, turn: 1, closed: true }));
@@ -24,7 +24,7 @@ fn closed_window_starts_fresh_with_only_its_tail() {
     let mut world = windows::parked();
     let tries = windows::tries(&world);
     let task = windows::proof(&world).task;
-    let refused = fixtures::live_row(&world, task).refusals;
+    let refused = fixtures::live_row(&world, task).run().expect("hosted fixture").refusals;
     windows::close(&mut world);
     windows::restart(&mut world);
     closed(&world);
@@ -53,7 +53,7 @@ fn unread_closed_tail_starts_without_counting_a_failure() {
     let mut world = windows::parked();
     let task = windows::proof(&world).task;
     let tries = windows::tries(&world);
-    let refused = fixtures::live_row(&world, task).refusals;
+    let refused = fixtures::live_row(&world, task).run().expect("hosted fixture").refusals;
     windows::close(&mut world);
     windows::restart(&mut world);
     world.store.unread_transcript(task);
@@ -80,7 +80,7 @@ fn transient_ending_keeps_closed_tail_for_the_retry() {
     let mut tries = windows::tries(&world);
     tries.transient = 1; // The scripted transient ending, with no additional restart charge.
     let task = windows::proof(&world).task;
-    let refused = fixtures::live_row(&world, task).refusals;
+    let refused = fixtures::live_row(&world, task).run().expect("hosted fixture").refusals;
     windows::close(&mut world);
     windows::restart(&mut world);
     world.retry_due();

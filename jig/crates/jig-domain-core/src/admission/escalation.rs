@@ -73,14 +73,14 @@ fn recipient(
 /// (jig/docs/design/domain/engine/executors.md, 5).
 fn job_requester(core: &Core, task: u64, requester: &tasks::TaskRecord) -> bool {
     let Some(job) = core.tasks.task(task) else { return false };
-    match job.executor {
+    match job.executor() {
         tasks::Executor::Job { .. } if job.requester == tasks::Party::Task(requester.number) => {}
         tasks::Executor::Job { .. }
         | tasks::Executor::Agent { .. }
         | tasks::Executor::Procedure { .. }
         | tasks::Executor::Person(_) => return false,
     }
-    match requester.executor {
+    match requester.executor() {
         tasks::Executor::Procedure { .. } => {}
         tasks::Executor::Agent { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => return false,
     }
@@ -100,7 +100,7 @@ fn standing_requester(row: &tasks::TaskRecord) -> bool {
             return false;
         }
     }
-    match (row.executor, &row.phase) {
+    match (row.executor(), &row.phase) {
         (tasks::Executor::Agent { .. }, tasks::Phase::Waiting | tasks::Phase::Active(_)) => true,
         (
             tasks::Executor::Agent { .. },
@@ -235,7 +235,7 @@ pub(crate) fn next_person_holder(
     row: &tasks::TaskRecord,
 ) -> Option<tasks::PersonAddress> {
     use tasks::PersonAddress;
-    let tasks::Executor::Person(first) = row.executor else { return None };
+    let tasks::Executor::Person(first) = row.executor() else { return None };
     let last = match fallback(core, row.project) {
         Some(tasks::EscalationHolder::Role { role, .. }) => Some(PersonAddress::Role(role)),
         Some(tasks::EscalationHolder::Person(_) | tasks::EscalationHolder::Task(_)) | None => None,
@@ -243,7 +243,7 @@ pub(crate) fn next_person_holder(
     if last == Some(first) {
         return None;
     }
-    if let Some(wait) = row.person_wait
+    if let Some(wait) = row.person_wait()
         && let Some(offer) = wait.offer
     {
         return match offer.holder {

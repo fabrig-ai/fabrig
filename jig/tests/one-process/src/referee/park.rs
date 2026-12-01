@@ -262,7 +262,7 @@ fn chat_parked(rows: &Rows, finish: Option<u64>) -> bool {
     let Some(attempt) = finish else { return false };
     matches!(rows.get(&root::Key::Core(core::Key::Tasks(jig_domain_tasks::Key::Live(CHAT)))),
         Some(root::Record::Core(core::Record::Tasks(Stored::Live(chat))))
-        if chat.phase == Phase::Active(Active::Idle) && chat.attempt == attempt && chat.last_answer == Some(attempt))
+        if chat.phase == Phase::Active(Active::Idle) && chat.attempt == attempt && chat.last_answer() == Some(attempt))
         && matches!(rows.get(&root::Key::Core(core::Key::Core(core::CoreKey::Terminal { task: CHAT, attempt }))),
             Some(root::Record::Core(core::Record::Core(CoreRecord::Terminal(terminal)))) if terminal.end == End::Parked)
 }

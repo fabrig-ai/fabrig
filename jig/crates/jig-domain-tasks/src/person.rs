@@ -37,10 +37,15 @@ pub(crate) fn take(
     if !role_addressed(row) {
         return refused(to, Some(number), Refusal::Executor, out);
     }
-    if !active(&row.phase) || row.taken_by.is_some() || person == 0 {
+    if !active(&row.phase) || row.taken_by().is_some() || person == 0 {
         return refused(to, Some(number), Refusal::State, out);
     }
-    task_mut(domain, number).expect("live person task").record.taken_by = Some(person);
+    task_mut(domain, number)
+        .expect("live person task")
+        .record
+        .person_mut()
+        .expect("role-addressed person task")
+        .taken_by = Some(person);
     publish(domain, env, number, out);
     out.push(Request::Done { reply_to: to });
 }
@@ -61,10 +66,15 @@ pub(crate) fn hand_back(
     if !role_addressed(row) {
         return refused(to, Some(number), Refusal::Executor, out);
     }
-    if !active(&row.phase) || row.taken_by != Some(person) {
+    if !active(&row.phase) || row.taken_by() != Some(person) {
         return refused(to, Some(number), Refusal::State, out);
     }
-    task_mut(domain, number).expect("live person task").record.taken_by = None;
+    task_mut(domain, number)
+        .expect("live person task")
+        .record
+        .person_mut()
+        .expect("role-addressed person task")
+        .taken_by = None;
     publish(domain, env, number, out);
     out.push(Request::Done { reply_to: to });
 }
@@ -84,9 +94,9 @@ pub(crate) fn answer(
     };
     let row = record(domain, number).expect("entrance names task");
     let address = Executor::Person(PersonAddress::Person(person));
-    let addressed = match row.taken_by {
+    let addressed = match row.taken_by() {
         Some(by) => by == person && role_addressed(row),
-        None => row.executor == address || offer(row) == Some(PersonAddress::Person(person)),
+        None => row.executor() == address || offer(row) == Some(PersonAddress::Person(person)),
     };
     if person == 0 || !addressed || !active(&row.phase) {
         return refused(to, Some(number), Refusal::State, out);
@@ -115,17 +125,18 @@ pub(crate) fn answer(
     if !crate::run::valid_result(&row.contract, &result, &env.limits) {
         return refused(to, Some(number), Refusal::Contract, out);
     }
-    let ending = crate::failed::ending(result, row.executor, &env.limits);
+    let ending = crate::failed::ending(result, row.executor(), &env.limits);
     let row = &mut task_mut(domain, number).expect("live person task").record;
-    row.taken_by = None;
-    row.person_answer = Some(crate::PersonAnswer { by: person, at: env.wall });
+    let part = row.person_mut().expect("answer accepted from the addressed person");
+    part.taken_by = None;
+    part.person_answer = Some(crate::PersonAnswer { by: person, at: env.wall });
     row.phase = Phase::Closing(Closing { stage: Stage::Delegates, ending });
     publish(domain, env, number, out);
     out.push(Request::Done { reply_to: to });
 }
 
 fn role_addressed(row: &TaskRecord) -> bool {
-    if let Executor::Person(PersonAddress::Role(_)) = row.executor {
+    if let Executor::Person(PersonAddress::Role(_)) = row.executor() {
         return true;
     }
     match offer(row) {
@@ -135,7 +146,7 @@ fn role_addressed(row: &TaskRecord) -> bool {
 }
 
 fn offer(row: &TaskRecord) -> Option<PersonAddress> {
-    Some(row.person_wait?.offer?.holder)
+    Some(row.person_wait()?.offer?.holder)
 }
 
 fn active(phase: &Phase) -> bool {
@@ -154,13 +165,11 @@ fn active(phase: &Phase) -> bool {
 /// Retain the start of the active wait; taking, handing back and held intervals
 /// do not restart the wait. An initial dependency wait has not reached its recipient.
 pub(crate) fn waiting(row: &mut TaskRecord, env: &Env<Limits>) {
-    match row.executor {
-        Executor::Person(_) => {
-            if active(&row.phase) && row.person_wait.is_none() {
-                row.person_wait = Some(fresh_wait(env, None));
-            }
-        }
-        Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Job { .. } => row.person_wait = None,
+    if active(&row.phase)
+        && let Some(part) = row.person_mut()
+        && part.person_wait.is_none()
+    {
+        part.person_wait = Some(fresh_wait(env, None));
     }
 }
 
@@ -175,25 +184,26 @@ fn fresh_wait(env: &Env<Limits>, notice: Option<crate::PersonStallNotice>) -> cr
 }
 
 pub(crate) fn readdress(task: &mut Task, env: &Env<Limits>, address: PersonAddress) {
-    task.record.executor = Executor::Person(address);
-    task.record.taken_by = None;
-    if let Some(wait) = task.record.person_wait {
-        task.record.person_wait = Some(fresh_wait(env, wait.notice));
+    let part = task.record.person_mut().expect("address amendment admitted for a person task");
+    part.address = address;
+    part.taken_by = None;
+    if let Some(wait) = part.person_wait {
+        part.person_wait = Some(fresh_wait(env, wait.notice));
         task.person_stall_clock = true;
         task.alarm = None;
     }
 }
 
 pub(crate) fn deadline(task: &Task) -> Option<Wall> {
-    let Executor::Person(_) = task.record.executor else { return None };
-    let wait = task.record.person_wait?;
+    let Executor::Person(_) = task.record.executor() else { return None };
+    let wait = task.record.person_wait()?;
     (wait.notice.is_none() || task.person_stall_clock).then_some(wait.stall_deadline())
 }
 
 /// A wait whose notice already ran and whose current holder could still pass.
 pub(crate) fn restore_clock(row: &TaskRecord) -> bool {
-    let Executor::Person(_) = row.executor else { return false };
-    let Some(wait) = row.person_wait else { return false };
+    let Executor::Person(_) = row.executor() else { return false };
+    let Some(wait) = row.person_wait() else { return false };
     if let Phase::Closing(_) | Phase::Ended(_) | Phase::Held { was: crate::Was::Closing(_), .. } = row.phase {
         return false;
     }
@@ -207,7 +217,7 @@ pub(crate) fn restore_clock(row: &TaskRecord) -> bool {
 pub(crate) fn rearm(domain: &mut Domain, env: &Env<Limits>, number: u64, may_pass: bool) {
     let Some(task) = task_mut(domain, number) else { return };
     if restore_clock(&task.record)
-        && (may_pass || env.wall < task.record.person_wait.expect("restored wait").stall_deadline())
+        && (may_pass || env.wall < task.record.person_wait().expect("restored wait").stall_deadline())
     {
         task.person_stall_clock = true;
         schedule_alarm(domain, env, number);
@@ -216,8 +226,8 @@ pub(crate) fn rearm(domain: &mut Domain, env: &Env<Limits>, number: u64, may_pas
 
 /// One credit per person delegate whose stall has not yet been reported.
 pub(crate) fn credit(row: &TaskRecord) -> bool {
-    match row.executor {
-        Executor::Person(_) => match row.person_wait {
+    match row.executor() {
+        Executor::Person(_) => match row.person_wait() {
             Some(wait) => wait.notice.is_none(),
             None => true,
         },
@@ -238,7 +248,8 @@ pub(crate) fn stalled(
     if !active(&task.record.phase) || deadline(task) != Some(alarm.until) || env.now < alarm.due {
         return;
     }
-    let wait = task.record.person_wait.as_mut().expect("person deadline has a wait");
+    let part = task.record.person_mut().expect("person deadline names a person task");
+    let wait = part.person_wait.as_mut().expect("person deadline has a wait");
     if wait.notice.is_none() && (message.is_none() || message == Some(0)) {
         return;
     }
@@ -273,8 +284,9 @@ pub(crate) fn stalled(
     };
     let row = &mut task_mut(domain, number).expect("waiting person task").record;
     crate::activity::append(row, env.wall, crate::Line::Notified { recipient: requester, word: word.clone() }, out);
-    row.person_wait.as_mut().expect("active wait").notice =
-        Some(crate::PersonStallNotice { message, at: env.wall, activity: row.activity });
+    let notice = crate::PersonStallNotice { message, at: env.wall, activity: row.activity };
+    let part = row.person_mut().expect("person stall names a person task");
+    part.person_wait.as_mut().expect("active wait").notice = Some(notice);
     publish(domain, env, number, out);
     match requester {
         crate::Party::Task(parent) => {

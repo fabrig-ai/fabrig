@@ -54,8 +54,8 @@ pub(in crate::tests) fn inbox(core: &mut Core, env: &Env<Limits>) {
 
 pub(in crate::tests) fn ended() -> tasks::TaskRecord {
     let mut row = fixtures::ended_report(2, tasks::Party::Person(1));
-    row.last_reply = 0;
-    row.replies = Box::new([]);
+    row.agent_mut().expect("agent task").last_reply = 0;
+    row.agent_mut().expect("agent task").replies = Box::new([]);
     row
 }
 

@@ -296,7 +296,7 @@ fn a_change_asked_from_the_launchpad_starts_a_chat() {
     let front = world.front();
     let assignment = front.assignments.last().expect("the new chat's run");
     let task = front.engine.task(assignment.task).expect("the engine's new chat");
-    assert_eq!(task.executor, jig_domain_tasks::Executor::Agent { charter });
+    assert_eq!(task.executor(), jig_domain_tasks::Executor::Agent { charter });
     assert_eq!(task.spec.words.as_ref(), REQUEST.as_bytes());
     let heading =
         format!("Hello / Add a CSV export T{} on {}", assignment.task, core::str::from_utf8(ADDRESS).expect("address"));
@@ -358,7 +358,7 @@ fn a_person_talks_with_a_standing_role_in_the_tui_and_leaves() {
     tui.press(&mut world, vec![Key::Enter]);
     tui.run(&mut world, fixtures::WITHIN);
     let role = world.front().engine.task(task).expect("standing role");
-    assert!(role.talk.is_some(), "the first words open the talk");
+    assert!(role.talk().is_some(), "the first words open the talk");
     super::person_task_tools::scripted_talk_reply(world.front(), task, REPLY);
     tui.run(&mut world, fixtures::WITHIN);
     let shown = tui.text();
@@ -373,7 +373,7 @@ fn a_person_talks_with_a_standing_role_in_the_tui_and_leaves() {
         )
     });
     assert!(ended, "Left ends the engine's talk");
-    assert!(world.front().engine.task(task).unwrap().talk.is_none());
+    assert!(world.front().engine.task(task).unwrap().talk().is_none());
     let shown = tui.text();
     assert!(shown.contains("Left Owns the tests after 1 min"), "{shown}");
     assert!(shown.contains("It writes its Now."), "{shown}");

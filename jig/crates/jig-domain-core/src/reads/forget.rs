@@ -53,7 +53,7 @@ impl Owner {
             ended_at: row.ended_at?,
             result_position: row.result_position,
             listed: row.flags.listed,
-            last_reply: row.flags.conversation.then_some(row.last_reply),
+            last_reply: row.flags.conversation.then_some(row.last_reply()),
         })
     }
 

@@ -18,7 +18,6 @@ fn live() -> tasks::TaskRecord {
     let mut row = fixtures::task_record();
     row.number = 7;
     row.proposal = None;
-    row.recurring = None;
     row.authority.models = tasks::Models::All;
     row
 }
@@ -149,15 +148,16 @@ fn generated_live_records_split_and_join_with_each_parts_own_model_names() {
     let now = fixtures::configured_model_names(&[b"m", b"z", b"a"]);
     let mut rng = skein_lib::Rng::new(0x5701_0016);
     for _ in 0_u32..64 {
-        let mut row = fixtures::task_record();
+        let mut row = fixtures::recurring_task_record();
         row.number = rng.next_u64();
         row.phase = tasks::Phase::Held { why: tasks::Hold::Stalled, was: tasks::Was::Waiting, source: None };
         row.phase_since = skein_lib::Wall::from_nanos(80);
         row.held_since = Some(skein_lib::Wall::from_nanos(40));
         row.spec.words = vec![b'w'; 4096].into();
-        row.instructions = Some(vec![b'i'; usize::try_from(rng.below(100)).unwrap()].into());
         row.authority.models = tasks::Models::Named(1);
-        for member in &mut row.recurring.as_mut().unwrap().template.batch {
+        for member in
+            &mut row.procedure_mut().expect("procedure task fixture").recurring.as_mut().unwrap().template.batch
+        {
             member.authority.models = tasks::Models::Named(2);
         }
         let stored = Stored::Live(Box::new(row.clone()));

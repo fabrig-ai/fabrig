@@ -119,7 +119,7 @@ fn park(core: &mut Core, env: &Env<Limits>, attempt: u64) {
     assert_eq!(phase(core), &tasks::Phase::Active(tasks::Active::Idle));
     let row = core.tasks.task(TASK).unwrap();
     assert_eq!(row.phase_since, env.wall);
-    assert!(row.open_attempt.is_none());
+    assert!(row.run().unwrap().open_attempt.is_none());
 }
 
 fn phase(core: &Core) -> &tasks::Phase {

@@ -327,7 +327,7 @@ fn cumulative_turn_reads_admit_the_last_fence_and_refuse_earlier_names() {
     {
         let (mut core, env) = cumulative_read_core();
         let records = activity_turn(&mut core, &env, turn(2, 2, read, None));
-        assert_eq!(core.tasks.task(1).unwrap().turn, if accepted { 2 } else { 1 }, "{label}");
+        assert_eq!(core.tasks.task(1).unwrap().turn(), if accepted { 2 } else { 1 }, "{label}");
         assert_eq!(
             core.tasks.task(1).unwrap().inbox.iter().map(|word| word.number).collect::<Vec<_>>(),
             [1],
@@ -395,7 +395,7 @@ fn an_answers_refusals_are_committed_with_its_terminal() {
     );
     assert!(records.iter().any(|row| match row {
         Record::Tasks(tasks::Stored::Live(task)) =>
-            task.refused.as_ref() == [1, 3] && task.inbox.iter().any(|word| word.number == 3),
+            task.refused() == [1, 3] && task.inbox.iter().any(|word| word.number == 3),
         _ => false,
     }));
     assert!(records.iter().any(|row| match row {
@@ -403,6 +403,6 @@ fn an_answers_refusals_are_committed_with_its_terminal() {
             answer.task == 1 && answer.attempt == 7 && answer.end == tasks::End::Parked,
         _ => false,
     }));
-    assert_eq!(core.tasks.task(1).unwrap().turn, 1, "no invented answer turn");
-    assert_eq!(core.tasks.task(1).unwrap().run_spent, 1, "no invented answer charge");
+    assert_eq!(core.tasks.task(1).unwrap().turn(), 1, "no invented answer turn");
+    assert_eq!(core.tasks.task(1).unwrap().run_spent(), 1, "no invented answer charge");
 }

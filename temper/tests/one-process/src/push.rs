@@ -113,7 +113,7 @@ impl Judge {
         self.store.borrow().rows.values().any(|row| {
             matches!(row,
                 temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(task)))
-                    if task.number == SECOND_CHAT && !task.activation_open
+                    if task.number == SECOND_CHAT && !task.run().expect("hosted fixture").activation_open
                         && matches!(task.phase, jig_domain_tasks::Phase::Active(jig_domain_tasks::Active::Idle))
             )
         })
@@ -325,7 +325,7 @@ impl skein_world::Referee<Proc> for Judge {
                     .filter_map(|row| match row {
                         temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(
                             jig_domain_tasks::Stored::Live(task),
-                        )) => Some((task.number, task.executor, &task.phase)),
+                        )) => Some((task.number, task.executor(), &task.phase)),
                         _ => None,
                     })
                     .collect::<Vec<_>>()
