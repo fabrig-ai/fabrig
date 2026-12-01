@@ -167,14 +167,7 @@ fn keep_assignment(domain: &mut Domain, assignment: crate::Assignment) {
         .assignment_parts
         .insert(
             task,
-            crate::boundary::AssignmentParts {
-                sections,
-                saved,
-                workstream,
-                workspace,
-                answered,
-                transcript_bytes,
-            },
+            crate::boundary::AssignmentParts { sections, saved, workstream, workspace, answered, transcript_bytes },
         )
         .unwrap();
 }
