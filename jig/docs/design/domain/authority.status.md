@@ -20,6 +20,10 @@ one account.
 
 ## Gaps and departures
 
+- **Not yet:** 6.3, *A procedure's approval ask*: the core checks every
+  person task an application makes for a task within that task's
+  delegation, so a procedure whose delegation lacks the role can't ask
+  it [in flight: change 28459].
 - **Not yet:** `ui-ask-m1`'s `proposal-read` part was never designed,
   according to the retirement brief. Its landed run proposal read needs
   design coverage reconciliation against `jig/docs/design/domain/engine/executors-tools.md`,

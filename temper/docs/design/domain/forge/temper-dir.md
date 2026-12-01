@@ -390,7 +390,11 @@ file. What is read of the files, and the judgement made of them, is
   (`jig/docs/design/domain/people/README.md`, section 7): the state it
   asks about is the project, the repository, the change and its head,
   bytes the core compares and never reads, and its part the change's
-  procedure. Its words:
+  procedure. The procedure makes it, never the change's run, so jig
+  admits it within the project's ceilings whether or not the change's
+  own delegation reaches role 0, as it doesn't for a goal's change
+  (`jig/docs/design/domain/authority.md`, 6.3, *A procedure's approval
+  ask*). Its words:
 
   ```
   Approve this change's landing as an owner?
