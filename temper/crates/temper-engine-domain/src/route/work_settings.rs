@@ -69,7 +69,7 @@ impl WorkSettings {
         self.accepted = true;
     }
 
-    pub(super) fn keep(&mut self, set: ProjectCharters) {
+    pub(crate) fn keep(&mut self, set: ProjectCharters) {
         self.sets.insert((set.project, set.revision), set).expect("bounded by projects and live work");
     }
 

@@ -310,6 +310,12 @@ fn restored(
 
 pub(crate) fn observe_row(domain: &mut Domain, env: &Env<Limits>, row: &jig_domain_core::Record) {
     use jig_domain_core::{CoreRecord, Record};
+    use jig_domain_core_vocabulary::settings;
+
+    // Forge restoration checks the held set before the settings Revision notice at open.
+    if let Record::Core(CoreRecord::Settings(settings::Record::ProjectCharters(set))) = row {
+        domain.work_settings.keep(set.clone());
+    }
     if let Record::Core(CoreRecord::Deployment(deployment)) = row
         && !domain.forge.bind_deployment(deployment.id, &env.limits.forge)
     {
