@@ -85,8 +85,8 @@ fn outcome_normalizes_only_lost_tries_inside_a_crash() {
     else {
         panic!("ended goal")
     };
-    row.tries.lost = 2;
-    row.tries.run = 3;
+    row.run_mut().expect("hosted fixture").tries.lost = 2;
+    row.run_mut().expect("hosted fixture").tries.run = 3;
     for (attempt, at) in [(900, 10), (901, 20)] {
         let row = tasks::AttemptRow {
             task: goal,
@@ -120,7 +120,7 @@ fn outcome_normalizes_only_lost_tries_inside_a_crash() {
     else {
         panic!("ended goal")
     };
-    row.tries.lost = 0;
+    row.run_mut().expect("hosted fixture").tries.lost = 0;
     let read = outcome::read(&run.world.store, &run.main, &run.names, &run.workload, &ledger);
     assert_eq!(read.goals["g0"].tries, 3, "old lost attempts cannot discount another class after a reset");
 }

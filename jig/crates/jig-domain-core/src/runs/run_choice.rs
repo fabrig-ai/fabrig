@@ -45,11 +45,12 @@ impl Core {
     ) -> Result<RunChoice, RunWait> {
         let row = self.tasks.task(task).ok_or(RunWait::Host)?;
         let version = self.charter_version(task).ok_or(RunWait::Host)?;
+        let agent = row.agent().expect("a run with a charter version belongs to an agent");
         let payer = self.tasks.payer(task).ok_or(RunWait::Host)?;
-        if row.kept_account.is_none()
+        if agent.kept_account.is_none()
             && let jig_domain_tasks::Funder::Recurring { .. } = row.funder
             && let Err(jig_domain_tasks::Refusal::Account { account, why }) =
-                self.account_preference(row.llm.as_ref(), payer, row.project, None)
+                self.account_preference(agent.llm.as_ref(), payer, row.project, None)
         {
             return Err(RunWait::InvalidAccount { account, why });
         }
@@ -59,12 +60,12 @@ impl Core {
             None => self.chosen_policy(task),
         };
         let provider = self.provider(&policy.model).ok_or(account_wait(None))?;
-        let preferred = row.kept_account.or(match &row.llm {
+        let preferred = agent.kept_account.or(match &agent.llm {
             Some(choice) => choice.account,
             None => None,
         });
         let mut excluded = None;
-        if let Some(old) = row.kept_account
+        if let Some(old) = agent.kept_account
             && let Some(account) = self.accounts.account(old)
             && let Some(accounts::State::Limited { .. }) = self.accounts.account_state(old)
         {
@@ -92,7 +93,7 @@ impl Core {
         let kinds = self.charter_of(task).hosts;
         let mut facts = List::with_capacity(self.host_fact_capacity());
         for account in &candidates {
-            if row.llm.is_none() && row.kept_account.is_none() && !self.account_allows(*account, &policy.model) {
+            if agent.llm.is_none() && agent.kept_account.is_none() && !self.account_allows(*account, &policy.model) {
                 continue;
             }
             let mut tried = List::with_capacity(self.fleet.host_capacity());

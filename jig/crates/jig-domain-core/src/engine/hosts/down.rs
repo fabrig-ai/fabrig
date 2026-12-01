@@ -240,7 +240,9 @@ fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<Work>, out: &m
             (channel, Down::Refuse { hello })
         }
         HostWork::CallBusy { to } => {
-            super::calls::answered(core, to, None, out);
+            if let Some(work) = super::calls::answered(core, to, None, out) {
+                pending.push(work);
+            }
             return;
         }
         HostWork::PartBusy { key } => {

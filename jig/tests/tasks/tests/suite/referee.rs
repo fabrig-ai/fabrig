@@ -438,7 +438,7 @@ fn accounting_referee_rejects_expense_and_reservation_corruption() {
         Case {
             name: "attempt expense",
             apply: |task| {
-                task.run_spent = 0;
+                task.agent_mut().expect("agent fixture").run_spent = 0;
             },
         },
         Case {

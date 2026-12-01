@@ -207,7 +207,7 @@ pub(super) fn await_catch_up(world: &mut World, goal: u64, index: usize, base_na
             let hex = forge_top::commit_text(&translate::commit(tip));
             let base_name = std::str::from_utf8(base_name).expect("branch name");
             let hex = std::str::from_utf8(&hex[..12]).expect("twelve hex digits");
-            let kind = if tasks::gathering::executor(live_task(world, goal).executor) { "milestone" } else { "goal" };
+            let kind = if tasks::gathering::executor(live_task(world, goal).executor()) { "milestone" } else { "goal" };
             assert_eq!(
                 row.spec.words.as_ref(),
                 format!("Catch {kind} {goal} up from {base_name} at {hex}.").as_bytes()
@@ -427,7 +427,10 @@ fn the_holder_with_a_live_closer_is_not_caught_up() {
     assert_eq!(live_task(&world, goal.task).closer, Some(closer));
     assert_eq!(catch_ups(&world, goal.task), [] as [u64; 0]);
     assert_eq!(forge_hold(&world, &branch).expect("closing branch's hold").caught_up, Some(translate::commit(tip)));
-    assert!(matches!(live_task(&world, job.run.raw()).executor, tasks::Executor::Job { kind: forge_top::CLOSE_KIND }));
+    assert!(matches!(
+        live_task(&world, job.run.raw()).executor(),
+        tasks::Executor::Job { kind: forge_top::CLOSE_KIND }
+    ));
     world.close();
 }
 

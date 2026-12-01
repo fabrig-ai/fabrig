@@ -540,6 +540,35 @@ fn person_application_reads_reach_the_connector_as_the_person() {
 }
 
 #[test]
+fn side_by_side_person_reads_wait_in_turn_and_only_the_overflow_is_busy() {
+    let (mut world, _, own, _) = two_projects();
+    let mut parties = jig_core_world::reads::Parties::new(world.store.applied);
+    parties.hold_loads = true;
+    world.reads = Some(parties);
+    let read = reads::Read::Task { task: own.ended };
+    let first = world.person_read(read.clone());
+    let second = world.person_read_at(501, read.clone());
+    assert!(world.person_answers.is_empty(), "A loads and B waits, neither answers");
+    let third = world.person_read_at(502, read);
+    let (reply, _, answer) = world.person_answers.pop().expect("C is refused at once");
+    assert_eq!((reply, answer), (third, reads::Answer::None(reads::Why::Busy)));
+    assert_eq!(world.reads.as_ref().expect("parties").loads.len(), 1, "B and C have sent no load");
+
+    jig_core_world::reads::complete(&mut world);
+    let (reply, _, answer) = world.person_answers.pop().expect("A is answered first");
+    assert_eq!(reply, first);
+    assert!(matches!(answer, reads::Answer::Ended(_)));
+    assert!(world.person_answers.is_empty(), "A gets a single answer and B awaits its store terminal");
+    assert_eq!(world.reads.as_ref().expect("parties").loads.len(), 1, "B starts its load after A");
+    jig_core_world::reads::complete(&mut world);
+    assert_eq!(world.person_answers.len(), 1, "B gets a single answer");
+    let (reply, _, answer) = world.person_answers.pop().expect("B is answered second");
+    assert_eq!(reply, second);
+    assert!(matches!(answer, reads::Answer::Ended(_)));
+    world.broken();
+}
+
+#[test]
 fn stored_person_reads_recheck_the_role_and_share_load_limits() {
     let (mut world, _, own, _) = two_projects();
     let mut parties = jig_core_world::reads::Parties::new(world.store.applied);
@@ -547,17 +576,24 @@ fn stored_person_reads_recheck_the_role_and_share_load_limits() {
     world.reads = Some(parties);
     let read = reads::Read::Task { task: own.ended };
     let stored = world.store.rows.clone();
-    world.person_read(read.clone());
+    let first = world.person_read(read.clone());
     assert!(world.person_answers.is_empty(), "stored task waits for its load");
-    world.person_read_at(501, read);
-    assert_eq!(world.person_answers.pop().expect("busy").2, reads::Answer::None(reads::Why::Busy));
-    assert!(world.store.rows == stored, "loading and busy change no durable row");
+    let second = world.person_read_at(501, read);
+    assert!(world.person_answers.is_empty(), "the second read waits for a slot");
+    assert!(world.store.rows == stored, "loading and waiting change no durable row");
     world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
         people::Event::Roles { project: PROJECT, holdings: Box::new([]) },
     )));
     let after_role = world.store.rows.clone();
     jig_core_world::reads::complete(&mut world);
-    assert_eq!(world.person_answers.pop().expect("role revoked").2, reads::Answer::None(reads::Why::Unknown));
+    let mut answers = world.person_answers.drain(..);
+    for expected in [first, second] {
+        let (reply, _, answer) = answers.next().expect("role revoked");
+        assert_eq!((reply, answer), (expected, reads::Answer::None(reads::Why::Unknown)));
+    }
+    assert!(answers.next().is_none());
+    drop(answers);
+    assert!(world.reads.as_ref().expect("parties").loads.is_empty(), "the second read lost its role before loading");
     assert!(world.store.rows == after_role, "read completion changes no durable row");
     world.broken();
 }

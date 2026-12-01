@@ -95,8 +95,9 @@ Illustrative (the request's 03, with the look request
       call so far, the one under way included, then "…", with no
       description and no time. The calls counted are those of the
       run's committed turns and the one jig's run state names
-      (`RunState.call`, a `CurrentCall`: its tool, its input as written
-      so far, `began`), one more call of the run by the same rules, so
+      (`RunState.call`, a `CurrentCall`: its tool, its input, and
+      `began`, when it began to run; named from its start until its
+      result is in: `jig/docs/design/domain/engine/views.md`, 6), one more call of the run by the same rules, so
       a task read already adds none. A turn's calls are counted as it
       commits, so a count may jump, and with calls made side by side
       the run state names the latest: counting each call as it starts

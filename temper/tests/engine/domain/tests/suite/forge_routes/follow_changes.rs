@@ -9,6 +9,7 @@ use super::*;
 use forge_top::{FollowRow, FollowState, settings as s};
 use jig_domain_core::settings as cs;
 use temper_client_protocol_wire::v1::Record as CodecRecord;
+const NO_STARTED_FROM: &[u64] = &[];
 const SOURCE: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 3 };
 const TARGET: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 4 };
 const TICKS: u32 = 200;
@@ -631,7 +632,7 @@ fn accepted_follow_makes_owner_waiting_changes_with_code_words_and_chain() {
     let mut world = world(s::FollowStart::Owner);
     let task = row(&world).task.unwrap();
     let procedure = live_task(&world, task);
-    assert_eq!(procedure.executor, tasks::Executor::Procedure { connector: 0, code: engine::FOLLOW_CODE });
+    assert_eq!(procedure.executor(), tasks::Executor::Procedure { connector: 0, code: engine::FOLLOW_CODE });
     assert_eq!(procedure.requester, tasks::Party::Deployment { project: 2 });
     assert_eq!(procedure.spec.words.as_ref(), b"Follow 1 of project 2: org/vsr main into org/vsr-rs main");
     assert_eq!(procedure.numbers.budget, procedure.authority.budget.spend);
@@ -806,7 +807,7 @@ fn question_story(answered: bool) {
     let person = question.person.expect("owner person task");
     let person_row = live_task(&world, person);
     assert_eq!(person_row.project, 2);
-    assert_eq!(person_row.executor, tasks::Executor::Person(tasks::PersonAddress::Person(1)));
+    assert_eq!(person_row.executor(), tasks::Executor::Person(tasks::PersonAddress::Person(1)));
     assert_eq!(
         person_row.spec.words.as_ref(),
         format!("Follow 1's change {a} asks (question {}): Keep the source behavior?", question.number).as_bytes()
@@ -979,7 +980,7 @@ fn restart_keeps_the_made_change_and_makes_an_unmade_entry_once() {
         .values()
         .filter_map(|record| match record {
             Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))
-                if task.executor == (tasks::Executor::Procedure { connector: 0, code: 2 }) =>
+                if task.executor() == (tasks::Executor::Procedure { connector: 0, code: 2 }) =>
             {
                 Some(task.number)
             }
@@ -1043,7 +1044,7 @@ fn code_follow_waits_for_landing_even_after_a_pushed_head() {
     let head = translate::commit(world.fake.branch(b"org/vsr-rs", &questions::row(&world, a).branch).unwrap());
     assert!(world.store.rows.values().any(|record| matches!(record, Record::Forge { row } if matches!(row.as_ref(), forge_top::Stored::Client(skein_forge_client::Stored::Live(row)) if row.cached.tip == Some(head)))), "the root has heard the pushed prerequisite");
     assert!(questions::row(&world, b).delegate.is_none());
-    assert!(live_task(&world, b).started_from.is_empty());
+    assert_eq!(live_task(&world, b).started_from(), NO_STARTED_FROM);
     assert_eq!(questions::row(&world, b).change.early, temper_engine_domain_forge_change::Early::None);
     produce(&mut world, a, &producer);
     let next = next_delegate(&mut world, b, 0);

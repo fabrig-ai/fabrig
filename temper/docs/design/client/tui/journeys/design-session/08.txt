@@ -1,24 +1,24 @@
-❯ Plan a farewell line for hello.       │ farewell-line.md
-                                        │
-  Write this up as a draft beside us.   │ #### Open questions  new
-                                        │ Put the farewell line at the end of
-✦ I wrote the farewell draft beside us. │ README.md.
-  Where should the farewell line go?    │ No open questions block the work.
-  1. At the end of README.md — it closes│
-    the page                            │
-  2. In its own file — the greeting     │
+  2. In its own file — the greeting     │ farewell-line.md
     stays alone                         │
-  3. Tell me something else             │
-                                        │
-❯ At the end of README.md               │
-                                        │
+  3. Tell me something else             │ #### Open questions  new
+                                        │ Put the farewell line at the end of
+❯ At the end of README.md               │ README.md.
+                                        │ No open questions block the work.
 ✦ I settled the location at the end of  │
   README.md. The draft is ready; nothing│
   blocks the work.                      │
-                                        │
-                                        │
-                                        │
 ────────────────────────────── Hello / Plan a farewell… T2 on 127.0.0.1:10001 ──
 ❯ /goal
 ────────────────────────────────────────────────────────────────────────────────
-❯ /goal   Start a goal from the draft
+  /model   Change the model, from the next turn
+  /draft   Show or hide the draft
+  /pause   Pause this chat; a message resumes it
+  /close   Close this chat; it stays in Chats
+❯ /goal    Start a goal from the draft
+  /new     Start a new chat
+  /chats   Open another chat
+  /open    Open this on the web
+  /tell    Tell temper what's off
+  /theme   Auto, light or dark
+  /help    Commands and keys
+  /quit    Close temper

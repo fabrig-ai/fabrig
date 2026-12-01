@@ -293,7 +293,11 @@ the tree's nodes and the frame's cells.
     to the longest name among the menu's items and three more, then the
     first line of its description, cut at the row's end; each part in its
     own nodes' paints. Its name says no `(selected)`: the active item is
-    shown, not said. The active item (5.4) has the focus mark in its
+    shown, not said; nor `(disabled)`: a disabled item keeps its row and
+    its place, in its own nodes' paints, and is never active (5.4) nor
+    reached by the keys (6.2), so that a menu keeps its rows still while
+    its consumer puts items out of reach, showing them by their paint.
+    The active item (5.4) has the focus mark in its
     focus columns, the focus's paint over its cells, and the theme's
     active paint across the menu's inner width beneath them, as a band;
     the others' focus columns are blank. A menu with no field before it

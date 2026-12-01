@@ -1500,9 +1500,11 @@ fn canonical_tasks_context_reindexes_live_recurring_proposals_and_history() {
     use jig_domain_tasks as t;
     let limits = tasks_limits();
     let names = fixtures::configured_model_names(&[b"z", b"unused", b"a"]);
-    let mut task = fixtures::task_record();
+    let mut task = fixtures::recurring_task_record();
     task.authority.models = t::Models::Named(1);
-    task.recurring.as_mut().unwrap().template.batch[0].authority.models = t::Models::Named(4);
+    task.procedure_mut().expect("procedure task fixture").recurring.as_mut().unwrap().template.batch[0]
+        .authority
+        .models = t::Models::Named(4);
     task.proposal.as_mut().unwrap().action =
         t::ProposalAction::Widen { task: 17, authority: fixtures::task_authority() };
     let t::ProposalAction::Widen { authority, .. } = &mut task.proposal.as_mut().unwrap().action else {
@@ -2114,12 +2116,12 @@ fn a_closer_in_a_people_batch_round_trips() {
 }
 
 #[test]
-fn task_and_creation_charter_scopes_are_kept_in_hot_and_ended_rows() {
+fn recurring_creation_charter_scopes_are_kept_in_hot_and_ended_rows() {
     use jig_domain_tasks as t;
-    let mut task = fixtures::task_record();
-    task.scope = Some(t::CharterRef::Project(b"implementer".as_slice().into()));
+    let mut task = fixtures::recurring_task_record();
     task.charters = 7;
-    task.recurring.as_mut().unwrap().template.batch[0].charter_scope = t::CharterScope::Deployment;
+    task.procedure_mut().expect("procedure task fixture").recurring.as_mut().unwrap().template.batch[0].charter_scope =
+        t::CharterScope::Deployment;
     for row in [t::Stored::Live(Box::new(task.clone())), t::Stored::Ended(Box::new(task))] {
         assert_eq!(saved_tasks(&row), Ok(row));
     }
@@ -2131,7 +2133,7 @@ fn task_talks_and_their_lines_round_trip() {
     use skein_lib::Wall;
     for talk in [None, Some(t::Talk { party: 31, opened: Wall::from_nanos(11), last: Wall::from_nanos(17) })] {
         let mut record = fixtures::task_record();
-        record.talk = talk;
+        record.agent_mut().expect("agent task").talk = talk;
         for row in [t::Stored::Live(Box::new(record.clone())), t::Stored::Ended(Box::new(record))] {
             assert_eq!(saved_tasks(&row), Ok(row));
         }

@@ -30,7 +30,7 @@ fn a_live_run_leaves_room_for_a_forty_unit_delegate_in_a_hundred_unit_task() {
     assert_eq!(delegate.requester, tasks::Party::Task(1));
     assert_eq!(delegate.numbers.budget, 40);
     let row = core.tasks.task(1).expect("running creator");
-    assert_eq!(row.run_reserved, 50);
+    assert_eq!(row.run_reserved(), 50);
     assert_eq!(row.numbers.reserved, 90);
     assert!(row.numbers.spent + row.numbers.spent_below + row.numbers.reserved <= 100);
 }

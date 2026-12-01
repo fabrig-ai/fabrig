@@ -35,7 +35,7 @@ fn a_kept_delegate_is_woken_by_its_last_dependencys_met() {
     assert_eq!(met.from, tasks::Party::Task(dependency));
     assert_eq!(live_row(&world, kept).due_reason, tasks::Why::Message { message: met.number });
     let resumed = live_row(&world, kept);
-    let open = resumed.open_attempt.as_ref().expect("Met opened the next attempt");
+    let open = resumed.open_attempt().expect("Met opened the next attempt");
     assert_eq!(open.from, parked_milestone + 3, "Due, Preparing and Claimed each publish a phase");
     assert_eq!(resumed.milestone, open.from + 1, "the next attempt is Running");
     let next_run = running(&world, kept);

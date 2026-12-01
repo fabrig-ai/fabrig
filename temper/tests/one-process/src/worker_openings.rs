@@ -57,7 +57,7 @@ pub(crate) fn tasks(store: &Store) -> Result<(), String> {
             jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
         )) = row
         {
-            match (&(task.tries), &(jig_domain_tasks::Tries::NONE)) {
+            match (&(task.tries()), &(jig_domain_tasks::Tries::NONE)) {
                 (left, right) if left != right => {
                     let finding = format!("task {} spends no try", task.number);
                     return Err(format!("{finding}\n left: {left:?}\nright: {right:?}"));

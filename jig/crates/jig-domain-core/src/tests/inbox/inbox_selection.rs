@@ -511,7 +511,7 @@ fn assert_chat_replies(entries: &[InboxEntry], records: &[Record]) {
         assert_eq!(line.flags.retention, tasks::Retention::Kept);
         assert_eq!(line.conversation, Some(ConversationRead { seen: 0, unread: Count::Known(CHAT_REPLIES) }));
     }
-    assert_eq!(owner.last_reply, FINAL_REPLY);
+    assert_eq!(owner.last_reply(), FINAL_REPLY);
 }
 
 fn chat_mark(seen: people::Seen, key: u8) -> CoreEvent {

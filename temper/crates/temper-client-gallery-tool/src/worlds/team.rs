@@ -465,6 +465,7 @@ fn charter() -> w::View {
         value: b"Reproduce before routing: a finding gets a seed or a test first.".as_slice().into(),
     };
     let card = w::Card {
+        line: None,
         who: b"an agent".as_slice().into(),
         name: b"Prover".as_slice().into(),
         facts: List::from_boxed(Box::new([fact])),

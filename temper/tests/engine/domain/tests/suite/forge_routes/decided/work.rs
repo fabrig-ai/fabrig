@@ -11,7 +11,7 @@ fn restore_work(world: &mut World, task: u64, text: Option<&[u8]>) {
     world.drain_cut();
     let revision = test_access::core(world.root.test_engine()).work(task).map_or(1, |work| work.revision + 1);
     let mut row = live_task(world, task).clone();
-    let tasks::Executor::Agent { charter } = row.executor else { panic!("work's agent") };
+    let tasks::Executor::Agent { charter } = row.executor() else { panic!("work's agent") };
     let recipe: Box<[u8]> = b"start".as_slice().into();
     row.work = task;
     row.recipe = Some(recipe.clone());
@@ -139,7 +139,7 @@ fn a_named_decision_replays_after_the_work_classes_change() {
     project_asks(&mut world);
     restore_work(&mut world, run.task, Some(WORK_DECIDES));
     let original = world.scripted_call(&run, CALL, tool(Kind::Tests));
-    let completion = live_task(&world, run.task).turn;
+    let completion = live_task(&world, run.task).turn();
     assert_answer(&world, &original, Some(reach(Kind::Tests, Class::Decide, false)), "");
     world.until(Until::Ready);
     let before = rows(&world);

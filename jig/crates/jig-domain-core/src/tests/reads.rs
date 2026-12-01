@@ -10,6 +10,7 @@ pub(in crate::tests) mod read_filters;
 pub(in crate::tests) mod retained_lineage;
 pub(in crate::tests) mod task_query;
 
+mod admission;
 mod closed;
 
 mod proposal_facts;

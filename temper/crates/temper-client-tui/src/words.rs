@@ -253,10 +253,11 @@ pub enum Word {
     DownloadSeconds,
     DownloadMinutes,
     DownloadWaiting,
+    ReadingProject,
     WorkedFor,
     EscStops,
 }
-pub(crate) const ALL: [Word; 245] = [
+pub(crate) const ALL: [Word; 246] = [
     Word::Title,
     Word::State,
     Word::QuitKeys,
@@ -500,6 +501,7 @@ pub(crate) const ALL: [Word; 245] = [
     Word::DownloadSeconds,
     Word::DownloadMinutes,
     Word::DownloadWaiting,
+    Word::ReadingProject,
     Word::WorkedFor,
     Word::EscStops,
 ];
@@ -811,8 +813,9 @@ impl Word {
             Self::DownloadSeconds => 285,
             Self::DownloadMinutes => 286,
             Self::DownloadWaiting => 287,
-            Self::WorkedFor => 288,
-            Self::EscStops => 289,
+            Self::ReadingProject => 288,
+            Self::WorkedFor => 289,
+            Self::EscStops => 290,
         }
     }
     const fn id(self) -> PhraseId {
@@ -855,6 +858,7 @@ impl Word {
             Self::ClosedChat => (&[b"Closed T", b""], &[Slot::Number]),
             Self::NoRole => (&[b"No role on ", b" is named ", b" \xc2\xb7 /talk lists them"], &[Slot::Title, Slot::Title]),
             Self::TeamHead => (&[b"Team on ", b""], &[Slot::Title]),
+            Self::ReadingProject => (&[b"Reading ", b"\xe2\x80\xa6"], &[Slot::Title]),
             Self::You => (&[b"You"], &[]),
             Self::Triage => (&[b"triage"], &[]),
             Self::TellCommand => (&[b"Tell temper what's off"], &[]),

@@ -39,7 +39,7 @@ pub(crate) fn keeping(domain: &Domain, row: &TaskRecord) -> bool {
         EndedBy::Requester | EndedBy::Standing => return false,
         EndedBy::Result | EndedBy::Closer(_) => {}
     }
-    let charter = match row.executor {
+    let charter = match row.executor() {
         Executor::Agent { charter } => charter,
         Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => return false,
     };
@@ -73,15 +73,15 @@ pub(crate) fn record(
     let capacity = u32::try_from(messages.len()).expect("root bounds recording names");
     let mut recorded = List::with_capacity(capacity);
     let mut unknown = List::with_capacity(capacity);
-    let mut kept = List::with_capacity(u32::try_from(task.record.unrecorded.len()).expect("bounded words"));
-    for word in &task.record.unrecorded {
+    let mut kept = List::with_capacity(u32::try_from(task.record.unrecorded().len()).expect("bounded words"));
+    for word in task.record.unrecorded() {
         if !messages.contains(&word.number) {
             kept.push(word.clone()).expect("retained subset fits");
         }
     }
     for &message in messages {
         let mut found = false;
-        for word in &task.record.unrecorded {
+        for word in task.record.unrecorded() {
             found |= word.number == message;
         }
         if found {
@@ -90,7 +90,9 @@ pub(crate) fn record(
             unknown.push(message).expect("unknown names counted");
         }
     }
-    task.record.unrecorded = kept.into_boxed();
+    if let Some(agent) = task.record.agent_mut() {
+        agent.unrecorded = kept.into_boxed();
+    }
     publish(domain, env, number, out);
     out.push(Request::WordsRecorded {
         reply_to: to,

@@ -26,6 +26,7 @@ fn an_answer_from_the_decoder_leaves_under_the_original_address() {
                 attempt: run.attempt,
                 name: name.clone(),
                 tool: b"read".as_slice().into(),
+                input: Box::new([]),
                 writes: false,
                 deadline: Duration::from_secs(1),
                 decoded: port::Decoded::Answered(core::SettledAnswer::Host {
@@ -71,6 +72,7 @@ fn a_refused_connector_read_is_answered_without_a_handout() {
         attempt: run.attempt,
         name: name.clone(),
         tool: Box::from(b"logs".as_slice()),
+        input: Box::new([]),
         writes: false,
         deadline: Duration::from_secs(1),
         decoded: port::Decoded::Staged {
@@ -210,6 +212,7 @@ fn a_tool_mutation_and_its_reply_part_share_one_commit() {
                 attempt: run.attempt,
                 name: call_name(key.attempt, 1, 0),
                 tool: b"subscribe".as_slice().into(),
+                input: Box::new([]),
                 writes: true,
                 deadline: Duration::from_secs(10),
                 decoded: port::Decoded::Act {
@@ -246,6 +249,7 @@ fn staged(run: &host::RunAssignment, attempt: Token, completion: u32) -> Event {
             key: core::CallKey { task: run.run.raw(), attempt: attempt.raw(), completion, position: 0 },
             name: call_name(attempt.raw(), completion, 0),
             tool: b"effect_restart".as_slice().into(),
+            input: br#"{"service":"prod/web","operation":1}"#.as_slice().into(),
             deadline: Duration::from_secs(30),
             body: crate::CallBody::Effect {
                 effect: jig_ops_domain_infrastructure::Effect::Restart {

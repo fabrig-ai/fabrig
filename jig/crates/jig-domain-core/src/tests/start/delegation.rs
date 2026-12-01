@@ -213,7 +213,7 @@ fn a_project_owner_can_create_with_a_brought_executor() {
         },
     );
     let Some(task) = core.tasks.task(FIRST_TASK) else { panic!("new task not admitted: {out:?}") };
-    assert_eq!(task.executor, tasks::Executor::Agent { charter: CHARTER });
+    assert_eq!(task.executor(), tasks::Executor::Agent { charter: CHARTER });
 }
 
 const POLICY_NUMBER: u32 = 1;
@@ -504,7 +504,10 @@ fn assert_widened_task(rows: &Rows, core: &Core, writes: &[Write], number: u64, 
             spec: Box::new(expected.spec),
             contract: expected.contract,
             authority: expected.authority,
-            instructions: expected.instructions,
+            instructions: match before.instructions() {
+                Some(words) => Some(Box::from(words)),
+                None => None,
+            },
         }))
     );
 }
@@ -676,7 +679,7 @@ fn a_restored_root_can_delegate_with_a_brought_executor() {
         ),
     );
     let Some(task) = core.tasks.task(NEW_DELEGATE) else { panic!("delegate not admitted: {out:?}") };
-    assert_eq!(task.executor, tasks::Executor::Agent { charter: CHARTER });
+    assert_eq!(task.executor(), tasks::Executor::Agent { charter: CHARTER });
     assert_eq!(task.requester, tasks::Party::Task(FIRST_TASK));
 }
 

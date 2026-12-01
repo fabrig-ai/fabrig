@@ -99,7 +99,7 @@ pub(super) fn assigned(world: &mut World, assignment: &engine::Assignment) -> Sc
             }
         }
     }
-    panic!("no logical name in task {} {:?}: {words}", assignment.task, row.executor);
+    panic!("no logical name in task {} {:?}: {words}", assignment.task, row.executor());
 }
 
 fn person_task(person: u64, words: &str) -> skein_fake_llm_domain::api::Turn {

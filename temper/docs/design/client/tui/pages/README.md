@@ -326,8 +326,8 @@ chat, a design session and a talk, the working row above them.
     and " · " and the rest of the left half, which skein cuts from its
     end: "● Live · Theme: dark. · Hello · Claude Opus 5.5 · high".
   - *Not a notice:* a note of more than a line stays in the
-    conversation, `/help`'s and `/log`'s among them, and so do `/brief`'s
-    note, `/open`'s "Open ADDRESS in your browser.", which holds an
+    conversation, `/help`'s and `/log`'s among them, and so do
+    `/open`'s "Open ADDRESS in your browser.", which holds an
     address to copy, `/web`'s, which holds the printed link to copy, and
     the box's give up note, which stands for good (`../box.md`).
 
@@ -479,7 +479,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
       talk opened, `/new`, a `Show` followed (`../host.md`, 1, *Its
       pages*), the link signed out; never by the `NewChat` or `Home` its
       own start passes through.
-  - *`/brief`* writes `/brief`'s note (`launchpad.md`, 7).
+  - *`/brief`* opens the briefs whole in the header's brief's place
+    (`launchpad.md`, 3).
   - *`/needs`* walks what needs the person (`launchpad.md`, 6), as
     Enter on a need of the launchpad's list walks from it.
   - *`/open`* opens the object in focus on the web, the opener given
@@ -538,14 +539,22 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
 - **The list:** the box's words beginning with "/" and holding no white
   space open the commands under the box in the quiet line's place, the
   region `tui-list`: an options menu after the box (skein's `ui/tree.md`,
-  1.2, *options*), named "Commands", with no head, each command offered
-  whose name begins with the words, in the order *Offered* and *The
-  TUI's own commands* give, its name and, as its description, its words (`tui-command`), the
-  first active. While it stands the box keeps the focus: Up and Down
-  move the active command, Enter presses it, Tab completes its name
-  (skein's `ui/screen.md`, 6.2), Esc closes the list and clears the
-  words (`terminal::Act::Dismiss`). With no command beginning with the
-  words, no list stands.
+  1.2, *options*), named "Commands", with no head, every command offered
+  there, in the order *Offered* and *The TUI's own commands* give, its
+  name and, as its description, its words (`tui-command`). Typed on,
+  the list stays whole and still (the user's word of 2026-12-01, "I'd
+  expect to get the focus and highlight in the matching command"),
+  where Claude Code's, and this one before, kept only the commands
+  that match: those whose name begins with the words match, the first
+  of them active; the rest keep their places, disabled and faint
+  (`tui-faint`, no `tui-command`; skein's `ui/screen.md`, 5.3). While
+  it stands the box keeps the focus: Up and Down move the active
+  command among those that match, Enter presses it, Tab completes its
+  name (skein's `ui/screen.md`, 6.2), Esc closes the list and clears
+  the words (`terminal::Act::Dismiss`). A command moved to stays active
+  while it matches, and gives way to the first that does once it
+  doesn't (skein's `ui/screen.md`, 5.4). With no command beginning with
+  the words, no list stands.
 - **Pressed,** or sent whole, which with its list standing is the same
   press: `/quit` closes the TUI (`../README.md`, 4) and never reaches the root;
   `/new` opens the launchpad (`../host.md`, 1), whose next question starts a new

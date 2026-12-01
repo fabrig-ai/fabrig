@@ -478,7 +478,7 @@ pub(crate) fn route_engine_requests(
                 forge_route::follow_route::saved(domain, &record);
                 forge_route::owner_answer::saved(domain, &record);
                 if let core::Record::Tasks(tasks::Stored::Ended(row)) = &record
-                    && let tasks::Executor::Agent { .. } = row.executor
+                    && let tasks::Executor::Agent { .. } = row.executor()
                 {
                     findings::holdings::ended(domain, env, decision, row.project, row.number);
                 }

@@ -233,7 +233,7 @@ fn the_restart_oracle_compares_only_durable_wait_projections() {
     world.park_for_message(0);
     let mut row = jig_core_world::fixtures::live_row(&world, PARKED_TASK).clone();
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
-    let wait = row.news_wait.as_mut().expect("idle task keeps its news interval");
+    let wait = row.agent_mut().expect("agent task").news_wait.as_mut().expect("idle task keeps its news interval");
     wait.since = skein_lib::Wall::from_nanos(wait.since.as_nanos() - 1);
     world.seed(Box::new([root::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(row))))]));
     let finding = world.finish().expect_err("the idle task's durable news wait changed");

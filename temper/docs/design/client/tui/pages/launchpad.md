@@ -140,6 +140,8 @@ Illustrative, a person in two projects, Hello and shop:
   Home that holds them; `LeftOff::chats(&self, client: &Client) ->
   Option<&c::Tasks>` and `LeftOff::goals(&self, client: &Client) ->
   Option<&c::Tasks>`, each `None` until its watch has delivered;
+  `pages::launchpad::answered(root: &dyn Root, project: u32) -> bool`,
+  for the start's wait (*Drawn together at the start*, below);
   `all_home::facts`, `intro` and `brief` as above; and, for the quiet
   line's count, `Session::count_across` (`README.md`, *The quiet line*);
   for Team on PROJECT (7), `team::shown_at(root, project, wall)`'s
@@ -151,17 +153,57 @@ Illustrative, a person in two projects, Hello and shop:
   now: Wall) -> (Box<[u8]>, Option<Wall>)`, Home on All projects'
   headline, its landed sentence across projects then its needs sentence
   (`../../pages/home.md`, 1, *Home on All projects*, *the headline*), with the
-  instant its words next change; and `shared::joined_brief(w: &Words,
-  brief: &all_home::Brief) -> Box<[u8]>`, its lede's words, each joined
-  brief's project's name, ": " and its sentence, joined by a space (*the
-  lede*).
+  instant its words next change. The joined briefs are the TUI's own
+  (3): each joined brief's `sentence`, read from its project's shown
+  status in `all_home::facts`, where the web's lede,
+  `shared::joined_brief`, joins the first sentence of each one's `lede`
+  (`../../pages/home-across-projects.md`, 1, *the lede*), since in the
+  TUI `/brief` opens the briefs whole in their place, each its
+  `sentence` and then its `lede`, and opens on what they said.
 - **A need's prompt** (`shared::NeedPrompt`) carries, beside its object,
   project, mark, line and act: `since: Option<Wall>`, when the need began
   waiting, a card's wait as the inbox's page says it and an `approvals`
   row's `since`; and `why: Option<Box<[u8]>>`, its reason line,
   `shared::why` of its need, `None` where that gives none.
-- **Each drawn at the next frame after it changes;** the TUI derives
-  none of them again.
+- **Each drawn at the next frame after it changes,** once the start's
+  wait has ended (below); the TUI derives none of them again.
+- **Drawn together at the start** (the user's word of 2026-12-01, "the
+  layout changes while loading"): until the start's reads have
+  answered, at most 3 s from the link first going Live (`Link::Live`),
+  the launchpad draws the header and, in the headline's place, one line,
+  "Reading PROJECT…" (`tui-hint`), PROJECT the root's project's name in
+  `me`, and no other section; then its sections are drawn together, so
+  that none moves another as it comes.
+  - *The start's reads:* the headline's and the brief's, the unfiltered
+    inbox and each project's status that `all_home::facts` reads; Where
+    you left off's chats and goals (`LeftOff`); Needs you's needs, the
+    inbox's cards and the forge's approvals, with the task each listed
+    need's asking names, whose title its line says (`shared::need_line`);
+    Team on PROJECT's roles' watch, the project's document, each listed
+    role's Now and the project's findings document (7); and the
+    project's ways (`forge().ways`), which Start's `/draft` reads (7). A
+    read answers as `../../pages/README.md`, 4 has it, whole and with its
+    value, an empty value counting; one that ends without its value is
+    no answer, and the wait runs to its bound; a read the domain does not
+    ask, a status of a project To begin or the task of a need that names
+    none, is none to wait for.
+  - *The domain says it:* `pages::launchpad::answered(root, project)`,
+    true once each of the start's reads for that project has answered,
+    so that the TUI reads no read's internals; it reads no clock.
+  - *The wait,* `Tui`'s: the wall instant the link first went Live in
+    the run, and whether the wait has ended. It ends once, at the first
+    frame where `answered` holds or the wall has reached that instant
+    and 3 s, the instant the frame's `tick` asks for; it never begins
+    again in the run. After it each part is drawn as its read answers,
+    as above: a read answering past the bound takes its place then, and
+    a Home entered again draws as its reads answer.
+  - *Around it:* before `me`, "Connecting to PLACE" stands (3); with no
+    project nothing is waited for (7, *No project yet*), nor out of date
+    (3). The sign-in not kept and the notes stand as ever; the
+    playground's banner comes with the sections. Rows not drawn are none
+    of the list (7, *The list*), and the commands are offered as their
+    reads say. The line claims nothing empty (`../../pages/README.md`,
+    4).
 
 ## 3. The headline
 
@@ -180,13 +222,25 @@ is the quiet line's, and the address the header's second line.
   nothing (`../../pages/README.md`: no page claims empty
   before its read answers).
 - *with a brief new to the person* in any project (`all_home::brief`):
-  the joined briefs, newest first, at most four, one paragraph
-  (`shared::joined_brief`), "Hello: CSV export is in review. shop:
+  the joined briefs, newest first, at most four, one paragraph, each its
+  project's name, ": " and its `sentence`, joined by a space (2, *The
+  view's words across projects*), "Hello: CSV export is in review. shop:
   Coupons are two of three in."; then the byline "written by the status
   agent HH:MM · /brief" (`tui-byline`, aligned to the end), HH:MM the
   newest joined brief's `at` in the view's clock (`../../view.md`, 6,
-  *clock*), and " · /brief" in the byline's paint: `/brief` prints the
-  briefs whole (7). With none new, neither paragraph nor byline.
+  *clock*), and " · /brief" in the byline's paint. With none new,
+  neither paragraph nor byline.
+- *`/brief` opened* (the user's word of 2026-12-01, "the full brief
+  renders a bit weirdly"): in the joined paragraph's place, the briefs
+  whole, newest first, for each its project's name, ": " and its
+  `sentence`, a paragraph, then its `lede`, a paragraph, all in the
+  headline's paint; then the byline, without " · /brief". So the briefs
+  open where they stood, on the sentence the headline said, and the
+  sections under them move down once, as it opens. It stands until the
+  next send or screen, as a note does (7), and is offered while the
+  header holds a byline (`README.md`, 2, *The TUI's own commands*).
+- *while the start reads* (2, *Drawn together at the start*): "Reading
+  PROJECT…" alone, in the headline's and the briefs' place.
 - *before `me`:* "Connecting to PLACE", PLACE as the header's second
   line names it (`README.md`, 3), the state "Connecting";
   *out of date,* in front of a box: the view's "This temper is out of
@@ -412,11 +466,6 @@ letter starts the walk. On a chat a chat's question is its own.
     goal's or a role's task, a need's object, a Start row's command),
     and whether the list holds the focus; the view's event `Picked {
     row }` (`../host.md`, 1).
-- **`/brief`'s note:** the briefs whole, after the root's notes in the
-  sections, until the next send or screen: for each joined brief, newest
-  first, its project's name and ": " then its sentence, and its lede, a
-  paragraph each; then the byline. Offered while the header holds a
-  byline (`README.md`, *The TUI's own commands*).
 - **The terminal's notes** (`../../pages/chat/terminal.md`, 1, *The terminal's
   notes*) follow the sections, each in `tui-note`.
 

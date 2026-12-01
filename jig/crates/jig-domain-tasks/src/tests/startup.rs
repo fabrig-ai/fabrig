@@ -132,7 +132,7 @@ fn replay_fixture() -> Harness {
         row.phase = phase;
         row.attempt = ATTEMPT;
         if number == RUNNING {
-            row.run_since = Some(source.env.wall);
+            row.run_mut().unwrap().run_since = Some(source.env.wall);
         }
     }
     cold(&source)

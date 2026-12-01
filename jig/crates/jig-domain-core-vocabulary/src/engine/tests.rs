@@ -28,6 +28,7 @@ fn each_input_has_one_admission_class() {
         attempt: TOKEN,
         name: Box::from(&b"call"[..]),
         tool: Box::from(&b"read"[..]),
+        input: Box::new([]),
         writes: false,
         deadline: Duration::from_secs(1),
         decoded: host::Decoded::Answered(SettledAnswer::Host { error: false, body: Box::new([]) }),

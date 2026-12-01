@@ -169,7 +169,7 @@ fn a_persons_opening_makes_one_change_with_the_shared_builders_authority() {
     assert_eq!(row.requester, tasks::Party::Person(1));
     assert!(matches!(row.funder, tasks::Funder::Pool { project: 1, person: 1, .. }));
     assert_eq!(row.authority.budget.spend, 500);
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: 0, code: 2 });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 0, code: 2 });
     assert_eq!(
         row.authority.delegation.kinds.as_ref(),
         &[

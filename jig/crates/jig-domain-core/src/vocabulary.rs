@@ -24,6 +24,10 @@ use skein_lib::{List, ReplyTo, Token};
     reason = "child events move through the decision queue without a separate allocation"
 )]
 pub(crate) enum Work {
+    RunCallEnded {
+        key: CallKey,
+        identity: views::CallIdentity,
+    },
     Answer {
         run: Token,
         attempt: Token,

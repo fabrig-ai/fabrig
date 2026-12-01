@@ -166,7 +166,7 @@ fn holding_news_routes_to_the_owner_in_the_fence_decision() {
             line: b"Read the report".as_slice().into(),
         }),
     ));
-    let [holding] = live_row(&world, task).connector_holdings.as_ref() else { panic!("the topic reached its holder") };
+    let [holding] = live_row(&world, task).connector_holdings() else { panic!("the topic reached its holder") };
     let entry = holding.entry.expect("core numbered the holding");
     assert!(holding.state.heard.is_none());
     assert!(world.inbound.iter().any(|word| word.number == entry && word.kind == tasks::MessageKind::Holding));
@@ -204,7 +204,7 @@ fn holding_news_routes_to_the_owner_in_the_fence_decision() {
     assert_eq!(notifications, [(OWNER, task, SUBJECT, GENERATION, receipt)]);
     root::accept_engine_outputs(&mut world.domain, &env, out);
     world.drain();
-    let holding = &live_row(&world, task).connector_holdings[0];
+    let holding = &live_row(&world, task).connector_holdings()[0];
     assert_eq!(holding.entry, None);
     assert_eq!(
         holding.state.heard,
@@ -265,7 +265,7 @@ fn a_connector_defer_is_answered_to_its_owner_in_the_same_decision() {
     root::accept_engine_outputs(&mut world.domain, &env, out);
     world.drain();
     let row = live_row(&world, task);
-    let deferral = row.connector_holdings[0].state.deferral.as_ref().expect("deferred generation was kept");
+    let deferral = row.connector_holdings()[0].state.deferral.as_ref().expect("deferred generation was kept");
     assert_eq!(deferral.until, until);
     assert!(row.subscriptions.iter().any(|watch| Some(watch.number) == deferral.condition));
     world.advance(TIMER);

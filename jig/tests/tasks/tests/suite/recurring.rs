@@ -25,7 +25,7 @@ fn batch(world: &mut World, task: u64, period: u64, child: u64) {
     world.send(Event::TickRecurring { task, period });
     world.send(Event::RecurringBatch { task, period, numbers: Box::new([child]) });
     assert_eq!(world.record(child).funder, Funder::Recurring { project: 1, task, period });
-    assert_eq!(world.record(task).recurring.as_ref().expect("template").last_batch.as_ref(), [child]);
+    assert_eq!(world.record(task).recurring().expect("template").last_batch.as_ref(), [child]);
 }
 
 #[test]
@@ -44,12 +44,12 @@ fn a_recurring_task_continues_across_a_period_reset() {
     );
     world.settle(10);
     assert!(world.record(9).delegates.is_empty());
-    assert_eq!(world.record(9).recurring.as_ref().expect("template").last_batch.as_ref(), [10]);
+    assert_eq!(world.record(9).recurring().expect("template").last_batch.as_ref(), [10]);
     world.restart();
-    assert_eq!(world.record(9).recurring.as_ref().expect("template").last_batch.as_ref(), [10]);
+    assert_eq!(world.record(9).recurring().expect("template").last_batch.as_ref(), [10]);
     world.open_period(2, 100_000);
     batch(&mut world, 9, 2, 11);
-    assert_eq!(world.record(9).recurring.as_ref().expect("template").last_period, 2);
+    assert_eq!(world.record(9).recurring().expect("template").last_period, 2);
     assert!(world.records.contains_key(&tasks::Key::ClosedLedger(Funder::Recurring {
         project: 1,
         task: 9,
@@ -57,7 +57,7 @@ fn a_recurring_task_continues_across_a_period_reset() {
     })));
     world.restart();
     assert_eq!(world.record(11).funder, Funder::Recurring { project: 1, task: 9, period: 2 });
-    assert_eq!(world.record(9).recurring.as_ref().expect("template").last_batch.as_ref(), [11]);
+    assert_eq!(world.record(9).recurring().expect("template").last_batch.as_ref(), [11]);
 }
 
 #[test]
@@ -78,9 +78,9 @@ fn an_occurrence_keeps_its_members_llm_choice() {
     assert_eq!(world.make(Party::Deployment { project: 1 }, vec![master]), Reply::Made(vec![9]));
     world.open_period(1, 100_000);
     batch(&mut world, 9, 1, 10);
-    assert_eq!(world.record(10).llm, Some(llm.clone()));
+    assert_eq!(world.record(10).llm().cloned(), Some(llm.clone()));
     world.restart();
-    assert_eq!(world.record(10).llm, Some(llm));
+    assert_eq!(world.record(10).llm().cloned(), Some(llm));
 }
 
 #[test]
@@ -93,7 +93,7 @@ fn a_recurring_task_with_the_engine_down_for_several_periods_makes_one_batch() {
     world.restart();
     world.open_period(4, 100_000);
     batch(&mut world, 9, 4, 10);
-    assert_eq!(world.record(9).recurring.as_ref().expect("template").last_period, 4);
+    assert_eq!(world.record(9).recurring().expect("template").last_period, 4);
     assert_eq!(world.live(), 2, "only the master and newest batch member exist");
     world.restart();
     assert_eq!(world.record(10).funder, Funder::Recurring { project: 1, task: 9, period: 4 });
@@ -110,7 +110,7 @@ fn a_recurring_template_waits_for_its_old_batch_before_the_new_period() {
     batch(&mut world, 9, 1, 10);
     world.open_period(2, 100_000);
     world.send(Event::TickRecurring { task: 9, period: 2 });
-    assert_eq!(world.record(9).recurring.as_ref().expect("template").pending_period, Some(2));
+    assert_eq!(world.record(9).recurring().expect("template").pending_period, Some(2));
     world.claim_task(OCCURRENCE);
     world.terminal(
         10,
@@ -118,9 +118,9 @@ fn a_recurring_template_waits_for_its_old_batch_before_the_new_period() {
     );
     world.settle(10);
     world.send(Event::RecurringBatch { task: 9, period: 2, numbers: Box::new([11]) });
-    assert_eq!(world.record(9).recurring.as_ref().expect("template").pending_period, None);
+    assert_eq!(world.record(9).recurring().expect("template").pending_period, None);
     assert_eq!(world.record(11).funder, Funder::Recurring { project: 1, task: 9, period: 2 });
-    assert_eq!(world.record(9).recurring.as_ref().expect("template").last_batch.as_ref(), [11]);
+    assert_eq!(world.record(9).recurring().expect("template").last_batch.as_ref(), [11]);
 }
 
 #[test]
@@ -157,7 +157,7 @@ fn a_standing_task_makes_delegates_across_many_periods_its_allotment_renewed_eac
             matches!(world.records.get(&Key::ClosedLedger(old)), Some(Stored::ClosedLedger(row)) if row.closed && row.numbers.spent_below == 10)
         );
     }
-    assert_eq!(world.record(9).recurring.as_ref().expect("standing template").last_period, 5);
+    assert_eq!(world.record(9).recurring().expect("standing template").last_period, 5);
 }
 
 #[test]

@@ -36,7 +36,7 @@ fn two_tasks_with_fresh_reads(read: bool) -> (crate::Domain, Env<crate::Limits>)
     let original = test_access::core(&domain.engine).tasks.task(source).unwrap().clone();
     let number = SECOND;
     {
-        let mut new = funded_task(number, 1, original.executor, original.authority);
+        let mut new = funded_task(number, 1, original.executor(), original.authority);
         new.spec = original.spec;
         new.contract = original.contract;
         new.funder = original.funder;

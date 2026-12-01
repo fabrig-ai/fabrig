@@ -101,7 +101,7 @@ fn a_public_goal_is_the_outermost_tracked_task() {
     parent.number = goal.checked_add(1).expect("fixture number");
     let mut milestone = parent.clone();
     milestone.number = parent.number.checked_add(1).unwrap();
-    milestone.executor = tasks::Executor::Procedure { connector: u16::MAX, code: 2 };
+    milestone.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: u16::MAX, code: 2 });
     milestone.flags.ended_by = tasks::EndedBy::Requester;
     milestone.depth = 0;
     parent.requester = tasks::Party::Task(milestone.number);

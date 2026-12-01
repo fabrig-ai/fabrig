@@ -113,7 +113,7 @@ fn claim_and_return(ctl: &mut Ctl, task: u64) {
     assert!(shown.contains("task hand-back"), "return offered: {shown}");
     let back = format!("back-{task}");
     ctl.text(&[b"task", b"hand-back", number.as_bytes(), b"--key", back.as_bytes()]);
-    assert_eq!(ctl.front.engine.task(task).expect("returned task").taken_by, None);
+    assert_eq!(ctl.front.engine.task(task).expect("returned task").taken_by(), None);
     let take = format!("retake-{task}");
     ctl.text(&[b"task", b"take", number.as_bytes(), b"--key", take.as_bytes()]);
 }
@@ -154,7 +154,7 @@ fn stale_answer(ctl: &mut Ctl, task: u64, revision: &str) {
     );
     assert_eq!(stale.status, 2, "stale person revision must be refused: {stale:?}");
     assert!(String::from_utf8_lossy(&stale.stderr).contains("changed"), "revision refusal: {stale:?}");
-    assert!(ctl.front.engine.task(task).expect("stale answer keeps task live").person_answer.is_none());
+    assert!(ctl.front.engine.task(task).expect("stale answer keeps task live").person_answer().is_none());
 }
 fn answer_choice(ctl: &mut Ctl, task: u64, key: &[u8]) {
     let revision = discover(ctl, task);
@@ -483,15 +483,15 @@ pub(super) fn scripted_talk_reply(front: &mut Joint, task: u64, words: &[u8]) {
     let run = front.assignments.last().expect("talk assigned to the scripted model").clone();
     assert_eq!(run.task, task);
     role_turn_in(front, &run, words);
-    let spent = front.engine.task(task).expect("standing role").run_spent;
+    let spent = front.engine.task(task).expect("standing role").run_spent();
     front.engine.answer(WORKER, task, run.attempt, spent, tasks::End::Parked, engine::Parts::none());
     front.engine.settle();
 }
 fn role_turn_in(front: &mut Joint, run: &engine::Assignment, words: &[u8]) {
     use temper_engine_domain_world::protocol;
     let task = front.engine.task(run.task).expect("role run");
-    let number = task.turn + 1;
-    let spent = task.run_spent.max(3);
+    let number = task.turn() + 1;
+    let spent = task.run_spent().max(3);
     // A live run also reads words delivered after its assignment, such as after the rules move.
     let read = Some(task.last_message);
     let mut turn = temper_worker_domain_world::protocol::session_turn(number, spent, words.len(), number == 1);
@@ -506,7 +506,7 @@ fn role_turn_in(front: &mut Joint, run: &engine::Assignment, words: &[u8]) {
     front.engine.settle();
 }
 fn role_park(ctl: &mut Ctl, run: &engine::Assignment) {
-    let spent = ctl.front.engine.task(run.task).expect("standing role").run_spent;
+    let spent = ctl.front.engine.task(run.task).expect("standing role").run_spent();
     ctl.front.engine.answer(WORKER, run.task, run.attempt, spent, tasks::End::Parked, engine::Parts::none());
     ctl.front.engine.settle();
 }
@@ -762,7 +762,7 @@ fn a_reason_past_its_choice_names_the_bound() {
         refused.stderr.as_ref(),
         format!("task answer: Limit reached: task {child}'s reason for choice 1 is at most 128 bytes\n").as_bytes()
     );
-    assert!(ctl.front.engine.task(child).expect("refused task stays live").person_answer.is_none());
+    assert!(ctl.front.engine.task(child).expect("refused task stays live").person_answer().is_none());
     let reason = &reason[..usize::try_from(RESULT_WORDS).expect("reason bound")];
     ctl.text(&[b"task", b"answer", number.as_bytes(), b"--rev", revision.as_bytes(), b"1", reason]);
     let stored =
@@ -787,7 +787,7 @@ fn a_choice_for_a_report_names_words_and_leaves_the_task_live() {
         ctl.call(&[b"task", b"answer", number.as_bytes(), b"--rev", revision.as_bytes(), b"1", b"blue"], None);
     assert_eq!(refused.status, 2);
     assert_eq!(refused.stderr.as_ref(), format!("task answer: Limit reached: task {child} takes words, at most {REPORT_WORDS} bytes, not a choice\nanswer instead: task answer {child} --rev {revision} TEXT\n").as_bytes());
-    assert!(ctl.front.engine.task(child).expect("refused task stays live").person_answer.is_none());
+    assert!(ctl.front.engine.task(child).expect("refused task stays live").person_answer().is_none());
     ctl.text(&[b"task", b"answer", number.as_bytes(), b"--rev", revision.as_bytes(), b"blue"]);
     let stored =
         ctl.front.engine.store.rows.get(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(child))));
@@ -945,11 +945,11 @@ fn a_person_talks_on_the_roles_page_reads_its_run_reply_and_leaves() {
     );
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
-    assert_eq!(world.front().engine.task(task).unwrap().talk.as_ref().unwrap().party, fixtures::PARTY);
+    assert_eq!(world.front().engine.task(task).unwrap().talk().unwrap().party, fixtures::PARTY);
     let run = world.front().assignments.last().expect("talk wakes a run").clone();
     assert!(run.messages.iter().any(|message| message.words.as_ref() == WORDS));
     role_turn_in(world.front(), &run, b"Add it to my rules?");
-    let spent = world.front().engine.task(task).unwrap().run_spent;
+    let spent = world.front().engine.task(task).unwrap().run_spent();
     world.front().engine.answer(WORKER, task, run.attempt, spent, tasks::End::Parked, engine::Parts::none());
     world.front().engine.settle();
     world.person(
@@ -968,7 +968,7 @@ fn a_person_talks_on_the_roles_page_reads_its_run_reply_and_leaves() {
     );
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
-    assert!(world.front().engine.task(task).unwrap().talk.is_none());
+    assert!(world.front().engine.task(task).unwrap().talk().is_none());
     let thread = &world.root(reader).person().pages().task().unwrap().thread;
     assert!(thread.lines().iter().any(|line| matches!(line,
         jig_client::thread::Line::Turn { turn, .. } if turn.messages.iter().any(|message|

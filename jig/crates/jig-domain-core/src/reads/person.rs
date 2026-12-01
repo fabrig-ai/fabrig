@@ -68,7 +68,14 @@ pub(crate) fn admitted(read: &Read, project: u32) -> Admission {
     }
 }
 
-pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Output> {
+pub(super) fn run(
+    core: &mut Core,
+    env: &Env<Limits>,
+    to: ReplyTo,
+    key: CallKey,
+    read: Read,
+    admission: super::Admission,
+) -> Queue<Output> {
     if let Some(part) = core.authorize_tool(key, ToolKind::Ask) {
         let mut out = Queue::uncapped();
         out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
@@ -104,14 +111,14 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey,
             0,
             party,
             Read::TaskText { task, field: super::TaskTextField::Specification, from: 0 },
-            false,
+            admission,
         );
     }
     let destination = Destination::Person { to, key, project, owner_read: None };
     if let Read::Application { .. } = &read {
         return super::application(core, destination, party, &read);
     }
-    super::start_jig(core, env, destination, 0, party, read, false)
+    super::start_jig(core, env, destination, 0, party, read, admission)
 }
 
 // Only the immediate requester can supply a person, either directly or through
@@ -129,7 +136,7 @@ fn reader(core: &Core, key: CallKey) -> Option<(u32, u64)> {
             if procedure.project != project || procedure.requester != (Party::Deployment { project }) {
                 return None;
             }
-            match procedure.executor {
+            match procedure.executor() {
                 Executor::Procedure { .. } => {}
                 Executor::Agent { .. } | Executor::Person(_) | Executor::Job { .. } => return None,
             }
@@ -179,11 +186,12 @@ pub(super) fn owner_loaded(
     };
     let range = pending.range.clone();
     let party = pending.party;
-    core.loads.retire(name);
     if !core.current_proof(key.task, key.attempt) {
+        core.loads.retire(name);
         return Queue::uncapped();
     }
     if !valid(core, key, project, party) {
+        core.loads.retire(name);
         return unknown(to, key);
     }
     let checked = match result {
@@ -202,9 +210,20 @@ pub(super) fn owner_loaded(
         engine_store::Answer::Failed(engine_store::Failure::TurnProblem { .. }) => Err(Why::Unknown),
     };
     if let Err(why) = checked {
+        core.loads.retire(name);
         return answer(to, key, Answer::None(why));
     }
-    // The owner check lends its shared load admission while
-    // the person's original read enters the same party pipeline.
-    super::start_jig(core, env, Destination::Person { to, key, project, owner_read: None }, 0, party, *read, true)
+    let out = super::start_jig(
+        core,
+        env,
+        Destination::Person { to, key, project, owner_read: None },
+        0,
+        party,
+        *read,
+        super::Admission::Continuing(name),
+    );
+    if core.loads.read(name).is_some() {
+        core.loads.retire(name);
+    }
+    out
 }

@@ -133,7 +133,7 @@ fn a_change_reads_the_forges_charters_when_made() {
     let second_review = delegate(&mut world, second, 2);
     assert_eq!(second_review.charter, 2);
     assert_eq!(row(&world, first).review_charter, 4);
-    assert!(matches!(live_task(&world, first_review.task).executor, tasks::Executor::Agent { charter: 4 }));
+    assert!(matches!(live_task(&world, first_review.task).executor(), tasks::Executor::Agent { charter: 4 }));
     world.close();
 }
 

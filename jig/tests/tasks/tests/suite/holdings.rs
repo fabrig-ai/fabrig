@@ -135,7 +135,7 @@ fn a_holding_past_the_start_page_is_heard_only_after_relay_and_fence() {
     assert_eq!(world.activations(HOLDER), activations + 1);
     assert!(world.record(HOLDER).inbox.is_empty());
     let entries: Vec<_> =
-        world.record(HOLDER).connector_holdings.iter().map(|h| h.entry.expect("numbered together")).collect();
+        world.record(HOLDER).connector_holdings().iter().map(|h| h.entry.expect("numbered together")).collect();
     let start = page(&world, tasks::Reasons::EMPTY);
     assert_eq!(numbers(&start), entries[..ROOM as usize]);
     world.claim(HOLDER, ATTEMPT);
@@ -143,15 +143,15 @@ fn a_holding_past_the_start_page_is_heard_only_after_relay_and_fence() {
     stage_turn(&mut world, 1, FENCE, &numbers(&start), &[]);
     assert_eq!(news(&world), [heard(SUBJECTS[0], 1, FENCE), heard(SUBJECTS[1], 1, FENCE)]);
     commit(&mut world);
-    assert_eq!(world.record(HOLDER).connector_holdings[2].state.heard, None);
+    assert_eq!(world.record(HOLDER).connector_holdings()[2].state.heard, None);
     let relay = world.next_waiting(HOLDER, Some(entries[1])).expect("refill from waiting offers");
     assert_eq!(relay.number, entries[2]);
-    assert_eq!(world.record(HOLDER).connector_holdings[2].entry, Some(relay.number));
-    assert_eq!(world.record(HOLDER).connector_holdings[2].state.heard, None, "relay itself is not a fence");
+    assert_eq!(world.record(HOLDER).connector_holdings()[2].entry, Some(relay.number));
+    assert_eq!(world.record(HOLDER).connector_holdings()[2].state.heard, None, "relay itself is not a fence");
     stage_turn(&mut world, 2, LATER_FENCE, &[relay.number], &[]);
     assert_eq!(news(&world), [heard(SUBJECTS[2], 1, LATER_FENCE)]);
     commit(&mut world);
-    let last = &world.record(HOLDER).connector_holdings[2];
+    let last = &world.record(HOLDER).connector_holdings()[2];
     assert_eq!(last.state.heard, Some(tasks::Heard { attempt: 2, at: LATER_FENCE }));
     assert_eq!(last.state.mark, Some(LATER_FENCE));
     assert_eq!(last.entry, None);
@@ -175,7 +175,7 @@ fn a_fence_does_not_take_a_holding_below_it_but_outside_the_offer() {
     stage_turn(&mut world, 1, FENCE, &numbers(&start), &[]);
     assert_eq!(news(&world), []);
     commit(&mut world);
-    let holding = &world.record(HOLDER).connector_holdings[0];
+    let holding = &world.record(HOLDER).connector_holdings()[0];
     assert_eq!((holding.entry, holding.state.heard), (Some(offer.number), None));
 }
 
@@ -187,21 +187,21 @@ fn a_replaced_offer_and_stale_generation_credit_nothing() {
     let [old] = start.as_ref() else { panic!("one start offer") };
     world.claim(HOLDER, ATTEMPT);
     world.send(assign(SUBJECT, 2));
-    let current = world.record(HOLDER).connector_holdings[0].clone();
+    let current = world.record(HOLDER).connector_holdings()[0].clone();
     let number = current.entry.expect("new generation numbered");
     assert!(number > old.number);
     for event in [settle(1), assign(SUBJECT, 1)] {
         world.stage(event);
         assert!(world.staged_requests().is_empty(), "stale generation has no effects");
         commit(&mut world);
-        assert_eq!(world.record(HOLDER).connector_holdings.as_ref(), std::slice::from_ref(&current));
+        assert_eq!(world.record(HOLDER).connector_holdings(), std::slice::from_ref(&current));
     }
 
     // The full page kept N, so M wasn't offered when the fence took N.
     stage_turn(&mut world, 1, FENCE, &[old.number], &[]);
     assert_eq!(news(&world), []);
     commit(&mut world);
-    assert_eq!(world.record(HOLDER).connector_holdings.as_ref(), &[current]);
+    assert_eq!(world.record(HOLDER).connector_holdings(), &[current]);
     let relay = world.next_waiting(HOLDER, Some(old.number)).expect("fresh generation awaits relay");
     assert_eq!(relay.number, number);
     stage_turn(&mut world, 2, LATER_FENCE, &[number], &[]);
@@ -217,11 +217,11 @@ fn settling_an_offered_holding_leaves_its_slot_until_the_fence() {
     assert_eq!(outstanding.len(), 1);
     world.claim(HOLDER, ATTEMPT);
     world.send(settle(1));
-    assert!(world.record(HOLDER).connector_holdings.is_empty());
+    assert_eq!(world.record(HOLDER).connector_holdings(), []);
     stage_turn(&mut world, 1, FENCE, &outstanding, &[]);
     assert_eq!(news(&world), []);
     commit(&mut world);
-    assert!(world.record(HOLDER).connector_holdings.is_empty());
+    assert_eq!(world.record(HOLDER).connector_holdings(), []);
     assert!(world.next_waiting(HOLDER, None).is_none());
 }
 
@@ -238,7 +238,7 @@ fn a_refused_offer_stays_unheard_and_is_offered_again() {
     assert_eq!(news(&world), [heard(OTHER, 1, FENCE)]);
     commit(&mut world);
     assert!(world.next_waiting(HOLDER, None).is_none(), "refused for this attempt");
-    assert!(world.record(HOLDER).connector_holdings[0].state.heard.is_none());
+    assert!(world.record(HOLDER).connector_holdings()[0].state.heard.is_none());
     world.terminal(HOLDER, tasks::End::Parked);
     let next = page(&world, tasks::Reasons::EMPTY);
     assert_eq!(next.len(), 2, "the next start carries the refused offer and the park reminder");
@@ -271,16 +271,16 @@ fn a_connector_holding_has_its_own_count_and_word_bounds() {
         (SUBJECT, b"invalid \xff"),
     ] {
         refused(&mut world, HOLDER, subject, line);
-        assert!(world.record(HOLDER).connector_holdings.is_empty());
+        assert_eq!(world.record(HOLDER).connector_holdings(), []);
     }
     world.send(hold(HOLDER, CONNECTOR, b"s", 1, b"l"));
     world.send(hold(HOLDER, CONNECTOR, &SUBJECT_MAX, 1, &LINE_MAX));
-    let at_cap = world.record(HOLDER).connector_holdings.clone();
+    let at_cap = world.record(HOLDER).connector_holdings().to_vec();
     assert_eq!(at_cap.len(), 2);
     refused(&mut world, HOLDER, SUBJECT, LINE);
-    assert_eq!(world.record(HOLDER).connector_holdings, at_cap);
+    assert_eq!(world.record(HOLDER).connector_holdings(), at_cap);
     world.send(hold(HOLDER, CONNECTOR, b"s", 2, b"reopened"));
-    let kept = &world.record(HOLDER).connector_holdings;
+    let kept = &world.record(HOLDER).connector_holdings();
     assert_eq!(kept[0], at_cap[1]);
     assert_eq!((kept[1].subject.as_ref(), kept[1].generation), (b"s".as_slice(), 2));
 }
@@ -298,7 +298,7 @@ fn a_holding_to_an_ended_or_non_agent_holder_is_refused() {
     procedure.executor = tasks::Executor::Procedure { connector: CONNECTOR, code: 1 };
     assert_eq!(world.make(PERSON_PARTY, vec![procedure]), Reply::Made(vec![PROCEDURE]));
     refused(&mut world, PROCEDURE, SUBJECT, LINE);
-    assert!(world.record(PROCEDURE).connector_holdings.is_empty());
+    assert_eq!(world.record(PROCEDURE).connector_holdings(), []);
 }
 
 #[test]
@@ -310,13 +310,13 @@ fn repeating_a_kept_generation_has_no_effect_even_with_a_different_line() {
     stage_turn(&mut world, 1, FENCE, &numbers(&start), &[]);
     commit(&mut world);
     world.terminal(HOLDER, tasks::End::Parked);
-    let current = world.record(HOLDER).connector_holdings.clone();
+    let current = world.record(HOLDER).connector_holdings().to_vec();
     let activations = world.activations(HOLDER);
     world.stage(hold(HOLDER, CONNECTOR, SUBJECT, 1, b"new words"));
     assert_eq!(world.staged_requests().len(), 0, "{:?}", world.staged_requests());
     commit(&mut world);
     assert_eq!(world.activations(HOLDER), activations);
-    assert_eq!(world.record(HOLDER).connector_holdings, current);
+    assert_eq!(world.record(HOLDER).connector_holdings(), current);
 }
 
 #[test]
@@ -342,7 +342,7 @@ fn a_holder_ends_each_connector_holding_in_its_end_decision() {
     );
     commit(&mut world);
     let Some(tasks::Stored::Ended(row)) = world.records.get(&tasks::Key::Ended(HOLDER)) else { panic!("ended holder") };
-    assert!(row.connector_holdings.is_empty());
+    assert_eq!(row.connector_holdings(), []);
 }
 
 #[test]
@@ -351,11 +351,11 @@ fn a_holding_wakes_without_a_try_and_is_offered_without_the_news_part() {
     world.claim(HOLDER, 1);
     world.terminal(HOLDER, tasks::End::Parked);
     assert_eq!(world.record(HOLDER).phase, tasks::Phase::Active(tasks::Active::Idle));
-    let tries = world.record(HOLDER).tries;
+    let tries = world.record(HOLDER).tries();
     let activations = world.activations(HOLDER);
     world.send(assign(SUBJECT, 1));
     assert_eq!(world.activations(HOLDER), activations + 1);
-    assert_eq!(world.record(HOLDER).tries, tries);
+    assert_eq!(world.record(HOLDER).tries(), tries);
     assert!(world.contexts[&HOLDER].reasons.meets(tasks::Reasons::NEWS));
     let start = page(&world, tasks::Reasons::EMPTY);
     let [offer] = start.as_ref() else { panic!("always offered") };

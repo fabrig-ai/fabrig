@@ -1072,7 +1072,7 @@ fn completions_pass_a_held_call_in_order() {
     else {
         panic!("the terminal followed the turn")
     };
-    assert_eq!((row.turn, row.last_answer), (PASS_TURN, Some(attempt)), "the terminal includes the preceding turn");
+    assert_eq!((row.turn(), row.last_answer()), (PASS_TURN, Some(attempt)), "the terminal includes the preceding turn");
     driven.commit_all();
     for _ in 0..PASS_STEPS {
         driven.turn(true);
@@ -1193,6 +1193,7 @@ fn pass_call(task: u64, attempt: u64, name: &[u8]) -> jig_test_domain::Event {
             attempt: skein_lib::Token::new(attempt),
             name: name.into(),
             tool: b"read".as_slice().into(),
+            input: Box::new([]),
             writes: false,
             deadline: skein_lib::Duration::from_secs(1),
             decoded: core::engine::host::Decoded::Answered(core::SettledAnswer::Host {

@@ -144,7 +144,10 @@ commit, so they leave through the journal's door (`../../../rails.md`,
 
 - **The run's document** is its attempt, the turn being written, named by
   its attempt, its number within it and its completion's retry as the
-  host reports them, that retry's text so far, the call it is making, and the call being
+  host reports them, that retry's text so far, the call it is making
+  (`call`: its identity, tool, bounded input and `began`, named from the
+  call's start until its result is in, `began` that start:
+  `../../../domain/engine/views.md`, 6), and the call being
   written (`writing`), with its provider id, tool, bounded input suffix,
   byte offsets and cut mark,
   within a bound on bytes. A call of the application's private tools
@@ -167,10 +170,13 @@ commit, so they leave through the journal's door (`../../../rails.md`,
   all.
 - **The watch follows the task,** not one attempt: a new run's text
   follows the last, and its beginning is in the document.
-- **Only from a host that gives it.** A run's text and the call it is
-  making come from hosts that hand them up (`../../../domain/hosts/hub.md`,
-  5): an agent process gives text and the call being written; it gives
-  no call being made. Its durable turns arrive as they commit.
+- **Only from a host that gives it.** A run's text and the call being
+  written come from hosts that hand them up (`../../../domain/hosts/hub.md`,
+  5): an agent process gives both, and its durable turns arrive as they
+  commit. The call it is making is the engine's own: each host call the
+  engine runs for it, whatever its host (`../../../domain/engine/views.md`,
+  6). A call its agent runs in its own process is named only where its
+  host hands up a tool begun, which an agent process does not.
 
 ### 1.4 An application's streams
 

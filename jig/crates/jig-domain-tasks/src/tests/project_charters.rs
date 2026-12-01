@@ -66,7 +66,7 @@ fn following_ends_the_session_at_rules_without_ending_the_running_attempt() {
     h.send(Event::Started { task: TASK, attempt: ATTEMPT });
     let before = h.domain.task(TASK).expect("standing task live").clone();
     assert_eq!(before.phase, Phase::Active(Active::Running { attempt: ATTEMPT }));
-    assert_eq!(before.session.expect("claimed standing session").first, ATTEMPT);
+    assert_eq!(before.session().expect("claimed standing session").first, ATTEMPT);
     h.domain.set_project_charters(1, NEW);
     let mut out = Queue::uncapped();
     h.domain.follow_project_charters(TASK, Some(b"role".as_slice().into()), WHEN, &mut out);
@@ -77,8 +77,8 @@ fn following_ends_the_session_at_rules_without_ending_the_running_attempt() {
     assert_eq!(activity.line, Line::SessionEnded { attempt: ATTEMPT, end: SessionEnd::Rules });
     let mut expected = before;
     expected.charters = NEW;
-    expected.scope = Some(crate::CharterRef::Project(b"role".as_slice().into()));
-    expected.session = None;
+    expected.agent_mut().expect("agent fixture").scope = Some(crate::CharterRef::Project(b"role".as_slice().into()));
+    expected.agent_mut().expect("agent task").session = None;
     expected.activity = expected.activity.checked_add(1).expect("fixture activity position fits");
     expected.changed = WHEN;
     let Some(Request::Save { record: Stored::Live(saved) }) = out.pop() else { panic!("missing live write") };

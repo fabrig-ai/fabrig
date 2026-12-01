@@ -315,7 +315,7 @@ fn releasing_an_agent_task_tells_the_connector_its_saved_resources() {
     let mut row = core.tasks.task(TASK).expect("agent task").clone();
     let ledger = *core.tasks.funding(PERIOD).expect("task funding");
     let saved = [tasks::SavedResource { connector: CONNECTOR, path: Box::new([b"kept work".as_slice().into()]) }];
-    row.saved = Box::new(saved.clone());
+    row.run_mut().unwrap().saved = Box::new(saved.clone());
     fixtures::restore(&mut core, &limits, Box::new([row]));
     for event in
         [tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) }, tasks::Event::Check, tasks::Event::Restored]

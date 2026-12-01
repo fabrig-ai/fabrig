@@ -43,11 +43,40 @@ fn front_matter_is_optional_and_toml_keys_are_unordered() {
             Ok(CharterFile {
                 format: 1,
                 settings: settings.map(Into::into),
+                line: None,
                 instructions: INSTRUCTIONS.into(),
                 parts: Box::new([]),
             }),
             "{keys:?}"
         );
+    }
+}
+
+const LINE_BYTES: usize = 184; // Protocol temper-dir, 3.3: counts bytes, not characters.
+
+#[test]
+fn a_card_line_is_read_apart_from_the_instructions() {
+    for line in ["Builds each change, then repairs what its checks find.".to_owned(), "é".repeat(LINE_BYTES / 2)] {
+        let text = front(&format!("line = \"{line}\"\n"), INSTRUCTIONS);
+        assert_eq!(
+            read_charter(&text, REASONS),
+            Ok(CharterFile {
+                format: 1,
+                settings: None,
+                line: Some(line.into()),
+                instructions: INSTRUCTIONS.into(),
+                parts: Box::new([])
+            })
+        );
+    }
+}
+
+#[test]
+fn an_invalid_card_line_reports_the_key_and_bound() {
+    let over = format!("'{}x'", "é".repeat(LINE_BYTES / 2));
+    for value in ["''", r#""one\ntwo""#, r#""one\rtwo""#, "false", over.as_str()] {
+        let text = front(&format!("line = {value}\n"), INSTRUCTIONS);
+        assert_read_fault(&text, 2, "`line`: one line of 1 to 184 bytes");
     }
 }
 
@@ -119,6 +148,7 @@ fn example_reads_with_its_original_heading_line() {
         Ok(CharterFile {
             format: 1,
             settings: Some("implementer".into()),
+            line: None,
             instructions: "# Careful\n\nCheck twice.".into(),
             parts: Box::new([FilePart {
                 line: 8,
@@ -137,6 +167,7 @@ fn parts_keep_heading_order_and_trim_only_boundary_line_feeds() {
         Ok(CharterFile {
             format: 1,
             settings: None,
+            line: None,
             instructions: "  Instructions. ".into(),
             parts: Box::new([
                 FilePart {
@@ -237,6 +268,7 @@ fn writer_refuses_to_make_a_file_past_the_bound() {
 fn overlay_refusal_names_the_project_only_key_and_line() {
     for (keys, why) in [
         ("settings = 'implementer'\n", "goal.md:2: `settings` is a project's charter file's key"),
+        ("format = 1\n'line' = 'Builds the changes.'\n", "goal.md:3: `line` is a project's charter file's key"),
         (
             "format = 1\n# comment\n'settings' = 'implementer'\n",
             "goal.md:4: `settings` is a project's charter file's key",

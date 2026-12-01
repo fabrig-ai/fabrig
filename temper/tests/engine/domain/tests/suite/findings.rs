@@ -330,10 +330,10 @@ fn watch_four_person_tasks(driver: &mut Driver, run: &engine::Assignment) {
     assert_eq!(made.len(), PERSON_WATCHES);
     for (index, made) in made.iter().enumerate() {
         let person = test_access::core(driver.root.test_engine()).tasks.task(made.task).expect("waiting person task");
-        assert!(matches!(person.executor, tasks::Executor::Person(_)));
+        assert!(matches!(person.executor(), tasks::Executor::Person(_)));
         assert_eq!(person.phase, tasks::Phase::Active(tasks::Active::Due));
-        assert!(person.person_wait.is_some());
-        assert_eq!(person.person_answer, None);
+        assert!(person.person_wait().is_some());
+        assert_eq!(person.person_answer(), None);
         assert_eq!(person.requester, tasks::Party::Task(run.task));
         let kind = tasks::SubscriptionKind::Task { target: made.task, held: true, result: true };
         let call = 202 + u64::try_from(index).expect("four subscription calls");
@@ -521,7 +521,7 @@ fn filing_subscribes_and_tells_the_holder_in_that_decision_and_survives_restart(
         writes.iter().any(|write| matches!(write, Write::Save(Record::Forge { row })
             if matches!(row.as_ref(), forge::Stored::Finding(row) if row.number == 1 && row.holding.as_ref().is_some_and(|h| h.generation == 1 && h.holder == Some(run.task)))))
             && writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))))
-                if row.number == run.task && row.connector_holdings.contains(&held)))
+                if row.number == run.task && row.connector_holdings().contains(&held)))
     }), "both halves of the holding join the filing");
     let kept = row(&driver, 1).clone();
     restart(&mut driver, &run);
@@ -543,7 +543,7 @@ fn people_reads_triage_and_capacity_keep_their_rules() {
     );
     assert_eq!(documents(&driver).last().expect("marked at filing").rows[0].holder, forge::Holder::Role(0));
     holdings::settled(&driver, 1, 0);
-    assert!(driver.task(run.task).expect("standing task").connector_holdings.is_empty());
+    assert_eq!(driver.task(run.task).expect("standing task").connector_holdings(), []);
     assert!(
         test_access::core(driver.root.test_engine())
             .tasks

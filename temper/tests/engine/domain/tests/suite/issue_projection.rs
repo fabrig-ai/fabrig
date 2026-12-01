@@ -194,14 +194,14 @@ fn inbox_read(world: &World, run: &engine::Assignment) -> Option<u64> {
 
 fn consume_inbox(world: &mut World, run: &engine::Assignment) {
     let read = inbox_read(world, run);
-    let turn = record(world, run.task).turn + 1;
+    let turn = record(world, run.task).turn() + 1;
     world.send(protocol::turn(CHANNEL, run.task, run.attempt, turn, 0, read, b"Read the delegates' reports"));
     advance(world);
 }
 
 fn answer(world: &mut World, run: &engine::Assignment, end: tasks::End) {
     let read = inbox_read(world, run);
-    let turn = record(world, run.task).turn + 1;
+    let turn = record(world, run.task).turn() + 1;
     world.send(protocol::turn(CHANNEL, run.task, run.attempt, turn, 0, read, b"Read the inbox"));
     let mut event = world.protocol.answer(CHANNEL, run.task, run.attempt, 0, end, engine::Parts::none());
     let engine::Event::Worker(engine::WorkerInput::Link {

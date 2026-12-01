@@ -31,7 +31,7 @@ pub(crate) fn problem(task: u64, why: tasks::Refusal) -> Why {
 pub(crate) fn refused(core: &Core, task: u64, step: u64, why: Why) -> Queue<Output> {
     let mut out = Queue::uncapped();
     if let Some(row) = core.tasks.task(task)
-        && let tasks::Executor::Procedure { connector, .. } = row.executor
+        && let tasks::Executor::Procedure { connector, .. } = row.executor()
     {
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),

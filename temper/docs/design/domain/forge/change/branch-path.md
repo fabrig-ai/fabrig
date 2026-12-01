@@ -157,19 +157,43 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   stop the work's rule alone asks, the recipe whose text asks it;
   a stop the covering rules ask too, theirs, as 2 says. An agent's card
   is its stop's, its `name` the recipe's charter's name, its facts
-  "Charter", `NAME, the project's`, `NAME, the deployment's` or
+  "Charter", `NAME, the project's`, `NAME, the deployment's`, `NAME,
+  the gallery's` for an entry's own charter (4, *A card's line*) or
   `composed for this way`; "Model", the recipe's model's name, where it
   names one; and for a gate, "Judges by", its lens, where it has one. An
   advisory gate's `who` is "an agent · advises; holds nothing", as a
   rule's advisory gate's.
+- **A way offered,** before any work of it: its start taken from the
+  way's file, the catalogue's `ways.toml`, the project's own or the
+  stock's where its home holds none (`../../ways/README.md`, 2), the
+  deployment's floor reviewer and the charters of the tree the way is
+  read from, as the judgement takes them for a nested path
+  (`../../../protocol/way-file.md`, 9); then derived over the reader's
+  inputs (section 1) with that start, as a work's path is. A way with
+  `takes` is a chat's exit (`../../../protocol/way-file.md`, 4.4) and
+  one without a direct start; both derive from their start recipe as
+  above, their first stops drawn in today's words, and the row they
+  ride on says which (`../../../client/forge/records.md`, 13, `WayRow`).
+  A start that lands nothing has no path; `ways.toml`'s `[chat]` is no
+  way and is never drawn.
+- **What a gathering repeats:** where a way's start is a gathering, its
+  path carries `gathered`, the gathered recipe's name and the stops each
+  piece runs, `first` to `end`, exclusive, so that a page bands them as
+  run once a piece, at once. It is taken from the start recipe before
+  the derivation puts the gathered goal in a branchless gathering's
+  place. `first` is the piece's own first stop, its "plan", after the
+  start's "draft", which the gathering's person writes once. `end` is,
+  for a gathering holding no branch, the final bar, each piece landing
+  on its own; for one holding a branch, the first of the gathering's own
+  stops after its pieces' landings into it, its segment's "catch up" or
+  else its "milestone branch" bar. Any other start has none.
 - **Read by the engine** over a piece of work, for a reader and a
   repository of its project, the one the ways document takes where none
-  is named. No client's read carries it yet and no `ways` document holds
-  one: the pages that draw it are `../../../draft/ways.execution.md`,
-  W14's. A work's path whose branch lands into its parent's holds at
-  most 32 stops, three segments with their bars; every other path keeps
-  a client's path's 24 (`../../../client/forge/records.md`, 13), so a
-  client's read that carries a nested path settles its bound then. A
+  is named, and over each way the project offers, each of the gallery's
+  and each a batch draws (`../../../client/forge/records.md`, 13;
+  `../temper-dir.md`, 4.1). A work's path whose branch lands into its
+  parent's holds at most 32 stops, three segments with their bars, and
+  a client's path holds as many; every other path holds at most 24. A
   project's way whose nested path would pass 32 is refused where its
   files are judged, naming the bound and the count
   (`../../../protocol/way-file.md`, 9), never drawn cut; a floor raised
@@ -250,7 +274,8 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   tool families let it do, in words (*What an agent can*, below), and
   its instructions' first
   sentence, whole, in quotes, within 184 bytes, and past them cut at the
-  last word's end that fits with "…"; for a person, the role, how many it asks and what they
+  last word's end that fits with "…", and its line (*A card's line*,
+  below); for a person, the role, how many it asks and what they
   decide (*An approval's card*, below); for code, what it checks or does: CI, the repository's
   gates or tiers by name, the queue or the turn, a merge of exactly
   the commit its checks saw (`gates.md`, 2); for a bar, the branch. A review's
@@ -282,7 +307,29 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   settings; never change anything" where its tools hold jig's settings
   family, as Ask temper's do (`../../../protocol/configuration/stock.md`),
   and otherwise "read the facts in its task; never merge", as the
-  status agent's (`../attention.md`, 3).
+  status agent's (`../attention.md`, 3). A chat's charter, whose runs
+  change a copy and push no branch (`../../copies/README.md`), has its
+  own words in place of the branch's: "read the code and the forge;
+  change its copy; run commands; start sub-agents; never merge". A
+  branch's push keeps its phrase.
+- **A card's line,** every card's, one line of what its actor is for,
+  at most 184 bytes, beside `who`, which says what it does at this stop:
+  - an agent's: its charter's `line` where the charter is a project's
+    whose file's front matter holds one (`../../../protocol/temper-dir.md`,
+    3.3); otherwise its "Asked to", the first sentence of the
+    instructions the card's charter runs, without the quotes, cut as
+    "Asked to" is. A way's agent, whose card names its recipe's charter
+    (2.1), takes the same from that charter: the project's file, the
+    deployment's charter of that name, or for one composed in place the
+    first of its files;
+  - a person's, code's and a branch's bar's: fixed words of the
+    derivation's, beside its `who` words, one line for each `who` it
+    draws, so that the terminal and the web say the same. They are new
+    words; the words a stop is drawn with, and those before a path, stay
+    as they are.
+  A gallery's entry whose own charter a way names reads that charter's
+  "Charter" fact as `NAME, the gallery's`, its file being the entry's
+  and not yet the project's (`../../../protocol/way-gallery.md`, 2).
 
 ## 5. CI's card
 

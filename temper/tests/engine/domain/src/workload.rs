@@ -705,10 +705,10 @@ impl Driver {
                             Some((
                                 task.number,
                                 task.requester,
-                                task.executor,
+                                task.executor(),
                                 &task.phase,
                                 task.numbers,
-                                task.tries,
+                                task.tries(),
                                 &task.waiting_on,
                             ))
                         } else {

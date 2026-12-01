@@ -648,13 +648,13 @@ fn waiting(store: &super::core::Store<'_>, party: &parties::Party) -> Option<par
                 });
             }
         }
-        let visible = match task.executor {
+        let visible = match task.executor() {
             tasks::Executor::Person(tasks::PersonAddress::Person(holder)) => holder == person,
             tasks::Executor::Person(tasks::PersonAddress::Role(role)) => role == role_number(party.role),
             tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } => false,
         };
         if visible
-            && task.taken_by.is_none_or(|holder| holder == person)
+            && task.taken_by().is_none_or(|holder| holder == person)
             && matches!(task.phase, tasks::Phase::Active(_))
         {
             return Some(parties::Waiting::Choice { task: task.number, revision: task.revisions.person });

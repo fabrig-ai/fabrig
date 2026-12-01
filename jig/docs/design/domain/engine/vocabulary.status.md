@@ -1,6 +1,6 @@
 # vocabulary: status
 
-2026-11-30. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+2026-12-01. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
 - **Not yet:** 2.3: temper's Home status census, a leaver's standing roles, the copy sweep's idle holders and trials' rows still read the core through `Engine::core` (`peers.md`, 9).
 - **Design departs:** 2.1: the engine has `finish`, `seal` and

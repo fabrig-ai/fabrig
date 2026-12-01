@@ -25,7 +25,7 @@ pub fn address_admit(row: &crate::TaskRecord, addressed: &Option<AddressChange>)
     match addressed {
         None => Ok(()),
         Some(change) => {
-            match row.executor {
+            match row.executor() {
                 crate::Executor::Person(_) => {}
                 crate::Executor::Agent { .. } | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => {
                     return Err(Refusal::Executor);
@@ -103,17 +103,20 @@ pub struct AmendmentHistory {
 fn settings(task: &crate::TaskRecord) -> Settings {
     Settings {
         tracked: task.tracked,
-        addressed: match task.executor {
+        addressed: match task.executor() {
             crate::Executor::Person(address) => Some(address),
             crate::Executor::Agent { .. } | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => None,
         },
-        taken_by: task.taken_by,
-        instructions: task.instructions.clone(),
+        taken_by: task.taken_by(),
+        instructions: match task.instructions() {
+            Some(words) => Some(Box::from(words)),
+            None => None,
+        },
         spec: task.spec.clone(),
         wake: task.wake,
         dependencies: task.dependencies.clone(),
         authority: task.authority.clone(),
-        llm: task.llm.clone(),
+        llm: task.llm().cloned(),
     }
 }
 
@@ -282,7 +285,7 @@ pub(crate) fn check_amend(
         None => old.dependencies,
     };
     let mut omitted = skein_lib::List::with_capacity(env.limits.dependencies);
-    for dependency in &old.started_from {
+    for dependency in old.started_from() {
         if !crate::batch::contains(dependencies, *dependency) {
             omitted.push(*dependency).expect("marks bounded by dependencies");
         }
@@ -560,7 +563,7 @@ fn check_amend_fields(
     };
     let changed = spec_changed
         || match &amendment.instructions {
-            Some(instructions) => old.instructions.as_ref() != Some(instructions),
+            Some(instructions) => old.instructions != Some(instructions.as_ref()),
             None => false,
         }
         || dependencies_changed
@@ -573,7 +576,7 @@ fn check_amend_fields(
             None => false,
         }
         || match &amendment.llm {
-            Some(llm) => old.llm.as_ref() != Some(llm) || crate::llm::replaces_account(old.kept_account, llm),
+            Some(llm) => old.llm != Some(llm) || crate::llm::replaces_account(old.kept_account, llm),
             None => false,
         };
     let address_changed = match amendment.addressed {
@@ -596,7 +599,7 @@ fn check_amend_fields(
     let llm_changed = old.flags.ended_by == crate::EndedBy::Requester
         && crate::run::run_attempt(&old.phase).is_some()
         && match &amendment.llm {
-            Some(llm) => old.llm.as_ref() != Some(llm),
+            Some(llm) => old.llm != Some(llm),
             None => false,
         };
     let wordless = old.flags.ended_by == crate::EndedBy::Requester
@@ -706,7 +709,7 @@ fn check_llm(domain: &Domain, old: &crate::CompoundTask<'_>, amendment: &Amendme
     };
     let choice = match &amendment.llm {
         Some(choice) => Some(choice),
-        None if authority.models != old.authority.models => old.llm.as_ref(),
+        None if authority.models != old.authority.models => old.llm,
         None => None,
     };
     match choice {
@@ -774,13 +777,15 @@ pub(crate) fn apply_amend(
     }
     if let Some(instructions) = amendment.instructions {
         crate::session::end(&mut task.record, env.wall, crate::SessionEnd::Rules, out);
-        task.record.instructions = Some(instructions);
+        task.record.agent_mut().expect("instructions admitted for an agent").instructions = Some(instructions);
     }
     if let Some(llm) = amendment.llm {
-        if crate::llm::replaces_account(task.record.kept_account, &llm) {
-            task.record.kept_account = None;
+        let agent = task.record.agent_mut().expect("LLM choice admitted for an agent");
+        if crate::llm::replaces_account(agent.kept_account, &llm) {
+            agent.kept_account = None;
         }
-        task.record.llm = Some(llm);
+        agent.llm = Some(llm);
+        agent.llm_changed |= llm_changed;
     }
     if let Some(spec) = amendment.spec {
         task.record.spec = spec;
@@ -804,7 +809,6 @@ pub(crate) fn apply_amend(
             task.record.revisions.person.checked_add(1).expect("person revision preflighted");
     }
     task.record.last_message = message;
-    task.record.llm_changed |= llm_changed;
     let wake = if let Some(prepared) = prepared {
         task.record.inbox = prepared.inbox;
         crate::activity::message(&mut task.record, &prepared.activity_word, env.limits.inbox_messages, out);
@@ -813,11 +817,11 @@ pub(crate) fn apply_amend(
         None
     };
     if attempt.is_some() {
-        task.record.narrowing = true;
+        task.record.run_mut().expect("amendment stops a hosted attempt").narrowing = true;
         task.record.due_reason = crate::Why::Narrowed;
     }
-    task.record.phase =
-        crate::run::ends::for_question(&task.record, question).amended(task.record.executor, task.record.phase.clone());
+    task.record.phase = crate::run::ends::for_question(&task.record, question)
+        .amended(task.record.executor(), task.record.phase.clone());
     let queued = crate::holds::queued(domain, record(domain, number).expect("amendment task live"));
     if was_queued && !queued {
         crate::holds::leave(domain, number);
@@ -941,7 +945,7 @@ fn connector_resource_hold(task: &crate::TaskRecord) -> bool {
 
 // A procedure's own hold, which its connector may find gone (jig/docs/design/domain/tasks/changes.md).
 fn own_hold(task: &crate::TaskRecord) -> bool {
-    match task.executor {
+    match task.executor() {
         crate::Executor::Procedure { .. } => {}
         crate::Executor::Agent { .. } | crate::Executor::Job { .. } | crate::Executor::Person(_) => return false,
     }
@@ -1092,7 +1096,7 @@ impl crate::TaskRecord {
         if self.placed.is_some() {
             return false;
         }
-        match self.executor {
+        match self.executor() {
             crate::Executor::Procedure { .. } => {}
             crate::Executor::Agent { .. } | crate::Executor::Job { .. } | crate::Executor::Person(_) => return false,
         }
@@ -1239,7 +1243,9 @@ pub(crate) fn apply_release(
     }
     let question = crate::run::ends::question_at(domain, number);
     let task = task_mut(domain, number).expect("entrance found live task");
-    task.record.news_wait = None;
+    if let Some(agent) = task.record.agent_mut() {
+        agent.news_wait = None;
+    }
     task.quiet_wake = None;
     if let Some(notice) = notice {
         task.record.last_message = notice.word.number;
@@ -1253,15 +1259,17 @@ pub(crate) fn apply_release(
         Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Held { .. } | Phase::Ended(_) => false,
     };
     let keeps_place = crate::holds::kept_place(&task.record);
-    task.record.narrowing |= crate::run::run_attempt(&next).is_some();
-    task.record.phase = crate::run::ends::for_question(&task.record, question).amended(task.record.executor, next);
+    if let Some(run) = task.record.run_mut() {
+        run.narrowing |= crate::run::run_attempt(&next).is_some();
+        run.tries = Tries::NONE;
+        run.refusals = 0;
+    }
+    task.record.phase = crate::run::ends::for_question(&task.record, question).amended(task.record.executor(), next);
     task.record.due_reason = why;
     if task.record.phase == Phase::Waiting && !circle && !keeps_place {
         task.record.hold_wait_since = None;
         task.record.hold_bound_since = None;
     }
-    task.record.tries = Tries::NONE;
-    task.record.refusals = 0;
     history(domain, number, env.wall, by, Change::Released, &[], out);
     publish(domain, env, number, out);
     return_to_waits(domain, env, number, out);

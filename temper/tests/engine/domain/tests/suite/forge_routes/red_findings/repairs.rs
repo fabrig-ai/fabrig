@@ -329,13 +329,13 @@ fn a_named_repair_makes_one_funded_goal_and_routes_two_findings_in_its_kept_deci
         format!("Repair goal {goal} made for findings 1/2, 1/1.").as_bytes()
     );
     let goal_row = task(&world, goal);
-    assert_eq!(goal_row.executor, tasks::Executor::Agent { charter: 1 });
+    assert_eq!(goal_row.executor(), tasks::Executor::Agent { charter: 1 });
     assert_eq!(goal_row.requester, tasks::Party::Task(triager.task));
     assert_eq!(goal_row.funder, tasks::Funder::Task(triager.task));
     assert_eq!(goal_row.numbers.budget, 20);
     assert_eq!(task(&world, triager.task).numbers.reserved, parent.numbers.reserved + 20);
     assert_eq!((goal_row.tracked, goal_row.label), (Some(7), 2));
-    assert_eq!(goal_row.llm.as_ref().expect("repair story fixture").main.model, 0);
+    assert_eq!(goal_row.llm().expect("repair story fixture").main.model, 0);
     assert_eq!(
         goal_row.flags,
         tasks::Flags {
@@ -414,7 +414,7 @@ fn assert_routed(world: &World, goal: u64) {
         assert_eq!((holding.holder, holding.generation), (Some(goal), 2));
         assert!(
             task(world, goal)
-                .connector_holdings
+                .connector_holdings()
                 .iter()
                 .any(|kept| kept.generation == 2 && kept.subject.as_ref() == format!("finding 1/{number}").as_bytes())
         );
@@ -458,7 +458,7 @@ fn an_owner_repairs_as_the_triagers_delegate_and_keeps_prior_failing_ids_until_j
     let goal = *goal;
     assert_eq!(task(&world, goal).requester, tasks::Party::Task(triager.task));
     assert_eq!(task(&world, goal).funder, tasks::Funder::Task(triager.task));
-    assert_eq!(task(&world, goal).llm, None, "none takes the charter's current default");
+    assert_eq!(task(&world, goal).llm(), None, "none takes the charter's current default");
     assert!(super::super::decided::rows(&world).is_empty(), "a party repair writes no row");
     let repair = row(&world, 1).repair.as_ref().expect("repair story fixture");
     assert_eq!((repair.goal, repair.attempts, repair.cancelled), (goal, 2, false));
@@ -587,7 +587,7 @@ fn report_repair_goal(world: &mut World, goal: &engine::Assignment) {
     else {
         panic!("repair goal finish")
     };
-    answer.turns = task(world, goal.task).turn;
+    answer.turns = task(world, goal.task).turn();
     world.send(event);
 }
 
@@ -595,7 +595,7 @@ fn finish_repair_goal(world: &mut World, goal: &engine::Assignment) {
     report_repair_goal(world, goal);
     until(world, LANDING_TICKS, "closer or first holding reminder", |world| {
         let row = task(world, goal.task);
-        row.closer.is_some() || row.connector_holdings.iter().any(|kept| kept.state.reminder.is_some())
+        row.closer.is_some() || row.connector_holdings().iter().any(|kept| kept.state.reminder.is_some())
     });
     let closer = task(world, goal.task).closer;
     if let Some(run) = super::reminded_run(world, goal) {

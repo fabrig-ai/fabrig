@@ -40,7 +40,7 @@ impl Tools {
             })),
             LinkUp::Call { run, attempt, call: name, tool, writes, input, deadline, contract: _ } => {
                 let decoded = self.decode(channel, (run, attempt), &name, &tool, &input);
-                host::In::Call(Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded }))
+                host::In::Call(Box::new(host::Call { run, attempt, name, tool, input, writes, deadline, decoded }))
             }
             LinkUp::Answer { run, attempt, answer } => {
                 let end = if let jig_domain_link::Ending::Ended { outcome, .. } = &answer.ending {

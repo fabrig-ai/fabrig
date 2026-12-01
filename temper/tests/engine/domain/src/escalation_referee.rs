@@ -302,9 +302,9 @@ impl Referee {
         }
         let expected_tries = tasks::Tries::NONE;
         if record.numbers.spent != if count == 0 { 0 } else { 3 }
-            || record.run_spent != 0
-            || record.turn != 0
-            || record.tries != expected_tries
+            || record.run_spent() != 0
+            || record.turn() != 0
+            || record.tries() != expected_tries
         {
             return Err("fresh attempt reused expense or failure counters");
         }
@@ -407,7 +407,7 @@ impl Referee {
                     if terminal.cumulative != 3
                         || terminal.end != tasks::End::Failed(tasks::Class::Run)
                         || record.numbers.spent != 3
-                        || record.run_spent != 3
+                        || record.run_spent() != 3
                         || !held(record)
                         || !matches!(record.escalation, tasks::Escalation::Waiting {
                             revision: 1,
@@ -416,7 +416,7 @@ impl Referee {
                     {
                         return Err("failure charge and routed hold are not atomic");
                     }
-                    if record.tries.run != 1 {
+                    if record.tries().run != 1 {
                         return Err("retry-zero failure history differs from script");
                     }
                     if !writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) if proof.task == terminal.task && proof.attempt == terminal.attempt && proof.terminal.as_deref() == Some(terminal))) { return Err("held failure and root proof are not atomic"); }
@@ -428,7 +428,7 @@ impl Referee {
                                 cancel_delegates: false,
                             })
                         || record.numbers.spent != 5
-                        || record.run_spent != 2
+                        || record.run_spent() != 2
                         || record.phase
                             != tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
                                 words: REPORT.into(),
@@ -469,7 +469,7 @@ impl Referee {
                     people::EscalationDecision::Release => {
                         record.escalation == (tasks::Escalation::Unheld { revision: archive.revision })
                             && !held(record)
-                            && record.tries == tasks::Tries::NONE
+                            && record.tries() == tasks::Tries::NONE
                     }
                     people::EscalationDecision::Reject { reason } => {
                         held(record)
@@ -525,10 +525,10 @@ impl Referee {
         let record = saved_task(writes, terminal.task).ok_or("unassigned refusal without atomic task state")?;
         if record.attempt != terminal.attempt
             || record.numbers.spent != 3
-            || record.run_spent != 0
-            || record.turn != 0
-            || record.tries != tasks::Tries::NONE
-            || record.last_answer != Some(terminal.attempt)
+            || record.run_spent() != 0
+            || record.turn() != 0
+            || record.tries() != tasks::Tries::NONE
+            || record.last_answer() != Some(terminal.attempt)
             || !matches!(record.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. }))
         {
             return Err("unassigned refusal spent a try or changed accepted expense");
@@ -651,7 +651,7 @@ impl Referee {
         if !held(record) || !same_decision(&record.escalation, expected) {
             return Ok(false);
         }
-        if record.numbers.spent != 3 || record.run_spent != 3 {
+        if record.numbers.spent != 3 || record.run_spent() != 3 {
             return Err("held view preceded routed priced durability");
         }
         self.reads.remove(&to);

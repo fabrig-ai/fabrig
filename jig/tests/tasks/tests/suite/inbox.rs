@@ -389,12 +389,12 @@ fn a_persons_words_left_unread_wake_the_task_as_its_run_ends() {
 fn a_runs_refusals_end_with_its_attempt() {
     for end in [End::Parked, End::Failed(jig_domain_tasks::Class::Transient), End::Refused] {
         let mut world = refused_world(95);
-        assert_eq!(world.record(1).refused.as_ref(), [1]);
+        assert_eq!(world.record(1).refused(), [1]);
         assert_eq!(world.terminal(1, end), Reply::Acknowledged(Accepted::New));
-        assert!(world.record(1).refused.is_empty());
+        assert_eq!(world.record(1).refused(), []);
         assert_eq!(world.record(1).inbox[0].number, 1);
         world.restart();
-        assert!(world.record(1).refused.is_empty());
+        assert_eq!(world.record(1).refused(), []);
     }
 }
 
@@ -1003,7 +1003,7 @@ fn refusal_turn(world: &mut World, turn: u32, read: u64, offered: u64, refused: 
     let outstanding = row
         .inbox
         .iter()
-        .filter(|word| word.number <= offered && !row.refused.contains(&word.number))
+        .filter(|word| word.number <= offered && !row.refused().contains(&word.number))
         .map(|word| word.number)
         .collect();
     let reply_to = world.to();
@@ -1043,7 +1043,7 @@ fn a_refused_word_survives_a_later_fence() {
     let mut world = refused_world(91);
     advance_fence(&mut world);
     assert_eq!(inbox_numbers(&world), [1]);
-    assert_eq!(world.record(1).refused.as_ref(), [1]);
+    assert_eq!(world.record(1).refused(), [1]);
 }
 
 #[test]
@@ -1070,7 +1070,7 @@ fn a_refused_word_survives_a_restart_and_a_later_fence() {
     world.restart();
     advance_fence(&mut world);
     assert_eq!(inbox_numbers(&world), [1]);
-    assert_eq!(world.record(1).refused.as_ref(), [1]);
+    assert_eq!(world.record(1).refused(), [1]);
 }
 
 #[test]

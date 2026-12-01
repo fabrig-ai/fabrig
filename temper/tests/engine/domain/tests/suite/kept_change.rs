@@ -167,12 +167,12 @@ fn finish(driver: &mut Driver, run: &engine::Assignment, words: &[u8]) {
 }
 
 fn park(story: &mut Story) {
-    let tries = story.driver.task(story.target.task).expect("live task").tries;
+    let tries = story.driver.task(story.target.task).expect("live task").tries();
     finish(&mut story.driver, &story.target, b"premature result");
     let row = story.driver.task(story.target.task).expect("kept task remains live");
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle), "successful answer while kept must park");
     assert_eq!(row.attempt, story.target.attempt, "parking must not start another attempt");
-    assert_eq!(row.tries, tries, "parking must spend no retry");
+    assert_eq!(row.tries(), tries, "parking must spend no retry");
 }
 
 fn results(run: &engine::Assignment) -> String {

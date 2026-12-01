@@ -141,16 +141,16 @@ fn a_linked_ask_screens_take_and_answer_against_the_current_person_owner() {
     act(&mut domain, &env, 1, take(), true);
     let op = approve(&domain);
     act(&mut domain, &env, 2, op, true);
-    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().taken_by.is_none());
+    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().taken_by().is_none());
 
     roster(&mut domain, &env, people::Role::Owner, people::Kind::Service);
     act(&mut domain, &env, 3, take(), true);
     let op = approve(&domain);
     act(&mut domain, &env, 4, op, true);
-    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().taken_by.is_none());
+    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().taken_by().is_none());
 
     // Jig offers the stalled ask to a maintainer, who still cannot take or answer it.
-    let wait = jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().person_wait.unwrap();
+    let wait = jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().person_wait().unwrap();
     env.wall = wait.deadline;
     env.now = Time::from_nanos(wait.deadline.as_nanos());
     let holder = tasks::PersonAddress::Role(people::Role::Maintainer.number());
@@ -164,7 +164,7 @@ fn a_linked_ask_screens_take_and_answer_against_the_current_person_owner() {
             .tasks
             .task(ASK)
             .unwrap()
-            .person_wait
+            .person_wait()
             .unwrap()
             .offer
             .unwrap()
@@ -178,11 +178,11 @@ fn a_linked_ask_screens_take_and_answer_against_the_current_person_owner() {
 
     roster(&mut domain, &env, people::Role::Owner, people::Kind::Person);
     act(&mut domain, &env, 7, take(), false);
-    assert_eq!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().taken_by, Some(PERSON));
+    assert_eq!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().taken_by(), Some(PERSON));
     roster(&mut domain, &env, people::Role::Maintainer, people::Kind::Person);
     let op = approve(&domain);
     act(&mut domain, &env, 8, op, true);
-    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().person_answer.is_none());
+    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().person_answer().is_none());
 
     roster(&mut domain, &env, people::Role::Owner, people::Kind::Person);
     let op = approve(&domain);
@@ -207,7 +207,7 @@ fn a_role_holding_service_can_still_take_and_answer_an_unlinked_person_task() {
     let (mut domain, env) = fixture(false);
     roster(&mut domain, &env, people::Role::Owner, people::Kind::Service);
     act(&mut domain, &env, 11, take(), false);
-    assert_eq!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().taken_by, Some(PERSON));
+    assert_eq!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().taken_by(), Some(PERSON));
     let op = approve(&domain);
     act(&mut domain, &env, 12, op, false);
     assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).is_none());
