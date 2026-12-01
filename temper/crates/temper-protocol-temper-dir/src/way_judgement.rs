@@ -36,13 +36,14 @@ pub(crate) fn check_way(
     body: &[u8],
     deployment: &DeploymentCharters,
     report: &mut Report,
+    laid_on: Option<&Reading>,
 ) {
     let name = path
         .strip_prefix(b".temper/ways/")
         .expect("a way path in the tree")
         .strip_suffix(b".toml")
         .expect("a way file's extension");
-    judge_way(name, path, body, Some(tree), deployment, report);
+    judge_way(name, path, body, Some(tree), deployment, report, laid_on);
 }
 
 /// In stock mode (no tree), the deployment's charters are the named charters.
@@ -53,10 +54,12 @@ pub(crate) fn judge_way(
     tree: Option<&Reading>,
     deployment: &DeploymentCharters,
     report: &mut Report,
+    laid_on: Option<&Reading>,
 ) {
     match File::open(body, true) {
         Ok(mut file) => {
-            let parsed = way(&mut file, name);
+            let hold_line = if let Some(below) = laid_on { below.method_file(path) != Some(body) } else { true };
+            let parsed = way(&mut file, name, hold_line);
             file.faults_mut().next_phase();
             charters(&mut file, &parsed.tasks, tree, deployment);
             if let Some(tree) = tree {
@@ -163,7 +166,7 @@ fn check_commands(file: &mut File, tree: &Reading, defaults: &[(Command, Name)])
         if let Some(body) = way_body(tree, name)
             && let Ok(mut way_file) = File::open(body, true)
         {
-            let parsed = way(&mut way_file, name);
+            let parsed = way(&mut way_file, name, false);
             if exit_kind(&parsed) == Some(ExitKind::Landing) {
                 let key = command.name();
                 let why = bytes::concat(&[

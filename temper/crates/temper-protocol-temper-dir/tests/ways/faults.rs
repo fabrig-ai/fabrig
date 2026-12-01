@@ -4,7 +4,7 @@ use temper_protocol_temper_dir::STOCK_LAND;
 
 fn only_fault(tree: &Tree, wanted: (&str, u32, &str)) {
     let (reading, _) = tree.read(FILE_BYTES);
-    let verdict = reading.judge(Home::Here, &deployment());
+    let verdict = reading.judge(Home::Here, &deployment(), None);
     let (path, line, why) = wanted;
     assert_eq!(
         verdict.faults.as_ref(),
@@ -12,6 +12,39 @@ fn only_fault(tree: &Tree, wanted: (&str, u32, &str)) {
         "{path}:{line}: {why}"
     );
     assert_eq!(verdict.more, 0);
+}
+
+#[test]
+fn a_way_line_is_held_unless_the_file_is_unchanged() {
+    let source = BASE.replace("[tasks.build]", &format!("line = '{}'\n[tasks.build]", "x".repeat(161)));
+    let edited = format!("{source}\n# just a comment");
+    let (reading, _) = project(source.as_bytes()).read(FILE_BYTES);
+    let (same, _) = project(source.as_bytes()).read(FILE_BYTES);
+    let (other, _) = project(edited.as_bytes()).read(FILE_BYTES);
+    let deployment = deployment();
+    for laid_on in [None, Some(&other)] {
+        let verdict = reading.judge(Home::Here, &deployment, laid_on);
+        let [fault] = verdict.faults.as_ref() else { panic!("expected one fault: {verdict:?}") };
+        assert_eq!(shown(fault), ".temper/ways/fast.toml:3: `line` is 161 bytes; at most 160");
+        assert_eq!(verdict.more, 0);
+    }
+    for laid_on in [&same, &reading] {
+        let verdict = reading.judge(Home::Here, &deployment, Some(laid_on));
+        assert!(verdict.faults.is_empty(), "{verdict:?}");
+    }
+    let files = reading.method_files();
+    let files: Vec<_> = files.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref())).collect();
+    assert!(judge_files(&files, &deployment, &[]).faults.is_empty());
+}
+
+#[test]
+fn a_held_way_line_names_its_byte_count() {
+    for (line, why) in
+        [("x".repeat(171), "`line` is 171 bytes; at most 160"), ("é".repeat(501), "`line` is 1,002 bytes; at most 160")]
+    {
+        let source = BASE.replace("[tasks.build]", &format!("line = '{line}'\n[tasks.build]"));
+        only_fault(&project(source.as_bytes()), (WAY, 3, why));
+    }
 }
 
 #[test]
@@ -79,7 +112,7 @@ fn way_file_faults_pin_the_member_and_its_line() {
         (BASE.replace("headline = 'Fast'", "headline = 9"), 1, "`headline`: 1 to 120 bytes of text with no control character"),
         (BASE.replace("start = 'build'", "start = 'absent'"), 2, "`start` names `absent`, which is no recipe of this way"),
         (BASE.replace("start = 'build'", "start = true"), 2, "`start`: a starting recipe name"),
-        (format!("line = '{}'\n{BASE}", "x".repeat(481)), 1, "`line`: 1 to 480 bytes of text with no control character"),
+        (format!("line = '{}'\n{BASE}", "x".repeat(161)), 1, "`line` is 161 bytes; at most 160"),
         (format!("wrong = false\n{BASE}"), 1, "unknown key `wrong`"),
         ("headline = 'Fast'\nstart = 'build'\n[tasks]\n".to_owned(), 3, "`tasks`: a table of 1 to 8 recipes"),
         (nine, 3, "`tasks`: a table of 1 to 8 recipes"),
@@ -157,7 +190,7 @@ fn share_links_follow_charter_links_and_use_the_tree() {
     tree.file(OFFERS, b"offer = ['fast']\n");
     tree.file(".temper/ways/unlisted.toml", BASE.as_bytes());
     let (reading, _) = tree.read(FILE_BYTES);
-    let verdict = reading.judge(Home::Here, &deployment());
+    let verdict = reading.judge(Home::Here, &deployment(), Some(&reading));
     assert_eq!(
         verdict.faults.as_ref(),
         [
@@ -350,7 +383,7 @@ fn agreement_and_depth_faults_pin_the_related_recipe() {
         only_fault(&project(source.as_bytes()), (WAY, line, why));
     }
     let (reading, _) = project(DEEP.as_bytes()).read(FILE_BYTES);
-    assert!(reading.judge(Home::Here, &deployment()).faults.is_empty(), "level four is admitted");
+    assert!(reading.judge(Home::Here, &deployment(), Some(&reading)).faults.is_empty(), "level four is admitted");
 }
 
 const GATHERING: &str =
@@ -623,7 +656,7 @@ fn file_order_precedes_way_agreement_depth_and_charter_checks() {
     tree.file(OFFERS, b"offer = ['fast']\n[default]\nchange = 'fast'\n[defaults]\nquestions = false\n");
     let (reading, _) = tree.read(FILE_BYTES);
     assert_eq!(
-        reading.judge(Home::Here, &deployment()).faults.iter().map(shown).collect::<Vec<_>>(),
+        reading.judge(Home::Here, &deployment(), Some(&reading)).faults.iter().map(shown).collect::<Vec<_>>(),
         [
             ".temper/charters/bad.md:2: format 2; this temper-engine reads format 1: upgrade it, or write the file at format 1",
             ".temper/ways.toml:5: `questions`: `up` or `none`",

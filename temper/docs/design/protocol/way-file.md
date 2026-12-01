@@ -7,7 +7,7 @@ Provisional, 2026-11-28, revised 2026-11-29, from
 `../draft/one-door.md`, sections 4.2 and 7 (`../draft/one-door.execution.md`,
 C1), and revised 2026-11-30 from `../draft/temper-dir-settings.md`, 4.3
 (`../draft/temper-dir-settings.execution.md`, S2), for `[defaults]
-combine`. What a way's file
+combine`, and 2026-12-01 for `line`'s bound. What a way's file
 `.temper/ways/NAME.toml` says, what it takes from a chat's offer, what
 `ways.toml` adds for the project's defaults across its ways and for the
 chat's own recipe, the stock ways' own files, the checks they
@@ -47,7 +47,7 @@ TOML read by `skein-toml` (`skein/docs/design/data/toml.md`), within
 |---|---|---|
 | `format` | `temper-dir.md`, 7 | 1 |
 | `headline` | UTF-8, 1 to 120 bytes, no control character | a fault |
-| `line` | UTF-8, 1 to 480 bytes, no control character | none |
+| `line` | UTF-8, 1 to 160 bytes, no control character, held where a change writes it (below) | none |
 | `start` | the name of one of its `tasks` | a fault |
 | `tasks` | a table of 1 to 8 recipes, each key a name (`temper-dir.md`, 4) | a fault |
 | `reaches` | a classes table (5) | the defaults' (6) |
@@ -62,6 +62,20 @@ TOML read by `skein-toml` (`skein/docs/design/data/toml.md`), within
 - **An unknown key is a fault,** at any depth, as in `ways.toml`
   (`temper-dir.md`, 3.1); so is a value of another type, naming the key
   and what it must be.
+- **`line` fills two lines at most:** it is shown over the way's path
+  in a box that always holds two lines, so that switching ways moves
+  nothing, and 160 bytes fill two at that pane's measure, 560 px of 14
+  px IBM Plex Sans at line height 1.55 (draft-11's request, 2026-12-01).
+  An empty line, or one holding a control character, is a fault
+  wherever it stands, ``FILE:LINE: `line`: 1 to 160 bytes of text with
+  no control character``. One past 160 bytes is a fault only in a way's
+  file the tree it is laid on lacks byte for byte (`temper-dir.md`, 8),
+  so only a change that writes the file is refused for it:
+  ``.temper/ways/NAME.toml:3: `line` is 171 bytes; at most 160``.
+  Anywhere else it reads cut, the value every reader gives (7): its
+  longest prefix of at most 157 bytes ending at a character's end, then
+  `…`, 160 bytes in all. A file that landed with a longer line, valid
+  before, so keeps reading (11).
 
 ## 3. A task's recipe
 
@@ -594,7 +608,8 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   refused by name, ``.temper/ways.toml:4: `default.chat`: a chat names
   no way; its recipe is `[chat]` ``. Then at most one landing exit among
   the ways `offer` names (4.4).
-- **Each way's file:** its keys (2), each recipe's members (3, 4), the
+- **Each way's file:** its keys (2), `line`'s length among them where
+  the tree it is laid on lacks the file, each recipe's members (3, 4), the
   recipes agreeing (3.2), its `takes` (4.4), the guardrails (3.3), then
   its charters, and `[chat]`'s in `ways.toml` likewise: each
   charter a recipe names, and each composed file, a charter file of the
@@ -622,6 +637,13 @@ Focused, with fuzzy where it says, in the reader's crate.
 
 - **Every fault** of 2 to 9: a table of files, one per fault, its words
   and line.
+- **`line`'s bound** (2): 160 bytes read whole; 161 refused with its
+  line in a file laid on nothing and in one the tree it is laid on holds
+  otherwise, and read cut with no fault in one it holds byte for byte
+  and in a tree laid on itself; a character across byte 157 left whole
+  out of the cut; an empty line and a control character refused either
+  way. Fuzzy: any line past 160 bytes reads as at most 160 bytes of
+  UTF-8, a prefix of it then `…`.
 - **Every member** of 3 and 4 read as written and left out, and the
   derived flags of 3.2; a gate's `lens`, `advisory` and `freshness` in a
   way's file and in `ways.toml`'s `[tasks]`, and a rule's
@@ -743,6 +765,18 @@ Focused, with fuzzy where it says, in the reader's crate.
   one keeps its last good revision there. The stock Hand it over and
   Milestone take them from this build, in temper's own files, which no
   project's revision holds. fabrig's `.temper/` ways take `diff` alone.
+- **`line` at most 160 bytes,** from 480, format 1's still: a file a
+  project landed with a longer line keeps reading. A landing branch's
+  tree is judged laid on itself (`temper-dir.md`, 8), so its revision
+  is taken and the way resolves, its line cut (2); a change that writes
+  the file is refused until its line fits, and one that leaves it lands.
+  A line past 480 bytes, refused everywhere before, is held as any past
+  160. No stored value moves: a revision keeps the file's bytes, and the
+  cut is made at each read. The clients' wire carries a way's line,
+  `OfferedWay`'s and `ChatExit`'s, at 160 bytes, a layout change, so a
+  client of the build before finds temper's owner not served
+  (`wires.md`, 9). The stock lines are 59, 80 and 71 bytes, fabrig's
+  `.temper/` ways' the same, and the gallery's files carry no other.
 
 ## 12. Later
 

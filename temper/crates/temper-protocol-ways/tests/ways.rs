@@ -215,7 +215,33 @@ fn recipes_preserve_written_members_and_omissions() {
     let recipe = task(&limit.tasks, b"build");
     assert_eq!((recipe.budget, recipe.deadline, recipe.priority), (Some(u64::MAX), Some(31_536_000), Some(0)));
     assert_eq!(limit.headline.len(), 120);
-    assert_eq!(limit.line.as_deref().unwrap().len(), 480);
+    assert_eq!(limit.line.as_deref(), Some(format!("{}…", "z".repeat(157)).as_bytes()));
+}
+
+#[test]
+fn a_way_line_reads_whole_or_cuts_at_a_character_boundary() {
+    for (written, expected) in [
+        ("x".repeat(160), "x".repeat(160)),
+        ("x".repeat(161), format!("{}…", "x".repeat(157))),
+        ("x".repeat(300), format!("{}…", "x".repeat(157))),
+        ("é".repeat(81), format!("{}…", "é".repeat(78))),
+    ] {
+        let source = format!("line = '{written}'\n{BASE}");
+        let way = read_way(b"fast", source.as_bytes()).expect("a line reads without tree judgement");
+        assert_eq!(way.line.as_deref(), Some(expected.as_bytes()), "{} written bytes", written.len());
+    }
+}
+
+#[test]
+fn a_way_line_must_not_be_empty_or_hold_a_control_character() {
+    for value in ["''".to_owned(), format!(r#""{}\u0085""#, "x".repeat(160))] {
+        let source = format!("line = {value}\n{BASE}");
+        let faults = read_way(b"fast", source.as_bytes()).expect_err("an invalid line does not read");
+        let [fault] = faults.as_ref() else { panic!("expected one fault: {faults:?}") };
+        assert_eq!(fault.path.as_ref(), b".temper/ways/fast.toml");
+        assert_eq!(fault.line, 1);
+        assert_eq!(fault.why.as_ref(), b"`line`: 1 to 160 bytes of text with no control character");
+    }
 }
 
 #[test]
