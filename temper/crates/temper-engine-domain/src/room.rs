@@ -56,6 +56,7 @@ pub(crate) fn engine_terms(host: &HostPart) -> engine::HostPart {
         families: host.families.map(cost),
         asking: cost(host.asking),
         asking_settings: cost(host.asking_settings),
+        declaration_override: host.declaration_override,
         inspect: host.inspect,
         modify: host.modify,
         shell: host.shell,

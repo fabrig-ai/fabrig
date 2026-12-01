@@ -303,6 +303,23 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
 }
 
 #[test]
+fn status_charter_room_admission_uses_the_measured_offer() {
+    let mut table = measure_host_part(None, 65_536, &endpoints(), &budgets());
+    for status in stock_charters() {
+        if status.number != 9 {
+            continue;
+        }
+        let cost = table.on_wake(&status, Wake::First.reasons()).plus(table.floor);
+        table.allowance = cost.owned.max(cost.encoded);
+        assert_eq!(engine::room::check_configured(&table, &status), Ok(()));
+        table.allowance = table.allowance.checked_sub(1).unwrap();
+        assert!(engine::room::check_configured(&table, &status).is_err());
+        return;
+    }
+    panic!("missing stock status charter");
+}
+
+#[test]
 fn no_local_agent_keeps_the_owned_and_encoded_costs_and_skips_rendering() {
     let with = measure_host_part(Some(&measured_limits()), 65_536, &endpoints(), &budgets());
     let without = measure_host_part(None, 65_536, &endpoints(), &budgets());

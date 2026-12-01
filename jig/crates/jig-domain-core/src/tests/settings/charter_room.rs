@@ -27,6 +27,7 @@ const SIZING: HostPart = HostPart {
     families: [Cost::ZERO; 12],
     asking: Cost::ZERO,
     asking_settings: Cost::ZERO,
+    declaration_override: None,
     inspect: 0,
     modify: 0,
     shell: 0,

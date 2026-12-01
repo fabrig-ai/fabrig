@@ -34,6 +34,25 @@ pub struct RenderedText {
     pub last_alternative_separator: u64,
 }
 
+/// A charter with a single declaration set in place of the usual family offers.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct DeclarationOverride {
+    pub charter: u32,
+    pub family: u64,
+    pub cost: Cost,
+}
+
+impl DeclarationOverride {
+    /// A matching charter pays for this set when it names the required family, or for no tools otherwise.
+    #[must_use]
+    pub fn for_charter(self, charter: &Charter) -> Option<Cost> {
+        if charter.number != self.charter {
+            return None;
+        }
+        Some(if charter.policy.tools.0 & self.family != 0 { self.cost } else { Cost::ZERO })
+    }
+}
+
 /// The application's measured costs, including the bounds of the receiving host.
 #[derive(Clone, Copy, Hash, Debug)]
 pub struct HostPart {
@@ -53,6 +72,7 @@ pub struct HostPart {
     pub families: [Cost; 12],
     pub asking: Cost,
     pub asking_settings: Cost,
+    pub declaration_override: Option<DeclarationOverride>,
     /// Rendered costs of the host's own tool families.
     pub inspect: u64,
     pub modify: u64,
@@ -123,6 +143,11 @@ impl HostPart {
     }
 
     fn declarations(&self, charter: &Charter) -> Cost {
+        if let Some(offer) = self.declaration_override
+            && let Some(cost) = offer.for_charter(charter)
+        {
+            return cost;
+        }
         let tools = charter.policy.tools.0;
         let families = ToolFamilies::JIG;
         if tools & families.ask.0 != 0 && tools & !(families.ask.0 | families.settings) == 0 {

@@ -6,6 +6,7 @@
 extern crate alloc;
 
 use alloc::boxed::Box;
+use jig_domain_core::settings::charter_room::DeclarationOverride;
 use jig_domain_core::tasks::Reasons;
 use jig_domain_core::{Charter, ToolFamilies};
 use skein_lib::{Decimal, Writer};
@@ -70,6 +71,8 @@ pub struct HostPart {
     pub asking: Cost,
     /// The asking form of `propose_settings`.
     pub asking_settings: Cost,
+    /// Measured declarations in place of one charter's family offers.
+    pub declaration_override: Option<DeclarationOverride>,
     /// Smith's rendered families, paid where the policy turns them on.
     pub inspect: u64,
     pub modify: u64,
@@ -131,6 +134,7 @@ impl HostPart {
         families: [Cost::ZERO; 12],
         asking: Cost::ZERO,
         asking_settings: Cost::ZERO,
+        declaration_override: None,
         inspect: 0,
         modify: 0,
         shell: 0,
@@ -186,6 +190,11 @@ impl HostPart {
 
     /// Costs offered at the widest authority, without instructions or models.
     fn declarations(&self, charter: &Charter) -> Cost {
+        if let Some(offer) = self.declaration_override
+            && let Some(cost) = offer.for_charter(charter)
+        {
+            return Cost { rendered: cost.rendered, owned: cost.owned, encoded: cost.encoded };
+        }
         if asking(charter.policy.tools) {
             return if charter.policy.tools.0 & ToolFamilies::JIG.settings != 0 {
                 self.asking.plus(self.asking_settings)

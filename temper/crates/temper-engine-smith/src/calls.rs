@@ -243,9 +243,27 @@ pub(crate) fn tools_for(
     offered_tools(timeout, charter, authority, false, standing)
 }
 
+pub(crate) const STATUS_CHARTER: u32 = 9;
+pub(crate) const STATUS_FAMILY: u64 = FAMILIES.ask.0;
+
+/// The same offer for a running charter and for measuring its room at widest authority.
+pub(crate) fn tools_for_charter(
+    number: u32,
+    timeout: Duration,
+    charter: tasks::Tools,
+    authority: tasks::Tools,
+    standing: bool,
+) -> Box<[run::HostTool]> {
+    if number == STATUS_CHARTER {
+        status_tools(timeout, charter, authority)
+    } else {
+        tools_for(timeout, charter, authority, standing)
+    }
+}
+
 /// The status charter's single read within the asking family.
 pub(crate) fn status_tools(timeout: Duration, charter: tasks::Tools, authority: tasks::Tools) -> Box<[run::HostTool]> {
-    if charter.0 & authority.0 & FAMILIES.ask.0 == 0 {
+    if charter.0 & authority.0 & STATUS_FAMILY == 0 {
         return Box::new([]);
     }
     let see = Spec {

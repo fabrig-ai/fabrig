@@ -25,6 +25,7 @@ const HOST: crate::room::HostPart = crate::room::HostPart {
     families: [ZERO; 12],
     asking: ZERO,
     asking_settings: ZERO,
+    declaration_override: None,
     inspect: 0,
     modify: 0,
     shell: 0,
