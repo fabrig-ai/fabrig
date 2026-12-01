@@ -148,6 +148,54 @@ fn an_own_subject_names_the_sign_ins_party() {
 }
 
 #[test]
+fn an_unwatched_party_token_can_open_a_new_watch() {
+    use crate::engine::party::In;
+
+    let (mut core, limits, sign_in, _) = signed_core();
+    let watcher = Token::new(30);
+    assert_eq!(frame_party(&open(&mut core, &limits, sign_in, watcher.raw(), Watched::Frame)), 1);
+    let first = core.watch_flight_id(watcher).expect("first watch flight");
+    let duplicate = open(&mut core, &limits, sign_in, watcher.raw(), Watched::Frame);
+    assert_eq!(duplicate.len(), 1);
+    assert_watch_refusal(&duplicate[0], WatchRefusal::Busy);
+    assert_eq!(core.watch_flight_id(watcher), Some(first));
+
+    assert!(watch_outputs(&mut core, &limits, CoreEvent::Party(In::Unwatch { watcher })).is_empty());
+    let ended = watch_outputs(&mut core, &limits, CoreEvent::Party(In::Delivered { watcher }));
+    assert_one_watch_ending(&ended, views::End::Unwatched);
+    assert_eq!(core.watch_flight_id(watcher), None);
+    // An unknown unwatch still acknowledges the party, without closing a child watch.
+    let again = watch_outputs(&mut core, &limits, CoreEvent::Party(In::Unwatch { watcher }));
+    assert_eq!(again.len(), 1);
+    assert_one_watch_ending(&again, views::End::Unwatched);
+    for event in [In::Delivered { watcher }, In::StreamDelivered { watcher }] {
+        assert!(watch_outputs(&mut core, &limits, CoreEvent::Party(event)).is_empty());
+    }
+    assert_eq!(core.watch_flights(), 0);
+
+    assert_eq!(frame_party(&open(&mut core, &limits, sign_in, watcher.raw(), Watched::Frame)), 1);
+    let second = core.watch_flight_id(watcher).expect("new watch flight");
+    assert_ne!(first, second);
+    assert!(core.watch_binding(first).is_none());
+}
+
+#[test]
+fn a_watch_refused_by_views_does_not_reserve_its_party_token() {
+    let (mut core, mut limits, sign_in, _) = signed_core();
+    limits.views.watchers_per_party = 1;
+    assert_eq!(frame_party(&open(&mut core, &limits, sign_in, 30, Watched::Frame)), 1);
+    let refused = open(&mut core, &limits, sign_in, 31, Watched::Frame);
+    assert_eq!(refused.len(), 1);
+    assert_watch_refusal(&refused[0], WatchRefusal::Busy);
+    assert_eq!(core.views.watchers(), 1);
+    assert_eq!(core.watch_flight_id(Token::new(31)), None);
+
+    limits.views.watchers_per_party = 2;
+    assert_eq!(frame_party(&open(&mut core, &limits, sign_in, 31, Watched::Frame)), 1);
+    assert_eq!(core.views.watchers(), 2);
+}
+
+#[test]
 fn an_own_subject_after_a_restart_names_the_restored_sign_ins_party() {
     let (original, limits, sign_in, records) = started_signed_core();
     let mut restored = new_core(config(42), &limits).expect("fixture core configuration");

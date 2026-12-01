@@ -5,7 +5,7 @@
 
 use crate::engine::Request;
 use crate::{
-    Core, CoreEvent, HoldingsRefusal, Limits, Output, PersonTaskRoute, Record, Write,
+    Core, HoldingsRefusal, Limits, Output, PersonTaskRoute, Record, Write,
     routing::{
         Creation, CreationKind, Work,
         party::dispatch::{Party, Routed},
@@ -103,30 +103,30 @@ pub(crate) fn pool_route(
         return;
     }
     if core.tasks.funding(period).is_none() {
-        routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::OpenPeriod {
+        routed.work.push(Work::Tasks(tasks::Event::OpenPeriod {
             reply_to: ReplyTo::new(Token::new(0)),
             project,
             period: core.period(project),
             budget: core.period_budget(project),
-        })));
+        }));
     }
     let request = core.fly_person_task(request, PersonTaskRoute::PoolSet { project, person });
     if core.tasks.funding(funder).is_some() {
-        routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::ResizePool {
+        routed.work.push(Work::Tasks(tasks::Event::ResizePool {
             reply_to: ReplyTo::new(request),
             project,
             person,
             period: core.period(project),
             budget,
-        })));
+        }));
     } else {
-        routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::CarvePool {
+        routed.work.push(Work::Tasks(tasks::Event::CarvePool {
             reply_to: ReplyTo::new(request),
             project,
             person,
             period: core.period(project),
             budget,
-        })));
+        }));
     }
 }
 
@@ -176,7 +176,7 @@ pub(crate) fn begin_creation(
     let first = creating.members.first().expect("nonempty creation").clone();
     let executor = creation_executor(&creating.kind, 0, first.executor);
     let first_symbols = creating.symbols.first().expect("one symbol list per member").clone();
-    let request = core.fly(crate::routing::flight::Flight::Creating { request, route: creating });
+    let request = core.fly(crate::routing::flight::Flight::Creating { request, route: Some(creating) });
     creation_holdings(
         core,
         &mut routed.out,
@@ -198,7 +198,11 @@ pub(crate) fn created_holdings(
 ) {
     let known = core.connector_recipients.resources.contains(&connector);
     let connectors = u32::try_from(core.connector_recipients.resources.len()).expect("connector count");
-    let Some((_, creating)) = core.creation_mut(request) else { return };
+    let id = skein_lib::Id::from_token(request);
+    let Some(crate::routing::flight::Flight::Creating { request: caller, route }) = core.flights.get_mut(id) else {
+        return;
+    };
+    let Some(creating) = route.as_mut() else { return };
     assert!(creating.remaining > 0, "one holdings answer per connector");
     assert!(known && !creating.answered.as_slice().contains(&connector), "one answer from each numbered connector");
     creating.answered.push(connector).expect("one answer per configured connector");
@@ -234,7 +238,9 @@ pub(crate) fn created_holdings(
         creation_holdings(core, &mut routed.out, request, (root, parent), (&member, executor), &symbols);
         return;
     }
-    let (request, creating) = core.take_creation(request).expect("completed creation flight");
+    let request = *caller;
+    let Some(creating) = route.take() else { return };
+    core.reclaim_flight(id);
     let project = creating.members.first().expect("nonempty batch").project;
     if project != people::DEPLOYMENT && !core.open_project(project) {
         pool_refused(&mut routed.work, request, people::Refusal::Unknown);
@@ -271,10 +277,10 @@ fn finish_creation(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, requ
             if let tasks::Funder::Pool { .. } = creating.members.first().expect("nonempty batch").funder {
                 let (period, pool) = core.open_person_pool(project, person);
                 if let Some(event) = period {
-                    routed.work.push(Work::Event(CoreEvent::Tasks(event)));
+                    routed.work.push(Work::Tasks(event));
                 }
                 if let Some(event) = pool {
-                    routed.work.push(Work::Event(CoreEvent::Tasks(event)));
+                    routed.work.push(Work::Tasks(event));
                 }
             }
             let request = core.fly(crate::routing::flight::Flight::Made {
@@ -287,7 +293,7 @@ fn finish_creation(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, requ
                     dependencies: Some(super::batch_reads::Admission::new(person, project, &env.limits)),
                 },
             });
-            routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
+            routed.work.push(Work::Tasks(tasks::Event::Make {
                 reads_project: false,
                 maker: match beneath {
                     Some(_) => Some(person),
@@ -300,7 +306,7 @@ fn finish_creation(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, requ
                     None => tasks::Party::Person(person),
                 },
                 batch: creating.members,
-            })));
+            }));
         }
     }
 }
@@ -368,7 +374,7 @@ pub(crate) fn roles_route(
                 routed.out.push(Output::Port(Request::Write(Write::Save(Record::People(record)))));
             }
             people::Request::ReadingLost { project, parties } => {
-                routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::ReadingLost { project, parties })));
+                routed.work.push(Work::Tasks(tasks::Event::ReadingLost { project, parties }));
             }
             people::Request::RolesApplied { reply_to, request: actual, result } => {
                 assert!(
@@ -392,22 +398,16 @@ pub(crate) fn roles_route(
         }
     }
     if let Err(why) = terminal.expect("role application terminal") {
-        routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome: why })));
+        routed.work.push(Work::People(people::Event::Decided { request, outcome: why }));
         return;
     }
-    routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::RecheckEscalations {
-        reply_to: ReplyTo::new(request),
-        project,
-    })));
+    routed.work.push(Work::Tasks(tasks::Event::RecheckEscalations { reply_to: ReplyTo::new(request), project }));
     let mut reroutes = core.proposal_recheck_project(&env.limits, project, env.wall);
     for _ in 0..reroutes.len() {
-        routed.work.push(Work::Event(CoreEvent::Tasks(reroutes.pop().expect("bounded proposal recheck"))));
+        routed.work.push(Work::Tasks(reroutes.pop().expect("bounded proposal recheck")));
     }
     routed.work.push(Work::MoveStanding { project, preferred: Some(person), period: None });
-    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-        request,
-        outcome: people::Outcome::RolesSet { project },
-    })));
+    routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::RolesSet { project } }));
 }
 
 pub(crate) fn make_service_request(
@@ -500,10 +500,7 @@ pub(crate) fn adopt_request(
             )));
         }
         Err(why) => {
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-                request,
-                outcome: people::Outcome::refused(why),
-            })));
+            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
         }
     }
 }
@@ -530,34 +527,34 @@ pub(crate) fn change_policy_request(
             })))));
             core.tell_funding_policy_change(project, before, &mut routed.out);
             if let Some(budget) = resize.period {
-                routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::ResizePeriod {
+                routed.work.push(Work::Tasks(tasks::Event::ResizePeriod {
                     reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
                     project,
                     period,
                     budget,
-                })));
+                }));
             }
             for cuts in [true, false] {
                 for pool in &resize.pools {
                     if (pool.to < pool.from) == cuts {
-                        routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::ResizePool {
+                        routed.work.push(Work::Tasks(tasks::Event::ResizePool {
                             reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
                             project,
                             person: pool.person,
                             period,
                             budget: pool.to,
-                        })));
+                        }));
                     }
                 }
             }
             let mut reroutes = core.proposal_recheck_project(&env.limits, project, env.wall);
             for _ in 0..reroutes.len() {
-                routed.work.push(Work::Event(CoreEvent::Tasks(reroutes.pop().expect("policy holder recheck"))));
+                routed.work.push(Work::Tasks(reroutes.pop().expect("policy holder recheck")));
             }
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+            routed.work.push(Work::People(people::Event::Decided {
                 request,
                 outcome: people::Outcome::PolicyChanged { project },
-            })));
+            }));
         }
         Err(why) => pool_refused(&mut routed.work, request, why),
     }

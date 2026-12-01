@@ -190,16 +190,16 @@ fn claim(mut core: crate::Core, limits: &Limits, guide_limit: u32) -> (Engine, E
         );
         let mut claim = None;
         for output in &planned {
-            if let Request::Ask(WORKSPACE, jig_domain_contract::Ask::Parts(parts::Ask::Claim { attempt, .. })) = output
+            if let Request::Ask(WORKSPACE, jig_domain_contract::Ask::Parts(parts::Ask::Claim { request, .. })) = output
             {
-                assert!(claim.replace(*attempt).is_none(), "one workspace claim");
+                assert!(claim.replace(*request).is_none(), "one workspace claim");
             }
         }
-        let attempt = claim.expect("the preparation asks for its workspace");
+        let request = claim.expect("the preparation asks for its workspace");
         outputs = step(
             &mut engine,
             &env,
-            Event::Connector(WORKSPACE, Up::Parts(parts::Up::Claim { task, attempt, part, taken: true })),
+            Event::Connector(WORKSPACE, Up::Parts(parts::Up::Claim { request, part, taken: true })),
         )
         .into_boxed();
     }
@@ -682,7 +682,10 @@ fn a_finished_run_uses_its_decoded_result_and_acknowledges_after_commit() {
     let commit = journal.commit().expect("terminal commits");
     journal.committed(commit.number);
     journal.release(&mut released);
-    let ack = step(&mut engine, &env, Event::Resume(released.pop().expect("durable terminal resumes")));
+    let resume = released.pop().expect("durable terminal resumes");
+    let ack = step(&mut engine, &env, Event::Resume(resume));
+    assert!(step(&mut engine, &env, Event::Resume(resume)).is_empty(), "the terminal acknowledges only once");
+    assert!(test_access::core(&engine).inspection_flight(0).is_none(), "the acknowledgement flight ended");
     for output in &ack {
         if let Request::Held(Peer::Host(
             FIRST,

@@ -11,8 +11,8 @@ use jig_domain_contract::{
 
 use crate::loads::point::Point;
 use crate::{
-    CallHolder, CallKey, CallPart, Core, CoreEvent, Delegate, Dependency, HoldingsRefusal, Limits, Output,
-    ProcedureStep, ToolKind,
+    CallHolder, CallKey, CallPart, Core, Delegate, Dependency, HoldingsRefusal, Limits, Output, ProcedureStep,
+    ToolKind,
     routing::{
         BatchKind, DelegateCreation, ProcedureCreation,
         run::calls::{call_decision, call_decision_with_executors, named_propose, proposal_refused},
@@ -262,6 +262,7 @@ fn delegate_validated(
     let members = created.into_boxed();
     let remaining =
         u32::try_from(core.connector_recipients.resources.len()).expect("configured connector count fits u32");
+    let asks = delegate_asks(core, env, key.task, root, &members, &checked, remaining);
     let route = DelegateCreation {
         key,
         kind: BatchKind::Delegation { stubs, given, checked },
@@ -274,30 +275,43 @@ fn delegate_validated(
     if remaining == 0 {
         return finish_delegate_holdings(core, env, work, request, route);
     }
-    let request = core.fly(crate::routing::flight::Flight::CreatingDelegates { request, route });
-    let Some(crate::routing::flight::Flight::CreatingDelegates { route, .. }) =
-        core.flights.get(skein_lib::Id::from_token(request))
-    else {
-        unreachable!("new delegate flight")
-    };
-    let BatchKind::Delegation { checked, .. } = &route.kind else { unreachable!("delegation route") };
-    let parent_lineage = core.tasks.parent_lineage(Some(key.task));
-    let mut out = Queue::uncapped();
+    fly_delegate_holdings(core, request, route, asks)
+}
+
+fn delegate_asks(
+    core: &Core,
+    env: &Env<Limits>,
+    task: u64,
+    root: u64,
+    members: &[tasks::New],
+    checked: &[tasks::Executor],
+    connectors: u32,
+) -> List<(u16, Box<[HoldingsNeed]>)> {
+    let mut asks = List::with_capacity(connectors);
+    if connectors == 0 {
+        return asks;
+    }
+    let lineage = core.tasks.parent_lineage(Some(task));
     for &connector in core.connector_recipients.resources.as_ref() {
+        let need = holdings_need((root, &lineage), members, checked, env.limits.tasks.batch, connector);
+        asks.push((connector, need.into_boxed())).expect("one holdings request per connector");
+    }
+    asks
+}
+
+fn fly_delegate_holdings(
+    core: &mut Core,
+    request: Token,
+    route: DelegateCreation,
+    asks: List<(u16, Box<[HoldingsNeed]>)>,
+) -> Queue<Output> {
+    let from = route.key.task;
+    let request = core.fly(crate::routing::flight::Flight::CreatingDelegates { request, route: Some(route) });
+    let mut out = Queue::uncapped();
+    for (connector, members) in asks.into_boxed() {
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
-            contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
-                request,
-                from: key.task,
-                members: holdings_need(
-                    (root, &parent_lineage),
-                    &route.members,
-                    checked,
-                    env.limits.tasks.batch,
-                    connector,
-                )
-                .into_boxed(),
-            }),
+            contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { request, from, members }),
         )));
     }
     out
@@ -313,9 +327,12 @@ pub(crate) fn delegate_holdings(
     refused: Option<HoldingsRefusal>,
 ) -> Queue<Output> {
     let known = core.connector_recipients.resources.contains(&connector);
-    let Some((_, flight)) = core.delegate_creation_mut(request) else {
+    let id = skein_lib::Id::from_token(request);
+    let Some(crate::routing::flight::Flight::CreatingDelegates { request: caller, route }) = core.flights.get_mut(id)
+    else {
         return Queue::uncapped();
     };
+    let Some(flight) = route.as_mut() else { return Queue::uncapped() };
     assert!(flight.remaining > 0, "one holdings answer per connector");
     assert!(known && !flight.answered.as_slice().contains(&connector), "one answer per connector");
     flight.answered.push(connector).expect("configured connector bound");
@@ -341,7 +358,9 @@ pub(crate) fn delegate_holdings(
     if flight.remaining > 0 {
         return Queue::uncapped();
     }
-    let (request, flight) = core.take_delegate_creation(request).expect("completed delegate holdings");
+    let request = *caller;
+    let Some(flight) = route.take() else { return Queue::uncapped() };
+    core.reclaim_flight(id);
     finish_delegate_holdings(core, env, work, request, flight)
 }
 
@@ -379,14 +398,14 @@ fn finish_delegate_holdings(
                 request,
                 route: (flight.key, stubs, given, checked),
             });
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
+            work.push(Work::Tasks(tasks::Event::Make {
                 reads_project: false,
                 maker: None,
                 places: Box::new([]),
                 reply_to: ReplyTo::new(request),
                 creator: tasks::Party::Task(flight.key.task),
                 batch: flight.members,
-            })));
+            }));
             Queue::uncapped()
         }
         BatchKind::Proposal { reason, as_holder } => named_propose(
@@ -400,7 +419,6 @@ fn finish_delegate_holdings(
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "one proposal assigns identities and begins its connector checks")]
 pub(crate) fn propose_batch(
     core: &mut Core,
     env: &Env<Limits>,
@@ -495,26 +513,8 @@ pub(crate) fn propose_batch(
     if remaining == 0 {
         return finish_delegate_holdings(core, env, work, request, route);
     }
-    let request = core.fly(crate::routing::flight::Flight::CreatingDelegates { request, route });
-    let Some(crate::routing::flight::Flight::CreatingDelegates { route, .. }) =
-        core.flights.get(skein_lib::Id::from_token(request))
-    else {
-        unreachable!("new proposal flight")
-    };
-    let parent_lineage = core.tasks.parent_lineage(Some(key.task));
-    let mut out = Queue::uncapped();
-    for &connector in core.connector_recipients.resources.as_ref() {
-        out.push(Output::Port(Request::Ask(
-            contract::Connector(connector),
-            contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
-                request,
-                from: key.task,
-                members: holdings_need((root, &parent_lineage), &route.members, &[], env.limits.tasks.batch, connector)
-                    .into_boxed(),
-            }),
-        )));
-    }
-    out
+    let asks = delegate_asks(core, env, key.task, root, &route.members, &[], remaining);
+    fly_delegate_holdings(core, request, route, asks)
 }
 
 fn prepare_proposed_batch(
@@ -635,14 +635,14 @@ pub(crate) fn procedure_step(
     let mut out = Queue::uncapped();
     match batch.as_ref() {
         [] => {
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Procedure {
+            work.push(Work::Tasks(tasks::Event::Procedure {
                 reads_project: false,
                 reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Delegate)),
                 task,
                 step,
                 read: core.tasks.procedure_offered(task),
                 decision: parts,
-            })));
+            }));
         }
         [_, ..] => {
             if let Err(why) = core.procedure_batch_admit_bound(&env.limits.tasks, task, &batch, &checked, env.wall) {
@@ -767,11 +767,11 @@ pub(crate) fn procedure_step(
                     })
                     .expect("one holdings request per member");
             }
-            assert!(core.procedure_creation_token(task, step).is_none(), "one procedure holdings flight");
-            core.fly(crate::routing::flight::Flight::ProcedureCreation {
-                task,
-                step,
-                route: ProcedureCreation {
+            core.tasks.begin_procedure_holdings(task, step);
+            let request = core.fly(crate::routing::flight::Flight::ProcedureCreation {
+                route: Some(ProcedureCreation {
+                    task,
+                    step,
                     decision: parts,
                     members,
                     checked,
@@ -779,12 +779,13 @@ pub(crate) fn procedure_step(
                     answered: List::with_capacity(remaining),
                     failed: false,
                     refused: None,
-                },
+                }),
             });
             for &connector in core.connector_recipients.resources.as_ref() {
                 out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Resources(contract::resources::Ask::ProcedureHoldings {
+                        request,
                         task,
                         step,
                         members: asked.as_slice().into(),
@@ -800,18 +801,17 @@ pub(crate) fn procedure_holdings(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    call: ProcedureCall,
+    request: Token,
+    connector: u16,
     holdings: Option<Box<[Box<[tasks::Holding]>]>>,
     refused: Option<HoldingsRefusal>,
 ) -> Queue<Output> {
-    let ProcedureCall { task, step, connector } = call;
-    let known = core.connector_recipients.resources.contains(&connector);
-    let Some(token) = core.procedure_creation_token(task, step) else { return Queue::uncapped() };
-    let Some(crate::routing::flight::Flight::ProcedureCreation { route: flight, .. }) =
-        core.flights.get_mut(skein_lib::Id::from_token(token))
-    else {
+    let id = skein_lib::Id::from_token(request);
+    let Some(crate::routing::flight::Flight::ProcedureCreation { route }) = core.flights.get_mut(id) else {
         return Queue::uncapped();
     };
+    let flight = route.as_mut().expect("a live procedure holdings flight keeps its route");
+    let known = core.connector_recipients.resources.contains(&connector);
     assert!(flight.remaining > 0, "one procedure answer per connector");
     assert!(known && !flight.answered.as_slice().contains(&connector), "one answer per connector");
     flight.answered.push(connector).expect("configured connector bound");
@@ -834,37 +834,27 @@ pub(crate) fn procedure_holdings(
         }
         Some(_) | None => flight.failed = true,
     }
-    let out = Queue::uncapped();
-    if flight.remaining == 0 {
-        let Some(crate::routing::flight::Flight::ProcedureCreation { route: flight, .. }) =
-            core.land_kind(token, crate::routing::flight::Kind::ProcedureCreation)
-        else {
-            return out;
-        };
-        if let Some(refused) = flight.refused {
-            let problem = holdings_problem(flight.members.first().expect("nonempty procedure batch").number, refused);
-            return crate::routing::effect::procedure::refused(core, task, step, Why::Problem(problem));
-        }
-        if flight.failed {
-            return crate::routing::effect::procedure::refused(
-                core,
-                task,
-                step,
-                crate::routing::effect::procedure::problem(task, tasks::Refusal::Holds),
-            );
-        }
-        return finish_procedure_holdings(
+    if flight.remaining != 0 {
+        return Queue::uncapped();
+    }
+    let flight = route.take().expect("the last answer takes the route");
+    core.flights.retire(id);
+    core.flights.reclaim();
+    let ProcedureCreation { task, step, decision, members, checked, refused, failed, .. } = flight;
+    core.tasks.end_procedure_holdings(task, step);
+    if let Some(refused) = refused {
+        let problem = holdings_problem(members.first().expect("nonempty procedure batch").number, refused);
+        return crate::routing::effect::procedure::refused(core, task, step, Why::Problem(problem));
+    }
+    if failed {
+        return crate::routing::effect::procedure::refused(
             core,
-            env,
-            work,
             task,
             step,
-            flight.decision,
-            flight.members,
-            &flight.checked,
+            crate::routing::effect::procedure::problem(task, tasks::Refusal::Holds),
         );
     }
-    out
+    finish_procedure_holdings(core, env, work, task, step, decision, members, &checked)
 }
 
 #[expect(clippy::too_many_arguments, reason = "keep the procedure fence and its checked members together")]
@@ -889,14 +879,14 @@ fn finish_procedure_holdings(
     }
     decision.batch = members;
     crate::admission::deadlines::resolve(&mut decision.batch, env.wall);
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Procedure {
+    work.push(Work::Tasks(tasks::Event::Procedure {
         reads_project: false,
         reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Delegate)),
         task,
         step,
         read: core.tasks.procedure_offered(task),
         decision,
-    })));
+    }));
     Queue::uncapped()
 }
 
@@ -918,15 +908,15 @@ pub(crate) fn start_recurring(
     }
     let period = core.period(project);
     if core.tasks.funding(tasks::Funder::Period { project, period }).is_none() {
-        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::OpenPeriod {
+        work.push(Work::Tasks(tasks::Event::OpenPeriod {
             reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
             project,
             period,
             budget: core.period_budget(project),
-        })));
+        }));
     }
     let Some(number) = crate::fresh(&mut core.counters, crate::Family::Task) else { return };
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
+    work.push(Work::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -962,8 +952,8 @@ pub(crate) fn start_recurring(
             recurring: Some(Box::new(template)),
             tracked: None,
         }]),
-    })));
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::TickRecurring { task: number, period })));
+    }));
+    work.push(Work::Tasks(tasks::Event::TickRecurring { task: number, period }));
 }
 
 pub(crate) fn route_period(
@@ -987,21 +977,21 @@ pub(crate) fn route_period(
         let before = match core.tasks.funding(tasks::Funder::Period { project, period }) {
             Some(row) => row.period,
             None => {
-                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::OpenPeriod {
+                work.push(Work::Tasks(tasks::Event::OpenPeriod {
                     reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
                     project,
                     period,
                     budget,
-                })));
+                }));
                 None
             }
         };
         work.push(Work::ObserveFundingPeriod { project, period, next, before });
         for task in core.tasks.recurring_tasks(project) {
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::TickRecurring { task, period })));
+            work.push(Work::Tasks(tasks::Event::TickRecurring { task, period }));
         }
         for task in core.tasks.standing_tasks(project) {
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::RenewStanding { task, period })));
+            work.push(Work::Tasks(tasks::Event::RenewStanding { task, period }));
         }
         work.push(Work::MoveStanding { project, preferred: None, period: Some(period) });
     }

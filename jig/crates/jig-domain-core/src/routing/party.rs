@@ -21,7 +21,7 @@ pub(crate) mod proposal_revisions;
 pub(crate) mod propose;
 
 use crate::{
-    CallKey, CallPart, Core, CoreEvent, Output,
+    CallKey, CallPart, Core, Output,
     routing::{
         NoteRoute, Work,
         run::{Call, calls::call_decision},
@@ -80,12 +80,12 @@ pub(crate) fn delete(
         return out;
     }
     let owner = core.begin_note_route(NoteRoute::Call { to: call.to, key: call.key, records: Box::new([]) });
-    work.push(Work::Event(CoreEvent::Notes(notes::Event::Edit {
+    work.push(Work::Notes(notes::Event::Edit {
         owner,
         party,
         name,
         scope,
         change: notes::Change::Delete { recalled },
-    })));
+    }));
     out
 }

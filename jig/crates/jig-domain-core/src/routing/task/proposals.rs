@@ -6,7 +6,7 @@ use crate::{
     routing::{children::append_people, flight::Flight, run::calls::call_decision},
 };
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, Queue, ReplyTo};
+use skein_lib::{Env, Id, Queue, ReplyTo};
 
 pub(crate) fn person_proposed(
     core: &mut Core,
@@ -123,38 +123,33 @@ pub(crate) fn proposal_decided(
     out: &mut Queue<Output>,
 ) {
     let token = reply_to.into_token();
-    let (token, route) = match core.land_task(token) {
+    let id = Id::from_token(token);
+    let (request, key, moved) = match core.flights.get(id) {
         Some(Flight::PersonProposal(route)) => {
             if let Some(event) =
-                core.task_proposal_decided_for_person(token, proposer, number, outcome, env.wall, route)
+                core.task_proposal_decided_for_person(token, proposer, number, outcome, env.wall, *route)
             {
+                core.reclaim_flight(id);
                 append_people(core, env, event, out);
             }
             return;
         }
-        Some(Flight::Call { request, route, .. }) => (request, route),
-        _ => return,
+        Some(Flight::Call { request, route: RoutedCall::Decide { key, proposal }, .. }) => {
+            assert!(*proposal == number, "proposal decision identity");
+            (*request, *key, None)
+        }
+        Some(Flight::Call { request, route: RoutedCall::Withdraw { key, proposal, moved }, .. }) => {
+            assert!(*proposal == number, "proposal decision identity");
+            (*request, *key, *moved)
+        }
+        Some(_) | None => return,
     };
-    if let RoutedCall::Withdraw { key, moved: Some((task, now)), .. } = route {
+    core.reclaim_flight(id);
+    if let Some((task, now)) = moved {
         assert!(outcome == tasks::ProposalOutcome::Withdrawn, "stale proposal withdrawn");
-        call_decision(core, out, ReplyTo::new(token), key, CallPart::Moved { task, now });
+        call_decision(core, out, ReplyTo::new(request), key, CallPart::Moved { task, now });
         return;
     }
-    let key = match route {
-        RoutedCall::Decide { key, proposal } | RoutedCall::Withdraw { key, proposal, .. } if proposal == number => key,
-        RoutedCall::Propose { .. }
-        | RoutedCall::Accepting { .. }
-        | RoutedCall::Decide { .. }
-        | RoutedCall::Escalation { .. }
-        | RoutedCall::Withdraw { .. }
-        | RoutedCall::Message(_)
-        | RoutedCall::MarkRead(_)
-        | RoutedCall::RecordNote { .. }
-        | RoutedCall::Introduce(_)
-        | RoutedCall::Subscribe { .. }
-        | RoutedCall::Unsubscribe { .. }
-        | RoutedCall::Control { .. } => unreachable!("matching proposal decision"),
-    };
     assert!(key.task == proposer || outcome != tasks::ProposalOutcome::Withdrawn, "withdrawal by proposer");
-    call_decision(core, out, ReplyTo::new(token), key, CallPart::ProposalDecided { proposal: number, outcome });
+    call_decision(core, out, ReplyTo::new(request), key, CallPart::ProposalDecided { proposal: number, outcome });
 }

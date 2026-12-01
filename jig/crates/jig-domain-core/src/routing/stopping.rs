@@ -4,7 +4,7 @@ use crate::engine::host::Hosting;
 use crate::engine::hosts::HostWork;
 use crate::engine::party::{In as PartyIn, Out as PartyOut};
 use crate::engine::{Peer, Request};
-use crate::{CallHolder, CallKey, Core, CoreEvent, Limits, Output, effects::projections, routing};
+use crate::{CallHolder, CallKey, Core, CoreEvent, Limits, Output, effects::projections, routing, vocabulary::Work};
 use jig_domain_fleet as fleet;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -27,7 +27,7 @@ impl Core {
 
 /// Settle each agent claim on a host in this process as interrupted, then
 /// refuse what would commit (jig/docs/design/domain/engine/restart.md, 5).
-pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<super::Work>) -> Queue<Output> {
+pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) -> Queue<Output> {
     let mut claims = List::with_capacity(core.proofs.len());
     for (&task, proof) in &core.proofs {
         if !core.start_opened()
@@ -139,7 +139,7 @@ pub(super) fn continued_call(core: &mut Core, to: ReplyTo, key: CallKey) -> Queu
     call(to)
 }
 
-pub(crate) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue<Output>> {
+pub(super) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue<Output>> {
     if !core.stopping {
         return Ok(event);
     }
@@ -148,16 +148,13 @@ pub(crate) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
             PartyIn::SignIn { reply_to, .. } | PartyIn::Whose { reply_to, .. } | PartyIn::SignOut { reply_to, .. },
         ) => Err(party(reply_to)),
         CoreEvent::Application(input) => application_gate(input),
-        CoreEvent::People(event) => people_gate(event),
+        CoreEvent::People(event) => Ok(CoreEvent::People(people_gate(event)?)),
         CoreEvent::Party(PartyIn::Watch { watcher, .. } | PartyIn::WatchRun { watcher, .. }) => Err(watch(watcher)),
         CoreEvent::Hosting(Hosting::Decided { to, key, .. }) => Err(continued_call(core, to, key)),
         CoreEvent::Read { reader: crate::reads::Reader::Run { to, .. }, .. }
         | CoreEvent::Party(PartyIn::Read { reader: crate::reads::Reader::Run { to, .. }, .. })
         | CoreEvent::Hosting(Hosting::Read { reader: crate::reads::Reader::Run { to, .. }, .. }) => Err(call(to)),
-        CoreEvent::Fleet(fleet::Event::Hello { worker: 0, channel, .. }) => {
-            Err(answer(Some(Output::Host(HostWork::Refuse { channel, hello: None }))))
-        }
-        CoreEvent::Fleet(event) => Ok(CoreEvent::Fleet(event)),
+        CoreEvent::Fleet(event) => Ok(CoreEvent::Fleet(fleet_gate(event)?)),
         event @ (CoreEvent::Act { .. }
         | CoreEvent::Read {
             reader: crate::reads::Reader::Party { .. } | crate::reads::Reader::Application { .. },
@@ -195,10 +192,53 @@ pub(crate) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
         | CoreEvent::RunText { .. }
         | CoreEvent::Tasks(_)
         | CoreEvent::Account(_)
-        | CoreEvent::View(_)
         | CoreEvent::Notes(_)
-        | CoreEvent::SettingsCommit { .. }) => Ok(event),
+        | CoreEvent::StoreLoaded { .. }
+        | CoreEvent::StoreFill { .. }
+        | CoreEvent::StoreCensus(_)
+        | CoreEvent::Connector(..)) => Ok(event),
     }
+}
+
+pub(super) fn gate_work(core: &Core, work: Work) -> Result<Work, Queue<Output>> {
+    match work {
+        Work::People(event) if core.stopping => Ok(Work::People(people_gate(event)?)),
+        Work::Fleet(event) if core.stopping => Ok(Work::Fleet(fleet_gate(event)?)),
+        Work::PlanPreparation { .. }
+        | Work::StartBrief { .. }
+        | Work::BriefNotes { .. }
+        | Work::PreparationFailed { .. }
+        | Work::WorkspaceReady { .. }
+            if core.stopping || core.settling =>
+        {
+            Err(empty())
+        }
+        work @ (Work::People(_)
+        | Work::Fleet(_)
+        | Work::Tasks(_)
+        | Work::Account(_)
+        | Work::Notes(_)
+        | Work::EffectStart { .. }
+        | Work::Answer { .. }
+        | Work::ObserveFundingPeriod { .. }
+        | Work::MoveStanding { .. }
+        | Work::Connector(..)
+        | Work::Activate(_)
+        | Work::Resources(_)
+        | Work::Forget { .. }
+        | Work::PlanPreparation { .. }
+        | Work::StartBrief { .. }
+        | Work::BriefNotes { .. }
+        | Work::PreparationFailed { .. }
+        | Work::WorkspaceReady { .. }) => Ok(work),
+    }
+}
+
+fn fleet_gate(event: fleet::Event) -> Result<fleet::Event, Queue<Output>> {
+    if let fleet::Event::Hello { worker: 0, channel, .. } = event {
+        return Err(answer(Some(Output::Host(HostWork::Refuse { channel, hello: None }))));
+    }
+    Ok(event)
 }
 
 fn application_gate(input: application::In) -> Result<CoreEvent, Queue<Output>> {
@@ -223,7 +263,7 @@ fn application_gate(input: application::In) -> Result<CoreEvent, Queue<Output>> 
     }
 }
 
-fn people_gate(event: people::Event) -> Result<CoreEvent, Queue<Output>> {
+fn people_gate(event: people::Event) -> Result<people::Event, Queue<Output>> {
     match event {
         people::Event::Whose { reply_to, .. } | people::Event::SignOut { reply_to, .. } => Err(party(reply_to)),
         people::Event::ConversationSeen { .. } => Err(empty()),
@@ -242,7 +282,7 @@ fn people_gate(event: people::Event) -> Result<CoreEvent, Queue<Output>> {
         | people::Event::SignedIn { .. }
         | people::Event::Roles { .. }
         | people::Event::Decided { .. }
-        | people::Event::Restore { .. }) => Ok(CoreEvent::People(event)),
+        | people::Event::Restore { .. }) => Ok(event),
     }
 }
 /// The journal holds this terminal behind every earlier commit.
@@ -315,7 +355,6 @@ impl Core {
             && self.relaying.is_empty()
             && self.adopted.is_empty()
             && self.due.is_empty()
-            && self.claiming.is_empty()
             && self.replaced.is_empty()
             && self.contexts.is_empty()
             && self.workspace_credentials.is_empty()

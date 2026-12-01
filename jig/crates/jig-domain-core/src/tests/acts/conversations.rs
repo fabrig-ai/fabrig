@@ -207,14 +207,14 @@ fn words(
     );
     let event = work.pop().expect("compound returns a decision or a task operation");
     assert!(work.is_empty());
-    if let Work::Event(CoreEvent::People(people::Event::Decided {
+    if let Work::People(people::Event::Decided {
         request: SAY,
         outcome: people::Outcome::Refused(people::Refused { at: Some(0), why: people::Why::Refusal(why) }),
-    })) = event
+    }) = event
     {
         return Err(why);
     }
-    let Work::Event(CoreEvent::Tasks(event @ tasks::Event::Compound { .. })) = event else {
+    let Work::Tasks(event @ tasks::Event::Compound { .. }) = event else {
         panic!("not a words route");
     };
     Ok(event)

@@ -1,8 +1,9 @@
 //! Script transitions and journal release identities (jig/docs/design/domain/engine/restart.md).
-use crate::engine::{Peer, Request, application};
+use crate::engine::{Peer, Request, Resume, application};
 use crate::{
     Core, Key, Limits, Output, Queue, Write,
-    start::{Action, Continuation, Failure, Linked, LiveSet, Phase, SweepInput},
+    routing::flight::Flight,
+    start::{Action, AfterCommit, Failure, Linked, LiveSet, Phase, Resumed, SweepInput},
 };
 use alloc::boxed::Box;
 use jig_domain_contract as contract;
@@ -55,7 +56,7 @@ impl Core {
                     if let Some(failure) = self.start_failure() {
                         return Action::Refused(failure);
                     }
-                    return self.start_commit(Phase::LoadInbox);
+                    return self.start_commit(AfterCommit::LoadInbox);
                 }
                 if let Some(failure) = self.start_charter_room() {
                     return self.start_refuse(failure);
@@ -101,13 +102,13 @@ impl Core {
                     charters: crate::settings::facts::preview_charters(self, &env.limits),
                 }))));
                 if added != catalogue {
-                    return self.start_commit(Phase::Sweep);
+                    return self.start_commit(AfterCommit::BeginSweep);
                 }
                 Phase::Sweep
             }
             Phase::Sweep => unreachable!("sweep completes through Finished"),
             Phase::Switch => Phase::Wires,
-            Phase::Wires => return self.start_commit(Phase::AdoptRuns),
+            Phase::Wires => return self.start_commit(AfterCommit::AdoptRuns),
             Phase::AdoptRuns => {
                 self.start_store_reports();
                 if let Some(wait) = self.counters.deployment.restart_wait_ms {
@@ -214,7 +215,7 @@ impl Core {
                         _ => unreachable!("expiry walk only erases"),
                     }
                 }
-                self.start_commit(Phase::Sweep)
+                self.start_commit(AfterCommit::SweepPage)
             }
             SweepInput::Finished => {
                 assert!(self.start.sweep.is_empty(), "sweep rows finish before the switch");
@@ -223,69 +224,66 @@ impl Core {
         }
     }
 
-    pub(crate) fn start_resume(
-        &mut self,
-        env: &Env<Limits>,
-        continuation: Continuation,
-        out: &mut Queue<Output>,
-    ) -> Action {
-        self.start_input();
-        assert!(self.start.waiting.as_ref() == Some(&continuation), "stale or out-of-order start continuation");
-        if let Some(failure) = self.start_failure() {
-            return Action::Refused(failure);
-        }
+    pub(crate) fn start_resumed(&mut self, env: &Env<Limits>, after: AfterCommit, out: &mut Queue<Output>) -> Resumed {
         self.start.waiting = None;
-        if self.stopping {
-            self.start.held.clear();
-            self.start.waiting_tasks.clear();
+        match after {
+            AfterCommit::AdoptRuns => Resumed::Adopted(self.start_adopting(env, out)),
+            AfterCommit::LoadInbox => {
+                let action = match self.start_charter_room() {
+                    Some(failure) => self.start_refuse(failure),
+                    None => self.start_ask(Phase::LoadInbox),
+                };
+                Resumed::Drive(action)
+            }
+            AfterCommit::BeginSweep => Resumed::Drive(self.start_ask(Phase::Sweep)),
+            AfterCommit::SweepPage => Resumed::SweepPage,
+        }
+    }
+
+    fn start_adopting(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) -> Result<(), Failure> {
+        assert!(self.people.start_complete(&env.with(env.limits.people)), "linked people complete after durable Wires");
+        let _adoption = self.start_ask(Phase::AdoptRuns);
+        self.tell_restored_proofs(out);
+        for _ in 0..self.start.held.len() {
+            let request = self.start.held.pop().expect("start output held through Wires");
+            out.push(request);
+        }
+        let pending = core::mem::replace(&mut self.start.waiting_tasks, Queue::uncapped());
+        crate::routing::start_task_outputs(self, env, pending, out);
+        let mut activated = crate::routing::step(self, env, crate::CoreEvent::Tasks(tasks::Event::Restored));
+        for _ in 0..activated.len() {
+            let request = activated.pop().expect("bounded restored activation outputs");
+            out.push(request);
+        }
+        if let Some((task, held)) = self.restored_worker_claims()
+            && held > u64::from(self.restart_attempts)
+        {
+            let failure = Failure::LiveSet {
+                set: LiveSet::WorkerClaims,
+                key: Key::Tasks(tasks::Key::Live(task)),
+                held,
+                limit: u64::from(self.restart_attempts),
+            };
+            return Err(self.start_record_failure(failure));
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn start_resume(&mut self, env: &Env<Limits>, resume: Resume, out: &mut Queue<Output>) -> Action {
+        use crate::routing::flight::Kind;
+        if self.start.waiting != Some(resume) {
             return Action::Idle;
         }
-        match continuation.phase {
-            Phase::AdoptRuns => {
-                assert!(
-                    self.people.start_complete(&env.with(env.limits.people)),
-                    "linked people complete after durable Wires"
-                );
-                let _adoption = self.start_ask(Phase::AdoptRuns);
-                self.tell_restored_proofs(out);
-                for _ in 0..self.start.held.len() {
-                    let request = self.start.held.pop().expect("start output held through Wires");
-                    out.push(request);
-                }
-                let pending = core::mem::replace(&mut self.start.waiting_tasks, Queue::uncapped());
-                crate::routing::start_task_outputs(self, env, pending, out);
-                let mut activated = crate::routing::step(self, env, crate::CoreEvent::Tasks(tasks::Event::Restored));
-                for _ in 0..activated.len() {
-                    let request = activated.pop().expect("bounded restored activation outputs");
-                    out.push(request);
-                }
-                if let Some((task, held)) = self.restored_worker_claims()
-                    && held > u64::from(self.restart_attempts)
-                {
-                    return self.start_refuse(Failure::LiveSet {
-                        set: LiveSet::WorkerClaims,
-                        key: Key::Tasks(tasks::Key::Live(task)),
-                        held,
-                        limit: u64::from(self.restart_attempts),
-                    });
-                }
-            }
-            Phase::LoadInbox => {
-                if let Some(failure) = self.start_charter_room() {
-                    return self.start_refuse(failure);
-                }
-            }
-            Phase::Sweep => {}
-            Phase::LoadCore
-            | Phase::RestoreConnector { .. }
-            | Phase::Link
-            | Phase::Switch
-            | Phase::Wires
-            | Phase::Open => {
-                unreachable!("phase has no durable continuation")
-            }
+        match self.land_kind(resume.0, Kind::Resume) {
+            Some(Flight::ResumeStart(after)) => match self.start_resumed(env, after, out) {
+                Resumed::Drive(action) => action,
+                Resumed::SweepPage => Action::Step(Phase::Sweep),
+                Resumed::Adopted(Ok(())) => Action::Step(Phase::AdoptRuns),
+                Resumed::Adopted(Err(failure)) => Action::Refused(failure),
+            },
+            Some(_) | None => Action::Idle,
         }
-        self.start_ask(continuation.phase)
     }
 
     fn start_store_reports(&mut self) {
@@ -412,11 +410,10 @@ impl Core {
         Action::Step(phase)
     }
 
-    fn start_commit(&mut self, phase: Phase) -> Action {
-        self.start.sequence = self.start.sequence.checked_add(1).expect("start continuation number");
-        assert!(self.start.sequence < crate::engine::PUBLIC_RESUME_START, "start continuation range");
-        let continuation = Continuation { sequence: self.start.sequence, phase };
-        self.start.waiting = Some(continuation.clone());
-        Action::Commit(continuation)
+    fn start_commit(&mut self, after: AfterCommit) -> Action {
+        let token = self.fly(Flight::ResumeStart(after));
+        let resume = Resume(token);
+        self.start.waiting = Some(resume);
+        Action::Commit(resume)
     }
 }

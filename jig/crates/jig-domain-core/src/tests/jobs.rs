@@ -258,11 +258,12 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
         }
     }
     assert!(dropped, "a job drops the offered section");
-    let mut asked = false;
+    let mut asked = None;
     for request in &out {
         if let Output::Port(Request::Ask(
             jig_domain_contract::Connector(1),
             contract::Ask::Parts(parts::Ask::Claim {
+                request,
                 task: 1,
                 attempt: named,
                 part: JOB_WORKSPACE,
@@ -276,12 +277,12 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
             assert_eq!(*requester, tasks::Party::Task(2));
             assert_eq!(*executor, tasks::Executor::Job { kind: 7 });
             assert!(optional.is_empty());
-            asked = true;
+            assert!(asked.replace(*request).is_none());
         }
     }
-    assert!(asked, "the job's workspace connector judges the claim");
+    let request = asked.expect("the job's workspace connector judges the claim");
     assert_eq!(core.tasks.task(1).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
-    let out = accept_job_workspace(&mut core, &limits, 1, attempt);
+    let out = accept_job_workspace(&mut core, &limits, 1, request);
     let row = core.tasks.task(1).expect("claimed job");
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
     assert_eq!(row.numbers.reserved, 0);
@@ -386,8 +387,8 @@ fn a_jobs_credential_wait_keeps_it_due_and_its_claim_grants_only_the_application
     drop(fire_activation(&mut core, &limits, 1));
     let next = *core.preparation_attempts.get(&1).unwrap();
     assert!(next > attempt);
-    drop(job_plan(&mut core, &limits, Box::new([]), job_items(0, Box::new([7]))));
-    let out = accept_job_workspace(&mut core, &limits, 1, next);
+    let out = job_plan(&mut core, &limits, Box::new([]), job_items(0, Box::new([7])));
+    let out = accept_job_workspace(&mut core, &limits, 1, job_claim_request(&out, 1));
     let mut selected = None;
     for request in &out {
         let Output::Port(Request::Held(held)) = request else { continue };
@@ -442,7 +443,7 @@ fn a_job_claims_the_names_its_connector_planned() {
     let (mut core, limits) = due_job_with_holds(Box::new([held.clone()]));
     drop(fire_activation(&mut core, &limits, 1));
     let attempt = *core.preparation_attempts.get(&1).unwrap();
-    drop(job_plan(
+    let out = job_plan(
         &mut core,
         &limits,
         Box::new([]),
@@ -455,8 +456,8 @@ fn a_job_claims_the_names_its_connector_planned() {
             holds: Box::new([held.clone(), held.clone()]),
             credentials: Box::new([]),
         }),
-    ));
-    let out = accept_job_workspace(&mut core, &limits, 1, attempt);
+    );
+    let out = accept_job_workspace(&mut core, &limits, 1, job_claim_request(&out, 1));
     assert_eq!(core.tasks.task(1).expect("job").phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
     assert_eq!(core.tasks.writer(&held).expect("prepared writer slot").writer, tasks::Writer::Run { task: 1, attempt });
     assert!(core.tasks.writer(&checked).is_none(), "authority paths do not name writer slots");
@@ -490,7 +491,9 @@ fn a_job_claims_its_admitted_optional_write() {
     let [
         Output::Port(Request::Ask(
             contract::Connector(PLANNER),
-            contract::Ask::Parts(parts::Ask::Claim { task: JOB, attempt, part: JOB_WORKSPACE, optional, .. }),
+            contract::Ask::Parts(parts::Ask::Claim {
+                request, task: JOB, attempt, part: JOB_WORKSPACE, optional, ..
+            }),
         )),
     ] = asked.as_ref()
     else {
@@ -499,7 +502,7 @@ fn a_job_claims_its_admitted_optional_write() {
     let attempt = *attempt;
     assert_eq!(optional.as_ref(), [true]);
     assert_eq!(core.brief_workspaces.get(&JOB).unwrap().writes.as_ref(), [write]);
-    let out = accept_job_workspace(&mut core, &limits, PLANNER, attempt);
+    let out = accept_job_workspace(&mut core, &limits, PLANNER, *request);
     let mut kept = List::with_capacity(1);
     for request in &out {
         if let Output::Port(Request::Ask(
@@ -599,21 +602,35 @@ fn job_plan(
     watch_connector_outputs(core, limits, 1, contract::Up::Parts(parts::Up::Planned { task: 1, sections, workspace }))
 }
 
-fn accept_job_workspace(core: &mut Core, limits: &Limits, connector: u16, attempt: u64) -> Box<[Output]> {
+fn accept_job_workspace(core: &mut Core, limits: &Limits, connector: u16, request: Token) -> Box<[Output]> {
     watch_connector_outputs(
         core,
         limits,
         connector,
-        contract::Up::Parts(parts::Up::Claim { task: 1, attempt, part: JOB_WORKSPACE, taken: true }),
+        contract::Up::Parts(parts::Up::Claim { request, part: JOB_WORKSPACE, taken: true }),
     )
 }
 
+fn job_claim_request(out: &[Output], connector: u16) -> Token {
+    let mut token = None;
+    for output in out {
+        if let Output::Port(Request::Ask(
+            contract::Connector(source),
+            contract::Ask::Parts(parts::Ask::Claim { request, .. }),
+        )) = output
+            && *source == connector
+        {
+            assert!(token.replace(*request).is_none());
+        }
+    }
+    token.expect("workspace claim")
+}
+
 fn prepared_job(core: &mut Core, limits: &Limits) -> Box<[Output]> {
-    let attempt = *core.preparation_attempts.get(&1).unwrap();
     let out = job_plan(core, limits, Box::new([]), job_items(1, Box::new([])));
-    for request in &out {
-        if let Output::Port(Request::Ask(_, contract::Ask::Parts(parts::Ask::Claim { .. }))) = request {
-            return accept_job_workspace(core, limits, 1, attempt);
+    for output in &out {
+        if let Output::Port(Request::Ask(_, contract::Ask::Parts(parts::Ask::Claim { request, .. }))) = output {
+            return accept_job_workspace(core, limits, 1, *request);
         }
     }
     out
@@ -638,9 +655,10 @@ fn a_job_checks_the_combined_workspace_size_before_claim() {
             }),
         );
         if fits {
-            let attempt = *core.preparation_attempts.get(&1).unwrap();
-            assert!(accept_job_workspace(&mut core, &limits, 1, attempt).is_empty());
-            let out = accept_job_workspace(&mut core, &limits, 2, attempt);
+            let first = job_claim_request(&out, 1);
+            let second = job_claim_request(&out, 2);
+            assert!(accept_job_workspace(&mut core, &limits, 1, first).is_empty());
+            let out = accept_job_workspace(&mut core, &limits, 2, second);
             let tasks::Phase::Active(tasks::Active::Claimed { .. }) = core.tasks.task(1).unwrap().phase else {
                 panic!("items at the workspace bound are admitted: {out:?}");
             };

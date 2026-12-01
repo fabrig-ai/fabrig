@@ -1,9 +1,11 @@
 use super::*;
 use crate::engine::application;
 use crate::engine::{Peer, Request};
+use crate::routing::{Work, drain_siblings, flight::Flight};
 use crate::tests::new_core;
+use skein_lib::Token;
 
-fn wires() -> (Core, Env<crate::Limits>, crate::start::Continuation) {
+fn wires() -> (Core, Env<crate::Limits>, crate::engine::Resume) {
     let limits = limits();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut configured = config(41);
@@ -34,6 +36,11 @@ fn stopping_a_start_drains_without_a_mark_or_restart_word() {
             core = new_core(configured, &env.limits).expect("loading core");
             core.start_begin(false, env.wall);
         }
+        if held {
+            core.start.held.push(Output::Port(Request::Held(Peer::Application(application::Out::Restarting {
+                wait: env.limits.fleet.restart_wait,
+            }))));
+        }
         let mut out = crate::routing::step(&mut core, &env, crate::CoreEvent::Application(application::In::Stopping));
         assert!(core.stopping());
         assert!(!core.settling());
@@ -42,11 +49,8 @@ fn stopping_a_start_drains_without_a_mark_or_restart_word() {
         let Peer::Application(application::Out::Drained) = held_output else { panic!("drained before runtime") };
         assert!(out.is_empty(), "no claims settled, mark committed, phase asked or restart word said");
         if held {
-            core.start.held.push(Output::Port(Request::Held(Peer::Application(application::Out::Restarting {
-                wait: env.limits.fleet.restart_wait,
-            }))));
-            let Action::Idle = core.start_resume(&env, continuation, &mut out) else { panic!("stopped continuation") };
-            assert!(core.start.held.is_empty(), "the released decision's continuation drops its held work");
+            assert!(core.start.held.is_empty(), "stopping drops the start's held work");
+            let Action::Idle = core.start_resume(&env, continuation, &mut out) else { panic!("stale continuation") };
         } else {
             let Action::Idle = core.start_done(&env, Phase::LoadCore, &mut out) else { panic!("stopped load") };
         }
@@ -56,6 +60,26 @@ fn stopping_a_start_drains_without_a_mark_or_restart_word() {
             "drained only once"
         );
     }
+}
+
+#[test]
+fn stopping_suppresses_a_queued_conversation_seen() {
+    let (mut core, limits) = crate::tests::core();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    drop(crate::routing::step(&mut core, &env, crate::CoreEvent::Application(application::In::Stopping)));
+    assert!(core.stopping());
+
+    // The party route queues this mark with its flight still live. Stopping
+    // drops the mark without handing the flight back to the people child.
+    let request = Token::new(1);
+    let flight = core.fly(Flight::Party { request });
+    let mut work = Queue::uncapped();
+    work.push(Work::People(people::Event::ConversationSeen { request: flight, project: 1, last_reply: 1 }));
+    let mut out = Queue::uncapped();
+    drain_siblings(&mut core, &env, &mut work, &mut out, limits.routes, true);
+
+    assert!(out.is_empty());
+    assert_eq!(core.people_request(flight), Some(request), "the stopped mark did not route to the people child");
 }
 
 #[test]

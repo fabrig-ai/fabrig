@@ -330,9 +330,12 @@ fn a_partys_question_preflights_an_unopened_pool_and_uses_create_authority() {
     assert!(refusal.is_err(), "ordinary Create does not address a person who does not exist");
     assert!(core.tasks.funding(pool).is_none());
     let address = tasks::PersonAddress::Role(0);
-    let (number, made) = core
+    let prepared = core
         .prepare_party_person(&env, 1, 1, address, question_spec().words, tasks::REPORT_FLOOR)
         .expect("owner Create");
+    let number = prepared.number();
+    let reply = core.bind_seeded_goal(None);
+    let made = procedures::Up::MakePartyPerson(Box::new(prepared.bind(reply)));
     assert!(core.tasks.funding(pool).is_none(), "preflight must not open the pool");
     assert!(core.tasks.task(number).is_none());
     let mut engine = Engine::from_core(core);

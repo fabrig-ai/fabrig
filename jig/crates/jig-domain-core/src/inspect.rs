@@ -47,12 +47,13 @@ impl Core {
     pub fn inspection_batch(&self, owner: Token) -> Option<(u64, &[New], Time)> {
         for (id, flight) in &self.flights {
             match flight {
-                Flight::AwaitingResources(batch) => {
+                Flight::AwaitingResources(Some(batch)) => {
                     if batch.reply_to == ReplyTo::new(owner) {
                         return Some((id.token().raw(), &batch.members, batch.deadline));
                     }
                 }
-                Flight::Party { .. }
+                Flight::AwaitingResources(None)
+                | Flight::Party { .. }
                 | Flight::PartyPart { .. }
                 | Flight::PersonTask { .. }
                 | Flight::Goal { .. }
@@ -73,11 +74,16 @@ impl Core {
                 | Flight::CreatingInputs { .. }
                 | Flight::Creating { .. }
                 | Flight::CreatingDelegates { .. }
+                | Flight::Claim(_)
                 | Flight::ProcedureCreation { .. }
                 | Flight::EffectStaging
                 | Flight::Effect { .. }
                 | Flight::Note(_)
                 | Flight::SettingsOffering { .. }
+                | Flight::PublicAnswer { .. }
+                | Flight::ResumePublic { .. }
+                | Flight::ResumeHost { .. }
+                | Flight::ResumeStart(_)
                 | Flight::Retired => {}
             }
         }

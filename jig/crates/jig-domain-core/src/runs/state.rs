@@ -81,10 +81,10 @@ impl Core {
     }
 
     pub(crate) fn run_credentials(&self, task: u64) -> &[u32] {
-        if !self.claiming.contains_key(&task)
-            && let Some(workspace) = self.brief_workspaces.get(&task)
+        if let Some(workspace) = self.brief_workspaces.get(&task)
+            && let Some(credentials) = &workspace.credentials
         {
-            return &workspace.credentials;
+            return credentials;
         }
         if let Some(credentials) = self.workspace_credentials.get(&task) {
             return credentials;

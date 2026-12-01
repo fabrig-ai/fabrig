@@ -3,7 +3,11 @@
 
 pub use jig_domain_core_vocabulary::engine::*;
 
-use crate::{Config, Core, CoreEvent, Limits, Timer, start::port};
+use crate::{
+    Config, Core, CoreEvent, Limits, Timer,
+    routing::flight::{Flight, Kind},
+    start::port,
+};
 
 mod entrance;
 pub(crate) mod hosts;
@@ -12,9 +16,6 @@ use jig_domain_contract::{self as contract, Declaration, StartProblem, Up, lifec
 use jig_domain_fleet as fleet;
 
 use skein_lib::{Env, Queue, Time, Wall};
-
-/// Public-read continuations are disjoint from the start and the hosts.
-pub(crate) const PUBLIC_RESUME_START: u64 = 1_u64 << 62_u32;
 
 /// The core behind the functions a root calls.
 #[derive(Hash, Debug)]
@@ -213,22 +214,7 @@ fn step_inner(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Qu
         ) => {
             core_event(&mut engine.core, env, CoreEvent::Hosting(input), out);
         }
-        Event::Resume(resume) if resume.0.raw() >= hosts::RESUME_START => {
-            match engine.core.hosting.port.resume(resume.0) {
-                Some(hosts::Continuation::Fleet(event)) => {
-                    core_event(&mut engine.core, env, CoreEvent::Fleet(event), out);
-                }
-                Some(hosts::Continuation::Relay { to, call }) => {
-                    hosts::calls::answered(&mut engine.core, to, Some(call), out);
-                }
-                None => {}
-            }
-        }
-        Event::Resume(resume) if resume.0.raw() >= PUBLIC_RESUME_START => {
-            if let Some(read) = engine.core.public_resumes.take(resume) {
-                core_event(&mut engine.core, env, CoreEvent::PublicResume { read }, out);
-            }
-        }
+        Event::Resume(token) => resume(&mut engine.core, env, token, out),
         // These exchanges answer before the caller continues; they advance no other work.
         Event::Connector(connector, Up::Effects(contract::effects::Up::ProjectRoster { request, project })) => {
             let facts = if engine.core.projects.as_slice().contains(&project) {
@@ -261,21 +247,28 @@ fn step_inner(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Qu
             let outcome = engine.core.connector_adopt_parties(&env.limits.people, project, provider, parties);
             out.push(Request::Ask(connector, contract::Ask::Lifecycle(lifecycle::Ask::Adopted { request, outcome })));
         }
-        input @ (Event::Store(_) | Event::Connector(..) | Event::Resume(_)) => {
-            step_port(engine, env, input, out);
+        Event::Store(event) => {
+            let core = &mut engine.core;
+            let mut batch = Queue::uncapped();
+            port::store(core, env, event, &mut batch);
+            hosts::emit(core, env, batch, out);
         }
+        Event::Connector(connector, up) => step_connector(&mut engine.core, env, connector, up, out),
     }
 }
 
-fn step_port(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queue<Request>) {
-    let mut batch = Queue::uncapped();
-    match input {
-        Event::Store(event) => port::store(&mut engine.core, env, event, &mut batch),
+fn step_connector(
+    core: &mut Core,
+    env: &Env<Limits>,
+    connector: contract::Connector,
+    up: Up,
+    out: &mut Queue<Request>,
+) {
+    match up {
         // Taking a seed only allocates its number and the reply rights of any
         // funding opens. It must not advance other work before the connector uses it.
-        Event::Connector(connector, Up::Procedures(procedures::Up::Seed { request, ask })) => {
+        Up::Procedures(procedures::Up::Seed { request, ask }) => {
             use procedures::SeedAsk;
-            let core = &mut engine.core;
             let (seed, delegation) = match ask {
                 SeedAsk::Repair { project } => (core.repair_seed(project), None),
                 SeedAsk::Procedure { project } => (core.procedure_seed(project), None),
@@ -295,25 +288,44 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Que
             };
             let ask = procedures::Ask::Seeded { request, seed, delegation };
             out.push(Request::Ask(connector, jig_domain_contract::Ask::Procedures(ask)));
-            return;
         }
-        Event::Connector(connector, Up::Procedures(procedures::Up::SeedPerson { request, person })) => {
-            let seed = engine.core.person_seed(person);
+        Up::Procedures(procedures::Up::SeedPerson { request, person }) => {
+            let seed = core.person_seed(person);
             let seed = match seed {
                 Some(seed) => Some(Box::new(seed)),
                 None => None,
             };
             let ask = procedures::Ask::PersonSeeded { request, seed };
             out.push(Request::Ask(connector, jig_domain_contract::Ask::Procedures(ask)));
-            return;
         }
-        Event::Connector(connector, up) => port::connector(&mut engine.core, env, connector, up, &mut batch),
-        Event::Resume(resume) => port::resume(&mut engine.core, env, resume, &mut batch),
-        Event::Party(_) | Event::Application(_) | Event::Account(_) | Event::Host(..) | Event::Hosting(_) => {
-            unreachable!("not a start, store or connector port input")
+        up @ (Up::Act { .. }
+        | Up::Effects(_)
+        | Up::Lifecycle(_)
+        | Up::Parts(_)
+        | Up::Procedures(_)
+        | Up::Projections(_)
+        | Up::Requests(_)
+        | Up::Resources(_)
+        | Up::Settings(_)
+        | Up::Topics(_)) => {
+            let mut batch = Queue::uncapped();
+            port::connector(core, env, connector, up, &mut batch);
+            hosts::emit(core, env, batch, out);
         }
     }
-    hosts::emit(&mut engine.core, env, batch, out);
+}
+
+fn resume(core: &mut Core, env: &Env<Limits>, resume: Resume, out: &mut Queue<Request>) {
+    match core.land_kind(resume.0, Kind::Resume) {
+        Some(Flight::ResumeHost { continuation, bytes }) => hosts::resume(core, env, *continuation, bytes, out),
+        Some(Flight::ResumePublic { read }) => core_event(core, env, CoreEvent::PublicResume { read }, out),
+        Some(Flight::ResumeStart(after)) => {
+            let mut batch = Queue::uncapped();
+            port::resume(core, env, after, &mut batch);
+            hosts::emit(core, env, batch, out);
+        }
+        Some(_) | None => {}
+    }
 }
 
 pub(crate) fn core_event(core: &mut Core, env: &Env<Limits>, event: CoreEvent, out: &mut Queue<Request>) {

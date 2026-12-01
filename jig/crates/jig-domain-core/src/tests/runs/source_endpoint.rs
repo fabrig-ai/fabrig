@@ -217,23 +217,23 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
             }),
         });
         let planned = watch_connector_outputs(core, limits, connector, plan);
-        let mut asked = false;
-        for request in &planned {
+        let mut asked = None;
+        for output in &planned {
             if let Output::Port(Request::Ask(
                 jig_domain_contract::Connector(source),
-                contract::Ask::Parts(parts::Ask::Claim { task: owner, attempt: issued, part: item, .. }),
-            )) = request
+                contract::Ask::Parts(parts::Ask::Claim { request, task: owner, attempt: issued, part: item, .. }),
+            )) = output
             {
                 assert_eq!((*source, *owner, *issued, *item), (connector, task, attempt, part));
-                asked = true;
+                assert!(asked.replace(*request).is_none());
             }
         }
-        assert!(asked, "the workspace was offered for claim");
+        let request = asked.expect("the workspace was offered for claim");
         watch_connector_outputs(
             core,
             limits,
             connector,
-            contract::Up::Parts(parts::Up::Claim { task, attempt, part, taken: true }),
+            contract::Up::Parts(parts::Up::Claim { request, part, taken: true }),
         )
     };
     let mut writes = List::with_capacity(u32::try_from(out.len()).unwrap());

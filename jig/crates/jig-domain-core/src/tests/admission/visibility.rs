@@ -215,9 +215,7 @@ fn routed(
     });
     let mut work = Queue::uncapped();
     let out = crate::routing::party::people::tag_people(core, &environment(limits), child, &mut work);
-    let Some(Work::Event(CoreEvent::People(people::Event::Decided { outcome, .. }))) = work.pop() else {
-        panic!("one decision")
-    };
+    let Some(Work::People(people::Event::Decided { outcome, .. })) = work.pop() else { panic!("one decision") };
     assert_eq!(outcome, people::Outcome::refused(expected));
     assert!(work.is_empty());
     out

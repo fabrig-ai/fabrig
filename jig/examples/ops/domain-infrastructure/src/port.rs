@@ -286,12 +286,9 @@ fn resources(
         resources::Ask::DelegateHoldings { request, members, .. } => {
             resources::Up::DelegateHoldings { request, holdings: batch_holdings(env, number, members), refused: None }
         }
-        resources::Ask::ProcedureHoldings { task, step, members } => resources::Up::ProcedureHoldings {
-            task,
-            step,
-            holdings: batch_holdings(env, number, members),
-            refused: None,
-        },
+        resources::Ask::ProcedureHoldings { request, members, .. } => {
+            resources::Up::ProcedureHoldings { request, holdings: batch_holdings(env, number, members), refused: None }
+        }
         resources::Ask::Unname { task } => {
             step_system(domain, env, Event::Unnamed { task }, system);
             return;

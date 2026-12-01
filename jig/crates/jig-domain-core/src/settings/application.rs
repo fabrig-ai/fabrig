@@ -8,7 +8,7 @@ use alloc::boxed::Box;
 
 use super::{Change, Current, Failure, Fault, Setting, facts};
 use crate::{
-    Core, CoreEvent, Limits, Output,
+    Core, Limits, Output,
     effects::connector,
     routing::{Work, party::dispatch::Routed},
 };
@@ -307,7 +307,7 @@ pub(crate) fn judged(
         Ok(revision) => people::Outcome::SettingsChanged { revision },
         Err(why) => people::Outcome::refused(why),
     };
-    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided { request: decision.request, outcome })));
+    routed.work.push(Work::People(people::Event::Decided { request: decision.request, outcome }));
     routed.finish(work)
 }
 
@@ -620,10 +620,7 @@ fn finish_proposal(
     let revision = match result {
         Ok(revision) => revision,
         Err(why) => {
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-                request,
-                outcome: people::Outcome::refused(why),
-            })));
+            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
             return;
         }
     };
@@ -664,7 +661,7 @@ fn finish_proposal(
             }
         }
     };
-    routed.work.push(Work::Event(CoreEvent::Tasks(event)));
+    routed.work.push(Work::Tasks(event));
 }
 
 #[derive(Hash, Debug)]

@@ -3,7 +3,7 @@
 use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::{
-    Core, CoreEvent, Limits, Output, Record, Write,
+    Core, Limits, Output, Record, Write,
     routing::{
         Work,
         party::dispatch::{Party, Routed},
@@ -87,21 +87,17 @@ pub(crate) fn make_project_request(
                 name: made.name,
                 value: made.policy,
             })))));
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Roles {
+            routed.work.push(Work::People(people::Event::Roles {
                 project,
                 holdings: Box::new([people::Holding { person: maker, role: people::Role::Owner }]),
-            })));
-            routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::OpenPeriod {
+            }));
+            routed.work.push(Work::Tasks(tasks::Event::OpenPeriod {
                 reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
                 project,
                 period: 1,
                 budget,
-            })));
-            routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::PeriodNext {
-                project,
-                period: 1,
-                next: None,
-            })));
+            }));
+            routed.work.push(Work::Tasks(tasks::Event::PeriodNext { project, period: 1, next: None }));
             core.touch_party(maker);
             routed.out.push(Output::Port(Request::Held(Peer::Application(application::Out::FundingPolicy {
                 project,
@@ -140,5 +136,5 @@ pub(crate) fn make_project_act(
 }
 
 fn decided(work: &mut Queue<Work>, request: Token, outcome: people::Outcome) {
-    work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+    work.push(Work::People(people::Event::Decided { request, outcome }));
 }

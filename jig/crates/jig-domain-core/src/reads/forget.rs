@@ -93,12 +93,12 @@ pub(crate) fn forget(core: &mut Core, now: Wall, work: &mut Queue<Work>, owner: 
     if core.people.ready() && owner.result_position <= core.counters.deployment().messages {
         let party = owner.party;
         core.ended_index_changed(tasks::Party::Person(party), owner.project, owner.label, owner.listed);
-        work.push(Work::Event(crate::CoreEvent::People(people::Event::Forget {
+        work.push(Work::People(people::Event::Forget {
             project: owner.project,
             task: owner.task,
             party: Some(party),
             last_reply: owner.last_reply.unwrap_or(0),
-        })));
+        }));
         for key in record_keys(owner).into_boxed() {
             out.push(Output::Port(Request::Write(crate::Write::Erase(crate::Key::Tasks(key)))));
         }

@@ -544,14 +544,13 @@ fn a_repair_replaces_optional_core_sections_and_keeps_both_documents() {
             ),
         );
     }
-    let Some(core::Request::Ask(connector, Ask::Parts(parts::Ask::Claim { task, attempt, part, .. }))) = ready.pop()
-    else {
+    let Some(core::Request::Ask(connector, Ask::Parts(parts::Ask::Claim { request, part, .. }))) = ready.pop() else {
         panic!("the completed brief asks for the workspace judgement");
     };
     let mut ready = step(
         &mut domain,
         &env,
-        core::Event::Connector(connector, Up::Parts(parts::Up::Claim { task, attempt, part, taken: true })),
+        core::Event::Connector(connector, Up::Parts(parts::Up::Claim { request, part, taken: true })),
     );
     while let Some(output) = ready.pop() {
         if let core::Request::Held(Peer::Hosting(Assemble::Claimed(claimed))) = output
@@ -605,19 +604,31 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
             }),
         ),
     );
+    let mut request = None;
+    for output in &ask {
+        if let core::Request::Ask(
+            source,
+            Ask::Parts(parts::Ask::Claim { request: token, task: owner, attempt: named, part: item, .. }),
+        ) = output
+        {
+            assert_eq!((*source, *owner, *named, *item), (connector, task, attempt, part));
+            assert!(request.replace(*token).is_none());
+        }
+    }
+    let request = request.expect("the forge is asked to judge the claim");
     route(&mut domain, &env, ask);
-    let Some(Work::Connector(source, Up::Parts(parts::Up::Claim { task: owner, attempt: named, part: token, taken }))) =
+    let Some(Work::Connector(source, Up::Parts(parts::Up::Claim { request: echoed, part: token, taken }))) =
         domain.work.pop()
     else {
         panic!("forge answers its judgement")
     };
-    assert_eq!((source, owner, named, token), (connector, task, attempt, part));
+    assert_eq!((source, echoed, token), (connector, request, part));
     assert!(!taken);
     assert!(domain.work.is_empty(), "the refusal skips the ordinary hold route");
     let answer = step(
         &mut domain,
         &env,
-        core::Event::Connector(source, Up::Parts(parts::Up::Claim { task, attempt, part, taken })),
+        core::Event::Connector(source, Up::Parts(parts::Up::Claim { request: echoed, part: token, taken })),
     );
     route(&mut domain, &env, answer);
     let row = test_access::core(&domain.engine).tasks.task(task).unwrap();

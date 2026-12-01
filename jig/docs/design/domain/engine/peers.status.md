@@ -1,6 +1,7 @@
 # peers: status
 
-2026-11-30. Where the tree's code lags or departs from [peers.md](peers.md).
+2026-12-01. Where the tree's code lags or departs from [peers.md](peers.md).
+
 
 - **Design departs:** 1: an application reads for a party, a reader `temper/docs/design/draft/jig-domain-api.md`, 7.2 doesn't list (it has a party's and a run's). Why: a page the application builds for a party must show what that party may see, and the application holds no sign-in of the party's; reading as the party its ask names keeps one visibility rule. Decided by goal 19176's designer, 2026-11-30.
 - **Design departs:** 1: who holds a sign-in is a party's input of its own, which `temper/docs/design/draft/jig-domain-api.md`, 5.3 doesn't list. Why: the clients' component asks it for a connection's sign-in, and it is neither a read of a document nor an act. Decided by the goal's designer, 2026-11-30.

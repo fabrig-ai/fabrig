@@ -423,6 +423,7 @@ pub enum Ask {
     Cut { task: u64, section: Token, size: u32 },
     /// Judgement: take what the workspace holds, answered by `Up::Claim`.
     Claim {
+        request: Token,
         task: u64,
         attempt: u64,
         part: Token,
@@ -480,8 +481,7 @@ pub enum Up {
         workspace: Workspace,
     },
     Claim {
-        task: u64,
-        attempt: u64,
+        request: Token,
         part: Token,
         taken: bool,
     },

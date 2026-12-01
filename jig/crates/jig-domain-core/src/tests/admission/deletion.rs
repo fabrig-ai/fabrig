@@ -39,7 +39,7 @@ fn begin(core: &mut Core, limits: &Limits, project: u32, grace: Option<Duration>
 }
 
 fn outcome(core: &Core, mut work: Queue<Work>) -> people::Outcome {
-    let Some(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome }))) = work.pop() else {
+    let Some(Work::People(people::Event::Decided { request, outcome })) = work.pop() else {
         panic!("one deletion answer")
     };
     assert_eq!(core.people_request(request).unwrap_or(request), Token::new(90));

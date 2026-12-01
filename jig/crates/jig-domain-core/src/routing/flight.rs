@@ -26,14 +26,20 @@ pub(crate) enum Flight {
     Saying { request: Token, task: u64, question: Option<u64> },
     ResultRead(super::run::results::ResultRead),
     CreatingInputs { request: Token, route: super::party::inputs::Inputs },
-    Creating { request: Token, route: super::Creation },
-    AwaitingResources(crate::effects::resources::Batch),
-    CreatingDelegates { request: Token, route: super::DelegateCreation },
-    ProcedureCreation { task: u64, step: u64, route: super::ProcedureCreation },
+    Creating { request: Token, route: Option<super::Creation> },
+    AwaitingResources(Option<crate::effects::resources::Batch>),
+    Claim(Box<super::run::claim::Pending>),
+    CreatingDelegates { request: Token, route: Option<super::DelegateCreation> },
+    // The last answer takes the route immediately before retiring the slot.
+    ProcedureCreation { route: Option<super::ProcedureCreation> },
     EffectStaging,
     Effect { route: Box<crate::effects::Flight> },
     Note(super::NoteRoute),
-    SettingsOffering { request: Token, by: u64, number: u32, value: crate::settings::Proposal },
+    SettingsOffering { by: jig_domain_people::Proposer, number: u32, value: crate::settings::Proposal },
+    PublicAnswer { read: Token },
+    ResumePublic { read: Token },
+    ResumeHost { continuation: Box<crate::engine::hosts::Continuation>, bytes: u64 },
+    ResumeStart(crate::start::AfterCommit),
     Retired,
 }
 
@@ -42,11 +48,22 @@ pub(crate) enum Internal {
     Admission,
     PersonQuestion(super::connectors::questions::Making),
     Deletion { project: u32 },
+    // A queued procedure step, including the step that waits after an effect.
     Delegate,
+    Funding,
+    EffectInFlight,
     MoveStanding,
     Repair { number: u64 },
     Acknowledge,
     Answer { task: u64, attempt: u64 },
+}
+
+/// A proposal save carries no reply token. Only one offering waits for its save
+/// or refusal, and the refusal must come from the request that owns it.
+#[derive(Hash, Debug)]
+pub(crate) struct SettingsOffer {
+    request: Token,
+    flight: Token,
 }
 
 impl Core {
@@ -69,15 +86,17 @@ impl Core {
     pub(crate) fn flights_idle(&self) -> bool {
         for (_, flight) in &self.flights {
             match flight.kind() {
-                Kind::Party | Kind::Key | Kind::Application | Kind::Watch => {}
+                Kind::Party | Kind::Key | Kind::Application | Kind::Watch | Kind::PublicAnswer | Kind::Resume => {}
                 Kind::ProcedureCreation
                 | Kind::Task
+                | Kind::ProcedureStep
                 | Kind::EndedMark
                 | Kind::ResultRead
                 | Kind::CreatingInputs
                 | Kind::Creating
                 | Kind::AwaitingResources
                 | Kind::CreatingDelegates
+                | Kind::Claim
                 | Kind::EffectStaging
                 | Kind::Effect
                 | Kind::Note
@@ -128,21 +147,25 @@ impl Core {
     }
 
     pub(crate) fn fly(&mut self, flight: Flight) -> Token {
-        self.flights.insert(flight).expect("continuations grow with admitted work").token()
+        let watcher = if let Flight::Watch { watcher, .. } = &flight { Some(*watcher) } else { None };
+        let token = self.flights.insert(flight).expect("continuations grow with admitted work").token();
+        if let Some(watcher) = watcher {
+            let prior = self.party_watches.insert(watcher, token).expect("watch count checked at admission");
+            assert!(prior.is_none(), "one flight per party watcher");
+        }
+        token
     }
 
-    pub(crate) fn land(&mut self, token: Token) -> Option<Flight> {
-        let id = Id::from_token(token);
-        let flight = core::mem::replace(self.flights.get_mut(id)?, Flight::Retired);
+    pub(crate) fn reclaim_flight(&mut self, id: Id<Flight>) {
         self.flights.retire(id);
         self.flights.reclaim();
-        Some(flight)
     }
 }
 
 impl Flight {
     // A request can name a task without being owned by it. For example, a
     // party's read of an ended conversation still owes a reply to the party.
+    #[expect(clippy::too_many_lines, reason = "exhaustive inspection names each flight and its owner")]
     fn inspection_owner(&self) -> Option<(&'static str, Option<u64>)> {
         use super::{party::amendment_reads::Replay, run::results::ReadFor};
         use crate::{RoutedCall, effects::resources::Kind as Batch, routing::NoteRoute};
@@ -177,7 +200,7 @@ impl Flight {
                     Internal::Admission => "admission",
                     Internal::PersonQuestion(_) => "person question",
                     Internal::Deletion { .. } => "deletion",
-                    Internal::Delegate => "delegate",
+                    Internal::Delegate | Internal::Funding | Internal::EffectInFlight => "delegate",
                     Internal::MoveStanding => "move standing",
                     Internal::Repair { .. } => "repair",
                     Internal::Acknowledge => "acknowledge",
@@ -186,6 +209,7 @@ impl Flight {
                 None,
             ),
             Self::Moving { task, .. } => ("moving", Some(*task)),
+            Self::Claim(claim) => ("claim", Some(claim.task)),
             Self::EndedMark { .. } => ("ended mark", None),
             Self::Key { .. } => ("key", None),
             Self::Application { .. } => ("application", None),
@@ -208,7 +232,7 @@ impl Flight {
             ),
             Self::CreatingInputs { .. } => ("creating inputs", None),
             Self::Creating { .. } => ("creating", None),
-            Self::AwaitingResources(batch) => (
+            Self::AwaitingResources(Some(batch)) => (
                 "awaiting resources",
                 match &batch.kind {
                     Batch::Creation { creator: jig_domain_tasks::Party::Task(task), .. }
@@ -217,8 +241,14 @@ impl Flight {
                     Batch::Creation { .. } => None,
                 },
             ),
-            Self::CreatingDelegates { route, .. } => ("creating delegates", Some(route.key.task)),
-            Self::ProcedureCreation { task, .. } => ("procedure creation", Some(*task)),
+            Self::CreatingDelegates { route, .. } => (
+                "creating delegates",
+                match route {
+                    Some(route) => Some(route.key.task),
+                    None => None,
+                },
+            ),
+            Self::ProcedureCreation { route } => ("procedure creation", Some(route.as_ref()?.task)),
             Self::EffectStaging => ("effect staging", None),
             Self::Effect { route } => ("effect", route.inspection_owner()),
             Self::Note(route) => (
@@ -232,7 +262,11 @@ impl Flight {
                 },
             ),
             Self::SettingsOffering { .. } => ("settings offering", None),
-            Self::Retired => return None,
+            Self::PublicAnswer { .. } => ("public answer", None),
+            Self::ResumePublic { .. } => ("public read resume", None),
+            Self::ResumeHost { .. } => ("host resume", None),
+            Self::ResumeStart(_) => ("start resume", None),
+            Self::AwaitingResources(None) | Self::Retired => return None,
         })
     }
 }
@@ -402,30 +436,6 @@ impl Core {
             Some(_) | None => None,
         }
     }
-    pub(crate) fn creation_mut(&mut self, token: Token) -> Option<(Token, &mut super::Creation)> {
-        match self.flights.get_mut(Id::from_token(token)) {
-            Some(Flight::Creating { request, route }) => Some((*request, route)),
-            Some(_) | None => None,
-        }
-    }
-    pub(crate) fn take_creation(&mut self, token: Token) -> Option<(Token, super::Creation)> {
-        match self.land_kind(token, Kind::Creating) {
-            Some(Flight::Creating { request, route }) => Some((request, route)),
-            Some(_) | None => None,
-        }
-    }
-    pub(crate) fn delegate_creation_mut(&mut self, token: Token) -> Option<(Token, &mut super::DelegateCreation)> {
-        match self.flights.get_mut(Id::from_token(token)) {
-            Some(Flight::CreatingDelegates { request, route }) => Some((*request, route)),
-            Some(_) | None => None,
-        }
-    }
-    pub(crate) fn take_delegate_creation(&mut self, token: Token) -> Option<(Token, super::DelegateCreation)> {
-        match self.land_kind(token, Kind::CreatingDelegates) {
-            Some(Flight::CreatingDelegates { request, route }) => Some((request, route)),
-            Some(_) | None => None,
-        }
-    }
     #[cfg(test)]
     pub(crate) fn key_flights(&self) -> u32 {
         self.count_flights(Kind::Key)
@@ -451,9 +461,6 @@ impl Core {
     pub(crate) fn note_flights(&self) -> u32 {
         self.count_flights(Kind::Note)
     }
-    pub(crate) fn settings_offering_flights(&self) -> u32 {
-        self.count_flights(Kind::SettingsOffering)
-    }
     pub(crate) fn take_result_read(&mut self, token: Token) -> Option<super::run::results::ResultRead> {
         match self.land_kind(token, Kind::ResultRead) {
             Some(Flight::ResultRead(read)) => Some(read),
@@ -472,26 +479,6 @@ impl Core {
         self.fly(Flight::EffectStaging)
     }
 
-    pub(crate) fn effect(&self, token: Token) -> Option<&crate::effects::Flight> {
-        match self.flights.get(Id::from_token(token)) {
-            Some(Flight::Effect { route, .. }) => Some(route),
-            Some(_) | None => None,
-        }
-    }
-
-    pub(crate) fn effect_mut(&mut self, token: Token) -> Option<&mut crate::effects::Flight> {
-        match self.flights.get_mut(Id::from_token(token)) {
-            Some(Flight::Effect { route, .. }) => Some(route),
-            Some(_) | None => None,
-        }
-    }
-
-    pub(crate) fn take_effect(&mut self, token: Token) -> Option<Box<crate::effects::Flight>> {
-        match self.land_kind(token, Kind::Effect) {
-            Some(Flight::Effect { route, .. }) => Some(route),
-            Some(_) | None => None,
-        }
-    }
     pub(crate) fn watch_binding(&self, token: Token) -> Option<&crate::WatchBinding> {
         match self.flights.get(Id::from_token(token)) {
             Some(Flight::Watch { binding, .. }) => Some(binding),
@@ -510,36 +497,35 @@ impl Core {
             Some(_) | None => None,
         }
     }
-    #[expect(clippy::wildcard_enum_match_arm, reason = "select one continuation by its external identity")]
-    pub(crate) fn watch_token(&self, watcher: Token) -> Option<Token> {
-        for (id, flight) in &self.flights {
-            match flight {
-                Flight::Watch { watcher: named, .. } if *named == watcher => return Some(id.token()),
-                _ => {}
-            }
-        }
-        None
+    pub(crate) fn watch_flight_id(&self, watcher: Token) -> Option<Token> {
+        self.party_watches.get(&watcher).copied()
     }
-    #[expect(clippy::wildcard_enum_match_arm, reason = "select one continuation by its external identity")]
-    pub(crate) fn take_settings_offering(
+
+    pub(crate) fn stage_settings_offer(
         &mut self,
-        request: Option<Token>,
-    ) -> Option<(u64, u32, crate::settings::Proposal)> {
-        let mut found = None;
-        for (id, flight) in &self.flights {
-            match flight {
-                Flight::SettingsOffering { request: original, .. }
-                    if request.is_none() || request == Some(*original) =>
-                {
-                    found = Some(id.token());
-                    break;
-                }
-                _ => {}
-            }
-        }
-        match self.land_kind(found?, Kind::SettingsOffering) {
-            Some(Flight::SettingsOffering { by, number, value, .. }) => Some((by, number, value)),
-            Some(_) | None => None,
+        request: Token,
+        by: jig_domain_people::Proposer,
+        number: u32,
+        value: crate::settings::Proposal,
+    ) {
+        assert!(self.settings_offer.is_none(), "one settings offering");
+        let flight = self.fly(Flight::SettingsOffering { by, number, value });
+        self.settings_offer = Some(SettingsOffer { request, flight });
+    }
+
+    pub(crate) fn offered_settings(&mut self) -> Option<(jig_domain_people::Proposer, u32, crate::settings::Proposal)> {
+        let token = self.settings_offer.as_ref()?.flight;
+        let Some(Flight::SettingsOffering { by, number, value }) = self.land_kind(token, Kind::SettingsOffering) else {
+            return None;
+        };
+        Some((by, number, value))
+    }
+
+    pub(crate) fn discard_settings_offer(&mut self, request: Token) {
+        if let Some(offer) = &self.settings_offer
+            && offer.request == request
+        {
+            drop(self.land_kind(offer.flight, Kind::SettingsOffering));
         }
     }
 }
@@ -547,14 +533,11 @@ impl Core {
 #[cfg(test)]
 impl Core {
     pub(crate) fn named_watch(&self, watcher: Token) -> Option<&crate::WatchBinding> {
-        self.watch_binding(self.watch_token(watcher)?)
+        self.watch_binding(self.watch_flight_id(watcher)?)
     }
     pub(crate) fn named_watch_mut(&mut self, watcher: Token) -> Option<&mut crate::WatchBinding> {
-        let token = self.watch_token(watcher)?;
-        match self.flights.get_mut(Id::from_token(token)) {
-            Some(Flight::Watch { binding, .. }) => Some(binding),
-            Some(_) | None => None,
-        }
+        let token = self.watch_flight_id(watcher)?;
+        self.watch_binding_mut(token)
     }
 }
 
@@ -580,7 +563,9 @@ impl Core {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
+    Claim,
     ProcedureCreation,
+    ProcedureStep,
     Task,
     Party,
     EndedMark,
@@ -596,6 +581,8 @@ pub(crate) enum Kind {
     Effect,
     Note,
     SettingsOffering,
+    PublicAnswer,
+    Resume,
 }
 
 impl Flight {
@@ -608,11 +595,22 @@ impl Flight {
             | Self::Made { .. }
             | Self::PersonEscalation(_)
             | Self::ProcedureProposal { .. }
-            | Self::Internal(_)
+            | Self::Internal(
+                Internal::Admission
+                | Internal::PersonQuestion(_)
+                | Internal::Deletion { .. }
+                | Internal::Funding
+                | Internal::EffectInFlight
+                | Internal::MoveStanding
+                | Internal::Repair { .. }
+                | Internal::Acknowledge
+                | Internal::Answer { .. },
+            )
             | Self::Moving { .. }
             | Self::Delegating { .. }
             | Self::Saying { .. }
             | Self::Retired => Kind::Task,
+            Self::Claim(_) => Kind::Claim,
             Self::Party { .. } | Self::PartyPart { .. } => Kind::Party,
             Self::EndedMark { .. } => Kind::EndedMark,
             Self::Key { .. } => Kind::Key,
@@ -624,41 +622,47 @@ impl Flight {
             Self::AwaitingResources(_) => Kind::AwaitingResources,
             Self::CreatingDelegates { .. } => Kind::CreatingDelegates,
             Self::ProcedureCreation { .. } => Kind::ProcedureCreation,
+            Self::Internal(Internal::Delegate) => Kind::ProcedureStep,
             Self::EffectStaging => Kind::EffectStaging,
             Self::Effect { .. } => Kind::Effect,
             Self::Note(_) => Kind::Note,
             Self::SettingsOffering { .. } => Kind::SettingsOffering,
+            Self::PublicAnswer { .. } => Kind::PublicAnswer,
+            Self::ResumePublic { .. } | Self::ResumeHost { .. } | Self::ResumeStart(_) => Kind::Resume,
         }
     }
 }
 
 impl Core {
     pub(crate) fn land_kind(&mut self, token: Token, kind: Kind) -> Option<Flight> {
-        let id = Id::from_token(token);
-        let slot = self.flights.get_mut(id)?;
-        if slot.kind() != kind {
-            return None;
-        }
-        let flight = core::mem::replace(slot, Flight::Retired);
-        self.flights.retire(id);
-        self.flights.reclaim();
-        Some(flight)
+        self.land_matching(token, &[kind])
     }
 
     pub(crate) fn land_task(&mut self, token: Token) -> Option<Flight> {
-        self.land_kind(token, Kind::Task)
+        self.land_matching(token, &[Kind::Task, Kind::ProcedureStep])
     }
-    #[expect(clippy::wildcard_enum_match_arm, reason = "select one continuation by its external identity")]
-    pub(crate) fn procedure_creation_token(&self, task: u64, step: u64) -> Option<Token> {
-        for (id, flight) in &self.flights {
-            match flight {
-                Flight::ProcedureCreation { task: owner, step: asked, .. } if *owner == task && *asked == step => {
-                    return Some(id.token());
-                }
-                _ => {}
-            }
+
+    pub(crate) fn land_task_answer(&mut self, token: Token) -> Option<Flight> {
+        self.land_matching(token, &[Kind::Task, Kind::ProcedureStep, Kind::Claim])
+    }
+
+    fn land_matching(&mut self, token: Token, kinds: &[Kind]) -> Option<Flight> {
+        let id = Id::from_token(token);
+        let slot = self.flights.get_mut(id)?;
+        if !kinds.contains(&slot.kind()) {
+            return None;
         }
-        None
+        let flight = core::mem::replace(slot, Flight::Retired);
+        self.reclaim_flight(id);
+        if let Flight::Watch { watcher, .. } = &flight {
+            let indexed = self.party_watches.remove(watcher);
+            assert!(indexed == Some(token), "watch flight owns its party watcher entry");
+        }
+        if let Flight::SettingsOffering { .. } = &flight {
+            let offer = self.settings_offer.take().expect("only the admitted offering may land");
+            assert!(offer.flight == token, "offering slot names its flight");
+        }
+        Some(flight)
     }
 }
 

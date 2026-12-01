@@ -5,7 +5,7 @@ use crate::routing::{
     Work,
     party::dispatch::{Party, Routed},
 };
-use crate::{Core, CoreEvent, Limits, Output, effects::connector, reads, settings as s};
+use crate::{Core, Limits, Output, effects::connector, reads, settings as s};
 use alloc::boxed::Box;
 use jig_domain_contract as contract;
 use jig_domain_people as people;
@@ -44,10 +44,7 @@ fn empty() -> people::Refusal {
     people::Refusal::NotWellFormed { at: 0, why: people::Malformed::SettingsUnchanged }
 }
 fn refuse(routed: &mut Routed, request: Token, why: people::Refusal) {
-    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-        request,
-        outcome: people::Outcome::refused(why),
-    })));
+    routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
 }
 fn failed(core: &Core, routed: &mut Routed, why: people::Refusal) {
     refuse(routed, core.restoring.pending.as_ref().expect("active restore").party.request, why);
@@ -67,10 +64,10 @@ fn load(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, last: u32) {
 }
 
 fn busy(core: &Core, routed: &mut Routed) {
-    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+    routed.work.push(Work::People(people::Event::Decided {
         request: core.restoring.pending.as_ref().expect("active restore").party.request,
         outcome: people::Outcome::Again(people::Again::Busy),
-    })));
+    }));
 }
 
 pub(crate) fn loaded(
