@@ -1,4 +1,4 @@
-//! Admission and disarming of held question deferrals (jig/docs/design/domain/tasks/deferrals.md, 3 and 6).
+//! Admission and disarming of holding deferrals (jig/docs/design/domain/tasks/deferrals.md, 3 and 6).
 
 use crate::domain::{Domain, entrance, record, task_mut};
 use crate::{
@@ -8,7 +8,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{Duration, Env, Queue, ReplyTo, Set, Wall};
 
-/// Maximum UTF-8 bytes in a question deferral's reason.
+/// Maximum UTF-8 bytes in a deferral's reason.
 pub const DEFERRAL_WORDS: usize = 200;
 
 /// The longest a holding can be deferred.
@@ -51,14 +51,8 @@ pub(crate) fn defer(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, act: Ac
     };
     let row = credit(domain, act.asker, act.question).expect("admitted live question");
     let first = row.offer.is_none();
-    let condition = condition_number(domain, act.asker, row);
-    if let Some(old) = condition {
-        disarm(domain, &env.limits, act.task, old);
-    }
-    if let Some(subscription) = subscription {
-        crate::subscriptions::install(domain, env, act.task, subscription);
-        crate::questions::changed(domain, act.task);
-    }
+    let old = condition_number(domain, act.asker, row);
+    let condition = replace_condition(domain, env, act.task, old, subscription);
     let place = if first {
         first_holding_mut(domain, act.task, act.question).expect("first holder keeps the question's position")
     } else {
@@ -70,10 +64,6 @@ pub(crate) fn defer(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, act: Ac
             .holding
     };
     let holding = place.get_or_insert(HoldingState::EMPTY);
-    let condition = match subscription {
-        Some(subscription) => Some(subscription.number),
-        None => None,
-    };
     holding.deferral = Some(Deferral {
         until: act.until,
         words: act.words,
@@ -118,48 +108,19 @@ fn check(domain: &Domain, limits: &Limits, act: &Act) -> Result<Option<Subscript
     if !valid_words(&act.words) {
         return Err(refusal(act.task, DeferralRefusal::Words));
     }
-    let subscription = match act.until {
-        DeferUntil::Answer { question } => {
-            if question_credit(holder, question).is_none() {
-                return Err(refusal(act.task, DeferralRefusal::Answer { question }));
-            }
-            None
-        }
-        DeferUntil::Task { task } => Some(SubscriptionKind::Task { target: task, held: false, result: true }),
-        DeferUntil::At { at } => {
-            if at <= act.at {
-                return Err(refusal(act.task, DeferralRefusal::AtPast));
-            }
-            if at >= bound {
-                return Err(refusal(act.task, DeferralRefusal::AtBound { question: act.question, bound }));
-            }
-            let horizon = horizon(act.at);
-            if at > horizon {
-                return Err(refusal(act.task, DeferralRefusal::AtHorizon { horizon: horizon.as_nanos() }));
-            }
-            Some(SubscriptionKind::Timer { at, period: None })
-        }
-    };
-    let subscription = if let Some(kind) = subscription {
-        let subscription = Subscription { number: act.subscription.unwrap_or(0), kind };
-        let replacing = condition_number(domain, act.asker, open);
-        if let Err(mut problem) = crate::subscriptions::check(
-            domain,
-            limits,
-            act.task,
-            subscription,
-            (crate::subscriptions::Admission::Own, act.reads_project),
-            replacing,
-        ) {
-            if let DeferUntil::Task { task } = act.until {
-                problem.deferral = Some(DeferralRefusal::Task { task });
-            }
-            return Err(problem);
-        }
-        Some(subscription)
-    } else {
-        None
-    };
+    let subscription = check_until(
+        domain,
+        limits,
+        holder,
+        UntilCheck {
+            until: act.until,
+            at: act.at,
+            bound: Some((act.question, bound)),
+            subscription: act.subscription,
+            reads_project: act.reads_project,
+            replacing: condition_number(domain, act.asker, open),
+        },
+    )?;
     if closes_circle(domain, limits, act.question, act.until) {
         return Err(Box::new(Problem {
             deferral: Some(DeferralRefusal::Circle { question: act.question }),
@@ -169,11 +130,87 @@ fn check(domain: &Domain, limits: &Limits, act: &Act) -> Result<Option<Subscript
     Ok(subscription)
 }
 
+pub(crate) struct UntilCheck {
+    pub until: DeferUntil,
+    pub at: Wall,
+    pub bound: Option<(u64, Wall)>,
+    pub subscription: Option<u64>,
+    pub reads_project: bool,
+    pub replacing: Option<u64>,
+}
+
+pub(crate) fn check_until(
+    domain: &Domain,
+    limits: &Limits,
+    holder: &crate::TaskRecord,
+    check: UntilCheck,
+) -> Result<Option<Subscription>, Box<Problem>> {
+    let number = holder.number;
+    let kind = match check.until {
+        DeferUntil::Answer { question } => {
+            if question_credit(holder, question).is_none() {
+                return Err(refusal(number, DeferralRefusal::Answer { question }));
+            }
+            return Ok(None);
+        }
+        DeferUntil::Task { task } => SubscriptionKind::Task { target: task, held: false, result: true },
+        DeferUntil::At { at } => {
+            if at <= check.at {
+                return Err(refusal(number, DeferralRefusal::AtPast));
+            }
+            if let Some((question, bound)) = check.bound
+                && at >= bound
+            {
+                return Err(refusal(number, DeferralRefusal::AtBound { question, bound }));
+            }
+            let horizon = horizon(check.at);
+            if at > horizon {
+                return Err(refusal(number, DeferralRefusal::AtHorizon { horizon: horizon.as_nanos() }));
+            }
+            SubscriptionKind::Timer { at, period: None }
+        }
+    };
+    let subscription = Subscription { number: check.subscription.unwrap_or(0), kind };
+    if let Err(mut problem) = crate::subscriptions::check(
+        domain,
+        limits,
+        number,
+        subscription,
+        (crate::subscriptions::Admission::Own, check.reads_project),
+        check.replacing,
+    ) {
+        if let DeferUntil::Task { task } = check.until {
+            problem.deferral = Some(DeferralRefusal::Task { task });
+        }
+        return Err(problem);
+    }
+    Ok(Some(subscription))
+}
+
+/// Replace an admitted condition without publishing a partial decision.
+pub(crate) fn replace_condition(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    old: Option<u64>,
+    new: Option<Subscription>,
+) -> Option<u64> {
+    if let Some(old) = old {
+        disarm(domain, &env.limits, task, old);
+    }
+    if let Some(subscription) = new {
+        crate::subscriptions::install(domain, env, task, subscription);
+        crate::questions::changed(domain, task);
+        return Some(subscription.number);
+    }
+    None
+}
+
 fn refusal(task: u64, why: DeferralRefusal) -> Box<Problem> {
     Box::new(Problem { deferral: Some(why), ..Problem::new(Some(task), Refusal::State) })
 }
 
-fn valid_words(words: &[u8]) -> bool {
+pub(crate) fn valid_words(words: &[u8]) -> bool {
     if words.is_empty() || words.len() > DEFERRAL_WORDS {
         return false;
     }

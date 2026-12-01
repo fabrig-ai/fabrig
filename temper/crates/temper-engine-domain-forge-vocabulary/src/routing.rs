@@ -545,6 +545,8 @@ pub fn change_delegate_status(
         | tasks::MessageKind::Question
         | tasks::MessageKind::DeferralMet { .. }
         | tasks::MessageKind::Holding
+        | tasks::MessageKind::HoldingReminder
+        | tasks::MessageKind::HoldingMet
         | tasks::MessageKind::QuestionReminder { .. }
         | tasks::MessageKind::PassedQuestion { .. }
         | tasks::MessageKind::PassedAnswer { .. }

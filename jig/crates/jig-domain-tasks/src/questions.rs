@@ -624,7 +624,7 @@ pub(crate) fn cancel(
     };
     crate::deferrals::leave(domain, &env.limits, task, &credit);
     forget_credit(domain, env, task, question);
-    holdings::conditions::answer_ended(domain, env, task, question);
+    holdings::conditions::answer_ended(domain, env, task, question, out);
     match credit.asked {
         Party::Task(asked) => {
             forget_received(domain, env, asked, question);

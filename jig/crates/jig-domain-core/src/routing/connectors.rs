@@ -178,6 +178,12 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             topics::Up::Settle { task, subject, generation } => {
                 task_operation(core, env, work, tasks::Event::Settle { connector: source, task, subject, generation })
             }
+            topics::Up::Defer { task, subject, generation, attempt, until, words } => task_operation(
+                core,
+                env,
+                work,
+                tasks::Event::DeferHolding { connector: source, task, subject, generation, attempt, until, words },
+            ),
         },
         Up::Parts(up) => match up {
             parts::Up::Made { watcher, outcome } => {

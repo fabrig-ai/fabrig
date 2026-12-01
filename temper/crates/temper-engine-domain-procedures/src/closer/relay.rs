@@ -118,6 +118,8 @@ fn form(kind: &tasks::MessageKind) -> Option<Form> {
         | tasks::MessageKind::Notice { .. }
         | tasks::MessageKind::DeferralMet { .. }
         | tasks::MessageKind::Holding
+        | tasks::MessageKind::HoldingReminder
+        | tasks::MessageKind::HoldingMet
         | tasks::MessageKind::QuestionReminder { .. }
         | tasks::MessageKind::PassedQuestion { .. }
         | tasks::MessageKind::PassedAnswer { .. }

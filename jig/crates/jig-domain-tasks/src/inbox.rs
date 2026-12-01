@@ -62,6 +62,8 @@ fn merge_key(kind: &MessageKind) -> Option<(u8, u64)> {
         | MessageKind::QuestionAnswered { .. }
         | MessageKind::DeferralMet { .. }
         | MessageKind::Holding
+        | MessageKind::HoldingReminder
+        | MessageKind::HoldingMet
         | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
@@ -781,7 +783,7 @@ pub(crate) fn proposal_decision(
 fn entry(domain: &Domain, task: u64, number: u64) -> bool {
     let task_record = record(domain, task).expect("entry recipient live");
     for holding in &task_record.connector_holdings {
-        if holding.entry == Some(number) {
+        if holding.has_entry(number) {
             return true;
         }
     }

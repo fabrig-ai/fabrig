@@ -524,6 +524,7 @@ fn step_topics(
         | topics::Up::News { .. }
         | topics::Up::Hold { .. }
         | topics::Up::Settle { .. }
+        | topics::Up::Defer { .. }
         | topics::Up::Notice { .. }) => return decide(core, env, Work::Connector(connector, Up::Topics(up))),
     };
     let mut out = Queue::uncapped();

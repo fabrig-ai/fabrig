@@ -256,6 +256,10 @@ pub enum MessageKind {
     QuestionReminder { question: u64 },
     /// A projected offer of a connector holding.
     Holding,
+    /// A projected reminder of an owed connector holding.
+    HoldingReminder,
+    /// A projected entry for a connector holding's met deferral.
+    HoldingMet,
 }
 
 impl MessageKind {
@@ -287,7 +291,9 @@ impl MessageKind {
             | Self::QuestionAnswered { .. }
             | Self::QuestionOwed
             | Self::NothingAwaited
-            | Self::Holding => None,
+            | Self::Holding
+            | Self::HoldingReminder
+            | Self::HoldingMet => None,
         }
     }
 }

@@ -692,6 +692,7 @@ impl World {
             | Event::PreparationCounted { .. }
             | Event::Hold { .. }
             | Event::Settle { .. }
+            | Event::DeferHolding { .. }
             | Event::HoldTask { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
@@ -833,6 +834,7 @@ impl World {
             | Event::PreparationCounted { .. }
             | Event::Hold { .. }
             | Event::Settle { .. }
+            | Event::DeferHolding { .. }
             | Event::HoldTask { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
@@ -888,7 +890,19 @@ impl World {
         }
         self.remember_input(&event);
         self.trace.input(self.env.now, &event);
-        tasks::step(&mut self.domain, &self.env, event, &mut self.out);
+        if let Event::DeferHolding { until, .. } = &event {
+            let subscription = match until {
+                tasks::DeferUntil::Answer { .. } => None,
+                tasks::DeferUntil::Task { .. } | tasks::DeferUntil::At { .. } => {
+                    self.message = self.message.checked_add(1).expect("condition number room");
+                    Some(self.message)
+                }
+            };
+            let admission = tasks::HoldingAdmission { subscription, reads_project: false };
+            tasks::step_with_holding_admission(&mut self.domain, &self.env, event, admission, &mut self.out);
+        } else {
+            tasks::step(&mut self.domain, &self.env, event, &mut self.out);
+        }
         self.stage_outputs(procedure_reply);
     }
 

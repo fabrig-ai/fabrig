@@ -202,7 +202,10 @@ pub use control::{
 mod work_moves;
 
 pub use deferrals::DEFERRAL_HORIZON;
-pub use domain::{Domain, ViewTask, deadline, fire, step, step_with_charters, view_phase};
+pub use domain::{
+    Domain, HoldingAdmission, ViewTask, deadline, fire, step, step_with_charters, step_with_holding_admission,
+    view_phase,
+};
 pub use escalation::{
     Escalation, EscalationContext, EscalationDecider, EscalationDecision, EscalationHolder, EscalationOutcome,
 };

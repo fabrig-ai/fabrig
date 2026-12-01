@@ -132,7 +132,8 @@ fn connector_class(up: &Up) -> Class {
             topics::Up::NumberTopic { .. }
             | topics::Up::NumberCall { .. }
             | topics::Up::ReserveCall { .. }
-            | topics::Up::Settle { .. },
+            | topics::Up::Settle { .. }
+            | topics::Up::Defer { .. },
         )
         | Up::Projections(projections::Up::Settled { .. } | projections::Up::Outbox { .. })
         | Up::Settings(

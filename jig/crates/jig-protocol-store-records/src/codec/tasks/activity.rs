@@ -110,7 +110,9 @@ pub fn message_kind_to_record(
         D::PassedAnswer { question } => W::PassedAnswer(wire::AnswerMessage { question }),
         D::DeferralMet { question } => W::DeferralMet(wire::AnswerMessage { question }),
         D::QuestionReminder { question } => W::QuestionReminder(wire::AnswerMessage { question }),
-        D::Holding => return Err(wire::paths::WORD_KIND.problem(skein_codec::Reason::Tag)),
+        D::Holding | D::HoldingReminder | D::HoldingMet => {
+            return Err(wire::paths::WORD_KIND.problem(skein_codec::Reason::Tag));
+        }
     })
 }
 

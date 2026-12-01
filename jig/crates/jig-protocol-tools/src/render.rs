@@ -441,6 +441,8 @@ fn deferral_problem(
             &[b"Refused: until at: the time is more than six hours ahead, past ", Decimal::of(horizon).as_bytes()],
             true,
         ),
+        DeferralRefusal::HoldingNotHeld => text(&[b"Refused: the holding is not held here"], true),
+        DeferralRefusal::ConditionRoom => subscription_refused(problem),
         DeferralRefusal::Circle { question } => text(
             &[
                 b"Refused: deferring question ",

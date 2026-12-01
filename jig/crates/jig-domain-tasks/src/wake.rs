@@ -94,6 +94,8 @@ pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
         | MessageKind::Proposal { .. }
         | MessageKind::DeferralMet { .. }
         | MessageKind::Holding
+        | MessageKind::HoldingReminder
+        | MessageKind::HoldingMet
         | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
@@ -288,6 +290,8 @@ pub(crate) fn after_message(
             | MessageKind::Proposal { .. }
             | MessageKind::DeferralMet { .. }
             | MessageKind::Holding
+            | MessageKind::HoldingReminder
+            | MessageKind::HoldingMet
             | MessageKind::QuestionReminder { .. }
             | MessageKind::PassedQuestion { .. }
             | MessageKind::PassedAnswer { .. }

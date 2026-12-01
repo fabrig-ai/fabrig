@@ -849,13 +849,47 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
 }
 
 /// Admit an event with the core's resolved charter bindings, in its batch order.
-#[expect(clippy::too_many_lines, reason = "the closed task event vocabulary dispatches to focused handlers")]
 pub fn step_with_charters(
     domain: &mut Domain,
     env: &Env<Limits>,
     event: Event,
     bindings: &[Option<crate::CharterBinding>],
     quiet_news_due: bool,
+    out: &mut Queue<Request>,
+) {
+    step_with_facts(domain, env, event, bindings, quiet_news_due, HoldingAdmission::NONE, out);
+}
+
+/// Facts the core supplies for a connector's deferral at the tasks entrance.
+#[derive(Clone, Copy, Debug)]
+pub struct HoldingAdmission {
+    pub subscription: Option<u64>,
+    pub reads_project: bool,
+}
+
+impl HoldingAdmission {
+    const NONE: Self = Self { subscription: None, reads_project: false };
+}
+
+/// Apply a connector holding event with its resolved subscription facts.
+pub fn step_with_holding_admission(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    event: Event,
+    admission: HoldingAdmission,
+    out: &mut Queue<Request>,
+) {
+    step_with_facts(domain, env, event, &[], false, admission, out);
+}
+
+#[expect(clippy::too_many_lines, reason = "the closed task event vocabulary dispatches to focused handlers")]
+fn step_with_facts(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    event: Event,
+    bindings: &[Option<crate::CharterBinding>],
+    quiet_news_due: bool,
+    holding_admission: HoldingAdmission,
     out: &mut Queue<Request>,
 ) {
     let output_start = out.len();
@@ -1342,6 +1376,15 @@ pub fn step_with_charters(
         Event::Settle { connector, task, subject, generation } => {
             crate::connector_holdings::settle(domain, env, task, connector, &subject, generation, out);
         }
+        Event::DeferHolding { connector, task, subject, generation, attempt, until, words } => {
+            crate::connector_holdings::defer(
+                domain,
+                env,
+                crate::connector_holdings::Defer { connector, task, subject, generation, attempt, until, words },
+                holding_admission,
+                out,
+            );
+        }
         Event::HoldingEntries { task, entries } => {
             crate::questions::holdings::numbered(domain, env, task, &entries, out);
         }
@@ -1563,8 +1606,9 @@ impl Domain {
             last = last.max(word.number);
         }
         for holding in &task.connector_holdings {
-            if let Some(entry) = holding.entry {
-                last = last.max(entry);
+            last = last.max(holding.entry.unwrap_or(0)).max(holding.state.reminder.unwrap_or(0));
+            if let Some(deferral) = &holding.state.deferral {
+                last = last.max(deferral.met.unwrap_or(0));
             }
         }
         Some(last)

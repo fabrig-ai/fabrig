@@ -1308,6 +1308,16 @@ pub enum Event {
         subject: Box<[u8]>,
         generation: u64,
     },
+    /// A topics connector defers a generation on behalf of its holder.
+    DeferHolding {
+        connector: u16,
+        task: u64,
+        subject: Box<[u8]>,
+        generation: u64,
+        attempt: u32,
+        until: crate::DeferUntil,
+        words: Box<[u8]>,
+    },
     /// The core has numbered the deliveries in this decision.
     HoldingEntries {
         task: u64,
@@ -1781,7 +1791,9 @@ pub fn message_family(kind: &MessageKind) -> MessageFamily {
         | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
-        | MessageKind::Holding => MessageFamily::Virtual,
+        | MessageKind::Holding
+        | MessageKind::HoldingReminder
+        | MessageKind::HoldingMet => MessageFamily::Virtual,
     }
 }
 
@@ -1813,7 +1825,9 @@ pub fn procedure_input(kind: MessageKind) -> Option<ProcedureInput> {
         | MessageKind::QuestionEnded { .. }
         | MessageKind::Timer { .. }
         | MessageKind::PersonStalled { .. }
-        | MessageKind::Holding => None,
+        | MessageKind::Holding
+        | MessageKind::HoldingReminder
+        | MessageKind::HoldingMet => None,
     }
 }
 

@@ -201,9 +201,8 @@ pub(crate) fn review(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
             None => None,
         };
         let through = paced.unwrap_or(env.wall).max(env.wall);
-        if judge_park(domain, env, task, through, out)
-            || (paced.is_some() && pace::while_idle(domain, task, through, out))
-        {
+        let early = park(domain, env, task);
+        if (early || paced.is_some()) && pace::while_idle(domain, task, through, early, out) {
             // A subsequent judgment sees the numbered entries and their activation.
             break;
         }
@@ -215,12 +214,8 @@ fn candidate(domain: &Domain, row: &TaskRecord) -> bool {
 }
 
 /// An idle park is judged before its changes can cause other walks to run.
-/// Returns whether the holding entries took the park.
-pub(crate) fn park(domain: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) -> bool {
-    judge_park(domain, env, task, env.wall, out)
-}
-
-fn judge_park(domain: &mut Domain, env: &Env<Limits>, task: u64, through: Wall, out: &mut Queue<Request>) -> bool {
+/// Returns whether the question's early reminder is due at this judgment.
+pub(crate) fn park(domain: &mut Domain, env: &Env<Limits>, task: u64) -> bool {
     let row = record(domain, task).expect("park names live task");
     if !candidate(domain, row) {
         domain.stuck.remove(task);
@@ -231,9 +226,8 @@ fn judge_park(domain: &mut Domain, env: &Env<Limits>, task: u64, through: Wall, 
         domain.stuck.keep(task, walk);
         return false;
     }
-    let reminded = pace::remind(domain, row, through, true, out);
     domain.stuck.remove(task);
-    reminded
+    true
 }
 
 struct Walk {

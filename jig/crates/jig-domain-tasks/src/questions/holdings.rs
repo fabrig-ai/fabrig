@@ -332,14 +332,14 @@ pub(crate) fn numbered(
     let mutable = crate::moving::mutable(&row.phase);
     let parked = row.phase == Phase::Active(Active::Idle) || row.phase == Phase::Active(Active::Due);
     let mut words = List::uncapped();
-    for NumberedEntry { entry, number } in entries {
+    for numbered in entries {
+        let NumberedEntry { entry, number } = numbered;
         let question = match &entry.holding {
             HoldingRef::Question { question } if mutable => *question,
             HoldingRef::Question { .. } => continue,
-            HoldingRef::Connector { connector, subject, generation } => {
-                if entry.kind == HoldingEntryKind::Offer
-                    && let Some(word) =
-                        crate::connector_holdings::numbered(domain, holder, *connector, subject, *generation, *number)
+            HoldingRef::Connector { .. } => {
+                if (mutable || entry.kind == HoldingEntryKind::Offer)
+                    && let Some(word) = crate::connector_holdings::numbered(domain, &env.limits, holder, numbered)
                 {
                     words.push(word).expect("numbered entries fit");
                     changed(domain, holder);
@@ -391,7 +391,15 @@ pub(crate) fn fenced_entry(kind: &MessageKind) -> bool {
 #[must_use]
 #[expect(clippy::match_like_matches_macro, reason = "step code names the projected kinds without matches!")]
 pub fn holding_entry(kind: &MessageKind) -> bool {
-    if let MessageKind::QuestionReminder { .. } | MessageKind::DeferralMet { .. } = kind { true } else { false }
+    if let MessageKind::QuestionReminder { .. }
+    | MessageKind::DeferralMet { .. }
+    | MessageKind::HoldingReminder
+    | MessageKind::HoldingMet = kind
+    {
+        true
+    } else {
+        false
+    }
 }
 
 pub(super) fn project(entries: &mut List<Word>, asker: u64, question: u64, holding: Option<&HoldingState>) {
@@ -440,7 +448,7 @@ fn entry_word(asker: u64, question: u64, number: u64, kind: HoldingEntryKind, ho
     Word { number, from: Party::Task(asker), kind, words, at, hits: 1, eligible: true, each: false, passed: None }
 }
 
-fn met_cause(until: DeferUntil) -> Box<[u8]> {
+pub(crate) fn met_cause(until: DeferUntil) -> Box<[u8]> {
     match until {
         DeferUntil::Answer { question } => {
             text(&[b"the answer to question ", Decimal::of(question).as_bytes(), b" has come"])

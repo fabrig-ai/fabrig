@@ -293,7 +293,9 @@ fn inbox(
             | MessageKind::QuestionReminder { .. } => {
                 items.push(wire::InboxItem::Unrecorded(stored)).expect("counted inbox slots");
             }
-            MessageKind::Holding => return Err(wire::paths::WORD_KIND.problem(skein_codec::Reason::Tag)),
+            MessageKind::Holding | MessageKind::HoldingReminder | MessageKind::HoldingMet => {
+                return Err(wire::paths::WORD_KIND.problem(skein_codec::Reason::Tag));
+            }
         }
     }
     Ok(StoredInbox { items, answers })

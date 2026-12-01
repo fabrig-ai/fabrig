@@ -3,7 +3,9 @@ use jig_domain_contract::topics::HoldingNews;
 use jig_domain_core::test_access::start_messages;
 use jig_domain_tasks as tasks;
 use jig_tasks_world::{LIMITS, PERSON_PARTY, Reply, World, task};
-use skein_lib::Wall;
+use skein_lib::{Duration, ReplyTo, Wall};
+
+mod deferrals;
 
 type Receipt = (u16, u64, Box<[u8]>, u64, HoldingNews);
 const HOLDER: u64 = 1;
@@ -51,11 +53,16 @@ fn commit(world: &mut World) {
 }
 
 fn agent(limits: &tasks::Limits, ended_by: tasks::EndedBy) -> World {
+    agent_with(limits, ended_by, tasks::WakePolicy::DEFAULT.results)
+}
+
+fn agent_with(limits: &tasks::Limits, ended_by: tasks::EndedBy, results: tasks::ResultsWake) -> World {
     let mut world = World::new(7051, *limits);
     let mut agent = task(HOLDER, &[]);
     agent.flags.ended_by = ended_by;
     agent.flags.conversation = ended_by == tasks::EndedBy::Requester;
     agent.wake.news = tasks::WakeRule::Never;
+    agent.wake.results = results;
     assert_eq!(world.make(PERSON_PARTY, vec![agent]), Reply::Made(vec![HOLDER]));
     world
 }
@@ -386,5 +393,5 @@ fn a_heard_connector_holding_counts_as_something_to_await() {
     stage_end(&mut world, tasks::End::Parked);
     assert!(!world.staged_requests().iter().any(|request| matches!(request, tasks::Request::NothingAwaitedDue { .. })));
     commit(&mut world);
-    assert_eq!(world.record(HOLDER).phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert_eq!(world.record(HOLDER).phase, tasks::Phase::Active(tasks::Active::Due));
 }

@@ -237,7 +237,7 @@ pub(crate) fn unsubscribe(
         Ok(to) => to,
         Err((to, why)) => return refused(to, Some(number), why, out),
     };
-    if !crate::questions::holdings::conditions::subscription_ended(domain, env, number, subscription)
+    if !crate::questions::holdings::conditions::subscription_ended(domain, env, number, subscription, out)
         && !disarm(domain, &env.limits, number, subscription)
     {
         return refused(to, Some(number), Refusal::Subscription, out);
@@ -440,7 +440,7 @@ fn deferral_notice(
     use crate::questions::holdings::conditions;
     match crate::message_family(kind) {
         MessageFamily::Hint(Hint::Notice { state: NoticeState::Unreadable, .. }) => {
-            conditions::subscription_ended(domain, env, task, subscription)
+            conditions::subscription_ended(domain, env, task, subscription, out)
         }
         MessageFamily::Hint(
             Hint::Timer { .. }

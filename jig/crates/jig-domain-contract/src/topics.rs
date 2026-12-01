@@ -1,6 +1,6 @@
 //! Connector news classes (jig/docs/design/domain/connectors.md, 2).
 
-use crate::ops::{CallKey, SubscriptionKind, Word};
+use crate::ops::{CallKey, DeferUntil, DeferralRefusal, SubscriptionKind, Word};
 use alloc::boxed::Box;
 use skein_lib::{ReplyTo, Token, Wall};
 
@@ -25,6 +25,8 @@ pub enum HoldingNews {
     Heard { attempt: u32, at: Wall },
     Refused,
     Ended,
+    Deferred,
+    DeferRefused { refusal: DeferralRefusal },
 }
 
 /// Topic notifications.
@@ -44,7 +46,7 @@ pub enum Ask {
     Refused { request: Token },
     /// Notification: a task's interest in a topic ended; no answer.
     Ended { task: u64, subscription: u64 },
-    /// Notification: a named generation was heard, refused, or ended.
+    /// Notification: a named generation was heard, refused, ended, or deferred.
     Holding { holder: u64, subject: Box<[u8]>, generation: u64, news: HoldingNews },
 }
 
@@ -69,4 +71,6 @@ pub enum Up {
     Hold { task: u64, subject: Box<[u8]>, generation: u64, line: Box<[u8]> },
     /// Unasked: retire the holding if this generation is still current.
     Settle { task: u64, subject: Box<[u8]>, generation: u64 },
+    /// Unasked: defer the named generation on behalf of its holder.
+    Defer { task: u64, subject: Box<[u8]>, generation: u64, attempt: u32, until: DeferUntil, words: Box<[u8]> },
 }

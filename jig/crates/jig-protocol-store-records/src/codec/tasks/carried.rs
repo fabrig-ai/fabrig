@@ -73,6 +73,8 @@ fn deferral_fields(value: Option<tasks::DeferralRefusal>) -> (Option<wire::Defer
         }
         Domain::Circle { question } => Kept::Circle(wire::DeferralQuestion { question }),
         Domain::AtHorizon { horizon } => return (None, Some(horizon)),
+        // Connector replies do not leave a task problem.
+        Domain::HoldingNotHeld | Domain::ConditionRoom => return (None, None),
     };
     (Some(kept), None)
 }
