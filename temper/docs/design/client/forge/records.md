@@ -172,7 +172,8 @@
   document, since holders read the core (`../../domain/areas.md`,
   section 4). Its document, `Findings`: `project`; `rows`, at most 128,
   newest first, each `FindingRow { number, kind, severity, area, state,
-  title, holder, at, why, hander, goal, reason, cleared, no_longer_run }`, `holder` a
+  title, holder, at, why, hander, goal, reason, cleared, no_longer_run,
+  delivery }`, `holder` a
   `Holder`, `at` when it was
   filed, `why` the last hand-off's, option, and `hander` who made that
   hand-off, a task or a party as `filer` is, option, present with `why`

@@ -145,16 +145,16 @@ fn write(text: &mut Text, reply: &f::FindingReply) -> Result<bool, Problem> {
             identity(text, reply.project, reply.number)?;
             text.add(b" until ")?;
             match until {
-                f::findings::DeferUntil::Answer { question } => {
+                DeferUntil::Answer { question } => {
                     text.add(b"the answer to question ")?;
                     text.number(*question)?;
                 }
-                f::findings::DeferUntil::Task { task } => {
+                DeferUntil::Task { task } => {
                     text.add(b"task ")?;
                     text.number(*task)?;
                     text.add(b" ends")?;
                 }
-                f::findings::DeferUntil::At { at } => {
+                DeferUntil::At { at } => {
                     text.add(b"Unix-epoch ns ")?;
                     text.number(at.as_nanos())?;
                 }
