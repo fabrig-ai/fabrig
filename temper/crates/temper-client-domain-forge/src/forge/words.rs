@@ -944,7 +944,7 @@ pub const CHANGES: [ChangeRow; 144] = [
     (ChangeWord::Missing, &[b"its branch is missing on the forge"], &[]),
     (ChangeWord::Closed, &[b"its pull request was closed on the forge"], &[]),
     (ChangeWord::Retargeted, &[b"its pull request was retargeted on the forge"], &[]),
-    (ChangeWord::FailedHold, &[b"a delegate or a write failed for good"], &[]),
+    (ChangeWord::FailedHold, &[b"a change stopped: its agent failed, or the forge refused a push"], &[]),
     (ChangeWord::Rejected, &[b"a person rejected a gate"], &[]),
     (ChangeWord::Gates, &[b"Gates at its head"], &[]),
     (ChangeWord::Ci, &[b"CI at its head"], &[]),
