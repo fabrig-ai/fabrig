@@ -378,7 +378,7 @@ pub fn suggestion_to_record(value: &temper_engine_domain_forge::Suggestion) -> R
 
 #[must_use]
 pub fn decision_to_record(value: &temper_engine_domain_forge::DecisionView) -> temper_client_protocol_wire::v1::Decision {
-    let temper_engine_domain_forge::DecisionView { number: field_000000, task: field_000001, at: field_000002, question: field_000003, took: field_000004, why: field_000005, overturned: field_000006, reach: field_000007, facts: field_000008, goal: field_000009, answered: field_000010 } = value;
+    let temper_engine_domain_forge::DecisionView { number: field_000000, task: field_000001, at: field_000002, question: field_000003, took: field_000004, why: field_000005, overturned: field_000006, reach: field_000007, facts: field_000008, goal: field_000009, answered: field_000010, goal_title: field_000011 } = value;
     temper_client_protocol_wire::v1::Decision {
         number: *field_000000,
         task: *field_000001,
@@ -405,6 +405,13 @@ pub fn decision_to_record(value: &temper_engine_domain_forge::DecisionView) -> t
         answered: match field_000010 {
             Some(item) => {
                 let converted = answered_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        goal_title: match field_000011 {
+            Some(item) => {
+                let converted = item.clone();
                 Some(converted)
             }
             None => None,

@@ -105,8 +105,8 @@ CreateStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 DecidedEnd: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 DecidedSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 DecidedTask: ceilings encoded=539 decoded=512; at_most(3) encoded=33 decoded=6
-Decision: ceilings encoded=1596 decoded=1496; at_most(3) encoded=118 decoded=18
-Decisions: ceilings encoded=366607 decoded=396288; at_most(3) encoded=630 decoded=1203
+Decision: ceilings encoded=1857 decoded=1752; at_most(3) encoded=126 decoded=21
+Decisions: ceilings encoded=400015 decoded=431104; at_most(3) encoded=654 decoded=1260
 Dependency: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 DependencyView: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 DeploymentAnswer: ceilings encoded=8267 decoded=8192; at_most(3) encoded=78 decoded=3

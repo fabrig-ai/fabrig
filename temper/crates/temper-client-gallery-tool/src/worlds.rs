@@ -5970,6 +5970,7 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
         }
         rows.push(w::Decision {
             goal: None,
+            goal_title: None,
             number,
             task,
             at: now - minutes * 60_000_000_000,

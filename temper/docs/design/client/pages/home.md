@@ -329,7 +329,9 @@
       `temper-need-card` (the whole story's `home.html`, `.card.need`). A
       finding the person holds is a card of its own, drawn as 1,
       **Findings, drawn**, *A finding's own card* says; any other card has:
-      - *its from line,* mono: on Home on All projects (1) the
+      - *its from line,* mono and muted, its work's names in ink, as
+        *Needs you*'s card draws them (`needs-you.md`, 1, *The card*):
+        on Home on All projects (1) the
         project's chip, `temper-chip`, its name; the milestone and the
         goal it comes from, as *Needs you*'s from line names them
         (`needs-you.md`, 1, *The card*); the asked task's link as
@@ -458,7 +460,9 @@
     Chats' place while the project has a goal or a milestone
     (`Domain::has_goals`, `milestone.md`, 1), a region named "Where things
     stand": every piece of work in flight, a line each, what needs
-    attention first, then what ended since the person last looked, as the
+    attention first, then by when the work started, newest first, so that
+    a line moves only when it gains or loses its "!" or new work starts;
+    then what ended since the person last looked, as the
     mockup `../web/home-at-a-glance/home.html` draws it. The same pieces of
     work are a line here and a card on Work: its lines are Work's In flight
     cards (`work.md`, 1, *All*), placed and ordered by Work's one function
@@ -473,8 +477,11 @@
       order, at most 16, then "N more in Work", a link to Work, N in number
       words to "Nine", digits after. A line is one link to its piece's
       page, a milestone's, a goal's or a change's `Task`, a chat's `Chat`,
-      laid out as the mockups' `pages.css` lays `.mock-glance` out, and
-      holds:
+      laid out as the mockups' `pages.css` lays `.mock-glance` out but for
+      its columns, 12 px apart: the mark's 18 px, the name the rest, the
+      strip's 100 px, the count's 52 px and the state's 96 px, which holds
+      "landed 19:05", so that in the one column (`../web/look.md`, 7) a
+      name of 60 characters holds one line. It holds:
       - *its mark,* mono: "!" in the signal colour where it needs
         attention; else "·" where it waits, a milestone's `waits`, a
         goal's waiting states (`work.md`, 1, *A goal's state*), a change
@@ -501,6 +508,18 @@
         (`milestone.md`, 2, *Its state*), a goal's as its row says it
         (`work.md`, 1, *A goal's state*), a change's "checking" or "queued
         2nd" in *Changes*' words, a chat's its first change's on its way;
+        but a goal that waits, in any of its waiting states, says "waiting"
+        alone, in the waits token, its wait going beneath its name, so that
+        no wait fills the state's column;
+      - *its wait,* where a goal waits and nothing needs attention, beneath
+        its name in its reason's place: the goal's wait in its row's words
+        (`work.md`, 1, *A goal's state*), its first letter a capital, each
+        task it names by its title as the line's name is drawn, not cut to a
+        width: "Waits on Fork core crash sweeps at their held prefixes",
+        "Waits for you", "Waits on 3 tasks". One line, ending in "…" where
+        it doesn't fit, 13.5 px and muted, not in the signal colour, since a
+        wait is no alarm (the walk of Home of 2026-12-01). Where the goal
+        needs attention, its reason takes the place, and Work says the wait;
       - *its reason,* where it needs attention, beneath its name, one line,
         13.5 px in the signal colour, in the words of
         `../forge/parts.md`, 5, *What needs attention, in words*, its
@@ -527,11 +546,11 @@
       its part last said, kept through a delivery whose part is not made
       (`../forge/parts.md`, 5), so a refresh that finds nothing changed
       draws the same lines, in the same order, with the same words.
-    - *On a phone* a line's strip goes under its name and its reason under
-      that, its count and state at the right of its name. *In the
-      terminal* a line is one numbered link, its parts one run: "! jig's
-      public API for its applications +1 · ■■■■▒□□□ · 4 / 23 · running",
-      its reason on the next line; an ended one "✓ Look requests of
+    - *On a phone* a line's strip goes under its name and its reason or
+      its wait under that, its count and state at the right of its name.
+      *In the terminal* a line is one numbered link, its parts one run: "!
+      jig's public API for its applications +1 · ■■■■▒□□□ · 4 / 23 ·
+      running", its reason or its wait on the next line; an ended one "✓ Look requests of
       2026-11-29 · complete 15:03".
   - *The foot,* `temper-home-facts`, after the last section, 13.5 px and
     muted: "Landing: ", then the landing's line (`../forge/pages.md`, *Changes*), the

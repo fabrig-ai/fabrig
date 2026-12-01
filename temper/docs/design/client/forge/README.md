@@ -468,7 +468,7 @@ read failure names its backend cause and what a release retries.
 | updates spent | the updates made of their limit | takes it back, its updates counted again |
 | an approval declined | who declined it, at which head, and why | amended to drop the approval and released, in one request; released alone, it is held again at the same head |
 | a requirement refused at the merge (`../../domain/forge/change/gates.md`, 2) | which of its landing rule's requirements refused, at which head: CI failed, a gate asked for changes; a person's review on the forge asking for changes starts a repair instead (`../../domain/forge/change/gates.md`, 1) | takes it back, judged again at its next merge: held again while the refusal stands |
-| a delegate or a write failed for good | which: its producing task's failure, or the forge's refusal of a write (a protected branch, a forbidden write) | takes it back, to decide afresh |
+| a change stopped: its agent failed, or the forge refused a push | which: its producing task's failure, or the forge's refusal of a write (a protected branch, a forbidden write) | takes it back, to decide afresh |
 | a write uncertain, of a kind that cannot be recovered (`../../domain/forge/effects.md`, section 1) | the write, that it may or may not have been made, and where to look on the forge: the branch, the pull request's reviews or comments, the issue | makes it again, or goes on without it, as the person says (jig's `client/domain/objects.md`, section 5) |
 
 ### 5.2 Drift

@@ -132,6 +132,7 @@ fn fill(root: &mut d::Domain, mut out: Queue<Request>) {
                     Some(w::Watch::Decided(_)) => {
                         let row = w::Decision {
                             goal: None,
+                            goal_title: None,
                             number: 1,
                             task: 99,
                             at: 0,

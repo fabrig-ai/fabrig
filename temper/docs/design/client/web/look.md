@@ -173,6 +173,15 @@
   menu goes with the foot, so the `Accounts` tab's row with "Sign out", which
   `temper.css` hides over 760 px, stands at that width alone (`../pages/README.md` and `../view-navigation.md`, 1
   ).
+- **One column width:** every column page's column is at most 760 px wide
+  and centred, so that moving between pages moves nothing (the walk of Home
+  of 2026-12-01): Home's, Needs you's, Work's, Chats', Tell's, the public
+  pages' and the settings column, `.temper-settings-col`, that How work
+  runs, Deployment, Telling you and What temper remembers take. It is one
+  value: no column page's rule says another. A page whose box holds its own
+  48 px padding each side, Work's and Tell's, is the column and its padding,
+  856 px. At 760 px and under the phone's rules stand as they are. Team's
+  page and a chat's thread keep their own widths.
 - **The rail as the whole story draws it** (`../view-navigation.md`, 1; the mockups'
   `whole-story.css`, `.rail`, `.nav`, `.nav .sep`, `.new` and `.foot`, in the
   greenfield mock's paper and ink): the hairline after "Ask temper",
