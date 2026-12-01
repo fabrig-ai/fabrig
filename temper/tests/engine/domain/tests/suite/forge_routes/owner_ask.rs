@@ -166,6 +166,7 @@ fn person_form(world: &mut World, task: u64) -> Box<documents::PersonTask> {
 
 fn sign_off_wait(world: &mut World, change: u64, ask: u64) -> jig_domain_core::Wait {
     use jig_domain_contract::ops::{Thing, WaitKind, WaitObject};
+    use temper_client_protocol_wire::waits::{THING_OWNER_SIGN_OFF, THING_TASK};
     let query = reads::WaitQuery { project: PROJECT, kind: Some(WaitKind::SignOff), party: None, due: None };
     let mut after = None;
     let mut found = Vec::new();
@@ -180,7 +181,13 @@ fn sign_off_wait(world: &mut World, change: u64, ask: u64) -> jig_domain_core::W
     let [wait] = found.as_slice() else { panic!("one sign-off wait: {found:?}") };
     assert_eq!(wait.kind, WaitKind::SignOff);
     let WaitObject::Procedure { things, .. } = &wait.object else { panic!("ask wait: {wait:?}") };
-    assert_eq!(things.as_slice(), &[Thing { what: 2, number: ask, owner: None }]);
+    assert_eq!(
+        things.as_slice(),
+        &[
+            Thing { what: THING_OWNER_SIGN_OFF, number: u64::from(PROJECT), owner: None },
+            Thing { what: THING_TASK, number: ask, owner: None },
+        ]
+    );
     wait.clone()
 }
 

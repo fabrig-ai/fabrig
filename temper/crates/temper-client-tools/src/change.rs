@@ -29,7 +29,7 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 pub const READ: Tool = Tool {
     name: b"change show",
     line: b"Read a change's way to landing: its pull request, CI and step",
-    prints: b"`change N`, its repository, branch and landing branch, its pull request, step and CI at its head; for an opened change, its source branch, the commit named or `its head`, and the head taking kept; its questions: the route, those taken of its bound, and each open question with where it stands; and a digest",
+    prints: b"`change N`, its repository, branch and landing branch, its pull request, step and CI at its head; its sign-off wait in place of its queue position; for an opened change, its source branch, the commit named or `its head`, and the head taking kept; its questions: the route, those taken of its bound, and each open question with where it stands; and a digest",
     result: b"change",
     forms: &[&[
         positional(b"task", b"TASK", Kind::NumberRange { min: 1, max: u64::MAX }, Required, b"The change task's number"),
@@ -109,6 +109,7 @@ pub(crate) struct Holds {
     completion: Completion,
     run: Option<Box<[u8]>>,
     question_deferral: Option<c::WaitDeferral>,
+    sign_off_wait: Option<c::Wait>,
 }
 #[derive(Debug)]
 struct Held {
@@ -117,10 +118,11 @@ struct Held {
 }
 impl Holds {
     pub(crate) fn new() -> Self {
-        Self { own: None, run: None, completion: Completion::Unknown, question_deferral: None }
+        Self { own: None, run: None, completion: Completion::Unknown, question_deferral: None, sign_off_wait: None }
     }
     fn task(&mut self, task: &c::Task) {
         self.question_deferral = own_question_deferral(task).cloned();
+        self.sign_off_wait = own_sign_off_wait(task).cloned();
         self.own = if task.chip.phase == c::Phase::Held && task.hold.is_some() {
             let mut measure = Text::measure();
             render::holds::way_out(task, &crate::root::Parts, &mut measure);
@@ -141,6 +143,16 @@ fn own_question_deferral(task: &c::Task) -> Option<&c::WaitDeferral> {
     for wait in &task.waits {
         if wait.task == task.chip.task && wait.kind == c::WaitKind::Question {
             return wait.deferral.as_ref();
+        }
+    }
+    None
+}
+
+#[expect(clippy::manual_find, reason = "step code scans the list without a closure")]
+fn own_sign_off_wait(task: &c::Task) -> Option<&c::Wait> {
+    for wait in &task.waits {
+        if wait.task == task.chip.task && wait.kind == c::WaitKind::SignOff {
+            return Some(wait);
         }
     }
     None
@@ -1085,7 +1097,7 @@ fn encode(panel: &w::ChangePanel, digest: Option<Digest>, holds: &Holds, out: &m
         }
         None => out.null(),
     }
-    encode_progress(panel, out);
+    encode_progress(panel, holds.sign_off_wait.as_ref(), out);
     out.key(b"ci_required");
     out.boolean(panel.ci_required);
     out.key(b"ci");
@@ -1106,7 +1118,7 @@ fn encode(panel: &w::ChangePanel, digest: Option<Digest>, holds: &Holds, out: &m
     }
     out.object_end();
 }
-fn encode_progress(panel: &w::ChangePanel, out: &mut Encoder) {
+fn encode_progress(panel: &w::ChangePanel, wait: Option<&c::Wait>, out: &mut Encoder) {
     out.key(b"step");
     out.string(step(&panel.step));
     out.key(b"merge");
@@ -1122,21 +1134,11 @@ fn encode_progress(panel: &w::ChangePanel, out: &mut Encoder) {
         }
         out.array_end();
     }
-    out.key(b"queue");
-    match words::queue(&panel.step) {
-        Some(queue) => {
-            out.object_start();
-            out.key(b"place");
-            out.unsigned(u64::from(queue.place));
-            out.key(b"ahead");
-            out.array_start();
-            for task in queue.ahead {
-                out.unsigned(*task);
-            }
-            out.array_end();
-            out.object_end();
-        }
-        None => out.null(),
+    if let Some(wait) = wait {
+        out.key(b"wait");
+        render::document::wait_json(wait, out);
+    } else {
+        encode_queue(&panel.step, out);
     }
     out.key(b"repair");
     match repair(&panel.step) {
@@ -1151,6 +1153,25 @@ fn encode_progress(panel: &w::ChangePanel, out: &mut Encoder) {
     out.key(b"runs");
     match &panel.runs {
         Some(task) => out.unsigned(*task),
+        None => out.null(),
+    }
+}
+
+fn encode_queue(step: &w::Step, out: &mut Encoder) {
+    out.key(b"queue");
+    match words::queue(step) {
+        Some(queue) => {
+            out.object_start();
+            out.key(b"place");
+            out.unsigned(u64::from(queue.place));
+            out.key(b"ahead");
+            out.array_start();
+            for task in queue.ahead {
+                out.unsigned(*task);
+            }
+            out.array_end();
+            out.object_end();
+        }
         None => out.null(),
     }
 }
@@ -1405,7 +1426,11 @@ fn text_state(panel: &w::ChangePanel, holds: &Holds, out: &mut Text) {
         out.put(b"\n");
     }
     text_holds(panel, holds, out);
-    if let Some(queue) = words::queue(&panel.step) {
+    if let Some(wait) = &holds.sign_off_wait {
+        out.put(b"wait: ");
+        render::document::wait_text(wait, None, &crate::root::Parts, out);
+        out.put(b"\n");
+    } else if let Some(queue) = words::queue(&panel.step) {
         out.put(b"queued: place ");
         out.number(u64::from(queue.place));
         for (i, task) in queue.ahead.iter().enumerate() {

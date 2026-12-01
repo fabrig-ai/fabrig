@@ -1146,7 +1146,7 @@ fn an_ordinary_way_may_take_more_than_twenty_four_stops() {
 #[test]
 fn a_turn_member_reports_the_owner_ask_and_keeps_it_when_the_turn_ends() {
     use jig_domain_core_vocabulary::waits::{AtBound, ReportedBound};
-    use temper_client_protocol_wire::waits::{CHANGE_READY, THING_TASK};
+    use temper_client_protocol_wire::waits::{CHANGE_READY, THING_OWNER_SIGN_OFF, THING_TASK};
     let mut turn = Turn::new(false, true, false);
     assert_eq!(turn.d.landing_of(FIRST), Some(TASK));
     let ask = OwnerAsk { task: 71, revision: 1, head: turn.head, since: Wall::from_nanos(1) };
@@ -1157,7 +1157,7 @@ fn a_turn_member_reports_the_owner_ask_and_keeps_it_when_the_turn_ends() {
             CHANGE_READY,
             ask.since,
             ReportedBound::Figure(AtBound::Overdue),
-            &[wait_thing(THING_TASK, ask.task)],
+            &[wait_thing(THING_OWNER_SIGN_OFF, u64::from(PROJECT)), wait_thing(THING_TASK, ask.task)],
         )
     };
     assert_eq!(wait_report(&requests, FIRST), Some([wait].as_slice()));

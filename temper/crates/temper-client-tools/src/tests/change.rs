@@ -704,6 +704,119 @@ fn a_change_task_hold_changes_the_digest_without_a_forge_panel_change() {
     contains(&answer.stdout, b"Deadline passed");
 }
 
+const SIGN_OFF_SINCE: skein_lib::Wall = skein_lib::Wall::from_nanos(1_792_854_120_000_000_000);
+const SIGN_OFF_DUE: skein_lib::Wall = skein_lib::Wall::from_nanos(1_792_868_520_000_000_000);
+const OWNER_ASK_WAIT: &[u8] = b"wait: sign-off at queued: the owners' sign-off of project 1's .temper/, task 3 \xc2\xb7 since 2026-10-24 15:02 UTC \xc2\xb7 is overdue at 2026-10-24 19:02 UTC\n";
+const OWNER_ASK_JSON: &[u8] = br#""wait":{"task":2,"kind":"sign-off","object":{"procedure":{"step":111,"things":[{"what":18,"number":1,"owner":null},{"what":2,"number":3,"owner":null}]}},"since":1792854120000000000,"bound":{"at":1792868520000000000,"then":"overdue"},"hears":null}"#;
+
+fn queued() -> w::ChangePanel {
+    panel(w::Step::Queued(w::Queued { place: 1, ahead: List::with_capacity(0) }))
+}
+
+fn sign_off(things: List<c::Thing>) -> c::Wait {
+    c::Wait {
+        task: 2,
+        kind: c::WaitKind::SignOff,
+        object: c::WaitObject::Procedure { step: wire::waits::CHANGE_QUEUED, things },
+        since: SIGN_OFF_SINCE,
+        bound: c::waits::Bound::At { at: SIGN_OFF_DUE, then: c::AtBound::Overdue },
+        hears: None,
+        deferral: None,
+    }
+}
+
+fn owner_ask_wait() -> c::Wait {
+    sign_off(List::from_boxed(Box::new([
+        c::Thing { what: wire::waits::THING_OWNER_SIGN_OFF, number: 1, owner: None },
+        c::Thing { what: wire::waits::THING_TASK, number: 3, owner: None },
+    ])))
+}
+
+fn task_waiting_on(wait: c::Wait) -> c::Task {
+    let mut task = task(false, false);
+    task.wait = Some(wait.clone());
+    task.waits = List::from_boxed(Box::new([wait]));
+    task.wait_count = task.waits.len();
+    task
+}
+
+fn show_queued(json: bool, doc: c::Task) -> jig::Printed {
+    let mut root = f::signed_in(f::PARTY);
+    let call = root.submit_prepared(f::call(&["change", "show", "2", "--project", "1"]), json, None);
+    root.serve(call, f::task_result(doc));
+    deliver_panel(&mut root, queued());
+    let answer = root.answer(call).expect("change show answered");
+    assert_eq!(answer.status, 0);
+    answer
+}
+
+#[test]
+fn an_own_sign_off_wait_replaces_the_queue_place_in_text_and_json() {
+    let rule = sign_off(List::from_boxed(Box::new([
+        c::Thing { what: wire::waits::THING_RULE, number: 5, owner: None },
+        c::Thing { what: wire::waits::THING_ROLE, number: 0, owner: None },
+    ])));
+    for (wait, text, json) in [
+        (owner_ask_wait(), OWNER_ASK_WAIT, OWNER_ASK_JSON),
+        (rule, b"wait: sign-off at queued: rule 5, role 0 \xc2\xb7 since 2026-10-24 15:02 UTC \xc2\xb7 is overdue at 2026-10-24 19:02 UTC\n", br#""wait":{"task":2,"kind":"sign-off","object":{"procedure":{"step":111,"things":[{"what":7,"number":5,"owner":null},{"what":6,"number":0,"owner":null}]}},"since":1792854120000000000,"bound":{"at":1792868520000000000,"then":"overdue"},"hears":null}"#),
+    ] {
+        let doc = task_waiting_on(wait);
+        let plain = show_queued(false, doc.clone());
+        contains(&plain.stdout, b"step: queued\n");
+        contains(&plain.stdout, text);
+        assert!(skein_lib::bytes::find(&plain.stdout, b"queued: place").is_none());
+        let structured = show_queued(true, doc);
+        f::unique_keys(&structured.stdout).expect("valid change JSON");
+        contains(&structured.stdout, json);
+        assert!(skein_lib::bytes::find(&structured.stdout, br#""queue":"#).is_none());
+        contains(&plain.stdout, &f::last_digest(&structured.stdout));
+    }
+}
+
+#[test]
+fn descendant_waits_leave_the_queue_place_and_digest_unchanged() {
+    let mut sign_off = owner_ask_wait();
+    sign_off.task = 3;
+    let mut party = f::question_to_task(3);
+    party.kind = c::WaitKind::Party;
+    party.object = c::WaitObject::Entry {
+        kind: c::WaitedFor::PersonTask,
+        number: 3,
+        at: c::EscalationHolder::Role { project: 1, role: 0 },
+    };
+    for json in [false, true] {
+        let baseline = show_queued(json, task(false, false));
+        contains(&baseline.stdout, if json { br#""queue":{"place":1,"ahead":[]}"# } else { b"queued: place 1\n" });
+        for wait in [&sign_off, &party] {
+            let answer = show_queued(json, task_waiting_on(wait.clone()));
+            assert_eq!(answer.stdout, baseline.stdout);
+        }
+    }
+}
+
+#[test]
+fn a_sign_off_wait_appearing_and_clearing_changes_the_digest_without_a_panel_update() {
+    let mut root = f::signed_in(f::PARTY);
+    let baseline = f::last_digest(&show_queued(true, task(false, false)).stdout);
+    let waiting = task_waiting_on(owner_ask_wait());
+    let subject = client::Watchable::Jig(c::Subject::Task { task: 2 });
+    let mut since = baseline.clone();
+    for (before, after) in [(task(false, false), waiting.clone()), (waiting, task(false, false))] {
+        root.pending_reads.push(root.next + 1);
+        let call = root.wait_since(&["change", "show", "2", "--project", "1"], &["--until", "changed"], &since);
+        root.serve(call, f::task_result(before));
+        deliver_panel(&mut root, queued());
+        assert!(root.answer(call).is_none());
+        root.deliver_subject(&subject, c::Delivery::Task(Box::new(after)));
+        let answer = root.answer(call).expect("the task's wait changes the digest without a forge update");
+        assert_eq!(answer.status, 0);
+        let digest = f::last_digest(&answer.stdout);
+        assert_ne!(digest, since);
+        since = digest;
+    }
+    assert_eq!(since, baseline);
+}
+
 #[test]
 fn a_panel_ending_during_a_delegate_read_still_reads_the_change_task() {
     let mut root = f::signed_in(f::PARTY);

@@ -12,7 +12,7 @@ mod unread;
 pub(super) mod waits;
 mod workers;
 pub(super) use proposal::projects_text;
-pub use waits::{deferral_text, encode_deferral, wait_text};
+pub use waits::{deferral_text, encode_deferral, wait_json, wait_text};
 pub(super) mod question;
 pub(crate) mod settings;
 use super::{Text, acts};
