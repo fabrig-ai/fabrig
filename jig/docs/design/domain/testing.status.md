@@ -2,7 +2,6 @@
 
 2026-12-01. Where jig's code lags or departs from [testing.md](testing.md).
 
-- **Not yet:** 4: `jig_domain_core::test_access` compiled in every build with no cargo feature, its gate the repository step's rule, and the engine's `drain_facts` beside it. [in flight: change 28352]
 - **Design departs:** 4: temper-engine-domain's `Domain::drain_facts`
   stays on the root, compiled in every build and hidden from the
   documentation, where the request of 2026-12-01 moves it into the

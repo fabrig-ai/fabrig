@@ -2,7 +2,6 @@
 
 2026-12-01. Where the slow tier runner's code lags or departs from [design.md](design.md).
 
-- **Not yet:** 11.2, 11.9: `build-profile-targets` builds every test program of its selection in one build, and each suite plans from one listing over its whole selection, with no unit-graph check and nothing reading `TIERS_PROFILE_TARGETS` or `TIERS_PRE_PR_TARGETS`. [in flight: change 28348]
 - **Not yet:** 7.3, 11.7: on macOS, which has no `/proc`, `cpu.py`'s `session_processes` cannot list a stopped command's session, so stopping one (a wall hard limit, an interrupt, a failed listing) raises `FileNotFoundError` in place of settling it. A run that ends by itself never reaches it, and the macOS workflow's parts set no wall hard limit, so nothing on their path reaches it before their tests run.
 
 The gate tables' form and figures, the summary by layer, the ledger, the
