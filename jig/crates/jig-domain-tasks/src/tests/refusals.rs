@@ -1,4 +1,4 @@
-use super::revisions::{Harness, task};
+use super::revisions::{Harness, person_report, task};
 use crate::{Event, MessageKind, Party, Request};
 use alloc::boxed::Box;
 use skein_lib::Wall;
@@ -69,7 +69,8 @@ fn an_answers_refusals_are_kept_without_a_turn_or_charge() {
 const JOB_EXECUTOR: crate::Executor = crate::Executor::Job { kind: 7 };
 
 fn job(number: u64) -> crate::New {
-    let mut member = jig_tasks_kit::task_for(number, &[], JOB_EXECUTOR);
+    let mut member = task(number, &[]);
+    member.executor = JOB_EXECUTOR;
     member.spec.job =
         Some(Box::new(crate::JobSpec { bytes: Box::new([0xff]), deadline: skein_lib::Duration::from_secs(7) }));
     member.spec.words = Box::new([]);
@@ -119,9 +120,9 @@ fn admitted_tasks_hold_the_part_their_batch_named() {
     let mut h = Harness::with_person_reports();
     h.make(
         [
-            jig_tasks_kit::task_for(PARENT, &[], PROCEDURE),
-            jig_tasks_kit::task_for(AGENT, &[], CHARTERED),
-            jig_tasks_kit::person_report(PERSON, &[], ADDRESS),
+            crate::New { executor: PROCEDURE, ..task(PARENT, &[]) },
+            crate::New { executor: CHARTERED, ..task(AGENT, &[]) },
+            person_report(PERSON, &[], ADDRESS),
         ]
         .into(),
     );

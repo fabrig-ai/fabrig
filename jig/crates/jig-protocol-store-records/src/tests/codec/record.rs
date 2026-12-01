@@ -161,7 +161,7 @@ fn non_hosted_tasks_write_only_creation_values_for_runs() {
     }
 }
 
-mod legacy;
+mod flat_rows;
 
 #[test]
 fn agent_charter_and_budget_round_trip_live_and_ended() {
@@ -194,13 +194,13 @@ fn agent_charter_and_budget_round_trip_live_and_ended() {
 }
 
 #[test]
-fn legacy_executor_records_round_trip_byte_for_byte() {
-    legacy::round_trip();
+fn flat_task_records_round_trip_byte_for_byte() {
+    flat_rows::round_trip();
 }
 
 #[test]
 fn stored_fields_outside_the_executor_part_are_refused() {
-    legacy::refuse_foreign_fields();
+    flat_rows::refuse_foreign_fields();
 }
 
 #[test]

@@ -225,7 +225,7 @@ fn restore_refuses_wrong_project_zero_and_duplicate_room_orders() {
         match invalid {
             1 => {
                 row.procedure_mut().expect("procedure task fixture").room_wait.as_mut().unwrap().room =
-                    LiveRoom::Project(2)
+                    LiveRoom::Project(2);
             }
             2 => row.procedure_mut().expect("procedure task fixture").room_wait.as_mut().unwrap().order = 0,
             3 => row.procedure_mut().expect("procedure task fixture").room_wait.as_mut().unwrap().order = 1,

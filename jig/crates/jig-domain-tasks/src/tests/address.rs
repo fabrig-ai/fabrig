@@ -49,7 +49,7 @@ fn readdressing_keeps_the_notice_and_restarts_the_person_wait() {
     const OLD: PersonAddress = PersonAddress::Role(4);
     const NEW: PersonAddress = PersonAddress::Person(8);
     let mut h = Harness::with_person_reports();
-    let member = jig_tasks_kit::person_report(TASK, &[], OLD);
+    let member = person_report(TASK, &[], OLD);
     h.make(Vec::from([member]));
     h.send(Event::TakePerson { reply_to: to(), task: TASK, person: TAKER });
     let stall = h.env.limits.person_stall.as_nanos();

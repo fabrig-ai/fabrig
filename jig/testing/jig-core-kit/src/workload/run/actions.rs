@@ -271,6 +271,8 @@ mod tests {
         assert!(!holds(Moment::Held, people::RELEASES_A_TASK, &row, false));
         assert!(!holds(Moment::QuestionOpen, people::ANSWERS_LATE, &row, false));
         assert!(!holds(Moment::RunEnded, people::ANSWERS_AN_ENDED_RUN, &row, true));
+        row.run_mut().expect("hosted fixture").last_answer = Some(row.attempt);
+        assert!(holds(Moment::RunEnded, people::WORDS_AFTER_ITS_RUN_ENDED, &row, false));
         row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Role(0)));
         let part = row.person_mut().expect("person task fixture");
         part.person_wait = Some(tasks::PersonWait {
@@ -297,7 +299,5 @@ mod tests {
             source: None,
         };
         assert!(holds(Moment::DeadlineHeld, crate::open::AMENDS_A_PASSED_DEADLINE, &row, false));
-        row.run_mut().expect("hosted fixture").last_answer = Some(row.attempt);
-        assert!(holds(Moment::RunEnded, people::WORDS_AFTER_ITS_RUN_ENDED, &row, false));
     }
 }
