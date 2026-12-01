@@ -349,6 +349,21 @@ so that what a page accepts is what lands:
   one holding those two keys alone. A file the batch doesn't name keeps
   its last good text; one the batch's `offer` no longer names is judged
   as a way's file `offer` doesn't name.
+- **The stock's files where it takes a stock way:** then, for each name
+  of the batch's `offer` whose way's file neither the batch nor the last
+  good tree holds, the gallery's built way of that name
+  (`../../protocol/way-gallery.md`, 2), the stock three among them: its
+  way's file and its own charter files, whole, each at a path the tree
+  so far lacks; and for each charter a way of the composed tree names
+  whose file the tree lacks, the deployment's charter of that name with
+  the stock's text, its words without its overlay's in the charter
+  file's form, as `temper ctl charter copy` writes it. So a batch is
+  composed as `temper ctl way copy` copies (`../../client/ctl/ways.md`,
+  3), and the tree judged is the tree a change writes
+  (`change/written.md`, 3). A name the gallery has no built way of, and
+  a charter the deployment lacks, add nothing, and the judgement says
+  what is missing. The stock's texts are the deployment's charters as
+  the root last gave them, kept in memory beside their room.
 - **Judged as a landing's tree is:** the one judgement of this section,
   its ways' nested-path bound among it (`../../protocol/way-file.md`,
   9), given the composed files, the home and the deployment's charters
@@ -368,8 +383,8 @@ so that what a page accepts is what lands:
   repository``, or the home's `.temper/` is unread,
   ``.temper/: the home's tree isn't read yet``.
 - **Nothing kept:** the read stores nothing, marks no subject and starts
-  nothing; the batch lands only by a change, judged again by this
-  section's check.
+  nothing; the batch lands only by a change, the one `WriteWays` writes
+  from it (`change/written.md`), judged again by this section's check.
 
 ## 5. The owners' sign-off
 

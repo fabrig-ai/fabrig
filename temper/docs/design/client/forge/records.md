@@ -636,8 +636,15 @@
     (`../../domain/landing-share.md`, 4): `main` and `other` each
     `merge` or `squash`, as the file gives them, a member left out at
     its default.
+  - `writing`, option, none when absent, a `WaysWriting { task, title }`:
+    the project's live change written from a batch of ways, the newest
+    where several live, `task` its number (u64) and `title` at most 256
+    bytes (`../../domain/forge/change/written.md`, 7); and `own_ways`,
+    bool, `false` when absent, whether the home's last good revision
+    holds `.temper/ways.toml`.
 
-  Marked at each committed change of settings, at each decision that saves
+  Marked at each committed change of settings, as a change written from a
+  batch of ways is made and as it ends, at each decision that saves
   a repository's own revision, at each save of the home's `.temper/`
   revision (`../../domain/forge/temper-dir.md`), so that a landing that
   changes the project's ways redraws them by the watch's revision, at

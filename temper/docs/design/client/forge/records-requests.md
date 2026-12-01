@@ -261,6 +261,17 @@ This document holds the forge's request records, split from [`records.md`](recor
   `core_refused`, jig's refusal facts whole, for the core's refusals and
   the builder's (`../../domain/forge/change/opened.md`, 3); or
   *unknown*, no longer held.
+- **`WriteWays`,** `write_ways`, appended after the family's last
+  request: of the project its batch names, from any party with a role
+  there, the core judging whether the role may make the change
+  (`../../domain/forge/change/written.md`, 2): `batch`, the read's
+  `WaysBatchRead` whole (`records.md`, 13), so that what a page drew is
+  what it sends. Its outcomes: *opened*, `opened`, `Opened`, its `task`,
+  as `OpenChange`'s; *ways refused*, `ways_refused`, appended after the
+  family's last, `WaysRefused`: `faults`, at most 16, each at most 1,024
+  bytes, written as the read's are, and `past`, u32, how many the
+  judgement counted past them; the family's `core_refused`; or
+  *unknown*, no longer held.
 - **`FindingRefusal`:** `no_area`, the project's areas' names, at most
   16; `full`, how many are `new`; `not_yours`, its holder, a `Holder`,
   `task`, `party` or `role` with its number; `no_finding`; `no_goal`, a
