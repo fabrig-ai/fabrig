@@ -1,6 +1,6 @@
 # reads: status
 
-2026-11-26. Where the tree's code lags or departs from [reads.md](reads.md).
+2026-12-01. Where the tree's code lags or departs from [reads.md](reads.md).
 
 `requests.md`, section 2, and `documents.md`, section 1 have no known gap in `ChangeModel`, numbered model
 settings, source and estimated-price facts, the project's omitted count
@@ -9,6 +9,7 @@ per-account provider-list narrowing, list history or new-label deadlines.
 `ReadLists` carries the provider and returns the number of reads; account
 times reach the accounts watch without marking an unchanged offer.
 
+- **Not yet:** 1: a read is answered busy as soon as the engine's loads are full, with no wait for its turn [in flight: change 29959].
 - **Not yet:** 1: a deleted project's read answers unknown, not gone [in flight: change 629].
 - **Not yet:** 1: an `inbox` read of needs past the engine's cached prefix goes to the store, which holds none [in flight: change 7577].
 
