@@ -7,7 +7,7 @@ use std::{
 };
 
 use fabrig_boundary::{
-    schema_texts::{findings, inspect, owners},
+    schema_texts::{findings, inspect, owners, try_findings},
     snapshot::Snapshot,
 };
 use skein_scratch::Scratch;
@@ -96,20 +96,24 @@ fn owned_literal_prefilter_agrees_with_the_full_scan() {
     assert_eq!(findings(&snapshot), unfiltered);
 }
 
-#[test]
-#[should_panic(
-    expected = "tracked Rust source: Error { kind: InvalidData, message: \"stream did not contain valid UTF-8\" }"
-)]
-fn invalid_utf8_with_a_schema_marker_fails() {
-    let (_scratch, snapshot) = tree(&[("invalid.rs", b"include_str!(\"people-v1.schema\"); \xff")]);
-    let _ = findings(&snapshot);
+fn assert_invalid_utf8(snapshot: &Snapshot) {
+    let error = try_findings(snapshot).expect_err("the schema scan must refuse invalid UTF-8");
+    assert!(
+        error.contains(
+            r#"tracked Rust source: Error { kind: InvalidData, message: "stream did not contain valid UTF-8" }"#
+        ),
+        "{error}"
+    );
 }
 
 #[test]
-#[should_panic(
-    expected = "tracked Rust source: Error { kind: InvalidData, message: \"stream did not contain valid UTF-8\" }"
-)]
+fn invalid_utf8_with_a_schema_marker_fails() {
+    let (_scratch, snapshot) = tree(&[("invalid.rs", b"include_str!(\"people-v1.schema\"); \xff")]);
+    assert_invalid_utf8(&snapshot);
+}
+
+#[test]
 fn invalid_utf8_without_a_schema_marker_fails() {
     let (_scratch, snapshot) = tree(&[("invalid.rs", b"\xff")]);
-    let _ = findings(&snapshot);
+    assert_invalid_utf8(&snapshot);
 }

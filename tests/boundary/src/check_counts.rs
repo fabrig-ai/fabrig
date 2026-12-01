@@ -42,16 +42,24 @@ pub fn finding(path: &str, line: usize, source: &str, listed: bool) -> Option<St
 /// Check the tracked sources against the list of kit files allowed to record checks.
 #[must_use]
 pub fn findings(snapshot: &Snapshot, kit_files: &str) -> Vec<String> {
+    try_findings(snapshot, kit_files).unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// Check the tracked sources, returning read errors instead of panicking on them.
+///
+/// # Errors
+/// Returns the path and error if a tracked Rust file cannot be inspected or read as UTF-8.
+pub fn try_findings(snapshot: &Snapshot, kit_files: &str) -> Result<Vec<String>, String> {
     let mut remaining: BTreeSet<_> = kit_files.lines().collect();
     assert_eq!(remaining.len(), kit_files.lines().count(), "each kit file is listed once");
     let mut findings = Vec::new();
     for path in rust_paths(snapshot) {
         let file = Path::new(path);
         // Like git grep, inspect regular files as stored, not symlink targets.
-        if !matches!(snapshot.stored(file).unwrap_or_else(|error| panic!("{path}: {error}")), Stored::File(_)) {
+        if !matches!(snapshot.stored(file).map_err(|error| format!("{path}: {error}"))?, Stored::File(_)) {
             continue;
         }
-        let source = snapshot.text(file).unwrap_or_else(|error| panic!("{path}: {error}"));
+        let source = snapshot.text(file).map_err(|error| format!("{path}: {error}"))?;
         if let Some(line) = reference_line(source)
             && let Some(finding) = finding(path, line, source, remaining.remove(path))
         {
@@ -61,5 +69,5 @@ pub fn findings(snapshot: &Snapshot, kit_files: &str) -> Vec<String> {
     for path in remaining {
         findings.push(format!("{path}: listed kit file has no counter use"));
     }
-    findings
+    Ok(findings)
 }

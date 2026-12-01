@@ -3,7 +3,7 @@
 use std::{fs, os::unix::fs::symlink, process::Command};
 
 use fabrig_boundary::{
-    check_counts::{finding, findings, reference_line},
+    check_counts::{finding, findings, reference_line, try_findings},
     identifier_line,
     snapshot::Snapshot,
 };
@@ -67,17 +67,16 @@ fn scan_invalid_counter_source(bytes: &[u8]) {
     let scratch = Scratch::new("invalid-counter-source");
     fs::write(scratch.path().join("invalid.rs"), bytes).expect("fixture source");
     let snapshot = Snapshot::walked(scratch.path()).expect("list fixture sources");
-    let _ = findings(&snapshot, "");
+    let error = try_findings(&snapshot, "").expect_err("the counter scan must refuse invalid UTF-8");
+    assert!(error.contains("invalid.rs: stream did not contain valid UTF-8"), "{error}");
 }
 
 #[test]
-#[should_panic(expected = "invalid.rs: stream did not contain valid UTF-8")]
 fn invalid_utf8_with_a_counter_marker_fails() {
     scan_invalid_counter_source(b"skein_checks \xff");
 }
 
 #[test]
-#[should_panic(expected = "invalid.rs: stream did not contain valid UTF-8")]
 fn invalid_utf8_without_a_counter_marker_fails() {
     scan_invalid_counter_source(b"\xff");
 }

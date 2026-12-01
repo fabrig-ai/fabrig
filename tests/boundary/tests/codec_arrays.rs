@@ -3,7 +3,7 @@
 use std::{fs, process::Command};
 
 use fabrig_boundary::{
-    codec_arrays::{counted_arrays, findings, parsed_counted_arrays},
+    codec_arrays::{counted_arrays, findings, parsed_counted_arrays, try_findings},
     snapshot::Snapshot,
 };
 
@@ -81,17 +81,16 @@ fn scan_invalid_codec_source(bytes: &[u8]) {
     fs::create_dir_all(&directory).expect("fixture directory");
     fs::write(directory.join("invalid.rs"), bytes).expect("fixture source");
     let snapshot = Snapshot::walked(scratch.path()).expect("list fixture sources");
-    let _ = findings(&snapshot);
+    let error = try_findings(&snapshot).expect_err("the codec scan must refuse invalid UTF-8");
+    assert!(error.contains("invalid.rs: stream did not contain valid UTF-8"), "{error}");
 }
 
 #[test]
-#[should_panic(expected = "invalid.rs: stream did not contain valid UTF-8")]
 fn invalid_utf8_with_array_markers_fails() {
     scan_invalid_codec_source(b"[bool; 4] \xff");
 }
 
 #[test]
-#[should_panic(expected = "invalid.rs: stream did not contain valid UTF-8")]
 fn invalid_utf8_without_array_markers_fails() {
     scan_invalid_codec_source(b"\xff");
 }

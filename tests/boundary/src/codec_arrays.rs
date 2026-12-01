@@ -44,10 +44,18 @@ pub fn parsed_counted_arrays(source: &syn::File) -> usize {
 /// Report schema-sized array types in tracked codecs of the given repository.
 #[must_use]
 pub fn findings(snapshot: &Snapshot) -> Vec<String> {
+    try_findings(snapshot).unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// Report schema-sized array types, returning read errors instead of panicking on them.
+///
+/// # Errors
+/// Returns the path and error if a tracked codec cannot be read as UTF-8.
+pub fn try_findings(snapshot: &Snapshot) -> Result<Vec<String>, String> {
     let mut failures = Vec::new();
     for path in rust_paths(snapshot) {
         if path.contains("/src/generated/") || path.starts_with("skein/tests/codec/src/") {
-            let source = snapshot.text(Path::new(path)).unwrap_or_else(|why| panic!("{path}: {why}"));
+            let source = snapshot.text(Path::new(path)).map_err(|why| format!("{path}: {why}"))?;
             let count = counted_arrays(source);
             if count != 0 {
                 failures
@@ -55,5 +63,5 @@ pub fn findings(snapshot: &Snapshot) -> Vec<String> {
             }
         }
     }
-    failures
+    Ok(failures)
 }

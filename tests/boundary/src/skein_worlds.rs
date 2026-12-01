@@ -247,16 +247,24 @@ impl Walk {
 /// Check seam paths, package-local module paths and ignored exclusions in one source walk.
 #[must_use]
 pub fn walk(snapshot: &Snapshot) -> Walk {
+    try_walk(snapshot).unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// Check the world rules in one walk, returning read errors instead of panicking on them.
+///
+/// # Errors
+/// Returns the path and error if a tracked Rust file cannot be read as UTF-8.
+pub fn try_walk(snapshot: &Snapshot) -> Result<Walk, String> {
     scan(snapshot, true)
 }
 
 /// The fixture's reference walk, without the seam and exclusion-name prefilters.
 #[must_use]
 pub fn walk_unfiltered(snapshot: &Snapshot) -> Walk {
-    scan(snapshot, false)
+    scan(snapshot, false).unwrap_or_else(|error| panic!("{error}"))
 }
 
-fn scan(snapshot: &Snapshot, filtered: bool) -> Walk {
+fn scan(snapshot: &Snapshot, filtered: bool) -> Result<Walk, String> {
     let root = snapshot.root();
     let manifests = snapshot
         .paths()
@@ -269,7 +277,7 @@ fn scan(snapshot: &Snapshot, filtered: bool) -> Walk {
     let mut scenarios = Vec::new();
     for path in rust_paths(snapshot) {
         let file = Path::new(path);
-        let source = snapshot.text(file).unwrap_or_else(|why| panic!("{path}: {why}"));
+        let source = snapshot.text(file).map_err(|why| format!("{path}: {why}"))?;
         if let Some(tree) = source_tree(file)
             && !file.starts_with("skein/testing/skein-world")
             && !file.starts_with("skein/tests/world")
@@ -303,5 +311,5 @@ fn scan(snapshot: &Snapshot, filtered: bool) -> Walk {
         }
     }
     walk.failures.sort();
-    walk
+    Ok(walk)
 }

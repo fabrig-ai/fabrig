@@ -6,7 +6,7 @@
 use std::{fs, path::Path};
 
 use fabrig_boundary::{
-    skein_worlds::{Walk, packages, walk, walk_unfiltered, world_edges},
+    skein_worlds::{Walk, packages, try_walk, walk, walk_unfiltered, world_edges},
     snapshot::Snapshot,
 };
 use serde_json::Value;
@@ -223,16 +223,21 @@ fn routing_prefilters_agree_with_the_reference_walk() {
     assert!(filtered.parsed < unfiltered.parsed);
 }
 
-#[test]
-#[should_panic(expected = "invalid.rs: stream did not contain valid UTF-8")]
-fn invalid_utf8_with_a_world_marker_fails() {
-    let (_scratch, snapshot) = tree(&[("skein/invalid.rs", b"skein_forge_connection::seam \xff")]);
-    let _ = walk(&snapshot);
+fn assert_invalid_utf8(snapshot: &Snapshot) {
+    let Err(error) = try_walk(snapshot) else {
+        panic!("the world scan must refuse invalid UTF-8");
+    };
+    assert!(error.contains("invalid.rs: stream did not contain valid UTF-8"), "{error}");
 }
 
 #[test]
-#[should_panic(expected = "invalid.rs: stream did not contain valid UTF-8")]
+fn invalid_utf8_with_a_world_marker_fails() {
+    let (_scratch, snapshot) = tree(&[("skein/invalid.rs", b"skein_forge_connection::seam \xff")]);
+    assert_invalid_utf8(&snapshot);
+}
+
+#[test]
 fn invalid_utf8_without_a_world_marker_fails() {
     let (_scratch, snapshot) = tree(&[("skein/invalid.rs", b"\xff")]);
-    let _ = walk(&snapshot);
+    assert_invalid_utf8(&snapshot);
 }

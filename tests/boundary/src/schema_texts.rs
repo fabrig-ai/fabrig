@@ -183,13 +183,21 @@ fn inspect_with_inputs(
 /// Check the tracked sources for exactly one owner embed of each current schema text.
 #[must_use]
 pub fn findings(snapshot: &Snapshot) -> Vec<String> {
-    let list = snapshot.text(Path::new("tools/merge/codecs.txt")).expect("codec list");
+    try_findings(snapshot).unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// Check schema text embeds, returning read errors instead of panicking on them.
+///
+/// # Errors
+/// Returns a diagnostic if the codec list or a tracked Rust source cannot be read as UTF-8.
+pub fn try_findings(snapshot: &Snapshot) -> Result<Vec<String>, String> {
+    let list = snapshot.text(Path::new("tools/merge/codecs.txt")).map_err(|why| format!("codec list: {why:?}"))?;
     let owners = owners(list);
     let mut counts = BTreeMap::<_, usize>::new();
     let mut failures = Vec::new();
     for path in rust_paths(snapshot) {
         let file = Path::new(path);
-        let source = snapshot.text(file).expect("tracked Rust source");
+        let source = snapshot.text(file).map_err(|why| format!("tracked Rust source: {why:?}"))?;
         if !source.contains("include_str") {
             continue;
         }
@@ -215,5 +223,5 @@ pub fn findings(snapshot: &Snapshot) -> Vec<String> {
             failures.push(format!("{}: expected one owner embed, found {count}", schema.display()));
         }
     }
-    failures
+    Ok(failures)
 }
