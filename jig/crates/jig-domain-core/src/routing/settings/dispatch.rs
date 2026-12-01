@@ -196,7 +196,7 @@ fn preflight(
         return Err(people::Refusal::Stale { newest: core.current.newest() });
     }
     if proposal.is_some() {
-        // A historical proposal can reintroduce a default hidden by the current charter.
+        // Accepting a restore can bring back a default hidden by the current charter.
         for item in &change.items {
             if let (s::Setting::Charter(_), s::Edit::Reset) = (item.setting, &item.edit) {
                 if let Some((at, setting, _)) = core.charter_room_edit(&env.limits, &change.items) {
