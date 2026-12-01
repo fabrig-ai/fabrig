@@ -657,6 +657,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::FileRedFinding { .. }
                 | top::Request::FileVerdict { .. }
                 | top::Request::ReturnFinding(_)
+                | top::Request::SettleFindingHolding { .. }
                 | top::Request::FailRepair { .. }
                 | top::Request::MakingCopied { .. }
                 | top::Request::MakingAct { .. }

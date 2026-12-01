@@ -713,6 +713,14 @@ record FindingCleared = d::FindingCleared { at via s::wall }
 record FindingSignature by hand
 record VerdictFiling = d::VerdictFiling
 record TierRow by hand
+record FindingAnswerCondition
+record FindingTaskCondition
+record FindingTimeCondition
+enum FindingDeferUntil = d::findings::DeferUntil { at { at via s::wall } }
+record FindingHeard
+record FindingDeferred
+enum FindingHoldingState = d::HoldingState { heard { at via s::wall } }
+record FindingHolding = d::FindingHolding { since via s::wall, due via s::wall }
 record Finding by hand
 record Escalation = d::Escalation { findings slice }
 record Device by hand

@@ -12,6 +12,19 @@ use temper_engine_domain_world::{
     tier_runs::{self, LANDING_TICKS, RUN_TICKS, task, tier, until},
 };
 
+/// The first park with an owed finding can wake the holder with its reminder.
+pub(super) fn reminded_run(world: &mut World, previous: &engine::Assignment) -> Option<engine::Assignment> {
+    if !task(world, previous.task).connector_holdings.iter().any(|kept| kept.state.reminder.is_some()) {
+        return None;
+    }
+    until(world, LANDING_TICKS, "holding reminder wakes its holder", |world| {
+        world.assigned.iter().any(|run| run.task == previous.task && run.attempt > previous.attempt)
+    });
+    let run = world.assigned.iter().rev().find(|run| run.task == previous.task).expect("woken holder");
+    assert!(run.messages.iter().any(|word| word.kind == tasks::MessageKind::HoldingReminder));
+    Some(run.clone())
+}
+
 fn world() -> (World, u64) {
     world_with_wait(temper_engine_domain_forge_change::Wait::Cleared)
 }
@@ -487,11 +500,19 @@ fn an_unlanded_routed_goal_ends_and_returns_its_red_to_the_triager_with_the_judg
         matches!(answer, engine::CallAnswer::Finding(answer) if matches!(answer.as_ref(), engine::FindingToolAnswer::Write(forge_top::FindingReply { result: Ok(forge_top::FindingDone::Routed(_)), .. })))
     );
     assert_eq!(findings(&world)[0].goal, Some(goal.task));
+    let routed = findings(&world)[0].holding.as_ref().expect("goal holding");
+    assert_eq!((routed.holder, routed.generation), (Some(goal.task), 2));
+    assert!(task(&world, triager).connector_holdings.is_empty());
     goal_landing::finish_goal(&mut world, &goal);
     let back = findings(&world)[0];
     assert_eq!(back.state, forge_top::FindingState::New);
     assert_eq!(back.goal, None);
     assert_eq!(back.hander, None);
+    let restarted = back.holding.as_ref().expect("triager holds the returned red");
+    assert_eq!(restarted.holder, Some(triager));
+    assert_eq!(restarted.generation, 3);
+    assert_eq!(restarted.state, forge_top::HoldingState::Delivered);
+    assert!(task(&world, goal.task).connector_holdings.is_empty());
     let repair = back.repair.as_ref().unwrap();
     assert_eq!(
         (repair.goal, repair.made, repair.attempts, repair.until, repair.judging),

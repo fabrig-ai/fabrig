@@ -3741,6 +3741,13 @@ pub enum Request {
     },
     /// Return a judged finding through the root's holder and news path.
     ReturnFinding(crate::Finding),
+    /// A finding ceased to hold this generation in the forge's decision.
+    SettleFindingHolding {
+        project: u32,
+        number: u32,
+        task: u64,
+        generation: u64,
+    },
     /// A live repair passed its wall deadline; ask jig to fail it once per start.
     FailRepair {
         project: u32,

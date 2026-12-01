@@ -91,6 +91,10 @@ pub(super) fn encode(row: &d::Finding) -> w::Finding {
             None => None,
         },
         escalation: row.escalation,
+        holding: match &row.holding {
+            Some(holding) => Some(crate::generated::store::finding_holding_to_record(holding)),
+            None => None,
+        },
         repair: match &row.repair {
             Some(repair) => Some(encode_repair(repair)),
             None => None,
@@ -123,6 +127,7 @@ pub(super) fn decode(row: w::Finding) -> Result<d::Finding, Undecodable> {
         cleared,
         repair,
         escalation,
+        holding,
     } = row;
     if number == 0 || !d::settings::words_fit(&title, 200) || !d::findings::body_fits(&body) {
         return Err(Undecodable::Malformed);
@@ -185,6 +190,10 @@ pub(super) fn decode(row: w::Finding) -> Result<d::Finding, Undecodable> {
             None => None,
         },
         escalation,
+        holding: match holding {
+            Some(record) => Some(decode_holding(record)?),
+            None => None,
+        },
         repair: match repair {
             Some(repair) => Some(decode_repair(repair)),
             None => None,
@@ -194,6 +203,14 @@ pub(super) fn decode(row: w::Finding) -> Result<d::Finding, Undecodable> {
             None => None,
         },
     })
+}
+
+fn decode_holding(record: w::FindingHolding) -> Result<d::FindingHolding, Undecodable> {
+    let holding = crate::generated::store::finding_holding_to_domain(record);
+    if !holding.fits() {
+        return Err(Undecodable::Malformed);
+    }
+    Ok(holding)
 }
 
 fn encode_blame(blame: &d::FindingBlame) -> w::FindingBlame {

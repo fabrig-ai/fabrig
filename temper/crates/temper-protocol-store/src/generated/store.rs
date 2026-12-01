@@ -13160,6 +13160,135 @@ pub fn verdict_filing_to_domain(record: crate::v25::VerdictFiling) -> Result<tem
     })
 }
 
+#[must_use]
+pub fn finding_defer_until_to_record(value: &temper_engine_domain_forge_vocabulary::findings::DeferUntil) -> crate::v25::FindingDeferUntil {
+    match value {
+        temper_engine_domain_forge_vocabulary::findings::DeferUntil::Answer { question: field_000000 } => crate::v25::FindingDeferUntil::Answer(crate::v25::FindingAnswerCondition {
+            question: *field_000000
+        }),
+        temper_engine_domain_forge_vocabulary::findings::DeferUntil::Task { task: field_000000 } => crate::v25::FindingDeferUntil::Task(crate::v25::FindingTaskCondition {
+            task: *field_000000
+        }),
+        temper_engine_domain_forge_vocabulary::findings::DeferUntil::At { at: field_000000 } => crate::v25::FindingDeferUntil::At(crate::v25::FindingTimeCondition {
+            at: skein_codec::convert::wall_to_record(field_000000)
+        }),
+    }
+}
+
+#[must_use]
+pub fn finding_defer_until_to_domain(record: crate::v25::FindingDeferUntil) -> temper_engine_domain_forge_vocabulary::findings::DeferUntil {
+    match record {
+        crate::v25::FindingDeferUntil::Answer(held) => {
+            let crate::v25::FindingAnswerCondition { question: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::findings::DeferUntil::Answer {
+                question: field_000000
+            }
+        },
+        crate::v25::FindingDeferUntil::Task(held) => {
+            let crate::v25::FindingTaskCondition { task: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::findings::DeferUntil::Task {
+                task: field_000000
+            }
+        },
+        crate::v25::FindingDeferUntil::At(held) => {
+            let crate::v25::FindingTimeCondition { at: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::findings::DeferUntil::At {
+                at: skein_codec::convert::wall_to_domain(field_000000)
+            }
+        },
+    }
+}
+
+#[must_use]
+pub fn finding_holding_state_to_record(value: &temper_engine_domain_forge_vocabulary::HoldingState) -> crate::v25::FindingHoldingState {
+    match value {
+        temper_engine_domain_forge_vocabulary::HoldingState::Delivered => crate::v25::FindingHoldingState::Delivered,
+        temper_engine_domain_forge_vocabulary::HoldingState::Blocked => crate::v25::FindingHoldingState::Blocked,
+        temper_engine_domain_forge_vocabulary::HoldingState::Heard { attempt: field_000000, at: field_000001 } => crate::v25::FindingHoldingState::Heard(crate::v25::FindingHeard {
+            attempt: *field_000000,
+            at: skein_codec::convert::wall_to_record(field_000001)
+        }),
+        temper_engine_domain_forge_vocabulary::HoldingState::Deferred { until: field_000000, words: field_000001 } => crate::v25::FindingHoldingState::Deferred(crate::v25::FindingDeferred {
+            until: finding_defer_until_to_record(field_000000),
+            words: field_000001.clone()
+        }),
+        temper_engine_domain_forge_vocabulary::HoldingState::Settled => crate::v25::FindingHoldingState::Settled,
+    }
+}
+
+#[must_use]
+pub fn finding_holding_state_to_domain(record: crate::v25::FindingHoldingState) -> temper_engine_domain_forge_vocabulary::HoldingState {
+    match record {
+        crate::v25::FindingHoldingState::Delivered => temper_engine_domain_forge_vocabulary::HoldingState::Delivered,
+        crate::v25::FindingHoldingState::Blocked => temper_engine_domain_forge_vocabulary::HoldingState::Blocked,
+        crate::v25::FindingHoldingState::Heard(held) => {
+            let crate::v25::FindingHeard { attempt: field_000000, at: field_000001 } = held;
+            temper_engine_domain_forge_vocabulary::HoldingState::Heard {
+                attempt: field_000000,
+                at: skein_codec::convert::wall_to_domain(field_000001)
+            }
+        },
+        crate::v25::FindingHoldingState::Deferred(held) => {
+            let crate::v25::FindingDeferred { until: field_000000, words: field_000001 } = held;
+            temper_engine_domain_forge_vocabulary::HoldingState::Deferred {
+                until: finding_defer_until_to_domain(field_000000),
+                words: field_000001
+            }
+        },
+        crate::v25::FindingHoldingState::Settled => temper_engine_domain_forge_vocabulary::HoldingState::Settled,
+    }
+}
+
+#[must_use]
+pub fn finding_holding_to_record(value: &temper_engine_domain_forge_vocabulary::FindingHolding) -> crate::v25::FindingHolding {
+    let temper_engine_domain_forge_vocabulary::FindingHolding { generation: field_000000, holder: field_000001, since: field_000002, state: field_000003, due: field_000004, raised: field_000005 } = value;
+    crate::v25::FindingHolding {
+        generation: *field_000000,
+        holder: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        since: skein_codec::convert::wall_to_record(field_000002),
+        state: finding_holding_state_to_record(field_000003),
+        due: match field_000004 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        raised: *field_000005
+    }
+}
+
+#[must_use]
+pub fn finding_holding_to_domain(record: crate::v25::FindingHolding) -> temper_engine_domain_forge_vocabulary::FindingHolding {
+    let crate::v25::FindingHolding { generation: field_000000, holder: field_000001, since: field_000002, state: field_000003, due: field_000004, raised: field_000005 } = record;
+    temper_engine_domain_forge_vocabulary::FindingHolding {
+        generation: field_000000,
+        holder: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        since: skein_codec::convert::wall_to_domain(field_000002),
+        state: finding_holding_state_to_domain(field_000003),
+        due: match field_000004 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        raised: field_000005
+    }
+}
+
 pub fn escalation_to_record(value: &temper_engine_domain_forge_vocabulary::Escalation) -> Result<crate::v25::Escalation, crate::v25::Problem> {
     let temper_engine_domain_forge_vocabulary::Escalation { task: field_000000, project: field_000001, by: field_000002, findings: field_000003, repair: field_000004, answered: field_000005 } = value;
     Ok(crate::v25::Escalation {

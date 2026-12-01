@@ -25,6 +25,7 @@ impl Domain {
             self.leave_escalation(limits, project, number, out);
             let row = self.finding_rows_mut(limits).get_mut(&(project, number)).expect("admitted finding");
             row.escalation = Some(escalation.task);
+            super::retire_holding(row, out);
             save(Stored::Finding(row.clone()), out);
         }
         self.keep_escalation(escalation, out);

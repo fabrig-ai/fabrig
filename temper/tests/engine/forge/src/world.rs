@@ -2588,6 +2588,7 @@ impl World {
                 | top::Request::FileRedFinding { .. }
                 | top::Request::FileVerdict { .. }
                 | top::Request::ReturnFinding(_)
+                | top::Request::SettleFindingHolding { .. }
                 | top::Request::FailRepair { .. }
                 | top::Request::WithdrawOwnerAsk { .. }
                 | top::Request::Reviewed { .. }

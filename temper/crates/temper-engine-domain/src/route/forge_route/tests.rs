@@ -1921,6 +1921,7 @@ fn planned_ci_repair(why: super::forge_change::Repair) -> smith_domain_run::Brie
                 (b"Task", text)
             }
             Planned::Connector { .. } => panic!("two repair sections"),
+            Planned::Holdings(_) => panic!("no holdings in the repair-context fixture"),
         };
         rendered.push(smith_domain_run::Section { title: title.into(), text: text[..size].into() }).unwrap();
     }

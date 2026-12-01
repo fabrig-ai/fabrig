@@ -16,6 +16,7 @@ use temper_engine_domain_reporting::findings;
 use temper_engine_domain_reporting::findings::{self as reporting, owns};
 mod class;
 pub(super) mod escalating;
+pub(crate) mod holdings;
 mod outlook;
 mod repairing;
 pub(super) use repairing::{GoalDraft, seeded as repair_seeded};
@@ -242,21 +243,22 @@ pub(super) fn commit(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    write: forge::FindingWrite,
+    mut write: forge::FindingWrite,
     notice: Notice,
 ) -> Result<u32, FindingRefusal> {
-    let row = &write.row;
+    let row = &mut write.row;
     let recipient = match row.state {
         forge::FindingState::New => {
             let roster = roster(domain, env, row.project);
-            match holder(domain, row.project, row.area.as_deref(), roster.as_ref()) {
-                Holder::Task(task) => Some(task),
-                Holder::Party(_) | Holder::Role(_) => None,
-            }
+            holdings::new_recipient(domain, row, roster.as_ref())
         }
-        forge::FindingState::Routed => row.goal,
-        forge::FindingState::Backlog | forge::FindingState::Dropped => None,
+        forge::FindingState::Routed if row.cleared.is_none() => row.goal,
+        forge::FindingState::Routed | forge::FindingState::Backlog | forge::FindingState::Dropped => None,
     };
+    if let Some(current) = domain.forge.finding(row.project, row.number) {
+        row.holding.clone_from(&current.holding);
+    }
+    holdings::assign(domain, env.wall, row, recipient);
     if notice != Notice::RedAlreadyTold
         && let Some(task) = recipient
         && let Some(subscription) = subscribe(domain, env, decision, task, row.project)
@@ -315,6 +317,13 @@ fn owners_moved(
     out: &mut Queue<forge::Request>,
 ) {
     let groups = findings::owners_moved(&mut domain.forge, &env.limits.forge, moves, out);
+    for &(project, number, new) in moves {
+        if let Some(row) = domain.forge.finding(project, number)
+            && row.state == forge::FindingState::New
+        {
+            holdings::reassign(domain, env, (project, number), holdings::task(new), out);
+        }
+    }
     for (&(project, task), numbers) in &groups {
         super::emit(
             decision,

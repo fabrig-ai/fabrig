@@ -209,6 +209,7 @@ fn red_passes_have_golden_keys_and_bytes_and_admit_only_bounded_matching_keys() 
 pub(super) fn finding() -> d::Finding {
     d::Finding {
         escalation: None,
+        holding: None,
         project: 1,
         number: 2,
         kind: d::FindingKind::Flake,
@@ -311,7 +312,7 @@ fn finding_options_have_golden_bytes_validate_signatures_and_charge_their_owned_
         } else {
             b"\0\0"
         };
-        let golden = skein_lib::bytes::concat(&[b"\0\x19\x25", &finding_prefix(), options, b"\0\0\0\0"]);
+        let golden = skein_lib::bytes::concat(&[b"\0\x19\x25", &finding_prefix(), options, b"\0\0\0\0\0"]);
         let stored = d::Stored::Finding(row.clone());
         assert_eq!(records::encode(&stored), golden);
         assert_eq!(records::decode(&golden, &bounds), Ok(stored));
@@ -375,4 +376,58 @@ fn finding_options_have_golden_bytes_validate_signatures_and_charge_their_owned_
     }
     let row = d::Stored::Finding(d::Finding { seen: Some(0), ..finding() });
     assert_eq!(records::decode(&records::encode(&row), &bounds), Err(Undecodable::Malformed));
+}
+
+#[test]
+fn a_finding_holding_round_trips_and_rejects_an_invalid_due() {
+    use d::findings::DeferUntil;
+    use d::{FindingHolding, HoldingState};
+    use skein_lib::Wall;
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let since = Wall::from_nanos(23);
+    let delivered = FindingHolding {
+        generation: 1,
+        holder: Some(7),
+        since,
+        state: HoldingState::Delivered,
+        due: Some(Wall::from_nanos(1_800_000_000_023)),
+        raised: false,
+    };
+    for (state, due, raised) in [
+        (HoldingState::Delivered, delivered.due, false),
+        (HoldingState::Blocked, delivered.due, false),
+        (HoldingState::Blocked, None, true),
+        (HoldingState::Heard { attempt: 9, at: Wall::from_nanos(24) }, None, false),
+        (
+            HoldingState::Deferred { until: DeferUntil::Answer { question: 3 }, words: b"asked".as_slice().into() },
+            None,
+            false,
+        ),
+        (
+            HoldingState::Deferred { until: DeferUntil::Task { task: 3 }, words: b"waiting".as_slice().into() },
+            None,
+            false,
+        ),
+        (
+            HoldingState::Deferred {
+                until: DeferUntil::At { at: Wall::from_nanos(24) },
+                words: b"grouping".as_slice().into(),
+            },
+            None,
+            false,
+        ),
+    ] {
+        let holding = FindingHolding { state, due, raised, ..delivered.clone() };
+        let stored = d::Stored::Finding(d::Finding { holding: Some(holding), ..finding() });
+        assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+    }
+    let mut settled = delivered.clone();
+    assert_eq!(settled.settle(), Some((7, 1)));
+    let settled = d::Stored::Finding(d::Finding { holding: Some(settled), ..finding() });
+    assert_eq!(records::decode(&records::encode(&settled), &bounds), Ok(settled));
+    let invalid = d::Stored::Finding(d::Finding {
+        holding: Some(FindingHolding { state: HoldingState::Heard { attempt: 9, at: since }, ..delivered }),
+        ..finding()
+    });
+    assert_eq!(records::decode(&records::encode(&invalid), &bounds), Err(Undecodable::Malformed));
 }

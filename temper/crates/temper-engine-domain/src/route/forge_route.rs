@@ -2864,6 +2864,9 @@ fn outputs_judging(
                 // A full findings table never holds the tier's judgement.
                 let _answer = super::findings::file_verdict(domain, env, decision, task, filing, goal);
             }
+            forge::Request::SettleFindingHolding { project, number, task, generation } => {
+                super::findings::holdings::settle(domain, project, number, task, generation);
+            }
             forge::Request::ReturnFinding(row) => {
                 let _answer = super::findings::commit(
                     domain,

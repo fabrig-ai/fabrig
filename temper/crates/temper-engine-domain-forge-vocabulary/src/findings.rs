@@ -8,9 +8,10 @@ mod escalation;
 pub use escalation::valid_escalation;
 mod repair_words;
 mod words;
+pub use jig_domain_contract::ops::DeferUntil;
 pub use repair_words::repair_words;
 pub use temper_client_protocol_wire::goals::id as goal_id;
-pub use words::{cut_words, news_words, ownership_words};
+pub use words::{cut_words, holding_line, holding_subject, news_words, ownership_words};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Holder {
@@ -75,7 +76,66 @@ pub struct Finding {
     pub cleared: Option<FindingCleared>,
     pub repair: Option<FindingRepair>,
     pub escalation: Option<u64>,
+    /// Absent on findings filed by an earlier build.
+    pub holding: Option<FindingHolding>,
 }
+
+/// A finding's holding (temper/docs/design/domain/finding-holdings.md, 2 to 4 and 10).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FindingHolding {
+    /// From 1, one more at each start; 0 only with `holder: None`.
+    pub generation: u64,
+    pub holder: Option<u64>,
+    pub since: Wall,
+    pub state: HoldingState,
+    /// The backstop's next signal.
+    pub due: Option<Wall>,
+    /// Raised to the project's owners after six hours unheard.
+    pub raised: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum HoldingState {
+    Delivered,
+    Blocked,
+    Heard { attempt: u32, at: Wall },
+    Deferred { until: DeferUntil, words: Box<[u8]> },
+    Settled,
+}
+
+impl FindingHolding {
+    #[must_use]
+    pub const fn unassigned(since: Wall) -> Self {
+        Self { generation: 0, holder: None, since, state: HoldingState::Settled, due: None, raised: false }
+    }
+
+    /// Retire the holder, retaining the generation and start instant.
+    pub fn settle(&mut self) -> Option<(u64, u64)> {
+        let task = self.holder.take()?;
+        self.state = HoldingState::Settled;
+        self.due = None;
+        self.raised = false;
+        Some((task, self.generation))
+    }
+
+    #[must_use]
+    pub fn fits(&self) -> bool {
+        if self.holder.is_none() {
+            return self.state == HoldingState::Settled && self.due.is_none() && !self.raised;
+        }
+        if self.holder == Some(0) || self.generation == 0 {
+            return false;
+        }
+        match &self.state {
+            HoldingState::Delivered | HoldingState::Blocked => self.due.is_none() || !self.raised,
+            HoldingState::Heard { .. } | HoldingState::Settled => self.due.is_none() && !self.raised,
+            HoldingState::Deferred { words, .. } => {
+                self.due.is_none() && !self.raised && crate::settings::words_fit(words, 200)
+            }
+        }
+    }
+}
+
 impl Finding {
     #[must_use]
     pub fn uncleared_red(&self) -> bool {

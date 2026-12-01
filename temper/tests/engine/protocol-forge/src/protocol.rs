@@ -842,6 +842,7 @@ impl Protocol {
                 | top::Request::FileRedFinding { .. }
                 | top::Request::FileVerdict { .. }
                 | top::Request::ReturnFinding(_)
+                | top::Request::SettleFindingHolding { .. }
                 | top::Request::FailRepair { .. }
                 | top::Request::ChangeDecision { .. }
                 | top::Request::ReplayJudgement { .. }

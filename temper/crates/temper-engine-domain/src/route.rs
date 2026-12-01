@@ -477,6 +477,11 @@ pub(crate) fn route_engine_requests(
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
                 forge_route::owner_answer::saved(domain, &record);
+                if let core::Record::Tasks(tasks::Stored::Ended(row)) = &record
+                    && let tasks::Executor::Agent { .. } = row.executor
+                {
+                    findings::holdings::ended(domain, env, decision, row.project, row.number);
+                }
                 findings::escalating::saved(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
                     drop(domain.catch_up.made(row.number));
