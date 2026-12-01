@@ -1,12 +1,13 @@
 //! Each watcher's changes waiting on a person's approval (domain/forge/change/questions.md, 2).
 use crate::{Domain, Limits};
 use alloc::boxed::Box;
+use jig_domain_core::{AtBound, Bound, WaitKind};
 use jig_domain_people::Role;
-use skein_lib::{Env, List};
+use skein_lib::{Decimal, Env, List, Wall, bytes};
 use temper_engine_domain_forge::{self as forge, settings};
 use temper_engine_domain_translate::forge_people;
 
-use crate::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, YourReview};
+use crate::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, YourReview};
 
 /// The watcher's approvals (domain/forge/change/questions.md, 2).
 pub(super) fn document(domain: &Domain, env: &Env<Limits>, party: u64) -> Approvals {
@@ -16,7 +17,10 @@ pub(super) fn document(domain: &Domain, env: &Env<Limits>, party: u64) -> Approv
             rows.push(row).expect("approval waits are bounded by live changes");
         }
     }
-    cut(rows.into_boxed(), crate::room::approval_rows(&env.limits))
+    let (follows, bytes) = follow_needs(domain, env, party);
+    let mut document = cut(rows.into_boxed(), crate::room::approval_rows(&env.limits, bytes));
+    document.follows = follows;
+    document
 }
 
 fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
@@ -29,7 +33,80 @@ fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
             more = more.saturating_add(1);
         }
     }
-    Approvals { rows: kept.into_boxed(), more }
+    Approvals { rows: kept.into_boxed(), more, follows: Box::new([]) }
+}
+
+const FOLLOW_NEEDS: u32 = 8;
+
+fn follow_needs(domain: &Domain, env: &Env<Limits>, party: u64) -> (Box<[FollowNeed]>, usize) {
+    let mut rows = List::with_capacity(FOLLOW_NEEDS);
+    let room = skein_lib::usize_of(env.limits.journal.result_bytes.max(env.limits.journal.transcript_bytes));
+    let mut bytes = 0_usize;
+    for (_, row) in domain.forge.follow_rows() {
+        let Some(task) = row.task else { continue };
+        let Some(setting) = domain.forge.follow(row.project, row.follow) else { continue };
+        if row.stopped.is_some()
+            || setting.owner != settings::FollowOwner::Person(party)
+            || !super::forge_route::follow_route::live(domain, task)
+        {
+            continue;
+        }
+        let Some(need) = follow_need(domain, env, row, setting) else { continue };
+        let size = bytes.saturating_add(need.owned_bytes());
+        if size > room {
+            break;
+        }
+        bytes = size;
+        rows.push(need).expect("bounded follow owner asks");
+        if rows.room() == 0 {
+            break;
+        }
+    }
+    (rows.into_boxed(), bytes)
+}
+
+fn follow_need(
+    domain: &Domain,
+    env: &Env<Limits>,
+    row: &forge::FollowRow,
+    setting: &settings::Follow,
+) -> Option<FollowNeed> {
+    let (entry, since, others) = domain.forge.follow_owner_wait(row)?;
+    let forge::FollowState::Ended(words) = &entry.state else { return None };
+    let source = domain.forge.repository(setting.source.repository)?;
+    let target = domain.forge.repository(setting.target.repository)?;
+    let title = bytes::concat(&[
+        b"follow ",
+        Decimal::of(u64::from(row.follow)).as_bytes(),
+        b": ",
+        &source.owner,
+        b"/",
+        &source.name,
+        b" ",
+        branch(&setting.source.branch, &source.landing),
+        " → ".as_bytes(),
+        &target.owner,
+        b"/",
+        &target.name,
+        b" ",
+        branch(&setting.target.branch, &target.landing),
+    ]);
+    Some(FollowNeed {
+        project: row.project,
+        follow: row.follow,
+        task: row.task,
+        title: forge::text::fit(&title, 256, "…".as_bytes()),
+        after: entry.after,
+        change: entry.change,
+        words: forge::text::fit(words, 512, "…".as_bytes()),
+        others,
+        since,
+        bound: Wall::from_nanos(since.as_nanos().saturating_add(env.limits.waits.sign_off.as_nanos())),
+    })
+}
+
+fn branch<'a>(named: &'a [u8], landing: &'a [u8]) -> &'a [u8] {
+    if named.is_empty() { landing } else { named }
 }
 
 /// One wait as `party` sees it, or none (domain/forge/change/questions.md, 2).
@@ -139,14 +216,26 @@ pub(super) fn row(domain: &Domain, wait: &forge::ApprovalWait, party: u64) -> Op
             Some(size) => Some(narrow(size)),
             None => None,
         },
+        bound: sign_off_bound(domain, wait.task),
     })
+}
+
+fn sign_off_bound(domain: &Domain, task: u64) -> Option<Wall> {
+    for wait in domain.engine.task_wait_facts(task) {
+        if wait.kind == WaitKind::SignOff
+            && let Bound::At { at, then: AtBound::Overdue } = wait.bound
+        {
+            return Some(at);
+        }
+    }
+    None
 }
 
 fn person(domain: &Domain, person: u64) -> ApprovalPerson {
     let name = match domain.engine.core().people.identity(person) {
         Some(identity) => {
             let name = if identity.name.is_empty() { &identity.login } else { &identity.name };
-            Box::from(skein_lib::bytes::utf8_prefix(name, 64))
+            Box::from(bytes::utf8_prefix(name, 64))
         }
         None => Box::default(),
     };

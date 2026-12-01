@@ -695,7 +695,7 @@ impl Clients {
         }
         self.google = Some(google);
     }
-    pub(super) fn google_minted(&mut self, exchange: Token, answer: Option<(Secret, Wall)>) {
+    pub(super) fn google_minted(&mut self, exchange: Token, answer: Result<(Secret, Wall), kit::MintRefusal>) {
         let pending = match &mut self.google {
             Some(google) => google.pending.remove(&exchange),
             None => None,
@@ -704,13 +704,32 @@ impl Clients {
         let Some(call) = pending.call else { return };
         if self.env.now >= pending.deadline {
             self.google_answer(call, 400, None, &pages::expired(self.google_sheet().as_deref(), &pending.then), None);
-        } else if let Some((credential, expires)) = answer {
-            let life = Duration::from_nanos(expires.as_nanos().saturating_sub(self.env.wall.as_nanos()));
-            let cookie =
-                mapping::cookie(&super::http_settings(self.public.as_ref()), self.google_via(call), &credential, life);
-            self.google_answer(call, 303, Some(&pending.then), &[], Some(cookie));
-        } else {
-            self.google_answer(call, 503, None, &pages::busy(self.google_sheet().as_deref(), &pending.then), None);
+            return;
+        }
+        match answer {
+            Ok((credential, expires)) => {
+                let life = Duration::from_nanos(expires.as_nanos().saturating_sub(self.env.wall.as_nanos()));
+                let cookie = mapping::cookie(
+                    &super::http_settings(self.public.as_ref()),
+                    self.google_via(call),
+                    &credential,
+                    life,
+                );
+                self.google_answer(call, 303, Some(&pending.then), &[], Some(cookie));
+            }
+            Err(refusal) => {
+                let sheet = self.google_sheet();
+                let body = match refusal {
+                    kit::MintRefusal::Full(full) => {
+                        pages::full(sheet.as_deref(), &pending.then, kit::translate::table_full_to_record(&full))
+                    }
+                    kit::MintRefusal::NotApplication
+                    | kit::MintRefusal::Bound
+                    | kit::MintRefusal::NotReady
+                    | kit::MintRefusal::Busy => pages::busy(sheet.as_deref(), &pending.then),
+                };
+                self.google_answer(call, 503, None, &body, None);
+            }
         }
     }
     #[expect(clippy::too_many_lines, reason = "each OAuth output is handled exhaustively at the composition boundary")]

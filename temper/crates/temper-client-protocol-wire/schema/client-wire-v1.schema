@@ -53,8 +53,9 @@ enum ApprovalYours { counts, no_account, too_few, other_role }
 record ApprovalSet { number: u8 name: bytes 40 }
 record ApprovalPerson { person: u64 name: bytes 64 }
 record ApprovalSize { files: u32 additions: u32 deletions: u32 cut: bool }
-record ApprovalRow { task: u64 project: u32 goal: option u64 forge: u16 kind: Kind owner: bytes 1024 name: bytes 1024 pull: u64 address: bytes 2048 title: bytes 256 since: u64 scope: u32 rule: u32 role: u32 required: u32 counted: u32 sets: list 6 ApprovalSet whole: bool yours: ApprovalYours signed: list 8 ApprovalPerson can_sign: list 8 ApprovalPerson can_sign_more: u32 size: option ApprovalSize }
-versioned record Approvals { rows: list 32 ApprovalRow more: u32 }
+record ApprovalRow { task: u64 project: u32 goal: option u64 forge: u16 kind: Kind owner: bytes 1024 name: bytes 1024 pull: u64 address: bytes 2048 title: bytes 256 since: u64 scope: u32 rule: u32 role: u32 required: u32 counted: u32 sets: list 6 ApprovalSet whole: bool yours: ApprovalYours signed: list 8 ApprovalPerson can_sign: list 8 ApprovalPerson can_sign_more: u32 size: option ApprovalSize bound: option u64 = none }
+record FollowNeed { project: u32 follow: u32 task: option u64 title: bytes 256 after: fixed 32 change: option u64 words: bytes 512 others: u32 since: u64 bound: u64 }
+versioned record Approvals { rows: list 32 ApprovalRow more: u32 follows: list 8 FollowNeed = [] }
 
 record Looked { project: u32 }
 
@@ -213,7 +214,9 @@ enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, supe
 record LandRefused { task: u64 offer: u32 reason: LandRefusal }
 enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_away: SetAway, overturn: Overturn, try_account: TryAccount, set_draft: SetDraft, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, open_change: OpenChange, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend }
 versioned record Requesting { request: Request }
-enum SetUpRefusal { not_offered, not_under_the_box, busy, invalid }
+enum ForgeTable { forges, setup_runs }
+record ForgeFull { table: ForgeTable figure: u32 }
+enum SetUpRefusal { not_offered, not_under_the_box, busy, invalid, full: ForgeFull }
 record SetUpRefused { why: SetUpRefusal }
 enum StartRefusal { not_offered }
 record StartRefused { why: StartRefusal }
@@ -589,7 +592,7 @@ record Adopted { forge: u16 repository: u32 owner: bytes 1024 name: bytes 1024 r
 record CoreRefused { refusal: bytes 16777209 }
 enum ForgeReason { no_such_forge, not_found, no_access, refused, in_flight, too_large, unreachable, invalid_answer, another_project, home_held, prefix_occupied }
 record ForgeRefused { reason: ForgeReason }
-enum ForgeRefusal { role, no_such_forge, not_taken, connected, not_connected, busy, no_key, first_is_bot }
+enum ForgeRefusal { role, no_such_forge, not_taken, connected, not_connected, busy, no_key, first_is_bot, full: ForgeFull }
 record ConnectRefused { why: ForgeRefusal }
 record Link { address: bytes 2048 }
 record Linked { forge: u16 user: u64 login: bytes 255 host: bytes 2048 was: option u64 from: option u64 }

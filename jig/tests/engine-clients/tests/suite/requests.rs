@@ -142,7 +142,10 @@ fn a_parked_act_holds_no_exchange() {
     if let Some(bytes) = peer.answered(other) {
         let answer =
             w::KeyedAnswer::decode(&fixtures::limits().wire, &mut skein_lib::Reader::new(bytes)).expect("wire answer");
-        assert_ne!(answer, w::KeyedAnswer::Busy, "a parked act and its resend must leave room on the sign-in");
+        assert!(
+            !matches!(answer, w::KeyedAnswer::Busy | w::KeyedAnswer::TableFull(_)),
+            "a parked act and its resend must leave room on the sign-in"
+        );
     }
     let Some(core::engine::party::In::Act { act, carrying: None, .. }) = peer.take_party() else {
         panic!("another request reaches the core while the act is parked");

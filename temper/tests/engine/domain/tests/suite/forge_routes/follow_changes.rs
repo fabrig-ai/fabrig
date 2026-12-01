@@ -362,9 +362,16 @@ fn configured_follow(start: s::FollowStart, passes: u32, gate: Gate, cued: bool)
     world
 }
 fn unaccepted_follow(passes: u32, gate: Gate, cued: bool, context: bool) -> World {
-    unaccepted_follow_with_tables(passes, gate, cued, context, false)
+    unaccepted_follow_with_tables(passes, gate, cued, context, false, None)
 }
-fn unaccepted_follow_with_tables(passes: u32, gate: Gate, cued: bool, context: bool, tiny: bool) -> World {
+fn unaccepted_follow_with_tables(
+    passes: u32,
+    gate: Gate,
+    cued: bool,
+    context: bool,
+    tiny: bool,
+    message_bytes: Option<u32>,
+) -> World {
     let mut world = World::configured_limits(
         true,
         true,
@@ -410,7 +417,7 @@ fn unaccepted_follow_with_tables(passes: u32, gate: Gate, cued: bool, context: b
             spec_bytes: Some(2048),
             // Tier results already have room. The person question also fits
             // the relayed message bound.
-            message_bytes: Some(tasks::REPORT_FLOOR),
+            message_bytes: Some(message_bytes.unwrap_or(tasks::REPORT_FLOOR)),
             applications: Some(24),
             inbox_messages: Some(16),
             inbox_bytes: Some(4096),
@@ -438,7 +445,7 @@ fn unaccepted_follow_with_tables(passes: u32, gate: Gate, cued: bool, context: b
     }
     world.send(engine::Event::Party(engine::PartyInput::Period { project: 2, period: 1, budget: 1000, next: None }));
     let mut bounds = protocol::bounds();
-    bounds.message_bytes = world.env.limits.tasks.message_bytes;
+    bounds.message_bytes = world.env.limits.tasks.message_bytes.max(world.env.limits.tasks.result_bytes);
     world.send(protocol::hello_with(Token::new(7), 0, 4, bounds, Box::new([])));
     world
 }

@@ -304,6 +304,30 @@ every setting is, its decision that project's owners'. Its value, a
   `domain/connectors-procedures.md`, 1.3). None of the follow changes after the
   ended one has produced, as each waits on it, so the act that starts
   or skips the ended entry remakes them: *the tail made again*, below.
+- **Its owner is asked** (the user's answer, 2026-11-30) to start or skip
+  it, one ask a follow, never one stacked on another:
+  - *a person owner,* by a card under Needs you: a row of the forge's
+    `approvals` document's `follows` (`../../client/forge/records.md`,
+    12), the engine's read of the follow's record, so nothing is made,
+    stored or cancelled for it. It stands while an entry of the follow is
+    ended without landing with no start or skip of it kept (`pending`),
+    names the oldest such entry and counts the rest, and goes once the
+    owner's act is kept, so another end before they act updates the one
+    row rather than adding a second. Its *since* and bound are the
+    follow's owner wait's (`waits.md`, 12), so the card is marked overdue
+    at the sign-off figure, 24 hours as stock. A person task is not the
+    ask: jig's person task stalls at `tasks.person_stall_ms`, then is
+    offered past its addressee, where this ask stays the owner's and goes
+    overdue (jig's `domain/people/README.md`, 7). The card is
+    `../../client/forge/README.md`, 4.2's;
+  - *a standing role owner,* as it hears its follow's other news: the
+    step that marks the entry ended sends the role, its requester, one
+    message in the words form, `Follow N's change M ended without
+    landing: WORDS`, a blank line, then `Start it again or skip it with
+    your follow tool: landing AFTER.`, AFTER the entry's `after` whole,
+    WORDS cut from their end to fit the deployment's
+    `tasks.message_bytes` and marked `…`. One message an end: a change
+    made again that ends again sends another.
 - **The tail made again:** the step cancels every follow change after
   the ended entry, `made again after change M ended`, and marks their
   entries, with the ended one when it is started, to be made again, each
@@ -590,6 +614,10 @@ adopting the source's as context, and a follow owned by a person:
   falls to zero, parity green;
 - the engine stopped and started with three in the queue: none lost,
   none made twice;
+- a follow change cancelled by another: the owner's `approvals` rows
+  hold one follow row naming its entry, overdue past the sign-off
+  figure; a second end before they act leaves one row counting one more;
+  their skip takes the row away;
 - a follow of a repository its project hasn't adopted as context is
   refused; the second project's context adoption of the first's
   repository is read by its runs and its follow.
@@ -603,6 +631,8 @@ template 7 (`../agent/standing.md`, section 2):
   change's producer's question reaches the role in the question form,
   and the role's answer reaches the producer;
 - a held follow change escalates to the role, which releases it;
+- a follow change that ends without landing sends the role one message
+  in the words form, and none is a row of anyone's `approvals`;
 - the role starts, holds, skips and merges with its `follow` tool, each
   applied as the same act through `temper ctl` is, and another task's
   act is refused, `follow N is not yours`;

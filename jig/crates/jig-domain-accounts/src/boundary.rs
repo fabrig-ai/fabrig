@@ -548,6 +548,7 @@ pub enum Change {
 pub enum KeyFailure {
     TooLong,
     NotStored,
+    Full(crate::TableFull),
 }
 
 /// One configured worker's terminal sign-out result; no login bytes.

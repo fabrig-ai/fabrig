@@ -105,6 +105,10 @@ pub(crate) fn approval_sign_in(answer: w::ApprovalSignInAnswer) -> Box<[u8]> {
     out.finish()
 }
 
+pub(crate) fn table_full(table: w::FullTable, figure: u32) -> Box<[u8]> {
+    encoded(&w::KeyedAnswer::TableFull(w::TableFull { table, figure }))
+}
+
 pub(crate) fn busy() -> Box<[u8]> {
     let answer = w::KeyedAnswer::Busy;
     let mut out = skein_lib::Writer::new(1);

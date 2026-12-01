@@ -32,14 +32,19 @@ fn device(party: u64) -> forge::Device {
     }
 }
 
-#[test]
-fn a_role_need_pushes_each_holder_after_commit_gone_commits_its_erase_and_restart_pushes_nothing() {
+fn limits() -> engine::Limits {
     let mut limits = walking::limits();
     fixtures::admit_person_reports(&mut limits, 1);
     limits.people.initial_owners = 2;
     limits.people.holdings = 4;
     limits.authority.executors = 2;
     limits.documents.executors = 2;
+    limits
+}
+
+#[test]
+fn a_role_need_pushes_each_holder_after_commit_gone_commits_its_erase_and_restart_pushes_nothing() {
+    let limits = limits();
     let mut store = fixtures::restored_over(
         temper_engine_domain_world::store::Store::with_limits(&limits),
         configuration(),

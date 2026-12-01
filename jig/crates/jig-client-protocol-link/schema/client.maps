@@ -1,6 +1,7 @@
 # The link's end of the client wire (skein/docs/design/data/codec/maps.md, 9).
 records jig_client_protocol_wire::v44
 use c = jig_client_domain::contract
+use b = jig_client_domain
 use s = skein_codec::convert
 use h = crate::translate::client
 by hand h
@@ -88,6 +89,8 @@ record Family stands for number
 enum Owner = c::Owner { family tuple }
 record Served by hand
 record NotServed by hand
+enum FullTable = b::FullTable both ways
+record TableFull = b::TableFull both ways
 enum SignInAnswer by hand
 enum SignOutAnswer by hand
 enum ApprovalAskAnswer by hand
@@ -807,7 +810,7 @@ record AccountHolderParty stands for party
 enum AccountHolder = c::AccountHolder { party tuple }
 enum AccountKind = c::AccountKind
 enum AccountBound = c::AccountBound
-enum AccountKeyFailure = c::AccountKeyFailure
+enum AccountKeyFailure = c::AccountKeyFailure { full tuple }
 enum WorkerPauseMode = c::WorkerPauseMode both ways
 enum WorkerPause = c::WorkerPause
 record PauseWorker by hand

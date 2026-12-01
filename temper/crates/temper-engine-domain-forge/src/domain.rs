@@ -995,6 +995,7 @@ impl Domain {
         if crate::room::asked(self, crate::room::Waiter::Change(task))
             || crate::room::asked(self, crate::room::Waiter::Landing(task))
             || crate::room::asked(self, crate::room::Waiter::Release(task))
+            || crate::room::asked(self, crate::room::Waiter::Tier(task))
         {
             return true;
         }
@@ -1528,6 +1529,8 @@ impl Domain {
             crate::findings::judging::deadline(self),
             self.room.deadline,
             crate::closer::deadline(self),
+            crate::waits::follow::deadline(self),
+            crate::tiers::wait::deadline(self),
             release_reads::deadline(self),
             goal_branch::read_deadline(self),
             self.next_landing_wake(),
@@ -1596,6 +1599,7 @@ impl Domain {
         self.full.dirty
             || self.tier_ops.dirty
             || crate::follows::waiting(self)
+            || (self.room.ready && self.wait_reports.pending())
             || self.next_handoff().is_some()
             || !self.procedure_wakes.is_empty()
             || crate::room::waiting(self)
@@ -2261,13 +2265,15 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 save_hold(out, hold.clone());
             }
         }
-        Event::Follow { row } => crate::follows::register(d, row, out),
+        Event::Follow { row } => crate::follows::register(d, env, row, out),
         Event::TierTask { repository, tier, number, task } => {
-            crate::tiers::task(d, repository, tier, number, Some(task), out);
+            crate::tiers::task(d, env, repository, tier, number, Some(task), out);
         }
-        Event::TierRefused { repository, tier, number } => crate::tiers::task(d, repository, tier, number, None, out),
+        Event::TierRefused { repository, tier, number } => {
+            crate::tiers::task(d, env, repository, tier, number, None, out);
+        }
         Event::StepTier { task, entry, heard } => crate::tiers::step(d, env, task, entry, heard, out),
-        Event::VetoTier { task, entry } => crate::tiers::veto(d, task, entry, out),
+        Event::VetoTier { task, entry } => crate::tiers::veto(d, env, task, entry, out),
         Event::OrderLanding { task, changes } => crate::landing::order(d, task, &changes, out),
         Event::Landing { row } => crate::landing::register(d, env, row, out),
         Event::TrainRefusal { repository, branch, cause } => {
@@ -3004,6 +3010,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             settle_outbox(d, env, out);
             d.room.ready = true;
             crate::landing::restore_waits(d, env);
+            crate::follows::wake_owed_notices(d, out);
             crate::waits::begin_catch_up(d, d.restore_started.unwrap_or(env.wall));
         }
     }
@@ -3126,6 +3133,7 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::playground::expire(d, env.now, out);
     brief::expire(d, env.now, out);
     crate::follows::fire(d, env.now);
+    crate::waits::follow::fire(d, env, out);
     crate::temper_revision::fire(d, env);
     crate::repository_revision::fire(d, env);
     crate::goal_plan::fire(d, env.now);
@@ -3332,6 +3340,9 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     continue;
                 }
                 let looked = outcome != skein_forge_client::Outcome::Queued && d.entry_looks.remove(&entry);
+                if looked && d.tier_task(task).is_some() {
+                    crate::waits::changed(d, task);
+                }
                 // The landing owns merge readback and round cleanup; neither creates a root effect hold.
                 let mut landing_merge = false;
                 let mut landing_cleanup = false;
@@ -3373,7 +3384,7 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                 outcome_facts(d, env, entry, task, outcome, out);
                 writes::kept::rejudge_effect(d, env, out);
                 crate::follow_check::outcome(d, entry, outcome, out);
-                crate::tiers::outcome(d, entry, outcome, out);
+                crate::tiers::outcome(d, env, entry, outcome, out);
                 crate::landing::outcome(d, env, entry, outcome, cleanup_account, out);
                 match outcome {
                     skein_forge_client::Outcome::Uncertain | skein_forge_client::Outcome::Queued => {}
@@ -3453,9 +3464,13 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                 if let Some(read) = d.lost.get_mut(&owner) {
                     read.last_answer = result.as_ref().err().copied();
                 }
+                if let Err(error) = &result {
+                    crate::follows::refused(d, owner, *error);
+                }
                 if outage::read_ended(d, env, owner, &result) {
                     if let Err(error) = result {
                         crate::closer::selection_unavailable(d, owner, error);
+                        crate::tiers::unanswered(d, owner, error);
                     }
                     continue;
                 }
@@ -12416,7 +12431,7 @@ fn continue_release_once(out: &mut Queue<Request>, task: u64) {
     emit(out, Request::ContinueRelease { task });
 }
 
-fn wake_once(out: &mut Queue<Request>, task: u64) {
+pub(crate) fn wake_once(out: &mut Queue<Request>, task: u64) {
     for request in out.iter() {
         if let Request::WakeProcedure { task: prior } = request
             && *prior == task

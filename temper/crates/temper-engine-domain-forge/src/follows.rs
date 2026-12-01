@@ -1,5 +1,6 @@
 //! Hearing source landings (temper/docs/design/domain/forge/follows.md, 3, 7 and 9).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+use crate::waits::{self, follow};
 use crate::{Domain, Key, Limits, Name, Request, Stored};
 use alloc::boxed::Box;
 use skein_forge::api::{self, Commit, Repository};
@@ -12,17 +13,25 @@ pub(crate) use acts::asked;
 
 #[derive(Hash, Debug)]
 pub(crate) enum Pending {
-    Baseline { key: (u32, u32) },
+    Tip { key: (u32, u32) },
     Range(Range),
 }
 impl Pending {
     const fn key(&self) -> (u32, u32) {
         match self {
-            Self::Baseline { key } => *key,
+            Self::Tip { key } => *key,
             Self::Range(range) => range.key,
         }
     }
 }
+/// The same source read drives admission, reporting, and expiry.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(crate) enum ReadWait {
+    Fresh,
+    Tip,
+    Range { before: Commit, after: Commit },
+}
+
 #[derive(Hash, Debug)]
 pub(crate) struct Range {
     key: (u32, u32),
@@ -85,6 +94,11 @@ impl Domain {
     pub fn follow_row(&self, project: u32, follow: u32) -> Option<&FollowRow> {
         self.follow_rows.get(&(project, follow))
     }
+    /// Follow records in (project, follow number) order.
+    pub fn follow_rows(&self) -> impl Iterator<Item = (&(u32, u32), &FollowRow)> {
+        self.follow_rows.iter()
+    }
+
     #[must_use]
     pub fn follow_lag(&self, project: u32, follow: u32) -> FollowLag {
         let entries = match self.follow_row(project, follow) {
@@ -94,30 +108,57 @@ impl Domain {
         FollowLag { count: u32::try_from(entries.len()).expect("bounded follow queue"), entries }
     }
 }
-pub(crate) fn register(d: &mut Domain, row: FollowRow, out: &mut Queue<Request>) {
+pub(crate) fn register(d: &mut Domain, env: &Env<Limits>, row: FollowRow, out: &mut Queue<Request>) {
     let key = (row.project, row.follow);
     let Some(prior) = d.follow_rows.get(&key) else { return };
     if prior == &row {
         return;
+    }
+    let had_end = has_ended(prior);
+    if let Some(old) = prior.task
+        && (row.task != Some(old) || row.stopped.is_some())
+    {
+        waits::forget(d, old);
+    }
+    if let Some(task) = row.task
+        && row.stopped.is_none()
+    {
+        follow::kept(d, task, &row, env.wall);
     }
     for entry in &row.queue {
         if let Some(change) = entry.change {
             out.push(Request::WakeProcedure { task: change });
         }
     }
-    save(&row, out);
+    save(&row, had_end, out);
     d.follow_rows.insert(key, row).expect("existing follow");
 }
-fn save(row: &FollowRow, out: &mut Queue<Request>) {
+fn has_ended(row: &FollowRow) -> bool {
+    for entry in &row.queue {
+        if let FollowState::Ended(_) = entry.state {
+            return true;
+        }
+    }
+    false
+}
+
+fn mark(project: u32, approvals: bool, out: &mut Queue<Request>) {
+    let follow = crate::follows_subject(project);
+    let tasks: Box<[u64]> = if approvals { Box::new([follow, crate::APPROVALS_SUBJECT]) } else { Box::new([follow]) };
+    out.push(Request::Marked { tasks });
+}
+
+fn save(row: &FollowRow, had_end: bool, out: &mut Queue<Request>) {
     if let Some(task) = row.task {
         out.push(Request::WakeProcedure { task });
     }
     out.push(Request::Save { read_afresh: None, release: None, record: Stored::Follow(row.clone()) });
-    out.push(Request::Marked { tasks: Box::new([crate::follows_subject(row.project)]) });
+    mark(row.project, had_end || has_ended(row), out);
 }
 /// Remove followed entries; resume admits the next range once there is room.
 pub fn followed(d: &mut Domain, project: u32, follow: u32, afters: &[Commit], out: &mut Queue<Request>) {
     let Some(row) = d.follow_rows.get_mut(&(project, follow)) else { return };
+    let had_end = has_ended(row);
     let mut queue = List::with_capacity(u32::try_from(row.queue.len()).expect("bounded queue"));
     for entry in &row.queue {
         if !afters.contains(&entry.after) {
@@ -125,7 +166,12 @@ pub fn followed(d: &mut Domain, project: u32, follow: u32, afters: &[Commit], ou
         }
     }
     row.queue = queue.into_boxed();
-    save(row, out);
+    if let Some(task) = row.task
+        && row.stopped.is_none()
+    {
+        d.wait_reports.changed(task);
+    }
+    save(row, had_end, out);
 }
 pub(crate) fn keep(
     d: &mut Domain,
@@ -136,6 +182,7 @@ pub(crate) fn keep(
 ) {
     let key = (project, follow);
     if let Some(setting) = d.follow(project, follow).cloned() {
+        let mut retired = None;
         if let Some(row) = d.follow_rows.get_mut(&key) {
             let changed = match (before, setting.owner) {
                 (Some(crate::settings::FollowOwner::Person(_)), crate::settings::FollowOwner::Person(_))
@@ -144,15 +191,19 @@ pub(crate) fn keep(
             };
             if changed {
                 if let Some(task) = row.task.take() {
+                    retired = Some(task);
                     out.push(Request::CancelFollow { project, task, reason: b"its owner changed".as_slice().into() });
                 }
                 remaking(row);
             }
             if row.stopped.take().is_some() {
-                row.task = None;
+                retired = retired.or(row.task.take());
                 remaking(row);
             }
-            save(row, out);
+            if let Some(task) = row.task {
+                d.wait_reports.changed(task);
+            }
+            save(row, false, out);
         } else {
             let row = FollowRow {
                 project,
@@ -171,25 +222,20 @@ pub(crate) fn keep(
                 questions: Box::new([]),
                 pending: None,
             };
-            save(&row, out);
+            save(&row, false, out);
             d.follow_rows.insert(key, row).expect("accepted follow bound");
+        }
+        if let Some(task) = retired {
+            waits::forget(d, task);
         }
     } else if let Some(row) = d.follow_rows.remove(&key) {
         if let Some(task) = row.task {
+            waits::forget(d, task);
             out.push(Request::CancelFollow { project, task, reason: b"the follow was removed".as_slice().into() });
         }
-        d.follow_retry.remove(&key);
-        let mut owners = List::with_capacity(d.follow_reads.capacity());
-        for (owner, read) in &d.follow_reads {
-            if read.key() == key {
-                owners.push(*owner).expect("follow reads");
-            }
-        }
-        for owner in owners.into_boxed() {
-            d.follow_reads.remove(&owner);
-        }
+        forget_reads(d, key);
         out.push(Request::Erase { key: Key::Follow { project, follow } });
-        out.push(Request::Marked { tasks: Box::new([crate::follows_subject(project)]) });
+        mark(project, has_ended(&row), out);
     }
     if let Some(row) = d.follow_rows.get(&key)
         && row.task.is_none()
@@ -200,6 +246,39 @@ pub(crate) fn keep(
     }
     d.tier_ops.dirty = true;
 }
+pub(crate) fn wake_owed_notices(d: &Domain, out: &mut Queue<Request>) {
+    for (_, row) in &d.follow_rows {
+        if let Some(task) = row.task
+            && row.stopped.is_none()
+        {
+            for entry in &row.queue {
+                if entry.notice_owed {
+                    out.push(Request::WakeProcedure { task });
+                    break;
+                }
+            }
+        }
+    }
+}
+
+pub(crate) fn forget_reads(d: &mut Domain, key: (u32, u32)) {
+    d.follow_retry.remove(&key);
+    // At most one read of a follow is in flight.
+    if let Some(owner) = read_owner(d, key) {
+        d.follow_reads.remove(&owner);
+        crate::domain::outage::forget_read(d, owner);
+    }
+}
+
+fn read_owner(d: &Domain, key: (u32, u32)) -> Option<Token> {
+    for (owner, pending) in &d.follow_reads {
+        if pending.key() == key {
+            return Some(*owner);
+        }
+    }
+    None
+}
+
 pub(crate) fn branch<'a>(d: &'a Domain, row: &'a FollowRow) -> Option<&'a [u8]> {
     let repository = d.repository(row.source);
     let branch = if row.branch.is_empty() { &repository?.landing } else { &row.branch };
@@ -239,13 +318,23 @@ pub(crate) fn observed(d: &mut Domain, repository: Repository, branch: &[u8], af
     }
     for key in keys.into_boxed() {
         d.follow_retry.remove(&key);
+        let task = d.follow_rows.get(&key).expect("collected follow").task;
+        let stalled = match task {
+            Some(task) => follow::source_stalled(d, task),
+            None => false,
+        };
         let row = d.follow_rows.get_mut(&key).expect("collected follow");
+        if let Some(task) = task
+            && row.stopped.is_none()
+        {
+            d.wait_reports.changed(task);
+        }
         if first {
             wake(row, out);
         }
-        if row.heard.is_none() {
+        if row.heard.is_none() && !stalled {
             row.heard = Some(after);
-            save(row, out);
+            save(row, false, out);
         }
     }
     if source {
@@ -258,7 +347,7 @@ pub(crate) fn observed(d: &mut Domain, repository: Repository, branch: &[u8], af
         }
     }
 }
-fn branch_ready(d: &Domain, row: &FollowRow) -> bool {
+pub(crate) fn branch_ready(d: &Domain, row: &FollowRow) -> bool {
     let Some(branch) = branch(d, row) else { return false };
     crate::domain::branch_read(d, &crate::tiers::name(row.source, branch))
 }
@@ -271,13 +360,18 @@ fn wake(row: &FollowRow, out: &mut Queue<Request>) {
         None => out.push(Request::FollowRun { project: row.project, follow: row.follow }),
     }
 }
-pub(crate) fn fresh(d: &Domain, repository: Repository, out: &mut Queue<Request>) {
+pub(crate) fn fresh(d: &mut Domain, repository: Repository, out: &mut Queue<Request>) {
     for (_, row) in &d.follow_rows {
         if row.source != repository {
             continue;
         }
         let Some(branch) = branch(d, row) else { continue };
         if !d.fresh_branches.contains(&crate::tiers::name(row.source, branch)) {
+            if let Some(task) = row.task
+                && row.stopped.is_none()
+            {
+                d.wait_reports.changed(task);
+            }
             wake(row, out);
         }
     }
@@ -285,29 +379,43 @@ pub(crate) fn fresh(d: &Domain, repository: Repository, out: &mut Queue<Request>
 fn tip(d: &Domain, row: &FollowRow) -> Option<Commit> {
     Some(d.heads.get(&crate::tiers::name(row.source, branch(d, row)?))?.commit)
 }
-fn next(d: &Domain) -> Option<((u32, u32), Option<Commit>)> {
+pub(crate) fn read_wait(d: &Domain, row: &FollowRow, fresh_tip: bool) -> Option<ReadWait> {
+    if d.forge_ended(row.source.forge) || !d.repositories.contains_key(&row.source) || branch(d, row).is_none() {
+        return None;
+    }
+    if let Some(owner) = read_owner(d, (row.project, row.follow)) {
+        return match d.follow_reads.get(&owner).expect("the follow's pending read") {
+            Pending::Tip { .. } => Some(ReadWait::Tip),
+            Pending::Range(range) => Some(ReadWait::Range { before: range.before, after: range.after }),
+        };
+    }
+    if row.queue.len() >= skein_lib::usize_of(d.follow_queue) {
+        return None;
+    }
+    if fresh_tip || row.heard.is_none() {
+        return Some(ReadWait::Tip);
+    }
+    if !branch_ready(d, row) {
+        return Some(ReadWait::Fresh);
+    }
+    let before = row.heard?;
+    let after = tip(d, row)?;
+    if before == after { None } else { Some(ReadWait::Range { before, after }) }
+}
+
+fn next(d: &Domain) -> Option<((u32, u32), ReadWait)> {
     for (key, row) in &d.follow_rows {
-        if d.forge_ended(row.source.forge) || row.queue.len() >= skein_lib::usize_of(d.follow_queue) {
-            continue;
-        }
-        let mut reading = false;
-        for (_, pending) in &d.follow_reads {
-            if pending.key() == *key {
-                reading = true;
-            }
-        }
-        if reading {
-            continue;
-        }
-        if row.heard.is_none() {
-            if !d.follow_retry.contains_key(key) && branch(d, row).is_some() {
-                return Some((*key, None));
-            }
-        } else if branch_ready(d, row)
-            && let Some(after) = tip(d, row)
-            && row.heard != Some(after)
+        if let Some(task) = row.task
+            && follow::source_stalled(d, task)
         {
-            return Some((*key, Some(after)));
+            continue;
+        }
+        if read_owner(d, *key).is_some() || d.follow_retry.contains_key(key) {
+            continue;
+        }
+        if let Some(read @ (ReadWait::Tip | ReadWait::Range { .. })) = read_wait(d, row, follow::fresh_tip(d, row.task))
+        {
+            return Some((*key, read));
         }
     }
     None
@@ -317,35 +425,47 @@ pub(crate) fn waiting(d: &Domain) -> bool {
 }
 pub(crate) fn resume(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let next = next(d);
-    let Some((key, after)) = next else { return };
+    let Some((key, reading)) = next else { return };
     let row = d.follow_rows.get(&key).expect("collected follow");
     let repository = row.source;
     d.sequence = d.sequence.checked_add(1).expect("follow read sequence");
     let owner = Token::new(d.sequence | (1_u64 << 63));
-    let (pending, read) = match after {
-        None => (
-            Pending::Baseline { key },
+    let (pending, read) = match reading {
+        ReadWait::Tip => (
+            Pending::Tip { key },
             api::Read::Branch { branch: Box::from(branch(d, row).expect("adopted source branch")) },
         ),
-        Some(after) => {
-            let before = row.heard.expect("range has a baseline");
-            (
-                Pending::Range(Range {
-                    key,
-                    before,
-                    after,
-                    files: None,
-                    commits: List::with_capacity(env.limits.follow_commits),
-                    more_commits: 0,
-                    page: 0,
-                }),
-                api::Read::Compare { before, after },
-            )
-        }
+        ReadWait::Range { before, after } => (
+            Pending::Range(Range {
+                key,
+                before,
+                after,
+                files: None,
+                commits: List::with_capacity(env.limits.follow_commits),
+                more_commits: 0,
+                page: 0,
+            }),
+            api::Read::Compare { before, after },
+        ),
+        ReadWait::Fresh => unreachable!("waiting on the shared fresh reads"),
     };
+    if let Some(task) = row.task
+        && row.stopped.is_none()
+    {
+        follow::reading(d, task, reading, env.wall);
+    }
     d.follow_reads.insert(owner, pending).expect("one read per follow");
     crate::domain::child(d, env, skein_forge_client::Event::Read { owner, repository, read }, out);
 }
+pub(crate) fn refused(d: &mut Domain, owner: Token, error: api::Error) {
+    if let Some(pending) = d.follow_reads.get(&owner)
+        && let Some(row) = d.follow_rows.get(&pending.key())
+        && let Some(task) = row.task
+    {
+        follow::refused(d, task, error);
+    }
+}
+
 pub(crate) fn answered(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -355,38 +475,37 @@ pub(crate) fn answered(
 ) {
     let Some(read) = d.follow_reads.remove(&owner) else { return };
     let Some(row) = d.follow_rows.get(&read.key()) else { return };
+    let task = if row.stopped.is_none() { row.task } else { None };
+    if let Some(task) = task {
+        d.wait_reports.changed(task);
+    }
     if !d.repositories.contains_key(&row.source) {
         return;
     }
     let mut pending = match read {
         Pending::Range(range) => range,
-        Pending::Baseline { key } => {
-            let Some(row) = d.follow_rows.get(&key) else { return };
-            if row.heard.is_none() {
-                if let Ok(api::Answer::Commit(after)) = result {
-                    let repository = row.source;
-                    let branch = Box::from(branch(d, row).expect("read's source branch"));
-                    observed(d, repository, &branch, after, out);
-                } else {
-                    d.follow_retry
-                        .insert(key, env.now.saturating_add(env.limits.client.backoff))
-                        .expect("one retry per follow");
-                }
-            }
+        Pending::Tip { key } => {
+            answer_tip(d, env, key, result, out);
             return;
         }
     };
-    if !d.follow_rows.contains_key(&pending.key) {
-        return;
-    }
     if pending.page == 0 {
         pending.files = match result {
             Ok(api::Answer::Compare { before, after, files, changed, .. })
                 if before == pending.before && after == pending.after && skein_lib::len_u64(files.len()) == changed =>
             {
+                if let Some(task) = task {
+                    follow::advanced(d, task, env.wall);
+                }
                 Some(files)
             }
-            Ok(_) | Err(_) => None,
+            Ok(_) => {
+                if let Some(task) = task {
+                    follow::refused(d, task, api::Error::InvalidAnswer);
+                }
+                None
+            }
+            Err(_) => None,
         };
         pending.page = 1;
         ask_commits(d, env, owner, pending, out);
@@ -413,6 +532,9 @@ pub(crate) fn answered(
                     .expect("newest commits");
             }
             if more && let Some(page) = pending.page.checked_add(1) {
+                if let Some(task) = task {
+                    follow::advanced(d, task, env.wall);
+                }
                 pending.page = page;
                 ask_commits(d, env, owner, pending, out);
                 return;
@@ -425,6 +547,57 @@ pub(crate) fn answered(
     }
     finish_range(d, env, pending, out);
 }
+fn answer_tip(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    key: (u32, u32),
+    result: Result<api::Answer, api::Error>,
+    out: &mut Queue<Request>,
+) {
+    let Some(row) = d.follow_rows.get(&key) else { return };
+    let task = row.task;
+    let forced = follow::fresh_tip(d, task);
+    if row.heard.is_some() && !forced {
+        return;
+    }
+    if let Ok(api::Answer::Commit(after)) = result {
+        let repository = row.source;
+        let Some(branch) = branch(d, row) else { return };
+        let branch = Box::from(branch);
+        if forced {
+            // This own read can be the first since a restart, before the watch supplies a head.
+            let name = crate::tiers::name(repository, &branch);
+            if !d.heads.contains_key(&name)
+                && !crate::domain::heads::record(
+                    d,
+                    env,
+                    crate::BranchHead { name, commit: after, owned: false },
+                    None,
+                    out,
+                )
+            {
+                retry_tip(d, env, key);
+                return;
+            }
+        }
+        if let Some(task) = task {
+            follow::tip_observed(d, task);
+        }
+        observed(d, repository, &branch, after, out);
+    } else {
+        if let Some(task) = task
+            && result.is_ok()
+        {
+            follow::refused(d, task, api::Error::InvalidAnswer);
+        }
+        retry_tip(d, env, key);
+    }
+}
+
+fn retry_tip(d: &mut Domain, env: &Env<Limits>, key: (u32, u32)) {
+    d.follow_retry.insert(key, env.now.saturating_add(env.limits.client.backoff)).expect("one retry per follow");
+}
+
 fn ask_commits(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: Range, out: &mut Queue<Request>) {
     let repository = d.follow_rows.get(&pending.key).expect("read's follow").source;
     let read = api::Read::Commits { before: pending.before, after: pending.after, page: pending.page };
@@ -492,12 +665,13 @@ fn finish_range(d: &mut Domain, env: &Env<Limits>, pending: Range, out: &mut Que
                 state: FollowState::NotMade,
                 word: false,
                 remake: false,
+                notice_owed: false,
             })
             .expect("queue room reserved before read");
         row.queue = queue.into_boxed();
     }
     row.heard = Some(pending.after);
-    save(row, out);
+    save(row, false, out);
 }
 pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Request>) {
     let mut keys = List::with_capacity(d.follow_rows.capacity());
@@ -533,6 +707,14 @@ pub(crate) fn fire(d: &mut Domain, now: Time) {
 }
 
 pub(crate) fn release_repository(d: &mut Domain, repository: Repository) {
+    for (_, row) in &d.follow_rows {
+        if row.source == repository
+            && row.stopped.is_none()
+            && let Some(task) = row.task
+        {
+            d.wait_reports.changed(task);
+        }
+    }
     let mut keys = List::with_capacity(d.follow_reads.len());
     for (key, row) in &d.follow_reads {
         if match d.follow_rows.get(&row.key()) {
@@ -544,6 +726,7 @@ pub(crate) fn release_repository(d: &mut Domain, repository: Repository) {
     }
     for key in keys.into_boxed() {
         let _row = d.follow_reads.remove(&key).expect("collected follow_reads");
+        crate::domain::outage::forget_read(d, key);
     }
     let mut keys = List::with_capacity(d.follow_retry.len());
     for (key, _row) in &d.follow_retry {

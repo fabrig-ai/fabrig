@@ -101,6 +101,20 @@ fn busy_is_handed_up_as_again_with_no_answer() {
     assert_eq!(h.answered(fixtures::ATTEMPT), Some((RequestEnvelope::Again, None)));
 }
 #[test]
+fn a_full_table_is_retryable_with_its_figure() {
+    use jig_client_domain::{FullTable, Retry, TableFull};
+    const ROOM: u32 = 8; // This sign-in's reported exchange limit.
+    let (mut h, exchange) = fixtures::Harness::sending();
+    let answer = w::KeyedAnswer::TableFull(w::TableFull { table: w::FullTable::SignInExchanges, figure: ROOM });
+    h.out.pop().expect("emitted exchange");
+    h.answer(exchange, &fixtures::encoded_answer(&answer));
+    let Some(Request::Answer { attempt, envelope, answer, why }) = h.out.pop() else {
+        panic!("expected a keyed answer")
+    };
+    assert_eq!((attempt, envelope, answer), (fixtures::ATTEMPT, RequestEnvelope::Again, None));
+    assert_eq!(why, Some(Retry::TableFull(TableFull { table: FullTable::SignInExchanges, figure: ROOM })));
+}
+#[test]
 fn signed_out_is_handed_up_as_signed_out() {
     let (mut h, exchange) = fixtures::Harness::sending();
     h.answer(exchange, &fixtures::answer_signed_out());

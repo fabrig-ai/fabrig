@@ -140,7 +140,8 @@ pub(crate) fn begin_creation(
     symbols: Box<[Box<[people::Symbol]>]>,
 ) {
     if core.creating_flights() == core.flight_people_capacity {
-        crate::routing::refusals::pool_again(&mut routed.work, request, people::Again::Busy);
+        let full = people::TableFull { table: people::FullTable::CreationFlights, figure: core.flight_people_capacity };
+        crate::routing::refusals::pool_again(&mut routed.work, request, people::Again::TableFull(full));
         return;
     }
     let root = match &kind {

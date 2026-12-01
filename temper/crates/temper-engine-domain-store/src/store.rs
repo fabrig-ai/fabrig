@@ -50,6 +50,7 @@ impl Changed {
 }
 
 /// Typed call feedback; amendment details are joined from the decoded tool.
+/// The outbox room refusal is render-only (temper/docs/design/domain/forge/room.md, 5).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CallAnswer {
     /// The named decision keeps the taken option, or asks the person (domain/forge/attention.md, 5).
@@ -233,6 +234,10 @@ pub enum CallAnswer {
     Remember(Box<Remembered>),
     /// A settings part or refusal, answered without a record (domain/agent/ask-temper.md, 2).
     Parts(Box<PartsAnswer>),
+    /// The forge's outbox offers no room for this call.
+    OutboxFull {
+        entries: u32,
+    },
     /// The named tool is deferred to a later engine route.
     Unavailable,
 }
@@ -419,7 +424,7 @@ impl CallAnswer {
             }
             Self::NoteRecalled { entries, more } => Part::NoteRecalled { entries: entries.clone(), more: *more },
             Self::NoteRefused(why) => Part::NoteRefused(*why),
-            Self::Parts(_) | Self::Document(_) | Self::Remember(_) => {
+            Self::Parts(_) | Self::Document(_) | Self::Remember(_) | Self::OutboxFull { .. } => {
                 unreachable!("render-only feedback has no core record")
             }
             Self::Unavailable => Part::Unavailable,
@@ -1149,6 +1154,7 @@ pub fn call_answer_bytes(answer: &CallAnswer) -> Option<u64> {
         CallAnswer::ForgeEffect { .. }
         | CallAnswer::ForgeEffectRefused(_)
         | CallAnswer::HoldOwner { .. }
+        | CallAnswer::OutboxFull { .. }
         | CallAnswer::Unavailable
         | CallAnswer::SettingsRefused(_)
         | CallAnswer::Proposed { .. }

@@ -71,6 +71,7 @@ fn reservation(view: &View<'_>, holder: RoomReservation, task: u64, ended: bool)
                 RoomWaiter::Landing(_) => format!("asked landing (task {task})"),
                 RoomWaiter::Making(owner) => format!("asked making {} (task {task})", owner.raw()),
                 RoomWaiter::Release(_) => format!("asked release (task {task})"),
+                RoomWaiter::Tier(_) => format!("asked tier run (task {task})"),
             };
             // Release cleanup waits in its own right, even with a closing task.
             let due = !view.forge.inspection_asked_owner_waiting(waiter, task)

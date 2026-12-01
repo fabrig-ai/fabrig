@@ -228,6 +228,14 @@
     inbox's is theirs. They join once the inbox has answered, and until the
     `approvals` watch has delivered there are none. On the terminal's inbox
     there are none either.
+  - *A follow's owner,* a follow asking its person owner to start or skip
+    a landing whose change ended without landing: a row of the
+    `approvals` document's `follows` (`../forge/records.md`, 12), its kind
+    "a follow", its question, context and acts as `../forge/README.md`,
+    4.2 has them, no primary. It merges into the open cards as an
+    approval does, with an approval's severity, its time its `since`, and
+    a filter by project takes the project's rows; one by goal or
+    milestone, or by kind, takes none, since a follow has no goal.
   - *Whole,* since a person decides on these words. The engine's read of a
     person task cuts its words at `documents.text_bytes`, so a card whose words
     are cut reads the rest through `TaskText`, as a goal's page does (`goal.md`, 2), up to

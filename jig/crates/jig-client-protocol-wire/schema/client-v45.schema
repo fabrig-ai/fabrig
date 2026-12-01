@@ -44,7 +44,9 @@ record Owned { owner: Owner version: u32 record: bytes 16777216 }
 record Served { owner: Owner first: u32 last: u32 }
 record NotServed { owner: Owner served: list 16 Served }
 record AnswersFull { held: u32, room_at: u64 }
-enum KeyedAnswer { not_served: NotServed, final_answer: Owned, busy, not_ready, signed_out, answers_full: AnswersFull }
+enum FullTable { sign_in_exchanges, exchanges, carried, mints, pending_keys, creation_flights, waiters, key_sources, key_adoptions }
+record TableFull { table: FullTable, figure: u32 }
+enum KeyedAnswer { not_served: NotServed, final_answer: Owned, busy, not_ready, signed_out, answers_full: AnswersFull, table_full: TableFull }
 record LinkSignIn { secret: secret 64 }
 record SignedIn { token: option secret 48 party: u64 expires: u64 }
 record SignInsFull { sign_ins: u32, earliest: u64, link_until: u64 }
@@ -1010,7 +1012,7 @@ record AccountHolderParty { party: u64 }
 enum AccountHolder { deployment, party: AccountHolderParty }
 enum AccountKind { sign_in, key, program, none }
 enum AccountBound { accounts, holder_accounts, sources, sign_ins }
-enum AccountKeyFailure { too_long, not_stored }
+enum AccountKeyFailure { too_long, not_stored, full: TableFull }
 
 # Stream admission refusals precede the hello (protocol/client/wire.md, 2, and protocol/client/default-http.md, 2).
 enum StreamBound { component, transport }

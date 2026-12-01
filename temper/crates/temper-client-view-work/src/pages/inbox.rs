@@ -119,7 +119,8 @@ pub fn main(
                         }
                         row_entry(b, root, row, card, words, bindings, times);
                     }
-                    findings::Need::Existing(needs::Need::Approval(_)) | findings::Need::Finding(_) => {}
+                    findings::Need::Existing(needs::Need::Approval(_) | needs::Need::Follow { .. })
+                    | findings::Need::Finding(_) => {}
                 }
             }
         }
@@ -134,15 +135,27 @@ pub fn main(
             b.close();
         }
     }
-    let lines = super::needs::recent(root.pages().needs(), times, inbox.filter.project);
-    if !lines.is_empty() {
-        text(b, Role::Heading { level: 2 }, &words.say(Word::NeedsAnswered, &[]));
-        super::ask::answered_lines(b, &lines, words, bindings);
-    }
+    recent_answers(b, root, words, bindings, times, inbox.filter.project);
     super::needs::decided(b, root, words, bindings, times);
     crate::confirm::main(b, root, words, bindings, rows);
     b.close();
 }
+
+fn recent_answers(
+    b: &mut Builder,
+    root: &Domain,
+    words: &Words,
+    bindings: &mut Bindings,
+    times: &mut Times,
+    project: Option<u32>,
+) {
+    let lines = super::needs::recent(root.pages().needs(), times, project);
+    if !lines.is_empty() {
+        text(b, Role::Heading { level: 2 }, &words.say(Word::NeedsAnswered, &[]));
+        super::ask::answered_lines(b, &lines, words, bindings);
+    }
+}
+
 fn open_rows(b: &mut Builder, words: &Words, heading: Word, opened: &mut bool) {
     if !*opened {
         b.open(Role::List);
@@ -703,6 +716,11 @@ pub(super) fn card_since(card: &Card, row: Option<&InboxEntry>) -> Option<skein_
 pub(super) fn overdue(row: Option<&InboxEntry>, times: &mut Times) -> bool {
     let Some(row) = row else { return false };
     let Some(Bound::At { at, then: AtBound::Overdue }) = row.bound else { return false };
+    overdue_at(Some(at), times)
+}
+
+pub(super) fn overdue_at(at: Option<skein_lib::Wall>, times: &mut Times) -> bool {
+    let Some(at) = at else { return false };
     if at <= times.now {
         return true;
     }

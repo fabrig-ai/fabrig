@@ -645,6 +645,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::StatusRun { .. }
                 | top::Request::FollowRun { .. }
                 | top::Request::CancelFollow { .. }
+                | top::Request::FollowStalled { .. }
                 | top::Request::TierRun { .. }
                 | top::Request::TierDecision { .. }
                 | top::Request::FileRedFinding { .. }

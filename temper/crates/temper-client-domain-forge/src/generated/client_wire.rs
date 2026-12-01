@@ -164,7 +164,7 @@ pub fn approval_size_to_domain(record: temper_client_protocol_wire::v1::Approval
 
 #[must_use]
 pub fn approval_row_to_domain(record: temper_client_protocol_wire::v1::ApprovalRow) -> crate::forge::approvals::Row {
-    let temper_client_protocol_wire::v1::ApprovalRow { task: field_000000, project: field_000001, goal: field_000002, forge: field_000003, kind: field_000004, owner: field_000005, name: field_000006, pull: field_000007, address: field_000008, title: field_000009, since: field_000010, scope: field_000011, rule: field_000012, role: field_000013, required: field_000014, counted: field_000015, sets: field_000016, whole: field_000017, yours: field_000018, signed: field_000019, can_sign: field_000020, can_sign_more: field_000021, size: field_000022 } = record;
+    let temper_client_protocol_wire::v1::ApprovalRow { task: field_000000, project: field_000001, goal: field_000002, forge: field_000003, kind: field_000004, owner: field_000005, name: field_000006, pull: field_000007, address: field_000008, title: field_000009, since: field_000010, scope: field_000011, rule: field_000012, role: field_000013, required: field_000014, counted: field_000015, sets: field_000016, whole: field_000017, yours: field_000018, signed: field_000019, can_sign: field_000020, can_sign_more: field_000021, size: field_000022, bound: field_000023 } = record;
     crate::forge::approvals::Row {
         task: field_000000,
         project: field_000001,
@@ -227,7 +227,43 @@ pub fn approval_row_to_domain(record: temper_client_protocol_wire::v1::ApprovalR
                 Some(converted)
             }
             None => None,
+        },
+        bound: match field_000023 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_domain(item);
+                Some(converted)
+            }
+            None => None,
         }
+    }
+}
+
+#[must_use]
+pub fn follow_need_to_domain(record: temper_client_protocol_wire::v1::FollowNeed) -> crate::forge::approvals::FollowNeed {
+    let temper_client_protocol_wire::v1::FollowNeed { project: field_000000, follow: field_000001, task: field_000002, title: field_000003, after: field_000004, change: field_000005, words: field_000006, others: field_000007, since: field_000008, bound: field_000009 } = record;
+    crate::forge::approvals::FollowNeed {
+        project: field_000000,
+        follow: field_000001,
+        task: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        title: field_000003,
+        after: field_000004,
+        change: match field_000005 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        words: field_000006,
+        others: field_000007,
+        since: skein_codec::convert::wall_to_domain(field_000008),
+        bound: skein_codec::convert::wall_to_domain(field_000009)
     }
 }
 
@@ -317,12 +353,30 @@ pub fn device_row_to_domain(record: temper_client_protocol_wire::v1::DeviceRow) 
 }
 
 #[must_use]
+pub fn forge_table_to_domain(record: temper_client_protocol_wire::v1::ForgeTable) -> crate::forge::forges::ForgeTable {
+    match record {
+        temper_client_protocol_wire::v1::ForgeTable::Forges => crate::forge::forges::ForgeTable::Forges,
+        temper_client_protocol_wire::v1::ForgeTable::SetupRuns => crate::forge::forges::ForgeTable::SetupRuns,
+    }
+}
+
+#[must_use]
+pub fn forge_full_to_domain(record: temper_client_protocol_wire::v1::ForgeFull) -> crate::forge::forges::ForgeFull {
+    let temper_client_protocol_wire::v1::ForgeFull { table: field_000000, figure: field_000001 } = record;
+    crate::forge::forges::ForgeFull {
+        table: forge_table_to_domain(field_000000),
+        figure: field_000001
+    }
+}
+
+#[must_use]
 pub fn set_up_refusal_to_domain(record: temper_client_protocol_wire::v1::SetUpRefusal) -> crate::forge::forges::SetUpRefusal {
     match record {
         temper_client_protocol_wire::v1::SetUpRefusal::NotOffered => crate::forge::forges::SetUpRefusal::NotOffered,
         temper_client_protocol_wire::v1::SetUpRefusal::NotUnderTheBox => crate::forge::forges::SetUpRefusal::NotUnderTheBox,
         temper_client_protocol_wire::v1::SetUpRefusal::Busy => crate::forge::forges::SetUpRefusal::Busy,
         temper_client_protocol_wire::v1::SetUpRefusal::Invalid => crate::forge::forges::SetUpRefusal::Invalid,
+        temper_client_protocol_wire::v1::SetUpRefusal::Full(held) => crate::forge::forges::SetUpRefusal::Full(forge_full_to_domain(held)),
     }
 }
 
