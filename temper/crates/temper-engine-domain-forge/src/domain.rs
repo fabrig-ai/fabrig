@@ -12156,6 +12156,7 @@ pub(super) fn restored(
     d.fresh_repositories = Set::with_capacity(d.repositories.capacity());
     d.restart_settling = true;
     child(d, env, skein_forge_client::Event::Restored { clock }, out);
+    restore_pull_mergeability(d);
     retire_ended(d, env, out);
     writes::kept::watches(d, env);
     for (_, record) in &d.records {
@@ -12167,6 +12168,25 @@ pub(super) fn restored(
     crate::removal::restart_releases(d, env, out);
     crate::status::rebuild_queues(d, &env.limits, out);
     emit(out, Request::Up(jig::Up::Lifecycle(jig::lifecycle::Up::Done { stage: RestartStage::Restored })));
+}
+
+// The client keeps the last watched pull. Use its mergeability as the
+// comparison baseline only, not as evidence to decide a change after restart.
+fn restore_pull_mergeability(d: &mut Domain) {
+    for (name, prior) in &d.pulls {
+        let What::Pull(number) = name.what else { continue };
+        let resource = skein_forge_client::Resource {
+            repository: skein_forge::api::Repository { forge: name.forge, repository: name.repository },
+            what: skein_forge_client::What::Pull(number),
+        };
+        if let Some(cached) = d.client.cached(&resource)
+            && let Some(pull) = &cached.pull
+            && pull.commit == prior.head
+            && pull.state == prior.state
+        {
+            d.pull_mergeable.insert(name.clone(), pull.mergeable).expect("mergeable beside each pull row");
+        }
+    }
 }
 
 fn held_landing(d: &Domain, entry: &skein_forge_client::Entry) -> bool {

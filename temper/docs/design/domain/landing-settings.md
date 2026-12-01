@@ -46,7 +46,7 @@ Kind 4's members, each with its default and the section it serves:
 | `findings`: on or off; `triager` and `chooser`, a task or a role; `tester_charter`; `areas`, each a repository and an area | off; the person's chat; the chat; none | `findings.md`, 2, 6, 8 |
 | `repairs`: `repair_goals`, `repair_attempts`, `repair_deadline` and `goal`, the repair goal's shape; refused without `wait: landed` | none; when set 2, 2, 24 hours, `goal` required | `red-repairs.md`, section 7 |
 | `questions_on_forge` | off | `forge/issues.md`, 1 |
-| `temper_dir_sign_off`: whether a change into a landing branch touching `.temper/`, hooks included, also waits for one owner's approval on the forge, in force only where an owner can sign | on | `forge/temper-dir.md`, 5 |
+| `temper_dir_sign_off`: when on, a change into a landing branch touching `.temper/`, hooks included, also waits for one owner's approval on every forge, including the playground. The approval is asked for in Needs you or given by a linked owner on the forge | on | `forge/temper-dir.md`, 5 |
 | `copy_idle_ask_seconds`: how long an agent's copy waits with no turn and no words before it asks its person once whether to keep it, whole seconds from 3,600 to 31,536,000; `live_copies_per_person`: how many live copies one person may hold in the project, 1 to 1,024 | 259,200 (the user, 2026-11-27); 16 (the user, 2026-11-27) | `copies/README.md`, 5 |
 
 - **What is built:** kind 4's `by`, `batch`, `combine`, `merge_job`,

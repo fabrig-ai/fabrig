@@ -186,30 +186,7 @@ pub fn opening_row() -> ChangeRow {
         asks: Box::new([]),
         handed: 0,
         previous: None,
-        change: change::Change {
-            ended_held: None,
-            early: change::Early::None,
-            way: temper_engine_domain_forge_change::Way::Queue,
-
-            task: CHANGE,
-            state: change::State::Opening { requested: true },
-            gates: Box::new([]),
-            clean: Box::new([]),
-            gate_failures: Box::new([]),
-            released_resolution: false,
-            released: None,
-            repairs: 0,
-            resolutions: 0,
-            updates: 0,
-            stale: None,
-            since: env().wall,
-            ready_since: None,
-            owns_turn: false,
-            last_head: Some(HEAD),
-            last_checked: None,
-            last_checked_by: None,
-            clock: None,
-        },
+        change: opening_change(),
         pull: None,
         pending: Some(OPEN),
         effect: change::EffectResult::Pending,
@@ -259,6 +236,34 @@ pub fn opening_row() -> ChangeRow {
         merge_result: None,
         history: None,
         follow_check: None,
+    }
+}
+
+fn opening_change() -> temper_engine_domain_forge_change::Change {
+    use temper_engine_domain_forge_change as change;
+    change::Change {
+        ended_held: None,
+        early: change::Early::None,
+        way: change::Way::Queue,
+
+        task: CHANGE,
+        state: change::State::Opening { requested: true },
+        gates: Box::new([]),
+        clean: Box::new([]),
+        gate_failures: Box::new([]),
+        released_resolution: false,
+        released: None,
+        repairs: 0,
+        resolutions: 0,
+        updates: 0,
+        stale: None,
+        since: env().wall,
+        ready_since: None,
+        owns_turn: false,
+        last_head: Some(HEAD),
+        last_checked: None,
+        last_checked_by: None,
+        clock: None,
     }
 }
 

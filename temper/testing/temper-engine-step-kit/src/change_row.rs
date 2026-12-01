@@ -31,30 +31,7 @@ pub fn change_row(pull: Option<u64>) -> temper_engine_domain_forge::ChangeRow {
         asks: Box::new([]),
         handed: 0,
         previous: None,
-        change: change::Change {
-            ended_held: None,
-            early: change::Early::None,
-            way: temper_engine_domain_forge_change::Way::Queue,
-
-            task: 7,
-            state: change::State::Producing { requested: false },
-            gates: Box::new([]),
-            clean: Box::new([]),
-            gate_failures: Box::new([]),
-            released_resolution: false,
-            released: None,
-            repairs: 0,
-            resolutions: 0,
-            updates: 0,
-            stale: None,
-            since: skein_lib::Wall::from_nanos(0),
-            ready_since: None,
-            owns_turn: false,
-            last_head: None,
-            last_checked: None,
-            last_checked_by: None,
-            clock: None,
-        },
+        change: producing(),
         pull,
         pending: None,
         effect: change::EffectResult::None,
@@ -87,7 +64,7 @@ pub fn change_row(pull: Option<u64>) -> temper_engine_domain_forge::ChangeRow {
         producing_llm: None,
         review_llm: None,
 
-        questions: temper_engine_domain_forge_change::Questions::default(),
+        questions: change::Questions::default(),
         effect_account: None,
         producer_failure: None,
         temper_dir_fault: None,
@@ -104,5 +81,33 @@ pub fn change_row(pull: Option<u64>) -> temper_engine_domain_forge::ChangeRow {
         merge_result: None,
         history: None,
         follow_check: None,
+    }
+}
+
+fn producing() -> temper_engine_domain_forge_change::Change {
+    use temper_engine_domain_forge_change as change;
+    change::Change {
+        ended_held: None,
+        early: change::Early::None,
+        way: change::Way::Queue,
+
+        task: 7,
+        state: change::State::Producing { requested: false },
+        gates: Box::new([]),
+        clean: Box::new([]),
+        gate_failures: Box::new([]),
+        released_resolution: false,
+        released: None,
+        repairs: 0,
+        resolutions: 0,
+        updates: 0,
+        stale: None,
+        since: skein_lib::Wall::from_nanos(0),
+        ready_since: None,
+        owns_turn: false,
+        last_head: None,
+        last_checked: None,
+        last_checked_by: None,
+        clock: None,
     }
 }
