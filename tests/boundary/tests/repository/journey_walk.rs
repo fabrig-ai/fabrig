@@ -1,9 +1,10 @@
 //! The walk binary starts no browser (temper/docs/design/client/journey-walks.md, 7).
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
 use toml::Value;
+
+use crate::support::snapshot;
 
 fn normal(manifest: &Value, inherited: &Value) -> Vec<String> {
     let mut tables = vec![];
@@ -33,17 +34,14 @@ fn normal(manifest: &Value, inherited: &Value) -> Vec<String> {
 
 #[test]
 fn the_walk_binarys_normal_closure_has_no_browser_or_journeys_tool() {
-    let root = skein_scratch::paths::workspace();
-    let workspace: Value = toml::from_str(&fs::read_to_string(root.join("Cargo.toml")).expect("workspace manifest"))
-        .expect("workspace TOML");
+    let tree = snapshot();
+    let workspace: Value =
+        toml::from_str(tree.text(Path::new("Cargo.toml")).expect("workspace manifest")).expect("workspace TOML");
     let inherited = &workspace["workspace"]["dependencies"];
     let mut dependencies = BTreeMap::new();
     for directory in workspace["workspace"]["members"].as_array().expect("workspace members") {
-        let manifest: Value = toml::from_str(
-            &fs::read_to_string(root.join(directory.as_str().expect("member path")).join("Cargo.toml"))
-                .expect("member manifest"),
-        )
-        .expect("member TOML");
+        let path = Path::new(directory.as_str().expect("member path")).join("Cargo.toml");
+        let manifest: Value = toml::from_str(tree.text(&path).expect("member manifest")).expect("member TOML");
         let name = manifest["package"]["name"].as_str().expect("package name").to_owned();
         dependencies.insert(name, normal(&manifest, inherited));
     }

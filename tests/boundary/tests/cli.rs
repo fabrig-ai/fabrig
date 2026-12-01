@@ -66,7 +66,7 @@ fn main_size_counts_all_lines_and_requires_readable_sources() {
         ("\n".repeat(31), vec!["demo demo"]),
         (format!("{}last line", "line\n".repeat(30)), vec!["demo demo"]),
     ] {
-        assert_eq!(main_findings(&binaries, |_| Ok(source.clone())).expect("readable"), expected);
+        assert_eq!(main_findings(&binaries, |_| Ok(source.as_str())).expect("readable"), expected);
     }
     assert_eq!(
         main_findings(&binaries, |_| Err("unreadable".to_owned())),

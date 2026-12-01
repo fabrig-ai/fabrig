@@ -150,12 +150,13 @@ fn member(directory: &str, source: &str, inherited: &BTreeMap<String, String>) -
 ///
 /// # Errors
 /// A manifest is unreadable, or a dependency fails to resolve through the root.
-pub fn read<F>(root: &str, manifest: F) -> Result<Vec<Member>, String>
+pub fn read<F, S>(root: &str, manifest: F) -> Result<Vec<Member>, String>
 where
-    F: Fn(&str) -> Result<String, String>,
+    F: Fn(&str) -> Result<S, String>,
+    S: AsRef<str>,
 {
     let inherited = inherited(root)?;
-    members(root)?.iter().map(|directory| member(directory, &manifest(directory)?, &inherited)).collect()
+    members(root)?.iter().map(|directory| member(directory, manifest(directory)?.as_ref(), &inherited)).collect()
 }
 
 /// Each dependency on another tree's package that its row does not name.

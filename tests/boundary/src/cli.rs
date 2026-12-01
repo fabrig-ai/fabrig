@@ -130,9 +130,9 @@ pub fn layout_findings(binaries: &[Binary]) -> Vec<String> {
 ///
 /// # Errors
 /// `read` could not supply a binary's source.
-pub fn main_findings<F>(binaries: &[Binary], read: F) -> Result<Vec<String>, String>
+pub fn main_findings<'a, F>(binaries: &[Binary], read: F) -> Result<Vec<String>, String>
 where
-    F: Fn(&Binary) -> Result<String, String>,
+    F: Fn(&Binary) -> Result<&'a str, String>,
 {
     let mut findings = Vec::new();
     for binary in binaries {
