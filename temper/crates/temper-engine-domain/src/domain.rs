@@ -93,7 +93,8 @@ pub struct Domain {
     /// Step/fire scratch, empty between calls.
     scratch: Queue<Request>,
     pub(crate) config: RootConfig,
-    pub(crate) engine: Engine,
+    /// Keep the core's state out of line when the root moves.
+    pub(crate) engine: Box<Engine>,
     pub(crate) calendar: calendar::Calendar,
     pub(crate) trials: temper_engine_domain_trials::Trials,
     pub(crate) trial_waits: Map<u64, jig_domain_core::documents::TaskRunWait>,
@@ -840,7 +841,7 @@ impl Domain {
             sole_owner: None,
             core_header_loaded: false,
             restored_commits: None,
-            engine,
+            engine: Box::new(engine),
             brief_connectors: Map::uncapped(),
             brief_document_titles: Map::with_capacity(limits.tasks.tasks),
             run_workspaces: Map::with_capacity(limits.tasks.tasks),
