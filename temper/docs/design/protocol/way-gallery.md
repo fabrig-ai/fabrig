@@ -95,6 +95,19 @@ In this order, the stock three first:
   goal that lands what it needs, as one-landing-milestone joined with
   W13 and hotfix and night-batch with W12.
 - **Names** are `temper-dir.md`, 4's, unique among the entries.
+- **Drawn for a project:** every entry rides on the project's `ways`
+  watch, in this order, a row of its kind
+  (`../client/forge/records.md`, 13, `GalleryRow`), so that How work
+  runs and a new project's step show the gallery as the engine derives
+  it. A built way is drawn as a way the project offers is
+  (`../domain/forge/change/branch-path.md`, 2.1, *A way offered*), from
+  its own files laid over the home's last good tree, the project's
+  floor and charters as they stand, each charter of the entry's own
+  marked `NAME, the gallery's` on its card. A default, the floor's
+  settings and a grant are listed with their name, line and the paths
+  of the files they set, and not drawn; a held entry with what it
+  needs. The entries are compiled data, so the rows change only with
+  the project's floor, charters and tree.
 
 ## 3. Known to Ask temper
 
@@ -121,9 +134,11 @@ In this order, the stock three first:
 
 ## 4. Upgrades
 
-- **Compiled data and documentation:** no stored value, wire, worker or
+- **Compiled data and documentation:** no stored value, worker or
   configuration changes. A project's files are what it landed, so a
-  later build's gallery reaches no project by itself.
+  later build's gallery reaches no project by itself. The `ways` watch's
+  rows of it are wire fields with defaults, under the client wire's
+  fingerprint (`../client/forge/records.md`, 13).
 - **dev.fabrig.ai** needs no step.
 
 ## 5. Testing
@@ -187,8 +202,11 @@ Focused, with fuzzy where it says.
 ## 6. Later
 
 - **The pages** (W14): the gallery shown on How work runs and at a
-  project's creation, each entry's path drawn from the derivation; a new
-  project's ways from it (W10).
+  project's creation, each entry's path as the watch carries it (2); a
+  new project's ways from it (W10), and an entry changed before it is
+  written, drawn by the read `WaysBatch`
+  (`../domain/forge/temper-dir.md`, 4.1), its files' texts reaching the
+  page by a read still to design.
 - **The held entries** (2).
 - **Copying a default or the floor's settings** into a project by a
   command, beyond writing them by hand or proposing them.

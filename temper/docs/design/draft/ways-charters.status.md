@@ -1,6 +1,6 @@
 # ways-charters: status
 
-2026-11-28. Where the design lags or departs from [ways-charters.md](ways-charters.md).
+2026-12-01. Where the design lags or departs from [ways-charters.md](ways-charters.md).
 
 - **Design lags:**
   - 4: the preview is the terminal's alone
@@ -20,6 +20,12 @@
     run's record names the guides it read
     (`../domain/agent/project-charters.md`, 6). Goal 21395's designer
     decided, 2026-11-28.
+  - 2: the front matter takes a third key, `line`, one line of what the
+    charter is for, the card's line on a path
+    (`../protocol/temper-dir.md`, 3.3): words alone, which no run reads,
+    so a file still sets nothing of a run's. A build before it refuses
+    the key, so no stock or gallery charter writes one until the release
+    after. draft-11 asked for it, 2026-12-01.
 - **Open:**
   - 1: what a task started the old way runs by, in a project with
     `ways.toml`, where its charter has no file: the deployment's

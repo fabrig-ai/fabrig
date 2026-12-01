@@ -340,7 +340,13 @@ defaults (`stock.md`), so that a test world gives its own or none.
   by path*), and whether the reader may change the
   project's settings: an owner of the project, as jig's `ChangeSettings`
   asks (jig's `domain/people/acts.md`, 1). "Use this" and "Keep it" send
-  its items (`../../client/pages/settings.md`, 2).
+  its items (`../../client/pages/settings.md`, 2). Beside these ways the
+  same document carries the ways the project offers and the gallery's
+  entries, each drawn by its own derivation
+  (`../../domain/forge/change/branch-path.md`, 2.1, *A way offered*):
+  the stock ways and their "Use this" stay until W14's pages retire them
+  (`../../draft/ways.execution.md`, W14), so that today's page draws as
+  it does at every landing.
 
 ## 9. Open questions
 

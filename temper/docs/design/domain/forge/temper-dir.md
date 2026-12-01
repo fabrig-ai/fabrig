@@ -323,6 +323,42 @@ file. What is read of the files, and the judgement made of them, is
   part's probe, pass and decision: a change either covers waits for both
   to pass at its head and base.
 
+### 4.1 A batch, judged before it's written
+
+The read `WaysBatch` (`../../client/forge/records.md`, 13) draws a
+client's pending edit of the project's ways before any change holds it,
+so that what a page accepts is what lands:
+
+- **Laid over the last good tree:** the home's last good revision's
+  files (3), each of the batch's files in place of the file at its path
+  or added beside them, and `.temper/ways.toml` the last good one with
+  its root `offer` and `default` the batch's, written in their form
+  (`../../protocol/temper-dir.md`, 3.1), or, where the tree holds none,
+  one holding those two keys alone. A file the batch doesn't name keeps
+  its last good text; one the batch's `offer` no longer names is judged
+  as a way's file `offer` doesn't name.
+- **Judged as a landing's tree is:** the one judgement of this section,
+  its ways' nested-path bound among it (`../../protocol/way-file.md`,
+  9), given the composed files, the home and the deployment's charters
+  as the root last gave them. Its faults are the judgement's, at most 16
+  with the count past them, each as `FILE:LINE: why`; those in a way's
+  own file are that way's, and the rest the batch's.
+- **Drawn way by way:** each name of the batch's `offer`, in order, its
+  path derived as an offered way's is (`change/branch-path.md`, 2.1, *A
+  way offered*) from the composed tree, where its own file has no fault
+  and the composed `ways.toml` reads; its faults and no path otherwise.
+  The exits the batch leaves are the chat's exits of the composed
+  `offer`'s ways that read, by the one function a chat's copy takes its
+  exits from (`../../protocol/way-file.md`, 4.4), in `offer` order; none
+  is legal.
+- **Refused whole,** as an answer with no row and one fault, where the
+  project has no home, ``.temper/: this project has no home
+  repository``, or the home's `.temper/` is unread,
+  ``.temper/: the home's tree isn't read yet``.
+- **Nothing kept:** the read stores nothing, marks no subject and starts
+  nothing; the batch lands only by a change, judged again by this
+  section's check.
+
 ## 5. The owners' sign-off
 
 - **A project setting:** kind 4's `temper_dir_sign_off`, a boolean, on

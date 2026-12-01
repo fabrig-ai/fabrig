@@ -119,7 +119,13 @@ files are read by it too, taking `format` alone
   |---|---|---|
   | `format` | a whole number from 1 (7) | 1 |
   | `settings` | a name (4): the deployment's charter whose settings it runs by, its models, tools, hosts, waiting, resume and budget | the file's own name |
+  | `line` | a string of one line, 1 to 184 bytes: what the charter is for, its stop's card's line (`../domain/forge/change/branch-path.md`, 4, *A card's line*) | the first sentence of its instructions |
 
+  A `line` of another form names its key and what it must be:
+  ``.temper/charters/careful.md:2: `line`: one line of 1 to 184 bytes``.
+  It is words alone: no run reads it, and the charter's instructions
+  don't hold it. No stock or gallery charter writes one yet, and `charter
+  copy` writes none, since a build before this one refuses the key (10).
   Any other key is a fault naming its line: ``.temper/charters/careful.md:3:
   unknown key `model`: a charter's file holds words alone; models,
   tools, wakes and budgets are settings``. A first line `+++` with no
@@ -276,9 +282,12 @@ this judgement's, at its line. Missing, it is silent.
   at most 524,288 bytes in all. A listing or a file the forge cut is a
   fault, ``FILE: past what temper reads, 65,536 bytes``; past the files'
   or the bytes' count, ``.temper/: past what temper reads: 64 files``.
-- **One judgement, two callers:** the forge's read and the landing
+- **One judgement, three callers:** the forge's read and the landing
   check give it the same input for the same commit and the same
-  deployment's charters, and get the same answer.
+  deployment's charters, and get the same answer; the read `WaysBatch`
+  gives it a client's batch laid over the home's last good tree, so
+  that what a page accepts is what lands
+  (`../domain/forge/temper-dir.md`, 4.1).
 
 ### 8.1 The deployment's charters
 
@@ -390,6 +399,9 @@ Focused, with fuzzy where it says, in the judgement's crate.
   its instructions. A build before them refuses a front matter naming
   `settings`, as 3.1 has a key a later design adds, so the last good
   revision holds on it.
+- **A charter's `line`** (3.3) joins format 1 the same way: a build
+  before it refuses a front matter naming it, so nothing temper ships or
+  writes names it until the release after the build that reads it.
 
 ## 11. Later
 

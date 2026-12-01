@@ -1,9 +1,9 @@
 # ways-recipes: status
 
-2026-11-30. Where the design lags or departs from [ways-recipes.md](ways-recipes.md).
+2026-12-01. Where the design lags or departs from [ways-recipes.md](ways-recipes.md).
 
 - **Design lags:**
-  - 5: the gallery is shown on no page, and no client draws a way's path (`../protocol/way-gallery.md`, 6).
+  - 5: the gallery is shown on no page, and no page draws a way's path, though the `ways` watch carries the project's ways, the gallery's entries and their paths (`../client/forge/records.md`, 13): the pages are W14's (`../protocol/way-gallery.md`, 6).
 - **Design departs:**
   - 3: `after-each-landing` keeps one catch-up of a branch live at a time, and the next takes its base's tip as it is then, one per tip, rather than one per landing (`../domain/forge/updates.md`, 1, *A catch-up by way*): landings while one runs are taken together, and a tip whose catch-up didn't land isn't asked again, so a conflict can't loop. A milestone's branch is caught up after its `Conclude` too, until its closer is made, as its goals still land into it. Goal 21406's designer decided, 2026-11-29, keeping the draft's intent.
   - 3: an approval's `role` is `owner` or a project role's number (`../protocol/way-file.md`, 4.3), not a role's name: a project's roles have numbers and no names, which wait for the pages' pass. Goal 21396's designer decided, 2026-11-28.
