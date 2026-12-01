@@ -164,19 +164,46 @@ fn read_inbox(world: &mut World) {
     let attempt = world.record(TASK).attempt;
     if read != 0 {
         let outstanding = world.record(TASK).inbox.iter().map(|word| word.number).collect();
-        jig_tasks_world::response(world, |reply_to| tasks::Event::Turn {
-            holding_offers: Box::new([]),
+        fence(world, attempt, read, outstanding);
+    }
+}
+
+fn fence(world: &mut World, attempt: u64, read: u64, outstanding: Box<[u64]>) -> Reply {
+    jig_tasks_world::response(world, |reply_to| tasks::Event::Turn {
+        holding_offers: Box::new([]),
+        reply_to,
+        task: TASK,
+        attempt,
+        turn: 1,
+        read: Some(read),
+        offered: Some(read),
+        refused: Box::new([]),
+        outstanding,
+        cumulative: 0,
+    })
+}
+
+fn record_failure(world: &mut World, delegate: u64) {
+    read_inbox(world);
+    let failure = world
+        .record(TASK)
+        .unrecorded
+        .iter()
+        .find(|message| {
+            message.word.from == Party::Task(delegate)
+                && message.word.kind == tasks::MessageKind::Result(tasks::ResultKind::Failed)
+        })
+        .expect("the delegate's kept failure")
+        .word
+        .number;
+    assert_eq!(
+        jig_tasks_world::response(world, |reply_to| tasks::Event::RecordWords {
             reply_to,
             task: TASK,
-            attempt,
-            turn: 1,
-            read: Some(read),
-            offered: Some(read),
-            refused: Box::new([]),
-            outstanding,
-            cumulative: 0,
-        });
-    }
+            messages: Box::new([failure]),
+        }),
+        Reply::WordsRecorded { recorded: Box::new([failure]), unknown: Box::new([]) }
+    );
 }
 
 fn parked_closer() -> World {
@@ -341,7 +368,7 @@ fn a_later_parked_finish_replaces_the_first() {
     world.settle(WORK);
     assert_eq!(world.record(TASK).phase, tasks::Phase::Active(tasks::Active::Due));
     world.claim(TASK, 2);
-    read_inbox(&mut world);
+    record_failure(&mut world, WORK);
     finish(&mut world, report(b"second"), false);
     assert_eq!(world.record(TASK).parked_result, Some(report(b"second")));
     assert!(world.record(TASK).closer.is_some());
@@ -574,7 +601,7 @@ fn a_closer_that_fails_spends_a_run_try_and_is_made_again() {
         }
         assert_eq!(world.record(TASK).phase, tasks::Phase::Active(tasks::Active::Due));
         world.claim(TASK, u64::from(failure) + 1);
-        read_inbox(&mut world);
+        record_failure(&mut world, closer);
         world.terminal(TASK, tasks::End::Parked);
         assert_eq!(world.record(TASK).tries.run, failure);
     }
@@ -669,8 +696,30 @@ fn an_idle_task_gives_what_it_has_left_to_its_closer() {
     let mut child = task(work, &[]);
     child.funder = tasks::Funder::Task(TASK);
     assert_eq!(world.make(Party::Task(TASK), vec![child]), Reply::Made(vec![work]));
-    read_inbox(&mut world);
+    let offer = world
+        .run_context(TASK)
+        .inbox
+        .iter()
+        .find(|word| matches!(word.kind, tasks::MessageKind::Escalation { task, .. } if task == closer))
+        .expect("the closer's escalation")
+        .number;
+    assert_eq!(fence(&mut world, 2, offer, Box::new([offer])), Reply::Turn(tasks::Accepted::New));
+    // Keep the closer held while the work runs, but do not leave its escalation owed.
+    let until = tasks::DeferUntil::Task { task: work };
+    assert_eq!(
+        jig_tasks_world::response(&mut world, |reply_to| tasks::Event::DeferSubject {
+            reply_to,
+            task: TASK,
+            subject: format!("escalation of task {closer}").into_bytes().into_boxed_slice(),
+            attempt: 2,
+            until,
+            words: b"wait for the delegate".as_slice().into(),
+            message: offer + 1,
+        }),
+        Reply::Done
+    );
     assert_eq!(world.terminal(TASK, tasks::End::Parked), Reply::Acknowledged(tasks::Accepted::New));
+    assert_eq!(world.record(TASK).phase, tasks::Phase::Active(tasks::Active::Idle));
     let parent = world.record(TASK).numbers;
     assert_eq!(parent.budget - parent.spent - parent.spent_below - parent.reserved, 0);
     assert_eq!(world.record(closer).numbers.budget, 900);

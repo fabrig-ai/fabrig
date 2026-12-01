@@ -219,14 +219,25 @@ fn goal_with_read_escalation() -> World {
     world.claim(1, 5);
     goal_turn(&mut world, 5, 1, Some(23));
     assert_eq!(world.terminal(1, End::Parked), Reply::Acknowledged(Accepted::New));
-    assert_eq!(world.record(1).phase, Phase::Active(Active::Idle));
-    say(&mut world, 24);
-    assert_eq!(world.record(1).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(1).due_reason, jig_domain_tasks::Why::Message { message: 24 });
+    let reminder = world
+        .run_context(1)
+        .inbox
+        .iter()
+        .find(|word| word.kind == MessageKind::HoldingReminder)
+        .expect("the escalation reminder")
+        .number;
     world.claim(1, 6);
-    goal_turn(&mut world, 6, 1, Some(23));
+    goal_turn(&mut world, 6, 1, Some(reminder));
+    assert_eq!(world.terminal(1, End::Parked), Reply::Acknowledged(Accepted::New));
+    assert_eq!(world.record(1).phase, Phase::Active(Active::Idle));
+    let message = reminder + 1;
+    say(&mut world, message);
+    assert_eq!(world.record(1).phase, Phase::Active(Active::Due));
+    assert_eq!(world.record(1).due_reason, Why::Message { message });
+    world.claim(1, 7);
+    goal_turn(&mut world, 7, 1, Some(23));
     let reply_to = world.to();
-    world.send(Event::RecordWords { reply_to, task: 1, messages: Box::new([24]) });
+    world.send(Event::RecordWords { reply_to, task: 1, messages: Box::new([message]) });
     world
 }
 
@@ -257,7 +268,7 @@ fn a_retired_escalation_does_not_reactivate_its_holder() {
         } else {
             world.finish_task(2);
         }
-        goal_turn(&mut world, 6, 2, None);
+        goal_turn(&mut world, 7, 2, None);
         assert_eq!(world.terminal(1, End::Parked), Reply::Acknowledged(Accepted::New));
         assert_eq!(world.record(1).phase, Phase::Active(Active::Idle));
         world.restart();
@@ -265,7 +276,7 @@ fn a_retired_escalation_does_not_reactivate_its_holder() {
         assert!(!world.activations.contains(&1));
         say(&mut world, 32);
         assert!(world.contexts[&1].inbox.iter().all(|word| word.number != 23));
-        consume_goal_wake(&mut world, 7, 32);
+        consume_goal_wake(&mut world, 8, 32);
     }
 }
 

@@ -42,6 +42,10 @@ fn next_waiting_merges_words_and_decisions_in_number_order() {
         since: Wall::EPOCH,
         holding: None,
     };
+    let mut out = skein_lib::Queue::uncapped();
+    for owner in [2, 3] {
+        crate::domain::publish(&mut h.domain, &h.env, owner, &mut out);
+    }
     let mut after = None;
     for expected in [3, 5, 7, 9] {
         let next = h.domain.next_waiting(1, after).expect("waiting message");

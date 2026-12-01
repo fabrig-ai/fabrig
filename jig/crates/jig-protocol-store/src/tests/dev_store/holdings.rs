@@ -36,6 +36,10 @@ fn previous_sets(layout: Layout) -> OwnerSets {
                     .lines()
                     .filter(|line| layout == Layout::BeforeSubjects || !line.starts_with("record ConnectorHolding {"))
                     .filter(|line| {
+                        layout != Layout::ConnectorHoldings
+                            || !line.trim_start().starts_with("droppable unrecorded_results:")
+                    })
+                    .filter(|line| {
                         layout == Layout::Receipts
                             || layout == Layout::ConnectorHoldings
                             || layout == Layout::BeforeSubjects
@@ -48,7 +52,14 @@ fn previous_sets(layout: Layout) -> OwnerSets {
                         }
                         let line = line.replace(CONNECTOR_HOLDINGS, "");
                         if layout == Layout::ConnectorHoldings {
-                            return line;
+                            // This layout has question holdings but not kept-message or decision holdings.
+                            if ["record Word {", "record PendingProposal {", "record WaitingEscalation {"]
+                                .iter()
+                                .any(|prefix| line.starts_with(prefix))
+                            {
+                                return line.replace(" droppable holding: option HoldingState = none", "");
+                            }
+                            return line.replace(" droppable deferral_stall: option u64 = none", "");
                         }
                         let line = line.replace(HORIZON, "");
                         if layout == Layout::Receipts {
@@ -376,9 +387,12 @@ fn connector_holdings_read_empty_on_upgrade_and_drop_on_downgrade() {
 
     const PREVIOUS: &[u8] = b"t/0";
     const CURRENT_ROW: &[u8] = b"t/1";
+    const PREVIOUS_CALL: &[u8] = b"c/0";
     let row = fixtures::live_task(HOLDER);
+    let call = fixtures::call(HOLDER, 1);
+    // The core call layout references the tasks family's problem record. Keep it registered on rollback.
     let (mut disk, mut current, older, upgraded, previous_value) =
-        upgraded_opaque_row(Layout::ConnectorHoldings, PREVIOUS, &row, &[]);
+        upgraded_opaque_row(Layout::ConnectorHoldings, PREVIOUS, &row, &[(PREVIOUS_CALL, &call)]);
     let read = |bytes: &[u8]| {
         let wire::Value::LiveHot(row) =
             wire::Row::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("converted tasks row").value

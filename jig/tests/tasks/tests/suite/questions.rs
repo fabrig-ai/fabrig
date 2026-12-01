@@ -1574,7 +1574,7 @@ fn a_deferred_delivery_does_not_wake_even_with_an_escalation_waiting() {
     const ESCALATION: u64 = 10;
     for holding_escalation in [false, true] {
         let mut world = asked();
-        world.claim(REQUESTER, ATTEMPT);
+        world.claim(REQUESTER, ATTEMPT + 1);
         let Some(Stored::Live(row)) = world.records.get_mut(&Key::Live(REQUESTER)) else { panic!("live requester") };
         row.wake.words = WakeRule::Never;
         row.question_lines[0].holding = Some(HoldingState {
@@ -1601,7 +1601,13 @@ fn a_deferred_delivery_does_not_wake_even_with_an_escalation_waiting() {
                 holder: EscalationHolder::Task(REQUESTER),
                 entry: ESCALATION,
                 since: Wall::EPOCH,
-                holding: None,
+                // The escalation still lets ordinary words wake its holder, but its first reminder was taken.
+                holding: Some(Box::new(HoldingState {
+                    heard: Some(Heard { attempt: 1, at: Wall::EPOCH }),
+                    mark: Some(Wall::EPOCH),
+                    reminded: true,
+                    ..HoldingState::EMPTY
+                })),
             };
         }
         world.restart();

@@ -459,7 +459,7 @@ pub struct TaskRecord {
     pub room_wait: Option<crate::RoomWait>,
     /// A question-form message to its requester has been admitted; never cleared.
     pub asked_requester: bool,
-    /// Legacy idle-wake watermark, retained without use.
+    /// Stored idle-wake watermark; it wakes nothing.
     /// (jig/docs/design/domain/tasks/lifecycle.md, 2).
     pub words_woken: u64,
     /// Current attempt (domain/tasks/lifecycle.md, 12.1).

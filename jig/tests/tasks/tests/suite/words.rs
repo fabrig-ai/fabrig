@@ -658,7 +658,7 @@ fn words_from_a_lost_start_stay_unheard_until_the_next_fence() {
 }
 
 #[test]
-fn a_legacy_kept_message_starts_its_pace_at_restore() {
+fn a_kept_message_from_an_earlier_build_starts_its_pace_at_restore() {
     let mut world = goal();
     world.claim(TASK, 1);
     words(&mut world, MESSAGE);
