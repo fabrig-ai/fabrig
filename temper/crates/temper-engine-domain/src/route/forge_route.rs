@@ -2886,7 +2886,7 @@ fn outputs_judging(
                 // A full findings table never holds the tier's judgement.
                 let _answer = super::findings::file_verdict(domain, env, decision, task, filing, None);
             }
-            forge::Request::News { task, subscription, news, class, .. } => {
+            forge::Request::News { task, subscription, topic, news, class } => {
                 // A subscribed reader need not be a procedure or a resource holder.
                 // Jig checks that the subscription and its task still accept news.
                 let class = match class {
@@ -2901,7 +2901,16 @@ fn outputs_judging(
                         subscription,
                         topic: subscription,
                         class,
-                        each: false,
+                        // Successive pull transitions have the same generic words.
+                        each: match topic {
+                            forge::Topic::Pull { .. } => true,
+                            forge::Topic::Landings { .. }
+                            | forge::Topic::Ci { .. }
+                            | forge::Topic::Participation { .. }
+                            | forge::Topic::Findings { .. }
+                            | forge::Topic::Copy { .. }
+                            | forge::Topic::Documents { .. } => false,
+                        },
                         words: news_words(&news, env.limits.tasks.message_bytes),
                     }),
                 );
