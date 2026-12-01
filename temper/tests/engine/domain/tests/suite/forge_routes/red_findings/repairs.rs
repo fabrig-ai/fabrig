@@ -575,7 +575,7 @@ fn finish_repair_goal(world: &mut World, goal: &engine::Assignment) {
     else {
         panic!("repair goal finish")
     };
-    answer.turns = task(world, goal.task).turn;
+    answer.turns = task(world, goal.task).turn();
     world.send(event);
     until(world, LANDING_TICKS, "repair goal made its closer", |world| task(world, goal.task).closer.is_some());
     let closer = task(world, goal.task).closer.expect("repair goal closer");

@@ -2134,7 +2134,7 @@ fn task_talks_and_their_lines_round_trip() {
     use skein_lib::Wall;
     for talk in [None, Some(t::Talk { party: 31, opened: Wall::from_nanos(11), last: Wall::from_nanos(17) })] {
         let mut record = fixtures::task_record();
-        record.talk = talk;
+        record.agent_mut().expect("agent task").talk = talk;
         for row in [t::Stored::Live(Box::new(record.clone())), t::Stored::Ended(Box::new(record))] {
             assert_eq!(saved_tasks(&row), Ok(row));
         }

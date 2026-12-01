@@ -340,14 +340,14 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
         count(RestoreBound::PreparationReasonBytes, reason.len(), crate::REASON_BYTES)?;
     }
     count(RestoreBound::Delegates, value.delegates.len(), limits.delegates)?;
-    count(RestoreBound::Batch, value.result_followups.len(), limits.batch)?;
+    count(RestoreBound::Batch, value.result_followups().len(), limits.batch)?;
     count(RestoreBound::References, value.references.len(), limits.references)?;
     count(RestoreBound::Dependencies, value.dependencies.len(), limits.dependencies)?;
     count(RestoreBound::Dependencies, value.waiting_on.len(), limits.dependencies)?;
     count(RestoreBound::Dependencies, value.added.len(), limits.dependencies)?;
     count(RestoreBound::Dependencies, value.started_from().len(), limits.dependencies)?;
     count(RestoreBound::InboxMessages, value.questions.len(), limits.inbox_messages)?;
-    count(RestoreBound::InboxMessages, value.connector_holdings.len(), limits.inbox_messages)?;
+    count(RestoreBound::InboxMessages, value.connector_holdings().len(), limits.inbox_messages)?;
     for credit in &value.questions {
         if let Some(offer) = &credit.offer {
             match (&offer.holder, &offer.relay) {
@@ -376,7 +376,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
     }
     count(RestoreBound::InboxMessages, value.question_lines.len(), limits.inbox_messages)?;
     count(RestoreBound::InboxMessages, value.proposal_rows.len(), limits.inbox_messages)?;
-    count(RestoreBound::InboxMessages, value.replies.len(), limits.inbox_messages)?;
+    count(RestoreBound::InboxMessages, value.replies().len(), limits.inbox_messages)?;
     count(RestoreBound::SavedResources, value.saved().len(), limits.saved_resources)?;
     let refused = u64::from(limits.tasks)
         .checked_mul(2)
@@ -385,7 +385,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
         .ok_or(RestoreCause::Accounting)?
         .checked_add(3)
         .ok_or(RestoreCause::Accounting)?;
-    bound(RestoreBound::RefusedRows, len_u64(value.refused.len()), refused)?;
+    bound(RestoreBound::RefusedRows, len_u64(value.refused().len()), refused)?;
     let (which, holding_bound) = if value.root == value.number {
         (
             RestoreBound::RootHoldings,
@@ -407,7 +407,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
     if let Some(instructions) = &value.instructions {
         count(RestoreBound::MessageBytes, instructions.len(), limits.message_bytes)?;
     }
-    if let Some(parked) = &value.parked_result {
+    if let Some(parked) = value.parked_result() {
         result(parked, limits)?;
     }
     if let Some(grace) = &value.grace {
@@ -548,7 +548,7 @@ fn inbox(value: &TaskRecord, limits: &Limits) -> Result<(), RestoreCause> {
     let mut amendments = 0_usize;
     let mut met = 0_usize;
     let mut ordinary_count = 0_usize;
-    for word in value.inbox.iter().chain(value.unrecorded.iter()) {
+    for word in value.inbox.iter().chain(value.unrecorded().iter()) {
         let size = payload(word, limits)?;
         let (which, limit) = payload_bound(value, word, limits);
         count(which, size, limit)?;
@@ -608,7 +608,7 @@ pub(super) fn linked_inbox(domain: &Domain, limits: &Limits, value: &TaskRecord)
         }
     }
     let mut ordinary_count = 0_usize;
-    for word in value.inbox.iter().chain(value.unrecorded.iter()) {
+    for word in value.inbox.iter().chain(value.unrecorded().iter()) {
         if ordinary(&word.kind) {
             ordinary_count = ordinary_count.checked_add(1).ok_or(RestoreCause::Accounting)?;
         }

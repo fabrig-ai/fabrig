@@ -327,7 +327,7 @@ fn a_persons_words_wake_a_parked_open_chat_once() {
     let row = live(&driver, first.task);
     assert!(row.inbox.is_empty());
     assert_eq!(row.last_message, message);
-    assert_eq!(row.last_reply, 2);
+    assert_eq!(row.last_reply(), 2);
     assert!(driver.store.rows.values().any(|row| matches!(row,
         Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(turn)))
             if turn.task == first.task && turn.attempt == next.attempt && turn.read == Some(message)
@@ -413,7 +413,7 @@ fn closing_an_open_chat_keeps_its_turns_and_settles_its_delegates() {
     );
     assert_eq!(row.ended_at, Some(at));
     assert_eq!(row.tries(), tasks::Tries::NONE);
-    assert_eq!(row.last_reply, 1);
+    assert_eq!(row.last_reply(), 1);
     assert!(matches!(
         &ended(&driver, cancel).expect("cancelled delegate").phase,
         tasks::Phase::Ended(tasks::Ending::Cancelled { .. })

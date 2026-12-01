@@ -132,7 +132,7 @@ fn delegated(world: &mut World, run: &engine::Assignment, number: u64, tool: Too
 fn refused_tool(world: &mut World, run: &engine::Assignment, number: u64, tool: Tool, words: &[u8]) {
     let before = world.call_errors.len();
     let delegates = live_task(world, run.task).delegates.clone();
-    let turn = live_task(world, run.task).turn + 1;
+    let turn = live_task(world, run.task).turn() + 1;
     let event = world.protocol.call(
         CHANNEL,
         run.task,
@@ -460,7 +460,11 @@ fn finish_nested_goal(world: &mut World, goal: &engine::Assignment) -> u64 {
     let row = live_task(world, goal.task);
     panic!(
         "closer: phase {:?}, flags {:?}, parked {:?}, depth {}, run acks {:?}",
-        row.phase, row.flags, row.parked_result, row.authority.delegation.depth, world.call_errors
+        row.phase,
+        row.flags,
+        row.parked_result(),
+        row.authority.delegation.depth,
+        world.call_errors
     )
 }
 

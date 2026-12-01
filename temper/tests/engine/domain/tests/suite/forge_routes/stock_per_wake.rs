@@ -42,7 +42,7 @@ fn wake(world: &mut World, previous: &engine::Assignment, kinds: &[tasks::Messag
     // A live delegate keeps the closer from ending the parked selection fixture.
     let _delegate = delegate(world, previous);
     world.scripted_read_inbox(previous);
-    let turns = live_task(world, previous.task).turn;
+    let turns = live_task(world, previous.task).turn();
     park_after_turn(world, previous, None, turns);
     world.until(Until::Ready);
     world.drain_cut();

@@ -159,7 +159,7 @@ fn a_result_ended_conversations_finish_parks_the_attempt() {
         let task = h.domain.task(1).unwrap();
         assert_eq!(task.phase, Phase::Active(Active::Idle));
         assert_eq!(task.tries(), crate::Tries::NONE);
-        assert!(task.parked_result.is_none());
+        assert!(task.parked_result().is_none());
         assert_eq!(row(&h, 1).end, Some(EndKind::Parked));
         for request in out {
             if let Request::NothingAwaitedDue { .. } = request {

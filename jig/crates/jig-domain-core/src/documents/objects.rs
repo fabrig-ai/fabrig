@@ -618,7 +618,7 @@ pub fn result_from_row(
         delegates.push(super::task_tree::link(core, limits, party, *task)?).expect("bounded delegates");
     }
     let mut followups = List::with_capacity(limits.documents.lines);
-    for task in row.result_followups.iter().take(bound(limits)) {
+    for task in row.result_followups().iter().take(bound(limits)) {
         followups.push(super::task_tree::link(core, limits, party, *task)?).expect("bounded followups");
     }
     Ok(ResultDoc {
@@ -642,7 +642,7 @@ pub fn result_from_row(
             Some(value) => Some(super::ProposalRef { proposer: Proposer::Task(value.proposer), number: value.number }),
             None => None,
         },
-        cut: row.delegates.len() > bound(limits) || row.result_followups.len() > bound(limits),
+        cut: row.delegates.len() > bound(limits) || row.result_followups().len() > bound(limits),
     })
 }
 pub(super) fn result(

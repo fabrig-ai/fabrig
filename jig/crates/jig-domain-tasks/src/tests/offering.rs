@@ -624,7 +624,7 @@ fn runs_hear_and_take_only_what_their_parts_offer() {
         });
         // Offered words handled by this fixture are recorded; this table pins offering,
         // not the extra wake for leaving directing words unrecorded.
-        let messages = h.domain.task(TASK).expect("task").unrecorded.iter().map(|word| word.number).collect();
+        let messages = h.domain.task(TASK).expect("task").unrecorded().iter().map(|word| word.number).collect();
         h.send(Event::RecordWords { reply_to: to(), task: TASK, messages });
         if case.park {
             end(&mut h, End::Parked);
@@ -851,7 +851,7 @@ fn commit_read(h: &mut Harness, read: Option<u64>, refused: &[u64], entries: &[u
         reply_to: to(),
         task: TASK,
         attempt: row.attempt,
-        turn: row.turn.checked_add(1).expect("fixture turns"),
+        turn: row.turn().checked_add(1).expect("fixture turns"),
         read,
         refused: refused.into(),
         offered: entries.last().copied(),

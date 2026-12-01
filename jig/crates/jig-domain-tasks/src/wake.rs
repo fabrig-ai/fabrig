@@ -365,7 +365,7 @@ pub(crate) fn after_message(
             let task = task_mut(domain, number).expect("idle task live");
             let row = &mut task.record;
             task.quiet_wake = if crate::own_timer(number, &word) {
-                Some(row.news_wait.unwrap_or(crate::NewsWait { since: row.phase_since, quiet_wakes: 0 }))
+                Some(row.news_wait().unwrap_or(crate::NewsWait { since: row.phase_since, quiet_wakes: 0 }))
             } else {
                 None
             };
@@ -417,7 +417,10 @@ pub(crate) fn after_step(domain: &mut Domain, env: &Env<Limits>, number: u64, ou
 /// An attempt's refusals end with it; unread messages keep their wake policy.
 pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
     let task = task_mut(domain, number).expect("answered task live");
-    let refused = core::mem::replace(&mut task.record.refused, Box::new([]));
+    let refused = match task.record.agent_mut() {
+        Some(agent) => core::mem::replace(&mut agent.refused, Box::new([])),
+        None => Box::new([]),
+    };
     let offered = task.record.offered();
     if record(domain, number).expect("answered task live").phase == Phase::Active(Active::Idle) {
         after_step(domain, env, number, out);

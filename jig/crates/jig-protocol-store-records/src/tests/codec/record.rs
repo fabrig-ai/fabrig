@@ -161,52 +161,16 @@ fn non_hosted_tasks_write_only_creation_values_for_runs() {
     }
 }
 
+mod legacy;
+
 #[test]
-fn stored_person_tasks_ignore_hosted_tries() {
-    let task = fixtures::person_task_record();
-    let limits = tasks_limits();
-    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
-    let original = tasks::encode(&live_record(task.clone()), &limits, &names).expect("person task fits");
-    let mut row = wire::Row::decode(&limits, &mut skein_lib::Reader::new(&original)).expect("wire hot row");
-    let wire::Value::LiveHot(fields) = &mut row.value else { panic!("expected hot fields") };
-    fields.outcome.tries = wire::Tries { transient: 2, ..NO_TRIES };
-    let hot = row.encode(&limits).expect("person with a stray retry count fits");
-    let cold =
-        crate::codec::encode(&fixtures::cold_task(&task), &fixtures::codec_limits(), &names).expect("cold row fits");
-    let stored = tasks::decode_live(&hot, &cold, &limits, &names).expect("ignores inapplicable tries");
-    assert_eq!(stored, live_record(task));
-    let rewritten = tasks::encode(&stored, &limits, &names).expect("rewritten person task fits");
-    let row = wire::Row::decode(&limits, &mut skein_lib::Reader::new(&rewritten)).expect("rewritten wire row");
-    let wire::Value::LiveHot(fields) = row.value else { panic!("expected hot fields") };
-    assert_eq!(fields.outcome.tries, NO_TRIES);
+fn legacy_executor_records_round_trip_byte_for_byte() {
+    legacy::round_trip();
 }
 
 #[test]
-fn stored_agent_tasks_discard_fields_of_other_parts() {
-    const CHARTER: u32 = 11;
-    const TAKER: u64 = 7;
-    const ROOM_ORDER: u64 = 1;
-    let task = fixtures::task_record();
-    let limits = tasks_limits();
-    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
-    let original = tasks::encode(&live_record(task.clone()), &limits, &names).expect("agent task fits");
-    let mut hot = wire::Row::decode(&limits, &mut skein_lib::Reader::new(&original)).expect("wire hot row");
-    let wire::Value::LiveHot(fields) = &mut hot.value else { panic!("expected hot fields") };
-    fields.definition.executor = wire::Executor::Agent(wire::Agent { charter: CHARTER });
-    fields.definition.taken_by = Some(TAKER);
-    fields.outcome.room_wait = Some(wire::RoomWait { room: wire::LiveRoom::Deployment, order: ROOM_ORDER });
-    let hot = hot.encode(&limits).expect("old row with fields of other parts fits");
-    let cold =
-        crate::codec::encode(&fixtures::cold_task(&task), &fixtures::codec_limits(), &names).expect("cold row fits");
-    let stored = tasks::decode_live(&hot, &cold, &limits, &names).expect("ignores inapplicable fields");
-    let domain::Stored::Live(restored) = &stored else { panic!("expected a live task") };
-    let run = task.run().expect("agent fixture has a hosted run").clone();
-    assert_eq!(restored.part, domain::ExecutorPart::Agent(domain::AgentPart { charter: CHARTER, run }));
-    assert!(restored.person().is_none());
-    let rewritten = tasks::encode(&stored, &limits, &names).expect("rewritten task fits");
-    let row = wire::Row::decode(&limits, &mut skein_lib::Reader::new(&rewritten)).expect("rewritten wire row");
-    let wire::Value::LiveHot(fields) = row.value else { panic!("expected hot fields") };
-    assert_eq!((fields.definition.taken_by, fields.outcome.room_wait), (None, None));
+fn stored_fields_outside_the_executor_part_are_refused() {
+    legacy::refuse_foreign_fields();
 }
 
 #[test]
@@ -216,7 +180,7 @@ fn task_records_store_kept_answers_apart_and_read_them_in_number_order() {
     let words = |number| domain::Word { from: domain::Party::Person(3), ..fixtures::task_word(number) };
     let mut record = current_record();
     record.questions = Box::new([]);
-    record.unrecorded = Box::new([
+    record.agent_mut().expect("agent task").unrecorded = Box::new([
         words(7),
         domain::Word {
             from: domain::Party::Task(2),
@@ -230,7 +194,7 @@ fn task_records_store_kept_answers_apart_and_read_them_in_number_order() {
         words(12),
     ]);
     record.last_message = 12;
-    record.words_woken = 9;
+    record.agent_mut().expect("agent task").words_woken = 9;
     let live = live_record(record.clone());
     record.phase =
         domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report { words: b"closed".as_slice().into() }));
@@ -268,7 +232,8 @@ fn a_live_task_round_trips_its_news_wait() {
     let mut record = current_record();
     record.phase = domain::Phase::Active(domain::Active::Idle);
     record.phase_since = Wall::from_nanos(80);
-    record.news_wait = Some(domain::NewsWait { since: Wall::from_nanos(41), quiet_wakes: 3 });
+    record.agent_mut().expect("agent task").news_wait =
+        Some(domain::NewsWait { since: Wall::from_nanos(41), quiet_wakes: 3 });
     let row = live_record(record);
     assert_eq!(saved_tasks(&row), Ok(row));
 }
@@ -346,7 +311,7 @@ fn a_live_task_round_trips_its_parked_result() {
     ] {
         let mut record = current_record();
         record.flags.ended_by = domain::EndedBy::Closer(domain::Closer { connector: 1, code: 6 });
-        record.parked_result = Some(parked);
+        record.agent_mut().expect("agent task").parked_result = Some(parked);
         let row = live_record(record);
         assert_eq!(saved_tasks(&row), Ok(row));
     }
@@ -738,7 +703,7 @@ fn kept_answers_still_share_the_inbox_count() {
     let mut record = current_record();
     record.inbox = Box::new([fixtures::task_word(5), fixtures::task_word(7), fixtures::task_word(11)]);
     // Three waiting words, the fixture's credit and one kept answer need five slots.
-    record.unrecorded =
+    record.agent_mut().expect("agent task").unrecorded =
         Box::new([domain::Word { kind: domain::MessageKind::Answer { question: 3 }, ..fixtures::task_word(9) }]);
     let row = domain::Stored::Ended(Box::new(record));
     let bound = bound_problem(wire::paths::TASK_INTERESTS_INBOX);
@@ -1082,7 +1047,7 @@ fn standing_sessions_and_activity_round_trip_at_the_words_bound() {
         record.flags.conversation = false;
         record.flags.ended_by = domain::EndedBy::Standing;
         record.tracked = None;
-        record.session = session;
+        record.agent_mut().expect("agent task").session = session;
         let row = live_record(record);
         assert_eq!(saved_tasks(&row), Ok(row));
     }

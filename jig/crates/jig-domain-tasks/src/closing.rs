@@ -250,7 +250,7 @@ fn ready_waiter(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Q
 fn effects_ready(domain: &Domain, number: u64) -> bool {
     let task = record(domain, number).expect("closing task live");
     task.delegates.is_empty()
-        && !task.result_proposal
+        && !task.result_proposal()
         && !crate::funders::funded_live(domain, number)
         && !crate::writers::closing_blocked(domain, number)
 }
@@ -350,7 +350,10 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     crate::person_proposals::ended(domain, env, number, out);
     crate::funders::end(domain, env, number, out);
     ended.phase = Phase::Ended(ending.clone());
-    ended.parked_result = None;
+    if let Some(agent) = ended.agent_mut() {
+        agent.parked_result = None;
+        agent.unrecorded = Box::new([]);
+    }
     end_milestone(&mut ended, env.wall, out);
     ended.ended_at = Some(env.wall);
     ended.changed = env.wall;
@@ -358,7 +361,6 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     crate::connector_holdings::end(&mut ended, out);
     ended.questions = Box::new([]);
     ended.notice_credits = Box::new([]);
-    ended.unrecorded = Box::new([]);
     crate::context::ended(domain, &ended, work, out);
     crate::questions::unindex(domain, number);
     crate::stuck::ended(domain, number);

@@ -391,7 +391,7 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
                 out.push(Request::Adopt {
                     task: number,
                     attempt,
-                    kept: record(domain, number).expect("restored live task").turn,
+                    kept: record(domain, number).expect("restored live task").turn(),
                 });
             }
             Phase::Active(Active::Idle | Active::BackingOff { .. }) => publish(domain, env, number, out),
@@ -400,7 +400,7 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
                     out.push(Request::Adopt {
                         task: number,
                         attempt,
-                        kept: record(domain, number).expect("restored live task").turn,
+                        kept: record(domain, number).expect("restored live task").turn(),
                     });
                     out.push(Request::Stop { task: number, attempt });
                 }
@@ -414,7 +414,7 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
                     out.push(Request::Adopt {
                         task: number,
                         attempt,
-                        kept: record(domain, number).expect("restored live task").turn,
+                        kept: record(domain, number).expect("restored live task").turn(),
                     });
                     out.push(Request::Stop { task: number, attempt });
                 }

@@ -184,7 +184,7 @@ fn a_goal_defers_a_relayed_question_until_its_requester_answers() {
 }
 
 fn park(world: &mut World, run: &engine::Assignment) {
-    park_after_turn(world, run, None, live_task(world, run.task).turn);
+    park_after_turn(world, run, None, live_task(world, run.task).turn());
 }
 
 fn ask_relay(world: &mut World, producer: &engine::Assignment, change: u64, goal: u64) -> (u64, u64) {
@@ -354,7 +354,7 @@ fn defer(
     let input = format!(
         r#"{{"target":{asker},"question":{question},"form":"defer","words":"{REASON}","until":{{"at":{at}}}}}"#
     );
-    let completion = live_task(world, run.task).turn + 1;
+    let completion = live_task(world, run.task).turn() + 1;
     let name: Box<[u8]> = [run.attempt.to_be_bytes().as_slice(), &completion.to_be_bytes(), &position.to_be_bytes()]
         .concat()
         .into_boxed_slice();

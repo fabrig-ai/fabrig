@@ -223,7 +223,7 @@ fn a_finish_parks_and_its_closer_reports_to_its_requester() {
         finish_work(&mut world);
         finish(&mut world, report(b"delivered"), false);
         let parent = world.record(TASK);
-        assert_eq!(parent.parked_result, Some(report(b"delivered")));
+        assert_eq!(parent.parked_result(), Some(&report(b"delivered")));
         assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
         assert_eq!(parent.tries(), tasks::Tries::NONE);
         let closer = live_closer(&world);
@@ -250,14 +250,14 @@ fn a_parked_finish_waits_for_live_work_before_making_its_closer() {
     finish(&mut world, result.clone(), false);
     let parent = world.record(TASK);
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(parent.parked_result.as_ref(), Some(&result));
+    assert_eq!(parent.parked_result(), Some(&result));
     assert_eq!(parent.closer, None);
     let attempt = parent.attempt;
     world.finish_task(WORK);
     let parent = world.record(TASK);
     assert!(parent.closer.is_some());
     assert_eq!(parent.attempt, attempt);
-    assert_eq!(parent.parked_result, Some(result));
+    assert_eq!(parent.parked_result(), Some(&result));
     assert_eq!(world.activations(TASK), 1);
 }
 
@@ -277,7 +277,7 @@ fn a_parked_finish_cancels_work_then_makes_its_closer() {
     let parent = world.record(TASK);
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
     assert!(parent.closer.is_some());
-    assert_eq!(parent.parked_result, Some(result));
+    assert_eq!(parent.parked_result(), Some(&result));
     assert_eq!(world.activations(TASK), 1);
 }
 
@@ -303,9 +303,9 @@ fn parking_a_verdict_keeps_the_result_but_makes_no_followups() {
         Reply::Acknowledged(tasks::Accepted::New)
     );
     let parent = world.record(TASK);
-    assert_eq!(parent.parked_result, Some(result));
+    assert_eq!(parent.parked_result(), Some(&result));
     assert_eq!(parent.delegates.as_ref(), [live_closer(&world)]);
-    assert!(parent.result_followups.is_empty());
+    assert_eq!(parent.result_followups(), []);
     assert!(parent.proposal.is_none());
 }
 
@@ -316,7 +316,7 @@ fn a_finished_failure_parks_for_the_closer() {
     let failure = tasks::TaskResult::Failure { reason: b"stuck".as_slice().into() };
     finish(&mut world, failure.clone(), false);
     let parent = world.record(TASK);
-    assert_eq!(parent.parked_result, Some(failure));
+    assert_eq!(parent.parked_result(), Some(&failure));
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
     assert_eq!(parent.tries(), tasks::Tries::NONE);
     assert!(parent.closer.is_some());
@@ -326,7 +326,7 @@ fn a_finished_failure_parks_for_the_closer() {
 fn a_later_parked_finish_replaces_the_first() {
     let mut world = working();
     finish(&mut world, report(b"first"), false);
-    assert_eq!(world.record(TASK).parked_result, Some(report(b"first")));
+    assert_eq!(world.record(TASK).parked_result(), Some(&report(b"first")));
     world.claim(WORK, 1);
     world.terminal(
         WORK,
@@ -340,7 +340,7 @@ fn a_later_parked_finish_replaces_the_first() {
     world.claim(TASK, 2);
     read_inbox(&mut world);
     finish(&mut world, report(b"second"), false);
-    assert_eq!(world.record(TASK).parked_result, Some(report(b"second")));
+    assert_eq!(world.record(TASK).parked_result(), Some(&report(b"second")));
     assert!(world.record(TASK).closer.is_some());
 }
 
@@ -353,7 +353,7 @@ fn a_finish_outside_its_contract_fails_before_it_can_park() {
     assert_eq!(parent.run().expect("hosted fixture").invalid_result, Some(tasks::InvalidResult::Words));
     assert_eq!(parent.tries().invalid, 1);
     assert!(matches!(parent.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
-    assert_eq!(parent.parked_result, None);
+    assert_eq!(parent.parked_result(), None);
     assert_eq!(parent.closer, None);
 }
 
@@ -365,7 +365,7 @@ fn the_parked_finish_is_still_available_to_its_closer_after_restart() {
     let closer = live_closer(&world);
     world.restart();
     assert_eq!(live_closer(&world), closer);
-    assert_eq!(world.record(TASK).parked_result, Some(report(b"delivered")));
+    assert_eq!(world.record(TASK).parked_result(), Some(&report(b"delivered")));
     assert_eq!(result_step(&mut world, closer, b"closed"), Reply::Done);
     world.settle(closer);
     world.settle(TASK);
@@ -380,7 +380,7 @@ fn a_task_without_a_closer_still_takes_its_finish() {
     let result = report(b"done");
     finish(&mut world, result.clone(), false);
     assert!(matches!(world.record(TASK).phase, tasks::Phase::Closing(_)));
-    assert_eq!(world.record(TASK).parked_result, None);
+    assert_eq!(world.record(TASK).parked_result(), None);
     world.settle(TASK);
     assert_eq!(world.results[&TASK], tasks::Ending::Done(result));
 }

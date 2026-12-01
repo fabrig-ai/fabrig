@@ -882,7 +882,7 @@ fn park_pushed(world: &mut World, run: &engine::Assignment, commit: skein_forge:
     else {
         panic!("worker answer")
     };
-    answer.turns = live_task(world, run.task).turn;
+    answer.turns = live_task(world, run.task).turn();
     world.send(event);
     world.drain_cut();
 }
@@ -934,7 +934,7 @@ fn a_copy_chat_answers_its_handover_in_one_commit_and_replays() {
         Some(1)
     );
     let body = engine::Call {
-        completion: live_task(&world, chat.task).turn + 1,
+        completion: live_task(&world, chat.task).turn() + 1,
         position: 1,
         tool: decided::question_tool(question),
     };
@@ -1109,7 +1109,7 @@ fn a_person_who_answers_first_leaves_the_late_decided_row_without_another_answer
     world.scripted_read_inbox(&chat);
     let tool = decided::question_tool(question);
     let engine::Tool::Decided(call) = tool.clone() else { panic!("decided call") };
-    let completion = live_task(&world, chat.task).turn + 1;
+    let completion = live_task(&world, chat.task).turn() + 1;
     // Resume at the forge boundary: the question passed the root's open check before the person answered.
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Decided {
         to: ReplyTo::new(Token::new(201)),

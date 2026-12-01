@@ -108,7 +108,7 @@ pub(crate) fn can_reserve(
                             crate::Party::Task(task) => task,
                             crate::Party::Person(_) | crate::Party::Deployment { .. } => 0,
                         }
-                    && funder.result_proposal
+                    && funder.result_proposal()
                     && proposal_matches;
                 if !ancestor || funder.project != new.project || !(mutable(&funder.phase) || finishing_result) {
                     return false;

@@ -127,7 +127,7 @@ pub(super) fn start_plan_world(mut world: World, turn: bool) -> (World, engine::
     );
     world.until(Until::SecondAssignment);
     let requester = world.assigned.iter().find(|run| run.task != parent.task).expect("requester assigned").clone();
-    let turns = live_task(&world, parent.task).turn;
+    let turns = live_task(&world, parent.task).turn();
     park_after_turn(&mut world, &parent, None, turns);
     world.until(Until::Ready);
     (world, requester)
@@ -140,13 +140,13 @@ pub(crate) fn call(world: &mut World, run: &engine::Assignment, number: u64, too
         run.task,
         run.attempt,
         number,
-        engine::Call { completion: live_task(world, run.task).turn + 1, position: 1, tool },
+        engine::Call { completion: live_task(world, run.task).turn() + 1, position: 1, tool },
     );
     world.send(event);
     for _ in 0..TICKS {
         world.tick();
         if world.answers.len() + world.call_errors.len() > before && world.store.pending.is_empty() {
-            let turn = live_task(world, run.task).turn + 1;
+            let turn = live_task(world, run.task).turn() + 1;
             let read = match world
                 .store
                 .rows
@@ -160,13 +160,13 @@ pub(crate) fn call(world: &mut World, run: &engine::Assignment, number: u64, too
             world.send(protocol::turn(CHANNEL, run.task, run.attempt, turn, 0, read, b"Continue the agreed work"));
             for _ in 0..TICKS {
                 world.tick();
-                if live_task(world, run.task).turn >= turn && world.store.pending.is_empty() {
+                if live_task(world, run.task).turn() >= turn && world.store.pending.is_empty() {
                     return;
                 }
             }
             panic!(
                 "call {number} evidence committed: wanted turn {turn}; row turn {}; phase {:?}; answers {:?}",
-                live_task(world, run.task).turn,
+                live_task(world, run.task).turn(),
                 live_task(world, run.task).phase,
                 world.answers
             );
@@ -377,7 +377,7 @@ fn a_producers_words_found_at_a_step_hear_the_same_words_and_its_finish_goes_thr
             .is_some_and(|messages| messages.contains(&read)),
         "feedback delivered before its reading turn"
     );
-    let turn = live_task(&world, producer.task).turn + 1;
+    let turn = live_task(&world, producer.task).turn() + 1;
     world.send(protocol::turn(CHANNEL, producer.task, producer.attempt, turn, 0, Some(read), b"Read the feedback"));
     for _ in 0..TICKS {
         world.tick();
@@ -1641,7 +1641,7 @@ fn a_full_requester_inbox_holds_the_question_for_release() {
     assert_eq!(row(&world, change).questions.open[0].stands, Stands::Taken);
     assert_eq!(row(&world, change).questions.open[0].words.as_ref(), QUESTION);
     assert!(live_task(&world, change).questions.is_empty());
-    let turn = live_task(&world, requester.task).turn + 1;
+    let turn = live_task(&world, requester.task).turn() + 1;
     let Some(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) = world
         .store
         .rows
@@ -1681,7 +1681,7 @@ fn a_full_requester_inbox_holds_the_question_for_release() {
         "answers={:?}; requester inbox={}; requester turn={}; change phase={:?}; change state={:?}",
         world.answers,
         live_task(&world, requester.task).inbox.len(),
-        live_task(&world, requester.task).turn,
+        live_task(&world, requester.task).turn(),
         live_task(&world, change).phase,
         row(&world, change).change.state
     );

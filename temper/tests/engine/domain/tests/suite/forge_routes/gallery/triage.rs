@@ -136,7 +136,7 @@ fn the_triagers_refusal_names_its_granted_change_way() {
     let (mut world, role, _) = triager();
     let row = live_task(&world, role.task);
     let delegates = row.delegates.clone();
-    let body = engine::Call { completion: row.turn + 1, position: 1, tool: change_tool(b"careful-newcomer") };
+    let body = engine::Call { completion: row.turn() + 1, position: 1, tool: change_tool(b"careful-newcomer") };
     let before = world.call_errors.len();
     let event = world.protocol.call(CHANNEL, role.task, role.attempt, CALL, body);
     world.send(event);

@@ -252,13 +252,13 @@ fn check_with_result_proposal(
             match &parent.phase {
                 Phase::Closing(_)
                     if result_proposal.is_some()
-                        && parent.result_proposal
+                        && parent.result_proposal()
                         && result_proposal_number(parent) == result_proposal => {}
                 Phase::Closing(_) | Phase::Ended(_) => return Err(problem(Some(number), Refusal::State)),
                 Phase::Held { was, .. } => match was {
                     Was::Closing(_)
                         if result_proposal.is_some()
-                            && parent.result_proposal
+                            && parent.result_proposal()
                             && result_proposal_number(parent) == result_proposal => {}
                     Was::Closing(_) => return Err(problem(Some(number), Refusal::State)),
                     Was::Waiting | Was::Active(_) => {}
@@ -345,7 +345,7 @@ fn person_creator(creator: Party) -> bool {
 
 fn matches_result_action(parent: &crate::TaskRecord, number: u64, batch: &[New]) -> bool {
     let proposed = match &parent.proposal {
-        Some(proposal) if parent.result_proposal && proposal.number == number => match &proposal.action {
+        Some(proposal) if parent.result_proposal() && proposal.number == number => match &proposal.action {
             crate::ProposalAction::Batch(members) => members,
             crate::ProposalAction::Settings { .. }
             | crate::ProposalAction::Effect { .. }
@@ -390,7 +390,7 @@ fn matches_result_action(parent: &crate::TaskRecord, number: u64, batch: &[New])
 }
 
 fn result_proposal_number(parent: &crate::TaskRecord) -> Option<u64> {
-    if !parent.result_proposal {
+    if !parent.result_proposal() {
         return None;
     }
     match &parent.proposal {

@@ -683,7 +683,7 @@ fn unrecorded_person_words_survive_a_park_in_the_next_brief() {
     let tasks::Party::Person(person) = message.from else { panic!("person's message") };
     story::turn(&mut world, run, Some(message.number));
     assert!(live_row(&world, run.0).inbox.is_empty(), "the committed turn took the words");
-    assert_eq!(live_row(&world, run.0).unrecorded.as_ref(), std::slice::from_ref(&message));
+    assert_eq!(live_row(&world, run.0).unrecorded(), std::slice::from_ref(&message));
     story::park(&mut world, run, Some(message.number));
     let next = world.assigned.as_ref().expect("unrecorded words wake a fresh run");
     assert_eq!(next.task, run.0);
@@ -952,7 +952,7 @@ fn arriving_after_preparation(seed: u64, kind: Arriving) {
     assert_eq!(world.assignments.len(), assignments, "the workspace completion still gates a later claim");
     // A live timer leaves the question idle; only the directing words wake once.
     assert_eq!(live_row(&world, run.0).phase, tasks::Phase::Active(tasks::Active::Preparing));
-    assert_eq!(live_row(&world, run.0).words_woken, words_number);
+    assert_eq!(live_row(&world, run.0).words_woken(), words_number);
     let reminder = world.domain.take_workspace().expect("unrecorded words wake once");
     world.send(reminder);
     let next = world.assigned.as_ref().expect("words reminder run");
@@ -1093,7 +1093,7 @@ fn an_escalation_its_part_left_waits_for_a_change() {
     let next = (run.0, live_row(&world, run.0).attempt);
     story::turn(&mut world, next, Some(words.number));
     story::park(&mut world, next, Some(words.number));
-    assert_eq!(live_row(&world, run.0).words_woken, words.number);
+    assert_eq!(live_row(&world, run.0).words_woken(), words.number);
     let reminder = (run.0, live_row(&world, run.0).attempt);
     assert!(reminder.1 > next.1, "unrecorded directing words wake once");
     story::park(&mut world, reminder, None);

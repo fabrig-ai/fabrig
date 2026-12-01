@@ -162,7 +162,7 @@ fn ending_saves_summary_and_next_stage_beside_the_ended_record() {
     for turned in [false, true] {
         let mut h = Harness::new();
         h.make(vec![task(12, &[])]);
-        domain::task_mut(&mut h.domain, 12).unwrap().record.ever_turned = turned;
+        domain::task_mut(&mut h.domain, 12).unwrap().record.agent_mut().expect("agent task").ever_turned = turned;
         h.env.wall = Wall::from_nanos(1000);
         h.send(Event::Cancel {
             reply_to: to(),

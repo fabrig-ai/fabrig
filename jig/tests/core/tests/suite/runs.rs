@@ -836,7 +836,7 @@ fn host_ending(world: &mut World, ending: jig_domain_host::Ending, spent: u64) {
         jig_domain_host::RunAnswer {
             read: None,
             refused: Box::new([]),
-            turns: world.domain.core().tasks.task(world.task()).expect("answer's task").turn,
+            turns: world.domain.core().tasks.task(world.task()).expect("answer's task").turn(),
             spent,
             ending,
         },

@@ -18,7 +18,7 @@ fn assigned(limits: &tasks::Limits, ended_by: tasks::EndedBy) -> World {
 }
 
 fn pending(world: &World) -> &tasks::HoldingState {
-    &world.record(HOLDER).connector_holdings[0].state
+    &world.record(HOLDER).connector_holdings()[0].state
 }
 
 fn read_offer(world: &mut World) {
@@ -301,7 +301,7 @@ fn replacing_and_settling_a_connector_deferral_disarm_its_conditions() {
     assert!(world.staged_requests().iter().any(|request| matches!(request,
         tasks::Request::Save { record: tasks::Stored::Live(row) } if row.number == HOLDER && row.subscriptions.is_empty())));
     commit(&mut world);
-    assert!(world.record(HOLDER).connector_holdings.is_empty());
+    assert_eq!(world.record(HOLDER).connector_holdings(), []);
     assert!(world.record(HOLDER).subscriptions.is_empty());
 }
 

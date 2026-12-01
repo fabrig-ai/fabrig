@@ -24,7 +24,7 @@ impl RetentionRow {
     #[must_use]
     pub const fn of(record: &TaskRecord) -> Self {
         Self {
-            stage: if record.ever_turned { RetentionStage::Turns } else { RetentionStage::Record },
+            stage: if record.ever_turned() { RetentionStage::Turns } else { RetentionStage::Record },
             since: match record.ended_at {
                 Some(at) => at,
                 None => record.changed,
@@ -149,7 +149,7 @@ impl TaskSummary {
             attempt: record.attempt,
             activity: record.activity,
             result_position: record.result_position,
-            last_reply: record.last_reply,
+            last_reply: record.last_reply(),
         }
     }
 }

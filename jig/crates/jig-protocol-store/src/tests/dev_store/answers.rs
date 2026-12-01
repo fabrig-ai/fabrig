@@ -37,9 +37,9 @@ fn task(kept_answer: bool) -> Box<tasks::TaskRecord> {
     }
     words.push(task_word(12));
     task.inbox = Box::new([]);
-    task.unrecorded = words.into_boxed_slice();
+    task.agent_mut().expect("agent task").unrecorded = words.into_boxed_slice();
     task.last_message = 12;
-    task.words_woken = 9;
+    task.agent_mut().expect("agent task").words_woken = 9;
     task
 }
 

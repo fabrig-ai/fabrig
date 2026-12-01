@@ -1257,7 +1257,7 @@ impl World {
                     self.stops.insert((task, attempt));
                 }
                 Request::Adopt { task, attempt, kept } => {
-                    assert_eq!(kept, self.record(task).turn, "adoption carries durable turn fence");
+                    assert_eq!(kept, self.record(task).turn(), "adoption carries durable turn fence");
                     self.runs.insert(task, attempt);
                     self.observe(Seen::Assigned {
                         task,

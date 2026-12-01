@@ -585,7 +585,7 @@ fn park(world: &mut World, run: &engine::Assignment) {
     }
     read_news(world, run);
     let task = live_task(world, run.task);
-    super::park_after_turn(world, run, None, task.turn);
+    super::park_after_turn(world, run, None, task.turn());
     world.until(Until::Ready);
     assert_eq!(live_task(world, run.task).phase, tasks::Phase::Active(tasks::Active::Idle));
 }

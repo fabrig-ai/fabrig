@@ -13,7 +13,7 @@ fn read_inbox(driver: &mut Driver, run: &engine::Assignment) {
         panic!("run proof")
     };
     let Some(read) = proof.outstanding.last().copied() else { return };
-    let turn = live(driver, run.task).turn + 1;
+    let turn = live(driver, run.task).turn() + 1;
     driver.send(protocol::turn(
         Token::new(7),
         run.task,
@@ -163,7 +163,7 @@ fn finished_subtree_documents_keep_parents_results_and_complete_activity() {
         [(&tester_run, b"test".as_slice()), (&subowner, b"M1"), (&owner, b"owner"), (&director, b"director")]
     {
         read_inbox(&mut driver, run);
-        let number = live(&driver, run.task).turn + 1;
+        let number = live(&driver, run.task).turn() + 1;
         turn(&mut driver, run, number, 0);
         driver.settle();
         finish_task(&mut driver, run, tasks::TaskResult::Report { words: words.into() });

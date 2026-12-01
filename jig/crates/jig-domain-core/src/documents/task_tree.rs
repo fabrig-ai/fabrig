@@ -397,8 +397,8 @@ fn task_with_lineage(
             None => 0,
         },
         concluded: row.concluded(),
-        talk: row.talk,
-        session: row.session,
+        talk: row.talk(),
+        session: row.session(),
         settings: match row.executor() {
             tasks::Executor::Agent { .. } => Some(TaskSettings {
                 task: row.settings.task,
@@ -497,7 +497,7 @@ fn unread(limits: &Limits, row: &tasks::TaskRecord) -> List<UnreadWords> {
             words.insert(word.number, (word, false));
         }
     }
-    for word in &row.unrecorded {
+    for word in row.unrecorded() {
         if word.kind == tasks::MessageKind::Words {
             words.insert(word.number, (word, true));
         }

@@ -989,7 +989,7 @@ fn object(
                 }
                 tasks::Line::Turn { reply, attempt, turn, .. } => {
                     let owner = row_owner(&row).expect("matched reply owner");
-                    if core.conversation_requester(owner) != Some(range.party) || *reply > owner.last_reply {
+                    if core.conversation_requester(owner) != Some(range.party) || *reply > owner.last_reply() {
                         return Ok(None);
                     }
                     let Some(related) = &row.related else {
@@ -1523,7 +1523,7 @@ fn reply_update(
     let (message, reply) = match &line.line {
         tasks::Line::Turn { reply, .. } => {
             if core.conversation_requester(owner) != Some(party)
-                || *reply > owner.last_reply
+                || *reply > owner.last_reply()
                 || *reply <= row.ended_read.unwrap_or(core.people.conversation_seen(party, owner.number).unwrap_or(0))
             {
                 return Ok(None);

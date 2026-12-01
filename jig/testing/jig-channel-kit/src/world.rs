@@ -368,7 +368,7 @@ pub(crate) fn answer_store(
                     root::Record::Core(core::Record::Tasks(
                         jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
                     )) => {
-                        for &name in &task.refused {
+                        for &name in task.refused() {
                             rules.message_refused(task.number, task.attempt, name);
                         }
                     }

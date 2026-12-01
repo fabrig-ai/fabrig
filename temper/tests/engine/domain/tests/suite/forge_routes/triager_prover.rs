@@ -143,7 +143,7 @@ fn park(world: &mut World, run: &engine::Assignment, name: u64, body: &str) {
     call(world, run, name * 10 + 1, b"note", input.as_bytes());
     world.scripted_read_inbox(run);
     let row = task(world, run.task);
-    park_after_turn(world, run, row.inbox.last().map(|word| word.number), row.turn);
+    park_after_turn(world, run, row.inbox.last().map(|word| word.number), row.turn());
     until(world, LANDING_TICKS, "role parked", |world| {
         matches!(task(world, run.task).phase, tasks::Phase::Active(tasks::Active::Idle))
     });
@@ -235,7 +235,7 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
                 forge_top::Topic::Landings { branch, .. } if branch.as_ref() == b"main")))));
     world.scripted_read_inbox(&goal);
     let row = task(&world, goal.task);
-    let (last_message, turns) = (row.inbox.last().map(|message| message.number), row.turn);
+    let (last_message, turns) = (row.inbox.last().map(|message| message.number), row.turn());
     park_after_turn(&mut world, &goal, last_message, turns);
     until(&mut world, LANDING_TICKS, "original goal parked", |world| {
         matches!(task(world, goal.task).phase, tasks::Phase::Active(tasks::Active::Idle))

@@ -47,7 +47,7 @@ pub(super) fn read(world: &mut World) {
         return;
     }
     let attempt = row.attempt;
-    let turn = row.turn + 1;
+    let turn = row.turn() + 1;
     let read = Some(row.last_message);
     let outstanding = row.inbox.iter().map(|word| word.number).collect();
     let reply_to = world.to();
@@ -164,7 +164,7 @@ fn standing_finishes_park_with_bounded_words_and_no_followups() {
         assert_eq!(world.record(1).tries(), Tries::NONE);
         assert_eq!(world.record(1).numbers.spent, 30);
         assert!(world.results.is_empty());
-        assert_eq!(world.record(1).parked_result, None);
+        assert_eq!(world.record(1).parked_result(), None);
         assert_eq!(world.live(), 1, "follow-ups made nowhere");
         assert!(world.record(1).delegates.is_empty());
         assert!(world.record(1).proposal.is_none());
@@ -271,27 +271,27 @@ fn a_talk_and_its_words_commit_together_and_closed_parks_keep_it_across_restart(
             Line::Words { message: 1, .. }
         ]
     ));
-    assert!(world.record(1).talk.is_none(), "nothing published before durability");
+    assert!(world.record(1).talk().is_none(), "nothing published before durability");
     world.durable();
     world.deliver();
     assert_eq!(world.record(1).inbox[0].number, 1);
-    assert!(world.record(1).session.is_none());
+    assert!(world.record(1).session().is_none());
     read(&mut world);
     world.terminal(1, End::Parked);
     wake(&mut world);
     world.claim(1, 2);
     read(&mut world);
     world.terminal(1, End::Parked);
-    let talk = world.record(1).talk;
-    let session = world.record(1).session;
+    let talk = world.record(1).talk();
+    let session = world.record(1).session();
     assert_eq!(session.unwrap().first, 2, "Closed is not judged during a talk");
     world.restart();
-    assert_eq!(world.record(1).talk, talk);
-    assert_eq!(world.record(1).session, session);
+    assert_eq!(world.record(1).talk(), talk);
+    assert_eq!(world.record(1).session(), session);
     world.elapse(Duration::from_secs(600));
     let event = talk_event(&mut world, 1);
     world.send(event);
-    assert_eq!(world.record(1).session, session);
+    assert_eq!(world.record(1).session(), session);
     assert_eq!(
         talk_lines(&world),
         [Line::SessionEnded { attempt: 1, end: tasks::SessionEnd::Talk }, Line::TalkOpened { party: 1 }]
@@ -324,13 +324,13 @@ fn leave_ends_both_records_while_a_live_run_goes_on_and_the_next_claim_is_fresh(
     );
     world.durable();
     world.deliver();
-    assert!(world.record(1).session.is_none() && world.record(1).talk.is_none());
+    assert!(world.record(1).session().is_none() && world.record(1).talk().is_none());
     assert!(matches!(world.record(1).phase, Phase::Active(Active::Running { attempt: 2 })));
     read(&mut world);
     world.terminal(1, End::Parked);
     wake(&mut world);
     world.claim(1, 3);
-    assert_eq!(world.record(1).session.unwrap().first, 3);
+    assert_eq!(world.record(1).session().unwrap().first, 3);
     read(&mut world);
     world.terminal(1, End::Parked);
     cancel(&mut world);
@@ -358,7 +358,7 @@ fn other_parties_are_refused_unchanged_until_lapse_then_their_talk_opens() {
     world.elapse(Duration::from_secs(1_801));
     let event = talk_event(&mut world, 2);
     world.send(event);
-    assert_eq!(world.record(1).talk.unwrap().party, 2);
+    assert_eq!(world.record(1).talk().unwrap().party, 2);
     let lines = talk_lines(&world);
     assert_eq!(
         &lines[2..],
@@ -388,14 +388,14 @@ fn a_lapsed_talk_ends_in_the_next_wakes_claim_but_not_an_idle_restart() {
     world.claim(1, 2);
     read(&mut world);
     world.terminal(1, End::Parked);
-    let talk = world.record(1).talk;
+    let talk = world.record(1).talk();
     world.elapse(Duration::from_secs(1_801));
     world.restart();
-    assert_eq!(world.record(1).talk, talk);
+    assert_eq!(world.record(1).talk(), talk);
     wake(&mut world);
     world.claim(1, 3);
-    assert!(world.record(1).talk.is_none());
-    assert_eq!(world.record(1).session.unwrap().first, 3);
+    assert!(world.record(1).talk().is_none());
+    assert_eq!(world.record(1).session().unwrap().first, 3);
     assert_eq!(
         &talk_lines(&world)[2..],
         [Line::TalkEnded { party: 1, lapsed: true }, Line::SessionEnded { attempt: 2, end: tasks::SessionEnd::Left }]

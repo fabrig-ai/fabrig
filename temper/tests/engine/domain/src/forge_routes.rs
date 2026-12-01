@@ -3583,7 +3583,7 @@ impl World {
         else {
             panic!("scripted reader is live")
         };
-        let turn = row.turn + 1;
+        let turn = row.turn() + 1;
         self.send(protocol::turn(
             Token::new(7),
             run.task,
@@ -3597,7 +3597,7 @@ impl World {
             self.tick();
             if let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) =
                 self.store.rows.get(&task_key)
-                && row.turn >= turn
+                && row.turn() >= turn
                 && self.store.pending.is_empty()
             {
                 return;
@@ -3634,7 +3634,7 @@ impl World {
         else {
             panic!("scripted caller is live")
         };
-        let turn = row.turn + 1;
+        let turn = row.turn() + 1;
         let body = engine::Call { completion: turn, position: 1, tool };
         let answer = if replay {
             let first = self.scripted_call_at(run, number, body.clone());
@@ -3655,7 +3655,7 @@ impl World {
             self.tick();
             if let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) =
                 self.store.rows.get(&key)
-                && row.turn >= turn
+                && row.turn() >= turn
                 && self.store.pending.is_empty()
             {
                 return answer;

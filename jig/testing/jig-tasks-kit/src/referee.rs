@@ -507,7 +507,7 @@ fn within(task: &TaskRecord, limits: &Limits) -> bool {
         .sum::<usize>();
     let counts = [
         (task.delegates.len(), limits.delegates),
-        (task.connector_holdings.len(), limits.inbox_messages),
+        (task.connector_holdings().len(), limits.inbox_messages),
         (task.dependencies.len(), limits.dependencies),
         (task.spec.inputs.len(), limits.inputs),
         (task.spec.parameters.len(), limits.parameters),
@@ -550,13 +550,13 @@ fn within(task: &TaskRecord, limits: &Limits) -> bool {
 
 fn stored(live: &[TaskRecord], limits: &Limits, judge: &mut Judge<Name, Stimulus>) {
     for task in live {
-        if task.refused.iter().any(|number| {
+        if task.refused().iter().any(|number| {
             !task.inbox.iter().any(|word| word.number == *number)
-                && !task.connector_holdings.iter().any(|holding| holding.entry == Some(*number))
+                && !task.connector_holdings().iter().any(|holding| holding.entry == Some(*number))
         }) {
             judge.fail("committed message taken while refused");
         }
-        if task.last_answer() == Some(task.attempt) && !task.refused.is_empty() {
+        if task.last_answer() == Some(task.attempt) && !task.refused().is_empty() {
             judge.fail("message refusals kept past their attempt");
         }
     }

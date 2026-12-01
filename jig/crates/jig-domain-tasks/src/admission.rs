@@ -65,10 +65,13 @@ pub(crate) fn turn(
         Err((to, why)) => return refused(to, Some(number), why, out),
     };
     let old = record(domain, number).expect("entrance checked");
+    if old.agent().is_none() {
+        return refused(to, Some(number), Refusal::Executor, out);
+    }
     if attempt == 0 || old.attempt != attempt {
         return refused(to, Some(number), Refusal::Attempt, out);
     }
-    if crate::run::run_attempt(&old.phase) != Some(attempt) || old.turn.checked_add(1) != Some(turn) {
+    if crate::run::run_attempt(&old.phase) != Some(attempt) || old.turn().checked_add(1) != Some(turn) {
         return refused(to, Some(number), Refusal::Turn, out);
     }
     let beyond_offer = match read {
@@ -89,7 +92,7 @@ pub(crate) fn turn(
         Ok(spent) => spent,
         Err(why) => return refused(to, Some(number), why, out),
     };
-    if old.last_reply == u64::MAX {
+    if old.last_reply() == u64::MAX {
         return refused(to, Some(number), Refusal::Turn, out);
     }
     finish_turn(domain, environment, to, turned, spent, out);
@@ -114,24 +117,20 @@ fn finish_turn(
         crate::connector_holdings::take(task, read, &outstanding, attempt, environment.wall, out);
     }
     task.last_activity = environment.wall;
-    if let Some(session) = &mut task.session {
+    crate::inbox::take(task, read, Some(&outstanding), keeps_words);
+    let agent = task.agent_mut().expect("turn admits an agent");
+    if let Some(session) = &mut agent.session {
         session.last = environment.wall;
     }
-    task.turn = turn;
-    crate::inbox::take(task, read, Some(&outstanding), keeps_words);
-    task.ever_turned = true;
-    task.last_reply = task.last_reply.checked_add(1).expect("reply ordinal admitted");
-    crate::activity::append(
-        task,
-        environment.wall,
-        crate::Line::Turn { reply: task.last_reply, attempt, turn, read },
-        out,
-    );
-    let hint =
-        crate::ReplyHint { number: task.last_reply, activity: task.activity, attempt, turn, at: environment.wall };
+    agent.turn = turn;
+    agent.ever_turned = true;
+    agent.last_reply = agent.last_reply.checked_add(1).expect("reply ordinal admitted");
+    let last_reply = agent.last_reply;
+    crate::activity::append(task, environment.wall, crate::Line::Turn { reply: last_reply, attempt, turn, read }, out);
+    let hint = crate::ReplyHint { number: last_reply, activity: task.activity, attempt, turn, at: environment.wall };
     let mut replies = skein_lib::List::with_capacity(environment.limits.inbox_messages);
     let mut inserted = false;
-    for &reply in &task.replies {
+    for &reply in task.replies() {
         if !inserted && (hint.at, hint.number) > (reply.at, reply.number) {
             replies.push(hint).expect("bounded new reply hint");
             inserted = true;
@@ -144,7 +143,7 @@ fn finish_turn(
     if !inserted && replies.len() < environment.limits.inbox_messages {
         replies.push(hint).expect("bounded new reply hint");
     }
-    task.replies = replies.into_boxed();
+    task.agent_mut().expect("turn admits an agent").replies = replies.into_boxed();
     post(domain, environment, number, cumulative, spent, out);
     out.push(Request::TurnAcknowledged { reply_to: to, task: number, attempt, turn, accepted: Accepted::New });
 }
@@ -160,6 +159,7 @@ pub(crate) fn answer_refusals(
 ) {
     let Some(old) = record(domain, number) else { return };
     if !domain.ready()
+        || old.agent().is_none()
         || refused.is_empty()
         || refused.len() > skein_lib::length::usize_of(env.limits.inbox_messages)
         || attempt == 0

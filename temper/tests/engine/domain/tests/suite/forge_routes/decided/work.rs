@@ -139,7 +139,7 @@ fn a_named_decision_replays_after_the_work_classes_change() {
     project_asks(&mut world);
     restore_work(&mut world, run.task, Some(WORK_DECIDES));
     let original = world.scripted_call(&run, CALL, tool(Kind::Tests));
-    let completion = live_task(&world, run.task).turn;
+    let completion = live_task(&world, run.task).turn();
     assert_answer(&world, &original, Some(reach(Kind::Tests, Class::Decide, false)), "");
     world.until(Until::Ready);
     let before = rows(&world);

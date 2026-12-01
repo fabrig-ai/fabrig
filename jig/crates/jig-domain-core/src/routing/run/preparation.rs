@@ -103,13 +103,13 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     let mut session_end = None;
     let mut reasons = context.reasons;
     if standing {
-        if let Some(session) = row.session {
+        if let Some(session) = row.session() {
             if context.session_wake {
                 let model = &allowance.choice.policy.model;
                 session_end = tasks::session_end(
                     session,
                     tasks::SessionWake {
-                        talk: tasks::talk_state(row.talk, row.session, env.wall),
+                        talk: tasks::talk_state(row.talk(), row.session(), env.wall),
                         at: env.wall,
                         span: tasks::quiet_span(model.cache_life_ms),
                         bytes: transcript.bytes,
@@ -130,7 +130,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
                 reasons = session.reasons;
             }
         }
-        if row.session.is_none() || session_end.is_some() {
+        if row.session().is_none() || session_end.is_some() {
             resume = false;
         }
     }

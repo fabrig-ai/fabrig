@@ -91,7 +91,7 @@ fn a_bound_hold_clears_an_earlier_retry_notice_and_keeps_committed_work() {
         outstanding: Box::new([]),
         cumulative: SPENT,
     });
-    let replies = w.record(TASK).replies.clone();
+    let replies = w.record(TASK).replies().to_vec();
     assert_eq!(
         w.terminal_cause(TASK, End::Exceeded(BOUND), Cause::Priced { cumulative: SPENT }),
         Reply::Acknowledged(Accepted::New)
@@ -103,8 +103,8 @@ fn a_bound_hold_clears_an_earlier_retry_notice_and_keeps_committed_work() {
     assert_eq!(record.numbers.spent, SPENT);
     assert_eq!(record.last_message, MESSAGE);
     assert_eq!(record.last_answer(), Some(NEXT));
-    assert_eq!(record.last_reply, 1);
-    assert_eq!(record.replies, replies);
+    assert_eq!(record.last_reply(), 1);
+    assert_eq!(record.replies(), replies);
     assert!(w.records.values().any(|row| matches!(row, Stored::Activity(row)
     if row.task == TASK && row.line == Line::RunEnded {
         attempt: NEXT, end: EndKind::Failed { class: Class::Run, invalid_result: None }, spent: SPENT,

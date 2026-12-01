@@ -2162,7 +2162,7 @@ fn a_finite_conversations_finish_keeps_spend_and_saved_work_without_a_result() {
     assert_eq!(task.numbers.spent, 3);
     assert_eq!(task.tries(), tasks::Tries::NONE);
     assert_eq!(task.run().unwrap().saved, saved);
-    assert!(task.parked_result.is_none());
+    assert!(task.parked_result().is_none());
     assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
     for request in &out {
         if let Output::Port(Request::Write(Write::Save(Record::Tasks(

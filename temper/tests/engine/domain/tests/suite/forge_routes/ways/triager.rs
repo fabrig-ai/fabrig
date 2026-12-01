@@ -33,7 +33,7 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
     assert!(first.run.policy.instructions.starts_with(&stock));
     let initial = live_task(&world, first.task).clone();
     assert_eq!(initial.charters, 0);
-    assert_eq!(initial.session.unwrap().first, first.attempt);
+    assert_eq!(initial.session().unwrap().first, first.attempt);
 
     let hand = stock_way(HAND);
     let build = charter(b"implementer", BUILD_WORDS);
@@ -163,7 +163,7 @@ fn rules(world: &World, before: &engine::Assignment, revision: u64) {
     let task = live_task(world, before.task);
     assert_eq!(task.charters, revision);
     assert_eq!(task.phase, tasks::Phase::Active(tasks::Active::Running { attempt: before.attempt }));
-    assert!(task.session.is_none());
+    assert!(task.session().is_none());
     assert!(world.store.rows.values().any(|record| {
         matches!(record, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Activity(row)))
             if row.task == before.task

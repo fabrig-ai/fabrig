@@ -193,7 +193,7 @@ pub(crate) fn wake_for_delegate(row: &crate::TaskRecord, delegate: u64, ending: 
             *by != Party::Task(row.number)
                 || !reason.is_empty()
                 || row.phase != Phase::Active(Active::Idle)
-                || row.parked_result.is_none()
+                || row.parked_result().is_none()
                 || row.closer == Some(delegate)
         }
         crate::Ending::Done(_) | crate::Ending::Failed { .. } => true,

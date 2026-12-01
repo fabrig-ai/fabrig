@@ -732,7 +732,7 @@ fn status_host_call(
     input: &[u8],
     writes: bool,
 ) -> (bool, String) {
-    let completion = live_task(world, agent.task).turn + 1;
+    let completion = live_task(world, agent.task).turn() + 1;
     let name: Box<[u8]> = [agent.attempt.to_be_bytes().as_slice(), &completion.to_be_bytes(), &position.to_be_bytes()]
         .concat()
         .into_boxed_slice();
@@ -1125,7 +1125,7 @@ fn milestone_record(world: &World, task: u64, name: &[u8]) -> tasks::TaskRecord 
     row.label = 8;
     row.tracked = Some(0);
     row.flags.ended_by = tasks::EndedBy::Requester;
-    row.session = None;
+    row.agent_mut().expect("agent task").session = None;
     row.llm = None;
     row.kept_account = None;
     row.spec.words = name.into();

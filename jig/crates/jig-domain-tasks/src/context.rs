@@ -81,7 +81,7 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
     if crate::questions::holdings::gives_reason(domain, task) {
         reasons = reasons.union(Reasons::QUESTION);
     }
-    for word in &task.unrecorded {
+    for word in task.unrecorded() {
         if word.kind == crate::MessageKind::Words {
             reasons = reasons.union(Reasons::WORDS);
             break;
@@ -158,7 +158,7 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         pending: task.waiting_on.clone(),
         saved: task.saved().into(),
         previous_attempt: task.attempt,
-        ever_turned: task.ever_turned,
+        ever_turned: task.ever_turned(),
         tries,
         invalid_result,
         project: task.project,
@@ -331,7 +331,7 @@ fn goal_context(row: &TaskRecord) -> GoalContext {
         executor,
         ended_by: row.flags.ended_by,
         phase: row.phase.clone(),
-        parked_result: row.parked_result.clone(),
+        parked_result: row.parked_result().cloned(),
         closer: row.closer,
         tasks_left: tasks_left(row).unwrap_or(0),
         ended_delegates: row.ended_delegates,

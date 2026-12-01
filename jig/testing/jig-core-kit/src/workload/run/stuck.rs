@@ -390,7 +390,7 @@ impl Driver {
             let reply = world.answers.iter().find(|(_, received, _)| *received == key);
             return Err(self.stuck_finding(world, goal, &format!(
                 "could not watch task {target}: {reply:?}; delegates {:?}, subscriptions {:?}, questions {:?}, inbox lengths ({}, {})",
-                current.delegates, current.subscriptions, current.question_lines, current.inbox.len(), current.unrecorded.len()
+                current.delegates, current.subscriptions, current.question_lines, current.inbox.len(), current.unrecorded().len()
             )));
         }
         let number = current.number;

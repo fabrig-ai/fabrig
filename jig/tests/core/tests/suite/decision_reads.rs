@@ -223,7 +223,7 @@ fn decision_restart_checks(world: &mut World, holder: (u64, u64), child: u64, pr
     assert!(next > entry);
     assert!(!world.inbound.iter().any(|word| word.number == next), "decision frees no room");
     turn(world, holder, 1, entry);
-    assert_eq!(live_row(world, holder.0).turn, 1);
+    assert_eq!(live_row(world, holder.0).turn(), 1);
     assert_eq!(live_row(world, holder.0).run_spent, 1);
     assert_eq!(proof(world, holder.0).outstanding.as_ref(), [next], "proposal={proposal} restart={restart:?}");
     if restart == Restart::AfterTurn {
@@ -237,7 +237,7 @@ fn decision_restart_checks(world: &mut World, holder: (u64, u64), child: u64, pr
     assert_eq!(world.store.rows, rows);
     assert_eq!(world.store.applied, commits);
     turn(world, holder, 2, entry); // unchanged committed read is normalized
-    assert_eq!(live_row(world, holder.0).turn, 2);
+    assert_eq!(live_row(world, holder.0).turn(), 2);
     assert_eq!(live_row(world, holder.0).run_spent, 1);
     world.send(root::Event::Answer {
         channel: Token::new(7),

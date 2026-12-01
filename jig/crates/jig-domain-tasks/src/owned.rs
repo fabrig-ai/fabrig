@@ -455,9 +455,9 @@ fn run_sources_bytes(sources: Option<&crate::RunSources>) -> Option<u64> {
 /// Borrowed complete heap footprint of one task record, including its boxed carrier.
 #[must_use]
 pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
-    let mut inbox_bytes = bytes(size_of_val(&*task.inbox))?.checked_add(bytes(size_of_val(&*task.refused))?)?;
-    inbox_bytes = inbox_bytes.checked_add(bytes(size_of_val(&*task.unrecorded))?)?;
-    for word in task.inbox.iter().chain(task.unrecorded.iter()) {
+    let mut inbox_bytes = bytes(size_of_val(&*task.inbox))?.checked_add(bytes(size_of_val(task.refused()))?)?;
+    inbox_bytes = inbox_bytes.checked_add(bytes(size_of_val(task.unrecorded()))?)?;
+    for word in task.inbox.iter().chain(task.unrecorded().iter()) {
         inbox_bytes = inbox_bytes.checked_add(word_bytes(word)?)?;
     }
     let mut saved_bytes = bytes(size_of_val(task.saved()))?;
@@ -520,7 +520,7 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
         .checked_add(authority_bytes(&task.authority)?)?
         .checked_add(contract_bytes(&task.contract)?)?
         .checked_add(phase_bytes(&task.phase)?)?
-        .checked_add(match &task.parked_result {
+        .checked_add(match task.parked_result() {
             Some(result) => result_bytes(result)?,
             None => 0,
         })?
@@ -538,12 +538,12 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
         .checked_add(bytes(size_of_val(&*task.added))?)?
         .checked_add(holdings_bytes(&task.holdings)?)?
         .checked_add(bytes(size_of_val(&*task.delegates))?)?
-        .checked_add(bytes(size_of_val(&*task.result_followups))?)?
+        .checked_add(bytes(size_of_val(task.result_followups()))?)?
         .checked_add(bytes(size_of_val(&*task.references))?)?
         .checked_add(bytes(size_of_val(&*task.questions))?)?
         .checked_add(bytes(size_of_val(&*task.subscriptions))?)?
         .checked_add(bytes(size_of_val(&*task.waiting_on))?)?
-        .checked_add(bytes(size_of_val(&*task.replies))?)?
+        .checked_add(bytes(size_of_val(task.replies()))?)?
         .checked_add(bytes(size_of_val(&*task.question_lines))?)?
         .checked_add(bytes(size_of_val(&*task.notice_credits))?)?
         .checked_add(bytes(size_of_val(&*task.proposal_rows))?)?

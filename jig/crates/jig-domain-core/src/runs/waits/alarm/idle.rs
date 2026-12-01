@@ -12,7 +12,7 @@ pub(super) fn first(row: &TaskRecord) -> Option<(Wall, Wall, u16, &[u8])> {
         || row.placed.is_some()
         || row.open_attempt().is_some()
         || !row.inbox.is_empty()
-        || !row.unrecorded.is_empty()
+        || !row.unrecorded().is_empty()
     {
         return None;
     }

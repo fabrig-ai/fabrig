@@ -9,7 +9,7 @@ pub(crate) fn next(domain: &Domain, task: u64, after: Option<u64>) -> Option<Wor
     }
     let mut next = None;
     for word in &task_record.inbox {
-        if !task_record.refused.contains(&word.number) && crate::wake::offered(domain, task, word) {
+        if !task_record.refused().contains(&word.number) && crate::wake::offered(domain, task, word) {
             consider(&mut next, word, after);
         }
     }
@@ -20,7 +20,7 @@ pub(crate) fn next(domain: &Domain, task: u64, after: Option<u64>) -> Option<Wor
         crate::connector_holdings::project(task_record),
     ] {
         for word in entries {
-            if !task_record.refused.contains(&word.number) {
+            if !task_record.refused().contains(&word.number) {
                 consider(&mut next, &word, after);
             }
         }

@@ -207,7 +207,7 @@ fn measure_saturated_payloads_graph_backoff_held_closing_retirement_and_restore_
                 });
                 assert!(!m.refused);
             }
-            assert_eq!(m.d.task(number).expect("live task").replies.len(), l.inbox_messages as usize);
+            assert_eq!(m.d.task(number).expect("live task").replies().len(), l.inbox_messages as usize);
             let reply_to = m.to();
             m.event(Event::Activation {
                 reads_project: false,
@@ -410,7 +410,7 @@ fn borrowed_stored_bytes_matches_allocator_for_every_retained_row() {
         reason: b"finish".as_slice().into(),
         message: 1,
     });
-    record.refused = Box::new([1, 2]);
+    record.agent_mut().expect("agent task").refused = Box::new([1, 2]);
     record.questions = Box::new([tasks::QuestionCredit {
         number: 3,
         answerer: Party::Task(4),
@@ -432,7 +432,7 @@ fn borrowed_stored_bytes_matches_allocator_for_every_retained_row() {
     record.dependencies = Box::new([1, 2, 3]);
     record.waiting_on = Box::new([2, 3]);
     record.delegates = Box::new([4, 5]);
-    record.result_followups = Box::new([6, 7]);
+    record.agent_mut().expect("agent task").result_followups = Box::new([6, 7]);
     let ending = tasks::Ending::Cancelled {
         by: tasks::Party::Person(1),
         at: skein_lib::Wall::from_nanos(0),

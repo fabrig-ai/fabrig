@@ -301,9 +301,9 @@ fn restart_preserves_the_park_and_its_quiet_wake_count() {
         mark_park(&mut world, task, plus(wake, 60));
     }
     let wait = tasks::NewsWait { since: T, quiet_wakes: 2 };
-    assert_eq!(live_row(&world, task).news_wait, Some(wait));
+    assert_eq!(live_row(&world, task).news_wait(), Some(wait));
     world.restart_with(jig_core_world::faults::plan_fixture(seed).0);
-    assert_eq!(live_row(&world, task).news_wait, Some(wait));
+    assert_eq!(live_row(&world, task).news_wait(), Some(wait));
     assert_eq!(news_since(&world, task), T);
     fire_at(&mut world, plus(T, NEWS));
     assert!(held(&world, task, Hold::Waited).contains("2026-11-24T06:07Z, through 2 timer wakes with no news"));
@@ -354,7 +354,7 @@ fn a_timer_run_kept_across_restart_parks_afresh() {
     assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Running { attempt }));
     let park = plus(wake, 60);
     mark_park(&mut world, task, park);
-    assert_eq!(live_row(&world, task).news_wait, Some(tasks::NewsWait { since: park, quiet_wakes: 0 }));
+    assert_eq!(live_row(&world, task).news_wait(), Some(tasks::NewsWait { since: park, quiet_wakes: 0 }));
     assert_eq!(news_since(&world, task), park);
 }
 
@@ -413,7 +413,7 @@ fn release_restarts_the_news_wait_after_a_quiet_wake_hold() {
     assert!(first.contains("2026-11-24T06:07Z, through 1 timer wake with no news"));
     release(&mut world, task, 2);
     assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Idle));
-    assert_eq!(live_row(&world, task).news_wait, None);
+    assert_eq!(live_row(&world, task).news_wait(), None);
     assert_eq!(news_since(&world, task), bound);
     fire_at(&mut world, before(plus(bound, NEWS)));
     assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Idle));

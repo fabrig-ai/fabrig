@@ -44,22 +44,25 @@ pub fn task_record_with_part(part: jig_domain_tasks::ExecutorPart) -> jig_domain
     assemble(task_creation(17), part)
 }
 
-fn assemble(new: jig_domain_tasks::New, part: jig_domain_tasks::ExecutorPart) -> jig_domain_tasks::TaskRecord {
+fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart) -> jig_domain_tasks::TaskRecord {
     use jig_domain_tasks as task;
     use skein_lib::Wall;
+    if let task::ExecutorPart::Agent(agent) = &mut part {
+        agent.refused = Box::new([5]);
+        agent.last_reply = 37;
+        agent.replies = reply_hints();
+        agent.result_proposal = true;
+        agent.result_followups = Box::new([103]);
+        agent.turn = 5;
+        agent.ever_turned = true;
+    }
     task::TaskRecord {
         work: 0,
         recipe: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
-        session: None,
-        talk: None,
         closer: None,
-        parked_result: None,
         asked_requester: false,
-        words_woken: 0,
-        unrecorded: Box::new([]),
-        news_wait: None,
         placed: None,
         settings: task::SettingsRevision { task: 3, run: Some(2) },
         charters: 0,
@@ -77,7 +80,6 @@ fn assemble(new: jig_domain_tasks::New, part: jig_domain_tasks::ExecutorPart) ->
         proposal_rows: Box::new([task::ProposalRow { proposal: 43, revision: 3 }]),
         instructions: Some(Box::from(b"instructions".as_slice())),
         llm: new.llm.clone(),
-        refused: Box::new([5]),
         grace: Some(task_grace()),
         revisions: task::Revisions { hold: 3, spec: 5, person: 7 },
         created_at: Wall::from_nanos(11),
@@ -91,8 +93,6 @@ fn assemble(new: jig_domain_tasks::New, part: jig_domain_tasks::ExecutorPart) ->
         due_reason: task::Why::Message { message: 5 },
         llm_changed: true,
         result_position: 31,
-        last_reply: 37,
-        replies: reply_hints(),
         escalation: task::Escalation::Waiting {
             revision: 3,
             holder: task::EscalationHolder::Role { project: 3, role: 7 },
@@ -100,7 +100,6 @@ fn assemble(new: jig_domain_tasks::New, part: jig_domain_tasks::ExecutorPart) ->
             since: Wall::from_nanos(47),
         },
         proposal: Some(Box::new(task_proposal())),
-        result_proposal: true,
         number: new.number,
         project: new.project,
         requester: task::Party::Person(31),
@@ -121,20 +120,16 @@ fn assemble(new: jig_domain_tasks::New, part: jig_domain_tasks::ExecutorPart) ->
         holds_taken: true,
         hold_wait_since: Some(Wall::from_nanos(97)),
         delegates: Box::new([101]),
-        result_followups: Box::new([103]),
         references: Box::new([107]),
         questions: Box::new([task_credit()]),
-        connector_holdings: Box::new([]),
         notice_credits: Box::new([]),
         subscriptions: Box::new([task::Subscription {
             number: 109,
             kind: task::SubscriptionKind::Topic { connector: 2, topic: 113 },
         }]),
         wake: new.wake,
-        turn: 5,
         last_message: 5,
         inbox: Box::new([task_word(5)]),
-        ever_turned: true,
         made: 2,
         attempt: 3,
         phase: task_phase(),

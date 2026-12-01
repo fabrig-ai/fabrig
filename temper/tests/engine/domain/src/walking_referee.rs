@@ -93,7 +93,7 @@ impl WalkingReferee {
                 let charged = writes.iter().any(|write| {
                     matches!(write,
                     Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(record)))) if record.number == turn.task
-                        && record.attempt == turn.attempt && record.turn == turn.turn
+                        && record.attempt == turn.attempt && record.turn() == turn.turn
                         && record.run_spent == expected.1 && record.numbers.spent == expected.1)
                 });
                 let proven = writes.iter().any(|write| matches!(write,
@@ -280,7 +280,7 @@ impl WalkingReferee {
             return Err("durable transcript differs from worker script");
         }
         let record = task_record(rows, task).ok_or("turn ACK without durable task")?;
-        if record.turn < turn || record.run_spent < expected.1 || record.numbers.spent < expected.1 {
+        if record.turn() < turn || record.run_spent < expected.1 || record.numbers.spent < expected.1 {
             return Err("turn ACK before atomic charge");
         }
         if turn > 1 && !self.acknowledged_turns.contains(&(turn - 1)) {

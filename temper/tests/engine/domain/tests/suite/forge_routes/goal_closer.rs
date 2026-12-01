@@ -1565,7 +1565,7 @@ fn a_closers_inflight_check_steps_nothing_until_the_next_start() {
     let (mut world, goal, task) = reading_containment();
     let saved = closer_row(&world, task).expect("closer before check").clone();
     let step = live_task(&world, task).attempt;
-    let completion = live_task(&world, goal.task).turn + 1;
+    let completion = live_task(&world, goal.task).turn() + 1;
     world.hold_write_answers = Some(HoldWrite::All);
     let event = world.protocol.call(
         CHANNEL,

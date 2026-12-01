@@ -406,21 +406,21 @@ impl Driver {
                     channel: Token::new(7),
                     task: number,
                     attempt: current.attempt,
-                    turn: current.turn + 1,
+                    turn: current.turn() + 1,
                     cumulative: 0,
                     read: reached.then_some(last),
                     transcript: b"workload read".as_slice().into(),
-                    opens_window: current.turn == 0 && assigned.turns.is_empty(),
+                    opens_window: current.turn() == 0 && assigned.turns.is_empty(),
                     refused: Box::new([]),
                 });
                 return Ok(true);
             }
-            if !current.unrecorded.is_empty() {
+            if !current.unrecorded().is_empty() {
                 self.completion += 1;
                 world.enqueue(world.run_act(
                     core::CallKey { task: number, attempt: current.attempt, completion: self.completion, position: 0 },
                     ReplyTo::new(Token::new(20_000 + u64::from(self.completion))),
-                    ops::Op::MarkRead { messages: current.unrecorded.iter().map(|word| word.number).collect() },
+                    ops::Op::MarkRead { messages: current.unrecorded().iter().map(|word| word.number).collect() },
                     None,
                 ));
                 return Ok(true);

@@ -70,10 +70,10 @@ fn start_with(standing: bool, setup: Setup) -> (World, (u64, u64)) {
 pub(super) fn opened() -> (World, (u64, u64), (u64, u64)) {
     let (mut world, run) = start(true);
     assert_eq!(world.assigned.as_ref().expect("standing assignment").run.policy.instructions.as_ref(), FIRST);
-    assert_eq!(live_row(&world, run.0).session.expect("claimed session").first, run.1);
+    assert_eq!(live_row(&world, run.0).session().expect("claimed session").first, run.1);
     let child = story::child(&mut world, run);
     story::turn(&mut world, run, None);
-    assert_eq!(live_row(&world, run.0).session.expect("committed turn").last, turned_at(&world, run));
+    assert_eq!(live_row(&world, run.0).session().expect("committed turn").last, turned_at(&world, run));
     (world, run, child)
 }
 
@@ -190,14 +190,14 @@ impl TalkPairs {
             }
             self.after = line.position;
         }
-        assert_eq!(self.open, live_row(world, self.task).talk.map(|talk| talk.party));
+        assert_eq!(self.open, live_row(world, self.task).talk().map(|talk| talk.party));
     }
 }
 
 pub(super) fn consume_and_park(world: &mut World, run: (u64, u64)) {
     let read = live_row(world, run.0).inbox.last().map(|word| word.number);
     story::turn(world, run, read);
-    if let Some(session) = live_row(world, run.0).session {
+    if let Some(session) = live_row(world, run.0).session() {
         assert_eq!(session.last, turned_at(world, run));
     }
     story::park(world, run, read);
@@ -261,14 +261,14 @@ fn incremental_talk_pairs_and_activity_times_match_a_whole_scan() {
 fn a_warm_wake_keeps_the_transcript_instructions_and_session() {
     let (mut world, run, _) = opened();
     assert_began(&world, run, None, None);
-    let session = live_row(&world, run.0).session;
+    let session = live_row(&world, run.0).session();
     story::park(&mut world, run, None);
     assert!(!live_row(&world, run.0).run().expect("hosted fixture").activation_open);
     gap(&mut world, 269);
     say(&mut world, run.0, 80);
     let next = assignment(&world, run.0, FIRST, true);
     assert_began(&world, next, None, None);
-    assert_eq!(live_row(&world, run.0).session, session);
+    assert_eq!(live_row(&world, run.0).session(), session);
     assert_eq!(ends(&world, run.0).len(), 0);
     assert!(live_row(&world, run.0).run().expect("hosted fixture").activation_open);
     world.close();
@@ -297,7 +297,7 @@ fn a_quiet_wake_commits_the_end_and_restarts_the_session_and_tries() {
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Quiet)]);
     assert_began(&world, next, Some(tasks::Fresh::Session), Some(tasks::SessionEnd::Quiet));
     assert_eq!(
-        live_row(&world, run.0).session,
+        live_row(&world, run.0).session(),
         Some(tasks::Session {
             first: next.1,
             reasons: tasks::Reasons::WORDS,
@@ -315,7 +315,7 @@ fn an_unoffered_result_starts_a_fresh_session_with_its_part() {
     let result = story::result_from(&mut world, child);
     assignment(&world, run.0, LATER, false);
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Unoffered)]);
-    assert_eq!(live_row(&world, run.0).session.expect("new session").reasons, tasks::Reasons::RESULT);
+    assert_eq!(live_row(&world, run.0).session().expect("new session").reasons, tasks::Reasons::RESULT);
     assert!(world.assigned.as_ref().unwrap().messages.contains(&result));
     world.close();
 }
@@ -337,10 +337,10 @@ fn closed_work_ends_at_the_park_despite_a_timer_and_subscription() {
     )));
     story::park(&mut world, run, None);
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Closed)]);
-    assert!(live_row(&world, run.0).session.is_none());
+    assert!(live_row(&world, run.0).session().is_none());
     say(&mut world, run.0, 80);
     let next = assignment(&world, run.0, LATER, false);
-    assert_eq!(live_row(&world, run.0).session.expect("new session").first, next.1);
+    assert_eq!(live_row(&world, run.0).session().expect("new session").first, next.1);
     world.close();
 }
 
@@ -359,7 +359,7 @@ fn retries_and_an_interrupted_attempt_are_not_judged_as_wakes() {
     });
     world.retry_due();
     let retry = assignment(&world, run.0, FIRST, true);
-    assert_eq!(live_row(&world, run.0).session.expect("same session").first, run.1);
+    assert_eq!(live_row(&world, run.0).session().expect("same session").first, run.1);
     assert_eq!(live_row(&world, run.0).tries().transient, 1);
     assert_eq!(ends(&world, run.0).len(), 0);
     world.send(root::Event::Answer {
@@ -372,7 +372,7 @@ fn retries_and_an_interrupted_attempt_are_not_judged_as_wakes() {
         refused: Box::new([]),
     });
     assignment(&world, run.0, FIRST, true);
-    assert_eq!(live_row(&world, run.0).session.expect("interrupted session").first, run.1);
+    assert_eq!(live_row(&world, run.0).session().expect("interrupted session").first, run.1);
     assert_eq!(live_row(&world, run.0).tries().transient, 1);
     assert_eq!(ends(&world, run.0).len(), 0);
     world.close();
@@ -414,7 +414,7 @@ fn a_restart_between_parks_preserves_the_record_and_resumes_within_the_span() {
     say(&mut world, run.0, 80);
     let next = assignment(&world, run.0, FIRST, true);
     consume_and_park(&mut world, next);
-    assert_eq!(live_row(&world, run.0).session.expect("same session").first, run.1);
+    assert_eq!(live_row(&world, run.0).session().expect("same session").first, run.1);
     assert_eq!(ends(&world, run.0).len(), 0);
     world.close();
 }
@@ -492,7 +492,7 @@ fn moving_to_new_settings_ends_rules_and_the_next_run_is_fresh() {
     );
     assert_eq!(live_row(&world, run.0).settings.task, 2);
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Rules)]);
-    assert!(live_row(&world, run.0).session.is_none());
+    assert!(live_row(&world, run.0).session().is_none());
     say(&mut world, run.0, 83);
     assignment(&world, run.0, b"T\n\nWR", false);
     world.close();
@@ -519,7 +519,7 @@ fn an_always_offered_only_wake_is_judged_but_its_empty_reason_retry_is_not() {
     let fresh = assignment(&world, run.0, b"S", false);
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Quiet)]);
     assert_eq!(live_row(&world, run.0).run().expect("hosted fixture").reasons, tasks::Reasons::EMPTY);
-    let session = live_row(&world, run.0).session.expect("empty-reason session");
+    let session = live_row(&world, run.0).session().expect("empty-reason session");
     assert_eq!(session.reasons, tasks::Reasons::EMPTY);
     let read = live_row(&world, run.0).inbox.last().map(|word| word.number);
     story::turn(&mut world, fresh, read);
@@ -535,7 +535,7 @@ fn an_always_offered_only_wake_is_judged_but_its_empty_reason_retry_is_not() {
     });
     world.retry_due();
     assignment(&world, run.0, b"S", true);
-    assert_eq!(live_row(&world, run.0).session.expect("same session").first, fresh.1);
+    assert_eq!(live_row(&world, run.0).session().expect("same session").first, fresh.1);
     assert_eq!(live_row(&world, run.0).tries().transient, 1);
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Quiet)]);
     world.close();
@@ -573,7 +573,7 @@ fn an_engine_stop_preserves_the_activation_and_session() {
     world.grant_account(1);
     let next = assignment(&world, run.0, FIRST, true);
     assert!(next.1 > run.1);
-    assert_eq!(live_row(&world, run.0).session.expect("interrupted session").first, run.1);
+    assert_eq!(live_row(&world, run.0).session().expect("interrupted session").first, run.1);
     assert_eq!(ends(&world, run.0).len(), 0);
     consume_and_park(&mut world, next);
     world.close();
@@ -584,7 +584,7 @@ fn a_nonstanding_task_under_a_resuming_charter_reads_no_parts() {
     let (mut world, run) = start(false);
     assert_eq!(world.assigned.as_ref().unwrap().run.policy.instructions.as_ref(), b"S");
     assert_eq!(live_row(&world, run.0).offered(), tasks::Reasons::ALL);
-    assert!(live_row(&world, run.0).session.is_none());
+    assert!(live_row(&world, run.0).session().is_none());
     consume_and_park(&mut world, run);
     say(&mut world, run.0, 80);
     assignment(&world, run.0, b"S", true);
@@ -622,7 +622,7 @@ fn talk_words_start_fresh_with_now_and_resume_past_quiet_until_leave() {
         jig_domain_brief::GatherPlaced::Core { kind: jig_domain_brief::Core::TranscriptTail, .. }
     )));
     consume_and_park(&mut world, first);
-    assert_eq!(live_row(&world, run.0).session.unwrap().first, first.1, "work is closed but the talk stays open");
+    assert_eq!(live_row(&world, run.0).session().unwrap().first, first.1, "work is closed but the talk stays open");
     gap(&mut world, 600);
     talk(&mut world, run.0, 82);
     let next = assignment(&world, run.0, LATER, true);
@@ -638,7 +638,7 @@ fn talk_words_start_fresh_with_now_and_resume_past_quiet_until_leave() {
     assert!(
         matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::Left { task })) if *task == run.0)
     );
-    assert!(live_row(&world, run.0).talk.is_none());
+    assert!(live_row(&world, run.0).talk().is_none());
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Talk), (first.1, tasks::SessionEnd::Left)]);
     consume_and_park(&mut world, next);
     say(&mut world, run.0, 84);
@@ -653,7 +653,7 @@ fn a_talk_lapses_at_a_wake_and_a_settings_move_keeps_the_talk_not_the_session() 
     talk(&mut world, run.0, 80);
     let first = assignment(&world, run.0, LATER, false);
     consume_and_park(&mut world, first);
-    let talk_record = live_row(&world, run.0).talk;
+    let talk_record = live_row(&world, run.0).talk();
     let document = core::documents::task_from_row(
         world.domain.core(),
         &setup().limits.engine,
@@ -663,7 +663,7 @@ fn a_talk_lapses_at_a_wake_and_a_settings_move_keeps_the_talk_not_the_session() 
     )
     .unwrap();
     assert_eq!(document.talk, talk_record);
-    assert_eq!(document.session, live_row(&world, run.0).session);
+    assert_eq!(document.session, live_row(&world, run.0).session());
     for act in [core::acts::Act::Talk, core::acts::Act::Leave] {
         assert!(
             document
@@ -711,7 +711,7 @@ fn a_talk_lapses_at_a_wake_and_a_settings_move_keeps_the_talk_not_the_session() 
         ),
     );
     assert_eq!(ends(&world, run.0).last(), Some(&(first.1, tasks::SessionEnd::Rules)));
-    assert_eq!(live_row(&world, run.0).talk, talk_record);
+    assert_eq!(live_row(&world, run.0).talk(), talk_record);
     say(&mut world, run.0, 84);
     let fresh = assignment(&world, run.0, b"T\n\nWR", false);
     consume_and_park(&mut world, fresh);
@@ -719,7 +719,7 @@ fn a_talk_lapses_at_a_wake_and_a_settings_move_keeps_the_talk_not_the_session() 
     say(&mut world, run.0, 85);
     assignment(&world, run.0, b"T\n\nWR", false);
     assert_eq!(ends(&world, run.0).last(), Some(&(fresh.1, tasks::SessionEnd::Left)));
-    assert!(live_row(&world, run.0).talk.is_none());
+    assert!(live_row(&world, run.0).talk().is_none());
     world.close();
 }
 

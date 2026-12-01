@@ -682,7 +682,7 @@ pub(crate) fn tag_people_part(
                                     routed.work.push(Work::People(people::Event::ConversationSeen {
                                         project: row.project,
                                         request,
-                                        last_reply: row.last_reply,
+                                        last_reply: row.last_reply(),
                                     }));
                                 } else {
                                     routed.work.push(Work::People(people::Event::Decided {

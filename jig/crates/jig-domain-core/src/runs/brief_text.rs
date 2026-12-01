@@ -331,7 +331,7 @@ fn waiting_read(core: &Core, task: u64, carried: u32, bytes: u32) -> BriefRead {
             questions.push(question).expect("open question subset");
         }
     }
-    waiting_text(core, &questions, &row.unrecorded, bytes)
+    waiting_text(core, &questions, row.unrecorded(), bytes)
 }
 
 fn waiting_text(
@@ -917,7 +917,7 @@ mod tests {
                 row.funder = tasks::Funder::Task(9);
             }
             if number == 2 {
-                row.unrecorded = Box::new([
+                row.agent_mut().expect("agent task").unrecorded = Box::new([
                     tasks::Word {
                         number: 77,
                         from: tasks::Party::Person(42),
@@ -1110,7 +1110,7 @@ mod tests {
             }
         }
         assert!(recorded_reply);
-        assert!(core.tasks.task(2).expect("recorded task").unrecorded.is_empty());
+        assert_eq!(core.tasks.task(2).expect("recorded task").unrecorded(), []);
         let BriefRead::Got(parts) = waiting_read(&core, 2, 0, 4096) else { panic!("empty waiting text") };
         assert!(parts.is_empty(), "no questions or unrecorded words means no waiting fragment");
         assert!(

@@ -151,16 +151,17 @@ fn finish_claim(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, claiming: C
     }
     if task.record.flags.ended_by == crate::EndedBy::Standing {
         if !task.record.run().expect("claim admits only hosted tasks").activation_open
-            && crate::talk_state(task.record.talk, task.record.session, env.wall) == crate::TalkState::Lapsed
+            && crate::talk_state(task.record.talk(), task.record.session(), env.wall) == crate::TalkState::Lapsed
         {
             crate::session::leave(&mut task.record, env.wall, true, out);
         }
         if let Some(end) = session_end {
             crate::session::end(&mut task.record, env.wall, end, out);
         }
-        if task.record.session.is_none() {
-            task.record.session = Some(crate::Session { first: attempt, reasons, last: env.wall });
-            task.record.run_mut().expect("claim admits only hosted tasks").tries = Tries::NONE;
+        if task.record.session().is_none() {
+            let agent = task.record.agent_mut().expect("a standing task has an agent");
+            agent.session = Some(crate::Session { first: attempt, reasons, last: env.wall });
+            agent.run.tries = Tries::NONE;
         }
     }
     let run = task.record.run_mut().expect("claim admits only hosted tasks");
@@ -172,8 +173,10 @@ fn finish_claim(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, claiming: C
     run.invalid_result = None;
     task.record.attempt = attempt;
     task.record.run_spent = 0;
-    task.record.turn = 0;
-    task.record.refused = Box::new([]);
+    if let Some(agent) = task.record.agent_mut() {
+        agent.turn = 0;
+        agent.refused = Box::new([]);
+    }
     task.record.phase = Phase::Active(Active::Claimed { attempt });
     let why = task.record.due_reason;
     crate::activity::append(&mut task.record, env.wall, crate::Line::RunBegan { attempt, why, resumed, fresh }, out);
@@ -789,15 +792,18 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         crate::session::end(&mut task.record, env.wall, crate::SessionEnd::Closed, out);
     }
     if let Some(result) = parked_result {
-        task.record.parked_result = Some(result);
+        task.record.agent_mut().expect("a closer-ended run has an agent").parked_result = Some(result);
     }
     task.record.phase = match held {
         Some((why, source)) => Phase::Held { was: was(next), why, source },
         None => next,
     };
     let mut defer_wake = false;
-    if terminal_parks && task.record.phase == Phase::Active(Active::Idle) {
-        task.record.news_wait = Some(match task.quiet_wake.take() {
+    if terminal_parks
+        && task.record.phase == Phase::Active(Active::Idle)
+        && let Some(agent) = task.record.agent_mut()
+    {
+        agent.news_wait = Some(match task.quiet_wake.take() {
             Some(wait) if !park => {
                 defer_wake = quiet_news_due;
                 crate::NewsWait { since: wait.since, quiet_wakes: wait.quiet_wakes.saturating_add(1) }
@@ -1087,17 +1093,18 @@ fn words_left_unrecorded(domain: &mut Domain, number: u64) -> bool {
     if row.phase != Phase::Active(Active::Idle) || !crate::words::keeping(domain, row) {
         return false;
     }
-    let mut newest = row.words_woken;
-    for word in &row.unrecorded {
+    let agent = row.agent().expect("only an agent keeps words");
+    let mut newest = agent.words_woken;
+    for word in &agent.unrecorded {
         if crate::wake::rule(domain, number, word) != crate::WakeRule::Never {
             newest = newest.max(word.number);
         }
     }
-    if newest == row.words_woken {
+    if newest == agent.words_woken {
         return false;
     }
     let task = task_mut(domain, number).expect("idle words task");
-    task.record.words_woken = newest;
+    task.record.agent_mut().expect("only an agent keeps words").words_woken = newest;
     task.record.phase = Phase::Active(Active::Due);
     true
 }
@@ -1111,7 +1118,7 @@ pub(crate) fn nothing_awaited(domain: &Domain, row: &crate::TaskRecord) -> bool 
         || row.flags.result_conversation()
         || !ends::for_record(row).finishes_alone()
         || !row.questions.is_empty()
-        || !row.connector_holdings.is_empty()
+        || !row.connector_holdings().is_empty()
         || !row.delegates.is_empty()
     {
         return false;

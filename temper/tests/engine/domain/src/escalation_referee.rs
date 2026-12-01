@@ -303,7 +303,7 @@ impl Referee {
         let expected_tries = tasks::Tries::NONE;
         if record.numbers.spent != if count == 0 { 0 } else { 3 }
             || record.run_spent != 0
-            || record.turn != 0
+            || record.turn() != 0
             || record.tries() != expected_tries
         {
             return Err("fresh attempt reused expense or failure counters");
@@ -526,7 +526,7 @@ impl Referee {
         if record.attempt != terminal.attempt
             || record.numbers.spent != 3
             || record.run_spent != 0
-            || record.turn != 0
+            || record.turn() != 0
             || record.tries() != tasks::Tries::NONE
             || record.last_answer() != Some(terminal.attempt)
             || !matches!(record.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. }))

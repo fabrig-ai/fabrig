@@ -1063,7 +1063,7 @@ fn implementation_change(
 
 fn person_end(world: &mut PersonWorld, run: &engine::Assignment, end: tasks::End) {
     world.scripted_read_inbox(run);
-    let turns = test_access::core(world.root.test_engine()).tasks.task(run.task).expect("finishing run").turn;
+    let turns = test_access::core(world.root.test_engine()).tasks.task(run.task).expect("finishing run").turn();
     let mut event = world.protocol.answer(Token::new(7), run.task, run.attempt, 0, end, engine::Parts::none());
     let engine::Event::Worker(engine::WorkerInput::Link {
         link: engine::Link::Up { up: host::LinkUp::Answer { answer, .. }, .. },

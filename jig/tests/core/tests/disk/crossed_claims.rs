@@ -74,11 +74,11 @@ fn a_crossed_claim_listed_at_hello_is_stopped_and_lost() {
     assert_eq!(closed_proofs::tries(&world).lost, 0, "cancelling waits for the worker's answer");
     assert_eq!(world.assignments.last(), Some(&(task, attempt)), "the next run still waits");
 
-    let last_turn = fixtures::live_row(&world, task).turn;
+    let last_turn = fixtures::live_row(&world, task).turn();
     world.turn(2, 2, None, &closed_proofs::turn(b"late crossed turn"));
     let late = root::Key::Core(core::Key::Core(core::CoreKey::Turn { task, attempt, turn: 2 }));
     assert!(!world.store.rows.contains_key(&late));
-    assert_eq!(fixtures::live_row(&world, task).turn, last_turn);
+    assert_eq!(fixtures::live_row(&world, task).turn(), last_turn);
     // The chat fixture takes no resources, so there is no writer slot to
     // exercise; keep that explicit instead of claiming writer coverage.
     assert!(fixtures::live_row(&world, task).holdings.is_empty());

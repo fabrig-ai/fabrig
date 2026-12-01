@@ -1002,7 +1002,7 @@ fn a_copy_survives_a_finished_turn_and_is_deleted_on_cancel() {
     park_after_reply(&mut world, &run, REPORT, end, engine::Parts::none());
     world.until(Until::Ready);
     let parked = live_task(&world, task);
-    assert_eq!(parked.last_reply, 1);
+    assert_eq!(parked.last_reply(), 1);
     assert_eq!(parked.tries(), tasks::Tries::NONE);
     assert!(!parked.inbox.iter().any(|word| word.kind == tasks::MessageKind::NothingAwaited));
     assert_eq!(copy(&world, task), &before);

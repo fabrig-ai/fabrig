@@ -149,7 +149,7 @@ fn an_agent_finish_waits_for_live_delegates_unless_it_cancels_them() {
         );
         let row = h.domain.task(1).expect("parent still live");
         assert_eq!(row.tries(), Tries::NONE);
-        assert_eq!(row.turn, 1);
+        assert_eq!(row.turn(), 1);
         assert_eq!(row.run().unwrap().saved.as_ref(), saved.as_ref());
         assert_eq!(row.numbers.spent, 2);
         assert_eq!(row.run_reserved, 0);

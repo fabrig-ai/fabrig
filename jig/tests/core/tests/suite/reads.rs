@@ -1468,7 +1468,7 @@ fn a_finish_parked_for_its_closer_makes_it_and_numbers_no_notice() {
     let result = tasks::TaskResult::Report { words: b"delivered".as_slice().into() };
     world.end(tasks::End::Finished { result: result.clone(), cancel_delegates: false }, 0);
     let parent = live_row(&world, task);
-    assert_eq!(parent.parked_result, Some(result));
+    assert_eq!(parent.parked_result(), Some(&result));
     let closer = parent.closer.expect("core numbered and made the closer");
     assert_eq!(world.domain.core().counters.deployment().tasks, tasks + 1);
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));

@@ -608,7 +608,7 @@ fn tree(world: &mut World, chat: &engine::Assignment) -> Tree {
     assert!(matches!(&record(world, work_task).phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == WORK_REPORT));
     // The stock chat is a conversation ended by its requester; its report is a reply.
-    assert!(record(world, chat.task).last_reply > 0);
+    assert!(record(world, chat.task).last_reply() > 0);
     Tree { chat: chat.task, work: work_task, advisor: advisor_task, first, second, first_workers, second_workers }
 }
 
@@ -1192,7 +1192,7 @@ fn a_chats_plain_change_request_calls_change() {
     assert_eq!(world.merges, 1);
     let chat = admitted(&world, chat.task);
     report(&mut world, &chat, CHAT_TURNS, b"CSV export landed");
-    assert!(record(&world, chat.task).last_reply > 0);
+    assert!(record(&world, chat.task).last_reply() > 0);
 }
 
 #[test]

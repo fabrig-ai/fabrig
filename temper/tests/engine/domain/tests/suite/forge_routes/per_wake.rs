@@ -293,7 +293,7 @@ fn the_reference_goal_reads_its_cut_then_its_questions_part() {
 
     let delegate = delegate(&mut world, &first);
     let child = delegate.task;
-    let turns = live_task(&world, first.task).turn;
+    let turns = live_task(&world, first.task).turn();
     park_after_turn(&mut world, &first, None, turns);
     world.until(Until::Ready);
     assert_eq!(live_task(&world, first.task).phase, tasks::Phase::Active(tasks::Active::Idle));
@@ -419,10 +419,10 @@ fn read_change_result(world: &mut World, run: &engine::Assignment, change: u64, 
             .is_some_and(|messages| messages.contains(&result.number)),
         "change {change}'s result is relayed to the running cut"
     );
-    let turn = live_task(world, run.task).turn;
+    let turn = live_task(world, run.task).turn();
     world.scripted_read_inbox(run);
     let row = live_task(world, run.task);
-    assert!(row.turn > turn, "the next reading turn takes the result");
+    assert!(row.turn() > turn, "the next reading turn takes the result");
     assert!(!row.inbox.iter().any(|word| word.number == result.number));
 }
 
@@ -445,7 +445,7 @@ fn a_tasks_words_to_a_coordinator_are_offered_to_the_run_they_wake() {
     for words in [QUESTION, M1_REPORT] {
         let ReferenceGoal { mut world, first, results, .. } = reference_goal();
         let delegate = delegate(&mut world, &first);
-        let turns = live_task(&world, first.task).turn;
+        let turns = live_task(&world, first.task).turn();
         park_after_turn(&mut world, &first, None, turns);
         world.until(Until::Ready);
         assert_eq!(live_task(&world, first.task).phase, tasks::Phase::Active(tasks::Active::Idle));
@@ -482,7 +482,7 @@ fn a_tasks_words_to_a_coordinator_are_offered_to_the_run_they_wake() {
 
         let runs = world.assigned.len();
         world.scripted_read_inbox(&next);
-        let turns = live_task(&world, next.task).turn;
+        let turns = live_task(&world, next.task).turn();
         park_after_turn(&mut world, &next, None, turns);
         world.until(Until::Ready);
         world.advance_ticks(20);

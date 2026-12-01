@@ -202,7 +202,7 @@ pub(crate) struct EndedChat {
 
 pub(crate) fn reply_refs(limits: &Limits, row: &tasks::TaskRecord, party: u64) -> Box<[people::ReplyRef]> {
     let mut refs = List::with_capacity(limits.tasks.inbox_messages);
-    for reply in &row.replies {
+    for reply in row.replies() {
         refs.push(people::ReplyRef {
             entry: people::Entry {
                 task: row.number,
@@ -373,13 +373,14 @@ impl Core {
             Some(through) => Some(through),
             None => self.people.conversation_seen(party, row.number),
         };
-        let line = if self.conversation_requester(row) == Some(party) && row.last_reply > 0 {
+        let line = if self.conversation_requester(row) == Some(party) && row.last_reply() > 0 {
             Some(crate::documents::task_line(self, limits, party, row, seen).expect("authorized archive owner"))
         } else {
             None
         };
         let chip = crate::documents::chip_from_row(limits, row).expect("ended chip has no whole resource paths");
-        let chat = EndedChat { party, project: row.project, at: row.ended_at, chip, line, last_reply: row.last_reply };
+        let chat =
+            EndedChat { party, project: row.project, at: row.ended_at, chip, line, last_reply: row.last_reply() };
         self.inbox.cache_ended_chat(&limits.people, &self.people, row.number, chat);
     }
 }
@@ -467,7 +468,7 @@ impl Core {
             }
         }
         if let Some(person) = self.conversation_requester(row) {
-            for reply in &row.replies {
+            for reply in row.replies() {
                 add(
                     &mut entries,
                     row,
@@ -601,21 +602,21 @@ pub(crate) fn valid_header(core: &Core, limits: &Limits, row: &tasks::TaskRecord
     if row.number == 0
         || row.number > deployment.tasks
         || row.project == 0
-        || row.last_reply > row.activity
-        || row.replies.len() > skein_lib::length::usize_of(limits.tasks.inbox_messages)
+        || row.last_reply() > row.activity
+        || row.replies().len() > skein_lib::length::usize_of(limits.tasks.inbox_messages)
     {
         return false;
     }
     let mut previous = None;
-    for (index, hint) in row.replies.iter().enumerate() {
+    for (index, hint) in row.replies().iter().enumerate() {
         if hint.number == 0
-            || hint.number > row.last_reply
+            || hint.number > row.last_reply()
             || hint.activity == 0
             || hint.activity > row.activity
             || hint.attempt == 0
             || hint.attempt > deployment.runs
             || hint.attempt > row.attempt
-            || (hint.attempt == row.attempt && hint.turn > row.turn)
+            || (hint.attempt == row.attempt && hint.turn > row.turn())
             || hint.turn == 0
         {
             return false;
@@ -625,14 +626,14 @@ pub(crate) fn valid_header(core: &Core, limits: &Limits, row: &tasks::TaskRecord
         {
             return false;
         }
-        for old in row.replies.iter().take(index) {
+        for old in row.replies().iter().take(index) {
             if old.number == hint.number || old.activity == hint.activity {
                 return false;
             }
         }
         previous = Some((hint.at, hint.number));
     }
-    row.last_reply == 0 || !row.replies.is_empty()
+    row.last_reply() == 0 || !row.replies().is_empty()
 }
 
 pub(crate) fn seen_conversation_loaded(
@@ -667,7 +668,7 @@ pub(crate) fn seen_conversation_loaded(
                     task,
                     party,
                     project: row.project,
-                    last_reply: row.last_reply,
+                    last_reply: row.last_reply(),
                     owner: crate::reads::forget::Owner::of_row(&row),
                 },
             });

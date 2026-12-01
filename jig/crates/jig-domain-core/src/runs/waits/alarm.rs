@@ -276,7 +276,7 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
         }
     };
     let quiet_wakes = match row.phase {
-        Phase::Active(Active::Idle) => match row.news_wait {
+        Phase::Active(Active::Idle) => match row.news_wait() {
             Some(wait) => wait.quiet_wakes,
             None => 0,
         },

@@ -232,7 +232,7 @@ fn room_after_disarming(
     }
     let Some(reserved) = delegates.checked_add(stall_credits) else { return false };
     let Some(reserved) = reserved.checked_add(record.questions.len()) else { return false };
-    let Some(waiting) = waiting_room(record.inbox, &record.unrecorded, bytes, replacing) else { return false };
+    let Some(waiting) = waiting_room(record.inbox, record.unrecorded(), bytes, replacing) else { return false };
     let owed_credit = record.spec.asks && !record.asked_requester && !waiting.reminder;
     let Some(reserved) = reserved.checked_add(usize::from(owed_credit)) else { return false };
     let Some(received) = received_credits(record.requester, &record.question_lines, &record.questions)
@@ -247,7 +247,7 @@ fn room_after_disarming(
     else {
         return false;
     };
-    let Some(total_count) = record.inbox.len().checked_add(record.unrecorded.len()) else { return false };
+    let Some(total_count) = record.inbox.len().checked_add(record.unrecorded().len()) else { return false };
     let Some(total_count) = total_count.checked_add(reserved) else {
         return false;
     };
@@ -782,7 +782,7 @@ pub(crate) fn proposal_decision(
 /// Physical words and virtual decisions offered to this task share entry names.
 fn entry(domain: &Domain, task: u64, number: u64) -> bool {
     let task_record = record(domain, task).expect("entry recipient live");
-    for holding in &task_record.connector_holdings {
+    for holding in task_record.connector_holdings() {
         if holding.has_entry(number) {
             return true;
         }
@@ -825,12 +825,13 @@ pub(crate) fn valid_refusals(domain: &Domain, task: u64, offered: Option<u64>, r
 
 pub(crate) fn keep_refusals(domain: &mut Domain, task: u64, refused: &[u64]) {
     let old = record(domain, task).expect("refusal recipient live");
-    if old.refused.is_empty() && refused.is_empty() {
+    let Some(agent) = old.agent() else { return };
+    if agent.refused.is_empty() && refused.is_empty() {
         return;
     }
-    let capacity = old.refused.len().checked_add(refused.len()).expect("bounded refusal names");
+    let capacity = agent.refused.len().checked_add(refused.len()).expect("bounded refusal names");
     let mut names = List::with_capacity(u32::try_from(capacity).expect("bounded refusals"));
-    for candidates in [&*old.refused, refused] {
+    for candidates in [&*agent.refused, refused] {
         for &number in candidates {
             if !names.as_slice().contains(&number) && entry(domain, task, number) {
                 names.push(number).expect("refused subset fits");
@@ -839,7 +840,8 @@ pub(crate) fn keep_refusals(domain: &mut Domain, task: u64, refused: &[u64]) {
     }
     let mut names = names.into_boxed();
     names.sort_unstable();
-    task_mut(domain, task).expect("refusal recipient live").record.refused = names;
+    task_mut(domain, task).expect("refusal recipient live").record.agent_mut().expect("agent recipient").refused =
+        names;
 }
 
 /// A run consumes its exact offers; a procedure offers its whole fenced prefix
@@ -848,12 +850,14 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
     if let Some(number) = read {
         let mut kept = List::with_capacity(u32::try_from(task.inbox.len()).expect("bounded inbox count"));
         let mut unrecorded = alloc::collections::BTreeMap::new();
-        for word in core::mem::replace(&mut task.unrecorded, Box::new([])) {
-            unrecorded.insert(word.number, word);
+        if let Some(agent) = task.agent_mut() {
+            for word in core::mem::replace(&mut agent.unrecorded, Box::new([])) {
+                unrecorded.insert(word.number, word);
+            }
         }
         for word in core::mem::replace(&mut task.inbox, Box::new([])) {
             if held_words(task.executor(), task.requester, &word)
-                || !fence_takes(word.number, number, outstanding, &task.refused)
+                || !fence_takes(word.number, number, outstanding, task.refused())
             {
                 kept.push(word).expect("retained subset fits");
             } else if keeps_words && crate::words::keep_after_read(task, &word) {
@@ -864,12 +868,18 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
         for word in unrecorded.into_values() {
             ordered.push(word).expect("kept words counted");
         }
-        task.unrecorded = ordered.into_boxed();
+        if let Some(agent) = task.agent_mut() {
+            agent.unrecorded = ordered.into_boxed();
+        }
         task.inbox = kept.into_boxed();
+        let refused = match &task.part {
+            crate::ExecutorPart::Agent(agent) => &*agent.refused,
+            crate::ExecutorPart::Job(_) | crate::ExecutorPart::Person(_) | crate::ExecutorPart::Procedure(_) => &[],
+        };
         for line in &mut task.question_lines {
             if let Some(resolution) = &mut line.resolution
                 && let Some(notice) = &resolution.notice
-                && fence_takes(notice.number, number, outstanding, &task.refused)
+                && fence_takes(notice.number, number, outstanding, refused)
             {
                 resolution.notice = None;
             }
@@ -1010,8 +1020,9 @@ pub(crate) fn talk(
     let task = task_mut(domain, number).expect("message admission names live task");
     let refusal = if task.record.flags.ended_by != crate::EndedBy::Standing {
         Some(Refusal::NotStanding)
-    } else if let Some(talk) = task.record.talk {
-        if talk.party != party && crate::talk_state(Some(talk), task.record.session, env.wall) == crate::TalkState::Open
+    } else if let Some(talk) = task.record.talk() {
+        if talk.party != party
+            && crate::talk_state(Some(talk), task.record.session(), env.wall) == crate::TalkState::Open
         {
             Some(Refusal::TalkOpen { party: talk.party })
         } else {
@@ -1024,14 +1035,15 @@ pub(crate) fn talk(
         crate::capacity::refused(domain, env, to, crate::Problem::new(Some(number), why), out);
         return;
     }
-    if crate::talk_state(task.record.talk, task.record.session, env.wall) == crate::TalkState::Lapsed {
+    if crate::talk_state(task.record.talk(), task.record.session(), env.wall) == crate::TalkState::Lapsed {
         crate::session::leave(&mut task.record, env.wall, true, out);
     }
-    if let Some(talk) = &mut task.record.talk {
+    if let Some(talk) = &mut task.record.agent_mut().expect("a standing task has an agent").talk {
         talk.last = env.wall;
     } else {
         crate::session::end(&mut task.record, env.wall, crate::SessionEnd::Talk, out);
-        task.record.talk = Some(crate::Talk { party, opened: env.wall, last: env.wall });
+        task.record.agent_mut().expect("a standing task has an agent").talk =
+            Some(crate::Talk { party, opened: env.wall, last: env.wall });
         crate::activity::append(&mut task.record, env.wall, crate::Line::TalkOpened { party }, out);
     }
     let (task, word) = apply_message(domain, env, plan, out);
@@ -1052,7 +1064,7 @@ pub(crate) fn leave(
     } else if let Some(task) = record(domain, number) {
         if task.project != project {
             Some(Refusal::Unknown)
-        } else if let Some(talk) = task.talk {
+        } else if let Some(talk) = task.talk() {
             if talk.party == party || maintainer { None } else { Some(Refusal::NoTalk) }
         } else {
             Some(Refusal::NoTalk)

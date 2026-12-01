@@ -801,7 +801,7 @@ impl Domain {
     pub fn result_proposal(&self, proposer: u64, number: u64) -> bool {
         match record(self, proposer) {
             Some(row) => match &row.proposal {
-                Some(proposal) => row.result_proposal && proposal.number == number,
+                Some(proposal) => row.result_proposal() && proposal.number == number,
                 None => false,
             },
             None => false,
@@ -1625,7 +1625,7 @@ impl Domain {
         for word in crate::questions::waiting_for(self, number) {
             last = last.max(word.number);
         }
-        for holding in &task.connector_holdings {
+        for holding in task.connector_holdings() {
             last = last.max(holding.entry.unwrap_or(0)).max(holding.state.reminder.unwrap_or(0));
             if let Some(deferral) = &holding.state.deferral {
                 last = last.max(deferral.met.unwrap_or(0));
@@ -1983,8 +1983,9 @@ pub(crate) fn remember_result_followups(domain: &mut Domain, limits: &Limits, nu
         identities.push(member.number).expect("admitted result batch");
     }
     let row = &mut task_mut(domain, number).expect("admitted result creator").record;
-    assert!(row.result_followups.is_empty(), "one admitted result batch");
-    row.result_followups = identities.into_boxed();
+    let agent = row.agent_mut().expect("result follow-ups admit an agent");
+    assert!(agent.result_followups.is_empty(), "one admitted result batch");
+    agent.result_followups = identities.into_boxed();
 }
 
 /// Construct a whole batch after its entrance and funding were preflighted in this decision.
@@ -2164,14 +2165,8 @@ pub(crate) fn make_admitted(
             recipe: new.recipe,
             recipe_counts: Box::new([]),
             application_delegate,
-            session: None,
-            talk: None,
             closer: None,
-            parked_result: None,
             asked_requester: false,
-            words_woken: 0,
-            unrecorded: Box::new([]),
-            news_wait: None,
             placed: None,
             settings: crate::SettingsRevision { task: domain.newest, run: None },
             charters,
@@ -2190,7 +2185,6 @@ pub(crate) fn make_admitted(
             instructions: None,
             llm: new.llm,
             kept_account: None,
-            refused: Box::new([]),
             grace: None,
             created_at: env.wall,
             changed: env.wall,
@@ -2204,11 +2198,8 @@ pub(crate) fn make_admitted(
             due_reason: crate::Why::Made,
             llm_changed: false,
             result_position: 0,
-            last_reply: 0,
-            replies: Box::new([]),
             escalation: crate::Escalation::Unheld { revision: 0 },
             proposal: None,
-            result_proposal: false,
             number,
             project: new.project,
             requester: creator,
@@ -2217,7 +2208,6 @@ pub(crate) fn make_admitted(
             root: root.unwrap_or(number),
             depth,
             part,
-            result_followups: Box::new([]),
             tracked: new.tracked,
             spec: new.spec,
             contract: new.contract,
@@ -2234,14 +2224,11 @@ pub(crate) fn make_admitted(
             delegates: Box::new([]),
             references: Box::new([]),
             questions: Box::new([]),
-            connector_holdings: Box::new([]),
             notice_credits: Box::new([]),
             subscriptions: Box::new([]),
             wake: new.wake,
-            turn: 0,
             last_message: 0,
             inbox: Box::new([]),
-            ever_turned: false,
             made: 1,
             attempt: 0,
             phase: Phase::Waiting,

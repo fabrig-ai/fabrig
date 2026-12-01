@@ -26,13 +26,13 @@ fn merging_refused_news_retires_its_refusal_and_relays_the_new_hint() {
     row.phase = crate::Phase::Active(crate::Active::Claimed { attempt: 1 });
     row.last_message = 1;
     row.inbox = Box::new([refused_news(1)]);
-    row.refused = Box::new([1]);
+    row.agent_mut().expect("agent task").refused = Box::new([1]);
     row.subscriptions = Box::new([crate::Subscription {
         number: 10,
         kind: crate::SubscriptionKind::Topic { connector: 0, topic: 10 },
     }]);
     let out = h.send(Event::Notice { task: 1, word: refused_news(2) });
-    assert!(h.domain.task(1).expect("task").refused.is_empty());
+    assert_eq!(h.domain.task(1).expect("task").refused(), []);
     let mut relayed = false;
     for request in &out {
         if let Request::Relay { word, .. } = request {
@@ -53,13 +53,14 @@ fn an_answers_refusals_are_kept_without_a_turn_or_charge() {
     row.inbox = Box::new([refused_news(1)]);
     let out = h.send(Event::Refusals { task: 1, attempt: 1, refused: Box::new([1]), offered: Some(1) });
     let row = h.domain.task(1).expect("task");
-    assert_eq!(row.refused.as_ref(), &[1]);
+    let agent = row.agent().expect("agent task");
+    assert_eq!(&*agent.refused, &[1]);
     assert_eq!(row.inbox.len(), 1);
-    assert_eq!((row.turn, row.run_spent), (0, 0));
+    assert_eq!((agent.turn, row.run_spent), (0, 0));
     let mut kept = false;
     for request in &out {
         if let Request::Save { record: crate::Stored::Live(row) } = request {
-            kept |= row.refused.as_ref() == [1];
+            kept |= *row.agent().expect("agent task").refused == [1];
         }
     }
     assert!(kept, "answer refusal row is durable");
@@ -106,7 +107,7 @@ fn admission(h: &mut Harness, creator: Party, member: crate::New) -> Option<crat
 
 #[test]
 fn admitted_tasks_hold_the_part_their_batch_named() {
-    use crate::{AgentPart, Executor, ExecutorPart, JobPart, PersonAddress};
+    use crate::{Executor, ExecutorPart, JobPart, PersonAddress};
     const PARENT: u64 = 1;
     const AGENT: u64 = 2;
     const PERSON: u64 = 3;
@@ -139,7 +140,7 @@ fn admitted_tasks_hold_the_part_their_batch_named() {
                 recurring: None,
             }),
         ),
-        (AGENT, CHARTERED, ExecutorPart::Agent(AgentPart { charter: 1, run: crate::HostedRun::initial() })),
+        (AGENT, CHARTERED, ExecutorPart::new(CHARTERED)),
         (
             PERSON,
             Executor::Person(ADDRESS),

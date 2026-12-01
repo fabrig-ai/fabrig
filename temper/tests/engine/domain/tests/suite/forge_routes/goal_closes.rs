@@ -1037,7 +1037,7 @@ fn park_goal_spent(world: &mut World, run: &engine::Assignment, spent: u64) {
 
 fn answer_parked(world: &mut World, run: &engine::Assignment, spent: u64) {
     world.scripted_read_inbox(run);
-    let turns = live_task(world, run.task).turn;
+    let turns = live_task(world, run.task).turn();
     let mut event =
         world.protocol.answer(CHANNEL, run.task, run.attempt, spent, tasks::End::Parked, engine::Parts::none());
     let engine::Event::Worker(engine::WorkerInput::Link {

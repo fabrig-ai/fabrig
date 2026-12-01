@@ -380,7 +380,7 @@ fn narrow(world: &mut World, run: &engine::Assignment, first: &engine::CallAnswe
 
 fn overturn(world: &mut World, run: &engine::Assignment) {
     world.scripted_read_inbox(run);
-    let turns = live_task(world, run.task).turn;
+    let turns = live_task(world, run.task).turn();
     park_after_turn(world, run, None, turns);
     world.until(Until::Ready);
     let attempts = world.assigned.len();
@@ -603,7 +603,7 @@ fn each_callers_person_and_reach_are_kept() {
         world.scripted_read_inbox(&run);
         eprintln!("{}", case.name);
         let answer = world.scripted_call(&run, CALL, engine::Tool::Decided(call));
-        let completion = live_task(&world, run.task).turn;
+        let completion = live_task(&world, run.task).turn();
         let how = match case.caller {
             Caller::Goal | Caller::Chat | Caller::PersonTask | Caller::Standing => engine::AskHow::Person(1),
             Caller::ServedGoal | Caller::GoalsChild => engine::AskHow::Message,
@@ -713,7 +713,7 @@ fn a_replayed_decision_reads_how_from_the_caller_now() {
     let change = super::questions::make_change(&mut world, &requester, CALL, engine::ChangeQuestions::Up);
     let producer = super::questions::next_producer(&mut world, change);
     world.scripted_read_inbox(&producer);
-    let completion = live_task(&world, producer.task).turn + 1;
+    let completion = live_task(&world, producer.task).turn() + 1;
     let call = engine::Call { completion, position: 1, tool: tool(Kind::Implementation) };
     // Keep the decision durable but unrendered. A settled call replays its saved bytes.
     let answer = unrendered_decision(&mut world, &producer, CALL + 1, call.clone());

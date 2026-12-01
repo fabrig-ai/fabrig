@@ -2190,7 +2190,7 @@ fn documents_retained_results_and_ended_delegates_preserve_cancellation_facts() 
         words: Box::new([]),
     }));
     row.delegates = Box::new([1]);
-    row.result_followups = Box::new([3, 99]);
+    row.agent_mut().expect("agent task").result_followups = Box::new([3, 99]);
     let result = result_from_row(&core, &limits, 1, &row, Wall::EPOCH).unwrap();
     let TaskLink::Live(delegate) = result.delegates.get(0).unwrap() else { panic!() };
     assert_eq!(delegate.number, 1);

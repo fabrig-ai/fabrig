@@ -723,7 +723,7 @@ fn land_goal_branch(world: &mut World, goal: &engine::Assignment, branch: &[u8])
 
 fn assert_unreachable_recipe_refused(world: &mut World, goal: &engine::Assignment) {
     let allocated = world.root.deployment().tasks;
-    let completion = live_task(world, goal.task).turn + 1;
+    let completion = live_task(world, goal.task).turn() + 1;
     let errors = world.call_errors.len();
     let event = world.protocol.call(
         Token::new(7),

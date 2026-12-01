@@ -84,7 +84,7 @@ pub(crate) fn check_step(
     for word in &task.inbox {
         if let MessageKind::Answer { question } = word.kind
             && word.number <= through
-            && !task.refused.contains(&word.number)
+            && !task.refused().contains(&word.number)
         {
             answers.insert(question, word.from).expect("answers bounded by the inbox");
         }

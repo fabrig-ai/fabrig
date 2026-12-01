@@ -182,7 +182,7 @@ fn priced_admissions_refuse_before_spending_and_adoption_carries_kept_turns() {
     }
     assert_eq!(turn(&mut w, 1, 1, 1, None, 20), Reply::Turn(Accepted::New));
     w.restart();
-    assert_eq!(w.record(1).turn, 1);
+    assert_eq!(w.record(1).turn(), 1);
     assert_eq!(w.runs.get(&1), Some(&1));
     let before = w.records.clone();
     assert!(matches!(turn(&mut w, 1, 1, 1, None, 20), Reply::Refused(problem) if problem.why == Refusal::Turn));

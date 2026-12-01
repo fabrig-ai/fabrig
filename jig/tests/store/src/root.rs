@@ -333,21 +333,17 @@ pub fn header(commits: u64) -> core::Record {
 }
 
 #[must_use]
-#[expect(clippy::too_many_lines, reason = "the fixture supplies every retained task field")]
 pub fn live_task(number: u64) -> core::Record {
+    let mut part = tasks::ExecutorPart::new(tasks::Executor::Agent { charter: 1 });
+    let tasks::ExecutorPart::Agent(agent) = &mut part else { unreachable!("agent fixture") };
+    agent.run.run_since = Some(Wall::EPOCH);
     core::Record::Tasks(tasks::Stored::Live(Box::new(tasks::TaskRecord {
         work: 0,
         recipe: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
-        session: None,
-        talk: None,
         closer: None,
-        parked_result: None,
         asked_requester: false,
-        words_woken: 0,
-        unrecorded: Box::new([]),
-        news_wait: None,
         placed: None,
         settings: tasks::SettingsRevision { task: 1, run: None },
         charters: 0,
@@ -365,7 +361,6 @@ pub fn live_task(number: u64) -> core::Record {
         proposal_rows: Box::new([]),
         instructions: None,
         llm: None,
-        refused: Box::new([]),
         grace: None,
         revisions: tasks::Revisions { hold: 0, spec: 1, person: 0 },
         created_at: Wall::EPOCH,
@@ -379,11 +374,8 @@ pub fn live_task(number: u64) -> core::Record {
         due_reason: tasks::Why::Made,
         llm_changed: false,
         result_position: 0,
-        last_reply: 0,
-        replies: Box::new([]),
         escalation: tasks::Escalation::Unheld { revision: 0 },
         proposal: None,
-        result_proposal: false,
         number,
         project: 1,
         requester: tasks::Party::Person(1),
@@ -391,10 +383,7 @@ pub fn live_task(number: u64) -> core::Record {
         run_reserved: 0,
         root: number,
         depth: 0,
-        part: tasks::ExecutorPart::Agent(tasks::AgentPart {
-            charter: 1,
-            run: tasks::HostedRun { run_since: Some(Wall::EPOCH), ..tasks::HostedRun::initial() },
-        }),
+        part,
         tracked: None,
         spec: tasks::Spec {
             job: None,
@@ -422,17 +411,13 @@ pub fn live_task(number: u64) -> core::Record {
         holds_taken: false,
         hold_wait_since: None,
         delegates: Box::new([]),
-        result_followups: Box::new([]),
         references: Box::new([]),
         questions: Box::new([]),
-        connector_holdings: Box::new([]),
         notice_credits: Box::new([]),
         subscriptions: Box::new([]),
         wake: tasks::WakePolicy::DEFAULT,
-        turn: 0,
         last_message: 0,
         inbox: Box::new([]),
-        ever_turned: false,
         made: 1,
         attempt: 1,
         phase: tasks::Phase::Active(tasks::Active::Running { attempt: 1 }),
