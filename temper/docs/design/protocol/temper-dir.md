@@ -252,6 +252,11 @@ this judgement's, at its line. Missing, it is silent.
   the deployment's bounds on gates and tiers. Whether an owner has an
   account on the repository's forge is not given: an owner signs in
   temper wherever none has one (8.2).
+- **What the tree is laid on:** nothing, a tree, or itself. A way's
+  `line` past 160 bytes is a fault only in a way's file the tree it is
+  laid on lacks byte for byte (`way-file.md`, 2): laid on nothing, every
+  way's file is held to it; laid on itself, as a landing branch's tree
+  is, none is.
 - **What it gives:** whether the tree holds temper's method (2), whether
   it holds `ci.toml` (2), and its faults, in order, at most 16, the
   count of those past 16 beside them. No fault is a good tree.
@@ -286,8 +291,11 @@ this judgement's, at its line. Missing, it is silent.
   fault, ``FILE: past what temper reads, 65,536 bytes``; past the files'
   or the bytes' count, ``.temper/: past what temper reads: 64 files``.
 - **One judgement, three callers:** the forge's read and the landing
-  check give it the same input for the same commit and the same
-  deployment's charters, and get the same answer; the read `WaysBatch`
+  check give it the same input for the same commit, the same tree it is
+  laid on and the same deployment's charters, and get the same answer.
+  The forge's read, and a revision judged again, lay a landing branch's
+  tree on itself; the check lays the tree that will land on the tree
+  below it (`../domain/forge/temper-dir.md`, 4). The read `WaysBatch`
   gives it a client's batch laid over the home's last good tree, so
   that what a page accepts is what lands
   (`../domain/forge/temper-dir.md`, 4.1).

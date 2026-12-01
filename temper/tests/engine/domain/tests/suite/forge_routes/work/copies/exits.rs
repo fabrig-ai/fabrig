@@ -162,11 +162,19 @@ fn a_chats_exits_are_cut_within_the_brief_budget() {
     limits.brief.brief_bytes = BRIEF_BYTES;
     let mut unadopted = World::configured_stock_limits(&goal_branch::stock_defaults(), &stock::box_model(), &limits);
     unadopted.fake_env.limits.limits.content_bytes = 2048;
-    let description = "x".repeat(480);
+    unadopted.fake_env.limits.limits.files = 16;
+    let description = "x".repeat(160);
     let ship = format!("headline = 'Ship the patch'\nline = '{description}'\n{LANDING}");
+    let deliver = format!("line = '{description}'\ntakes = ['words']\n{GOAL_FILE}");
     let mut world = method_world(
         unadopted,
-        &[(WAY_FILE, b"offer = ['ship']"), (SHIP, ship.as_bytes()), (CHAT_CHARTER, CHARTER_WORDS)],
+        &[
+            (WAY_FILE, b"offer = ['ship', 'deliver']"),
+            (SHIP, ship.as_bytes()),
+            (HANDOFF, deliver.as_bytes()),
+            (CHARTER, CHARTER_WORDS),
+            (CHAT_CHARTER, CHARTER_WORDS),
+        ],
     );
     let chat = start_chat(&mut world);
     let exits = section(&chat).expect("the section survives the cut");

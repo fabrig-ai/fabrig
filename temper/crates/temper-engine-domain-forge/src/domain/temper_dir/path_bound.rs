@@ -13,15 +13,21 @@ use temper_protocol_temper_dir::{
 
 use crate::DotTemperRevision;
 
-pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading, limits: &Limits) -> Verdict {
+pub(crate) fn judge(
+    d: &Domain,
+    provider: api::Repository,
+    reading: &Reading,
+    limits: &Limits,
+    laid_on: Option<&Reading>,
+) -> Verdict {
     let faults = read_way_faults(d, provider, reading);
     let home = super::home(d, provider);
     let deployment = d.deployment_charters();
     if let Some(file) = reading.ci_file() {
         let ci_faults = ci_checks(file, provider, limits).err().unwrap_or_default();
-        reading.judge_with_ci_faults(home, deployment, faults.as_slice(), ci_faults)
+        reading.judge_with_ci_faults(home, deployment, faults.as_slice(), ci_faults, laid_on)
     } else {
-        reading.judge_with_way_faults(home, deployment, faults.as_slice())
+        reading.judge_with_way_faults(home, deployment, faults.as_slice(), laid_on)
     }
 }
 
@@ -51,13 +57,18 @@ impl Domain {
         judge_files(files.as_slice(), deployment, faults.as_slice())
     }
 
-    /// Judge the candidate tree while noting way faults past the report cap.
+    /// Judge a batch against the last good tree, noting way faults past the report cap.
     #[must_use]
     pub fn judge_temper_revision_with_omissions(&self, revision: &DotTemperRevision) -> (Verdict, Set<Box<[u8]>>) {
         let deployment = self.deployment_charters();
         let files = revision_files(revision);
         let faults = retained_way_faults(self, revision.project, files.as_slice(), deployment);
-        judge_files_with_omissions(files.as_slice(), deployment, faults.as_slice())
+        let laid_on = if let Some(last) = self.temper_revision(revision.project) {
+            revision_files(last)
+        } else {
+            List::with_capacity(0)
+        };
+        judge_files_with_omissions(files.as_slice(), deployment, faults.as_slice(), laid_on.as_slice())
     }
 }
 

@@ -81,7 +81,7 @@
   | `tui-down` | accent | | "Offline" and why (`pages/README.md`, *The link's state*), "Signed out", "Out of date", "Refused" |
   | `tui-refused` | accent | | a refusal |
   | `tui-name` | bold | | "temper" and "temper box" in the header; the project's name, a row's project on the launchpad, Start's command names, a chat's heading; a printed way's or card's name; an ended run's counts, and a shown call's tool (`pages/chat.md`, 1) |
-  | `tui-faint` | faint | | " · " in a title and the header, and before a delegated task's state on its card in a chat; " / " in the rule above the box; a printed branch's bar `┃`; the "└" before a run's call under way and a shown call's result |
+  | `tui-faint` | faint | | " · " in a title and the header, and before a delegated task's state on its card in a chat; " / " in the rule above the box; a printed branch's bar `┃`; the "└" before a run's call under way |
   | `tui-address` | dim | aligned to the end | `HOST:PORT` in a talk's title, and the place in the rule above the box |
   | `tui-byline` | dim | aligned to the end | "written by the status agent HH:MM" |
   | `tui-head` | bold | | "Where you left off", "Needs you", "Start"; a printed proposal's "Before" and "After" |
@@ -92,6 +92,7 @@
   | `tui-run` | dim | the mark `▸`, dim | a run's line and its call under way; a shown call and its result |
   | `tui-run-off` | dim | the mark " ", a space | a run's line, or a shown call under way, while its mark blinks off |
   | `tui-run-failed` | accent | | a failed run's description; a shown failed call's result |
+  | `tui-result` | none | the mark `└`, faint, with a gap of two columns, so that every row of the item stands three columns after the mark's own (skein's `ui/screen.md`, 3, *a mark*) | a shown call's result (`pages/chat.md`, 1, *Every call shown*) |
   | `tui-dots` | faint | the mark `✦`, accent | the three dots |
   | `tui-running` | dim | the mark `✦`, accent | the running line |
   | `tui-end` | reverse | | the end of the words being written |

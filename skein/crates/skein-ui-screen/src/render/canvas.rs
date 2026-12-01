@@ -242,6 +242,19 @@ impl Canvas {
     pub fn continuation(&mut self, indent: u16) {
         self.continuation = indent;
     }
+
+    pub fn mark_gap(&mut self, gap: u8, paint: Paint, focused: bool, frame: &mut Frame) {
+        let gap = u16::from(gap);
+        let spaces = if self.linear.is_some() {
+            gap
+        } else {
+            // Keep the usual space after the mark; extra spaces must not wrap on their own.
+            gap.min(self.right.saturating_sub(self.column).max(1))
+        };
+        for _space in 0..spaces {
+            self.safe(b" ", paint, focused, frame);
+        }
+    }
     pub fn item_annotation(&mut self, at: u32) {
         self.items
             .push(PendingItem { at, indent: self.continuation, annotated: false, description: true })

@@ -48,6 +48,7 @@ pub(super) struct Check {
     touch: Touch,
     progress: Progress,
     trees: Map<Commit, Tree>,
+    initial_fault: Option<InitialFault>,
     workflows: Workflows,
     charter_revision: u64,
 }
@@ -62,6 +63,13 @@ struct Tree {
 struct TreeJudgement {
     charter_revision: u64,
     fault: Option<Verdict>,
+}
+
+/// The judgement laid on nothing only decides whether to read the base.
+#[derive(Hash, Debug)]
+struct InitialFault {
+    charter_revision: u64,
+    faulted: bool,
 }
 
 #[derive(Hash, Debug)]
@@ -152,6 +160,7 @@ pub(super) fn start(
         touch: Touch::None,
         progress: Progress::Member(0),
         trees: Map::with_capacity(count.saturating_mul(2).saturating_add(2)),
+        initial_fault: None,
         workflows,
         charter_revision: d.charter_revision,
     });
@@ -470,6 +479,19 @@ impl Check {
         Tip::from_root(&self.trees.get(&commit)?.reading)
     }
 
+    fn candidate_faults(&mut self, d: &Domain, limits: &Limits, repo: skein_forge::api::Repository) -> bool {
+        if let Some(initial) = &self.initial_fault
+            && initial.charter_revision == d.charter_revision
+        {
+            return initial.faulted;
+        }
+        let tree = self.trees.get(&self.target.tree).expect("judge the read candidate");
+        let faulted = tree_fault(d, repo, &tree.reading, limits, None).is_some();
+        self.initial_fault = Some(InitialFault { charter_revision: d.charter_revision, faulted });
+        faulted
+    }
+
+    /// Every verdict used for attribution is laid on the round's base.
     fn fault(
         &mut self,
         d: &Domain,
@@ -477,17 +499,17 @@ impl Check {
         repo: skein_forge::api::Repository,
         commit: Commit,
     ) -> Option<&Verdict> {
-        let tree = self.trees.get_mut(&commit).expect("judge a read tree");
+        let tree = self.trees.get(&commit).expect("judge a read tree");
         if match &tree.judged {
             Some(judged) => judged.charter_revision != d.charter_revision,
             None => true,
         } {
-            tree.judged = Some(TreeJudgement {
-                charter_revision: d.charter_revision,
-                fault: tree_fault(d, repo, &tree.reading, limits),
-            });
+            let base = self.trees.get(&self.target.tip).expect("base was read");
+            let fault = tree_fault(d, repo, &tree.reading, limits, Some(&base.reading));
+            let tree = self.trees.get_mut(&commit).expect("judged tree is kept");
+            tree.judged = Some(TreeJudgement { charter_revision: d.charter_revision, fault });
         }
-        tree.judged.as_ref()?.fault.as_ref()
+        self.trees.get(&commit)?.judged.as_ref()?.fault.as_ref()
     }
 }
 
@@ -510,19 +532,26 @@ fn assess(
     if let Some(read) = check.read(env, tree, false) {
         return Assessment::Read { commit: tree, read };
     }
-    if check.fault(d, &env.limits, repo, tree).is_none() {
+    if !check.candidate_faults(d, &env.limits, repo) {
         return Assessment::Judged(pass(check, true, head.ci));
-    }
-    if !any_touch(&check.touches) {
-        return Assessment::Unattributed;
     }
     if let Some(read) = check.read(env, tip, false) {
         return Assessment::Read { commit: tip, read };
     }
+    let attributed = any_touch(&check.touches);
     if let Some(fault) = check.fault(d, &env.limits, repo, tip) {
+        if !attributed {
+            return Assessment::Unattributed;
+        }
         let words = inherited_words(tip, fault);
         let departing = departing(row, &check.touches, None);
         return Assessment::Judged(Judgement::Fault(CandidateFault { departing, why: policy::Leave::Held, words }));
+    }
+    if check.fault(d, &env.limits, repo, tree).is_none() {
+        return Assessment::Judged(pass(check, true, head.ci));
+    }
+    if !attributed {
+        return Assessment::Unattributed;
     }
     search(d, env, row, check, repo)
 }

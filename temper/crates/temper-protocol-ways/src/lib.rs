@@ -44,7 +44,7 @@ const FAULTS: u32 = 16;
 pub mod judgement {
     //! The repository judgement uses these stages of the same reader to check links
     //! in the tree between parse phases, before the faults are reported.
-    pub use crate::fault::Report;
+    pub use crate::fault::{Report, grouped};
     pub use crate::way_checks::find;
     pub use crate::way_toml::{File, as_table, line, name_words, open_toml};
     pub use crate::ways::{offer_names, offers, way, way_path};

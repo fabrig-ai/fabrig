@@ -29,6 +29,24 @@ pub(crate) struct Chat {
     pub wall: Wall,
 }
 impl Chat {
+    /// Whether the entries hold a folded run, even while the draft covers the conversation.
+    pub(super) fn has_run(&self) -> bool {
+        for entry in &self.entries {
+            match entry {
+                Entry::Run(_) => return true,
+                Entry::Said(_)
+                | Entry::Delegate { .. }
+                | Entry::Agent { .. }
+                | Entry::Viewed(_)
+                | Entry::Call(_)
+                | Entry::Dots
+                | Entry::Delegation { .. }
+                | Entry::Proposal(_) => {}
+            }
+        }
+        false
+    }
+
     fn draft(&self) -> Option<&pane::Pane> {
         let pane = self.pane.as_ref()?;
         if pane.mode == Mode::Draft { Some(pane) } else { None }
@@ -213,34 +231,36 @@ fn shown_call(b: &mut Builder, call: &RunCall, words: &Words, wall: Wall) {
     b.close();
     if let Some(result) = &call.result {
         let paint = if call.failed { Some(look::RUN_FAILED) } else { None };
+        b.open(Role::Item);
+        b.style(look::RESULT);
         let mut start = 0;
         for (at, byte) in result.iter().chain(core::iter::once(&b'\n')).enumerate() {
             if *byte == b'\n' {
-                result_line(b, result.get(start..at).expect("result line"), start == 0, paint, words);
+                let line = result.get(start..at).expect("result line");
+                if start == 0 {
+                    result_head(b, line, paint, words);
+                } else {
+                    b.open(Role::Paragraph);
+                    if !line.is_empty() {
+                        text(b, Role::Text, line, paint);
+                    }
+                    b.close();
+                }
                 start = at.saturating_add(1);
             }
         }
-    }
-}
-fn result_line(b: &mut Builder, line: &[u8], first: bool, paint: Option<Style>, words: &Words) {
-    b.open(Role::Paragraph);
-    if first {
-        text(b, Role::Text, "└".as_bytes(), Some(look::FAINT));
-    }
-    // One text leaf per nonempty line, leaving empty paragraphs unpadded:
-    // the window's bound prices two nodes and twice the text per input byte.
-    if first || !line.is_empty() {
-        b.open(Role::Text);
-        if let Some(paint) = paint {
-            b.style(paint);
-        }
-        b.run(TextRun::Plain, if first { b"  " } else { b"   " });
-        if first && paint.is_some() {
-            b.run(TextRun::Plain, &shared::say(words.view(), TerminalWord::Failed));
-        }
-        b.run(TextRun::Plain, line);
         b.close();
     }
+}
+// The result item and leading text cost two nodes. Later nonempty lines take
+// two nodes each, empty ones one; neither the mark nor the margin takes text.
+fn result_head(b: &mut Builder, line: &[u8], paint: Option<Style>, words: &Words) {
+    b.open(Role::Text);
+    if let Some(paint) = paint {
+        b.style(paint);
+        b.run(TextRun::Plain, &shared::say(words.view(), TerminalWord::Failed));
+    }
+    b.run(TextRun::Plain, line);
     b.close();
 }
 fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
