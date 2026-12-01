@@ -240,6 +240,7 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
     let mut assigned = None;
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(held)) => {
                 if let Peer::Hosting(Assemble::Claimed(claimed)) = held
                     && let ClaimedRun::Agent { assignment, .. } = claimed.run

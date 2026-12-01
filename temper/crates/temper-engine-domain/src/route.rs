@@ -2,6 +2,8 @@
 //! Party words to a change route before admission (temper/docs/design/domain/forge/change/questions.md, 1).
 use temper_engine_domain_boundary::routing::procedure_step;
 mod application;
+#[cfg(test)]
+pub(crate) use application::judged_act_outputs;
 mod applications;
 pub(crate) mod approvals;
 mod asks;
@@ -599,6 +601,7 @@ fn engine_output(
         {
             *dropped_call = domain.host_calls.take_staged(&owner);
         }
+        core::Request::AskApplication(_) => unreachable!("party entrances are answered in the step that asks"),
         core::Request::Ask(connector, ask) => asks::connector_ask(domain, env, decision, connector, ask),
         core::Request::AskDecided(connector, ask, part) => {
             assert_eq!(connector.0, domain.config.forge_connector, "staged calls name temper's forge connector");
@@ -650,6 +653,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 route_engine_requests(domain, env, decision, routed);
             }
             Work::Engine(core::Event::Application(input)) => application::step(domain, env, decision, input),
+            Work::JudgedAct { input, kinds } => application::judge_act(domain, env, decision, *input, kinds),
             Work::Engine(input) => {
                 let routed = forge_route::step_engine(domain, env, input);
                 route_engine_requests(domain, env, decision, routed);
@@ -677,14 +681,14 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 route_engine_requests(domain, env, decision, routed);
             }
             Work::EscalateFindings(row) => {
-                assert!(domain.engine.has_task(row.task), "a preflighted escalation was made");
+                // The person-question receipt already named the new task.
                 let mut out = Queue::uncapped();
                 domain.forge.commit_escalation(&env.limits.forge, row, &mut out);
                 forge_route::outputs(domain, env, decision, &mut out);
             }
             Work::RecordFindingDecision(row) => findings::record_decision(domain, env, decision, row),
-            Work::RepairFindings { goal, writes, answered } => {
-                assert!(domain.engine.has_task(goal), "a preflighted repair goal was made");
+            Work::RepairFindings { writes, answered } => {
+                // The repair make already confirmed the goal's live write.
                 if let Some(task) = answered {
                     let mut out = Queue::uncapped();
                     domain.forge.consume_escalation(&env.limits.forge, task, &mut out);
@@ -1028,20 +1032,6 @@ fn party_act(
     models: Box<[Box<[u8]>]>,
     kinds: Box<[crate::KindValue]>,
 ) {
-    let refusal = if let Some(why) = roster_refusal(domain, &act) {
-        Some(why)
-    } else {
-        settings_carrying_refusal(domain, carrying.as_ref(), kinds)
-    };
-    if let Some(why) = refusal {
-        let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
-        let request = Request::Party(crate::PartyRequest::Deliver(Delivery::WebReply {
-            to: reply,
-            reply: people::Reply::Refused(why),
-        }));
-        assert!(now(domain, request), "party refusal door reserved");
-        return;
-    }
     // Only a standalone message was redirected; a question answer or compound keeps its task.
     if !act.compound
         && let Some(Op::Message { task, kind: MessageKind::Words, .. }) = act.ops.get_mut(0)
@@ -1049,29 +1039,24 @@ fn party_act(
     {
         *task = producer;
     }
-    domain.work.push(Work::Engine(core::Event::Party(party::In::Act { act, carrying, models })));
+    domain
+        .work
+        .push(Work::JudgedAct { input: Box::new(core::Event::Party(party::In::Act { act, carrying, models })), kinds });
 }
 
 /// New and changed holdings must be people (temper/docs/design/domain/forge/adoption.md, 3).
-fn roster_refusal(domain: &Domain, act: &Act) -> Option<people::Refusal> {
-    let requests::ApplicationScope::Project(project) = act.scope else { return None };
-    let roster = domain.engine.project_roster(project);
-    for op in &act.ops {
-        let Op::SetRoles { holdings } = op else { continue };
-        for holding in holdings {
-            let party = holding.person;
-            if kept_role(&roster, party) == Some(holding.role) {
-                continue;
-            }
-            if domain.engine.party_kind(party) == Some(people::Kind::Service) {
-                return Some(people::Refusal::NotAPerson { party });
-            }
-            if let Some(identity) = domain.engine.party_identity(party)
-                && let Some((forge, user)) = forge::key_user(&identity)
-                && domain.forge.is_writer(forge, user)
-            {
-                return Some(people::Refusal::NotAPerson { party });
-            }
+fn roster_refusal(domain: &Domain, roles: &application_port::RoleChange) -> Option<u64> {
+    for member in &roles.proposed {
+        if kept_role(&roles.roster, member.number) == Some(member.role) {
+            continue;
+        }
+        if member.kind == people::Kind::Service {
+            return Some(member.number);
+        }
+        if let Some((forge, user)) = forge::key_user(&member.identity)
+            && domain.forge.is_writer(forge, user)
+        {
+            return Some(member.number);
         }
     }
     None
@@ -1086,65 +1071,40 @@ fn kept_role(roster: &jig_domain_contract::settings::Roster, party: u64) -> Opti
     None
 }
 
-/// Judge settings at their entrances, not at acceptance of stored proposals
-/// (temper/docs/design/domain/agent/room.md, 4.1).
-fn settings_carrying_refusal(
-    domain: &mut Domain,
-    carrying: Option<&core::Carrying>,
-    kinds: Box<[crate::KindValue]>,
-) -> Option<people::Refusal> {
-    match carrying {
-        Some(core::Carrying::Settings(change)) => {
-            let refusal = settings_refusal(domain, &change.items, &kinds);
-            domain.kinds = kinds;
-            refusal
-        }
-        Some(core::Carrying::Proposed(change)) => {
-            let refusal = settings_refusal(domain, &change.items, &kinds);
-            domain.kinds = kinds;
-            refusal
-        }
-        Some(core::Carrying::Model(model @ core::settings::catalogue::ModelAct::Add { .. })) => {
-            if let Ok(item) = domain.engine.model_item(model.clone()) {
-                settings_refusal(domain, &[item], &[])
-            } else {
-                None // Jig answers malformed catalogue acts.
-            }
-        }
-        Some(
-            core::Carrying::Model(core::settings::catalogue::ModelAct::Picker { .. })
-            | core::Carrying::Key(_)
-            | core::Carrying::Application { .. },
-        )
-        | None => None,
-    }
-}
-
-fn settings_refusal(
+/// Judge next-start room and retained methods, in that order. Jig judges live charter room next.
+fn entrance_verdict(
     domain: &Domain,
-    items: &[core::settings::Item],
+    ask: &application_port::JudgeEntrance,
     kinds: &[crate::KindValue],
-) -> Option<people::Refusal> {
-    if let Some(refusal) = room_refusal(domain, items, kinds) {
-        return Some(refusal);
+) -> application_port::ActVerdict {
+    use application_port::ActVerdict;
+    if let Some(roles) = &ask.roles
+        && let Some(party) = roster_refusal(domain, roles)
+    {
+        return ActVerdict::NotAPerson { party };
     }
-    crate::deployment_charters::revision_refusal(domain, items, kinds)
+    if let Some(settings) = &ask.settings {
+        let refusal = match room_refusal(domain, settings.values.preview(), &settings.items, kinds) {
+            Some(why) => Some(why),
+            None => crate::deployment_charters::revision_refusal(domain, settings, kinds),
+        };
+        if let Some(people::Refusal::Judged { at, setting, why }) = refusal {
+            return ActVerdict::Refused { at, setting, words: why };
+        }
+    }
+    ActVerdict::Accept
 }
 
 pub(crate) fn room_refusal(
     domain: &Domain,
+    current: jig_domain_core_vocabulary::settings::preview::Preview<'_>,
     items: &[core::settings::Item],
     kinds: &[crate::KindValue],
 ) -> Option<people::Refusal> {
     let in_force = core_limits(&domain.limits);
     let change = crate::room::limit_change(domain, kinds);
-    let (index, short) = temper_engine_domain_room::next_start_refusal(
-        domain.engine.settings_preview(),
-        &domain.host_part,
-        items,
-        &in_force,
-        &change,
-    )?;
+    let (index, short) =
+        temper_engine_domain_room::next_start_refusal(current, &domain.host_part, items, &in_force, &change)?;
     Some(people::Refusal::Judged {
         at: u32::try_from(index).expect("bounded settings items"),
         setting: items.get(index).expect("checked item position").setting,

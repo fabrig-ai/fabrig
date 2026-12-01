@@ -323,6 +323,7 @@ fn deadline_answers(outputs: Vec<core::Request>) -> Vec<(u64, core::CallKey, cor
         .map(|row| {
             assert!(!matches!(row, core::Request::Write(_)), "a deadline makes no new commit");
             match row {
+                core::Request::AskApplication(_) => panic!("this fixture does not judge party or run acts"),
                 core::Request::Held(held) => {
                     if let Peer::Hosting(Assemble::Answer { to, key, part, .. }) = held {
                         (to.into_token().raw(), key, part)

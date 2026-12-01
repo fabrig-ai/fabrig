@@ -95,6 +95,7 @@ fn assert_answer(rows: &[Output], expected: people::Outcome) {
 
 fn public_write(row: &Output, public: bool) -> bool {
     match row {
+        Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
         Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Public { project })))) => {
             public && *project == 1
         }

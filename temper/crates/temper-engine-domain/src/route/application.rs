@@ -1,5 +1,6 @@
 //! The engine's application port: start, settings, and application replies.
 use super::{Decision, Delivery, Domain, Env, Limits, Work, emit, forge, forge_route};
+use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_core::engine::{
     Peer,
@@ -36,9 +37,65 @@ pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         | In::PersonTask { .. }
         | In::Index { .. }
         | In::Recall { .. } => {}
+        In::EntranceJudged { .. } => unreachable!("the act answers its own ask"),
     }
     let routed = forge_route::step_engine(domain, env, core::Event::Application(input));
     super::route_engine_requests(domain, env, decision, routed);
+}
+
+pub(super) fn judge_act(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    input: core::Event,
+    kinds: Box<[crate::KindValue]>,
+) {
+    let routed = judged_act_outputs(domain, env, input, kinds);
+    super::route_engine_requests(domain, env, decision, routed);
+}
+
+/// Keep the decoded kinds with their act until its own entrance is judged.
+pub(crate) fn judged_act_outputs(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    input: core::Event,
+    kinds: Box<[crate::KindValue]>,
+) -> Queue<core::Request> {
+    let uses_kinds = match &input {
+        core::Event::Party(party::In::Act { carrying, .. }) => match carrying {
+            Some(core::Carrying::Settings(_) | core::Carrying::Proposed(_)) => true,
+            Some(core::Carrying::Model(_) | core::Carrying::Key(_) | core::Carrying::Application { .. }) | None => {
+                false
+            }
+        },
+        core::Event::Hosting(core::engine::host::Hosting::Act { .. }) => true,
+        core::Event::Party(_)
+        | core::Event::Hosting(_)
+        | core::Event::Store(_)
+        | core::Event::Account(_)
+        | core::Event::Application(_)
+        | core::Event::Resume(_)
+        | core::Event::Host(..)
+        | core::Event::Connector(..) => {
+            unreachable!("only acts have typed kinds at the entrance")
+        }
+    };
+    let mut routed = forge_route::step_engine(domain, env, input);
+    if let Some(core::Request::AskApplication(_)) = routed.iter().next() {
+        let Some(core::Request::AskApplication(ask)) = routed.pop() else { unreachable!("the act asked") };
+        assert!(routed.is_empty(), "the ask belongs to this act alone");
+        let typed = if uses_kinds { kinds.as_ref() } else { &[] };
+        let verdict = super::entrance_verdict(domain, &ask, typed);
+        if uses_kinds {
+            domain.kinds = kinds;
+        }
+        routed = forge_route::step_engine(
+            domain,
+            env,
+            core::Event::Application(In::EntranceJudged { reply: ask.reply, verdict }),
+        );
+    }
+    routed
 }
 
 // Revision writes can precede their head notice in the same engine batch.
@@ -46,7 +103,7 @@ pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
 pub(super) fn keep_head(domain: &mut Domain, outputs: &Queue<core::Request>) {
     for output in outputs {
         if let core::Request::Now(Peer::Application(
-            Out::SettingsHead { revision } | Out::SettingsRestored { revision, .. },
+            Out::SettingsHead { revision, .. } | Out::SettingsRestored { revision, .. },
         )) = output
         {
             domain.settings_head = *revision;
@@ -61,15 +118,19 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let _follow = forge_route::follow_make_refused(domain, request.raw(), problem.why);
             forge_route::way_catch_up::make_refused(domain, env, request.raw(), &problem);
         }
+        Out::RunSettingsRefused { to, words } => {
+            super::host_route::rendered(domain, to, core::SettledAnswer::Host { error: true, body: words });
+        }
         Out::Numbered { commits } => {
             assert!(domain.restored_commits.replace(commits).is_none(), "one deployment header");
         }
-        Out::SettingsRestored { revision: _, kept, unnamed } => {
+        Out::SettingsRestored { revision: _, kept, unnamed, charters } => {
             domain.settings_kept = kept;
             domain.settings_unnamed = unnamed;
-            domain.sync_deployment_charters();
+            domain.give_deployment_charters(&charters);
         }
-        Out::SettingsHead { .. } => domain.sync_deployment_charters(),
+        Out::SettingsHead { charters, .. } => domain.give_deployment_charters(&charters),
+        Out::SettingsBrought(brought) => domain.settings_brought = *brought,
         Out::SoleOwner { person } => sole_owner(domain, person),
         Out::CaughtUp { connector } => {
             domain.caught_up.insert(connector).expect("one catch-up per configured connector");
@@ -209,6 +270,8 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         | Out::Providers(_)
         | Out::SettingsRestored { .. }
         | Out::SettingsHead { .. }
+        | Out::SettingsBrought(_)
+        | Out::RunSettingsRefused { .. }
         | Out::CaughtUp { .. }
         | Out::FundingPeriod { .. }
         | Out::SoleOwner { .. }

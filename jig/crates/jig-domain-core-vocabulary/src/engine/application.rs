@@ -4,12 +4,15 @@ use super::Class;
 use crate::{
     Carrying,
     numbers::Deployment,
-    settings::{CatalogueModel, ProviderSetting, Setting, WorkerSetting},
+    settings::{Brought, CatalogueModel, Item, ProviderSetting, Setting, WorkerSetting, preview::PreviewValues},
     start::{Failure, Phase},
 };
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
-use jig_domain_contract::ops;
+use jig_domain_contract::{
+    ops,
+    settings::{CharterFacts, Member, Roster},
+};
 use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -21,6 +24,11 @@ pub enum In {
     /// Read the allocated numbers and held transcript bytes without advancing work.
     Status {
         request: Token,
+    },
+    /// Answer the act's synchronous entrance judgement.
+    EntranceJudged {
+        reply: ReplyTo,
+        verdict: ActVerdict,
     },
     /// Install the application's new project charter set.
     Charters {
@@ -88,6 +96,7 @@ impl In {
             | Self::Index { .. }
             | Self::Recall { .. } => Class::New,
             Self::Status { .. }
+            | Self::EntranceJudged { .. }
             | Self::Charters { .. }
             | Self::MoveRecipes { .. }
             | Self::PersonTask { .. }
@@ -95,6 +104,38 @@ impl In {
             | Self::Settling => Class::Taken,
         }
     }
+}
+
+/// A same-decision hand-off before the engine's own charter room and act admission.
+#[derive(Hash, Debug)]
+pub struct JudgeEntrance {
+    pub reply: ReplyTo,
+    pub roles: Option<Box<RoleChange>>,
+    pub settings: Option<Box<SettingsEntrance>>,
+}
+
+/// The current roster and the known parties named by the act, in holding order.
+/// A proposed member's role is the requested role, not the role they have now.
+#[derive(Hash, Debug)]
+pub struct RoleChange {
+    pub roster: Roster,
+    pub proposed: Box<[Member]>,
+}
+
+#[derive(Hash, Debug)]
+pub struct SettingsEntrance {
+    pub items: Box<[Item]>,
+    /// Charter, model and limit values (and their defaults) at the base revision.
+    pub values: PreviewValues,
+    /// The kept names of the projects whose application methods may be affected.
+    pub names: Box<[(u32, Box<str>)]>,
+}
+
+#[derive(Hash, Debug)]
+pub enum ActVerdict {
+    Accept,
+    NotAPerson { party: u64 },
+    Refused { at: u32, setting: Setting, words: Box<[u8]> },
 }
 
 /// The latest funding period's boundaries and the policy's spend for a period.
@@ -174,7 +215,11 @@ pub enum Out {
         revision: u32,
         kept: Box<[Setting]>,
         unnamed: Box<[Setting]>,
+        /// The revision's charter facts, with offers resolved at the live limits, for `judges_entrances`.
+        charters: Box<[CharterFacts]>,
     },
+    /// What delegation the start brought, told once as it opens.
+    SettingsBrought(Box<Brought>),
     /// Both halves of the connector's catch-up have reported.
     CaughtUp {
         connector: u16,
@@ -201,6 +246,11 @@ pub enum Out {
         /// Whether the deployment header still needs to be sealed.
         header_pending: bool,
     },
+    /// The application's early refusal of a run's proposal; render it through the staged call as usual.
+    RunSettingsRefused {
+        to: ReplyTo,
+        words: Box<[u8]>,
+    },
     /// A task request was refused and has no retained host payload.
     RequestRefused {
         request: Token,
@@ -218,6 +268,8 @@ pub enum Out {
     /// The accepted head of a live settings decision, including non-model edits.
     SettingsHead {
         revision: u32,
+        /// The revision's charter facts, with offers resolved at the live limits, for `judges_entrances`.
+        charters: Box<[CharterFacts]>,
     },
     /// Whole current catalogue, in ascending model-number order.
     Catalogue {

@@ -244,7 +244,8 @@ impl Domain {
                 | application::In::Period { .. }
                 | application::In::Index { .. }
                 | application::In::Recall { .. }
-                | application::In::Status { .. },
+                | application::In::Status { .. }
+                | application::In::EntranceJudged { .. },
             )
             | core::Event::Account(_)
             | core::Event::Connector(..)

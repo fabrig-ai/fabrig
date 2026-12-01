@@ -366,6 +366,7 @@ fn an_observers_core_role_refusals_match_their_offers() {
             let mut saved = 0;
             for row in &out {
                 match row {
+                    Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
                     Output::Port(Request::Held(held)) => {
                         if let Peer::Party(crate::engine::party::Out::Reply { reply, .. }) = held {
                             replied |= *reply == people::Reply::Outcome(outcome.clone());
@@ -1713,6 +1714,7 @@ fn assert_point_reply(out: &mut Queue<crate::engine::Request>, expected: people:
     let mut replies = List::with_capacity(1);
     while let Some(output) = out.pop() {
         match output {
+            Request::AskApplication(_) => unreachable!("this fixture does not judge party acts"),
             Request::Held(Peer::Party(party::Out::Reply { reply, .. })) => replies.push(reply).unwrap(),
             Request::Held(_) => panic!("answer {expected:?} must not issue another load"),
             Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) => {}

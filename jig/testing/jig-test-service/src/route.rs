@@ -63,6 +63,8 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
             | ApplicationOut::Workers(_)
             | ApplicationOut::Providers(_)
             | ApplicationOut::SettingsRestored { .. }
+            | ApplicationOut::SettingsBrought(_)
+            | ApplicationOut::RunSettingsRefused { .. }
             | ApplicationOut::SettingsHead { .. }
             | ApplicationOut::CaughtUp { .. }
             | ApplicationOut::FundingPolicy { .. }
@@ -269,6 +271,8 @@ fn application_held(engine: &mut Engine, out: ApplicationOut) {
         | ApplicationOut::Workers(_)
         | ApplicationOut::Providers(_)
         | ApplicationOut::SettingsRestored { .. }
+        | ApplicationOut::SettingsBrought(_)
+        | ApplicationOut::RunSettingsRefused { .. }
         | ApplicationOut::SettingsHead { .. }
         | ApplicationOut::CaughtUp { .. }
         | ApplicationOut::FundingPeriod { .. }

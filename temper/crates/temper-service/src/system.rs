@@ -604,9 +604,8 @@ pub fn iterate_stage(service: &mut Service, stage: Stage, now: Time, wall: Wall)
                 }
                 if let Some(engine) = &mut service.engine
                     && worker.refused().is_some()
-                    && !engine.stopping()
                 {
-                    engine.shutdown();
+                    engine.stop_for_worker_refusal();
                 }
             }
         }

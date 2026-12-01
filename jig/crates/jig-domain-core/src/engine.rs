@@ -5,6 +5,7 @@ pub use jig_domain_core_vocabulary::engine::*;
 
 use crate::{Config, Core, CoreEvent, Limits, Timer, start::port};
 
+mod entrance;
 pub(crate) mod hosts;
 use alloc::boxed::Box;
 use jig_domain_contract::{self as contract, Declaration, StartProblem, Up, lifecycle, procedures, requests};
@@ -223,6 +224,24 @@ impl Engine {
     }
 }
 
+fn take_party(core: &mut Core, env: &Env<Limits>, input: party::In, out: &mut Queue<Request>) {
+    let Some(input) = charter_admitted(core, &env.limits, input, out) else { return };
+    let judged = match &core.charter_room {
+        Some(room) => room.settings(&core.current, input),
+        None => Ok(input),
+    };
+    match judged {
+        Ok(input) => core_event(core, env, CoreEvent::Party(input), out),
+        Err((to, at, setting, failure)) => {
+            let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
+            out.push(Request::Held(Peer::Party(party::Out::Reply {
+                to,
+                reply: jig_domain_people::Reply::Refused(why),
+            })));
+        }
+    }
+}
+
 fn charter_admitted(core: &Core, limits: &Limits, input: party::In, out: &mut Queue<Request>) -> Option<party::In> {
     let party::In::Act { act, carrying, .. } = &input else { return Some(input) };
     let contract::ops::Actor::Party { .. } = &act.by else { return Some(input) };
@@ -277,20 +296,25 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
             out.push(Request::Held(Peer::Application(application::Out::Facts { reply, facts })));
         }
         Event::Party(input) => {
-            let Some(input) = charter_admitted(&engine.core, &env.limits, input, out) else { return };
-            let judged = match &engine.core.charter_room {
-                Some(room) => room.settings(&engine.core.current, input),
-                None => Ok(input),
-            };
-            match judged {
-                Ok(input) => core_event(&mut engine.core, env, CoreEvent::Party(input), out),
-                Err((to, at, setting, failure)) => {
-                    let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
-                    out.push(Request::Held(Peer::Party(party::Out::Reply {
-                        to,
-                        reply: jig_domain_people::Reply::Refused(why),
-                    })));
-                }
+            if let Some(ask) = entrance::party(&engine.core, &input) {
+                entrance::pause(&mut engine.core, Event::Party(input), ask, out);
+            } else {
+                take_party(&mut engine.core, env, input, out);
+            }
+        }
+        Event::Application(application::In::EntranceJudged { reply, verdict }) => {
+            match entrance::answered(&mut engine.core, reply, verdict, out) {
+                Some(Event::Party(input)) => take_party(&mut engine.core, env, input, out),
+                Some(Event::Hosting(input)) => core_event(&mut engine.core, env, CoreEvent::Hosting(input), out),
+                None => {}
+                Some(
+                    Event::Store(_)
+                    | Event::Account(_)
+                    | Event::Application(_)
+                    | Event::Resume(_)
+                    | Event::Host(..)
+                    | Event::Connector(..),
+                ) => unreachable!("only acts have an entrance judgement"),
             }
         }
         Event::Application(input) => core_event(&mut engine.core, env, CoreEvent::Application(input), out),
@@ -349,9 +373,16 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
         Event::Hosting(host::Hosting::Decided { key, .. })
             if !engine.core.current_proof(key.task, key.attempt)
                 && engine.core.pending_calls.get(&key) != Some(&crate::CallHolder::Application) => {}
+        Event::Hosting(input @ host::Hosting::Act { .. }) => {
+            let host::Hosting::Act { act, carrying, .. } = &input else { unreachable!("checked host act") };
+            if let Some(ask) = entrance::run(&engine.core, act, carrying.as_ref()) {
+                entrance::pause(&mut engine.core, Event::Hosting(input), ask, out);
+            } else {
+                core_event(&mut engine.core, env, CoreEvent::Hosting(input), out);
+            }
+        }
         Event::Hosting(
-            input @ (host::Hosting::Act { .. }
-            | host::Hosting::ApplicationAnswer { .. }
+            input @ (host::Hosting::ApplicationAnswer { .. }
             | host::Hosting::Read { .. }
             | host::Hosting::Decided { .. }
             | host::Hosting::Subscribe { .. }),
@@ -474,6 +505,7 @@ pub fn fire(engine: &mut Engine, env: &Env<Limits>, timer: Timer, out: &mut Queu
 
 /// Append the decision's finishing outputs after its synchronous hand-offs.
 pub fn finish(engine: &mut Engine, env: &Env<Limits>, out: &mut Queue<Request>) {
+    assert!(engine.core.pending_entrance.is_none(), "the application judged the entrance in this decision");
     let requests = crate::finish_decision(&mut engine.core, env);
     hosts::emit(&mut engine.core, env, requests, out);
 }

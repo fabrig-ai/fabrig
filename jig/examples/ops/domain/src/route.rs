@@ -222,6 +222,7 @@ pub(crate) fn engine_out(
 ) {
     for _ in 0..out.len() {
         match out.pop().expect("engine output count") {
+            core::Request::AskApplication(_) => unreachable!("this application does not judge party acts"),
             core::Request::Write(write) => store_write(domain, decision, write),
             core::Request::Now(Peer::Application(report)) => match report {
                 application::Out::Numbered { commits } => domain.restored_commits = Some(commits),
@@ -244,6 +245,8 @@ pub(crate) fn engine_out(
                 | application::Out::Workers(_)
                 | application::Out::Providers(_)
                 | application::Out::SettingsRestored { .. }
+                | application::Out::SettingsBrought(_)
+                | application::Out::RunSettingsRefused { .. }
                 | application::Out::SettingsHead { .. }
                 | application::Out::CaughtUp { .. }
                 | application::Out::FundingPolicy { .. }
@@ -372,6 +375,8 @@ fn application_held(decision: &mut Decision<Write, Output>, value: application::
         | application::Out::Workers(_)
         | application::Out::Providers(_)
         | application::Out::SettingsRestored { .. }
+        | application::Out::SettingsBrought(_)
+        | application::Out::RunSettingsRefused { .. }
         | application::Out::SettingsHead { .. }
         | application::Out::CaughtUp { .. }
         | application::Out::FundingPeriod { .. }

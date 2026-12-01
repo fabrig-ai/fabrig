@@ -68,6 +68,7 @@ pub struct Domain {
     held_bytes: u64,
     status: crate::engine::Status,
     pub(crate) settings_head: u32,
+    pub(crate) settings_brought: jig_domain_core_vocabulary::settings::Brought,
     pub(crate) area_tasks: Map<u64, u32>,
     pub(crate) work_settings: crate::route::work_settings::WorkSettings,
     pub(crate) limit_revision: Option<u32>,
@@ -772,10 +773,15 @@ impl Domain {
         let models = catalogue::rows(&model_catalogue);
         let connectors = u32::try_from(config.core.connectors.len()).expect("bounded connectors");
         let work_settings = crate::route::work_settings::WorkSettings::new(&config.core.defaults);
+        let configured = jig_domain_core_vocabulary::settings::preview::PreviewValues::configured_charters(
+            &config.core.defaults.charters,
+            &model_catalogue,
+            config.core.charter_capabilities,
+        );
         let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         let status = crate::engine::status(&mut engine, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits });
         forge.give_deployment_charters(crate::deployment_charters::snapshot_preview(
-            engine.settings_preview(),
+            configured.preview(),
             forge.charters().review,
             &core_limits(limits),
             &config.host_part,
@@ -792,6 +798,7 @@ impl Domain {
             held_bytes: 0,
             status,
             settings_head: 0,
+            settings_brought: jig_domain_core_vocabulary::settings::Brought::default(),
             area_tasks: Map::uncapped(),
             work_settings,
             limit_revision: None,
@@ -991,7 +998,7 @@ impl Domain {
     /// Delegation gains and omissions from the completed start.
     #[must_use]
     pub fn settings_brought(&self) -> &jig_domain_core::settings::Brought {
-        self.engine.settings_brought()
+        &self.settings_brought
     }
 
     #[must_use]
@@ -1104,7 +1111,7 @@ impl Domain {
         !self.milestone_restores.is_empty()
             && self.ready()
             && !self.settling.active()
-            && !self.engine.stopping()
+            && !self.stopping
             && self.milestone_replies.len() < self.milestone_replies.capacity()
     }
 
@@ -1169,6 +1176,7 @@ impl Domain {
         self.facts.pop()
     }
 
+    #[cfg(test)]
     /// Live pieces dropped for an unkept kind or an offset beyond the views' u32
     /// (jig's `domain/hosts/hub.md`, 5; `jig/docs/design/domain/engine/views.md`).
     #[must_use]

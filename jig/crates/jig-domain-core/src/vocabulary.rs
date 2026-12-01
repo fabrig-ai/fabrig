@@ -91,7 +91,11 @@ impl Output {
         match self {
             Self::Port(out) => match out {
                 Request::Now(_) => true,
-                Request::Ask(..) | Request::AskDecided(..) | Request::Write(_) | Request::Held(_) => false,
+                Request::Ask(..)
+                | Request::AskApplication(_)
+                | Request::AskDecided(..)
+                | Request::Write(_)
+                | Request::Held(_) => false,
             },
             Self::Host(work) => work.is_now(),
         }

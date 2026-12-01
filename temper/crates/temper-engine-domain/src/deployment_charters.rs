@@ -2,23 +2,12 @@
 //! (temper/docs/design/protocol/temper-dir.md, 8.1).
 use crate::room::limit_change;
 use crate::{Domain, KindValue};
+use alloc::boxed::Box;
 use jig_domain_contract::settings::CharterFacts;
-use jig_domain_core::settings::Item;
+use jig_domain_core_vocabulary::engine::application::SettingsEntrance;
 use jig_domain_core_vocabulary::people::Refusal;
 
 impl Domain {
-    pub(crate) fn sync_deployment_charters(&mut self) {
-        let reviewer = self.forge.charters().review;
-        let snapshot = snapshot_preview(
-            self.engine.settings_preview(),
-            reviewer,
-            &crate::limits::core_limits(&self.limits),
-            &self.host_part,
-            &[],
-        );
-        self.forge.give_deployment_charters(snapshot);
-    }
-
     pub(crate) fn give_deployment_charters(&mut self, charters: &[CharterFacts]) {
         let reviewer = self.forge.charters().review;
         self.forge.give_deployment_charters(snapshot(charters, reviewer, &self.limits, &self.host_part));
@@ -30,9 +19,10 @@ pub(crate) use temper_engine_domain_settings::charter_room::snapshot_preview;
 use temper_engine_domain_settings::charter_room::{first_item, refusal_words, reviewer_after, snapshot};
 
 /// Guard the retained good reads only after the room check of the charters themselves.
-pub(crate) fn revision_refusal(domain: &Domain, items: &[Item], kinds: &[KindValue]) -> Option<Refusal> {
+pub(crate) fn revision_refusal(domain: &Domain, asked: &SettingsEntrance, kinds: &[KindValue]) -> Option<Refusal> {
+    let items = asked.items.as_ref();
     let (at, setting) = first_item(items)?;
-    let current = domain.engine.settings_preview();
+    let current = asked.values.preview();
     // No prospective snapshot is needed until a retained method can be judged.
     let mut after = 0;
     let first = loop {
@@ -68,7 +58,7 @@ pub(crate) fn revision_refusal(domain: &Domain, items: &[Item], kinds: &[KindVal
             continue;
         }
         let Some(commit) = row.commit else { continue };
-        let Some(name) = domain.engine.project_name(row.project) else { continue };
+        let Some(name) = project_name(&asked.names, row.project) else { continue };
         if !domain.forge.judge_temper_revision(row, now).faults.is_empty() {
             continue;
         }
@@ -78,6 +68,15 @@ pub(crate) fn revision_refusal(domain: &Domain, items: &[Item], kinds: &[KindVal
             if let Some(fault) = verdict.faults.first() {
                 return Some(Refusal::Judged { at, setting, why: refusal_words(name.as_bytes(), commit, fault) });
             }
+        }
+    }
+    None
+}
+
+fn project_name(names: &[(u32, Box<str>)], project: u32) -> Option<&str> {
+    for (number, name) in names {
+        if *number == project {
+            return Some(name);
         }
     }
     None

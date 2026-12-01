@@ -170,6 +170,7 @@ fn two_preparations_share_one_load_slot_without_failing() {
     let mut dropped = false;
     while let Some(output) = out.pop() {
         match output {
+            Request::AskApplication(_) => unreachable!("this fixture does not judge party acts"),
             Request::Held(Peer::Store(engine_store::Out::Load { load, range })) => {
                 assert_eq!(range, engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(INPUT))));
                 assert!(second.replace(load).is_none());

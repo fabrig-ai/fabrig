@@ -649,6 +649,7 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
     let mut load_token = None;
     while let Some(request) = out.pop() {
         match request {
+            Request::AskApplication(_) => unreachable!("this fixture does not judge party acts"),
             Request::Write(_) => {}
             Request::Held(Peer::Store(engine_store::Out::Load {
                 load,

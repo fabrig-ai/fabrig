@@ -162,6 +162,10 @@ pub(crate) fn party_now(domain: &mut Domain, output: party::Out) {
             let request = Request::Party(crate::PartyRequest::Deliver(super::Delivery::WebReply { to, reply }));
             assert!(super::now(domain, request), "settings refusal door reserved");
         }
+        party::Out::Reply { to, reply: reply @ jig_domain_core_vocabulary::people::Reply::Refused(_) } => {
+            let request = Request::Party(crate::PartyRequest::Deliver(super::Delivery::WebReply { to, reply }));
+            assert!(super::now(domain, request), "party refusal door reserved");
+        }
         party::Out::Reply { .. }
         | party::Out::Read { .. }
         | party::Out::Delivery { .. }

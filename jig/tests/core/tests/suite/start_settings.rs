@@ -135,7 +135,8 @@ fn changed_defaults_commit_the_release_revision_before_sweep_and_switch() {
                 core::Request::Now(Peer::Application(
                     application::Out::Catalogue { .. }
                     | application::Out::Workers(_)
-                    | application::Out::SettingsRestored { .. },
+                    | application::Out::SettingsRestored { .. }
+                    | application::Out::SettingsBrought(_),
                 )) => {
                     continue;
                 }

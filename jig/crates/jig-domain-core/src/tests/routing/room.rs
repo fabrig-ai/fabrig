@@ -61,6 +61,7 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
     let mut refused = 0_u32;
     while let Some(request) = out.pop() {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row))))) if row.number == 1 => {
                 assert_eq!(row.room_wait, Some(wait));
                 assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));

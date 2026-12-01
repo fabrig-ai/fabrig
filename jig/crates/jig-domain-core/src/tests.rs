@@ -3215,6 +3215,7 @@ fn finish_watch_outputs(core: &mut Core, limits: &Limits) -> Box<[Output]> {
         let mut handoff = false;
         while let Some(request) = out.pop() {
             match request {
+                Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
                 Output::Port(Request::Write(_) | Request::Ask(..) | Request::AskDecided(..)) => handoff = true,
                 request @ (Output::Port(Request::Held(_) | Request::Now(_)) | Output::Host(_)) => {
                     requests.push(request).unwrap();
@@ -3683,6 +3684,7 @@ fn read_start(core: &mut Core, limits: &Limits, sign_in: u64, read: crate::reads
     let mut held = None;
     for output in outputs {
         match output {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(answer)) => {
                 assert!(held.is_none(), "one answer per read");
                 held = Some(answer);
@@ -3706,6 +3708,7 @@ fn loaded_answer(
     let mut answer = None;
     for output in watch_store_outputs(core, limits, engine_store::In::Loaded { load, result }) {
         match output {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(held)) => {
                 let Peer::Party(crate::engine::party::Out::Read { answer: value, .. }) = held else {
                     panic!("one held terminal")

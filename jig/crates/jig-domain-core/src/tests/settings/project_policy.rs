@@ -270,7 +270,9 @@ fn an_accepted_policy_save_tells_the_new_spend_once() {
     let output = change(&mut core, &limits, Box::new([item(value)]));
     let mut accepted = false;
     for request in &output {
-        if let Output::Port(Request::Now(Peer::Application(application::Out::SettingsHead { revision: 2 }))) = request {
+        if let Output::Port(Request::Now(Peer::Application(application::Out::SettingsHead { revision: 2, .. }))) =
+            request
+        {
             accepted = true;
         }
         if let Output::Port(Request::Now(Peer::Application(application::Out::FundingPolicy { .. }))) = request {

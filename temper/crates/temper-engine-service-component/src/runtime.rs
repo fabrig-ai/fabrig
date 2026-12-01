@@ -586,9 +586,11 @@ impl engine::Engine {
     pub fn ready_for_worker(&self) -> bool {
         self.store.opened && self.workers.host.opened() && self.clients.opened()
     }
-    #[must_use]
-    pub fn stopping(&self) -> bool {
-        self.drain.is_some() || self.end.is_some()
+    /// A sibling's refusal starts a drain, but never repeats a human's shutdown signal.
+    pub fn stop_for_worker_refusal(&mut self) {
+        if self.drain.is_none() && self.end.is_none() {
+            self.shutdown();
+        }
     }
     pub fn complete(&mut self, complete: io::kernel::Complete) -> Result<(), io::kernel::Complete> {
         if store::owns(complete.op) {

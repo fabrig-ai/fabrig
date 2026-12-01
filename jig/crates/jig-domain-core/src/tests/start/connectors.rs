@@ -174,6 +174,7 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
     };
     for _ in 0..out.len() {
         match out.pop().expect("released startup output") {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Now(now)) => {
                 let Peer::Account(_) = now else { panic!("account startup output") };
             }
@@ -225,6 +226,11 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     let Action::Idle = core.start_done(&env, Phase::Open, &mut out) else { panic!("Open ends the script") };
     assert!(core.start_opened() && core.ready());
     assert_eq!(core.start_phase(), None);
+    let Some(Output::Port(Request::Now(Peer::Application(application::Out::SettingsBrought(brought))))) = out.pop()
+    else {
+        panic!("the application hears the brought settings at Open");
+    };
+    assert_eq!(*brought, crate::settings::Brought::default());
     let Some(Output::Port(Request::Now(Peer::Application(application::Out::SoleOwner { person })))) = out.pop() else {
         panic!("the application hears the sole owner at Open before any catch-up");
     };

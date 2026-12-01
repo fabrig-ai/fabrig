@@ -80,6 +80,7 @@ fn period_core(configured: u64) -> (Core, Limits) {
 fn has_write(out: &[Output]) -> bool {
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Write(_)) => return true,
             Output::Port(Request::Held(_) | Request::Now(_) | Request::Ask(..) | Request::AskDecided(..))
             | Output::Host(_) => {}
@@ -140,6 +141,7 @@ fn held_project_read(core: &mut Core, limits: &Limits) -> (Project, Peer) {
     let mut answer = None;
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(held)) => {
                 let Peer::Party(crate::engine::party::Out::Read {
                     answer: crate::reads::Answer::Document(document),
@@ -235,6 +237,7 @@ fn a_cross_project_period_holds_the_frame_signal_and_project_reread_until_durabi
     let mut writes = 0_u32;
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Write(write)) => {
                 decision.push_write(write);
                 writes = writes.checked_add(1).expect("bounded period outputs");

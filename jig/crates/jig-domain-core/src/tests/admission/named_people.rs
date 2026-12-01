@@ -120,6 +120,7 @@ fn raw_writers_refuse_unknown_people_before_any_child_changes() {
             let mut writes = Queue::uncapped();
             while let Some(request) = out.pop() {
                 match request {
+                    Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
                     Output::Port(Request::Now(now)) => {
                         if let Peer::Application(application::Out::RequestRefused { problem, .. }) = now {
                             refused = Some(problem);

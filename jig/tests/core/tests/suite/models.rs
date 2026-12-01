@@ -575,7 +575,7 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
                 assert_eq!(models.as_ref(), &[stock.clone(), value.clone()]);
                 told += 1;
             }
-            core::Request::Now(Peer::Application(application::Out::SettingsHead { revision })) => {
+            core::Request::Now(Peer::Application(application::Out::SettingsHead { revision, .. })) => {
                 assert!(!committed, "the accepted head is reported by the save decision");
                 assert!(head.replace(revision).is_none());
             }

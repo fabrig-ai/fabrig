@@ -119,7 +119,8 @@ fn cleanup_acknowledgement_resumes_sweep_and_held_account_outputs_are_metered() 
             core::Request::Now(Peer::Application(
                 application::Out::Workers(_)
                 | application::Out::Providers(_)
-                | application::Out::SettingsRestored { .. },
+                | application::Out::SettingsRestored { .. }
+                | application::Out::SettingsBrought(_),
             )) => {
                 continue;
             }

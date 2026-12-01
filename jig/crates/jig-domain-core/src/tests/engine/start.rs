@@ -110,7 +110,8 @@ impl World {
             application::Out::Workers(_)
             | application::Out::Providers(_)
             | application::Out::Catalogue { .. }
-            | application::Out::SettingsRestored { .. },
+            | application::Out::SettingsRestored { .. }
+            | application::Out::SettingsBrought(_),
         )) = output
         {
             return true;
@@ -157,6 +158,7 @@ impl World {
         let mut resume = None;
         while let Some(output) = self.out.pop() {
             match output {
+                Request::AskApplication(_) => unreachable!("this fixture does not judge party acts"),
                 Request::Write(_) => {}
                 report @ Request::Now(_) if Self::startup_settings(&report) => {}
                 Request::Held(Peer::Resume(value)) => {
@@ -269,6 +271,10 @@ impl World {
             drop(self.out.pop());
         }
         self.phase(Phase::Open);
+        let Some(Request::Now(Peer::Application(application::Out::SettingsBrought(brought)))) = self.out.pop() else {
+            panic!("Open reports what it brought");
+        };
+        assert_eq!(*brought, crate::settings::Brought::default(), "this fixture has no brought delegation");
         let Some(Request::Now(Peer::Application(application::Out::SoleOwner { .. }))) = self.out.pop() else {
             panic!("Open tells the application the sole owner");
         };
@@ -278,6 +284,7 @@ impl World {
         };
         while let Some(output) = self.out.iter().next() {
             match output {
+                Request::AskApplication(_) => unreachable!("this fixture does not judge party acts"),
                 Request::Now(Peer::Application(application::Out::FundingPolicy { project, period_spend })) => {
                     funding.policies.push((*project, *period_spend)).expect("one spend per project");
                 }
@@ -1293,4 +1300,30 @@ fn every_store_input_and_resume_bypass_the_watermark() {
     ] {
         assert_eq!(engine::class(&input), Class::Taken, "{input:?} must be taken when new work waits");
     }
+}
+
+#[test]
+fn link_tells_the_charter_facts_before_the_open_revision() {
+    let mut start = World::new(Box::new([]), 2);
+    start.engine.core.declarations[0].judges_entrances = true;
+    start.engine.core.declarations[0].settings_revisions = true;
+    let charter = start.engine.core.current.charter(1).unwrap().clone();
+    start.reach_restore();
+    start.step(restored(FIRST));
+    start.restore(SECOND);
+    start.step(restored(SECOND));
+    let mut reported = false;
+    for request in &start.out {
+        if let Request::Now(Peer::Application(application::Out::SettingsRestored { charters, .. })) = request {
+            assert!(!reported);
+            let [facts] = charters.as_ref() else { panic!("one configured charter: {charters:?}") };
+            assert_eq!(facts.made, charter);
+            assert_eq!(facts.offered.as_deref(), Some(&charter));
+            reported = true;
+        }
+        if let Request::Ask(_, Ask::Settings(settings::Ask::Revision { .. })) = request {
+            panic!("the connector revision waits until Open");
+        }
+    }
+    assert!(reported && !start.engine.core.start_opened());
 }

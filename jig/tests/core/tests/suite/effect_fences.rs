@@ -825,6 +825,7 @@ fn a_dependency_added_while_judges_answer_refuses_a_waiting_effect() {
     let judge = outputs
         .into_iter()
         .find_map(|request| match request {
+            core::Request::AskApplication(_) => panic!("this fixture does not judge party or run acts"),
             core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Judge { owner, judge, .. })) => {
                 Some((owner, judge))
             }

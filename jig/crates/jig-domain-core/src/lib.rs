@@ -150,6 +150,7 @@ pub struct Core {
     person_answers: bool,
     routes: u32,
     judgements: judgements::Pending,
+    pending_entrance: Option<Box<Event>>,
     run_inbox: u32,
     /// Configured task depth and tree size used by proposal-holder inspection.
     proposal_bounds: (u32, u32),
@@ -321,6 +322,15 @@ fn assert_connector_registry(connectors: &[u16]) {
 mod inspect;
 
 impl Core {
+    fn application_judges_entrances(&self) -> bool {
+        for declaration in &self.declarations {
+            if declaration.judges_entrances {
+                return true;
+            }
+        }
+        false
+    }
+
     /// The kept project name for a root's read context (domain/model.md, 6.1).
     #[must_use]
     pub fn project_name(&self, project: u32) -> Option<&str> {
@@ -446,6 +456,7 @@ impl Core {
             deletions: deletion::Deletions::new(limits.people.projects),
             routes: limits.routes,
             judgements: judgements::Pending::new(limits.routes),
+            pending_entrance: None,
             run_inbox: limits.tasks.run_inbox,
             proposal_bounds: (limits.tasks.depth, limits.tasks.tree_tasks),
             wait_limits: *limits,

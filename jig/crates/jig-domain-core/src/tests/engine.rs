@@ -3,6 +3,7 @@
 mod application_port;
 mod connectors;
 mod controls;
+mod entrance;
 mod hosts;
 mod parties;
 mod start;

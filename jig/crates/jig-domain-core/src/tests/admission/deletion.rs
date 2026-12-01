@@ -57,6 +57,7 @@ fn collect(mut out: Queue<Output>) -> Box<[Output]> {
 
 fn removed_policy(request: &Output) -> bool {
     match request {
+        Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
         Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Policy(1))))) => true,
         Output::Port(
             Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_),

@@ -51,6 +51,7 @@ fn route_engine_outputs(
 ) {
     for _ in 0..out.len() {
         match out.pop().expect("engine output count") {
+            core::Request::AskApplication(_) => unreachable!("this application does not judge party acts"),
             core::Request::Held(Peer::Party(party::Out::ApplicationDelivery {
                 watcher, connector: number, ..
             })) => {
@@ -83,6 +84,8 @@ fn route_engine_outputs(
                 | application::Out::Workers(_)
                 | application::Out::Providers(_)
                 | application::Out::SettingsRestored { .. }
+                | application::Out::SettingsBrought(_)
+                | application::Out::RunSettingsRefused { .. }
                 | application::Out::SettingsHead { .. }
                 | application::Out::CaughtUp { .. }
                 | application::Out::FundingPeriod { .. }
@@ -203,6 +206,8 @@ fn application_now(domain: &mut Domain, report: application::Out) {
         | application::Out::RestoreRefused
         | application::Out::RequestRefused { .. }
         | application::Out::SettingsRestored { .. }
+        | application::Out::SettingsBrought(_)
+        | application::Out::RunSettingsRefused { .. }
         | application::Out::SettingsHead { .. }
         | application::Out::CaughtUp { .. }
         | application::Out::FundingPolicy { .. }
@@ -371,6 +376,7 @@ pub(crate) fn declaration(
         projects_goals: true,
         plans: true,
         settings_revisions: false,
+        judges_entrances: false,
         held_keys: 0,
     }
 }

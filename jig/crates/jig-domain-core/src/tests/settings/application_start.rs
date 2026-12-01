@@ -428,6 +428,7 @@ fn project_deletion_erases_its_states_with_release_project_and_preserves_other_s
     let mut released = List::with_capacity(2);
     while let Some(request) = pending.pop() {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(held)) => {
                 if let Peer::Store(engine_store::Out::Load { load: owner, range: engine_store::Range::Notes(_) }) = held
                 {

@@ -515,6 +515,7 @@ fn expect_settings_restored(core: &Core, out: &mut Queue<Output>) {
         revision,
         kept,
         unnamed,
+        ..
     })))) = out.pop()
     else {
         panic!("link reports the restored settings to the application");
@@ -664,6 +665,7 @@ fn first_failure_is_sticky() {
 
 pub(super) fn worker_table(request: &Output) {
     match request {
+        Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
         Output::Port(Request::Now(now))
             if let Peer::Application(application::Out::Workers(_) | application::Out::Providers(_)) = *now => {}
         Output::Port(
@@ -680,6 +682,7 @@ fn finish_core_load(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<O
         Action::Commit(token) => {
             while let Some(request) = out.pop() {
                 match request {
+                    Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
                     Output::Port(
                         Request::Write(_)
                         | Request::Now(Peer::Application(

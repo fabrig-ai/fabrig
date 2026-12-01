@@ -208,6 +208,7 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     let mut attempt = None;
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Ask(
                 jig_domain_contract::Connector(1),
                 contract::Ask::Parts(parts::Ask::Plan(plan)),
@@ -297,6 +298,7 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     let mut saved = false;
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Ask(
                 jig_domain_contract::Connector(1),
                 contract::Ask::Parts(parts::Ask::Claimed {

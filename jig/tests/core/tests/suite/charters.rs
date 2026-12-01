@@ -103,6 +103,7 @@ fn a_partys_create_is_refused_a_model_outside_its_charter() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the restore and refusal use the same procedure fixture")]
 fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
     const SEED: u64 = 160;
     let mut world = two_charter_world(SEED);
@@ -141,6 +142,7 @@ fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
     let mut refusal = None;
     while let Some(request) = requests.pop() {
         match request {
+            core::Request::AskApplication(_) => panic!("this fixture does not judge party or run acts"),
             core::Request::Ask(
                 jig_domain_contract::Connector(connector),
                 jig::Ask::Resources(jig::resources::Ask::ProcedureHoldings { .. }),

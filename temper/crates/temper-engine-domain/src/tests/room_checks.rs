@@ -876,20 +876,42 @@ pub(super) fn engine_room_reply(
     env: &Env<Limits>,
     decision: &mut crate::Decision,
 ) -> core::SettledCall {
-    let Some(crate::Work::Engine(input @ core::Event::Hosting(core::engine::host::Hosting::Act { .. }))) =
-        root.work.pop()
-    else {
-        panic!("the run proposal reaches the engine without a root preflight");
+    proposal_room_reply(root, env, decision, true)
+}
+
+pub(super) fn proposal_room_reply(
+    root: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut crate::Decision,
+    jig_room_only: bool,
+) -> core::SettledCall {
+    let Some(crate::Work::JudgedAct { input, kinds }) = root.work.pop() else {
+        panic!("the run's whole proposal asks about settings at the entrance");
     };
-    let mut outputs = Queue::uncapped();
-    jig_domain_core::engine::step(&mut root.engine, &crate::limits::environment_core(env), input, &mut outputs);
+    if let core::Event::Hosting(core::engine::host::Hosting::Act { .. }) = &*input {
+    } else {
+        panic!("the run proposal reaches the engine as a host act");
+    }
+    let outputs = crate::route::judged_act_outputs(root, env, *input, kinds);
     let mut typed = false;
+    let mut judged = false;
     for request in &outputs {
         if let core::Request::Now(core::Peer::Hosting(core::engine::host::Assemble::CharterRoom { .. })) = request {
+            assert!(!typed);
             typed = true;
         }
+        if let core::Request::Now(core::Peer::Application(core::engine::application::Out::RunSettingsRefused {
+            ..
+        })) = request
+        {
+            assert!(!judged);
+            judged = true;
+        }
     }
-    assert!(typed, "engine refuses the proposal with typed room facts");
+    assert!(
+        typed && !judged || !jig_room_only && judged && !typed,
+        "one typed refusal at the applicable room check: {outputs:?}"
+    );
     crate::route::route_engine_requests(root, env, decision, outputs);
     let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Answered {
         to,
@@ -919,13 +941,16 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
             let call = engine_room_reply(&mut root, &env, &mut decision);
             assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: WORDS.into() });
         } else {
-            let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Act {
+            let Some(crate::Work::JudgedAct { input, .. }) = root.work.pop() else {
+                panic!("the fitting overlay reaches jig")
+            };
+            let core::Event::Hosting(core::engine::host::Hosting::Act {
                 act,
                 carrying: Some(core::Carrying::Proposed(_)),
                 ..
-            }))) = root.work.pop()
+            }) = *input
             else {
-                panic!("the fitting overlay reaches jig")
+                panic!("the fitting overlay is carried to jig")
             };
             let [ops::Op::Propose { proposed: ops::Proposed::Settings { .. }, .. }] = act.ops.as_slice() else {
                 panic!("a settings proposal operation")

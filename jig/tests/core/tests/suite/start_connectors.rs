@@ -187,6 +187,7 @@ impl Harness {
                 | application::Out::Workers(_)
                 | application::Out::Providers(_)
                 | application::Out::SettingsRestored { .. }
+                | application::Out::SettingsBrought(_)
                 | application::Out::FundingPolicy { .. }
                 | application::Out::SoleOwner { .. }
                 | application::Out::FundingPeriod { .. }

@@ -134,16 +134,14 @@ fn propose(domain: &mut Domain, to: ReplyTo, key: CallKey, tool: Tool, roster: &
         answer(domain, to, PartsAnswer::Approvals { why });
         return;
     }
-    if let Some(super::people::Refusal::Judged { why, .. }) = super::settings_refusal(domain, &items, &kinds) {
-        super::host_route::rendered(domain, to, core::SettledAnswer::Host { error: true, body: why });
-        return;
-    }
-    domain.kinds = kinds;
     let (op, carrying) = core::settings::Proposed { against, items, reason }.into_act_parts();
     let act = Box::new(Act::one(Actor::Run { call: key, reply: to }, ApplicationScope::Project(roster.scope), op));
-    domain.work.push(Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Act {
-        act,
-        carrying: Some(carrying),
-        models: Box::default(),
-    })));
+    domain.work.push(Work::JudgedAct {
+        input: Box::new(core::Event::Hosting(core::engine::host::Hosting::Act {
+            act,
+            carrying: Some(carrying),
+            models: Box::default(),
+        })),
+        kinds,
+    });
 }

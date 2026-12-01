@@ -389,14 +389,22 @@ pub fn entries(current: &Current) -> Box<[CatalogueModel]> {
 /// Select models through the same default/change overlay as the settings check.
 #[must_use]
 pub fn overlay(current: &Current, defaults: bool, items: &[Item]) -> Box<[CatalogueModel]> {
+    overlay_values(super::preview::Preview::new(current), defaults, items)
+}
+
+pub(super) fn overlay_values(
+    preview: super::preview::Preview<'_>,
+    defaults: bool,
+    items: &[Item],
+) -> Box<[CatalogueModel]> {
     let first = Setting::Model(1);
     let last = Setting::Model(jig_domain_tasks::MODELS);
     let mut settings = Set::with_capacity(jig_domain_tasks::MODELS);
-    for (&setting, _) in current.defaults.range(first..=last) {
+    for (&setting, _) in preview.defaults.range(first..=last) {
         settings.insert(setting).expect("one setting per model number");
     }
     if !defaults {
-        for (&setting, _) in current.changes.range(first..=last) {
+        for (&setting, _) in preview.changes.range(first..=last) {
             settings.insert(setting).expect("one setting per model number");
         }
     }
@@ -407,7 +415,7 @@ pub fn overlay(current: &Current, defaults: bool, items: &[Item]) -> Box<[Catalo
     }
     let mut models = List::with_capacity(settings.len());
     for &setting in &settings {
-        let before = if defaults { current.default_value(setting) } else { current.value(setting) };
+        let before = preview.base_value(defaults, setting);
         let mut withdrawn = false;
         let value = match super::check::edit(items, setting) {
             Some(Edit::Set(value)) => Some(value),
@@ -415,7 +423,7 @@ pub fn overlay(current: &Current, defaults: bool, items: &[Item]) -> Box<[Catalo
                 withdrawn = true;
                 before
             }
-            Some(Edit::Reset) => current.default_value(setting),
+            Some(Edit::Reset) => preview.base_value(true, setting),
             None => before,
         };
         if let Some(value) = value

@@ -152,6 +152,8 @@ pub enum Request {
     /// A write for the decision's commit.
     Write(store::Write),
     Ask(Connector, Ask),
+    /// The application judges the act in this step before it enters jig.
+    AskApplication(Box<application::JudgeEntrance>),
     /// A `requests::Ask::Call` with `Disposition::Decided` and the core's retained typed part.
     AskDecided(Connector, jig_domain_contract::requests::Ask, Box<crate::CallPart>),
     Held(Peer),

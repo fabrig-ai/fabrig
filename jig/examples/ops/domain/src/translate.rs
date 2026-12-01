@@ -26,6 +26,7 @@ pub(crate) fn declarations(backend: infrastructure::Backend, limits: &crate::Lim
             projects_goals: false,
             plans: false,
             settings_revisions: false,
+            judges_entrances: false,
             held_keys: 0,
         },
         Declaration {
@@ -35,6 +36,7 @@ pub(crate) fn declarations(backend: infrastructure::Backend, limits: &crate::Lim
             projects_goals: false,
             plans: false,
             settings_revisions: false,
+            judges_entrances: false,
             held_keys: 0,
         },
     ]

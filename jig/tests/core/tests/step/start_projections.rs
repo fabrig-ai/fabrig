@@ -37,7 +37,8 @@ fn link(h: &mut Start) {
             core::Request::Now(Peer::Application(
                 application::Out::Workers(_)
                     | application::Out::Providers(_)
-                    | application::Out::SettingsRestored { .. },
+                    | application::Out::SettingsRestored { .. }
+                    | application::Out::SettingsBrought(_),
             ))
         ) {
             h.out.push(output);

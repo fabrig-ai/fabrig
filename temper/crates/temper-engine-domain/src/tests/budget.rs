@@ -142,6 +142,7 @@ fn host_resume(out: Queue<core::Request>) -> core::engine::Resume {
     let mut resume = None;
     for output in out.into_boxed() {
         match output {
+            core::Request::AskApplication(_) => unreachable!("a host acknowledgement does not judge an act"),
             core::Request::Held(Peer::Resume(value)) => {
                 assert!(resume.replace(value).is_none(), "one host continuation");
             }

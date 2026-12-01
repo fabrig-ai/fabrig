@@ -84,6 +84,38 @@ fn staged_values(items: &[Item]) -> bool {
 fn values(core: &Core, items: &[Item], limits: &Limits) -> Values {
     let current = &core.current;
     let catalogue = catalogue::overlay(current, false, items);
+    let Some(Value::Rules(rules)) = check::overlay_value(current, false, items, Setting::Rules) else {
+        unreachable!("checked settings always offer rules");
+    };
+    let overrides = match check::overlay_value(current, false, items, Setting::Limits) {
+        Some(value) => Box::from(value.as_limits().expect("checked limit overrides")),
+        None => Box::default(),
+    };
+    Values {
+        templates: check::templates(current, items),
+        charters: charter_facts(core, items, &catalogue, limits, false),
+        catalogue,
+        rules: rules.as_ref().clone(),
+        limits: overrides,
+    }
+}
+
+/// The revision's charter facts as a preview: only offer charters resolved with these limits.
+pub(crate) fn preview_charters(core: &Core, limits: &Limits) -> Box<[CharterFacts]> {
+    if !core.application_judges_entrances() {
+        return Box::new([]);
+    }
+    charter_facts(core, &[], &catalogue::entries(&core.current), limits, true)
+}
+
+fn charter_facts(
+    core: &Core,
+    items: &[Item],
+    catalogue: &[contract::settings::CatalogueModel],
+    limits: &Limits,
+    strict: bool,
+) -> Box<[CharterFacts]> {
+    let current = &core.current;
     let mut charters = List::with_capacity(limits.tasks.charters);
     for setting in check::offered(current, false, items).into_boxed() {
         let Setting::Charter(number) = setting else { continue };
@@ -105,10 +137,12 @@ fn values(core: &Core, items: &[Item], limits: &Limits) -> Values {
                 unreachable!("checked offered charter value")
             }
         };
-        let offered = if items.is_empty() {
+        let offered = if strict {
+            charters::resolved(&made, catalogue, limits)
+        } else if items.is_empty() {
             core.charter(number).cloned()
         } else {
-            match charters::resolved(&made, &catalogue, limits) {
+            match charters::resolved(&made, catalogue, limits) {
                 None if overlay.is_none() && !current.inherits_capabilities(number) => Some(made.clone()),
                 resolved => resolved,
             }
@@ -120,20 +154,7 @@ fn values(core: &Core, items: &[Item], limits: &Limits) -> Values {
         };
         charters.push(CharterFacts { made, offered, overlay }).expect("checked charter count");
     }
-    let Some(Value::Rules(rules)) = check::overlay_value(current, false, items, Setting::Rules) else {
-        unreachable!("checked settings always offer rules");
-    };
-    let overrides = match check::overlay_value(current, false, items, Setting::Limits) {
-        Some(value) => Box::from(value.as_limits().expect("checked limit overrides")),
-        None => Box::default(),
-    };
-    Values {
-        templates: check::templates(current, items),
-        charters: charters.into_boxed(),
-        catalogue,
-        rules: rules.as_ref().clone(),
-        limits: overrides,
-    }
+    charters.into_boxed()
 }
 
 pub(crate) fn scoped(core: &Core, connector: u16, scopes: &Set<u32>, kept: &[Kept], facts: &mut Facts) {

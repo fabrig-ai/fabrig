@@ -30,7 +30,9 @@ fn an_overlay_is_judged_over_the_default_not_the_current_change() {
     );
     *root.host_part = HOST;
     // The current whole charter is short; a fields-only overlay replaces it with the fitting default.
-    assert_eq!(crate::route::room_refusal(&root, &overlay_items(overlay(0, None)), &[]), None);
+    let current = &jig_domain_core::test_access::core(&root.engine).current;
+    let preview = jig_domain_core_vocabulary::settings::preview::Preview::new(current);
+    assert_eq!(crate::route::room_refusal(&root, preview, &overlay_items(overlay(0, None)), &[]), None);
 }
 
 #[test]
@@ -369,13 +371,16 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
             let call = super::engine_room_reply(&mut root, &env, &mut decision);
             assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: WORDS.into() });
         } else {
-            let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Act {
+            let Some(crate::Work::JudgedAct { input, .. }) = root.work.pop() else {
+                panic!("the fitting overlay reaches jig")
+            };
+            let core::Event::Hosting(core::engine::host::Hosting::Act {
                 act,
                 carrying: Some(core::Carrying::Proposed(_)),
                 ..
-            }))) = root.work.pop()
+            }) = *input
             else {
-                panic!("the fitting overlay reaches jig")
+                panic!("the fitting overlay is carried to jig")
             };
             let [ops::Op::Propose { proposed: ops::Proposed::Settings { .. }, .. }] = act.ops.as_slice() else {
                 panic!("a settings proposal operation")
@@ -421,26 +426,7 @@ fn run_refusal(host: &HostPart, words: &[u8]) {
 
 fn run_refusal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: Box<[Item]>, words: &[u8]) {
     let (key, mut decision) = run_proposal(&mut root, &env, task, items, b"settings");
-    let mut reaches_engine = false;
-    for work in &root.work {
-        if let crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Act { .. })) = work {
-            reaches_engine = true;
-            break;
-        }
-    }
-    let call = if reaches_engine {
-        super::engine_room_reply(&mut root, &env, &mut decision)
-    } else {
-        let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Answered {
-            to,
-            answer: Some(call),
-        }))) = root.work.pop()
-        else {
-            panic!("the proposal returns a typed reply or a next-start or project-file refusal");
-        };
-        assert_eq!(to.into_token(), REPLY);
-        call
-    };
+    let call = super::proposal_room_reply(&mut root, &env, &mut decision, false);
     assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
     assert!(!jig_domain_core::test_access::core(&root.engine).call_parts.contains_key(&key));
     assert_eq!(jig_domain_core::test_access::core(&root.engine).current.newest(), 1);

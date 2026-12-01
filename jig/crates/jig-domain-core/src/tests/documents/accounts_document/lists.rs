@@ -161,6 +161,7 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
             let mut saved = 0_u32;
             while let Some(request) = out.pop() {
                 match request {
+                    Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
                     Output::Port(Request::Held(held)) => {
                         if let Peer::Party(crate::engine::party::Out::Reply {
                             reply: people::Reply::Outcome(outcome),

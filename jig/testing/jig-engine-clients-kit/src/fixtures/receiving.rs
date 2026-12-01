@@ -201,7 +201,8 @@ pub fn signed_small_engine() -> (Engine, Env<core::Limits>, u64) {
                         | application::Out::FundingPolicy { .. }
                         | application::Out::SoleOwner { .. }
                         | application::Out::FundingPeriod { .. }
-                        | application::Out::SettingsRestored { .. },
+                        | application::Out::SettingsRestored { .. }
+                        | application::Out::SettingsBrought(_),
                     )
                     | Peer::Account(jig_domain_accounts::Request::Signing(jig_domain_accounts::Signing::Restored)),
                 ) => continue,

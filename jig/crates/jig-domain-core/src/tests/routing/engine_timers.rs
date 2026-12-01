@@ -56,6 +56,7 @@ fn accept(journal: &mut Journal<Write, Peer>, requests: Queue<Output>) -> u32 {
     let mut writes = 0_u32;
     while let Some(request) = out.pop() {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Write(write)) => {
                 decision.push_write(write);
                 writes = writes.checked_add(1).unwrap();

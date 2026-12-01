@@ -50,6 +50,7 @@ pub(super) fn declarations() -> [Declaration; 2] {
             projects_goals: true,
             plans: false,
             settings_revisions: false,
+            judges_entrances: false,
             held_keys: 0,
         },
     ]
@@ -511,6 +512,7 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
     let mut decision = journal.decide();
     while let Some(output) = out.pop() {
         match output {
+            Request::AskApplication(_) => unreachable!("this fixture does not judge party acts"),
             Request::Write(write) => decision.push_write(write),
             Request::Held(Peer::Connector(number, released)) => decision.push_held((number, released)),
             Request::Ask(..) | Request::AskDecided(..) | Request::Held(Peer::Store(_) | Peer::Party(_)) => {}

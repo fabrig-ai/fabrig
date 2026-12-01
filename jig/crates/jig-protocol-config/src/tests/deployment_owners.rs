@@ -43,6 +43,7 @@ fn start(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, stored: &[Reco
     for _ in 0_u16..128 {
         let Some(request) = out.pop() else { break };
         let input = match request {
+            engine::Request::AskApplication(_) => panic!("the deployment-owner fixture does not judge acts"),
             engine::Request::Held(Peer::Store(store::Out::Load {
                 load,
                 range: store::Range::Start { ranges, after },
@@ -88,7 +89,8 @@ fn start(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, stored: &[Reco
                     | application::Out::FundingPolicy { .. }
                     | application::Out::SoleOwner { .. }
                     | application::Out::FundingPeriod { .. }
-                    | application::Out::SettingsRestored { .. },
+                    | application::Out::SettingsRestored { .. }
+                    | application::Out::SettingsBrought(_),
                 )
                 | Peer::Account(jig_domain_accounts::Request::Signing(jig_domain_accounts::Signing::Restored)),
             )

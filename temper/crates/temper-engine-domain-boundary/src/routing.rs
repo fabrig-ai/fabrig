@@ -19,6 +19,10 @@ pub enum Work {
     },
     EngineResume(jig_domain_core::engine::Resume),
     Engine(jig_domain_core::Event),
+    JudgedAct {
+        input: Box<jig_domain_core::Event>,
+        kinds: Box<[crate::KindValue]>,
+    },
     JigCall {
         channel: Token,
         call: Box<jig_domain_core::engine::host::Call>,
@@ -39,7 +43,6 @@ pub enum Work {
     /// An opaque fixture slot, consumed only by the root unit-test harness.
     FixtureTask(Token),
     RepairFindings {
-        goal: u64,
         writes: Box<[forge::FindingWrite]>,
         answered: Option<u64>,
     },

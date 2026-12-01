@@ -843,6 +843,7 @@ fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, ended_by: t
             | Work::ForgeLimitRelease { .. }
             | Work::EngineResume(_)
             | Work::Engine(..)
+            | Work::JudgedAct { .. }
             | Work::JigCall { .. }
             | Work::WorkerAsk { .. }
             | Work::Decoded { .. }

@@ -282,3 +282,46 @@ fn start_checks_an_overlay_against_the_supplied_default_not_the_stored_one() {
     let Action::Refused(Failure::CharterRoom(failure)) = action else { panic!("typed start refusal: {action:?}") };
     assert_eq!(failure, rendered_short(CHARTER, LEAST, LEAST - 3));
 }
+
+#[test]
+fn an_accepted_revision_tells_its_charter_facts_before_the_connector_revision() {
+    use crate::engine::application;
+    let (mut engine, env) = fixture(&SIZING, false);
+    engine.core.declarations[0].judges_entrances = true;
+    engine.core.declarations[0].settings_revisions = true;
+    let overlay = s::Overlay { instructions: b"review".as_slice().into(), ..s::Overlay::empty() };
+    let charter = s::overlaid(engine.core.current.charter(CHARTER).unwrap(), &overlay);
+    let item = Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Overlay(Box::new(overlay.clone()))) };
+    let mut asked = party_edit(&mut engine, &env, item, false);
+    let Some(Request::AskApplication(ask)) = asked.pop() else { panic!("the entrance asks") };
+    assert!(asked.is_empty());
+    engine::step(
+        &mut engine,
+        &env,
+        Event::Application(application::In::EntranceJudged {
+            reply: ask.reply,
+            verdict: application::ActVerdict::Accept,
+        }),
+        &mut asked,
+    );
+    let mut told = false;
+    let mut revision = false;
+    for output in &asked {
+        if let Request::Now(Peer::Application(application::Out::SettingsHead { revision: 2, charters })) = output {
+            assert!(!told && !revision, "the early head comes before the connector revision");
+            let [facts] = charters.as_ref() else { panic!("one current charter: {charters:?}") };
+            assert_eq!(facts.made, charter);
+            assert_eq!(facts.offered.as_deref(), Some(&charter));
+            assert_eq!(facts.overlay.as_deref(), Some(&overlay));
+            told = true;
+        }
+        if let Request::Ask(
+            _,
+            jig_domain_contract::Ask::Settings(jig_domain_contract::settings::Ask::Revision { .. }),
+        ) = output
+        {
+            revision = true;
+        }
+    }
+    assert!(told && revision, "the head and later revision tell the connector: {asked:?}");
+}

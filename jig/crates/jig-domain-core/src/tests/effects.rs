@@ -224,6 +224,7 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
     let mut feeds = 0_u32;
     while let Some(request) = out.pop() {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Projection(key))))) => {
                 assert_eq!(key, history_key);
             }
@@ -258,6 +259,7 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
     let mut erased = skein_lib::List::uncapped();
     while let Some(request) = out.pop() {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Projection(key))))) => {
                 erased.push(key).expect("uncapped test erasures");
             }

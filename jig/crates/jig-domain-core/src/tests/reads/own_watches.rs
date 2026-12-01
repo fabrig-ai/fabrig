@@ -29,6 +29,7 @@ fn sign_in(core: &mut Core, limits: &Limits, party: u8) -> (u64, Box<[Record]>) 
     let mut records = List::with_capacity(u32::try_from(out.len()).expect("bounded sign-in outputs"));
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Write(Write::Save(record))) => records.push(record).expect("decision records"),
             Output::Port(Request::Held(value)) => {
                 if let Peer::Party(crate::engine::party::Out::Reply {
@@ -397,6 +398,7 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
     let mut replies = 0_u32;
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(value)) => {
                 if let Peer::Party(crate::engine::party::Out::Reply {
                     to: destination,
@@ -422,6 +424,7 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
     let mut answered = false;
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(value)) => {
                 if let Peer::Party(crate::engine::party::Out::Reply { to: destination, reply }) = value {
                     assert_eq!(destination.into_token(), to);

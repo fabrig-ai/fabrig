@@ -208,6 +208,7 @@ fn a_connector_delivery_waits_for_the_last_commit_the_root_made() {
     let mut delivery = None;
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(held)) => {
                 assert!(delivery.is_none());
                 delivery = Some(held);

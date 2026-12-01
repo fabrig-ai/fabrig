@@ -217,7 +217,8 @@ pub fn start_engine_with_reports(
                     | application::Out::FundingPolicy { .. }
                     | application::Out::SoleOwner { .. }
                     | application::Out::FundingPeriod { .. }
-                    | application::Out::SettingsRestored { .. },
+                    | application::Out::SettingsRestored { .. }
+                    | application::Out::SettingsBrought(_),
                 )
                 | Peer::Account(_),
             )

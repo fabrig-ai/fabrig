@@ -80,6 +80,7 @@ fn stepped(
     let (mut asked, mut answered) = (None, None);
     while let Some(request) = out.pop() {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Now(now)) => {
                 let Peer::Account(request) = now else { panic!("only the accounts' component is asked") };
                 assert!(asked.replace(request).is_none(), "one ask: {asked:?}");

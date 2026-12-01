@@ -174,6 +174,7 @@ fn a_goal_writes_only_its_own() {
         let mut answered = false;
         for request in out {
             match request {
+                Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
                 Output::Port(Request::Held(held)) => {
                     let Peer::Hosting(Assemble::Answer { key: got, part: got_part, .. }) = &held else {
                         panic!("no notes load or other held effect")

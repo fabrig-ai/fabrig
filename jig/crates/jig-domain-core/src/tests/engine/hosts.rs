@@ -1,6 +1,7 @@
 //! Hosts send records and receive held decisions through the engine's port.
 
 mod admission;
+mod entrance;
 mod loaded_notes;
 mod request_context;
 use super::{environment, fixtures};
@@ -206,6 +207,7 @@ fn claim(mut core: crate::Core, limits: &Limits, guide_limit: u32) -> (Engine, E
     let mut decision = journal.decide();
     for out in outputs {
         match out {
+            Request::AskApplication(_) => unreachable!("this fixture does not judge party acts"),
             Request::Write(write) => decision.push_write(write),
             Request::Held(Peer::Hosting(Assemble::Claimed(claimed))) => {
                 decision.push_held(claimed);
@@ -422,6 +424,7 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
     let mut saw_turn = false;
     for output in out.into_boxed() {
         match output {
+            Request::AskApplication(_) => unreachable!("this fixture does not judge party acts"),
             Request::Write(write) => {
                 if let crate::Write::Save(Record::Core(CoreRecord::Turn(row))) = &write {
                     assert_eq!((row.transcript.as_ref(), row.turn), (TURN_BODY, 1));
@@ -835,6 +838,7 @@ fn a_decoded_action_is_decided_and_relayed_once() {
     let mut writes = 0_u32;
     for output in out.into_boxed() {
         match output {
+            Request::AskApplication(_) => unreachable!("this fixture does not judge party acts"),
             Request::Write(write) => {
                 if let crate::Write::Save(Record::Core(CoreRecord::Call(record))) = &write {
                     assert_eq!(record.key, key);

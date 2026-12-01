@@ -73,6 +73,7 @@ pub fn forge_declaration(connector: u16, forge_tasks: u32) -> jig_domain_contrac
         projects_goals: true,
         plans: true,
         settings_revisions: true,
+        judges_entrances: true,
         held_keys: forge::milestone_key_capacity(forge_tasks),
     }
 }

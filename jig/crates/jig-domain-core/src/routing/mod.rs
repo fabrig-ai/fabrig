@@ -600,7 +600,13 @@ pub(crate) fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Output>
             let request = out.pop().expect("bounded restored accounts output");
             match request {
                 Output::Port(Request::Write(_)) => writes.push(request),
-                Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_))
+                Output::Port(
+                    Request::Ask(..)
+                    | Request::AskApplication(_)
+                    | Request::AskDecided(..)
+                    | Request::Held(_)
+                    | Request::Now(_),
+                )
                 | Output::Host(_) => {
                     core.start.held.push(request);
                 }
@@ -855,7 +861,7 @@ fn route_application(
 ) -> Queue<Output> {
     use application::In;
     match input {
-        In::Status { .. } => unreachable!("status does not advance decision work"),
+        In::Status { .. } | In::EntranceJudged { .. } => unreachable!("local port exchanges do not advance work"),
         In::MoveRecipes { root, recipes } => {
             let mut child = Queue::uncapped();
             let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);

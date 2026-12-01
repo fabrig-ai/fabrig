@@ -98,6 +98,7 @@ impl Core {
                     revision: self.current.newest(),
                     kept: self.settings_kept(),
                     unnamed: Box::from(self.settings_unnamed()),
+                    charters: crate::settings::facts::preview_charters(self, &env.limits),
                 }))));
                 if added != catalogue {
                     return self.start_commit(Phase::Sweep);
@@ -139,6 +140,9 @@ impl Core {
             Phase::Open => {
                 self.opened = true;
                 self.settings_brought = self.start.brought.take().unwrap_or_default();
+                out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsBrought(Box::new(
+                    self.settings_brought.clone(),
+                ))))));
                 self.run_wall = env.wall;
                 self.run_now = env.now;
                 crate::runs::waits::alarm::restore(self);

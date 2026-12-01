@@ -394,6 +394,7 @@ fn a_deployment_adoption_of_an_unknown_project_is_refused() {
     let mut answered = false;
     while let Some(next) = out.pop() {
         match next {
+            core::Request::AskApplication(_) => panic!("this fixture does not judge party or run acts"),
             core::Request::Ask(_, _) | core::Request::AskDecided(..) => {
                 panic!("an unknown project never reaches the connector")
             }

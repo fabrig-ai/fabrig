@@ -175,7 +175,7 @@ pub(in crate::route) fn seeded(
     report_holdings(domain, env, decision, project, &names)?;
     make(domain, env, decision, made, goal)?;
     stamp_repair(&mut writes, goal, env.wall, repairs.deadline_ms, answered.is_some());
-    domain.work.push(Work::RepairFindings { goal, writes, answered });
+    domain.work.push(Work::RepairFindings { writes, answered });
     if let Some(mut decided) = row {
         decided.goal = Some(goal);
         domain.work.push(Work::RecordFindingDecision(decided));
@@ -206,6 +206,7 @@ fn make(
             installed = true;
         }
         match output {
+            core::Request::AskApplication(_) => unreachable!("a repair make does not judge an act"),
             core::Request::Now(Peer::Application(application::Out::RequestRefused { request, problem }))
                 if request == to =>
             {

@@ -560,3 +560,48 @@ fn startup_and_changed_deployment_rosters_tell_the_sole_owner() {
         assert_eq!(&*told_owners(&out), expected);
     }
 }
+
+#[test]
+fn a_roles_act_carries_the_current_roster_and_unrostered_candidates() {
+    use crate::engine::{application, party};
+    let (mut engine, env, members) = with_roster();
+    engine.core.declarations[0].judges_entrances = true;
+    save_local(&mut engine, &env, &members[..1]);
+    let holdings = Box::new([
+        people::Holding { person: PROJECT_OWNER, role: people::Role::Owner },
+        people::Holding { person: MEMBER, role: people::Role::Member },
+    ]);
+    let act = ops::Act::one(
+        ops::Actor::Party { sign_in: OWNER_SESSION, reply: ReplyTo::new(OWNER), key: [19; 16] },
+        ApplicationScope::Project(LOCAL_PROJECT),
+        ops::Op::SetRoles { holdings },
+    );
+    let mut out = Queue::uncapped();
+    engine::step(
+        &mut engine,
+        &env,
+        Event::Party(party::In::Act { act: Box::new(act), carrying: None, models: Box::new([]) }),
+        &mut out,
+    );
+    let Some(Request::AskApplication(ask)) = out.pop() else { panic!("role change is judged: {out:?}") };
+    assert!(ask.settings.is_none() && out.is_empty());
+    let change = ask.roles.unwrap();
+    assert_eq!(change.roster, Roster { scope: LOCAL_PROJECT, members: members[..1].into() });
+    assert_eq!(change.proposed.as_ref(), members.as_slice());
+    engine::step(
+        &mut engine,
+        &env,
+        Event::Application(application::In::EntranceJudged {
+            reply: ask.reply,
+            verdict: application::ActVerdict::NotAPerson { party: MEMBER },
+        }),
+        &mut out,
+    );
+    let out = out.into_boxed();
+    let [Request::Now(Peer::Party(party::Out::Reply { to, reply }))] = out.as_ref() else {
+        panic!("one refusal without writes")
+    };
+    assert_eq!(*to, ReplyTo::new(OWNER));
+    assert_eq!(*reply, people::Reply::Refused(people::Refusal::NotAPerson { party: MEMBER }));
+    assert_eq!(ask_roster(&mut engine, &env, LOCAL_PROJECT).unwrap().members.as_ref(), &members[..1]);
+}

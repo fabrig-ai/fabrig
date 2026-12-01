@@ -71,6 +71,7 @@ fn person_refusal(mut out: Queue<Output>, which: people::LimitKind) {
     let mut reply = None;
     while let Some(next) = out.pop() {
         match next {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(held)) => {
                 if let Peer::Party(crate::engine::party::Out::Reply { reply: value, .. }) = held {
                     assert!(reply.replace(value).is_none(), "one terminal answer");
@@ -279,6 +280,7 @@ fn a_project_deleted_while_its_connectors_answer_refuses_the_batch() {
         let mut reply = None;
         while let Some(next) = out.pop() {
             match next {
+                Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
                 Output::Port(Request::Held(held)) => {
                     if let Peer::Party(crate::engine::party::Out::Reply { reply: value, .. }) = held {
                         assert!(reply.replace(value).is_none(), "one terminal answer");

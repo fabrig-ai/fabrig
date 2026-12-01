@@ -32,6 +32,7 @@ fn is_empty(out: &[Output]) -> bool {
 fn has_write(out: &[Output]) -> bool {
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Write(..)) => return true,
             Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Held(..) | Request::Now(..))
             | Output::Host(_) => {}
@@ -164,6 +165,7 @@ fn content_call(id: &[u8]) -> views::Call {
 fn delivered_run(out: &[Output]) -> Option<&Run> {
     for request in out {
         match request {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(held)) => {
                 if let Peer::Party(crate::engine::party::Out::Delivery { document, .. }) = held
                     && let Document::Run(run) = document.as_ref()
