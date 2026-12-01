@@ -1,7 +1,13 @@
 # keeping-up: status
 
-2026-11-29. Where the tree's code lags or departs from [keeping-up.md](keeping-up.md).
+2026-12-01. Where the tree's code lags or departs from [keeping-up.md](keeping-up.md).
 
+
+- **Not yet:** 3, *A refresh waits for room*: a refusal's refresh of
+  what temper may do ends at a read refused `Busy`, its kinds left
+  narrowed, and never waits in the read line
+  (`temper-engine-domain-forge/src/capabilities.rs`, `answered`)
+  [in flight: change 29588].
 
 - **Not yet:** 1: at `forge.client.resources` pull observations, a new
   pull observation gets no refusal; the connector saves no row and
