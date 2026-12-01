@@ -86,7 +86,7 @@ pub fn job(
     temper_worker_domain::Event::AssignJob { job, items, spec }
 }
 
-/// The engine sets `find` for the deployed worker; this worker discovers by kind.
+/// A merge or close assignment names the hook the worker discovers by kind.
 pub(super) fn hook_job(
     assignment: host::JobAssignment,
     workspace: Option<&engine::ForgeWorkspace>,
@@ -94,17 +94,10 @@ pub(super) fn hook_job(
     command: &[u8],
 ) -> temper_worker_domain::Event {
     let event = job(assignment, workspace, limits);
-    let temper_worker_domain::Event::AssignJob { spec: Ok(spec), items: Ok(items), job } = &event else {
+    let temper_worker_domain::Event::AssignJob { spec: Ok(spec), items: Ok(items), .. } = &event else {
         panic!("hook job decodes")
     };
     assert_eq!(spec.command.as_ref(), command);
-    let mut reader = Reader::new(&job.spec);
-    let mut wire = <v1::JobSpec as v1::Record>::decode(limits, &mut reader).expect("wire spec decodes");
-    assert!(wire.find, "the deployed worker still needs the discovery flag");
-    wire.find = false;
-    let without_find = <v1::JobSpec as v1::Record>::encode(&wire, limits).expect("spec with the default flag");
-    let decoded = temper_worker_service::worker_route::job_spec(job.kind, &without_find, limits);
-    assert_eq!(decoded.as_ref(), Ok(spec), "both flag values reach the same domain spec");
     assert_eq!(items.hook_timeout_max_seconds, 3_600);
     event
 }

@@ -43,7 +43,6 @@ fn payloads() -> [(Carried, &'static str, Box<[u8]>); 9] {
                 refusal: false,
                 result: 512,
                 outdated: true,
-                find: false,
             }
             .encode(&limits)
             .unwrap(),
@@ -135,7 +134,7 @@ fn temper_roots_round_trip_in_their_carried_directions() {
         "record Guides { guides: list 64 Guide }",
         "documents: option Landing = none }",
         "record Tag { tag: u64 }",
-        "find: bool = false }",
+        "droppable outdated: bool = false }",
         "email: text 256 }",
         "record Head { head: fixed 32 }",
         "reds: list 256 Red }",
@@ -168,9 +167,12 @@ fn temper_roots_round_trip_in_their_carried_directions() {
 }
 
 fn deployed_hook_text() -> Box<str> {
-    let text = wire::TEXT.replace(" droppable find: bool = false", " find: bool = false");
-    assert_ne!(text, wire::TEXT, "the deployed layout lacks the mark");
-    text.into_boxed_str()
+    wire::TEXT
+        .replace(
+            " droppable outdated: bool = false }",
+            " droppable outdated: bool = false droppable find: bool = false }",
+        )
+        .into_boxed_str()
 }
 
 fn hook_specs() -> [v1::JobSpec; 2] {
@@ -181,7 +183,6 @@ fn hook_specs() -> [v1::JobSpec; 2] {
             refusal: false,
             result: 512,
             outdated: false,
-            find: true,
         },
         v1::JobSpec {
             command: b"app/.temper/hooks/close".as_slice().into(),
@@ -189,59 +190,83 @@ fn hook_specs() -> [v1::JobSpec; 2] {
             refusal: true,
             result: 8192,
             outdated: true,
-            find: true,
         },
     ]
 }
 
-/// temper/docs/design/protocol/wires.md, 8: the mark changes neither layout nor bytes.
+/// temper/docs/design/protocol/wires.md, 8: the kind, not the spec, asks for discovery.
 #[test]
-#[expect(clippy::disallowed_methods, reason = "a sending engine supplies its compiled schema as static text")]
-fn merge_and_close_specs_cross_the_deployed_hook_layout_both_ways() {
-    use jig_protocol_worker_wire::layouts::Nested;
-    let current = skein_codec::schema::parse(wire::TEXT.as_bytes()).unwrap();
-    let deployed_text = Box::leak(deployed_hook_text());
-    let deployed = skein_codec::schema::parse(deployed_text.as_bytes()).unwrap();
-    assert_eq!(current.fingerprints().family().digest(), deployed.fingerprints().family().digest());
-    let root = Nested::Carried(Carried::JobSpec);
-    let limits = fixtures::limits();
-    let mut out = skein_lib::Buffer::with_capacity(256);
-    for mut worker in [peer(&deployed), peer_from(deployed_text, &current)] {
-        assert!(worker.same());
-        for spec in hook_specs() {
-            let bytes = spec.encode(&limits).unwrap();
-            worker.down(root, &bytes, &mut out).expect("the worker keeps the job unchanged");
-            assert_eq!(out.as_slice(), &*bytes);
-            let mut reader = skein_lib::Reader::new(out.as_slice());
-            assert_eq!(v1::JobSpec::decode(&limits, &mut reader).unwrap(), spec);
-            assert!(reader.is_empty());
-            out.clear();
-        }
+fn job_spec_has_only_its_five_fields_in_order() {
+    use skein_codec::schema::{FieldIx, Shape, parse};
+    let schema = parse(wire::TEXT.as_bytes()).unwrap();
+    let job_spec = schema.find(b"JobSpec").unwrap();
+    let Shape::Record { first, count, .. } = schema.declaration(job_spec).shape else {
+        panic!("JobSpec is a record");
+    };
+    let names = [b"command".as_slice(), b"request", b"refusal", b"result", b"outdated"];
+    assert_eq!(usize::try_from(count).unwrap(), names.len());
+    for (offset, name) in (0..count).zip(names) {
+        let field = FieldIx::new(first.index().checked_add(offset).unwrap());
+        assert_eq!(schema.spelled(schema.field(field).name), name);
     }
 }
 
-/// temper/docs/design/protocol/wires.md, 8: a later layout can drop the now redundant ask.
+/// temper/docs/design/protocol/wires.md, 8: the deployed worker reads `find` at its default.
 #[test]
-fn merge_and_close_specs_cross_the_layout_that_drops_find() {
+fn the_deployed_worker_keeps_hook_specs_with_find_false() {
     use jig_protocol_worker_wire::layouts::Nested;
-    use skein_codec::{layout::Mode, schema::parse};
+    use skein_codec::{
+        layout::Mode,
+        schema::{FieldIx, Shape, parse},
+        value::Value,
+    };
     let current = parse(wire::TEXT.as_bytes()).unwrap();
-    let text = wire::TEXT.replace(" droppable find: bool = false", "").replace(" find: bool = false", "");
-    let later = parse(text.as_bytes()).unwrap();
-    let mut worker = peer(&later);
+    let deployed = parse(deployed_hook_text().as_bytes()).unwrap();
+    let job_spec = deployed.find(b"JobSpec").unwrap();
+    let Shape::Record { first, count, .. } = deployed.declaration(job_spec).shape else {
+        panic!("the deployed JobSpec is a record");
+    };
+    let last = first.index().checked_add(count).unwrap().checked_sub(1).unwrap();
+    let find = FieldIx::new(last);
+    assert_eq!(deployed.spelled(deployed.field(find).name), b"find");
+    let mut worker = peer(&deployed);
     assert!(!worker.same());
     let root = Nested::Carried(Carried::JobSpec);
     let limits = fixtures::limits();
     let mut out = skein_lib::Buffer::with_capacity(256);
-    for mut spec in hook_specs() {
+    let mut decoded = Value::with_room(7); // The record and six fields.
+    for spec in hook_specs() {
         let bytes = spec.encode(&limits).unwrap();
-        worker.down(root, &bytes, &mut out).expect("Keep drops find=true");
-        assert_eq!(out.as_slice(), bytes.get(..bytes.len().checked_sub(1).unwrap()).unwrap());
-        let back = transcode(Mode::Read, &later, &current, "JobSpec", out.as_slice());
-        spec.find = false;
-        let mut reader = skein_lib::Reader::new(&back);
+        worker.down(root, &bytes, &mut out).expect("the deployed worker keeps the job");
+        let record = decoded.decode(&deployed, job_spec, out.to_boxed()).expect("the deployed JobSpec decodes");
+        assert_eq!(decoded.boolean(decoded.field(record, find).unwrap()), Ok(false));
+        assert_eq!(transcode(Mode::Read, &deployed, &current, "JobSpec", decoded.bytes()), bytes);
+        out.clear();
+    }
+}
+
+/// temper/docs/design/protocol/wires.md, 8: the deployed engine's `find` is droppable.
+#[test]
+#[expect(clippy::disallowed_methods, reason = "a sending engine supplies its compiled schema as static text")]
+fn this_worker_keeps_deployed_hook_specs_by_dropping_find() {
+    use jig_protocol_worker_wire::layouts::Nested;
+    use skein_codec::{layout::Mode, schema::parse};
+    let deployed_text = Box::leak(deployed_hook_text());
+    let deployed = parse(deployed_text.as_bytes()).unwrap();
+    let current = parse(wire::TEXT.as_bytes()).unwrap();
+    let mut worker = peer_from(deployed_text, &current);
+    assert!(!worker.same());
+    let root = Nested::Carried(Carried::JobSpec);
+    let limits = fixtures::limits();
+    let mut out = skein_lib::Buffer::with_capacity(256);
+    for spec in hook_specs() {
+        let bytes = spec.encode(&limits).unwrap();
+        let sent = skein_lib::bytes::concat(&[&bytes, &[1]]);
+        worker.down(root, &sent, &mut out).expect("Keep drops find=true");
+        let mut reader = skein_lib::Reader::new(out.as_slice());
         assert_eq!(v1::JobSpec::decode(&limits, &mut reader).unwrap(), spec);
         assert!(reader.is_empty());
+        assert_eq!(transcode(Mode::Read, &deployed, &current, "JobSpec", &sent), bytes);
         out.clear();
     }
 }
@@ -265,7 +290,6 @@ fn a_worker_without_refusal_cannot_keep_a_jobs_refusal_ask() {
         refusal: true,
         result: 512,
         outdated: false,
-        find: false,
     };
     let asked = value.encode(&limits).unwrap();
     let problem = peer.down(root, &asked, &mut out).expect_err("workers without refusal cannot keep the ask");
@@ -305,13 +329,12 @@ fn an_older_worker_keeps_a_close_by_dropping_its_outdated_ask() {
         refusal: true,
         result: 8192,
         outdated: true,
-        find: true,
     };
     let bytes = value.encode(&limits).unwrap();
     let mut out = skein_lib::Buffer::with_capacity(1024);
     peer.down(Nested::Carried(Carried::JobSpec), &bytes, &mut out).expect("old workers keep the close");
     let declaration = worker.find(b"JobSpec").unwrap();
-    let Shape::Record { first, count: 5, .. } = worker.declaration(declaration).shape else {
+    let Shape::Record { first, count: 4, .. } = worker.declaration(declaration).shape else {
         panic!("JobSpec without outdated");
     };
     let refusal = FieldIx::new(first.index().checked_add(2).unwrap());
