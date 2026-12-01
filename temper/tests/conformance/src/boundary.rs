@@ -40,7 +40,8 @@ fn party_output(request: PartyRequest) -> Played<Temper> {
         PartyRequest::SignInRefused { to } => party::Out::SignInRefused { to },
         PartyRequest::WatchRefused { watcher, why } => party::Out::WatchRefused { watcher, why },
         PartyRequest::RunText { watcher, turn, from, to, text, cut, call, writing } => {
-            party::Out::RunText { watcher, turn, from, to, text, cut, call, writing }
+            // The conformance peer observes release, not the live revision, which is internal to jig.
+            party::Out::RunText { watcher, turn, revision: 0, from, to, text, cut, call, writing }
         }
         own => return Played::Own(Output::Root(Box::new(root::Request::Party(own)))),
     };
@@ -55,8 +56,9 @@ fn host_output(delivery: Delivery) -> Played<Temper> {
         Delivery::Link {
             channel,
             down: jig_domain_link::LinkDown::Relayed { run, attempt, call, answer: jig_domain_link::Relayed::Busy },
-        } => (channel, host::Down::Relayed { run, attempt, call, answer: None }),
-        Delivery::Link { channel, down } => (channel, host::Down::Link(down)),
+        } => (channel, host::Down::Relayed { run, attempt, call, answer: None, source: host::RelaySource::Unowned }),
+        // Temper's root has already consumed the worker admission.
+        Delivery::Link { channel, down } => (channel, host::Down::Link(down, None)),
         Delivery::PartBusy { channel, task, attempt, part } => {
             (channel, host::Down::PartBusy { run: Token::new(task), attempt: Token::new(attempt), part })
         }
@@ -75,6 +77,7 @@ fn host_output(delivery: Delivery) -> Played<Temper> {
                     attempt: Token::new(attempt),
                     call: name,
                     answer: Some(call),
+                    source: host::RelaySource::Owned { revision: None },
                 },
             ),
             own => return host_own(Delivery::Host(Box::new(own))),
@@ -155,8 +158,13 @@ fn party_input(input: party::In) -> root::PartyInput {
         party::In::Read { reader: core::reads::Reader::Party { reply, sign_in }, read } => {
             root::PartyInput::Read { reply_to: reply, sign_in, read: Box::new(read) }
         }
-        party::In::Read { reader: core::reads::Reader::Run { .. }, .. } => {
-            panic!("a run read is not a temper party input")
+        party::In::Read {
+            reader: core::reads::Reader::Run { .. } | core::reads::Reader::Application { .. }, ..
+        }
+        | party::In::ReadFacts { .. }
+        | party::In::WatchTaskForApplication { .. }
+        | party::In::UnwatchTaskForApplication { .. } => {
+            panic!("run and application reads and watches do not enter at Temper's party boundary")
         }
         party::In::Watch { watcher, sign_in, subject, window } => {
             root::PartyInput::Watch { watcher, sign_in, subject, window }
