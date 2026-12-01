@@ -342,9 +342,7 @@ impl World {
                 "{name} starts after {after} lands"
             );
         }
-        if !self.workload_park_deferred() {
-            self.workload_choose_park(assignment);
-        }
+        self.workload_choose_park(assignment);
         let mut script = scripts::assigned(self, assignment);
         let park_cell_job = self.workload_cell_script(assignment, &mut script);
         let mut process = if self.lanes[0].assignment.as_ref().is_some_and(|previous| previous.task == assignment.task)
