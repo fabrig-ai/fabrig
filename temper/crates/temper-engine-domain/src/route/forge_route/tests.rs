@@ -14,6 +14,7 @@ mod call_room;
 mod close_delegate;
 mod due_ready;
 mod flake;
+pub(in crate::route) mod follows_waits;
 mod landing_end;
 mod limit_holds;
 mod prepared;
@@ -2471,7 +2472,7 @@ fn a_held_tier_keeps_its_words_and_a_release_steps_it_again() {
     use super::{Work, forge, tasks};
     let (mut domain, env) = procedure_root();
     let task = make_tier(&mut domain, &env);
-    offer_tier(&mut domain, &env, task);
+    offer_procedure(&mut domain, &env, task);
     let Some(Work::Forge(forge::Event::StepTier { task: got, heard, .. })) = domain.work.pop() else {
         panic!("first tier step")
     };
@@ -2814,7 +2815,7 @@ fn an_uncleared_cancelled_change_names_cancellation() {
     );
 }
 
-fn offer_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, task: u64) {
+fn offer_procedure(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, task: u64) {
     let context = domain.engine.core().tasks.run_context(task).unwrap();
     let (_, _, step) = domain.engine.core().tasks.procedure_due(task).unwrap();
     let mut decision = super::Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -2877,7 +2878,7 @@ fn a_waiting_tier_ends_its_step_and_is_stepped_on_a_forge_wake() {
 
 fn assert_tier_offered(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, task: u64) {
     use super::{Work, forge};
-    offer_tier(domain, env, task);
+    offer_procedure(domain, env, task);
     let Some(Work::Forge(forge::Event::StepTier {
         task: got, heard: forge::TierHeard { released: false, .. }, ..
     })) = domain.work.pop()
@@ -3302,7 +3303,7 @@ fn release_held_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Lim
         },
     );
     assert_eq!(domain.engine.core().tasks.task(task).unwrap().due_reason, tasks::Why::Released, "{release:?}");
-    offer_tier(domain, env, task);
+    offer_procedure(domain, env, task);
     let Some(Work::Forge(forge::Event::StepTier { task: got, heard, .. })) = domain.work.pop() else {
         panic!("released tier step")
     };
@@ -5185,6 +5186,7 @@ fn follow_fixture(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits
                 state: forge::FollowState::NotMade,
                 word: true,
                 remake: false,
+                notice_owed: false,
             })
             .unwrap();
     }

@@ -164,6 +164,7 @@ mod tests {
                 state: forge::FollowState::NotMade,
                 word: false,
                 remake: false,
+                notice_owed: false,
             }]),
             skips: Box::new([]),
             parity: None,

@@ -18,6 +18,8 @@ mod post;
 mod report;
 pub use report::tier_report_words;
 pub(crate) mod red;
+#[path = "waits/tier.rs"]
+pub(crate) mod wait;
 pub(crate) mod words;
 use parts::{
     candidate, dispatch_operation, part_branch, part_inputs, part_number, probe_branch, report_read, reported,
@@ -33,6 +35,7 @@ pub(crate) struct State {
     pub(crate) reads: Map<Token, Read>,
     pub(crate) follows: Map<(Repository, Box<[u8]>), crate::runs::Follow>,
     reds: Map<(Repository, Box<[u8]>), red::Fetch>,
+    wait: wait::State,
 }
 impl State {
     pub(crate) fn new(l: &Limits) -> Self {
@@ -46,6 +49,7 @@ impl State {
             reads: Map::with_capacity(count.checked_mul(2).expect("tier reads")),
             follows: Map::with_capacity(count),
             reds: Map::with_capacity(count),
+            wait: wait::State::new(),
         }
     }
 }
@@ -649,6 +653,7 @@ fn push_pending(d: &Domain, row: &mut TierRow, incoming: TierLanding, bound: u32
 }
 pub(crate) fn task(
     d: &mut Domain,
+    env: &Env<Limits>,
     repository: Repository,
     tier: Box<[u8]>,
     number: u64,
@@ -663,6 +668,9 @@ pub(crate) fn task(
         row.task = task;
         row.requested = task.is_some();
         save(row, out);
+        if let Some(task) = task {
+            wait::advanced(d, task, env.wall);
+        }
     }
 }
 /// A live run and its retained probe still read their branch heads.
@@ -739,7 +747,10 @@ fn following(d: &Domain, row: &TierRow) -> crate::runs::Follow {
 pub(crate) fn in_flight(d: &Domain, row: &TierRow) -> Option<crate::runs::Follow> {
     // A waiting, unsent part reserves no workflow. A retry keeps its entry even
     // when its dispatch window is reset for dispatching afresh.
-    if row.flight.as_ref()?.entry == 0 || row.result.is_some() || row.held.is_some() {
+    if row.flight.as_ref()?.entry == 0 || row.result.is_some() {
+        return None;
+    }
+    if let Some(TierHeld::Faults(_) | TierHeld::RunnerWait) = &row.held {
         return None;
     }
     configured(d, row)?;
@@ -878,14 +889,14 @@ fn wait(task: u64, out: &mut Queue<Request>) {
     decision(task, crate::TierDecision::Wait { until: None }, None, out);
 }
 fn hold_reason(d: &Domain, row: &TierRow) -> Box<[u8]> {
-    match row.held.expect("held tier") {
+    match row.held.as_ref().expect("held tier") {
         TierHeld::Faults(fault) => {
             let run = row.record.run.as_ref().expect("held run");
             joined(&[
                 b"held after ",
                 skein_lib::Decimal::of(u64::from(run.faults)).as_bytes(),
                 b" runner faults, last: ",
-                &fault_words(run, &configured(d, row).expect("configured tier").workflow, fault),
+                &fault_words(run, &configured(d, row).expect("configured tier").workflow, *fault),
             ])
         }
         TierHeld::RunnerWait => joined(&[
@@ -896,6 +907,7 @@ fn hold_reason(d: &Domain, row: &TierRow) -> Box<[u8]> {
             .as_bytes(),
             b" minutes waiting for a runner",
         ]),
+        TierHeld::Stalled(words) => words.clone(),
     }
 }
 fn holding(d: &mut Domain, row: &mut TierRow, follow: &crate::runs::Follow) {
@@ -919,8 +931,9 @@ fn runner_wait(
         && row.result.is_none()
         && follow.run.is_some()
         && follow.outcome.is_none()
-        && let Some(clock) = follow.counting_clock(d, env.wall)
-        && clock.waited >= env.limits.change_policy.runner_wait
+        && let Some(clock) = follow.clock
+        && let Some(at) = wait::runner_deadline(d, row.repository.forge, clock, env.limits.change_policy.runner_wait)
+        && at <= env.wall
     {
         row.held = Some(TierHeld::RunnerWait);
         holding(d, row, follow);
@@ -931,10 +944,10 @@ fn runner_wait(
 }
 fn poll_at(d: &Domain, env: &Env<Limits>, follow: &crate::runs::Follow) -> Time {
     let poll = d.poll_at(env, follow.repository);
-    if let Some(clock) = follow.counting_clock(d, env.wall)
-        && clock.seen == temper_engine_domain_forge_change::Execution::Waiting
+    if let Some(clock) = follow.clock
+        && let Some(at) = wait::runner_deadline(d, follow.repository.forge, clock, env.limits.change_policy.runner_wait)
     {
-        let remaining = env.limits.change_policy.runner_wait.as_nanos().saturating_sub(clock.waited.as_nanos());
+        let remaining = at.as_nanos().saturating_sub(env.wall.as_nanos());
         return poll.min(env.now.saturating_add(skein_lib::Duration::from_nanos(remaining)));
     }
     poll
@@ -942,6 +955,10 @@ fn poll_at(d: &Domain, env: &Env<Limits>, follow: &crate::runs::Follow) -> Time 
 fn held(d: &mut Domain, env: &Env<Limits>, row: &TierRow, out: &mut Queue<Request>) {
     let task = row.task.expect("tier task");
     let key = (row.repository, row.tier.clone());
+    if let Some(TierHeld::Stalled(words)) = &row.held {
+        decision(task, crate::TierDecision::Held { words: held_words(row, words) }, None, out);
+        return;
+    }
     if reading(d, &key) {
         wait(task, out);
         return;
@@ -959,17 +976,14 @@ fn held(d: &mut Domain, env: &Env<Limits>, row: &TierRow, out: &mut Queue<Reques
         wait(task, out);
         return;
     }
-    let run = row.record.run.as_ref().expect("held run");
-    let base = joined(&[
-        b"Tier ",
-        &row.tier,
-        b" run ",
-        skein_lib::Decimal::of(run.number).as_bytes(),
-        b" ",
-        &hold_reason(d, row),
-    ]);
+    let base = held_words(row, &hold_reason(d, row));
     let words = d.ci_stall_words(task, &base, jig_domain_tasks::HOLD_ACCOUNT_BYTES);
     decision(task, crate::TierDecision::Held { words }, None, out);
+}
+
+fn held_words(row: &TierRow, reason: &[u8]) -> Box<[u8]> {
+    let run = row.record.run.as_ref().expect("held run");
+    joined(&[b"Tier ", &row.tier, b" run ", skein_lib::Decimal::of(run.number).as_bytes(), b" ", reason])
 }
 fn effect(d: &mut Domain, row: &mut TierRow, entry: u64, write: Write, release: bool, out: &mut Queue<Request>) {
     let operation = match &write {
@@ -1115,6 +1129,7 @@ fn done(d: &mut Domain, row: &mut TierRow, words: Box<[u8]>, out: &mut Queue<Req
     row.record.run = None;
     let task = row.task.take().expect("tier task");
     d.offered_tier(task);
+    wait::forget(d, task);
     row.flight = None;
     row.result = None;
     row.held = None;
@@ -1139,15 +1154,18 @@ fn reading(d: &Domain, key: &(Repository, Box<[u8]>)) -> bool {
     }
     false
 }
-fn cleanup_probe(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, entry: u64, out: &mut Queue<Request>) -> bool {
-    let Some(probe) = &row.probe else { return false };
+fn cleans_probe(row: &TierRow, probe: &crate::TierProbeBranch) -> bool {
     let run = row.record.run.as_ref().expect("probe run");
-    let cleanup = row.result.is_some()
+    row.result.is_some()
         || match &run.part {
             p::Part::Probe { landing, .. } => *landing != probe.landing,
             p::Part::Whole | p::Part::Rerun { .. } => true,
-        };
-    if !cleanup {
+        }
+}
+
+fn cleanup_probe(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, entry: u64, out: &mut Queue<Request>) -> bool {
+    let Some(probe) = &row.probe else { return false };
+    if !cleans_probe(row, probe) {
         return false;
     }
     if probe.branch == TierBranch::Absent {
@@ -1155,7 +1173,7 @@ fn cleanup_probe(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, entry: u6
         save(row, out);
         return false;
     }
-    if probe.branch == TierBranch::Made && room(d, env, entry) {
+    if probe.branch == TierBranch::Made && room(d, env, row.task.expect("tier task"), entry) {
         let write = Write::DeleteBranch { branch: probe_branch(row, probe.landing) };
         row.probe.as_mut().expect("probe").branch = TierBranch::Pending { entry };
         effect(d, row, entry, write, true, out);
@@ -1172,7 +1190,7 @@ fn probe_ready(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, entry: u64,
     {
         row.probe = None;
     }
-    if row.probe.is_none() && room(d, env, entry) {
+    if row.probe.is_none() && room(d, env, row.task.expect("tier task"), entry) {
         let write = Write::CreateBranch { branch: part_branch(row), commit: candidate(run).0 };
         row.probe = Some(crate::TierProbeBranch { landing: *landing, branch: TierBranch::Pending { entry } });
         effect(d, row, entry, write, false, out);
@@ -1211,8 +1229,42 @@ fn cached_part(d: &Domain, row: &mut TierRow) {
         p::Next::Held(_) => unreachable!("a receipt has no runner fault"),
     }
 }
-#[expect(clippy::too_many_lines, reason = "one committed tier step chooses its branch, flight or judgement")]
 pub(crate) fn step(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    entry: u64,
+    heard: crate::TierHeard,
+    out: &mut Queue<Request>,
+) {
+    let waiter = crate::room::Waiter::Tier(task);
+    crate::room::stepping(d, task);
+    if heard.released {
+        crate::room::release_place(d, waiter, env.wall);
+        if d.tier_task(task).is_some() {
+            wait::advanced(d, task, env.wall);
+        }
+    }
+    let before = match d.tier_task(task) {
+        Some(row) => Some(wait::stage(d, row)),
+        None => None,
+    };
+    step_run(d, env, task, entry, heard, out);
+    if crate::room::asked(d, waiter) {
+        // No write used this ask; the next waiter can take the room.
+        crate::room::leave_tier(d, task);
+    }
+    if let Some(row) = d.tier_task(task) {
+        if before == Some(wait::stage(d, row)) {
+            crate::waits::changed(d, task);
+        } else {
+            wait::advanced(d, task, env.wall);
+        }
+    }
+}
+
+#[expect(clippy::too_many_lines, reason = "one committed tier step chooses its branch, flight or judgement")]
+fn step_run(
     d: &mut Domain,
     env: &Env<Limits>,
     task: u64,
@@ -1233,19 +1285,35 @@ pub(crate) fn step(
         end_unconfigured(d, env, key, task, out);
         return;
     }
+    let row = d.tiers.get(&key).expect("found tier");
+    if !heard.released
+        && let Some(words) = wait::expired(d, env, row, task)
+    {
+        let mut row = d.tiers.remove(&key).expect("found tier");
+        retire_run_read(d, &key);
+        row.held = Some(TierHeld::Stalled(words));
+        if let Some(flight) = &mut row.flight {
+            flight.next = None;
+        }
+        save(&row, out);
+        held(d, env, &row, out);
+        d.tiers.insert(key, row).expect("replaces tier");
+        crate::room::pass(d, task);
+        return;
+    }
+    if heard.released {
+        release_hold(d, &key, task, out);
+    }
     if crate::domain::wait_fresh(d, task, &[key.0]) || !crate::domain::entries_looked(d, task) {
         wait(task, out);
         return;
     }
     let mut row = d.tiers.remove(&key).expect("found tier");
     cached_part(d, &mut row);
-    if heard.released && row.held.is_some() {
-        row.record.run.as_mut().expect("held run").faults = 0;
-        row.held = None;
-        row.flight = None;
-        d.tier_ops.follows.remove(&key);
-        d.stall_words.remove(&task);
-        save(&row, out);
+    if let Some(TierHeld::Stalled(_)) = &row.held {
+        held(d, env, &row, out);
+        d.tiers.insert(key, row).expect("replaces stalled tier");
+        return;
     }
     if row.flight.is_some() && !d.tier_ops.follows.contains_key(&key) && row.result.is_none() && row.held.is_none() {
         d.tier_ops.follows.insert(key.clone(), following(d, &row)).expect("one follower per tier");
@@ -1267,7 +1335,7 @@ pub(crate) fn step(
     } else if row.result.is_some() {
         match row.branch {
             TierBranch::Made => {
-                if room(d, env, entry) {
+                if room(d, env, task, entry) {
                     let write = Write::DeleteBranch {
                         branch: branch(&row.tier, row.record.run.as_ref().expect("live run").number),
                     };
@@ -1285,7 +1353,7 @@ pub(crate) fn step(
         }
     } else {
         match row.branch {
-            TierBranch::Absent if room(d, env, entry) => {
+            TierBranch::Absent if room(d, env, task, entry) => {
                 let run = row.record.run.as_ref().expect("live run");
                 let write = Write::CreateBranch { branch: branch(&row.tier, run.number), commit: run.tip };
                 row.branch = TierBranch::Pending { entry };
@@ -1300,13 +1368,15 @@ pub(crate) fn step(
                     Some(follow) => follow,
                     None => following(d, &row),
                 };
-                let busy = crate::runs::busy(d, follow.repository, &follow.workflow, follow.commit, &follow.inputs);
-                if busy && !follow.waiting && !follow.writes.is_empty() {
+                let blocked = wait::blocker(d, &follow).is_some();
+                wait::blocking(d, task, blocked);
+                if blocked {
+                    crate::room::leave_tier(d, task);
                     remember(&mut row, &follow);
                     row.flight.as_mut().expect("waiting part").next = Some(d.poll_at(env, row.repository));
                     save(&row, out);
                     wait(task, out);
-                } else if !follow.waiting && !follow.writes.is_empty() && room(d, env, entry) {
+                } else if !follow.waiting && !follow.writes.is_empty() && room(d, env, task, entry) {
                     let write = follow.write(entry).expect("pending write");
                     let run = row.record.run.as_ref().expect("run");
                     let operation = if let Write::Rerun { .. } = write { 2 } else { dispatch_operation(&run.part) };
@@ -1346,8 +1416,48 @@ pub(crate) fn step(
         start_due(d, env, key.0, out);
     }
 }
-fn room(d: &Domain, env: &Env<Limits>, entry: u64) -> bool {
-    !d.entries.contains_key(&entry) && crate::room::check(d, &env.limits, None)
+fn release_hold(d: &mut Domain, key: &(Repository, Box<[u8]>), task: u64, out: &mut Queue<Request>) {
+    let row = d.tiers.get_mut(key).expect("released tier");
+    match row.held.take() {
+        Some(TierHeld::Stalled(_)) => save(row, out),
+        Some(TierHeld::Faults(_) | TierHeld::RunnerWait) => {
+            row.record.run.as_mut().expect("held run").faults = 0;
+            row.flight = None;
+            d.tier_ops.follows.remove(key);
+            d.stall_words.remove(&task);
+            save(row, out);
+        }
+        None => {}
+    }
+}
+
+fn retire_run_read(d: &mut Domain, key: &(Repository, Box<[u8]>)) {
+    let walk = walk_owner(d, key);
+    let mut owner = None;
+    for (token, reading) in &d.tier_ops.reads {
+        if &reading.tier == key && !reading.baseline && walk != Some(*token) {
+            owner = Some(*token);
+            break;
+        }
+    }
+    if let Some(owner) = owner {
+        d.tier_ops.reads.remove(&owner);
+        crate::domain::outage::forget_read(d, owner);
+    }
+    d.tier_ops.reds.remove(key);
+}
+
+pub(crate) fn room_eligible(d: &Domain, task: u64) -> bool {
+    let Some(row) = d.tier_task(task) else { return false };
+    match &row.held {
+        None => true,
+        Some(TierHeld::Stalled(_)) => false,
+        Some(TierHeld::Faults(_) | TierHeld::RunnerWait) => post::active(row),
+    }
+}
+
+fn room(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u64) -> bool {
+    !d.entries.contains_key(&entry) && crate::room::take_tier(d, env, task)
 }
 fn task_key(d: &Domain, task: u64) -> Option<(Repository, Box<[u8]>)> {
     for (key, row) in &d.tiers {
@@ -1357,7 +1467,6 @@ fn task_key(d: &Domain, task: u64) -> Option<(Repository, Box<[u8]>)> {
     }
     None
 }
-#[expect(clippy::match_like_matches_macro, reason = "step code uses explicit matches")]
 pub(crate) fn answered(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -1419,9 +1528,25 @@ pub(crate) fn answered(
         return;
     }
     if d.tier_ops.reds.contains_key(&key) {
+        if let Some(row) = d.tiers.get(&key)
+            && let Some(task) = row.task
+        {
+            wait::advanced(d, task, env.wall);
+        }
         red::answered(d, env, key, answer, out);
         return;
     }
+    answered_run(d, env, key, answer, out);
+}
+
+#[expect(clippy::match_like_matches_macro, reason = "step code uses explicit matches")]
+fn answered_run(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    key: (Repository, Box<[u8]>),
+    answer: Result<api::Answer, api::Error>,
+    out: &mut Queue<Request>,
+) {
     let Some(mut row) = d.tiers.remove(&key) else { return };
     if d.stopping || row.record.run.is_none() {
         d.tiers.insert(key.clone(), row).expect("replaces tier");
@@ -1437,6 +1562,12 @@ pub(crate) fn answered(
         Some(flight) => flight.report.is_some(),
         None => false,
     };
+    let prior = reading_state(&follow);
+    if let Some(task) = row.task
+        && let Err(error) = &answer
+    {
+        wait::read_error(d, task, *error);
+    }
     let ended = if reporting {
         reported_part(d, env, &mut row, &mut follow, answer, out)
     } else {
@@ -1453,14 +1584,44 @@ pub(crate) fn answered(
         flight.next = if row.held.is_some() || ended { None } else { Some(poll_at(d, env, &follow)) };
     }
     save(&row, out);
-    if (row.held.is_some() || ended || (listing && follow.run.is_some()))
-        && let Some(task) = row.task
-    {
-        out.push(Request::WakeProcedure { task });
+    if let Some(task) = row.task {
+        if ended || prior != reading_state(&follow) {
+            wait::advanced(d, task, env.wall);
+        } else {
+            crate::waits::changed(d, task);
+        }
+        if row.held.is_some() || ended || (listing && follow.run.is_some()) {
+            out.push(Request::WakeProcedure { task });
+        }
     }
     d.tiers.insert(key.clone(), row).expect("replaces tier");
     d.tier_ops.follows.insert(key, follow).expect("replaces follower");
 }
+fn reading_state(follow: &crate::runs::Follow) -> Option<(u64, api::RunState, u32)> {
+    let mut attempt = 0;
+    if let Some(clock) = follow.clock {
+        attempt = clock.attempt;
+    }
+    let run = follow.run.as_ref()?;
+    Some((run.id, run.state, attempt))
+}
+
+fn walk_owner(d: &Domain, key: &(Repository, Box<[u8]>)) -> Option<Token> {
+    Some(d.tier_ops.walks.get(key)?.owner)
+}
+
+pub(crate) fn unanswered(d: &mut Domain, owner: Token, error: api::Error) {
+    let Some(read) = d.tier_ops.reads.get(&owner) else { return };
+    if !read.baseline
+        && !read.job_state
+        && walk_owner(d, &read.tier) != Some(owner)
+        && let Some(row) = d.tiers.get(&read.tier)
+        && let Some(task) = row.task
+    {
+        wait::read_error(d, task, error);
+    }
+}
+
 fn run_answered(
     d: &Domain,
     follow: &mut crate::runs::Follow,
@@ -1534,6 +1695,7 @@ pub(crate) fn deadline(d: &Domain) -> Option<Time> {
     next
 }
 pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    wait::fire(d, env, out);
     let mut repositories = List::with_capacity(d.repositories.capacity());
     for (_, row) in &d.tiers {
         if let Some(at) = span_deadline(d, row)
@@ -1612,7 +1774,13 @@ fn branch_write(write: &Write) -> Option<(&[u8], bool)> {
         | Write::Status { .. } => None,
     }
 }
-pub(crate) fn outcome(d: &mut Domain, entry: u64, outcome: skein_forge_client::Outcome, out: &mut Queue<Request>) {
+pub(crate) fn outcome(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    entry: u64,
+    outcome: skein_forge_client::Outcome,
+    out: &mut Queue<Request>,
+) {
     use skein_forge_client::Outcome;
     let made_branch = match outcome {
         Outcome::Made { made: skein_forge_client::Made::Branch(commit), .. } => Some(commit),
@@ -1627,7 +1795,7 @@ pub(crate) fn outcome(d: &mut Domain, entry: u64, outcome: skein_forge_client::O
     if outcome != Outcome::Queued
         && outcome != Outcome::Uncertain
         && outcome != Outcome::Held
-        && post::settled(d, entry, out)
+        && post::settled(d, env, entry, out)
     {
         return;
     }
@@ -1694,13 +1862,19 @@ pub(crate) fn outcome(d: &mut Domain, entry: u64, outcome: skein_forge_client::O
             }
         }
         if !made {
-            row.held = Some(TierHeld::Faults(landing::Fault::Lost));
+            match &row.held {
+                Some(TierHeld::Stalled(_)) => {}
+                Some(TierHeld::Faults(_) | TierHeld::RunnerWait) | None => {
+                    row.held = Some(TierHeld::Faults(landing::Fault::Lost));
+                }
+            }
         }
     } else {
         settle_flight(d, &key, &mut row, entry, outcome, made);
     }
     save(&row, out);
     if let Some(task) = row.task {
+        wait::advanced(d, task, env.wall);
         out.push(Request::WakeProcedure { task });
     }
     d.tiers.insert(key, row).expect("replaces tier");
@@ -1762,13 +1936,13 @@ fn settle_flight(
     d.tier_ops.follows.insert(key.clone(), follow).expect("bounded follower");
 }
 
-pub(crate) fn veto(d: &mut Domain, task: u64, entry: u64, out: &mut Queue<Request>) {
+pub(crate) fn veto(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u64, out: &mut Queue<Request>) {
     let Some(key) = task_key(d, task) else { return };
     let Some(kept) = d.entries.get(&entry) else { return };
     if kept.entry.task != task {
         return;
     }
-    if post::settled(d, entry, out) {
+    if post::settled(d, env, entry, out) {
         crate::domain::take_entry(d, entry, task);
         out.push(Request::Erase { key: crate::Key::Entry(entry) });
         return;
@@ -1807,6 +1981,7 @@ pub(crate) fn veto(d: &mut Domain, task: u64, entry: u64, out: &mut Queue<Reques
         flight.fault = Some(landing::Fault::Lost);
     }
     save(row, out);
+    wait::advanced(d, task, env.wall);
     d.tier_ops.follows.remove(&key);
     crate::domain::take_entry(d, entry, task);
     out.push(Request::Erase { key: crate::Key::Entry(entry) });
@@ -1841,6 +2016,13 @@ pub(crate) fn fresh(d: &mut Domain, env: &Env<Limits>, repository: Repository, o
     }
     for key in restored.into_boxed() {
         d.tier_ops.restored.remove(&key);
+    }
+    for (_, row) in &d.tiers {
+        if row.repository == repository
+            && let Some(task) = row.task
+        {
+            d.wait_reports.changed(task);
+        }
     }
     start_due(d, env, repository, out);
 }
@@ -1900,6 +2082,7 @@ impl Domain {
     pub fn wait_tier(&mut self, env: &Env<Limits>, task: u64, until: Option<Wall>) {
         let until = match until {
             Some(until) => until,
+            None if crate::room::place(self, crate::room::Waiter::Tier(task)).is_some() => return,
             None => Wall::from_nanos(env.wall.as_nanos().saturating_add(env.limits.client.poll.as_nanos())),
         };
         self.tier_ops.due.insert(task, until).expect("one deadline per admitted tier task");
@@ -2286,6 +2469,7 @@ fn drop_run(d: &mut Domain, row: &mut TierRow, limits: &Limits) {
     if let Some(task) = row.task.take() {
         d.stall_words.remove(&task);
         d.offered_tier(task);
+        wait::forget(d, task);
     }
     if let Some(run) = row.record.run.take() {
         row.record.sequence = run.number;

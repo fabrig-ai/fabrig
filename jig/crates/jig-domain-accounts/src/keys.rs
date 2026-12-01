@@ -105,7 +105,13 @@ fn replaceable(domain: &Domain, limits: &Limits, holder: Holder, source: u32) ->
 
 pub(crate) fn failed(domain: &mut Domain, source: u32, why: KeyFailure, out: &mut Queue<Request>) {
     let Some(keeping) = domain.keeping.remove(&source) else { return };
-    answer(keeping.request, Refusal::NotKept { why }, out);
+    let refusal = Refusal::NotKept { why };
+    if let KeyFailure::Full(_) = why
+        && let Holder::Party(by) = keeping.holder
+    {
+        domain.end(crate::Ended { request: keeping.request, source, by, end: crate::End::Refused { refusal } });
+    }
+    answer(keeping.request, refusal, out);
 }
 
 /// A successful keep creates its rows only now. Replacements keep their source number.

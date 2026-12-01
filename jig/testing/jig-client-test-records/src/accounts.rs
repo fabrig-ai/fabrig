@@ -94,6 +94,9 @@ pub fn accounts_record(end: Option<w::AccountEnd>) -> w::Accounts {
         last_end: end.map(|end| w::AccountLastEnd { source: 11, end }),
     }
 }
+/// A fixture driver's accounts bound (protocol/llm.md, 5.1).
+pub const KEY_TABLE_ROOM: u32 = 16;
+
 #[must_use]
 pub fn account_end_records() -> Vec<w::AccountEnd> {
     let mut ends = vec![
@@ -104,6 +107,9 @@ pub fn account_end_records() -> Vec<w::AccountEnd> {
         w::AccountRefusal::NotLimited,
         w::AccountRefusal::Uses,
         w::AccountRefusal::NotKept(w::AccountRefusalNotKept { why: w::AccountKeyFailure::NotStored }),
+        w::AccountRefusal::NotKept(w::AccountRefusalNotKept {
+            why: w::AccountKeyFailure::Full(w::TableFull { table: w::FullTable::KeySources, figure: KEY_TABLE_ROOM }),
+        }),
         w::AccountRefusal::Limit(w::AccountRefusalLimit { bound: w::AccountBound::HolderAccounts }),
         w::AccountRefusal::Held(w::AccountRefusalHeld { provider: 3 }),
         w::AccountRefusal::Provider(w::AccountRefusalProvider { provider: 3 }),

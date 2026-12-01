@@ -58,6 +58,38 @@ pub fn fixture_watched(
     fixture_classes(words, cut, count, more, filter, title, None)
 }
 
+/// Read needs, with their inbox row bounds delivered on the standing watch.
+#[must_use]
+pub fn bounded_needs(words: &str, title: &[u8], bounds: &[Option<c::waits::Bound>]) -> d::Domain {
+    let count = u32::try_from(bounds.len()).unwrap();
+    let (mut root, watch, decided) = fixture_watched(words, false, count, false, d::address::Filter::ALL, Some(title));
+    deliver_asked(&mut root, decided, None);
+    let mut rows = root.pages().inbox().unwrap().rows.clone();
+    assert_eq!(rows.len(), count);
+    for (row, bound) in rows.iter_mut().zip(bounds) {
+        row.bound = *bound;
+    }
+    event(
+        &mut root,
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched {
+                    watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(documents::inbox(
+                        rows,
+                        count,
+                        c::Count { value: 0, limited: false },
+                        0,
+                        false,
+                    )))),
+                },
+            },
+        },
+        &mut Queue::uncapped(),
+    );
+    root
+}
+
 #[must_use]
 pub fn fixture_classes(
     words: &str,
@@ -723,14 +755,46 @@ pub fn approval_row() -> d::forge::approvals::Row {
         can_sign: Box::new([]),
         can_sign_more: 0,
         size: None,
+        bound: None,
+    }
+}
+
+pub const FOLLOW_TITLE: &str = "follow 3: work/a main → work/b main";
+pub const FOLLOW_SHORT: &str = "Start or skip landing 0123456789ab?";
+
+#[must_use]
+pub fn follow_need() -> d::forge::approvals::FollowNeed {
+    d::forge::approvals::FollowNeed {
+        project: f::SECOND_PROJECT,
+        follow: 3,
+        task: Some(87),
+        title: FOLLOW_TITLE.as_bytes().into(),
+        after: [
+            0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23,
+            0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
+        ],
+        change: Some(88),
+        words: b"cancelled by task 9".as_slice().into(),
+        others: 0,
+        since: Wall::EPOCH,
+        bound: Wall::from_nanos(3_610_000_000_000),
     }
 }
 
 pub fn approvals(root: &mut d::Domain, rows: &[d::forge::approvals::Row], more: u32) {
+    approvals_with_follows(root, rows, more, &[]);
+}
+
+pub fn approvals_with_follows(
+    root: &mut d::Domain,
+    rows: &[d::forge::approvals::Row],
+    more: u32,
+    follows: &[d::forge::approvals::FollowNeed],
+) {
     f::root_event(
         root,
         Event::Forge(d::forge::Event::Approvals {
-            event: d::forge::approvals::Event::Rows { rows: rows.into(), more },
+            event: d::forge::approvals::Event::Rows { rows: rows.into(), more, follows: follows.into() },
         }),
     );
 }

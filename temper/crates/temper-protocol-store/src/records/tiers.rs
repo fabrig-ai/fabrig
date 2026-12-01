@@ -237,11 +237,15 @@ pub(super) fn encode(row: &d::TierRow) -> w::TierRow {
             Some(hold) => Some(crate::generated::store::tier_hold_to_record(hold)),
             None => None,
         },
-        held: match row.held {
-            Some(d::TierHeld::Faults(fault)) => Some(encode_fault(fault)),
-            Some(d::TierHeld::RunnerWait) | None => None,
+        held: match &row.held {
+            Some(d::TierHeld::Faults(fault)) => Some(encode_fault(*fault)),
+            Some(d::TierHeld::RunnerWait | d::TierHeld::Stalled(_)) | None => None,
         },
         runner_wait: row.held == Some(d::TierHeld::RunnerWait),
+        stalled: match &row.held {
+            Some(d::TierHeld::Stalled(words)) => Some(words.clone()),
+            Some(d::TierHeld::Faults(_) | d::TierHeld::RunnerWait) | None => None,
+        },
         result: match &row.result {
             Some(receipt) => Some(landing::encode_receipt_value(receipt)),
             None => None,
@@ -279,6 +283,7 @@ pub(super) fn decode(row: w::TierRow) -> Result<d::TierRow, Undecodable> {
         probe,
         held,
         runner_wait,
+        stalled,
         hold,
         result,
         received,
@@ -329,7 +334,9 @@ pub(super) fn decode(row: w::TierRow) -> Result<d::TierRow, Undecodable> {
             Some(hold) => Some(crate::generated::store::tier_hold_to_domain(hold)),
             None => None,
         },
-        held: if runner_wait {
+        held: if let Some(words) = stalled {
+            Some(d::TierHeld::Stalled(words))
+        } else if runner_wait {
             Some(d::TierHeld::RunnerWait)
         } else {
             match held {

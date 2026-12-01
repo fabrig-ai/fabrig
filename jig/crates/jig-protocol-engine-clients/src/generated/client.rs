@@ -4,6 +4,30 @@
 use alloc::boxed::Box;
 
 #[must_use]
+pub fn full_table_to_record(value: &jig_domain_people::FullTable) -> jig_client_protocol_wire::v44::FullTable {
+    match value {
+        jig_domain_people::FullTable::SignInExchanges => jig_client_protocol_wire::v44::FullTable::SignInExchanges,
+        jig_domain_people::FullTable::Exchanges => jig_client_protocol_wire::v44::FullTable::Exchanges,
+        jig_domain_people::FullTable::Carried => jig_client_protocol_wire::v44::FullTable::Carried,
+        jig_domain_people::FullTable::Mints => jig_client_protocol_wire::v44::FullTable::Mints,
+        jig_domain_people::FullTable::PendingKeys => jig_client_protocol_wire::v44::FullTable::PendingKeys,
+        jig_domain_people::FullTable::CreationFlights => jig_client_protocol_wire::v44::FullTable::CreationFlights,
+        jig_domain_people::FullTable::Waiters => jig_client_protocol_wire::v44::FullTable::Waiters,
+        jig_domain_people::FullTable::KeySources => jig_client_protocol_wire::v44::FullTable::KeySources,
+        jig_domain_people::FullTable::KeyAdoptions => jig_client_protocol_wire::v44::FullTable::KeyAdoptions,
+    }
+}
+
+#[must_use]
+pub fn table_full_to_record(value: &jig_domain_people::TableFull) -> jig_client_protocol_wire::v44::TableFull {
+    let jig_domain_people::TableFull { table: field_000000, figure: field_000001 } = value;
+    jig_client_protocol_wire::v44::TableFull {
+        table: full_table_to_record(field_000000),
+        figure: *field_000001
+    }
+}
+
+#[must_use]
 pub fn document_text_to_record(value: &jig_domain_core_vocabulary::documents::Text) -> jig_client_protocol_wire::v44::DocumentText {
     let jig_domain_core_vocabulary::documents::Text { bytes: field_000000, cut: field_000001 } = value;
     jig_client_protocol_wire::v44::DocumentText {
@@ -4012,6 +4036,7 @@ pub fn account_key_failure_to_record(value: &jig_domain_accounts::KeyFailure) ->
     match value {
         jig_domain_accounts::KeyFailure::TooLong => jig_client_protocol_wire::v44::AccountKeyFailure::TooLong,
         jig_domain_accounts::KeyFailure::NotStored => jig_client_protocol_wire::v44::AccountKeyFailure::NotStored,
+        jig_domain_accounts::KeyFailure::Full(held) => jig_client_protocol_wire::v44::AccountKeyFailure::Full(table_full_to_record(held)),
     }
 }
 

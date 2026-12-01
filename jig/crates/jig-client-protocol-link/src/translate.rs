@@ -12,6 +12,7 @@ pub(crate) mod programs;
 mod task_wait;
 mod waits;
 use crate::Limits;
+pub use crate::generated::client::{full_table_to_record, table_full_to_record};
 use alloc::boxed::Box;
 pub use facts::decode_hold_category;
 use jig_client_protocol_wire as w;

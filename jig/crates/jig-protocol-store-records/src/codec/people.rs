@@ -522,6 +522,7 @@ pub(crate) fn again_to_record(value: &domain::Again) -> wire::Again {
     match value {
         domain::Again::Busy => wire::Again::Busy,
         domain::Again::Full { .. } => unreachable!("answers-full is never a stored outcome"),
+        domain::Again::TableFull(_) => unreachable!("table-full is never a stored outcome"),
         domain::Again::NotReady => wire::Again::NotReady,
     }
 }

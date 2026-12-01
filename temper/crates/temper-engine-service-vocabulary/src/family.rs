@@ -1934,10 +1934,31 @@ pub fn approvals(document: root::Approvals, forges: &crate::forges::Forges, limi
                 Some(value) => Some(maps::approval_size_to_record(value)),
                 None => None,
             },
+            bound: match row.bound {
+                Some(at) => Some(convert::wall_to_record(&at)),
+                None => None,
+            },
         })
         .ok()?;
     }
-    let document = w::Approvals { rows, more: document.more };
+    let mut follows = List::with_capacity(limits.approvals_follows);
+    for row in document.follows {
+        follows
+            .push(w::FollowNeed {
+                project: row.project,
+                follow: row.follow,
+                task: row.task,
+                title: row.title,
+                after: row.after,
+                change: row.change,
+                words: row.words,
+                others: row.others,
+                since: convert::wall_to_record(&row.since),
+                bound: convert::wall_to_record(&row.bound),
+            })
+            .ok()?;
+    }
+    let document = w::Approvals { rows, more: document.more, follows };
     document.encode(limits).ok()
 }
 

@@ -44,5 +44,6 @@ pub const VERSION: u32 = {
 /// The client wire's family fingerprint.
 pub use v44::LAYOUT;
 
+mod table_full;
 #[cfg(test)]
 mod tests;

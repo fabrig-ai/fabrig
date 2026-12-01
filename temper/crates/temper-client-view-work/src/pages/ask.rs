@@ -15,6 +15,9 @@ use temper_client_domain::{
 };
 
 pub(crate) fn from_name(need: needs::Need<'_>, title: &[u8]) -> Box<[u8]> {
+    if let needs::Need::Follow { .. } = need {
+        return title.into();
+    }
     let title = crate::common::chat::row_title(title);
     if let needs::Need::Card(card) = need
         && let Some(task) = card.document()
@@ -71,7 +74,11 @@ pub(crate) fn from_title(
         }
         b.text(Run::Plain, " › ".as_bytes());
     }
-    from_link(b, title, source, bindings, linked, false);
+    if let needs::Need::Follow { .. } = need {
+        draw_from_link(b, title, source, bindings, linked, false);
+    } else {
+        from_link(b, title, source, bindings, linked, false);
+    }
 }
 fn person_question_is_goal(card: &Card, goal: u64) -> bool {
     if let Some(person) = person_in_words(card) {
@@ -87,16 +94,25 @@ fn from_link(
     linked: bool,
     milestone: bool,
 ) {
-    let title = crate::common::chat::row_title(title);
+    draw_from_link(b, &crate::common::chat::row_title(title), source, bindings, linked, milestone);
+}
+fn draw_from_link(
+    b: &mut Builder,
+    title: &[u8],
+    source: Option<u64>,
+    bindings: &mut Bindings,
+    linked: bool,
+    milestone: bool,
+) {
     if linked && let Some(task) = source {
-        crate::bindings::link(b, &title, bindings.insert(Act::Go { address: Address::Task { task } }));
+        crate::bindings::link(b, title, bindings.insert(Act::Go { address: Address::Task { task } }));
         if milestone {
             b.style(look::MS_FROM);
         }
     } else {
         b.open(Role::Text);
     }
-    b.text(Run::Plain, &title);
+    b.text(Run::Plain, title);
     b.close();
 }
 

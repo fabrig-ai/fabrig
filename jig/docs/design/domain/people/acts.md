@@ -24,10 +24,13 @@ Busy and not ready are not saved. After authentication and validation,
 retained-key replay or conflict and pending-key joins or conflicts are
 checked before a new request needs room. A full pending-key table or a
 full creation flight table (loading inputs or gathering holdings), each
-bounded by `people.pending`, answers `Again(Busy)` without keeping a key.
+bounded by `people.pending`, answers `Again(TableFull)` without keeping
+a key, naming its table, `pending_keys` or `creation_flights`, and that
+figure (`../../client/domain/contract/answers.md`, 1, *busy*).
 An identical pending request joins its waiters; past `people.waiters`
-it is answered `Again(Busy)`, without disturbing the replies already
-waiting. A different ask under that key conflicts.
+it is answered `Again(TableFull)`, `waiters` and that figure, without
+disturbing the replies already waiting. A different ask under that key
+conflicts. `Again`'s `TableFull`, as its answers full, is never saved.
 
 A top-level `Seen` uses the same keyed transport and pending checks,
 but bypasses completed-answer capacity and saves no `Answer`, on success

@@ -2008,6 +2008,17 @@ pub fn forge_connecting(
     request: temper_client_protocol_wire::v1::Request,
     bundle: Secret,
 ) {
+    let answer = carried_forge_answer(service, bearer, key, request, bundle);
+    assert_eq!(answer, temper_client_protocol_wire::v1::Outcome::Connecting);
+}
+
+pub fn carried_forge_answer(
+    service: &mut crate::Service,
+    bearer: &[u8],
+    key: u8,
+    request: temper_client_protocol_wire::v1::Request,
+    bundle: Secret,
+) -> temper_client_protocol_wire::v1::Outcome {
     use jig_client_protocol_wire as j;
     use skein_lib::Reader;
     use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -2037,8 +2048,7 @@ pub fn forge_connecting(
     else {
         panic!("family terminal")
     };
-    let answer = w::Answer::decode(&w::CEILINGS, &mut Reader::new(answer.record.as_ref())).unwrap().outcome;
-    assert_eq!(answer, w::Outcome::Connecting);
+    w::Answer::decode(&w::CEILINGS, &mut Reader::new(answer.record.as_ref())).unwrap().outcome
 }
 
 mod kernel;

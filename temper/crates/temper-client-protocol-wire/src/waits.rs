@@ -45,6 +45,19 @@ pub const CLOSER_LANDING: u32 = 302;
 pub const CLOSER_REPORTING: u32 = 303;
 pub const CLOSER_MAKING: u32 = 304;
 
+pub const FOLLOW_READING: u32 = 401;
+pub const FOLLOW_WATCHING: u32 = 402;
+pub const FOLLOW_OWNER: u32 = 403;
+
+pub const TIER_BRANCH: u32 = 502;
+pub const TIER_DISPATCHING: u32 = 503;
+pub const TIER_RUNNER: u32 = 504;
+pub const TIER_RUNNING: u32 = 505;
+pub const TIER_REPORT: u32 = 506;
+pub const TIER_PROBING: u32 = 507;
+pub const TIER_POSTING: u32 = 508;
+pub const TIER_CLEANING_UP: u32 = 509;
+
 pub const THING_ENTRY: u32 = 1;
 pub const THING_TASK: u32 = 2;
 pub const THING_PULL: u32 = 3;
@@ -64,7 +77,8 @@ pub const THING_WRITE_ENTRY: u32 = 12;
 pub const THING_HELD_ANSWER: u32 = 13;
 pub const THING_MESSAGE_ROOM: u32 = 14;
 pub const THING_FRESH_READS: u32 = 16;
-pub const THING_OWNER_SIGN_OFF: u32 = 17;
+pub const THING_PERSON: u32 = 17;
+pub const THING_OWNER_SIGN_OFF: u32 = 18;
 
 #[must_use]
 pub const fn step_name(code: u32) -> Option<&'static [u8]> {
@@ -109,6 +123,17 @@ pub const fn step_name(code: u32) -> Option<&'static [u8]> {
         CLOSER_CLOSING => Some(b"closing"),
         CLOSER_REPORTING => Some(b"reporting"),
         CLOSER_MAKING => Some(b"its goal branch's making"),
+        FOLLOW_READING => Some(b"reading its source"),
+        FOLLOW_WATCHING => Some(b"watching its source"),
+        FOLLOW_OWNER => Some(b"waiting for its owner"),
+        TIER_BRANCH => Some(b"making its branch"),
+        TIER_DISPATCHING => Some(b"dispatching"),
+        TIER_RUNNER => Some(b"waiting for a runner"),
+        TIER_RUNNING => Some(b"running"),
+        TIER_REPORT => Some(b"reading its report"),
+        TIER_PROBING => Some(b"probing"),
+        TIER_POSTING => Some(b"posting its verdict"),
+        TIER_CLEANING_UP => Some(b"deleting its branch"),
         _ => None,
     }
 }
@@ -131,6 +156,7 @@ pub const fn thing_name(code: u32) -> Option<&'static [u8]> {
         THING_WRITE_ENTRY => Some(b"branch write"),
         THING_HELD_ANSWER => Some(b"held answer to question"),
         THING_MESSAGE_ROOM => Some(b"message room of task"),
+        THING_PERSON => Some(b"person"),
         THING_OWNER_SIGN_OFF => Some(b"the owners' sign-off of project"),
         _ => None,
     }
@@ -167,6 +193,35 @@ mod tests {
     }
 
     #[test]
+    fn names_the_follow_steps_and_a_person() {
+        assert_eq!(super::step_name(401), Some(b"reading its source".as_slice()));
+        assert_eq!(super::step_name(402), Some(b"watching its source".as_slice()));
+        assert_eq!(super::step_name(403), Some(b"waiting for its owner".as_slice()));
+        assert_eq!(named(17, b"4").as_ref(), b"person 4");
+        assert_eq!(
+            (super::FOLLOW_READING, super::FOLLOW_WATCHING, super::FOLLOW_OWNER, super::THING_PERSON),
+            (401, 402, 403, 17)
+        );
+    }
+
+    #[test]
+    fn tier_step_codes_keep_their_names() {
+        assert_eq!(super::step_name(501), None);
+        for (code, name) in [
+            (502, b"making its branch".as_slice()),
+            (503, b"dispatching".as_slice()),
+            (504, b"waiting for a runner".as_slice()),
+            (505, b"running".as_slice()),
+            (506, b"reading its report".as_slice()),
+            (507, b"probing".as_slice()),
+            (508, b"posting its verdict".as_slice()),
+            (509, b"deleting its branch".as_slice()),
+        ] {
+            assert_eq!(super::step_name(code), Some(name), "step {code}");
+        }
+    }
+
+    #[test]
     fn names_the_forges_landings() {
         assert_eq!(named(9, b"2").as_ref(), b"the forge's 2 landings");
         assert_eq!(THING_LANDINGS, 9);
@@ -180,8 +235,8 @@ mod tests {
 
     #[test]
     fn names_the_projects_owner_sign_off() {
-        assert_eq!(named(17, b"2").as_ref(), b"the owners' sign-off of project 2's .temper/");
-        assert_eq!(THING_OWNER_SIGN_OFF, 17);
+        assert_eq!(named(18, b"2").as_ref(), b"the owners' sign-off of project 2's .temper/");
+        assert_eq!(THING_OWNER_SIGN_OFF, 18);
     }
 
     #[test]

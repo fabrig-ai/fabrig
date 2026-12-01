@@ -26,7 +26,6 @@ mod attention_fixture;
 mod budget;
 mod change_facts;
 pub(crate) use temper_engine_step_kit::change_row;
-mod chat_document;
 mod checkpoints;
 mod decided_facts;
 mod dismiss;

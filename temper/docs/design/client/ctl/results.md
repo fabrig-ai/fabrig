@@ -575,6 +575,7 @@ may change with them.
   | a read's answer | *starting* with the engine heard, or *live* in a read or a wait | `the engine at ADDRESS did not answer a read within 30 s` |
   | an act's outcome | *live* in an act that has no answer yet | `the engine at ADDRESS gave no outcome for this act within 30 s` |
   | an act's outcome, the engine having answered it *busy* | as above, its last retry's why (jig's `client/domain/client/requests.md`) | `the engine at ADDRESS last answered this act busy; no outcome within 30 s` |
+  | an act's outcome, the engine having answered it busy, *table full* (jig's `client/domain/contract/answers.md`, 1, *busy*) | as above | `the engine at ADDRESS last answered this act busy: PHRASE are full, at most N; no outcome within 30 s`, PHRASE the table's and N its figure |
   | an act's outcome, *not ready* | as above | `the engine at ADDRESS last answered this act not ready; no outcome within 30 s` |
   | an act's outcome, its answer lost or undecodable | as above | `the last answer to this act from the engine at ADDRESS was lost; no outcome within 30 s` |
 

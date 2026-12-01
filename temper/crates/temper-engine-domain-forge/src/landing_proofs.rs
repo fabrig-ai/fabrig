@@ -41,6 +41,18 @@ fn members(
     step: history::Step,
     out: &mut Queue<Request>,
 ) {
+    members_at(d, wall, row, through, row.landing.preparation, step, out);
+}
+
+fn members_at(
+    d: &mut Domain,
+    wall: Wall,
+    row: &LandingRow,
+    through: Option<u16>,
+    round: u16,
+    step: history::Step,
+    out: &mut Queue<Request>,
+) {
     let base = round_base(row);
     for (index, member) in row.landing.members.iter().enumerate() {
         if member.candidate.is_none() || member.base != base {
@@ -52,8 +64,7 @@ fn members(
             continue;
         }
         let mut step = step.clone();
-        step.landing =
-            Some(history::InLanding { task: row.landing.task, round: row.landing.preparation, unit: member.unit });
+        step.landing = Some(history::InLanding { task: row.landing.task, round, unit: member.unit });
         d.write_event(wall, member.change, step, out);
     }
 }
@@ -100,37 +111,41 @@ pub(crate) fn run(
         || (row.landing.round.ending.is_some() && row.landing.round.ending != Some(policy::RoundEnd::Cut))
         || row.landing.phase == policy::Phase::Cancelled;
     let verdict = if superseded { Some(history::GateVerdict::Superseded) } else { verdict };
-    let mut context = row.clone();
-    context.landing.preparation = entry.preparation.unwrap_or(row.landing.preparation);
-    if superseded {
-        // Members retain their identities when a round drops its prefixes.
-        for member in &mut context.landing.members {
-            member.candidate =
-                if member.head.is_some() && member.base == entry.base { Some(flight.commit) } else { None };
-        }
-    }
     let key = crate::landing::input_commit(&flight.inputs, b"temper_key").expect("gate key");
-    let mut event = step(&context, history::What::Gate { gate: entry.gate, key }, Some(flight.commit));
-    event.base = None;
-    event.operation = history::Operation::Of(run.id);
-    event.attempt = attempt;
-    let mut changed = false;
-    if !same && verdict.is_none() && run.state != api::RunState::Completed {
-        event.source_at = Some(Wall::from_nanos(
-            env.wall
-                .as_nanos()
-                .saturating_sub(env.now.as_nanos().saturating_sub(run.created.as_nanos()))
-                .saturating_add(run.created.as_nanos().saturating_sub(env.now.as_nanos())),
-        ));
-        members(d, env.wall, &context, None, event.clone(), out);
-        changed = true;
+    let started = !same && verdict.is_none() && run.state != api::RunState::Completed;
+    if started || verdict.is_some() {
+        let prior;
+        let context = if superseded {
+            // Members retain their identities when a round drops its prefixes.
+            let mut context = row.clone();
+            for member in &mut context.landing.members {
+                member.candidate =
+                    if member.head.is_some() && member.base == entry.base { Some(flight.commit) } else { None };
+            }
+            prior = context;
+            &prior
+        } else {
+            &*row
+        };
+        let what = match verdict {
+            Some(verdict) => history::What::GateEnded { gate: entry.gate, key, verdict },
+            None => history::What::Gate { gate: entry.gate, key },
+        };
+        let mut event = step(context, what, Some(flight.commit));
+        event.base = None;
+        event.operation = history::Operation::Of(run.id);
+        event.attempt = attempt;
+        if started {
+            event.source_at = Some(Wall::from_nanos(
+                env.wall
+                    .as_nanos()
+                    .saturating_sub(env.now.as_nanos().saturating_sub(run.created.as_nanos()))
+                    .saturating_add(run.created.as_nanos().saturating_sub(env.now.as_nanos())),
+            ));
+        }
+        members_at(d, env.wall, context, None, entry.preparation.unwrap_or(row.landing.preparation), event, out);
     }
-    if let Some(verdict) = verdict {
-        event.what = history::What::GateEnded { gate: entry.gate, key, verdict };
-        members(d, env.wall, &context, None, event, out);
-        changed = true;
-    }
-    if changed || same {
+    if started || verdict.is_some() || same {
         row.run_entry_mut(flight.entry).expect("flight entry").run =
             Some(LandingRun { id: run.id, attempt, ended: verdict.is_some(), clock: flight.clock });
     }

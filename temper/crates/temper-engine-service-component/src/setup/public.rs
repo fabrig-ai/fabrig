@@ -36,10 +36,16 @@ pub(super) struct ReturnTo {
 fn event(engine: &mut Engine, event: domain::Event) {
     engine.events.push(root::Event::Forge(Box::new(event)));
 }
-fn full(engine: &Engine, forge: u16) -> bool {
-    super::lifecycle::busy(engine, forge)
-        || engine.setup.runs.len() == engine.setup.env.limits.runs
-        || engine.setup.public.len() == engine.setup.public.capacity()
+fn refusal(engine: &Engine, busy: bool) -> Option<domain::ForgeRefusal> {
+    if busy {
+        Some(domain::ForgeRefusal::Busy)
+    } else if let Some(full) = engine.setup.run_full() {
+        Some(domain::ForgeRefusal::Full(full))
+    } else if engine.setup.public.len() == engine.setup.public.capacity() {
+        Some(domain::ForgeRefusal::Busy)
+    } else {
+        None
+    }
 }
 fn stage(engine: &mut Engine, run: Token, plan: host::Plan) {
     engine.setup.staged.insert(run, plan).expect("public run room checked");
@@ -52,16 +58,9 @@ pub(crate) fn admin_connect(
     first: Option<domain::FirstAsk>,
     carried: Carried,
 ) {
-    if full(engine, forge) {
+    if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
         erase(engine, carried.number);
-        event(
-            engine,
-            domain::Event::ConnectAnswered {
-                forge,
-                request,
-                answer: domain::ConnectAnswer::Refused(domain::ForgeRefusal::Busy),
-            },
-        );
+        event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
         return;
     }
     let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
@@ -120,15 +119,8 @@ pub(crate) fn admin_connect(
     }
 }
 pub(crate) fn connect(engine: &mut Engine, forge: u16, request: Token, app: NonZeroU64, carried: Carried) {
-    if full(engine, forge) {
-        event(
-            engine,
-            domain::Event::ConnectAnswered {
-                forge,
-                request,
-                answer: domain::ConnectAnswer::Refused(domain::ForgeRefusal::Busy),
-            },
-        );
+    if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
+        event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
         return;
     }
     let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
@@ -161,15 +153,8 @@ pub(crate) fn connect(engine: &mut Engine, forge: u16, request: Token, app: NonZ
 }
 /// A connected Forgejo checks the carried tokens before keeping any of them.
 pub(crate) fn tokens_connect(engine: &mut Engine, forge: u16, request: Token, carried: Carried) {
-    if full(engine, forge) {
-        event(
-            engine,
-            domain::Event::ConnectAnswered {
-                forge,
-                request,
-                answer: domain::ConnectAnswer::Refused(domain::ForgeRefusal::Busy),
-            },
-        );
+    if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
+        event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
         return;
     }
     let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
@@ -200,15 +185,8 @@ pub(crate) fn tokens_connect(engine: &mut Engine, forge: u16, request: Token, ca
 }
 /// Replace checks the new values against the forge's kept identity (protocol/forge/engine.md, 2).
 pub(crate) fn replace(engine: &mut Engine, forge: u16, request: Token, carried: Carried) {
-    if full(engine, forge) {
-        event(
-            engine,
-            domain::Event::ConnectAnswered {
-                forge,
-                request,
-                answer: domain::ConnectAnswer::Refused(domain::ForgeRefusal::Busy),
-            },
-        );
+    if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
+        event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
         return;
     }
     let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
@@ -308,15 +286,8 @@ pub(super) fn tokens_failure(
     Some(Box::from(words))
 }
 pub(crate) fn manifest(engine: &mut Engine, forge: u16, request: Token, back: Option<Box<[u8]>>) {
-    if full(engine, forge) {
-        event(
-            engine,
-            domain::Event::ConnectAnswered {
-                forge,
-                request,
-                answer: domain::ConnectAnswer::Refused(domain::ForgeRefusal::Busy),
-            },
-        );
+    if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
+        event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
         return;
     }
     let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
@@ -354,13 +325,13 @@ fn pasted(bytes: &[u8], item: u16, invalid: &'static [u8]) -> Result<Secret, &'s
 pub(crate) fn install(engine: &mut Engine, forge: u16, request: Token, back: Option<Box<[u8]>>) {
     // The engine's own run on the forge holds an Install rather than refusing it (protocol/setup/reconcile.md, 1).
     let held = engine.setup.busy_internally(forge) && engine.setup.public.len() < engine.setup.public.capacity();
-    if !held && full(engine, forge) {
+    if !held && let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
         event(
             engine,
             domain::Event::InstallAnswered {
                 forge,
                 request,
-                answer: domain::InstallAnswer::Refused(domain::ForgeRefusal::Busy),
+                answer: domain::InstallAnswer::Refused(why),
                 stopped: None,
             },
         );
@@ -371,15 +342,10 @@ pub(crate) fn install(engine: &mut Engine, forge: u16, request: Token, back: Opt
     stage(engine, run, host::Plan::Install { forge });
 }
 pub(crate) fn accept(engine: &mut Engine, forge: u16, request: Token, installation: NonZeroU64) {
-    if full(engine, forge) {
+    if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
         event(
             engine,
-            domain::Event::AcceptAnswered {
-                forge,
-                request,
-                answer: domain::AcceptAnswer::Refused(domain::ForgeRefusal::Busy),
-                stopped: None,
-            },
+            domain::Event::AcceptAnswered { forge, request, answer: domain::AcceptAnswer::Refused(why), stopped: None },
         );
         return;
     }
@@ -423,7 +389,7 @@ fn accept_answer(end: &root::SetupEnd, installation: u64, stop: domain::Adoption
     }
 }
 #[expect(clippy::too_many_lines, reason = "each public caller keeps its terminal answer beside the other callers")]
-pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd) -> bool {
+pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd, full: Option<domain::ForgeFull>) -> bool {
     let Some(caller) = engine.setup.public.remove(&run) else { return false };
     if let root::SetupEnd::Stopped { reason, .. } = end {
         engine.notes.push(crate::Note::BoxLink { line: reason.clone() });
@@ -435,6 +401,9 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd) -> bo
     match caller {
         Caller::Manifest { forge, request, back } => {
             let answer = match end {
+                root::SetupEnd::Stopped { .. } if let Some(full) = full => {
+                    domain::ConnectAnswer::Refused(domain::ForgeRefusal::Full(full))
+                }
                 root::SetupEnd::Done { outcome: root::SetupOutcome::Manifest { state }, .. } => {
                     let page = back.is_some();
                     hold(engine, forge, state.clone(), back);
@@ -461,7 +430,7 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd) -> bo
             }
             root::SetupEnd::Stopped { reason, .. } => {
                 way_ended(engine, forge, held.as_deref(), reason);
-                super::routes::ended(engine, call);
+                super::routes::ended_with_reason(engine, call, if full.is_some() { Some(reason) } else { None });
             }
         },
         Caller::Connect { forge, request, number, pasted, stop } => {
@@ -481,21 +450,29 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd) -> bo
         }
         Caller::Install { forge, request, back } => {
             let answer = match end {
+                root::SetupEnd::Stopped { .. } if let Some(full) = full => {
+                    domain::InstallAnswer::Refused(domain::ForgeRefusal::Full(full))
+                }
                 root::SetupEnd::Done { outcome: root::SetupOutcome::Install { state, url }, .. } => {
                     hold(engine, forge, state.clone(), back);
                     domain::InstallAnswer::Link(url.clone())
                 }
                 root::SetupEnd::Done { .. } | root::SetupEnd::Stopped { .. } => domain::InstallAnswer::Connecting,
             };
+            let stopped = if full.is_some() { None } else { stopped };
             event(engine, domain::Event::InstallAnswered { forge, request, answer, stopped });
         }
         Caller::AcceptAsked { forge, request, installation, stop } => {
-            let answer = accept_answer(end, installation, stop);
+            let answer = match full {
+                Some(full) => domain::AcceptAnswer::Refused(domain::ForgeRefusal::Full(full)),
+                None => accept_answer(end, installation, stop),
+            };
+            let stopped = if full.is_some() { None } else { stopped };
             event(engine, domain::Event::AcceptAnswered { forge, request, answer, stopped });
         }
         Caller::Access { forge, request } => {
             let why = match end {
-                root::SetupEnd::Stopped { reason, .. } if reason.as_ref() == b"setup host: busy" => {
+                root::SetupEnd::Stopped { reason, .. } if full.is_some() || reason.as_ref() == b"setup host: busy" => {
                     domain::AdoptionRefusal::InFlight
                 }
                 root::SetupEnd::Done { .. } | root::SetupEnd::Stopped { .. } => domain::AdoptionRefusal::Unreachable,
@@ -504,6 +481,9 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd) -> bo
         }
         Caller::Reachable { forge, request } => {
             let answer = match end {
+                root::SetupEnd::Stopped { .. } if let Some(full) = full => {
+                    domain::ReachableAnswer::Refused(domain::ForgeRefusal::Full(full))
+                }
                 root::SetupEnd::Stopped { reason, .. } if reason.as_ref() == b"setup host: busy" => {
                     domain::ReachableAnswer::Refused(domain::ForgeRefusal::Busy)
                 }
@@ -528,7 +508,7 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd) -> bo
             }
             root::SetupEnd::Stopped { reason, .. } => {
                 way_ended(engine, forge, held.as_deref(), reason);
-                super::routes::ended(engine, call);
+                super::routes::ended_with_reason(engine, call, if full.is_some() { Some(reason) } else { None });
             }
         },
     }
@@ -596,17 +576,10 @@ pub(super) fn take_back(engine: &mut Engine, forge: u16, state: &[u8]) -> Option
 }
 
 pub(crate) fn reachable(engine: &mut Engine, forge: u16, request: Token, installation: Option<u64>, page: u32) {
-    if engine.setup.reading(forge)
-        || engine.setup.runs.len() == engine.setup.env.limits.runs
-        || engine.setup.public.len() == engine.setup.public.capacity()
-    {
+    if let Some(why) = refusal(engine, engine.setup.reading(forge)) {
         event(
             engine,
-            domain::Event::ReachableAnswered {
-                forge,
-                request,
-                answer: domain::ReachableAnswer::Refused(domain::ForgeRefusal::Busy),
-            },
+            domain::Event::ReachableAnswered { forge, request, answer: domain::ReachableAnswer::Refused(why) },
         );
         return;
     }
@@ -712,7 +685,7 @@ fn accept_failure(
 
 /// A person's adoption asks on its path before the bot can locate it (protocol/setup/reconcile.md, 4).
 pub(crate) fn adopt_access(engine: &mut Engine, forge: u16, request: Token, owner: Box<[u8]>, name: Box<[u8]>) {
-    if full(engine, forge) {
+    if refusal(engine, super::lifecycle::busy(engine, forge)).is_some() {
         event(engine, domain::Event::AccessAnswered { forge, request, answer: Err(domain::AdoptionRefusal::InFlight) });
         return;
     }

@@ -21,7 +21,7 @@ impl Domain {
                     let mut held = false;
                     for entry in &row.queue {
                         if entry.after == *after {
-                            held = matches_hold(&entry.state);
+                            held = can_start_code(&entry.state);
                         }
                     }
                     if !held {
@@ -90,15 +90,14 @@ impl Domain {
         Ok(())
     }
 }
-fn matches_hold(state: &FollowState) -> bool {
+fn can_start_code(state: &FollowState) -> bool {
     match state {
-        FollowState::HeldByOwner(_) => true,
+        FollowState::HeldByOwner(_) | FollowState::Ended(_) => true,
         FollowState::NotMade
         | FollowState::WaitsWord
         | FollowState::WaitsFor(_)
         | FollowState::Producing
-        | FollowState::Held(_)
-        | FollowState::Ended(_) => false,
+        | FollowState::Held(_) => false,
     }
 }
 #[expect(clippy::too_many_arguments, reason = "the keyed admission and act travel together")]
@@ -128,7 +127,7 @@ pub(crate) fn asked(
     let refusal = match result {
         Ok(()) => {
             let row = d.follow_row(project, follow).expect("accepted act");
-            super::save(row, out);
+            super::save(row, false, out);
             None
         }
         Err(why) => {

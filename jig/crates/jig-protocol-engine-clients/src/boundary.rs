@@ -236,6 +236,7 @@ pub enum MintRefusal {
     Bound,
     NotReady,
     Busy,
+    Full(people::TableFull),
 }
 #[derive(Debug)]
 pub struct Settings {

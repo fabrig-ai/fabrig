@@ -186,6 +186,17 @@ pub enum SetUpRefusal {
     NotUnderTheBox,
     Busy,
     Invalid,
+    Full(ForgeFull),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ForgeFull {
+    pub table: ForgeTable,
+    pub figure: u32,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForgeTable {
+    Forges,
+    SetupRuns,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SetUpAnswer {
@@ -1129,23 +1140,26 @@ pub(crate) fn trimmed_app_key(mut pem: &[u8]) -> &[u8] {
 
 /// Stable names and words for forge connection refusals (client/forge/records.md).
 #[must_use]
-pub fn connect_refusal(why: &temper_client_protocol_wire::v1::ForgeRefusal) -> (&'static [u8], &'static [u8]) {
-    match why {
-        temper_client_protocol_wire::v1::ForgeRefusal::Role => (b"role", b"not the deployment's owner"),
-        temper_client_protocol_wire::v1::ForgeRefusal::NoSuchForge => (b"no_such_forge", b"no such forge"),
-        temper_client_protocol_wire::v1::ForgeRefusal::NotTaken => (b"not_taken", b"not taken by this forge"),
-        temper_client_protocol_wire::v1::ForgeRefusal::Connected => {
-            (b"connected", b"connected already: forge replace replaces its key or tokens")
-        }
-        temper_client_protocol_wire::v1::ForgeRefusal::NotConnected => {
-            (b"not_connected", b"not connected: connect it first")
-        }
-        temper_client_protocol_wire::v1::ForgeRefusal::Busy => (b"busy", b"busy"),
-        temper_client_protocol_wire::v1::ForgeRefusal::NoKey => (b"no_key", b"no key"),
-        temper_client_protocol_wire::v1::ForgeRefusal::FirstIsBot => {
-            (b"first_is_bot", b"the organization is the bot's login: name another organization")
-        }
-    }
+pub fn connect_refusal(why: &w::ForgeRefusal) -> (&'static [u8], Box<[u8]>) {
+    use w::ForgeRefusal as F;
+    let (name, words): (&[u8], &[u8]) = match why {
+        F::Role => (b"role", b"not the deployment's owner"),
+        F::NoSuchForge => (b"no_such_forge", b"no such forge"),
+        F::NotTaken => (b"not_taken", b"not taken by this forge"),
+        F::Connected => (b"connected", b"connected already: forge replace replaces its key or tokens"),
+        F::NotConnected => (b"not_connected", b"not connected: connect it first"),
+        F::Busy => (b"busy", b"busy"),
+        F::NoKey => (b"no_key", b"no key"),
+        F::FirstIsBot => (b"first_is_bot", b"the organization is the bot's login: name another organization"),
+        F::Full(full) => return (b"full", super::words::forge_full(wire_full(full))),
+    };
+    (name, Box::from(words))
+}
+
+/// The two public refusal variants share their capacity record.
+#[must_use]
+pub fn wire_full(full: &w::ForgeFull) -> ForgeFull {
+    crate::generated::client_wire::forge_full_to_domain(full.clone())
 }
 
 /// One accepted, usable installation makes repositories reachable.

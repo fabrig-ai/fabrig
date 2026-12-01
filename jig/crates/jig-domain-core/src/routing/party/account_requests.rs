@@ -49,6 +49,9 @@ pub(crate) fn outcome(core: &crate::Core, answer: accounts::Answer) -> people::O
         | accounts::Refusal::NotKept { why: accounts::KeyFailure::NotStored } => {
             return people::Outcome::Again(people::Again::NotReady);
         }
+        accounts::Refusal::NotKept { why: accounts::KeyFailure::Full(full) } => {
+            return people::Outcome::Again(people::Again::TableFull(full));
+        }
         accounts::Refusal::ProgramNameReserved => people::Refusal::ProgramNameReserved,
         accounts::Refusal::Limit { bound } => people::Refusal::Limit { which: limit(bound) },
         accounts::Refusal::NoTerminal => people::Refusal::NoTerminal,
