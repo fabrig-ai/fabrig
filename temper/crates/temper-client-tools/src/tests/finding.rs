@@ -1118,51 +1118,55 @@ fn finding_show_and_list_print_delivery_in_text_and_json() {
         (Some(Delivery::Unknown), "delivery unknown", "holding: delivery unknown\n", r#"{"state":"unknown"}"#.into()),
         (None, "-", "", "null".into()),
     ] {
-        let (holder, holder_words, holder_json) = if delivery.is_some() {
-            (w::Holder::Task(w::HolderTask { number: 17817 }), "task 17817", r#"{"task":17817}"#)
-        } else {
-            (w::Holder::Party(w::HolderParty { number: 8 }), "party 8", r#"{"party":8}"#)
-        };
-        let row = w::FindingRow { holder, delivery, ..row() };
-        let mut doc = document();
-        doc.rows = List::from_boxed(Box::new([row.clone()]));
-        let detail = w::FindingDetail {
-            row,
-            body: b"Boot twice".as_slice().into(),
-            filer: w::Filer::Party(w::HolderParty { number: 8 }),
-            blame: None,
-            outlook: Box::new([]),
-        };
-        let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
-        let subject = finding::subject(doc.project, None, false);
-        let json_fields = format!(r#""holder":{holder_json},"delivery":{json_delivery},"at":77"#);
-        for json in [false, true] {
-            let mut root = root();
-            let list = root.submit_call(f::call(&["finding", "list", "--project", "shop"]), json);
-            deliver_document(&mut root, &subject, &doc);
-            let list = root.answer(list).unwrap();
-            assert_eq!(list.status, 0);
-            let show = root.submit_prepared(f::call(&["finding", "show", "3/12"]), json, None);
-            root.serve_readout(
-                show,
-                client::Readout::Family { family: wire::FORGE, record: Some(wire::finding_answer(&answer)) },
-            );
-            let show = root.answer(show).unwrap();
-            assert_eq!(show.status, 0);
-            if json {
-                for printed in [&list, &show] {
-                    f::unique_keys(&printed.stdout).unwrap();
-                    assert!(f::has(printed, json_fields.as_bytes()), "{json_fields}");
-                }
-            } else {
-                let expected =
-                    format!("3/12 · new · red · medium · tests · {holder_words} · {short} · Flaky boot\n[cut]\n");
-                assert!(list.stdout.ends_with(expected.as_bytes()), "{expected}");
-                let expected = format!(
-                    "3/12 · new · red · medium · tests · {holder_words} · Flaky boot\nfiler: party 8\nfiled: 77\n{holding_line}handed on: words, not code\n\nBoot twice\n"
-                );
-                assert_eq!(show.stdout.as_ref(), expected.as_bytes());
+        check_delivery_row(delivery, short, holding_line, &json_delivery);
+    }
+}
+
+fn check_delivery_row(delivery: Option<w::FindingDelivery>, short: &str, holding_line: &str, json_delivery: &str) {
+    let (holder, holder_words, holder_json) = if delivery.is_some() {
+        (w::Holder::Task(w::HolderTask { number: 17817 }), "task 17817", r#"{"task":17817}"#)
+    } else {
+        (w::Holder::Party(w::HolderParty { number: 8 }), "party 8", r#"{"party":8}"#)
+    };
+    let row = w::FindingRow { holder, delivery, ..row() };
+    let mut doc = document();
+    doc.rows = List::from_boxed(Box::new([row.clone()]));
+    let detail = w::FindingDetail {
+        row,
+        body: b"Boot twice".as_slice().into(),
+        filer: w::Filer::Party(w::HolderParty { number: 8 }),
+        blame: None,
+        outlook: Box::new([]),
+    };
+    let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
+    let subject = finding::subject(doc.project, None, false);
+    let json_fields = format!(r#""holder":{holder_json},"delivery":{json_delivery},"at":77"#);
+    for json in [false, true] {
+        let mut root = root();
+        let list = root.submit_call(f::call(&["finding", "list", "--project", "shop"]), json);
+        deliver_document(&mut root, &subject, &doc);
+        let list = root.answer(list).unwrap();
+        assert_eq!(list.status, 0);
+        let show = root.submit_prepared(f::call(&["finding", "show", "3/12"]), json, None);
+        root.serve_readout(
+            show,
+            client::Readout::Family { family: wire::FORGE, record: Some(wire::finding_answer(&answer)) },
+        );
+        let show = root.answer(show).unwrap();
+        assert_eq!(show.status, 0);
+        if json {
+            for printed in [&list, &show] {
+                f::unique_keys(&printed.stdout).unwrap();
+                assert!(f::has(printed, json_fields.as_bytes()), "{json_fields}");
             }
+        } else {
+            let expected =
+                format!("3/12 · new · red · medium · tests · {holder_words} · {short} · Flaky boot\n[cut]\n");
+            assert!(list.stdout.ends_with(expected.as_bytes()), "{expected}");
+            let expected = format!(
+                "3/12 · new · red · medium · tests · {holder_words} · Flaky boot\nfiler: party 8\nfiled: 77\n{holding_line}handed on: words, not code\n\nBoot twice\n"
+            );
+            assert_eq!(show.stdout.as_ref(), expected.as_bytes());
         }
     }
 }

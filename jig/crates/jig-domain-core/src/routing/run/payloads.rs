@@ -122,7 +122,7 @@ pub(crate) fn route_answer(
     };
     let proof = core.proofs.get_mut(&run.raw()).expect("terminal proof pre-reserved");
     proof.terminal =
-        Some(crate::TerminalRecord { task: run.raw(), attempt: attempt.raw(), cumulative, end: end.clone() });
+        Some(Box::new(crate::TerminalRecord { task: run.raw(), attempt: attempt.raw(), cumulative, end: end.clone() }));
     let token = core.internal(crate::routing::flight::Internal::Answer { task: run.raw(), attempt: attempt.raw() });
     work.push(Work::Tasks(tasks::Event::Activation {
         reads_project: false,

@@ -1,5 +1,7 @@
 //! The holding state in a finding's readout (temper/docs/design/domain/finding-holdings.md, 9).
-use super::{Encoder, Text, w};
+use skein_json::writer::Encoder;
+use temper_client_protocol_wire::v1 as w;
+use temper_client_tools_jig::jig::render::Text;
 
 fn state_word(state: &w::FindingHoldingState) -> &'static [u8] {
     match state {
@@ -31,14 +33,16 @@ fn state_text(state: &w::FindingHoldingState, out: &mut Text) {
         out.put(suffix);
     }
 }
-pub(super) fn short(delivery: Option<&w::FindingDelivery>, out: &mut Text) {
+/// The delivery column of a finding list.
+pub fn short(delivery: Option<&w::FindingDelivery>, out: &mut Text) {
     match delivery {
         None => out.put(b"-"),
         Some(w::FindingDelivery::Unknown) => out.put(b"delivery unknown"),
         Some(w::FindingDelivery::Held(held)) => state_text(&held.state, out),
     }
 }
-pub(super) fn holding(delivery: &w::FindingDelivery, out: &mut Text) {
+/// The holding line of a finding detail.
+pub fn holding(delivery: &w::FindingDelivery, out: &mut Text) {
     out.put(b"holding: ");
     match delivery {
         w::FindingDelivery::Unknown => out.put(b"delivery unknown"),
@@ -73,7 +77,8 @@ pub(super) fn holding(delivery: &w::FindingDelivery, out: &mut Text) {
     }
     out.put(b"\n");
 }
-pub(super) fn json(delivery: Option<&w::FindingDelivery>, out: &mut Encoder) {
+/// The delivery value of a finding row in JSON.
+pub fn json(delivery: Option<&w::FindingDelivery>, out: &mut Encoder) {
     let Some(delivery) = delivery else {
         out.null();
         return;

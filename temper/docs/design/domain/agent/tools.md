@@ -267,8 +267,11 @@
 - **`finding`,** of the delegate family, declared where `goal` and
   `change` are, so that a chat, a goal's coordinator and a standing role
   file and triage findings in their task's project (`../findings.md`,
-  sections 4 and 6; `../areas.md`, sections 5 and 7). One tool, its
-  `act` saying which:
+  sections 4 and 6; `../areas.md`, sections 5 and 7). The compact
+  declaration shows `until` as an object, with its three alternatives
+  in the description: “Findings. Defer via until {answer}, {task} or
+  {at} (epoch ns). read_docs host-tools.” The whole form names their types
+  and bounds. One tool, its `act` saying which:
   - `{"act": "file", "kind", "severity", "area", "title", "body"}`,
     `kind` one of `qa`, `flake`, `red`, `review` and `feedback`,
     `severity` one of `low`, `medium` and `high`, `area` optional, title

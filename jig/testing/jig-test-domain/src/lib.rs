@@ -52,7 +52,6 @@ impl Record {
 }
 
 /// One mutation in an atomic decision.
-#[expect(clippy::large_enum_variant, reason = "the test store stages the typed record by value")]
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Write {
     /// Drop a task transcript whole (jig/docs/design/domain/people/acts.md, 2; jig/docs/design/protocol/store/transcripts.md, 5, jig/docs/design/protocol/store/growth.md, 1.1).

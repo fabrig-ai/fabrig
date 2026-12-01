@@ -1,6 +1,7 @@
 //! Live run proofs and their restoration bounds (`jig/docs/design/domain/engine/restart.md` and `jig/docs/design/domain/engine/executors.md`).
 use crate::engine::{Peer, Request, host::Assemble};
 use crate::{Core, CoreKey, Key, Output, RunProof, TerminalRecord, start};
+use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::{Queue, Token, length::len_u64};
 
@@ -62,7 +63,7 @@ impl Core {
             Some(turn) => turn.cumulative,
             None => 0,
         };
-        proof.terminal = Some(TerminalRecord { task: run.raw(), attempt: attempt.raw(), cumulative, end });
+        proof.terminal = Some(Box::new(TerminalRecord { task: run.raw(), attempt: attempt.raw(), cumulative, end }));
     }
 
     pub(crate) fn committed_terminal(&self, task: u64, attempt: u64) -> Option<TerminalRecord> {
@@ -73,7 +74,7 @@ impl Core {
         if proof.attempt != attempt {
             return None;
         }
-        proof.terminal.clone()
+        proof.terminal.as_deref().cloned()
     }
 
     /// Restore one current claim only when it matches the live task's

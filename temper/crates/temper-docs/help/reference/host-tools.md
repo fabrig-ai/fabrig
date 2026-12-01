@@ -12,7 +12,7 @@ File, pull-file and compare replies fit min(core.call_answer_bytes minus tool na
 
 ## finding
 
-File, triage, repair, defer or read findings. More: escalate and repair's answered; read_docs search "finding" on host-tools.
+Findings. Defer via until {answer}, {task} or {at} (epoch ns). read_docs host-tools.
 
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.

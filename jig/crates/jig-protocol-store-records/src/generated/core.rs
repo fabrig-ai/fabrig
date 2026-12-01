@@ -2042,7 +2042,7 @@ pub fn run_proof_to_domain(record: crate::core_v6::RunProof, context: &crate::co
         },
         terminal: match field_000015 {
             Some(item) => {
-                let converted = terminal_record_to_domain(item, context)?;
+                let converted = Box::new(terminal_record_to_domain(item, context)?);
                 Some(converted)
             }
             None => None,

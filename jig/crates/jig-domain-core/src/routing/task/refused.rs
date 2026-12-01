@@ -85,7 +85,7 @@ fn answer_refused(
     {
         let proof = core.proofs.get_mut(&task).expect("answer proof reserved");
         let end = tasks::End::Failed(tasks::Class::Invalid);
-        proof.terminal = Some(crate::TerminalRecord {
+        proof.terminal = Some(Box::new(crate::TerminalRecord {
             task,
             attempt,
             cumulative: match proof.turn {
@@ -93,7 +93,7 @@ fn answer_refused(
                 None => 0,
             },
             end: end.clone(),
-        });
+        }));
         let token = core.internal(Internal::Acknowledge);
         super::follow(
             core,

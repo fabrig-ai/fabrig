@@ -3660,7 +3660,7 @@ fn a_run_watch_stays_open_between_attempts_and_the_new_attempt_starts_at_zero() 
     open_run_watch(&mut core, &limits, 30);
     run_text_outputs(&mut core, &limits, 7, 1, 0, b"old");
     core.proofs.get_mut(&1).unwrap().terminal =
-        Some(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked });
+        Some(Box::new(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked }));
     watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::HoldTask { task: 1, why: tasks::Hold::Budget }));
     let ended = finish_watch_outputs(&mut core, &limits);
     let Output::Port(Request::Held(held)) = &ended[0] else { panic!("idle run document") };
@@ -4709,7 +4709,7 @@ fn retained_writing_reconciles_public_proof_changes_even_without_watchers() {
             }
             3 => {
                 core.proofs.get_mut(&1).unwrap().terminal =
-                    Some(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked });
+                    Some(Box::new(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked }));
             }
             _ => unreachable!(),
         }

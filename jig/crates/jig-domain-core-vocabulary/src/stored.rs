@@ -559,8 +559,9 @@ pub struct RunProof {
     pub turn: Option<TurnProof>,
     /// Accepted worker offer or root-translated unpriced terminal; present iff the
     /// child answered this current attempt. At most twice task result bytes before normalization;
-    /// cleared on replacement/end.
-    pub terminal: Option<TerminalRecord>,
+    /// cleared on replacement/end. Kept out of line so claim growth does not
+    /// reserve the terminal inline in every store record carrier.
+    pub terminal: Option<Box<TerminalRecord>>,
     /// Setting number of the worker selected at preparation, none on an engine host.
     pub worker: Option<u32>,
     /// Highest part acknowledged for this attempt, including parts a turn retired.

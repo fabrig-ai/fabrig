@@ -3,8 +3,7 @@ use super::{Act, Limits, Pending, jig, w};
 use alloc::boxed::Box;
 use jig::render::Text;
 use skein_json::writer::Encoder;
-
-mod delivery;
+use temper_client_tools_attention::finding_delivery as delivery;
 
 fn holder(value: &w::Holder, out: &mut Text) {
     match value {

@@ -59,7 +59,7 @@ pub fn run() -> core::RunProof {
         outstanding: Box::new([13]),
         holding_offers: Box::new([]),
         turn: Some(core::TurnProof { turn: 3, cumulative: 17, read: Some(12) }),
-        terminal: Some(terminal()),
+        terminal: Some(Box::new(terminal())),
     }
 }
 #[must_use]

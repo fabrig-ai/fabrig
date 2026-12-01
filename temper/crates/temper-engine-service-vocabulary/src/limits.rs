@@ -301,7 +301,7 @@ const ROOT: Root = Root {
         loads: 2,
         // Two rows per load page, bounding each owner read’s work.
         rows: 2,
-        // The whole note's 70,208 owned bytes and its 264-byte temper record slot.
+        // The whole note's 70,208 owned bytes and room for up to 264 carrier bytes.
         bytes: 70_472,
         // The same whole note and record slot fit the reply before source derivation.
         reply_bytes: 70_472,

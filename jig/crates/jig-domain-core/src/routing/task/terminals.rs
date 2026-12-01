@@ -201,7 +201,9 @@ pub(crate) fn acknowledged(
             if parked {
                 terminal.end = tasks::End::Parked;
             }
-            out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Terminal(terminal.clone()))))));
+            out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Terminal(
+                terminal.as_ref().clone(),
+            ))))));
         }
         out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
     }
