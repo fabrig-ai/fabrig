@@ -104,8 +104,8 @@ pub(crate) fn ended(
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
-    drop(core.reported_waits.remove(&task));
-    let _pending = core.pending_note_briefs.remove(&task);
+    let _reported = core.waits.discard_report(task);
+    core.preparation.cancel_note_wait(task);
     let position = core.ending_positions.remove(&task).expect("ended row assigned its result position");
     let mut ended = crate::routing::view::routes::route_view(
         core,
@@ -242,11 +242,9 @@ pub(crate) fn release(
 pub(crate) fn activate(core: &mut Core, task: u64) {
     // A suspension window can activate without publishing (domain/engine/executors.md, 6).
     if core.tasks.task(task).is_some() {
-        core.wait_alarms.changed(task);
+        core.waits.alarms_mut().changed(task);
     }
-    let needs_load = core.pending_note_briefs.get(&task) == Some(&crate::routing::NoteBrief::Activation);
-    if core.settling() || needs_load {
-        let _pending = core.pending_note_briefs.remove(&task);
-    }
+    let settling = core.settling();
+    let needs_load = core.preparation.activate_note_wait(task, settling);
     crate::routing::children::remember_due(core, task, needs_load);
 }

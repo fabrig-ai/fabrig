@@ -17,7 +17,7 @@ fn unread_window(transient: u32, closed: bool) -> (Core, Limits) {
     proof.window = Some(CurrentWindow { attempt: 1, turn: 1, closed });
     core.proofs.insert(1, proof).unwrap();
     core.begin_transcript(1, 1, Some((1, 1)));
-    core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    core.preparation.keep_context(1, core.tasks.run_context(1).unwrap());
     crate::routing::run::preparation::begin(&mut core, 1).expect("fixture attempt");
     core.transcripts.get_mut(&1).unwrap().append_text(Some(b"partial text".as_slice().into()), 128);
     (core, limits)
@@ -38,7 +38,7 @@ fn assert_fresh(core: &Core, work: &mut Queue<Work>) {
     let Some(Work::StartBrief { task }) = work.pop() else { panic!("unread tail continues the brief") };
     assert_eq!(task, 1);
     assert!(work.is_empty(), "no preparation failure is counted");
-    assert!(core.contexts.contains_key(&1));
+    assert!(core.preparation.contexts().contains_key(&1));
     let transcript = core.transcripts.get(&1).unwrap();
     assert!(transcript.window.is_none());
     assert!(transcript.last.is_none());
@@ -112,7 +112,7 @@ fn assert_open_unread_counts(before: u32) {
         panic!("an unread resume spends one transient try");
     };
     assert!(work.is_empty());
-    assert!(!core.contexts.contains_key(&1));
+    assert!(!core.preparation.contexts().contains_key(&1));
     assert!(!core.transcripts.contains_key(&1));
     send_task(&mut core, &limits, event);
     assert_eq!(core.tasks.task(1).unwrap().tries.transient, before.checked_add(1).expect("one counted failure"));

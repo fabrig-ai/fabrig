@@ -89,7 +89,7 @@ impl Pending {
 pub(super) fn begin(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, mut claim: Pending) -> Queue<Output> {
     let task = claim.task;
     let attempt = claim.attempt;
-    let workspace = core.brief_workspaces.get(&task).expect("checked workspace");
+    let workspace = core.preparation.workspace(task).expect("checked workspace");
     claim.remaining = List::with_capacity(u32::try_from(workspace.parts.len()).expect("bounded workspace connectors"));
     for &part in &workspace.parts {
         claim.remaining.push(part).expect("counted workspace");
@@ -100,7 +100,7 @@ pub(super) fn begin(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, 
         return check(core, env, work, request, ready);
     }
     let mut out = Queue::uncapped();
-    let workspace = core.brief_workspaces.get(&task).expect("checked workspace");
+    let workspace = core.preparation.workspace(task).expect("checked workspace");
     let row = core.tasks.task(task).expect("prepared task");
     for part in &workspace.parts {
         out.push(Output::Port(Request::Ask(
@@ -159,8 +159,8 @@ fn current(core: &Core, env: &Env<Limits>, task: u64, run: &RunCheck) -> Option<
     if core.stopping() || core.settling() {
         return None;
     }
-    let context = super::parts::preparation_facts(core, core.contexts.get(&task)?)?;
-    let writes = core.brief_workspaces.get(&task)?.writes.clone();
+    let context = super::parts::preparation_facts(core, core.preparation.context(task)?)?;
+    let writes = core.preparation.workspace(task)?.writes.clone();
     let valid = match run {
         RunCheck::Agent { budget, accounts, placement } => match core.run_admission(&context, env.wall, writes) {
             crate::RunAdmission::Allow(allowance) => {
@@ -204,8 +204,8 @@ fn check(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, request: To
         RunCheck::Job { .. } => 0,
     };
     let writes =
-        core::mem::replace(&mut core.brief_workspaces.get_mut(&task).expect("prepared workspace").holds, Box::new([]));
-    drop(core.contexts.remove(&task));
+        core::mem::replace(&mut core.preparation.workspace_mut(task).expect("prepared workspace").holds, Box::new([]));
+    core.preparation.discard_context(task);
     work.push(Work::Tasks(tasks::Event::Claim {
         session_end,
         offered,
@@ -282,8 +282,8 @@ pub(crate) fn done(core: &mut Core, Pending { task, attempt, mut run, .. }: Pend
     }
     let proof = core.proofs.get(&task).expect("claim proof pre-reserved");
     out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
-    let _attempt = core.preparation_attempts.remove(&task);
-    let workspace = core.brief_workspaces.remove(&task).expect("claimed workspace");
+    core.preparation.discard_attempt(task);
+    let workspace = core.preparation.take_workspace(task).expect("claimed workspace");
     if let ClaimedRun::Agent { assignment, settled_parts, unrendered, .. } = &mut run {
         if core.tasks.quiet_wake(task).is_some() {
             for word in &assignment.messages {

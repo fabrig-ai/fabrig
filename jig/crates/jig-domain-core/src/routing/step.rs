@@ -63,7 +63,7 @@ pub(crate) fn step_tasks_with_charters(
             *reads_project = core.task_reads_project(*task);
         }
     }
-    let park = core.wait_alarms.park_terminal(&mut event);
+    let park = core.waits.alarms().park_terminal(&mut event);
     let quiet_news_due = crate::runs::waits::alarm::quiet_news_due(core, &event, env.wall);
     let before = out.len();
     let env = env.with(env.limits.tasks);
@@ -75,7 +75,7 @@ pub(crate) fn step_tasks_with_charters(
             } = request
                 && *acknowledged == task
             {
-                if let Some(hold) = core.wait_alarms.parked(&core.tasks, task) {
+                if let Some(hold) = core.waits.alarms_mut().parked(&core.tasks, task) {
                     tasks::step(&mut core.tasks, &env, hold, out);
                 }
                 break;

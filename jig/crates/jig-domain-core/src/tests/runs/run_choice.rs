@@ -411,7 +411,7 @@ fn a_suspended_tasks_account_and_credential_waits_still_name_their_cause() {
     let (mut core, limits) = ready(false);
     suspended_on_second(&mut core, &limits);
     assert_eq!(core.run_choice(TASK).unwrap().placement.channel, SECOND);
-    assert_eq!(core.workspace_credentials.insert(TASK, Box::new([7])), Ok(None));
+    assert_eq!(core.preparation.keep_credentials(TASK, Box::new([7])), None);
     let context = core.tasks.run_context(TASK).unwrap();
     assert_eq!(core.run_admission(&context, core.run_wall, Box::new([])), RunAdmission::Wait(RunWait::Credential));
     assert_eq!(document_wait(&core, &limits), Some(TaskRunWait::Credential));
@@ -475,7 +475,7 @@ fn a_due_agent_s_readiness_is_its_admission_in_every_state() {
             State::Usable | State::NoHost | State::Limited | State::BudgetWithoutHost => false,
         };
         if credential {
-            assert_eq!(core.workspace_credentials.insert(TASK, Box::new([7])), Ok(None));
+            assert_eq!(core.preparation.keep_credentials(TASK, Box::new([7])), None);
             assert!(!core.credentials_ready(TASK, core.run_now));
         }
         let mut row = core.tasks.task(TASK).unwrap().clone();
@@ -505,7 +505,7 @@ fn a_due_agent_s_readiness_is_its_admission_in_every_state() {
         assert_eq!(core.tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due), "{state:?}");
         assert_eq!(core.run_admission(&context, core.run_wall, Box::new([])), expected, "{state:?}");
         assert_eq!(core.agent_ready(TASK, false, core.run_now, core.run_wall), is_ready, "{state:?}");
-        core.due.insert(TASK, false).expect("due fixture fits");
+        core.preparation.remember_due(TASK, false);
         assert_eq!(core.due_ready(core.run_now, core.run_wall), is_ready, "{state:?}");
         assert_eq!(core.take_due(core.run_now, core.run_wall).is_some(), is_ready, "{state:?}");
     }
@@ -539,7 +539,7 @@ fn run_and_job_checks_move_only_the_suspended_tasks_deadline() {
             assert_eq!(admission, RunAdmission::Hold(tasks::Hold::Deadline));
             assert_eq!(job, Err(RunAdmission::Hold(tasks::Hold::Deadline)));
             // A credential wait cannot hide the moved deadline's hold.
-            assert_eq!(core.workspace_credentials.insert(TASK, Box::new([7])), Ok(None));
+            assert_eq!(core.preparation.keep_credentials(TASK, Box::new([7])), None);
             assert_eq!(
                 core.run_admission(&context, minute(at), Box::new([])),
                 RunAdmission::Hold(tasks::Hold::Deadline)
@@ -695,7 +695,7 @@ fn a_lower_numbered_goals_waiting_run_starts_first() {
         );
         while out.pop().is_some() {}
         for task in [NEWER, OLDER] {
-            core.due.insert(task, false).expect("due fixture fits");
+            core.preparation.remember_due(task, false);
         }
         let env = Env { now: Time::ZERO, wall: LATER, limits };
         assert_ne!(core.due(env.now, env.wall), Some(Timer::Activate), "both runs wait for the occupied slot");
@@ -722,8 +722,11 @@ fn a_lower_numbered_goals_waiting_run_starts_first() {
         for (task, remaining) in [(expected, 1), (other, 0)] {
             assert_eq!(core.due(env.now, env.wall), Some(Timer::Activate), "the freed slot makes work eligible");
             drop(fire(&mut core, &env, Timer::Activate));
-            assert!(core.contexts.contains_key(&task), "task {task} prepares: {older_priority:?}, {newer_priority:?}");
-            assert_eq!(core.due.len(), remaining, "each fire takes exactly one task");
+            assert!(
+                core.preparation.contexts().contains_key(&task),
+                "task {task} prepares: {older_priority:?}, {newer_priority:?}"
+            );
+            assert_eq!(core.preparation.due_tasks().len(), remaining, "each fire takes exactly one task");
         }
     }
 }
@@ -778,7 +781,7 @@ fn an_unknown_reset_wait_has_no_readiness_spin_after_a_long_advance() {
     let (mut core, limits) = ready(false);
     account(&mut core, &limits, accounts::Event::Limited { account: 1, reset: None });
     core.run_now = Time::ZERO.saturating_add(Duration::from_secs(1_000_000));
-    core.due.insert(TASK, false).expect("due fixture fits");
+    core.preparation.remember_due(TASK, false);
     assert!(!core.due_ready(core.run_now, core.run_wall));
     assert_eq!(
         core.run_choice(TASK),
@@ -1011,7 +1014,7 @@ fn a_usable_terminal_pauses_each_claim_without_spending_a_try() {
         assert_eq!(reason.as_ref(), b"account 0's source ended the run and is usable again");
         assert!(reason.len() <= skein_lib::usize_of(tasks::REASON_BYTES));
         let paused = row.phase.clone();
-        core.due.insert(TASK, false).expect("due fixture fits");
+        core.preparation.remember_due(TASK, false);
         env.now = Time::from_nanos(until.as_nanos() - 1);
         env.wall = Wall::from_nanos(until.as_nanos() - 1);
         let out = fire(&mut core, &env, Timer::Tasks);
@@ -1066,7 +1069,7 @@ fn an_unusable_terminal_rechecks_and_waits_for_its_account() {
             core.run_choice(TASK),
             Err(RunWait::Account { account: Some(0), source: Some(1), why: accounts::WaitWhy::Source(source.state) })
         );
-        core.due.insert(TASK, false).expect("due fixture fits");
+        core.preparation.remember_due(TASK, false);
         assert!(!core.due_ready(core.run_now, core.run_wall));
         assert!(core.take_due(core.run_now, core.run_wall).is_none());
     }
@@ -1084,14 +1087,14 @@ fn a_retained_due_context_is_refreshed_before_preparation() {
 #[test]
 fn a_held_tasks_due_context_leaves_the_queue() {
     let (mut core, limits) = ready(false);
-    core.due.insert(TASK, false).expect("due fixture fits");
+    core.preparation.remember_due(TASK, false);
     drop(watch_outputs(
         &mut core,
         &limits,
         CoreEvent::Tasks(tasks::Event::Hold { task: TASK, why: tasks::Hold::Uncertain { entry: 1 } }),
     ));
     assert!(core.take_due(core.run_now, core.run_wall).is_none());
-    assert!(core.due.is_empty());
+    assert!(core.preparation.due_tasks().is_empty());
 }
 
 #[test]
@@ -1113,7 +1116,7 @@ fn a_task_document_preserves_an_unknown_account_reset() {
 #[test]
 fn a_task_document_distinguishes_an_application_credential_wait() {
     let (mut core, limits) = ready(false);
-    core.workspace_credentials.insert(TASK, Box::new([7])).unwrap();
+    drop(core.preparation.keep_credentials(TASK, Box::new([7])));
     let document = task_from_row(&core, &limits, 1, core.tasks.task(TASK).unwrap(), Wall::EPOCH).unwrap();
     assert_eq!(document.run_wait, Some(TaskRunWait::Credential));
 }
@@ -1946,7 +1949,7 @@ fn a_standing_refusal_does_not_replace_account_or_credential_waits_or_placed_wor
         },
     );
     assert_eq!(document_wait(&core, &limits), None, "an admitted compatible path remains usable");
-    core.workspace_credentials.insert(TASK, Box::new([7])).unwrap();
+    drop(core.preparation.keep_credentials(TASK, Box::new([7])));
     assert_eq!(document_wait(&core, &limits), Some(TaskRunWait::Credential));
     account(&mut core, &limits, accounts::Event::Limited { account: 1, reset: None });
     assert_eq!(
@@ -2256,7 +2259,7 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     let part = Token::new(7);
     core.connector_recipients.plans.insert(1).unwrap();
     super::briefs::prepare(&mut core, &limits, OPEN_TASK);
-    let attempt = *core.preparation_attempts.get(&OPEN_TASK).unwrap();
+    let attempt = core.preparation.attempt(OPEN_TASK).unwrap();
     drop(super::briefs::plan_fixture(&mut core, &limits, OPEN_TASK));
     let out = watch_connector_outputs(
         &mut core,
@@ -2326,7 +2329,7 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
     assert_eq!(row.tries, tasks::Tries::NONE);
     assert_eq!(row.retry_notice, None);
-    assert!(core.due.contains_key(&OPEN_TASK));
+    assert!(core.preparation.due_tasks().contains_key(&OPEN_TASK));
     assert!(!core.proofs.contains_key(&OPEN_TASK));
 }
 
@@ -2335,7 +2338,7 @@ fn a_repaired_source_makes_the_waiting_open_task_due() {
     let (mut core, limits) = ready(false);
     open(&mut core, &limits);
     account(&mut core, &limits, accounts::Event::Limited { account: 1, reset: None });
-    core.due.insert(OPEN_TASK, false).expect("due fixture fits");
+    core.preparation.remember_due(OPEN_TASK, false);
     assert!(!core.due_ready(core.run_now, core.run_wall));
     assert!(core.take_due(core.run_now, core.run_wall).is_none());
     assert_eq!(
@@ -2400,7 +2403,7 @@ fn a_repeated_grants_refusal_spends_its_tries() {
             source: None,
         }
     );
-    core.due.insert(OPEN_TASK, false).expect("due fixture fits");
+    core.preparation.remember_due(OPEN_TASK, false);
     assert!(!core.due_ready(core.run_now, core.run_wall));
     assert!(core.take_due(core.run_now, core.run_wall).is_none());
     assert_eq!(core.proofs.len(), 1);
@@ -2416,7 +2419,7 @@ fn an_open_task_chooses_its_program_source() {
         &[authority::AccountBinding { provider: 1, account: 0, source: PERSONAL_SOURCE }]
     );
     assert_eq!(choice, core.run_choice(TASK).unwrap());
-    core.due.insert(OPEN_TASK, false).expect("due fixture fits");
+    core.preparation.remember_due(OPEN_TASK, false);
     assert!(core.due_ready(core.run_now, core.run_wall));
     assert_eq!(core.take_due(core.run_now, core.run_wall).unwrap().task, OPEN_TASK);
     assert!(core.take_due(core.run_now, core.run_wall).is_none());
@@ -2548,7 +2551,7 @@ fn a_program_host_and_its_replacement_make_open_due() {
     let mut old = placement_fleet(&core, &limits);
     core::mem::swap(&mut core.fleet, &mut old);
     host_with_endpoints(&mut core, &limits, FIRST, &[b"scripted", b"same"], Box::new([]), Box::new([endpoint]));
-    core.due.insert(OPEN_TASK, false).expect("due fixture fits");
+    core.preparation.remember_due(OPEN_TASK, false);
     assert!(core.due_ready(core.run_now, core.run_wall));
     assert_eq!(core.take_due(core.run_now, core.run_wall).unwrap().task, OPEN_TASK);
     assert!(core.take_due(core.run_now, core.run_wall).is_none());
@@ -2562,7 +2565,7 @@ fn a_program_host_and_its_replacement_make_open_due() {
         &mut out,
     );
     core.fleet.reclaim();
-    core.due.insert(OPEN_TASK, false).expect("due fixture fits");
+    core.preparation.remember_due(OPEN_TASK, false);
     assert_eq!(core.run_choice(OPEN_TASK), Err(RunWait::Host));
     assert!(!core.due_ready(core.run_now, core.run_wall));
     host(&mut core, &limits, Token::new(9), &[b"scripted", b"same"]);
@@ -2596,7 +2599,7 @@ fn an_open_start_takes_the_first_eligible_hosts_answer_in_either_order() {
         host_with_endpoints(&mut core, &limits, program, &[b"scripted", b"same"], Box::new([]), Box::new([endpoint]));
         host(&mut core, &limits, native, &[b"scripted", b"same"]);
         assert_eq!(core.run_choice(OPEN_TASK).unwrap().placement.channel, FIRST);
-        core.due.insert(OPEN_TASK, false).expect("due fixture fits");
+        core.preparation.remember_due(OPEN_TASK, false);
         assert!(core.due_ready(core.run_now, core.run_wall));
         assert_eq!(core.take_due(core.run_now, core.run_wall).unwrap().task, OPEN_TASK);
         assert!(core.take_due(core.run_now, core.run_wall).is_none());
@@ -2988,7 +2991,7 @@ fn an_untooled_task_with_no_place_waits_without_timer_driven_claims() {
     env.now = core.tasks.next_deadline().unwrap();
     env.wall = until;
     drop(fire(&mut core, &env, Timer::Tasks));
-    core.due.insert(OPEN_TASK, false).expect("due fixture fits");
+    core.preparation.remember_due(OPEN_TASK, false);
     assert!(!core.due_ready(core.run_now, core.run_wall));
     assert!(core.take_due(core.run_now, core.run_wall).is_none());
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().attempt, OPEN_ATTEMPT + 1);

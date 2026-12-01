@@ -350,15 +350,6 @@ pub(crate) enum NoteRoute {
     AbandonedPreparation,
 }
 
-/// One task's wait within the live-tasks bound (`limits.tasks.tasks`)
-/// (`jig/docs/design/domain/engine/briefs.md`, 2.2).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub(crate) enum NoteBrief {
-    Operation,
-    /// The tasks child's next Activate returns to the owner's due queue.
-    Activation,
-}
-
 impl Core {
     pub(crate) fn begin_note_route(&mut self, route: NoteRoute) -> Token {
         self.flights.fly(flight::Flight::Note(route))

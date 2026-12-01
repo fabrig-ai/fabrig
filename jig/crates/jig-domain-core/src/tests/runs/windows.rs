@@ -111,7 +111,7 @@ fn assert_fresh_brief_tail(cut: bool) {
     core.current.test_charter_mut(1).policy.resume = cut;
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
     let context = core.tasks.run_context(1).unwrap();
-    core.contexts.insert(1, context).unwrap();
+    core.preparation.keep_context(1, context);
     crate::routing::run::preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 1, None);
     window(&mut core).window = Some((1, 1));
@@ -165,7 +165,7 @@ fn assert_fresh_brief_tail(cut: bool) {
         1,
         contract::Up::Parts(parts::Up::Planned { task: 1, sections: Box::new([]), workspace: parts::Workspace::None }),
     );
-    let Some(crate::routing::run::briefs::Sections::Complete(sections)) = core.brief_sections.get(&1) else {
+    let Some(crate::routing::run::briefs::Sections::Complete(sections)) = core.preparation.sections().get(&1) else {
         panic!("completed brief")
     };
     for section in sections {
@@ -265,7 +265,7 @@ fn assert_prepares(
         &mut accounts_out,
     );
     send_task(&mut core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
-    core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    core.preparation.keep_context(1, core.tasks.run_context(1).unwrap());
     crate::routing::run::preparation::begin(&mut core, 1).expect("fixture attempt");
     let turn = match core.transcripts.get(&1).unwrap().last {
         Some((_, turn)) => turn.checked_add(1).expect("fixture turn"),

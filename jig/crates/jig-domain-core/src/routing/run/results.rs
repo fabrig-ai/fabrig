@@ -119,7 +119,7 @@ pub(crate) fn begin(core: &mut Core, work: &mut Queue<Work>, task: u64, ids: Box
         let read = ResultRead {
             why: ReadFor::Preparation {
                 task,
-                last_message: core.contexts.get(&task).expect("preparing context").last_message,
+                last_message: core.preparation.context(task).expect("preparing context").last_message,
             },
             results: List::with_capacity(u32::try_from(ids.len()).expect("bounded dependency results")),
             ids,
@@ -206,7 +206,7 @@ pub(crate) fn loaded(
             return amendment_reads::resume(core, env, work, *amendment);
         }
         ReadFor::Preparation { task, last_message } => {
-            let current = match core.contexts.get(&task) {
+            let current = match core.preparation.context(task) {
                 Some(context) if context.last_message == last_message => {
                     super::parts::preparation_current(core, context)
                 }

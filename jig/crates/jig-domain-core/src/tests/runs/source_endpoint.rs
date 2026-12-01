@@ -198,7 +198,7 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
         core.connector_recipients.plans.insert(connector).unwrap();
     }
     super::briefs::prepare(core, limits, task);
-    let attempt = *core.preparation_attempts.get(&task).unwrap();
+    let attempt = core.preparation.attempt(task).unwrap();
     let out = super::briefs::plan_fixture(core, limits, task);
     let out = if guide_limit == 0 {
         out

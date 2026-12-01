@@ -3,30 +3,21 @@
 
 use crate::{
     Core, Limits,
-    routing::{NoteBrief, NoteRoute, Work},
+    routing::{NoteRoute, Work},
+    runs::preparation::{NoteBrief, TextKind, TextRoom},
 };
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
-use skein_lib::{Decimal, Env, List, Map, Queue, bytes, length::len_u64};
-
-#[derive(Hash, Debug)]
-pub(crate) struct State {
-    texts: Map<u64, Box<[u8]>>,
-}
-impl State {
-    pub(crate) fn new(briefs: u32) -> Self {
-        Self { texts: Map::with_capacity(briefs) }
-    }
-}
+use skein_lib::{Decimal, Env, List, Queue, bytes, length::len_u64};
 
 pub(crate) fn clear(core: &mut Core, task: u64) {
-    drop(core.now.texts.remove(&task));
+    core.preparation.clear_text(TextKind::Now, task);
 }
 
 fn scope(core: &Core, task: u64) -> Option<notes::Scope> {
-    let context = core.contexts.get(&task)?;
+    let context = core.preparation.context(task)?;
     if context.ended_by != tasks::EndedBy::Standing {
         return None;
     }
@@ -53,7 +44,7 @@ pub(crate) fn written(core: &Core, work: &mut Queue<Work>, entry: &notes::Entry)
 }
 
 fn current(core: &Core, task: u64) -> bool {
-    match core.contexts.get(&task) {
+    match core.preparation.context(task) {
         Some(context) => super::parts::preparation_current(core, context) && scope(core, task).is_some(),
         None => false,
     }
@@ -61,23 +52,13 @@ fn current(core: &Core, task: u64) -> bool {
 
 pub(crate) fn gather(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) -> bool {
     let Some(scope) = scope(core, task) else { return false };
-    for _ in 0..core.now.texts.len() {
-        let mut ended = None;
-        for (&number, _) in &core.now.texts {
-            if !core.contexts.contains_key(&number) {
-                ended = Some(number);
-                break;
-            }
+    match core.preparation.gather_room(TextKind::Now, task) {
+        TextRoom::Retained => return false,
+        TextRoom::Full => {
+            fail(work, task, brief::GatherFate::Capacity, b"no room for the index");
+            return true;
         }
-        let Some(ended) = ended else { break };
-        clear(core, ended);
-    }
-    if core.now.texts.contains_key(&task) {
-        return false;
-    }
-    if core.now.texts.len() == core.now.texts.capacity() {
-        fail(work, task, brief::GatherFate::Capacity, b"no room for the index");
-        return true;
+        TextRoom::Available => {}
     }
     let mut scopes = List::with_capacity(1);
     scopes.push(scope).expect("one task scope");
@@ -105,7 +86,9 @@ pub(crate) fn indexed(core: &mut Core, work: &mut Queue<Work>, task: u64, lines:
             let owner = core.begin_note_route(NoteRoute::Now { task });
             work.push(Work::Notes(notes::Event::Recall { owner, by: notes::Recall::Name { name }, page: 0 }));
         }
-        None => retain(core, work, task, render(None, 0, core.contexts.get(&task).expect("preparing task").numbers)),
+        None => {
+            retain(core, work, task, render(None, 0, core.preparation.context(task).expect("preparing task").numbers));
+        }
     }
 }
 
@@ -133,7 +116,7 @@ pub(crate) fn recalled(
             render(
                 Some(entry),
                 env.limits.brief_core_budgets.now,
-                core.contexts.get(&task).expect("preparing task").numbers,
+                core.preparation.context(task).expect("preparing task").numbers,
             ),
         );
     } else {
@@ -142,7 +125,7 @@ pub(crate) fn recalled(
 }
 
 fn retain(core: &mut Core, work: &mut Queue<Work>, task: u64, text: Box<[u8]>) {
-    if core.now.texts.insert(task, text).is_ok() {
+    if core.preparation.retain_text(TextKind::Now, task, text) {
         work.push(Work::StartBrief { task });
     } else {
         fail(work, task, brief::GatherFate::Capacity, b"no room for the note");
@@ -189,14 +172,14 @@ pub(crate) fn refused(core: &mut Core, work: &mut Queue<Work>, task: u64, why: n
     match why {
         notes::Refusal::Busy => {
             if core.notes.busy() {
-                core.pending_note_briefs.insert(task, NoteBrief::Operation).expect("bounded waiting briefs");
+                assert!(core.preparation.wait_for_notes(task, NoteBrief::Operation), "bounded waiting briefs");
             } else {
                 super::results::clear(core, task);
-                let _attempt = core.preparation_attempts.remove(&task);
-                drop(core.contexts.remove(&task));
+                core.preparation.discard_attempt(task);
+                core.preparation.discard_context(task);
                 drop(core.dependency_results.remove(&task));
                 core.discard_transcript(task);
-                core.pending_note_briefs.insert(task, NoteBrief::Activation).expect("bounded deferred briefs");
+                assert!(core.preparation.wait_for_notes(task, NoteBrief::Activation), "bounded deferred briefs");
                 work.push(Work::Tasks(tasks::Event::PreparationWaiting { task }));
             }
         }
@@ -262,7 +245,7 @@ fn render(entry: Option<&notes::Entry>, bound: u32, numbers: tasks::Numbers) -> 
 
 pub(crate) fn text(core: &Core, task: u64) -> Option<Box<[u8]>> {
     scope(core, task)?;
-    core.now.texts.get(&task).cloned()
+    core.preparation.text(TextKind::Now, task)
 }
 
 #[cfg(test)]

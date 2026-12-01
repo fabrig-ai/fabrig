@@ -23,7 +23,7 @@ fn preparing() -> (Core, Limits) {
     let mut context = core.tasks.run_context(PREPARING).unwrap();
     context.dependencies = Box::new([DEPENDENCY]);
     context.spec.inputs = Box::new([INPUT]);
-    core.contexts.insert(PREPARING, context).unwrap();
+    core.preparation.keep_context(PREPARING, context);
     core.begin_transcript(PREPARING, 0, None);
     (core, limits)
 }
@@ -293,7 +293,7 @@ fn abandoning_preparation_drops_its_read_and_ignores_late_answers() {
     assert_eq!(core.tasks.task(PREPARING).unwrap().phase, phase);
     assert_eq!(core.flights.result_read_flights(), 0);
     assert!(core.dependency_results.is_empty());
-    assert!(core.contexts.is_empty());
+    assert!(core.preparation.contexts().is_empty());
     assert_eq!(core.flights.note_flights(), 0);
 }
 
@@ -301,7 +301,7 @@ fn abandoning_preparation_drops_its_read_and_ignores_late_answers() {
 fn a_reply_for_a_changed_preparation_is_silently_dropped() {
     let (mut core, limits) = preparing();
     let request = start(&mut core, &limits);
-    core.contexts.get_mut(&PREPARING).unwrap().last_message = 1;
+    core.preparation.context_mut(PREPARING).unwrap().last_message = 1;
     let out = answer(&mut core, &limits, request, None);
     assert_empty(&out);
     assert_eq!(core.tasks.task(PREPARING).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
@@ -343,7 +343,7 @@ fn unavailable_or_rejected_results_back_off_without_spending_attempts() {
             "{label}"
         );
         assert!((core.flights.result_read_flights() == 0), "{label}");
-        assert!(core.contexts.is_empty(), "{label}");
+        assert!(core.preparation.contexts().is_empty(), "{label}");
         assert!(core.dependency_results.is_empty(), "{label}");
         assert!((core.flights.note_flights() == 0), "{label}");
         let mut failures = 0_u32;
@@ -390,7 +390,7 @@ fn added_dependency_lines_name_the_time_party_and_outcome() {
     ] {
         let mut context = settings::charters::context(PREPARING, CHARTER);
         context.added = Box::new([tasks::Added { task: DEPENDENCY, at: Wall::from_nanos(99), by: party }]);
-        core.contexts.insert(PREPARING, context).unwrap();
+        core.preparation.keep_context(PREPARING, context);
         core.dependency_results
             .insert(
                 PREPARING,

@@ -26,9 +26,9 @@ pub(crate) fn save(
     if let tasks::Stored::Live(task) | tasks::Stored::Ended(task) = &record {
         crate::effects::charter_holders::saved(core, task, false);
         if let tasks::Phase::Ended(_) = task.phase {
-            core.wait_alarms.forget(task.number);
+            core.waits.alarms_mut().forget(task.number);
         } else {
-            core.wait_alarms.changed(task.number);
+            core.waits.alarms_mut().changed(task.number);
         }
         // A routed batch can carry earlier snapshots of the same task.
         let due = match core.tasks.task(task.number) {
@@ -36,7 +36,7 @@ pub(crate) fn save(
             None => false,
         };
         if !due {
-            let _due = core.due.remove(&task.number);
+            core.preparation.discard_due(task.number);
         }
         core.prune_questions(task.number);
         crate::runs::waits::reports::task_saved(core, task.number, out);
@@ -245,7 +245,7 @@ fn task_saved(
         match task.phase {
             tasks::Phase::Ended(_) => {
                 crate::routing::run::briefs::release(core, task.number, out);
-                drop(core.workspace_credentials.remove(&task.number));
+                core.preparation.discard_credentials(task.number);
             }
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => {}
         }
@@ -413,14 +413,14 @@ fn clear_stale_preparation(
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
-    let stale = match core.contexts.get(&task.number) {
+    let stale = match core.preparation.context(task.number) {
         Some(context) => !crate::routing::run::parts::preparation_current(core, context),
         None => false,
     };
     if stale {
         crate::routing::effect::note::abandon_preparation(core, task.number);
         crate::routing::run::results::clear(core, task.number);
-        drop(core.contexts.remove(&task.number));
+        core.preparation.discard_context(task.number);
         drop(core.dependency_results.remove(&task.number));
         core.discard_transcript(task.number);
         crate::routing::run::briefs::abandon(core, env, task.number, out);

@@ -497,21 +497,12 @@ impl Core {
     ) -> SentRoute {
         self.start_input();
         let held = if let Some(passed) = word.passed { passed.requester } else { false };
-        let offered = match self.contexts.get(&task) {
+        let offered = match self.preparation.context(task) {
             Some(context) => !held && tasks::offered(word, super::run::parts::preparation_offered(self, context)),
             None => false,
         };
-        if offered && let Some(context) = self.contexts.get_mut(&task) {
-            let capacity = inbox_messages
-                .checked_add(tasks.checked_mul(2).expect("two decision kinds per task"))
-                .expect("validated virtual proposal room");
-            let mut inbox = List::with_capacity(capacity);
-            for old in &context.inbox {
-                inbox.push(old.clone()).expect("accepted inbox count");
-            }
-            inbox.push(word.clone()).expect("accepted inbox count");
-            context.inbox = inbox.into_boxed();
-            context.last_message = word.number;
+        if offered {
+            self.preparation.append_offered_word(task, word, inbox_messages, tasks);
         }
         match self.flights.land_task(request) {
             Some(Flight::Call { request, route: RoutedCall::Message(key), .. }) => {

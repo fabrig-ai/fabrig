@@ -137,7 +137,7 @@ fn ending_a_procedure_releases_its_memory_only_wait_report() {
     else {
         panic!("one admitted report notice: {out:?}")
     };
-    assert!(core.reported_waits.contains_key(&1));
+    assert!(core.waits.reports().contains_key(&1));
     drop(step(
         &mut core,
         &env,
@@ -152,7 +152,7 @@ fn ending_a_procedure_releases_its_memory_only_wait_report() {
     }
     drop(connector_step(&mut core, &env, 1, contract::Up::Effects(contract::effects::Up::Released { task: 1 })));
     assert!(core.tasks.task(1).is_none());
-    assert!(core.reported_waits.is_empty(), "the ended task's report must not occupy a slot");
+    assert!(core.waits.reports().is_empty(), "the ended task's report must not occupy a slot");
 }
 
 // One retained creation is enough to exhaust the configured people flight room.

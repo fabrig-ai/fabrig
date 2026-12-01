@@ -4,12 +4,13 @@
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
+use crate::runs::preparation::NoteBrief;
 use crate::{
     CallPart, Core, Key, Limits, Output, Record, RoutedCall, Write,
     engine::store,
     reads::Answer,
     routing::{
-        NoteBrief, NoteRoute, Work,
+        NoteRoute, Work,
         flight::Flight,
         party::dispatch::{Party, Routed},
         refusals::note_person_refusal,
@@ -371,7 +372,7 @@ pub(crate) fn tag_notes(
 /// Only the preparation that asked for notes may use the answer. Keep the
 /// route until the child answers, so that its terminal is consumed here.
 pub(crate) fn abandon_preparation(core: &mut Core, task: u64) {
-    let _pending = core.pending_note_briefs.remove(&task);
+    core.preparation.cancel_note_wait(task);
     let mut owner = None;
     for (id, flight) in core.flights.iter() {
         if let Flight::Note(
@@ -391,25 +392,17 @@ pub(crate) fn abandon_preparation(core: &mut Core, task: u64) {
 }
 
 pub(crate) fn resume_brief(core: &mut Core, work: &mut Queue<Work>) {
-    if !core.notes.busy() {
-        let mut waiting = None;
-        for (&task, state) in &core.pending_note_briefs {
-            if *state == NoteBrief::Operation {
-                waiting = Some(task);
-                break;
-            }
-        }
-        if let Some(task) = waiting {
-            let _pending = core.pending_note_briefs.remove(&task);
-            work.push(Work::StartBrief { task });
-        }
+    if !core.notes.busy()
+        && let Some(task) = core.preparation.take_note_operation()
+    {
+        work.push(Work::StartBrief { task });
     }
 }
 
 fn defer_brief(core: &mut Core, work: &mut Queue<Work>, task: u64) {
     crate::routing::run::results::clear(core, task);
-    let _attempt = core.preparation_attempts.remove(&task);
-    drop(core.contexts.remove(&task));
+    core.preparation.discard_attempt(task);
+    core.preparation.discard_context(task);
     drop(core.dependency_results.remove(&task));
     core.discard_transcript(task);
     if wait_for_notes(core, work, task, NoteBrief::Activation) {
@@ -420,7 +413,7 @@ fn defer_brief(core: &mut Core, work: &mut Queue<Work>, task: u64) {
 /// One wait per live task; a full table pauses as capacity
 /// (`jig/docs/design/domain/engine/briefs.md`, 2.2).
 pub(crate) fn wait_for_notes(core: &mut Core, work: &mut Queue<Work>, task: u64, wait: NoteBrief) -> bool {
-    if core.pending_note_briefs.insert(task, wait).is_ok() {
+    if core.preparation.wait_for_notes(task, wait) {
         return true;
     }
     work.push(Work::PreparationFailed {

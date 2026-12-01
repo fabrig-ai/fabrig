@@ -19,10 +19,7 @@ use skein_lib::{Env, List, Queue, ReplyTo};
 
 pub(crate) fn begin(core: &mut Core, task: u64) -> Option<u64> {
     let attempt = crate::fresh(&mut core.counters, crate::Family::Run)?;
-    assert!(
-        core.preparation_attempts.insert(task, attempt).expect("one entry per live task").is_none(),
-        "one attempt per preparation"
-    );
+    core.preparation.begin_attempt(task, attempt);
     Some(attempt)
 }
 
@@ -32,18 +29,18 @@ pub(crate) fn begin(core: &mut Core, task: u64) -> Option<u64> {
 )]
 pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    let Some(context) = core.contexts.get(&task).cloned() else {
+    let Some(context) = core.preparation.copy_context(task) else {
         super::briefs::release(core, task, &mut out);
         return out;
     };
     drop(core.dependency_results.remove(&task));
-    let Some(workspace) = core.brief_workspaces.get(&task) else { return out };
+    let Some(workspace) = core.preparation.workspace(task) else { return out };
     if workspace.unprepared {
         return hold(core, work, task, tasks::Hold::Effects);
     }
     let guide_limit = workspace.guide_limit;
-    let attempt = *core.preparation_attempts.get(&task).expect("workspace owns a preparation attempt");
-    drop(core.workspace_credentials.remove(&task));
+    let attempt = core.preparation.attempt(task).expect("workspace owns a preparation attempt");
+    core.preparation.discard_credentials(task);
     let Some(current) = super::parts::preparation_facts(core, &context) else {
         return wait_for_preparation(core, work, task);
     };
@@ -344,14 +341,14 @@ fn admit_workspace(
     attempt: u64,
 ) -> WorkspaceAdmission {
     let task = context.task;
-    let workspace = core.brief_workspaces.get(&task).expect("joined workspace");
+    let workspace = core.preparation.workspace(task).expect("joined workspace");
     let mut admitted = admission(core, env, context, workspace.writes.clone());
     if let WorkspaceAdmission::Wait | WorkspaceAdmission::Hold(_) = admitted {
         return admitted;
     }
     let OptionalWrites::Planned(parts) = &workspace.optional else { unreachable!("workspace judged once") };
     if parts.is_empty() {
-        core.brief_workspaces.get_mut(&task).expect("joined workspace").optional =
+        core.preparation.workspace_mut(task).expect("joined workspace").optional =
             OptionalWrites::Selected(Box::new([]));
         return admitted;
     }
@@ -394,7 +391,7 @@ fn admit_workspace(
             .push(OptionalSelection { connector: part.connector, kept: kept.into_boxed() })
             .expect("one decision per part");
     }
-    let workspace = core.brief_workspaces.get_mut(&task).expect("joined workspace");
+    let workspace = core.preparation.workspace_mut(task).expect("joined workspace");
     workspace.writes = writes.into_boxed();
     workspace.holds = holds.into_boxed();
     workspace.optional = OptionalWrites::Selected(selected.into_boxed());
@@ -402,8 +399,8 @@ fn admit_workspace(
 }
 
 pub(super) fn take_credentials(core: &mut Core, task: u64) -> Box<[u32]> {
-    core.brief_workspaces
-        .get_mut(&task)
+    core.preparation
+        .workspace_mut(task)
         .expect("prepared workspace")
         .credentials
         .take()
@@ -424,7 +421,7 @@ pub(super) fn wait_for_readiness(
 ) -> Queue<Output> {
     let task = context.task;
     let credentials = take_credentials(core, task);
-    drop(core.workspace_credentials.insert(task, credentials).expect("live task credential room"));
+    drop(core.preparation.keep_credentials(task, credentials));
     wait_for_preparation(core, work, task)
 }
 
@@ -440,7 +437,7 @@ pub(crate) fn start_brief(core: &mut Core, env: &Env<Limits>, work: &mut Queue<W
         transcript.loaded = true;
     }
     let out = Queue::uncapped();
-    let Some(context) = core.contexts.get(&task) else {
+    let Some(context) = core.preparation.context(task) else {
         return out;
     };
     if core.tasks.task(task).is_none() {
@@ -456,13 +453,13 @@ pub(crate) fn start_brief(core: &mut Core, env: &Env<Limits>, work: &mut Queue<W
         return super::results::begin(core, work, task, ids);
     }
     if core.notes.busy() {
-        crate::routing::effect::note::wait_for_notes(core, work, task, crate::routing::NoteBrief::Operation);
+        crate::routing::effect::note::wait_for_notes(core, work, task, crate::runs::preparation::NoteBrief::Operation);
         return out;
     }
     if super::preferences::gather(core, env, work, task) || super::now::gather(core, env, work, task) {
         return out;
     }
-    let context = core.contexts.get(&task).expect("current preparation context");
+    let context = core.preparation.context(task).expect("current preparation context");
     let current = core.tasks.task(task).expect("current preparation task");
     let mut scopes = List::with_capacity(env.limits.notes.scopes);
     if let Some(goal) = core.note_goal(current) {
@@ -498,7 +495,7 @@ pub(crate) fn plan_brief(
     more: u32,
 ) -> Queue<Output> {
     let out = Queue::uncapped();
-    let Some(context) = core.contexts.get(&task) else {
+    let Some(context) = core.preparation.context(task) else {
         return out;
     };
     if !super::parts::preparation_current(core, context) {
@@ -664,7 +661,7 @@ fn window_moved(core: &Core, task: u64, accounts: &[authority::AccountBinding], 
 }
 
 fn tail_wanted(core: &Core, task: u64, transient: bool) -> bool {
-    let context = core.contexts.get(&task).expect("brief owns a preparation context");
+    let context = core.preparation.context(task).expect("brief owns a preparation context");
     let standing = context.ended_by == tasks::EndedBy::Standing;
     if standing && core.tasks.task(task).expect("preparing task").retry_notice.is_none() {
         return false;
@@ -731,13 +728,13 @@ pub(crate) fn plan_preparation(
     let context = match core.tasks.run_context(task) {
         Some(context) if context.phase == tasks::Phase::Active(tasks::Active::Preparing) => context,
         Some(_) | None => {
-            let _attempt = core.preparation_attempts.remove(&task);
+            core.preparation.discard_attempt(task);
             return Queue::uncapped();
         }
     };
     let executor = context.executor;
     let previous_attempt = context.previous_attempt;
-    assert!(core.contexts.insert(task, context).is_ok(), "bounded activation context");
+    core.preparation.keep_context(task, context);
     match executor {
         tasks::Executor::Job { .. } => super::briefs::plan(core, env, work, task, List::with_capacity(0)),
         tasks::Executor::Agent { .. } => {
@@ -824,7 +821,7 @@ pub(crate) fn route_preparation_failed(
 pub(crate) fn clear_failed_preparation(core: &mut Core, task: u64, out: &mut Queue<Output>) {
     super::briefs::release(core, task, out);
     super::results::clear(core, task);
-    drop(core.contexts.remove(&task));
+    core.preparation.discard_context(task);
     drop(core.dependency_results.remove(&task));
     core.discard_transcript(task);
 }

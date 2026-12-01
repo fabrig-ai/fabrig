@@ -302,7 +302,7 @@ impl Core {
             return None;
         }
         let mut taken = None;
-        for (&task, &needs_load) in &self.due {
+        for (&task, &needs_load) in self.preparation.due_tasks() {
             if self.tasks.task(task).is_none() {
                 continue;
             }
@@ -315,7 +315,7 @@ impl Core {
             }
         }
         let task = taken?;
-        let _entry = self.due.remove(&task);
+        self.preparation.discard_due(task);
         self.tasks.run_context(task)
     }
 
@@ -354,10 +354,10 @@ impl Core {
 
     /// Whether a due task can start or proceed to a hold at the supplied clocks.
     pub(crate) fn due_ready(&self, now: Time, wall: Wall) -> bool {
-        if self.due.is_empty() || !self.activations_open() {
+        if self.preparation.due_tasks().is_empty() || !self.activations_open() {
             return false;
         }
-        for (&task, &needs_load) in &self.due {
+        for (&task, &needs_load) in self.preparation.due_tasks() {
             if self.context_ready(task, needs_load, now, wall) {
                 return true;
             }

@@ -10,7 +10,7 @@ use jig_domain_link::{Form, Scheme};
 fn preparing() -> (Core, Limits) {
     let (mut core, limits) = make_tree();
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
-    core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    core.preparation.keep_context(1, core.tasks.run_context(1).unwrap());
     crate::routing::run::preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 0, None);
     (core, limits)
@@ -89,7 +89,7 @@ fn a_required_child_section_keeps_its_failure_and_releases_preparation() {
             core.tasks.task(1).unwrap().retry_notice,
             Some(tasks::RetryNotice::Failed { class, count: 1, allowance, reason: Some(failure.reason()) })
         );
-        assert!(core.contexts.is_empty());
+        assert!(core.preparation.contexts().is_empty());
         assert!(core.transcripts.is_empty());
         assert!(core.brief.is_idle());
     }
@@ -120,8 +120,8 @@ fn an_exhausted_run_number_counts_as_permanent_and_tells_the_root() {
         })
     );
     assert_eq!(core.tasks.task(1).unwrap().attempt, 0);
-    assert!(!core.preparation_attempts.contains_key(&1));
-    assert!(core.contexts.is_empty());
+    assert!(core.preparation.attempt(1).is_none());
+    assert!(core.preparation.contexts().is_empty());
 }
 
 #[test]

@@ -154,7 +154,7 @@ impl Own {
             self.resource(core, limits, row);
             self.run(core, limits, row, due_wait);
             if let Some(since) = parked {
-                if let Some(report) = core.reported_waits.get(&row.number) {
+                if let Some(report) = core.waits.report(row.number) {
                     for wait in report {
                         let since = core.wait_since(wait.kind, wait.since);
                         let deadline = tasks::deadline(row, core.run_wall);

@@ -237,23 +237,19 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
                 kinds: fleet::Kinds::Workers,
             },
         );
-        core.brief_workspaces
-            .insert(
-                DUE,
-                crate::routing::run::briefs::Workspace {
-                    parts: Box::new([]),
-                    optional: crate::routing::run::briefs::OptionalWrites::Selected(Box::new([])),
-                    holds: Box::new([]),
-                    credentials: None,
-                    writes: Box::new([]),
-                    guide_limit: 0,
-                    unprepared: false,
-                },
-            )
-            .expect("pending workspace");
-        core.brief_sections
-            .insert(DUE, crate::routing::run::briefs::Sections::Complete(Box::new([])))
-            .expect("pending brief");
+        core.preparation.keep_workspace(
+            DUE,
+            crate::routing::run::briefs::Workspace {
+                parts: Box::new([]),
+                optional: crate::routing::run::briefs::OptionalWrites::Selected(Box::new([])),
+                holds: Box::new([]),
+                credentials: None,
+                writes: Box::new([]),
+                guide_limit: 0,
+                unprepared: false,
+            },
+        );
+        core.preparation.keep_sections(DUE, crate::routing::run::briefs::Sections::Complete(Box::new([])));
         let request = core.flights.fly(crate::routing::flight::Flight::Claim(Box::new(pending)));
         let mut writes = crate::routing::step(
             &mut core,
@@ -350,13 +346,13 @@ fn due_agent_preparation_waits_until_open() {
         })),
     ));
     crate::tests::runs::run_choice::host(&mut core, &env.limits, Token::new(7), &[b"scripted"]);
-    assert!(core.due.contains_key(&DUE), "restoration remembers the due task");
+    assert!(core.preparation.due_tasks().contains_key(&DUE), "restoration remembers the due task");
     let before = crate::routing::fire(&mut core, &env, crate::Timer::Activate);
     assert!(before.is_empty());
     let _action = core.start_done(&env, Phase::AdoptRuns, &mut out);
     open(&mut core, &env, &mut out);
     let after = crate::routing::fire(&mut core, &env, crate::Timer::Activate);
     assert_eq!(core.tasks.task(DUE).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
-    assert!(core.contexts.contains_key(&DUE));
+    assert!(core.preparation.contexts().contains_key(&DUE));
     assert!(!after.is_empty(), "due agent begins its brief");
 }

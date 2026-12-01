@@ -207,7 +207,7 @@ fn a_full_store_work_lane_does_not_delay_a_procedure() {
         fixture_window(&mut core, 100 + u64::from(n), (1, 1));
     }
     assert!(!core.loads.room(&limits));
-    core.due.insert(2, false).expect("due fixture fits");
+    core.preparation.remember_due(2, false);
     let out = fire_activation(&mut core, &limits, 2);
     for request in out {
         if let Output::Port(Request::Ask(
@@ -236,12 +236,12 @@ fn take_due_skips_an_unusable_account_and_starts_a_procedure() {
     accounts::step(&mut core.accounts, &env, accounts::Event::Want, &mut out);
     while out.pop().is_some() {}
     accounts::step(&mut core.accounts, &env, accounts::Event::Limited { account: 1, reset: None }, &mut out);
-    core.due.insert(1, false).expect("due fixture fits");
-    core.due.insert(2, false).expect("due fixture fits");
+    core.preparation.remember_due(1, false);
+    core.preparation.remember_due(2, false);
     assert!(core.due_ready(core.run_now, core.run_wall));
     assert_eq!(core.take_due(core.run_now, core.run_wall).expect("procedure ready").task, 2);
     assert!(!core.due_ready(core.run_now, core.run_wall));
-    assert!(core.due.contains_key(&1), "the account wait stays due");
+    assert!(core.preparation.due_tasks().contains_key(&1), "the account wait stays due");
 }
 
 #[test]

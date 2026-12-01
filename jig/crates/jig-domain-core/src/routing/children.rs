@@ -192,7 +192,7 @@ pub(crate) fn tag_fleet(
             }
             fleet::Request::Observed { run, attempt: _ } => {
                 if core.tasks.task(run.raw()).is_some() {
-                    core.wait_alarms.changed(run.raw());
+                    core.waits.alarms_mut().changed(run.raw());
                 }
                 core.touch_deployment();
                 super::view::routes::touch_number(core, &env.limits, run.raw());
@@ -658,8 +658,7 @@ pub(crate) fn remember_due(core: &mut Core, task: u64, needs_load: bool) {
         && core.tasks.recurring_template(task).is_none()
         && row.executor != (tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING })
     {
-        let needs_load = needs_load || core.due.get(&task) == Some(&true);
-        assert!(core.due.insert(task, needs_load).is_ok(), "one due entry per live task");
+        core.preparation.remember_due(task, needs_load);
     }
 }
 
@@ -1121,7 +1120,7 @@ mod tests {
         core.lifecycle.script_mut().place_in_phase(crate::start::Phase::AdoptRuns);
         let mut out = Queue::uncapped();
         append_tasks(&mut core, &env, tasks::Event::Restored, &mut out);
-        assert!(core.due.contains_key(&1), "durable Wires leaves the task due while adopting runs");
+        assert!(core.preparation.due_tasks().contains_key(&1), "durable Wires leaves the task due while adopting runs");
         assert_ne!(core.due(env.now, env.wall), Some(crate::Timer::Activate));
     }
 }

@@ -112,10 +112,10 @@ fn preparation_offers_person_words_and_keeps_an_uncovered_question() {
         })),
     );
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
-    core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    core.preparation.keep_context(1, core.tasks.run_context(1).unwrap());
     preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 0, None);
-    let reasons = core.contexts.get(&1).unwrap().reasons;
+    let reasons = core.preparation.context(1).unwrap().reasons;
     let out = plan_fixture(&mut core, &limits, 1);
     let mut prepared = None;
     for request in &out {
@@ -186,7 +186,7 @@ fn preparing_parts(parts: bool, questions: bool) -> (Core, Limits) {
     runs::run_choice::account(&mut core, &limits, accounts::Event::Want);
     runs::run_choice::granted(&mut core, &limits, 1);
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
-    core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    core.preparation.keep_context(1, core.tasks.run_context(1).unwrap());
     preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 0, None);
     (core, limits)
@@ -206,7 +206,7 @@ fn sent_words_follow_prepared_parts_and_always_complete_their_route() {
             row.instructions = Some(b"own".as_slice().into());
             fixtures::restore(&mut core, &limits, Box::new([row]));
         }
-        let prepared = core.contexts.get(&1).unwrap().clone();
+        let prepared = core.preparation.context(1).unwrap().clone();
         let word = tasks::Word {
             number: 1,
             from,
@@ -231,7 +231,7 @@ fn sent_words_follow_prepared_parts_and_always_complete_their_route() {
             expected.inbox = Box::new([word]);
             expected.last_message = 1;
         }
-        assert_eq!(core.contexts.get(&1), Some(&expected), "{name}: prepared snapshot");
+        assert_eq!(core.preparation.context(1), Some(&expected), "{name}: prepared snapshot");
         assert!(core.flights.land_task(flight).is_none(), "{name}: route consumed once");
     }
 }
@@ -339,7 +339,7 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
             ("no parts", false, true, tasks::Party::Task(2), tasks::MessageKind::Question, false),
         ] {
             let (mut core, limits) = preparing_parts(parts, questions);
-            let prepared = core.contexts.get(&1).unwrap().clone();
+            let prepared = core.preparation.context(1).unwrap().clone();
             let mut result = None;
             if arrival == Arrival::DuringResult {
                 let mut out = crate::routing::run::results::begin(&mut core, &mut Queue::uncapped(), 1, Box::new([12]));
@@ -362,18 +362,21 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
                 answer_plan(&mut core, &limits);
             }
             drop(arrive(&mut core, &limits, from, kind));
-            assert_eq!(core.contexts.contains_key(&1), kept, "{arrival:?}: {name}: context current");
+            assert_eq!(core.preparation.contexts().contains_key(&1), kept, "{arrival:?}: {name}: context current");
             if !kept {
                 let row = core.tasks.task(1).unwrap();
                 assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due), "{arrival:?}: {name}: due again");
                 assert_eq!(row.refusals, 0);
                 assert_eq!(row.tries, tasks::Tries::NONE);
                 assert!(row.retry_notice.is_none());
-                assert!(core.due.contains_key(&1), "{arrival:?}: {name}: remembers the next activation");
+                assert!(
+                    core.preparation.due_tasks().contains_key(&1),
+                    "{arrival:?}: {name}: remembers the next activation"
+                );
                 assert_no_claim(&core, 1);
                 continue;
             }
-            assert_eq!(core.contexts.get(&1), Some(&prepared), "{arrival:?}: prepared facts retained");
+            assert_eq!(core.preparation.context(1), Some(&prepared), "{arrival:?}: prepared facts retained");
             if arrival == Arrival::BeforeBrief || arrival == Arrival::DuringResult {
                 let out = match result {
                     Some(load) => watch_store_outputs(
@@ -412,7 +415,7 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
 }
 
 fn subscribe_after_plan(core: &mut Core, limits: &Limits) -> u64 {
-    let attempt = *core.preparation_attempts.get(&1).expect("first preparation has an attempt");
+    let attempt = core.preparation.attempt(1).expect("first preparation has an attempt");
     let out = last_empty_window_page(core, limits, 1);
     finish_brief(core, limits, notes_load(&out));
     answer_plan(core, limits);
@@ -455,8 +458,8 @@ fn a_newly_offered_word_after_plan_still_retires_the_preparation() {
     let (mut core, limits) = preparing_parts(true, true);
     subscribe_after_plan(&mut core, &limits);
     drop(arrive(&mut core, &limits, tasks::Party::Person(1), tasks::MessageKind::Words));
-    assert!(!core.contexts.contains_key(&1));
-    assert!(!core.preparation_attempts.contains_key(&1));
+    assert!(!core.preparation.contexts().contains_key(&1));
+    assert!(core.preparation.attempt(1).is_none());
     assert_eq!(core.tasks.task(1).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
 }
 
@@ -522,10 +525,10 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
         })),
     );
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
-    core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    core.preparation.keep_context(1, core.tasks.run_context(1).unwrap());
     preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 0, None);
-    let reasons = core.contexts.get(&1).unwrap().reasons;
+    let reasons = core.preparation.context(1).unwrap().reasons;
     let out = plan_fixture(&mut core, &limits, 1);
     let mut prepared = None;
     for request in &out {

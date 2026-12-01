@@ -806,7 +806,7 @@ fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
     }
     assert!(acknowledged, "the owner receives its step before the next activation");
     assert!(core.flights.get(skein_lib::Id::from_token(token)).is_none());
-    assert!(core.due.contains_key(&1));
+    assert!(core.preparation.due_tasks().contains_key(&1));
 }
 
 #[test]

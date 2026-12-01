@@ -44,7 +44,7 @@ fn a_held_delegates_escalation_prepares_its_requesters_next_run() {
     let row = core.tasks.task(REQUESTER).unwrap();
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Preparing));
     assert_eq!(row.retry_notice, None);
-    assert!(core.contexts.contains_key(&REQUESTER));
+    assert!(core.preparation.contexts().contains_key(&REQUESTER));
     let mut notes = false;
     for request in out {
         if let Output::Port(Request::Held(held)) = request

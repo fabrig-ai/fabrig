@@ -151,9 +151,7 @@ pub struct Core {
     proposal_bounds: (u32, u32),
     /// The next-start limits used by the standalone wait read.
     wait_limits: Limits,
-    /// One memory-only wait report per live procedure task.
-    reported_waits: Map<u64, Box<[Reported]>>,
-    pub(crate) wait_alarms: runs::waits::alarm::Alarms,
+    pub(crate) waits: runs::waits::State,
     pub(crate) run_now: skein_lib::Time,
     pub(crate) run_wall: Wall,
     /// Last reported store map bytes (protocol/store/growth.md, 1.2).
@@ -245,20 +243,9 @@ pub struct Core {
     pub(crate) closing_connectors: Map<(u64, u16), ()>,
     pub(crate) projections: Map<u64, Box<Projection>>,
     charter_holders: effects::charter_holders::Holders,
-    /// Preparations waiting for notes, or deferring their next activation for load room,
-    /// at most one per live task (`jig/docs/design/domain/engine/briefs.md`, 2.2).
-    pub(crate) pending_note_briefs: Map<u64, routing::NoteBrief>,
-    pub(crate) preferences: routing::run::preferences::State,
-    pub(crate) now: routing::run::now::State,
+    pub(crate) preparation: runs::preparation::Preparation,
     /// Durable deployment numbers.
     pub counters: Counters,
-    /// Live task preparation contexts.
-    pub(crate) contexts: Map<u64, Box<jig_domain_tasks::RunContext>>,
-    /// Plans awaited and completed briefs, one per live preparation.
-    pub(crate) brief_sections: Map<u64, routing::run::briefs::Sections>,
-    pub(crate) workspace_credentials: Map<u64, Box<[u32]>>,
-    pub(crate) preparation_attempts: Map<u64, u64>,
-    pub(crate) brief_workspaces: Map<u64, routing::run::briefs::Workspace>,
     /// Recent transcript windows for runs being prepared.
     pub transcripts: Map<u64, Transcript>,
     /// Current durable claim evidence.
@@ -269,9 +256,6 @@ pub struct Core {
     pub(crate) restoring_proofs: Map<u64, RestoringProof>,
     /// Restored claims not yet reported by a host.
     pub(crate) unreported_restored: Map<u64, u64>,
-    /// Claims awaiting completion of their route: attempt and prepared offered kinds.
-    /// Due task numbers. A deferred cold notes read waits for load room.
-    pub(crate) due: Map<u64, bool>,
     /// The task hub.
     pub tasks: jig_domain_tasks::Domain,
     /// Policy and authority.
@@ -444,8 +428,7 @@ impl Core {
             run_inbox: limits.tasks.run_inbox,
             proposal_bounds: (limits.tasks.depth, limits.tasks.tree_tasks),
             wait_limits: *limits,
-            reported_waits: Map::with_capacity(limits.tasks.tasks),
-            wait_alarms: runs::waits::alarm::Alarms::new(limits.tasks.tasks),
+            waits: runs::waits::State::new(limits.tasks.tasks),
             fill: 0,
             census: None,
             person_answers: config.person_answers,
@@ -527,22 +510,14 @@ impl Core {
             ),
             projections: Map::with_capacity(limits.tasks.tasks),
             charter_holders: effects::charter_holders::Holders::new(),
-            pending_note_briefs: Map::with_capacity(limits.tasks.tasks),
-            preferences: routing::run::preferences::State::new(limits.brief.briefs),
-            now: routing::run::now::State::new(limits.brief.briefs),
+            preparation: runs::preparation::Preparation::new(limits.tasks.tasks, limits.brief.briefs),
             run_now: skein_lib::Time::ZERO,
             run_wall: Wall::EPOCH,
-            contexts: Map::with_capacity(limits.tasks.tasks),
-            brief_sections: Map::with_capacity(limits.tasks.tasks),
-            workspace_credentials: Map::with_capacity(limits.tasks.tasks),
-            preparation_attempts: Map::with_capacity(limits.tasks.tasks),
-            brief_workspaces: Map::with_capacity(limits.tasks.tasks),
             transcripts: Map::with_capacity(limits.tasks.tasks),
             proofs: Map::with_capacity(limits.tasks.tasks),
             replaced: Map::with_capacity(limits.tasks.tasks),
             restoring_proofs: Map::with_capacity(limits.tasks.tasks),
             unreported_restored: Map::with_capacity(limits.tasks.tasks),
-            due: Map::with_capacity(limits.tasks.tasks),
             tasks: {
                 let mut tasks = jig_domain_tasks::Domain::new(
                     &limits.tasks,

@@ -6,31 +6,21 @@
 
 use crate::{
     Core, Limits, Output,
-    routing::{NoteBrief, NoteRoute, Work},
+    routing::{NoteRoute, Work},
+    runs::preparation::{NoteBrief, TextKind, TextRoom},
 };
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
-use skein_lib::{Decimal, Env, List, Map, Queue, Writer};
-
-/// Text retained for at most the configured number of briefs.
-#[derive(Hash, Debug)]
-pub(crate) struct State {
-    texts: Map<u64, Box<[u8]>>,
-}
-impl State {
-    pub(crate) fn new(briefs: u32) -> Self {
-        Self { texts: Map::with_capacity(briefs) }
-    }
-}
+use skein_lib::{Decimal, Env, List, Queue, Writer};
 
 pub(crate) fn clear(core: &mut Core, task: u64) {
-    drop(core.preferences.texts.remove(&task));
+    core.preparation.clear_text(TextKind::Preferences, task);
 }
 
 fn party(core: &Core, task: u64) -> Option<u64> {
-    let context = core.contexts.get(&task)?;
+    let context = core.preparation.context(task)?;
     let charter = match context.executor {
         tasks::Executor::Agent { .. } => core.charter_of(task),
         tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => return None,
@@ -48,24 +38,13 @@ fn party(core: &Core, task: u64) -> Option<u64> {
 
 pub(crate) fn gather(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) -> bool {
     let Some(party) = party(core, task) else { return false };
-    // A completed claim no longer has a preparation context.
-    for _ in 0..core.preferences.texts.len() {
-        let mut ended = None;
-        for (&number, _) in &core.preferences.texts {
-            if !core.contexts.contains_key(&number) {
-                ended = Some(number);
-                break;
-            }
+    match core.preparation.gather_room(TextKind::Preferences, task) {
+        TextRoom::Retained => return false,
+        TextRoom::Full => {
+            fail(work, task, brief::GatherFate::Capacity, b"no room for the index");
+            return true;
         }
-        let Some(ended) = ended else { break };
-        clear(core, ended);
-    }
-    if core.preferences.texts.contains_key(&task) {
-        return false;
-    }
-    if core.preferences.texts.len() == core.preferences.texts.capacity() {
-        fail(work, task, brief::GatherFate::Capacity, b"no room for the index");
-        return true;
+        TextRoom::Available => {}
     }
     let mut scopes = List::with_capacity(1);
     scopes.push(notes::Scope::Party { party }).expect("one party scope");
@@ -119,13 +98,13 @@ pub(crate) fn indexed(
     lines: List<notes::Line>,
     more: u32,
 ) -> Queue<Output> {
-    if let Some(context) = core.contexts.get(&task)
+    if let Some(context) = core.preparation.context(task)
         && super::parts::preparation_current(core, context)
         && party(core, task).is_some()
     {
         if more != 0 {
             fail(work, task, brief::GatherFate::Permanent, b"the index could not be read");
-        } else if core.preferences.texts.insert(task, render(&lines)).is_ok() {
+        } else if core.preparation.retain_text(TextKind::Preferences, task, render(&lines)) {
             work.push(Work::StartBrief { task });
         } else {
             fail(work, task, brief::GatherFate::Capacity, b"no room for the index");
@@ -148,8 +127,8 @@ pub(crate) fn refused(
                 crate::routing::effect::note::wait_for_notes(core, work, task, NoteBrief::Operation);
             } else {
                 super::results::clear(core, task);
-                let _attempt = core.preparation_attempts.remove(&task);
-                drop(core.contexts.remove(&task));
+                core.preparation.discard_attempt(task);
+                core.preparation.discard_context(task);
                 drop(core.dependency_results.remove(&task));
                 core.discard_transcript(task);
                 if crate::routing::effect::note::wait_for_notes(core, work, task, NoteBrief::Activation) {
@@ -203,5 +182,5 @@ fn render(lines: &List<notes::Line>) -> Box<[u8]> {
 
 pub(crate) fn text(core: &Core, task: u64) -> Option<Box<[u8]>> {
     party(core, task)?;
-    core.preferences.texts.get(&task).cloned()
+    core.preparation.text(TextKind::Preferences, task)
 }

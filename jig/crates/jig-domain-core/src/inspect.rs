@@ -21,7 +21,7 @@ impl Core {
     /// The armed core bound of a task, separate from the tasks child's clocks.
     #[must_use]
     pub fn inspection_wait_bound(&self, task: u64) -> Option<Time> {
-        self.wait_alarms.at(task, self.run_now, self.run_wall)
+        self.waits.alarms().at(task, self.run_now, self.run_wall)
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
@@ -33,7 +33,7 @@ impl Core {
     /// The bound alarm has decided a hold and awaits the run's end (domain/testing-fakes.md, 1.1).
     #[must_use]
     pub fn inspection_wait_hold_pending(&self, task: u64) -> bool {
-        self.wait_alarms.hold_pending(task)
+        self.waits.alarms().hold_pending(task)
     }
 
     /// The wall time sampled by the core when it last stepped.

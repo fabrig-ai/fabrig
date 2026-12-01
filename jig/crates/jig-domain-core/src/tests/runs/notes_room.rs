@@ -74,7 +74,7 @@ fn a_resumed_run_waits_for_its_decided_effects_outcome() {
     let before = core.tasks.task(FIRST).unwrap().clone();
     let out = prepare(&mut core, &limits, FIRST);
     assert!(load(&out).is_none(), "no resumed preparation while recovery is pending");
-    assert!(!core.contexts.contains_key(&FIRST));
+    assert!(!core.preparation.contexts().contains_key(&FIRST));
     assert!(!core.due_ready(core.run_now, core.run_wall), "waiting on recovery is not runnable work");
     assert!(core.take_due(core.run_now, core.run_wall).is_none());
     assert_eq!(core.tasks.task(FIRST).unwrap().phase, before.phase);
@@ -343,7 +343,7 @@ fn simultaneous_first_runs_take_turns_until_workspaces_are_ready() {
     }
     prepare_workspace(&mut core, &limits, &out, THIRD);
     assert!(load(&out).is_none());
-    assert!(core.due.is_empty());
+    assert!(core.preparation.due_tasks().is_empty());
     for row in before {
         same_accounting(&row, core.tasks.task(row.number).unwrap());
     }
@@ -359,13 +359,13 @@ fn more_preparations_than_briefs_wait_and_resume_without_counting() {
         let out = prepare(&mut core, &limits, task);
         assert!(load(&out).is_none());
         no_brief_failure(&out);
-        assert_eq!(core.pending_note_briefs.get(&task), Some(&crate::routing::NoteBrief::Operation));
+        assert_eq!(core.preparation.note_waits().get(&task), Some(&crate::runs::preparation::NoteBrief::Operation));
         let after = core.tasks.task(task).expect("waiting task");
         assert_eq!(after.phase, tasks::Phase::Active(tasks::Active::Preparing));
         same_accounting(&before, after);
     }
     assert_eq!(limits.brief.briefs, 2);
-    assert_eq!(core.pending_note_briefs.capacity(), limits.tasks.tasks);
+    assert_eq!(core.preparation.note_waits().capacity(), limits.tasks.tasks);
     for task in 1..=4 {
         // The first index loads shared project and deployment scopes too.
         let pages = if task == FIRST { SCOPES } else { 1 };
@@ -376,8 +376,8 @@ fn more_preparations_than_briefs_wait_and_resume_without_counting() {
             assert!(load(&out).is_none());
         }
     }
-    assert!(core.pending_note_briefs.is_empty());
-    assert!(core.due.is_empty());
+    assert!(core.preparation.note_waits().is_empty());
+    assert!(core.preparation.due_tasks().is_empty());
 }
 
 #[test]
@@ -394,20 +394,23 @@ fn a_refused_load_defers_its_task_with_two_other_waiters() {
     let after = core.tasks.task(FIRST).expect("deferred task");
     assert_eq!(after.phase, tasks::Phase::Active(tasks::Active::Due));
     same_accounting(&before, after);
-    assert_eq!(core.due.len(), DEFERRED);
+    assert_eq!(core.preparation.due_tasks().len(), DEFERRED);
     let owner = load(&out).expect("second task resumes after the refused load");
     let out = finish_index(&mut core, &limits, SECOND, owner, SCOPES);
     let owner = load(&out).expect("third task resumes next");
     let out = finish_index(&mut core, &limits, 3, owner, 1);
     assert!(load(&out).is_none());
-    assert!(core.pending_note_briefs.is_empty());
+    assert!(core.preparation.note_waits().is_empty());
 }
 
 fn fill_wait_table(core: &mut Core) {
-    for task in 100..u64::from(core.pending_note_briefs.capacity()).checked_add(100).expect("fixture markers") {
-        core.pending_note_briefs.insert(task, crate::routing::NoteBrief::Activation).expect("bounded marker");
+    for task in 100..u64::from(core.preparation.note_waits().capacity()).checked_add(100).expect("fixture markers") {
+        assert!(
+            core.preparation.wait_for_notes(task, crate::runs::preparation::NoteBrief::Activation),
+            "bounded marker"
+        );
     }
-    assert_eq!(core.pending_note_briefs.len(), core.pending_note_briefs.capacity());
+    assert_eq!(core.preparation.note_waits().len(), core.preparation.note_waits().capacity());
 }
 
 fn capacity_pause(core: &mut Core, limits: &Limits, task: u64, before: &tasks::TaskRecord, out: &[Output]) {
@@ -444,13 +447,13 @@ fn capacity_pause(core: &mut Core, limits: &Limits, task: u64, before: &tasks::T
             reason: Some(b"notes: no room for the index".as_slice().into()),
         }),
     );
-    assert!(!core.contexts.contains_key(&task));
+    assert!(!core.preparation.contexts().contains_key(&task));
     assert!(!core.transcripts.contains_key(&task));
-    assert!(!core.pending_note_briefs.contains_key(&task));
+    assert!(!core.preparation.note_waits().contains_key(&task));
     let now = core.tasks.next_deadline().expect("backoff alarm");
     assert!(now > Time::ZERO);
     drop(fire(core, &Env { now, wall: until, limits: *limits }, Timer::Tasks));
-    assert!(core.due.contains_key(&task), "backoff makes the paused task due again");
+    assert!(core.preparation.due_tasks().contains_key(&task), "backoff makes the paused task due again");
     let row = core.tasks.task(task).expect("due again");
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
     assert_eq!(row.tries, before.tries);
@@ -485,7 +488,7 @@ fn a_stale_notes_waiter_does_not_strand_the_next_preparation() {
     }
     watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: SECOND, why: tasks::Hold::Stopped }));
     let held = core.tasks.task(SECOND).expect("held waiter").clone();
-    assert!(!core.contexts.contains_key(&SECOND));
+    assert!(!core.preparation.contexts().contains_key(&SECOND));
     for _ in 0..SCOPES {
         let out = empty_page(&mut core, &limits, owner);
         no_brief_failure(&out);
@@ -495,7 +498,7 @@ fn a_stale_notes_waiter_does_not_strand_the_next_preparation() {
     same_accounting(&held, core.tasks.task(SECOND).expect("still held"));
     let out = finish_index(&mut core, &limits, 3, owner, 1);
     assert!(load(&out).is_none());
-    assert!(core.pending_note_briefs.is_empty());
+    assert!(core.preparation.note_waits().is_empty());
 }
 
 #[test]
@@ -510,13 +513,13 @@ fn refused_notes_room_returns_due_without_a_replacement_load() {
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
     same_accounting(&before, row);
     assert_eq!(core.counters.deployment().runs, runs);
-    assert!(core.contexts.is_empty());
+    assert!(core.preparation.contexts().is_empty());
     assert_eq!(core.flights.result_read_flights(), 0);
     assert!(core.dependency_results.is_empty());
     assert!(core.transcripts.is_empty());
     assert_eq!(core.flights.note_flights(), 0);
-    assert!(core.pending_note_briefs.is_empty(), "the one-shot activation marker was consumed");
-    assert_eq!(core.due.len(), DEFERRED);
+    assert!(core.preparation.note_waits().is_empty(), "the one-shot activation marker was consumed");
+    assert_eq!(core.preparation.due_tasks().len(), DEFERRED);
 }
 
 #[test]
@@ -545,7 +548,7 @@ fn a_busy_notes_operation_still_releases_its_waiting_brief() {
     let (mut core, limits, mut owner) = preparing();
     let out = prepare(&mut core, &limits, SECOND);
     assert!(load(&out).is_none());
-    assert_eq!(core.pending_note_briefs.get(&SECOND), Some(&crate::routing::NoteBrief::Operation));
+    assert_eq!(core.preparation.note_waits().get(&SECOND), Some(&crate::runs::preparation::NoteBrief::Operation));
     let mut finished = List::with_capacity(TASKS);
     for _ in 0..ALL_SCOPES {
         let out = empty_page(&mut core, &limits, owner);
@@ -557,8 +560,8 @@ fn a_busy_notes_operation_still_releases_its_waiting_brief() {
         }
     }
     assert_eq!(finished.as_slice(), [FIRST, SECOND]);
-    assert!(core.pending_note_briefs.is_empty());
-    assert!(core.due.is_empty());
+    assert!(core.preparation.note_waits().is_empty());
+    assert!(core.preparation.due_tasks().is_empty());
 }
 
 #[test]
@@ -577,7 +580,10 @@ fn a_step_leaves_an_agent_due_until_the_activation_timer_fires() {
         }
     }
     assert_eq!(test_access::core(&engine).tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
-    assert!(test_access::core(&engine).contexts.is_empty(), "the waiting decision does not prepare again");
+    assert!(
+        test_access::core(&engine).preparation.contexts().is_empty(),
+        "the waiting decision does not prepare again"
+    );
     drop(finish_decision(&mut engine.core, &env));
     let _header = engine.core.decision_header(false);
     settle_fleet(&mut engine.core.fleet, &env.with(env.limits.fleet));
@@ -597,14 +603,14 @@ fn a_step_leaves_an_agent_due_until_the_activation_timer_fires() {
         test_access::core(&engine).tasks.task(FIRST).unwrap().phase,
         tasks::Phase::Active(tasks::Active::Preparing)
     );
-    assert_eq!(test_access::core(&engine).contexts.len(), 1);
+    assert_eq!(test_access::core(&engine).preparation.contexts().len(), 1);
     assert_ne!(due(&engine, env.now, env.wall, Admit::All), Some(Timer::Activate));
 }
 
 #[test]
 fn a_tasks_end_clears_its_unused_activation_marker() {
     let (mut core, limits) = ready();
-    core.pending_note_briefs.insert(FIRST, crate::routing::NoteBrief::Activation).expect("bounded marker");
+    assert!(core.preparation.wait_for_notes(FIRST, crate::runs::preparation::NoteBrief::Activation), "bounded marker");
     watch_outputs(
         &mut core,
         &limits,
@@ -622,7 +628,7 @@ fn a_tasks_end_clears_its_unused_activation_marker() {
         contract::Up::Effects(contract::effects::Up::Released { task: FIRST }),
     );
     assert!(core.tasks.task(FIRST).is_none());
-    assert!(core.pending_note_briefs.is_empty());
+    assert!(core.preparation.note_waits().is_empty());
 }
 
 #[test]
@@ -785,9 +791,9 @@ fn a_full_store_work_lane_keeps_a_windowed_agent_due() {
         assert!(!core.loads.room(&limits));
         let out = prepare(&mut core, &limits, FIRST);
         assert_eq!(core.tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
-        assert_eq!(core.due.len(), 1);
-        assert!(core.due.contains_key(&FIRST));
-        assert!(!core.contexts.contains_key(&FIRST));
+        assert_eq!(core.preparation.due_tasks().len(), 1);
+        assert!(core.preparation.due_tasks().contains_key(&FIRST));
+        assert!(!core.preparation.contexts().contains_key(&FIRST));
         assert!(!core.transcripts.contains_key(&FIRST));
         assert!(preparation_loads(&out).is_empty());
         assert_eq!(core.tasks.task(FIRST).unwrap().tries.transient, transient);
@@ -853,8 +859,8 @@ fn a_full_store_work_lane_does_not_delay_an_agent_without_a_window() {
         let tasks::Phase::Active(tasks::Active::Claimed { .. }) = core.tasks.task(FIRST).unwrap().phase else {
             panic!("a warm window claims without a load slot");
         };
-        assert!(core.due.is_empty());
-        assert!(!core.contexts.contains_key(&FIRST));
+        assert!(core.preparation.due_tasks().is_empty());
+        assert!(!core.preparation.contexts().contains_key(&FIRST));
         for request in &out {
             if let Some(Assignment { task: FIRST, transcript, .. }) = super::briefs::agent_assignment(request) {
                 assert!(transcript.is_empty(), "a run without a saved window carries no transcript");
@@ -883,7 +889,7 @@ fn cold_notes_wait_for_a_window_to_release_its_slot() {
     let after = core.tasks.task(FIRST).expect("preparing task");
     assert_eq!(after.phase, tasks::Phase::Active(tasks::Active::Preparing));
     same_accounting(&before, after);
-    assert!(core.contexts.contains_key(&FIRST));
+    assert!(core.preparation.contexts().contains_key(&FIRST));
     assert_eq!(core.flights.note_flights(), 1);
     assert_ne!(core.due(core.run_now, core.run_wall), Some(Timer::Activate), "no reactivation to poll load room");
     let out = failed(&mut core, &limits, window);

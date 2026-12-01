@@ -3909,7 +3909,7 @@ fn a_full_read_lane_counts_terminals_until_reclaim() {
 fn an_ended_result_waits_while_both_lanes_are_full() {
     let (mut core, env, window) = full_load_lanes();
     let context = core.tasks.run_context(PREPARING_FOR_RESULT).unwrap();
-    core.contexts.insert(PREPARING_FOR_RESULT, context).unwrap();
+    core.preparation.keep_context(PREPARING_FOR_RESULT, context);
     let mut work = Queue::uncapped();
     let _out = crate::routing::run::results::begin(&mut core, &mut work, PREPARING_FOR_RESULT, Box::new([STORED_TASK]));
     let mut out = Queue::uncapped();

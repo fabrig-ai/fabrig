@@ -70,7 +70,7 @@ impl Core {
 
     /// Host or account changes can replace a due task's next-run wait.
     pub(crate) fn touch_run_waits(&mut self) {
-        self.wait_alarms.changed_run_waits();
+        self.waits.alarms_mut().changed_run_waits();
         self.application_watches.touch_run_waits(&self.tasks);
         for (name, watched) in &self.view_names {
             if watched.watchers == 0 {

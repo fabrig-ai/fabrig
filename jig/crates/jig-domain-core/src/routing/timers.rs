@@ -49,7 +49,7 @@ impl Core {
                 };
                 earliest(self.people.next_deadline(), saved)
             }
-            Timer::WaitBounds => self.wait_alarms.next(now, wall),
+            Timer::WaitBounds => self.waits.alarms().next(now, wall),
             Timer::Tasks => self.tasks.next_deadline(),
             Timer::Resources => crate::effects::resources::next_deadline(self),
             Timer::Fleet => self.fleet.next_deadline(),

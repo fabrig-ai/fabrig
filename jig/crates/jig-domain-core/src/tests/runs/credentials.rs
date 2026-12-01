@@ -48,10 +48,10 @@ fn a_run_waits_while_a_credential_it_needs_is_unusable() {
         &mut out,
     );
     while out.pop().is_some() {}
-    assert_eq!(core.workspace_credentials.insert(1, Box::new([7])), Ok(None));
+    assert_eq!(core.preparation.keep_credentials(1, Box::new([7])), None);
     let context = settings::charters::context(1, 1);
     assert_eq!(core.run_admission(&context, Wall::EPOCH, Box::new([])), RunAdmission::Wait(RunWait::Credential));
-    core.due.insert(1, false).expect("due fixture fits");
+    core.preparation.remember_due(1, false);
     assert!(!core.due_ready(core.run_now, core.run_wall));
     accounts::step(
         &mut core.accounts,

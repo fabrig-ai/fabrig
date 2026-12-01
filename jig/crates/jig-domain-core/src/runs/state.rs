@@ -81,12 +81,7 @@ impl Core {
     }
 
     pub(crate) fn run_credentials(&self, task: u64) -> &[u32] {
-        if let Some(workspace) = self.brief_workspaces.get(&task)
-            && let Some(credentials) = &workspace.credentials
-        {
-            return credentials;
-        }
-        if let Some(credentials) = self.workspace_credentials.get(&task) {
+        if let Some(credentials) = self.preparation.credentials(task) {
             return credentials;
         }
         match self.proofs.get(&task) {

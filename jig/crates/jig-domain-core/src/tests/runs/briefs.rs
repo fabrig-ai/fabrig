@@ -29,7 +29,7 @@ pub(in crate::tests) fn tree_with_sections(serving: &[u16], bounds: brief::Limit
 pub(super) fn prepare(core: &mut Core, limits: &Limits, task: u64) {
     send_task(core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(task)), task });
     assert_eq!(core.tasks.task(task).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
-    core.contexts.insert(task, core.tasks.run_context(task).unwrap()).unwrap();
+    core.preparation.keep_context(task, core.tasks.run_context(task).unwrap());
     preparation::begin(core, task).expect("fixture attempt");
     core.begin_transcript(task, 0, None);
 }
@@ -227,7 +227,7 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
     };
     assert_eq!(first, second);
     let context = test_access::core(&engine).tasks.run_context(TASK).unwrap();
-    assert_eq!(first.attempt, *test_access::core(&engine).preparation_attempts.get(&TASK).unwrap());
+    assert_eq!(first.attempt, test_access::core(&engine).preparation.attempt(TASK).unwrap());
     assert!(first.attempt > context.previous_attempt);
     assert_eq!(first.executor, context.executor);
     assert_eq!(first.spec, context.spec);
@@ -608,7 +608,7 @@ fn optional_writes_follow_grants_without_holding_the_run() {
         let out = offer_optional(&mut engine, &env, &write, &slot);
         let (request, attempt) = claim_choice(&out, &[kept]);
         let expected = if kept { core::slice::from_ref(&write) } else { &[] };
-        assert_eq!(test_access::core(&engine).brief_workspaces.get(&TASK).unwrap().writes.as_ref(), expected);
+        assert_eq!(test_access::core(&engine).preparation.workspaces().get(&TASK).unwrap().writes.as_ref(), expected);
         let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true);
         assert_claimed_choice(&engine, &out, attempt, &[kept]);
         let owner = match test_access::core(&engine).tasks.writer(&slot) {
@@ -821,8 +821,8 @@ fn assert_effects_hold(engine: &Engine) {
     else {
         panic!("an unprepared workspace holds the task for its effects");
     };
-    assert!(test_access::core(engine).brief_sections.is_empty());
-    assert!(test_access::core(engine).brief_workspaces.is_empty());
+    assert!(test_access::core(engine).preparation.sections().is_empty());
+    assert!(test_access::core(engine).preparation.workspaces().is_empty());
     assert_no_claim(test_access::core(engine), TASK);
 }
 
@@ -897,7 +897,7 @@ fn only_a_section_declarer_plans_after_the_notes_index() {
     );
     assert_eq!((plan.slots, plan.budget), (4, env.limits.brief.brief_bytes));
     assert!(plan.documents.is_empty());
-    assert!(test_access::core(&engine).brief_workspaces.is_empty());
+    assert!(test_access::core(&engine).preparation.workspaces().is_empty());
 }
 
 #[test]
@@ -1226,7 +1226,7 @@ fn stopping_and_settling_let_the_brief_complete_but_do_not_prepare_the_run() {
         assert!(now(&out).is_empty(), "no next preparation step: {out:?}");
         assert_no_claim(test_access::core(&engine), TASK);
         assert!(test_access::core(&engine).brief.is_idle());
-        let Some(Sections::Complete(_)) = test_access::core(&engine).brief_sections.get(&TASK) else {
+        let Some(Sections::Complete(_)) = test_access::core(&engine).preparation.sections().get(&TASK) else {
             panic!("brief stayed complete")
         };
     }
