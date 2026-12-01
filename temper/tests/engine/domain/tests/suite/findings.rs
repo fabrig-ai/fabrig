@@ -278,8 +278,9 @@ fn four_person_fixture(fifth_tool_interest: bool) -> (Driver, engine::Assignment
     limits.tasks.delegates = 4;
     limits.tasks.references = 4;
     limits.tasks.batch = 4;
-    // Each person delegate keeps a result and a stall slot, besides the five interests.
-    limits.tasks.inbox_messages = 13;
+    // Four delegates keep eight slots and five interests keep five more.
+    // The first finding's news can wait as its own entry beside them.
+    limits.tasks.inbox_messages = 14;
     limits.tasks.executor_kinds = 2;
     limits.authority.executors = 2;
     limits.authority.batch = 4;
@@ -435,10 +436,14 @@ fn a_triager_holding_findings_first_watches_four_people() {
         ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 2 })
     );
     assert_finding_subscription(&driver, run.task);
-    assert!(news(&driver, run.task).iter().any(|word| {
-        word.words.starts_with(b"Finding 1/2 is yours: Broken test\n")
-            && word.kind == (tasks::MessageKind::News { subscription: number, class: tasks::NewsClass::Wakes })
-    }));
+    let heard = news(&driver, run.task);
+    assert_eq!(heard.len(), 2);
+    assert!(heard[0].each, "the first finding keeps its own entry");
+    assert!(!heard[1].each, "the second finding uses the reserved merged slot");
+    for (word, finding) in heard.into_iter().zip([1, 2]) {
+        assert!(word.words.starts_with(format!("Finding 1/{finding} is yours: Broken test\n").as_bytes()));
+        assert_eq!(word.kind, tasks::MessageKind::News { subscription: number, class: tasks::NewsClass::Wakes });
+    }
 }
 
 #[test]
