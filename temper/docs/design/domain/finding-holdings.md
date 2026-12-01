@@ -121,7 +121,9 @@ generation and the record says settled:
   `blame` moves blame alone and settles nothing;
 - **a routed goal's end:** jig ends the goal's holding with the goal and
   tells the owner `ended` (`jig/docs/design/domain/tasks/holdings.md`,
-  2), and the record says settled; the goal's tier then judges a red
+  2), and the record says settled; the holding never holds off the
+  goal's closer (`jig/docs/design/domain/tasks/lifecycle-endings.md`,
+  3), so the goal closes and lands with it; the goal's tier then judges a red
   (`red-repairs.md`, 5), and one sent back starts again at its holder
   (3);
 - **its holder's end** while it is `new`: settled on `ended`, and its new
