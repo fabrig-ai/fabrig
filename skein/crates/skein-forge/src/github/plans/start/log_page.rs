@@ -101,6 +101,7 @@ impl LogPage {
                     | document::Row::Collaborator(_)
                     | document::Row::Remark(_)
                     | document::Row::Review(_)
+                    | document::Row::TreeEntry(_)
                     | document::Row::CommitMessage(_)
                     | document::Row::Commit(_)
                     | document::Row::Entry { .. }

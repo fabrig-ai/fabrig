@@ -96,6 +96,8 @@ pub const LIMITS: top::Limits = top::Limits {
     follow_message_bytes: 512,
     follow_skips: 8,
     follow_reason_bytes: 256,
+    tree_reads: 2_048,
+    tree_bytes: 8_388_608,
     roles: 4,
     setting_proposals: 4,
     setting_history: 4,
@@ -421,7 +423,7 @@ impl World {
     }
     #[must_use]
     pub fn judge_landing_evidence(&self, task: u64, evidence: &top::ChangeEvidence) -> Option<top::JudgeVerdict> {
-        self.top.judge_landing(self.landing(task).landing.project, 5, 0, task, evidence.head?, evidence, &[])
+        self.top.judge_landing(self.landing(task).landing.project, 5, 0, task, evidence.head?, evidence, (&[], None))
     }
     #[must_use]
     pub fn has_receipt_at(&self, candidate: skein_forge::api::Commit) -> bool {
@@ -2520,7 +2522,9 @@ impl World {
                     self.owed.insert(task);
                     self.seen.push(other).expect("world output capacity");
                 }
-                other @ (top::Request::ChangeDecision { task, .. } | top::Request::ReplayJudgement { task, .. }) => {
+                other @ (top::Request::ChangeDecision { task, .. }
+                | top::Request::OwnerApproval { task, .. }
+                | top::Request::ReplayJudgement { task, .. }) => {
                     self.owed.insert(task);
                     self.seen.push(other).expect("world output capacity");
                 }
@@ -2585,6 +2589,7 @@ impl World {
                 | top::Request::FileVerdict { .. }
                 | top::Request::ReturnFinding(_)
                 | top::Request::FailRepair { .. }
+                | top::Request::WithdrawOwnerAsk { .. }
                 | top::Request::Reviewed { .. }
                 | top::Request::News { .. }
                 | top::Request::Read { .. }

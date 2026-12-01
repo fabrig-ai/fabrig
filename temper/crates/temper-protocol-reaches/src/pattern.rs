@@ -72,6 +72,16 @@ fn within(pattern: &[u8], path: &[u8]) -> bool {
 }
 #[must_use]
 pub fn matches(pattern: &[u8], path: &[u8]) -> bool {
+    reaches(pattern, path, false)
+}
+
+/// Whether a path with one or more additional segments below `folder` can match.
+#[must_use]
+pub fn may_match_below(pattern: &[u8], folder: &[u8]) -> bool {
+    reaches(pattern, folder, true)
+}
+
+fn reaches(pattern: &[u8], path: &[u8], below: bool) -> bool {
     if !well_formed(pattern) {
         return false;
     }
@@ -79,6 +89,7 @@ pub fn matches(pattern: &[u8], path: &[u8]) -> bool {
         Ok(value) => value,
         Err(_error) => return false,
     };
+    let end = u32::try_from(path.len()).expect("bounded length");
     let mut previous = List::with_capacity(capacity);
     previous.push(true).expect("initial boundary");
     for _byte in path {
@@ -88,6 +99,10 @@ pub fn matches(pattern: &[u8], path: &[u8]) -> bool {
     for _part in 0..=pattern.len() {
         if p > pattern.len() {
             break;
+        }
+        // If a prefix matched the folder, the remaining segments can match a descendant.
+        if below && *previous.get(end).expect("end state") {
+            return true;
         }
         let part = segment(pattern, p);
         let mut current = List::with_capacity(capacity);
@@ -112,10 +127,14 @@ pub fn matches(pattern: &[u8], path: &[u8]) -> bool {
             }
             t = next;
         }
+        // A globstar that reached the folder can also consume another segment.
+        if below && part == b"**" && *current.get(end).expect("end state") {
+            return true;
+        }
         previous = current;
         p = p.saturating_add(part.len()).saturating_add(1);
     }
-    *previous.get(u32::try_from(path.len()).expect("bounded length")).expect("end state")
+    !below && *previous.get(end).expect("end state")
 }
 impl PathSet {
     #[must_use]

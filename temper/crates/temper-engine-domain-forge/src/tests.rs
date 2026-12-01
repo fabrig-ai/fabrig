@@ -80,6 +80,7 @@ pub(crate) mod temper_revision;
 pub(crate) mod tiers;
 mod unpushed;
 mod views;
+pub(crate) mod walk;
 mod workflows;
 #[path = "tests/writes.rs"]
 mod write_records;
@@ -172,6 +173,8 @@ pub(crate) const LIMITS: Limits = Limits {
     follow_message_bytes: 512,
     follow_skips: 8,
     follow_reason_bytes: 256,
+    tree_reads: 2_048,
+    tree_bytes: 8_388_608,
     roles: 4,
     setting_proposals: 4,
     setting_history: 4,
@@ -720,6 +723,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ChangeRelayStalled { .. }
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
+        | Request::OwnerApproval { .. }
+        | Request::WithdrawOwnerAsk { .. }
         | Request::Reviewed { .. }
         | Request::Read { .. }
         | Request::BriefClient { .. }
@@ -844,6 +849,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ChangeRelayStalled { .. }
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
+        | Request::OwnerApproval { .. }
+        | Request::WithdrawOwnerAsk { .. }
         | Request::Reviewed { .. }
         | Request::Read { .. }
         | Request::BriefClient { .. }
@@ -961,6 +968,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ChangeRelayStalled { .. }
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
+        | Request::OwnerApproval { .. }
+        | Request::WithdrawOwnerAsk { .. }
         | Request::Reviewed { .. }
         | Request::Read { .. }
         | Request::BriefClient { .. }

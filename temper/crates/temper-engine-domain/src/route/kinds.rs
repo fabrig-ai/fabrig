@@ -246,27 +246,6 @@ fn project_refusal(domain: &Domain, asked: &settings::Asked, check_file_held_gat
     project_settings::refusal(core, forge, asked, standing_owner, check_file_held_gates)
 }
 
-pub(super) fn restored_temper_dir_owner_signers(domain: &mut Domain) {
-    let pairs = domain.forge.writable_forge_pairs();
-    let gaps = forge_people::signer_gaps(domain.core(), &domain.forge, &pairs);
-    let mut signers = skein_lib::Set::with_capacity(pairs.len());
-    for (pair, _) in &pairs {
-        if !gaps.contains_key(pair) {
-            signers.insert(*pair).expect("one entry per writable forge");
-        }
-    }
-    domain.forge.take_temper_dir_owner_signers(signers);
-}
-
-impl Domain {
-    /// Projected signer availability, not a setting (temper/docs/design/protocol/temper-dir.md, 8.2).
-    pub(crate) fn give_signers(&mut self) {
-        let pairs = self.forge.writable_forge_pairs();
-        let signers = forge_people::signer_gaps(self.core(), &self.forge, &pairs);
-        self.forge.give_signers(signers);
-    }
-}
-
 pub(super) fn restored_repairs(domain: &mut Domain, spec_bytes: u32) {
     project_settings::restored_repairs(
         domain.engine.core(),
@@ -489,7 +468,11 @@ pub(super) fn read(
                 crate::ForgeRead::ProposalItems { key } => {
                     let items = domain.forge.proposal_settings(key);
                     crate::ForgeReadAnswer::ProposalItems {
-                        owned_approval: super::approvals::owned_approval(domain, &items),
+                        owned_approval: temper_engine_domain_views::approvals::owned_approval(
+                            domain.core(),
+                            &domain.forge,
+                            &items,
+                        ),
                         items,
                     }
                 }

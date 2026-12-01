@@ -87,6 +87,9 @@ impl Scheduler {
                                 )
                             }));
                         }
+                        change::Decision::WaitForOwner { .. } => {
+                            unreachable!("the forge routes the owner wait separately")
+                        }
                         change::Decision::Hold(change::Cause::BranchMoved) if self.iterating => {
                             world.event(forge::Event::ReleaseChange { task, release: None });
                             self.due[index] = true;

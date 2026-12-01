@@ -99,6 +99,7 @@ impl Sweep {
                 | Row::Review(_)
                 | Row::CommitMessage(_)
                 | Row::Commit(_)
+                | Row::TreeEntry(_)
                 | Row::Rule(_)
                 | Row::Entry { .. }
                 | Row::File(_) => {

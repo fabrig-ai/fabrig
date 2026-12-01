@@ -24,6 +24,8 @@ const USER: u64 = 9_007_199_254_740_993;
 const WORD: &[u8] = b"example-app";
 const ROOM: u32 = 4096;
 
+mod trees;
+
 #[test]
 fn github_document_length_is_a_forge_bound() {
     let mut limits = limits();
@@ -907,8 +909,9 @@ fn github_compare_names_counts_and_containment() {
         Some(Kind::Compare), Accept::Json,
     );
     let mut wire = Writer::new(1024);
-    server::compare(&comparison(22, 3), &[before], &[file(b"x")], &mut wire).unwrap();
-    document(Kind::Compare, &bytes(wire), Document::Compare(comparison(22, 3)), &[Row::File(file(b"x"))]);
+    let compared = document::Compare { merge_base: Some(merge_base()), ..comparison(22, 3) };
+    server::compare(&compared, &[before], &[file(b"x")], &mut wire).unwrap();
+    document(Kind::Compare, &bytes(wire), Document::Compare(compared), &[Row::File(file(b"x"))]);
     for (rows, answer_bytes, kept) in [(8, ROOM, 8), (12, ROOM, 12), (12, 17, 1)] {
         for behind in [0, 3] {
             let mut call = started(compare_read(), Bounds { rows, answer_bytes, ..bounds() });
@@ -916,8 +919,13 @@ fn github_compare_names_counts_and_containment() {
                 call.heard(Heard::Row(Row::File(file(b"x")))).unwrap();
             }
             assert_eq!(
-                call.done(Document::Compare(document::Compare { ahead_by: 22, ..comparison(1, behind) })),
+                call.done(Document::Compare(document::Compare {
+                    ahead_by: 22,
+                    merge_base: Some(merge_base()),
+                    ..comparison(1, behind)
+                })),
                 ended(Ok(api::Answer::Compare {
+                    base: Some(merge_base()),
                     before,
                     after,
                     ahead: 22,
@@ -967,6 +975,11 @@ fn github_compare_caps_and_short_commits() {
                 assert_eq!(rows.len(), 299);
             } else {
                 assert_eq!(result, Err(Malformed::Bound { field: b"files" }));
+                let mut call = started(compare_read(), bounds());
+                assert_eq!(
+                    call.heard(Heard::Done(Body::Malformed(result.unwrap_err()))),
+                    ended(Err(api::Error::TooLarge(Excess::unnamed())))
+                );
             }
         }
     }
@@ -980,6 +993,7 @@ fn github_compare_answer_budget_keeps_the_names_that_fit() {
         assert_eq!(
             call.done(Document::Compare(comparison(9, 0))),
             ended(Ok(api::Answer::Compare {
+                base: None,
                 before,
                 after,
                 ahead: 9,

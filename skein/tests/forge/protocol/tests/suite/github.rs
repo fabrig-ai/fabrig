@@ -3,7 +3,7 @@ use skein_forge_protocol_world::{World, fixtures};
 use skein_lib::{Duration, Time};
 use std::collections::BTreeSet;
 
-fn invariants(world: &mut World) {
+fn settled(world: &mut World) {
     world.finish();
     let (calls, answers) = world.calls_and_answers();
     assert!(calls > 0);
@@ -12,6 +12,10 @@ fn invariants(world: &mut World) {
     let a = world.accounting();
     assert_eq!(a.reported, a.written, "{a:?}");
     assert_eq!(a.served + a.cut_in_head, a.written, "{a:?}");
+}
+
+fn invariants(world: &mut World) {
+    settled(world);
     assert!(world.secrets_absent());
     let (keys, jwts, tokens) = world.github_credentials();
     assert!(keys > 0 && jwts > 0 && tokens > 0);
@@ -142,6 +146,63 @@ fn github_watched_absent_branch_resolves_repository_once() {
     invariants(&mut world);
     assert_eq!(world.github_branch_reads(branch), 4);
     assert_eq!(world.github_repository_reads(), 1);
+}
+
+#[test]
+fn github_reads_a_commit_tree_then_pages_its_directory() {
+    use skein_fake_forge_domain::{api as raw, blob_id};
+    use skein_forge::api::TreeEntryKind;
+
+    let paths = [
+        b"docs/src.rs".as_slice(),
+        b"docs/src/lib.rs",
+        b"docs/w.md",
+        b"docs/x.md",
+        b"docs/y.md",
+        b"docs/z0.md",
+        b"docs/z1.md",
+        b"docs/z2.md",
+        b"docs/z3.md",
+    ];
+    let mut world = World::github_tree(
+        31,
+        Box::new(paths.map(|path| raw::File { path: Box::from(path), content: Box::from(path) })),
+    );
+    let Answer::Commit(head) = world.read(Read::Branch { branch: Box::from(b"main".as_slice()) }).expect("main") else {
+        panic!("branch head");
+    };
+    let before = world.accounting();
+    let Answer::Tree { entries, more } = world.read(Read::Tree { object: head, page: 1 }).expect("root tree") else {
+        panic!("root tree answer");
+    };
+    let [directory] = entries.as_ref() else { panic!("one immediate directory") };
+    assert!(!more);
+    assert_eq!(
+        (directory.name.as_ref(), directory.kind, directory.mode),
+        (b"docs".as_slice(), TreeEntryKind::Tree, 0o040_000)
+    );
+    let object = directory.object;
+    for (page, names, more) in [
+        (1, [b"src.rs".as_slice(), b"src", b"w.md", b"x.md", b"y.md", b"z0.md", b"z1.md", b"z2.md"].as_slice(), true),
+        (2, [b"z3.md".as_slice()].as_slice(), false),
+        (3, [].as_slice(), false),
+    ] {
+        let Answer::Tree { entries, more: actual } = world.read(Read::Tree { object, page }).expect("directory page")
+        else {
+            panic!("directory tree answer")
+        };
+        assert_eq!(entries.iter().map(|entry| entry.name.as_ref()).collect::<Vec<_>>(), names);
+        assert_eq!(actual, more);
+        if page == 2 {
+            let [last] = entries.as_ref() else { panic!("last blob") };
+            assert_eq!(last.kind, TreeEntryKind::Blob);
+            assert_eq!(&last.object[..20], &blob_id(b"docs/z3.md"));
+        }
+    }
+    let after = world.accounting();
+    assert_eq!(after.reported - before.reported, 4, "each page rereads the tree in one exchange");
+    assert_eq!(after.served - before.served, 4);
+    settled(&mut world);
 }
 
 fn conflicting_pull(world: &mut World) -> (u64, skein_forge::api::Commit) {

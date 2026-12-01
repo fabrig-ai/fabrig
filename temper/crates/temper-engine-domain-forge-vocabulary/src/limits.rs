@@ -99,6 +99,9 @@ pub struct Limits {
     pub follow_message_bytes: u32,
     pub follow_skips: u32,
     pub follow_reason_bytes: u32,
+    /// Pages and answer bytes per walk of two trees.
+    pub tree_reads: u32,
+    pub tree_bytes: u64,
     /// Roles supplied from jig's `authority.roles`.
     pub roles: u32,
     /// Pending proposals of settings, supplied from jig's `settings.proposals`.
@@ -216,6 +219,8 @@ pub fn valid(l: &Limits) -> bool {
         || l.follow_message_bytes == 0
         || l.follow_skips == 0
         || l.follow_reason_bytes == 0
+        || l.tree_reads == 0
+        || l.tree_bytes == 0
         || l.landing_rules.saturating_mul(l.roles).saturating_mul(2) > 8192
         || l.client.inbox > 256
         || l.brief_sections == 0

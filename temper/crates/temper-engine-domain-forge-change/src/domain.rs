@@ -161,7 +161,8 @@ fn moved_delegate_base(change: &Change, facts: &Facts) -> Option<[u8; 32]> {
             | Repair::LandingAt { .. }
             | Repair::Gate(_)
             | Repair::Review { .. }
-            | Repair::TemperDir { .. } => Some(facts.base_tip),
+            | Repair::TemperDir { .. }
+            | Repair::Owner { .. } => Some(facts.base_tip),
         },
         State::Taking { .. }
         | State::Producing { .. }
@@ -1655,7 +1656,12 @@ fn temper_gate(change: &Change, head: [u8; 32], facts: &Facts, now: Wall, limits
     } else if let State::Queued { .. } | State::First { .. } | State::Ready { .. } = change.state {
         change.state = State::Gating { head, asked: Box::new([]) };
     }
-    Some(Stepped { took: None, change, decision: Decision::Wait { until } })
+    let decision = if let TemperDir::AwaitingOwner { until } = facts.temper_dir {
+        Decision::WaitForOwner { until }
+    } else {
+        Decision::Wait { until }
+    };
+    Some(Stepped { took: None, change, decision })
 }
 
 fn no_change(mut change: Change, words: Box<[u8]>) -> Stepped {
@@ -1749,12 +1755,15 @@ fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now:
         change.owns_turn = false;
         return Stepped { took: None, change, decision: Decision::Wait { until: None } };
     }
-    if let (Way::Queue, TemperDir::AwaitingOwner { .. }) = (change.way, facts.temper_dir) {
+    let decision = if let (Way::Queue, TemperDir::AwaitingOwner { until }) = (change.way, facts.temper_dir) {
         // Keep its first ready time while it waits out of the queue.
         change.owns_turn = false;
+        Decision::WaitForOwner { until }
     } else if let Some(stepped) = temper_gate(&change, head, facts, now, limits) {
         return stepped;
-    }
+    } else {
+        Decision::Ready
+    };
     let since = match change.ready_since {
         Some(since) => since,
         None => {
@@ -1772,7 +1781,7 @@ fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now:
         change.state = State::Queued { head, ready_since: since };
     }
     change.since = now;
-    Stepped { took, change, decision: Decision::Ready }
+    Stepped { change, decision, took }
 }
 
 fn cancelling_gates(mut change: Change, head: [u8; 32], facts: &Facts, now: Wall, limits: &Limits) -> Stepped {
@@ -2093,6 +2102,7 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
             }
             Repair::Review { .. } => copy_of(b"Review requested changes"),
             Repair::TemperDir { .. } => copy_of(b".temper/ check failed"),
+            Repair::Owner { .. } => copy_of(b"An owner requested changes in temper"),
             Repair::Gate(number) => skein_lib::bytes::concat(&[b"Gate ", Decimal::of(number).as_bytes(), b" failed"]),
         };
         return hold_copy(change, holder, head, &words, now);
@@ -2108,7 +2118,8 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
         | Repair::LandingAt { .. }
         | Repair::Landing { .. }
         | Repair::Review { .. }
-        | Repair::TemperDir { .. } => {
+        | Repair::TemperDir { .. }
+        | Repair::Owner { .. } => {
             change.clean = Box::new([]);
         }
     }
@@ -2230,7 +2241,7 @@ fn repairing(
         }
     }
     if !requested {
-        if let Repair::TemperDir { head } = why {
+        if let Repair::TemperDir { head } | Repair::Owner { head } = why {
             let Some(observed) = facts.branch else { return waiting(change, facts, now, limits) };
             if observed != head {
                 return take_pushed_head(change, observed, now);

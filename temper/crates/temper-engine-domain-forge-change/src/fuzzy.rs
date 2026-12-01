@@ -251,6 +251,7 @@ impl Forge {
             }
             Decision::None
             | Decision::Wait { .. }
+            | Decision::WaitForOwner { .. }
             | Decision::RepairEnded { .. }
             | Decision::EndHold
             | Decision::Ready

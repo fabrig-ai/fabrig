@@ -481,12 +481,6 @@ impl Domain {
     }
 
     /// The connector's retained method revision for a project.
-    /// Who can sign a change of `ci.toml` on this project's forge.
-    #[must_use]
-    pub fn temper_signers(&self, project: u32, forge: u16) -> &forge::Signers {
-        self.forge.signers(project, forge)
-    }
-
     #[must_use]
     pub fn project_temper_revision(&self, project: u32) -> Option<&forge::DotTemperRevision> {
         self.forge.temper_revision(project)

@@ -74,6 +74,8 @@ fn message_room(step: &ProcedureStep, batch: u32) -> u32 {
 mod closer_route;
 pub(crate) mod copy_idle;
 pub(crate) mod follow_route;
+pub(super) mod owner_answer;
+pub(super) mod owner_ask;
 pub(crate) use closer_route::{
     Pending as CloserStep, goal_report, made as closer_made, refused as closer_refused, resume_closer_step,
     start_closer_step,
@@ -222,7 +224,6 @@ pub(crate) fn restore_page(
     }
     super::kinds::restored_figures(domain, env, decision);
     super::kinds::restored_repairs(domain, env.limits.tasks.spec_bytes);
-    super::kinds::restored_temper_dir_owner_signers(domain);
 }
 
 /// The project's role for a collaborator's forge permission (domain/forge/adoption.md).
@@ -2227,6 +2228,9 @@ fn change_start(
                 effect_account: None,
                 producer_failure: None,
                 temper_dir_fault: None,
+                owner_ask: None,
+                owner_signed: None,
+                owner_words: None,
                 runner_ci: None,
                 close_at: None,
                 report: Box::new([]),
@@ -3524,6 +3528,7 @@ fn change_decision(domain: &mut Domain, env: &Env<Limits>, task: u64, choice: fo
     change_decision_from_read(domain, env, task, choice, None, None, None);
 }
 
+#[expect(clippy::too_many_lines, reason = "translate the exhaustive change decision and its follow-up in one step")]
 fn change_decision_from_read(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -3605,8 +3610,11 @@ fn change_decision_from_read(
             }
         }
         forge_change::Decision::Wait { until } => wait_change_decision(domain, env, task, until),
-        forge_change::Decision::Cancel => unreachable!("cancel is routed before procedure admission"),
-        forge_change::Decision::EndHold => unreachable!("ending a CI hold is routed before procedure admission"),
+        forge_change::Decision::WaitForOwner { .. }
+        | forge_change::Decision::Cancel
+        | forge_change::Decision::EndHold => {
+            unreachable!("owner waits, cancellation and ending a CI hold are routed separately")
+        }
         forge_change::Decision::CancelProducer => cancel_change_producer(domain, task),
         forge_change::Decision::None | forge_change::Decision::Effect(_) => ProcedureStep::new(StepEnd::Wait),
         forge_change::Decision::Delegate(kind) => {
@@ -3685,6 +3693,7 @@ fn outputs_judging(
 ) {
     while let Some(request) = out.pop() {
         if let forge::Request::ChangeDecision { task, .. }
+        | forge::Request::OwnerApproval { task, .. }
         | forge::Request::ReplayJudgement { task, .. }
         | forge::Request::ChangeRelayStalled { task } = &request
         {
@@ -3997,13 +4006,6 @@ fn outputs_judging(
             }
             forge::Request::Save { mut record, release, read_afresh } => {
                 super::copy_marks::forge_saved(domain, &record);
-                if let forge::Stored::Forge(_)
-                | forge::Stored::Repository(_)
-                | forge::Stored::Writer(_)
-                | forge::Stored::PersonLink(_) = &record
-                {
-                    domain.give_signers();
-                }
                 if let forge::Stored::Entry { entry, .. } = &record {
                     entry_numbers::keep(domain, env, entry.number);
                 }
@@ -4052,9 +4054,6 @@ fn outputs_judging(
             }
             forge::Request::Erase { key } => {
                 super::copy_marks::forge_erased(domain, &key);
-                if let forge::Key::Forge(_) | forge::Key::Repository(_) | forge::Key::Writer(_) = &key {
-                    domain.give_signers();
-                }
                 if let forge::Key::Milestone(task) = &key {
                     super::parts::marked(domain, *task);
                 }
@@ -4134,7 +4133,6 @@ fn outputs_judging(
                         );
                         match outcome {
                             Ok(seeds) => {
-                                domain.give_signers();
                                 report_adoption(domain, &adopted.repository);
                                 // A non-home writer also waits for its adoption to be durable
                                 // before the forge can observe its own .temper/ revision.
@@ -4567,14 +4565,20 @@ fn outputs_judging(
                     landing_decision(domain, env, task, choice, &head_trailers);
                 }
             }
+            forge::Request::OwnerApproval { task, head, what, until } => {
+                owner_ask::step(domain, env, decision, task, head, &what, until);
+            }
+            forge::Request::WithdrawOwnerAsk { change, task, reason } => {
+                owner_ask::cancel(domain, env, change, task, reason);
+            }
             forge::Request::Reviewed { task, evidence, temper_dir: Some(owner) } => {
-                let reviews = if let Some(row) = domain.forge.change(task) {
-                    landing_reviewers(domain, env, row, &evidence)
+                let (reviews, signed) = if let Some(row) = domain.forge.change(task) {
+                    (landing_reviewers(domain, env, row, &evidence), owner_answer::eligible(domain, row))
                 } else {
-                    None
+                    (None, None)
                 };
                 let reviewers = if let Some(reviews) = &reviews { reviews.reviewers.as_ref() } else { &[] };
-                domain.forge.temper_dir_reviewed(&super::environment_forge(env), owner, reviewers, out);
+                domain.forge.temper_dir_reviewed(&super::environment_forge(env), owner, (reviewers, signed), out);
             }
             forge::Request::Reviewed { task, evidence, temper_dir: None } => {
                 retain_review_wait(domain, env, task, &evidence);
@@ -4680,6 +4684,9 @@ fn outputs_judging(
                             close_at,
                             close_refusal.as_deref(),
                         );
+                    }
+                    forge_change::Decision::WaitForOwner { .. } => {
+                        unreachable!("the forge routes the owner wait separately")
                     }
                     forge_change::Decision::ReplayJudgement(_) => {
                         unreachable!("the forge carries the account evidence separately")
@@ -5229,7 +5236,8 @@ fn keep_sign_offs(
 ) {
     let row = domain.forge.change(change).expect("admitted change");
     let reviewers = landing_reviewers(domain, env, row, evidence).expect("admitted reviewers");
-    let signed = domain.forge.landing_sign_offs(task, head, evidence, &reviewers.reviewers);
+    let reviews = (reviewers.reviewers.as_ref(), owner_answer::eligible(domain, row));
+    let signed = domain.forge.landing_sign_offs(task, head, evidence, reviews);
     domain.work.push(Work::Forge(forge::Event::Signed { task: change, signed }));
 }
 
@@ -5262,7 +5270,7 @@ fn judge_effect(
                 *task,
                 state,
                 evidence,
-                &reviewers.reviewers,
+                (&reviewers.reviewers, owner_answer::eligible(domain, row)),
             );
             let verdict = match verdict {
                 Some(forge::JudgeVerdict::Met) => authority::Verdict::Met,
@@ -5296,7 +5304,7 @@ fn judge_effect(
                     *task,
                     evidence.facts.head.unwrap_or(state),
                     &evidence.facts,
-                    &reviewers.reviewers,
+                    (&reviewers.reviewers, owner_answer::eligible(domain, row)),
                 ) {
                     Some(forge::JudgeVerdict::Met) => {}
                     Some(forge::JudgeVerdict::Refuse) => return (authority::Verdict::Refuse, guarded),

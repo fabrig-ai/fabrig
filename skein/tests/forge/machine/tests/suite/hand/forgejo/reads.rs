@@ -225,6 +225,7 @@ fn expected_pull(number: u64, state: api::State) -> api::Pull {
         base: Box::from(&b"main"[..]),
         commit: SHA,
         base_commit: None,
+        merge_base: None,
         merged: None,
         mergeable: true,
         ci: api::Ci::None,

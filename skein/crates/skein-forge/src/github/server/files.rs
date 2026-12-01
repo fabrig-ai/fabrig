@@ -62,6 +62,56 @@ fn commit_rows_json(rows: &[api::CommitMessage], json: &mut Encoder) -> Result<(
     json.array_end();
     Ok(())
 }
+/// Writes GitHub's nonrecursive tree envelope, preserving git's entry order.
+pub fn tree(entries: &[api::TreeEntry], truncated: bool, out: &mut Writer) -> Result<(), Overflow> {
+    let limits = output_limits(out)?;
+    let mut measure = Encoder::measure(&limits);
+    tree_json(entries, truncated, &mut measure)?;
+    let length = measure.measured().or(Err(Overflow))?;
+    let mut json = Encoder::write(length, &limits);
+    tree_json(entries, truncated, &mut json)?;
+    out.put(&json.finish())
+}
+fn tree_json(entries: &[api::TreeEntry], truncated: bool, json: &mut Encoder) -> Result<(), Overflow> {
+    json.object_start();
+    json.key(b"tree");
+    json.array_start();
+    for entry in entries {
+        json.object_start();
+        json.key(b"path");
+        json.string(&entry.name);
+        json.key(b"mode");
+        let mut digits = [b'0'; 11];
+        json.string(mode(entry.mode, &mut digits));
+        json.key(b"type");
+        json.string(match entry.kind {
+            api::TreeEntryKind::Blob => b"blob",
+            api::TreeEntryKind::Tree => b"tree",
+            api::TreeEntryKind::Commit => b"commit",
+        });
+        json.key(b"sha");
+        json.string(&crate::github::id::write_commit(&entry.object).ok_or(Overflow)?);
+        json.object_end();
+    }
+    json.array_end();
+    json.key(b"truncated");
+    json.boolean(truncated);
+    json.object_end();
+    Ok(())
+}
+fn mode(mut value: u32, digits: &mut [u8; 11]) -> &[u8] {
+    let mut start = 5usize; // GitHub writes e.g. 040000, with the leading zero.
+    for (index, digit) in digits.iter_mut().enumerate().rev() {
+        *digit = b'0'.saturating_add(u8::try_from(value % 8).expect("octal digit"));
+        value = value.checked_div(8).expect("nonzero radix");
+        if value == 0 {
+            start = start.min(index);
+            break;
+        }
+    }
+    digits.get(start..).expect("octal range")
+}
+
 /// Writes comparison metadata, commits and filenames.
 pub fn compare(
     row: &document::Compare,

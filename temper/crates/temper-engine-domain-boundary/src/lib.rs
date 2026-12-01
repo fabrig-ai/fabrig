@@ -5,7 +5,6 @@
 extern crate alloc;
 
 mod admission;
-mod approvals;
 mod boundary;
 pub mod budget;
 pub mod decision;

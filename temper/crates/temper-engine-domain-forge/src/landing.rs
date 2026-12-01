@@ -6,6 +6,7 @@ use crate::domain::writes::{
     outbox::{self, Pin},
 };
 use crate::domain::{child, emit, keep_entry, take_entry};
+use crate::tree_reads;
 use crate::{
     Check, Domain, Key, LandingEntry, LandingHeard, LandingRow, Limits, Operation, Receipt, ReceiptJob, ReceiptKey,
     ReceiptReport, ReceiptRun, RepositoryGates, Request, Stored, runs,
@@ -67,7 +68,6 @@ pub(crate) struct State {
     pub(crate) projects: Map<u32, ProjectLanding>,
     file_checks: Map<api::Repository, file_checks::Checks>,
     pub(crate) settings: Map<u32, crate::settings::ProjectLanding>,
-    owner_signers: Set<(u32, u16)>,
     repairs: Map<u32, Result<crate::settings::Repairs, &'static [u8]>>,
     pub(crate) held: bool,
     pub(crate) pending: Map<Token, Pending>,
@@ -150,9 +150,8 @@ enum Retry {
 
 #[derive(Hash, Debug)]
 struct Paths {
-    files: Box<[Box<[u8]>]>,
-    whole: bool,
-    comparison: Option<temper_dir::Comparison>,
+    walked: Option<Token>,
+    pull_base: Option<api::Commit>,
 }
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 enum GatherRead {
@@ -308,7 +307,6 @@ impl State {
             projects: Map::with_capacity(l.judge_projects),
             file_checks: Map::with_capacity(l.repositories),
             settings: Map::with_capacity(l.judge_projects),
-            owner_signers: Set::with_capacity(l.repositories),
             repairs: Map::with_capacity(l.judge_projects),
             held: false,
             pending: Map::with_capacity(l.landings),
@@ -422,16 +420,9 @@ impl Domain {
     pub fn landing_settings(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
         self.landing.settings.get(&project)
     }
-    /// The project and forge pairs the root judged signable at the start (domain/forge/temper-dir.md, 5).
-    pub fn take_temper_dir_owner_signers(&mut self, signers: Set<(u32, u16)>) {
-        self.landing.owner_signers = signers;
-    }
-    /// Kind 4's sign-off and the forge's eligibility are both held from the start.
+    /// Kind 4's sign-off is taken at start and applies on every forge.
     #[must_use]
-    pub fn temper_dir_sign_off_in_force(&self, project: u32, forge: u16) -> bool {
-        if !self.landing.owner_signers.contains(&(project, forge)) {
-            return false;
-        }
+    pub fn temper_dir_sign_off_in_force(&self, project: u32) -> bool {
         match self.landing_settings(project) {
             Some(settings) => settings.temper_dir_sign_off,
             None => crate::settings::SIGN_OFF_DEFAULT,
@@ -1064,6 +1055,7 @@ pub(crate) fn waiting(d: &Domain, row: &crate::ChangeRow) -> bool {
         && crate::domain::temper_dir::member_checked(d, row)
         && d.landing_of(row.task).is_none()
         && !d.turn_approval_wait(row)
+        && row.owner_ask.is_none()
 }
 fn ordered_changes(d: &Domain, joined: &[u64], graph: &[crate::ChangeDependencies]) -> Box<[u64]> {
     let mut ordered = List::with_capacity(d.landing.limits.changes);
@@ -1254,6 +1246,15 @@ pub(crate) fn save_row(d: &mut Domain, mut row: LandingRow, out: &mut Queue<Requ
     let was_live =
         if let Some(prior) = d.landing.rows.get(&task) { !matches_terminal(&prior.landing.phase) } else { false };
     let live = !matches_terminal(&row.landing.phase);
+    if let Some(prior) = d.landing.rows.get(&task)
+        && (!live
+            || prior.landing.preparation != row.landing.preparation
+            || prior.landing.round.branch != row.landing.round.branch
+            || (prior.landing.round.ending.is_none() && row.landing.round.ending.is_some())
+            || prior.landing.members.len() != row.landing.members.len())
+    {
+        d.tree_walks.drop_round(task, prior.landing.members.len());
+    }
     if was_live != live {
         for (task, change) in &d.changes {
             if waiting(d, change) && change.base == row.landing.branch {
@@ -1669,7 +1670,7 @@ pub(crate) fn step(
         let change = d.changes.get(&member.change).expect("member change");
         evidence.push(unread_evidence(member.change, change)).expect("bounded evidence");
         facts.push(fresh(d.train_gates(&row, repository(member)))).expect("admitted members");
-        paths.push(Paths { files: Box::new([]), whole: false, comparison: None }).expect("admitted members");
+        paths.push(Paths { walked: None, pull_base: None }).expect("admitted members");
     }
     let Some(first) = row.landing.members.first() else {
         return;
@@ -2120,15 +2121,9 @@ fn advance(
             return;
         }
     }
-    if p.evidence.len() != row.landing.members.len() {
+    if !same_members(row, &p) {
         step(d, env, p.task, p.entry, p.heard, out);
         return;
-    }
-    for (member, evidence) in row.landing.members.iter().zip(&p.evidence) {
-        if member.change != evidence.change {
-            step(d, env, p.task, p.entry, p.heard, out);
-            return;
-        }
     }
     if let Some(resource) = p.resource.take() {
         p.reads.insert((p.repository, resource), answer.clone()).expect("five resources per member");
@@ -2273,6 +2268,8 @@ fn advance(
                         return;
                     };
                     let evidence = &mut p.evidence.get_mut(usize::from(index)).expect("member evidence").facts;
+                    p.paths.get_mut(usize::from(index)).expect("member paths").pull_base =
+                        tree_reads::pull_base(Some(&pull), fact.head);
                     evidence.head = Some(pull.commit);
                     evidence.size = pull.size;
                     fact.merged = pull.merged;
@@ -2348,34 +2345,9 @@ fn advance(
                 }
                 evidence.reviews_complete = fits && !more;
             }
-            let member = row.landing.members.get(usize::from(index)).expect("member");
-            let change = d.changes.get(&member.change).expect("member's change");
-            let after = path_candidate(row, index);
-            if let Some((after, repository)) = after.zip(d.repositories.get(&change.repository))
-                && d.compares_paths(change, repository)
-            {
-                let before = p.facts.get(usize::from(index)).expect("member fact").main;
-                let repo = change.repository;
-                p.stage = Stage::Paths(index);
-                ask(d, env, owner, p, repo, api::Read::Compare { before, after }, out);
-                return;
-            }
             next_member(d, env, owner, p, index, out);
         }
-        Stage::Paths(index) => {
-            let fact = p.facts.get(usize::from(index)).expect("member fact");
-            let paths = p.paths.get_mut(usize::from(index)).expect("member paths");
-            if let api::Read::Compare { before, after } = p.read {
-                paths.comparison = Some(temper_dir::Comparison::new(before, after, &answer));
-            }
-            if let Ok(api::Answer::Compare { before, after, files, changed, .. }) = answer {
-                paths.whole = before == fact.main
-                    && Some(after) == path_candidate(row, index)
-                    && skein_lib::len_u64(files.len()) == changed;
-                paths.files = files;
-            }
-            next_member(d, env, owner, p, index, out);
-        }
+        Stage::Paths(_) => unreachable!("tree walk owns its forge reads"),
         Stage::TemperDir => {
             let row = row.clone();
             temper_dir::answered(d, env, owner, p, &row, &answer, out);
@@ -2736,15 +2708,160 @@ fn next_member(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, 
         ask(d, env, owner, p, repo, read, out);
         return;
     }
-    gathered(d, env, owner, p, out);
+    let row = row.clone();
+    landing_paths(d, env, owner, p, &row, 0, out);
 }
+
 fn gather_read_failed(d: &mut Domain, p: &Pending, error: Option<api::Error>, out: &mut Queue<Request>) {
     let row = d.landing.rows.get(&p.task).expect("failed gather's landing");
     let failure = read_wait::Failure::pending(row, p, read_wait::Cause::answered(error));
     wait(d, p.task, p.entry, failure, out);
 }
-fn gathered(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, out: &mut Queue<Request>) {
-    let row = d.landing.rows.get(&p.task).expect("member gather's landing");
+
+fn path_patterns(d: &Domain, row: &LandingRow) -> (bool, Box<[Box<[u8]>]>) {
+    let mut patterns = Set::with_capacity(u32::MAX);
+    let mut needed = false;
+    for member in &row.landing.members {
+        if member.left.is_none()
+            && member.landed.is_none()
+            && let Some(change) = d.changes.get(&member.change)
+        {
+            needed |= d.path_patterns(change, &mut patterns);
+        }
+    }
+    (needed, tree_reads::patterns(patterns))
+}
+
+fn landing_paths(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    mut p: Pending,
+    row: &LandingRow,
+    from: u16,
+    out: &mut Queue<Request>,
+) {
+    let (needed, patterns) = path_patterns(d, row);
+    if needed && row.landing.round.ending.is_none() {
+        if row.landing.round.branch.is_empty() {
+            for (index, member) in row.landing.members.iter().enumerate().skip(usize::from(from)) {
+                if member.left.is_none()
+                    && member.landed.is_none()
+                    && let Some(after) = member.candidate
+                {
+                    let position = u16::try_from(index).expect("member position");
+                    let before = p.facts.get(index).expect("member fact").main;
+                    let pair = tree_reads::Pair { repository: repository(member), before, after };
+                    let scope = tree_reads::Scope::Candidate(p.task, position);
+                    p.stage = Stage::Paths(position);
+                    park_walk(d, env, owner, p, scope, pair, patterns, out);
+                    return;
+                }
+            }
+        } else if from == 0
+            && let Some(after) = stack_candidate(row)
+        {
+            let position = if let Some(top) = turn_top(row) { top } else { round_effect_top(row) };
+            let index = usize::from(position);
+            let member = row.landing.members.get(index).expect("top member");
+            let before = p.facts.get(index).expect("top member's fact").main;
+            let pair = tree_reads::Pair { repository: repository(member), before, after };
+            let scope = tree_reads::Scope::Candidate(p.task, position);
+            p.stage = Stage::Paths(position);
+            park_walk(d, env, owner, p, scope, pair, patterns, out);
+            return;
+        }
+    }
+    gathered(d, env, owner, p, row, out);
+}
+
+#[expect(clippy::too_many_arguments, reason = "the shared read takes a pair, patterns and a round slot")]
+fn park_walk(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    mut p: Pending,
+    scope: tree_reads::Scope,
+    pair: tree_reads::Pair,
+    patterns: Box<[Box<[u8]>]>,
+    out: &mut Queue<Request>,
+) {
+    p.repository = pair.repository;
+    p.resource = None;
+    p.read = pair.first_page();
+    p.cached = false;
+    p.retry = Retry::None;
+    d.landing.pending.insert(owner, p).expect("one gather per landing");
+    read_wait::issued(d, env, owner);
+    tree_reads::start(d, env, owner, scope, pair, patterns, out);
+}
+
+pub(crate) fn walked(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    result: Result<Token, api::Error>,
+    out: &mut Queue<Request>,
+) {
+    let Some(mut p) = d.landing.pending.remove(&owner) else { return };
+    if d.stopping || !d.repositories.contains_key(&p.repository) {
+        return;
+    }
+    let Some(row) = d.landing.rows.get(&p.task).cloned() else { return };
+    read_wait::answered(d, &p, result.as_ref().err().copied());
+    if p.woken
+        || !same_members(&row, &p)
+        || row.landing.phase == policy::Phase::Cancelled
+        || local_step(&row, &p.heard).is_some()
+    {
+        step(d, env, p.task, p.entry, p.heard, out);
+        return;
+    }
+    let id = match result {
+        Ok(id) => id,
+        Err(error) => {
+            read_failed(d, &row, &p, Some(error), out);
+            return;
+        }
+    };
+    if let Stage::Paths(index) = p.stage {
+        if row.landing.round.branch.is_empty() {
+            p.paths.get_mut(usize::from(index)).expect("candidate paths").walked = Some(id);
+            landing_paths(d, env, owner, p, &row, index.checked_add(1).expect("bounded members"), out);
+        } else {
+            for paths in &mut p.paths {
+                paths.walked = Some(id);
+            }
+            gathered(d, env, owner, p, &row, out);
+        }
+    } else {
+        temper_dir::walked(d, env, owner, p, &row, id, out);
+    }
+    while let Some((owner, answer)) = cached_answer(d) {
+        advance(d, env, owner, answer, out);
+    }
+}
+
+fn same_members(row: &LandingRow, p: &Pending) -> bool {
+    if p.evidence.len() != row.landing.members.len() {
+        return false;
+    }
+    for (member, evidence) in row.landing.members.iter().zip(&p.evidence) {
+        if member.change != evidence.change {
+            return false;
+        }
+    }
+    true
+}
+
+fn gathered(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    mut p: Pending,
+    row: &LandingRow,
+    out: &mut Queue<Request>,
+) {
     if row.landing.round.branch.is_empty() {
         p.stage = Stage::Collect;
         collect(d, env, owner, p, out);
@@ -3009,12 +3126,6 @@ fn head_commit_trailers(commits: &[api::CommitMessage], head: api::Commit) -> Op
         }
     }
     None
-}
-fn path_candidate(row: &LandingRow, member: u16) -> Option<api::Commit> {
-    if row.landing.round.branch.is_empty() {
-        return row.landing.members.get(usize::from(member))?.candidate;
-    }
-    stack_candidate(row)
 }
 fn proof_member(row: &LandingRow, member: u16) -> u16 {
     if row.landing.round.branch.is_empty() { member } else { round_effect_top(row) }
@@ -3605,7 +3716,7 @@ fn cleanup_ownership(d: &Domain, row: &LandingRow, facts: &mut [policy::MemberFa
 
 fn round_gates(d: &Domain, limits: &Limits, row: &crate::ChangeRow, paths: &Paths) -> Option<Box<[change::Gate]>> {
     let repository = d.repositories.get(&row.repository)?;
-    let touched = d.touched_paths(row, &paths.files, paths.whole);
+    let touched = d.walked_touched(row, paths.walked);
     let way = row.way_policy.as_deref()?;
     d.configured_change_gates(limits, repository, &row.base, touched, Some((way, row.review_charter)))
 }
@@ -3851,7 +3962,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             };
         }
     }
-    // Coverage can grow (for example, a comparison becomes incomplete).
+    // Coverage can grow (for example, a walk becomes incomplete).
     // If a completed way judgement lacks a newly required verdict, ask again
     // at the same prefix, but never replace an outstanding judgement.
     for (member, fact) in row.landing.members.iter_mut().zip(p.facts.iter()) {
@@ -4094,8 +4205,9 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             }
             let paths = p.paths.get(usize::from(position)).expect("member paths");
             let change = d.changes.get(&m.change).expect("member change");
-            evidence.facts.touched = d.touched_paths(change, &paths.files, paths.whole);
-            evidence.facts.base_tip = fact.main;
+            let (base, walked) = if recording { (fact.main, paths.walked) } else { temper_dir::merge_paths(&p) };
+            evidence.facts.touched = d.walked_touched(change, walked);
+            evidence.facts.base_tip = base;
             evidence.facts.contains_base =
                 match if fact.candidate.is_some() { policy::Status::Passed } else { fact.contains_main } {
                     policy::Status::Unknown => change::Status::Unknown,
@@ -4221,7 +4333,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             let paths = p.paths.get(usize::from(member)).expect("member paths");
             let (rule_paths, selected) = match d.changes.get(&m.change) {
                 Some(change) if change.way_policy.is_some() => {
-                    let touched = d.touched_paths(change, &paths.files, paths.whole);
+                    let touched = d.walked_touched(change, paths.walked);
                     (
                         if touched.whole {
                             Some(change::JudgedPaths { floor: touched.sets, way: touched.way_rules })
@@ -5936,7 +6048,7 @@ pub(crate) fn judge(
     criterion: crate::Criterion,
     head: api::Commit,
     evidence: &crate::ChangeEvidence,
-    reviewers: &[crate::Reviewer],
+    reviews: (&[crate::Reviewer], Option<crate::SignOff>),
 ) -> Option<crate::JudgeVerdict> {
     for member in &row.landing.members {
         if !crate::domain::repository_fresh(d, repository(member)) {
@@ -5986,7 +6098,7 @@ pub(crate) fn judge(
             head,
             clean.as_slice(),
             evidence,
-            reviewers,
+            reviews,
             (&change.change.gates, change.spec_revision),
         ));
     }
@@ -6369,7 +6481,8 @@ impl Domain {
             | change::Repair::Semantic
             | change::Repair::Gate(_)
             | change::Repair::Review { .. }
-            | change::Repair::TemperDir { .. } => {
+            | change::Repair::TemperDir { .. }
+            | change::Repair::Owner { .. } => {
                 return None;
             }
         };
@@ -7445,6 +7558,7 @@ pub(crate) fn release_repository(
         crate::room::leave(d, crate::room::Waiter::Landing(*task));
         let row = d.landing.erase(*task).expect("selected repository landing");
         members::end(d, &row, out);
+        d.tree_walks.drop_round(*task, row.landing.members.len());
         d.landing.due.remove(task);
         read_wait::clear(d, *task);
         d.landing.decisions.remove(task);

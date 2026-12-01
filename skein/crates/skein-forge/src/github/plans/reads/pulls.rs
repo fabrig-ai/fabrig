@@ -92,6 +92,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::Tree { .. }
             | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Checks { .. }
@@ -167,6 +168,7 @@ impl Plan {
             | document::Row::SkippedBranch
             | document::Row::Log(_)
             | document::Row::Installation(_)
+            | document::Row::TreeEntry(_)
             | document::Row::CommitMessage(_)
             | document::Row::Commit(_)
             | document::Row::Entry { .. }
@@ -205,6 +207,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::Tree { .. }
             | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Checks { .. }
@@ -359,6 +362,7 @@ fn is_statuses(read: &Read) -> bool {
         | Read::File { .. }
         | Read::Compare { .. }
         | Read::Commits { .. }
+        | Read::Tree { .. }
         | Read::History { .. }
         | Read::PullFiles { .. }
         | Read::Checks { .. }

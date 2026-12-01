@@ -30,6 +30,17 @@ fn effect_lookups_report_declared_writes_and_exclude_other_kinds() {
     }
 }
 
+#[test]
+fn owner_words_end_on_a_whole_character() {
+    // 1,666 three-byte characters plus two ASCII bytes make 5,000 bytes.
+    const CHARACTERS: usize = 1_666;
+    // The last full three-byte character before the 4,096-byte store limit (temper-dir.md, 5.3).
+    const KEPT_BYTES: usize = 4_095;
+    let mut input = "猫".repeat(CHARACTERS);
+    input.push_str("ab");
+    assert_eq!(owner_words(input.as_bytes()).as_ref(), &input.as_bytes()[..KEPT_BYTES]);
+}
+
 const REPO: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 2 };
 pub(crate) fn adopted() -> Repository {
     Repository {

@@ -9,7 +9,9 @@ use alloc::boxed::Box;
 use skein_lib::List;
 use temper_engine_domain_forge_change as change;
 
-use crate::{ChangeEvidence, Repository};
+use crate::{ChangeEvidence, Repository, SignOff};
+
+const OWNER: u32 = jig_domain_people::Role::Owner.number();
 
 /// Which prior head can still carry a gate or review verdict.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -33,6 +35,8 @@ pub enum Criterion {
     WayGate { number: u64, freshness: Freshness },
     /// Distinct approvals by authenticated people in a project role.
     Approval { role: u32, people: u32, freshness: Freshness },
+    /// The one owner approval for the `.temper/` guard, including an exact sign-off in temper.
+    TemperDirOwner,
 }
 
 /// Verdict returned to the root for one criterion.
@@ -144,6 +148,17 @@ pub fn approval_count(
     clean: &[skein_forge::api::Commit],
     reviewers: &[Reviewer],
 ) -> (Box<[Reviewer]>, Option<skein_forge::api::Commit>) {
+    count_approvals(role, freshness, head, clean, reviewers, None)
+}
+
+fn count_approvals(
+    role: u32,
+    freshness: Freshness,
+    head: skein_forge::api::Commit,
+    clean: &[skein_forge::api::Commit],
+    reviewers: &[Reviewer],
+    signed: Option<SignOff>,
+) -> (Box<[Reviewer]>, Option<skein_forge::api::Commit>) {
     let mut counted = List::uncapped();
     for reviewer in reviewers {
         if reviewer.role != role || !valid(reviewer.head, head, clean, freshness) {
@@ -173,6 +188,24 @@ pub fn approval_count(
             }
         }
     }
+    // A forge comment does not supersede a separate approval in temper.
+    if let Some(signed) = signed {
+        let mut duplicate = false;
+        for earlier in &counted {
+            duplicate |= earlier.person == signed.person;
+        }
+        if !duplicate {
+            counted
+                .push(Reviewer {
+                    at: signed.at,
+                    person: signed.person,
+                    role,
+                    head: signed.head,
+                    verdict: skein_forge::api::Verdict::Approve,
+                })
+                .expect("one additional reviewer");
+        }
+    }
     // Prefer the change's head, then the latest clean predecessor in the
     // change's order, independent of the order the forge returned reviewers.
     for candidate in core::iter::once(&head).chain(clean.iter().rev()) {
@@ -189,20 +222,51 @@ pub fn approval_count(
     (counted.into_boxed(), None)
 }
 
+/// Judge the guard. The caller supplies only a current owner sign-off at the change's own head.
+#[must_use]
+pub fn temper_dir_approval(
+    head: skein_forge::api::Commit,
+    clean: &[skein_forge::api::Commit],
+    reviews: (&[Reviewer], Option<SignOff>),
+    complete: bool,
+) -> (Verdict, Option<skein_forge::api::Commit>) {
+    if !complete {
+        return (Verdict::Wait, None);
+    }
+    let (counted, requested) = count_approvals(OWNER, Freshness::Clean, head, clean, reviews.0, reviews.1);
+    if let Some(requested) = requested {
+        (Verdict::Refuse, Some(requested))
+    } else if counted.is_empty() {
+        (Verdict::Wait, None)
+    } else {
+        (Verdict::Met, None)
+    }
+}
+
 /// Union exactly the counted people, retaining their counted review and the earliest eight.
 #[must_use]
 pub fn sign_offs(
-    approvals: &[(u32, Freshness)],
+    criteria: &[Criterion],
     head: skein_forge::api::Commit,
     clean: &[skein_forge::api::Commit],
-    reviewers: &[Reviewer],
-) -> Box<[crate::SignOff]> {
+    reviews: (&[Reviewer], Option<SignOff>),
+) -> Box<[SignOff]> {
     let mut kept = skein_lib::Map::uncapped();
-    for (role, freshness) in approvals {
-        let (counted, _) = approval_count(*role, *freshness, head, clean, reviewers);
+    for criterion in criteria {
+        let counted = match *criterion {
+            Criterion::Approval { role, freshness, .. } => approval_count(role, freshness, head, clean, reviews.0).0,
+            Criterion::TemperDirOwner => {
+                let (counted, requested) = count_approvals(OWNER, Freshness::Clean, head, clean, reviews.0, reviews.1);
+                if requested.is_some() {
+                    continue;
+                }
+                counted
+            }
+            Criterion::Ci | Criterion::UpToDate | Criterion::Gate { .. } | Criterion::WayGate { .. } => continue,
+        };
         for review in counted {
             if !kept.contains_key(&review.person) {
-                kept.insert(review.person, crate::SignOff { person: review.person, head: review.head, at: review.at })
+                kept.insert(review.person, SignOff { person: review.person, head: review.head, at: review.at })
                     .expect("admitted reviewers");
             }
         }
@@ -229,7 +293,7 @@ pub fn judge(
     head: skein_forge::api::Commit,
     clean: &[skein_forge::api::Commit],
     evidence: &ChangeEvidence,
-    reviewers: &[Reviewer],
+    reviewers: (&[Reviewer], Option<SignOff>),
     reviews: (&[change::Gate], u64),
 ) -> Verdict {
     if evidence.head != Some(head) {
@@ -259,8 +323,9 @@ pub fn judge(
         }
         Criterion::WayGate { number, freshness } => gate(number, freshness, head, clean, evidence, reviews, true),
         Criterion::Approval { role, people, freshness } => {
-            approval(role, people, freshness, head, clean, reviewers, evidence.reviews_complete)
+            approval(role, people, freshness, head, clean, reviewers.0, evidence.reviews_complete)
         }
+        Criterion::TemperDirOwner => temper_dir_approval(head, clean, reviewers, evidence.reviews_complete).0,
     }
 }
 
@@ -309,12 +374,12 @@ mod tests {
 
     #[test]
     fn sign_offs_keep_exactly_the_counted_people_and_the_earliest_eight() {
-        use super::sign_offs;
+        use super::{Criterion, sign_offs};
         use crate::SignOff;
         use alloc::boxed::Box;
         use skein_lib::List;
         use skein_lib::Wall;
-        type Case = (&'static str, Box<[(u32, Freshness)]>, Box<[Reviewer]>, Box<[SignOff]>);
+        type Case = (&'static str, Box<[Criterion]>, Box<[Reviewer]>, Box<[SignOff]>);
         let head = [1; 32];
         let clean = [2; 32];
         let stale = [3; 32];
@@ -324,8 +389,9 @@ mod tests {
         let approve = api::Verdict::Approve;
         let first = review(4, 1, head, approve, 10);
         let other = review(7, 2, head, approve, 5);
-        let exact: Box<[_]> = Box::new([(1, Freshness::Exact)]);
-        let clean_approval: Box<[_]> = Box::new([(1, Freshness::Clean)]);
+        let approval = |role, freshness| Criterion::Approval { role, people: 1, freshness };
+        let exact: Box<[_]> = Box::new([approval(1, Freshness::Exact)]);
+        let clean_approval: Box<[_]> = Box::new([approval(1, Freshness::Clean)]);
         let mut nine = List::with_capacity(9);
         let mut eight = List::with_capacity(8);
         for person in (1..=9).rev() {
@@ -363,14 +429,14 @@ mod tests {
             ("stale", clean_approval, Box::new([review(4, 1, stale, approve, 10)]), Box::new([])),
             (
                 "union",
-                Box::new([(1, Freshness::Exact), (1, Freshness::Clean), (2, Freshness::Exact)]),
+                Box::new([approval(1, Freshness::Exact), approval(1, Freshness::Clean), approval(2, Freshness::Exact)]),
                 Box::new([first, first, other]),
                 Box::new([signed(7, head, 5), signed(4, head, 10)]),
             ),
             ("earliest eight with ties", exact, nine.into_boxed(), eight.into_boxed()),
         ];
         for (name, approvals, reviewers, expected) in cases {
-            assert_eq!(sign_offs(&approvals, head, &[clean], &reviewers).as_ref(), expected.as_ref(), "{name}");
+            assert_eq!(sign_offs(&approvals, head, &[clean], (&reviewers, None)).as_ref(), expected.as_ref(), "{name}");
         }
     }
 }

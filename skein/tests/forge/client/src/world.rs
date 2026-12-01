@@ -537,10 +537,13 @@ impl World {
         };
         id
     }
-    pub fn historical_topic(&mut self) {
+    pub fn historical_topic(&mut self) -> u64 {
         self.external(raw::Op::Git(raw::Git::Create { branch: Box::from(&b"topic"[..]), commit: 1 }), 21_000, 2);
+        self.advance_branch(b"topic", b"topic")
+    }
+    pub fn advance_branch(&mut self, branch: &[u8], content: &[u8]) -> u64 {
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: self.forge_env.limits.clone() };
-        forge::advance(&mut self.forge, &env, b"org/repo", b"topic", b"file", b"topic", 2).expect("fixture branch");
+        forge::advance(&mut self.forge, &env, b"org/repo", branch, b"file", content, 2).expect("fixture branch")
     }
     pub fn historical_pull(&mut self) -> u64 {
         self.historical_topic();

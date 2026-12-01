@@ -13,6 +13,7 @@ mod pages_manifest;
 mod service_app;
 mod service_limits;
 mod service_reads;
+mod trees;
 
 use crate::{
     app::App,

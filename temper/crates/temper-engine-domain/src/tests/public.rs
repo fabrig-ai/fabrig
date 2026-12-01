@@ -127,6 +127,6 @@ fn a_public_goal_is_the_outermost_tracked_task() {
         domain.engine.core().goal_of(domain.engine.core().tasks.task(goal).expect("child")),
         Some(parent.number)
     );
-    assert_eq!(public::public_goal(&domain, goal), Some(parent.number));
-    assert_eq!(public::public_goal(&domain, u64::MAX), None);
+    assert_eq!(temper_engine_domain_views::public_goal(domain.core(), goal), Some(parent.number));
+    assert_eq!(temper_engine_domain_views::public_goal(domain.core(), u64::MAX), None);
 }

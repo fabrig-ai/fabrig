@@ -201,7 +201,10 @@ and no policy. Every type is a plain value.
   contains `before`; `files`, the changed paths in the forge's order, as
   many as the answer holds, at most `rows` within `answer_bytes`; and
   `changed`, how many files changed in all, so that `changed` past
-  `files`' length says how many it left out. A comparison is refused for
+  `files`' length says how many it left out; and `base`, the merge base
+  it counts from, where the forge's comparison names it (GitHub's does,
+  Forgejo's doesn't; a pull request's `merge_base` names it there, 1.6),
+  none elsewhere. A comparison is refused for
   neither the paths it leaves out nor its commits, so two branches
   however far apart compare, unless the forge cuts its own listing
   (github-operations.md, 1.1).
@@ -327,7 +330,10 @@ By name; the code holds the fields.
   `queued`, its position in a merge queue when it is in one, and
   `dequeued`, the forge's words for why a queue last ejected it, at most
   `DEQUEUED_BYTES` (256) bytes, and `size`, its `Size` at the head the
-  same answer gives, none where the forge's answer gives none.
+  same answer gives, none where the forge's answer gives none, and
+  `merge_base`, the merge base of its head and its base branch as the
+  forge last counted it, where its answer names one (Forgejo's does,
+  GitHub's doesn't), none elsewhere.
 - **`Size`:** a pull request's size as the forge counts it at its head:
   `files`, the files it changes, and `additions` and `deletions`, the
   lines it adds and removes, each a `u64`. They are the forge's own

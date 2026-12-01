@@ -49,10 +49,7 @@ impl Plan {
     pub fn new(repository: api::Repository, op: api::Op) -> Self {
         let refused = match &op {
             api::Op::Read(read) => match read {
-                api::Read::Runs { .. }
-                | api::Read::Run { .. }
-                | api::Read::Tree { .. }
-                | api::Read::Artifact { .. } => true,
+                api::Read::Runs { .. } | api::Read::Run { .. } | api::Read::Artifact { .. } => true,
                 api::Read::Locate { .. }
                 | api::Read::Items { .. }
                 | api::Read::Item { .. }
@@ -68,6 +65,7 @@ impl Plan {
                 | api::Read::Compare { .. }
                 | api::Read::Commits { .. }
                 | api::Read::History { .. }
+                | api::Read::Tree { .. }
                 | api::Read::Checks { .. }
                 | api::Read::JobState { .. }
                 | api::Read::Job { .. }

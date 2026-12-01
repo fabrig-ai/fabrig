@@ -556,6 +556,7 @@ fn restored_follows_wait_for_their_source_read_and_queue_only_the_fresh_tip() {
             Op::Read(Read::Compare { before, after }) => {
                 assert_eq!(after, FRESH);
                 Answer::Compare {
+                    base: None,
                     before,
                     after,
                     files: Box::new([b"src/lib.rs".as_slice().into()]),
@@ -739,8 +740,8 @@ fn held_landing_judgements_wait_and_are_woken_by_fresh_reads() {
     watched(&mut d, MARKER, HEAD);
     begin(&mut d, &env());
     let call = held_branch(&mut d, &env(), MARKER);
-    assert_eq!(d.judge_landing(5, 5, 0, CHANGE, HEAD, &evidence, &[]), Some(JudgeVerdict::Wait));
+    assert_eq!(d.judge_landing(5, 5, 0, CHANGE, HEAD, &evidence, (&[], None)), Some(JudgeVerdict::Wait));
     let fresh = answered(&mut d, &env(), call, HEAD);
     fresh_wake(&fresh, CHANGE);
-    assert_eq!(d.judge_landing(5, 5, 0, CHANGE, HEAD, &evidence, &[]), Some(JudgeVerdict::Met));
+    assert_eq!(d.judge_landing(5, 5, 0, CHANGE, HEAD, &evidence, (&[], None)), Some(JudgeVerdict::Met));
 }

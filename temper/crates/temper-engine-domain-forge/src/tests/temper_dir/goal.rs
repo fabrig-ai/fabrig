@@ -152,13 +152,15 @@ fn a_failed_goal_probe_waits_and_a_joint_pass_needs_both_checks_again_at_a_new_b
     plan(&mut d, HEAD, false);
     let goal_read = plan(&mut d, BASE, false);
     still_reading(&goal_read);
-    compare(&mut d, BASE, WAYS, true);
+    walk_change(&mut d, BASE, WAYS, true);
     good_root(&mut d);
-    assert_eq!(decision(&good_tree(&mut d)).0, Decision::Ready);
+    let requests = good_tree(&mut d);
+    assert_eq!(decision(&ready_after_owner_signed(&mut d, &requests, HEAD)).0, Decision::Ready);
 
     // A new step for the same immutable pair needs neither probe nor judgement read.
     d.changes.get_mut(&CHANGE).expect("fixture change").change.state = gating();
-    assert_eq!(decision(&gather(&mut d, BASE, Status::Passed)).0, Decision::Ready);
+    let requests = gather(&mut d, BASE, Status::Passed);
+    assert_eq!(decision(&ready_after_owner_signed(&mut d, &requests, HEAD)).0, Decision::Ready);
 
     let row = d.changes.get_mut(&CHANGE).expect("fixture change");
     row.change.state = first();
@@ -167,8 +169,9 @@ fn a_failed_goal_probe_waits_and_a_joint_pass_needs_both_checks_again_at_a_new_b
     good_probe(&mut d, MOVED);
     plan(&mut d, HEAD, false);
     plan(&mut d, MOVED, false);
-    compare(&mut d, MOVED, WAYS, true);
-    merged(&good_tree(&mut d), MOVED, pass(MOVED, true));
+    walk_change(&mut d, MOVED, WAYS, true);
+    let requests = good_tree(&mut d);
+    merged(&ready_after_owner_signed(&mut d, &requests, HEAD), MOVED, pass(MOVED, true));
 }
 
 #[test]

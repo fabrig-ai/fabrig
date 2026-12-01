@@ -426,6 +426,7 @@ impl Plan {
                     behind,
                     files: compared.files.into_boxed(),
                     changed: compared.changed,
+                    base: None,
                 };
                 Ok((State::Ended, Step::Done(Ok(answer))))
             }

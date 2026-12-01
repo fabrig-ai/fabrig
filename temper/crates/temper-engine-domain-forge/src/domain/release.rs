@@ -355,6 +355,8 @@ fn outputs(
             | Request::ProjectionEffect { .. }
             | Request::ProjectAfter { .. }
             | Request::ProjectionFailed { .. }
+            | Request::OwnerApproval { .. }
+            | Request::WithdrawOwnerAsk { .. }
             | Request::Reviewed { .. }
             | Request::ReplayJudgement { .. }
             | Request::ChangeRelayStalled { .. }

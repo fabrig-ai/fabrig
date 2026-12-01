@@ -1313,6 +1313,7 @@ fn pull_answer(state: skein_forge::api::State, head: [u8; 32], merged: Option<[u
         base: b"main".as_slice().into(),
         commit: head,
         base_commit: None,
+        merge_base: None,
         merged,
         mergeable: true,
         ci: api::Ci::Passed,
@@ -3362,6 +3363,7 @@ fn comparisons_answer_names_counts_and_containment_with_omissions() {
     ] {
         for (after, digits) in COMMIT_SPELLINGS {
             let compare = api::Answer::Compare {
+                base: None,
                 before: SHA1_HEAD,
                 after: *after,
                 ahead,
@@ -3640,6 +3642,7 @@ fn successful_compare_over_host_bound_keeps_measured_feedback() {
     const CAP: u32 = 2048;
     const PATH_BYTES: usize = 3000; // The path alone exceeds CAP.
     let compare = api::Answer::Compare {
+        base: None,
         before: SHA1_HEAD,
         after: SHA1_HEAD,
         ahead: 1,

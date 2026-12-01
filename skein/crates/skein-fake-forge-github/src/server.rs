@@ -172,6 +172,7 @@ pub fn down(
         | crate::service::PendingKind::CommentEdit(_)
         | crate::service::PendingKind::Read(_)
         | crate::service::PendingKind::Enqueue(_)
+        | crate::service::PendingKind::Tree(_)
         | crate::service::PendingKind::Conditional { .. }
         | crate::service::PendingKind::Write(_)
         | crate::service::PendingKind::Blob

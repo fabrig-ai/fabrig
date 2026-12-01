@@ -116,6 +116,7 @@ impl Measured {
                 base: bytes(self.env.limits.op_bytes / 2, 2),
                 commit: [1; 32],
                 base_commit: Some([2; 32]),
+                merge_base: None,
                 merged: None,
                 mergeable: true,
                 ci: api::Ci::Pending,
@@ -147,7 +148,7 @@ impl Measured {
             Asked::Review => api::Answer::Reviewed(7),
             Asked::Merge => api::Answer::Merged([3; 32]),
             Asked::Compare(before, after) => {
-                api::Answer::Compare { before, after, files: Box::new([]), ahead: 0, behind: 1, changed: 0 }
+                api::Answer::Compare { base: None, before, after, files: Box::new([]), ahead: 0, behind: 1, changed: 0 }
             }
             Asked::Artifact => api::Answer::File {
                 head: [1; 32],

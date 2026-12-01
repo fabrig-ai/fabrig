@@ -247,6 +247,7 @@ fn raw_request(request: &github::request::Request) -> bool {
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::Tree { .. }
         | Request::History { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }

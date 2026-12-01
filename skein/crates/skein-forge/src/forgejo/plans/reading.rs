@@ -250,6 +250,7 @@ pub fn protection(value: d::BranchProtection) -> api::Protection {
 pub fn pull(value: d::PullRequest, format: ObjectFormat, ci: api::Ci) -> Result<api::Pull, api::Error> {
     let head = commit(value.head.sha.ok_or(api::Error::InvalidAnswer)?, format).ok_or(api::Error::InvalidAnswer)?;
     let base_commit = optional_commit(value.base.sha, format)?;
+    let merge_base = optional_commit(value.merge_base, format)?;
     let merged = if value.merged { optional_commit(value.merge_commit_sha, format)? } else { None };
     let Ok(count) = u32::try_from(value.requested_reviewers.len()) else {
         return Err(api::Error::TooLarge(api::Excess::unnamed()));
@@ -272,6 +273,7 @@ pub fn pull(value: d::PullRequest, format: ObjectFormat, ci: api::Ci) -> Result<
         base: value.base.name,
         commit: head,
         base_commit,
+        merge_base,
         merged,
         mergeable: value.mergeable,
         ci,

@@ -61,6 +61,7 @@ fn each_contents_operation_answers_through_the_github_fake() {
             Read::Compare { before: first, after: head },
             1,
             Answer::Compare {
+                base: Some(first),
                 before: first,
                 after: head,
                 files: Box::new([file.path.clone()]),

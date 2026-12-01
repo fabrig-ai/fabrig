@@ -145,6 +145,9 @@ impl State {
             | Node::JobSteps
             | Node::JobStep
             | Node::User
+            | Node::Tree
+            | Node::TreeEntries
+            | Node::TreeEntry
             | Node::Compare
             | Node::Range(_)
             | Node::MergeBaseOnly
@@ -238,6 +241,7 @@ impl State {
             | Kind::PullGraphql
             | Kind::User
             | Kind::Compare
+            | Kind::Tree
             | Kind::CommitRows
             | Kind::EntryRows
             | Kind::FileRows
@@ -370,6 +374,9 @@ impl State {
                 | Node::Conversion
                 | Node::BotUser
                 | Node::User
+                | Node::Tree
+                | Node::TreeEntries
+                | Node::TreeEntry
                 | Node::Compare
                 | Node::Range(_)
                 | Node::MergeBaseOnly

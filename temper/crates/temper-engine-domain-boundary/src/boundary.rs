@@ -1,7 +1,6 @@
 //! The engine boundary, wrapping its typed peers (jig's domain/root.md, 2).
 //! Window pages carry whole or cut turns (temper/docs/design/domain/root.md, 7).
 use crate::HostRequest;
-pub use crate::approvals::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, YourReview};
 use crate::{Delivery, Key, Range, Record, Write};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
@@ -16,6 +15,9 @@ use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use skein_lib::{ReplyTo, Token, Wall};
 use temper_engine_domain_forge as forge;
+pub use temper_engine_domain_views::approvals::{
+    ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, YourReview,
+};
 
 /// A complete claim's assignment, root to worker after durability; its
 /// brief sections are bounded by brief limits (domain/root-translation.md, 2.1 and 2.2).

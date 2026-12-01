@@ -336,6 +336,7 @@ fn a_closers_pinned_plan_read_keeps_its_place_and_the_head_listing() {
         (
             Read::Compare { before: BASE, after: HEAD },
             Answer::Compare {
+                base: None,
                 before: BASE,
                 after: HEAD,
                 ahead: 1,

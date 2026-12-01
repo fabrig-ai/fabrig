@@ -173,15 +173,23 @@ fn check_job_with_fallback(
 }
 
 pub(super) fn push_merge(world: &mut World, writer: super::merge_job::Writer<'_>, head: u64, base: u64) -> u64 {
-    let merged = fake::merge_commit(
-        &mut world.fake,
-        &world.fake_env.limits,
-        head,
-        base,
-        Box::new([raw::File { path: MAIN_PATH.into(), content: MAIN_WORK.into() }]),
-        b"Catch up",
-    )
-    .expect("merge with both parents");
+    push_merge_with_files(world, writer, head, base, &[])
+}
+
+pub(super) fn push_merge_with_files(
+    world: &mut World,
+    writer: super::merge_job::Writer<'_>,
+    head: u64,
+    base: u64,
+    unchanged: &[(&[u8], &[u8])],
+) -> u64 {
+    let files = [(MAIN_PATH, MAIN_WORK)]
+        .into_iter()
+        .chain(unchanged.iter().copied())
+        .map(|(path, content)| raw::File { path: path.into(), content: content.into() })
+        .collect();
+    let merged = fake::merge_commit(&mut world.fake, &world.fake_env.limits, head, base, files, b"Catch up")
+        .expect("merge with both parents");
     writer.push(world, merged);
     merged
 }

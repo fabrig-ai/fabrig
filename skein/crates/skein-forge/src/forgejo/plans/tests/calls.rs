@@ -31,6 +31,7 @@ fn pull() -> api::Pull {
         base: Box::from(&b"main"[..]),
         commit: HEAD,
         base_commit: Some(BASE),
+        merge_base: Some(BASE),
         merged: None,
         mergeable: true,
         reviewers: Box::new([]),
@@ -257,6 +258,7 @@ fn content_cases() -> [ReadCase; 6] {
             read: Read::Compare { before: BASE, after: HEAD },
             replies: &[(200, REPOSITORY), (200, LARGE_COMPARE), (200, REVERSE_COMPARE)],
             expected: Ok(Answer::Compare {
+                base: None,
                 before: BASE,
                 after: HEAD,
                 ahead: 22,
@@ -729,6 +731,7 @@ fn repeated_compare_answer(kept: usize) -> Step {
         files.push(Box::from(*path)).unwrap();
     }
     Step::Done(Ok(Answer::Compare {
+        base: None,
         before: BASE,
         after: HEAD,
         ahead: 2,
@@ -1017,6 +1020,44 @@ fn mismatched_pull_ids_are_rejected_before_keeping_reviewers() {
     assert_eq!(run.answer(200, REVIEWERS), Step::Done(Err(Error::Timeout)));
     assert_eq!(run.tables().user(REPO.forge, 8), None);
 }
+#[test]
+fn forgejo_pull_names_only_the_reported_merge_base() {
+    const MERGE_BASE_MEMBER: &[u8] = b"\"merge_base\":\"0300000000000000000000000000000000000000\",";
+    const DIVERGED_BASE: api::Commit = {
+        let mut id = [0; 32];
+        id[0] = 2;
+        id
+    };
+    let start = skein_lib::bytes::find(PULL, MERGE_BASE_MEMBER).unwrap();
+    let (prefix, rest) = PULL.split_at_checked(start).unwrap();
+    let suffix = rest.get(MERGE_BASE_MEMBER.len()..).unwrap();
+    let number = pull().number;
+    skein_rows::check(
+        [
+            (
+                "reported",
+                (b"\"merge_base\":\"0200000000000000000000000000000000000000\",".as_slice(), Some(DIVERGED_BASE)),
+            ),
+            ("absent", (b"".as_slice(), None)),
+            ("null", (b"\"merge_base\":null,", None)),
+            ("empty", (b"\"merge_base\":\"\",", None)),
+        ],
+        |(member, merge_base)| {
+            let mut wire =
+                skein_lib::Writer::new(prefix.len().saturating_add(member.len()).saturating_add(suffix.len()));
+            for part in [prefix, member, suffix] {
+                wire.put(part).unwrap();
+            }
+            let mut run = Run::known(Op::Read(Read::Pull { number, ci: false }));
+            run.begin();
+            assert_eq!(
+                run.answer(200, &wire.finish()),
+                Step::Done(Ok(Answer::Pull(api::Pull { merge_base, ..pull() })))
+            );
+        },
+    );
+}
+
 fn write_hear(plan: &mut writes::Plan, tables: &mut Tables, heard: Heard) -> Result<Option<Step>, Error> {
     plan.heard(heard, BOUNDS, fixtures::WORD, tables)
 }

@@ -1,8 +1,8 @@
 //! Ordering and wording the tree's faults (temper/docs/design/protocol/temper-dir.md, 8).
 use crate::reading::{Format, Held, Kept, Reading};
 use crate::{
-    AREAS_TOML, CI_TOML, DeploymentCharters, Fault, Home, METHOD, READER, ROOT, Signers, Verdict, charter, read_areas,
-    read_ci, way_judgement,
+    AREAS_TOML, CI_TOML, DeploymentCharters, Fault, Home, METHOD, READER, ROOT, Verdict, charter, read_areas, read_ci,
+    way_judgement,
 };
 use alloc::boxed::Box;
 use skein_lib::bytes;
@@ -13,31 +13,25 @@ pub(crate) use temper_protocol_ways::judgement::Report;
 /// Way faults derived from the project's floor enter at their file as in a forge read.
 #[must_use]
 pub fn judge_files(files: &[(&[u8], &[u8])], deployment: &DeploymentCharters, way_faults: &[Fault]) -> Verdict {
-    Reading::from_files(files).judge_with_way_faults(Home::Here, deployment, &Signers::Owners, way_faults)
+    Reading::from_files(files).judge_with_way_faults(Home::Here, deployment, way_faults)
 }
 
 impl Reading {
     /// Judge the completed reading, including a reading stopped at a bound.
     #[must_use]
-    pub fn judge(&self, home: Home, deployment: &DeploymentCharters, signers: &Signers) -> Verdict {
-        self.judge_with_way_faults(home, deployment, signers, &[])
+    pub fn judge(&self, home: Home, deployment: &DeploymentCharters) -> Verdict {
+        self.judge_with_way_faults(home, deployment, &[])
     }
 
     /// Keep any caller-supplied faults just after their way's file, in the same report bound.
     #[must_use]
-    pub fn judge_with_way_faults(
-        &self,
-        home: Home,
-        deployment: &DeploymentCharters,
-        signers: &Signers,
-        faults: &[Fault],
-    ) -> Verdict {
+    pub fn judge_with_way_faults(&self, home: Home, deployment: &DeploymentCharters, faults: &[Fault]) -> Verdict {
         let ci = if self.ci_tree.is_none() { self.ci() } else { None };
         let ci_faults = match ci {
             Some(bytes) => read_ci(bytes).err().unwrap_or_default(),
             None => Box::default(),
         };
-        self.judge_with_ci_faults(home, deployment, signers, faults, ci_faults)
+        self.judge_with_ci_faults(home, deployment, faults, ci_faults)
     }
 
     /// Judge with CI faults already gathered by the caller: either the file's
@@ -47,7 +41,6 @@ impl Reading {
         &self,
         home: Home,
         deployment: &DeploymentCharters,
-        signers: &Signers,
         faults: &[Fault],
         ci_faults: Box<[Fault]>,
     ) -> Verdict {
@@ -102,11 +95,6 @@ impl Reading {
                 Kept::File { held: Held::Pending | Held::OverBudget, .. } | Kept::Directory { .. } | Kept::Fault(_) => {
                 }
             }
-            if path.as_ref() == CI_TOML
-                && let Some(why) = signers_words(signers)
-            {
-                report.add(path, 0, why);
-            }
         }
         charter::check_count(charters, deployment, &mut report);
         for path in METHOD {
@@ -118,17 +106,6 @@ impl Reading {
         }
         let (faults, more) = report.into_parts();
         Verdict { method: self.has_method(), ci: self.entries.contains_key(CI_TOML), faults, more }
-    }
-}
-
-fn signers_words(signers: &Signers) -> Option<Box<[u8]>> {
-    let suffix = b", so no owner can sign a change of it; its gates and tiers stay the project's settings";
-    match signers {
-        Signers::Owners => None,
-        Signers::Playground => Some(bytes::concat(&[b"the playground's forge has no accounts", suffix])),
-        Signers::NoOwner(host) => {
-            Some(bytes::concat(&[b"no owner of the project has an account on forge ", host, suffix]))
-        }
     }
 }
 

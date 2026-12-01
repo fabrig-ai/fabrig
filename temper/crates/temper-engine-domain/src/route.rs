@@ -2,7 +2,6 @@
 //! Party words to a change route before admission (temper/docs/design/domain/forge/change/questions.md, 1).
 mod application;
 mod applications;
-pub(crate) mod approvals;
 mod asks;
 pub(crate) mod calendar;
 pub(crate) mod checkpoints;
@@ -250,7 +249,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 let Actor::Party { reply, .. } = act.by else { unreachable!("party key conflict") };
                 applications::key_conflict(out, reply, carried);
             } else {
-                party_act(domain, act, carrying, models, kinds);
+                party_act(domain, env, act, carrying, models, kinds);
             }
         }
         Event::Party(crate::PartyInput::SignOut { reply_to, sign_in }) => {
@@ -475,16 +474,12 @@ pub(crate) fn route_engine_requests(
                     && revision.head.number == domain.settings_revision()
                 {
                     domain.give_deployment_charters();
-                    domain.give_signers();
-                } else if let core::Record::People(people::Stored::Person { .. } | people::Stored::Roles { .. }) =
-                    &record
-                {
-                    domain.give_signers();
                 }
                 temper_engine_domain_views::parts::saved(&mut domain.parts, &record);
                 crate::decided::saved(domain, &record, &amended);
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
+                forge_route::owner_answer::saved(domain, &record);
                 findings::escalating::saved(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
                     drop(domain.catch_up_making.remove(&row.number));
@@ -526,9 +521,6 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::CopySettingsRevision(number));
             }
             store::Write::Erase(key) => {
-                if let core::Key::People(people::Key::Person(_) | people::Key::Roles(_)) = &key {
-                    domain.give_signers();
-                }
                 temper_engine_domain_views::parts::erased(&mut domain.parts, &key, &note_projects);
                 if let core::Key::Accounts(jig_domain_accounts::Key::Account { number }) = &key {
                     trials::route(domain, env, temper_engine_domain_trials::Event::AccountGone { account: *number });
@@ -878,7 +870,6 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
     if let forge::Event::CatchUp
     | forge::Event::Ask(jig_domain_contract::Ask::Lifecycle(jig_domain_contract::lifecycle::Ask::CatchUp)) = &event
     {
-        domain.give_signers();
         temper_engine_domain_views::parts::restored(&mut domain.parts, domain.engine.core(), &domain.forge);
         copy_marks::restored(domain);
         prepare_wait_catch_up(domain);
@@ -895,6 +886,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
         let hold = forge_route::task_hold(domain.config.forge_connector, row);
         domain.forge.refresh_task_hold(*task, hold);
         domain.forge.refresh_spec_revision(*task, row.revisions.spec, &mut out);
+        forge_route::owner_ask::recover(domain, env, decision, *task);
     }
     if let forge::Event::PersonOf { .. } = &event {
         let party = domain.engine.core().people.sole_owner();
@@ -970,12 +962,15 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
 /// Screen application-specific values before asking the core.
 fn party_act(
     domain: &mut Domain,
+    env: &Env<Limits>,
     mut act: Box<Act>,
     carrying: Option<core::Carrying>,
     models: Box<[Box<[u8]>]>,
     kinds: Box<[crate::KindValue]>,
 ) {
     let refusal = if let Some(why) = roster_refusal(domain, &act) {
+        Some(why)
+    } else if let Some(why) = forge_route::owner_answer::refusal(domain, env, &act) {
         Some(why)
     } else {
         settings_carrying_refusal(domain, carrying.as_ref(), kinds)

@@ -83,6 +83,7 @@ fn a_late_branch_comparison_for_completed_work_is_dropped() {
             &mut d,
             call,
             Ok(Answer::Compare {
+                base: None,
                 before: fixtures::HEAD,
                 after: fixtures::BASE,
                 files: Box::new([]),

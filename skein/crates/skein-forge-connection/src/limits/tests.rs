@@ -132,6 +132,7 @@ fn maximal_answer(listing: Listing) -> api::Answer {
             more: false,
         },
         Listing::Compare => api::Answer::Compare {
+            base: None,
             before: [0; 32],
             after: fixtures::BRANCH_HEAD,
             files: Box::new([fixtures::filled(string, b'p')]),

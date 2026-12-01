@@ -15,7 +15,7 @@ fn branch(name: &str) -> Read {
 }
 
 fn faults(reading: &Reading) -> Vec<String> {
-    reading.judge(Home::Here, &deployment(), &Signers::Owners).faults.iter().map(shown).collect()
+    reading.judge(Home::Here, &deployment()).faults.iter().map(shown).collect()
 }
 
 #[test]

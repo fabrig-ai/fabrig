@@ -120,6 +120,7 @@ pub fn open_pull() -> skein_forge::api::Pull {
         base: Box::from(b"main".as_slice()),
         commit: HEAD,
         base_commit: Some(BASE),
+        merge_base: None,
         merged: None,
         mergeable: true,
         ci: skein_forge::api::Ci::Passed,
@@ -185,30 +186,7 @@ pub fn opening_row() -> ChangeRow {
         asks: Box::new([]),
         handed: 0,
         previous: None,
-        change: change::Change {
-            ended_held: None,
-            early: change::Early::None,
-            way: temper_engine_domain_forge_change::Way::Queue,
-
-            task: CHANGE,
-            state: change::State::Opening { requested: true },
-            gates: Box::new([]),
-            clean: Box::new([]),
-            gate_failures: Box::new([]),
-            released_resolution: false,
-            released: None,
-            repairs: 0,
-            resolutions: 0,
-            updates: 0,
-            stale: None,
-            since: env().wall,
-            ready_since: None,
-            owns_turn: false,
-            last_head: Some(HEAD),
-            last_checked: None,
-            last_checked_by: None,
-            clock: None,
-        },
+        change: opening_change(),
         pull: None,
         pending: Some(OPEN),
         effect: change::EffectResult::Pending,
@@ -245,6 +223,9 @@ pub fn opening_row() -> ChangeRow {
         effect_account: None,
         producer_failure: None,
         temper_dir_fault: None,
+        owner_ask: None,
+        owner_signed: None,
+        owner_words: None,
         runner_ci: None,
         close_at: None,
         report: Box::new([]),
@@ -255,6 +236,34 @@ pub fn opening_row() -> ChangeRow {
         merge_result: None,
         history: None,
         follow_check: None,
+    }
+}
+
+fn opening_change() -> temper_engine_domain_forge_change::Change {
+    use temper_engine_domain_forge_change as change;
+    change::Change {
+        ended_held: None,
+        early: change::Early::None,
+        way: change::Way::Queue,
+
+        task: CHANGE,
+        state: change::State::Opening { requested: true },
+        gates: Box::new([]),
+        clean: Box::new([]),
+        gate_failures: Box::new([]),
+        released_resolution: false,
+        released: None,
+        repairs: 0,
+        resolutions: 0,
+        updates: 0,
+        stale: None,
+        since: env().wall,
+        ready_since: None,
+        owns_turn: false,
+        last_head: Some(HEAD),
+        last_checked: None,
+        last_checked_by: None,
+        clock: None,
     }
 }
 
@@ -421,27 +430,33 @@ pub fn settle_home_reads(d: &mut Domain, clock: &Env<Limits>, tip: skein_forge::
     }
 }
 
-/// Finish a change's path comparison in a fixture that changes no `.temper/` path.
-pub fn ordinary_paths(d: &mut Domain, clock: &Env<Limits>, mut out: Queue<Request>) -> Queue<Request> {
+pub fn walking_paths(d: &Domain) -> bool {
     for (_, step) in &d.steps {
-        if step.comparing_paths() {
-            let (call, op) = next_at(d, clock);
-            let skein_forge::api::Op::Read(skein_forge::api::Read::Compare { before, after }) = op else {
-                panic!("expected the change's comparison, got {op:?}");
-            };
-            let paths = skein_forge::api::Answer::Compare {
-                before,
-                after,
-                ahead: 1,
-                behind: 0,
-                changed: 0,
-                files: Box::new([]),
-            };
-            let mut finished = answer_at(d, clock, call, Ok(paths));
-            while let Some(request) = finished.pop() {
-                out.push(request);
-            }
+        if step.walking_paths() {
+            return true;
+        }
+    }
+    false
+}
+
+/// Finish a change's walk in a fixture that changes no paths.
+pub fn ordinary_paths(d: &mut Domain, clock: &Env<Limits>, mut out: Queue<Request>) -> Queue<Request> {
+    use skein_forge::api::{Answer, Op, Read};
+    for _ in 0_u32..3 {
+        if !walking_paths(d) {
             break;
+        }
+        let (call, op) = next_at(d, clock);
+        let paths = match op {
+            Op::Read(Read::Compare { before, after }) => {
+                Answer::Compare { base: None, before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }
+            }
+            Op::Read(Read::Tree { page: 1, .. }) => Answer::Tree { entries: Box::new([]), more: false },
+            Op::Read(_) | Op::Write(_) => panic!("expected a walk read, got {op:?}"),
+        };
+        let mut finished = answer_at(d, clock, call, Ok(paths));
+        while let Some(request) = finished.pop() {
+            out.push(request);
         }
     }
     out

@@ -57,10 +57,6 @@ temper-limits-fixtures.workspace = true
 jig-protocol-config-fixtures.workspace = true
 temper-protocol-brief.workspace = true
 jig-protocol-worker-wire.workspace = true
-temper-client-view.workspace = true
-skein-ui.workspace = true
-temper-client-domain.workspace = true
-jig-client.workspace = true
 jig-protocol-config.workspace = true
 skein-world.workspace = true
 
