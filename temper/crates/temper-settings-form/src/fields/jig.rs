@@ -136,7 +136,7 @@ pub static FORMS: [Form; 102] = [
     Form { shape: Shape::TemperLimits, name: b"temper-limits", choice: Choice::List { item: Shape::LimitOverride, bound: Bound::Most(256) }, line: b"Application kind 22; as limits." },
     Form { shape: Shape::LimitOverride, name: b"limit-override", choice: Choice::Every, line: b"Reasoned override." },
 ];
-pub static FIELDS: [Field; 393] = [
+pub static FIELDS: [Field; 390] = [
     Field {
         shape: Shape::File,
         name: b"items",
@@ -1475,15 +1475,12 @@ pub static FIELDS: [Field; 393] = [
     Field { shape: Shape::ProjectLanding, name: b"gate_retries", value: Value::Integer(Width::U8), list: None, null: false, line: b"Optional; default 2." },
     Field { shape: Shape::ProjectLanding, name: b"tier_retries", value: Value::Integer(Width::U8), list: None, null: false, line: b"Optional; default 2." },
     Field { shape: Shape::ProjectLanding, name: b"flakes", value: Value::Shape(Shape::LandingFlakes), list: None, null: false, line: b"Optional; default rerun at checkout.rerun_processes." },
-    Field { shape: Shape::ProjectLanding, name: b"check_timeout_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Optional; 1000..86400000; default none." },
     Field { shape: Shape::ProjectLanding, name: b"hook_timeout_max_seconds", value: Value::Integer(Width::U32), list: None, null: false, line: b"Optional; 1..86400; default 3600." },
     Field { shape: Shape::ProjectLanding, name: b"temper_dir_sign_off", value: Value::Boolean, list: None, null: false, line: b"Optional; on by default on every forge. Off: false." },
     Field { shape: Shape::ProjectLanding, name: b"copy_idle_ask_seconds", value: Value::Integer(Width::U32), list: None, null: false, line: b"Optional; 3600..31536000 s before idle copy asks to stay; default 259200." },
     Field { shape: Shape::ProjectLanding, name: b"live_copies_per_person", value: Value::Integer(Width::U16), list: None, null: false, line: b"Optional; 1..1024 live copies/person/project; default 16." },
     Field { shape: Shape::ProjectLanding, name: b"gate_timeout_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Optional; 60000..86400000; default 3600000." },
     Field { shape: Shape::ProjectLanding, name: b"verification_bound_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Optional; default 7200000." },
-    Field { shape: Shape::ProjectLanding, name: b"merge_job", value: Value::Text(Bound::Most(4096)), list: None, null: false, line: b"Optional; relative, no NUL or .. segments; see merge command in configuration." },
-    Field { shape: Shape::ProjectLanding, name: b"close_job", value: Value::Text(Bound::Most(4096)), list: None, null: false, line: b"Optional; relative, no NUL or .. segments." },
     Field { shape: Shape::ProjectLanding, name: b"repairs", value: Value::Shape(Shape::RepairSettings), list: None, null: false, line: b"Optional; default none; needs wait landed." },
     Field { shape: Shape::LandingFlakes, name: b"rerun", value: Value::Integer(Width::U32), list: None, null: false, line: b"0 to checkout.rerun_processes." },
     Field { shape: Shape::RepairSettings, name: b"repair_goals", value: Value::Integer(Width::U8), list: None, null: false, line: b"Optional; 1 to 16; default 2." },

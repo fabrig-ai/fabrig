@@ -14,7 +14,7 @@ use alloc::format;
     clippy::disallowed_macros,
     reason = "generate whole legacy and current fixtures as JSON text"
 )]
-fn generated_settings_round_trip_through_format_two() {
+fn generated_settings_round_trip_through_format_three() {
     let limits = Limits::standard();
     let edit = fields::member(Shape::Item, b"edit").expect("edit row");
     let mut seed = skein_lib::Rng::new(0x052c_7ae2);
@@ -38,7 +38,7 @@ fn generated_settings_round_trip_through_format_two() {
             assert_eq!(moved.notices.len(), 4);
             let upgraded = render_with(moved.items.as_slice(), &limits, TEST).expect("print newest format");
             let reread = read_with(&upgraded, &limits, TEST).expect("reread upgraded settings");
-            assert_eq!(reread.format, 2);
+            assert_eq!(reread.format, 3);
             assert!(reread.notices.is_empty());
             assert_eq!(reread.items, expected.items);
         }

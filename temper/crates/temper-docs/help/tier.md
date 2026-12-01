@@ -86,9 +86,10 @@ A tier is a slow check of a branch after changes land on it: each run covers eve
 
   ```json
   {
+    "format": 2,
     "items": [
       {"setting": {"kind": "project-landing", "project": 1}, "set": {
-        "by": "queue", "check_timeout_ms": 900000,
+        "by": "queue",
         "tier_retries": 2, "verification_bound_ms": 7200000
       }},
       {"setting": {"kind": "project-gates", "project": 1}, "set": {
@@ -119,15 +120,13 @@ A tier is a slow check of a branch after changes land on it: each run covers eve
   absent. Set optional `description` to what it checks: 1 to 120 UTF-8
   bytes without control characters, shown as Checks on its card and by
   `see settings gates`.
-  For goal-sized delivery checks, set optional `check_timeout_ms` beside
-  `by`: 1,000 to 86,400,000 milliseconds, 900,000 in the example. At the
-  next start it bounds each delivery check of the project's change
-  producers, repairs and resolutions, including goal landings; absent,
-  the agent's bound applies. Other runs keep the agent's bound. Each
-  attempt uses that start's value; it need not fit the reserve, and a
-  check is cut at the run's end. Set optional `hook_timeout_max_seconds`
-  beside `by` to cap the project's hooks and set its merge and close jobs'
-  deadlines at the next start: 1 to 86,400 seconds, 3,600 when absent.
+  For goal-sized delivery checks, set `timeout_seconds` in the
+  repository's `.temper/hooks/config.toml` under `[deliver]` and
+  `[finish]`, for example `timeout_seconds = 900`. A missing timeout
+  keeps the agent's bound. The project's `hook_timeout_max_seconds`
+  caps hooks even when the repository asks for more. Set it beside `by`
+  to change that ceiling and the merge and close jobs' deadlines at the
+  next start: 1 to 86,400 seconds, 3,600 when absent.
 - **The report format:** set `format` to `junit` for JUnit reports or
   `lines` for one failing test id per line.
 - **The workflow** is dispatch-only and takes the inputs

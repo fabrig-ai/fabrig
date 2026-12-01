@@ -2,9 +2,9 @@
 
 Kind: reference
 
-JSON types, bounds and effects for settings files and `settings show`.
+Settings files and `settings show`: JSON types, bounds, effects.
 
-`settings show KIND N`: read/edit/set whole. Refusals: shape/count/reference/rules/budget/grace/owner/linked/accounts. Spend: deployment model-price units. uN:unsigned 0..2^N-1, bool:true/false, t[N]/h[N]:text/lowercase hex <=N bytes, ns:nanoseconds, [N] T:<=N entries. ? optional, ! required, |null nullable, A|B alternatives. Choices: JSON strings. set=setting.kind; project-policy=policy. Names: lowercase letters/digits/-, letter first; stock names stay.
+`settings show KIND N`: read/edit/set whole. Refusals: shape/count/reference/rules/budget/grace/owner/linked/accounts. Spend: deployment model-price units. uN:unsigned 0..2^N-1, bool:true/false, t[N]/h[N]:text/lowercase hex <=N bytes, ns:nanoseconds, [N] T:<=N entries. ? optional, ! required, |null nullable, A|B alternatives. Choices: JSON strings. set=setting.kind; project-policy=policy. Names: `[a-z][a-z0-9-]*`; stock names stay.
 
 ## file
 `settings apply`/`settings propose` file.
@@ -589,15 +589,12 @@ Landing: next start. Copy bounds: live.
 - gate_retries:u8;? default 2.
 - tier_retries:u8;? default 2.
 - flakes:landing-flakes;? default rerun at checkout.rerun_processes.
-- check_timeout_ms:u64;? 1000..86400000; default none.
 - hook_timeout_max_seconds:u32;? 1..86400; default 3600.
 - temper_dir_sign_off:bool;? on by default on every forge. Off: false.
 - copy_idle_ask_seconds:u32;? 3600..31536000 s before idle copy asks to stay; default 259200.
 - live_copies_per_person:u16;? 1..1024 live copies/person/project; default 16.
 - gate_timeout_ms:u64;? 60000..86400000; default 3600000.
 - verification_bound_ms:u64;? default 7200000.
-- merge_job:t[4096];? relative, no NUL or .. segments; see merge command in configuration.
-- close_job:t[4096];? relative, no NUL or .. segments.
 - repairs:repairs;? default none; needs wait landed.
 
 ## landing-flakes
@@ -725,4 +722,7 @@ Reasoned override.
 
 ## Formats
 
-Newest format `temper ctl` reads: 1; no `format`: 1.
+Newest format `temper ctl` reads: 2; no `format`: 1.
+format 2: project-landing.merge_job: gone in the release that runs only repository hooks
+format 2: project-landing.close_job: gone in the release that runs only repository hooks
+format 2: project-landing.check_timeout_ms: gone in the release that runs only repository hooks
