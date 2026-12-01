@@ -335,6 +335,7 @@ pub(crate) fn declaration(
         effects: effects.into_boxed(),
         projects_goals: true,
         plans: true,
+        settings_revisions: false,
     }
 }
 

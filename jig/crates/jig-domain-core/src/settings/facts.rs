@@ -160,22 +160,28 @@ fn scope_facts(core: &Core, scopes: &Set<u32>, facts: &mut Facts) {
     facts.tasks = core.tasks.settings_tasks(scopes);
 }
 
-/// Tell every kind owner once, including those whose items did not change.
+/// Tell every kind owner and every declared follower once, in connector number order.
 pub(crate) fn revision(core: &Core, limits: &Limits, out: &mut Queue<Output>) {
-    if core.kinds.is_empty() {
-        return;
-    }
-    let mut connectors = Set::with_capacity(u32::try_from(core.kinds.len()).expect("declared kinds"));
+    let capacity = u32::try_from(core.kinds.len())
+        .expect("declared kinds")
+        .checked_add(u32::try_from(core.declarations.len()).expect("declared connectors"))
+        .expect("kind owners and followers");
+    let mut connectors = Set::with_capacity(capacity);
     for kind in &core.kinds {
         connectors.insert(kind.connector).expect("one connector per kind");
     }
+    for declaration in &core.declarations {
+        if declaration.settings_revisions {
+            connectors.insert(declaration.connector.0).expect("one connector per declaration");
+        }
+    }
+    let Some(&last) = connectors.last() else { return };
     let mut scopes = Set::with_capacity(1);
     scopes.insert(0).expect("deployment scope");
     let mut facts = settings(core, &[], limits);
     scope_facts(core, &scopes, &mut facts);
-    let last = connectors.len().checked_sub(1).expect("a kind has an owner");
-    for (index, &connector) in connectors.iter().enumerate() {
-        if u32::try_from(index).expect("bounded kind owners") == last {
+    for &connector in &connectors {
+        if connector == last {
             tell(core, connector, facts, out);
             break;
         }

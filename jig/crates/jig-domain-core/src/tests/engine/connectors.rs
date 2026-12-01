@@ -49,6 +49,7 @@ pub(super) fn declarations() -> [Declaration; 2] {
             }]),
             projects_goals: true,
             plans: false,
+            settings_revisions: false,
         },
     ]
 }

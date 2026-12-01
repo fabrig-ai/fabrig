@@ -345,6 +345,107 @@ fn rules_save_tells_each_settings_connector_the_new_revision() {
     }
 }
 
+const FOLLOWER: u16 = 1;
+const KIND_OWNER: u16 = 2;
+
+fn start_with_revision_follower(kinds: Box<[Kind]>, owner_also_follows: bool) -> (Core, Env<Limits>, Box<[Output]>) {
+    let configured = Config { kinds, ..config(41) };
+    let has_kind = !configured.kinds.is_empty();
+    let mut owner = Declaration::empty(contract::Connector(KIND_OWNER));
+    owner.settings_revisions = owner_also_follows;
+    let follower = Declaration { settings_revisions: true, ..Declaration::empty(contract::Connector(FOLLOWER)) };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits() };
+    let mut core = Core::new(configured, &[owner, follower], &env.limits).unwrap();
+    let action = core.start_begin(false, env.wall);
+    if has_kind {
+        let default =
+            connector::DefaultState { kind: 1, scope: 0, number: 1, size: 3, charters: Box::new([]), differs: true };
+        assert!(
+            connector_step(
+                &mut core,
+                &env,
+                KIND_OWNER,
+                contract::Up::Settings(contract::settings::Up::Defaults {
+                    defaults: Box::new([default]),
+                    dropped: Box::new([]),
+                }),
+            )
+            .is_empty()
+        );
+    }
+    let start = finish_started(&mut core, &env, action).into_boxed();
+    settle_fleet(&mut core.fleet, &env.with(env.limits.fleet));
+    let identity = core.people.identity(1).expect("seeded owner").clone();
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::People(people::Event::SignedIn {
+            until: None,
+            held: None,
+            reply_to: ReplyTo::new(Token::new(90)),
+            person: 1,
+            sign_in: 10,
+            identity,
+            kind: people::Kind::Person,
+        }),
+    ));
+    (core, env, start)
+}
+
+fn revise_rules(core: &mut Core, limits: &Limits) -> Box<[Output]> {
+    let mut rules = core.current.rules().clone();
+    rules.minimum_run_spend = rules.minimum_run_spend.checked_add(1).unwrap();
+    let out = change(
+        core,
+        limits,
+        Box::new([s::Item { setting: s::Setting::Rules, edit: s::Edit::Set(s::Value::Rules(Box::new(rules))) }]),
+        Box::new([]),
+    );
+    assert_eq!(outcome(&out), people::Outcome::SettingsChanged { revision: 2 });
+    out
+}
+
+fn assert_revision_recipients(output: &[Output], expected: &[u16]) {
+    let mut actual = List::with_capacity(u32::try_from(output.len()).unwrap());
+    for request in output {
+        if let Output::Port(Request::Ask(
+            contract::Connector(number),
+            contract::Ask::Settings(contract::settings::Ask::Revision { .. }),
+        )) = request
+        {
+            actual.push(*number).unwrap();
+        }
+    }
+    assert_eq!(actual.as_slice(), expected, "revision recipients in connector order");
+}
+
+#[test]
+fn a_declared_follower_hears_revisions_without_any_settings_kinds() {
+    let (mut core, env, start) = start_with_revision_follower(Box::new([]), false);
+    let revised = revise_rules(&mut core, &env.limits);
+    for (out, revision) in [(&start, 1), (&revised, 2)] {
+        assert_revision_recipients(out, &[FOLLOWER]);
+        assert!(committed_facts(out, FOLLOWER, revision).applications.is_empty());
+    }
+    assert_eq!(committed_facts(&revised, FOLLOWER, 2).current.rules, *core.current.rules());
+}
+
+#[test]
+fn kind_owners_and_declared_followers_each_hear_revisions_once() {
+    for owner_also_follows in [false, true] {
+        let (mut core, env, start) = start_with_revision_follower(Box::new([kind(1, KIND_OWNER)]), owner_also_follows);
+        let revised = revise_rules(&mut core, &env.limits);
+        for (out, revision) in [(&start, 1), (&revised, 2)] {
+            assert_revision_recipients(out, &[FOLLOWER, KIND_OWNER]);
+            assert!(committed_facts(out, FOLLOWER, revision).applications.is_empty());
+            assert_eq!(
+                committed_facts(out, KIND_OWNER, revision).applications.as_ref(),
+                &[contract::settings::Application { kind: 1, scope: 0, number: 1, follows: app::Follows::Default }],
+            );
+        }
+    }
+}
+
 #[test]
 fn application_refusal_keeps_its_words_and_commits_nothing() {
     let (mut core, limits) = application_core();
