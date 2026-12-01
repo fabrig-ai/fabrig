@@ -2,6 +2,8 @@
 
 2026-12-01. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
 
+- **Not yet:** 5.1: the change's `sign-off` wait names the ask alone, and `change show` prints a queue place in its stead [in flight: change 29289].
+- **Not yet:** 5.3: the change's panel shows no sign-off, before the landing or after it [in flight: change 29290].
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.
 

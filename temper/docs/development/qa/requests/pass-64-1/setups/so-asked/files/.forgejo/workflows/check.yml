@@ -1,6 +1,0 @@
-on: [push, pull_request]
-jobs:
-  check:
-    runs-on: docker
-    steps:
-      - run: echo ok
