@@ -7,7 +7,6 @@
   notices: a successful read carries its typed call alone
   (`temper-engine-smith`'s settings read). Format 1 has no moves, so no
   notices arise.
-- **Not yet:** 1, 2 and 9: a settings file's newest format is still 2, its three gone moves read at format 1 with their notices, a settings file is rendered with `"format": 2`, `settings/2/` still holds format 2's fixtures beside format 1's, and the frozen-fixture check refuses the fold [in flight: change 29274].
 - **Departs:** 7: the check lets section 9's fold through as one set of
   edits it names in `tests/boundary/src/formats.rs`, each a fixture's
   path under temper-client-tools' `formats/settings/` with the SHA-256

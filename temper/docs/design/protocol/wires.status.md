@@ -2,7 +2,6 @@
 
 2026-12-01. Where temper's code lags or departs from [wires.md](wires.md).
 
-- **Not yet:** 8: `JobSpec` still has `fallback`, which the engine writes empty and the worker reads past, and `Items`' `hook_timeout_max_seconds` is still `droppable` [in flight: change 29273].
 
 
 
