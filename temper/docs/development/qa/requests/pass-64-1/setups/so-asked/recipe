@@ -1,0 +1,9 @@
+recipe 1
+after "ctl-hello"
+forge push forgejo work/hello qa-so "Checks in .temper" ".temper/ci.toml" ".forgejo/workflows/check.yml"
+ctl change open --project Hello --branch qa-so --title "Checks in .temper" --as-allowed --key qa-so-1
+check
+ctl change show 1 --until pull --timeout 600
+ctl inbox --until waiting --timeout 300
+ctl waits --project Hello --kind sign-off
+ctl task show 3
