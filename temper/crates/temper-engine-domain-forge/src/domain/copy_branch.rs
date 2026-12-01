@@ -968,6 +968,14 @@ pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, ou
     save(row, out);
 }
 
+fn milestone_key(start: &crate::MilestoneStart) -> Up {
+    Up::Requests(requests::Up::KeyHeld { party: start.person, key: start.key, digest: start.digest })
+}
+
+fn free_milestone_key(start: &crate::MilestoneStart, out: &mut Queue<Request>) {
+    emit(out, Request::Up(Up::Requests(requests::Up::KeyFreed { party: start.person, key: start.key })));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1061,12 +1069,4 @@ mod tests {
         assert_eq!(copy.offer.as_ref().unwrap().state, CopyOfferState::Landed);
         assert!(copy.change.is_none() && copy.due.is_none());
     }
-}
-
-fn milestone_key(start: &crate::MilestoneStart) -> Up {
-    Up::Requests(requests::Up::KeyHeld { party: start.person, key: start.key, digest: start.digest })
-}
-
-fn free_milestone_key(start: &crate::MilestoneStart, out: &mut Queue<Request>) {
-    emit(out, Request::Up(Up::Requests(requests::Up::KeyFreed { party: start.person, key: start.key })));
 }

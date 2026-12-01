@@ -367,7 +367,7 @@ fn a_call_answers_unavailable_with_no_room_or_room_promised_to_a_waiter() {
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         call(&mut domain, &env, key, &mut decision);
         assert_eq!(rendered(&mut domain, &env, decision), CallAnswer::OutboxFull { entries: OUTBOX_ENTRIES });
-        assert!(crate::route::call_answer(&domain, key).is_none());
+        assert!(super::call_answer(&domain, key).is_none());
         assert!(domain.forge_effects.is_empty());
         assert!(domain.work.is_empty());
         assert_unheld(&domain, key);
