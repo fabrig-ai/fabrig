@@ -183,8 +183,8 @@ mechanical once the task's work is done (temper's `domain/forge/branches-closer.
   ends the task past its closer: the closer's success, its failures
   past the task's run tries, a run's own failures past its tries, or a
   cancel do.
-- **Its parked result is its closer's to report.** The task's record
-  keeps it, `TaskRecord.parked_result: Option<TaskResult>`, none until
+- **Its parked result is its closer's to report.** The agent task's
+  part keeps it (`record.md`, 2), `AgentPart.parked_result: Option<TaskResult>`, none until
   a run's finish is parked, while the task lives and through restart
   (`../../protocol/store/records.md`, 1); jig reads no word of it. The
   closer's procedure reads it from its task's record when it reports,
