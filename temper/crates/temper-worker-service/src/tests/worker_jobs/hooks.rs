@@ -48,7 +48,7 @@ fn request_from_wire(worker: &mut Worker, program: &[u8], verb: &[u8], find: boo
     let bytes = spec.encode(&v1::CEILINGS).unwrap();
     let spec = crate::worker_route::job_spec(kind, &bytes, &v1::CEILINGS).expect("wire spec decodes");
     let program = skein_lib::bytes::concat(&[b"workspaces/7/", &spec.command]);
-    discover(worker, &program, verb, Hooks::new(spec.find, 3600));
+    discover(worker, &program, verb, Hooks::for_kind(kind, 3600));
 }
 
 fn directory() -> Step {
@@ -97,7 +97,7 @@ fn steps(worker: &mut Worker, rows: impl IntoIterator<Item = Step>) {
 fn a_merge_hook_runs_after_its_executable_is_checked() {
     let mut stand = fixtures::started_worker();
     let worker = &mut stand.worker;
-    request_from_wire(worker, MERGE, b"merge", true);
+    request_from_wire(worker, MERGE, b"merge", false);
     steps(
         worker,
         [
@@ -217,11 +217,13 @@ const MOMENTS: [(&[u8], &[u8]); 2] = [(MERGE, b"merge"), (CLOSE, b"close")];
 #[test]
 fn discovery_leaves_an_absent_moment_alone() {
     for (program, moment) in MOMENTS {
-        let mut stand = fixtures::started_worker();
-        let worker = &mut stand.worker;
-        request_from_wire(worker, program, moment, true);
-        steps(worker, [directory(), open_file(moment, Err(Error::NotFound)), close(HOOKS)]);
-        refused(worker, Exit::Absent, b"");
+        for find in [false, true] {
+            let mut stand = fixtures::started_worker();
+            let worker = &mut stand.worker;
+            request_from_wire(worker, program, moment, find);
+            steps(worker, [directory(), open_file(moment, Err(Error::NotFound)), close(HOOKS)]);
+            refused(worker, Exit::Absent, b"");
+        }
     }
 }
 
@@ -232,11 +234,13 @@ const NO_DIRECTORY: [Error; 3] = [Error::NotFound, Error::NotADirectory, Error::
 fn a_checkout_without_a_hooks_directory_answers_none() {
     for (program, moment) in MOMENTS {
         for error in NO_DIRECTORY {
-            let mut stand = fixtures::started_worker();
-            let worker = &mut stand.worker;
-            request_from_wire(worker, program, moment, true);
-            step(worker, Step { result: Err(error), ..directory() }, Time::ZERO);
-            refused(worker, Exit::Absent, b"");
+            for find in [false, true] {
+                let mut stand = fixtures::started_worker();
+                let worker = &mut stand.worker;
+                request_from_wire(worker, program, moment, find);
+                step(worker, Step { result: Err(error), ..directory() }, Time::ZERO);
+                refused(worker, Exit::Absent, b"");
+            }
         }
     }
 }

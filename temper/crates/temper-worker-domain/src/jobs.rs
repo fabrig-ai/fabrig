@@ -94,7 +94,7 @@ pub(crate) fn assign(
         }
         Ok(_) if job.kind == JobKind(1) => return refuse(domain, run, attempt, b"prepare command", env, out),
         Ok(spec) if job.kind == tooling::HEAD_KIND => {
-            if !spec.command.is_empty() || spec.find {
+            if !spec.command.is_empty() {
                 return refuse(domain, run, attempt, b"head command", env, out);
             }
             let Some(request) = head::decode(&spec.request) else {
@@ -218,7 +218,7 @@ pub(crate) fn run(
                 refusal: spec.refusal,
                 result: spec.result,
                 outdated: spec.outdated,
-                hooks: tooling::Hooks::new(spec.find, ceiling),
+                hooks: tooling::Hooks::for_kind(kind, ceiling),
             },
             deadline,
             directory: path.finish(),

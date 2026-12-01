@@ -38,12 +38,11 @@ fn merge_assignment() -> root::Event {
         items: Ok(items),
         spec: Ok(root::wire::JobSpec {
             finish: None,
-            command: b"app/merge".as_slice().into(),
+            command: b"app/.temper/hooks/merge".as_slice().into(),
             request: b"{}".as_slice().into(),
             refusal: false,
             result: 512,
             outdated: false,
-            find: false,
         }),
     }
 }

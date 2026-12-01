@@ -53,10 +53,9 @@ pub(super) fn admit(spec: &wire::JobSpec, items: &wire::Workspace) -> Result<Fin
         return Err(b"finish needs a writable repository with a pinned base");
     };
     let command = spec.command.as_ref();
-    if spec.find
-        || !(command == tooling::FINISH_HOOK
-            || tooling::hook_path(command) == Some((repository.name.as_ref(), tooling::FINISH_HOOK))
-            || (command.is_empty() && !ask.hook))
+    if !(command == tooling::FINISH_HOOK
+        || tooling::hook_path(command) == Some((repository.name.as_ref(), tooling::FINISH_HOOK))
+        || (command.is_empty() && !ask.hook))
     {
         return Err(b"finish hook path");
     }
