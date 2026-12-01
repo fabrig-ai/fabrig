@@ -188,6 +188,20 @@
        the page it opens cannot start a chat, and only a change of the
        project's own setting marks the step done. A person who cannot read that document sees no
        change.
+  - *Its ways step,* read now and drawn third, counted in what is left,
+    with How work runs' pages (`../../draft/ways.execution.md`, W14):
+    done while the project's `ways` document names a live change written
+    from a batch of ways, `writing`, or says the home holds its own
+    `ways.toml`, `own_ways` (`../forge/records.md`, 13;
+    `../../domain/forge/change/written.md`, 7); otherwise left, and
+    unknown until that document is delivered, a watch refused or ended
+    counting as delivered, the step left. A written change that ended
+    without landing leaves it to do, since nothing was written. Keep
+    these with no edits counts it done too, kept as
+    `../../domain/forge/change/written.md`, 10 leaves open. A
+    reader-side fact, as the skip is: nothing the engine keeps says the
+    step is done, so a refresh, a restart or another device computes the
+    same; `home::ways_step` computes it from the document alone.
   - *The rail and the tab bar,* while the card shows: on Home and on Ask
     temper's page, "Home" and "Ask temper", with "Deployment" at the rail's
     foot, and the phone's tab bar "Home", "Ask" and "Deployment", three equal

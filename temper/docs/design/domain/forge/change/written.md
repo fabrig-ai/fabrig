@@ -236,3 +236,9 @@ Focused and fuzzy suites alone:
   written changes lives should be refused, naming the first.
 - **From the terminal:** `temper ctl` taking the same pick
   (`../../../draft/ways.execution.md`, W10).
+- **Keep these with no edits:** how the act that keeps the ways as they
+  are, writing nothing, is kept so that it counts To begin's ways step
+  done on every device, as the skip is kept
+  (`../../../client/pages/home.md`, 1.1, *To begin*): asked of the
+  goal's requester, 2026-12-01, since a new kind of person's fact beside
+  the skip is a stored form's change.
