@@ -1,6 +1,6 @@
 # gates: status
 
-2026-11-30. Where the tree's code lags or departs from [gates.md](gates.md).
+2026-12-01. Where the tree's code lags or departs from [gates.md](gates.md).
 
 
 
@@ -20,12 +20,6 @@
     a step of a ready change hands the root no reviews
     (`Request::Reviewed`), so review facts are kept from a merge's wait
     alone.
-  - 2, *A rule by path*, *What a change touches*, *At that exact head*
-    and *What the procedure asks of the rules*: no `Touched`, `touched`
-    or `covers`; a step reads no comparison, and every reader selects
-    rules by their branch alone.
-  - 2, *At that exact head*, under the turn: a member's merge reads no
-    comparison of main's tip and its candidate.
   - 1: the user's N4 request of 2026-11-08 asks for focused and
     fuzzy tests. The focused story
     `a_persons_request_for_changes_repairs_with_its_remarks`
@@ -88,3 +82,10 @@
 
 - **Not yet:** 2: the pull request's size kept with the approval evidence at its head [in flight: change 534].
 
+- **Not yet:** 2, *What a change touches* and *At that exact head*:
+  `Touched` is read from the comparison's paths, a comparison that isn't
+  whole touching every set, and a turn's member from the comparison of
+  main's tip and its candidate [in flight: change 28433].
+- **Not yet:** 2, *Sign-offs kept at landing* and *Temper's own check
+  of `.temper/`*: no sign-off in temper is counted or kept [in flight:
+  change 28460].
