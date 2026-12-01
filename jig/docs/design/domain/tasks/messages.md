@@ -41,7 +41,12 @@ again when a run leaves one undecided only as 6 says.
     refused;
   - *merged:* news of one subscription with the news of it already
     waiting, since news is a hint to read afresh; notices likewise; a new
-    amendment with one still waiting; timers;
+    amendment with one still waiting; timers. A repeat changes nothing:
+    news whose class and words are those of its subscription's merged
+    message still waiting leaves that message as it was, its number, its
+    hits, its age and whether it may wake, and wakes nothing, so an
+    owner signalling again what still waits costs nothing
+    (`temper/docs/design/draft/hint-backstop.md`, 8);
   - *each:* news its connector gives as an event rather than a hint, for
     a task with nothing to read afresh, a chat hearing its work's
     landings among them (temper's
