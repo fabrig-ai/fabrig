@@ -7,6 +7,7 @@
 
 - **Not yet:** 5: the engine fits a start to the room at its own layout before converting it, and fits nothing again after: a start that would fit at the worker's layout once cut is refused as invalid, and one that grows past the room is refused without the cuts that would fit it. A converted frame past the room takes `Bound::Room` and is answered `Invalid(Start)`, not *untranslated*.
 - **Not yet:** 7: no host-tool adapter can answer a call itself. An adapter returns a mapped tool and input or a problem, and the engine passes every successful mapping to the current decoder.
+- **Not yet:** 8: the worker wire's `JobSpec` still has `find`, marked `droppable`, which the engine sets on every merge and close job and the worker reads past. [in flight: change 29955]
 - **Not yet:** 10.1: the root stops taking queued openings when the core is stopping, so an opening accepted but still queued at the stop can be missing from the settled checkpoint.
 - **Not yet:** 10.1: a derived kinds' table can admit more than 64 terms, and the workers component hands them up whole. The openings row holds at most 64, so its write is refused at encoding.
 - **Not yet:** 10.2: `temper-engine upgrade --check` uses the copy's resolved settings, but `--workers` uses the limits resolved before opening the copy. `temper-box` uses the configuration document's preflight for both, without the copy's overrides or `limits-held`. The verdict can therefore use a different room or limits than the engine would at a start.
