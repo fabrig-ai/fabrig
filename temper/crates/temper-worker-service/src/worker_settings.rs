@@ -365,7 +365,7 @@ pub fn head_bound() -> jig_domain_link::JobBound {
 pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
     Box::new([
         temper_worker_domain::tooling::Kind {
-            bound: jig_domain_link::JobBound { deadline: limits::hook_job_deadline_limit(), ..limits::prepare_bound() },
+            bound: limits::prepare_bound(),
             verb: b"prepare".as_slice().into(),
             delivers: true,
         },

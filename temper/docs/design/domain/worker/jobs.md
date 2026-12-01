@@ -299,11 +299,11 @@ smith's agent processes, and declares in its hello the kinds it runs:
   is refused as invalid. The engine's workspace for the job grants a
   push on each of those branches, each held by the landing. Its bounds:
   a spec of 16,384 bytes and a result of 4,096, the small profile's
-  constants, the engine's declaration and the worker's alike, and in
-  the worker's declaration a deadline of 86,400 seconds, the hooks'
-  ceiling's greatest, as kind 3's; each job's deadline is the longer of
-  10 minutes and its project's `hook_timeout_max_seconds`, and the
-  engine's declaration of it and the workers it places it on are
+  constants, and a deadline of 86,400 seconds, the hooks' ceiling's
+  greatest, as kind 3's, in the engine's declaration and the worker's
+  alike. Each job's deadline is the longer of 10 minutes and its project's
+  `hook_timeout_max_seconds`, and the engine's declaration of it and
+  the workers it places it on are
   `../../protocol/wires.md`, 8's. The engine declares the kind only
   where its tasks limits hold those bounds, as kind 3's. The engine
   learns the prefixes from the branches, read afresh, and the

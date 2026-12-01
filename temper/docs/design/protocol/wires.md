@@ -388,12 +388,13 @@ them.
   a `u32` defaulting to 3,600, the project's
   `hook_timeout_max_seconds` on every run's items and every job's
   (`hooks.md`, 2.3).
-- **The merge and close kinds' deadline** is the ceiling's greatest,
-  86,400 seconds, in the engine's declaration and the worker's alike,
-  and each merge or close job's deadline its project's ceiling
-  (`hooks.md`, 2.3; `../domain/worker/jobs.md`, 2): a grown declaration,
-  so an engine of this build places neither kind on a worker of an
-  earlier build (above).
+- **The prepare, merge and close kinds' deadline** is the ceiling's
+  greatest, 86,400 seconds, in the engine's declaration and the
+  worker's alike. Each merge or close job's deadline is its project's
+  ceiling (`hooks.md`, 2.3); each prepare job's is the longer of 10
+  minutes and that ceiling (`../domain/worker/jobs.md`, 2). These are
+  grown declarations, so an engine of this build places none of the
+  three kinds on a worker of an earlier build (above).
 
 ## 9. Clients
 

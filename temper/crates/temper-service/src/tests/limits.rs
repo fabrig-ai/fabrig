@@ -1134,6 +1134,15 @@ fn the_engine_declares_the_close_kind_where_its_tasks_child_holds_it() {
 
 /// temper/docs/design/domain/worker/jobs.md.
 #[test]
+fn the_engine_declares_prepares_bounds() {
+    let bound = limits::prepare_bound();
+    assert_eq!(bound.kind, jig_domain_link::JobKind(1));
+    assert_eq!((bound.spec, bound.result), (16_384, 4_096));
+    assert_eq!(bound.deadline, Duration::from_secs(86_400));
+}
+
+/// temper/docs/design/domain/worker/jobs.md.
+#[test]
 fn the_engine_declares_prepare_only_with_its_tasks_child_room() {
     let bound = limits::prepare_bound();
     let mut jig = jig_protocol_config_fixtures::small();

@@ -617,6 +617,20 @@ fn workers_must_restart_if_a_job_kind_or_bound_falls_short() {
     }
 }
 
+#[test]
+fn a_worker_with_the_old_prepare_deadline_must_restart() {
+    const OLD_PREPARE_DEADLINE: Duration = Duration::from_secs(600);
+    let mut w1 = opening("w1");
+    let prepare = w1.jobs.iter_mut().find(|job| job.kind == JobKind(1)).expect("prepare declared");
+    prepare.deadline = OLD_PREPARE_DEADLINE;
+    assert_eq!(
+        verdict(Some(kept()), Box::new([w1, opening("w2")])),
+        format!(
+            "temper-box upgrade: worker w1 must restart: job kind 1 (prepare): its deadline is 600 s, this binary's 86400 s\n{W2_STAYS}{NO}"
+        )
+    );
+}
+
 fn drop_worker_fields(opening: &mut WorkerOpening, fields: &[(&str, &str)]) {
     let wire = opening.wires.iter_mut().find(|wire| wire.name.as_ref() == "temper-worker-wire").expect("worker wire");
     let mut text = str::from_utf8(&wire.text).expect("schema text").to_owned();

@@ -1393,9 +1393,7 @@ impl World {
             }
             if turn {
                 limits.tasks.spec_bytes = spec_bytes.unwrap_or(4096);
-                let mut bound = protocol::merge_bound();
-                bound.kind = jig_domain_link::JobKind(1);
-                bound.deadline = Duration::from_secs(600);
+                let mut bound = protocol::prepare_bound();
                 bound.spec = bound.spec.min(limits.tasks.spec_bytes);
                 bound.result = bound.result.min(limits.tasks.result_bytes);
                 config.core.jobs = if omit_prepare { Box::new([]) } else { Box::new([bound]) };
