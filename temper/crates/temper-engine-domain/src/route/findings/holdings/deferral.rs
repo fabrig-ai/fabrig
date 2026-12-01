@@ -1,5 +1,5 @@
 //! A finding's named deferral and jig's answer (temper/docs/design/domain/finding-holdings.md, 6).
-use super::{Decision, Domain, Env, FindingHeard, Holder, HoldingState, Limits, forge_route, holding_subject};
+use super::{Decision, Domain, Env, Holder, HoldingState, Limits, holding_subject};
 use crate::route::{CallKey, route_engine_requests};
 use alloc::boxed::Box;
 use jig_domain_contract::{
@@ -41,17 +41,6 @@ pub(in crate::route) fn defer(
     if let Err(why) = exchange(domain, env, decision, (task, &subject, generation), up) {
         return Err(FindingRefusal::Words(refusal_words(&subject, why)));
     }
-    let row = domain.forge.finding(project, number).expect("admitted finding");
-    let mut holding = row.holding.clone().expect("admitted finding holding");
-    if let HoldingState::Heard { attempt, at } = holding.state {
-        holding.heard = Some(FindingHeard { attempt, at });
-    }
-    holding.state = HoldingState::Deferred { until, words: words.clone() };
-    holding.due = None;
-    holding.raised = false;
-    let mut out = Queue::uncapped();
-    domain.forge.keep_finding_holding(&env.limits.forge, project, number, holding, &mut out);
-    forge_route::outputs(domain, env, decision, &mut out);
     Ok(FindingDone::Deferred { until, words })
 }
 
@@ -85,7 +74,7 @@ fn exchange(
             match news {
                 HoldingNews::Deferred { .. } => {
                     assert!(answer.replace(Ok(())).is_none(), "one deferral answer");
-                    continue;
+                    // The notice owns the write, just as when the holder calls message.
                 }
                 HoldingNews::DeferRefused { refusal } => {
                     assert!(answer.replace(Err(*refusal)).is_none(), "one deferral answer");

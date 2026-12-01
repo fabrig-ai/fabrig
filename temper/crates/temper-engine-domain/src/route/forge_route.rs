@@ -2858,7 +2858,9 @@ fn outputs_judging(
                 }
             }
             forge::Request::LandingNews { task, member, step } => landing_route::tell(domain, env, task, member, step),
-            forge::Request::WorkLanded { change, merge } => super::copy_hearing::landed(domain, env, change, merge),
+            forge::Request::WorkLanded { change, merge } => {
+                super::copy_hearing::landed(domain, env, change, merge, out);
+            }
             forge::Request::AskDropped { change, words } => landing_route::tell_change(domain, env, change, &words),
             forge::Request::FileRedFinding { task, goal, filing } => {
                 // A full findings table never holds the tier's judgement.

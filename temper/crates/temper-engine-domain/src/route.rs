@@ -15,6 +15,7 @@ mod diagnostics;
 pub(crate) mod documents_read;
 pub(crate) mod forge_route;
 pub(crate) mod held;
+mod holding_notices;
 pub(crate) mod host_route;
 pub(crate) mod hosting;
 pub(crate) mod land_offer;

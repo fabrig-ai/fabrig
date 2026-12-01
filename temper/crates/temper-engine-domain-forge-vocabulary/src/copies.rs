@@ -262,6 +262,8 @@ pub struct CopyRecord {
     pub saves_after: u32,
     pub turn: Option<CopyTurn>,
     pub milestones: Box<[MilestoneStart]>,
+    /// Number of work lines sent, including those jig refused to hold.
+    pub work_lines: u64,
 }
 
 /// The way catalogue names at most this many ways in a revision.
@@ -391,6 +393,7 @@ impl CopyRecord {
             saves_after: 0,
             turn: None,
             milestones: Box::default(),
+            work_lines: 0,
         }
     }
 }

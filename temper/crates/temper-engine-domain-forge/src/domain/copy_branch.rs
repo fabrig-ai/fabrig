@@ -353,6 +353,17 @@ impl Domain {
     }
 }
 
+impl Domain {
+    /// Number a line even if jig has no room to hold it. The count is not a copy view change.
+    pub fn number_work_line(&mut self, task: u64, out: &mut Queue<Request>) -> Option<u64> {
+        let row = self.copies.get_mut(&task)?;
+        let number = row.work_lines.checked_add(1)?;
+        row.work_lines = number;
+        emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(row.clone())) });
+        Some(number)
+    }
+}
+
 pub(super) fn save(row: &CopyRecord, out: &mut Queue<Request>) {
     emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(row.clone())) });
     marked(row.task, out);

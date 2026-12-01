@@ -652,7 +652,7 @@ pub(super) fn connector_ask(
         }
         Ask::Topics(topics::Ask::Holding { holder, subject, generation, news }) => {
             if connector == domain.config.forge_connector {
-                super::findings::holdings::notice(domain, env, decision, (holder, &subject, generation), news);
+                super::holding_notices::notice(domain, env, decision, (holder, subject, generation), news);
             }
         }
         ask @ (Ask::Parts(parts::Ask::DropDocument { .. })
