@@ -1,7 +1,9 @@
 //! Released format fixtures keep their paths and bytes
 //! (temper/docs/design/protocol/configuration/file-formats.md, 7).
 
-use std::{collections::BTreeMap, path::Path, process::Command};
+use std::{collections::BTreeMap, io, path::Path, process::Command};
+
+use crate::snapshot::{Snapshot, Stored};
 
 /// Repository-relative roots for released format fixtures.
 pub const FORMATS: [&str; 3] = [
@@ -50,6 +52,45 @@ pub fn history_base(root: &Path, prefer_merge_head: bool, check: &str) -> String
     let reference = reference.trim().to_owned();
     eprintln!("{check} base: {reference} (git {})", args.join(" "));
     reference
+}
+
+fn read_fixture<'a>(snapshot: &'a Snapshot, name: &str) -> Result<Option<&'a [u8]>, &'a io::Error> {
+    let mut path = std::path::PathBuf::new();
+    let mut parts = Path::new(name).components().peekable();
+    while let Some(part) = parts.next() {
+        path.push(part);
+        let ancestor = parts.peek().is_some();
+        match snapshot.stored(&path) {
+            Ok(Stored::File(bytes) | Stored::Symlink(bytes)) => return Ok((!ancestor).then_some(bytes)),
+            Ok(Stored::Other) if ancestor && snapshot.stored_is_directory(&path)? => (),
+            Ok(Stored::Other) => return Ok(None),
+            Err(why)
+                if why.kind() == io::ErrorKind::NotFound
+                    || (ancestor && snapshot.stored_is_directory(&path).is_ok_and(|dir| !dir)) =>
+            {
+                // An ancestor that is not a directory breaks the landed path,
+                // even if its own contents or link text cannot be read.
+                return Ok(None);
+            }
+            Err(why) => return Err(why),
+        }
+    }
+    Ok(None)
+}
+
+/// Read the current side of the check. Only landed paths need reading; additions are unrestricted.
+///
+/// # Panics
+/// Panics if a fixture other than a removed path cannot be read.
+#[must_use]
+pub fn current(snapshot: &Snapshot, base: &Files) -> Files {
+    base.keys()
+        .filter_map(|path| {
+            read_fixture(snapshot, path)
+                .unwrap_or_else(|why| panic!("{path}: read current fixture: {why}"))
+                .map(|bytes| (path.clone(), bytes.to_vec()))
+        })
+        .collect()
 }
 
 /// Find any released fixture whose bytes or path did not survive.

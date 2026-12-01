@@ -5,7 +5,8 @@ use std::path::Path;
 
 use fabrig_boundary::formats::{git, history_base};
 use fabrig_boundary::host_tools::{CONTRACT, Files, check, check_versions, current, tracked_name};
-use skein_scratch::paths;
+
+use super::support::snapshot;
 
 fn landed(root: &Path, base: &str) -> Files {
     let listed =
@@ -25,14 +26,15 @@ fn landed(root: &Path, base: &str) -> Files {
 #[test]
 fn current_host_tool_contract_versions_and_floor_are_valid() {
     let mut failures = Vec::new();
-    let _ = check_versions(&current(&paths::workspace()), &mut failures);
+    let _ = check_versions(&current(snapshot()), &mut failures);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[test]
 fn host_tool_contract_history_is_kept() {
-    let root = paths::workspace();
-    let base = history_base(&root, true, "host-tool contract");
-    let failures = check(&landed(&root, &base), &current(&root));
+    let snapshot = snapshot();
+    let root = snapshot.root();
+    let base = history_base(root, true, "host-tool contract");
+    let failures = check(&landed(root, &base), &current(snapshot));
     assert!(failures.is_empty(), "base {base}:\n{}", failures.join("\n"));
 }

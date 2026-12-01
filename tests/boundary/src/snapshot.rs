@@ -50,15 +50,12 @@ impl ReadSlots {
 
 #[derive(Default)]
 struct Reads {
-    stored: OnceLock<io::Result<Kind>>,
+    file_type: OnceLock<io::Result<fs::FileType>>,
+    link: OnceLock<io::Result<OsString>>,
     content: OnceLock<io::Result<Content>>,
     is_file: OnceLock<bool>,
-}
-
-enum Kind {
-    File,
-    Symlink(Vec<u8>),
-    Other,
+    directory: OnceLock<io::Result<()>>,
+    canonical: OnceLock<io::Result<PathBuf>>,
 }
 
 enum Content {
@@ -67,20 +64,8 @@ enum Content {
 }
 
 impl Reads {
-    fn kind(&self, path: &Path) -> Result<&Kind, &io::Error> {
-        self.stored
-            .get_or_init(|| {
-                let kind = fs::symlink_metadata(path)?.file_type();
-                if kind.is_symlink() {
-                    let target = fs::read_link(path)?;
-                    Ok(Kind::Symlink(target.into_os_string().into_encoded_bytes()))
-                } else if kind.is_file() {
-                    Ok(Kind::File)
-                } else {
-                    Ok(Kind::Other)
-                }
-            })
-            .as_ref()
+    fn file_type(&self, path: &Path) -> Result<fs::FileType, &io::Error> {
+        self.file_type.get_or_init(|| fs::symlink_metadata(path).map(|metadata| metadata.file_type())).as_ref().copied()
     }
 
     fn content(&self, path: &Path) -> Result<&Content, &io::Error> {
@@ -257,11 +242,24 @@ impl Snapshot {
     pub fn stored(&self, path: &Path) -> Result<Stored<'_>, &io::Error> {
         let absolute = self.absolute_path(path)?;
         let reads = self.reads(&absolute);
-        Ok(match reads.kind(&absolute)? {
-            Kind::File => Stored::File(reads.bytes(&absolute)?),
-            Kind::Symlink(target) => Stored::Symlink(target),
-            Kind::Other => Stored::Other,
-        })
+        let kind = reads.file_type(&absolute)?;
+        if kind.is_file() {
+            Ok(Stored::File(reads.bytes(&absolute)?))
+        } else if kind.is_symlink() {
+            let target = reads.link.get_or_init(|| fs::read_link(absolute).map(PathBuf::into_os_string)).as_ref()?;
+            Ok(Stored::Symlink(target.as_encoded_bytes()))
+        } else {
+            Ok(Stored::Other)
+        }
+    }
+
+    /// Whether this path is stored as a directory, without following a symlink.
+    ///
+    /// # Errors
+    /// Returns `fs::symlink_metadata`'s error, or `InvalidInput` outside the root.
+    pub fn stored_is_directory(&self, path: &Path) -> Result<bool, &io::Error> {
+        let absolute = self.absolute_path(path)?;
+        Ok(self.reads(&absolute).file_type(&absolute)?.is_dir())
     }
 
     /// The bytes a read following symlinks gives.
@@ -287,6 +285,25 @@ impl Snapshot {
                 b"\xff".as_slice().read_to_string(&mut String::new()).expect_err("invalid UTF-8")
             })),
         }
+    }
+
+    /// Check that a named directory can be opened, without listing any entries.
+    /// Use `under` for its tracked contents.
+    ///
+    /// # Errors
+    /// Returns `fs::read_dir`'s error, or `InvalidInput` outside the root.
+    pub fn check_directory(&self, path: &Path) -> Result<(), &io::Error> {
+        let absolute = self.absolute_path(path)?;
+        self.reads(&absolute).directory.get_or_init(|| fs::read_dir(absolute).map(drop)).as_ref().copied()
+    }
+
+    /// Resolve a named path for rules that check where a symlink points.
+    ///
+    /// # Errors
+    /// Returns `Path::canonicalize`'s error, or `InvalidInput` outside the root.
+    pub fn canonicalize(&self, path: &Path) -> Result<&Path, &io::Error> {
+        let absolute = self.absolute_path(path)?;
+        self.reads(&absolute).canonical.get_or_init(|| absolute.canonicalize()).as_deref()
     }
 
     /// Whether following the path reaches a regular file.
