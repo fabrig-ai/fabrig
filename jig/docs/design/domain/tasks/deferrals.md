@@ -24,8 +24,8 @@ questions, is `../engine/waits.md`, 2 and 4.
   the question's word or entry by its offered number. A question never
   heard keeps the inbox's rules (`messages.md`, 2 and 3).
 - **Deferring** (3): `message`'s `defer` form names a question the task
-  holds, and a connector's `defer` one of its holdings on the holder's
-  behalf, with what it waits for (the answer to a question the task
+  holds, or any other holding by its subject, and a connector's `defer`
+  one of its holdings on the holder's behalf, with what it waits for (the answer to a question the task
   asked, a task's end, or a time at most six hours ahead) and why. The
   act installs its condition in its own commit, or is refused by name.
 - **Deferred, it wakes and reminds nothing** (4). When the condition is
@@ -99,6 +99,17 @@ questions, is `../engine/waits.md`, 2 and 4.
     `subscribe`'s timer names one.
 
   It sends the asker nothing.
+- **Any other holding, by its subject:** the same form with `holding`
+  in place of `target` and `question`,
+  `{"form": "defer", "holding": SUBJECT, "words": WHY, "until": UNTIL}`,
+  SUBJECT a holding's subject as its entries and the brief's *What you
+  hold* name it (`holdings.md`, 2), as `finding 2/174`. It names the
+  holding of this task with that subject, the one whose generation
+  started first where two owners' share it; a question keeps its
+  `question` form. A connector's holding so deferred is deferred as its
+  owner's `defer` would defer it, and the owner hears `deferred` with
+  what it waits for and why (`holdings.md`, 8). Its answer is
+  `SUBJECT deferred`.
 - **A connector's act:** its `defer` (`holdings.md`, 8), made on its
   holder's behalf by the holder's own call to the connector's tool,
   names one of its holdings by subject and generation, the calling
@@ -117,7 +128,10 @@ questions, is `../engine/waits.md`, 2 and 4.
   (`temper/docs/design/protocol/wires.md`, 7). A connector's `defer` is
   admitted for a holding of its own that the task holds at that
   generation, heard or not; it has no bound, so the six hours (below)
-  are its backstop and the bound's checks are a question's alone.
+  are its backstop and the bound's checks are a question's alone. A
+  `holding` defer of a connector's holding is admitted by the same
+  checks, at the generation the task keeps, the calling attempt its
+  attempt.
 - **Each `until`'s condition,** checked and installed in the act's own
   commit:
   - *answer:* Q must be a live credit of this task's own. Its credit is
@@ -173,6 +187,7 @@ questions, is `../engine/waits.md`, 2 and 4.
   | answered | as an answer to it is refused: `question N was answered by …` |
   | not open | `Refused: question N is not open` |
   | not held here | `Refused: question N is not held by this task; only its current holder defers it` |
+  | no such holding | `Refused: SUBJECT is no holding of this task's` |
   | no bound | `Refused: question N has no bound to fall back on; answer it, or ask your requester` |
   | words | `Refused: a deferral's words are 1 to 200 bytes on one line` |
   | answer | `Refused: until answer Q: Q is no open question of this task's` |
@@ -311,7 +326,9 @@ questions, is `../engine/waits.md`, 2 and 4.
   watch's own for a `task` until). The six hours' refusal is a further
   `droppable` member beside the deferral's check, so the previous build
   drops it and renders the bare refusal too. An older build drops them
-  and renders `Message N sent` and the bare refusal.
+  and renders `Message N sent` and the bare refusal. A `holding` defer's
+  answer and refusals take the same layout, its subject a further
+  `droppable` member.
 - **The entries' kinds,** `deferral_met`, `question_reminder` and the
   connector holdings' kinds among the stored message kinds, are
   projected and never written as an inbox word or an activity line, so

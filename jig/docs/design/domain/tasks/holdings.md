@@ -133,6 +133,14 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
 - **It wakes its holder** when it arrives, whatever the wake policy says,
   no try spent, as every holding entry does (`deferrals.md`, 5). Several
   made in one decision share one activation.
+- **A quiet one wakes nothing as it arrives:** a connector holding whose
+  `hold` says `wakes: false` (8) makes no activation of its own. It is
+  offered as any is, by the next run's page and its brief's line, so a
+  holder that runs for anything else hears it, and its reminder and met
+  entries wake as every holding entry does. Why: an owner's events that
+  never woke their holder, a chat's lines of its work among them
+  (`temper/docs/design/domain/copies/following.md`, 3), keep their
+  wake as they are and still can't be lost.
 
 ## 4. Heard, and the receipt
 
@@ -241,21 +249,29 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
 What crosses between a connector and jig's core for its holdings, on
 the topics capability (`../connectors.md`, 2), each within one decision:
 
-- **`hold`,** unasked: `{ task, subject, generation, line }`, started,
-  started again, repeated or ignored as 2 says.
+- **`hold`,** unasked: `{ task, subject, generation, line, wakes }`,
+  started, started again, repeated or ignored as 2 says; `wakes` a bool,
+  `= true`, `false` for a quiet holding (3). A repeat of the kept
+  generation changes nothing, its `wakes` too.
 - **`settle`,** unasked: `{ task, subject, generation }`, ending the kept
   generation (5), or ignored.
 - **`defer`,** unasked, made on its holder's behalf by the holder's own
   call to the connector's tool: `{ task, subject, generation, attempt,
-  until, words }`, admitted or refused as `deferrals.md`, 3 says.
+  until, words }`, admitted or refused as `deferrals.md`, 3 says. The
+  holder may defer it with `message`'s defer form too, naming its
+  subject (`deferrals.md`, 3), and the owner then hears `deferred`
+  alone.
 - **`holding`,** a notification to the owner, `{ holder, subject,
   generation }` with one of:
   - `heard { attempt, at }`: the receipt (4), in the fence's decision;
   - `refused`: its `hold` was refused (2), in that decision;
   - `ended`: its holder ended, in the decision that ended it (2);
-  - `deferred`, or `defer_refused` naming the check that failed
-    (`deferrals.md`, 3), answering its `defer` in that decision, so the
-    connector answers the call that asked it there too;
+  - `deferred { attempt, until, words }`, or `defer_refused` naming the
+    check that failed (`deferrals.md`, 3), answering its `defer` in that
+    decision, so the connector answers the call that asked it there too;
+    `deferred` alone, unasked, where the holder's `message` deferred it,
+    in that decision, so the owner keeps what it waits for and why as it
+    would for its own `defer`;
   - `deferral_ended { met }`: its deferral ended, met (`true`) or dead
     (`false`, past six hours or its condition gone, `deferrals.md`, 4),
     in the decision that ended it, the holding owed again (5), so the
@@ -271,7 +287,9 @@ connector of the previous build hears nothing new.
 - **Added, never moved** (`skein/docs/design/data/codec/layouts.md`; `../../protocol/store/layouts.md`, 5.6):
   a connector's holdings are an added list member of the task record in
   the tasks family's schema, empty by default and `droppable`, each
-  with its owner, subject, generation, line, entry number and state; a
+  with its owner, subject, generation, line, entry number, state and
+  whether it wakes, an added member `= true`, so the previous build's
+  rows wake as they did; a
   question's holding stays where it is (`deferrals.md`, 7) and gains
   its receipt and pace mark as added `droppable` members, `none` by
   default.
