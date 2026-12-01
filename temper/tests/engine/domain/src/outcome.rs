@@ -52,7 +52,7 @@ pub fn read(
                 .iter()
                 .filter_map(|number| crate::acts::task(store, *number))
                 .map(|row| {
-                    let tries = row.tries;
+                    let tries = row.tries();
                     let total: u64 = [
                         tries.transient,
                         tries.permanent,

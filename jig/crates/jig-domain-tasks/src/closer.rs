@@ -236,8 +236,9 @@ pub(crate) fn ended(
             }
         }
         crate::Ending::Failed { reason } => {
-            crate::failures::add_try(&mut row.tries, Class::Run);
-            if row.tries.run > env.limits.retries.run.retries {
+            let run = row.run_mut().expect("only an agent or a gathering names a closer");
+            crate::failures::add_try(&mut run.tries, Class::Run);
+            if run.tries.run > env.limits.retries.run.retries {
                 row.phase = Phase::Closing(crate::Closing {
                     stage: match attempt {
                         Some(attempt) => crate::Stage::Run { attempt },

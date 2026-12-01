@@ -356,7 +356,7 @@ fn agenda(core: &Core, row: &TaskRecord, observed: (bool, Option<Wall>)) -> Opti
 
 fn moving_cap(core: &Core, row: &TaskRecord, deadline: Option<Wall>) -> Option<Wall> {
     let at = deadline?;
-    if row.suspension.is_some() && at > core.decision.wall() { Some(at) } else { None }
+    if row.suspension().is_some() && at > core.decision.wall() { Some(at) } else { None }
 }
 
 fn may_wait_for_run_or_news(row: &TaskRecord, parked: Option<Wall>) -> bool {

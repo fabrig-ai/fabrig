@@ -304,7 +304,7 @@ impl Referee {
         if record.numbers.spent != if count == 0 { 0 } else { 3 }
             || record.run_spent != 0
             || record.turn != 0
-            || record.tries != expected_tries
+            || record.tries() != expected_tries
         {
             return Err("fresh attempt reused expense or failure counters");
         }
@@ -416,7 +416,7 @@ impl Referee {
                     {
                         return Err("failure charge and routed hold are not atomic");
                     }
-                    if record.tries.run != 1 {
+                    if record.tries().run != 1 {
                         return Err("retry-zero failure history differs from script");
                     }
                     if !writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) if proof.task == terminal.task && proof.attempt == terminal.attempt && proof.terminal.as_ref() == Some(terminal))) { return Err("held failure and root proof are not atomic"); }
@@ -469,7 +469,7 @@ impl Referee {
                     people::EscalationDecision::Release => {
                         record.escalation == (tasks::Escalation::Unheld { revision: archive.revision })
                             && !held(record)
-                            && record.tries == tasks::Tries::NONE
+                            && record.tries() == tasks::Tries::NONE
                     }
                     people::EscalationDecision::Reject { reason } => {
                         held(record)
@@ -527,8 +527,8 @@ impl Referee {
             || record.numbers.spent != 3
             || record.run_spent != 0
             || record.turn != 0
-            || record.tries != tasks::Tries::NONE
-            || record.last_answer != Some(terminal.attempt)
+            || record.tries() != tasks::Tries::NONE
+            || record.last_answer() != Some(terminal.attempt)
             || !matches!(record.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. }))
         {
             return Err("unassigned refusal spent a try or changed accepted expense");

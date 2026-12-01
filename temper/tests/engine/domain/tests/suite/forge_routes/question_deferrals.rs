@@ -243,7 +243,7 @@ fn met_run(world: &mut World, goal: &engine::Assignment, change: u64, relay: u64
         "{:?}",
         run.messages
     );
-    assert!(live_task(world, goal.task).reasons.contains(tasks::Reasons::QUESTION));
+    assert!(live_task(world, goal.task).run().expect("hosted fixture").reasons.contains(tasks::Reasons::QUESTION));
     let waiting = run
         .sections
         .iter()

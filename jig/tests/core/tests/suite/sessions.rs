@@ -263,14 +263,14 @@ fn a_warm_wake_keeps_the_transcript_instructions_and_session() {
     assert_began(&world, run, None, None);
     let session = live_row(&world, run.0).session;
     story::park(&mut world, run, None);
-    assert!(!live_row(&world, run.0).activation_open);
+    assert!(!live_row(&world, run.0).run().expect("hosted fixture").activation_open);
     gap(&mut world, 269);
     say(&mut world, run.0, 80);
     let next = assignment(&world, run.0, FIRST, true);
     assert_began(&world, next, None, None);
     assert_eq!(live_row(&world, run.0).session, session);
     assert_eq!(ends(&world, run.0).len(), 0);
-    assert!(live_row(&world, run.0).activation_open);
+    assert!(live_row(&world, run.0).run().expect("hosted fixture").activation_open);
     world.close();
 }
 
@@ -288,9 +288,9 @@ fn a_quiet_wake_commits_the_end_and_restarts_the_session_and_tries() {
     });
     world.retry_due();
     let retry = (run.0, live_row(&world, run.0).attempt);
-    assert_eq!(live_row(&world, run.0).tries.transient, 1);
+    assert_eq!(live_row(&world, run.0).tries().transient, 1);
     consume_and_park(&mut world, retry);
-    assert_eq!(live_row(&world, run.0).tries.transient, 1, "a standing park keeps the session's tries");
+    assert_eq!(live_row(&world, run.0).tries().transient, 1, "a standing park keeps the session's tries");
     gap(&mut world, 271);
     say(&mut world, run.0, 80);
     let next = assignment(&world, run.0, LATER, false);
@@ -304,7 +304,7 @@ fn a_quiet_wake_commits_the_end_and_restarts_the_session_and_tries() {
             last: claimed_at(&world, next.0, next.1)
         })
     );
-    assert_eq!(live_row(&world, run.0).tries, tasks::Tries::NONE);
+    assert_eq!(live_row(&world, run.0).tries(), tasks::Tries::NONE);
     world.close();
 }
 
@@ -360,7 +360,7 @@ fn retries_and_an_interrupted_attempt_are_not_judged_as_wakes() {
     world.retry_due();
     let retry = assignment(&world, run.0, FIRST, true);
     assert_eq!(live_row(&world, run.0).session.expect("same session").first, run.1);
-    assert_eq!(live_row(&world, run.0).tries.transient, 1);
+    assert_eq!(live_row(&world, run.0).tries().transient, 1);
     assert_eq!(ends(&world, run.0).len(), 0);
     world.send(root::Event::Answer {
         channel: Token::new(7),
@@ -373,7 +373,7 @@ fn retries_and_an_interrupted_attempt_are_not_judged_as_wakes() {
     });
     assignment(&world, run.0, FIRST, true);
     assert_eq!(live_row(&world, run.0).session.expect("interrupted session").first, run.1);
-    assert_eq!(live_row(&world, run.0).tries.transient, 1);
+    assert_eq!(live_row(&world, run.0).tries().transient, 1);
     assert_eq!(ends(&world, run.0).len(), 0);
     world.close();
 }
@@ -518,7 +518,7 @@ fn an_always_offered_only_wake_is_judged_but_its_empty_reason_retry_is_not() {
     );
     let fresh = assignment(&world, run.0, b"S", false);
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Quiet)]);
-    assert_eq!(live_row(&world, run.0).reasons, tasks::Reasons::EMPTY);
+    assert_eq!(live_row(&world, run.0).run().expect("hosted fixture").reasons, tasks::Reasons::EMPTY);
     let session = live_row(&world, run.0).session.expect("empty-reason session");
     assert_eq!(session.reasons, tasks::Reasons::EMPTY);
     let read = live_row(&world, run.0).inbox.last().map(|word| word.number);
@@ -536,7 +536,7 @@ fn an_always_offered_only_wake_is_judged_but_its_empty_reason_retry_is_not() {
     world.retry_due();
     assignment(&world, run.0, b"S", true);
     assert_eq!(live_row(&world, run.0).session.expect("same session").first, fresh.1);
-    assert_eq!(live_row(&world, run.0).tries.transient, 1);
+    assert_eq!(live_row(&world, run.0).tries().transient, 1);
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Quiet)]);
     world.close();
 }
@@ -551,7 +551,7 @@ fn an_engine_stop_preserves_the_activation_and_session() {
     story::turn(&mut world, run, None);
     gap(&mut world, 271);
     world.stop();
-    assert!(live_row(&world, run.0).activation_open);
+    assert!(live_row(&world, run.0).run().expect("hosted fixture").activation_open);
     assert_eq!(ends(&world, run.0).len(), 0);
     world.restart_with(config);
     world.send(root::Event::Engine(jig_domain_core::Event::Host(
@@ -583,12 +583,12 @@ fn an_engine_stop_preserves_the_activation_and_session() {
 fn a_nonstanding_task_under_a_resuming_charter_reads_no_parts() {
     let (mut world, run) = start(false);
     assert_eq!(world.assigned.as_ref().unwrap().run.policy.instructions.as_ref(), b"S");
-    assert_eq!(live_row(&world, run.0).offered, tasks::Reasons::ALL);
+    assert_eq!(live_row(&world, run.0).offered(), tasks::Reasons::ALL);
     assert!(live_row(&world, run.0).session.is_none());
     consume_and_park(&mut world, run);
     say(&mut world, run.0, 80);
     assignment(&world, run.0, b"S", true);
-    assert_eq!(live_row(&world, run.0).offered, tasks::Reasons::ALL);
+    assert_eq!(live_row(&world, run.0).offered(), tasks::Reasons::ALL);
     world.close();
 }
 

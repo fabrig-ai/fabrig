@@ -64,8 +64,8 @@ fn deadlines(first: TimerOwner) -> Harness {
             TimerOwner::Retry => {
                 row.phase = Phase::Active(Active::BackingOff { until: at });
                 row.holdings = Box::new([Holding::Write { resource: name.clone(), kind: 1, idle_bound: None }]);
-                row.refusals = 1;
-                row.retry_notice = Some(RetryNotice::Refused { count: 1, reason: None });
+                row.run_mut().unwrap().refusals = 1;
+                row.run_mut().unwrap().retry_notice = Some(RetryNotice::Refused { count: 1, reason: None });
             }
             TimerOwner::Grace => {
                 row.last_message = 1;
@@ -280,8 +280,8 @@ fn backoff_arms_only_the_retry_even_when_the_tasks_deadline_comes_first() {
         let mut h = parked_at_a_wall();
         let mut row = h.domain.task(1).unwrap().clone();
         row.phase = Phase::Active(Active::BackingOff { until: Wall::from_nanos(until) });
-        row.refusals = 1;
-        row.retry_notice = Some(RetryNotice::Refused { count: 1, reason: None });
+        row.run_mut().unwrap().refusals = 1;
+        row.run_mut().unwrap().retry_notice = Some(RetryNotice::Refused { count: 1, reason: None });
         h.stored.insert(Key::Live(1), Stored::Live(Box::new(row)));
         let mut h = restore(h);
         assert_eq!(h.domain.next_deadline(), Some(Time::from_nanos(until - 900)));
@@ -328,7 +328,7 @@ fn a_tasks_deadline_moves_with_its_open_and_closed_suspensions() {
     });
     let row = h.domain.task(1).unwrap();
     assert_eq!(row.phase, Phase::Active(Active::Claimed { attempt: 2 }));
-    assert_eq!((row.suspended, row.suspension), (20, None));
+    assert_eq!((row.run().unwrap().suspended, row.suspension()), (20, None));
     assert_eq!(row.authority.budget.deadline, Some(TASK_WALL));
     assert_eq!(h.domain.deadline(1, Wall::from_nanos(1200)), Some(Wall::from_nanos(1120)));
     assert_eq!(h.domain.deadline(999, Wall::EPOCH), None);
@@ -375,7 +375,7 @@ fn a_closed_gap_moves_the_deadline_of_idle_and_backing_off_tasks() {
         let mut h = parked_at_a_wall();
         let mut row = h.domain.task(1).unwrap().clone();
         row.phase = phase;
-        row.suspended = 100;
+        row.run_mut().unwrap().suspended = 100;
         h.stored.insert(Key::Live(1), Stored::Live(Box::new(row)));
         let mut h = restore(h);
         assert_eq!(h.domain.deadline(1, Wall::from_nanos(1100)), Some(Wall::from_nanos(1200)));

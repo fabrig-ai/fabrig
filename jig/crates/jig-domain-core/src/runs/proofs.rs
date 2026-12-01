@@ -63,7 +63,7 @@ impl Core {
     }
 
     pub(crate) fn committed_terminal(&self, task: u64, attempt: u64) -> Option<TerminalRecord> {
-        if self.tasks.task(task)?.last_answer != Some(attempt) {
+        if self.tasks.task(task)?.last_answer() != Some(attempt) {
             return None;
         }
         let proof = self.runs.proof(task)?;

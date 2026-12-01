@@ -17,9 +17,26 @@ pub fn task_word(number: u64) -> jig_domain_tasks::Word {
 }
 #[must_use]
 pub fn task_record() -> jig_domain_tasks::TaskRecord {
+    use jig_domain_tasks as task;
+    use skein_lib::Wall;
     let new = task_creation(17);
-    let part = jig_domain_tasks::ExecutorPart::new(new.executor);
-    assemble(new, part)
+    let part = task::ExecutorPart::new(new.executor);
+    let mut row = assemble(new, part);
+    let run = row.run_mut().expect("agent task fixture");
+    run.run_since = Some(Wall::from_nanos(19));
+    run.retry_notice = Some(task::RetryNotice::Failed {
+        class: task::Class::Agent,
+        count: 1,
+        allowance: 3,
+        reason: Some(b"brief: required section cannot fit".as_slice().into()),
+    });
+    run.narrowing = true;
+    run.saved = Box::new([task::SavedResource { connector: 2, path: task_name().path }]);
+    run.last_answer = Some(1);
+    run.tries = task::Tries { transient: 2, permanent: 3, run: 5, agent: 7, lost: 11, invalid: 13, infrastructure: 17 };
+    run.invalid_result = Some(task::InvalidResult::Followups);
+    run.refusals = 127;
+    row
 }
 
 #[must_use]
@@ -27,7 +44,6 @@ pub fn task_record_with_part(part: jig_domain_tasks::ExecutorPart) -> jig_domain
     assemble(task_creation(17), part)
 }
 
-#[expect(clippy::too_many_lines, reason = "complete durable task fixture includes the optional room condition")]
 fn assemble(new: jig_domain_tasks::New, part: jig_domain_tasks::ExecutorPart) -> jig_domain_tasks::TaskRecord {
     use jig_domain_tasks as task;
     use skein_lib::Wall;
@@ -38,18 +54,11 @@ fn assemble(new: jig_domain_tasks::New, part: jig_domain_tasks::ExecutorPart) ->
         application_delegate: false,
         session: None,
         talk: None,
-        activation_open: false,
         closer: None,
         parked_result: None,
-        offered: jig_domain_tasks::Reasons::ALL,
-        reasons: jig_domain_tasks::Reasons::FIRST,
         asked_requester: false,
         words_woken: 0,
         unrecorded: Box::new([]),
-        open_attempt: None,
-        suspension: None,
-        suspended: 0,
-        restarted: false,
         news_wait: None,
         placed: None,
         settings: task::SettingsRevision { task: 3, run: Some(2) },
@@ -75,19 +84,11 @@ fn assemble(new: jig_domain_tasks::New, part: jig_domain_tasks::ExecutorPart) ->
         changed: Wall::from_nanos(13),
         phase_since: Wall::from_nanos(17),
         held_since: None,
-        run_since: Some(Wall::from_nanos(19)),
-        retry_notice: Some(task::RetryNotice::Failed {
-            class: task::Class::Agent,
-            count: 1,
-            allowance: 3,
-            reason: Some(b"brief: required section cannot fit".as_slice().into()),
-        }),
         ended_at: Some(Wall::from_nanos(23)),
         revision: 3,
         milestone: 13,
         activity: 29,
         due_reason: task::Why::Message { message: 5 },
-        narrowing: true,
         llm_changed: true,
         result_position: 31,
         last_reply: 37,
@@ -133,14 +134,9 @@ fn assemble(new: jig_domain_tasks::New, part: jig_domain_tasks::ExecutorPart) ->
         turn: 5,
         last_message: 5,
         inbox: Box::new([task_word(5)]),
-        saved: Box::new([task::SavedResource { connector: 2, path: task_name().path }]),
         ever_turned: true,
         made: 2,
         attempt: 3,
-        last_answer: Some(1),
-        tries: task::Tries { transient: 2, permanent: 3, run: 5, agent: 7, lost: 11, invalid: 13, infrastructure: 17 },
-        invalid_result: Some(task::InvalidResult::Followups),
-        refusals: 127,
         phase: task_phase(),
     }
 }

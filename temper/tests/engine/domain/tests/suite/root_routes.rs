@@ -1284,7 +1284,7 @@ fn zero_spend_placement_rechecks_do_not_fail_the_two_working_attempts() {
             driver.settle();
 
             assert!(driver.last_assignment().attempt > run.attempt, "a recheck retries on the domain clock");
-            assert_eq!(live(&driver, run.task).tries, tasks::Tries::NONE);
+            assert_eq!(live(&driver, run.task).tries(), tasks::Tries::NONE);
         }
         let last = driver.last_assignment();
         driver.answer(
@@ -1544,7 +1544,7 @@ fn refused_terminal_clears_fleet_handoff_without_charging_rejected_spend() {
     let task = live(&driver, assignment.task);
     assert_eq!(task.run_spent, 0);
     assert_eq!(task.numbers.spent, 0);
-    assert_eq!(task.tries.invalid, 1);
+    assert_eq!(task.tries().invalid, 1);
     assert!(matches!(task.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
 }
 
@@ -1571,7 +1571,7 @@ fn a_refused_assignment_spends_no_try() {
     assert!(matches!(task.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
     assert_eq!(task.run_spent, 0);
     assert_eq!(task.numbers.spent, 0);
-    assert_eq!(task.tries, tasks::Tries::NONE);
+    assert_eq!(task.tries(), tasks::Tries::NONE);
 }
 
 // A chat's authority comes from its person's role policy.
@@ -3320,7 +3320,7 @@ fn a_narrowing_stops_the_old_run_and_offers_the_amendment_to_the_next() {
     assert_eq!(task.revisions.spec, revision + 1);
     assert_eq!(task.instructions.as_deref(), Some(b"Take the new direction".as_slice()));
     assert_eq!(task.numbers.budget, 5);
-    assert!(!task.narrowing);
+    assert!(!task.run().expect("hosted fixture").narrowing);
 }
 
 #[test]
@@ -3393,7 +3393,7 @@ fn release_tool_resets_a_delegates_exhausted_tries() {
         Some(&engine::CallAnswer::Revised { task: child, revision: live(&driver, child).revisions.spec })
     );
     let task = live(&driver, child);
-    assert_eq!(task.tries, tasks::Tries::NONE);
+    assert_eq!(task.tries(), tasks::Tries::NONE);
     assert!(matches!(task.phase, tasks::Phase::Active(_)));
     assert!(driver.delivered.iter().any(|item| matches!(item, Delivery::Assigned { assignment, .. }
         if assignment.task == child && assignment.attempt > second.attempt)));
@@ -3831,7 +3831,7 @@ fn a_missing_current_proof_refuses_before_any_restored_closing_effect_or_result(
     else {
         panic!("live task");
     };
-    task.last_answer = Some(assignment.attempt);
+    task.run_mut().expect("hosted fixture").last_answer = Some(assignment.attempt);
     task.phase = tasks::Phase::Closing(tasks::Closing {
         stage: tasks::Stage::Effects,
         ending: tasks::Ending::Done(tasks::TaskResult::Report { words: REPORT.into() }),
@@ -3984,7 +3984,7 @@ fn bounded_invalid_typed_terminal_preserves_original_root_evidence_and_charges_o
     };
     assert_eq!(task.run_spent, 8);
     assert_eq!(task.numbers.spent, 8);
-    assert_eq!(task.tries.invalid, 1);
+    assert_eq!(task.tries().invalid, 1);
     let rows = driver.store.rows.clone();
     driver.answer(Token::new(7), assignment.task, assignment.attempt, 8, end, engine::Parts::none());
     driver.settle();
@@ -4454,7 +4454,7 @@ fn restored_unreported_claim_spends_no_try_without_committed_work() {
         );
         assert_eq!(canonical.end, end);
         assert!(writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) if proof.task == assignment.task && proof.attempt == assignment.attempt && proof.terminal.as_ref() == Some(canonical))), "canonical terminal and proof share one commit");
-        assert!(writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))) if task.number == assignment.task && task.numbers.spent == cumulative && task.run_spent == cumulative && task.last_answer == Some(assignment.attempt) && task.tries.lost == u32::from(kept_turn))), "canonical terminal and classified try share one commit");
+        assert!(writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))) if task.number == assignment.task && task.numbers.spent == cumulative && task.run_spent == cumulative && task.last_answer() == Some(assignment.attempt) && task.tries().lost == u32::from(kept_turn))), "canonical terminal and classified try share one commit");
         restored.settle();
         let after: Vec<_> = restored
             .store
@@ -5122,7 +5122,7 @@ fn a_run_failing_transiently_is_retried_then_held_past_its_tries() {
     driver.answer(Token::new(7), first.task, first.attempt, 0, transient.clone(), engine::Parts::none());
     driver.settle();
     let task = live(&driver, first.task);
-    assert_eq!(task.tries.transient, 1);
+    assert_eq!(task.tries().transient, 1);
     assert!(matches!(task.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
     driver.advance_to(Time::from_nanos(Duration::from_secs(2).as_nanos()));
     engine::fire(&mut driver.root, &driver.env);
@@ -5134,7 +5134,7 @@ fn a_run_failing_transiently_is_retried_then_held_past_its_tries() {
     driver.answer(Token::new(7), second.task, second.attempt, 0, transient, engine::Parts::none());
     driver.settle();
     let task = live(&driver, first.task);
-    assert_eq!(task.tries.transient, 2);
+    assert_eq!(task.tries().transient, 2);
     assert!(matches!(task.phase, tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Transient), .. }));
 }
 
@@ -5563,7 +5563,7 @@ fn saved_work_reaches_the_next_attempt() {
     driver.answer(Token::new(7), first.task, first.attempt, 0, tasks::End::Parked, parts);
     driver.settle();
     assert_eq!(
-        live(&driver, first.task).saved.as_ref(),
+        live(&driver, first.task).run().expect("hosted fixture").saved.as_ref(),
         [tasks::SavedResource {
             connector: 0,
             path: Box::new([Box::from(1_u16.to_be_bytes()), Box::from(3_u32.to_be_bytes())])
@@ -5591,7 +5591,7 @@ fn a_worker_lost_mid_run_resumes_at_the_last_committed_turn() {
     engine::release(&mut driver.root, &driver.env, &mut driver.out);
     driver.collect();
     driver.settle();
-    assert_eq!(live(&driver, first.task).tries.lost, 1);
+    assert_eq!(live(&driver, first.task).tries().lost, 1);
     driver.advance_to(Time::from_nanos(Duration::from_secs(7).as_nanos()));
     engine::fire(&mut driver.root, &driver.env);
     engine::release(&mut driver.root, &driver.env, &mut driver.out);
@@ -5677,7 +5677,7 @@ fn a_lost_workers_run_is_placed_on_the_other_worker_past_its_grace() {
     assert_eq!(placements(&driver), initial, "no new attempt on any channel before grace");
     driver.fire_at(PAST_GRACE);
     driver.settle();
-    assert_eq!(live(&driver, first.task).tries.lost, LOST_TRIES);
+    assert_eq!(live(&driver, first.task).tries().lost, LOST_TRIES);
     driver.fire_at(PAST_RETRY);
     driver.settle();
     let resumed = driver.last_assignment();
@@ -5725,14 +5725,14 @@ fn a_worker_frozen_past_its_grace_gets_no_next_attempt_until_its_sum_has_passed(
     for _ in 0..10 {
         driver.advance(true);
     }
-    assert_eq!(live(&driver, first.task).tries.lost, 0);
+    assert_eq!(live(&driver, first.task).tries().lost, 0);
     assert_eq!(driver.delivered.iter().filter(|delivery| matches!(delivery, Delivery::Assigned { .. })).count(), 1);
     driver.advance_to(Time::from_nanos(Duration::from_secs(6).as_nanos()));
     engine::fire(&mut driver.root, &driver.env);
     engine::release(&mut driver.root, &driver.env, &mut driver.out);
     driver.collect();
     driver.settle();
-    assert_eq!(live(&driver, first.task).tries.lost, 1);
+    assert_eq!(live(&driver, first.task).tries().lost, 1);
 }
 
 // A configured test envelope well below the independent 8192-byte journal row.

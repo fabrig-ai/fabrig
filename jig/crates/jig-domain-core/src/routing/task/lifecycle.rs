@@ -224,7 +224,7 @@ pub(crate) fn release(
     if entries.len() != count {
         return;
     }
-    let saved = &core.tasks.task(task).expect("a task is live until its releases settle").saved;
+    let saved = core.tasks.task(task).expect("a task is live until its releases settle").saved();
     for &(connector, entry) in &entries {
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
@@ -233,7 +233,7 @@ pub(crate) fn release(
                 root: ancestor_number,
                 ending: ending.clone(),
                 entry,
-                saved: saved.clone(),
+                saved: saved.into(),
             }),
         )));
     }

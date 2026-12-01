@@ -135,8 +135,8 @@ fn preparation_offers_person_words_and_keeps_an_uncovered_question() {
     assert_eq!(proof.offered, Some(2));
     let claimed = core.tasks.task(1).unwrap();
     assert_eq!(claimed.attempt, attempt);
-    assert_eq!(claimed.reasons, reasons);
-    assert_eq!(claimed.offered, Reasons::EMPTY);
+    assert_eq!(claimed.run().unwrap().reasons, reasons);
+    assert_eq!(claimed.offered(), Reasons::EMPTY);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -366,9 +366,9 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
             if !kept {
                 let row = core.tasks.task(1).unwrap();
                 assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due), "{arrival:?}: {name}: due again");
-                assert_eq!(row.refusals, 0);
-                assert_eq!(row.tries, tasks::Tries::NONE);
-                assert!(row.retry_notice.is_none());
+                assert_eq!(row.run().unwrap().refusals, 0);
+                assert_eq!(row.tries(), tasks::Tries::NONE);
+                assert!(row.run().unwrap().retry_notice.is_none());
                 assert!(
                     core.preparation.due_tasks().contains_key(&1),
                     "{arrival:?}: {name}: remembers the next activation"
@@ -406,9 +406,9 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
             let Some(attempt) = budget else { panic!("{arrival:?}: prepared run reaches claim") };
             let row = core.tasks.task(1).unwrap();
             assert_eq!(row.attempt, attempt, "{arrival:?}: claim made");
-            assert_eq!(row.reasons, prepared.reasons, "{arrival:?}: prepared reasons claimed");
-            assert_eq!(row.offered, Reasons::EMPTY);
-            assert_eq!(row.refusals, 0);
+            assert_eq!(row.run().unwrap().reasons, prepared.reasons, "{arrival:?}: prepared reasons claimed");
+            assert_eq!(row.offered(), Reasons::EMPTY);
+            assert_eq!(row.run().unwrap().refusals, 0);
             assert_eq!(row.inbox.len(), 1, "{arrival:?}: kept word keeps its place");
         }
     }
@@ -555,6 +555,6 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
     assert_eq!(proof.offered, Some(2));
     let claimed = core.tasks.task(1).unwrap();
     assert_eq!(claimed.attempt, attempt);
-    assert_eq!(claimed.reasons, reasons);
-    assert_eq!(claimed.offered, Reasons::EMPTY);
+    assert_eq!(claimed.run().unwrap().reasons, reasons);
+    assert_eq!(claimed.offered(), Reasons::EMPTY);
 }

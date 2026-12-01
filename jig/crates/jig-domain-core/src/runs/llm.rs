@@ -98,7 +98,8 @@ impl Core {
 
     fn task_llm(&self, row: &tasks::TaskRecord, fallback: bool) -> Option<tasks::LlmChoice> {
         if let Some(choice) = &row.llm {
-            if !row.reasons.meets(tasks::Reasons::FIRST)
+            if let Some(run) = row.run()
+                && !run.reasons.meets(tasks::Reasons::FIRST)
                 && let Some(later) = &choice.later
             {
                 let charter = match row.executor() {

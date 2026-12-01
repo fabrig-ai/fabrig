@@ -311,7 +311,7 @@ fn a_working_task_with_live_delegates_waits_on_nothing() {
     let mut parent = core.tasks.task(1).unwrap().clone();
     parent.phase = tasks::Phase::Active(tasks::Active::Running { attempt: 1 });
     parent.attempt = 1;
-    parent.run_since = Some(Wall::EPOCH);
+    parent.run_mut().unwrap().run_since = Some(Wall::EPOCH);
     let child = core.tasks.task(2).unwrap().clone();
     restore(&mut core, &limits, Box::new([parent, child]));
     assert_eq!(core.waits_on(&limits, 1), WaitsOn::Nothing);

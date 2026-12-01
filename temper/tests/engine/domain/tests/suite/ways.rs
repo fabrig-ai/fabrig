@@ -767,8 +767,8 @@ fn close_view_chat(driver: &mut Driver, run: &engine::Assignment, owner: u64, pr
     driver.settle();
     let parked = driver.task(run.task).expect("finish leaves the conversation live");
     assert_eq!(parked.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(parked.last_answer, Some(run.attempt));
-    assert_eq!(parked.tries, tasks::Tries::NONE);
+    assert_eq!(parked.last_answer(), Some(run.attempt));
+    assert_eq!(parked.tries(), tasks::Tries::NONE);
     assert!(parked.inbox.is_empty(), "the turn kept the proposal decision as read");
     let token = Token::new(61);
     driver.send(Event::Party(PartyInput::Act {

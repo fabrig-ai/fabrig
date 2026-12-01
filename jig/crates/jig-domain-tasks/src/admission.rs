@@ -196,7 +196,10 @@ pub(crate) fn activation(
         Err((to, why)) => return refused(to, Some(number), why, out),
     };
     let old = record(domain, number).expect("entrance checked");
-    if attempt == 0 || crate::run::run_attempt(&old.phase) != Some(attempt) || old.last_answer == Some(attempt) {
+    let Some(run) = old.run() else {
+        return refused(to, Some(number), Refusal::Attempt, out);
+    };
+    if attempt == 0 || crate::run::run_attempt(&old.phase) != Some(attempt) || run.last_answer == Some(attempt) {
         return refused(to, Some(number), Refusal::Attempt, out);
     }
     if crate::run::refuses_job_end(old.executor(), &end) {
@@ -257,7 +260,7 @@ pub(crate) fn activation(
             if crate::run::result_bytes(result) > skein_lib::length::usize_of(environment.limits.result_bytes) {
                 return refused(to, Some(number), Refusal::Contract, out);
             }
-            if !old.narrowing
+            if !run.narrowing
                 && crate::run::invalid_followups(&old.contract, result, followups, &environment.limits).is_none()
             {
                 let TaskResult::Verdict { .. } = result else {
@@ -302,7 +305,7 @@ pub(crate) fn activation(
     }
     let result_admitted = match &admitted_end {
         End::FinishedWithFollowups { result, followups } => {
-            !old.narrowing
+            !run.narrowing
                 && crate::run::invalid_followups(&old.contract, result, followups, &environment.limits).is_none()
         }
         End::Finished { .. }

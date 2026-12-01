@@ -2331,7 +2331,7 @@ impl World {
         else {
             panic!("the same producer finished")
         };
-        assert_eq!(row.tries, tasks::Tries::NONE, "question resumes spend no failure tries");
+        assert_eq!(row.tries(), tasks::Tries::NONE, "question resumes spend no failure tries");
         let producers = self
             .store
             .rows

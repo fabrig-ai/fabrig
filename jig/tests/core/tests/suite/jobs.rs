@@ -253,7 +253,7 @@ fn start(seed: u64) -> (World, u64, u64) {
 fn assert_due(world: &World, task: u64) {
     let row = live_row(world, task);
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     assert!(!world.store.rows.contains_key(&root::Key::Core(core::Key::Core(core::CoreKey::RunProof(task)))));
 }
 
@@ -387,7 +387,7 @@ fn a_failing_job_is_held_past_its_tries_and_its_procedure_hears_it() {
     for count in 1..=retries.retries + 1 {
         let attempt = world.jobs.last().expect("job assigned").1.attempt;
         answer(&mut world, failed(host::JobFailure::Deadline));
-        assert_eq!(live_row(&world, task).tries.run, count);
+        assert_eq!(live_row(&world, task).tries().run, count);
         if count <= retries.retries {
             let assigned = world.jobs.len();
             assert!(matches!(live_row(&world, task).phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
@@ -417,7 +417,7 @@ fn a_job_whose_workspace_could_not_be_prepared_for_good_fails_permanent() {
     let (mut world, _, task) = start(909);
     world.job_hello(Token::new(8), 1, Box::new([bound(7)]));
     answer(&mut world, failed(host::JobFailure::Unprepared(host::Preparation::Permanent { resource: None })));
-    assert_eq!(live_row(&world, task).tries, tasks::Tries { permanent: 1, ..tasks::Tries::NONE });
+    assert_eq!(live_row(&world, task).tries(), tasks::Tries { permanent: 1, ..tasks::Tries::NONE });
     assert!(matches!(live_row(&world, task).phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
 }
 
@@ -523,9 +523,9 @@ fn a_claimed_job_no_worker_lists_after_a_restart_is_lost_and_tried_again() {
     restart(&mut world, 912);
     let grace = world.env().limits.engine.fleet.grace;
     world.advance(Duration::from_nanos(grace.as_nanos() - 1));
-    assert_eq!(live_row(&world, task).tries.lost, 0);
+    assert_eq!(live_row(&world, task).tries().lost, 0);
     world.advance(Duration::from_nanos(1));
-    assert_eq!(live_row(&world, task).tries.lost, 1);
+    assert_eq!(live_row(&world, task).tries().lost, 1);
     world.job_hello(Token::new(9), 1, Box::new([bound(7)]));
     world.advance(world.env().limits.engine.tasks.retries.lost.max);
     assert_eq!(world.jobs.len(), 2);
@@ -543,7 +543,7 @@ fn a_job_cancelled_for_shutdown_is_claimed_afresh_without_a_lost_try() {
         world.job_hello(Token::new(8), 1, Box::new([bound(7)]));
         let attempt = world.jobs.last().expect("first job claim").1.attempt;
         answer(&mut world, failed(host::JobFailure::Cancelled(reason)));
-        assert_eq!(live_row(&world, task).tries, tasks::Tries { lost, ..tasks::Tries::NONE });
+        assert_eq!(live_row(&world, task).tries(), tasks::Tries { lost, ..tasks::Tries::NONE });
         if reason == host::Reason::Contact {
             assert!(matches!(live_row(&world, task).phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
             world.advance(world.env().limits.engine.tasks.retries.lost.max);
@@ -552,6 +552,6 @@ fn a_job_cancelled_for_shutdown_is_claimed_afresh_without_a_lost_try() {
         let (_, fresh) = world.jobs.last().expect("job claimed afresh");
         assert_eq!(fresh.run, Token::new(task));
         assert!(fresh.attempt > attempt);
-        assert_eq!(live_row(&world, task).tries.lost, lost);
+        assert_eq!(live_row(&world, task).tries().lost, lost);
     }
 }

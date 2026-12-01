@@ -225,7 +225,7 @@ fn a_finish_parks_and_its_closer_reports_to_its_requester() {
         let parent = world.record(TASK);
         assert_eq!(parent.parked_result, Some(report(b"delivered")));
         assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
-        assert_eq!(parent.tries, tasks::Tries::NONE);
+        assert_eq!(parent.tries(), tasks::Tries::NONE);
         let closer = live_closer(&world);
         assert_eq!(world.record(closer).spec.words.as_ref(), tasks::CLOSER_WORDS);
         assert_eq!(world.record(closer).requester, Party::Task(TASK));
@@ -318,7 +318,7 @@ fn a_finished_failure_parks_for_the_closer() {
     let parent = world.record(TASK);
     assert_eq!(parent.parked_result, Some(failure));
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(parent.tries, tasks::Tries::NONE);
+    assert_eq!(parent.tries(), tasks::Tries::NONE);
     assert!(parent.closer.is_some());
 }
 
@@ -350,8 +350,8 @@ fn a_finish_outside_its_contract_fails_before_it_can_park() {
     finish_work(&mut world);
     finish(&mut world, report(&[b'x'; 33]), false);
     let parent = world.record(TASK);
-    assert_eq!(parent.invalid_result, Some(tasks::InvalidResult::Words));
-    assert_eq!(parent.tries.invalid, 1);
+    assert_eq!(parent.run().expect("hosted fixture").invalid_result, Some(tasks::InvalidResult::Words));
+    assert_eq!(parent.tries().invalid, 1);
     assert!(matches!(parent.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
     assert_eq!(parent.parked_result, None);
     assert_eq!(parent.closer, None);
@@ -392,7 +392,7 @@ fn a_closer_is_made_where_the_notice_would_be() {
     let closer = live_closer(&world);
     let row = world.record(closer);
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(parent.tries, tasks::Tries::NONE);
+    assert_eq!(parent.tries(), tasks::Tries::NONE);
     assert_eq!(parent.delegates.as_ref(), [closer]);
     assert_eq!(row.executor(), Executor::Procedure { connector: 1, code: 6 });
     assert_eq!(row.requester, Party::Task(TASK));
@@ -455,7 +455,7 @@ fn a_task_with_no_closer_keeps_the_notice() {
     world.terminal(TASK, tasks::End::Parked);
     let row = world.record(TASK);
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
-    assert_eq!(row.tries.run, 1);
+    assert_eq!(row.tries().run, 1);
     assert_eq!(row.closer, None);
     assert!(row.inbox.iter().any(|word| word.kind == tasks::MessageKind::NothingAwaited));
 }
@@ -532,7 +532,7 @@ fn a_closer_that_fails_spends_a_run_try_and_is_made_again() {
         );
         world.settle(closer);
         assert_eq!(world.record(TASK).closer, None);
-        assert_eq!(world.record(TASK).tries.run, failure);
+        assert_eq!(world.record(TASK).tries().run, failure);
         if failure > world.env.limits.retries.run.retries {
             assert!(matches!(
                 world.record(TASK).phase,
@@ -551,7 +551,7 @@ fn a_closer_that_fails_spends_a_run_try_and_is_made_again() {
         world.claim(TASK, u64::from(failure) + 1);
         read_inbox(&mut world);
         world.terminal(TASK, tasks::End::Parked);
-        assert_eq!(world.record(TASK).tries.run, failure);
+        assert_eq!(world.record(TASK).tries().run, failure);
     }
 }
 

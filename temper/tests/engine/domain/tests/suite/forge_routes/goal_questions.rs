@@ -945,7 +945,7 @@ fn assert_question_entry(world: &World, run: &engine::Assignment, change: u64, k
     assert!(entries.next().is_none(), "start carries the question entry once");
     assert_eq!(entry.from, tasks::Party::Task(change));
     assert_eq!(entry.words.as_ref(), words.as_bytes());
-    assert!(live_task(world, run.task).reasons.contains(tasks::Reasons::QUESTION));
+    assert!(live_task(world, run.task).run().expect("hosted fixture").reasons.contains(tasks::Reasons::QUESTION));
 }
 
 fn assert_goal_idle(world: &World, previous: &engine::Assignment) {

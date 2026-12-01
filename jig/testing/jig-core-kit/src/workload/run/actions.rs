@@ -33,7 +33,7 @@ impl Driver {
                 .parent
                 .and_then(|parent| self.progress[parent].number)
                 .and_then(|parent| row(world, parent))
-                .is_some_and(|row| row.last_answer.is_some());
+                .is_some_and(|row| row.last_answer().is_some());
             let allowed = holds(act.moment, act.kind, current, parent_ended);
             if !allowed {
                 continue;
@@ -250,7 +250,7 @@ fn holds(moment: Moment, kind: Kind, current: &tasks::TaskRecord, parent_ended: 
         }
         Moment::DeadlineHeld => matches!(current.phase, tasks::Phase::Held { why: tasks::Hold::Deadline, .. }),
         Moment::RunEnded if kind == people::ANSWERS_AN_ENDED_RUN => parent_ended && question,
-        Moment::RunEnded => current.last_answer.is_some() || matches!(current.phase, tasks::Phase::Ended(_)),
+        Moment::RunEnded => current.last_answer().is_some() || matches!(current.phase, tasks::Phase::Ended(_)),
     }
 }
 
@@ -297,7 +297,7 @@ mod tests {
             source: None,
         };
         assert!(holds(Moment::DeadlineHeld, crate::open::AMENDS_A_PASSED_DEADLINE, &row, false));
-        row.last_answer = Some(row.attempt);
+        row.run_mut().expect("hosted fixture").last_answer = Some(row.attempt);
         assert!(holds(Moment::RunEnded, people::WORDS_AFTER_ITS_RUN_ENDED, &row, false));
     }
 }

@@ -1126,7 +1126,6 @@ fn milestone_record(world: &World, task: u64, name: &[u8]) -> tasks::TaskRecord 
     row.tracked = Some(0);
     row.flags.ended_by = tasks::EndedBy::Requester;
     row.session = None;
-    row.activation_open = false;
     row.llm = None;
     row.kept_account = None;
     row.spec.words = name.into();

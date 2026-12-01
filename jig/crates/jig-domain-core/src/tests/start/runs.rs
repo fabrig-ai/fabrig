@@ -151,7 +151,7 @@ fn restored_claims_adopt_and_engine_claims_settle_before_open() {
         assert_eq!(core.lifecycle.adoption_count(), 2);
         assert_eq!(core.restored_worker_claims(), if in_process { None } else { Some((WORKER, 1)) });
         let _action = core.start_done(&env, Phase::AdoptRuns, &mut out);
-        assert_eq!(core.tasks.task(ENGINE).expect("engine task").refusals, 1);
+        assert_eq!(core.tasks.task(ENGINE).expect("engine task").run().unwrap().refusals, 1);
         assert_eq!(core.runs.restored_unreported(WORKER).is_some(), !in_process);
         open(&mut core, &env, &mut out);
     }
@@ -267,7 +267,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
                 sources: None,
             }),
         );
-        assert_eq!(core.tasks.task(DUE).expect("prepared task").tries, tasks::Tries::NONE);
+        assert_eq!(core.tasks.task(DUE).expect("prepared task").tries(), tasks::Tries::NONE);
 
         // Apply the writer's records to a cold image, not its in-memory task state.
         let mut saved = List::with_capacity(writes.len());

@@ -36,7 +36,7 @@ fn park_holder(world: &mut World) {
 
 fn met(world: &World, words: &[u8]) {
     assert_eq!(world.record(REQUESTER).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(REQUESTER).tries, Tries::NONE);
+    assert_eq!(world.record(REQUESTER).tries(), Tries::NONE);
     let context = world.run_context(REQUESTER);
     let mut entries = context.inbox.iter().filter(|word| word.kind == MessageKind::DeferralMet { question: QUESTION });
     let entry = entries.next().expect("the condition makes a met entry");

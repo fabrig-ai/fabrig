@@ -310,9 +310,9 @@ pub(crate) fn marked_prepare() -> (World, u64, u64) {
             assert_eq!(task_row(&world, landing).expect("landing task").delegates.as_ref(), children);
             let child = task_row(&world, children[0]).expect("prepare child");
             assert!(
-                child.open_attempt.as_ref().is_none_or(|attempt| attempt.claimed.is_none()),
+                child.open_attempt().is_none_or(|attempt| attempt.claimed.is_none()),
                 "no claim: {:?}",
-                child.open_attempt
+                child.open_attempt()
             );
             assert!(world.jobs.is_empty(), "no prepare assigned");
             // The mark and child above are durable. Drain the remaining
@@ -425,7 +425,7 @@ fn claimed_attempts(world: &World, child: u64) -> Vec<u64> {
             _ => None,
         })
         .collect();
-    if let Some(attempt) = &task_row(world, child).expect("child").open_attempt
+    if let Some(attempt) = &task_row(world, child).expect("child").open_attempt()
         && attempt.claimed.is_some()
     {
         attempts.push(attempt.attempt);
@@ -582,7 +582,7 @@ fn lost_prepare(reboot: bool) {
     assert!(
         task_row(&world, second.0)
             .expect("retried child")
-            .open_attempt
+            .open_attempt()
             .as_ref()
             .expect("second attempt")
             .claimed

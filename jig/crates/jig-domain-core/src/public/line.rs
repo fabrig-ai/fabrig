@@ -24,7 +24,7 @@ pub(super) fn make(row: &tasks::TaskRecord, parent: Option<u64>, delegates: Publ
         },
         made: row.created_at.as_secs(),
         changed: row.changed.as_secs(),
-        active: match row.run_since {
+        active: match row.run_since() {
             Some(at) => Some(at.as_secs()),
             None => None,
         },

@@ -664,7 +664,7 @@ fn window_moved(core: &Core, task: u64, accounts: &[authority::AccountBinding], 
 fn tail_wanted(core: &Core, task: u64, transient: bool) -> bool {
     let context = core.preparation.context(task).expect("brief owns a preparation context");
     let standing = context.ended_by == tasks::EndedBy::Standing;
-    if standing && core.tasks.task(task).expect("preparing task").retry_notice.is_none() {
+    if standing && core.tasks.task(task).expect("preparing task").retry_notice().is_none() {
         return false;
     }
     let transcript = core.runs.transcript(task).expect("brief owns a loaded transcript");

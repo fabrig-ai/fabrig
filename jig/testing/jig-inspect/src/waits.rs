@@ -81,7 +81,7 @@ pub(crate) fn task(domain: &Domain, core: Option<&Core>, row: &TaskRecord, into:
             match active {
                 Active::Idle => idle(domain, core, row, into),
                 Active::Due => {
-                    if row.suspension.is_some() {
+                    if row.suspension().is_some() {
                         emit(
                             domain,
                             core,

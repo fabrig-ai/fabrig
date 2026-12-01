@@ -825,7 +825,7 @@ fn a_terminal_source_limit_waits_without_a_try_until_resume() {
     world.end(jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Run), 1);
     assert_eq!(world.assignments.len(), count);
     let row = jig_core_world::fixtures::live_row(&world, task);
-    assert_eq!(row.tries, jig_domain_tasks::Tries::NONE);
+    assert_eq!(row.tries(), jig_domain_tasks::Tries::NONE);
     assert_eq!((row.run_reserved, row.numbers.spent), (0, 1));
     ask(
         &mut world,

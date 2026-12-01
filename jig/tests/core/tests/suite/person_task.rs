@@ -162,7 +162,7 @@ fn a_projectless_failure_stays_held_and_reaches_no_person() {
     for count in 1..=2 {
         world.end(tasks::End::Failed(tasks::Class::Permanent), 0);
         assert_eq!(
-            domain_test::core_mut(&mut world.domain).tasks.task(task).expect("task held live").tries.permanent,
+            domain_test::core_mut(&mut world.domain).tasks.task(task).expect("task held live").tries().permanent,
             count
         );
         if count == 1 {

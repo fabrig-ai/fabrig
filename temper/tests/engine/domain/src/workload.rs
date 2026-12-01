@@ -708,7 +708,7 @@ impl Driver {
                                 task.executor(),
                                 &task.phase,
                                 task.numbers,
-                                task.tries,
+                                task.tries(),
                                 &task.waiting_on,
                             ))
                         } else {

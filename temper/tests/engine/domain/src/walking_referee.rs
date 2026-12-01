@@ -299,14 +299,14 @@ impl WalkingReferee {
             return Err("answer ACK has wrong claim fence");
         }
         let record = task_record(rows, task).ok_or("answer ACK before durable terminal")?;
-        if record.last_answer != Some(attempt) || record.numbers.spent != FINAL_SPEND {
+        if record.last_answer() != Some(attempt) || record.numbers.spent != FINAL_SPEND {
             return Err("answer ACK before exact terminal charge");
         }
         if self.story == Story::Chat {
             let terminal_key =
                 Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Terminal { task, attempt }));
             if record.phase != tasks::Phase::Active(tasks::Active::Idle)
-                || record.tries != tasks::Tries::NONE
+                || record.tries() != tasks::Tries::NONE
                 || record.run_spent != FINAL_SPEND
                 || record.numbers.reserved != 0
                 || !matches!(rows.get(&terminal_key), Some(Record::Core(jig_domain_core::Record::Core(

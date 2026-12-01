@@ -1472,7 +1472,7 @@ fn a_finish_parked_for_its_closer_makes_it_and_numbers_no_notice() {
     let closer = parent.closer.expect("core numbered and made the closer");
     assert_eq!(world.domain.core().counters.deployment().tasks, tasks + 1);
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(parent.tries, tasks::Tries::NONE);
+    assert_eq!(parent.tries(), tasks::Tries::NONE);
     assert_eq!(parent.last_message, 0);
     assert_eq!(world.domain.core().counters.deployment().messages, messages);
     assert_eq!(parent.attempt, attempt);

@@ -202,8 +202,11 @@ fn a_verdict_cannot_make_followups_its_contract_did_not_allow() {
         Reply::Acknowledged(jig_domain_tasks::Accepted::New)
     );
     assert!(!w.records.contains_key(&Key::Live(2)));
-    assert_eq!(w.record(1).invalid_result, Some(jig_domain_tasks::InvalidResult::Followups));
-    assert_eq!(w.record(1).tries.invalid, 1);
+    assert_eq!(
+        w.record(1).run().expect("hosted fixture").invalid_result,
+        Some(jig_domain_tasks::InvalidResult::Followups)
+    );
+    assert_eq!(w.record(1).tries().invalid, 1);
 }
 
 #[test]
@@ -441,8 +444,8 @@ fn infrastructure_owns_twelve_retries_and_does_not_spend_a_transient_try() {
             w.claim(1, attempt);
             w.terminal(1, End::FailedWithReason { class: Class::Infrastructure, reason: reason.clone() });
             assert!(matches!(w.record(1).phase, Phase::Active(Active::BackingOff { .. })));
-            assert_eq!(w.record(1).tries.infrastructure, u32::try_from(attempt).unwrap());
-            assert_eq!(w.record(1).tries.transient, 0);
+            assert_eq!(w.record(1).tries().infrastructure, u32::try_from(attempt).unwrap());
+            assert_eq!(w.record(1).tries().transient, 0);
             w.advance();
         }
         w.claim(1, 13);
@@ -456,12 +459,12 @@ fn infrastructure_owns_twelve_retries_and_does_not_spend_a_transient_try() {
                     source: Some(Box::new(HoldSource::Preparation { words: reason })),
                 }
             );
-            assert_eq!(w.record(1).tries.infrastructure, 13);
-            assert_eq!(w.record(1).tries.transient, 0);
+            assert_eq!(w.record(1).tries().infrastructure, 13);
+            assert_eq!(w.record(1).tries().transient, 0);
         } else {
             assert!(matches!(w.record(1).phase, Phase::Active(Active::BackingOff { .. })));
-            assert_eq!(w.record(1).tries.infrastructure, 12);
-            assert_eq!(w.record(1).tries.transient, 1);
+            assert_eq!(w.record(1).tries().infrastructure, 12);
+            assert_eq!(w.record(1).tries().transient, 1);
         }
         let records = w.records.clone();
         w.restart();
@@ -493,7 +496,7 @@ fn every_failure_class_holds_after_its_retry_budget() {
             w.record(1).phase,
             Phase::Held { was: Was::Active(Active::Due), why: Hold::Failures(class), source: None }
         );
-        assert_eq!(w.record(1).tries.of(class), 3);
+        assert_eq!(w.record(1).tries().of(class), 3);
         let before = w.records.clone();
         w.restart();
         assert_eq!(w.records, before);
@@ -517,7 +520,7 @@ fn a_delegate_failing_past_its_tries_is_held_and_released_finishes() {
         w.record(2).phase,
         Phase::Held { was: Was::Active(Active::Due), why: Hold::Failures(Class::Run), source: None }
     );
-    assert_eq!(w.record(2).tries.run, 3);
+    assert_eq!(w.record(2).tries().run, 3);
     w.restart();
     let reply_to = w.to();
     let call = reply_to.into_token().raw();
@@ -527,7 +530,7 @@ fn a_delegate_failing_past_its_tries_is_held_and_released_finishes() {
         operation: Release { task: 2, revision: None, again: None, message: None },
     });
     assert_eq!(w.replies[&call], Reply::Done);
-    assert_eq!(w.record(2).tries, jig_domain_tasks::Tries::NONE);
+    assert_eq!(w.record(2).tries(), jig_domain_tasks::Tries::NONE);
     w.claim(2, 4);
     w.finish(2);
     w.settle(2);
@@ -627,7 +630,7 @@ fn refusals_and_preparation_failure_do_not_spend_tries() {
         w.claim(1, attempt);
         w.terminal(1, End::Refused);
         w.advance();
-        assert_eq!(w.record(1).tries, jig_domain_tasks::Tries::NONE);
+        assert_eq!(w.record(1).tries(), jig_domain_tasks::Tries::NONE);
     }
     w.claim(1, 6);
     w.finish(1);
@@ -672,7 +675,7 @@ fn corrected_finish_cancels_delegates_and_closes_deepest_first() {
     assert_eq!(w.terminal(1, finish), Reply::Acknowledged(jig_domain_tasks::Accepted::New));
     assert_eq!(w.record(1).phase, Phase::Active(Active::Idle));
     assert_eq!(w.record(1).delegates.as_ref(), [2]);
-    assert_eq!(w.record(1).tries, jig_domain_tasks::Tries::NONE);
+    assert_eq!(w.record(1).tries(), jig_domain_tasks::Tries::NONE);
     assert!(w.results.is_empty());
     let reply_to = w.to();
     w.send(Event::Message {
@@ -781,13 +784,13 @@ fn invalid_results_spend_invalid_tries_and_refused_held_closing_make_is_atomic()
             cancel_delegates: false,
         },
     );
-    assert_eq!(w.record(1).tries.invalid, 1);
-    assert_eq!(w.record(1).invalid_result, Some(jig_domain_tasks::InvalidResult::Form));
+    assert_eq!(w.record(1).tries().invalid, 1);
+    assert_eq!(w.record(1).run().expect("hosted fixture").invalid_result, Some(jig_domain_tasks::InvalidResult::Form));
     w.restart();
     w.advance();
     assert_eq!(w.contexts[&1].invalid_result, Some(jig_domain_tasks::InvalidResult::Form));
     w.claim(1, 2);
-    assert_eq!(w.record(1).invalid_result, None);
+    assert_eq!(w.record(1).run().expect("hosted fixture").invalid_result, None);
     w.finish(1);
     w.send(Event::HoldTask { task: 1, why: Hold::Effects });
     let before = w.records.clone();
@@ -899,8 +902,8 @@ fn open_discards_every_raw_finish_before_result_judgment() {
             Reply::Acknowledged(jig_domain_tasks::Accepted::New)
         );
         assert_eq!(w.record(1).phase, Phase::Active(Active::Idle));
-        assert_eq!(w.record(1).tries.invalid, 0);
-        assert_eq!(w.record(1).invalid_result, None);
+        assert_eq!(w.record(1).tries().invalid, 0);
+        assert_eq!(w.record(1).run().expect("hosted fixture").invalid_result, None);
         assert!(w.record(1).delegates.is_empty());
         assert!(w.results.is_empty());
         w.restart();
@@ -915,7 +918,7 @@ fn open_runtime_failures_keep_the_existing_retry_policy() {
     w.make(Party::Person(1), vec![open_task()]);
     w.claim_task(1);
     w.terminal(1, End::Failed(Class::Invalid));
-    assert_eq!(w.record(1).tries.invalid, 1);
+    assert_eq!(w.record(1).tries().invalid, 1);
     assert!(matches!(w.record(1).phase, Phase::Active(Active::BackingOff { .. })));
 }
 
@@ -937,7 +940,7 @@ fn open_park_keeps_saved_charge_and_delegates_then_cancel_wins() {
         saved: Some(saved.clone()),
     });
     assert_eq!(w.record(1).phase, Phase::Active(Active::Idle));
-    assert_eq!(w.record(1).saved.as_ref(), saved.as_ref());
+    assert_eq!(w.record(1).run().expect("hosted fixture").saved.as_ref(), saved.as_ref());
     assert_eq!(w.record(1).numbers.spent, 3);
     assert_eq!(w.record(1).delegates.as_ref(), [2]);
     let reply_to = w.to();
@@ -1012,7 +1015,7 @@ fn preparing_failures_hold_past_the_allowance_with_the_reason() {
         }
     );
     assert_eq!(
-        w.record(PREPARING_TASK).retry_notice,
+        w.record(PREPARING_TASK).run().expect("hosted fixture").retry_notice,
         Some(jig_domain_tasks::RetryNotice::Failed {
             class: Class::Permanent,
             count: allowance + 1,
@@ -1036,13 +1039,13 @@ fn preparation_pauses_keep_the_reason_without_spending_tries() {
         prepare_reason_task(&mut w);
         w.send(Event::PreparationPaused { task: PREPARING_TASK, reason: b"brief: no slot is free".as_slice().into() });
         assert_eq!(
-            w.record(PREPARING_TASK).retry_notice,
+            w.record(PREPARING_TASK).run().expect("hosted fixture").retry_notice,
             Some(jig_domain_tasks::RetryNotice::Refused {
                 count,
                 reason: Some(b"brief: no slot is free".as_slice().into()),
             })
         );
-        assert_eq!(w.record(PREPARING_TASK).tries, jig_domain_tasks::Tries::NONE);
+        assert_eq!(w.record(PREPARING_TASK).tries(), jig_domain_tasks::Tries::NONE);
         assert_eq!(w.record(PREPARING_TASK).attempt, 0);
         let before = w.records.clone();
         w.restart();
@@ -1063,9 +1066,9 @@ fn preparation_failures_back_off_with_their_class_and_reason() {
             reason: b"brief: section unavailable".as_slice().into(),
         });
         assert!(matches!(w.record(PREPARING_TASK).phase, Phase::Active(Active::BackingOff { .. })));
-        assert_eq!(w.record(PREPARING_TASK).tries.of(class), 1);
+        assert_eq!(w.record(PREPARING_TASK).tries().of(class), 1);
         assert_eq!(
-            w.record(PREPARING_TASK).retry_notice,
+            w.record(PREPARING_TASK).run().expect("hosted fixture").retry_notice,
             Some(jig_domain_tasks::RetryNotice::Failed {
                 class,
                 count: 1,
@@ -1094,7 +1097,7 @@ fn preparation_reasons_cut_at_whole_characters() {
         w.make(Party::Person(PREPARATION_PARTY), vec![task(PREPARING_TASK, &[])]);
         prepare_reason_task(&mut w);
         w.send(event);
-        let reason = match &w.record(PREPARING_TASK).retry_notice {
+        let reason = match &w.record(PREPARING_TASK).run().expect("hosted fixture").retry_notice {
             Some(
                 jig_domain_tasks::RetryNotice::Failed { reason, .. }
                 | jig_domain_tasks::RetryNotice::Refused { reason, .. },

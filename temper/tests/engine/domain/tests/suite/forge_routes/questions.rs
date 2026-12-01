@@ -649,7 +649,7 @@ fn a_resolution_that_saves_and_asks_reads_its_next_pull_brief_at_the_saved_head(
     assert!(contains(pull, &head), "{}", String::from_utf8_lossy(pull));
     assert!(contains(pull, b"resolved work in progress"));
     assert_eq!(row(&world, change).change.last_head, Some(translate::commit(saved)));
-    assert_eq!(live_task(&world, resolution.task).tries, tasks::Tries::NONE);
+    assert_eq!(live_task(&world, resolution.task).tries(), tasks::Tries::NONE);
     world.close();
 }
 
@@ -743,7 +743,7 @@ fn a_resolution_whose_save_is_not_reported_rebriefs_at_the_reread_head() {
     assert!(contains(pull, &head), "{}", String::from_utf8_lossy(pull));
     assert!(contains(pull, b"resolved work in progress"));
     assert_eq!(row(&world, change).change.last_head, Some(translate::commit(saved)));
-    assert_eq!(live_task(&world, resolution.task).tries, tasks::Tries::NONE);
+    assert_eq!(live_task(&world, resolution.task).tries(), tasks::Tries::NONE);
     assert_eq!(row(&world, change).change.state, state);
     assert_eq!(row(&world, change).delegate, delegate);
     assert_eq!(row(&world, change).pull, pull_number);

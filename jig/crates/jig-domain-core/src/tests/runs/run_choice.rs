@@ -170,7 +170,7 @@ const RESUME_UNTIL: Wall = Wall::from_nanos(100);
 
 fn suspended_on_second(core: &mut Core, limits: &Limits) {
     let mut row = core.tasks.task(TASK).unwrap().clone();
-    row.suspension = Some(tasks::Suspension { worker: 2, since: Wall::EPOCH, until: RESUME_UNTIL });
+    row.run_mut().unwrap().suspension = Some(tasks::Suspension { worker: 2, since: Wall::EPOCH, until: RESUME_UNTIL });
     let ledger = *core.tasks.funding(row.funder).unwrap();
     fixtures::restore(core, limits, Box::new([row]));
     send_task(core, limits, tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) });
@@ -534,9 +534,10 @@ fn run_and_job_checks_move_only_the_suspended_tasks_deadline() {
         let mut row = core.tasks.task(TASK).unwrap().clone();
         row.authority.budget.deadline = Some(minute(720));
         if open {
-            row.suspension = Some(tasks::Suspension { worker: 2, since: minute(690), until: minute(710) });
+            row.run_mut().unwrap().suspension =
+                Some(tasks::Suspension { worker: 2, since: minute(690), until: minute(710) });
         } else {
-            row.suspended = Duration::from_secs(20 * 60).as_nanos();
+            row.run_mut().unwrap().suspended = Duration::from_secs(20 * 60).as_nanos();
         }
         let authority = row.authority.clone();
         let ledger = *core.tasks.funding(row.funder).unwrap();
@@ -897,7 +898,7 @@ fn terminal_after_zero_reset(account_terminal: bool) -> tasks::Tries {
             refused: Box::new([]),
         },
     );
-    core.tasks.task(TASK).unwrap().tries
+    core.tasks.task(TASK).unwrap().tries()
 }
 
 #[test]
@@ -992,7 +993,7 @@ fn a_usable_terminal_pauses_each_claim_without_spending_a_try() {
         let claimed = core.tasks.task(TASK).unwrap();
         assert_eq!(claimed.phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
         assert_eq!(claimed.kept_account, Some(0));
-        assert_eq!(claimed.tries, tasks::Tries::NONE);
+        assert_eq!(claimed.tries(), tasks::Tries::NONE);
         account(&mut core, &limits, accounts::Event::Limited { account: 1, reset: Some(Time::ZERO) });
         assert!(core.accounts.source(1).unwrap().usable);
         let mut proof = RunProof::claimed(TASK, attempt, attempt, None, fleet::HostKind::Worker);
@@ -1017,8 +1018,8 @@ fn a_usable_terminal_pauses_each_claim_without_spending_a_try() {
             (Duration::from_millis(minimum_ms).as_nanos()..=Duration::from_millis(maximum_ms).as_nanos())
                 .contains(&delay)
         );
-        assert_eq!(row.tries, tasks::Tries::NONE);
-        let Some(tasks::RetryNotice::Refused { count, reason: Some(reason) }) = &row.retry_notice else {
+        assert_eq!(row.tries(), tasks::Tries::NONE);
+        let Some(tasks::RetryNotice::Refused { count, reason: Some(reason) }) = &row.run().unwrap().retry_notice else {
             panic!("the retry notice names the account terminal")
         };
         assert_eq!(u64::from(*count), attempt - 6);
@@ -1050,7 +1051,7 @@ fn a_usable_terminal_pauses_each_claim_without_spending_a_try() {
             core.tasks.task(TASK).unwrap().phase,
             tasks::Phase::Active(tasks::Active::Claimed { attempt: attempt + 1 })
         );
-        assert_eq!(core.tasks.task(TASK).unwrap().tries, tasks::Tries::NONE);
+        assert_eq!(core.tasks.task(TASK).unwrap().tries(), tasks::Tries::NONE);
     }
 }
 
@@ -1073,9 +1074,9 @@ fn an_unusable_terminal_rechecks_and_waits_for_its_account() {
         assert_eq!(core.runs.proof(TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Recheck);
         let row = core.tasks.task(TASK).unwrap();
         assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
-        assert_eq!(row.tries, tasks::Tries::NONE);
-        assert_eq!(row.refusals, 0);
-        assert_eq!(row.retry_notice, None);
+        assert_eq!(row.tries(), tasks::Tries::NONE);
+        assert_eq!(row.run().unwrap().refusals, 0);
+        assert_eq!(row.run().unwrap().retry_notice, None);
         assert_eq!(
             core.run_choice(TASK),
             Err(RunWait::Account { account: Some(0), source: Some(1), why: accounts::WaitWhy::Source(source.state) })
@@ -2079,7 +2080,7 @@ fn crossed_callback(worked: bool) -> (u32, u32, tasks::End) {
     drop(fire(&mut core, &env, Timer::Fleet));
     let task = core.tasks.task(OPEN_TASK).unwrap();
     let proof = core.runs.proof(OPEN_TASK).unwrap();
-    (task.tries.lost, task.refusals, proof.terminal.as_ref().unwrap().end.clone())
+    (task.tries().lost, task.run().unwrap().refusals, proof.terminal.as_ref().unwrap().end.clone())
 }
 
 #[test]
@@ -2138,7 +2139,7 @@ fn unusable_history_keeps_its_transient_class_while_an_account_waits() {
         core.runs.proof(OPEN_TASK).expect("answered proof").terminal.as_ref().expect("terminal").end,
         tasks::End::Failed(tasks::Class::Transient)
     );
-    assert_eq!(core.tasks.task(OPEN_TASK).expect("retrying task").tries.transient, 1);
+    assert_eq!(core.tasks.task(OPEN_TASK).expect("retrying task").tries().transient, 1);
 }
 
 #[test]
@@ -2159,8 +2160,8 @@ fn a_finite_conversations_finish_keeps_spend_and_saved_work_without_a_result() {
     let task = core.tasks.task(OPEN_TASK).expect("conversation stays live");
     assert_eq!(task.phase, tasks::Phase::Active(tasks::Active::Idle));
     assert_eq!(task.numbers.spent, 3);
-    assert_eq!(task.tries, tasks::Tries::NONE);
-    assert_eq!(task.saved, saved);
+    assert_eq!(task.tries(), tasks::Tries::NONE);
+    assert_eq!(task.run().unwrap().saved, saved);
     assert!(task.parked_result.is_none());
     assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
     for request in &out {
@@ -2187,11 +2188,11 @@ fn a_priced_interruption_keeps_saved_work_and_spends_no_try() {
     *work = Some(saved.clone());
     let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
     let task = core.tasks.task(OPEN_TASK).expect("interrupted task");
-    assert_eq!(task.tries, before.tries);
-    assert_eq!(task.refusals, before.refusals);
+    assert_eq!(task.tries(), before.tries());
+    assert_eq!(task.run().unwrap().refusals, before.run().unwrap().refusals);
     assert_eq!(task.numbers.spent, before.numbers.spent.checked_add(3).expect("answer spend"));
     assert_eq!(task.phase, tasks::Phase::Active(tasks::Active::Due));
-    assert_eq!(task.saved, saved);
+    assert_eq!(task.run().unwrap().saved, saved);
     assert_eq!(core.tasks.run_context(OPEN_TASK).expect("next preparation").saved, saved);
 }
 
@@ -2207,8 +2208,8 @@ fn a_stale_grants_refusal_does_not_recheck() {
         invalid_start_answer(OPEN_ATTEMPT, &[]),
     );
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap(), &before);
-    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().refusals, before.refusals);
-    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
+    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().run().unwrap().refusals, before.run().unwrap().refusals);
+    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries(), tasks::Tries::NONE);
     assert_eq!(core.runs.proof(OPEN_TASK).unwrap().attempt, current);
     assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal, None);
     assert!(out.is_empty());
@@ -2226,7 +2227,7 @@ fn an_alternatives_program_source_does_not_spare_a_try() {
         authority::AccountBinding { provider: 2, account: 2, source: PERSONAL_SOURCE },
     ]);
     core.runs.proof_mut(OPEN_TASK).unwrap().accounts = bindings.clone();
-    let refusals = core.tasks.task(OPEN_TASK).unwrap().refusals;
+    let refusals = core.tasks.task(OPEN_TASK).unwrap().run().unwrap().refusals;
     let _out = step_answer(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
@@ -2239,8 +2240,8 @@ fn an_alternatives_program_source_does_not_spare_a_try() {
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = task.phase else {
         panic!("an invalid start backs off before its next try");
     };
-    assert_eq!(task.tries, tasks::Tries { invalid: 1, ..tasks::Tries::NONE });
-    assert_eq!(task.refusals, refusals);
+    assert_eq!(task.tries(), tasks::Tries { invalid: 1, ..tasks::Tries::NONE });
+    assert_eq!(task.run().unwrap().refusals, refusals);
 }
 
 #[test]
@@ -2248,7 +2249,7 @@ fn an_invalid_start_spends_a_try_despite_wrong_provider() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
     core.runs.proof_mut(OPEN_TASK).unwrap().accounts[0].provider = 2;
-    let refusals = core.tasks.task(OPEN_TASK).unwrap().refusals;
+    let refusals = core.tasks.task(OPEN_TASK).unwrap().run().unwrap().refusals;
     let _out = step_answer(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
@@ -2259,8 +2260,8 @@ fn an_invalid_start_spends_a_try_despite_wrong_provider() {
         tasks::End::Failed(tasks::Class::Invalid)
     );
     let task = core.tasks.task(OPEN_TASK).unwrap();
-    assert_eq!(task.refusals, refusals);
-    assert_eq!(task.tries, tasks::Tries { invalid: 1, ..tasks::Tries::NONE });
+    assert_eq!(task.run().unwrap().refusals, refusals);
+    assert_eq!(task.tries(), tasks::Tries { invalid: 1, ..tasks::Tries::NONE });
     assert_eq!(task.attempt, OPEN_ATTEMPT);
 }
 
@@ -2270,7 +2271,7 @@ fn a_grants_refusal_above_the_offered_message_is_invalid() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
     core.runs.proof_mut(OPEN_TASK).unwrap().offered = Some(OFFERED);
-    let refusals = core.tasks.task(OPEN_TASK).unwrap().refusals;
+    let refusals = core.tasks.task(OPEN_TASK).unwrap().run().unwrap().refusals;
     let _out = step_answer(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
@@ -2281,8 +2282,8 @@ fn a_grants_refusal_above_the_offered_message_is_invalid() {
         tasks::End::Failed(tasks::Class::Invalid)
     );
     let task = core.tasks.task(OPEN_TASK).unwrap();
-    assert_eq!(task.refusals, refusals);
-    assert_eq!(task.tries, tasks::Tries { invalid: 1, ..tasks::Tries::NONE });
+    assert_eq!(task.run().unwrap().refusals, refusals);
+    assert_eq!(task.tries(), tasks::Tries { invalid: 1, ..tasks::Tries::NONE });
 }
 
 #[test]
@@ -2365,8 +2366,8 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     assert!(dropped);
     let row = core.tasks.task(OPEN_TASK).unwrap();
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
-    assert_eq!(row.tries, tasks::Tries::NONE);
-    assert_eq!(row.retry_notice, None);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
+    assert_eq!(row.run().unwrap().retry_notice, None);
     assert!(core.preparation.due_tasks().contains_key(&OPEN_TASK));
     assert!(core.runs.proof(OPEN_TASK).is_none());
 }
@@ -2424,8 +2425,8 @@ fn a_repeated_grants_refusal_spends_its_tries() {
             tasks::End::Failed(tasks::Class::Invalid)
         );
         let task = core.tasks.task(OPEN_TASK).unwrap();
-        assert_eq!(task.tries, tasks::Tries { invalid, ..tasks::Tries::NONE });
-        assert_eq!(task.refusals, 0);
+        assert_eq!(task.tries(), tasks::Tries { invalid, ..tasks::Tries::NONE });
+        assert_eq!(task.run().unwrap().refusals, 0);
         assert_eq!(task.attempt, attempt);
         if let tasks::Phase::Active(tasks::Active::BackingOff { until }) = task.phase {
             env.now = core.tasks.next_deadline().unwrap();
@@ -2462,7 +2463,7 @@ fn an_open_task_chooses_its_program_source() {
     assert_eq!(core.take_due(core.decision.now(), core.decision.wall()).unwrap().task, OPEN_TASK);
     assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().attempt, 0);
-    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
+    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries(), tasks::Tries::NONE);
 }
 
 #[test]
@@ -2541,7 +2542,7 @@ fn an_invalid_start_spends_a_try_across_fences_and_endings() {
                     },
                 );
                 assert_eq!(
-                    core.tasks.task(OPEN_TASK).unwrap().tries,
+                    core.tasks.task(OPEN_TASK).unwrap().tries(),
                     tasks::Tries { invalid: 1, ..tasks::Tries::NONE }
                 );
                 let terminal = core.runs.proof(OPEN_TASK).unwrap().terminal.clone();
@@ -2664,7 +2665,7 @@ fn an_infrastructure_failure_rechecks_while_its_account_waits() {
         *end = failure;
         let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
         assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Recheck);
-        assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
+        assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries(), tasks::Tries::NONE);
         assert_eq!(core.tasks.task(OPEN_TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
     }
 }
@@ -2689,7 +2690,7 @@ fn a_bound_failure_is_not_rechecked_while_its_account_waits() {
             source: None,
         }
     );
-    assert_eq!(task.tries, tasks::Tries::NONE);
+    assert_eq!(task.tries(), tasks::Tries::NONE);
 }
 
 #[test]
@@ -2809,7 +2810,7 @@ fn a_chat_stopped_for_its_next_choice_keeps_a_parked_terminal() {
     *end = tasks::End::Failed(tasks::Class::Agent);
     drop(step_answer(&mut core, &env, answer));
     assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
-    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
+    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries(), tasks::Tries::NONE);
 }
 
 #[test]
@@ -2820,7 +2821,7 @@ fn a_first_later_run_changes_provider_and_its_claim_keeps_the_account() {
     let mut row = core.tasks.task(TASK).unwrap().clone();
     let ledger = *core.tasks.funding(row.funder).unwrap();
     row.kept_account = Some(0);
-    row.reasons = tasks::Reasons::EMPTY;
+    row.run_mut().unwrap().reasons = tasks::Reasons::EMPTY;
     row.llm = Some(tasks::LlmChoice {
         account: None,
         main: tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
@@ -2863,7 +2864,7 @@ fn a_first_later_run_changes_provider_and_its_claim_keeps_the_account() {
 fn a_version_refusal_pauses_without_closing_the_window_or_counting_a_try() {
     let (mut core, limits) = ready(false);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
-    let before = core.tasks.task(OPEN_TASK).unwrap().tries;
+    let before = core.tasks.task(OPEN_TASK).unwrap().tries();
     core.runs.proof_mut(OPEN_TASK).unwrap().window =
         Some(CurrentWindow { attempt: OPEN_ATTEMPT, turn: 1, closed: false });
     let reason: Box<[u8]> = b"version mismatch: smith-charter 5, the worker reads 4".as_slice().into();
@@ -2872,8 +2873,8 @@ fn a_version_refusal_pauses_without_closing_the_window_or_counting_a_try() {
     *end = tasks::End::RefusedWithReason { reason: reason.clone() };
     let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
     let task = core.tasks.task(OPEN_TASK).unwrap();
-    assert_eq!(task.tries, before);
-    assert_eq!(task.retry_notice, Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }));
+    assert_eq!(task.tries(), before);
+    assert_eq!(task.run().unwrap().retry_notice, Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }));
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = task.phase else { panic!("pause") };
     assert_eq!(
         core.runs.proof(OPEN_TASK).unwrap().window,
@@ -2934,8 +2935,8 @@ fn an_untranslated_run_claims_again_without_a_try_on_another_channel() {
     *end = tasks::End::RefusedWithReason { reason: reason.clone() };
     drop(step_answer(&mut core, &env, answer));
     let task = core.tasks.task(OPEN_TASK).unwrap();
-    assert_eq!(task.tries, tasks::Tries::NONE);
-    assert_eq!(task.retry_notice, Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }));
+    assert_eq!(task.tries(), tasks::Tries::NONE);
+    assert_eq!(task.run().unwrap().retry_notice, Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }));
     let tasks::Phase::Active(tasks::Active::BackingOff { until }) = task.phase else { panic!("pause before claiming") };
     env.now = core.tasks.next_deadline().unwrap();
     env.wall = until;
@@ -2946,7 +2947,7 @@ fn an_untranslated_run_claims_again_without_a_try_on_another_channel() {
     let next = OPEN_ATTEMPT + 1;
     claim_existing_open(&mut core, &limits, next);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().attempt, next);
-    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
+    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries(), tasks::Tries::NONE);
     fleet::step(&mut core.fleet, &env.with(limits.fleet), start(Token::new(next), None), &mut out);
     fleet::resume(&mut core.fleet, &env.with(limits.fleet), true, &mut out);
     let Some(fleet::Request::Assign { channel, .. }) = out.pop() else { panic!("retry placement") };
@@ -2982,7 +2983,7 @@ fn untooled_answer(attempt: u64) -> FencedAnswer {
 #[test]
 fn an_untooled_program_refuses_once_without_a_try_and_leaves_its_place_to_other_tasks() {
     let (mut core, limits) = untooled_fixture();
-    let before = core.tasks.task(OPEN_TASK).unwrap().tries;
+    let before = core.tasks.task(OPEN_TASK).unwrap().tries();
     core.runs.proof_mut(OPEN_TASK).unwrap().account_terminal = true;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     drop(step_answer(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
@@ -2991,8 +2992,8 @@ fn an_untooled_program_refuses_once_without_a_try_and_leaves_its_place_to_other_
     let proof = core.runs.proof(OPEN_TASK).unwrap();
     assert_eq!(proof.terminal.as_ref().unwrap().end, tasks::End::RefusedWithReason { reason: reason.clone() });
     let task = core.tasks.task(OPEN_TASK).unwrap().clone();
-    assert_eq!(task.tries, before);
-    assert_eq!(task.retry_notice, Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }));
+    assert_eq!(task.tries(), before);
+    assert_eq!(task.run().unwrap().retry_notice, Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }));
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = task.phase else {
         panic!("place refusal pauses without a hold")
     };
@@ -3033,7 +3034,7 @@ fn an_untooled_task_with_no_place_waits_without_timer_driven_claims() {
     assert!(!core.due_ready(core.decision.now(), core.decision.wall()));
     assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().attempt, OPEN_ATTEMPT + 1);
-    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
+    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries(), tasks::Tries::NONE);
 }
 
 #[test]
@@ -3062,7 +3063,7 @@ fn an_untooled_answer_without_a_main_program_binding_stays_a_run_failure() {
         core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
         tasks::End::Failed(tasks::Class::Run)
     );
-    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries.run, 1);
+    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries().run, 1);
     assert_eq!(core.fleet.untooled(Token::new(OPEN_TASK)), None);
 }
 

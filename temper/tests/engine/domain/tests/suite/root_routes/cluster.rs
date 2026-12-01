@@ -286,7 +286,7 @@ fn a_late_workers_hello_takes_the_task_waiting_for_a_slot() {
     let next = start_chat(&mut driver, NEXT_CHAT);
     let waiting = chip(&mut driver, next);
     assert_eq!(live(&driver, next).phase, tasks::Phase::Active(tasks::Active::Due));
-    assert!(live(&driver, next).open_attempt.is_none());
+    assert!(live(&driver, next).open_attempt().is_none());
     assert!(waiting.details.attempt.is_none());
     assert!(waiting.details.observation.is_none());
     assert_eq!(placements(&driver), [(FIRST, first.task, first.attempt)]);

@@ -707,7 +707,7 @@ fn resume_job(core: &mut Core, limits: &Limits) -> Queue<Output> {
 fn assert_due(core: &Core, wait: TaskRunWait) {
     let row = core.tasks.task(1).expect("job");
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     assert!(core.preparation.attempt(1).is_none());
     assert_eq!(run_wait(core, row), Some(wait));
 }
@@ -920,7 +920,10 @@ fn an_untranslated_job_is_due_after_the_pause_and_waits_for_a_new_channel() {
         },
     ));
     let row = core.tasks.task(1).unwrap();
-    assert_eq!(row.retry_notice, Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason.into()) }));
+    assert_eq!(
+        row.run().unwrap().retry_notice,
+        Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason.into()) })
+    );
     let tasks::Phase::Active(tasks::Active::BackingOff { until }) = row.phase else { panic!("refusal pause") };
     let env = Env { limits, now: core.tasks.next_deadline().unwrap(), wall: until };
     drop(fire(&mut core, &env, Timer::Tasks));

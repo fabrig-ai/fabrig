@@ -211,7 +211,7 @@ fn priced_terminals_charge_but_live_delegates_park_without_a_try() {
         Reply::Acknowledged(Accepted::New)
     );
     assert_eq!(w.record(1).phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(w.record(1).tries, tasks::Tries::NONE);
+    assert_eq!(w.record(1).tries(), tasks::Tries::NONE);
     assert_eq!(w.record(1).delegates.as_ref(), [2]);
     assert_eq!(w.record(1).numbers.spent, 20);
     assert_eq!(w.record(1).run_reserved, 0);
@@ -250,7 +250,7 @@ fn priced_terminals_charge_but_live_delegates_park_without_a_try() {
         Reply::Acknowledged(Accepted::New)
     );
     assert_eq!(w.record(1).numbers.spent, 20);
-    assert_eq!(w.record(1).tries.invalid, 1);
+    assert_eq!(w.record(1).tries().invalid, 1);
     w.advance();
     w.claim(1, 3);
     w.terminal(1, End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true });

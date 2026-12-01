@@ -87,13 +87,13 @@ fn standing_parks_without_nothing_awaited_or_tries_across_restart() {
         assert_eq!(world.terminal(1, End::Parked), Reply::Acknowledged(Accepted::New));
         let row = world.record(1);
         assert_eq!(row.phase, Phase::Active(Active::Idle));
-        assert_eq!(row.tries, Tries::NONE);
+        assert_eq!(row.tries(), Tries::NONE);
         assert!(row.inbox.is_empty());
         assert_eq!(row.last_message, attempt - 1, "no NothingAwaited was numbered");
         assert!(world.results.is_empty());
         world.restart();
         assert_eq!(world.record(1).phase, Phase::Active(Active::Idle));
-        assert_eq!(world.record(1).tries, Tries::NONE);
+        assert_eq!(world.record(1).tries(), Tries::NONE);
     }
     cancel(&mut world);
 }
@@ -161,7 +161,7 @@ fn standing_finishes_park_with_bounded_words_and_no_followups() {
         world.durable();
         world.deliver();
         assert_eq!(world.record(1).phase, Phase::Active(Active::Idle));
-        assert_eq!(world.record(1).tries, Tries::NONE);
+        assert_eq!(world.record(1).tries(), Tries::NONE);
         assert_eq!(world.record(1).numbers.spent, 30);
         assert!(world.results.is_empty());
         assert_eq!(world.record(1).parked_result, None);

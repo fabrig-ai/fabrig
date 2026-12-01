@@ -633,12 +633,14 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
     route(&mut domain, &env, answer);
     let row = test_access::core(&domain.engine).tasks.task(task).unwrap();
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = row.phase else { panic!("preparation paused") };
-    let Some(tasks::RetryNotice::Refused { reason: Some(reason), .. }) = &row.retry_notice else {
+    let Some(tasks::RetryNotice::Refused { reason: Some(reason), .. }) =
+        &row.run().expect("hosted fixture").retry_notice
+    else {
         panic!("claim refused")
     };
     assert_eq!(reason.as_ref(), b"claim: refused");
     assert_eq!(row.attempt, 0);
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     assert!(domain.run_workspaces.is_empty());
     assert!(!domain.assignment_parts.contains_key(&task));
     assert!(test_access::core(&domain.engine).runs.proof(task).is_none());

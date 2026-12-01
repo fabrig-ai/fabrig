@@ -32,8 +32,8 @@ pub(super) fn assert_held(driver: &Driver, run: &engine::Assignment, bound: task
         "{:?}",
         row.phase
     );
-    assert_eq!(row.tries, tasks::Tries::NONE);
-    assert_eq!(row.retry_notice, None);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
+    assert_eq!(row.run().expect("hosted fixture").retry_notice, None);
     assert_eq!(row.attempt, run.attempt);
     assert_eq!(driver.delivered.iter().filter(|delivery| matches!(delivery, Delivery::Assigned { .. })).count(), 1);
 }

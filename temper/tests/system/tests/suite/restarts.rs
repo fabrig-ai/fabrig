@@ -147,7 +147,7 @@ fn assert_finished(world: &World, attempt: u64) {
     else {
         panic!("chat ended durably")
     };
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     for text in [BEFORE, MEANWHILE, REPLY] {
         assert_eq!(committed_occurrences(world, text), 1, "each turn is durable once");
     }

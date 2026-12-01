@@ -109,7 +109,7 @@ fn the_words_after_a_new_choice_stop_the_run_and_wait_for_the_next() {
     assert_eq!(w.terminal(1, raw_finish()), Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(1).phase, Phase::Active(Active::Due));
     assert_eq!(w.record(1).due_reason, Why::Message { message: 2 });
-    assert_eq!(w.record(1).tries, Tries::NONE);
+    assert_eq!(w.record(1).tries(), Tries::NONE);
     assert!(!w.record(1).llm_changed);
     run_ended(&w, 1, EndKind::Parked);
     assert_eq!(w.activations(1), 2);

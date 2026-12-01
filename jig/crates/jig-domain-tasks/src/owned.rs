@@ -460,8 +460,8 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
     for word in task.inbox.iter().chain(task.unrecorded.iter()) {
         inbox_bytes = inbox_bytes.checked_add(word_bytes(word)?)?;
     }
-    let mut saved_bytes = bytes(size_of_val(&*task.saved))?;
-    for resource in &task.saved {
+    let mut saved_bytes = bytes(size_of_val(task.saved()))?;
+    for resource in task.saved() {
         saved_bytes = saved_bytes.checked_add(bytes(size_of_val(&*resource.path))?)?;
         for segment in &resource.path {
             saved_bytes = saved_bytes.checked_add(bytes(segment.len())?)?;
@@ -476,11 +476,11 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
         .checked_add(counts)?
         .checked_add(bytes(task.recipe.as_deref().unwrap_or_default().len())?)?
         .checked_add(charter_ref_bytes(task.scope.as_ref())?)?
-        .checked_add(match &task.open_attempt {
+        .checked_add(match task.open_attempt() {
             Some(open) => run_sources_bytes(open.sources.as_ref())?,
             None => 0,
         })?
-        .checked_add(match &task.retry_notice {
+        .checked_add(match task.retry_notice() {
             Some(crate::RetryNotice::Failed { reason, .. } | crate::RetryNotice::Refused { reason, .. }) => {
                 match reason {
                     Some(reason) => bytes(reason.len())?,

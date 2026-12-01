@@ -46,8 +46,11 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
             assert!(inserted == Ok(None), "restored person proposal admitted");
         }
         Stored::Live(mut task) => {
-            if task.open_attempt.is_none() {
-                task.open_attempt = match crate::attempts::names(&task.phase) {
+            let attempt = crate::attempts::names(&task.phase);
+            if let Some(run) = task.run_mut()
+                && run.open_attempt.is_none()
+            {
+                run.open_attempt = match attempt {
                     Some(attempt) => Some(crate::OpenAttempt {
                         attempt,
                         claimed: None,
@@ -375,7 +378,7 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
                     Executor::Person(_) => true,
                     Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Job { .. } => false,
                 };
-                if changed || row.suspension.is_some() || (person && row.person_wait().is_none()) {
+                if changed || row.suspension().is_some() || (person && row.person_wait().is_none()) {
                     publish(domain, env, number, out);
                 } else if person {
                     schedule_alarm(domain, env, number);

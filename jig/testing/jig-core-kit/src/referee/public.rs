@@ -304,7 +304,7 @@ impl Referee {
                 || line.spent != row.tracked.map(|_| row.numbers.spent.saturating_add(row.numbers.spent_below))
                 || line.made != row.created_at.as_secs()
                 || line.changed != row.changed.as_secs()
-                || line.active != row.run_since.map(skein_lib::Wall::as_secs)
+                || line.active != row.run_since().map(skein_lib::Wall::as_secs)
                 || line.ended != row.ended_at.map(skein_lib::Wall::as_secs)
                 || line.executor
                     != match row.executor() {

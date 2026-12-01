@@ -102,7 +102,7 @@ fn an_unrecorded_answer_wakes_once_without_a_words_reason_or_a_try() {
     world.claim(TASK, 2);
     world.terminal(TASK, End::Parked);
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
-    assert_eq!(world.record(TASK).tries, Tries::NONE);
+    assert_eq!(world.record(TASK).tries(), Tries::NONE);
 }
 
 #[test]
@@ -132,14 +132,14 @@ fn an_unrecorded_answer_and_its_wake_watermark_survive_restart_and_the_tasks_cod
 fn a_read_persons_words_wake_a_goal_without_spending_a_try() {
     let mut world = goal();
     world.claim(TASK, 1);
-    let tries = world.record(TASK).tries;
+    let tries = world.record(TASK).tries();
     words(&mut world, MESSAGE);
     read_inbox(&mut world, 1);
     assert!(world.record(TASK).inbox.is_empty());
     assert_eq!(world.record(TASK).unrecorded.iter().map(|word| word.number).collect::<Vec<_>>(), [MESSAGE]);
     world.terminal(TASK, End::Parked);
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(TASK).tries, tries);
+    assert_eq!(world.record(TASK).tries(), tries);
     assert_eq!(world.record(TASK).words_woken, MESSAGE);
     assert!(world.run_context(TASK).reasons.contains(Reasons::WORDS));
     assert!(world.contexts[&TASK].reasons.contains(Reasons::WORDS));
@@ -157,7 +157,7 @@ fn unrecorded_words_wake_once_then_only_newer_words_wake_again() {
     world.claim(TASK, 2);
     world.terminal(TASK, End::Parked);
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
-    assert_eq!(world.record(TASK).tries, Tries::NONE);
+    assert_eq!(world.record(TASK).tries(), Tries::NONE);
     assert_eq!(world.record(TASK).words_woken, MESSAGE);
     words(&mut world, MESSAGE + 1);
     world.claim(TASK, 3);
@@ -165,7 +165,7 @@ fn unrecorded_words_wake_once_then_only_newer_words_wake_again() {
     world.terminal(TASK, End::Parked);
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Due));
     assert_eq!(world.record(TASK).words_woken, MESSAGE + 1);
-    assert_eq!(world.record(TASK).tries, Tries::NONE);
+    assert_eq!(world.record(TASK).tries(), Tries::NONE);
 }
 
 #[test]
@@ -371,7 +371,7 @@ fn unrecorded_words_run_before_a_closer_then_the_next_park_makes_it() {
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
     assert!(world.record(TASK).closer.is_some());
     assert!(world.record(TASK).inbox.iter().all(|word| word.kind != MessageKind::NothingAwaited));
-    assert_eq!(world.record(TASK).tries, Tries::NONE);
+    assert_eq!(world.record(TASK).tries(), Tries::NONE);
 }
 
 #[test]

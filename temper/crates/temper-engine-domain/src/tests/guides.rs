@@ -59,8 +59,7 @@ pub(super) fn place_claim(
             &mut tasks_out,
         );
     }
-    let open =
-        test_access::core(&root.engine).tasks.task(task).unwrap().open_attempt.as_ref().expect("an open attempt");
+    let open = test_access::core(&root.engine).tasks.task(task).unwrap().open_attempt().expect("an open attempt");
     assert_eq!(open.sources.as_ref().unwrap().guides, None);
     crate::tests::place_run_proof(&mut root, task, Some(0), ATTEMPT, CHANNEL);
     let run = Token::new(task);

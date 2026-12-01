@@ -462,7 +462,7 @@ fn a_restart_settles_an_engine_charters_claim_at_once() {
     assert!(world.domain.ready(), "restart does not wait for a worker hello");
     assert!(world.store.rows.values().any(|record| matches!(record,
         root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))
-        if row.number == task && row.tries.lost == 1)));
+        if row.number == task && row.tries().lost == 1)));
 }
 
 fn worker_with_affinity(world: &mut World, task: u64) {

@@ -775,7 +775,7 @@ pub(crate) fn apply_amend(
         None
     };
     if attempt.is_some() {
-        task.record.narrowing = true;
+        task.record.run_mut().expect("amendment stops a hosted attempt").narrowing = true;
         task.record.due_reason = crate::Why::Narrowed;
     }
     task.record.phase = crate::run::ends::for_question(&task.record, question)
@@ -1215,15 +1215,17 @@ pub(crate) fn apply_release(
         Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Held { .. } | Phase::Ended(_) => false,
     };
     let keeps_place = crate::holds::kept_place(&task.record);
-    task.record.narrowing |= crate::run::run_attempt(&next).is_some();
+    if let Some(run) = task.record.run_mut() {
+        run.narrowing |= crate::run::run_attempt(&next).is_some();
+        run.tries = Tries::NONE;
+        run.refusals = 0;
+    }
     task.record.phase = crate::run::ends::for_question(&task.record, question).amended(task.record.executor(), next);
     task.record.due_reason = why;
     if task.record.phase == Phase::Waiting && !circle && !keeps_place {
         task.record.hold_wait_since = None;
         task.record.hold_bound_since = None;
     }
-    task.record.tries = Tries::NONE;
-    task.record.refusals = 0;
     history(domain, number, env.wall, by, Change::Released, &[], out);
     publish(domain, env, number, out);
     return_to_waits(domain, env, number, out);

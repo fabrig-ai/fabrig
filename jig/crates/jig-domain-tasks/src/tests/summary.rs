@@ -113,7 +113,7 @@ fn closer_failure(reason: &[u8], bound: u32) -> Harness {
     h.make(vec![task(12, &[])]);
     let row = &mut domain::task_mut(&mut h.domain, 12).unwrap().record;
     row.closer = Some(13);
-    row.tries.run = h.env.limits.retries.run.retries;
+    row.run_mut().unwrap().tries.run = h.env.limits.retries.run.retries;
     let mut out = Queue::uncapped();
     closer::ended(&mut h.domain, &h.env, 12, 13, &Ending::Failed { reason: reason.into() }, &mut out);
     closing::progress(&mut h.domain, &h.env, &mut out);

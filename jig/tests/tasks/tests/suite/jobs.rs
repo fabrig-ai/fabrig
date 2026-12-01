@@ -138,8 +138,8 @@ fn a_job_result_past_its_contract_is_an_invalid_attempt() {
         ),
         Reply::Acknowledged(Accepted::New)
     );
-    assert_eq!(world.record(JOB).tries.of(Class::Invalid), 1);
-    assert_eq!(world.record(JOB).invalid_result, Some(tasks::InvalidResult::Words));
+    assert_eq!(world.record(JOB).tries().of(Class::Invalid), 1);
+    assert_eq!(world.record(JOB).run().expect("hosted fixture").invalid_result, Some(tasks::InvalidResult::Words));
     assert!(matches!(world.record(JOB).phase, Phase::Active(Active::BackingOff { .. })));
     assert!(!world.results.contains_key(&JOB));
     world.advance();
@@ -153,7 +153,7 @@ fn a_failing_job_is_retried_within_its_tries_then_held_and_its_procedure_hears_i
     for attempt in 1..=u64::from(LIMITS.retries.run.retries) + 1 {
         world.claim_budget(JOB, attempt, 0);
         assert_eq!(world.terminal(JOB, End::Failed(Class::Run)), Reply::Acknowledged(Accepted::New));
-        assert_eq!(u64::from(world.record(JOB).tries.of(Class::Run)), attempt);
+        assert_eq!(u64::from(world.record(JOB).tries().of(Class::Run)), attempt);
         if attempt <= u64::from(LIMITS.retries.run.retries) {
             assert!(matches!(world.record(JOB).phase, Phase::Active(Active::BackingOff { .. })));
             world.advance();
@@ -188,7 +188,7 @@ fn a_failing_job_is_retried_within_its_tries_then_held_and_its_procedure_hears_i
     });
     assert_eq!(world.replies[&key], Reply::Done);
     assert_eq!(world.record(JOB).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(JOB).tries, tasks::Tries::NONE);
+    assert_eq!(world.record(JOB).tries(), tasks::Tries::NONE);
     assert!(world.activations.contains(&JOB));
 }
 
@@ -314,7 +314,7 @@ fn a_cancel_ends_a_running_job_at_once_even_with_a_grace() {
     world.terminal(JOB, End::Failed(Class::Run));
     world.settle(JOB);
     assert!(matches!(world.results[&JOB], Ending::Cancelled { .. }));
-    assert_eq!(ended(&world, JOB).tries, tasks::Tries::NONE);
+    assert_eq!(ended(&world, JOB).tries(), tasks::Tries::NONE);
 
     let mut world = procedure();
     let mut dependency = task(DEPENDENCY, &[]);

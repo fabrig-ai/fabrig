@@ -582,7 +582,9 @@ impl World {
                 }) {
                     return Err(format!(
                         "goal stayed on account {:?}, phase {:?}, tries {:?}",
-                        row.kept_account, row.phase, row.tries
+                        row.kept_account,
+                        row.phase,
+                        row.tries()
                     ));
                 }
             }
@@ -825,7 +827,7 @@ impl World {
                 .filter_map(|row| match row {
                     engine::Record::Core(jig_domain_core::Record::Tasks(
                         tasks::Stored::Live(row) | tasks::Stored::Ended(row),
-                    )) => Some((row.number, row.phase.clone(), row.tries)),
+                    )) => Some((row.number, row.phase.clone(), row.tries())),
                     _ => None,
                 })
                 .collect::<Vec<_>>()

@@ -109,9 +109,9 @@ fn empty_page(core: &mut Core, limits: &Limits, owner: Token) -> Box<[Output]> {
 }
 
 fn same_accounting(before: &tasks::TaskRecord, after: &tasks::TaskRecord) {
-    assert_eq!(after.refusals, before.refusals);
-    assert_eq!(after.retry_notice, before.retry_notice);
-    assert_eq!(after.tries, before.tries);
+    assert_eq!(after.run().unwrap().refusals, before.run().unwrap().refusals);
+    assert_eq!(after.run().unwrap().retry_notice, before.run().unwrap().retry_notice);
+    assert_eq!(after.tries(), before.tries());
     assert_eq!(after.attempt, before.attempt);
     assert_eq!(after.made, before.made);
     assert_eq!(after.numbers, before.numbers);
@@ -431,17 +431,20 @@ fn capacity_pause(core: &mut Core, limits: &Limits, task: u64, before: &tasks::T
         panic!("capacity pauses the task: {:?}", row.phase);
     };
     assert!(until > Wall::EPOCH);
-    assert_eq!(row.tries, before.tries);
+    assert_eq!(row.tries(), before.tries());
     assert_eq!(row.attempt, before.attempt);
     assert_eq!(row.numbers, before.numbers);
     assert_eq!(row.made, before.made);
-    assert_eq!(row.reasons, before.reasons);
+    assert_eq!(row.run().unwrap().reasons, before.run().unwrap().reasons);
     assert_eq!(row.inbox, before.inbox);
-    assert_eq!(row.refusals, before.refusals.checked_add(1).expect("one capacity refusal"));
     assert_eq!(
-        row.retry_notice,
+        row.run().unwrap().refusals,
+        before.run().unwrap().refusals.checked_add(1).expect("one capacity refusal")
+    );
+    assert_eq!(
+        row.run().unwrap().retry_notice,
         Some(tasks::RetryNotice::Refused {
-            count: row.refusals,
+            count: row.run().unwrap().refusals,
             reason: Some(b"notes: no room for the index".as_slice().into()),
         }),
     );
@@ -454,7 +457,7 @@ fn capacity_pause(core: &mut Core, limits: &Limits, task: u64, before: &tasks::T
     assert!(core.preparation.due_tasks().contains_key(&task), "backoff makes the paused task due again");
     let row = core.tasks.task(task).expect("due again");
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
-    assert_eq!(row.tries, before.tries);
+    assert_eq!(row.tries(), before.tries());
     assert_eq!(row.attempt, before.attempt);
 }
 
@@ -760,7 +763,7 @@ fn previous_window(core: &mut Core, limits: &Limits, transient: u32, closed: boo
     core.runs.seed_proof(FIRST, proof);
     let mut row = core.tasks.task(FIRST).unwrap().clone();
     row.attempt = 1;
-    row.tries.transient = transient;
+    row.run_mut().unwrap().tries.transient = transient;
     let ledger = *core.tasks.funding(row.funder).unwrap();
     fixtures::restore(core, limits, Box::new([row]));
     send_task(core, limits, tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) });
@@ -798,7 +801,7 @@ fn a_full_store_work_lane_keeps_a_windowed_agent_due() {
         assert!(!core.preparation.contexts().contains_key(&FIRST));
         assert!(core.runs.transcript(FIRST).is_none());
         assert!(preparation_loads(&out).is_empty());
-        assert_eq!(core.tasks.task(FIRST).unwrap().tries.transient, transient);
+        assert_eq!(core.tasks.task(FIRST).unwrap().tries().transient, transient);
         let now = Time::ZERO;
         let wall = Wall::EPOCH;
         assert_ne!(core.due(now, wall), Some(Timer::Activate));

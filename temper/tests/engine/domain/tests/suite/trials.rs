@@ -344,8 +344,8 @@ fn a_suspended_trial_is_not_a_failed_run_and_can_answer_after_its_worker_returns
     driver.pump();
     acknowledge(&mut driver);
     assert_eq!(row(&driver).state, trials::State::Running, "a worker stop is not a trial failure");
-    assert!(driver.task(run.task).expect("suspended trial stays live").suspension.is_some());
-    assert_eq!(driver.task(run.task).expect("trial stays live").tries, tasks::Tries::NONE);
+    assert!(driver.task(run.task).expect("suspended trial stays live").suspension().is_some());
+    assert_eq!(driver.task(run.task).expect("trial stays live").tries(), tasks::Tries::NONE);
     let returned = Token::new(8);
     driver.send(protocol::lost(CHANNEL));
     driver.send(protocol::hello(returned, Box::new([])));

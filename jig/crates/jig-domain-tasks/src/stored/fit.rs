@@ -330,7 +330,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
     contract(&value.contract, limits)?;
     authority(&value.authority, limits)?;
     phase(&value.phase, limits)?;
-    let reason = match &value.retry_notice {
+    let reason = match value.retry_notice() {
         Some(crate::RetryNotice::Failed { reason, .. } | crate::RetryNotice::Refused { reason, .. }) => {
             reason.as_deref()
         }
@@ -377,7 +377,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
     count(RestoreBound::InboxMessages, value.question_lines.len(), limits.inbox_messages)?;
     count(RestoreBound::InboxMessages, value.proposal_rows.len(), limits.inbox_messages)?;
     count(RestoreBound::InboxMessages, value.replies.len(), limits.inbox_messages)?;
-    count(RestoreBound::SavedResources, value.saved.len(), limits.saved_resources)?;
+    count(RestoreBound::SavedResources, value.saved().len(), limits.saved_resources)?;
     let refused = u64::from(limits.tasks)
         .checked_mul(2)
         .ok_or(RestoreCause::Accounting)?
@@ -396,7 +396,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
     };
     bound(which, len_u64(value.holdings.len()), holding_bound)?;
     holdings(&value.holdings, limits)?;
-    for saved in &value.saved {
+    for saved in value.saved() {
         count(RestoreBound::AuthoritySegments, saved.path.len(), limits.authority_segments)?;
         let mut bytes = 0_usize;
         for segment in &saved.path {

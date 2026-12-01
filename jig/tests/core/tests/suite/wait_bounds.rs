@@ -487,7 +487,7 @@ fn a_waiting_run_is_cancelled_then_held_as_parked_with_its_turn() {
     world.end(tasks::End::Failed(tasks::Class::Agent), 2); // the host's engine-cancelled acknowledgement
     assert_eq!(held(&world, task, Hold::Waited), "Waited 24 h for news since 2026-11-24T06:07Z.");
     let row = live_row(&world, task);
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     assert_eq!(row.run_spent, 2);
     assert!(matches!(row.phase, Phase::Held { was: tasks::Was::Active(Active::Due), .. }));
     assert!(world.store.rows.values().any(|record| matches!(record,
@@ -632,7 +632,7 @@ fn a_closed_suspension_moves_the_deadline_cap_and_the_hold_together() {
     assert!(matches!(live_row(&world, task).phase, Phase::Active(Active::Running { .. })));
     world.park_for_message(0);
     let moved = plus(deadline, 600);
-    assert_eq!(live_row(&world, task).suspended, Duration::from_secs(600).as_nanos());
+    assert_eq!(live_row(&world, task).run().expect("hosted fixture").suspended, Duration::from_secs(600).as_nanos());
     assert_eq!(
         world.domain.core().waits(task).first.unwrap().bound,
         core::Bound::At { at: moved, then: core::AtBound::Hold }
@@ -1271,7 +1271,7 @@ fn turn_and_read(tree: &mut QuestionTree, fence: u64, refused: Box<[u64]>) {
 fn park_holder(tree: &mut QuestionTree, read: Option<u64>) {
     jig_core_world::stories::per_wake::park_on_wakes(&mut tree.world, tree.first, read);
     assert_eq!(live_row(&tree.world, tree.first.0).phase, Phase::Active(Active::Idle));
-    assert_eq!(live_row(&tree.world, tree.first.0).tries, tasks::Tries::NONE);
+    assert_eq!(live_row(&tree.world, tree.first.0).tries(), tasks::Tries::NONE);
 }
 
 #[test]
@@ -1427,8 +1427,8 @@ fn an_escalation_holder_wakes_for_words_not_its_deferred_question() {
     question_call(&mut tree.world, tree.covering, first.0, tasks::MessageKind::Words, b"unrelated words", 2);
     let row = live_row(&tree.world, first.0);
     assert!(row.attempt > first.1);
-    assert!(row.reasons.contains(tasks::Reasons::WORDS));
-    assert!(!row.reasons.contains(tasks::Reasons::QUESTION));
+    assert!(row.run().expect("hosted fixture").reasons.contains(tasks::Reasons::WORDS));
+    assert!(!row.run().expect("hosted fixture").reasons.contains(tasks::Reasons::QUESTION));
     let attempt = row.attempt;
     per_wake::park_on_wakes(&mut tree.world, (first.0, attempt), None);
 }

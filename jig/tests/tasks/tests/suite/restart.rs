@@ -202,7 +202,7 @@ fn a_crash_before_finished_decision_resumes_current_attempt() {
     let mut w = World::new(24, LIMITS);
     w.make(Party::Person(1), vec![task(1, &[])]);
     w.claim_task(1);
-    let started = w.record(1).run_since;
+    let started = w.record(1).run_since();
     assert!(started.is_some());
     let reply_to = w.to();
     w.stage(Event::Activation {
@@ -218,7 +218,7 @@ fn a_crash_before_finished_decision_resumes_current_attempt() {
     assert!(w.closing.is_empty());
     w.restart();
     assert_eq!(w.runs.get(&1), Some(&1));
-    assert_eq!(w.record(1).run_since, started);
+    assert_eq!(w.record(1).run_since(), started);
     w.finish(1);
     w.settle(1);
 }
@@ -355,7 +355,7 @@ fn waiting_restore_keeps_saved_recipient_entry_and_time_without_routing() {
                         task.escalation = state.clone();
                     } else {
                         task.phase = Phase::Active(Active::Idle);
-                        task.offered = jig_domain_tasks::Reasons::FIRST;
+                        task.run_mut().expect("hosted fixture").offered = jig_domain_tasks::Reasons::FIRST;
                     }
                 }
                 step(&mut domain, &env, Event::Restore { record }, &mut out);
@@ -625,7 +625,7 @@ fn restore_does_not_rejudge_shape_phase_authorization_or_funding_conservation() 
         Case {
             name: "run observation",
             apply: |row| {
-                row.run_since = Some(Wall::EPOCH);
+                row.run_mut().expect("hosted fixture").run_since = Some(Wall::EPOCH);
             },
         },
         Case {
@@ -638,7 +638,7 @@ fn restore_does_not_rejudge_shape_phase_authorization_or_funding_conservation() 
             name: "attempt disagreement",
             apply: |row| {
                 row.phase = Phase::Active(Active::Running { attempt: 99 });
-                row.open_attempt = Some(jig_domain_tasks::OpenAttempt {
+                row.run_mut().expect("hosted fixture").open_attempt = Some(jig_domain_tasks::OpenAttempt {
                     sources: None,
                     guide_limit: 0,
                     attempt: 99,
@@ -774,7 +774,7 @@ fn writer_referee_catches_phase_observations_and_positions_that_restore_does_not
             name: "run observation",
             expected: "writer lifecycle observations or positions disagree",
             apply: |row| {
-                row.run_since = Some(Wall::EPOCH);
+                row.run_mut().expect("hosted fixture").run_since = Some(Wall::EPOCH);
             },
         },
         Case {

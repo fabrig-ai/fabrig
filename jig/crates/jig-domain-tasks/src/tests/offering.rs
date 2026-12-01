@@ -231,7 +231,8 @@ fn setup(h: &mut Harness, actions: &[Setup]) {
                 };
             }
             Setup::Narrow => {
-                crate::domain::task_mut(&mut h.domain, TASK).expect("fixture").record.narrowing = true;
+                crate::domain::task_mut(&mut h.domain, TASK).expect("fixture").record.run_mut().unwrap().narrowing =
+                    true;
             }
             Setup::Retry => {
                 h.env.now = h.env.now.saturating_add(Duration::from_secs(1));
@@ -697,8 +698,8 @@ fn live_results_follow_wake_policy_not_parts() {
             .collect();
         assert_eq!(relayed, expected, "{name}");
         let row = h.domain.task(TASK).expect("parent");
-        assert_eq!(row.offered, offered, "results choose no new part: {name}");
-        assert_eq!(row.reasons, R::FIRST, "results keep the run's reasons: {name}");
+        assert_eq!(row.offered(), offered, "results choose no new part: {name}");
+        assert_eq!(row.run().unwrap().reasons, R::FIRST, "results keep the run's reasons: {name}");
     }
 }
 
@@ -1055,7 +1056,7 @@ fn live_escalation_holders_hear_nonlast_successes_without_new_parts() {
             "started={started}: {out:?}"
         );
         assert_eq!(h.domain.next_waiting(TASK, Some(ENTRY)).map(|word| word.number), Some(RESULT));
-        assert_eq!((row.offered, row.reasons), (R::FIRST, R::FIRST));
+        assert_eq!((row.offered(), row.run().unwrap().reasons), (R::FIRST, R::FIRST));
     }
 }
 
@@ -1163,7 +1164,7 @@ fn restored_entries_wake_only_uncovered_idle_holders() {
             Arrival::Message(_) => unreachable!("entry rows only"),
         }
         end(&mut h, End::Parked);
-        crate::domain::task_mut(&mut h.domain, TASK).expect("idle holder").record.offered = offered;
+        crate::domain::task_mut(&mut h.domain, TASK).expect("idle holder").record.run_mut().unwrap().offered = offered;
         let mut out = Queue::uncapped();
         crate::domain::publish(&mut h.domain, &h.env, TASK, &mut out);
         // Persist the offered kinds as part of the task row before the restart.

@@ -350,11 +350,11 @@ fn a_holding_wakes_without_a_try_and_is_offered_without_the_news_part() {
     world.claim(HOLDER, 1);
     world.terminal(HOLDER, tasks::End::Parked);
     assert_eq!(world.record(HOLDER).phase, tasks::Phase::Active(tasks::Active::Idle));
-    let tries = world.record(HOLDER).tries;
+    let tries = world.record(HOLDER).tries();
     let activations = world.activations(HOLDER);
     world.send(assign(SUBJECT, 1));
     assert_eq!(world.activations(HOLDER), activations + 1);
-    assert_eq!(world.record(HOLDER).tries, tries);
+    assert_eq!(world.record(HOLDER).tries(), tries);
     assert!(world.contexts[&HOLDER].reasons.meets(tasks::Reasons::NEWS));
     let start = page(&world, tasks::Reasons::EMPTY);
     let [offer] = start.as_ref() else { panic!("always offered") };

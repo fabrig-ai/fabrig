@@ -505,7 +505,7 @@ fn failures_past_the_tries_hold_without_an_inbox_until_cancelled() {
                 panic!("no recipient is valid for projectless work");
             }
         }
-        assert_eq!(core.tasks.task(task).unwrap().tries.permanent, count);
+        assert_eq!(core.tasks.task(task).unwrap().tries().permanent, count);
         if count == 1 {
             let tasks::Phase::Active(tasks::Active::BackingOff { until }) = core.tasks.task(task).unwrap().phase else {
                 panic!("first failure backs off")

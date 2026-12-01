@@ -417,7 +417,7 @@ fn an_unmergeable_pull_makes_a_find_merge_job_without_a_hook_read() {
     assert_eq!(change_row(&world, task).change.resolutions, 1, "one conflict, not two");
     let finished = super::goal_landing::ended(&world, job.run.raw()).expect("merge job ended");
     assert!(matches!(finished.phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
-    assert_eq!(finished.tries, tasks::Tries::NONE);
+    assert_eq!(finished.tries(), tasks::Tries::NONE);
     assert!(world.jobs.is_empty(), "none does not retry the merge job");
     assert_no_hook_reads(&world);
     world.close();

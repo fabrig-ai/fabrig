@@ -1072,7 +1072,7 @@ fn completions_pass_a_held_call_in_order() {
     else {
         panic!("the terminal followed the turn")
     };
-    assert_eq!((row.turn, row.last_answer), (PASS_TURN, Some(attempt)), "the terminal includes the preceding turn");
+    assert_eq!((row.turn, row.last_answer()), (PASS_TURN, Some(attempt)), "the terminal includes the preceding turn");
     driven.commit_all();
     for _ in 0..PASS_STEPS {
         driven.turn(true);

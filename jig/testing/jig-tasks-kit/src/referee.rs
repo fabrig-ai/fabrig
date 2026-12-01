@@ -556,7 +556,7 @@ fn stored(live: &[TaskRecord], limits: &Limits, judge: &mut Judge<Name, Stimulus
         }) {
             judge.fail("committed message taken while refused");
         }
-        if task.last_answer == Some(task.attempt) && !task.refused.is_empty() {
+        if task.last_answer() == Some(task.attempt) && !task.refused.is_empty() {
             judge.fail("message refusals kept past their attempt");
         }
     }

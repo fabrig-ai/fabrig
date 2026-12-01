@@ -79,7 +79,7 @@ fn an_account_wait_releases_reserve_and_charges_once_without_a_try() {
     h.send(terminal());
     let row = h.domain.task(TASK).unwrap();
     assert_eq!((row.run_reserved, row.numbers.reserved, row.numbers.spent), (0, 0, 3));
-    assert_eq!(row.tries, crate::Tries::NONE);
+    assert_eq!(row.tries(), crate::Tries::NONE);
     assert_eq!(row.phase, crate::Phase::Active(crate::Active::Due));
     assert_eq!(row.kept_account, Some(SELECTED));
     assert_eq!(h.domain.next_deadline(), None);

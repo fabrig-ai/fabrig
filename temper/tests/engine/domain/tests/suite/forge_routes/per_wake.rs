@@ -289,7 +289,7 @@ fn the_reference_goal_reads_its_cut_then_its_questions_part() {
     let ReferenceGoal { mut world, first, template, cut, questions, .. } = reference_goal();
     assert_eq!(first.run.policy.model.name.as_ref(), MODEL, "row 1: model");
     assert_eq!(first.run.policy.model.effort.as_deref(), Some(b"xhigh".as_slice()), "row 1: effort");
-    assert!(live_task(&world, first.task).reasons.contains(tasks::Reasons::FIRST));
+    assert!(live_task(&world, first.task).run().expect("hosted fixture").reasons.contains(tasks::Reasons::FIRST));
 
     let delegate = delegate(&mut world, &first);
     let child = delegate.task;
@@ -342,7 +342,7 @@ fn the_reference_goals_running_cut_hears_a_cancelled_change_and_its_last_landing
     let row = live_task(&world, first.task);
     assert!(matches!(row.flags.ended_by, tasks::EndedBy::Closer(_)));
     assert_eq!(row.wake.results, tasks::ResultsWake::LastOrFailure);
-    assert!(row.offered.contains(tasks::Reasons::RESULT));
+    assert!(row.offered().contains(tasks::Reasons::RESULT));
 
     let answer = super::change_tool::named_read(
         &mut world,
@@ -381,7 +381,7 @@ fn the_reference_goals_running_cut_hears_a_cancelled_change_and_its_last_landing
     let row = live_task(&world, first.task);
     assert!(row.delegates.is_empty());
     assert_eq!(row.attempt, first.attempt, "still designing in the original run");
-    assert_eq!(row.reasons, tasks::Reasons::FIRST);
+    assert_eq!(row.run().expect("hosted fixture").reasons, tasks::Reasons::FIRST);
     assert_eq!(first.run.policy.instructions.as_ref(), cut);
     assert_eq!(world.assigned.iter().filter(|run| run.task == first.task).count(), 1);
     world.close();
@@ -465,7 +465,7 @@ fn a_tasks_words_to_a_coordinator_are_offered_to_the_run_they_wake() {
             .find(|run| run.task == first.task && run.attempt > first.attempt)
             .expect("task's words wake the idle goal")
             .clone();
-        assert!(live_task(&world, first.task).offered.contains(tasks::Reasons::WORDS));
+        assert!(live_task(&world, first.task).offered().contains(tasks::Reasons::WORDS));
         let offered = next.messages.iter().find(|word| word.number == message).expect("waking words offered");
         assert_eq!(offered.kind, tasks::MessageKind::Words);
         assert_eq!(offered.from, tasks::Party::Task(delegate.task));
@@ -473,7 +473,7 @@ fn a_tasks_words_to_a_coordinator_are_offered_to_the_run_they_wake() {
         assert_eq!(next.messages.iter().filter(|word| word.number == message).count(), 1);
         let sender = live_task(&world, delegate.task);
         assert_eq!(sender.phase, tasks::Phase::Active(tasks::Active::Running { attempt: delegate.attempt }));
-        assert_eq!(sender.last_answer, None, "the report precedes the sender's first run end");
+        assert_eq!(sender.last_answer(), None, "the report precedes the sender's first run end");
         assert_eq!(next.run.policy.instructions.as_ref(), results);
         assert!(
             String::from_utf8_lossy(&next.run.policy.instructions)

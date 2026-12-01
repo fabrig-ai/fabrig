@@ -455,7 +455,7 @@ fn borrowed_stored_bytes_matches_allocator_for_every_retained_row() {
     let mut rows = world.records.values().cloned().collect::<Vec<_>>();
     rows.push(Stored::Live(Box::new(record.clone())));
     let mut preparation = record.clone();
-    preparation.retry_notice =
+    preparation.run_mut().expect("hosted fixture").retry_notice =
         Some(tasks::RetryNotice::Refused { count: 1, reason: Some(b"brief: no slot is free".as_slice().into()) });
     preparation.phase = tasks::Phase::Held {
         was: tasks::Was::Active(tasks::Active::Due),

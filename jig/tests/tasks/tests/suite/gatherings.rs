@@ -414,7 +414,7 @@ fn closer_hold(world: &World, number: u64, outcome: &str) {
     let row = world.record(GATHERING);
     let explanation = t::hold_words(None, row).expect("closer's ending holds the gathering");
     assert!(explanation.bytes.starts_with(format!("Closer {number} {outcome}.").as_bytes()));
-    assert_eq!(row.tries, t::Tries::NONE);
+    assert_eq!(row.tries(), t::Tries::NONE);
     assert_eq!(row.closer, None);
 }
 

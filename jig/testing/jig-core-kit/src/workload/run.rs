@@ -867,7 +867,7 @@ impl Driver {
                     bound,
                     Observation {
                         phase: current.map(|row| &row.phase),
-                        run_tries: current.map_or(0, |row| row.tries.run),
+                        run_tries: current.map_or(0, |row| row.tries().run),
                         stuck: progress
                             .stuck_words
                             .as_deref()

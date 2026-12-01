@@ -48,7 +48,7 @@ fn wake(world: &mut World, previous: &engine::Assignment, kinds: &[tasks::Messag
     world.drain_cut();
     let mut row = live_task(world, previous.task).clone();
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(row.reasons, tasks::Reasons::EMPTY);
+    assert_eq!(row.run().expect("hosted fixture").reasons, tasks::Reasons::EMPTY);
     let mut header = world.store.header();
     row.inbox = kinds
         .iter()

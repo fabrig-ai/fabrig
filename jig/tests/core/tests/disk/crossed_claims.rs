@@ -42,7 +42,7 @@ fn lost_once_then_fresh(world: &mut World, task: u64, attempt: u64) {
         closed_proofs::tries(world),
         tasks::Tries { transient: 0, permanent: 0, run: 0, agent: 0, lost: 1, invalid: 0, infrastructure: 0 }
     );
-    assert_eq!(fixtures::live_row(world, task).refusals, 0);
+    assert_eq!(fixtures::live_row(world, task).run().expect("hosted fixture").refusals, 0);
     world.retry_due();
     closed_proofs::fresh(world);
     assert_eq!(closed_proofs::tail(world), Some(TAIL));
@@ -111,8 +111,8 @@ fn an_in_process_crossed_claim_yet_to_commit_a_turn_is_not_started() {
     config.core.workers_in_process = true;
     world.restart_with(config);
     assert!(world.domain.ready());
-    assert_eq!(fixtures::live_row(&world, task).refusals, 1);
-    assert_eq!(fixtures::live_row(&world, task).tries.lost, 0);
+    assert_eq!(fixtures::live_row(&world, task).run().expect("hosted fixture").refusals, 1);
+    assert_eq!(fixtures::live_row(&world, task).tries().lost, 0);
     assert_eq!(world.clocks(), (now, wall), "settlement waits for no grace");
     closed_proofs::hello(&mut world);
     world.grant_account(1);
@@ -169,10 +169,10 @@ fn a_crossed_successor_before_its_first_turn_starts_fresh_without_a_tail() {
     closed_proofs::restart(&mut world);
     assert!(closed_proofs::proof(&world).crossed);
     assert_eq!(closed_proofs::proof(&world).window, None);
-    let refusals = fixtures::live_row(&world, task).refusals;
+    let refusals = fixtures::live_row(&world, task).run().expect("hosted fixture").refusals;
     world.advance(GRACE);
-    assert_eq!(fixtures::live_row(&world, task).tries.lost, 1);
-    assert_eq!(fixtures::live_row(&world, task).refusals, refusals + 1);
+    assert_eq!(fixtures::live_row(&world, task).tries().lost, 1);
+    assert_eq!(fixtures::live_row(&world, task).run().expect("hosted fixture").refusals, refusals + 1);
     world.advance(Duration::from_millis(100));
     closed_proofs::fresh_because(&world, None);
     assert!(closed_proofs::proof(&world).attempt > attempt);
@@ -227,7 +227,7 @@ fn a_crossed_claims_writer_slot_waits_for_the_read_afresh() {
     assert!(closed_proofs::proof(&world).crossed);
     assert_eq!(world.cancellations, [(task, attempt)]);
     world.end(tasks::End::Failed(tasks::Class::Agent), 0);
-    assert_eq!(fixtures::live_row(&world, task).tries.lost, 1);
+    assert_eq!(fixtures::live_row(&world, task).tries().lost, 1);
     assert!(writer_slot(&world, task, attempt).expect("lost run retains its slot").lost);
     assert_eq!(world.pending_lost_reads.len(), 1, "one resource needs a fresh read");
     // Let the retry become due while the connector's answer is held.

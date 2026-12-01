@@ -6,7 +6,7 @@
 //! full retained results or root shadows.
 use crate::context::{Notice, notice};
 use crate::{
-    Active, Event, Fact, Limits, MakeOrigin, New, Party, Phase, Problem, Refusal, Request, Stored, TaskRecord, Tries,
+    Active, Event, Fact, Limits, MakeOrigin, New, Party, Phase, Problem, Refusal, Request, Stored, TaskRecord,
 };
 use alloc::boxed::Box;
 use skein_lib::{Deadlines, Env, Id, List, Map, Queue, ReplyTo, Rng, Slab, Time, Wall};
@@ -520,7 +520,7 @@ impl Domain {
     /// Worker and window of the task's open suspension (domain/engine/executors.md, 6.2).
     #[must_use]
     pub fn suspension(&self, task: u64) -> Option<crate::Suspension> {
-        record(self, task)?.suspension
+        record(self, task)?.suspension()
     }
 
     /// Reservation a new requester must fund, including this task's live reservations
@@ -1459,11 +1459,12 @@ pub fn deadline(record: &TaskRecord, wall: Wall) -> Option<Wall> {
 
 pub(crate) fn moved_deadline(record: &TaskRecord, deadline: Option<Wall>, wall: Wall) -> Option<Wall> {
     let deadline = deadline?;
-    let age = match record.suspension {
+    let Some(run) = record.run() else { return Some(deadline) };
+    let age = match run.suspension {
         Some(suspension) => wall.as_nanos().saturating_sub(suspension.since.as_nanos()),
         None => 0,
     };
-    Some(Wall::from_nanos(deadline.as_nanos().saturating_add(record.suspended).saturating_add(age)))
+    Some(Wall::from_nanos(deadline.as_nanos().saturating_add(run.suspended).saturating_add(age)))
 }
 
 /// Expire at most one due retry deadline using `env.now` after successful restoration, then advance
@@ -1491,7 +1492,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             Phase::Active(Active::Due | Active::Idle) if crate::person::deadline(task).is_some() => {
                 out.push(Request::PersonStallDue { task: number });
             }
-            Phase::Active(Active::Due) if task.record.suspension.is_some() => {
+            Phase::Active(Active::Due) if task.record.suspension().is_some() => {
                 task.alarm = None;
                 activate(domain, number, out);
             }
@@ -1692,7 +1693,7 @@ fn milestone(
             }
             Some(Phase::Waiting) if task.record.due_reason != crate::Why::Released => crate::Why::Ready,
             Some(Phase::Held { .. }) => crate::Why::Released,
-            Some(Phase::Active(Active::BackingOff { .. })) => crate::Why::Retry { tries: task.record.tries },
+            Some(Phase::Active(Active::BackingOff { .. })) => crate::Why::Retry { tries: task.record.tries() },
             Some(
                 Phase::Waiting
                 | Phase::Closing(_)
@@ -1821,7 +1822,7 @@ pub(crate) fn schedule_alarm(domain: &mut Domain, env: &Env<Limits>, number: u64
     let person_deadline = crate::person::deadline(task);
     let until = match task.record.phase {
         Phase::Active(Active::Due | Active::Idle) if person_deadline.is_some() => person_deadline,
-        Phase::Active(Active::Due) => match task.record.suspension {
+        Phase::Active(Active::Due) => match task.record.suspension() {
             Some(suspension) if suspension.until > env.wall => Some(suspension.until),
             Some(_) | None => None,
         },
@@ -2165,18 +2166,11 @@ pub(crate) fn make_admitted(
             application_delegate,
             session: None,
             talk: None,
-            activation_open: false,
             closer: None,
             parked_result: None,
-            reasons: crate::Reasons::FIRST,
-            offered: crate::Reasons::ALL,
             asked_requester: false,
             words_woken: 0,
             unrecorded: Box::new([]),
-            open_attempt: None,
-            suspension: None,
-            suspended: 0,
-            restarted: false,
             news_wait: None,
             placed: None,
             settings: crate::SettingsRevision { task: domain.newest, run: None },
@@ -2202,15 +2196,12 @@ pub(crate) fn make_admitted(
             changed: env.wall,
             phase_since: env.wall,
             held_since: None,
-            run_since: None,
-            retry_notice: None,
             ended_at: None,
             revision: 0,
             revisions: crate::Revisions { hold: 0, spec: 0, person: 0 },
             milestone: 0,
             activity: 0,
             due_reason: crate::Why::Made,
-            narrowing: false,
             llm_changed: false,
             result_position: 0,
             last_reply: 0,
@@ -2250,14 +2241,9 @@ pub(crate) fn make_admitted(
             turn: 0,
             last_message: 0,
             inbox: Box::new([]),
-            saved: Box::new([]),
             ever_turned: false,
             made: 1,
             attempt: 0,
-            last_answer: None,
-            tries: Tries::NONE,
-            invalid_result: None,
-            refusals: 0,
             phase: Phase::Waiting,
         });
         match task.record.executor() {

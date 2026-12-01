@@ -71,6 +71,7 @@ pub(crate) struct WorkFacts {
     charters: u64,
 }
 
+#[expect(clippy::too_many_lines, reason = "one projection supplies the complete run context")]
 fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Option<Box<RunContext>> {
     let number = task.number;
     let payer = domain.payer(number)?;
@@ -99,8 +100,12 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         Some(work) => (Some(work.root), Some(work.recipes), Some(work.charters)),
         None => (None, None, None),
     };
+    let (activation_open, tries, invalid_result) = match task.run() {
+        Some(run) => (run.activation_open, run.tries, run.invalid_result),
+        None => (false, crate::Tries::NONE, None),
+    };
     Some(Box::new(RunContext {
-        session_wake: task.flags.ended_by == crate::EndedBy::Standing && !task.activation_open,
+        session_wake: task.flags.ended_by == crate::EndedBy::Standing && !activation_open,
         session_kinds: crate::wake::session_kinds(domain, number, &inbox),
         reasons,
         ended_by: task.flags.ended_by,
@@ -151,11 +156,11 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         dependencies: task.dependencies.clone(),
         added: task.added.clone(),
         pending: task.waiting_on.clone(),
-        saved: task.saved.clone(),
+        saved: task.saved().into(),
         previous_attempt: task.attempt,
         ever_turned: task.ever_turned,
-        tries: task.tries,
-        invalid_result: task.invalid_result,
+        tries,
+        invalid_result,
         project: task.project,
         executor: task.executor(),
         spec: task.spec.clone(),

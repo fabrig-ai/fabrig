@@ -458,7 +458,7 @@ pub(crate) fn wake_restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
             ProposalState::Pending { holder: ProposalHolder::Task(holder), since } => {
                 if let Some(row) = record(domain, holder)
                     && row.phase == Phase::Active(crate::Active::Idle)
-                    && crate::reasons::covered(&word(&proposal, since), row.offered)
+                    && crate::reasons::covered(&word(&proposal, since), row.offered())
                 {
                     continue;
                 }

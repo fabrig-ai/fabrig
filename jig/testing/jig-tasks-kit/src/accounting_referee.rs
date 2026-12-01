@@ -48,7 +48,7 @@ fn standing_reset(
     };
     let Funder::Period { project, period } = old_period else { unreachable!() };
     let Funder::Period { project: fresh_project, period: fresh_period } = after.funder else { return None };
-    let ended = before.last_answer != after.last_answer && after.last_answer == Some(before.attempt);
+    let ended = before.last_answer() != after.last_answer() && after.last_answer() == Some(before.attempt);
     let standing = match before.executor() {
         Executor::Agent { .. } => before.flags.ended_by == jig_domain_tasks::EndedBy::Standing,
         Executor::Procedure { .. } => !before.subscriptions.is_empty(),
@@ -602,14 +602,14 @@ fn ended_party_indexes(rows: &BTreeMap<Key, Stored>, requests: &[Request]) -> Re
 }
 
 fn valid_runtime(task: &TaskRecord) -> bool {
-    if task.run_since.is_some() && task.attempt == 0 {
+    if task.run_since().is_some() && task.attempt == 0 {
         return false;
     }
-    let notice_valid = match task.retry_notice {
-        Some(RetryNotice::Failed { count, allowance, ref reason, .. }) => {
-            (task.attempt != 0 || reason.is_some()) && count != 0 && allowance != u32::MAX
+    let notice_valid = match task.retry_notice() {
+        Some(RetryNotice::Failed { count, allowance, reason, .. }) => {
+            (task.attempt != 0 || reason.is_some()) && *count != 0 && *allowance != u32::MAX
         }
-        Some(RetryNotice::Refused { count, .. }) => count != 0,
+        Some(RetryNotice::Refused { count, .. }) => *count != 0,
         None => true,
     };
     if !notice_valid {
@@ -617,17 +617,17 @@ fn valid_runtime(task: &TaskRecord) -> bool {
     }
     match task.phase {
         Phase::Active(Active::Claimed { .. }) | Phase::Held { was: Was::Active(Active::Claimed { .. }), .. } => {
-            task.run_since.is_none()
+            task.run_since().is_none()
         }
         Phase::Active(Active::Running { .. }) | Phase::Held { was: Was::Active(Active::Running { .. }), .. } => {
-            task.run_since.is_some()
+            task.run_since().is_some()
         }
         Phase::Active(Active::BackingOff { .. }) | Phase::Held { was: Was::Active(Active::BackingOff { .. }), .. } => {
-            match task.retry_notice {
+            match task.retry_notice() {
                 Some(RetryNotice::Failed { class, count, allowance, .. }) => {
-                    count == task.tries.of(class) && count <= allowance
+                    *count == task.tries().of(*class) && count <= allowance
                 }
-                Some(RetryNotice::Refused { count, .. }) => count == task.refusals,
+                Some(RetryNotice::Refused { count, .. }) => task.run().is_some_and(|run| *count == run.refusals),
                 None => false,
             }
         }

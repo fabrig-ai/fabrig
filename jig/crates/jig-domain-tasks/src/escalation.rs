@@ -197,7 +197,7 @@ pub(crate) fn wake_restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
             Escalation::Waiting { revision, holder: EscalationHolder::Task(holder), entry, since } => {
                 if let Some(row) = record(domain, holder)
                     && row.phase == Phase::Active(crate::Active::Idle)
-                    && crate::reasons::covered(&word(domain, task, revision, entry, since), row.offered)
+                    && crate::reasons::covered(&word(domain, task, revision, entry, since), row.offered())
                 {
                     continue;
                 }
@@ -471,8 +471,10 @@ pub(crate) fn decide(
         match decision {
             EscalationDecision::Release => {
                 task.record.escalation = Escalation::Unheld { revision };
-                task.record.tries = Tries::NONE;
-                task.record.refusals = 0;
+                if let Some(run) = task.record.run_mut() {
+                    run.tries = Tries::NONE;
+                    run.refusals = 0;
+                }
                 let was = match core::mem::replace(&mut task.record.phase, Phase::Waiting) {
                     Phase::Held { was, why, .. } => {
                         if was == Was::Waiting && why != Hold::Circle {

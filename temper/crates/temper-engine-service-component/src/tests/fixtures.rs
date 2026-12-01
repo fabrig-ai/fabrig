@@ -234,7 +234,6 @@ pub fn forge_table(forges: &[settings::Forge]) -> crate::forges::Forges {
 
 pub const OWNER: Token = Token::new(91);
 
-#[expect(clippy::too_many_lines, reason = "the fixture supplies every retained task field")]
 pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
     use jig_domain_tasks as tasks;
     use skein_lib::Wall;
@@ -245,18 +244,11 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
         application_delegate: false,
         session: None,
         talk: None,
-        activation_open: false,
         closer: None,
         parked_result: None,
-        offered: jig_domain_tasks::Reasons::ALL,
-        reasons: jig_domain_tasks::Reasons::FIRST,
         asked_requester: false,
         words_woken: 0,
         unrecorded: Box::new([]),
-        open_attempt: None,
-        suspension: None,
-        suspended: 0,
-        restarted: false,
         news_wait: None,
         settings: tasks::SettingsRevision { task: 1, run: None },
         charters: 0,
@@ -281,15 +273,12 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
         changed: Wall::EPOCH,
         phase_since: Wall::EPOCH,
         held_since: None,
-        run_since: None,
-        retry_notice: None,
         ended_at: None,
         revision: 0,
         revisions: tasks::Revisions { hold: 0, spec: 0, person: 0 },
         milestone: 0,
         activity: 0,
         due_reason: tasks::Why::Made,
-        narrowing: false,
         llm_changed: false,
         result_position: 0,
         last_reply: 0,
@@ -341,14 +330,9 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
         turn: 0,
         last_message: 0,
         inbox: Box::new([]),
-        saved: Box::new([]),
         ever_turned: false,
         made: 1,
         attempt: 0,
-        last_answer: None,
-        tries: tasks::Tries::NONE,
-        invalid_result: None,
-        refusals: 0,
         phase: tasks::Phase::Waiting,
     }
 }
