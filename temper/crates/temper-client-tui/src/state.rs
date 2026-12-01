@@ -69,6 +69,7 @@ pub struct Tui {
     gave_up: Option<Box<[u8]>>,
     quitting: bool,
     log_shown: bool,
+    calls_shown: bool,
     walk: Option<Walk>,
     brief_shown: bool,
     not_opened: Option<Box<[u8]>>,
@@ -267,6 +268,7 @@ pub enum Told {
     Quitting,
     Stay,
     Log,
+    Calls,
     Theme {
         choice: ThemeChoice,
         terminal: Option<Scheme>,
@@ -344,6 +346,7 @@ impl Tui {
             gave_up: None,
             quitting: false,
             log_shown: false,
+            calls_shown: false,
             walk: None,
             brief_shown: false,
             not_opened: None,
@@ -425,6 +428,11 @@ impl Tui {
     }
     pub(crate) const fn written(&self) -> u64 {
         self.written
+    }
+    /// Whether every call is shown, for this TUI run only.
+    #[must_use]
+    pub const fn calls_shown(&self) -> bool {
+        self.calls_shown
     }
     #[must_use]
     pub const fn columns(&self) -> u16 {
@@ -953,6 +961,10 @@ impl Tui {
                 let changed = !self.log_shown;
                 self.log_shown = true;
                 changed
+            }
+            Told::Calls => {
+                self.calls_shown = !self.calls_shown;
+                true
             }
             Told::Size { columns } => {
                 let changed = self.columns != columns;

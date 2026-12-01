@@ -80,6 +80,7 @@ fn help(root: &Domain, tui: &Tui, words: &Words, lines: &mut List<Box<[u8]>>) {
     } else {
         (Word::KeyEsc, None)
     };
+    let calls = if super::super::conversation_drawn(root, tui) { Some(Word::KeyCalls) } else { None };
     for key in [
         Some(Word::KeyEnter),
         Some(Word::KeyTab),
@@ -87,6 +88,7 @@ fn help(root: &Domain, tui: &Tui, words: &Words, lines: &mut List<Box<[u8]>>) {
         Some(Word::KeyPage),
         Some(esc),
         pane,
+        calls,
         Some(if tui.front() { Word::KeyCloseFront } else { Word::KeyClose }),
     ]
     .into_iter()

@@ -1471,6 +1471,138 @@ fn reply_states() {
 }
 
 #[test]
+fn calls_key_is_available_on_the_built_conversation() {
+    assert_eq!(crate::calls_key(&f::view()), None);
+    for (name, project, chat, state, words, expected) in [
+        ("chat", true, true, TaskState::Idle, b"".as_slice(), Some(TuiEvent::Calls)),
+        ("chat with words", true, true, TaskState::Idle, b"unsent", Some(TuiEvent::Calls)),
+        ("chat with command list", true, true, TaskState::Idle, b"/", Some(TuiEvent::Calls)),
+        ("design session with pane at all", true, true, TaskState::Session, b"", Some(TuiEvent::Calls)),
+        ("ended chat", true, true, TaskState::Ended, b"", Some(TuiEvent::Calls)),
+        ("talk", true, false, TaskState::Idle, b"", Some(TuiEvent::Calls)),
+        ("launchpad", true, false, TaskState::Idle, b"", None),
+        ("welcome", false, false, TaskState::Idle, b"", None),
+        ("starting", false, false, TaskState::Idle, b"", None),
+        ("place not yet started", true, true, TaskState::Idle, b"", None),
+    ] {
+        let mut tui = Tui::new(f::ADDRESS);
+        tui.step(Told::Size { columns: 110 });
+        let draft = state == TaskState::Session;
+        let mut root = match name {
+            "talk" => super::chat::talk_root("open"),
+            "starting" => f::starting().0,
+            _ => root_state(project, true, chat, false, draft, state),
+        };
+        if name == "welcome" || name == "starting" {
+            tui.step(Told::Front { set_up: name == "starting", box_log: Box::default(), site: Box::default() });
+        }
+        if name == "place not yet started" {
+            tui.step(Told::Place { command: Some(crate::Own::Draft) });
+        }
+        if !words.is_empty() {
+            act(&mut root, d::pages::Act::MessageWords { words: words.into() });
+        }
+        let mode = d::pages::chat::document::Mode::Draft;
+        if draft {
+            act(&mut root, d::pages::Act::Mode { mode });
+        }
+        let mut view = f::view();
+        f::build(&mut view, &tui, &root);
+        assert_eq!(crate::calls_key(&view), expected, "{name}");
+        if draft {
+            assert_eq!(view.pane_mode(), Some(mode));
+        }
+        if !words.is_empty() {
+            let field = view.tree().find(view.box_node().unwrap()).unwrap();
+            assert_eq!(field.value.as_ref().unwrap().text.as_ref(), words);
+        }
+        if words == b"/" {
+            assert_eq!(crate::escape(&view), Some(TuiEvent::Dismiss));
+        }
+    }
+}
+
+#[test]
+fn the_calls_hint_yields_before_the_pane_goal() {
+    const PANE: &str = "pane: half · Ctrl-o widens · /goal starts a goal from the draft";
+    const FIT: u16 = 144;
+    let root = f::GoalCase::READY.root();
+    let words = f::words();
+    let mut tui = Tui::new(f::ADDRESS);
+    for (name, columns, flip, notice, right) in [
+        ("hidden", FIT, false, false, PANE),
+        (
+            "shown",
+            FIT,
+            true,
+            false,
+            "pane: half · Ctrl-o widens · /goal starts a goal from the draft · every call shown · Ctrl-t hides them",
+        ),
+        ("one column short", FIT.checked_sub(1).unwrap(), false, false, PANE),
+        ("pane goal goes next", 104, false, false, "pane: half · Ctrl-o widens"),
+        ("notice", FIT, false, true, "Still signing in"),
+    ] {
+        if flip {
+            tui.step(Told::Calls);
+        }
+        tui.step(Told::Size { columns });
+        tui.step(Told::Notice { notice: if notice { Some(crate::Notice::SigningIn) } else { None } });
+        let mut part = foot::read(&root, &tui, &words, f::NOW);
+        part.closed = Some("model · high".as_bytes().into());
+        part.needs = d::pages::needs::Count::default();
+        let view = draw(part);
+        let tree = view.tree();
+        let (_, half) = f::bottom_halves(tree);
+        assert_eq!(f::text(tree, half).as_ref(), right.as_bytes(), "{name}");
+        if flip {
+            assert!(has(tree, look::HINT, b"every call shown"));
+            assert!(has(tree, look::HINT, b"Ctrl-t hides them"));
+            let shown = f::find(tree, Role::Text, b"every call shown");
+            let next = f::index(tree, shown.id).checked_add(usize::try_from(shown.size).unwrap()).unwrap();
+            let separator = tree.nodes().get(next).unwrap();
+            assert_eq!(separator.styles.as_slice(), &[look::FAINT]);
+            assert_eq!(f::text(tree, separator).as_ref(), " · ".as_bytes());
+        }
+    }
+}
+
+#[test]
+fn the_calls_hint_follows_other_quiet_line_parts() {
+    const COLUMNS: u16 = 150;
+    const HINT: &str = "every call shown · Ctrl-t hides them";
+    let words = f::words();
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Calls);
+    tui.step(Told::Size { columns: COLUMNS });
+    tui.step(Told::ReplyAside { turn: super::chat::REPLY_TURN });
+    for (name, left, right) in [
+        ("chat", "● Live · Demo · model · high", HINT),
+        (
+            "paused chat with a pane and a need",
+            "● Live · Demo · model · high",
+            "paused · a message resumes it · pane: folded · Ctrl-o opens · every call shown · Ctrl-t hides them · 1 needs you",
+        ),
+        ("talk", "● Live · Hello · Porter", "this session 9 min · 42 · every call shown · Ctrl-t hides them"),
+    ] {
+        let root = match name {
+            "paused chat with a pane and a need" => root_state(true, true, true, false, true, TaskState::Paused),
+            "talk" => super::chat::talk_root("open"),
+            _ => root(true, true, true, false, false),
+        };
+        let wall = skein_lib::Wall::from_nanos(9 * 60_000_000_000);
+        let mut part = foot::read(&root, &tui, &words, wall);
+        if name == "paused chat with a pane and a need" {
+            part.needs = d::pages::needs::Count { count: 1, cut: false };
+        }
+        let view = draw(part);
+        let tree = view.tree();
+        let (first, second) = f::bottom_halves(tree);
+        assert_eq!(f::text(tree, first).as_ref(), left.as_bytes(), "{name}");
+        assert_eq!(f::text(tree, second).as_ref(), right.as_bytes(), "{name}");
+    }
+}
+
+#[test]
 #[expect(clippy::disallowed_methods, reason = "check the help key rows in order, after the commands")]
 fn help_keys_follow_the_screen() {
     const LEAVE: &str = "← at the start goes back";
@@ -1478,18 +1610,20 @@ fn help_keys_follow_the_screen() {
     const ESC: &str = "Esc closes a list";
     const STOP: &str = "Esc stops the agent or closes a list";
     const PANE: &str = "Ctrl-o cycles the draft pane";
+    const CALLS: &str = "Ctrl-t shows or hides every call";
     let words = f::words();
-    for (name, navigation, escape, pane) in [
-        ("launchpad", LIST, ESC, None),
-        ("chat", LEAVE, STOP, Some(PANE)),
-        ("talk", LEAVE, ESC, None),
-        ("place", LEAVE, ESC, None),
+    for (name, navigation, escape, pane, calls) in [
+        ("launchpad", LIST, ESC, None, None),
+        ("chat", LEAVE, STOP, None, Some(CALLS)),
+        ("draft", LEAVE, STOP, Some(PANE), Some(CALLS)),
+        ("talk", LEAVE, ESC, None, Some(CALLS)),
+        ("place", LEAVE, ESC, None, None),
     ] {
         let mut tui = Tui::new(f::ADDRESS);
         let mut root = if name == "talk" {
             super::chat::talk_root("closed")
         } else {
-            root(true, true, name == "chat" || name == "place", false, name == "chat")
+            root(true, true, name != "launchpad", false, name == "draft")
         };
         if name == "place" {
             tui.step(Told::Place { command: Some(crate::Own::Tell) });
@@ -1504,6 +1638,7 @@ fn help_keys_follow_the_screen() {
             Some("PgUp and PgDn read back"),
             Some(escape),
             pane,
+            calls,
             Some("Ctrl+C closes temper"),
         ];
         for line in expected.into_iter().flatten() {

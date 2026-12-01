@@ -26,6 +26,7 @@ pub enum Event {
     Open { address: Box<[u8]> },
     Walk { object: jig_client::contract::ObjectKey, step: WalkStep },
     EndWalk,
+    Calls,
     Theme { choice: Option<crate::theme::ThemeChoice> },
     Way { template: u32 },
 }

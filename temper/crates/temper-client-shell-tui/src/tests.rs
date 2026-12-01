@@ -315,6 +315,80 @@ fn box_stages_in_a_live_or_replayed_turn_use_its_wall() {
 }
 
 #[test]
+fn control_t_records_the_frame_before_calls_are_shown() {
+    use crate::journey::{Facts, Line, Recorder, lines, prove};
+    let facts = Facts {
+        seed: 7,
+        now: Time::ZERO,
+        wall: Wall::EPOCH,
+        size: Size { rows: 24, columns: 120 },
+        scheme: Some(Scheme::Dark),
+        background: None,
+        plain: false,
+        version: Box::default(),
+        address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
+        local: false,
+        front: false,
+        set_up: false,
+        box_log: Box::default(),
+        site: Box::default(),
+        boxed: false,
+        note: None,
+        kept: Vec::new(),
+        credential: Some(Secret::new(Box::new([7; 40]))),
+    };
+    let (mut host, start) = facts.start();
+    let mut recorder = Recorder::new(&facts);
+    let mut report = |host: &mut Host, now, report| {
+        host.clocks(now, Wall::EPOCH);
+        recorder.turn(now, Wall::EPOCH);
+        let mut asked = Vec::new();
+        let mut pending = std::collections::VecDeque::from([report]);
+        while let Some(report) = pending.pop_front() {
+            for request in recorder.report(host, report).asked {
+                pending.extend(background_reply(&request));
+                asked.push(request);
+            }
+        }
+        recorder.deadline(host.deadline());
+        host.frame();
+        Duties { asked, ..Duties::default() }
+    };
+    report(&mut host, Time::ZERO, start);
+    let hello = hello_for_me(&host, launchpad_me(true));
+    let mut duties = report(
+        &mut host,
+        Time::from_nanos(1),
+        Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(hello) }),
+    );
+    let now = Time::from_nanos(host.env.limits.client.domain.backoff.first.as_nanos());
+    duties.asked.extend(report(&mut host, now, Report::Due).asked);
+    let w::Subject::Tasks(mut subject) = home_subject(&duties) else { panic!("chat tasks subject") };
+    subject.query.project = None;
+    subject.query.parts = List::with_capacity(0);
+    let chats = watch(&duties, &w::Subject::Tasks(subject));
+    let tasks = tasks_with_parts(&home_tasks(false), 0);
+    report(&mut host, now, delivery_report(chats, &w::DeliveryValue::Tasks(tasks)));
+    report(&mut host, now, Report::Key(Key::Up));
+    report(&mut host, now, Report::Key(Key::Enter));
+    assert_eq!(host.root.pages().address(), &Address::Chat { task: NEWEST });
+    let before = host.frame().print();
+    let key = Key::Control(b't');
+    report(&mut host, now, Report::Key(key.clone()));
+
+    let saved = recorder.save(&mut host);
+    let records = lines(&saved).expect("recording");
+    let at = records.iter().position(|line| matches!(line, Line::Key { key: found, .. } if found == &key)).unwrap();
+    assert!(matches!(&records[at], Line::Key { event: Some(event), .. } if event.as_ref() == b"Calls"));
+    assert!(
+        matches!(&records[at - 1], Line::Mark(Some(frame)) if *frame == before),
+        "Ctrl-t marks the frame it acts on"
+    );
+    assert!(text(&mut host).contains("every call shown · Ctrl-t hides them"));
+    assert!(prove(&saved).is_ok(), "replay proves the toggle and the frame it marked");
+}
+
+#[test]
 fn a_pasted_link_is_checked_before_it_is_sent() {
     let rows = [
         (vec![Key::Paste(b"not a link".as_slice().into()), Key::Enter], false, "That is not a sign-in link"),

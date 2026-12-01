@@ -70,6 +70,7 @@ pub struct View {
     page: Option<Box<[u8]>>,
     focus: Option<Box<[u8]>>,
     pane: Option<(Mode, Mode)>,
+    conversation: bool,
     box_empty: bool,
     list_entry: bool,
 }
@@ -92,6 +93,7 @@ impl View {
             page: None,
             focus: None,
             pane: None,
+            conversation: false,
             box_empty: false,
             list_entry: false,
         }
@@ -416,6 +418,19 @@ pub fn sign_in_drawn(root: &Domain, tui: &Tui) -> bool {
     root.client().link().state == Link::SignedOut && tui.local() != Local::Signing
 }
 
+/// Whether the chat or talk address is drawn as a conversation, rather than replaced by another screen.
+fn conversation_drawn(root: &Domain, tui: &Tui) -> bool {
+    if let Address::Chat { .. } | Address::Talk { .. } = root.pages().address() {
+        tui.place().is_none()
+            && !refused(root, tui)
+            && !sign_in_drawn(root, tui)
+            && !starting::shown(root, tui)
+            && !welcome::shown(root, tui)
+    } else {
+        false
+    }
+}
+
 /// The sign-in has not landed: the link is signed out, or `me` is not yet read.
 #[must_use]
 pub fn landing(root: &Domain) -> bool {
@@ -441,6 +456,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.reply = Box::default();
         view.row_event = None;
         view.pane = None;
+        view.conversation = false;
         view.rows.clear();
         view.picked = None;
         view.box_empty = false;
@@ -516,7 +532,6 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     view.built = Some((root_shown, revision));
 }
 /// The signed-in tree from data alone (client/tui/pages/README.md).
-#[expect(clippy::manual_map, reason = "step code reads optional pane facts with an explicit match")]
 pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     view.shown = view.shown.wrapping_add(1);
     view.tick = signed.foot.tick;
@@ -530,12 +545,12 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     if let Some(tick) = body_tick {
         view.tick = Some(view.tick.unwrap_or(tick).min(tick));
     }
-    view.pane = match &signed.body {
+    (view.conversation, view.pane) = match &signed.body {
         Body::Chat(part) => match &part.pane {
-            Some(pane) => Some((pane.mode, pane.next)),
-            None => None,
+            Some(pane) => (true, Some((pane.mode, pane.next))),
+            None => (true, None),
         },
-        Body::Place(_) | Body::Welcome(_) | Body::Launchpad(_) | Body::Starting(_) => None,
+        Body::Place(_) | Body::Welcome(_) | Body::Launchpad(_) | Body::Starting(_) => (false, None),
     };
     view.picked = None;
     view.row_event = None;
@@ -918,4 +933,10 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
 pub fn pane_key(view: &View) -> Option<Event> {
     let (_shown, mode) = view.pane?;
     Some(Event::Act { act: temper_client_domain::pages::Act::Mode { mode } })
+}
+
+/// Ctrl-t, decoded against the tree last built.
+#[must_use]
+pub fn calls_key(view: &View) -> Option<Event> {
+    if view.conversation { Some(Event::Calls) } else { None }
 }
