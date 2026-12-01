@@ -4,11 +4,6 @@
 
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.
-- **Not yet:** 3: a home's and a repository's read judged laid on
-  itself. [in flight: change 29603]
-- **Not yet:** 4: the tree that will land judged again laid on the tree
-  below where it faults laid on nothing, and a search's probes laid on
-  the round's base. [in flight: change 29604]
 
 - **Design departs:** 2: a home without method is not watched for moves; a
   first `.temper/ways.toml` added from outside temper is read at the next
