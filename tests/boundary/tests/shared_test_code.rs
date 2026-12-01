@@ -7,6 +7,7 @@
 use std::fs;
 
 use fabrig_boundary::shared_test_code::{Exception, Sharing, findings, measure};
+use fabrig_boundary::snapshot::Snapshot;
 use fabrig_boundary::{Trees, packages};
 use serde_json::{Value, json};
 use skein_scratch::Scratch;
@@ -31,13 +32,14 @@ fn package(scratch: &Scratch, name: &str, directory: &str, targets: &[Value]) ->
 
 fn scan(scratch: &Scratch, members: &[Value]) -> (Vec<Sharing>, usize) {
     let metadata = json!({"workspace_members": members.iter().map(|package| &package["id"]).collect::<Vec<_>>(), "packages": members});
-    let mut trees = Trees::default();
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    let mut trees = Trees::new(&snapshot);
     let sharings = packages(&metadata.to_string())
         .expect("fixture metadata")
         .iter()
-        .map(|package| measure(scratch.path(), package, &mut trees))
+        .map(|package| measure(&snapshot, package, &mut trees))
         .collect();
-    (sharings, trees.read)
+    (sharings, trees.read())
 }
 
 #[test]

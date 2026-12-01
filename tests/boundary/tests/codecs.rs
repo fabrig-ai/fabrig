@@ -9,8 +9,9 @@
 use std::fs;
 
 use fabrig_boundary::codecs::{
-    Allowance, Exception, VersionAllowance, dependency_prefix_findings, findings, packages, version_findings,
+    Allowance, Exception, Package, VersionAllowance, dependency_prefix_findings, findings, version_findings,
 };
+use fabrig_boundary::snapshot::Snapshot;
 use serde_json::Value;
 use skein_scratch::Scratch;
 
@@ -27,6 +28,11 @@ fn scratch(files: &[&str]) -> Scratch {
         fs::write(path, source).expect("write fixture source");
     }
     scratch
+}
+
+fn packages(scratch: &Scratch, metadata: &str) -> Result<Vec<Package>, String> {
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture");
+    fabrig_boundary::codecs::packages(&snapshot, metadata)
 }
 
 fn fixture_metadata(scratch: &Scratch, dependencies: &Value) -> Value {
@@ -56,7 +62,7 @@ fn normal_workspace_dependencies_use_package_names() {
         ]),
     );
     metadata["packages"].as_array_mut().expect("fixture packages").push(serde_json::json!({"id": "external"}));
-    let packages = packages(&metadata.to_string()).expect("fixture metadata");
+    let packages = packages(&scratch, &metadata.to_string()).expect("fixture metadata");
     assert_eq!(findings(&packages, &[], &[]), ["a: normal dependency on workspace member b"]);
 }
 
@@ -69,7 +75,7 @@ fn only_normal_dependencies_count_under_any_target() {
         (Value::Null, serde_json::json!("cfg(unix)"), vec!["a: normal dependency on workspace member b"]),
     ] {
         let metadata = fixture_metadata(&scratch, &serde_json::json!([{"name": "b", "kind": kind, "target": target}]));
-        let packages = packages(&metadata.to_string()).expect("fixture metadata");
+        let packages = packages(&scratch, &metadata.to_string()).expect("fixture metadata");
         assert_eq!(findings(&packages, &[], &[]), expected, "kind {kind}, target {target}");
     }
 }
@@ -84,7 +90,7 @@ fn box_dependency_findings(name: &str, dependencies: &Value) -> Vec<String> {
             "dependencies": dependencies
         }]
     });
-    let packages = packages(&metadata.to_string()).expect("fixture metadata");
+    let packages = packages(&scratch, &metadata.to_string()).expect("fixture metadata");
     dependency_prefix_findings(&packages, "temper-box-machine", "temper-", "temper-forge-setup")
 }
 
@@ -133,14 +139,17 @@ fn records_not_glue_make_a_codec() {
     for (file, record) in [("people.rs", true), ("layouts.rs", false)] {
         let scratch = scratch(&[&format!("a/src/generated/{file}")]);
         let metadata = fixture_metadata(&scratch, &serde_json::json!([{"name": "b", "kind": null}]));
-        let packages = packages(&metadata.to_string()).expect("fixture metadata");
+        let packages = packages(&scratch, &metadata.to_string()).expect("fixture metadata");
         let expected = if record { vec!["a: normal dependency on workspace member b"] } else { vec![] };
         assert_eq!(findings(&packages, &[], &[]), expected, "{file}");
     }
     let scratch = scratch(&[]);
     fs::create_dir_all(scratch.path().join("a/src/generated/people.rs")).expect("record-shaped directory");
     let metadata = fixture_metadata(&scratch, &serde_json::json!([{"name": "b", "kind": null}]));
-    assert_eq!(findings(&packages(&metadata.to_string()).expect("fixture metadata"), &[], &[]), Vec::<String>::new());
+    assert_eq!(
+        findings(&packages(&scratch, &metadata.to_string()).expect("fixture metadata"), &[], &[]),
+        Vec::<String>::new()
+    );
 }
 
 #[test]
@@ -148,7 +157,7 @@ fn allowances_match_dependencies_and_only_shrink() {
     let scratch = scratch(&["a/src/generated/people.rs"]);
     let allowed = [Allowance { package: "a", dependency: "b", reason: "fixture channel vocabulary" }];
     let metadata = fixture_metadata(&scratch, &serde_json::json!([{"name": "b", "kind": null}]));
-    let packages = packages(&metadata.to_string()).expect("fixture metadata");
+    let packages = packages(&scratch, &metadata.to_string()).expect("fixture metadata");
     assert_eq!(findings(&packages, &allowed, &[]), Vec::<String>::new());
     assert_eq!(
         findings(&packages, &[Allowance { package: "a", dependency: "c", reason: "different dependency" }], &[]),
@@ -163,7 +172,7 @@ fn allowances_match_dependencies_and_only_shrink() {
     );
     for dependencies in [serde_json::json!([]), serde_json::json!([{"name": "b", "kind": "dev"}])] {
         let metadata = fixture_metadata(&scratch, &dependencies);
-        let packages = self::packages(&metadata.to_string()).expect("fixture metadata");
+        let packages = self::packages(&scratch, &metadata.to_string()).expect("fixture metadata");
         assert_eq!(
             findings(&packages, &allowed, &[]),
             ["a -> b (fixture channel vocabulary): remove it: the check's allowances only shrink"]
@@ -182,14 +191,14 @@ fn exceptions_excuse_every_package_finding_and_only_shrink() {
             {"name": "b", "kind": null, "target": "cfg(unix)"}
         ]),
     );
-    let packages = packages(&metadata.to_string()).expect("fixture metadata");
+    let packages = packages(&scratch, &metadata.to_string()).expect("fixture metadata");
     assert_eq!(
         findings(&packages, &[], &[]),
         ["a: normal dependency on workspace member b", "a: normal dependency on workspace member c"]
     );
     assert_eq!(findings(&packages, &[], &exceptions), Vec::<String>::new());
     let metadata = fixture_metadata(&scratch, &serde_json::json!([]));
-    let packages = self::packages(&metadata.to_string()).expect("fixture metadata");
+    let packages = self::packages(&scratch, &metadata.to_string()).expect("fixture metadata");
     assert_eq!(findings(&packages, &[], &exceptions), ["a (until G3): remove it: the check's exceptions only shrink"]);
     assert_eq!(
         findings(&packages, &[], &[Exception { what: "gone", until: "split" }]),
@@ -204,7 +213,7 @@ fn generated_families_hold_one_version_not_glue() {
         let scratch = scratch(&[&path]);
         fs::write(scratch.path().join(&path), "// no record header\n").expect("non-record module");
         let metadata = fixture_metadata(&scratch, &serde_json::json!([]));
-        let packages = packages(&metadata.to_string()).expect("fixture metadata");
+        let packages = packages(&scratch, &metadata.to_string()).expect("fixture metadata");
         let failures = version_findings(&packages, &[]);
         assert_eq!(failures.len(), 1, "{failures:?}");
         assert!(
@@ -215,7 +224,7 @@ fn generated_families_hold_one_version_not_glue() {
     let scratch = scratch(&["a/src/generated/tasks.rs", "a/src/generated/layouts.rs"]);
     let metadata = fixture_metadata(&scratch, &serde_json::json!([]));
     assert_eq!(
-        version_findings(&packages(&metadata.to_string()).expect("fixture metadata"), &[]),
+        version_findings(&packages(&scratch, &metadata.to_string()).expect("fixture metadata"), &[]),
         Vec::<String>::new()
     );
 }
@@ -240,7 +249,7 @@ fn current_texts_group_versions_not_parts() {
     ] {
         let scratch = scratch(&files);
         let metadata = fixture_metadata(&scratch, &serde_json::json!([]));
-        let packages = packages(&metadata.to_string()).expect("fixture metadata");
+        let packages = packages(&scratch, &metadata.to_string()).expect("fixture metadata");
         assert_eq!(version_findings(&packages, &[]), expected, "{files:?}");
     }
 }
@@ -250,7 +259,7 @@ fn invalid_text_names_are_never_excused() {
     for name in ["notes.schema", "X-v1.schema", "x-v.schema", "x-v1-.schema", "x-v1tail.schema"] {
         let scratch = scratch(&[&format!("a/schema/{name}"), "a/schema/x-v1.schema", "a/schema/x-v2.schema"]);
         let metadata = fixture_metadata(&scratch, &serde_json::json!([]));
-        let packages = packages(&metadata.to_string()).expect("fixture metadata");
+        let packages = packages(&scratch, &metadata.to_string()).expect("fixture metadata");
         for allowed in [&[][..], &[VersionAllowance { package: "a", reason: "fixture" }][..]] {
             let failures = version_findings(&packages, allowed);
             assert!(
@@ -272,7 +281,7 @@ fn version_allowances_excuse_schema_versions_and_only_shrink() {
         "b/schema/people-v17.schema",
     ]);
     let metadata = fixture_metadata(&scratch, &serde_json::json!([]));
-    let packages = packages(&metadata.to_string()).expect("fixture metadata");
+    let packages = packages(&scratch, &metadata.to_string()).expect("fixture metadata");
     assert_eq!(
         version_findings(&packages, &[]),
         ["a: schema text family x has versions {1, 2}", "b: schema text family people has versions {16, 17}"]
@@ -281,7 +290,7 @@ fn version_allowances_excuse_schema_versions_and_only_shrink() {
     assert_eq!(version_findings(&packages, &allowed), ["b: schema text family people has versions {16, 17}"]);
     let scratch = self::scratch(&["a/src/generated/x.rs", "a/schema/x-v2.schema"]);
     let metadata = fixture_metadata(&scratch, &serde_json::json!([]));
-    let packages = self::packages(&metadata.to_string()).expect("fixture metadata");
+    let packages = self::packages(&scratch, &metadata.to_string()).expect("fixture metadata");
     assert_eq!(version_findings(&packages, &allowed), ["a (fixture): remove it: the check's allowances only shrink"]);
 }
 
@@ -290,7 +299,7 @@ fn unreadable_version_sources_are_never_excused() {
     for directory in ["src/generated", "schema"] {
         let scratch = scratch(&[&format!("a/{directory}")]);
         let metadata = fixture_metadata(&scratch, &serde_json::json!([]));
-        let packages = packages(&metadata.to_string()).expect("fixture metadata");
+        let packages = packages(&scratch, &metadata.to_string()).expect("fixture metadata");
         let failures = version_findings(&packages, &[VersionAllowance { package: "a", reason: "fixture" }]);
         assert_eq!(failures.len(), 2, "{failures:?}");
         assert!(failures[0].starts_with("a: ") && failures[0].contains(directory), "{failures:?}");
@@ -301,7 +310,7 @@ fn unreadable_version_sources_are_never_excused() {
 #[test]
 fn metadata_requires_readable_fields() {
     let scratch = scratch(&[]);
-    assert!(packages("not JSON").expect_err("invalid JSON").contains("metadata"));
+    assert!(packages(&scratch, "not JSON").expect_err("invalid JSON").contains("metadata"));
     for (pointer, value, why) in [
         ("/workspace_members", Value::Null, "workspace_members"),
         ("/workspace_members/0", Value::Null, "workspace member"),
@@ -316,7 +325,7 @@ fn metadata_requires_readable_fields() {
     ] {
         let mut metadata = fixture_metadata(&scratch, &serde_json::json!([{"name": "b", "kind": null}]));
         *metadata.pointer_mut(pointer).expect("fixture field") = value;
-        let failure = packages(&metadata.to_string()).expect_err("unreadable metadata");
+        let failure = packages(&scratch, &metadata.to_string()).expect_err("unreadable metadata");
         assert!(failure.contains(why), "{pointer}: {failure}");
     }
 }
@@ -326,7 +335,7 @@ fn unreadable_generated_directories_are_never_excused() {
     let scratch = scratch(&["a/src/generated", "b/src/generated/people.rs"]);
     let mut metadata = fixture_metadata(&scratch, &serde_json::json!([]));
     metadata["packages"][1]["dependencies"] = serde_json::json!([{"name": "a", "kind": null}]);
-    let packages = packages(&metadata.to_string()).expect("fixture metadata");
+    let packages = packages(&scratch, &metadata.to_string()).expect("fixture metadata");
     let failures = findings(&packages, &[], &[Exception { what: "b", until: "G3" }]);
     assert_eq!(failures.len(), 1, "{failures:?}");
     assert!(failures[0].starts_with("a: ") && failures[0].contains("src/generated"), "{failures:?}");

@@ -53,7 +53,7 @@ struct Reads {
     file_type: OnceLock<io::Result<fs::FileType>>,
     link: OnceLock<io::Result<OsString>>,
     content: OnceLock<io::Result<Content>>,
-    is_file: OnceLock<bool>,
+    file: OnceLock<io::Result<bool>>,
     directory: OnceLock<io::Result<()>>,
     canonical: OnceLock<io::Result<PathBuf>>,
 }
@@ -66,6 +66,10 @@ enum Content {
 impl Reads {
     fn file_type(&self, path: &Path) -> Result<fs::FileType, &io::Error> {
         self.file_type.get_or_init(|| fs::symlink_metadata(path).map(|metadata| metadata.file_type())).as_ref().copied()
+    }
+
+    fn check_directory(&self, path: &Path) -> Result<(), &io::Error> {
+        self.directory.get_or_init(|| fs::read_dir(path).map(drop)).as_ref().copied()
     }
 
     fn content(&self, path: &Path) -> Result<&Content, &io::Error> {
@@ -294,7 +298,7 @@ impl Snapshot {
     /// Returns `fs::read_dir`'s error, or `InvalidInput` outside the root.
     pub fn check_directory(&self, path: &Path) -> Result<(), &io::Error> {
         let absolute = self.absolute_path(path)?;
-        self.reads(&absolute).directory.get_or_init(|| fs::read_dir(absolute).map(drop)).as_ref().copied()
+        self.reads(&absolute).check_directory(&absolute)
     }
 
     /// Resolve a named path for rules that check where a symlink points.
@@ -309,7 +313,50 @@ impl Snapshot {
     /// Whether following the path reaches a regular file.
     #[must_use]
     pub fn is_file(&self, path: &Path) -> bool {
-        self.absolute_path(path).is_ok_and(|absolute| *self.reads(&absolute).is_file.get_or_init(|| absolute.is_file()))
+        self.file(path).unwrap_or(false)
+    }
+
+    /// A following file probe for rules that distinguish a metadata failure from a non-file.
+    pub(crate) fn file(&self, path: &Path) -> Result<bool, &io::Error> {
+        let absolute = self.absolute_path(path)?;
+        self.reads(&absolute)
+            .file
+            .get_or_init(|| fs::metadata(&absolute).map(|metadata| metadata.is_file()))
+            .as_ref()
+            .copied()
+    }
+
+    /// The listed, immediate entries. Check the directory opens, but take its
+    /// entries from the snapshot, not from disk. Some rules also distinguish a
+    /// missing directory from a symlink with a missing target.
+    pub(crate) fn direct_entries<'a>(
+        &'a self,
+        directory: &'a Path,
+        dangling_is_missing: bool,
+    ) -> Result<impl Iterator<Item = PathBuf> + 'a, &'a io::Error> {
+        let absolute = self.absolute_path(directory)?;
+        let reads = self.reads(&absolute);
+        let relative = self.relative(directory).expect("snapshot path under root");
+        let entries = match reads.check_directory(&absolute) {
+            Ok(()) => relative.to_str().map_or(&[][..], |relative| self.under(relative)),
+            Err(why) if why.kind() == io::ErrorKind::NotFound => {
+                if !dangling_is_missing {
+                    match reads.file_type(&absolute) {
+                        Ok(_) => return Err(why),
+                        Err(why) if why.kind() == io::ErrorKind::NotFound => (),
+                        Err(why) => return Err(why),
+                    }
+                }
+                &[]
+            }
+            Err(why) => return Err(why),
+        };
+        Ok(entries.iter().map(Path::new).filter_map(move |path| {
+            if path.parent()? != relative {
+                return None;
+            }
+            Some(directory.join(path.file_name()?))
+        }))
     }
 
     /// One workspace-only `cargo metadata` at the root, its standard output.
