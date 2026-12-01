@@ -5,7 +5,7 @@
 )]
 use super::*;
 use alloc::vec::Vec;
-use jig_domain_core::test_access;
+use jig_domain_core::{AtBound, test_access};
 use jig_domain_people as people;
 use skein_lib::{Queue, Wall};
 
@@ -157,7 +157,7 @@ fn idle_approval() -> (Domain, Env<Limits>, forge::ApprovalWait) {
 #[test]
 fn approval_bound_matches_the_cores_floored_sign_off_wait() {
     use jig_domain_contract::{Connector, Up, procedures};
-    use jig_domain_core::{Reported, ReportedBound, WaitObject};
+    use jig_domain_core::{Bound, Reported, ReportedBound, WaitKind, WaitObject};
     for (ready, expected) in [(7, SIGN_OFF_FLOOR_NS + SIGN_OFF_NS), (18, 18 + SIGN_OFF_NS)] {
         let (mut domain, mut env, waiting) = idle_approval();
         let task = waiting.task;
@@ -170,12 +170,22 @@ fn approval_bound_matches_the_cores_floored_sign_off_wait() {
             since: Wall::from_nanos(ready),
             bound: ReportedBound::Figure(AtBound::Overdue),
         }]));
+        let mut out = Queue::uncapped();
         jig_domain_core::engine::step(
             &mut domain.engine,
             &crate::limits::environment_core(&env),
             jig_domain_core::Event::Connector(Connector(0), Up::Procedures(procedures::Up::Waits { task, waits })),
-            &mut Queue::uncapped(),
+            &mut out,
         );
+        while let Some(output) = out.pop() {
+            if let jig_domain_core::Request::Ask(
+                Connector(0),
+                jig_domain_contract::Ask::Procedures(procedures::Ask::WaitsChanged { task, waits }),
+            ) = output
+            {
+                domain.forge.keep_procedure_waits(task, &waits);
+            }
+        }
         let expected = Wall::from_nanos(expected);
         let listed = test_access::core(&domain.engine).waits(task);
         let sign_off = listed.own.iter().find(|wait| wait.kind == WaitKind::SignOff).expect("listed sign-off wait");

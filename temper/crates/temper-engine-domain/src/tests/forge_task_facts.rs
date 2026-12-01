@@ -147,6 +147,8 @@ impl Story {
                     | procedures::Ask::PersonSeeded { .. }
                     | procedures::Ask::StepMade { .. }
                     | procedures::Ask::StepRefused { .. }
+                    | procedures::Ask::PersonQuestionMade { .. }
+                    | procedures::Ask::WaitsChanged { .. }
                     | procedures::Ask::WaitsRefused { .. } => {}
                 }
             }

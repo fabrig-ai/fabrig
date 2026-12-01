@@ -62,6 +62,10 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
         Ask::Procedures(procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. }) => {
             unreachable!("seed replies go to the forge's requesting route")
         }
+        Ask::Procedures(procedures::Ask::WaitsChanged { task, waits }) => d.keep_procedure_waits(task, &waits),
+        Ask::Procedures(procedures::Ask::PersonQuestionMade { .. }) => {
+            unreachable!("the question's root route takes its same-decision outcome")
+        }
         Ask::Procedures(procedures::Ask::WaitsRefused { .. }) => {
             unreachable!("wait refusal is routed before the drain")
         }
@@ -75,14 +79,15 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
             unreachable!("a projection draws on the root's plan and counters")
         }
         Ask::Settings(ask) => setting(d, env, ask, out),
-        Ask::Requests(requests::Ask::PartAnswered { request, outcome }) => {
+        Ask::Requests(requests::Ask::PartAnswered { request, outcome, .. }) => {
             adoption::answered(d, env, request, outcome, out);
         }
         Ask::Requests(requests::Ask::Kept { .. } | requests::Ask::Reserved { .. }) => {
             unreachable!("the root owns named call replies and goal reads")
         }
         Ask::Requests(
-            requests::Ask::Decide { .. }
+            requests::Ask::Continued { .. }
+            | requests::Ask::Decide { .. }
             | requests::Ask::Call { .. }
             | requests::Ask::Asked { .. }
             | requests::Ask::Drop { .. },

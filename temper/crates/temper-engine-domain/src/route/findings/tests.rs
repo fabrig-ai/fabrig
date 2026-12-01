@@ -22,10 +22,19 @@ fn triage_finding(
     for &task in &named_for(domain, call.project, &call.act) {
         let core = test_access::core(&domain.engine);
         tasks
-            .push(NamedTask { task, context: core.tasks.run_context(task), handed_down: core.handed_down(task) })
+            .push(NamedTask {
+                task,
+                context: core.tasks.run_context(task),
+                handed_down: core.handed_down(task),
+                live_conversation_requester: None,
+            })
             .unwrap();
     }
-    super::triage_finding(domain, env, decision, by, call, roster.as_ref(), tasks.as_slice())
+    let caller = match by {
+        Filer::Task(task) => test_access::core(&domain.engine).tasks.task_context(task),
+        Filer::Party(_) => None,
+    };
+    super::triage_finding(domain, env, decision, by, call, roster.as_ref(), tasks.as_slice(), caller.as_deref())
 }
 
 fn hand_finding(

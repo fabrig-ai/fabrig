@@ -149,12 +149,23 @@ pub(super) fn call(command: Command, way: Option<&[u8]>) -> StartWork {
 }
 
 fn send_application(world: &mut World, key: u8, reply: u64, request: Application) {
+    let digest = if let Application::AcceptOffer(call) = &request {
+        use temper_client_protocol_wire::{requesting, v1 as w};
+        let budget = match call.budget {
+            forge_top::OpenBudget::Amount(amount) => w::OpenBudget::Amount(w::OpenAmount { amount }),
+            forge_top::OpenBudget::AsAllowed => w::OpenBudget::AsAllowed,
+        };
+        let offer = w::AcceptOffer { project: call.project, task: call.task, offer: call.offer, budget };
+        skein_lib::sha256::digest(&requesting(&w::Requesting { request: w::Request::AcceptOffer(offer) }))
+    } else {
+        [key; 32]
+    };
     world.send(engine::Event::Party(engine::PartyInput::Application {
         scope: people::ApplicationScope::Project(PROJECT),
         reply_to: ReplyTo::new(Token::new(reply)),
         sign_in: world.signed_in.expect("signed-in owner"),
         key: [key; 16],
-        digest: [key; 32],
+        digest,
         carried: None,
         request,
     }));

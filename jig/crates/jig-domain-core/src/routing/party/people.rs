@@ -44,9 +44,10 @@ pub(crate) fn route_people(
             let request = match core.land_kind(request, crate::routing::flight::Kind::Party) {
                 Some(crate::routing::flight::Flight::Party { request }) => request,
                 Some(crate::routing::flight::Flight::PartyPart { application, original, connector }) => {
-                    core.application_mut(application).expect("application part owner").1.part = false;
+                    let (_, flight) = core.application_mut(application).expect("application part owner");
+                    let closed = flight.part.take().expect("one part was routed");
                     people::application_part_done(&mut core.people, original);
-                    return crate::routing::application_routes::answer(connector, application, outcome);
+                    return crate::routing::application_routes::answer(connector, application, outcome, closed);
                 }
                 Some(_) | None => return Queue::uncapped(),
             };

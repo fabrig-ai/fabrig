@@ -467,6 +467,8 @@ fn admit_application(core: &mut Core, env: &Env<Limits>, scope: requests::Applic
     admitted.expect("application admitted")
 }
 
+mod connector_requests;
+
 fn part_input(request: Token, intent: requests::PartyIntent) -> Event {
     Event::Connector(APPLICATION_CONNECTOR, contract::Up::Requests(requests::Up::Part { request, intent }))
 }
@@ -489,12 +491,13 @@ fn an_application_part_uses_the_people_childs_request_when_its_core_handle_diffe
         engine::step(&mut engine, &env, part_input(request, seen_intent(seen)), &mut part);
         let Some(Request::Ask(
             APPLICATION_CONNECTOR,
-            contract::Ask::Requests(requests::Ask::PartAnswered { request: found, outcome }),
+            contract::Ask::Requests(requests::Ask::PartAnswered { request: found, outcome, closed }),
         )) = part.pop()
         else {
             panic!("application part answer")
         };
         assert_eq!(found, request);
+        assert!(!closed, "Seen is not compensation");
         assert_eq!(outcome, people::Outcome::MarkedSeen { seen });
         assert!(part.is_empty());
         assert!(
@@ -542,7 +545,7 @@ fn an_admitted_application_can_take_its_part_while_stopping() {
     engine::step(&mut engine, &env, input, &mut out);
     let Some(Request::Ask(
         APPLICATION_CONNECTOR,
-        contract::Ask::Requests(requests::Ask::PartAnswered { request: found, outcome }),
+        contract::Ask::Requests(requests::Ask::PartAnswered { request: found, outcome, .. }),
     )) = out.pop()
     else {
         panic!("the drain still answers the admitted part")
@@ -609,7 +612,7 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     assert_eq!(core.application_part_request(request), Some(application));
     assert_eq!(core.application_part_request(application), None);
     assert_eq!(core.application_part_request(waiting), None);
-    assert!(core.application_mut(application).expect("live application").1.part);
+    assert!(core.application_mut(application).expect("live application").1.part.is_some());
     assert!(out.is_empty());
     let outcome = people::Outcome::Adopted { project: 1 };
     let decided = Event::Connector(
@@ -624,7 +627,7 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     engine::step(&mut engine, &env, decided, &mut out);
     let Some(Request::Ask(
         APPLICATION_CONNECTOR,
-        contract::Ask::Requests(requests::Ask::PartAnswered { request: parent, outcome }),
+        contract::Ask::Requests(requests::Ask::PartAnswered { request: parent, outcome, .. }),
     )) = out.pop()
     else {
         panic!("part answer names its application")
@@ -632,7 +635,7 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     assert_eq!(parent, application);
     assert_eq!(outcome, people::Outcome::Adopted { project: 1 });
     assert_eq!(test_access::core(&engine).application_part_request(request), None);
-    assert!(!engine.core.application_mut(application).expect("live application").1.part);
+    assert!(engine.core.application_mut(application).expect("live application").1.part.is_none());
     assert!(out.is_empty());
     engine::step(
         &mut engine,

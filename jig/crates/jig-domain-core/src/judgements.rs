@@ -136,6 +136,7 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | requests::Ask::Call { .. }
             | requests::Ask::Asked { .. }
             | requests::Ask::Drop { .. }
+            | requests::Ask::Continued { .. }
             | requests::Ask::PartAnswered { .. }
             | requests::Ask::Kept { .. }
             | requests::Ask::Reserved { .. },
@@ -170,6 +171,8 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | procedures::Ask::Restored { .. }
             | procedures::Ask::StepMade { .. }
             | procedures::Ask::StepRefused { .. }
+            | procedures::Ask::PersonQuestionMade { .. }
+            | procedures::Ask::WaitsChanged { .. }
             | procedures::Ask::WaitsRefused { .. },
         )
         | contract::Ask::Projections(projections::Ask::Project { .. } | projections::Ask::Forget { .. }) => None,

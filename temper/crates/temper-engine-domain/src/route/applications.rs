@@ -20,44 +20,12 @@ pub(super) struct Admission {
 
 pub(super) fn start_client(
     domain: &mut Domain,
-    env: &Env<Limits>,
+    _env: &Env<Limits>,
     admission: Admission,
     request: Application,
-    out: &mut Queue<Request>,
+    _out: &mut Queue<Request>,
 ) {
-    if let Some((holder, start)) = pending_milestone(domain, env, admission.sign_in, admission.key) {
-        let same = if let Application::AcceptOffer(call) = request {
-            super::land_offer::milestone::same_request(holder, start, admission.digest, call)
-        } else {
-            false
-        };
-        if !same {
-            key_conflict(out, admission.reply_to, admission.carried);
-            return;
-        }
-    }
     start(domain, admission, request);
-}
-
-pub(super) fn pending_milestone<'a>(
-    domain: &'a Domain,
-    env: &Env<Limits>,
-    sign_in: u64,
-    key: [u8; 16],
-) -> Option<(u64, &'a forge::MilestoneStart)> {
-    if !domain.forge.has_milestone_accepts() {
-        return None;
-    }
-    let person = domain.engine.signed_in_party(sign_in, env.now, env.wall)?;
-    domain.forge.milestone_accept(person, key)
-}
-
-pub(super) fn key_conflict(out: &mut Queue<Request>, to: ReplyTo, carried: Option<core::Carried>) {
-    if let Some(carried) = carried {
-        out.push(unused_carried(carried));
-    }
-    let reply = people::Reply::Refused(people::Refusal::KeyConflict);
-    out.push(Request::Party(PartyRequest::Deliver(Delivery::WebReply { to, reply })));
 }
 
 pub(super) fn start(domain: &mut Domain, admission: Admission, request: Application) {
@@ -161,6 +129,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
 fn named_tasks(domain: &Domain, request: &Application) -> Box<[u64]> {
     match request {
         Application::MoveWork { task } => Box::new([*task]),
+        Application::Attend(call) => Box::new([call.chat]),
         Application::StartWork(call) => match call.milestone {
             Some(task) => Box::new([task]),
             None => Box::new([]),
@@ -173,7 +142,6 @@ fn named_tasks(domain: &Domain, request: &Application) -> Box<[u64]> {
         | Application::Follow { .. }
         | Application::Forge(_)
         | Application::Dismiss { .. }
-        | Application::Attend(_)
         | Application::Looked { .. }
         | Application::SetAway { .. }
         | Application::Overturn { .. }
@@ -290,6 +258,7 @@ pub(super) fn admitted(
                 call,
                 facts.roster.as_ref(),
                 named_tasks,
+                None,
             );
             answer_application(domain, env, decision, request, token, forge::Answered::TriageFinding(answer));
         }
@@ -345,7 +314,13 @@ pub(super) fn admitted(
             domain.work.push(Work::Forge(forge::Event::Looked { request, token, party: person, project }));
         }
         Application::Attend(call) => {
-            let authorized = super::copy_read::chat_person(domain, call.chat) == Some(person);
+            let mut authorized = false;
+            for task in named_tasks {
+                if task.task == call.chat {
+                    authorized = task.live_conversation_requester == Some(person);
+                    break;
+                }
+            }
             domain.work.push(Work::Forge(forge::Event::Attend { request, token, party: person, call, authorized }));
         }
         Application::Dismiss { what } => {

@@ -1618,7 +1618,10 @@ fn assert_asked(out: &Request, channel: Channel, attempt: Token, expected: link:
 fn a_staged_ask_is_taken_up_once_and_answered_without_a_commit() {
     use jig_domain_contract::{Ask, requests};
     let (mut engine, env, attempt) = assigned();
-    let input = ask(attempt, host::Asked::Staged { connector: CONNECTOR, owner: OWNER, named_tasks: Box::new([]) });
+    let input = ask(
+        attempt,
+        host::Asked::Staged { connector: CONNECTOR, owner: OWNER, named_tasks: Box::new([]), workspace: false },
+    );
     assert_eq!(
         engine::class(&Event::Host(FIRST, ask(attempt, host::Asked::Answered(link::AskAnswer::Refused)))),
         Class::New,
@@ -1656,7 +1659,10 @@ fn a_staged_ask_is_taken_up_once_and_answered_without_a_commit() {
 fn a_staged_ask_from_the_wrong_channel_is_refused_and_dropped() {
     use jig_domain_contract::{Ask, requests};
     let (mut engine, env, attempt) = assigned();
-    let input = ask(attempt, host::Asked::Staged { connector: CONNECTOR, owner: OWNER, named_tasks: Box::new([]) });
+    let input = ask(
+        attempt,
+        host::Asked::Staged { connector: CONNECTOR, owner: OWNER, named_tasks: Box::new([]), workspace: false },
+    );
     let out = host(&mut engine, &env, SECOND, input).into_boxed();
     let [answered, Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Drop { owner: OWNER }))] = out.as_ref() else {
         panic!("one answer and one drop, no take-up: {out:?}");

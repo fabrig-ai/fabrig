@@ -1232,7 +1232,7 @@ impl Domain {
             holds: Map::with_capacity(l.holds),
             goal_bases: Map::with_capacity(l.holds),
             copies: Map::with_capacity(l.tasks),
-            milestone_keys: Map::with_capacity(l.tasks.saturating_mul(crate::COPY_MILESTONE_LIMIT)),
+            milestone_keys: Map::with_capacity(crate::milestone_key_capacity(l.tasks)),
             attendance: copy_attention::Attendance::new(l.tasks),
             documents: Map::with_capacity(l.tasks),
             pending_documents_changes: Map::uncapped(),

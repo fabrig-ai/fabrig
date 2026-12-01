@@ -116,6 +116,8 @@ fn delegation_context(ask: &mut Ask) -> Option<&mut jig_domain_contract::ops::Ru
             | procedures::Ask::PersonSeeded { .. }
             | procedures::Ask::DelegateMoved { .. }
             | procedures::Ask::Ended { .. }
+            | procedures::Ask::PersonQuestionMade { .. }
+            | procedures::Ask::WaitsChanged { .. }
             | procedures::Ask::WaitsRefused { .. } => None,
         };
     }

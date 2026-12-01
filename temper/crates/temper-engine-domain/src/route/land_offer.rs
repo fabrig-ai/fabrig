@@ -274,7 +274,7 @@ fn select(
         && !change.landed
     {
         if offer.recipe_digest.is_some() {
-            if let Some(task) = domain.engine.task_context(change.task)
+            if let Some(task) = domain.forge.procedure_context(change.task)
                 && !matches_ended(&task.phase)
             {
                 after = Some(change.task);
@@ -302,9 +302,8 @@ fn matches_ended(phase: &tasks::Phase) -> bool {
 
 /// Ordinary changes may begin from a dependency's pushed head. A handed
 /// work waits for the landing terminal instead (copies/offers.md, 3.2).
-pub(super) fn awaiting_landing(domain: &Domain, task: u64) -> bool {
-    let Some(row) = domain.engine.task_context(task) else { return false };
-    if row.work_root != Some(task) || row.pending.is_empty() {
+pub(super) fn awaiting_landing(domain: &Domain, row: &tasks::RunContext) -> bool {
+    if row.work_root != Some(row.task) || row.pending.is_empty() {
         return false;
     }
     match row.requester {

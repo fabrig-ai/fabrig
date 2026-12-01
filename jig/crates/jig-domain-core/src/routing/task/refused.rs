@@ -191,6 +191,9 @@ fn refuse_flight(
         Flight::Internal(Internal::Answer { task, attempt }) => {
             answer_refused(core, env, task, attempt, problem, pending);
         }
+        Flight::Internal(Internal::PersonQuestion(making)) => {
+            super::super::connectors::questions::refused(core, out, making, problem);
+        }
         Flight::Internal(Internal::Admission) => {
             out.push(Output::Port(Request::Now(Peer::Application(application::Out::RequestRefused {
                 request: token,

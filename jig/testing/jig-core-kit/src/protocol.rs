@@ -237,6 +237,7 @@ impl Stand {
                 TakeUp::Dropped
             }
             requests::Ask::Decide { .. }
+            | requests::Ask::Continued { .. }
             | requests::Ask::PartAnswered { .. }
             | requests::Ask::Asked { .. }
             | requests::Ask::Kept { .. }

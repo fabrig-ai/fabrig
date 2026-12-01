@@ -36,9 +36,14 @@ impl Judgement {
     }
 }
 
-pub(super) fn for_task(domain: &Domain, env: &Env<Limits>, project: u32, task: u64) -> Option<Judgement> {
-    let row = domain.engine.task_context(task)?;
-    let party = crate::route::decided::person(domain.config.forge_connector, &row)?;
+pub(super) fn for_task(
+    domain: &Domain,
+    env: &Env<Limits>,
+    project: u32,
+    row: Option<&jig_domain_contract::ops::RunContext>,
+) -> Option<Judgement> {
+    let row = row?;
+    let party = crate::route::decided::person(domain.config.forge_connector, row)?;
     let classes = domain.forge.project_classes(project);
     let reach = judge(
         &classes,

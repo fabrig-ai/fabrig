@@ -104,7 +104,16 @@ fn an_idle_procedure_names_its_report_before_its_live_delegate() {
             1,
             contract::Up::Procedures(contract::procedures::Up::Waits { task: PROCEDURE, waits }),
         );
-        assert!(out.is_empty());
+        let outputs = out.into_boxed();
+        let [
+            Output::Port(Request::Ask(
+                contract::Connector(1),
+                contract::Ask::Procedures(contract::procedures::Ask::WaitsChanged { task: PROCEDURE, .. }),
+            )),
+        ] = outputs.as_ref()
+        else {
+            panic!("one progress notice: {outputs:?}")
+        };
     };
     let without_report = read(&core);
     let [delegate] = without_report.waits.as_slice() else { panic!("one delegate wait") };
@@ -884,4 +893,81 @@ fn working_line_has_no_first_but_its_document_lists_party_and_question_waits() {
     assert_eq!(doc.wait_count, 2);
     assert_eq!(doc.waits.get(0).unwrap().kind, WaitKind::Party);
     assert_eq!(doc.waits.get(1).unwrap().kind, WaitKind::Question);
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test selects the sign-off row from the ask")]
+fn a_replaced_procedure_wait_tells_its_admitted_sign_off_and_clear() {
+    use jig_domain_contract::procedures::{Ask, Up};
+    const TASK: u64 = 1;
+    let (mut core, limits) = pair();
+    let mut procedure = core.tasks.task(TASK).unwrap().clone();
+    procedure.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
+    procedure.phase = tasks::Phase::Active(tasks::Active::Idle);
+    restore(&mut core, &limits, Box::new([procedure]));
+    let floor = Wall::from_nanos(SINCE.as_nanos() + 1);
+    core.set_wait_floor(WaitKind::SignOff, floor);
+    let env = Env { now: Time::ZERO, wall: floor, limits };
+    let report = Reported {
+        kind: WaitKind::SignOff,
+        object: WaitObject::Procedure { step: 1, things: List::with_capacity(0) },
+        since: SINCE,
+        bound: ReportedBound::Figure(AtBound::Overdue),
+    };
+    for (waits, expected) in [
+        (List::from_boxed(Box::new([report])), Some(floor.as_nanos() + limits.waits.sign_off.as_nanos())),
+        (List::with_capacity(0), None),
+    ] {
+        let outputs =
+            connector_step(&mut core, &env, 1, contract::Up::Procedures(Up::Waits { task: TASK, waits })).into_boxed();
+        let [
+            Output::Port(Request::Ask(
+                contract::Connector(1),
+                contract::Ask::Procedures(Ask::WaitsChanged { task: TASK, waits }),
+            )),
+        ] = outputs.as_ref()
+        else {
+            panic!("accepted wait replacement: {outputs:?}");
+        };
+        let sign_off = waits.iter().find(|wait| wait.kind == WaitKind::SignOff);
+        assert_eq!(
+            sign_off.map(|wait| wait.bound),
+            expected.map(|at| Bound::At { at: Wall::from_nanos(at), then: AtBound::Overdue })
+        );
+        if let Some(at) = expected {
+            assert_sign_off_after_phase_changes(&mut core, &env, TASK, Wall::from_nanos(at));
+        }
+    }
+}
+
+#[expect(clippy::disallowed_methods, reason = "the fixture selects a notification among task saves")]
+fn assert_sign_off_after_phase_changes(core: &mut Core, env: &Env<Limits>, task: u64, at: Wall) {
+    for (phase, bound) in [
+        (tasks::Phase::Active(tasks::Active::Due), None),
+        (tasks::Phase::Active(tasks::Active::Idle), Some(Bound::At { at, then: AtBound::Overdue })),
+    ] {
+        let mut row = core.tasks.task(task).expect("procedure").clone();
+        row.phase = phase;
+        restore(core, &env.limits, Box::new([row.clone()]));
+        let mut saved = Queue::uncapped();
+        saved.push(tasks::Request::Save { record: tasks::Stored::Live(Box::new(row)) });
+        let mut out = Queue::uncapped();
+        crate::routing::start_task_outputs(core, env, saved, &mut out);
+        let waits = out
+            .iter()
+            .find_map(|output| {
+                if let Output::Port(Request::Ask(
+                    contract::Connector(1),
+                    contract::Ask::Procedures(contract::procedures::Ask::WaitsChanged { task: reported, waits }),
+                )) = output
+                    && *reported == task
+                {
+                    Some(waits)
+                } else {
+                    None
+                }
+            })
+            .expect("saved phase retells the sign-off wait");
+        assert_eq!(waits.iter().find(|wait| wait.kind == WaitKind::SignOff).map(|wait| wait.bound), bound);
+    }
 }

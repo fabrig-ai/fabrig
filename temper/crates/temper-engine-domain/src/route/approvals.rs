@@ -7,7 +7,6 @@ use jig_domain_contract::{
     parts::{self, Signer},
 };
 use jig_domain_core::documents::Member;
-use jig_domain_core::{AtBound, Bound, WaitKind};
 use jig_domain_core_vocabulary::people::Role;
 use skein_lib::{Decimal, Env, List, Token, Wall, bytes};
 use temper_engine_domain_forge::{self as forge, settings};
@@ -248,19 +247,8 @@ fn row(
             Some(size) => Some(narrow(size)),
             None => None,
         },
-        bound: sign_off_bound(domain, wait.task),
+        bound: domain.forge.sign_off_bound(wait.task),
     })
-}
-
-fn sign_off_bound(domain: &Domain, task: u64) -> Option<Wall> {
-    for wait in domain.engine.task_wait_facts(task) {
-        if wait.kind == WaitKind::SignOff
-            && let Bound::At { at, then: AtBound::Overdue } = wait.bound
-        {
-            return Some(at);
-        }
-    }
-    None
 }
 
 #[expect(clippy::manual_find, reason = "scan the ask's roster without callbacks")]

@@ -229,20 +229,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             domain.work.push(Work::Engine(core::Event::Party(party::In::Whose { reply_to, sign_in })));
         }
         Event::Party(crate::PartyInput::Act { act, carrying, models, kinds }) => {
-            if let Actor::Party { sign_in, key, .. } = act.by
-                && applications::pending_milestone(domain, env, sign_in, key).is_some()
-            {
-                let carried = match carrying {
-                    Some(core::Carrying::Key(value)) => Some(value),
-                    Some(core::Carrying::Application { carried, .. }) => carried,
-                    Some(core::Carrying::Settings(_) | core::Carrying::Proposed(_) | core::Carrying::Model(_))
-                    | None => None,
-                };
-                let Actor::Party { reply, .. } = act.by else { unreachable!("party key conflict") };
-                applications::key_conflict(out, reply, carried);
-            } else {
-                party_act(domain, act, carrying, models, kinds);
-            }
+            party_act(domain, act, carrying, models, kinds);
         }
         Event::Party(crate::PartyInput::SignOut { reply_to, sign_in }) => {
             domain.work.push(Work::Engine(core::Event::Party(party::In::SignOut { reply_to, sign_in })));

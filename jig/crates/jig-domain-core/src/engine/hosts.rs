@@ -10,7 +10,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{Ask, requests};
 use jig_domain_fleet as fleet;
 use jig_domain_link as wire;
-use skein_lib::{Map, Queue, ReplyTo, Token};
+use skein_lib::{Env, Map, Queue, ReplyTo, Token};
 
 pub(super) mod calls;
 mod down;
@@ -175,19 +175,34 @@ pub(super) fn assembled(link: &mut Link, input: Assembled) -> CoreEvent {
 }
 
 /// Fence the decoded ask without retaining a call or making a decision.
-pub(super) fn ask(core: &mut Core, limits: &Limits, channel: Channel, ask: super::host::Ask, out: &mut Queue<Request>) {
+pub(super) fn ask(
+    core: &mut Core,
+    env: &Env<Limits>,
+    channel: Channel,
+    ask: super::host::Ask,
+    out: &mut Queue<Request>,
+) {
     use super::host::Asked;
+    let limits = &env.limits;
 
     core.start_input();
     let super::host::Ask { run, attempt, number, decoded } = ask;
     if core.start_failure().is_none() && core.fleet.owns_attempt(channel.0, run, attempt) {
         match decoded {
-            Asked::Staged { connector, owner, named_tasks } => {
+            Asked::Staged { connector, owner, named_tasks, workspace } => {
                 if core.current_proof(run.raw(), attempt.raw())
                     && crate::request_context::fits(limits, &named_tasks)
                     && let Some(caller) = calls::caller(core, limits, run.raw())
                 {
                     let named_tasks = crate::request_context::read(core, &named_tasks);
+                    let workspace = if workspace {
+                        match crate::routing::run::briefs::reattached(core, env, run.raw(), attempt.raw()) {
+                            Some(preparation) => Some(Box::new(preparation)),
+                            None => None,
+                        }
+                    } else {
+                        None
+                    };
                     out.push(Request::Ask(
                         connector,
                         Ask::Requests(requests::Ask::Asked {
@@ -198,6 +213,7 @@ pub(super) fn ask(core: &mut Core, limits: &Limits, channel: Channel, ask: super
                             number,
                             caller,
                             named_tasks,
+                            workspace,
                         }),
                     ));
                 } else {

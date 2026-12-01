@@ -28,7 +28,23 @@ fn read_scoped(core: &Core, named: &[u64], include_context: bool) -> Box<[NamedT
     for &task in named {
         let context = if include_context { core.tasks.task_context(task) } else { None };
         let handed_down = if context.is_some() { core.handed_down(task) } else { None };
-        tasks.push(NamedTask { task, context, handed_down }).expect("one entry per named task number");
+        let live_conversation_requester = match &context {
+            Some(row) if row.flags.conversation && core.open_project(row.project) => {
+                match (row.requester, &row.phase) {
+                    (
+                        crate::tasks::Party::Person(person),
+                        crate::tasks::Phase::Waiting
+                        | crate::tasks::Phase::Active(_)
+                        | crate::tasks::Phase::Held { .. },
+                    ) => Some(person),
+                    (_, _) => None,
+                }
+            }
+            Some(_) | None => None,
+        };
+        tasks
+            .push(NamedTask { task, context, handed_down, live_conversation_requester })
+            .expect("one entry per named task number");
     }
     tasks.into_boxed()
 }

@@ -457,7 +457,9 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
             | procedures::Ask::Closing { .. }
             | procedures::Ask::Ended { .. }
             | procedures::Ask::DelegateMoved { .. }
-            | procedures::Ask::Restored { .. } => return,
+            | procedures::Ask::Restored { .. }
+            | procedures::Ask::PersonQuestionMade { .. }
+            | procedures::Ask::WaitsChanged { .. } => return,
             procedures::Ask::WaitsRefused { task, why } => Event::WaitsRefused { task, why: wait_refusal(why) },
         },
         jig::Ask::Projections(ask) => {
@@ -488,8 +490,8 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 unreachable!("the root takes up staged calls and asks")
             }
             requests::Ask::Drop { owner } => Event::ApplicationDrop { owner },
-            requests::Ask::Kept { .. } | requests::Ask::Reserved { .. } => return,
-            requests::Ask::PartAnswered { request, outcome } => {
+            requests::Ask::Kept { .. } | requests::Ask::Reserved { .. } | requests::Ask::Continued { .. } => return,
+            requests::Ask::PartAnswered { request, outcome, .. } => {
                 Event::ApplicationCore { request, answer: application_answer(outcome) }
             }
         },

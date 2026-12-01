@@ -8,7 +8,7 @@ use crate::{
     CopyWrite, OfferExit, OlderOffer, Sender, What, Writer,
 };
 use alloc::boxed::Box;
-use jig_domain_contract::{Up, resources};
+use jig_domain_contract::{Up, requests, resources};
 use skein_forge::api::{Commit, Repository};
 use skein_lib::{Duration, List, Map, Queue, Wall, bytes};
 
@@ -268,6 +268,7 @@ pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Q
                 Some((task, start.offer)),
                 "a departing copy owned this accept key"
             );
+            free_milestone_key(start, out);
         }
         if let Some(linked) = copy.change
             && !linked.landed
@@ -513,6 +514,7 @@ impl Domain {
             Ok(None),
             "one indexed accept"
         );
+        emit(out, Request::Up(milestone_key(&start)));
         starts.push(start).expect("checked before making the gathering");
         row.milestones = starts.into_boxed();
         save(row, out);
@@ -531,6 +533,7 @@ impl Domain {
                 Some((holder, number)),
                 "the terminal releases this accept key"
             );
+            free_milestone_key(&kept, out);
             let base = row.base;
             if let Some(offer) = row.mutable_offer(number) {
                 offer.state = if success {
@@ -553,10 +556,12 @@ impl Domain {
         save(row, out);
     }
 
-    /// Whether a client's key might belong to an unfinished milestone accept.
-    #[must_use]
-    pub fn has_milestone_accepts(&self) -> bool {
-        !self.milestone_keys.is_empty()
+    /// Tell jig the unfinished keys again after loading the copy rows.
+    pub fn restore_milestone_keys(&self, out: &mut Queue<Up>) {
+        for (&(person, key), _) in &self.milestone_keys {
+            let (_, start) = self.milestone_accept(person, key).expect("indexed accept");
+            out.push(milestone_key(start));
+        }
     }
 
     /// An unfinished accept owns its key even when the flight is not live after a restart.
@@ -1048,4 +1053,12 @@ mod tests {
         assert_eq!(copy.offer.as_ref().unwrap().state, CopyOfferState::Landed);
         assert!(copy.change.is_none() && copy.due.is_none());
     }
+}
+
+fn milestone_key(start: &crate::MilestoneStart) -> Up {
+    Up::Requests(requests::Up::KeyHeld { party: start.person, key: start.key, digest: start.digest })
+}
+
+fn free_milestone_key(start: &crate::MilestoneStart, out: &mut Queue<Request>) {
+    emit(out, Request::Up(Up::Requests(requests::Up::KeyFreed { party: start.person, key: start.key })));
 }

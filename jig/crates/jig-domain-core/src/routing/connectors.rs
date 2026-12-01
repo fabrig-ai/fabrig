@@ -19,6 +19,8 @@ use jig_domain_views as views;
 use skein_lib::{Env, List, Queue, ReplyTo};
 
 /// Numbering is synchronous bookkeeping: it neither drains sibling work nor wakes any loads.
+pub(super) mod questions;
+
 pub(crate) fn entry_numbers(core: &mut Core, source: u16, up: effects::EntryNumbers, out: &mut Queue<Output>) {
     let (request, entry) = match up {
         effects::EntryNumbers::Reserve { request } => {
@@ -261,22 +263,9 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                     tasks::Event::MakeApplicationDelegate { reply_to, reads_project: false, task, batch },
                 )
             }
+            procedures::Up::MakePersonQuestion(question) => questions::make(core, env, work, source, *question),
             procedures::Up::MakePartyPerson(made) => {
-                let procedures::PartyPerson { reply, person, member, opens: (period, pool) } = *made;
-                if let Some(open) = period {
-                    work.push(Work::Event(crate::CoreEvent::Tasks(crate::funding::pools::open_period(open))));
-                }
-                if let Some(open) = pool {
-                    work.push(Work::Event(crate::CoreEvent::Tasks(crate::funding::pools::carve_pool(open))));
-                }
-                work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Make {
-                    reads_project: false,
-                    maker: Some(person),
-                    places: Box::new([]),
-                    reply_to: reply,
-                    creator: tasks::Party::Person(person),
-                    batch: Box::new([member]),
-                })));
+                questions::make_party_person(work, *made);
                 Queue::uncapped()
             }
             // Repair is finishing work, also while stopping. Each queued child event
@@ -307,6 +296,17 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
         },
         Up::Requests(up) => match up {
             requests::Up::Reserve { .. } => unreachable!("call reservations are answered by the engine port"),
+            requests::Up::KeyHeld { party, key, digest } => {
+                application_routes::hold_key(core, source, party, key, digest);
+                stopping::empty()
+            }
+            requests::Up::KeyFreed { party, key } => {
+                application_routes::free_key(core, source, party, key);
+                stopping::empty()
+            }
+            requests::Up::Continue { request, named } => {
+                application_routes::continued(core, env, source, request, &named)
+            }
             // An admitted party's part can finish while the engine drains.
             requests::Up::Part { request, intent } => application_routes::part(core, env, work, request, intent),
             requests::Up::Decided { request, outcome } => {

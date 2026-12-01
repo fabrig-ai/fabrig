@@ -39,6 +39,7 @@ pub(crate) fn save(
             let _due = core.due.remove(&task.number);
         }
         core.prune_questions(task.number);
+        crate::runs::waits::reports::task_saved(core, task.number, out);
     }
     if let Some(archive) = crate::admission::proposals::decision_record(&record, env.wall) {
         // Accepted task batches already saved their member numbers

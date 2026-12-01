@@ -33,6 +33,7 @@ pub(super) struct Facts {
     standing_tasks: Map<(u32, u32), u64>,
     writers: Map<Name, (Writer, Option<u64>)>,
     task_holds: Map<u64, (u32, u64, TaskHold)>,
+    sign_off_bounds: Map<u64, skein_lib::Wall>,
 }
 
 impl Facts {
@@ -45,6 +46,7 @@ impl Facts {
             standing_tasks: Map::uncapped(),
             writers: Map::uncapped(),
             task_holds: Map::uncapped(),
+            sign_off_bounds: Map::uncapped(),
         }
     }
 
@@ -138,10 +140,33 @@ impl Domain {
             Phase::Held { .. } | Phase::Closing(_) => None,
             Phase::Ended(_) => {
                 self.task_facts.procedures.remove(&context.task);
+                self.task_facts.sign_off_bounds.remove(&context.task);
                 return;
             }
         };
         self.task_facts.keep(context, offered);
+    }
+
+    /// Remember the approval bound from the procedure's admitted wait report.
+    pub fn keep_procedure_waits(&mut self, task: u64, waits: &[jig_domain_contract::parts::Wait]) {
+        use jig_domain_contract::{
+            ops::{AtBound, WaitKind},
+            parts::Bound,
+        };
+        for wait in waits {
+            if wait.kind == WaitKind::SignOff
+                && let Bound::At { at, then: AtBound::Overdue } = wait.bound
+            {
+                self.task_facts.sign_off_bounds.insert(task, at).expect("bounded live procedures");
+                return;
+            }
+        }
+        self.task_facts.sign_off_bounds.remove(&task);
+    }
+
+    #[must_use]
+    pub fn sign_off_bound(&self, task: u64) -> Option<skein_lib::Wall> {
+        self.task_facts.sign_off_bounds.get(&task).copied()
     }
 
     /// Keep the context and fence of a `Start` notification together.

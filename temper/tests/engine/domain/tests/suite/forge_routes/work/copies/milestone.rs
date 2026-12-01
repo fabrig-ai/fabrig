@@ -375,6 +375,13 @@ fn a_signed_out_milestone_accept_waits_for_its_persons_same_key_retry() {
     let other = forge_top::AcceptOffer { budget: forge_top::OpenBudget::Amount(BUDGET + 1), ..call };
     send(&mut world, other);
     world.drain_cut();
+    // Jig's refusal leaves through the journal's one-output release.
+    for _ in 0..BOUND {
+        if world.web_replies.contains(&people::Reply::Refused(people::Refusal::KeyConflict)) {
+            break;
+        }
+        world.tick();
+    }
     assert!(world.web_replies.contains(&people::Reply::Refused(people::Refusal::KeyConflict)));
     assert_eq!(copy(&world, call.task).milestone_start(call.offer), Some(&first));
     let answer = application(&mut world, ACCEPT, 191, Application::AcceptOffer(call));

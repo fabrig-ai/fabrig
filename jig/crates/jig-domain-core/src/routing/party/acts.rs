@@ -16,6 +16,9 @@ pub(crate) fn start(
     carrying: Option<Carrying>,
     models: Box<[Box<[u8]>]>,
 ) -> Queue<Output> {
+    if application_routes::key_conflicts(core, env, &act, carrying.as_ref()) {
+        return rejected(core, *act, carrying, people::Reply::Refused(people::Refusal::KeyConflict));
+    }
     for (at, op) in act.ops.as_slice().iter().enumerate() {
         if !jig_domain_authority::offered(&act.by, op) {
             let why = people::Refusal::NotOffered;
@@ -55,6 +58,12 @@ pub(crate) fn start(
             let input = application_routes::Input {
                 connector: *connector,
                 owner,
+                sign_in: match act.by {
+                    Actor::Party { sign_in, .. } => sign_in,
+                    Actor::Deployment { .. } | Actor::Run { .. } | Actor::Procedure { .. } => {
+                        unreachable!("party application input")
+                    }
+                },
                 carried: application_routes::number(carried),
                 named_tasks,
             };

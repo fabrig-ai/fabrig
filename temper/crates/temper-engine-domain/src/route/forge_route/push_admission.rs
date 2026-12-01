@@ -108,6 +108,7 @@ pub(crate) fn ask(
     goals: goals::Delivery,
     change: Option<forge::DocumentsChange>,
     documents_parent: Option<Commit>,
+    workspace: Option<&jig_domain_contract::parts::Preparation>,
 ) {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
@@ -148,7 +149,7 @@ pub(crate) fn ask(
         if let Some(facts) = &copy.offer
             && domain.forge.is_copy_offer(&name)
         {
-            match offer_exit(domain, env, decision, context, asking, facts, goals) {
+            match offer_exit(domain, env, decision, context, asking, facts, goals, workspace) {
                 Ok(exit) => copy.exit = exit,
                 Err(words) => {
                     let words = forge::text::fit(&words, skein_lib::usize_of(forge::EFFECT_ACCOUNT_BYTES), b"...");
@@ -278,6 +279,7 @@ fn answer_ask(decision: &mut Decision, env: &Env<Limits>, asking: Asking, answer
     emit(decision, &env.limits, Delivery::Host(Box::new(crate::HostDelivery::Asked { asking, answer })));
 }
 
+#[expect(clippy::too_many_arguments, reason = "the offer takes the admitted ask and its workspace facts")]
 fn offer_exit(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -286,6 +288,7 @@ fn offer_exit(
     asking: Asking,
     facts: &forge::OfferFacts,
     goals: goals::Delivery,
+    workspace: Option<&jig_domain_contract::parts::Preparation>,
 ) -> Result<Option<Box<forge::OfferExit>>, Box<[u8]>> {
     let task = context.task;
     let Some(record) = &context.recipes else { return Ok(None) };
@@ -307,7 +310,7 @@ fn offer_exit(
     };
     let start = find(&way.tasks, &way.start).expect("an exit names its start");
     let goals = if start.executor == Executor::Gathering {
-        let directory = documents_directory(domain, env, task, asking.attempt.raw());
+        let directory = documents_directory(domain, env, task, asking.attempt.raw(), workspace);
         let name = start.gathers.as_deref().expect("a gathering names its goal recipe");
         let budget = find(&way.tasks, name).expect("a judged gathering names a recipe in its way").budget;
         milestone_goals(&way, &facts.title, &directory, goals, budget)?
@@ -320,15 +323,25 @@ fn offer_exit(
     }
 }
 
-fn documents_directory(domain: &Domain, env: &Env<Limits>, task: u64, attempt: u64) -> Box<[u8]> {
+pub(crate) fn has_claim(domain: &Domain, task: u64, attempt: u64) -> bool {
+    if let Some(claim) = domain.push_claims.get(&task) { claim.attempt == attempt } else { false }
+}
+
+fn documents_directory(
+    domain: &Domain,
+    env: &Env<Limits>,
+    task: u64,
+    attempt: u64,
+    workspace: Option<&jig_domain_contract::parts::Preparation>,
+) -> Box<[u8]> {
     if let Some(claim) = domain.push_claims.get(&task)
         && claim.attempt == attempt
     {
         return if let Some(directory) = &claim.documents_directory { directory.clone() } else { default_directory() };
     }
     // A surviving attempt's documents directory is named by the same repository order.
-    if let Some(preparation) = domain.engine.workspace_preparation(&crate::limits::environment_core(env), task, attempt)
-        && let Some(run) = super::run_workspace(domain, env, &preparation)
+    if let Some(preparation) = workspace
+        && let Some(run) = super::run_workspace(domain, env, preparation)
         && let Some(item) = run.run.workspace.documents
     {
         return item.name;

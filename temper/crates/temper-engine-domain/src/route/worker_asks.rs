@@ -20,8 +20,13 @@ pub(super) fn arrival(
         Some(ask) => {
             let owner = domain.fresh_part();
             let connector = Connector(domain.config.forge_connector);
+            let workspace = if let Ask::Admit { copy, .. } = ask.as_ref() {
+                copy.offer.is_some() && !forge_route::push_admission::has_claim(domain, run.raw(), attempt.raw())
+            } else {
+                false
+            };
             domain.host_calls.stage_ask(owner, ask).expect("the staged ask lives only through its fence");
-            host::Asked::Staged { owner, connector, named_tasks: Box::new([]) }
+            host::Asked::Staged { owner, connector, named_tasks: Box::new([]), workspace }
         }
         None => host::Asked::Answered(AskAnswer::Refused),
     };
@@ -40,6 +45,7 @@ pub(super) fn take_up(
     owner: Token,
     asking: Asking,
     context: &RunContext,
+    workspace: Option<&jig_domain_contract::parts::Preparation>,
 ) {
     let ask = domain.host_calls.take_ask(&owner).expect("take up the one staged ask");
     let attempt = asking.attempt.raw();
@@ -59,6 +65,7 @@ pub(super) fn take_up(
                 goals,
                 documents,
                 documents_parent,
+                workspace,
             );
             return;
         }
@@ -130,7 +137,7 @@ mod tests {
         let owner = domain.fresh_part();
         domain.host_calls.stage_ask(owner, Box::new(Ask::Documents(CopyLanding::Landed { commit: [5; 32] }))).unwrap();
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        take_up(&mut domain, &env, &mut decision, owner, asking, &context);
+        take_up(&mut domain, &env, &mut decision, owner, asking, &context, None);
 
         let mut out = Queue::uncapped();
         assert!(crate::domain::close(&mut domain, &env, decision, &mut out), "the answer makes no decision");

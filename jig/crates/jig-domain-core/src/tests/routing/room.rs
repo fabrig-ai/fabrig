@@ -126,7 +126,16 @@ fn ending_a_procedure_releases_its_memory_only_wait_report() {
             waits: List::from_boxed(Box::new([report])),
         }),
     );
-    assert!(out.is_empty());
+    let out = out.into_boxed();
+    let [
+        Output::Port(Request::Ask(
+            contract::Connector(1),
+            contract::Ask::Procedures(contract::procedures::Ask::WaitsChanged { task: 1, .. }),
+        )),
+    ] = out.as_ref()
+    else {
+        panic!("one admitted report notice: {out:?}")
+    };
     assert!(core.reported_waits.contains_key(&1));
     drop(step(
         &mut core,

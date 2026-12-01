@@ -200,6 +200,7 @@ pub struct Core {
     pub(crate) changed_views: skein_lib::Set<skein_lib::Id<WatchedSubject>>,
     pub(crate) application_watches: reads::application_watch::TaskWatches,
     pub(crate) changed_watches: skein_lib::Set<skein_lib::Token>,
+    pub(crate) application_keys: Map<u16, routing::application_routes::Keys>,
     pub(crate) document_signers: Map<(u16, u32), Box<[u64]>>,
     pub(crate) part_load_limit: Option<u32>,
     pub(crate) loads: loads::Loads,
@@ -497,6 +498,7 @@ impl Core {
             changed_views: skein_lib::Set::with_capacity(limits.views.watchers),
             application_watches: reads::application_watch::TaskWatches::new(limits.tasks.tasks),
             changed_watches: skein_lib::Set::with_capacity(limits.views.watchers),
+            application_keys: routing::application_routes::keys(connectors, limits.connectors),
             document_signers: Map::with_capacity(
                 limits.connectors.checked_mul(limits.authority.projects).expect("bounded connector project pairs"),
             ),

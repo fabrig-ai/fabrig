@@ -125,6 +125,7 @@ pub(crate) struct Tasks {
 enum TaskFlight {
     Document { party: u64, task: u64, subjects: List<Token> },
     Milestone { project: u32, task: u64, reply: Token },
+    Finding { party: u64, project: u32, number: u32, reply: Token },
 }
 
 impl Tasks {
@@ -235,6 +236,31 @@ pub(super) fn milestone(
     }
 }
 
+pub(super) fn finding_funds(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    party: u64,
+    (project, number): (u32, u32),
+    triager: u64,
+    reply: ReplyTo,
+) {
+    let token = domain.fresh_part();
+    let reply = reply.into_token();
+    let pending = TaskFlight::Finding { party, project, number, reply };
+    if domain.page_tasks.pending.insert(token, pending).is_err() {
+        super::emit(
+            decision,
+            &env.limits,
+            crate::Delivery::Read { reply: ReplyTo::new(reply), answer: Answer::None(Why::Busy) },
+        );
+        return;
+    }
+    if let Some(terminal) = read(domain, env, decision, token, party, Read::Task { task: triager }) {
+        answered(domain, env, decision, token, terminal);
+    }
+}
+
 pub(super) fn waiting(domain: &Domain, token: Token) -> bool {
     domain.page_tasks.pending.contains_key(&token)
 }
@@ -253,6 +279,20 @@ pub(super) fn answered(
             let row = TaskRow::from_answer(answer);
             drop(domain.page_tasks.kept.insert((party, task), row));
             super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
+        }
+        TaskFlight::Finding { party, project, number, reply } => {
+            let available = if let Answer::Document(document) = answer
+                && let documents::Document::Task(row) = document.as_ref()
+                && row.project == project
+            {
+                Some(row.budget.left)
+            } else {
+                None
+            };
+            let roster = super::findings::roster(domain, env, project);
+            let by = super::forge::Filer::Party(party);
+            let finding = super::findings::read_by(domain, env, project, number, by, roster.as_ref(), None, available);
+            super::kinds::finding_reply(env, decision, ReplyTo::new(reply), finding);
         }
         TaskFlight::Milestone { project, task, reply } => {
             let totals = if let Some(row) = TaskRow::from_answer(answer)

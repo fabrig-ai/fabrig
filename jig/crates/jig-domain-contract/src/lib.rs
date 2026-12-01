@@ -37,6 +37,8 @@ pub struct Declaration {
     pub plans: bool,
     /// Whether this connector follows every settings revision, even without a settings kind.
     pub settings_revisions: bool,
+    /// Maximum unfinished party keys this connector keeps fenced.
+    pub held_keys: u32,
 }
 
 /// Why the engine refuses construction (jig/docs/design/domain/engine/vocabulary.md, 2.1).
@@ -61,6 +63,7 @@ impl Declaration {
             projects_goals: false,
             plans: false,
             settings_revisions: false,
+            held_keys: 0,
         }
     }
 }

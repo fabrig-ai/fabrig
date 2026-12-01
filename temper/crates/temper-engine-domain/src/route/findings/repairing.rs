@@ -20,6 +20,7 @@ pub(super) fn repair(
     act: &forge::RepairAct,
     roster: Option<&Roster>,
     named: &[NamedTask],
+    caller: Option<&tasks::RunContext>,
 ) -> Result<u64, FindingRefusal> {
     let repairs = match domain.forge.project_repairs(project) {
         Ok(repairs) => repairs.clone(),
@@ -41,7 +42,7 @@ pub(super) fn repair(
     let writes = domain.forge.prepare_repair_findings(project, number, act, by, exempt.as_slice())?;
     let row = match by {
         Filer::Task(task) if act.answered.is_none() => {
-            let Some(judged) = class::for_task(domain, env, project, task) else {
+            let Some(judged) = class::for_task(domain, env, project, caller) else {
                 return Err(class::refusal(project, number, &act.more, false));
             };
             if !judged.decides() {

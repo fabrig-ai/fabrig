@@ -124,7 +124,7 @@ mod tests {
     fn take_accepts_only_the_person_requesters_answer_to_an_asked_question() {
         let (domain, env, task) =
             crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: super::super::CHANGE_CODE });
-        let mut row = domain.engine.task_context(task).expect("change context");
+        let mut row = domain.forge.procedure_context(task).expect("change context").clone();
         row.requester = tasks::Party::Person(1);
         for (from, kind, stands, expected) in [
             (row.requester, tasks::MessageKind::Answer { question: 11 }, change::Stands::Asked, true),

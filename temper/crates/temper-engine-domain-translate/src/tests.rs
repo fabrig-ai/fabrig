@@ -3,7 +3,7 @@ mod copy_holdings;
 
 #[test]
 fn the_forge_declares_that_it_follows_settings_revisions() {
-    assert!(crate::configuration::forge_declaration(1).settings_revisions);
+    assert!(crate::configuration::forge_declaration(1, 1).settings_revisions);
 }
 
 use jig_domain_tasks as tasks;

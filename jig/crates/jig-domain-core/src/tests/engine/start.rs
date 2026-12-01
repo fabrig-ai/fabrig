@@ -842,7 +842,14 @@ fn restoring_live_tasks(references: u32) -> World {
 fn a_restoring_connector_can_read_one_task_without_references() {
     let mut world = restoring_live_tasks(NO_REFERENCES);
     let answers = restored_task_contexts(&mut world, FIRST, Box::new([RESTORED_AGENT]));
-    let [requests::NamedTask { task: RESTORED_AGENT, context: Some(agent), handed_down: Some(_) }] = answers.as_ref()
+    let [
+        requests::NamedTask {
+            task: RESTORED_AGENT,
+            context: Some(agent),
+            handed_down: Some(_),
+            live_conversation_requester: Some(1),
+        },
+    ] = answers.as_ref()
     else {
         panic!("expected one live agent with context: {answers:?}");
     };
@@ -881,14 +888,24 @@ fn only_the_restoring_connector_can_read_live_nonholders() {
     world.reach_loaded_restore();
     let answers = restored_task_contexts(&mut world, FIRST, Box::new([ENDED, RESTORED_AGENT]));
     let [
-        requests::NamedTask { task: ENDED, context: None, handed_down: None },
-        requests::NamedTask { task: RESTORED_AGENT, context: Some(agent), handed_down: Some(_) },
+        requests::NamedTask { task: ENDED, context: None, handed_down: None, live_conversation_requester: None },
+        requests::NamedTask {
+            task: RESTORED_AGENT,
+            context: Some(agent),
+            handed_down: Some(_),
+            live_conversation_requester: Some(1),
+        },
     ] = answers.as_ref()
     else {
         panic!("only the live agent has facts, and rows are in request order: {answers:?}");
     };
     assert_eq!((agent.task, agent.executor), (RESTORED_AGENT, tasks::Executor::Agent { charter: 1 }));
-    let absent = [requests::NamedTask { task: RESTORED_AGENT, context: None, handed_down: None }];
+    let absent = [requests::NamedTask {
+        task: RESTORED_AGENT,
+        context: None,
+        handed_down: None,
+        live_conversation_requester: None,
+    }];
     assert_eq!(restored_task_contexts(&mut world, SECOND, Box::new([RESTORED_AGENT])).as_ref(), &absent);
     world.step(restored(FIRST));
     world.restore(SECOND);

@@ -153,6 +153,11 @@ fn stage(
         && let Some(run) = domain.claimed_run(task, attempt)
     {
         super::findings::named_for(domain, run.project, act)
+    } else if let crate::Tool::Finding(crate::FindingCall::Show { .. }) = &body.tool
+        && let Some(run) = domain.claimed_run(task, attempt)
+        && let Some(triager) = super::findings::triager(domain, run.project)
+    {
+        Box::new([triager])
     } else {
         Box::new([])
     };

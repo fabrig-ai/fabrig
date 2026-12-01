@@ -36,7 +36,7 @@ pub struct Config {
 /// The forge's connector capabilities, in the engine's vocabulary.
 /// The engine root's declaration for the forge connector.
 #[must_use]
-pub fn forge_declaration(connector: u16) -> jig_domain_contract::Declaration {
+pub fn forge_declaration(connector: u16, forge_tasks: u32) -> jig_domain_contract::Declaration {
     use jig_domain_contract::{
         Connector, Declaration,
         effects::{EffectForm, EffectKind, Recovery},
@@ -73,5 +73,6 @@ pub fn forge_declaration(connector: u16) -> jig_domain_contract::Declaration {
         projects_goals: true,
         plans: true,
         settings_revisions: true,
+        held_keys: forge::milestone_key_capacity(forge_tasks),
     }
 }

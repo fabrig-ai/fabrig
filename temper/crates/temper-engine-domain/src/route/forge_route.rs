@@ -3058,6 +3058,11 @@ fn outputs_judging(
             }
             forge::Request::Up(Up::Lifecycle(lifecycle::Up::Done { stage: forge::RestartStage::Restored })) => {
                 super::approvals::refresh_signers(domain);
+                let mut keys = Queue::uncapped();
+                domain.forge.restore_milestone_keys(&mut keys);
+                for _ in 0..keys.len() {
+                    super::forge_up(domain, keys.pop().expect("one notification per restored key"));
+                }
                 project_charters::begin_restore(domain, env, decision);
             }
             forge::Request::Up(Up::Lifecycle(lifecycle::Up::Done { stage })) => {

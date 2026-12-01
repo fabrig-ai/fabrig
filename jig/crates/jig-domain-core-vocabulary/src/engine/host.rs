@@ -170,6 +170,8 @@ pub enum Asked {
         owner: Token,
         /// Task numbers read by the connector, bounded by `tasks.references`.
         named_tasks: Box<[u64]>,
+        /// The connector needs workspace inputs to finish a surviving attempt's work.
+        workspace: bool,
     },
     /// The protocol layer answered the ask itself, including decode errors.
     Answered(link::AskAnswer),

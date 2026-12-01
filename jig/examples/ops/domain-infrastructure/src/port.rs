@@ -192,7 +192,10 @@ fn ask_engine(
                 unreachable!("the root takes up staged calls and asks")
             }
             requests::Ask::Drop { owner } => step_system(domain, env, Event::ApplicationDrop { owner }, system),
-            requests::Ask::PartAnswered { .. } | requests::Ask::Kept { .. } | requests::Ask::Reserved { .. } => {}
+            requests::Ask::Continued { .. }
+            | requests::Ask::PartAnswered { .. }
+            | requests::Ask::Kept { .. }
+            | requests::Ask::Reserved { .. } => {}
         },
         jig::Ask::Topics(_) | jig::Ask::Projections(_) | jig::Ask::Settings(_) => {}
     }
@@ -390,6 +393,8 @@ fn procedure(
         | procedures::Ask::Restored { .. }
         | procedures::Ask::StepMade { .. }
         | procedures::Ask::StepRefused { .. }
+        | procedures::Ask::PersonQuestionMade { .. }
+        | procedures::Ask::WaitsChanged { .. }
         | procedures::Ask::WaitsRefused { .. } => {}
     }
 }

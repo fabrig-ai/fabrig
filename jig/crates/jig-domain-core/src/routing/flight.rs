@@ -40,6 +40,7 @@ pub(crate) enum Flight {
 #[derive(Hash, Debug)]
 pub(crate) enum Internal {
     Admission,
+    PersonQuestion(super::connectors::questions::Making),
     Deletion { project: u32 },
     Delegate,
     MoveStanding,
@@ -174,6 +175,7 @@ impl Flight {
             Self::Internal(reason) => (
                 match reason {
                     Internal::Admission => "admission",
+                    Internal::PersonQuestion(_) => "person question",
                     Internal::Deletion { .. } => "deletion",
                     Internal::Delegate => "delegate",
                     Internal::MoveStanding => "move standing",

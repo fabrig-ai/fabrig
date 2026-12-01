@@ -163,10 +163,6 @@ pub enum SeedAsk {
         project: u32,
         person: u64,
     },
-    /// A zero-budget delegate charged through the named task.
-    ApplicationDelegate {
-        task: u64,
-    },
 }
 
 /// What the engine asks of a procedure connector.
@@ -224,6 +220,10 @@ pub enum Ask {
         /// The stepping task after the decision, if it still exists.
         context: Option<Box<RunContext>>,
     },
+    /// Notification: the question was made or refused in this decision.
+    PersonQuestionMade { request: Token, made: Result<u64, PersonQuestionRefused> },
+    /// The task’s admitted waits after a change to its report or standing.
+    WaitsChanged { task: u64, waits: Box<[crate::parts::Wait]> },
     /// Notification: the waits report was refused independently of the step; no answer.
     WaitsRefused { task: u64, why: ReportRefusal },
 }
@@ -245,7 +245,9 @@ impl Ask {
             }
             Self::Seeded { .. }
             | Self::PersonSeeded { .. }
+            | Self::PersonQuestionMade { .. }
             | Self::DelegateMoved { .. }
+            | Self::WaitsChanged { .. }
             | Self::WaitsRefused { .. } => {
                 return covered;
             }
@@ -292,6 +294,8 @@ pub enum Up {
         creator: Party,
         batch: Box<[New]>,
     },
+    /// Make a person question and tell the connector its outcome.
+    MakePersonQuestion(Box<PersonQuestion>),
     /// Make a procedure or person delegate chosen by the application.
     MakeApplicationDelegate {
         /// As with Make, the reply may be left to the engine's admission route.
@@ -303,6 +307,29 @@ pub enum Up {
     MakePartyPerson(Box<PartyPerson>),
     /// Make connector work with a seed allocated by the core.
     Repair(Box<Repair>),
+}
+
+/// A connector's question, made as the calling task or admitted party.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct PersonQuestion {
+    pub request: Token,
+    pub by: QuestionBy,
+    pub project: u32,
+    pub address: crate::ops::PersonAddress,
+    pub words: Box<[u8]>,
+    pub report: u32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum QuestionBy {
+    Task(u64),
+    Party(u64),
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum PersonQuestionRefused {
+    Task(TaskRefusal),
+    Party(crate::ops::party::Refusal),
 }
 
 /// A party's zero-spend person task, admitted with the opens its creation needs.

@@ -4,6 +4,7 @@ use crate::{FindingCall, FindingToolAnswer};
 use alloc::boxed::Box;
 use skein_lib::{List, ReplyTo};
 
+#[expect(clippy::too_many_lines, reason = "one dispatcher renders each typed finding answer")]
 pub(crate) fn call(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -68,6 +69,7 @@ pub(crate) fn call(
                 forge::TriageFinding { project, number, act },
                 roster,
                 named,
+                Some(&caller.context),
             ) {
                 forge::TriageFindingAnswer::Triaged => Ok(done.expect("a repair answers with its goal")),
                 forge::TriageFindingAnswer::Repaired(goal) => Ok(forge::FindingDone::Repaired(goal)),
@@ -103,7 +105,8 @@ pub(crate) fn call(
             return;
         }
         FindingCall::Show { number } => {
-            let finding = findings::read_by(domain, env, project, number, by, roster);
+            let funds = findings::triager_funds(domain, project, named);
+            let finding = findings::read_by(domain, env, project, number, by, roster, Some(&caller.context), funds);
             host_route::read(
                 domain,
                 to,

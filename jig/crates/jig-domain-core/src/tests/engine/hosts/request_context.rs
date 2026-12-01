@@ -43,8 +43,8 @@ fn a_call_names_live_and_unknown_tasks_in_order() {
     assert_eq!(
         named_tasks.as_ref(),
         &[
-            requests::NamedTask { task: LIVE, context: Some(expected), handed_down },
-            requests::NamedTask { task: UNKNOWN, context: None, handed_down: None },
+            requests::NamedTask { task: LIVE, context: Some(expected), handed_down, live_conversation_requester: None },
+            requests::NamedTask { task: UNKNOWN, context: None, handed_down: None, live_conversation_requester: None },
         ]
     );
     assert_eq!(*answering, None, "no question named");
@@ -219,8 +219,15 @@ fn an_oversized_call_task_list_is_refused_and_dropped() {
 #[test]
 fn a_decoded_ask_names_the_live_task_at_take_up() {
     let (mut engine, env, attempt) = assigned();
-    let input =
-        ask(attempt, host::Asked::Staged { connector: CONNECTOR, owner: OWNER, named_tasks: Box::new([RUN.raw()]) });
+    let input = ask(
+        attempt,
+        host::Asked::Staged {
+            connector: CONNECTOR,
+            owner: OWNER,
+            named_tasks: Box::new([RUN.raw()]),
+            workspace: false,
+        },
+    );
     let out = host(&mut engine, &env, FIRST, input).into_boxed();
     let [Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Asked { named_tasks, caller, .. }))] = out.as_ref()
     else {
@@ -232,6 +239,7 @@ fn a_decoded_ask_names_the_live_task_at_take_up() {
             task: RUN.raw(),
             context: Some(caller.context.clone()),
             handed_down: Some(caller.delegation.clone()),
+            live_conversation_requester: None
         }]
     );
 }
@@ -253,4 +261,28 @@ fn the_caller_gets_its_projects_tail_priority() {
         };
         assert_eq!(caller.tail_priority, expected, "priorities {tracked:?} and {other:?}");
     }
+}
+
+#[test]
+fn a_surviving_attempts_ask_carries_requested_workspace_inputs() {
+    let (mut engine, env, attempt) = assigned();
+    let expected = crate::routing::run::briefs::reattached(&engine.core, &env, RUN.raw(), attempt.raw())
+        .expect("live workspace inputs");
+    let out = host(
+        &mut engine,
+        &env,
+        FIRST,
+        ask(
+            attempt,
+            host::Asked::Staged { connector: CONNECTOR, owner: OWNER, named_tasks: Box::new([]), workspace: true },
+        ),
+    )
+    .into_boxed();
+    let [Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Asked { workspace: Some(found), .. }))] = out.as_ref()
+    else {
+        panic!("the admitted ask carries the surviving attempt's preparation: {out:?}");
+    };
+    assert_eq!(found.as_ref(), &expected);
+    assert_eq!((found.task, found.attempt), (RUN.raw(), attempt.raw()));
+    assert!(found.workspace_policy.is_some(), "an agent's workspace policy reaches the connector");
 }

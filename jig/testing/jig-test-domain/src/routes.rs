@@ -170,7 +170,7 @@ fn route_engine_outputs(
 // fake's existing application continuation to finish the keyed request.
 fn scripted_part_answer(domain: &mut Domain, ask: jig::Ask) -> connector::Event {
     use jig_domain_people::Outcome;
-    if let jig::Ask::Requests(jig::requests::Ask::PartAnswered { request, outcome }) = &ask
+    if let jig::Ask::Requests(jig::requests::Ask::PartAnswered { request, outcome, .. }) = &ask
         && let Some((expected, saved)) = &mut domain.scripted_part_reply
         && *expected == *request
     {
@@ -371,6 +371,7 @@ pub(crate) fn declaration(
         projects_goals: true,
         plans: true,
         settings_revisions: false,
+        held_keys: 0,
     }
 }
 

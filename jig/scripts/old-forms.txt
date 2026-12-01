@@ -8,5 +8,5 @@ inner_allow 0
 core_call 0
 child_state 0
 child_event 0
-comment:actual 109
-comment:genuine 18
+comment:actual 108
+comment:genuine 17

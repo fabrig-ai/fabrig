@@ -6087,7 +6087,7 @@ fn a_change_rerun_is_kind_17_on_its_own_branch() {
     assert_eq!(description.effect.kind, 17);
     assert_eq!(description.effect.name, expected);
     assert_eq!(description.effect.state, SHA1);
-    let declaration = crate::translate::forge_declaration(description.connector);
+    let declaration = crate::translate::forge_declaration(description.connector, env.limits.forge.tasks);
     let mut recovery = None;
     for kind in &declaration.effects {
         if kind.kind == description.effect.kind {

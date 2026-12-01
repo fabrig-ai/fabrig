@@ -67,6 +67,7 @@ fn connector_class(up: &Up) -> Class {
             procedures::Up::Control { .. }
             | procedures::Up::Make { .. }
             | procedures::Up::MakeApplicationDelegate { .. }
+            | procedures::Up::MakePersonQuestion(_)
             | procedures::Up::MakePartyPerson(_),
         )
         | Up::Lifecycle(lifecycle::Up::Collaborators { .. }) => Class::New,
@@ -136,6 +137,9 @@ fn connector_class(up: &Up) -> Class {
         | Up::Requests(
             requests::Up::Decided { .. }
             | requests::Up::Marked { .. }
+            | requests::Up::KeyHeld { .. }
+            | requests::Up::KeyFreed { .. }
+            | requests::Up::Continue { .. }
             | requests::Up::Part { .. }
             | requests::Up::Reserve { .. },
         ) => Class::Taken,

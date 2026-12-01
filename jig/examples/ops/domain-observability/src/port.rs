@@ -307,6 +307,8 @@ fn procedure(
         | procedures::Ask::DelegateMoved { .. }
         | procedures::Ask::Restored { .. }
         | procedures::Ask::StepMade { first: None, .. }
+        | procedures::Ask::PersonQuestionMade { .. }
+        | procedures::Ask::WaitsChanged { .. }
         | procedures::Ask::WaitsRefused { .. } => {}
     }
 }

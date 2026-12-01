@@ -469,8 +469,8 @@ fn a_holder_has_no_context_outside_restoration() {
     assert_eq!(
         answers.as_ref(),
         &[
-            requests::NamedTask { task: CHILD, context: None, handed_down: None },
-            requests::NamedTask { task: ROOT, context: None, handed_down: None },
+            requests::NamedTask { task: CHILD, context: None, handed_down: None, live_conversation_requester: None },
+            requests::NamedTask { task: ROOT, context: None, handed_down: None, live_conversation_requester: None },
         ]
     );
 }

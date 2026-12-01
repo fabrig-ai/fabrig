@@ -189,7 +189,7 @@ fn forge_declaration_offers_every_write_and_makes_merges_wait() {
         resources::{ResourceKind, Rule, Taken},
     };
     const FORGE: u16 = 7;
-    let declaration = temper_engine_domain::forge_declaration(FORGE);
+    let declaration = temper_engine_domain::forge_declaration(FORGE, 1);
     assert_eq!(declaration.connector, jig_domain_contract::Connector(FORGE));
     assert_eq!(
         declaration.resources.as_ref(),

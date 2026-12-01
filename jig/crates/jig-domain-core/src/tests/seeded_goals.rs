@@ -455,3 +455,81 @@ fn a_seeded_goal_binds_an_internal_admission_reply_when_the_engine_takes_make() 
     }
     assert!(refused, "the seeded goal has an admission reply: {out:?}");
 }
+
+fn question_outcome(
+    engine: &mut Engine,
+    env: &Env<Limits>,
+    by: procedures::QuestionBy,
+    address: tasks::PersonAddress,
+) -> Result<u64, procedures::PersonQuestionRefused> {
+    let request = Token::new(67);
+    let mut out = make_goal(
+        engine,
+        env,
+        procedures::Up::MakePersonQuestion(Box::new(procedures::PersonQuestion {
+            request,
+            by,
+            project: 1,
+            address,
+            words: question_spec().words,
+            report: 32,
+        })),
+    );
+    let mut answer = None;
+    while let Some(row) = out.pop() {
+        if let Request::Ask(
+            DECLARED,
+            contract::Ask::Procedures(procedures::Ask::PersonQuestionMade { request: answered, made }),
+        ) = row
+        {
+            assert_eq!(answered, request);
+            assert!(answer.replace(made).is_none());
+        }
+    }
+    answer.expect("one outcome for the question")
+}
+
+#[test]
+fn an_application_question_returns_the_made_task_or_the_tasks_refusal() {
+    for permits in [false, true] {
+        let (core, limits) = parent_fixture(person_core(), permits);
+        let mut engine = Engine::from_core(core);
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+        let address = tasks::PersonAddress::Person(1);
+        let outcome = question_outcome(&mut engine, &env, procedures::QuestionBy::Task(TASK), address);
+        if permits {
+            let number = outcome.expect("one question made for the run");
+            let row = engine.core.tasks.task(number).expect("the answer names the created question");
+            assert_eq!(
+                (row.requester, row.funder, row.executor, row.numbers.budget),
+                (tasks::Party::Task(TASK), tasks::Funder::Task(TASK), tasks::Executor::Person(address), 0)
+            );
+        } else {
+            assert_eq!(outcome, Err(procedures::PersonQuestionRefused::Task(tasks::Refusal::Executor)));
+            assert_eq!(engine.core.tasks.live_delegate_count(engine.core.tasks.task(TASK).unwrap()), 0);
+        }
+    }
+}
+
+#[test]
+fn a_party_question_opens_funding_only_when_it_is_made() {
+    let (core, limits) = person_core();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let (pool, _) = core.person_pool(1, 1);
+    let period = tasks::Funder::Period { project: 1, period: core.period(1) };
+    let mut engine = Engine::from_core(core);
+    let by = procedures::QuestionBy::Party(1);
+    let refused = question_outcome(&mut engine, &env, by, tasks::PersonAddress::Person(u64::MAX));
+    let Err(procedures::PersonQuestionRefused::Party(_)) = refused else { panic!("party refusal: {refused:?}") };
+    assert!(engine.core.tasks.funding(pool).is_none());
+    assert!(engine.core.tasks.funding(period).is_none());
+    let address = tasks::PersonAddress::Role(0);
+    let made = question_outcome(&mut engine, &env, by, address).expect("owner's question made");
+    let row = engine.core.tasks.task(made).unwrap();
+    assert_eq!(
+        (row.requester, row.funder, row.executor, row.numbers.budget),
+        (tasks::Party::Person(1), pool, tasks::Executor::Person(address), 0)
+    );
+    assert!(engine.core.tasks.funding(pool).is_some());
+    assert!(engine.core.tasks.funding(period).is_some());
+}

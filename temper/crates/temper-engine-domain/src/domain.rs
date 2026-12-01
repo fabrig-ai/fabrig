@@ -760,7 +760,7 @@ impl Domain {
                 break;
             }
         }
-        let declarations = [forge_declaration(forge_connector)];
+        let declarations = [forge_declaration(forge_connector, limits.forge.tasks)];
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
         config.core.person_answers = true;
         config.core.charter_admission = Some(crate::room::engine_terms(&config.host_part));

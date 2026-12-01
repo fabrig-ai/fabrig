@@ -81,7 +81,11 @@ pub(super) fn connector_ask(
                 Delivery::Read { reply, answer: core::reads::Answer::None(core::reads::Why::Unknown) },
             );
         }
-        Ask::Procedures(procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. }) => {
+        Ask::Procedures(
+            procedures::Ask::Seeded { .. }
+            | procedures::Ask::PersonSeeded { .. }
+            | procedures::Ask::PersonQuestionMade { .. },
+        ) => {
             unreachable!("seed replies return inline to their requesting route")
         }
         Ask::Procedures(procedures::Ask::StepMade {
@@ -184,6 +188,11 @@ pub(super) fn connector_ask(
                 }
             }
         }
+        Ask::Procedures(procedures::Ask::WaitsChanged { task, waits }) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.keep_procedure_waits(task, &waits);
+            }
+        }
         Ask::Procedures(procedures::Ask::DelegateMoved { context, .. }) => {
             if connector == domain.config.forge_connector {
                 domain.forge.keep_procedure_context(context);
@@ -199,10 +208,15 @@ pub(super) fn connector_ask(
                 forge_route::follow_route::member_changed(domain, requester);
             }
         }
+        Ask::Requests(requests::Ask::Continued { request, facts, named_tasks }) => {
+            if connector == domain.config.forge_connector {
+                super::land_offer::milestone::continued(domain, env, decision, request, facts.as_ref(), &named_tasks);
+            }
+        }
         ask @ Ask::Requests(requests::Ask::PartAnswered { .. }) => {
             if connector == domain.config.forge_connector {
-                if let Ask::Requests(requests::Ask::PartAnswered { request, outcome }) = &ask {
-                    if super::land_offer::milestone::answered(domain, env, decision, *request, outcome) {
+                if let Ask::Requests(requests::Ask::PartAnswered { request, outcome, closed }) = &ask {
+                    if super::land_offer::milestone::answered(domain, env, decision, *request, outcome, *closed) {
                         return;
                     }
                     super::land_offer::creation(domain, env, *request, outcome);
@@ -453,7 +467,7 @@ pub(super) fn connector_ask(
             assert_eq!(connector, domain.config.forge_connector, "staged calls name temper's forge connector");
             super::host_route::take_up(domain, env, decision, ask, None);
         }
-        Ask::Requests(requests::Ask::Asked { owner, channel, run, attempt, number, caller, .. }) => {
+        Ask::Requests(requests::Ask::Asked { owner, channel, run, attempt, number, caller, workspace, .. }) => {
             assert_eq!(connector, domain.config.forge_connector, "staged asks name temper's forge connector");
             super::worker_asks::take_up(
                 domain,
@@ -462,6 +476,7 @@ pub(super) fn connector_ask(
                 owner,
                 crate::wire::Asking { channel, run, attempt, number },
                 &caller.context,
+                workspace.as_deref(),
             );
         }
         Ask::Requests(requests::Ask::Drop { owner }) if domain.host_calls.take_ask(&owner).is_some() => {}
@@ -749,7 +764,7 @@ fn start(
         }
     };
     if connector == domain.config.forge_connector && code == forge_route::CHANGE_CODE {
-        if super::land_offer::awaiting_landing(domain, task) {
+        if super::land_offer::awaiting_landing(domain, context) {
             domain.work.push(super::procedure_step(
                 connector,
                 task,

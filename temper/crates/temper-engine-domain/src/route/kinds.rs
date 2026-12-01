@@ -275,7 +275,9 @@ pub(super) fn read(
         crate::ForgeRead::Milestone { project, task } => {
             return super::page_reads::milestone(domain, env, decision, frame.party, project, task, reply);
         }
-        crate::ForgeRead::Finding { project, number } => read_finding(domain, env, frame.party, project, number),
+        crate::ForgeRead::Finding { project, number } => {
+            return read_finding(domain, env, decision, reply, frame.party, project, number);
+        }
         crate::ForgeRead::Limits { after } => {
             let status = crate::engine::status(&mut domain.engine, env);
             crate::ForgeReadAnswer::Limits { after, held: domain.held_with(status.transcript_bytes) }
@@ -340,16 +342,32 @@ fn member(
 fn read_finding(
     domain: &mut Domain,
     env: &Env<Limits>,
+    decision: &mut Decision,
+    reply: skein_lib::ReplyTo,
     party: u64,
     project: u32,
     number: u32,
-) -> crate::ForgeReadAnswer {
+) {
     let roster = super::findings::roster(domain, env, project);
-    let finding = super::findings::read_by(domain, env, project, number, forge::Filer::Party(party), roster.as_ref());
-    crate::ForgeReadAnswer::Finding(match finding {
+    let by = forge::Filer::Party(party);
+    if let Some(triager) = super::findings::outlook_triager(domain, project, number, by, roster.as_ref()) {
+        return super::page_reads::finding_funds(domain, env, decision, party, (project, number), triager, reply);
+    }
+    let finding = super::findings::read_by(domain, env, project, number, by, roster.as_ref(), None, None);
+    finding_reply(env, decision, reply, finding);
+}
+
+pub(super) fn finding_reply(
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    reply: skein_lib::ReplyTo,
+    finding: Option<forge::FindingAnswer>,
+) {
+    let answer = crate::ForgeReadAnswer::Finding(match finding {
         Some(answer) => Some(Box::new(answer)),
         None => None,
-    })
+    });
+    super::emit(decision, &env.limits, crate::Delivery::ForgeRead { reply, answer });
 }
 
 fn read_allowed(

@@ -156,7 +156,12 @@ fn take_up_ask(engine: &mut Engine, env: &Env<Limits>, number: u64) -> Box<reque
                 run: RUN,
                 attempt: ATTEMPT,
                 number,
-                decoded: host::Asked::Staged { connector: DECLARER, owner: OWNER, named_tasks: Box::new([]) },
+                decoded: host::Asked::Staged {
+                    connector: DECLARER,
+                    owner: OWNER,
+                    named_tasks: Box::new([]),
+                    workspace: false,
+                },
             })),
         ),
         &mut out,

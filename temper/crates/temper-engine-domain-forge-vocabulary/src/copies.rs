@@ -260,6 +260,12 @@ pub const COPY_OFFER_HISTORY: u32 = 256;
 /// Bound the unfinished accepts retained by one copy, including superseded offers.
 pub const COPY_MILESTONE_LIMIT: u32 = COPY_EXIT_LIMIT;
 
+/// The bound of the forge's unfinished accepts and their keys told to jig.
+#[must_use]
+pub const fn milestone_key_capacity(tasks: u32) -> u32 {
+    tasks.saturating_mul(COPY_MILESTONE_LIMIT)
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyExitOffer {
     pub offer: CopyOffer,

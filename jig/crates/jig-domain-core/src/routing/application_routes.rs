@@ -4,7 +4,7 @@
 
 use crate::engine::{Peer, Request};
 use crate::{
-    Core, CoreEvent, Family, Limits, Output, fresh,
+    Carrying, Core, CoreEvent, Family, Limits, Output, fresh,
     routing::{
         Work,
         party::dispatch::{Party, Routed},
@@ -12,18 +12,66 @@ use crate::{
 };
 use alloc::boxed::Box;
 use contract::{
-    ops::{Act, Actor},
+    ops::{Act, Actor, Op},
     requests::{PartyFacts, PartyKind},
 };
 use jig_domain_contract as contract;
 use jig_domain_people as people;
-use skein_lib::{Env, Queue, Token};
+use skein_lib::{Env, Map, Queue, Token};
+
+pub(crate) type Keys = Map<(u64, [u8; 16]), [u8; 32]>;
+
+pub(crate) fn keys(declarations: &[contract::Declaration], bound: u32) -> Map<u16, Keys> {
+    let mut keys = Map::with_capacity(bound);
+    for declaration in declarations {
+        if declaration.held_keys > 0 {
+            keys.insert(declaration.connector.0, Map::with_capacity(declaration.held_keys))
+                .expect("bounded connector declarations");
+        }
+    }
+    keys
+}
+
+pub(crate) fn hold_key(core: &mut Core, connector: u16, party: u64, key: [u8; 16], digest: [u8; 32]) {
+    let keys = core.application_keys.get_mut(&connector).expect("connector declares held keys");
+    let previous = keys.insert((party, key), digest).expect("connector's declared held-key bound");
+    assert!(previous.is_none() || previous == Some(digest), "a held key keeps its digest");
+}
+
+pub(crate) fn free_key(core: &mut Core, connector: u16, party: u64, key: [u8; 16]) {
+    if let Some(keys) = core.application_keys.get_mut(&connector) {
+        let _removed = keys.remove(&(party, key));
+    }
+}
+
+pub(super) fn key_conflicts(core: &Core, env: &Env<Limits>, act: &Act, carrying: Option<&Carrying>) -> bool {
+    let Actor::Party { sign_in, key, .. } = act.by else { return false };
+    for (number, keys) in &core.application_keys {
+        if keys.is_empty() {
+            continue;
+        }
+        let Some(party) = core.people.person(sign_in, env.now, env.wall) else { return false };
+        let Some(held) = keys.get(&(party, key)) else { continue };
+        if !act.compound
+            && let Some(Carrying::Application { .. }) = carrying
+            && let [Op::Application { connector, digest }] = act.ops.as_slice()
+            && (connector, digest) == (number, held)
+        {
+            continue;
+        }
+        return true;
+    }
+    false
+}
 
 #[derive(Hash, Debug)]
 pub(crate) struct Flight {
     pub connector: u16,
     pub token: Token,
-    pub part: bool,
+    pub part: Option<bool>,
+    pub person: u64,
+    pub sign_in: u64,
+    pub scope: people::ApplicationScope,
     /// The number of the value the request carried, unused if the
     /// connector cannot decide this time.
     pub carried: Option<u64>,
@@ -35,6 +83,7 @@ pub(crate) struct Flight {
 pub(crate) struct Input {
     pub connector: u16,
     pub owner: Token,
+    pub sign_in: u64,
     pub carried: Option<u64>,
     pub named_tasks: Box<[u64]>,
 }
@@ -129,9 +178,9 @@ pub(crate) fn admitted(
         Some(input) => input.carried,
         None => None,
     };
-    let (owner, named_tasks) = match input {
+    let (owner, sign_in, named_tasks) = match input {
         Some(input) if input.connector == connector && core.connectors.contains(&connector) => {
-            (input.owner, input.named_tasks)
+            (input.owner, input.sign_in, input.named_tasks)
         }
         Some(_) | None => {
             if let Some(number) = carried {
@@ -157,8 +206,10 @@ pub(crate) fn admitted(
     let token = Token::new(number);
     let facts = party_facts(core, person, scope, env.limits.tasks.tree_tasks);
     let named_tasks = crate::request_context::read(core, &named_tasks);
-    let request = core
-        .fly(super::flight::Flight::Application { request, route: Flight { connector, token, part: false, carried } });
+    let request = core.fly(super::flight::Flight::Application {
+        request,
+        route: Flight { connector, token, part: None, person, sign_in, scope, carried },
+    });
     routed.out.push(Output::Port(Request::Ask(
         contract::Connector(connector),
         contract::Ask::Requests(contract::requests::Ask::Decide {
@@ -198,6 +249,33 @@ pub(crate) fn party_facts(core: &Core, person: u64, scope: people::ApplicationSc
     }
 }
 
+pub(crate) fn continued(
+    core: &mut Core,
+    env: &Env<Limits>,
+    source: u16,
+    request: Token,
+    named: &[u64],
+) -> Queue<Output> {
+    let Some((_, flight)) = core.application_mut(request) else { return empty() };
+    if flight.connector != source {
+        return empty();
+    }
+    let (person, sign_in, scope) = (flight.person, flight.sign_in, flight.scope);
+    let (facts, named_tasks): (_, Box<[_]>) = if core.people.person(sign_in, env.now, env.wall) == Some(person)
+        && crate::request_context::fits(&env.limits, named)
+    {
+        (Some(party_facts(core, person, scope, env.limits.tasks.tree_tasks)), crate::request_context::read(core, named))
+    } else {
+        (None, Box::new([]))
+    };
+    let mut out = Queue::uncapped();
+    out.push(Output::Port(Request::Ask(
+        contract::Connector(source),
+        contract::Ask::Requests(contract::requests::Ask::Continued { request, facts, named_tasks }),
+    )));
+    out
+}
+
 pub(crate) fn part(
     core: &mut Core,
     env: &Env<Limits>,
@@ -206,26 +284,42 @@ pub(crate) fn part(
     intent: people::PartyIntent,
 ) -> Queue<Output> {
     let Some((original, flight)) = core.application_mut(request) else { return empty() };
-    assert!(!flight.part, "one synchronous core part at a time");
+    assert!(flight.part.is_none(), "one synchronous core part at a time");
     let connector = flight.connector;
+    let (person, sign_in) = (flight.person, flight.sign_in);
+    if core.people.person(sign_in, env.now, env.wall) != Some(person) {
+        return answer(connector, request, people::Outcome::Again(people::Again::Busy), false);
+    }
     let original = core.people_request(original).expect("application party route");
+    let closed = match intent.single() {
+        Some(Op::Cancel { task, .. }) => match core.tasks.task(*task) {
+            None => true,
+            Some(row) => match row.phase {
+                crate::tasks::Phase::Closing(_) | crate::tasks::Phase::Ended(_) => true,
+                crate::tasks::Phase::Waiting | crate::tasks::Phase::Active(_) | crate::tasks::Phase::Held { .. } => {
+                    false
+                }
+            },
+        },
+        Some(_) | None => false,
+    };
     let admitted = people::application_part(&mut core.people, &env.with(env.limits.people), original, intent);
     match admitted {
         Ok(route) => {
-            core.application_mut(request).expect("application part owner").1.part = true;
+            core.application_mut(request).expect("application part owner").1.part = Some(closed);
             let mut child = Queue::uncapped();
             child.push(route);
             super::party::people::tag_people_part(core, env, child, work, Some((request, original, connector)))
         }
-        Err(outcome) => answer(connector, request, outcome),
+        Err(outcome) => answer(connector, request, outcome, closed),
     }
 }
 
-pub(crate) fn answer(connector: u16, request: Token, outcome: people::Outcome) -> Queue<Output> {
+pub(crate) fn answer(connector: u16, request: Token, outcome: people::Outcome, closed: bool) -> Queue<Output> {
     let mut out = Queue::uncapped();
     out.push(Output::Port(Request::Ask(
         contract::Connector(connector),
-        contract::Ask::Requests(contract::requests::Ask::PartAnswered { request, outcome }),
+        contract::Ask::Requests(contract::requests::Ask::PartAnswered { request, outcome, closed }),
     )));
     out
 }
@@ -238,7 +332,7 @@ pub(crate) fn finished(
     outcome: Result<Token, people::Again>,
 ) -> Queue<Output> {
     let Some((request, flight)) = core.take_application(request) else { return empty() };
-    assert!(!flight.part, "core part settled before whole outcome");
+    assert!(flight.part.is_none(), "core part settled before whole outcome");
     let (outcome, unused) = match outcome {
         Ok(token) => {
             assert!(token == flight.token, "the owner kept the allocated token");

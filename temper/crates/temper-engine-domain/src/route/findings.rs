@@ -139,6 +139,7 @@ pub fn hand_finding(
         Err(why) => forge::HandFindingAnswer::Refused(why),
     }
 }
+#[expect(clippy::too_many_arguments, reason = "the caller context joins the named task facts of this request")]
 pub fn triage_finding(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -147,16 +148,29 @@ pub fn triage_finding(
     call: forge::TriageFinding,
     roster: Option<&Roster>,
     named: &[NamedTask],
+    caller: Option<&tasks::RunContext>,
 ) -> forge::TriageFindingAnswer {
     match &call.act {
         forge::Triage::Repair(act) => {
-            return match repairing::repair(domain, env, decision, by, call.project, call.number, act, roster, named) {
+            return match repairing::repair(
+                domain,
+                env,
+                decision,
+                by,
+                call.project,
+                call.number,
+                act,
+                roster,
+                named,
+                caller,
+            ) {
                 Ok(goal) => forge::TriageFindingAnswer::Repaired(goal),
                 Err(why) => forge::TriageFindingAnswer::Refused(why),
             };
         }
         forge::Triage::Escalate(act) => {
-            return match escalating::escalate(domain, env, by, call.project, call.number, act, roster) {
+            return match escalating::escalate(domain, env, decision, by, call.project, call.number, act, roster, caller)
+            {
                 Ok(task) => forge::TriageFindingAnswer::Escalated(task),
                 Err(why) => forge::TriageFindingAnswer::Refused(why),
             };
@@ -378,6 +392,40 @@ fn install_topic(
     super::route_engine_requests(domain, env, decision, requests);
     installed
 }
+pub(super) fn triager(domain: &Domain, project: u32) -> Option<u64> {
+    repairing::triager(domain, project)
+}
+
+pub(super) fn triager_funds(domain: &Domain, project: u32, named: &[NamedTask]) -> Option<u64> {
+    let triager = triager(domain, project)?;
+    for task in named {
+        if task.task == triager {
+            return Some(repairing::funds_left(task.handed_down.as_ref()?.numbers));
+        }
+    }
+    None
+}
+
+pub(super) fn outlook_triager(
+    domain: &Domain,
+    project: u32,
+    number: u32,
+    by: Filer,
+    roster: Option<&Roster>,
+) -> Option<u64> {
+    let row = domain.forge.finding(project, number)?;
+    let held = holder(domain, project, row.area.as_deref(), roster);
+    if shows_outlook(by, row, held, roster) && domain.forge.project_repairs(project).is_ok() {
+        return triager(domain, project);
+    }
+    None
+}
+
+fn shows_outlook(by: Filer, row: &forge::Finding, held: Holder, roster: Option<&Roster>) -> bool {
+    owns(by, held, roster) && row.kind == forge::FindingKind::Red && row.blame.is_some()
+}
+
+#[expect(clippy::too_many_arguments, reason = "the finding outlook uses admitted filer and triager facts")]
 pub(super) fn read_by(
     domain: &Domain,
     env: &Env<Limits>,
@@ -385,11 +433,13 @@ pub(super) fn read_by(
     number: u32,
     by: Filer,
     roster: Option<&Roster>,
+    caller: Option<&tasks::RunContext>,
+    available: Option<u64>,
 ) -> Option<forge::FindingAnswer> {
     let row = domain.forge.finding(project, number)?;
     let held = holder(domain, project, row.area.as_deref(), roster);
-    let outlook = if owns(by, held, roster) && row.kind == forge::FindingKind::Red && row.blame.is_some() {
-        outlook::read(domain, env, by, row)
+    let outlook = if shows_outlook(by, row, held, roster) {
+        outlook::read(domain, env, by, row, caller, available)
     } else {
         Box::new([])
     };

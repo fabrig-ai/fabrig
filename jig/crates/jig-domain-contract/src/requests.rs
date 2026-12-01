@@ -113,6 +113,8 @@ pub struct NamedTask {
     pub context: Option<Box<RunContext>>,
     /// The live task's delegation within the current executor ceilings, if its context is supplied.
     pub handed_down: Option<DelegationContext>,
+    /// A live conversation in an open project, requested by this party.
+    pub live_conversation_requester: Option<u64>,
 }
 
 /// A question the calling task names as one it answers.
@@ -203,11 +205,16 @@ pub enum Ask {
         number: u64,
         caller: Box<Caller>,
         named_tasks: Box<[NamedTask]>,
+        /// Workspace inputs requested at take-up; no new preparation is started.
+        workspace: Option<Box<crate::parts::Preparation>>,
     },
     /// Notification: drop the prepared request; no answer.
     Drop { owner: Token },
+    /// Facts for the admitted application's next decision, if its sign-in still stands.
+    Continued { request: Token, facts: Option<PartyFacts>, named_tasks: Box<[NamedTask]> },
     /// Notification: the request's core part completed; no answer to the notification.
-    PartAnswered { request: Token, outcome: Outcome },
+    /// `closed` marks a Cancel that named a closing, ended or unknown task.
+    PartAnswered { request: Token, outcome: Outcome, closed: bool },
     /// Notification: the engine kept the named call's core part.
     Kept { key: CallKey },
     /// Notification: the result of `Up::Reserve` in the same step.
@@ -219,6 +226,12 @@ pub enum Ask {
 pub enum Up {
     /// Reserve a named call while reading its input; answered by `Ask::Reserved`.
     Reserve { request: Token, key: CallKey },
+    /// Keep a party’s unfinished application key fenced until the connector frees it.
+    KeyHeld { party: u64, key: [u8; 16], digest: [u8; 32] },
+    /// Forget the requesting connector’s unfinished application key.
+    KeyFreed { party: u64, key: [u8; 16] },
+    /// Continue the admitted application, with fresh facts for its next decision.
+    Continue { request: Token, named: Box<[u64]> },
     /// Run a core part under the admitted request; answered by `Ask::PartAnswered`.
     Part { request: Token, intent: PartyIntent },
     /// The retained outcome of the request, or why it may need trying again.

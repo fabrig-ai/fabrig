@@ -283,7 +283,8 @@ fn after_outcome(output: &Output) -> bool {
             | Ask::Released { .. }
             | Ask::Closing { .. }
             | Ask::Ended { .. }
-            | Ask::Restored { .. },
+            | Ask::Restored { .. }
+            | Ask::WaitsChanged { .. },
         ),
     )) = output
     {

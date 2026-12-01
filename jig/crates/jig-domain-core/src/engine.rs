@@ -304,7 +304,7 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
             }
         }
         Event::Host(channel, host::In::Call(call)) => hosts::calls::call(engine, env, channel, *call, out),
-        Event::Host(channel, host::In::Ask(ask)) => hosts::ask(&mut engine.core, &env.limits, channel, *ask, out),
+        Event::Host(channel, host::In::Ask(ask)) => hosts::ask(&mut engine.core, env, channel, *ask, out),
         Event::Host(channel, host::In::Guides { run, attempt, guides }) => {
             if engine.core.fleet.owns_attempt(channel.0, run, attempt) {
                 let event = CoreEvent::Tasks(jig_domain_tasks::Event::RunGuides {
@@ -429,7 +429,6 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Que
                     (core.repair_or_procedure_seed(project), core.handed_down(owner))
                 }
                 SeedAsk::Pool { project, person } => (core.pool_seed(project, person), None),
-                SeedAsk::ApplicationDelegate { task } => (core.application_delegate_seed(task), None),
             };
             let seed = match seed {
                 Some(seed) => Some(Box::new(seed)),
