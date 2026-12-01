@@ -115,8 +115,8 @@ fn fixture_with_deletion(full: bool, proposal: bool, deleting: bool) -> (Domain,
 
     let key = CallKey { task, attempt: 1, completion: 1, position: 0 };
     domain
-        .call_renders
-        .insert(
+        .host_calls
+        .begin_render(
             RIGHT,
             host_route::Flight::new(
                 key,
@@ -126,7 +126,7 @@ fn fixture_with_deletion(full: bool, proposal: bool, deleting: bool) -> (Domain,
             ),
         )
         .unwrap();
-    let caller = domain.call_renders.get_mut(&RIGHT).unwrap();
+    let caller = domain.host_calls.render_mut(&RIGHT).unwrap();
     caller.project = Some(1);
     caller.project_open = true;
     if full {
@@ -412,9 +412,12 @@ fn a_call_ending_without_an_entry_returns_room_and_asks_the_first_waiter() {
             }
             if let Work::Forge(forge::Event::KeepProposedEffect { row }) = work {
                 step(&mut domain, &env, forge::Event::KeepProposedEffect { row });
-            } else if let Work::Tasks(jig_domain_tasks::Event::Hold { .. } | jig_domain_tasks::Event::HoldFrom { .. })
-            | Work::Connector(_, Up::Resources(resources::Up::Hold { .. })) = work
-            {
+            } else if let Work::FixtureTask(slot) = work {
+                let event = crate::tests::take_task(&mut domain, slot);
+                if let jig_domain_tasks::Event::Hold { .. } | jig_domain_tasks::Event::HoldFrom { .. } = event {
+                    panic!("returning a call's room never holds a task");
+                }
+            } else if let Work::Connector(_, Up::Resources(resources::Up::Hold { .. })) = work {
                 panic!("returning a call's room never holds a task");
             }
         }
@@ -523,10 +526,10 @@ fn a_forge_call_during_project_deletion_is_forbidden() {
     const PROJECT: u32 = 1;
     const OWNER: Token = Token::new(72);
     let (mut domain, env, key) = fixture_with_deletion(false, false, true);
-    let original = domain.call_renders.remove(&RIGHT).unwrap();
+    let original = domain.host_calls.take_render(&RIGHT).unwrap();
     domain
-        .staged_calls
-        .insert(
+        .host_calls
+        .stage(
             OWNER,
             host_route::Staged {
                 task: key.task,

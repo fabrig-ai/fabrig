@@ -90,7 +90,8 @@ fn row(
             return None;
         }
     }
-    let eligible = super::kinds::eligible_members(domain, roster, wait.forge, approval.role);
+    let eligible =
+        temper_engine_domain_settings::kinds::eligible_members(&domain.forge, roster, wait.forge, approval.role);
     let mut signed = List::with_capacity(8);
     for review in approval.counted.iter().take(8) {
         signed.push(signed_person(signers, wait.project, review.person)).expect("eight signed people");
@@ -265,7 +266,9 @@ pub(super) fn owned_approval(domain: &Domain, items: &[(settings::SettingKey, se
         };
         for repository in repositories {
             let Some(forge) = domain.forge.configured(repository.provider.forge) else { continue };
-            if forge.mode == forge::Mode::Owned && super::kinds::covers_repository(rule, repository) {
+            if forge.mode == forge::Mode::Owned
+                && temper_engine_domain_settings::kinds::covers_repository(rule, repository)
+            {
                 return true;
             }
         }

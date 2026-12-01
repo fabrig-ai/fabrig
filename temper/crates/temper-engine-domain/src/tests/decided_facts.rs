@@ -1,8 +1,6 @@
 //! A project's decided watch receives joined task facts (temper/docs/design/client/forge/records.md, 6).
 use super::{change_facts, documents::settle_documents};
-use crate::{
-    Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Record, Request, StoreInput, StoreRequest, Work,
-};
+use crate::{Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Record, Request, StoreInput, StoreRequest};
 use jig_domain_core as core;
 use jig_domain_core::test_access;
 use jig_domain_people as people;
@@ -168,7 +166,7 @@ impl World {
     }
 
     fn task(&mut self, event: tasks::Event) -> Update {
-        self.root.work.push(Work::Tasks(event));
+        crate::tests::queue_task(&mut self.root, event);
         self.send(Event::Resume);
         self.update()
     }

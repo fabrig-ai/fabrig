@@ -46,7 +46,10 @@ fn a_source_starts_taking_on_its_own_held_branch_at_either_commit_width() {
         for work in &domain.work {
             if let route::Work::Forge(forge::Event::Hold { task: holder, resource, .. }) = work {
                 assert_eq!(*holder, task);
-                assert_eq!(resource.what, forge::What::Branch(route::branch_parts(&row.branch, 4096).unwrap()));
+                assert_eq!(
+                    resource.what,
+                    forge::What::Branch(temper_engine_domain_forge::routing::branch_parts(&row.branch, 4096).unwrap())
+                );
                 held = true;
             }
         }

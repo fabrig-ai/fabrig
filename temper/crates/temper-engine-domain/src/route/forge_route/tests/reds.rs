@@ -165,8 +165,8 @@ fn tool_call_with_part(
     let owner = Token::new(98);
     domain.limits = env.limits;
     domain
-        .staged_calls
-        .insert(
+        .host_calls
+        .stage(
             owner,
             Staged {
                 task,
@@ -234,7 +234,7 @@ fn tool_call_with_part(
             }
         }
     }
-    drop(domain.call_renders.remove(&right));
+    drop(domain.host_calls.take_render(&right));
     (answer.expect("red host answer"), writes)
 }
 fn record(key: &[u8], byte: u8) -> crate::RedCall {

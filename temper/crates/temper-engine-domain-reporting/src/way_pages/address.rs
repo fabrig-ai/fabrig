@@ -3,7 +3,8 @@ use alloc::boxed::Box;
 use jig_domain_core_vocabulary::people::Proposer;
 use skein_lib::{List, bytes};
 
-pub(super) enum Address {
+#[derive(Debug)]
+pub enum Address {
     Way(Box<[u8]>),
     Path { repository: Box<[u8]>, branch: Option<Box<[u8]>>, revision: Option<u32> },
     Proposal { proposer: Proposer, number: u64 },
@@ -35,7 +36,8 @@ fn repository_name(name: &[u8]) -> bool {
     !owner.is_empty() && !tail.is_empty() && bytes::find(tail, b"/").is_none()
 }
 
-pub(super) fn parse(line: &[u8]) -> Address {
+#[must_use]
+pub fn parse(line: &[u8]) -> Address {
     for byte in line {
         if byte.is_ascii_whitespace() && *byte != b' ' {
             return Address::Unknown;
@@ -95,30 +97,30 @@ pub(super) fn parse(line: &[u8]) -> Address {
                 _ => Address::Unknown,
             }
         }
-        [b"proposal", ..] if revision.is_none() => match crate::route::see::address(line, 0) {
-            crate::route::see::Address::Proposal { proposer, number } => Address::Proposal { proposer, number },
-            crate::route::see::Address::Ways
-            | crate::route::see::Address::Inventory
-            | crate::route::see::Address::Setting(_)
-            | crate::route::see::Address::Landing
-            | crate::route::see::Address::Gates { .. }
-            | crate::route::see::Address::Revisions
-            | crate::route::see::Address::Revision { .. }
-            | crate::route::see::Address::Page { .. }
-            | crate::route::see::Address::Search { .. }
-            | crate::route::see::Address::File { .. }
-            | crate::route::see::Address::Me
-            | crate::route::see::Address::Project
-            | crate::route::see::Address::Goals { .. }
-            | crate::route::see::Address::Tasks
-            | crate::route::see::Address::Task { .. }
-            | crate::route::see::Address::Tree { .. }
-            | crate::route::see::Address::Activity { .. }
-            | crate::route::see::Address::Turn { .. }
-            | crate::route::see::Address::Change { .. }
-            | crate::route::see::Address::Changes
-            | crate::route::see::Address::Inbox
-            | crate::route::see::Address::Unknown => Address::Unknown,
+        [b"proposal", ..] if revision.is_none() => match temper_engine_domain_see::address(line, 0) {
+            temper_engine_domain_see::Address::Proposal { proposer, number } => Address::Proposal { proposer, number },
+            temper_engine_domain_see::Address::Ways
+            | temper_engine_domain_see::Address::Inventory
+            | temper_engine_domain_see::Address::Setting(_)
+            | temper_engine_domain_see::Address::Landing
+            | temper_engine_domain_see::Address::Gates { .. }
+            | temper_engine_domain_see::Address::Revisions
+            | temper_engine_domain_see::Address::Revision { .. }
+            | temper_engine_domain_see::Address::Page { .. }
+            | temper_engine_domain_see::Address::Search { .. }
+            | temper_engine_domain_see::Address::File { .. }
+            | temper_engine_domain_see::Address::Me
+            | temper_engine_domain_see::Address::Project
+            | temper_engine_domain_see::Address::Goals { .. }
+            | temper_engine_domain_see::Address::Tasks
+            | temper_engine_domain_see::Address::Task { .. }
+            | temper_engine_domain_see::Address::Tree { .. }
+            | temper_engine_domain_see::Address::Activity { .. }
+            | temper_engine_domain_see::Address::Turn { .. }
+            | temper_engine_domain_see::Address::Change { .. }
+            | temper_engine_domain_see::Address::Changes
+            | temper_engine_domain_see::Address::Inbox
+            | temper_engine_domain_see::Address::Unknown => Address::Unknown,
         },
         _ => Address::Unknown,
     }

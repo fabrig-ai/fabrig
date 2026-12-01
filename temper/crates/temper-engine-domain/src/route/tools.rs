@@ -17,11 +17,11 @@ fn read_repository(
     right: Token,
     repository: Option<Box<[u8]>>,
 ) -> Option<temper_engine_domain_forge::Repository> {
-    let project = domain.call_renders.get(&right)?.project?;
-    match forge_route::named_repository(domain, project, repository.as_deref()) {
+    let project = domain.host_calls.render(&right)?.project?;
+    match temper_engine_domain_procedures::change::named_repository(&domain.forge, project, repository.as_deref()) {
         Ok(adopted) => Some(adopted),
         Err(_) => {
-            let repositories = forge_route::read_repositories(domain, project);
+            let repositories = temper_engine_domain_procedures::change::read_repositories(&domain.forge, project);
             super::host_route::read(
                 domain,
                 ReplyTo::new(right),
@@ -98,7 +98,7 @@ pub(crate) fn relay_payload(
             max_bytes = env.limits.forge.client.answer_bytes;
         }
         let read = skein_forge::api::Read::Branch { branch: branch.clone() };
-        domain.call_renders.get_mut(&right).expect("decoded branch-file flight").render =
+        domain.host_calls.render_mut(&right).expect("decoded branch-file flight").render =
             super::host_route::FlightRender::BranchFile { repository: adopted.provider, branch, path, max_bytes };
         Domain::read_forge_call(domain, &env.limits, ReplyTo::new(right), key, adopted.provider, read);
         return;
@@ -116,7 +116,7 @@ pub(crate) fn relay_payload(
         {
             *max_bytes = env.limits.forge.client.answer_bytes;
         }
-        domain.call_renders.get_mut(&right).expect("decoded named read").render =
+        domain.host_calls.render_mut(&right).expect("decoded named read").render =
             super::host_route::FlightRender::ForgeRead(Box::new(read.clone()));
         Tool::ReadForge { repository: adopted.provider, read }
     } else {
@@ -263,7 +263,9 @@ pub(crate) fn relay_payload(
         Tool::Message { target, form, words } => {
             let kind = match form {
                 MessageForm::Words => {
-                    if let Some(words) = forge_route::own_agents_words(domain, key.task, target) {
+                    if let Some(words) =
+                        temper_engine_domain_procedures::relay::own_agents_words(&domain.forge, key.task, target)
+                    {
                         super::host_route::rendered(
                             domain,
                             reply_to,
@@ -277,9 +279,13 @@ pub(crate) fn relay_payload(
                     unreachable!("questions and deferrals are decoded into operations")
                 }
                 MessageForm::Answer { question } => {
-                    if let Some(words) =
-                        forge_route::refused_answer(domain, key.task, target, question, env.limits.tasks.message_bytes)
-                    {
+                    if let Some(words) = temper_engine_domain_procedures::relay::refused_answer(
+                        &domain.forge,
+                        key.task,
+                        target,
+                        question,
+                        env.limits.tasks.message_bytes,
+                    ) {
                         super::host_route::rendered(
                             domain,
                             reply_to,
@@ -331,21 +337,6 @@ fn named_answer(domain: &mut Domain, to: ReplyTo, key: crate::CallKey, part: cor
     domain.work.push(Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Decided { to, key, part })));
 }
 
-/// The core's successful newest-revision read supplies the document and family check;
-/// the connector supplies only its own value (jig's domain/engine/settings-application.md, 1).
-pub(super) fn settings_value(
-    domain: &Domain,
-    answer: &core::SettingsAnswer,
-    head: u32,
-) -> Option<temper_engine_domain_forge::settings::SizedValue> {
-    let core::SettingsAnswer::Setting(document) = answer else { return None };
-    let core::settings::Setting::Application { kind, scope, number } = document.setting else { return None };
-    if document.revision != head {
-        return None;
-    }
-    domain.forge.setting(kind, scope, number).cloned()
-}
-
 enum WorkTool {
     Change(Box<[crate::ChangeCall]>),
     Goal(GoalTool),
@@ -360,7 +351,7 @@ pub(super) struct GoalTool {
 }
 
 fn effect_deadline(domain: &Domain, right: Token) -> skein_lib::Wall {
-    domain.call_renders.get(&right).expect("taken up effect call").deadline.expect("the engine's call deadline")
+    domain.host_calls.render(&right).expect("taken up effect call").deadline.expect("the engine's call deadline")
 }
 
 fn work_tool(

@@ -1,11 +1,11 @@
 //! One decision rewires the chain before it cancels (forge/follows.md, 5).
-use super::{Box, Domain, Env, Limits, List, ProcedureStep, check, describe, forge, live, tasks};
+use super::{Box, Env, Limits, List, ProcedureStep, check, describe, forge, live, tasks};
 use forge::follows::FollowAct;
 use jig_domain_contract::ops::{Amending, Op};
 use skein_forge::api::Commit;
 
 pub(super) fn apply(
-    domain: &Domain,
+    forge: &forge::Domain,
     env: &Env<Limits>,
     row: &mut forge::FollowRow,
     decision: &mut ProcedureStep,
@@ -50,25 +50,25 @@ pub(super) fn apply(
                 }
             }
         }
-        FollowAct::Skip { after, reason } => skip(domain, env, row, decision, after, reason)?,
+        FollowAct::Skip { after, reason } => skip(forge, env, row, decision, after, reason)?,
 
-        FollowAct::Merge { afters } => merge(domain, env, row, decision, &afters)?,
+        FollowAct::Merge { afters } => merge(forge, env, row, decision, &afters)?,
     }
     Some(())
 }
 fn cancel(decision: &mut ProcedureStep, task: u64, reason: Box<[u8]>) {
-    super::super::append_ops(decision, Box::new([Op::Cancel { task, reason, grace: None }]));
+    super::append_ops(decision, Box::new([Op::Cancel { task, reason, grace: None }]));
 }
 fn amend(
-    domain: &Domain,
+    forge: &forge::Domain,
     decision: &mut ProcedureStep,
     task: u64,
     spec: Option<tasks::Spec>,
     dependencies: Option<Box<[u64]>>,
     reason: &[u8],
 ) -> Option<()> {
-    let record = domain.forge.procedure_context(task)?;
-    super::super::append_ops(
+    let record = forge.procedure_context(task)?;
+    super::append_ops(
         decision,
         Box::new([Op::Amend {
             task,
@@ -93,7 +93,7 @@ fn amend(
     Some(())
 }
 fn rewire(
-    domain: &Domain,
+    forge: &forge::Domain,
     decision: &mut ProcedureStep,
     task: u64,
     previous: Option<u64>,
@@ -103,17 +103,17 @@ fn rewire(
         Some(task) => Box::new([task]),
         None => Box::new([]),
     };
-    amend(domain, decision, task, None, Some(dependencies), reason)
+    amend(forge, decision, task, None, Some(dependencies), reason)
 }
 fn amend_spec(
-    domain: &Domain,
+    forge: &forge::Domain,
     env: &Env<Limits>,
     row: &forge::FollowRow,
     decision: &mut ProcedureStep,
     task: u64,
     entries: &[forge::FollowEntry],
 ) -> Option<()> {
-    let spec = describe(domain, env, row, entries, domain.forge.procedure_context(task)?.spec.clone())?;
+    let spec = describe(forge, env, row, entries, forge.procedure_context(task)?.spec.clone())?;
     let mut commits = List::uncapped();
     for entry in entries {
         commits.push(entry.after).expect("merged commits");
@@ -127,12 +127,12 @@ fn amend_spec(
             cancelled.push(other).expect("merged cancels");
         }
     }
-    check(domain, row.project, tasks::Party::Task(row.task?), &follows, Some(task), cancelled.as_slice()).ok()?;
-    amend(domain, decision, task, Some(spec), None, b"follow entries changed")
+    check(forge, row.project, tasks::Party::Task(row.task?), &follows, Some(task), cancelled.as_slice()).ok()?;
+    amend(forge, decision, task, Some(spec), None, b"follow entries changed")
 }
 
 fn skip(
-    domain: &Domain,
+    forge: &forge::Domain,
     env: &Env<Limits>,
     row: &mut forge::FollowRow,
     decision: &mut ProcedureStep,
@@ -168,7 +168,7 @@ fn skip(
             break;
         }
         if let Some(change) = other.change
-            && live(domain, change)
+            && live(forge, change)
         {
             previous = Some(change);
         }
@@ -184,15 +184,15 @@ fn skip(
         if group.is_empty() {
             if let Some(next) = next
                 && next != change
-                && live(domain, next)
+                && live(forge, next)
             {
-                rewire(domain, decision, next, previous, &reason)?;
+                rewire(forge, decision, next, previous, &reason)?;
             }
-            if live(domain, change) {
+            if live(forge, change) {
                 cancel(decision, change, reason.clone());
             }
         } else {
-            amend_spec(domain, env, row, decision, change, group.as_slice())?;
+            amend_spec(forge, env, row, decision, change, group.as_slice())?;
         }
     }
     let mut skips = List::uncapped();
@@ -209,7 +209,7 @@ fn skip(
 }
 
 fn merge(
-    domain: &Domain,
+    forge: &forge::Domain,
     env: &Env<Limits>,
     row: &mut forge::FollowRow,
     decision: &mut ProcedureStep,
@@ -242,8 +242,8 @@ fn merge(
             return None;
         }
     }
-    let reason = skein_lib::bytes::concat(&[b"merged into change ", &super::super::decimal(first)]);
-    amend_spec(domain, env, row, decision, first, group.as_slice())?;
+    let reason = skein_lib::bytes::concat(&[b"merged into change ", &super::decimal(first)]);
+    amend_spec(forge, env, row, decision, first, group.as_slice())?;
     let mut passed = false;
     let mut next = None;
     for entry in &row.queue {
@@ -260,12 +260,12 @@ fn merge(
         }
     }
     if let Some(next) = next
-        && live(domain, next)
+        && live(forge, next)
     {
-        rewire(domain, decision, next, Some(first), &reason)?;
+        rewire(forge, decision, next, Some(first), &reason)?;
     }
     for change in removed.into_boxed() {
-        if live(domain, change) {
+        if live(forge, change) {
             cancel(decision, change, reason.clone());
         }
     }

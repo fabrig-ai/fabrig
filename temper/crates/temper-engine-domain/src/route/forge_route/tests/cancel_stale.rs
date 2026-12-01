@@ -1,9 +1,10 @@
 //! A stale change delegate is known from the procedure's own context.
 
 use super::{change_start_fixture, restore_forge, task_change_row};
-use crate::route::forge_route::{cancel_change_repair, cancel_moved_change_delegate, forge, forge_change, tasks};
+use crate::route::forge_route::{forge, forge_change, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Op;
+use temper_engine_domain_procedures::delegates::{cancel_change_repair, cancel_moved_change_delegate};
 
 #[test]
 fn a_stale_idle_delegate_needs_no_context_of_its_own_to_be_cancelled() {
@@ -29,13 +30,13 @@ fn a_stale_idle_delegate_needs_no_context_of_its_own_to_be_cancelled() {
         context.delegates = Box::new([delegate]);
         domain.forge.keep_procedure_context(context.clone());
         let cancel = if green { cancel_change_repair } else { cancel_moved_change_delegate };
-        let step = cancel(&domain, task, [1; 32]);
+        let step = cancel(&domain.forge, task, [1; 32]);
         let [Op::Cancel { task: target, .. }] = step.ops.as_ref() else {
             panic!("the stale delegate in the parent's facts must be cancelled");
         };
         assert_eq!(*target, child);
         context.delegates = Box::new([]);
         domain.forge.keep_procedure_context(context);
-        assert!(cancel(&domain, task, [1; 32]).ops.is_empty());
+        assert!(cancel(&domain.forge, task, [1; 32]).ops.is_empty());
     }
 }

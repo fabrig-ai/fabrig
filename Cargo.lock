@@ -7097,8 +7097,11 @@ dependencies = [
  "temper-engine-domain-forge-landing",
  "temper-engine-domain-forge-tiers",
  "temper-engine-domain-limits",
+ "temper-engine-domain-procedures",
+ "temper-engine-domain-reporting",
  "temper-engine-domain-room",
  "temper-engine-domain-see",
+ "temper-engine-domain-settings",
  "temper-engine-domain-store",
  "temper-engine-domain-translate",
  "temper-engine-domain-trials",
@@ -7259,6 +7262,58 @@ dependencies = [
 ]
 
 [[package]]
+name = "temper-engine-domain-procedures"
+version = "0.0.0"
+dependencies = [
+ "jig-domain-contract",
+ "jig-domain-core",
+ "jig-domain-core-vocabulary",
+ "jig-domain-link",
+ "skein-forge",
+ "skein-forge-client",
+ "skein-lib",
+ "temper-client-protocol-wire",
+ "temper-engine-domain-boundary",
+ "temper-engine-domain-forge",
+ "temper-engine-domain-forge-change",
+ "temper-engine-domain-forge-closer",
+ "temper-engine-domain-forge-issues",
+ "temper-engine-domain-forge-landing",
+ "temper-engine-domain-limits",
+ "temper-engine-domain-room",
+ "temper-engine-domain-see",
+ "temper-engine-domain-settings",
+ "temper-engine-domain-store",
+ "temper-engine-domain-translate",
+ "temper-engine-domain-views",
+ "temper-engine-domain-ways",
+ "temper-protocol-temper-dir",
+ "temper-protocol-ways",
+]
+
+[[package]]
+name = "temper-engine-domain-reporting"
+version = "0.0.0"
+dependencies = [
+ "jig-domain-contract",
+ "jig-domain-core",
+ "jig-domain-core-vocabulary",
+ "skein-forge",
+ "skein-lib",
+ "temper-engine-domain-boundary",
+ "temper-engine-domain-forge",
+ "temper-engine-domain-forge-change",
+ "temper-engine-domain-limits",
+ "temper-engine-domain-see",
+ "temper-engine-domain-settings",
+ "temper-engine-domain-store",
+ "temper-engine-domain-translate",
+ "temper-engine-domain-ways",
+ "temper-engine-step-kit",
+ "temper-protocol-temper-dir",
+]
+
+[[package]]
 name = "temper-engine-domain-room"
 version = "0.0.0"
 dependencies = [
@@ -7285,6 +7340,24 @@ dependencies = [
  "temper-engine-domain-store",
  "temper-engine-domain-ways",
  "temper-limits-fixtures",
+ "temper-protocol-temper-dir",
+]
+
+[[package]]
+name = "temper-engine-domain-settings"
+version = "0.0.0"
+dependencies = [
+ "jig-domain-contract",
+ "jig-domain-core",
+ "jig-domain-core-vocabulary",
+ "skein-forge",
+ "skein-lib",
+ "temper-engine-domain-boundary",
+ "temper-engine-domain-forge",
+ "temper-engine-domain-limits",
+ "temper-engine-domain-room",
+ "temper-engine-domain-translate",
+ "temper-engine-domain-ways",
  "temper-protocol-temper-dir",
 ]
 

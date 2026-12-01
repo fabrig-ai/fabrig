@@ -69,7 +69,7 @@ fn a_change_refusal_keeps_the_named_producer_words() {
     state.call_parts.insert(key, part.clone()).unwrap();
     let context = ChangeChoice { named: None, project: 1, producers: Box::new([PRODUCER]), ignored: Box::new([]) };
     let flight = Flight::new(key, NAME.into(), TOOL.into(), FlightRender::Change(Box::new(context)));
-    domain.call_renders.insert(right, flight).unwrap();
+    domain.host_calls.begin_render(right, flight).unwrap();
     let mut requests = Queue::with_capacity(1);
     requests.push(core::Request::Held(Peer::Hosting(host::Assemble::Answer {
         to: ReplyTo::new(right),

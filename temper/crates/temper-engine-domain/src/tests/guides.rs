@@ -214,14 +214,13 @@ fn call(task: u64, attempt: u64, completion: u32) -> Event {
 fn a_staged_call_leaves_no_staging_and_only_take_up_makes_a_render_flight() {
     let (mut root, env, task) = claimed_in(link::Phase::Active);
     crate::try_step(&mut root, &env, call(task, ATTEMPT + 1, 1)).expect("stale envelope handled");
-    assert!(root.staged_calls.is_empty());
-    assert!(root.call_renders.is_empty(), "a stale call was not taken up");
+    assert!(root.host_calls.staged_empty());
+    assert!(root.host_calls.renders_empty(), "a stale call was not taken up");
     crate::try_step(&mut root, &env, call(task, ATTEMPT, 1)).expect("live envelope handled");
-    assert!(root.staged_calls.is_empty());
-    assert_eq!(root.call_renders.len(), 1, "one render flight");
-    for (_, flight) in &root.call_renders {
-        assert_eq!(flight.key, Some(crate::CallKey { task, attempt: ATTEMPT, completion: 1, position: 0 }));
-    }
+    assert!(root.host_calls.staged_empty());
+    assert_eq!(root.host_calls.renders_len(), 1, "one render flight");
+    let key = crate::CallKey { task, attempt: ATTEMPT, completion: 1, position: 0 };
+    assert_eq!(root.host_calls.rendering_for(key).expect("the one render flight").key, Some(key));
     let calls = env.limits.fleet.calls;
     for completion in 2..=calls {
         let _to = fleet::admit_call(
@@ -236,8 +235,8 @@ fn a_staged_call_leaves_no_staging_and_only_take_up_makes_a_render_flight() {
         .expect("fill remaining call room");
     }
     crate::try_step(&mut root, &env, call(task, ATTEMPT, calls + 1)).expect("busy envelope handled");
-    assert!(root.staged_calls.is_empty());
-    assert_eq!(root.call_renders.len(), 1, "busy call never became a render flight");
+    assert!(root.host_calls.staged_empty());
+    assert_eq!(root.host_calls.renders_len(), 1, "busy call never became a render flight");
 }
 
 #[test]
@@ -255,7 +254,7 @@ fn staged_asks_leave_no_payload_after_drop_or_take_up() {
             Event::Worker(WorkerInput::Ask { asking, decoded: Some(Box::new(Ask::Reds)) }),
         )
         .expect("ask handled");
-        assert!(root.staged_asks.is_empty(), "ask {number} staging is only for the fence");
+        assert!(root.host_calls.asks_empty(), "ask {number} staging is only for the fence");
         let mut out = Queue::uncapped();
         crate::release(&mut root, &env, &mut out);
         crate::release(&mut root, &env, &mut out);
@@ -264,7 +263,7 @@ fn staged_asks_leave_no_payload_after_drop_or_take_up() {
                 panic!("the admitted ask has an immediate typed answer: {out:?}")
             };
             assert_eq!(*delivery, HostDelivery::Asked { asking, answer: Answer::Reds { reds: Box::new([]) } });
-            assert!(root.staged_asks.is_empty(), "the answered ask no longer owns a staged payload");
+            assert!(root.host_calls.asks_empty(), "the answered ask no longer owns a staged payload");
         } else {
             assert_eq!(
                 out.pop(),
@@ -348,8 +347,8 @@ fn a_held_jig_call_replay_needs_no_render_context() {
         }),
     });
     crate::try_step(&mut root, &env, arrive).unwrap();
-    assert!(root.jig_calls.is_empty(), "replay must not wait for a render that won't be requested");
-    assert!(root.call_renders.is_empty());
+    assert!(root.host_calls.jig_empty(), "replay must not wait for a render that won't be requested");
+    assert!(root.host_calls.renders_empty());
 
     let mut out = Queue::uncapped();
     crate::release(&mut root, &env, &mut out);

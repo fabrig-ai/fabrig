@@ -66,4 +66,4 @@ pub(in crate::route) fn ways(domain: &Domain, project: u32) -> WorkWays {
     )
 }
 
-pub(super) use offers::{WAYS_TOML, fault_words, file};
+pub(super) use offers::fault_words;

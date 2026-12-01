@@ -1,46 +1,9 @@
 //! Deployment-funded landing tasks and their authorized steps (domain/landing.md, 4.2, 11).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 //! Task-first admission and refused trains follow domain/landing-forming.md, 2 and 3.
-use super::{
-    Box, Domain, Env, LANDING_CODE, Limits, List, ProcedureStep, Queue, StepEnd, Work, append, authority,
-    entry_numbers, forge, forge_change, landing, tasks,
-};
+use super::{Box, Domain, Env, LANDING_CODE, Limits, List, Queue, Work, append, forge, landing, tasks};
 use forge::LandingHeadTrailers as HeadTrailers;
-use jig_domain_contract::{Up, procedures, topics};
-use temper_engine_domain_translate::prepare;
-
-fn changes(domain: &Domain, env: &Env<Limits>, task: u64) -> Box<[u64]> {
-    let Some(change) = domain.forge.change(task) else { return Box::new([task]) };
-    let Some(repository) = domain.forge.repository(change.repository) else { return Box::new([task]) };
-    let graph = dependencies(domain, env, repository.project);
-    domain.forge.joined_changes(repository.project, task, &graph)
-}
-
-fn dependencies(domain: &Domain, env: &Env<Limits>, project: u32) -> Box<[forge::ChangeDependencies]> {
-    domain.forge.forming_dependencies(project, env.limits.forge.changes)
-}
-
-/// Joined dependencies permit the forming decision to refuse the whole unit.
-/// Jig still orders successful task results (domain/landing.md, 4.1).
-pub(super) fn kept(domain: &Domain, env: &Env<Limits>, task: u64) -> bool {
-    let Some(row) = domain.forge.procedure_context(task) else { return false };
-    kept_waits(domain, env, task, &row.pending)
-}
-
-fn kept_waits(domain: &Domain, env: &Env<Limits>, task: u64, pending: &[u64]) -> bool {
-    if pending.is_empty() {
-        return false;
-    }
-    let joined = changes(domain, env, task);
-    let formed = domain.forge.landing_of(task).is_some();
-    for dependency in pending {
-        if joined.contains(dependency) || formed {
-            continue;
-        }
-        return true;
-    }
-    false
-}
+use jig_domain_contract::procedures;
 
 /// A saved task lifecycle can end a candidate's wait or release its parent
 /// by delivering the parent's final gate result.
@@ -50,84 +13,22 @@ pub(super) fn cohort_saved(
     task: &tasks::TaskRecord,
     out: &mut Queue<forge::Request>,
 ) {
-    if let Some(change) = domain.forge.change(task.number)
-        && change.settling
-        && (!live(&task.phase, task.placed) || kept_waits(domain, env, task.number, &task.waiting_on))
-    {
-        domain.forge.set_settling(task.number, false, out);
-    }
-    if let tasks::Phase::Ended(_) = task.phase
-        && let tasks::Party::Task(owner) = task.requester
-        && let Some(row) = domain.forge.change(owner)
-        && let Some((child, forge_change::Delegate::Gate { number, head })) = row.delegate
-        && child == task.number
-    {
-        release(domain, env, owner, Some((number, head)), out);
-    }
+    landing_steps::cohort_saved(&mut domain.forge, env, task, out);
 }
 
-/// The live phases that withdraw a landing's wake (domain/landing-liveness.md, 4).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub(crate) enum Unavailable {
-    Held,
-    Closing,
-}
-
-impl Unavailable {
-    pub(crate) const fn of(phase: &tasks::Phase) -> Option<Self> {
-        match phase {
-            tasks::Phase::Held { .. } => Some(Self::Held),
-            tasks::Phase::Closing(_) => Some(Self::Closing),
-            tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Ended(_) => None,
-        }
-    }
-}
-
+use temper_engine_domain_procedures::landing as landing_steps;
 pub(super) fn wake_member(domain: &mut Domain, change: u64) {
-    if let Some(task) = domain.forge.landing_of(change) {
-        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
-    }
+    landing_steps::wake_member(&domain.forge, domain.config.forge_connector, &mut domain.work, change);
 }
 
 pub(super) fn lifecycle_saved(domain: &mut Domain, task: &tasks::TaskRecord) {
-    let ended = match task.phase {
-        tasks::Phase::Ended(_) => true,
-        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } | tasks::Phase::Closing(_) => false,
-    };
-    let changed = match Unavailable::of(&task.phase) {
-        Some(phase) => {
-            let previous = domain.landing_unavailable.insert(task.number, phase).expect("one phase per live task");
-            previous != Some(phase)
-        }
-        None => {
-            domain.landing_unavailable.remove(&task.number);
-            ended
-        }
-    };
-    if !changed {
-        return;
-    }
-    wake_member(domain, task.number);
-    if task.executor == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
-        && let tasks::Party::Task(owner) = task.requester
-        && domain.forge.landing(owner).is_some()
-    {
-        let affected = match prepare_child(domain, owner) {
-            Some(child) => child.task == task.number,
-            // Jig removes an ended delegate before routing the terminal save.
-            None => ended,
-        };
-        if affected {
-            crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task: owner }));
-        }
-    }
-}
-
-fn live(phase: &tasks::Phase, placed: Option<u64>) -> bool {
-    match phase {
-        tasks::Phase::Waiting | tasks::Phase::Active(_) => placed.is_none(),
-        tasks::Phase::Held { .. } | tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => false,
-    }
+    landing_steps::lifecycle_saved(
+        &mut domain.landing,
+        &domain.forge,
+        domain.config.forge_connector,
+        &mut domain.work,
+        task,
+    );
 }
 
 pub(super) fn release(
@@ -137,56 +38,7 @@ pub(super) fn release(
     gate: Option<(u64, skein_forge::api::Commit)>,
     out: &mut Queue<forge::Request>,
 ) {
-    let Some(row) = domain.forge.change(task) else { return };
-    let Some(owner) = domain.forge.procedure_context(task) else { return };
-    if live(&owner.phase, owner.placed)
-        && forge::gates_settled(&domain.forge, row, gate, env.limits.forge.change_policy.gates)
-        && !kept(domain, env, task)
-    {
-        domain.forge.set_settling(task, true, out);
-    }
-}
-
-/// Pending dependencies in the task's dependency order (domain/forge/change/questions.md, 1).
-pub(super) fn pending(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    repository: skein_forge::api::Repository,
-    base: &[u8],
-) -> Box<[forge_change::Pending]> {
-    let Some(row) = domain.forge.procedure_context(task) else { return Box::new([]) };
-    let mut pending = List::with_capacity(env.limits.tasks.dependencies);
-    for dependency in &row.dependencies {
-        if !row.pending.contains(dependency) {
-            continue;
-        }
-        let upstream_task = domain.forge.procedure_context(*dependency);
-        let kept = if let Some(task) = upstream_task { !task.pending.is_empty() } else { false };
-        let kind = match domain.forge.change(*dependency) {
-            Some(upstream) if upstream.repository != repository => forge_change::PendingKind::Elsewhere,
-            Some(upstream) if upstream.base.as_ref() == base => {
-                forge_change::PendingKind::Change { checked: upstream.change.last_checked, kept }
-            }
-            Some(_) => forge_change::PendingKind::Other,
-            None => {
-                if let Some(task) = upstream_task
-                    && task.executor
-                        == (tasks::Executor::Procedure {
-                            connector: domain.config.forge_connector,
-                            code: super::CHANGE_CODE,
-                        })
-                {
-                    // A sibling made in the same batch may not have registered its forge row yet.
-                    forge_change::PendingKind::Change { checked: None, kept }
-                } else {
-                    forge_change::PendingKind::Other
-                }
-            }
-        };
-        pending.push(forge_change::Pending { task: *dependency, kind }).expect("bounded task dependencies");
-    }
-    pending.into_boxed()
+    landing_steps::release(&mut domain.forge, env, task, gate, out);
 }
 
 /// Judge every derived train at quiescence, after readiness, ending, priority and
@@ -205,7 +57,7 @@ pub(crate) fn form_landings(domain: &mut Domain, env: &Env<Limits>) -> bool {
             }
         }
     }
-    domain.forming_judged = Some(env.wall);
+    domain.landing.judged(env.wall);
     false
 }
 
@@ -252,14 +104,20 @@ fn form_train(
                 tasks::Phase::Active(_) | tasks::Phase::Waiting => false,
                 tasks::Phase::Held { .. } | tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => true,
             };
-            if (held || kept(domain, env, candidate.task) || super::change_delegate_live(domain, candidate.task))
+            if (held
+                || temper_engine_domain_procedures::landing::kept(&domain.forge, env, candidate.task)
+                || temper_engine_domain_procedures::delegates::change_delegate_live(
+                    &domain.forge,
+                    domain.config.forge_connector,
+                    candidate.task,
+                ))
                 && !excluded.as_slice().contains(&candidate.task)
             {
                 excluded.push(candidate.task).expect("bounded changes");
             }
         }
     }
-    let graph = dependencies(domain, env, project);
+    let graph = temper_engine_domain_procedures::landing::dependencies(&domain.forge, env, project);
     let units = domain.forge.waiting_units(repository, branch, excluded.as_slice(), &graph, env.wall);
     // The outer forming loop checked this train's repository. A dependency unit
     // can also judge other repositories, including a refusal to join them.
@@ -393,7 +251,7 @@ pub(super) fn seeded(
         previous_asks: Box::new([]),
         entries: Box::new([]),
     };
-    domain.forge_forming = Some((number, None));
+    domain.landing.begin(number);
     crate::route::forge_procedure(
         domain,
         procedures::Up::Repair(Box::new(procedures::Repair {
@@ -426,7 +284,7 @@ pub(crate) fn admission(
     names: &[forge::Name],
 ) {
     let number = row.landing.task;
-    let (forming, why) = domain.forge_forming.take().expect("one forming awaits admission");
+    let (forming, why) = domain.landing.completed().expect("one forming awaits admission");
     assert_eq!(forming, number, "admission answers its make");
     let first = row.landing.members.first().expect("a landing has members");
     let repository =
@@ -443,7 +301,7 @@ pub(crate) fn admission(
         }
         return;
     }
-    let words = refusal_words(why);
+    let words = temper_engine_domain_procedures::landing::refusal_words(why);
     let branch = row.landing.branch;
     let log = match domain.forge.forming_refusal(repository, &branch) {
         Some((previous, _)) => match &previous.cause {
@@ -512,122 +370,13 @@ fn refuse_table(
 
 /// Retry an idle train from its stored time, not from the current queue window.
 pub(crate) fn refusal_deadline(domain: &Domain) -> Option<skein_lib::Wall> {
-    if domain.forge.landing_held() {
-        return None;
-    }
-    domain.forge.forming_retry_after(domain.forming_judged)
+    landing_steps::refusal_deadline(&domain.landing, &domain.forge)
 }
 
-/// Bounded refusal names for the sans-I/O domain (temper/docs/design/domain/landing-forming.md, 3).
-pub(super) fn refusal_words(why: Option<tasks::Refusal>) -> &'static [u8] {
-    match why {
-        Some(tasks::Refusal::Concluded { .. }) => b"Concluded",
-        Some(tasks::Refusal::NotStanding) => b"NotStanding",
-        Some(tasks::Refusal::TalkOpen { .. }) => b"TalkOpen",
-        Some(tasks::Refusal::NoTalk) => b"NoTalk",
-        Some(tasks::Refusal::Placed { .. }) => b"Placed",
-        Some(tasks::Refusal::HoldOwner { .. }) => b"HoldOwner",
-        Some(tasks::Refusal::HoldRevision { .. }) => b"HoldRevision",
-        Some(tasks::Refusal::Account { .. }) => b"Account",
-        Some(tasks::Refusal::Grace) => b"Grace",
-        Some(tasks::Refusal::Goals) => b"Goals",
-        Some(tasks::Refusal::Unread { .. }) => b"Unread",
-        Some(tasks::Refusal::Unproposable) => b"Unproposable",
-        Some(tasks::Refusal::PersonRevision { .. }) => b"PersonRevision",
-        Some(tasks::Refusal::ResourceUnavailable) => b"ResourceUnavailable",
-        Some(tasks::Refusal::Unreported) => b"Unreported",
-        Some(tasks::Refusal::NotReady) => b"NotReady",
-        Some(tasks::Refusal::Unknown) => b"Unknown",
-        Some(tasks::Refusal::Busy) => b"Busy",
-        Some(tasks::Refusal::Duplicate) => b"Duplicate",
-        Some(tasks::Refusal::Empty) => b"Empty",
-        Some(tasks::Refusal::Batch) => b"Batch",
-        Some(tasks::Refusal::Live) => b"Live",
-        Some(tasks::Refusal::Project) => b"Project",
-        Some(tasks::Refusal::Tree) => b"Tree",
-        Some(tasks::Refusal::Depth) => b"Depth",
-        Some(tasks::Refusal::Delegates) => b"Delegates",
-        Some(tasks::Refusal::Reference) => b"Reference",
-        Some(tasks::Refusal::Subscription) => b"Subscription",
-        Some(tasks::Refusal::Dependencies) => b"Dependencies",
-        Some(tasks::Refusal::Circle { .. }) => b"Circle",
-        Some(tasks::Refusal::DependencyEnded { .. }) => b"DependencyEnded",
-        Some(tasks::Refusal::Kept) => b"Kept",
-        Some(tasks::Refusal::KeptQuestion { .. }) => b"KeptQuestion",
-        Some(tasks::Refusal::QuestionAnswered { .. }) => b"QuestionAnswered",
-        Some(tasks::Refusal::PersonAnswers { .. }) => b"PersonAnswers",
-        Some(tasks::Refusal::Executor) => b"Executor",
-        Some(tasks::Refusal::Spec) => b"Spec",
-        Some(tasks::Refusal::Contract) => b"Contract",
-        Some(tasks::Refusal::AuthorityShape) => b"AuthorityShape",
-        Some(tasks::Refusal::Inputs) => b"Inputs",
-        Some(tasks::Refusal::State) => b"State",
-        Some(tasks::Refusal::Attempt) => b"Attempt",
-        Some(tasks::Refusal::LiveDelegates) => b"LiveDelegates",
-        Some(tasks::Refusal::Restore) => b"Restore",
-        Some(tasks::Refusal::Read) => b"Read",
-        Some(tasks::Refusal::Turn) => b"Turn",
-        Some(tasks::Refusal::Funding) => b"Funding",
-        Some(tasks::Refusal::HoldKind) => b"HoldKind",
-        Some(tasks::Refusal::HoldTaken) => b"HoldTaken",
-        Some(tasks::Refusal::Holds) => b"Holds",
-        Some(tasks::Refusal::Llm { .. }) => b"Llm",
-        None => b"unknown",
-    }
-}
-
-#[expect(clippy::match_like_matches_macro, reason = "the foundation requires explicit matching")]
 pub(crate) fn start_landing_step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunContext) {
-    if domain.forge.landing_held() {
-        if let Some((connector, code, step)) = domain.forge.offered_step(context.task) {
-            domain.work.push(super::super::procedure_step(
-                connector,
-                context.task,
-                step,
-                code,
-                ProcedureStep::new(StepEnd::Wait),
-            ));
-        }
-        return;
+    if let Some(heard) = landing_steps::start_landing_step(&domain.forge, &mut domain.work, env, context) {
+        super::entry_numbers::take(domain, env, super::entry_numbers::Take::Landing { task: context.task, heard });
     }
-    let task = context.task;
-    let Some(row) = domain.forge.landing(task) else { return };
-    let released = if let landing::Phase::Held { .. } = row.landing.phase { true } else { false };
-    let mut held = List::with_capacity(env.limits.forge.landing_members);
-    let mut ended = List::with_capacity(env.limits.forge.landing_members);
-    for member in &row.landing.members {
-        if member.left.is_some() || member.landed.is_some() {
-            continue;
-        }
-        if let Some(task) = domain.forge.procedure_context(member.change) {
-            match &task.phase {
-                tasks::Phase::Held { .. } => {
-                    held.push(forge::HeldMember { change: member.change, party: task.placed_person })
-                        .expect("bounded members");
-                }
-                tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => {
-                    ended.push(member.change).expect("bounded members");
-                }
-                tasks::Phase::Waiting | tasks::Phase::Active(_) => {}
-            }
-        } else {
-            ended.push(member.change).expect("bounded members");
-        }
-    }
-    let graph = dependencies(domain, env, row.landing.project);
-    let heard = forge::LandingHeard {
-        job: None,
-        outcomes: prepare::outcomes(&context.inbox, env.limits.forge.landing_members),
-        dependencies: graph,
-        held: held.into_boxed(),
-        ended: ended.into_boxed(),
-        failure: prepare::failure(&context.inbox),
-        preparation: Some(preparation(domain, context)),
-        released,
-        cancelled: false,
-        kept: Box::new([]),
-    };
-    entry_numbers::take(domain, env, entry_numbers::Take::Landing { task, heard });
 }
 
 pub(super) fn landing_decision(
@@ -637,310 +386,27 @@ pub(super) fn landing_decision(
     choice: landing::Decision,
     head_trailers: &[HeadTrailers],
 ) {
-    let Some((connector, code, step)) = domain.forge.offered_step(task) else {
-        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
-        return;
-    };
-    if connector != domain.config.forge_connector || code != LANDING_CODE {
-        return;
-    }
-    domain.forge.offered_landing(task);
-    let waiting = ProcedureStep::new(StepEnd::Wait);
-    let (decision, wake) = match choice {
-        landing::Decision::Wait { until, on: _ } => {
-            domain.forge.wait_landing(&super::super::environment_forge(env), task, until);
-            (waiting, false)
-        }
-        landing::Decision::Finish => {
-            let words = domain.forge.landing_result_words(task, env.limits.tasks.result_bytes);
-            (ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { words })), false)
-        }
-        landing::Decision::Cancel | landing::Decision::End(_) => {
-            let reason = if let landing::Decision::End(cause) = choice {
-                domain.forge.landing_stuck_words(task, cause).expect("ending landing")
-            } else {
-                Box::new([])
-            };
-            crate::route::forge_procedure(
-                domain,
-                procedures::Up::Control {
-                    reply: super::super::internal(u64::MAX),
-                    by: tasks::Party::Deployment {
-                        project: domain.forge.landing(task).expect("landing").landing.project,
-                    },
-                    control: procedures::Control::Cancel(tasks::Cancel { task, reason, grace: None, message: None }),
-                },
-            );
-            (waiting, false)
-        }
-        landing::Decision::Prepare { .. } => {
-            let decision = match prepare_delegate(domain, env, task, head_trailers) {
-                Ok(delegate) => ProcedureStep { ops: Box::new([super::create(delegate)]), ..waiting },
-                Err(reason) => {
-                    let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
-                    append(&mut words, b"prepare job: ");
-                    append(&mut words, reason);
-                    super::holds::recovery(domain, task, &mut words);
-                    super::holds::decision(domain, env, task, words.into_boxed())
-                }
-            };
-            (decision, false)
-        }
-        landing::Decision::Hold(_) => {
-            let words = domain.forge.landing_hold_words(task).unwrap_or(Box::from(b"prepare job: failed".as_slice()));
-            (super::holds::decision(domain, env, task, words), false)
-        }
-        landing::Decision::None
-        | landing::Decision::Open
-        | landing::Decision::Close
-        | landing::Decision::Delete { .. }
-        | landing::Decision::Record { .. }
-        | landing::Decision::Landed { .. }
-        | landing::Decision::Leave { .. }
-        | landing::Decision::Judge { .. }
-        | landing::Decision::Resolve { .. }
-        | landing::Decision::Key { .. }
-        | landing::Decision::Dispatch { .. }
-        | landing::Decision::Retry { .. }
-        | landing::Decision::Post { .. }
-        | landing::Decision::Repair { .. }
-        | landing::Decision::Proved
-        | landing::Decision::Merge { .. }
-        | landing::Decision::Stale => (waiting, true),
-    };
-    domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
-    if let landing::Decision::Finish | landing::Decision::Cancel | landing::Decision::End(_) = choice {
-        wake_train_ready(domain, env, task);
-    } else if wake {
-        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
-    }
+    landing_steps::landing_decision(
+        &mut domain.forge,
+        domain.config.forge_connector,
+        domain.config.prepare_kind,
+        &mut domain.work,
+        env,
+        task,
+        choice,
+        head_trailers,
+    );
 }
 
 // A landing ends for its train alone (domain/landing.md, 4.2, and domain/landing-turn.md, 2).
-fn wake_train_ready(domain: &mut Domain, env: &Env<Limits>, task: u64) {
-    for change in domain.forge.waiting_after_landing(task, env.limits.forge.changes) {
-        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task: change }));
-    }
-}
-
 // Read the inbox, live children, and the round's kept answer, in that order;
 // otherwise the prepare is absent (temper/docs/design/domain/landing-preparing.md, 2).
-pub(super) fn preparation(domain: &Domain, context: &tasks::RunContext) -> landing::Preparation {
-    let members = match domain.forge.landing(context.task) {
-        Some(row) => u32::try_from(row.landing.members.len()).expect("bounded members"),
-        None => 0,
-    };
-    for word in &context.inbox {
-        if let tasks::Party::Task(child) = word.from {
-            if super::close::failure(context, child, &word.kind).is_some()
-                || (word.kind == tasks::MessageKind::Result(tasks::ResultKind::Job)
-                    && forge::preparation::outcomes(&word.words, members).is_none())
-            {
-                return landing::Preparation::Failed;
-            }
-            if word.kind == tasks::MessageKind::Result(tasks::ResultKind::Job)
-                && match domain.forge.landing(context.task) {
-                    Some(row) => row.landing.round.branch.is_empty(),
-                    None => false,
-                }
-                && prepare::conflict_files(&word.words).is_some()
-            {
-                return landing::Preparation::Conflict;
-            }
-            if word.kind == tasks::MessageKind::Result(tasks::ResultKind::Job) {
-                return landing::Preparation::Idle;
-            }
-        }
-    }
-    if let Some(child) = prepare_delegate_state(context) {
-        return match child.phase {
-            tasks::Phase::Held { .. } => landing::Preparation::Failed,
-            tasks::Phase::Active(_) | tasks::Phase::Waiting | tasks::Phase::Closing(_) => landing::Preparation::Running,
-            tasks::Phase::Ended(_) => unreachable!("prepare child is live"),
-        };
-    }
-    if kept_prepare(domain, context.task) { landing::Preparation::Idle } else { landing::Preparation::Absent }
-}
-
-fn prepare_child(domain: &Domain, landing: u64) -> Option<&jig_domain_contract::ops::DelegateState> {
-    prepare_delegate_state(domain.forge.procedure_context(landing)?)
-}
-
-fn prepare_delegate_state(task: &tasks::RunContext) -> Option<&jig_domain_contract::ops::DelegateState> {
-    for child in task.delegates.iter().rev() {
-        if child.executor == (tasks::Executor::Job { kind: forge::PREPARE_KIND }) {
-            match child.phase {
-                tasks::Phase::Held { .. }
-                | tasks::Phase::Active(_)
-                | tasks::Phase::Waiting
-                | tasks::Phase::Closing(_) => {
-                    return Some(child);
-                }
-                tasks::Phase::Ended(_) => {}
-            }
-        }
-    }
-    None
-}
-
 // An ended child's record counts only with an answer the current round keeps for its suffix
 // (temper/docs/design/domain/landing-preparing.md, 2).
-fn kept_prepare(domain: &Domain, task: u64) -> bool {
-    let Some(row) = domain.forge.landing(task) else { return false };
-    let Some(job) = &row.job else { return false };
-    if job.round != row.landing.preparation || job.step.job != forge::history::Job::Prepare {
-        return false;
-    }
-    if let Some(context) = domain.forge.procedure_context(task)
-        && let Some(phase) = super::relay::delegate_phase(context, job.step.task)
-    {
-        match phase {
-            tasks::Phase::Active(_) | tasks::Phase::Waiting | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => {
-                return false;
-            }
-            tasks::Phase::Ended(_) => {}
-        }
-    }
-    match job.step.outcome {
-        Some(
-            forge::history::JobOutcome::Lost
-            | forge::history::JobOutcome::Cancelled
-            | forge::history::JobOutcome::Timeout
-            | forge::history::JobOutcome::Failed { .. },
-        ) => return false,
-        Some(forge::history::JobOutcome::Done | forge::history::JobOutcome::Conflict) | None => {}
-    }
-    let mut admitted = job.members.iter();
-    for (index, member) in row.landing.members.iter().enumerate() {
-        if member.left.is_none()
-            && member.landed.is_none()
-            && member.candidate.is_none()
-            && admitted.next().copied() != Some(u16::try_from(index).expect("bounded members"))
-        {
-            return false;
-        }
-    }
-    if admitted.next().is_some() {
-        return false;
-    }
-    let members = u32::try_from(row.landing.members.len()).expect("bounded members");
-    let Some(outcomes) = forge::preparation::outcomes(&row.landing.round.failure, members) else { return false };
-    for outcome in &outcomes {
-        if job.members.contains(&outcome.member) {
-            return true;
-        }
-    }
-    false
-}
-fn prepare_delegate(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    head_trailers: &[HeadTrailers],
-) -> Result<super::super::Delegate, &'static [u8]> {
-    let bound = domain.config.prepare_kind.ok_or(b"prepare job kind 1 is not declared".as_slice())?;
-    let request = prepare::request(&domain.forge, task, env.limits.forge.landing_members, head_trailers)
-        .ok_or(b"landing round or repository cannot form its prepare request".as_slice())?;
-    let context = domain.forge.procedure_context(task).ok_or(b"landing task has no delegation context".as_slice())?;
-    let spec = prepare::spec(&request, bound.spec)
-        .ok_or(b"prepare specification exceeds its declared spec bytes".as_slice())?;
-    let mut authority = context.authority.clone();
-    authority.tools.0 = 0;
-    authority.budget.spend = 0;
-    authority.delegation.kinds = Box::new([]);
-    authority.delegation.tasks = 0;
-    authority.delegation.depth = 0;
-    Ok(super::super::Delegate {
-        recipe: None,
-        recipes: None,
-        charter: None,
-        charter_scope: tasks::CharterScope::Project,
-        executor: tasks::Executor::Job { kind: forge::PREPARE_KIND },
-        spec: tasks::Spec {
-            job: Some(Box::new(tasks::JobSpec { bytes: spec, deadline: bound.deadline })),
-            asks: false,
-            words: Box::new([]),
-            parameters: Box::new([]),
-            inputs: Box::new([]),
-        },
-        contract: tasks::Contract::Job { bytes: bound.result },
-        authority,
-        deadline: tasks::Deadline::Named,
-        tracked: None,
-        label: 0,
-        flags: tasks::Flags::PLAIN,
-        budget: jig_domain_core_vocabulary::people::Budget::Named,
-        symbolic_grants: Box::new([]),
-        dependencies: Box::new([]),
-        wake: Some(tasks::WakePolicy::DEFAULT),
-        llm: None,
-    })
-}
-pub(super) fn prepare_workspace(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    project: u32,
-) -> Option<super::RunWorkspace> {
-    let request = prepare::request(&domain.forge, task, env.limits.forge.landing_members, &[])?;
-    let row = domain.forge.landing(task)?;
-    let member = row.landing.members.first()?;
-    let provider =
-        skein_forge::api::Repository { forge: member.repository.forge, repository: member.repository.repository };
-    domain.forge.procedure_context(task)?;
-    let repository = domain.forge.repository(provider)?;
-    if repository.name != request.repository {
-        return None;
-    }
-    let mut branches = List::with_capacity(u32::try_from(request.members.len()).ok()?);
-    for member in &request.members {
-        branches.push(member.prefix.clone()).ok()?;
-    }
-    // Start from the request's immutable commit. Its members supply the writable prefixes.
-    let item = domain.forge.prepare_item(provider, branches.as_slice().first()?.clone(), request.from, task)?;
-    let mut size = item.bytes;
-    for branch in &branches {
-        size = size.checked_add(skein_lib::len_u64(branch.len()))?;
-    }
-    let mut checkout = super::workspace_repository(item, None, Box::new([]))?;
-    checkout.prefixes = branches.into_boxed();
-    checkout.save = None;
-    let workspace = super::ForgeWorkspace {
-        documents: None,
-        rerun: super::rerun_bound(domain, project),
-        hook_timeout_max_seconds: super::hook_timeout_max_seconds(domain, project),
-        repositories: Box::new([checkout]),
-    };
-    let mut writes = List::with_capacity(env.limits.forge.landing_members);
-    let mut names = List::with_capacity(env.limits.forge.landing_members);
-    for member in &request.members {
-        let what = super::branch_what(&member.prefix, env.limits.forge.name_bytes)?;
-        let name = forge::Name { forge: provider.forge, repository: provider.repository, what };
-        let effect = super::workspace_effect(domain, &env.limits, repository, &name.what)?;
-        writes.push(authority::Write { held: authority::Writer::Ancestor, effect }).ok()?;
-        names.push(name).ok()?;
-    }
-    Some(super::RunWorkspace {
-        size: u32::try_from(size).ok()?,
-        workspace,
-        workstream: task,
-        writes: writes.into_boxed(),
-        names: names.into_boxed(),
-        designs: Box::new([]),
-        own_holds: Box::new([]),
-    })
-}
 pub(super) fn tell(domain: &mut Domain, env: &Env<Limits>, task: u64, member: u16, step: forge::LandingNews) {
-    let Some((change, words)) = domain.forge.landing_news_words(task, member, step) else { return };
-    tell_change(domain, env, change, &words);
+    landing_steps::tell(&domain.forge, domain.config.forge_connector, &mut domain.work, env, task, member, step);
 }
 
 pub(super) fn tell_change(domain: &mut Domain, env: &Env<Limits>, change: u64, words: &[u8]) {
-    let Some(row) = domain.forge.change(change) else { return };
-    let Some(goal) = row.goal else { return };
-    let words = forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.message_bytes), b"...");
-    crate::route::forge_up(
-        domain,
-        Up::Topics(topics::Up::News { task: goal, subscription: 0, topic: 0, class: tasks::NewsClass::Kept, words }),
-    );
+    landing_steps::tell_change(&domain.forge, domain.config.forge_connector, &mut domain.work, env, change, words);
 }

@@ -55,7 +55,10 @@ fn prepared_change_uses_parameter_21_and_head_job_pins() {
         value: SOURCE.into()
     }));
     assert!(!delegate.spec.parameters.contains(&tasks::Parameter::Number { name: 11, value: 1 }));
-    assert_eq!(super::super::initial_change_title(&delegate.spec.parameters).as_ref(), b"Land the goal");
+    assert_eq!(
+        temper_engine_domain_forge::routing::initial_change_title(&delegate.spec.parameters).as_ref(),
+        b"Land the goal"
+    );
     let offer = super::super::change_delegate(&domain, &env, task, change::Delegate::Head { before: SHA1 }, None)
         .expect("head job fits");
     assert_eq!(offer.executor, tasks::Executor::Job { kind: forge::HEAD_KIND });

@@ -1,18 +1,18 @@
 //! Inbox fences and admitted messages for the closer's relay (temper/docs/design/domain/forge/branches-closer.md, 1).
-use super::{Box, Domain, Env, Limits, List, ProcedureStep, StepEnd, c, forge, tasks};
+use super::{Box, Env, Limits, List, ProcedureStep, StepEnd, c, forge, tasks};
 use c::relay::Form;
 use jig_domain_contract::ops::Op;
 use jig_domain_core::StepNotice;
 
 pub(super) fn apply(
-    domain: &Domain,
+    forge: &forge::Domain,
     env: &Env<Limits>,
     row: &mut forge::CloserRow,
     decision: &mut ProcedureStep,
 ) -> (bool, bool) {
-    let record = domain.forge.procedure_context(row.task).expect("live closer");
+    let record = forge.procedure_context(row.task).expect("live closer");
     let offered = record.procedure_offered.unwrap_or(0);
-    let closer = match domain.forge.closer(row.task) {
+    let closer = match forge.closer(row.task) {
         Some(previous) => &previous.closer,
         None => &row.closer,
     };
@@ -44,7 +44,7 @@ pub(super) fn apply(
         None => false,
     };
     let batch = env.limits.tasks.batch;
-    let room = c::relay::Room { left: super::super::message_room(decision, batch), batch };
+    let room = c::relay::Room { left: super::message_room(decision, batch), batch };
     let relayed = c::relay::relay(
         &row.relay,
         super::view::subject(record, row.goal),
@@ -74,7 +74,7 @@ pub(super) fn apply(
         decision.notices = Box::new([StepNotice { question: notice.question, target: row.goal, words: notice.words }]);
     }
     row.relay = relayed.relay;
-    super::super::append_ops(decision, messages.into_boxed());
+    super::append_ops(decision, messages.into_boxed());
     // Reporting waits until the durable question and its last notice have settled.
     if row.done && (row.relay.open.is_some() || !row.relay.waiting.is_empty() || !row.relay.replies.is_empty()) {
         row.done = false;
@@ -88,7 +88,7 @@ fn ended(record: &tasks::RunContext, task: u64) -> bool {
     {
         Some(&goal.phase)
     } else {
-        super::super::relay::delegate_phase(record, task)
+        crate::landing::delegate_phase(record, task)
     };
     match phase {
         Some(phase) => match phase {

@@ -324,7 +324,7 @@ fn run_proposal(
     let mut flight =
         Flight::new(key, b"proposal".as_slice().into(), b"propose_settings".as_slice().into(), FlightRender::Plain);
     flight.project = Some(1);
-    root.call_renders.insert(REPLY, flight).unwrap();
+    root.host_calls.begin_render(REPLY, flight).unwrap();
     let mut decision = crate::Decision::decide(&mut root.journal, &env.limits.journal);
     crate::route::relay_payload(
         root,

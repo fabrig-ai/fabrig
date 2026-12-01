@@ -57,16 +57,19 @@ fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
     }
     super::turn_project(&mut domain);
     assert!(domain.forge.project_batch(1, 3));
-    domain.work.push(Work::Tasks(tasks::Event::Procedure {
-        reads_project: false,
-        reply_to: super::super::super::internal(u64::MAX),
-        task: LATCH,
-        step: 1,
-        read: None,
-        decision: tasks::ProcedureDecision::new(tasks::StepEnd::Result(tasks::TaskResult::Report {
-            words: b"Ready together".as_slice().into(),
-        })),
-    }));
+    crate::tests::queue_task(
+        &mut domain,
+        tasks::Event::Procedure {
+            reads_project: false,
+            reply_to: super::super::super::internal(u64::MAX),
+            task: LATCH,
+            step: 1,
+            read: None,
+            decision: tasks::ProcedureDecision::new(tasks::StepEnd::Result(tasks::TaskResult::Report {
+                words: b"Ready together".as_slice().into(),
+            })),
+        },
+    );
     super::judge_trains(&mut domain, &env);
     let timer = jig_domain_core::Timer::Activate;
     let mut offered = List::with_capacity(env.limits.tasks.tasks);

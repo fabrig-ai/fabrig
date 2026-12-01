@@ -190,7 +190,7 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             let token = to.into_token();
             if let Some(key) = domain.making_replies.remove(&token) {
                 super::making::acted(domain, key, outcome);
-            } else if domain.playground_replies.contains_key(&token) {
+            } else if domain.playground_calls.awaiting(&token) {
                 super::playground::acted(domain, env, decision, token, outcome);
             } else {
                 unreachable!("act reply belongs to making or the playground");

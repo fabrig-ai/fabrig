@@ -109,7 +109,7 @@ fn root(requester: tasks::Party) -> (crate::Domain, Env<crate::Limits>, crate::C
     );
     flight.requester = Some(requester);
     flight.project = Some(1);
-    domain.call_renders.insert(RIGHT, flight).unwrap();
+    domain.host_calls.begin_render(RIGHT, flight).unwrap();
     (domain, env, key)
 }
 

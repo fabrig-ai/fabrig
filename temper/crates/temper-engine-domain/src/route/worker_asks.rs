@@ -20,7 +20,7 @@ pub(super) fn arrival(
         Some(ask) => {
             let owner = domain.fresh_part();
             let connector = Connector(domain.config.forge_connector);
-            domain.staged_asks.insert(owner, ask).expect("the staged ask lives only through its fence");
+            domain.host_calls.stage_ask(owner, ask).expect("the staged ask lives only through its fence");
             host::Asked::Staged { owner, connector, named_tasks: Box::new([]) }
         }
         None => host::Asked::Answered(AskAnswer::Refused),
@@ -41,7 +41,7 @@ pub(super) fn take_up(
     asking: Asking,
     context: &RunContext,
 ) {
-    let ask = domain.staged_asks.remove(&owner).expect("take up the one staged ask");
+    let ask = domain.host_calls.take_ask(&owner).expect("take up the one staged ask");
     let attempt = asking.attempt.raw();
     let answer = match *ask {
         Ask::Admit { tag, branch, expected, commit, copy, documents } => {
@@ -116,7 +116,7 @@ mod tests {
         let context =
             jig_domain_core::test_access::core(&domain.engine).tasks.run_context(task).expect("claimed task context");
         let owner = domain.fresh_part();
-        domain.staged_asks.insert(owner, Box::new(Ask::Documents(CopyLanding::Landed { commit: [5; 32] }))).unwrap();
+        domain.host_calls.stage_ask(owner, Box::new(Ask::Documents(CopyLanding::Landed { commit: [5; 32] }))).unwrap();
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         take_up(&mut domain, &env, &mut decision, owner, asking, &context);
 

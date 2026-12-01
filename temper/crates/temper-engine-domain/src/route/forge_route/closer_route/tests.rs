@@ -1,6 +1,7 @@
 use super::super::forge_change::{CloseAt, CloseOutdated};
 use super::super::tests::{adopted, change_choice_world, change_start_fixture};
 use super::*;
+use temper_engine_domain_views::closer::{landing_words, prepared_words};
 
 const GOAL: u64 = 8;
 const GOAL_BRANCH: &[u8] = b"temper/8/g8";
@@ -32,7 +33,17 @@ fn a_catch_up_change_uses_the_outdated_closes_pinned_main() {
         (c::Subject::Goal(GOAL), b"Catch goal 8 up from main at abababababab.".as_slice()),
         (c::Subject::Milestone(GOAL), b"Catch milestone 8 up from main at abababababab.".as_slice()),
     ] {
-        let step = catch_up::delegate(&domain, &env, &origin, &adopted(1), &close, subject, HALF_SPEND).unwrap();
+        let step = temper_engine_domain_procedures::closer::catch_up_delegate(
+            &domain.forge,
+            domain.config.forge_connector,
+            &env,
+            &origin,
+            &adopted(1),
+            &close,
+            subject,
+            HALF_SPEND,
+        )
+        .unwrap();
         assert_eq!(step.spec.words.as_ref(), words);
         assert_eq!(
             step.spec.parameters.as_ref(),
@@ -77,20 +88,6 @@ fn an_unavailable_catch_up_explains_what_it_lacks() {
 fn a_closers_landing_uses_the_goal_title_and_draft() {
     assert_eq!(landing_words(b"TITLE\n\nBuild PATH.\nDraft: PATH").as_ref(), b"TITLE\n\nDraft: PATH");
     assert_eq!(landing_words(b"TITLE\n\nOther words").as_ref(), b"TITLE");
-}
-
-#[test]
-fn a_changes_task_share_leaves_room_for_the_attempts() {
-    for (given, room, bound, ended, expected) in [
-        (80, 83, 3, 0, 19),
-        (80, 2, 3, 0, 1),
-        (8, 83, 3, 0, 8),
-        (80, 83, 3, 2, 40),
-        (80, 83, 3, 4, 40),
-        (80, 83, 255, 0, 1),
-    ] {
-        assert_eq!(change_tasks(given, room, bound, ended), expected);
-    }
 }
 
 #[test]

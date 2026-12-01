@@ -1,8 +1,9 @@
 //! Make a finding holder's question in the decision that links its findings (domain/escalations.md, 2–3).
-use super::{Decision, Domain, Env, Filer, FindingRefusal, Limits, Work, append, class, forge, forge_route, tasks};
+use super::{Decision, Domain, Env, Filer, FindingRefusal, Limits, Work, class, forge, forge_route, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::{procedures, settings::Roster};
 use skein_lib::{Decimal, List, Queue};
+use temper_engine_domain_reporting::findings;
 
 const REPORT_BYTES: u32 = 4096;
 
@@ -130,57 +131,11 @@ fn person_address(person: Option<u64>) -> Option<tasks::PersonAddress> {
 }
 
 fn culprit(domain: &forge::Domain, project: u32, numbers: &[u32]) -> Option<u64> {
-    let mut person = None;
-    for &number in numbers {
-        let blame = domain.finding(project, number)?.blame.as_ref()?;
-        let mut found = None;
-        for landing in &blame.landings {
-            for goal in &landing.goals {
-                if let Some(named) = goal.person {
-                    if person.is_some() && person != Some(named) {
-                        return None;
-                    }
-                    found = Some(named);
-                    person = found;
-                }
-            }
-        }
-        found?;
-    }
-    person
+    findings::culprit(domain, project, numbers)
 }
 
 fn question(project: u32, numbers: &[u32], act: &forge::EscalateAct) -> Box<[u8]> {
-    let mut text = List::uncapped();
-    append(&mut text, &act.question);
-    append(&mut text, b"\n\n");
-    if !act.context.is_empty() {
-        append(&mut text, &act.context);
-        append(&mut text, b"\n\n");
-    }
-    for (at, choice) in act.choices.iter().enumerate() {
-        append(&mut text, b"Choice: ");
-        append(&mut text, choice);
-        if at == 0 {
-            append(&mut text, b" (recommended)");
-        }
-        append(&mut text, b"\n");
-    }
-    append(&mut text, b"Findings:");
-    let project = Decimal::of(u64::from(project));
-    for &number in numbers {
-        append(&mut text, b" ");
-        append(&mut text, project.as_bytes());
-        append(&mut text, b"/");
-        append(&mut text, Decimal::of(u64::from(number)).as_bytes());
-    }
-    append(&mut text, b"\nGroup: ");
-    append(&mut text, &act.noun);
-    if !act.phrase.is_empty() {
-        append(&mut text, " · ".as_bytes());
-        append(&mut text, &act.phrase);
-    }
-    text.into_boxed()
+    findings::question(project, numbers, act)
 }
 
 fn refused(why: tasks::Refusal) -> FindingRefusal {
@@ -200,44 +155,5 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
 }
 
 fn party_refused(why: jig_domain_core_vocabulary::people::Refusal) -> FindingRefusal {
-    use jig_domain_core_vocabulary::people::{LimitKind, Refusal};
-    let why: &[u8] = match why {
-        Refusal::Judged { why, .. } | Refusal::Recipe { words: why } => return FindingRefusal::Words(why),
-        Refusal::Unknown => b"unknown",
-        Refusal::Role { .. } => b"role",
-        Refusal::Authority { .. } => b"outside authority",
-        Refusal::NoEscalationHolder => b"no escalation holder",
-        Refusal::NotOffered => b"not offered",
-        Refusal::NotWellFormed { .. } => b"not well formed",
-        Refusal::Limit { which: LimitKind::Spec } => b"spec",
-        Refusal::Limit { which: LimitKind::Contract } => b"contract",
-        Refusal::Limit { .. } => b"limit",
-        Refusal::Full { .. } => b"full",
-        Refusal::Ended { .. } => b"ended",
-        Refusal::Kept { .. } => b"kept",
-        Refusal::Forgotten { .. } | Refusal::Stale { .. } | Refusal::Moved { .. } => b"moved",
-        Refusal::Taken { .. } => b"taken",
-        Refusal::NameTaken => b"name taken",
-        Refusal::Circle { .. } => b"dependency circle",
-        Refusal::Dependency { .. } => b"dependency",
-        Refusal::Llm { .. }
-        | Refusal::Provider
-        | Refusal::Account { .. }
-        | Refusal::AccountMove { .. }
-        | Refusal::LoginUnderWay
-        | Refusal::ProgramNameReserved
-        | Refusal::NoTerminal
-        | Refusal::NotLending
-        | Refusal::SignInRedirect { .. }
-        | Refusal::Unlinked { .. }
-        | Refusal::NotRequester { .. }
-        | Refusal::NotWaiting
-        | Refusal::NoFurther
-        | Refusal::QuestionAnswered { .. }
-        | Refusal::Concluded { .. }
-        | Refusal::KeyConflict
-        | Refusal::LiveTasks { .. }
-        | Refusal::NotAPerson { .. } => unreachable!("making a person task in a project"),
-    };
-    FindingRefusal::Words(skein_lib::bytes::concat(&[b"Refused: ", why]))
+    findings::party_refused(why)
 }

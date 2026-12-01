@@ -68,7 +68,7 @@ pub(crate) fn call(
 }
 
 fn refused(domain: &mut Domain, to: Token, action: DocumentAction, body: &[u8], why: DocumentRefusal) {
-    if !domain.call_renders.contains_key(&to) {
+    if !domain.host_calls.has_render(&to) {
         return;
     }
     super::host_route::read(
@@ -103,7 +103,7 @@ pub(crate) fn loaded(
         return;
     }
     let Some(Read::Document(mut read)) = crate::archive::take_read(domain, waiter) else { return };
-    if !domain.call_renders.contains_key(&read.to) {
+    if !domain.host_calls.has_render(&read.to) {
         domain.archive_reads.retire(Id::from_token(waiter));
         return;
     }

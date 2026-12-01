@@ -67,7 +67,7 @@ fn a_stale_staged_call_has_no_host_reply() {
     crate::release(&mut root, &env, &mut out);
     crate::release(&mut root, &env, &mut out);
     assert!(out.is_empty(), "no reply to an unowned attempt: {out:?}");
-    assert!(root.call_renders.is_empty());
+    assert!(root.host_calls.renders_empty());
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn a_staged_retry_replays_only_the_settled_bytes() {
             },
         }))
     );
-    assert!(root.call_renders.is_empty());
+    assert!(root.host_calls.renders_empty());
 }
 
 /// The default charter and authority can be narrowed independently in this fixture.

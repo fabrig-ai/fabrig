@@ -10,11 +10,7 @@ use skein_lib::Token;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_see::person::{self, Gathered, Part, Step, next};
 
-#[derive(Hash, Debug)]
-pub(crate) struct Flight {
-    gathered: Gathered,
-    naming: Option<Token>,
-}
+pub(crate) use temper_engine_domain_reporting::calls::PersonFlight as Flight;
 
 pub(super) fn read(
     domain: &mut Domain,
@@ -26,7 +22,7 @@ pub(super) fn read(
 ) {
     let right = to.into_token();
     let to = ReplyTo::new(right);
-    let flight = domain.call_renders.get(&right).expect("admitted see flight");
+    let flight = domain.host_calls.render(&right).expect("admitted see flight");
     let project = flight.project.expect("caller project");
     let gathered = Gathered::new(domain.config.forge_connector);
     let read = match next(&address, project, &gathered) {
@@ -34,7 +30,7 @@ pub(super) fn read(
         Step::Deliver(_) => unreachable!("first person read"),
     };
     let right = to.into_token();
-    domain.call_renders.get_mut(&right).expect("decoded see flight").render = FlightRender::Settings {
+    domain.host_calls.render_mut(&right).expect("decoded see flight").render = FlightRender::Settings {
         see: Some(Box::new(SeeFlight {
             line,
             reading: SeeReading::Person(Box::new(Flight { gathered, naming: None })),
@@ -54,7 +50,7 @@ fn ask(domain: &mut Domain, to: ReplyTo, key: crate::CallKey, read: Read) {
 }
 
 pub(crate) fn is_reading(domain: &Domain, right: Token) -> bool {
-    let Some(flight) = domain.call_renders.get(&right) else { return false };
+    let Some(flight) = domain.host_calls.render(&right) else { return false };
     match &flight.render {
         FlightRender::Settings { see: Some(see), .. } => match see.reading {
             SeeReading::Person(_) => true,
@@ -105,7 +101,7 @@ fn flight_context(render: &mut FlightRender) -> (&mut SeeFlight, u32) {
 
 fn answered_part(domain: &mut Domain, to: ReplyTo, answer: Part) {
     let right = to.into_token();
-    let Some(flight) = domain.call_renders.get_mut(&right) else { return };
+    let Some(flight) = domain.host_calls.render_mut(&right) else { return };
     let key = flight.key.expect("decoded person read");
     let project = flight.project.expect("caller project");
     let party = read_person(flight);
@@ -135,7 +131,7 @@ fn answered_part(domain: &mut Domain, to: ReplyTo, answer: Part) {
         Step::Deliver(None) => {
             let Some(party) = party else { return deliver(domain, right, SeeAnswer::NotRead(SeeNotRead::Unknown)) };
             let token = domain.fresh_part();
-            let flight = domain.call_renders.get_mut(&right).expect("person read flight");
+            let flight = domain.host_calls.render_mut(&right).expect("person read flight");
             let (see, _) = flight_context(&mut flight.render);
             let SeeReading::Person(person) = &mut see.reading else { unreachable!("person read context") };
             person.naming = Some(token);
@@ -151,18 +147,9 @@ fn answered_part(domain: &mut Domain, to: ReplyTo, answer: Part) {
 /// A supplemental project answer (through the requester's own read) supplies the display names.
 pub(crate) fn named(domain: &mut Domain, reply: ReplyTo, answer: Answer, facts: Option<Box<ApplicationFacts>>) {
     let token = reply.into_token();
-    let mut right = None;
-    for (reply, flight) in &domain.call_renders {
-        if let FlightRender::Settings { see: Some(see), .. } = &flight.render
-            && let SeeReading::Person(person) = &see.reading
-            && person.naming == Some(token)
-        {
-            right = Some(*reply);
-            break;
-        }
-    }
+    let right = domain.host_calls.person_name_reply(token);
     let Some(right) = right else { return };
-    let flight = domain.call_renders.get_mut(&right).expect("matched read flight");
+    let flight = domain.host_calls.render_mut(&right).expect("matched read flight");
     let project = flight.project.expect("caller project");
     let party = read_person(flight).expect("a successful read with a display principal");
     let access = flight.see_access;
@@ -202,7 +189,7 @@ fn read_person(flight: &super::super::host_route::Flight) -> Option<u64> {
 }
 
 fn deliver(domain: &mut Domain, right: Token, answer: SeeAnswer) {
-    let flight = domain.call_renders.get_mut(&right).expect("see person flight");
+    let flight = domain.host_calls.render_mut(&right).expect("see person flight");
     let (see, from) = flight_context(&mut flight.render);
     let request = crate::boundary::delivery_output(super::Delivery::Host(Box::new(crate::HostDelivery::See {
         to: ReplyTo::new(right),

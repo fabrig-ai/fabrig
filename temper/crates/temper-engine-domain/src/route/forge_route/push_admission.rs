@@ -351,7 +351,13 @@ mod tests {
             (core::slice::from_ref(&first), b"documents-2".as_slice()),
             ([second, first.clone()].as_slice(), b"documents-3".as_slice()),
         ] {
-            assert_eq!(forge::routing::documents_directory(documents::directory_index(repositories)).as_ref(), name);
+            assert_eq!(
+                forge::routing::documents_directory(
+                    temper_engine_domain_procedures::workspace::documents::directory_index(repositories)
+                )
+                .as_ref(),
+                name
+            );
         }
     }
 

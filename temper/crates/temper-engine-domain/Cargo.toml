@@ -11,6 +11,9 @@ publish.workspace = true
 test-access = ["jig-domain-core/test-access"]
 
 [dependencies]
+temper-engine-domain-procedures.workspace = true
+temper-engine-domain-reporting.workspace = true
+temper-engine-domain-settings.workspace = true
 temper-engine-domain-boundary.workspace = true
 temper-charter-set.workspace = true
 temper-engine-domain-limits.workspace = true

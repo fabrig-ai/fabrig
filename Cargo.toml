@@ -423,6 +423,9 @@ members = [
     "temper/crates/temper-protocol-ways",
     "temper/crates/temper-charter-set",
     "temper/crates/temper-engine-domain",
+    "temper/crates/temper-engine-domain-procedures",
+    "temper/crates/temper-engine-domain-reporting",
+    "temper/crates/temper-engine-domain-settings",
     "temper/crates/temper-engine-domain-boundary",
     "temper/crates/temper-engine-domain-see",
     "temper/crates/temper-engine-domain-views",
@@ -847,6 +850,9 @@ temper-protocol-hooks = { path = "temper/crates/temper-protocol-hooks" }
 temper-protocol-member-message = { path = "temper/crates/temper-protocol-member-message" }
 temper-charter-set = { path = "temper/crates/temper-charter-set" }
 temper-engine-domain = { path = "temper/crates/temper-engine-domain" }
+temper-engine-domain-procedures = { path = "temper/crates/temper-engine-domain-procedures" }
+temper-engine-domain-reporting = { path = "temper/crates/temper-engine-domain-reporting" }
+temper-engine-domain-settings = { path = "temper/crates/temper-engine-domain-settings" }
 temper-engine-domain-boundary = { path = "temper/crates/temper-engine-domain-boundary" }
 temper-engine-domain-store = { path = "temper/crates/temper-engine-domain-store" }
 temper-engine-domain-calendar = { path = "temper/crates/temper-engine-domain-calendar" }

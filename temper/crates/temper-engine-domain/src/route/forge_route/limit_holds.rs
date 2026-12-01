@@ -1,92 +1,25 @@
 //! Durable waits for named limits (temper/docs/design/protocol/configuration/limit-settings.md, 6).
-use super::{Domain, Env, Limits, Work, forge, holds, tasks};
+use super::{Domain, Env, Limits, forge, holds, tasks};
 use crate::{Decision, Key, Record, Write};
 use alloc::boxed::Box;
-use jig_domain_contract::{Connector, Up, procedures, resources::HoldFence};
-use skein_lib::{List, Map};
+use jig_domain_contract::{Connector, Up, procedures};
 
-/// Only the account is durable; observations and queued releases belong to this process.
-#[derive(Hash, Debug)]
-pub(crate) struct Waiting {
-    row: forge::LimitHold,
-    observed: Option<u64>,
-    queued: bool,
-}
-
+use temper_engine_domain_procedures::limit_holds;
 impl Domain {
-    /// Kept limit holds, oldest first, for the deployment's Needs-you read.
+    /// Kept waits, oldest first, for the deployment's Needs-you read.
     #[must_use]
     pub fn forge_limit_holds(&self) -> Box<[forge::LimitHold]> {
-        let mut ordered = Map::with_capacity(self.forge_limit_holds.len());
-        for (_, waiting) in &self.forge_limit_holds {
-            let row = &waiting.row;
-            ordered.insert((row.order, row.task), row.task).expect("one limit hold per task");
-        }
-        let mut rows = List::with_capacity(ordered.len());
-        for (_, task) in &ordered {
-            rows.push(self.forge_limit_holds.get(task).expect("ordered held task").row.clone()).expect("counted holds");
-        }
-        rows.into_boxed()
+        self.forge_limit_holds.rows()
     }
-
-    /// The retained limit account only while its exact task hold still stands.
-    /// Inspection uses the same ownership test as release (testing/engine-checks.md, 2.2).
     #[must_use]
     pub fn inspection_limit_hold(&self, task: u64) -> Option<&forge::LimitHold> {
-        let waiting = self.forge_limit_holds.get(&task)?;
-        if current(self, &waiting.row) { Some(&waiting.row) } else { None }
+        self.forge_limit_holds.inspect(&self.forge, task)
     }
-
-    /// End every wait on a raised setting; otherwise give freed room oldest first.
-    /// Each queued release checks the exact hold revision before going through jig's control path.
+    /// Release waits oldest first; the retained revision fences each release.
     pub fn end_forge_limit_holds(&mut self, member: &[u8], configured: u64) {
         self.changed();
         self.settled = None;
-        let mut rooms = Map::with_capacity(self.forge_limit_holds.len());
-        for row in self.forge_limit_holds() {
-            if row.member.as_ref() != member {
-                continue;
-            }
-            if !current(self, &row) {
-                queue(self, &row);
-                continue;
-            }
-            if configured > row.configured {
-                queue(self, &row);
-                continue;
-            }
-            let counted = self.forge.limit_usage(&row.set);
-            let available = match rooms.get(&row.set) {
-                Some(available) => *available,
-                None => match counted {
-                    Some(used) => configured.saturating_sub(used),
-                    None => configured,
-                },
-            };
-            if self.forge_limit_holds.get(&row.task).expect("kept hold").queued {
-                if counted.is_some() {
-                    rooms.insert(row.set.clone(), available.saturating_sub(row.room)).expect("one set per held task");
-                }
-                continue;
-            }
-            if row.room > available {
-                continue;
-            }
-            if counted.is_some() {
-                rooms
-                    .insert(row.set.clone(), available.checked_sub(row.room).expect("selected hold fits"))
-                    .expect("one set per held task");
-            }
-            queue(self, &row);
-        }
-    }
-}
-
-fn queue(domain: &mut Domain, row: &forge::LimitHold) {
-    let waiting = domain.forge_limit_holds.get_mut(&row.task).expect("kept hold");
-    if !waiting.queued {
-        waiting.queued = true;
-        domain.work.push(Work::ForgeLimitRelease { task: row.task, revision: row.revision });
+        self.forge_limit_holds.end(&self.forge, &mut self.work, member, configured);
     }
 }
 
@@ -98,25 +31,7 @@ pub(super) fn hold(
     set: forge::LimitSet,
     words: Box<[u8]>,
 ) {
-    let forge::RefusalCause::Limit { member, configured, needed } = cause else { return };
-    let room = match domain.forge.limit_usage(&set) {
-        Some(used) => needed.saturating_sub(used).max(1),
-        None => needed,
-    };
-    domain.work.push(Work::ForgeLimitHold {
-        row: forge::LimitHold {
-            task,
-            member: Box::from(member.as_bytes()),
-            configured,
-            needed,
-            revision: 0,
-            at: env.wall,
-            order: 0,
-            room,
-            set,
-        },
-        words,
-    });
+    limit_holds::hold(&domain.forge, &mut domain.work, env, task, cause, set, words);
 }
 
 pub(crate) fn apply_hold(
@@ -126,10 +41,7 @@ pub(crate) fn apply_hold(
     mut row: forge::LimitHold,
     words: Box<[u8]>,
 ) {
-    let fence = match domain.forge_limit_holds.get(&row.task) {
-        Some(waiting) => HoldFence::Revision(waiting.row.revision),
-        None => HoldFence::Unheld,
-    };
+    let fence = domain.forge_limit_holds.fence(row.task);
     let source = holds::source(domain, None, words.clone());
     if !holds::apply_from(domain, env, decision, row.task, tasks::Hold::ResourceUnavailable, &source, fence) {
         return;
@@ -139,21 +51,10 @@ pub(crate) fn apply_hold(
         return;
     }
     row.revision = *revision;
-    if let Some(waiting) = domain.forge_limit_holds.get(&row.task)
-        && waiting.row.revision == row.revision
-    {
+    if domain.forge_limit_holds.revision(row.task) == Some(row.revision) {
         return;
     }
-    let mut order = 0;
-    for (_, waiting) in &domain.forge_limit_holds {
-        order = order.max(waiting.row.order);
-    }
-    row.order = order.checked_add(1).expect("limit hold order space");
-    let observed = domain.forge.limit_usage(&row.set);
-    domain
-        .forge_limit_holds
-        .insert(row.task, Waiting { row: row.clone(), observed, queued: false })
-        .expect("one kept limit hold per live jig task");
+    row = domain.forge_limit_holds.keep(&domain.forge, row);
     super::super::save(
         decision,
         &env.limits,
@@ -162,22 +63,15 @@ pub(crate) fn apply_hold(
 }
 
 pub(crate) fn restore(domain: &mut Domain, row: forge::LimitHold) {
-    domain
-        .forge_limit_holds
-        .insert(row.task, Waiting { row, observed: None, queued: false })
-        .expect("restored limit holds bounded by live jig tasks");
+    limit_holds::restore(&mut domain.forge_limit_holds, row);
 }
 
 fn current(domain: &Domain, row: &forge::LimitHold) -> bool {
-    if let Some((_, revision, held)) = domain.forge.task_hold(row.task) {
-        *revision == row.revision && held.why == tasks::Hold::ResourceUnavailable
-    } else {
-        false
-    }
+    limit_holds::current(&domain.forge, row)
 }
 
 fn forget(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64) {
-    if domain.forge_limit_holds.remove(&task).is_some() {
+    if domain.forge_limit_holds.forget(task) {
         super::super::save(decision, &env.limits, Write::Erase(Key::Forge(forge::Key::LimitHold(task))));
     }
 }
@@ -194,14 +88,11 @@ pub(crate) fn reconcile(domain: &mut Domain, env: &Env<Limits>, decision: &mut D
 }
 
 pub(crate) fn restart(domain: &mut Domain) {
-    for row in domain.forge_limit_holds() {
-        queue(domain, &row);
-    }
+    limit_holds::restart(&mut domain.forge_limit_holds, &mut domain.work);
 }
 
 pub(crate) fn release(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64, revision: u64) {
-    let Some(waiting) = domain.forge_limit_holds.get(&task) else { return };
-    if waiting.row.revision != revision {
+    if domain.forge_limit_holds.revision(task) != Some(revision) {
         return;
     }
     let Some((project, _, _)) = domain.forge.task_hold(task) else {
@@ -233,77 +124,21 @@ pub(crate) fn release(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
     super::super::route_engine_requests(domain, env, decision, requests);
     if stale {
         forget(domain, env, decision, task);
-    } else if let Some(waiting) = domain.forge_limit_holds.get_mut(&task) {
-        waiting.queued = false;
+    } else {
+        domain.forge_limit_holds.retry(task);
     }
-}
-
-fn figure(limits: &forge::Limits, set: &forge::LimitSet) -> Option<u64> {
-    use forge::LimitSet;
-    Some(u64::from(match set {
-        LimitSet::Operation => return None,
-        LimitSet::Entries => limits.entries,
-        LimitSet::Holds | LimitSet::DesignWriters(_) => limits.holds,
-        LimitSet::Tasks => limits.tasks,
-        LimitSet::Changes | LimitSet::Steps => limits.changes,
-        LimitSet::Subscriptions => limits.subscriptions,
-        LimitSet::Watches | LimitSet::Heads => limits.client.resources,
-        LimitSet::Repositories => limits.client.repositories,
-    }))
-}
-
-pub(super) fn set(member: &str, operation: &[u8], resource: Option<&forge::Name>) -> forge::LimitSet {
-    use forge::LimitSet;
-    if member == "forge.entries" {
-        return LimitSet::Entries;
-    }
-    if member == "forge.holds" {
-        if operation == b"claim design"
-            && let Some(name) = resource
-        {
-            return LimitSet::DesignWriters(name.clone());
-        }
-        return LimitSet::Holds;
-    }
-    if member == "forge.tasks" {
-        return LimitSet::Tasks;
-    }
-    if member == "forge.changes" {
-        return if operation == b"step change" { LimitSet::Steps } else { LimitSet::Changes };
-    }
-    if member == "forge.subscriptions" {
-        return LimitSet::Subscriptions;
-    }
-    if member == "forge.client.resources" {
-        return LimitSet::Watches;
-    }
-    if member == "forge.client.repositories" {
-        return LimitSet::Repositories;
-    }
-    LimitSet::Operation
 }
 
 pub(super) fn room_freed(domain: &mut Domain, limits: &forge::Limits) {
     if domain.start_phase().is_some() || !domain.forge.fresh_reads_in() {
         return;
     }
-    let mut freed = Map::with_capacity(domain.forge_limit_holds.len());
-    for row in domain.forge_limit_holds() {
-        if let Some(used) = domain.forge.limit_usage(&row.set) {
-            let waiting = domain.forge_limit_holds.get_mut(&row.task).expect("kept hold");
-            if let Some(before) = waiting.observed
-                && used < before
-            {
-                freed
-                    .insert(waiting.row.member.clone(), waiting.row.set.clone())
-                    .expect("at most one limit per held task");
-            }
-            waiting.observed = Some(used);
-        }
-    }
+    let freed = domain.forge_limit_holds.observe(&domain.forge);
     for (member, set) in &freed {
-        if let Some(configured) = figure(limits, set) {
+        if let Some(configured) = limit_holds::figure(limits, set) {
             domain.end_forge_limit_holds(member, configured);
         }
     }
 }
+
+pub(super) use limit_holds::set;

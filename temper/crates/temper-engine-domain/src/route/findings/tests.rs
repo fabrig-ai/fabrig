@@ -456,7 +456,7 @@ fn task_hand_news_and_charter_standing_use_the_same_decision() {
         ),
         forge::TriageFindingAnswer::Refused(FindingRefusal::NotYours(Holder::Task(47)))
     );
-    assert_eq!(cut_words("ééééé".as_bytes(), 8).as_ref(), "é[cut]".as_bytes());
+    assert_eq!(forge::findings::cut_words("ééééé".as_bytes(), 8).as_ref(), "é[cut]".as_bytes());
     set_area(&mut domain, &env, AreaOwner::Task(40));
     set_triager(&mut domain, &env, AreaOwner::Charter(14));
     assert_eq!(holder(&domain, 1, Some(b"tests")), Holder::Task(40));

@@ -1,5 +1,6 @@
 //! Exhaustive child routing and synchronous handoffs (jig's domain/root.md, 5).
 //! Party words to a change route before admission (temper/docs/design/domain/forge/change/questions.md, 1).
+use temper_engine_domain_boundary::routing::procedure_step;
 mod application;
 mod applications;
 pub(crate) mod approvals;
@@ -51,8 +52,8 @@ use crate::domain::{
 use crate::limits::{Limits, core_limits};
 use crate::store_route::{accept_load, load_decision, load_outputs};
 use crate::translate::{
-    call_needs_input, checked_call, connector_answer, core_call, environment_forge, keep_connector_answer, named_call,
-    relay_call, tool_kind,
+    call_needs_input, checked_call, core_call, environment_forge, keep_connector_answer, named_call, relay_call,
+    tool_kind,
 };
 use crate::{CallAnswer, CallKey, Decision, Delivery, Key, Record, Write, loads};
 use alloc::boxed::Box;
@@ -76,7 +77,7 @@ pub(crate) use tools::relay_payload;
 /// Select by the producer's phase; jig admits the routed ask as a direct message.
 fn party_words_producer(domain: &Domain, task: u64) -> Option<u64> {
     let context = domain.forge.procedure_context(task)?;
-    let producer = forge_route::live_producer(context, domain.forge.change(task)?.delegate)?;
+    let producer = temper_engine_domain_procedures::relay::live_producer(context, domain.forge.change(task)?.delegate)?;
     match forge_route::delegate_state(context, producer)?.phase {
         tasks::Phase::Active(_) | tasks::Phase::Held { was: tasks::Was::Active(_), .. } => Some(producer),
         tasks::Phase::Waiting
@@ -84,11 +85,6 @@ fn party_words_producer(domain: &Domain, task: u64) -> Option<u64> {
         | tasks::Phase::Ended(_)
         | tasks::Phase::Held { was: tasks::Was::Waiting | tasks::Was::Closing(_), .. } => None,
     }
-}
-
-fn procedure_step(connector: u16, task: u64, step: u64, code: u32, decision: ProcedureStep) -> Work {
-    use jig_domain_contract::{Connector, Up, procedures};
-    Work::Connector(Connector(connector), Up::Procedures(procedures::Up::Step { task, step, code, decision }))
 }
 
 /// Route one admitted input and its synchronous continuations in one decision.
@@ -474,7 +470,7 @@ pub(crate) fn route_engine_requests(
                 forge_route::follow_route::saved(domain, &record);
                 findings::escalating::saved(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
-                    drop(domain.catch_up_making.remove(&row.number));
+                    drop(domain.catch_up.made(row.number));
                 }
                 forge_route::revision_saved(domain, env, decision, &record);
                 trials::saved(domain, env, &record);
@@ -598,9 +594,9 @@ fn engine_output(
             }
         }
         core::Request::Ask(_, jig_domain_contract::Ask::Requests(requests::Ask::Drop { owner }))
-            if domain.staged_calls.contains_key(&owner) =>
+            if domain.host_calls.has_staged(&owner) =>
         {
-            *dropped_call = domain.staged_calls.remove(&owner);
+            *dropped_call = domain.host_calls.take_staged(&owner);
         }
         core::Request::Ask(connector, ask) => asks::connector_ask(domain, env, decision, connector, ask),
         core::Request::AskDecided(connector, ask, part) => {
@@ -685,10 +681,13 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 }
             }
             #[cfg(test)]
-            Work::Tasks(event) => {
+            Work::FixtureTask(slot) => {
+                let event = crate::tests::take_task(domain, slot);
                 let routed = crate::tests::step_tasks_for_test(domain, env, event);
                 route_engine_requests(domain, env, decision, routed);
             }
+            #[cfg(not(test))]
+            Work::FixtureTask(_) => unreachable!("task work is injected only by root unit tests"),
             Work::ForgeLimitHold { row, words } => {
                 forge_route::limit_holds::apply_hold(domain, env, decision, row, words);
             }
@@ -720,7 +719,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
 pub(crate) fn call_answer(domain: &Domain, key: CallKey) -> Option<CallAnswer> {
     match jig_domain_core::test_access::core(&domain.engine).replay_call(key) {
         Some(core::CallReplay::Core(part)) => Some(forge_route::effect_answer(domain, key, &part)),
-        Some(core::CallReplay::Connector { .. }) => connector_answer(domain, key),
+        Some(core::CallReplay::Connector { .. }) => crate::translate::connector_answer(domain, key),
         None => None,
     }
 }
@@ -800,8 +799,15 @@ pub(crate) fn delegate_call(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo,
     let right = to.into_token();
     let to = ReplyTo::new(right);
     if let Some(project) = call_project(domain, key, right)
-        && let Err(body) =
-            forge_route::follow_route::check_batch(domain, env, project, tasks::Party::Task(key.task), &batch, &[])
+        && let Err(body) = temper_engine_domain_procedures::follow::check_batch(
+            &domain.forge,
+            domain.config.forge_connector,
+            env,
+            project,
+            tasks::Party::Task(key.task),
+            &batch,
+            &[],
+        )
     {
         host_route::rendered(domain, to, core::SettledAnswer::Host { error: true, body });
         return;
@@ -811,7 +817,7 @@ pub(crate) fn delegate_call(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo,
 
 fn call_project(domain: &Domain, key: CallKey, right: Token) -> Option<u32> {
     // Asynchronous host continuations retain the admitted project with the call.
-    if let Some(flight) = domain.call_renders.get(&right)
+    if let Some(flight) = domain.host_calls.render(&right)
         && let Some(project) = flight.project
     {
         return Some(project);

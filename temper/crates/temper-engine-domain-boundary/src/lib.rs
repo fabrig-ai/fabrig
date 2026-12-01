@@ -28,5 +28,6 @@ use temper_engine_domain_store as store;
 use temper_engine_domain_store::{CallRecord, Range, WorkerStatement};
 pub use temper_engine_domain_store::{Deployment, Family, Key, Record, Write};
 
+pub mod routing;
 #[cfg(test)]
 mod tests;

@@ -18,12 +18,7 @@ pub(crate) struct Held {
     kinds: List<KindValue>,
 }
 
-/// The caller facts needed by this tool, including a note-backed proposal's continuation.
-#[derive(Hash, Debug)]
-pub(crate) struct Caller {
-    pub tools: Tools,
-    pub roster: Roster,
-}
+pub(crate) use temper_engine_domain_reporting::calls::SettingsCaller as Caller;
 
 /// A restored asking run may have lost parts. Guard its original attempt only.
 pub(super) fn restored(domain: &mut Domain, task: u64, attempt: u64, tools: Tools) {

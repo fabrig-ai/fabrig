@@ -21,7 +21,8 @@ fn waiting_for_goal_workspace(domain: &Domain, context: &parts::Preparation) -> 
         return true;
     }
     let Some(policy) = context.workspace_policy else { return false };
-    !forge_route::workspace_disabled(policy) && domain.forge.goal_workspace_waiting(context.task, policy.modify)
+    !temper_engine_domain_procedures::workspace::workspace_disabled(policy)
+        && domain.forge.goal_workspace_waiting(context.task, policy.modify)
 }
 
 pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<parts::Preparation>) {
@@ -54,7 +55,9 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
         Some(workspace) => {
             let document_brief = if let Some(item) = &workspace.run.workspace.documents {
                 Some((
-                    forge_route::documents::directory_index(&workspace.run.workspace.repositories),
+                    temper_engine_domain_procedures::workspace::documents::directory_index(
+                        &workspace.run.workspace.repositories,
+                    ),
                     if item.writable {
                         None
                     } else {

@@ -2,7 +2,6 @@
 //! (temper/docs/design/protocol/configuration/settings.md, 6).
 
 use super::resume_fixture;
-use crate::assemble::DOCUMENT_KINDS;
 use crate::boundary::Work;
 use crate::{BriefBody, BriefKind, Decision, Domain, ForgeBriefKind, Limits};
 use alloc::boxed::Box;
@@ -16,6 +15,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_reporting::briefs::DOCUMENT_KINDS;
 
 fn document(heading: Option<&[u8]>) -> parts::Document {
     parts::Document {

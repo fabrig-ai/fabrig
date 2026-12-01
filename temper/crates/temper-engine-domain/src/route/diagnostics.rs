@@ -5,12 +5,10 @@ use alloc::boxed::Box;
 
 /// Recover the declared tool from its current decoded flight.
 pub(super) fn tool(domain: &Domain, key: CallKey) -> Box<[u8]> {
-    for (_, flight) in &domain.call_renders {
-        if flight.key == Some(key) {
-            return flight.tool.clone();
-        }
+    match domain.host_calls.rendering_for(key) {
+        Some(flight) => flight.tool.clone(),
+        None => Box::new([]),
     }
-    Box::new([])
 }
 
 /// A job read's own arguments, retained for both refusal words and diagnostics.
@@ -63,13 +61,10 @@ pub(super) fn read(
     findings: Box<[jig_domain_core_vocabulary::authority::Finding]>,
 ) {
     let tool = tool(domain, key);
-    let mut job = None;
-    for (_, flight) in &domain.call_renders {
-        if flight.key == Some(key) {
-            job = flight.job;
-            break;
-        }
-    }
+    let job = match domain.host_calls.rendering_for(key) {
+        Some(flight) => flight.job,
+        None => None,
+    };
     emit(
         domain,
         crate::Fact::ReadRefused { task: key.task, attempt: key.attempt, tool, layer, reason, findings, error, job },

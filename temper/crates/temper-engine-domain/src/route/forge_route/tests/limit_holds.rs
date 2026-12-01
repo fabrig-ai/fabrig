@@ -193,7 +193,7 @@ fn task_event(
     decision: &mut crate::Decision,
     event: tasks::Event,
 ) {
-    domain.work.push(crate::Work::Tasks(event));
+    crate::tests::queue_task(domain, event);
     crate::route::route_into(domain, env, decision);
 }
 #[test]

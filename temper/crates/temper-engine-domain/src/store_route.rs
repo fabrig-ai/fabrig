@@ -325,7 +325,7 @@ pub(crate) fn observe_row(domain: &mut Domain, env: &Env<Limits>, row: &jig_doma
     if let Record::Tasks(jig_domain_core_vocabulary::tasks::Stored::Live(task)) = row
         && let Some(phase) = crate::route::forge_route::LandingUnavailable::of(&task.phase)
     {
-        domain.landing_unavailable.insert(task.number, phase).expect("one phase per restored live task");
+        domain.landing.restore_phase(task.number, phase);
     }
 }
 

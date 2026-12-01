@@ -2,7 +2,7 @@
 
 use crate::boundary::{BriefConnector, Event, Fact, Read, Released, Request, Work};
 use crate::limits::{Limits, backlog, core_limits, environment_core, run_policy_bound, valid};
-use crate::route::{forge_route, host_route, policy_translate, route_engine_requests, route_into, step_routed};
+use crate::route::{forge_route, policy_translate, route_engine_requests, route_into, step_routed};
 use crate::store_route::request_load;
 use crate::translate::{Config, RootConfig, environment_forge, forge_declaration};
 use crate::{CallKey, Decision, Delivery, Journal, JournalOutput as Output, Range, Write, loads};
@@ -134,9 +134,8 @@ pub struct Domain {
     pub(crate) job_workspaces: Map<u64, crate::boundary::JobWorkspace>,
     pub(crate) push_claims: Map<u64, forge_route::push_admission::Claim>,
     pub(crate) forge: forge::Domain,
-    pub(crate) forge_limit_holds: Map<u64, forge_route::limit_holds::Waiting>,
-    /// Last saved unavailable phase, without retaining ended tasks (domain/landing-liveness.md, 4).
-    pub(crate) landing_unavailable: Map<u64, forge_route::LandingUnavailable>,
+    pub(crate) forge_limit_holds: temper_engine_domain_procedures::limit_holds::Holds,
+    pub(crate) landing: temper_engine_domain_procedures::landing::Flights,
     pub(crate) application: Option<(Token, crate::Application)>,
     pub(crate) handed_made: Map<u64, Token>,
     pub(crate) moving_work: Option<(u64, Token)>,
@@ -146,8 +145,7 @@ pub struct Domain {
     pub(crate) kinds_stock: Option<Box<[forge::settings::Stock]>>,
     pub(crate) application_carried: Option<jig_domain_core::Carried>,
     pub(crate) application_playground: Option<crate::route::playground::Context>,
-    pub(crate) playground_contexts: Map<Token, crate::route::playground::Context>,
-    pub(crate) playground_start: Option<crate::route::playground::Start>,
+    pub(crate) playground_calls: temper_engine_domain_settings::playground::Calls,
     pub(crate) history_reads: Map<u64, (ReplyTo, u64, forge::history::Query)>,
     pub(crate) next_history_read: u64,
     pub(crate) revision_reads: Map<Token, (Token, crate::ForgeRead)>,
@@ -158,9 +156,7 @@ pub struct Domain {
     pub(crate) documents_reading: Map<Token, crate::route::documents_read::Reading>,
     pub(crate) approval_signers: Map<u32, List<u64>>,
     pub(crate) ways_drawn: skein_lib::Set<u32>,
-    pub(crate) view_reads: Map<Token, crate::route::ways::view::Flight>,
-    pub(crate) playground_replies: Map<Token, (Option<Token>, crate::route::playground::Reply)>,
-    pub(crate) next_playground_reply: u64,
+    pub(crate) view_reads: temper_engine_domain_reporting::way_pages::Views,
     pub(crate) playground_provider: Option<u32>,
     pub(crate) playground_chat_grace: Option<skein_lib::Duration>,
     pub(crate) playground_policy: Option<u32>,
@@ -174,27 +170,20 @@ pub struct Domain {
     next_subscription_request: u64,
     pub(crate) forge_reading:
         Map<Token, (ReplyTo, CallKey, skein_forge::api::Repository, Option<skein_forge::api::Commit>)>,
-    pub(crate) catch_up_making: Map<u64, forge_route::way_catch_up::Target>,
-    pub(crate) catch_up_reading: Map<Token, forge_route::way_catch_up::Reading>,
-    pub(crate) status_reading: Map<Token, forge_route::status_route::Reading>,
-    pub(crate) next_status_owner: u32,
+    pub(crate) catch_up: temper_engine_domain_procedures::catch_up::Flights,
+    pub(crate) status_reading: temper_engine_domain_procedures::status::Reads,
     pub(crate) forge_left: Map<(u64, u64), Box<[forge::Pushed]>>,
-    pub(crate) forge_effecting: Map<u64, (ReplyTo, CallKey)>,
-    pub(crate) forge_effects: Map<Token, forge_route::EffectFlight>,
+    pub(crate) forge_effects: temper_engine_domain_procedures::effects::Flights,
     pub(crate) next_effect_request: u64,
     pub(crate) next_effect_owner: u64,
     pub(crate) next_entry_request: u64,
     pub(crate) entry_review_owed: bool,
-    pub(crate) follow_steps: Map<(u64, u64), forge_route::follow_route::Pending>,
-    pub(crate) closer_reports: Map<u64, forge_route::goal_report::Observation>,
-    pub(crate) closer_steps: Map<(u64, u64), forge_route::CloserStep>,
+    pub(crate) follow_steps: temper_engine_domain_procedures::follow::Flights,
+    pub(crate) closer_reports: temper_engine_domain_procedures::goal_report::Reports,
+    pub(crate) closer_steps: temper_engine_domain_procedures::closer::Flights,
     pub(crate) forge_delegating: Map<(u64, u64), forge_route::ChangeStep>,
-    /// One forming drains its make before admission (domain/landing-forming.md, 2).
-    pub(crate) forge_forming: Option<(u64, Option<tasks::Refusal>)>,
-    /// The last quiet forming pass consumes retries at or before its wall time.
-    pub(crate) forming_judged: Option<Wall>,
     pub(crate) loads: loads::Loads,
-    next_part: u64,
+    pub(crate) parts_names: temper_engine_domain_boundary::routing::PartNames,
     next_seed_request: u64,
     pub(crate) assignment_parts: Map<u64, crate::boundary::AssignmentParts>,
     pub(crate) answer_parts: Map<Token, crate::link::AnswerPart>,
@@ -204,11 +193,10 @@ pub struct Domain {
     /// Ended tasks wait for archive and load room, in the core's read-flight bound (domain/root.md, 7).
     /// Read loads' answers that waited for journal room (jig's `domain/root.md`, 3).
     pub(crate) store_answers: Queue<Event>,
-    pub(crate) staged_calls: Map<Token, host_route::Staged>,
-    pub(crate) staged_asks: Map<Token, Box<crate::wire::Ask>>,
-    pub(crate) call_renders: Map<Token, host_route::Flight>,
-    pub(crate) jig_calls: Map<CallKey, host_route::JigCall>,
+    pub(crate) host_calls: temper_engine_domain_reporting::calls::Calls,
     pub(crate) work: Queue<Work>,
+    #[cfg(test)]
+    pub(crate) fixture_tasks: Slab<Option<jig_domain_tasks::Event>>,
     pub(crate) openings: Queue<crate::WorkerOpening>,
     pub(crate) facts: Queue<Fact>,
     pub(crate) startup_warnings: Queue<Box<[u8]>>,
@@ -240,7 +228,11 @@ impl Domain {
     /// Whether this child's contract pushes for its change (testing/engine-checks.md, 2.2).
     #[must_use]
     pub fn inspection_pushing_child(&self, child: u64) -> bool {
-        forge_route::change_pushing_child(self, child)
+        temper_engine_domain_procedures::delegates::change_pushing_child(
+            &self.forge,
+            self.config.forge_connector,
+            child,
+        )
     }
 
     #[must_use]
@@ -325,9 +317,7 @@ impl Domain {
     }
 
     pub(crate) fn fresh_part(&mut self) -> Token {
-        let token = Token::new(self.next_part);
-        self.next_part = self.next_part.checked_add(1).expect("root part token room");
-        token
+        self.parts_names.fresh()
     }
 
     pub(crate) fn fresh_seed_request(&mut self) -> Token {
@@ -374,10 +364,8 @@ impl Domain {
     /// names, else the local agent's; `None` where neither names one.
     #[must_use]
     pub fn reply_bound(&self, key: CallKey) -> Option<u32> {
-        for (_, flight) in &self.call_renders {
-            if flight.key == Some(key) {
-                return flight.reply_bound;
-            }
+        if let Some(flight) = self.host_calls.rendering_for(key) {
+            return flight.reply_bound;
         }
         if let Some(run) = self.claimed_run(key.task, key.attempt)
             && let Some(channel) = run.channel
@@ -400,7 +388,7 @@ impl Domain {
     /// The bound taken with this exact reply's render flight.
     #[must_use]
     pub fn render_reply_bound(&self, right: Token) -> Option<u32> {
-        self.call_renders.get(&right)?.reply_bound
+        self.host_calls.render(&right)?.reply_bound
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
@@ -867,8 +855,7 @@ impl Domain {
             kinds_stock,
             application_carried: None,
             application_playground: None,
-            playground_contexts: Map::with_capacity(limits.forge.applications),
-            playground_start: None,
+            playground_calls: temper_engine_domain_settings::playground::Calls::new(limits.forge.applications),
             history_reads: Map::with_capacity(limits.fleet.calls),
             next_history_read: 0,
             public_setting_revision: None,
@@ -879,9 +866,7 @@ impl Domain {
             documents_reading: Map::with_capacity(limits.fleet.calls),
             approval_signers: Map::with_capacity(limits.people.projects),
             ways_drawn: skein_lib::Set::with_capacity(limits.people.projects),
-            view_reads: Map::with_capacity(limits.loads.loads),
-            playground_replies: Map::with_capacity(limits.forge.applications),
-            next_playground_reply: u64::MAX,
+            view_reads: temper_engine_domain_reporting::way_pages::Views::new(limits.loads.loads),
             playground_provider,
             playground_chat_grace: None,
             playground_policy,
@@ -898,41 +883,36 @@ impl Domain {
             forge_subscribing: Map::with_capacity(limits.fleet.calls),
             next_subscription_request: 1,
             forge_reading: Map::with_capacity(limits.fleet.calls),
-            catch_up_making: Map::uncapped(),
-            catch_up_reading: Map::uncapped(),
-            status_reading: Map::uncapped(),
-            next_status_owner: 0,
-            forge_limit_holds: Map::with_capacity(limits.tasks.tasks),
-            landing_unavailable: Map::with_capacity(limits.tasks.tasks),
+            catch_up: temper_engine_domain_procedures::catch_up::Flights::default(),
+            status_reading: temper_engine_domain_procedures::status::Reads::default(),
+            forge_limit_holds: temper_engine_domain_procedures::limit_holds::Holds::new(limits.tasks.tasks),
+            landing: temper_engine_domain_procedures::landing::Flights::new(limits.tasks.tasks),
             forge_left: Map::with_capacity(limits.tasks.tasks),
-            forge_effecting: Map::with_capacity(limits.fleet.calls),
-            forge_effects: Map::with_capacity(
+            forge_effects: temper_engine_domain_procedures::effects::Flights::new(
                 limits.call_records.checked_add(limits.tasks.tasks).expect("effect handoff capacity"),
+                limits.fleet.calls,
             ),
             next_effect_request: 1,
             next_effect_owner: 1,
             next_entry_request: 1,
             entry_review_owed: false,
-            follow_steps: Map::with_capacity(
+            follow_steps: temper_engine_domain_procedures::follow::Flights::new(
                 limits.forge.judge_projects.checked_mul(limits.forge.follows).expect("follow capacity"),
             ),
             forge_delegating: Map::with_capacity(limits.forge.changes),
-            forge_forming: None,
-            forming_judged: None,
-            closer_reports: Map::uncapped(),
-            closer_steps: Map::with_capacity(limits.tasks.tasks),
+            closer_reports: temper_engine_domain_procedures::goal_report::Reports::default(),
+            closer_steps: temper_engine_domain_procedures::closer::Flights::new(limits.tasks.tasks),
             loads: loads::Loads::new(&limits.loads),
-            next_part: 1,
+            parts_names: temper_engine_domain_boundary::routing::PartNames::default(),
             next_seed_request: 1,
             assignment_parts: Map::with_capacity(limits.tasks.tasks),
             answer_parts: Map::uncapped(),
             archive_reads: Slab::with_capacity(limits.loads.loads),
             store_answers: Queue::with_capacity(limits.loads.loads.saturating_mul(3).saturating_add(2)),
-            staged_calls: Map::uncapped(),
-            staged_asks: Map::uncapped(),
-            call_renders: Map::with_capacity(limits.fleet.calls),
-            jig_calls: Map::with_capacity(limits.fleet.calls),
+            host_calls: temper_engine_domain_reporting::calls::Calls::new(limits.fleet.calls),
             work: Queue::uncapped(),
+            #[cfg(test)]
+            fixture_tasks: Slab::with_capacity(limits.tasks.tasks),
             facts: Queue::with_capacity(crate::limits::FACTS),
             // At most one warning per restored repository, taken once by the service.
             startup_warnings: Queue::uncapped(),
@@ -1076,14 +1056,12 @@ impl Domain {
             && self.making_replies.is_empty()
             && self.forge_subscribing.is_empty()
             && self.forge_reading.is_empty()
-            && self.catch_up_reading.is_empty()
-            && self.catch_up_making.is_empty()
+            && self.catch_up.is_empty()
             && self.status_reading.is_empty()
             && self.forge.briefs_idle()
-            && self.call_renders.is_empty()
-            && self.jig_calls.is_empty()
-            && self.forge_effecting.is_empty()
-            && self.forge_effects.is_empty()
+            && self.host_calls.renders_empty()
+            && self.host_calls.jig_empty()
+            && self.forge_effects.quiescent()
             && self.brief_connectors.is_empty()
             && self.brief_document_titles.is_empty()
             && !self.forge.is_ready()

@@ -1,0 +1,326 @@
+//! Make a creation from a work's held recipe (temper/docs/design/domain/ways/README.md, 3 and 6).
+use alloc::boxed::Box;
+use jig_domain_core as core;
+use jig_domain_core_vocabulary::authority::deadline_after;
+use jig_domain_core_vocabulary::{Model, people, tasks};
+use skein_lib::{Decimal, Wall, bytes};
+use tasks::{Recipe, RecipeCharter, RecipeExecutor, Recipes};
+use temper_engine_domain_boundary::StartWork as Start;
+use temper_engine_domain_forge as forge;
+use temper_engine_domain_settings::work::WorkSettings;
+use temper_engine_domain_ways::Unresolved;
+use temper_engine_domain_ways::work::{
+    self, MemberValues, budget, change_parameters, delegated, models, recipe_refusal,
+};
+use temper_engine_domain_ways::work::{Refusal, Requester, words};
+use temper_protocol_temper_dir::Command;
+pub use work::Member;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Inputs<'a> {
+    pub forge: &'a forge::Domain,
+    pub settings: &'a WorkSettings,
+    pub models: &'a [Model],
+    pub connector: u16,
+}
+
+type CreatingOffer = Result<jig_domain_core_vocabulary::authority::Authority, people::Refusal>;
+
+/// Fill a child from the caller's held edge, never from the project's newest files.
+/// Jig still checks the edge, its lifetime count, and the creation's authority.
+#[derive(Debug)]
+pub struct Making<'a> {
+    pub call: &'a Start,
+    pub requester: Requester,
+    pub offer: Option<&'a CreatingOffer>,
+    pub caller: Option<&'a tasks::RunContext>,
+}
+
+pub fn make(
+    inputs: Inputs<'_>,
+    wall: Wall,
+    row: &tasks::RunContext,
+    recipe: Option<&[u8]>,
+    values: Making<'_>,
+) -> Result<Member, Refusal> {
+    let Making { call, .. } = values;
+    let task = row.task;
+    if row.project != call.project {
+        return Err(Refusal::Core(people::Refusal::Unknown));
+    }
+    let Some(recipes) = row.recipes.as_deref() else {
+        return Err(words(b"the task has no way; start from a template instead"));
+    };
+    let Some(from) = row.recipe.as_deref() else {
+        return Err(recipe_refusal(&recipes.name, &[]));
+    };
+    let from = recipes.named(from).expect("a live task's recipe is kept");
+    let recipe = if call.milestone == Some(task) {
+        let Some(gathers) = &from.gathers else { return Err(words(b"the milestone's recipe gathers no goals")) };
+        if recipe.is_some() && recipe != Some(gathers) {
+            return Err(words(b"the milestone's gathers recipe decides the goal"));
+        }
+        recipes.named(gathers).expect("the recipe's gathered task is kept")
+    } else {
+        delegated(inputs.connector, temper_engine_domain_translate::CHANGE_CODE, recipes, from, recipe, call.command)?
+    };
+    fill(inputs, wall, values, Some(row), recipes, recipe)
+}
+
+pub fn fill(
+    inputs: Inputs<'_>,
+    wall: Wall,
+    values: Making<'_>,
+    parent: Option<&tasks::RunContext>,
+    recipes: &Recipes,
+    recipe: &Recipe,
+) -> Result<Member, Refusal> {
+    let Making { call, requester, .. } = values;
+    if holds_copy(inputs.connector, recipe)
+        && let Err(reason) = temper_engine_domain_translate::copy_home(inputs.forge, call.project)
+    {
+        return Err(words(reason));
+    }
+    let charter = recipe.charter_ref(&recipes.name);
+    let charter_revision = match parent {
+        Some(task) => task.work_charters.unwrap_or(recipes.revision),
+        None => recipes.revision,
+    };
+    let executor = executor(inputs, call.project, charter_revision, recipe, charter.as_ref())?;
+    let (authority, budget, deadline_task) = authority(&values, parent, recipe)?;
+    let bound = authority.budget.deadline;
+    let charter_settings =
+        if let tasks::Executor::Agent { charter } = executor { inputs.settings.charter(charter) } else { None };
+    let catalogue = inputs.models;
+    let (llm, ignored) = if let Some(whole) = &call.values.llm {
+        (Some(whole.clone()), Box::default())
+    } else if let Some(charter) = charter_settings
+        && let Some(named) = models::recorded_models(recipe)
+    {
+        models::start_recipe_choice(catalogue, charter, authority.models, named, call.llm.as_ref())
+    } else {
+        models::choice(charter_settings, catalogue, executor, call.llm.as_ref(), None)
+    };
+    let parameters = parameters(inputs, recipe, call)?;
+    let member = work::fill(
+        recipe,
+        MemberValues { call, charter, executor, authority, budget, llm, ignored, parameters, first: parent.is_none() },
+    );
+    if let Some(bound) = bound {
+        let person_start = match requester {
+            Requester::Person(_) => parent.is_none(),
+            Requester::Task(_) => false,
+        };
+        check_deadline(&recipes.name, &recipe.name, &member.delegate, wall, bound, deadline_task, person_start)?;
+    }
+    Ok(member)
+}
+
+fn check_deadline(
+    way: &[u8],
+    recipe: &[u8],
+    member: &core::Delegate,
+    wall: Wall,
+    bound: Wall,
+    deadline_task: Option<u64>,
+    person_start: bool,
+) -> Result<(), Refusal> {
+    let asked = match member.deadline {
+        tasks::Deadline::Named => member.authority.budget.deadline,
+        tasks::Deadline::Span(span) => Some(deadline_after(wall, span)),
+    };
+    if let Some(at) = asked
+        && at <= bound
+    {
+        return Ok(());
+    }
+    let asked_wall;
+    let asked = if let Some(at) = asked {
+        asked_wall = at.utc_second();
+        asked_wall.as_slice()
+    } else {
+        b"no deadline"
+    };
+    let number;
+    let [holder, number, ends]: [&[u8]; 3] = if let Some(task) = deadline_task {
+        number = Decimal::of(task);
+        [b", when task ", number.as_bytes(), b" ends"]
+    } else {
+        [b", the latest your role allows", b"", b""]
+    };
+    let remedy = if person_start {
+        b"; start it with --deadline no later than that".as_slice()
+    } else {
+        b"; its recipe's deadline must end by then"
+    };
+    Err(Refusal::Words(bytes::concat(&[
+        b"deadline: way `",
+        way,
+        b"`'s `",
+        recipe,
+        b"` asks ",
+        asked,
+        b", later than ",
+        &bound.utc_second(),
+        holder,
+        number,
+        ends,
+        remedy,
+    ])))
+}
+
+fn executor(
+    inputs: Inputs<'_>,
+    project: u32,
+    revision: u64,
+    recipe: &Recipe,
+    charter: Option<&tasks::CharterRef>,
+) -> Result<tasks::Executor, Refusal> {
+    let kept = inputs.settings;
+    let executor = match &recipe.template.executor {
+        RecipeExecutor::Procedure { connector, code } => {
+            tasks::Executor::Procedure { connector: *connector, code: *code }
+        }
+        RecipeExecutor::Person(person) => tasks::Executor::Person(*person),
+        RecipeExecutor::Agent(RecipeCharter::Deployment(charter)) => tasks::Executor::Agent { charter: *charter },
+        RecipeExecutor::Agent(RecipeCharter::Project(_) | RecipeCharter::Composed) => {
+            let reference = charter.expect("a project's recipe names its charter binding");
+            let Some(settings) = settings(kept, project, revision, reference) else {
+                return Err(Refusal::Unresolved(Unresolved::NoCharter(recipe.name.clone())));
+            };
+            let Some(charter) = kept.charter_named(settings) else {
+                return Err(Refusal::Unresolved(Unresolved::NoCharter(settings.into())));
+            };
+            tasks::Executor::Agent { charter }
+        }
+    };
+    Ok(executor)
+}
+
+#[must_use]
+pub fn settings<'a>(
+    engine: &'a WorkSettings,
+    project: u32,
+    revision: u64,
+    reference: &tasks::CharterRef,
+) -> Option<&'a [u8]> {
+    let set = engine.set(project, revision)?;
+    match reference {
+        tasks::CharterRef::Composed { way, recipe } => Some(&set.composed_named(way, recipe)?.settings),
+        tasks::CharterRef::Project(name) => {
+            for charter in &set.charters {
+                if charter.name == *name {
+                    return Some(&charter.settings);
+                }
+            }
+            None
+        }
+    }
+}
+
+fn authority(
+    values: &Making<'_>,
+    parent: Option<&tasks::RunContext>,
+    recipe: &Recipe,
+) -> Result<(tasks::Authority, people::Budget, Option<u64>), Refusal> {
+    let (mut authority, deadline_task) = match values.requester {
+        Requester::Person(_) => {
+            let offer = match creating_offer(values.offer) {
+                Ok(offer) => offer,
+                Err(why) => return Err(Refusal::Core(why)),
+            };
+            let mut offered = core::task_authority(offer);
+            let mut deadline_task = None;
+            if let Some(task) = parent {
+                let parent = parent_authority(task);
+                offered.delegation.depth = offered.delegation.depth.min(parent.delegation.depth);
+                offered.delegation.tasks = offered.delegation.tasks.min(parent.delegation.tasks);
+                // Jig checks a party delegate against both. Only a given deadline takes this bound.
+                if let Some(at) = parent.budget.deadline
+                    && at <= offered.budget.deadline.unwrap_or(at)
+                {
+                    offered.budget.deadline = Some(at);
+                    deadline_task = Some(task.task);
+                }
+            }
+            (offered, deadline_task)
+        }
+        Requester::Task(number) => {
+            let task = parent.or(values.caller).ok_or(Refusal::Core(people::Refusal::Unknown))?;
+            (parent_authority(task), Some(number))
+        }
+    };
+    let budget = budget(&mut authority, recipe, values.call.values.budget);
+    Ok((authority, budget, deadline_task))
+}
+
+fn parent_authority(context: &tasks::RunContext) -> tasks::Authority {
+    let mut authority = context.authority.clone();
+    authority.delegation.tasks = authority.delegation.tasks.min(context.tasks_left);
+    authority
+}
+
+fn parameters(inputs: Inputs<'_>, recipe: &Recipe, call: &Start) -> Result<Box<[tasks::Parameter]>, Refusal> {
+    if call.command == Command::Change {
+        let repository = change_repository(inputs, call)?;
+        let [repository, base] =
+            forge::routing::change_parameters(inputs.connector, repository.provider, repository.landing.clone());
+        return Ok(change_parameters([repository, base], &call.words, recipe));
+    }
+    if let Some(named) = &call.repository {
+        for repository in inputs.forge.readable_repositories(call.project) {
+            if repository.owner == named.owner && repository.name == named.name {
+                return Ok(Box::new([repository_parameter(inputs, repository.provider)]));
+            }
+        }
+        return Err(words(b"the repository isn't readable in this project"));
+    }
+    if call.command == Command::Chat {
+        let Some(home) = inputs.forge.home(call.project) else { return Err(words(b"name a repository for the chat")) };
+        return Ok(Box::new([repository_parameter(inputs, home.provider)]));
+    }
+    Ok(Box::new([]))
+}
+
+fn repository_parameter(inputs: Inputs<'_>, provider: skein_forge::api::Repository) -> tasks::Parameter {
+    tasks::Parameter::Resource {
+        name: 1,
+        connector: inputs.connector,
+        resource: forge::tag(provider.forge, provider.repository),
+    }
+}
+
+fn change_repository<'a>(inputs: Inputs<'a>, call: &Start) -> Result<&'a forge::Repository, Refusal> {
+    let repositories = inputs.forge.writable_repositories(call.project);
+    let mut found = None;
+    for repository in repositories {
+        if let Some(named) = &call.repository
+            && (repository.owner != named.owner || repository.name != named.name)
+        {
+            continue;
+        }
+        if found.is_some() {
+            return Err(words(b"more than one writable repository matches; name the change's repository"));
+        }
+        found = Some(repository);
+    }
+    found.ok_or(words(b"no writable repository for the change in this project"))
+}
+
+fn creating_offer(
+    offer: Option<&CreatingOffer>,
+) -> Result<&jig_domain_core_vocabulary::authority::Authority, people::Refusal> {
+    match offer {
+        Some(Ok(authority)) => Ok(authority),
+        Some(Err(why)) => Err(why.clone()),
+        None => Err(people::Refusal::Unknown),
+    }
+}
+fn holds_copy(connector: u16, recipe: &Recipe) -> bool {
+    for symbol in &recipe.template.resources {
+        if symbol.connector == connector && symbol.symbol == forge::COPY_SYMBOL {
+            return true;
+        }
+    }
+    false
+}

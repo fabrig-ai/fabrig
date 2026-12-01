@@ -430,7 +430,7 @@ impl Round {
                 .expect("connector entry for the step");
         crate::tests::fixture_procedure(&mut self.domain, self.task);
         let context = test_access::core(&self.domain.engine).tasks.run_context(self.task).expect("landing context");
-        let preparation = route::landing_route::preparation(&self.domain, &context);
+        let preparation = temper_engine_domain_procedures::landing::preparation(&self.domain.forge, &context);
         let out = self.send(forge::Event::StepLanding {
             task: self.task,
             entry: self.entry,
@@ -547,7 +547,7 @@ impl Round {
                 }
                 Work::Connector(_, Up::Effects(effects::Up::Start { owner, .. })) => {
                     started = true;
-                    assert!(self.domain.forge_effects.remove(&owner).is_some());
+                    assert!(self.domain.forge_effects.take(&owner).is_some());
                     self.take_step();
                 }
                 Work::Connector(_, Up::Procedures(procedures::Up::Wake { task })) => {

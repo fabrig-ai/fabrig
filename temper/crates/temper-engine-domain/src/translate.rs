@@ -55,6 +55,7 @@ pub(crate) fn relay_call(
     host_route::render(domain, limits, decision, to, answer);
 }
 
+#[cfg(test)]
 pub(crate) fn connector_answer(domain: &Domain, key: crate::CallKey) -> Option<CallAnswer> {
     let payload = domain.forge.named_answer(named_call(key))?;
     Some(call_payload_answer(payload))

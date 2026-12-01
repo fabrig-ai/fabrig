@@ -307,11 +307,11 @@ pub(super) fn admitted(
                 domain.forge.setup_person(request, facts.login);
             }
             if let Some(context) = domain.application_playground.take() {
-                if domain.playground_contexts.len() == domain.playground_contexts.capacity() {
+                if domain.playground_calls.full() {
                     finished(domain, request, Err(people::Again::Busy));
                     return;
                 }
-                domain.playground_contexts.insert(request, context).expect("bounded playground starts");
+                domain.playground_calls.stage(request, context);
             }
             domain.work.push(Work::Forge(forge::Event::Application { request, token, retention, ask, role, carried }));
         }

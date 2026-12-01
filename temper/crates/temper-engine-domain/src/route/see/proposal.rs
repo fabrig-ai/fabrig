@@ -17,7 +17,7 @@ pub(super) fn read(
     number: u64,
 ) {
     let right = to.into_token();
-    domain.call_renders.get_mut(&right).expect("decoded see flight").render = FlightRender::Settings {
+    domain.host_calls.render_mut(&right).expect("decoded see flight").render = FlightRender::Settings {
         see: Some(Box::new(SeeFlight { line, reading: SeeReading::Proposal })),
         from,
         requested: None,
@@ -31,7 +31,7 @@ pub(super) fn read(
 
 pub(crate) fn answered(domain: &mut Domain, to: ReplyTo, answer: Box<core::ProposalRead>) {
     let right = to.into_token();
-    let flight = domain.call_renders.get(&right).expect("see proposal flight");
+    let flight = domain.host_calls.render(&right).expect("see proposal flight");
     let FlightRender::Settings { see: Some(see), from, .. } = &flight.render else {
         unreachable!("see proposal context")
     };

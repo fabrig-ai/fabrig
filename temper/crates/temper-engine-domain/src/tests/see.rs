@@ -305,7 +305,7 @@ fn chat(requester: jig_domain_tasks::Party) -> (crate::Domain, skein_lib::Env<cr
     );
     flight.project = Some(1);
     flight.requester = Some(requester);
-    domain.call_renders.insert(Token::new(90), flight).unwrap();
+    domain.host_calls.begin_render(Token::new(90), flight).unwrap();
     (domain, env, key)
 }
 

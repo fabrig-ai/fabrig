@@ -1,11 +1,12 @@
 //! Home's status procedure and its agent (temper/docs/design/domain/forge/attention.md, 3).
-use super::{Box, Domain, Env, Limits, ProcedureStep, RunWorkspace, STATUS_CODE, StepEnd, Work, forge, tasks};
+use super::{Box, Domain, Env, Limits, RunWorkspace, STATUS_CODE, Work, forge, tasks};
 use jig_domain_contract::ops::Why;
 use jig_domain_contract::procedures;
+use temper_engine_domain_procedures::status;
 
 mod roles;
 pub(crate) use roles::{
-    Reading, answered as read_answered, indexed as notes_indexed, recalled as notes_recalled, refused as notes_refused,
+    answered as read_answered, indexed as notes_indexed, recalled as notes_recalled, refused as notes_refused,
 };
 
 #[expect(clippy::match_like_matches_macro, reason = "step code tests the executor without matches!")]
@@ -25,11 +26,7 @@ pub(super) fn start_status_run(
 }
 
 pub(crate) fn admission(domain: &Domain, project: u32, party: u64, task: u64) -> forge::Event {
-    // Repair drains the funding opens and Make before the queued StatusTask.
-    match domain.forge.procedure_context(task) {
-        Some(_) => forge::Event::StatusTask { project, party, task },
-        None => forge::Event::StatusRefused { project, party },
-    }
+    status::admission(&domain.forge, project, party, task)
 }
 
 fn start_task(domain: &mut Domain, env: &Env<Limits>, project: u32, party: u64, words: skein_lib::List<u8>) {
@@ -70,68 +67,7 @@ pub(super) fn seeded(
 }
 
 pub(crate) fn start_status_step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunContext) {
-    let task = context.task;
-    let row = context;
-    let offered = row.procedure_offered.unwrap_or(0);
-    for word in &row.inbox {
-        if word.number > offered {
-            continue;
-        }
-        if let tasks::Party::Task(_) = word.from {
-            match &word.kind {
-                tasks::MessageKind::Result(tasks::ResultKind::Report) => {
-                    let (sentence, _) = forge::status_paragraphs(&word.words);
-                    let report = if sentence.is_empty() { None } else { Some(word.words.clone()) };
-                    finish(domain, task, report);
-                    return;
-                }
-                tasks::MessageKind::Result(tasks::ResultKind::Failed | tasks::ResultKind::Cancelled) => {
-                    finish(domain, task, None);
-                    return;
-                }
-                tasks::MessageKind::Result(
-                    tasks::ResultKind::Job
-                    | tasks::ResultKind::Approved { .. }
-                    | tasks::ResultKind::NoChange
-                    | tasks::ResultKind::Verdict { .. }
-                    | tasks::ResultKind::Change { .. },
-                )
-                | tasks::MessageKind::Escalation { .. }
-                | tasks::MessageKind::Proposal { .. }
-                | tasks::MessageKind::PersonStalled { .. }
-                | tasks::MessageKind::ProposalDecision { .. }
-                | tasks::MessageKind::SettingsDecision { .. }
-                | tasks::MessageKind::Words
-                | tasks::MessageKind::EffectNotMade { .. }
-                | tasks::MessageKind::Amendment { .. }
-                | tasks::MessageKind::FinishRequested { .. }
-                | tasks::MessageKind::Question
-                | tasks::MessageKind::Answer { .. }
-                | tasks::MessageKind::Notice { .. }
-                | tasks::MessageKind::Timer { .. }
-                | tasks::MessageKind::News { .. }
-                | tasks::MessageKind::Met { .. }
-                | tasks::MessageKind::QuestionEnded { .. }
-                | tasks::MessageKind::DeferralMet { .. }
-                | tasks::MessageKind::QuestionReminder { .. }
-                | tasks::MessageKind::PassedQuestion { .. }
-                | tasks::MessageKind::PassedAnswer { .. }
-                | tasks::MessageKind::QuestionAnswered { .. }
-                | tasks::MessageKind::QuestionOwed
-                | tasks::MessageKind::NothingAwaited => {}
-            }
-        }
-    }
-    let delegated = !row.delegates.is_empty() || row.ended_delegates != tasks::Endings::ZERO;
-    let mut decision = ProcedureStep::new(StepEnd::Wait);
-    if !delegated {
-        let Some(delegate) = delegate(domain, env, task) else {
-            finish(domain, task, None);
-            return;
-        };
-        super::append_ops(&mut decision, Box::new([super::create(delegate)]));
-    }
-    step(domain, task, decision);
+    status::start_status_step(&domain.forge, &mut domain.work, env, context);
 }
 
 pub(crate) fn step_made(domain: &mut Domain, procedure: u64, first: Option<u64>, no_account: &[u64]) {
@@ -157,59 +93,8 @@ pub(crate) fn step_made(domain: &mut Domain, procedure: u64, first: Option<u64>,
     );
 }
 
-fn delegate(domain: &Domain, env: &Env<Limits>, task: u64) -> Option<super::super::Delegate> {
-    let context = domain.forge.procedure_context(task)?;
-    let mut authority = super::child_authority(&super::seeding::delegation(context))?;
-    authority.tools.0 &= jig_domain_core::ToolFamilies::JIG.ask.0;
-    authority.grants = Box::new([]);
-    authority.notes = tasks::Scopes(0);
-    authority.note_resources = Box::new([]);
-    authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    Some(super::super::Delegate {
-        recipe: None,
-        recipes: None,
-        charter: None,
-        charter_scope: tasks::CharterScope::Project,
-        executor: tasks::Executor::Agent { charter: super::STATUS_CHARTER },
-        spec: tasks::Spec {
-            job: None,
-            asks: false,
-            words: context.spec.words.clone(),
-            parameters: Box::new([]),
-            inputs: Box::new([]),
-        },
-        contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
-        authority,
-        deadline: tasks::Deadline::Named,
-        llm: None,
-        symbolic_grants: Box::new([]),
-        dependencies: Box::new([]),
-        wake: Some(tasks::WakePolicy::DEFAULT),
-        tracked: None,
-        label: 0,
-        flags: tasks::Flags::PLAIN,
-        budget: super::people::Budget::Named,
-    })
-}
-
-fn step(domain: &mut Domain, task: u64, decision: ProcedureStep) {
-    let Some((connector, code, step)) = domain.forge.offered_step(task) else { return };
-    domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
-}
-fn finish(domain: &mut Domain, task: u64, report: Option<Box<[u8]>>) {
-    let Some(offer) = domain.forge.offered_step(task) else { return };
-    finish_offered(domain, task, offer, report);
-}
-
-fn finish_offered(domain: &mut Domain, task: u64, (connector, code, step): (u16, u32, u64), report: Option<Box<[u8]>>) {
-    domain.work.push(Work::Forge(forge::Event::StatusHeard { task, report }));
-    domain.work.push(super::super::procedure_step(
-        connector,
-        task,
-        step,
-        code,
-        ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { words: Box::new([]) })),
-    ));
+fn finish_offered(domain: &mut Domain, task: u64, offer: (u16, u32, u64), report: Option<Box<[u8]>>) {
+    status::finish_offered(&mut domain.work, task, offer, report);
 }
 
 pub(crate) fn refused(
@@ -239,16 +124,5 @@ pub(crate) fn refused(
 }
 
 pub(super) fn workspace(domain: &Domain, project: u32, task: u64) -> RunWorkspace {
-    RunWorkspace {
-        size: 0,
-        workspace: super::ForgeWorkspace {
-            hook_timeout_max_seconds: super::hook_timeout_max_seconds(domain, project),
-            ..super::ForgeWorkspace::default()
-        },
-        workstream: task,
-        writes: Box::new([]),
-        names: Box::new([]),
-        designs: Box::new([]),
-        own_holds: Box::new([]),
-    }
+    status::workspace(&domain.forge, project, task)
 }

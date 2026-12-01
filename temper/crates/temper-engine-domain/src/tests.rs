@@ -866,6 +866,18 @@ pub(crate) fn drive_task(
     crate::engine::step(&mut domain.engine, env, core::Event::Connector(Connector(domain.config.forge_connector), up))
 }
 
+pub(crate) fn queue_task(domain: &mut Domain, event: jig_domain_tasks::Event) {
+    let slot = domain.fixture_tasks.insert(Some(event)).expect("fixture task slot");
+    domain.work.push(crate::Work::FixtureTask(slot.token()));
+}
+
+pub(crate) fn take_task(domain: &mut Domain, slot: Token) -> jig_domain_tasks::Event {
+    let id = skein_lib::Id::from_token(slot);
+    let event = domain.fixture_tasks.get_mut(id).expect("queued fixture slot").take().expect("queued fixture event");
+    domain.fixture_tasks.retire(id);
+    event
+}
+
 pub(crate) fn step_tasks_for_test(
     domain: &mut Domain,
     env: &Env<crate::Limits>,

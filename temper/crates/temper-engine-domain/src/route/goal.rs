@@ -13,18 +13,16 @@ const ADVISOR_SCOPE: &[u8] =
 use temper_client_protocol_wire::{GOAL_AGREED, GOAL_SCOPE};
 
 const PERSON_WORDS: &[u8] = b"Your person's words, whole:";
-const ASK_PLAN: &[u8] =
-    b"this work is to be agreed: ask your requester your plan with message, as a question, and wait";
 
 /// Work goals carry a tracked priority; advisors and chats are untracked.
 /// The caller owns its plan regardless of who requested it (domain/agent/tools-goal.md, 1).
 pub(crate) fn refusal(row: &tasks::RunContext, advisor: bool, agree: bool) -> Option<&'static [u8]> {
     if row.tracked.is_some()
         && row.spec.asks
-        && (!row.asked_requester || requester_question(row).is_some())
+        && (!row.asked_requester || temper_engine_domain_procedures::change::requester_question(row).is_some())
         && (agree || !advisor)
     {
-        Some(ASK_PLAN)
+        Some(temper_engine_domain_procedures::change::ASK_PLAN)
     } else if advisor && agree {
         Some(b"an advisor agrees nothing: set agree or advisor, not both")
     } else if !advisor && row.tracked.is_some() && row.recipes.is_none() {
@@ -271,52 +269,7 @@ fn brief(
     Ok(writer.finish())
 }
 
-pub(crate) fn change_refusal(row: &tasks::RunContext) -> Option<Box<[u8]>> {
-    if !row.spec.asks {
-        return None;
-    }
-    if !row.asked_requester {
-        return Some(ASK_PLAN.into());
-    }
-    let number = Decimal::of(requester_question(row)?);
-    let label = b"wait for the answer to question ";
-    let mut writer = Writer::new(label.len().checked_add(number.as_bytes().len()).expect("bounded question refusal"));
-    writer.put(label).expect("measured question refusal");
-    writer.put(number.as_bytes()).expect("measured question number");
-    Some(writer.finish())
-}
-
-fn requester_question(row: &tasks::RunContext) -> Option<u64> {
-    let mut pending = None;
-    for question in &row.questions {
-        if question.asked == row.requester {
-            pending = Some(match pending {
-                Some(old) => core::cmp::min(old, question.number),
-                None => question.number,
-            });
-        }
-    }
-    pending
-}
-
-#[derive(Debug, Hash)]
-pub(crate) struct Facts {
-    task: Box<tasks::RunContext>,
-    delegation: tasks::DelegationContext,
-    read: jig_domain_core_vocabulary::authority::Tools,
-    tail_priority: u32,
-}
-
-impl Facts {
-    pub(super) fn of(caller: &requests::Caller) -> Self {
-        Self {
-            task: caller.context.clone(),
-            delegation: caller.delegation.clone(),
-            read: caller.tool_families.read,
-            tail_priority: caller.tail_priority,
-        }
-    }
-}
+pub(crate) use temper_engine_domain_boundary::routing::GoalFacts as Facts;
 
 /// The root reads the chat's own immutable activity, newest first, independently of its caller's summary.
 #[expect(clippy::too_many_arguments, reason = "the agreed goal carries its admitted call and goal facts")]

@@ -7,40 +7,12 @@ use jig_domain_contract::ops::Op;
 use jig_domain_contract::procedures;
 
 pub(super) fn refusal(domain: &Domain, context: &tasks::RunContext) -> Option<&'static [u8]> {
-    let mut request = None;
-    let mut branch = false;
-    let mut catch_up = false;
-    let mut repository = None;
-    for parameter in &context.spec.parameters {
-        match parameter {
-            tasks::Parameter::Bytes { name: 17, value } => request = Some(value.as_ref()),
-            tasks::Parameter::Bytes { name: 3, .. } | tasks::Parameter::Number { name: 11, value: 1 } => branch = true,
-            tasks::Parameter::Bytes { name: 16, .. } => catch_up = true,
-            tasks::Parameter::Resource { name: 1, connector, resource }
-                if *connector == domain.config.forge_connector =>
-            {
-                repository = domain.forge.repository_tag(context.project, *resource);
-            }
-            tasks::Parameter::Bytes { .. } | tasks::Parameter::Number { .. } | tasks::Parameter::Resource { .. } => {}
-        }
-    }
-    let request = request?;
-    if branch || catch_up || !request.starts_with(b"{\"version\":1,\"goal\":") {
-        return Some(b"malformed close request parameter 17.");
-    }
-    let Some(bound) = domain.config.close_kind else {
-        return Some(b"change's close: job kind 4 is not declared.");
-    };
-    if !context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::CLOSE_KIND)) {
-        return Some(b"change's close: its authority does not delegate to job kind 4.");
-    }
-    if let Some(repository) = repository
-        && forge::jobs::close(&repository.name, domain.forge.close_job(repository.project), request, bound.spec)
-            .is_none()
-    {
-        return Some(b"malformed close request parameter 17.");
-    }
-    None
+    temper_engine_domain_procedures::registration::close_refusal(
+        &domain.forge,
+        domain.config.forge_connector,
+        domain.config.close_kind,
+        context,
+    )
 }
 
 // The change, not the failed job, owns the hold.
@@ -104,34 +76,5 @@ pub(super) fn retire_on_release(domain: &mut Domain, env: &Env<Limits>, decision
     super::super::forge_event(domain, env, decision, forge::Event::RetireFailedClose { task, child });
 }
 
-fn failed_words(phase: &tasks::Phase) -> Option<&[u8]> {
-    let tasks::Phase::Held { why, source, .. } = phase else { return None };
-    preparation_words(*why, source.as_deref())
-}
-
-fn preparation_words(why: tasks::Hold, source: Option<&tasks::HoldSource>) -> Option<&[u8]> {
-    let tasks::Hold::Failures(_) = why else { return None };
-    let Some(tasks::HoldSource::Preparation { words }) = source else { return None };
-    Some(words)
-}
-
-pub(super) fn failure_words(context: &tasks::RunContext, child: u64) -> Option<&[u8]> {
-    failed_words(super::relay::delegate_phase(context, child)?)
-}
-
 // Exhausted job tries hold the producer when its escalation reaches the change
 // (temper/docs/design/domain/forge/change/repairs.md).
-pub(super) fn failure(context: &tasks::RunContext, child: u64, kind: &tasks::MessageKind) -> Option<tasks::Class> {
-    let task = super::relay::delegate_state(context, child)?;
-    if *kind != (tasks::MessageKind::Escalation { task: child, revision: task.revisions.hold }) {
-        return None;
-    }
-    match task.phase {
-        tasks::Phase::Held { why: tasks::Hold::Failures(class), .. } => Some(class),
-        tasks::Phase::Held { .. }
-        | tasks::Phase::Active(_)
-        | tasks::Phase::Closing(_)
-        | tasks::Phase::Waiting
-        | tasks::Phase::Ended(_) => None,
-    }
-}

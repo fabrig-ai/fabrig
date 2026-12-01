@@ -672,7 +672,7 @@ fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
                 offered: Some(Box::new(fields.clone())),
                 overlay: if overlaid { Some(Box::new(words.clone())) } else { None },
             };
-            let deployment = crate::deployment_charters::snapshot(&[facts], CHARTER, &limits, &host);
+            let deployment = temper_engine_domain_settings::charter_room::snapshot(&[facts], CHARTER, &limits, &host);
             let offered = &deployment.offered[0];
             assert_eq!(
                 (offered.bytes.min(offered.wakes[0].bytes).min(offered.wakes[1].bytes), offered.parts),
@@ -836,7 +836,7 @@ fn run_proposal(
     let mut flight =
         Flight::new(key, b"proposal".as_slice().into(), b"propose_settings".as_slice().into(), FlightRender::Plain);
     flight.project = Some(1);
-    root.call_renders.insert(REPLY, flight).unwrap();
+    root.host_calls.begin_render(REPLY, flight).unwrap();
     let mut decision = crate::Decision::decide(&mut root.journal, &env.limits.journal);
     crate::route::relay_payload(
         root,

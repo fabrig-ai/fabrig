@@ -16,31 +16,6 @@ fn name(words: &[u8]) -> Box<[u8]> {
     forge::text::fit(line, skein_lib::usize_of(forge::milestones::MILESTONE_NAME_BYTES), b"")
 }
 
-pub(super) fn of(context: &tasks::RunContext, goal: Option<u64>) -> Option<u64> {
-    let goal = goal?;
-    for (ancestor, parent) in context.lineage.iter().zip(context.lineage.iter().skip(1)) {
-        if ancestor.task == goal && tasks::gathering::executor(parent.executor) {
-            return Some(parent.task);
-        }
-    }
-    None
-}
-
-/// For a branch-holding milestone, its closer reads changes of the whole tree,
-/// including application work that has no tracked goal.
-pub(super) fn branch_ancestor(domain: &Domain, context: &tasks::RunContext) -> Option<u64> {
-    let closer = tasks::EndedBy::Closer(tasks::Closer {
-        connector: domain.config.forge_connector,
-        code: super::GOAL_CLOSER_CODE,
-    });
-    for row in &context.lineage {
-        if tasks::gathering::executor(row.executor) && row.flags.ended_by == closer {
-            return Some(row.task);
-        }
-    }
-    None
-}
-
 pub(super) fn project(
     domain: &mut Domain,
     feed: &jig_domain_core::ProjectionFeed,

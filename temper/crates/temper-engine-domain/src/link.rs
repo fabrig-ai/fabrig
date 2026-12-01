@@ -11,7 +11,6 @@ use jig_domain_core_vocabulary::tasks;
 use jig_domain_host as host;
 use skein_lib::Token;
 use temper_engine_domain_forge as forge;
-pub(crate) use temper_engine_domain_translate::CHANGE_RESULT_ENVELOPE_BYTES;
 use temper_engine_domain_translate::message;
 pub use temper_engine_domain_translate::{inbox_sender, inbox_words};
 

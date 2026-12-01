@@ -10,26 +10,10 @@ use jig_domain_core as core;
 use temper_engine_domain_see::SeeAnswer;
 pub(crate) use temper_engine_domain_see::{Address, address};
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub(crate) enum Access {
-    General,
-    ProjectTasks,
-}
+pub(crate) use temper_engine_domain_reporting::calls::Access;
 
-/// A `see` read in flight (domain/agent/ask-temper.md, 1).
-#[derive(Hash, Debug)]
-pub(crate) struct SeeFlight {
-    pub line: Box<[u8]>,
-    pub reading: SeeReading,
-}
-#[derive(Hash, Debug)]
-pub(crate) enum SeeReading {
-    Settings,
-    Head,
-    File,
-    Proposal,
-    Person(Box<person::Flight>),
-}
+pub(crate) use temper_engine_domain_reporting::calls::SeeFlight;
+pub(crate) use temper_engine_domain_reporting::calls::SeeReading;
 
 pub(crate) fn call(
     domain: &mut Domain,
@@ -42,7 +26,7 @@ pub(crate) fn call(
 ) {
     let right = to.into_token();
     let to = ReplyTo::new(right);
-    let flight = domain.call_renders.get(&right).expect("admitted see flight");
+    let flight = domain.host_calls.render(&right).expect("admitted see flight");
     let project = flight.project.expect("caller project");
     let caller = flight.requester.expect("caller requester");
     let address = address(&line, project);
@@ -127,7 +111,7 @@ pub(crate) fn call(
         }
     };
     let right = to.into_token();
-    domain.call_renders.get_mut(&right).expect("decoded see flight").render = FlightRender::Settings {
+    domain.host_calls.render_mut(&right).expect("decoded see flight").render = FlightRender::Settings {
         see: Some(Box::new(SeeFlight { line, reading: SeeReading::Settings })),
         from,
         requested,

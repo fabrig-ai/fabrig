@@ -366,11 +366,8 @@ pub(super) fn connector_ask(
             ));
         }
         Ask::Resources(resources::Ask::RepairRefused { repair, number, why }) => {
-            if connector == domain.config.forge_connector
-                && let Some((forming, reason)) = &mut domain.forge_forming
-                && *forming == number
-            {
-                *reason = Some(why);
+            if connector == domain.config.forge_connector {
+                domain.landing.refused(number, why);
             }
             if connector == domain.config.forge_connector
                 && let Some(task) = repair
@@ -454,8 +451,8 @@ pub(super) fn connector_ask(
                 &caller.context,
             );
         }
-        Ask::Requests(requests::Ask::Drop { owner }) if domain.staged_asks.remove(&owner).is_some() => {}
-        Ask::Requests(requests::Ask::Drop { owner }) if domain.staged_calls.remove(&owner).is_some() => {}
+        Ask::Requests(requests::Ask::Drop { owner }) if domain.host_calls.take_ask(&owner).is_some() => {}
+        Ask::Requests(requests::Ask::Drop { owner }) if domain.host_calls.take_staged(&owner).is_some() => {}
         Ask::Requests(requests::Ask::Drop { owner }) => {
             super::applications::drop(domain, owner);
         }
@@ -764,12 +761,7 @@ fn start(
 }
 
 fn call_is_work_member(domain: &Domain, parent: u64) -> bool {
-    for (_, flight) in &domain.call_renders {
-        if flight.task == parent && flight.work_member {
-            return true;
-        }
-    }
-    false
+    domain.host_calls.work_member(parent)
 }
 
 type BatchHoldings = Box<[Box<[resources::Holding]>]>;

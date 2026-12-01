@@ -138,7 +138,17 @@ pub(super) fn build(
     };
     let change = crate::ChangeCall::words(words, None);
     let origin = forge_route::ChangeOrigin { authority, tasks_left, source: Some(source) };
-    let delegate = match forge_route::chat_change(domain, env, &origin, &change, repository, base, None, spend) {
+    let delegate = match temper_engine_domain_procedures::change::chat_change(
+        &domain.forge,
+        domain.config.forge_connector,
+        env,
+        &origin,
+        &change,
+        repository,
+        base,
+        None,
+        spend,
+    ) {
         Ok(delegate) => delegate,
         Err(why) => {
             return Err(forge::ApplicationOutcome::CoreRefused(refusal(

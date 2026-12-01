@@ -44,15 +44,3 @@ pub(in crate::route) fn seeded(
         },
     }
 }
-
-/// Procedure delegation takes its ceilings and accounting from its offered context.
-pub(super) fn delegation(row: &jig_domain_contract::ops::RunContext) -> procedures::DelegationContext {
-    procedures::DelegationContext {
-        project: row.project,
-        requester: row.requester,
-        deciding: false,
-        authority: row.authority.clone(),
-        numbers: row.numbers,
-        tasks_left: row.tasks_left,
-    }
-}

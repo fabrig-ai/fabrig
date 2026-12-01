@@ -212,7 +212,7 @@ pub(super) fn members(domain: &Domain, task: u64) -> Box<[u64]> {
 fn cancel_landing(domain: &mut Domain, task: u64) {
     // Its former members stay out while the waiting changes take the next turn.
     for member in members(domain, task).iter().copied() {
-        domain.work.push(Work::Tasks(stop_member(member)));
+        crate::tests::queue_task(domain, stop_member(member));
     }
     domain.work.push(Work::Forge(forge::Event::SettleEffects {
         task,
