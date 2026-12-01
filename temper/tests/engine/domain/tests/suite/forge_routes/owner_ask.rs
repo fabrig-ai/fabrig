@@ -191,6 +191,22 @@ fn sign_off_wait(world: &mut World, change: u64, ask: u64) -> jig_domain_core::W
     wait.clone()
 }
 
+fn assert_sign_off_before_ask(world: &mut World, change: u64, ask: u64) {
+    use jig_domain_contract::ops::WaitKind;
+    let query = reads::WaitQuery { project: PROJECT, kind: None, party: None, due: None };
+    let read = world.party_read(reads::Read::Waits { query, after: None });
+    let reads::Answer::Waits(page) = read else { panic!("project waits: {read:?}") };
+    let sign_off = (change, WaitKind::SignOff);
+    let party = (ask, WaitKind::Party);
+    let pair: Vec<_> = page
+        .rows
+        .iter()
+        .map(|row| (row.wait.task, row.wait.kind))
+        .filter(|key| *key == sign_off || *key == party)
+        .collect();
+    assert_eq!(pair, [sign_off, party]);
+}
+
 fn assert_landed_by(world: &World, change: u64, owner: u64, head: Commit) {
     let row = change_row(world, change);
     assert!(matches!(row.change.state, State::Landed { .. }), "{row:?}");
@@ -227,6 +243,7 @@ fn a_queued_ci_edit_lands_with_the_owner_who_approved_its_ask() {
     let form = needs(&mut world, change, head);
     assert_eq!(asks(&world, change), [form.task.number]);
     sign_off_wait(&mut world, change, form.task.number);
+    assert_sign_off_before_ask(&mut world, change, form.task.number);
     approve(&mut world, form.task.number);
     assert_landed_by(&world, change, owner, head);
     world.close();
