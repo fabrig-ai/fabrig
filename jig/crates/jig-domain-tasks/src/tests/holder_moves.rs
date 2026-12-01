@@ -170,6 +170,7 @@ fn admitting_a_message_without_a_phase_move_does_not_refresh_a_holder() {
         at: h.env.wall,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     };
     let out =
