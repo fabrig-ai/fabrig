@@ -466,7 +466,7 @@ pub(crate) fn make_service_request(
 impl Core {
     pub(crate) fn connector_permission_roles(&self, project: u32, connector: u16) -> Box<[people::PermissionRole]> {
         let mut roles = List::uncapped();
-        if let Some(mappings) = self.permission_roles.get(&project) {
+        if let Some(mappings) = self.projects.permissions(project) {
             for &mapping in mappings {
                 if mapping.connector == connector {
                     roles.push(mapping).expect("uncapped permission roles");
@@ -519,7 +519,7 @@ pub(crate) fn change_policy_request(
     match core.change_policy(&env.limits, person, project, change) {
         Ok((snapshot, resize)) => {
             core.touch_project_parties(project);
-            let name = core.names.get(&project).expect("project policy has a name").clone();
+            let name = Box::from(core.project_name(project).expect("project policy has a name"));
             routed.out.push(Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Policy {
                 project,
                 name,

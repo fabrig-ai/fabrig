@@ -62,7 +62,7 @@ fn a_policy_change_overriding_a_template_twice_is_refused_as_a_repeated_identity
         core.change_policy(&limits(), OWNER, PROJECT, twice),
         Err(people::Refusal::Limit { which: people::LimitKind::Duplicate })
     );
-    assert_eq!(core.template_overrides.get(&PROJECT), Some(&Box::from([first])));
+    assert_eq!(core.projects.overrides(PROJECT), Some([first].as_slice()));
 }
 
 pub(super) fn template() -> Template {
@@ -475,13 +475,10 @@ fn template_core() -> (Core, Limits) {
 }
 
 fn template_policy(core: &Core) -> people::PolicyValue {
-    let templates = match core.template_overrides.get(&PROJECT) {
-        Some(overrides) => overrides.as_ref(),
-        None => &[],
-    };
+    let templates = core.projects.overrides(PROJECT).unwrap_or_default();
     policy::snapshot(
         core.authority.policy(PROJECT).expect("policy"),
-        core.permission_roles.get(&PROJECT).expect("permissions"),
+        core.projects.permissions(PROJECT).expect("permissions"),
         templates,
     )
     .expect("snapshot")
@@ -508,7 +505,7 @@ fn requester_template_overrides_refuse_invalid_ending_authority_without_changing
     );
     assert_eq!(template_policy(&core), before);
     assert_eq!(templates::current_merged(&core.current, &[]), templates);
-    assert!(core.template_overrides.get(&PROJECT).expect("seed overrides").is_empty());
+    assert_eq!(core.projects.overrides(PROJECT).expect("seed overrides"), []);
 }
 
 #[test]
@@ -575,7 +572,7 @@ fn stored_template_overrides_keep_their_values_without_rechecking_admission() {
         restored.period_spend = 1;
         restored.templates = overrides;
         assert!(core.restore_policy(&limits, PROJECT, Box::from("Project 1"), restored.clone()), "{name}");
-        assert_eq!(core.template_overrides.get(&PROJECT), Some(&restored.templates), "{name}");
+        assert_eq!(core.projects.overrides(PROJECT), Some(restored.templates.as_ref()), "{name}");
     }
 }
 
@@ -588,7 +585,7 @@ fn a_valid_template_override_changes_and_restores_the_policy() {
         .expect("compatible override");
     clear_projects(&mut core, &limits);
     assert!(core.restore_policy(&limits, PROJECT, Box::from("Project 1"), value));
-    assert_eq!(core.template_overrides.get(&PROJECT), Some(&overrides));
+    assert_eq!(core.projects.overrides(PROJECT), Some(overrides.as_ref()));
 }
 
 #[test]

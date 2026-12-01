@@ -91,7 +91,7 @@ fn reply_activity(core: &Core, task: u64, object: InboxObject) -> Option<u64> {
 }
 
 fn ended_conversation(core: &Core, limits: &Limits, party: u64, task: u64) -> Option<TaskLine> {
-    let archive = core.ended_chats.get(&task)?;
+    let archive = core.inbox.ended_chat(task)?;
     if archive.party != party
         || (archive.project != people::DEPLOYMENT && !core.open_project(archive.project))
         || core.people.role(party, archive.project).is_none()
@@ -364,7 +364,7 @@ pub(super) fn inbox(
         let link = if *task == jig_domain_tasks::PROPOSAL_WITHOUT_TASK {
             TaskLink::Stored { number: jig_domain_tasks::PROPOSAL_WITHOUT_TASK, status: None }
         } else {
-            match core.ended_chats.get(task) {
+            match core.inbox.ended_chat(*task) {
                 Some(archive) if archive.party == party => {
                     TaskLink::Retained { chip: archive.chip.clone(), at: archive.at }
                 }

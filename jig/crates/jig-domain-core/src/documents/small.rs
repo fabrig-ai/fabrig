@@ -114,7 +114,7 @@ pub(super) fn frame(core: &Core, limits: &Limits, party: u64) -> Result<Frame, M
                 role: role.role,
                 members: membership_mark(core.people.project_members(role.project).expect("project role has a roster")),
                 name: text(
-                    core.names.get(&role.project).expect("project role has a kept name").as_bytes(),
+                    core.project_name(role.project).expect("project role has a kept name").as_bytes(),
                     limits.documents.text_bytes,
                 ),
                 pool,

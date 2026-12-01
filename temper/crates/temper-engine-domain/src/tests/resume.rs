@@ -734,7 +734,7 @@ fn a_project_live_task_and_forge_repository_open_together() {
     assert!(domain.ready());
     assert!(test_access::core(&domain.engine).tasks.task(goal).is_some());
     assert_eq!(domain.forge.repository(repo.provider), Some(&repo));
-    assert_eq!(test_access::core(&domain.engine).projects.as_slice(), [1]);
+    assert_eq!(test_access::core(&domain.engine).projects.numbers().as_slice(), [1]);
     assert_eq!((store.switches, store.wires), (1, 2));
 }
 
@@ -873,14 +873,14 @@ fn a_crash_after_wires_commit_drops_its_delivery_and_cold_loads_the_same_state()
     store.run(&mut domain, &env, true);
     assert_eq!(domain.start_phase(), Some(jig_domain_core::start::Phase::Wires));
     assert!(!domain.ready());
-    let projects = test_access::core(&domain.engine).projects.clone();
+    let projects = test_access::core(&domain.engine).projects.numbers().clone();
     let deployment = domain.deployment();
     drop(domain);
     let (mut domain, _) = cold();
     crate::step(&mut domain, &env, Event::Restart { pending: false });
     store.run(&mut domain, &env, false);
     assert!(domain.ready());
-    assert_eq!(test_access::core(&domain.engine).projects, projects);
+    assert_eq!(test_access::core(&domain.engine).projects.numbers(), &projects);
     assert_eq!(domain.deployment().projects, deployment.projects);
     assert_eq!(domain.deployment().people, deployment.people);
     assert_eq!(domain.deployment().tasks, deployment.tasks);

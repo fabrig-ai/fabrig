@@ -40,7 +40,7 @@ pub(crate) mod vocabulary;
 extern crate alloc;
 
 use crate::{
-    admission::{deletion, policy},
+    admission::{policy, projects::Projects},
     effects::resources,
     reads::watches::{WatchBinding, WatchedSubject},
     routing::{flight, task::erase},
@@ -50,7 +50,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_domain_contract::{Declaration, StartProblem};
 pub use jig_domain_core_vocabulary::limits::problems as worker_membership;
-use skein_lib::{List, Map, Queue, Wall};
+use skein_lib::{Map, Queue, Wall};
 
 pub(crate) use crate::runs::calls::CallHolder;
 pub use crate::{
@@ -140,7 +140,6 @@ pub struct Core {
     pub(crate) part_kinds: Box<[jig_domain_core_vocabulary::PartKind]>,
     pub(crate) ended_groups: ended_groups::Marks,
     erasures: erase::Erasures,
-    deletions: deletion::Deletions,
     pub(crate) lifecycle: start::Lifecycle,
     person_answers: bool,
     routes: u32,
@@ -161,10 +160,7 @@ pub struct Core {
     pub(crate) own_worker: Option<u32>,
     pub(crate) charter_room: Option<settings::charter_room::Room>,
     pub(crate) charter_admission: Option<settings::charter_room::HostPart>,
-    pub(crate) question_activity: Map<(u64, u64), jig_domain_tasks::ActivityLine>,
-    pub(crate) census_progress: Map<u64, inbox::Progress>,
-    pub(crate) census_position: Option<(u64, u64, u64)>,
-    pub(crate) ended_chats: Map<u64, inbox::EndedChat>,
+    pub(crate) inbox: inbox::Inbox,
     pub(crate) proposed_input: Option<Result<Box<settings::Proposal>, jig_domain_people::Malformed>>,
     pub(crate) settings_proposals: Map<(jig_domain_people::Proposer, u32), settings::Proposal>,
     pub(crate) kinds: Box<[settings::Kind]>,
@@ -206,8 +202,7 @@ pub struct Core {
     pub(crate) resource_roles_full: bool,
     /// At most one committed word per run awaiting host delivery.
     pub(crate) relaying: Map<u64, PendingRelay>,
-    /// Configured project identifiers for bootstrap.
-    pub projects: List<u32>,
+    pub projects: Projects,
     project_charter_sets: Map<(u32, u64), ProjectCharters>,
     pub current: settings::Current,
     pub(crate) held: settings::Held,
@@ -216,15 +211,7 @@ pub struct Core {
     settings_brought: settings::Brought,
     pub(crate) settings_restore: settings::restart::Restore,
     brought: Box<[jig_domain_authority::Executor]>,
-    /// Names seeded or restored with the project policies (domain/model.md, 6.1).
-    pub(crate) names: Map<u32, Box<str>>,
-    visibility: admission::visibility::Visibility,
-    public_index: public::Index,
-    public_reads: skein_lib::Slab<Option<public::reads::Pending>>,
-    /// Mutable connector permission mappings approved by policy edits.
-    pub permission_roles: Map<u32, Box<[jig_domain_people::PermissionRole]>>,
-    /// Template overrides retained with each project policy.
-    pub(crate) template_overrides: Map<u32, Box<[jig_domain_people::TemplateOverride]>>,
+    pub(crate) public: public::Reading,
     pub(crate) seed_projects: Box<[SeedProject]>,
     pub(crate) seed_owners: Box<[jig_domain_people::InitialOwner]>,
     /// Immutable settings for core decisions.
@@ -302,20 +289,14 @@ impl Core {
     /// The kept project name for a root's read context (domain/model.md, 6.1).
     #[must_use]
     pub fn project_name(&self, project: u32) -> Option<&str> {
-        match self.names.get(&project) {
-            Some(name) => Some(name),
-            None => None,
-        }
+        self.projects.name(project)
     }
 
     /// The templates `project` offers: the current ones under its overrides, as `me` delivers them
     /// (jig/docs/design/domain/engine/settings.md, 2).
     #[must_use]
     pub fn project_templates(&self, project: u32) -> Box<[Template]> {
-        let overrides = match self.template_overrides.get(&project) {
-            Some(entries) => entries.as_ref(),
-            None => &[],
-        };
+        let overrides = self.projects.overrides(project).unwrap_or_default();
         templates::current_merged(&self.current, overrides)
     }
 
@@ -421,7 +402,6 @@ impl Core {
             jig_domain_authority::Domain::new(current.rules().clone(), limits.authority).expect("configured rules");
         let mut core = Core {
             erasures: erase::Erasures::new(),
-            deletions: deletion::Deletions::new(limits.people.projects),
             routes: limits.routes,
             judgements: judgements::Pending::new(limits.routes),
             pending_entrance: None,
@@ -437,18 +417,7 @@ impl Core {
             own_worker: config.own_worker,
             charter_room: config.charter_room,
             charter_admission: config.charter_admission,
-            question_activity: Map::with_capacity(inbox::question_capacity(limits).expect("validated question bound")),
-            census_progress: Map::with_capacity(limits.people.people),
-            census_position: None,
-            ended_chats: Map::with_capacity(
-                limits
-                    .people
-                    .people
-                    .checked_mul(limits.people.inbox_entries)
-                    .expect("validated archive cache product")
-                    .checked_add(1)
-                    .expect("validated archive cache bound"),
-            ),
+            inbox: inbox::Inbox::new(limits),
             proposed_input: None,
             settings_proposals: Map::with_capacity(limits.settings.proposals),
             settings_input: None,
@@ -488,14 +457,8 @@ impl Core {
             resource_roles: Map::with_capacity(limits.tasks.resource_reports),
             resource_roles_full: false,
             relaying: Map::with_capacity(limits.tasks.tasks),
-            projects: List::with_capacity(limits.authority.projects),
-
-            names: Map::with_capacity(limits.authority.projects),
-            visibility: admission::visibility::Visibility::new(limits.authority.projects),
-            public_index: public::Index::new(limits.people.projects, limits.tasks.depth),
-            public_reads: skein_lib::Slab::with_capacity(limits.load_slots),
-            permission_roles: Map::with_capacity(limits.authority.projects),
-            template_overrides: Map::with_capacity(limits.authority.projects),
+            projects: Projects::new(limits),
+            public: public::Reading::new(limits),
             connector_recipients: declarations::recipients(&config.connectors, connectors),
             connectors: config.connectors,
             declarations: Box::from(connectors),

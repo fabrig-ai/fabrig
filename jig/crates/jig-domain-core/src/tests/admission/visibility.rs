@@ -267,7 +267,7 @@ fn a_restored_public_row_makes_the_project_public() {
 #[test]
 fn a_store_without_public_rows_restores_every_project_private() {
     let (core, _) = restoring();
-    for &project in &core.projects {
+    for &project in core.projects.numbers() {
         assert!(!core.public_project(project));
     }
 }
@@ -293,9 +293,9 @@ fn deletion_ends_publicity_at_its_decision_and_erases_the_row() {
     let mut out = Queue::uncapped();
     deletion::begin(&mut core, &environment(&limits), &mut work, &mut out, Token::new(91), 1, None).unwrap();
     assert!(!core.public_project(1));
-    assert!(core.visibility.public.contains_key(&1));
+    assert!(core.projects.visibility().contains(1));
     deletion::tasks_erased(&mut core, &environment(&limits), &mut out, 1);
-    assert!(!core.visibility.public.contains_key(&1));
+    assert!(!core.projects.visibility().contains(1));
     let mut erased = 0_u32;
     while let Some(row) = out.pop() {
         if public_write(&row, false) {

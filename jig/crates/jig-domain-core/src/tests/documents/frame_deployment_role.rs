@@ -12,12 +12,9 @@ const ORDINARY_PROJECTS: u32 = 2; // Project 1 and the full-width project.
 fn source(deployment_role: Option<people::Role>) -> (Core, Limits) {
     let (mut core, mut limits) = core();
     limits.people.projects = 3;
-    core.projects = List::with_capacity(ORDINARY_PROJECTS);
-    core.projects.push(1).expect("first open project");
-    core.projects.push(u32::MAX).expect("full-width open project");
-    core.names = Map::with_capacity(ORDINARY_PROJECTS);
-    core.names.insert(1, Box::from("Project 1")).expect("first project name");
-    core.names.insert(u32::MAX, Box::from("Project 4294967295")).expect("full-width project name");
+    core.projects.reset_fixture_tables([Some(ORDINARY_PROJECTS), Some(ORDINARY_PROJECTS), None, None]);
+    core.projects.seed_fixture_project(1, "Project 1");
+    core.projects.seed_fixture_project(u32::MAX, "Project 4294967295");
     let identity = core.people.identity(1).unwrap().clone();
     core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);

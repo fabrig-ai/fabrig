@@ -169,7 +169,7 @@ impl Project {
         self.live_folded = total.checked_sub(live.len()).expect("selected subset of goals");
         self.live = live.into_boxed();
         self.trees = trees;
-        self.name = core.names.get(&project).expect("public project's name").clone();
+        self.name = Box::from(core.projects.name(project).expect("public project's name"));
         self.relink(limits);
     }
 }

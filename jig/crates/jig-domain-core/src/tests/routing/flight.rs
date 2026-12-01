@@ -651,9 +651,10 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
         people::PermissionRole { connector: APPLICATION_CONNECTOR.0, permission: 1, role: 3 },
         people::PermissionRole { connector: APPLICATION_CONNECTOR.0, permission: 3, role: 1 },
     ];
-    core.permission_roles
-        .insert(1, Box::new([wanted[0], people::PermissionRole { connector: 2, permission: 2, role: 2 }, wanted[1]]))
-        .unwrap();
+    core.projects.set_fixture_permissions(
+        1,
+        Some(Box::new([wanted[0], people::PermissionRole { connector: 2, permission: 2, role: 2 }, wanted[1]])),
+    );
     let waiting = pending(&mut core, &limits);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let scope = requests::ApplicationScope::Project(1);

@@ -445,22 +445,17 @@ fn at(since: Wall, figure: Duration, then: AtBound) -> Bound {
 }
 
 fn remember(core: &mut Core, task: u64, line: u64, message: u64) {
-    core.question_activity
-        .insert(
-            (task, line),
-            tasks::ActivityLine {
-                task,
-                position: line,
-                at: SINCE,
-                line: tasks::Line::Words {
-                    message,
-                    by: tasks::Party::Task(task),
-                    kind: tasks::MessageKind::Question,
-                    words: b"Which?".as_slice().into(),
-                },
-            },
-        )
-        .expect("room for the fixture's open question");
+    core.inbox.seed_question(tasks::ActivityLine {
+        task,
+        position: line,
+        at: SINCE,
+        line: tasks::Line::Words {
+            message,
+            by: tasks::Party::Task(task),
+            kind: tasks::MessageKind::Question,
+            words: b"Which?".as_slice().into(),
+        },
+    });
 }
 
 #[test]

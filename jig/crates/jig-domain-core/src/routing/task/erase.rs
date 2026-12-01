@@ -363,7 +363,7 @@ fn erase_project_index(record: &tasks::TaskSummary, out: &mut Queue<Output>) {
 }
 
 fn forget_party(core: &mut Core, env: &Env<Limits>, record: &tasks::TaskSummary, party: u64, out: &mut Queue<Output>) {
-    drop(core.ended_chats.remove(&record.number));
+    core.inbox.forget_ended_chat(record.number);
     core.touch_party(party);
     let event = people::Event::Forget {
         task: record.number,

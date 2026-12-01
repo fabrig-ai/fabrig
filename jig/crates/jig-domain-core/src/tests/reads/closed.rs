@@ -7,7 +7,7 @@ use jig_domain_contract::ops;
 use jig_domain_people::ApplicationScope;
 
 fn close(core: &mut Core) {
-    core.projects.clear();
+    core.projects.clear_fixture_numbers();
     assert!(!core.open_project(1));
     assert!(core.people.role(1, 1).is_some(), "roles remain until their deletion step");
 }

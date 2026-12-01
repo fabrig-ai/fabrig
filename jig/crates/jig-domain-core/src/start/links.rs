@@ -321,7 +321,7 @@ impl Core {
             assert!(
                 key.project == people::DEPLOYMENT
                     || self.authority.policy(key.project).is_some()
-                    || self.deletions.contains(key.project),
+                    || self.projects.deletions().contains(key.project),
                 "{key:?} links missing project {}",
                 key.project
             );

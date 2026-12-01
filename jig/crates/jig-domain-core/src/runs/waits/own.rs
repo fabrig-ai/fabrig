@@ -568,7 +568,7 @@ pub(super) fn inbox_wait(core: &Core, limits: &Limits, row: &TaskRecord, fact: E
 fn question_asker(core: &Core, row: &TaskRecord, message: u64) -> Option<u64> {
     for position in &row.question_lines {
         if position.message == message {
-            let line = core.question_activity.get(&(row.number, position.line))?;
+            let line = core.inbox.question(row.number, position.line)?;
             if let tasks::Line::Words { by: Party::Task(asker), .. } = line.line {
                 return Some(asker);
             }

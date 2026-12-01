@@ -153,7 +153,7 @@ impl Core {
                 // The deployment roster is linked and durable on either first-start path.
                 self.tell_sole_owner(true, out);
                 self.tell_funding_policy_change(people::DEPLOYMENT, None, out);
-                for project in self.projects.to_boxed() {
+                for project in self.projects.numbers().to_boxed() {
                     crate::public::publish(self, env.limits.public, project);
                     self.tell_funding_policy_change(project, None, out);
                     self.tell_funding_period_change(project, self.period(project), None, out);
@@ -356,7 +356,7 @@ impl Core {
         if self.lifecycle.script().failure.is_some() {
             return;
         }
-        if let Some((task, party, _)) = self.census_position {
+        if let Some((task, party, _)) = self.inbox.census_position() {
             let _refused = self.start_refuse(Failure::Link {
                 record: Key::People(people::Key::EndedRead { task, party }),
                 linked: Linked::Record(Key::Tasks(tasks::Key::Ended(task))),

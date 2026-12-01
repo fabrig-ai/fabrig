@@ -69,7 +69,7 @@ fn stored_policy_names_and_project_counters_are_writers_rules() {
     for (project, name) in [(0, "Zero"), (1, ""), (11, "Project")] {
         let (mut started, env) = loaded();
         assert!(started.restore_policy(&env.limits, project, name.into(), policy()));
-        assert_eq!(started.names.get(&project).expect("stored name").as_ref(), name);
+        assert_eq!(started.project_name(project).expect("stored name"), name);
         assert!(started.authority.policy(project).is_some());
         assert_eq!(started.start_failure(), None);
     }
@@ -78,7 +78,7 @@ fn stored_policy_names_and_project_counters_are_writers_rules() {
         assert!(core.restore_policy(&env.limits, 1, "Same".into(), policy()));
         assert!(core.restore_policy(&env.limits, 2, "Same".into(), policy()));
         {
-            assert_eq!(core.names.get(&1), core.names.get(&2));
+            assert_eq!(core.project_name(1), core.project_name(2));
         }
     }
 }
@@ -120,12 +120,13 @@ fn every_policy_table_reports_the_stored_key_at_capacity() {
     }
     for table in [Table::Projects, Table::Names, Table::Permissions, Table::Templates] {
         let (mut core, env) = loaded();
-        match table {
-            Table::Projects => core.projects = List::with_capacity(0),
-            Table::Names => core.names = skein_lib::Map::with_capacity(0),
-            Table::Permissions => core.permission_roles = skein_lib::Map::with_capacity(0),
-            Table::Templates => core.template_overrides = skein_lib::Map::with_capacity(0),
-        }
+        let bounds = match table {
+            Table::Projects => [Some(0), None, None, None],
+            Table::Names => [None, Some(0), None, None],
+            Table::Permissions => [None, None, Some(0), None],
+            Table::Templates => [None, None, None, Some(0)],
+        };
+        core.projects.reset_fixture_tables(bounds);
         assert!(!core.restore_policy(&env.limits, 7, "Project".into(), policy()));
         assert_eq!(
             core.start_failure(),

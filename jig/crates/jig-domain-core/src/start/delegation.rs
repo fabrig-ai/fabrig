@@ -202,9 +202,9 @@ impl Core {
         }
         let eligible = select(&given, self.rules_kinds(), &[], env.limits.authority.executors);
         if !eligible.is_empty() {
-            for project in self.projects.to_boxed() {
+            for project in self.projects.numbers().to_boxed() {
                 if project != people::DEPLOYMENT
-                    && !self.deletions.contains(project)
+                    && !self.projects.deletions().contains(project)
                     && let Some(row) = self.bring_project(env, project, &eligible, &mut report)
                 {
                     keep(&mut saves, row);
@@ -267,7 +267,7 @@ impl Core {
         let row = self.tasks.task(number).expect("live task");
         let held = &row.authority.delegation.kinds;
         if row.project == people::DEPLOYMENT
-            || self.deletions.contains(row.project)
+            || self.projects.deletions().contains(row.project)
             || held.is_empty()
             || task_ended(row)
         {
@@ -419,7 +419,7 @@ impl Core {
         };
         assert!(resize.period.is_none() && resize.pools.is_empty(), "bringing delegation never changes spend");
         self.commit_policy(project, value.policy, value.permissions, value.templates);
-        let name = self.names.get(&project).expect("live project name").clone();
+        let name = Box::from(self.project_name(project).expect("live project name"));
         Ok(Some(Record::People(people::Stored::Policy { project, name, value: snapshot })))
     }
 }

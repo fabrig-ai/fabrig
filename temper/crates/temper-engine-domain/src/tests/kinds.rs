@@ -89,8 +89,8 @@ pub(crate) fn facts(domain: &Domain) -> Box<jig_domain_contract::settings::Facts
     use jig_domain_contract::settings::{CharterFacts, Facts, Member, Project, Roster};
     let core = test_access::core(&domain.engine);
     let mut facts = Facts::rules_only(core.current.newest(), core.current.rules().clone());
-    let mut projects = List::with_capacity(core.projects.len());
-    for &number in &core.projects {
+    let mut projects = List::with_capacity(core.projects.numbers().len());
+    for &number in core.projects.numbers() {
         projects
             .push(Project {
                 number,
@@ -105,9 +105,15 @@ pub(crate) fn facts(domain: &Domain) -> Box<jig_domain_contract::settings::Facts
     }
     facts.projects = projects.into_boxed();
     let mut scopes = skein_lib::Set::with_capacity(
-        core.projects.len().checked_add(u32::try_from(domain.kinds.len()).unwrap()).unwrap().checked_add(1).unwrap(),
+        core.projects
+            .numbers()
+            .len()
+            .checked_add(u32::try_from(domain.kinds.len()).unwrap())
+            .unwrap()
+            .checked_add(1)
+            .unwrap(),
     );
-    for scope in ::core::iter::once(0).chain(core.projects.iter().copied()) {
+    for scope in ::core::iter::once(0).chain(core.projects.numbers().iter().copied()) {
         scopes.insert(scope).unwrap();
     }
     // Some structural fixtures seed a people roster without a core project.

@@ -28,12 +28,9 @@ fn fixture() -> (Core, Limits) {
         people::step(&mut core.people, &env, people::Event::Restore { record }, &mut out);
     }
     finish_people(&mut core.people, &env);
-    core.projects = List::with_capacity(2);
-    core.projects.push(1).unwrap();
-    core.projects.push(2).unwrap();
-    core.names = Map::with_capacity(2);
-    core.names.insert(1, Box::from("First project")).unwrap();
-    core.names.insert(2, Box::from("Second project")).unwrap();
+    core.projects.reset_fixture_tables([Some(2), Some(2), None, None]);
+    core.projects.seed_fixture_project(1, "First project");
+    core.projects.seed_fixture_project(2, "Second project");
     let policy = core.authority.policy(1).expect("first policy").clone();
     limits.authority.projects = 2;
     core.authority = jig_domain_authority::Domain::new(core.authority.rules().clone(), limits.authority).unwrap();

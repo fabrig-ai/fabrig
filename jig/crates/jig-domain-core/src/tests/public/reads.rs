@@ -409,8 +409,8 @@ fn a_public_read_commits_and_marks_nothing() {
         ended: Box::new([]),
     });
     finish(&mut core, &limits, token, 92, document(board, Time::ZERO), Time::ZERO);
-    assert_eq!(core.public_reads.len(), 0);
+    assert_eq!(core.public.pending_reads(), 0);
     // Volatile addresses may advance; every durable child and live flight is unchanged.
-    core.public_reads = skein_lib::Slab::with_capacity(limits.load_slots);
+    core.public.reset_read_addresses();
     assert_eq!(snapshot(&mut core), before);
 }

@@ -35,7 +35,7 @@ use crate::engine::{Peer, Request, hosts::HostWork};
 use crate::routing::{fire, resume_fleet, step};
 use crate::{
     Settings,
-    admission::{amendments, compound, person_task},
+    admission::{amendments, compound, deletion, person_task},
     documents::{Document, PartKey, *},
     effects::{connector, projections},
     routing::Work,
@@ -54,7 +54,7 @@ use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
-use skein_lib::{Duration, Env, ReplyTo, Time, Token, Wall};
+use skein_lib::{Duration, Env, List, ReplyTo, Time, Token, Wall};
 
 fn empty_declarations(config: &Config) -> Box<[Declaration]> {
     let mut declarations = List::with_capacity(u32::try_from(config.connectors.len()).unwrap());
@@ -856,10 +856,9 @@ pub(crate) fn restore_key_account(core: &mut Core, limits: &Limits, number: u32,
 fn clear_projects(core: &mut Core, limits: &Limits) {
     core.authority = authority::Domain::new(core.authority.rules().clone(), limits.authority).expect("restore rules");
     core.authority.start_restore();
-    core.projects.clear();
-    core.names = Map::with_capacity(limits.authority.projects);
-    core.permission_roles = Map::with_capacity(limits.authority.projects);
-    core.template_overrides = Map::with_capacity(limits.authority.projects);
+    core.projects.clear_fixture_numbers();
+    let bound = Some(limits.authority.projects);
+    core.projects.reset_fixture_tables([None, bound, bound, bound]);
 }
 
 fn seeded_core(config: Config, limits: &Limits) -> Result<Core, StartProblem> {
@@ -885,10 +884,7 @@ fn seeded_core_with_declarations(
             &mut out,
         );
         assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: project.number }));
-        core.projects.push(project.number).expect("fixture projects");
-        core.names.insert(project.number, project.name).expect("fixture names");
-        core.permission_roles.insert(project.number, project.policy.permissions).expect("fixture roles");
-        core.template_overrides.insert(project.number, project.policy.templates).expect("fixture templates");
+        core.projects.add(project.number, project.name, project.policy.permissions, project.policy.templates);
     }
     Ok(core)
 }
@@ -2418,10 +2414,15 @@ fn documents_lifecycle_history_keeps_holds_and_endings() {
 }
 
 fn restore_document_party(core: &mut Core, limits: &Limits, projects: &[u32]) {
-    core.projects = List::with_capacity(u32::try_from(projects.len()).expect("fixture projects"));
+    core.projects.reset_fixture_tables([
+        Some(u32::try_from(projects.len()).expect("fixture projects")),
+        None,
+        None,
+        None,
+    ]);
     for project in projects {
         if *project != people::DEPLOYMENT {
-            core.projects.push(*project).expect("open fixture project");
+            core.projects.add_fixture_number(*project).expect("open fixture project");
         }
     }
     let identity = core.people.identity(1).unwrap().clone();

@@ -180,10 +180,10 @@ fn a_pool_seed_requires_an_open_project_policy_and_a_current_role() {
     assert!(core.pool_seed(POOL_PROJECT, SERVICE).is_none());
     assert!(core.lifecycle.script().consumed(), "even a refused seed is an operational input");
     assert_eq!(core.counters.deployment, before);
-    core.projects.clear();
+    core.projects.clear_fixture_numbers();
     assert!(core.pool_seed(POOL_PROJECT, ALICE).is_none());
     assert_eq!(core.counters.deployment, before);
-    core.projects.push(POOL_PROJECT).unwrap();
+    core.projects.add_fixture_number(POOL_PROJECT).unwrap();
     core.authority = authority::Domain::new(core.authority.rules().clone(), env.limits.authority).unwrap();
     assert!(core.pool_seed(POOL_PROJECT, ALICE).is_none());
     assert_eq!(core.counters.deployment, before);

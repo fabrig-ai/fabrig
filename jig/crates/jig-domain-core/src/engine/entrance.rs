@@ -69,14 +69,10 @@ pub(super) fn run(
 }
 
 fn settings_facts(core: &Core, items: Box<[settings::Item]>) -> application::SettingsEntrance {
-    let mut names = List::with_capacity(core.names.len());
-    for (&number, name) in &core.names {
-        names.push((number, name.clone())).expect("one name per project");
-    }
     application::SettingsEntrance {
         items,
         values: settings::preview::PreviewValues::from_current(&core.current),
-        names: names.into_boxed(),
+        names: core.projects.named_projects(),
     }
 }
 

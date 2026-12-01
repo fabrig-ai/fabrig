@@ -24,9 +24,6 @@ pub(super) fn fixture() -> (Core, Limits) {
     core.people = old.people;
     core.accounts = old.accounts;
     core.projects = old.projects;
-    core.names = old.names;
-    core.permission_roles = old.permission_roles;
-    core.template_overrides = old.template_overrides;
     core.counters.deployment.projects = 1;
     send(&mut core, &limits, tasks::Event::Check);
     send(&mut core, &limits, tasks::Event::Restored);
@@ -136,7 +133,7 @@ pub(super) fn visibility(core: &mut Core, limits: &Limits, public: bool) {
 }
 
 pub(super) fn ready(core: &Core) -> &Project {
-    match core.public_index.project(1) {
+    match core.public.index().project(1) {
         Some(Entry::Ready(project)) => project,
         Some(Entry::Busy) | None => panic!("public project built"),
     }

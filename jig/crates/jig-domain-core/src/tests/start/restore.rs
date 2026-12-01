@@ -89,7 +89,7 @@ fn a_policy_row_restores_the_project_and_its_name() {
         core.restore(&env, Record::People(people::Stored::Policy { project: 1, name: "Project 1".into(), value })),
         Restore::Kept
     );
-    assert_eq!(core.names.get(&1).expect("project name").as_ref(), "Project 1");
+    assert_eq!(core.project_name(1).expect("project name"), "Project 1");
     assert!(core.authority.policy(1).is_some());
 }
 

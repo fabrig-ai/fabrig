@@ -44,7 +44,7 @@ impl Core {
                     // Public keys follow policy keys in the people restore walk (protocol/store/keys.md, 1.4).
                     if project == 0
                         || self.authority.policy(project).is_none()
-                        || self.visibility.public.insert(project, ()).is_err()
+                        || !self.projects.visibility_mut().publish(project)
                     {
                         self.lifecycle.record_restore_failure(crate::start::Failure::ProjectPolicy { project });
                         false

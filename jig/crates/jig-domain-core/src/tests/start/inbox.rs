@@ -8,7 +8,6 @@ use crate::{
         start::{Action, Core, Env, Failure, Phase, Queue, Time, Wall, config, limits, people, step_phase, tasks},
     },
 };
-use skein_lib::Map;
 
 pub(in crate::tests) fn loaded() -> (Core, Env<Limits>) {
     let limits = limits();
@@ -67,7 +66,7 @@ fn start_census_uses_its_phase_and_clears_progress_when_done() {
     assert!(core.restore_inbox_row(&env.limits, &Record::Tasks(tasks::Stored::Ended(Box::new(ended())))));
     assert_eq!(core.people.cached_updates(&env.limits.people, 1).unwrap().len(), 1);
     let _next = core.start_done(&env, Phase::LoadInbox, &mut Queue::uncapped());
-    assert!(core.census_progress.is_empty());
+    assert_eq!(core.inbox.census_parties(), 0);
 }
 
 #[test]
@@ -98,7 +97,7 @@ fn row_rules_do_not_refuse_start_loading() {
 fn question_storage_full_names_the_activity_key() {
     let (mut core, env) = loaded();
     inbox(&mut core, &env);
-    core.question_activity = Map::with_capacity(0);
+    core.inbox.reset_fixture_tables(Some(0), None, None);
     let line = tasks::ActivityLine {
         task: 1,
         position: 3,
@@ -231,7 +230,7 @@ fn census_party_and_read_result_sets_name_the_person_record() {
         let (mut core, mut env) = loaded();
         step_phase(core.start_done(&env, Phase::LoadCore, &mut Queue::uncapped()), Phase::LoadInbox);
         if census_table {
-            core.census_progress = Map::with_capacity(0);
+            core.inbox.reset_fixture_tables(None, Some(0), None);
         } else {
             env.limits.people.people = 0;
         }
@@ -248,7 +247,7 @@ fn census_party_and_read_result_sets_name_the_person_record() {
 fn archive_capacity_refuses_with_the_ended_record_key() {
     let (mut core, env) = loaded();
     inbox(&mut core, &env);
-    core.ended_chats = Map::with_capacity(0);
+    core.inbox.reset_fixture_tables(None, None, Some(0));
     let record = Record::Tasks(tasks::Stored::Ended(Box::new(ended())));
     assert!(!core.restore_inbox_row(&env.limits, &record));
     assert_eq!(
@@ -261,11 +260,11 @@ fn archive_capacity_refuses_with_the_ended_record_key() {
 fn unknown_requester_does_not_take_a_census_party_slot() {
     let (mut core, env) = loaded();
     inbox(&mut core, &env);
-    let occupied = core.census_progress.len();
+    let occupied = core.inbox.census_parties();
     let mut row = ended();
     row.requester = tasks::Party::Person(99);
     assert!(core.restore_inbox_row(&env.limits, &Record::Tasks(tasks::Stored::Ended(Box::new(row)))));
-    assert_eq!(core.census_progress.len(), occupied);
+    assert_eq!(core.inbox.census_parties(), occupied);
     assert_eq!(core.start_failure(), None);
 }
 

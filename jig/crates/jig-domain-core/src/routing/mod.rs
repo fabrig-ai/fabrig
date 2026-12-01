@@ -1084,7 +1084,7 @@ pub(crate) fn deletion_people(core: &mut Core, env: &Env<Limits>, event: people:
 
 /// Drain deletion's bounded sibling decisions without a new root input or extent.
 pub(crate) fn deletion_work(core: &mut Core, env: &Env<Limits>, first: Work, out: &mut Queue<Output>) {
-    let previous = core.deletions.route(true);
+    let previous = core.projects.deletions_mut().route(true);
     let mut work = Queue::uncapped();
     work.push(first);
     for _ in 0..env.limits.routes {
@@ -1095,7 +1095,7 @@ pub(crate) fn deletion_work(core: &mut Core, env: &Env<Limits>, first: Work, out
         }
     }
     assert!(work.is_empty(), "deletion sibling routes drained");
-    let _previous = core.deletions.route(previous);
+    let _previous = core.projects.deletions_mut().route(previous);
 }
 
 fn message_reference(task: &tasks::TaskRecord, target: u64) -> bool {

@@ -11,8 +11,8 @@ use skein_lib::{List, Map, Queue, Set};
 /// The jig-owned settings an edit is judged against, and what its jig items would leave.
 /// A project charter set is independent of settings revisions and is the same in both views.
 pub(crate) fn settings(core: &Core, items: &[Item], limits: &Limits) -> Facts {
-    let mut projects = List::with_capacity(core.projects.len());
-    for &number in &core.projects {
+    let mut projects = List::with_capacity(core.projects.numbers().len());
+    for &number in core.projects.numbers() {
         let staged_template_overrides = match check::edit(items, Setting::ProjectPolicy { project: number }) {
             Some(Edit::Set(Value::Policy(policy))) => Some(policy.templates.clone()),
             Some(
@@ -47,7 +47,7 @@ pub(crate) fn settings(core: &Core, items: &[Item], limits: &Limits) -> Facts {
                 number,
                 name,
                 open: core.open_project(number),
-                template_overrides: core.template_overrides.get(&number).cloned().unwrap_or_default(),
+                template_overrides: core.projects.overrides(number).unwrap_or_default().into(),
                 staged_template_overrides,
                 charter_set,
                 older_charter_sets: core.older_project_charter_sets(number),
@@ -164,9 +164,10 @@ pub(crate) fn scoped(core: &Core, connector: u16, scopes: &Set<u32>, kept: &[Kep
 
 fn scope_facts(core: &Core, scopes: &Set<u32>, facts: &mut Facts) {
     let rosters = if scopes.contains(&0) {
-        let mut rosters = List::with_capacity(core.projects.len().checked_add(1).expect("deployment and projects"));
+        let mut rosters =
+            List::with_capacity(core.projects.numbers().len().checked_add(1).expect("deployment and projects"));
         rosters.push(roster(core, 0)).expect("deployment roster");
-        for &project in &core.projects {
+        for &project in core.projects.numbers() {
             rosters.push(roster(core, project)).expect("one roster per project");
         }
         rosters

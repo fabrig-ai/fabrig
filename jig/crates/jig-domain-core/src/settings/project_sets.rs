@@ -149,7 +149,7 @@ impl Core {
     }
 
     pub(crate) fn restore_project_charter_stamps(&mut self) {
-        for &project in &self.projects {
+        for &project in self.projects.numbers() {
             let revision = self.project_charters(project);
             if revision != 0 {
                 self.tasks.set_project_charters(project, revision);

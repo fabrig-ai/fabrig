@@ -26,16 +26,7 @@ pub(super) fn fixture() -> (Core, Limits) {
     core.authority = old.authority;
     core.people = old.people;
     core.accounts = old.accounts;
-    core.projects = skein_lib::List::with_capacity(8);
-    core.names = skein_lib::Map::with_capacity(8);
-    for &project in &old.projects {
-        core.projects.push(project).unwrap();
-    }
-    for (&project, name) in &old.names {
-        core.names.insert(project, name.clone()).unwrap();
-    }
-    core.permission_roles = old.permission_roles;
-    core.template_overrides = old.template_overrides;
+    core.projects.seed_fixture_policy_rows(old.projects);
     core.counters.deployment.projects = 1;
     send(&mut core, &limits, tasks::Event::Check);
     send(&mut core, &limits, tasks::Event::Restored);
@@ -272,10 +263,9 @@ pub(super) fn deleting_in_decision(core: &mut Core, limits: &Limits) {
 }
 
 pub(super) fn another_project(core: &mut Core, limits: &Limits, project: u32, name: &str, public: bool) {
-    core.projects.push(project).unwrap();
-    core.names.insert(project, Box::from(name)).unwrap();
+    core.projects.seed_fixture_project(project, name);
     if public {
-        core.visibility.public.insert(project, ()).unwrap();
+        assert!(core.projects.visibility_mut().publish(project));
         crate::public::publish(core, limits.public, project);
     }
 }

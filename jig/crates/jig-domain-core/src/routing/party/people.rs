@@ -36,7 +36,7 @@ pub(crate) fn route_people(
 ) -> Queue<Output> {
     let mut restore_out = Queue::uncapped();
     if let people::Event::Forget { task, .. } = &event {
-        drop(core.ended_chats.remove(task));
+        core.inbox.forget_ended_chat(*task);
     }
     let event = match event {
         people::Event::Decided { request, outcome } => {

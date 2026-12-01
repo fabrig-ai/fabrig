@@ -23,7 +23,7 @@ pub(crate) fn check(core: &Core, items: &[super::Item]) -> Result<(), Failure> {
             kind_of(&core.kinds, kind).ok_or(Failure { setting: item.setting, fault: Fault::Shape, detail: None })?;
         let valid_scope = match declared.scope {
             KindScope::Deployment => scope == 0,
-            KindScope::Project => scope != 0 && core.projects.as_slice().contains(&scope),
+            KindScope::Project => scope != 0 && core.projects.numbers().as_slice().contains(&scope),
         };
         if number == 0 || !valid_scope {
             return Err(Failure { setting: item.setting, fault: Fault::Shape, detail: None });
@@ -178,10 +178,7 @@ pub(crate) fn project_templates(core: &Core, owner: Token, project: u32) -> Box<
             | super::Edit::Removed
             | super::Edit::Reset,
         ) => unreachable!("checked project policy"),
-        None => match core.template_overrides.get(&project) {
-            Some(entries) => entries.as_ref(),
-            None => &[],
-        },
+        None => core.projects.overrides(project).unwrap_or_default(),
     };
     super::templates::merged(&super::check::templates(&core.current, items), overrides)
 }

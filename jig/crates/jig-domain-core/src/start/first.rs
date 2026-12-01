@@ -14,10 +14,7 @@ fn project_rows(core: &mut Core) -> Queue<(u32, authority::Policy)> {
     let mut rows = Queue::uncapped();
     for project in projects {
         rows.push((project.number, project.policy.policy));
-        core.projects.push(project.number).expect("bounded seed projects");
-        core.names.insert(project.number, project.name).expect("bounded seed names");
-        core.permission_roles.insert(project.number, project.policy.permissions).expect("bounded seed permissions");
-        core.template_overrides.insert(project.number, project.policy.templates).expect("bounded seed templates");
+        core.projects.add(project.number, project.name, project.policy.permissions, project.policy.templates);
     }
     rows
 }
@@ -75,18 +72,12 @@ fn people_rows(core: &mut Core, env: &Env<Limits>) -> Queue<people::Stored> {
         holdings.push(people::Holding { person, role: people::Role::Owner }).expect("configured owner roster");
     }
     rows.push(people::Stored::Roles { project: people::DEPLOYMENT, holdings: holdings.into_boxed() });
-    for &project in &core.projects {
+    for &project in core.projects.numbers() {
         core.counters.deployment.projects = core.counters.deployment.projects.max(u64::from(project));
         let policy = core.authority.policy(project).expect("configured project policy");
-        let permissions = match core.permission_roles.get(&project) {
-            Some(roles) => roles.as_ref(),
-            None => &[],
-        };
-        let templates = match core.template_overrides.get(&project) {
-            Some(entries) => entries.as_ref(),
-            None => &[],
-        };
-        let name = core.names.get(&project).expect("project policy has a name").clone();
+        let permissions = core.projects.permissions(project).unwrap_or_default();
+        let templates = core.projects.overrides(project).unwrap_or_default();
+        let name = Box::from(core.project_name(project).expect("project policy has a name"));
         let value =
             crate::admission::policy::snapshot(policy, permissions, templates).expect("configured policy snapshot");
         rows.push(people::Stored::Policy { project, name, value });

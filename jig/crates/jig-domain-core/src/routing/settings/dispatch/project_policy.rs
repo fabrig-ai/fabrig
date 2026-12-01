@@ -2,6 +2,7 @@
 use crate::engine::Request;
 use crate::routing::{Work, party::dispatch::Routed};
 use crate::{Core, Limits, Output, settings as s};
+use alloc::boxed::Box;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, ReplyTo};
@@ -95,7 +96,7 @@ pub(super) fn commit(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, it
         let before = core.funding_policy(project);
         core.commit_policy(project, value.policy.clone(), value.permissions.clone(), value.templates.clone());
         core.touch_project_parties(project);
-        let name = core.names.get(&project).expect("live project name").clone();
+        let name = Box::from(core.project_name(project).expect("live project name"));
         routed.out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::People(
             people::Stored::Policy { project, name, value: snapshot },
         )))));

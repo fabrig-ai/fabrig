@@ -120,8 +120,8 @@ fn removing_a_project_closes_it_and_answers_in_one_decision() {
     );
     assert_eq!(outcome(&core, work), people::Outcome::ProjectRemoved { project: 1 });
     assert!(!core.open_project(1));
-    assert!(!core.projects.as_slice().contains(&1));
-    assert!(!core.names.contains_key(&1));
+    assert!(!core.projects.numbers().as_slice().contains(&1));
+    assert!(core.project_name(1).is_none());
     assert!(core.authority.policy(1).is_some());
     for number in 1..=4 {
         assert!(closing(&core, number));
@@ -192,7 +192,7 @@ fn an_owner_cannot_remove_a_live_chat() {
     };
     assert_eq!(frame.projects.get(0).unwrap().project, 1);
     assert!(core.people.deletions().is_empty());
-    assert!(!core.deletions.contains(1));
+    assert!(!core.projects.deletions().contains(1));
     assert_eq!(core.tasks.task(12), Some(&before));
 }
 
@@ -356,7 +356,7 @@ fn a_grace_past_the_bound_is_refused_and_nothing_is_deleted() {
             people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Grace })
         );
         assert!(core.open_project(1));
-        assert!(!core.deletions.contains(1));
+        assert!(!core.projects.deletions().contains(1));
         assert!(core.people.deletions().is_empty());
         assert!(out.is_empty());
         if !owner {
@@ -614,15 +614,15 @@ fn the_steps_run_in_order_and_the_row_goes_last() {
     }
     assert_eq!(reports, 1, "erasing the policy tells the application once");
     assert!(core.authority.policy(1).is_none());
-    assert!(!core.permission_roles.contains_key(&1));
-    assert!(!core.template_overrides.contains_key(&1));
+    assert!(core.projects.permissions(1).is_none());
+    assert!(core.projects.overrides(1).is_none());
     assert_eq!(released_connectors(&requests).as_ref(), &[1, 2]);
     // Completion is idempotent even when a connector repeats its acknowledgement.
     let _first = deletion::released(&mut core, &environment(&limits), 1, 1);
-    assert!(core.deletions.contains(1));
+    assert!(core.projects.deletions().contains(1));
     let _duplicate = deletion::released(&mut core, &environment(&limits), 1, 1);
     let _last = deletion::released(&mut core, &environment(&limits), 2, 1);
-    assert!(!core.deletions.contains(1));
+    assert!(!core.projects.deletions().contains(1));
     assert!(!core.open_project(1));
 }
 
@@ -725,9 +725,9 @@ fn a_freed_name_restores_beside_its_new_holder() {
     else {
         panic!("loaded policies and deletions precede inbox")
     };
-    assert_eq!(core.projects.as_slice(), &[2]);
-    assert!(!core.names.contains_key(&1));
-    assert_eq!(core.names.get(&2).unwrap().as_ref(), "tally");
+    assert_eq!(core.projects.numbers().as_slice(), &[2]);
+    assert!(core.project_name(1).is_none());
+    assert_eq!(core.project_name(2).unwrap(), "tally");
     assert!(!core.open_project(1));
     assert!(core.open_project(2));
 }
@@ -845,7 +845,7 @@ fn a_deletion_without_connectors_finishes_after_its_notes() {
     deletion::tasks_erased(&mut core, &environment(&limits), &mut out, 1);
     let requests = settle_notes(&mut core, &limits, out);
     assert!(released_connectors(&requests).is_empty());
-    assert!(!core.deletions.contains(1));
+    assert!(!core.projects.deletions().contains(1));
 }
 
 #[test]

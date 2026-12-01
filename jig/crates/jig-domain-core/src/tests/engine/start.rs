@@ -739,7 +739,7 @@ fn live_pages_echo_the_cursor_and_restore_the_project_and_task() {
     world.switch();
     world.release();
     world.opened();
-    assert!(test_access::core(&world.engine).projects.to_boxed().contains(&1));
+    assert!(test_access::core(&world.engine).projects.numbers().as_slice().contains(&1));
     assert_eq!(test_access::core(&world.engine).tasks.task(1).expect("restored task").project, 1);
 }
 
