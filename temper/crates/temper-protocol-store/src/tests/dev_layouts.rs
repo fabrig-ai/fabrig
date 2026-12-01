@@ -74,6 +74,58 @@ fn a_deployed_repository_has_no_train_refusals() {
     assert_eq!(d::Stored::Repository(restored), repository);
 }
 
+#[test]
+fn dev_project_landing_drops_commands_and_check_timeout() {
+    use d::settings::{Edit, ProjectLanding, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
+    use temper_engine_domain_forge_change::Way;
+    use temper_engine_domain_forge_landing::Combine;
+
+    let key = SettingKey { kind: 4, scope: 5, number: 1, slot: SettingSlot::Default };
+    let landing = ProjectLanding {
+        by: Way::Turn,
+        batch: 7,
+        combine_main: Combine::Squash,
+        combine_other: Combine::Merge,
+        landing_attempts: 5,
+        gate_retries: 3,
+        gate_timeout_ms: 120_000,
+        tier_retries: 4,
+        verification_bound_ms: 3_600_000,
+        ..ProjectLanding::default()
+    };
+    let size = 123;
+    let expected =
+        d::Stored::Setting(SettingRow { key, edit: Edit::Set(SizedValue { value: Value::Landing(landing), size }) });
+    // Encode the Row at DEV's layout, including fields the current encoder cannot write.
+    let fields: &[&[u8]] = &[
+        &[0, 25, 25], // version 25, Value.setting
+        &4_u32.to_be_bytes(),
+        &5_u32.to_be_bytes(),
+        &1_u32.to_be_bytes(),
+        &[0, 0, 13], // default slot, set edit, SettingValue.project_landing
+        &[1],        // turn
+        &7_u16.to_be_bytes(),
+        &[1, 0], // squash main, merge other
+        b"\x01\x00\x00\x00\x0d.temper/merge",
+        b"\x01\x00\x00\x00\x0d.temper/close",
+        &[5], // landing attempts
+        &[1], // check_timeout_ms present
+        &900_000_u64.to_be_bytes(),
+        &[3], // gate retries
+        &120_000_u64.to_be_bytes(),
+        &[4], // tier retries
+        &3_600_000_u64.to_be_bytes(),
+        &size.to_be_bytes(),
+    ];
+    let mut value = Buffer::with_capacity(128);
+    for field in fields {
+        value.put(field).unwrap();
+    }
+    let row =
+        JobRow { key: keys::encode(&d::stored_key(&expected), u32::MAX).unwrap(), value: value.as_slice().into() };
+    assert_eq!(Dev::new().read(&row, "setting"), expected);
+}
+
 pub(super) fn landing_log() -> (d::Stored, d::Stored) {
     let log = d::LandingLog {
         repository: fixtures::REPO,

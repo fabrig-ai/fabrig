@@ -281,7 +281,7 @@ fn a_job_spec_that_does_not_decode_reaches_the_root_undecodable() {
         result: 512,
         outdated: true,
         find: true,
-        fallback: b"app/tools/close".as_slice().into(),
+        fallback: b"fabrig/.temper/close".as_slice().into(),
     };
     let valid = valid.encode(&v1::CEILINGS).unwrap();
     let mut trailing = Writer::new(valid.len().checked_add(1).unwrap());
@@ -326,7 +326,7 @@ fn a_job_spec_that_does_not_decode_reaches_the_root_undecodable() {
                     refusal: true,
                     result: 512,
                     outdated: true,
-                    fallback: Some(b"app/tools/close".as_slice().into()),
+                    find: true,
                 })
             } else {
                 Err(root::wire::Undecodable)

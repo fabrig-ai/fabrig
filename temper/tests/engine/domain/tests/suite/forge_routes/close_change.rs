@@ -8,24 +8,18 @@ use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
 const REQUEST: &[u8] = br#"{"version":1,"goal":7,"changes":[{"task":9,"landed":true}]}"#;
-const COMMAND: &[u8] = b".temper/close";
 const CUSTOM_CEILING: u32 = 1_800;
 const DEFAULT_CEILING: u32 = 3_600;
 
-fn goal_world(command: bool, authority: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
-    goal_world_with_worker(command, authority, true)
+fn goal_world(authority: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
+    goal_world_with_worker(authority, true)
 }
 
-fn goal_world_with_worker(
-    command: bool,
-    authority: bool,
-    close_worker: bool,
-) -> (World, engine::Assignment, Box<[u8]>, u64) {
-    goal_world_with_landing_settings(command, authority, close_worker, None, None)
+fn goal_world_with_worker(authority: bool, close_worker: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
+    goal_world_with_landing_settings(authority, close_worker, None, None)
 }
 
 fn goal_world_with_landing_settings(
-    command: bool,
     authority: bool,
     close_worker: bool,
     flakes: Option<forge_top::settings::Flakes>,
@@ -54,7 +48,7 @@ fn goal_world_with_landing_settings(
         None,
         StoryLimits {
             result_bytes: Some(512),
-            close_job: Some((command.then(|| COMMAND.into()), authority)),
+            close_kind: Some(authority),
             landing_deployment: Some(landing_deployment),
             ..StoryLimits::default()
         },
@@ -209,7 +203,7 @@ fn run_and_close_workspace_items_carry_restored_project_bounds() {
         (Some(Flakes::Rerun(3)), Some(3), Some(CUSTOM_CEILING), CUSTOM_CEILING),
         (None, None, None, DEFAULT_CEILING),
     ] {
-        let (mut world, goal, branch, _) = goal_world_with_landing_settings(true, true, true, flakes, ceiling);
+        let (mut world, goal, branch, _) = goal_world_with_landing_settings(true, true, flakes, ceiling);
         let change = make_change(&mut world, &goal, &branch, REQUEST, None);
         let job = next_job(&mut world, change);
         let items = world.job_workspaces.get(&job.run.raw()).expect("close job items");
@@ -225,7 +219,7 @@ fn run_and_close_workspace_items_carry_restored_project_bounds() {
 #[test]
 fn a_close_job_starts_at_the_tip_read_before_assignment() {
     use temper_protocol_worker_wire::v1;
-    let (mut world, goal, branch, tip) = goal_world_with_worker(true, true, false);
+    let (mut world, goal, branch, tip) = goal_world_with_worker(true, false);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     for _ in 0..STEPS {
         if change_row(&world, task).close_at.is_some() {
@@ -243,7 +237,7 @@ fn a_close_job_starts_at_the_tip_read_before_assignment() {
     let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("close job spec");
     assert_eq!(decoded.command.as_ref(), b"repo/.temper/hooks/close");
     assert!(decoded.find && decoded.refusal);
-    assert_eq!(decoded.fallback.as_ref(), b"repo/.temper/close");
+    assert!(decoded.fallback.is_empty());
     assert_eq!(decoded.request.as_ref(), REQUEST);
     assert_eq!(change_row(&world, task).close.as_deref(), Some(REQUEST));
     let workspace = job.workspace.as_ref().expect("writable workspace");
@@ -268,7 +262,7 @@ fn a_close_job_starts_at_the_tip_read_before_assignment() {
 
 #[test]
 fn a_close_job_that_pushed_opens_and_lands_its_change() {
-    let (mut world, goal, branch, tip) = goal_world(true, true);
+    let (mut world, goal, branch, tip) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     let job = next_job(&mut world, task);
     let own = change_row(&world, task).branch.clone();
@@ -300,7 +294,7 @@ fn a_close_job_that_pushed_opens_and_lands_its_change() {
 
 #[test]
 fn a_close_job_that_pushed_nothing_ends_the_change_with_no_change() {
-    let (mut world, goal, branch, _) = goal_world(true, true);
+    let (mut world, goal, branch, _) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     let job = next_job(&mut world, task);
     finish_job(&mut world, &job);
@@ -324,8 +318,8 @@ fn a_close_job_that_pushed_nothing_ends_the_change_with_no_change() {
     world.close();
 }
 
-fn refused(command: bool, authority: bool, request: &[u8], extra: Option<tasks::Parameter>, expected: &[u8]) {
-    let (mut world, goal, branch, _) = goal_world(command, authority);
+fn refused(authority: bool, request: &[u8], extra: Option<tasks::Parameter>, expected: &[u8]) {
+    let (mut world, goal, branch, _) = goal_world(authority);
     let task = make_change(&mut world, &goal, &branch, request, extra);
     for _ in 0..STEPS {
         if matches!(live_task(&world, task).phase, tasks::Phase::Held { .. }) {
@@ -346,7 +340,7 @@ fn refused(command: bool, authority: bool, request: &[u8], extra: Option<tasks::
 
 #[test]
 fn a_close_change_is_refused_without_close_job_authority() {
-    refused(true, false, REQUEST, None, b"change's close: its authority does not delegate to job kind 4.");
+    refused(false, REQUEST, None, b"change's close: its authority does not delegate to job kind 4.");
 }
 
 #[test]
@@ -356,7 +350,7 @@ fn a_malformed_close_request_refuses_the_start() {
         (REQUEST, Some(tasks::Parameter::Bytes { name: 16, value: forge_top::commit_text(&translate::commit(1)) })),
         (REQUEST, Some(tasks::Parameter::Bytes { name: 3, value: b"temper/handed".as_slice().into() })),
     ] {
-        refused(true, true, request, extra, b"malformed close request parameter 17.");
+        refused(true, request, extra, b"malformed close request parameter 17.");
     }
 }
 
@@ -364,7 +358,7 @@ fn a_malformed_close_request_refuses_the_start() {
 fn a_close_change_ignores_legacy_hook_parameter_twenty() {
     use temper_protocol_worker_wire::v1;
     for legacy in [None, Some(forge_top::CLOSE_HOOK), Some(b"/ignored")] {
-        let (mut world, goal, branch, _) = goal_world(false, true);
+        let (mut world, goal, branch, _) = goal_world(true);
         let parameter = legacy.map(|path| tasks::Parameter::Bytes { name: 20, value: path.into() });
         let task = make_change(&mut world, &goal, &branch, REQUEST, parameter);
         let job = next_job(&mut world, task);
@@ -463,7 +457,7 @@ fn assert_fresh_workspace(
 
 #[test]
 fn a_fresh_close_job_keeps_its_changes_writable_workspace() {
-    let (mut world, goal, branch, tip) = goal_world(true, true);
+    let (mut world, goal, branch, tip) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     let first = next_job(&mut world, task);
     let child = first.run.raw();
@@ -494,7 +488,7 @@ fn close_ending(world: &mut World, task: u64) -> tasks::Ending {
 
 #[test]
 fn a_fresh_close_jobs_push_opens_and_lands_its_change() {
-    let (mut world, goal, branch, _) = goal_world(true, true);
+    let (mut world, goal, branch, _) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     let first = next_job(&mut world, task);
     let child = first.run.raw();
@@ -520,7 +514,7 @@ fn a_fresh_close_jobs_push_opens_and_lands_its_change() {
 
 #[test]
 fn a_fresh_close_job_with_nothing_to_push_ends_its_change() {
-    let (mut world, goal, branch, _) = goal_world(true, true);
+    let (mut world, goal, branch, _) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     let first = next_job(&mut world, task);
     let child = first.run.raw();
@@ -541,7 +535,7 @@ fn a_fresh_close_job_with_nothing_to_push_ends_its_change() {
 
 #[test]
 fn a_fresh_close_job_that_fails_holds_its_change_with_the_new_words() {
-    let (mut world, goal, branch, _) = goal_world(true, true);
+    let (mut world, goal, branch, _) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     let first = next_job(&mut world, task);
     let child = first.run.raw();
@@ -564,7 +558,7 @@ fn a_fresh_close_job_that_fails_holds_its_change_with_the_new_words() {
 
 #[test]
 fn releasing_a_broken_close_rechecks_unchanged_tips() {
-    let (mut world, goal, branch, _) = goal_world(true, true);
+    let (mut world, goal, branch, _) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     let first = next_job(&mut world, task);
     let child = first.run.raw();
@@ -596,7 +590,7 @@ fn releasing_a_broken_close_rechecks_unchanged_tips() {
 
 #[test]
 fn measuring_a_refused_close_runs_one_fresh_job_at_unchanged_tips() {
-    let (mut world, goal, branch, tip) = goal_world(true, true);
+    let (mut world, goal, branch, tip) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     let first = next_job(&mut world, task);
     let landing = translate::commit(branch_tip(&mut world, b"main"));
@@ -623,7 +617,7 @@ fn measuring_a_refused_close_runs_one_fresh_job_at_unchanged_tips() {
 
 #[test]
 fn moving_main_alone_rechecks_a_refused_close() {
-    let (mut world, goal, branch, tip) = goal_world(true, true);
+    let (mut world, goal, branch, tip) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     let first = next_job(&mut world, task);
     let child = first.run.raw();
@@ -651,7 +645,7 @@ fn moving_main_alone_rechecks_a_refused_close() {
 
 #[test]
 fn a_fresh_close_job_keeps_its_changes_writable_workspace_after_restart() {
-    let (mut world, goal, branch, _) = goal_world(true, true);
+    let (mut world, goal, branch, _) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     let first = next_job(&mut world, task);
     let child = first.run.raw();
@@ -691,7 +685,7 @@ fn a_broken_close_holds_after_its_run_tries() {
             "the close check broke and didn't judge the goal: command timed out; its release runs it again.",
         ),
     ] {
-        let (mut world, goal, branch, _) = goal_world(true, true);
+        let (mut world, goal, branch, _) = goal_world(true);
         let task = make_change(&mut world, &goal, &branch, REQUEST, None);
         let job = next_job(&mut world, task);
         fail_close_until_held(&mut world, task, job, failure, detail);
@@ -702,7 +696,7 @@ fn a_broken_close_holds_after_its_run_tries() {
 
 #[test]
 fn a_lost_close_holds_after_its_runner_tries() {
-    let (mut world, goal, branch, _) = goal_world(true, true);
+    let (mut world, goal, branch, _) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     let job = next_job(&mut world, task);
     fail_close_until_held(
@@ -729,7 +723,7 @@ fn an_unrecognized_finished_close_holds_without_another_try() {
         (b"not JSON".as_slice(), "not JSON"),
         (wrong_head.as_ref(), r#"{"refused":{"head":"12121212121212121212121212121212121212121212"#),
     ] {
-        let (mut world, goal, branch, _) = goal_world(true, true);
+        let (mut world, goal, branch, _) = goal_world(true);
         let task = make_change(&mut world, &goal, &branch, REQUEST, None);
         let job = next_job(&mut world, task);
         finish_with(&mut world, &job, result);
@@ -750,7 +744,7 @@ fn an_unrecognized_finished_close_holds_without_another_try() {
 
 #[test]
 fn a_failed_close_job_holds_the_change() {
-    let (mut world, goal, branch, _) = goal_world(true, true);
+    let (mut world, goal, branch, _) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
     let job = next_job(&mut world, task);
     let child = job.run.raw();

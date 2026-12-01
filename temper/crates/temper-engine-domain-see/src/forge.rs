@@ -19,10 +19,6 @@ pub fn landing(forge: &Domain, project: u32) -> SeeLanding {
     }
     SeeLanding {
         by: forge.landing_way(project),
-        merge_job: match forge.merge_job(project) {
-            Some(job) => Some(job.into()),
-            None => None,
-        },
         after: forge.after_landing(project),
         repositories: repositories.into_boxed(),
     }

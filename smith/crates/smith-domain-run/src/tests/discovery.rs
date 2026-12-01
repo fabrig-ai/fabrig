@@ -98,12 +98,15 @@ fn a_run_looks_for_checks_in_writable_repositories_when_a_change_must_pass_them(
     let run = *run;
     assert_eq!(at.root, Token::new(900));
     let requests = harness.step(Event::Read { owner: run, read: Read::Failed });
-    let [Request::Probe { owner, at, deadline }] = &*requests else {
+    let [Request::ProbeHooks { owner, at, deadline }] = &*requests else {
         panic!("expected a probe, got {requests:?}");
     };
-    assert_eq!((owner, at), (&run, &Place { root: Token::new(900), path: bytes(b".temper/pre-pr") }));
+    assert_eq!((owner, at), (&run, &Place { root: Token::new(900), path: bytes(b".temper/hooks") }));
     assert_eq!(*deadline, Time::ZERO.saturating_add(LIMITS.io_timeout));
-    let requests = harness.step(Event::Probed { owner: run, executable: true });
+    let requests = harness.step(Event::HooksProbed {
+        owner: run,
+        hooks: Some(crate::Hooks { deliver: crate::Hook::Executable, finish: crate::Hook::Executable }),
+    });
     let [Request::Read { at, .. }] = &*requests else {
         panic!("expected a read, got {requests:?}");
     };
@@ -113,7 +116,7 @@ fn a_run_looks_for_checks_in_writable_repositories_when_a_change_must_pass_them(
         panic!("expected main to open, got {requests:?}");
     };
     let system = &opening.system;
-    let marked = b"- `temper`, which you may change, a git working tree, with checks (`.temper/pre-pr`)\n";
+    let marked = b"- `temper`, which you may change, a git working tree, with checks (hooks `deliver` and `finish` in `.temper/hooks`)\n";
     assert!(skein_lib::bytes::find(system, marked).is_some(), "the checkout says which has checks");
 }
 
@@ -128,44 +131,21 @@ fn a_report_only_run_probes_checks_in_its_writable_directory() {
     };
     let run = *run;
     let requests = harness.step(Event::Read { owner: run, read: Read::Missing });
-    let [Request::Probe { at, .. }] = &*requests else {
+    let [Request::ProbeHooks { at, .. }] = &*requests else {
         panic!("writable report directory probes checks: {requests:?}");
     };
     assert_eq!(at.root, Token::new(900));
-    let requests = harness.step(Event::Probed { owner: run, executable: true });
+    let requests = harness.step(Event::HooksProbed {
+        owner: run,
+        hooks: Some(crate::Hooks { deliver: crate::Hook::Executable, finish: crate::Hook::Executable }),
+    });
     let [Request::Open { opening, .. }] = &*requests else {
         panic!("report opens after the probe: {requests:?}");
     };
-    assert!(skein_lib::bytes::find(&opening.system, b"with checks (`.temper/pre-pr`)").is_some());
-}
-
-#[test]
-fn host_measure_uses_the_longer_rendered_check_label() {
-    use crate::prepare::{Check, Kind};
-    use crate::{Conventions, Hook, Hooks, prompt};
-
-    let mut mounted = workspace();
-    mounted.directories[0].writable = true;
-    let mounted = Some(&mounted);
-    let rendered_len = |selected: &Charter, kind| {
-        let mut found = Found::with_capacity(1);
-        found.checks.push(Check { directory: 0, kind }).expect("one check");
-        prompt::system(selected, mounted, &found, BUDGET, false).len()
-    };
-
-    for checks in [b".temper/pre-pr".as_slice(), b".temper/checks/legacy-with-a-longer-name-than-hooks"] {
-        let mut selected = charter();
-        selected.conventions = Some(Conventions { guide: bytes(b"AGENTS.md"), checks: bytes(checks), hooks: None });
-        let legacy_host = prompt::host_bytes(&selected, mounted, 0).unwrap();
-        let legacy_len = rendered_len(&selected, Kind::Legacy);
-
-        selected.conventions.as_mut().unwrap().hooks = Some(bytes(b".temper/hooks"));
-        let hooks_len =
-            rendered_len(&selected, Kind::Hooks(Hooks { deliver: Hook::Executable, finish: Hook::Executable }));
-        // Only the checkout label differs between the two rendered systems.
-        let extra = u64::try_from(hooks_len.saturating_sub(legacy_len)).unwrap();
-        assert_eq!(prompt::host_bytes(&selected, mounted, 0), Some(legacy_host + extra));
-    }
+    assert!(
+        skein_lib::bytes::find(&opening.system, b"with checks (hooks `deliver` and `finish` in `.temper/hooks`)")
+            .is_some()
+    );
 }
 
 #[test]

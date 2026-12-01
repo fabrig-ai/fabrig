@@ -5,10 +5,10 @@
 //! - For each directory, the start of its selected guide, which the system text
 //!   carries after the brief.
 //! - For each writable directory, its two hooks where the selected hooks directory
-//!   exists, or whether the legacy check path names an executable.
+//!   exists.
 //!
 //! One operation at a time, in the workspace's order, each with its deadline.
-//! An unreadable guide or legacy check is absent; an unreadable hook is broken.
+//! An unreadable guide is absent; an unreadable hook is broken.
 
 use alloc::boxed::Box;
 
@@ -33,7 +33,6 @@ pub(crate) struct Step {
 pub(crate) enum Look {
     Guide,
     Hooks,
-    Checks,
 }
 
 /// What a run found in its workspace.
@@ -50,13 +49,7 @@ pub(crate) struct Found {
 #[derive(Debug)]
 pub(crate) struct Check {
     pub(crate) directory: u32,
-    pub(crate) kind: Kind,
-}
-
-#[derive(Debug)]
-pub(crate) enum Kind {
-    Legacy,
-    Hooks(Hooks),
+    pub(crate) hooks: Hooks,
 }
 
 /// The start of a directory's selected guide.
@@ -96,14 +89,14 @@ pub(crate) fn report(found: &Found, charter: &Charter) -> Box<[crate::facts::Gui
 
 /// The first step, or the step after `after`, or `None` once there is
 /// nothing left to look for.
-pub(crate) fn next(charter: &Charter, mounted: Option<&Workspace>, after: Option<Step>) -> Option<Step> {
+pub(crate) fn next(mounted: Option<&Workspace>, after: Option<Step>) -> Option<Step> {
     let repositories = count(workspace::directories(mounted).len());
     let step = match after {
         None => Step { directory: 0, look: Look::Guide },
         Some(Step { directory, look: Look::Guide }) if wants_checks(mounted, directory) => {
-            Step { directory, look: if conventions::hooks(charter).is_some() { Look::Hooks } else { Look::Checks } }
+            Step { directory, look: Look::Hooks }
         }
-        Some(Step { directory, look: Look::Guide | Look::Hooks | Look::Checks }) => {
+        Some(Step { directory, look: Look::Guide | Look::Hooks }) => {
             Step { directory: directory.saturating_add(1), look: Look::Guide }
         }
     };
@@ -128,11 +121,8 @@ pub(crate) fn request(
             Request::Read { owner, at, max: guide_bytes, deadline }
         }
         Look::Hooks => {
-            let at = Place { root, path: copy_of(conventions::hooks(charter).expect("hooks directory selected")) };
+            let at = Place { root, path: copy_of(conventions::hooks(charter)) };
             Request::ProbeHooks { owner, at, deadline }
-        }
-        Look::Checks => {
-            Request::Probe { owner, at: Place { root, path: copy_of(conventions::checks(charter)) }, deadline }
         }
     }
 }
@@ -150,25 +140,13 @@ pub(crate) fn guide(found: &mut Found, step: Step, read: Read, guide_bytes: u32)
     }
 }
 
-/// Keeps what looking for the checks of `step` found.
-pub(crate) fn checks(found: &mut Found, step: Step, executable: bool) {
-    assert!(step.look == Look::Checks, "a probe answers a checks' step");
-    if executable {
-        found
-            .checks
-            .push(Check { directory: step.directory, kind: Kind::Legacy })
-            .expect("room for checks per directory");
-    }
-}
-
 /// Keeps the per-moment checks found, including broken hooks.
-pub(crate) fn hooks(found: &mut Found, step: Step, hooks: Hooks) {
+pub(crate) fn hooks(found: &mut Found, step: Step, hooks: Option<Hooks>) {
     assert!(step.look == Look::Hooks, "a hooks probe answers a hooks step");
-    if hooks.deliver != Hook::Missing || hooks.finish != Hook::Missing {
-        found
-            .checks
-            .push(Check { directory: step.directory, kind: Kind::Hooks(hooks) })
-            .expect("room for checks per directory");
+    if let Some(hooks) = hooks
+        && (hooks.deliver != Hook::Missing || hooks.finish != Hook::Missing)
+    {
+        found.checks.push(Check { directory: step.directory, hooks }).expect("room for checks per directory");
     }
 }
 

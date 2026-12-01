@@ -178,8 +178,8 @@ default names a tool:
   so the hold spans the whole run, not a command. What the hold does to keep
   the directory is the environment's; these tools name none. Only an
   outermost entry point that runs built executables itself takes it:
-  `tools/tiers/one-process` by hand (11.9) and `.temper/pre-pr`
-  (`tools/pre-pr/design.md`, 4); `run` and `cpu-run` take none (section 8).
+  `tools/tiers/one-process` by hand (11.9) and fabrig's delivery and close
+  checks (`tools/pre-pr/design.md`, 4); `run` and `cpu-run` take none (section 8).
   Such an entry point:
   1. starts the hold once, before its first cargo command, `cargo metadata`
      included, as the prefix alone, from the checkout root, in the entry
@@ -1625,7 +1625,7 @@ run, and takes SIGTERM and SIGHUP as interruptions, as `run --cpu` does.
 With `TIERS_HOLD` set, it takes the hold as section 3 gives it: started
 before anything else it runs, its target directory's `cargo metadata`
 included, and ended after the summary is printed, whatever the run ended in.
-Under `.temper/pre-pr`, which takes the hold itself and removes the setting,
+Under fabrig's checker, which takes the hold itself and removes the setting,
 it takes none. `run` (11.1) and `execute_one_process` (10.2), called as a
 library, take none: the hold is the outermost entry point's.
 
@@ -1648,7 +1648,7 @@ no `plan.json` in `RUN_DIR`, no such binary, a name not among its selected
 tests or given twice, no names, or a `DIR` not fresh; `--budgets`,
 `--walls`, `--ledger`, `--gate`, `--layers` or `--fail-fast` with `--again` is an invalid invocation too, since
 the plan holds its run's bound and its selection. The hold is as
-above: taken with `TIERS_HOLD` set, none under `.temper/pre-pr`. It runs
+above: taken with `TIERS_HOLD` set, none under fabrig's checker. It runs
 nothing alone for a reference.
 
 **At the base.** `tools/tiers/one-process --alone HEAD_DIR [--out DIR]

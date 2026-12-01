@@ -499,6 +499,18 @@ kind = "removed"
 why = "Left out of the focused suite for now, by the default profile's filter, to cut the gate's wall (the user, 12-01); its tests and checks are unchanged, run outside the gate."
 by = "the user, 12-01, landed by hand"
 
+# Removed tests (section 13, missing names only): these tests contribute no check totals in the gate profiles.
+# removed: temper-engine-domain-forge::lib a_projects_merge_job_is_kept_per_project — the project merge-command slot is gone.
+# removed: temper-engine-domain-forge::lib a_projects_close_job_is_kept_per_project — the project close-command slot is gone.
+# removed: temper-engine-domain-world::suite producers_and_resolutions_take_the_project_bound_but_chats_do_not — assignments no longer read the project check bound.
+# removed: temper-engine-domain-world::suite a_ci_repair_takes_its_change_project_bound — a repair no longer inherits a project check bound.
+# removed: temper-engine-domain-world::suite a_goal_landing_repair_takes_the_bound_but_the_goal_run_does_not — a goal landing's repair no longer inherits a project check bound.
+# removed: temper-engine-domain-world::suite the_next_attempt_reads_the_restarted_project_bound — restarting no longer refreshes an assignment's project check bound.
+
+# Removed worker-service tests: a_cut_merge_conflict_list_does_not_block_the_fallback and
+# a_missing_fallback_exits_as_a_failed_spawn tested deleted fallback code. Neither emitted
+# a counted check, so there is no check_reasons entry to match (budgets.md, 13).
+
 [gate.fuzzy]
 references = { step = 10, domain = 10, system = 10, machine = 10, protocol = 10, io = 10, simulated = 10, real-loop = 10, end-to-end = 10 }
 

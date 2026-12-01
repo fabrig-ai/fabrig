@@ -95,10 +95,7 @@ pub(super) fn landing(d: &Decoder<'_>, at: u32) -> Result<w::ProjectLanding, Err
             b"by",
             b"batch",
             b"combine",
-            b"merge_job",
-            b"close_job",
             b"landing_attempts",
-            b"check_timeout_ms",
             b"hook_timeout_max_seconds",
             b"temper_dir_sign_off",
             b"flakes",
@@ -129,10 +126,6 @@ pub(super) fn landing(d: &Decoder<'_>, at: u32) -> Result<w::ProjectLanding, Err
             (combine(d, &c, b"main", w::SettingsCombine::Merge)?, combine(d, &c, b"other", w::SettingsCombine::Squash)?)
         }
     };
-    let check_timeout_ms = match optional(&f, b"check_timeout_ms") {
-        Some(at) => Some(d.number(at)?),
-        None => None,
-    };
     Ok({
         let value = w::ProjectLanding {
             by,
@@ -141,11 +134,8 @@ pub(super) fn landing(d: &Decoder<'_>, at: u32) -> Result<w::ProjectLanding, Err
             batch: u16::try_from(number(d, &f, b"batch", 1)?).or(Err(error(b"batch", b"u16 bound")))?,
             combine_main,
             combine_other,
-            merge_job: text(d, &f, b"merge_job")?,
-            close_job: text(d, &f, b"close_job")?,
             landing_attempts: u8::try_from(number(d, &f, b"landing_attempts", 3)?)
                 .or(Err(error(b"landing_attempts", b"u8 bound")))?,
-            check_timeout_ms,
             copy_idle_ask_seconds: copy_idle_ask_seconds(d, &f)?,
             live_copies_per_person: live_copies_per_person(d, &f)?,
             temper_dir_sign_off: boolean(d, &f, b"temper_dir_sign_off", true)?,
@@ -365,17 +355,8 @@ pub(super) fn render_landing(v: &w::ProjectLanding, out: &mut Encoder) {
         string(out, b"other", combine_word(&v.combine_other));
         out.object_end();
     }
-    if let Some(path) = &v.merge_job {
-        string(out, b"merge_job", path);
-    }
-    if let Some(path) = &v.close_job {
-        string(out, b"close_job", path);
-    }
     if v.landing_attempts != 3 {
         uint(out, b"landing_attempts", u64::from(v.landing_attempts));
-    }
-    if let Some(ms) = &v.check_timeout_ms {
-        uint(out, b"check_timeout_ms", *ms);
     }
     if v.hook_timeout_max_seconds != HOOK_TIMEOUT_MAX_DEFAULT {
         uint(out, b"hook_timeout_max_seconds", u64::from(v.hook_timeout_max_seconds));
@@ -534,11 +515,7 @@ fn render_gates_checked(v: &w::ProjectGates, out: &mut Encoder) -> Option<()> {
 }
 
 fn record_bound(why: w::Problem) -> Error {
-    let field: &[u8] = if why.path == w::paths::PROJECT_LANDING_MERGE_JOB {
-        b"merge_job".as_slice()
-    } else if why.path == w::paths::PROJECT_LANDING_CLOSE_JOB {
-        b"close_job"
-    } else if why.path == w::paths::SETTINGS_GATE_NAME || why.path == w::paths::SETTINGS_TIER_NAME {
+    let field: &[u8] = if why.path == w::paths::SETTINGS_GATE_NAME || why.path == w::paths::SETTINGS_TIER_NAME {
         b"name"
     } else if why.path == w::paths::SETTINGS_GATE_WORKFLOW || why.path == w::paths::SETTINGS_TIER_WORKFLOW {
         b"workflow"

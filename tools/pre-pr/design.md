@@ -1,6 +1,6 @@
 # The delivery check
 
-Provisional, 2026-11-15. What fabrig's `.temper/pre-pr` runs when a run
+Provisional, 2026-11-15. What fabrig's delivery hooks run when a run
 delivers: the project's checks (smith's `smith/docs/design/domain/run-delivery.md`,
 1.1; temper's `temper/docs/design/protocol/configuration/reference.md`), written
 from `temper/docs/design/draft/delivery-checks.md`, for the goal's reds,
@@ -19,12 +19,10 @@ runs, the same draft's 4.
 
 ## 1. In one page
 
-Every worker `deliver` and `finish` calls `.temper/hooks/deliver` in the
-implementer's checkout, `.temper/hooks/finish` being a link to it
-(`temper/docs/design/protocol/hooks.md`, 2.2); `.temper/pre-pr`, kept as a
-wrapper that runs it, is what a build that reads no hooks calls
-(`temper/docs/design/protocol/hooks.md`, 5). It checks current files,
-including staged, unstaged and new sources.
+A worker `deliver` calls `.temper/hooks/deliver` in the implementer's
+checkout, and a `finish` that delivers calls `.temper/hooks/finish`, a link
+to the same hook (`temper/docs/design/protocol/hooks.md`, 2.2). It checks
+current files, including staged, unstaged and new sources.
 The checker creates a private Git index and object store from those files, in
 a git checkout alone (*What changed*, below). Git ignore rules select sources,
 and the checkout's tracked files stay included even if they match an ignore rule.
@@ -66,10 +64,8 @@ early. Ordinary delivery runs these checks without compiling Rust. Its
 receipt is `target/temper/pre-pr-light-failures.json`.
 
 `.temper/hooks/close` runs the close check itself, in the goal's
-checkout, after settling status with `tools/close/close.py`; `.temper/close`
-and `.temper/checked-close` are wrappers that run it, so that every build
-serving fabrig runs the same checked close, whichever path its project's
-`close_job` names. Close builds and tests there, warm with the
+checkout, after settling status with `tools/close/close.py`. Close builds
+and tests there, warm with the
 worker's build cache, rather than in a copy. It selects the focused targets
 and helpers of the changed packages and their direct dependents using the
 current package map, and the test binaries `.config/gate/read-by-tests.txt`
@@ -300,14 +296,11 @@ Journey file mixing and budgets-file validation are checked on each delivery.
 The whole-tree empty-overlay rule applies at a goal's close too.
 
 The checker's entry points are `.temper/hooks/deliver`,
-`.temper/hooks/finish`, `.temper/hooks/close`, and the wrappers
-`.temper/pre-pr`, `.temper/close` and `.temper/checked-close`. The non-executable
+`.temper/hooks/finish` and `.temper/hooks/close`. The non-executable
 `.temper/hooks/config.toml` sets hook time limits
 (`temper/docs/design/protocol/hooks.md`, 2.3). A delivery that changes an
 entry point or the time file runs the checker's own tests; the gate's
-scope (`.forgejo/scripts/gate_scope.py`) uses the same inputs. Each wrapper
-only runs its hook, with its arguments, so a build that reads no hooks runs
-the same code (`temper/docs/design/protocol/hooks.md`, 5).
+scope (`.forgejo/scripts/gate_scope.py`) uses the same inputs.
 
 ## 3. What it selects
 
@@ -339,8 +332,7 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
 - **Code inputs:** Rust (`.rs`); Cargo manifests and locks; rustfmt,
   clippy and Rust toolchain configuration, including under `docs/`;
   non-docs paths under a `.cargo/` directory, `.config/` and `tools/`;
-  `.temper/hooks/deliver`, `.temper/hooks/finish`, `.temper/hooks/config.toml`,
-  and `.temper/pre-pr`;
+  `.temper/hooks/deliver`, `.temper/hooks/finish` and `.temper/hooks/config.toml`;
   `skein/scripts/*.sh` (the boundary profile check's
   inputs); each tree's
   `scripts/old_forms.py` and `scripts/old-forms.txt`; and non-docs paths
@@ -751,7 +743,7 @@ failure, when observed, in the Git directory’s `temper/repair-trial-result.jso
    - **Passed:** none of these; a delivery whose own paths are written files
      alone among them.
 9. **The merge job's tests,** where section 3's changed paths include
-   `.temper/hooks/merge`, `.temper/merge` or a path under `tools/merge/` other than its
+   `.temper/hooks/merge` or a path under `tools/merge/` other than its
    `README.md` and `codecs.txt`: `python3 -I -B tools/merge/test_merge.py`
    from the tree's root, after check 7 and before check 8, announced
    `pre-pr: merge …` and ended `pre-pr: merge: passed|failed, <seconds>
@@ -1404,7 +1396,7 @@ tree that passed here.
 
 ### 9.1 The worker entry point
 
-Offline acceptance runs invoke `.temper/pre-pr` in a prepared workspace with
+Offline acceptance runs invoke `.temper/hooks/deliver` in a prepared workspace with
 its real local pin. A fixable formatting error is corrected before publication. A clean import
 from a merged branch stays untouched across publication and finish. A Rust
 parse error refuses delivery without applying a partial formatting patch.

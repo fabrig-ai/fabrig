@@ -30,7 +30,7 @@ class Close(unittest.TestCase):
         self.git('config', 'user.name', 'Close test')
         self.git('config', 'user.email', 'close@example.test')
         self.git('config', 'commit.gpgsign', 'false')
-        for name in ('.temper/close', '.temper/hooks/close', 'tools/close/close.py'):
+        for name in ('.temper/hooks/close', 'tools/close/close.py'):
             target = self.repository / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, target)
@@ -60,7 +60,7 @@ class Close(unittest.TestCase):
                 {'task': task, 'landed': landed} for task, landed in sorted((ends or {}).items())]}
         path = self.job / 'request.json'
         path.write_text(json.dumps(request), encoding='utf-8')
-        return subprocess.run([str(self.repository / '.temper/close'), 'close', str(path)],
+        return subprocess.run([str(self.repository / '.temper/hooks/close'), 'close', str(path)],
                               cwd=self.job, env=self.env, capture_output=True)
 
     def result(self):

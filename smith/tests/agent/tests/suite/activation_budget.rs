@@ -189,8 +189,7 @@ fn charter(settings: &Settings, cue: &[u8], rates: &[Rate]) -> run::Charter {
         models: rates[1..].iter().copied().map(model).collect(),
         conventions: Some(run::Conventions {
             guide: b"AGENTS.md".as_slice().into(),
-            checks: b".temper/pre-pr".as_slice().into(),
-            hooks: None,
+            hooks: Some(b".temper/hooks".as_slice().into()),
         }),
         resume: settings.resume,
         waiting: settings.waiting,

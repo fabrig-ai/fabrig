@@ -348,7 +348,6 @@ fn tester_recipe_copies_a_stock_charter_without_landing_tools() {
     assert_eq!(coding.policy.tools.0, 514, "the recipe keeps coding charter 2's tools");
     assert_eq!(coding.policy.tools.0 & jig_domain_core::ToolFamilies::JIG.delegate.0, 0);
     let assignment = engine::Assignment {
-        check_timeout: None,
         task: 1,
         attempt: 1,
         conversation: 1,
@@ -965,7 +964,6 @@ fn box_help_names_delivery_checks_path_and_tools() {
         .join(" ");
     for required in [
         "`.temper/hooks/`",
-        "`.temper/pre-pr`",
         "inherit the box's startup `PATH`",
         "unit's `PATH` in a service",
         "before step 2",
@@ -982,6 +980,7 @@ fn box_help_names_delivery_checks_path_and_tools() {
     ] {
         assert!(prerequisites.contains(required), "delivery checks missing {required}: {prerequisites}");
     }
+    assert!(!prerequisites.contains(".temper/pre-pr"), "only hooks are delivery checks");
 }
 
 #[test]
@@ -1067,6 +1066,8 @@ fn help_prints_the_landing_page() {
 fn tier_help_contains_a_complete_landing_configuration_example() {
     let text = help::answer(&configured(&["help", "tier"])).expect("tier page");
     let example = fenced_lines(&text).into_iter().map(|(_, line)| line).collect::<Vec<_>>().join("\n");
+    settings_form::file::decode(example.as_bytes(), &temper_client_tools::limits::form())
+        .expect("documented landing settings file");
     let example: serde_json::Value = serde_json::from_str(&example).expect("tier configuration JSON");
     let items = example["items"].as_array().expect("landing settings items");
     assert_eq!(items.len(), 2);
@@ -1074,7 +1075,6 @@ fn tier_help_contains_a_complete_landing_configuration_example() {
     assert_eq!(items[1]["setting"], serde_json::json!({"kind":"project-gates","project":1}));
     let project = &items[0]["set"];
     assert_eq!(project["by"], "queue");
-    assert_eq!(project["check_timeout_ms"], 900_000);
     assert_eq!(project["tier_retries"], 2);
     assert_eq!(project["verification_bound_ms"], 7_200_000);
     let repositories = items[1]["set"]["repositories"].as_array().expect("project repository entries");
@@ -1110,6 +1110,8 @@ fn tier_help_explains_report_formats_and_preserving_configuration() {
         "Preserve the existing settings",
         "restart",
         "`tier_retries` and `verification_bound_ms` beside the project's `by`",
+        "set `timeout_seconds` in the repository's `.temper/hooks/config.toml` under `[deliver]` and `[finish]`",
+        "The project's `hook_timeout_max_seconds` caps hooks",
         "`\"wait\": \"landed\"`",
         "a change ends at its landing and its tiers judge it later",
         "`change show TASK --until landed` for such a change",

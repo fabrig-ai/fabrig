@@ -1019,7 +1019,7 @@ executor = {{ agent = "reviewer" }}
 holds = ["branch"]
 into = "{into}"
 gates = ["review"]
-landing = {{ ci = true, up_to_date = true, approvals = [{{ role = 2, people = 1 }}] }}
+landing = {{ ci = true, up_to_date = true }}
 delegates = {{ change = {{ at_most = 2 }} }}
 
 [tasks.change]
@@ -1040,7 +1040,7 @@ contract = "verdict"
     );
     let files = [file(METHOD, way.as_bytes()), file(b".temper/ways.toml", OFFERS), file(REVIEW_FILE, REVIEW_TEXT)];
     let mut turn = Turn::with_method(true, true, false, &files);
-    // Three segments with three reviews each, and the tree's one default approval per segment.
+    // Three segments with three reviews each, the held branches' catch-up stops, and the milestone's approval.
     // The goal's recipe review shares the floor's review exactly when its charter's words match.
     let mut rule = standing::rule();
     rule.pattern.last = GateLast::Open(Box::default());

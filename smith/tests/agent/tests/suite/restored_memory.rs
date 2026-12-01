@@ -207,7 +207,9 @@ fn charter_bytes(charter: &run::Charter) -> u64 {
         cells::<run::Section>(charter.brief.sections.len()),
         sum(charter.brief.sections.iter().map(|section| sum([len(&section.title), len(&section.text)]))),
         len(&charter.llm.model),
-        charter.conventions.as_ref().map_or(0, |conventions| sum([len(&conventions.guide), len(&conventions.checks)])),
+        charter.conventions.as_ref().map_or(0, |conventions| {
+            sum([len(&conventions.guide), conventions.hooks.as_ref().map_or(0, |hooks| len(hooks))])
+        }),
     ])
 }
 
@@ -554,10 +556,10 @@ impl Counted {
                     }
                     assert!(self.read.replace(owner).is_none());
                 }
-                Request::Lower(smith_domain::Lower::Probe { owner, at, .. }) => {
+                Request::Lower(smith_domain::Lower::ProbeHooks { owner, at, .. }) => {
                     if let Some(caller) = &self.caller_charter {
                         let selected = caller.conventions.as_ref().expect("maximum path Start");
-                        assert_eq!(at.path.as_ref(), selected.checks.as_ref());
+                        assert_eq!(at.path.as_ref(), selected.hooks.as_deref().expect("fixture hooks path"));
                         assert_eq!(at.path.len(), run::Conventions::PATH_CAPACITY);
                         assert_eq!(at.root, Token::new(7), "only the writable mount is probed");
                     }
@@ -612,7 +614,6 @@ impl Counted {
                     | smith_domain::Lower::Io { .. }
                     | smith_domain::Lower::Job { .. }
                     | smith_domain::Lower::CancelIo { .. }
-                    | smith_domain::Lower::ProbeHooks { .. }
                     | smith_domain::Lower::Check { .. }
                     | smith_domain::Lower::Abort { .. },
                 ) => {
@@ -669,7 +670,7 @@ impl Counted {
         let owner = self.read.take().expect("observed root discovery request");
         self.step(Event::Below(smith_domain::Below::Read { owner, read: run::Read::Missing }));
         if let Some(owner) = self.probe.take() {
-            self.step(Event::Below(smith_domain::Below::Probed { owner, executable: false }));
+            self.step(Event::Below(smith_domain::Below::HooksProbed { owner, hooks: None }));
         }
     }
 
@@ -1219,7 +1220,7 @@ fn maximum_convention_charter() -> run::Charter {
     };
     run::Charter {
         reserve: run::charter::Reserve { turns: 0, time: bounds(16).run.check_timeout },
-        conventions: Some(run::Conventions { guide: make_path(b'g'), checks: make_path(b'c'), hooks: None }),
+        conventions: Some(run::Conventions { guide: make_path(b'g'), hooks: Some(make_path(b'c')) }),
         outcome: run::outcome::OutcomeSpec {
             change: Some(run::outcome::ChangeSpec { checks_must_pass: true, fields: Box::new([]) }),
             ..charter(false).outcome
@@ -1276,7 +1277,10 @@ fn a_restored_run_keeps_full_brief_and_custom_paths_with_caller_copies() {
         read: run::Read::Text { text: b"Maximum host-selected guide".as_slice().into(), whole: true },
     }));
     let owner = counted.probe.take().expect("observed maximum check-path Probe");
-    counted.step(Event::Below(smith_domain::Below::Probed { owner, executable: true }));
+    counted.step(Event::Below(smith_domain::Below::HooksProbed {
+        owner,
+        hooks: Some(run::Hooks { deliver: run::Hook::Executable, finish: run::Hook::Executable }),
+    }));
     let owner = counted.read.take().expect("observed maximum guide-path Read for the readonly mount");
     counted.step(Event::Below(smith_domain::Below::Read {
         owner,
@@ -1299,14 +1303,19 @@ fn a_restored_run_keeps_full_brief_and_custom_paths_with_caller_copies() {
         .as_ref()
         .expect("caller explicitly selected both maximum convention paths");
     assert_eq!(selected.guide.len(), path_bytes);
-    assert_eq!(selected.checks.len(), path_bytes);
+    assert_eq!(selected.hooks.as_deref().expect("fixture hooks path").len(), path_bytes);
     assert_eq!(
         first.prompt.system.windows(path_bytes).filter(|path| *path == selected.guide.as_ref()).count(),
         2,
         "both observed guide headings own the maximum selected path"
     );
     assert_eq!(
-        first.prompt.system.windows(path_bytes).filter(|path| *path == selected.checks.as_ref()).count(),
+        first
+            .prompt
+            .system
+            .windows(path_bytes)
+            .filter(|path| *path == selected.hooks.as_deref().expect("fixture hooks path"))
+            .count(),
         1,
         "the writable mount owns the maximum selected check label"
     );

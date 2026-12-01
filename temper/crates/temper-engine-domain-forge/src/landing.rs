@@ -47,15 +47,7 @@ pub(crate) enum ReportProblem {
 type Position = (u64, u16, u16);
 type RepositoryGate = (api::Repository, Box<[u8]>);
 type KeyAt = (api::Commit, policy::Key);
-type ProjectLanding = (
-    change::Way,
-    Box<[RepositoryGates]>,
-    crate::AfterLanding,
-    Option<Box<[u8]>>,
-    Option<Box<[u8]>>,
-    policy::Project,
-    u16,
-);
+type ProjectLanding = (change::Way, Box<[RepositoryGates]>, crate::AfterLanding, policy::Project, u16);
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     pub(crate) rows: Map<u64, LandingRow>,
@@ -322,7 +314,7 @@ impl State {
     }
     pub fn way(&self, project: u32) -> change::Way {
         match self.projects.get(&project) {
-            Some((way, _, _, _, _, _, _)) => *way,
+            Some((way, _, _, _, _)) => *way,
             None => change::Way::Queue,
         }
     }
@@ -337,7 +329,7 @@ impl State {
         if let Some(checks) = self.file_checks(project, repository) {
             return Some(&checks.gates);
         }
-        let (_, repositories, _, _, _, _, _) = self.projects.get(&project)?;
+        let (_, repositories, _, _, _) = self.projects.get(&project)?;
         for row in repositories {
             if row.repository == repository {
                 return Some(row);
@@ -540,12 +532,6 @@ impl Domain {
             if settings.batch != 1 {
                 assert!(self.project_batch(project, settings.batch), "judged restored batch");
             }
-            if let Some(command) = &settings.merge_job {
-                assert!(self.project_merge_job(project, command.clone()), "restored merge job");
-            }
-            if let Some(command) = &settings.close_job {
-                assert!(self.project_close_job(project, command.clone()), "restored close job");
-            }
             self.landing.settings.insert(project, settings).expect("restored project settings");
         }
     }
@@ -633,7 +619,7 @@ impl Domain {
             }
         }
         let mut has_tiers = false;
-        if let Some((_, old, _, _, _, _, _)) = self.landing.projects.get(&project) {
+        if let Some((_, old, _, _, _)) = self.landing.projects.get(&project) {
             for repository in old {
                 has_tiers |= !repository.tiers.is_empty();
             }
@@ -641,7 +627,7 @@ impl Domain {
         for repository in &gates {
             has_tiers |= !repository.tiers.is_empty();
         }
-        let saved = self.landing.projects.insert(project, (way, gates, after, None, None, gates_policy, 1)).is_ok();
+        let saved = self.landing.projects.insert(project, (way, gates, after, gates_policy, 1)).is_ok();
         if saved && has_tiers {
             self.tier_ops.dirty = true;
         }
@@ -652,7 +638,7 @@ impl Domain {
         if batch == 0 || u32::from(batch) > self.landing.limits.landing_members {
             return false;
         }
-        let Some((_, _, _, _, _, _, cap)) = self.landing.projects.get_mut(&project) else { return false };
+        let Some((_, _, _, _, cap)) = self.landing.projects.get_mut(&project) else { return false };
         *cap = batch;
         true
     }
@@ -664,27 +650,9 @@ impl Domain {
             return 1;
         }
         match self.landing.projects.get(&repo.project) {
-            Some((_, _, _, _, _, _, batch)) => *batch,
+            Some((_, _, _, _, batch)) => *batch,
             None => 1,
         }
-    }
-    /// A configured project's merge command (temper/docs/design/protocol/configuration/engine.md).
-    pub fn project_merge_job(&mut self, project: u32, merge_job: Box<[u8]>) -> bool {
-        let Some((_, _, _, command, _, _, _)) = self.landing.projects.get_mut(&project) else { return false };
-        *command = Some(merge_job);
-        true
-    }
-    /// A configured project's close command (temper/docs/design/domain/forge/change/README.md, 1).
-    pub fn project_close_job(&mut self, project: u32, close_job: Box<[u8]>) -> bool {
-        let Some((_, _, _, _, command, _, _)) = self.landing.projects.get_mut(&project) else { return false };
-        *command = Some(close_job);
-        true
-    }
-    /// The project's optional close fallback (temper/docs/design/domain/forge/change/README.md, 1).
-    #[must_use]
-    pub fn close_job(&self, project: u32) -> Option<&[u8]> {
-        let (_, _, _, _, command, _, _) = self.landing.projects.get(&project)?;
-        command.as_deref()
     }
     /// A project's landing way: queue where its configuration gives none (domain/landing-settings.md, 1.1).
     #[must_use]
@@ -717,17 +685,11 @@ impl Domain {
     fn gate_tries(&self, project: u32, repository: api::Repository, gate: u16) -> Option<&crate::GateTries> {
         self.landing.file_checks(project, repository)?.tries.gates.get(usize::from(gate))
     }
-    /// The project's optional merge fallback (temper/docs/design/protocol/configuration/engine.md).
-    #[must_use]
-    pub fn merge_job(&self, project: u32) -> Option<&[u8]> {
-        let (_, _, _, command, _, _, _) = self.landing.projects.get(&project)?;
-        command.as_deref()
-    }
     /// The project's retained verification settings (domain/after-landing.md, 11).
     #[must_use]
     pub fn after_landing(&self, project: u32) -> Option<crate::AfterLanding> {
         match self.landing.projects.get(&project) {
-            Some((_, _, after, _, _, _, _)) => Some(*after),
+            Some((_, _, after, _, _)) => Some(*after),
             None => None,
         }
     }
@@ -1008,7 +970,7 @@ impl Domain {
             return skein_lib::Duration::from_millis(ms);
         }
         match self.landing.projects.get(&project) {
-            Some((_, _, _, _, _, settings, _)) => settings.gate_timeout,
+            Some((_, _, _, settings, _)) => settings.gate_timeout,
             None => policy::Project::DEFAULT.gate_timeout,
         }
     }
@@ -3996,7 +3958,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         train_holder: other_train_holder(d, &row),
     };
     let project = match d.landing.projects.get(&row.landing.project) {
-        Some((_, _, _, _, _, settings, _)) => *settings,
+        Some((_, _, _, settings, _)) => *settings,
         None => policy::Project::DEFAULT,
     };
     let mut stepped = policy::step(
@@ -7622,7 +7584,7 @@ pub(crate) fn release_repository(
     }
     d.landing.file_checks.remove(&repository);
     let mut projects = List::with_capacity(d.landing.projects.len());
-    for (project, (_, repositories, _, _, _, _, _)) in &d.landing.projects {
+    for (project, (_, repositories, _, _, _)) in &d.landing.projects {
         let mut kept = List::with_capacity(u32::try_from(repositories.len()).expect("bounded gate repositories"));
         for row in repositories {
             if row.repository != repository {

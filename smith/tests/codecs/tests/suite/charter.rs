@@ -118,19 +118,18 @@ fn charter_round_trips_main_and_child_speeds_whole() {
 }
 
 #[test]
-fn conventions_keep_guide_and_checks_across_the_hooks_layout() {
-    use skein_codec::layout::{Mode, Plan, Workspace};
+fn charter_conventions_cross_the_deployed_layout_both_ways() {
+    use skein_codec::layout::{Misconverted, Mode, Plan, Refused, Workspace};
     use skein_codec::schema::parse;
     use skein_lib::Buffer;
     use smith_charter::Conventions;
 
-    let text = smith_charter::SCHEMA;
-    let older = text.replace(" droppable hooks: option text 1024", "").replace(" hooks: option text 1024", "");
-    assert_ne!(older, text, "derive the neighboring layout from the current grammar");
-    let new = parse(text.as_bytes()).expect("new schema");
-    let old = parse(older.as_bytes()).expect("schema without hooks");
-    let new_root = new.root(b"Charter", None).expect("new charter root");
-    let old_root = old.root(b"Charter", None).expect("old charter root");
+    let current = smith_charter::SCHEMA;
+    let deployed = current.replace("dropped checks: text 1024 = \".temper/pre-pr\"", "checks: text 1024");
+    let new = parse(current.as_bytes()).expect("current schema");
+    let old = parse(deployed.as_bytes()).expect("deployed schema");
+    let new_root = new.root(b"Charter", None).expect("current charter root");
+    let old_root = old.root(b"Charter", None).expect("deployed charter root");
     assert_ne!(new.layout(new_root, &[]), old.layout(old_root, &[]));
 
     let mut charter = Charter::decode(
@@ -138,24 +137,37 @@ fn conventions_keep_guide_and_checks_across_the_hooks_layout() {
         &mut Reader::new(&crate::support::fixed_values::fixed_value("charter", 5, "record_charter_smallest.bin")),
     )
     .expect("smallest charter");
-    let guide = b"AGENTS.md";
-    let checks = b".temper/pre-pr";
-    charter.conventions = Some(Conventions {
-        guide: guide.as_slice().into(),
-        checks: checks.as_slice().into(),
-        hooks: Some(b".temper/hooks".as_slice().into()),
-    });
-    let original = charter.encode(&CEILINGS).expect("new charter with hooks set");
-    let drop_hooks = Plan::between(Mode::Keep, &new, new_root, &[], &old, old_root, &[]).expect("Keep plan");
-    let add_default = Plan::between(Mode::Keep, &old, old_root, &[], &new, new_root, &[]).expect("Keep plan back");
+    let conventions =
+        Conventions { guide: b"docs/GUIDE.md".as_slice().into(), hooks: Some(b".temper/hooks".as_slice().into()) };
+    let record = conventions.encode(&CEILINGS).expect("current conventions");
+    let guide_bytes = 4 + conventions.guide.len();
+    charter.conventions = Some(conventions);
+    let original = charter.encode(&CEILINGS).expect("current charter");
+    let at = skein_lib::bytes::find(&original, &record).expect("conventions in charter");
+    let with_checks = |path: &[u8]| {
+        let count = u32::try_from(path.len()).expect("bounded checks path").to_be_bytes();
+        let (prefix, rest) = original.split_at(at + guide_bytes);
+        [prefix, &count, path, rest].concat()
+    };
+    let expected = with_checks(b".temper/pre-pr");
+
+    let to_old = Plan::between(Mode::Keep, &new, new_root, &[], &old, old_root, &[]).expect("Keep to deployed");
+    let to_new = Plan::between(Mode::Keep, &old, old_root, &[], &new, new_root, &[]).expect("Keep to current");
     let mut work = Workspace::new();
     let mut reduced = Buffer::with_capacity(4096);
-    assert!(work.fit(&drop_hooks));
-    drop_hooks.convert(&original, &mut reduced, &mut work).expect("Keep drops a populated hooks field");
+    assert!(work.fit(&to_old));
+    to_old.convert(&original, &mut reduced, &mut work).expect("fill deployed checks path from tombstone");
+    assert_eq!(reduced.as_slice(), expected, "the deployed layout keeps guide and hooks and receives its check path");
+
     let mut restored = Buffer::with_capacity(4096);
-    assert!(work.fit(&add_default));
-    add_default.convert(reduced.as_slice(), &mut restored, &mut work).expect("old charter reads with defaults");
-    let read = Charter::decode(&CEILINGS, &mut Reader::new(restored.as_slice())).expect("converted charter");
-    charter.conventions.as_mut().expect("conventions set above").hooks = None;
-    assert_eq!(read, charter, "the older layout keeps guide and checks, with no hooks");
+    assert!(work.fit(&to_new));
+    to_new.convert(&expected, &mut restored, &mut work).expect("drop the deployed checks path");
+    assert_eq!(Charter::decode(&CEILINGS, &mut Reader::new(restored.as_slice())), Ok(charter));
+
+    let mut refused = Buffer::with_capacity(4096);
+    let Err(Misconverted::Refused(index)) = to_new.convert(&with_checks(b".smith/check"), &mut refused, &mut work)
+    else {
+        panic!("Keep must not drop a nondefault checks path");
+    };
+    assert_eq!(to_new.refusal(index), Some((Refused::Field, "Conventions", "checks")));
 }

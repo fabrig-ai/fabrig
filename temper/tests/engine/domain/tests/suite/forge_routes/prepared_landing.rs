@@ -49,7 +49,6 @@ pub(super) fn goal_after(
             merge_authority: update,
             landing_deployment: Some(rules),
             head_job: true,
-            merge_command: update.then_some(b".temper/merge"),
             ..StoryLimits::default()
         },
     );

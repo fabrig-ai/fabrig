@@ -18,7 +18,7 @@ pub enum Row {
 
 pub(super) struct Story {
     row: Row,
-    fallback: &'static [u8],
+    closer: bool,
     job: Option<u64>,
     hello: Vec<JobBound>,
     pushes: u32,
@@ -88,14 +88,6 @@ fn config(seed: u64) -> engine::Config {
             role.authority.delegation.kinds.clone_from(kinds);
         }
     }
-    let command = Some(b".temper/close".as_slice().into());
-    temper_engine_domain_world::oracle::config::landing(&mut config, 1).close_job = command;
-    config
-}
-
-fn hook_config(seed: u64) -> engine::Config {
-    let mut config = config(seed);
-    temper_engine_domain_world::oracle::config::landing(&mut config, 1).close_job = None;
     config
 }
 
@@ -107,7 +99,7 @@ impl World {
             cue: b"Help the person with their work.".as_slice().into(),
             turns: Box::new([call(b"wait", b"{}")]),
         };
-        let mut world = Self::configured_with(seed, goal.clone(), true, hook_config);
+        let mut world = Self::configured_with(seed, goal.clone(), true, config);
         world.chat_flags.ended_by = tasks::EndedBy::Closer(tasks::Closer { connector: 1, code: 6 });
         world.goal_branch = true;
         world.scripts.push_back(goal);
@@ -115,7 +107,7 @@ impl World {
         world.forge.advance(REMOTE, b"main", b"status.md", b"in flight\n");
         world.close_job = Some(Story {
             row: Row::Settled,
-            fallback: b"",
+            closer: true,
             job: None,
             hello: Vec::new(),
             pushes: 0,
@@ -139,11 +131,11 @@ impl World {
         let mut world = Self::configured_with(seed, goal.clone(), true, config);
         world.goal_branch = true;
         world.scripts.push_back(goal);
-        world.forge.advance(REMOTE, b"main", b".temper/close", COMMAND);
+        world.forge.advance(REMOTE, b"main", temper_engine_domain_forge::CLOSE_HOOK, COMMAND);
         world.forge.advance(REMOTE, b"main", b"status.md", b"in flight\n");
         world.close_job = Some(Story {
             row,
-            fallback: b"repo/.temper/close",
+            closer: false,
             job: None,
             hello: Vec::new(),
             pushes: 0,
@@ -195,19 +187,7 @@ impl World {
     }
 
     pub(super) fn is_close_hook_story(&self) -> bool {
-        self.close_job.as_ref().is_some_and(|story| story.fallback.is_empty())
-    }
-
-    pub(super) fn close_hook_revision_read(&self, head: skein_forge::api::Commit, path: &[u8]) -> bool {
-        if !self.is_close_hook_story() {
-            return false;
-        }
-        let tip = self.forge.branch(REMOTE, b"main").expect("home landing tip");
-        // temper/docs/design/domain/forge/temper-dir.md, 2: the home revision reads
-        // the pinned hooks listing and its listed config, never a hook executable.
-        head == temper_engine_forge_world::translate::commit(tip)
-            && (path == b".temper/hooks"
-                || (path == b".temper/hooks/config.toml" && self.forge.tree(tip).contains_key(path)))
+        self.close_job.as_ref().is_some_and(|story| story.closer)
     }
 
     // This story still compares the goal's branch with main. It runs with the
@@ -377,13 +357,7 @@ impl World {
             &temper_worker_service::worker_settings::Limits::shared(own),
         )
         .expect("worker payload limits");
-        self.lanes[0].worker_events.push_back(link::hook_job(
-            job,
-            workspace,
-            &limits,
-            b"repo/.temper/hooks/close",
-            story.fallback,
-        ));
+        self.lanes[0].worker_events.push_back(link::hook_job(job, workspace, &limits, b"repo/.temper/hooks/close"));
     }
 
     pub(super) fn observe_close_io(&mut self, op: &worker::checkout::git::Op) {

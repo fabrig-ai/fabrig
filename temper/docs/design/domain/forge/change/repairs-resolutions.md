@@ -10,9 +10,7 @@ This document holds merge jobs and conflict resolutions, split from [`repairs.md
   branch it writes, made once a conflict is found that such a job may
   take, with no read of the repository first. Its worker finds the
   repository's merge command in the job's checkout, its
-  `.temper/hooks/merge` or, where the checkout holds no `.temper/hooks/`,
-  its project's `merge_job` (`../../../protocol/hooks.md`, 4.2, 4.3 and 5;
-  `../../../protocol/configuration/engine.md`). Its workspace is a
+  `.temper/hooks/merge` (`../../../protocol/hooks.md`, 4.2, 4.3 and 5). Its workspace is a
   resolution's, the base merged into the branch's head;
   the merge command settles the conflicts it knows
   (`../../../protocol/tooling.md`, 4.1); if none is left, the worker commits

@@ -15,16 +15,11 @@ const LANDING_CALL: u64 = 95;
 const REPAIR_QUESTION_INBOX_BYTES: u32 = 1280;
 
 fn world() -> World {
-    world_with_bound(None)
+    world_with_settings(StoryLimits::default())
 }
 
-pub(super) fn world_with_bound(bound: Option<Duration>) -> World {
-    world_with_settings(StoryLimits::default(), bound)
-}
-
-fn world_with_settings(limits: StoryLimits, bound: Option<Duration>) -> World {
-    let mut world =
-        World::configured_limits(true, true, true, STEPS, Gate::default(), None, limits).with_check_timeout(bound);
+fn world_with_settings(limits: StoryLimits) -> World {
+    let mut world = World::configured_limits(true, true, true, STEPS, Gate::default(), None, limits);
     world.env.limits.forge.change_policy.repairs = REPAIRS;
     let segments = [b"forge".as_slice(), b"forge.example", b"org", b"repo", b"branch"].map(Box::from);
     world = world.with_landing_deployment(Box::new([
@@ -229,14 +224,11 @@ fn release(world: &mut World, goal: &engine::Assignment, landing: u64) {
 fn saving_repair_rebriefs(reported: bool) {
     // The pull's identity, saved content and CI reason share the resumed brief.
     let small = temper_limits_fixtures::small();
-    let mut world = world_with_settings(
-        StoryLimits {
-            brief: Some(small.root.brief),
-            inbox_bytes: Some(REPAIR_QUESTION_INBOX_BYTES),
-            ..StoryLimits::default()
-        },
-        None,
-    );
+    let mut world = world_with_settings(StoryLimits {
+        brief: Some(small.root.brief),
+        inbox_bytes: Some(REPAIR_QUESTION_INBOX_BYTES),
+        ..StoryLimits::default()
+    });
     let intent = goal_request(&world, true);
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =

@@ -1,6 +1,7 @@
 # settings: status
 
-2026-11-11. Where the tree's code lags or departs from [settings.md](settings.md).
+2026-12-01. Where the tree's code lags or departs from [settings.md](settings.md).
+
 
 - **Not yet:**
   - 1.2: the account option remains `commands.status.md` (Not yet, the whole document).

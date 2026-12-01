@@ -101,7 +101,8 @@ fn a_crashed_check_reuses_the_tree_and_results_directory() {
     setup.check = Span::millis(20_000, 20_000);
     let mut fixture = Fixture::new();
     fixture.checkout.write(b"work/temper/src/lib.rs", b"pub fn answer() -> u32 { 43 }\n");
-    fixture.checkout.write(b"work/temper/.temper/pre-pr", b"#!checks\n");
+    fixture.checkout.write(b"work/temper/.temper/hooks/deliver", b"#!checks\n");
+    fixture.checkout.link(b"work/temper/.temper/hooks/finish", b"deliver");
     let turns = || Box::new([call(b"deliver", br#"{"ticket":"resume"}"#), done()]) as Box<[Turn]>;
     let mut first = scripted_in(&setup, turns(), vec![], fixture);
     first.results_directory(b"/work/temper/check-results");
@@ -162,7 +163,8 @@ fn cut_checks_reuse_the_tree_and_results_directory_before_delivery() {
     setup.check = Span::millis(20_000, 20_000);
     let mut fixture = Fixture::new();
     fixture.checkout.write(b"work/temper/src/lib.rs", b"pub fn answer() -> u32 { 43 }\n");
-    fixture.checkout.write(b"work/temper/.temper/pre-pr", b"#!checks\n");
+    fixture.checkout.write(b"work/temper/.temper/hooks/deliver", b"#!checks\n");
+    fixture.checkout.link(b"work/temper/.temper/hooks/finish", b"deliver");
     let turns = || Box::new([call(b"deliver", br#"{"ticket":"resume"}"#), done()]) as Box<[Turn]>;
     let mut first = scripted_in(&setup, turns(), vec![], fixture);
     first.results_directory(b"/work/temper/check-results");
@@ -490,7 +492,8 @@ fn a_delivery_the_host_decided_fills_its_original_call_without_checks_or_submiss
     let turns = || Box::new([call(b"deliver", br#"{"ticket":"already decided"}"#), done()]) as Box<[Turn]>;
     let mut fixture = Fixture::new();
     fixture.checkout.write(b"work/temper/src/lib.rs", b"pub fn answer() -> u32 { 43 }\n");
-    fixture.checkout.write(b"work/temper/.temper/pre-pr", b"#!checks\n");
+    fixture.checkout.write(b"work/temper/.temper/hooks/deliver", b"#!checks\n");
+    fixture.checkout.link(b"work/temper/.temper/hooks/finish", b"deliver");
     let mut first = scripted_in(&setup, turns(), vec![], fixture);
     first.tell_parts();
     first.run(10_000);

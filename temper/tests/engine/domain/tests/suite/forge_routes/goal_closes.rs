@@ -118,7 +118,7 @@ fn closer_world_with_merge(
         &limits,
         StoryLimits {
             worker_settings,
-            close_job: Some((Some(b".temper/close".as_slice().into()), true)),
+            close_kind: Some(true),
             merge_kind: merge,
             goal_closer: true,
             landing_attempts: Some(attempts),
@@ -126,9 +126,6 @@ fn closer_world_with_merge(
             ..StoryLimits::default()
         },
     );
-    if merge {
-        world = world.with_merge_job(b".temper/merge");
-    }
     world.adopt_landing(landing);
     if landing != b"main" {
         fake::advance(&mut world.fake, &world.fake_env, b"org/repo", landing, b"Prepare landing", b"landing", 1)
@@ -420,7 +417,7 @@ fn finish_close(world: &mut World, close: u64, branch: &[u8], job: &host::JobAss
     let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("close job spec");
     assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/close");
     assert!(spec.find && spec.refusal);
-    assert_eq!(spec.fallback.as_ref(), b"repo/.temper/close");
+    assert!(spec.fallback.is_empty());
     assert_eq!(Some(spec.request.as_ref()), row(world, close).close.as_deref());
     for _ in 0..STEPS {
         if world.pending.is_empty() {

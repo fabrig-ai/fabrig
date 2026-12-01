@@ -81,7 +81,7 @@ impl Worker {
         let spawn = self.pre_merge_spawn_spec(&dir, &program);
         let owner = self.job_token();
         let deadline = self.env.now.saturating_add(job.deadline);
-        let hooks = Hooks::new(Some(Box::new([])), job.ceiling);
+        let hooks = Hooks::new(true, job.ceiling);
         match self.job_check(owner, spawn, deadline, &program, HOOK, hooks) {
             Ok(()) => {
                 self.jobs.pre_merges.insert(owner, Hook { hold: job.hold, state: State::Checking }).expect("job slots");
@@ -95,12 +95,7 @@ impl Worker {
             unreachable!("the probe precedes the run")
         };
         let answer = match end {
-            hooks::End::Run { time: hooks::CommandTime::Hook { asked, .. }, .. } => {
-                PreMergeAnswer::Found { seconds: asked }
-            }
-            hooks::End::Run { time: hooks::CommandTime::Fallback { .. }, .. } => {
-                unreachable!("pre-merge has no fallback")
-            }
+            hooks::End::Run { time, .. } => PreMergeAnswer::Found { seconds: time.asked },
             hooks::End::NotRun { exit: Exit::Absent, .. } => PreMergeAnswer::Absent,
             hooks::End::NotRun { exit: Exit::NotRun, tail } => {
                 let text = if tail.starts_with(b"hook `") { tail } else { hook_failure(HOOK, &tail) };

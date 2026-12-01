@@ -36,7 +36,6 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
             let answered = call_records(domain, &assignment.answered, settled_parts, unrendered);
             let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
             let application_parts = crate::boundary::AssignmentParts {
-                check_timeout: forge_route::check_timeout(domain, task, requester),
                 sections: take_sections(domain, task, brief, dropped_design),
                 saved: forge_route::saved_tags(&saved, domain.config.forge_connector)
                     .expect("task saved names were admitted by the root"),

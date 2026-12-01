@@ -520,7 +520,6 @@ fn opening(domain: &Domain, fact: &run::facts::Fact) -> Option<crate::Opening> {
             | run::Request::Yield { .. }
             | run::Request::Close { .. }
             | run::Request::Read { .. }
-            | run::Request::Probe { .. }
             | run::Request::ProbeHooks { .. }
             | run::Request::Check { .. }
             | run::Request::Abort { .. }

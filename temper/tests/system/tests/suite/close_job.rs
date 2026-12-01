@@ -10,7 +10,7 @@ fn a_close_changes_job_runs_on_its_worker() {
             ..temper_engine_service_vocabulary::limits::close_bound()
         };
         assert!(report.hello.contains(&worker_close));
-        assert_eq!(report.program, [report.directory.as_slice(), b"/repo/.temper/close"].concat());
+        assert_eq!(report.program, [report.directory.as_slice(), b"/repo/.temper/hooks/close"].concat());
         assert_eq!(
             report.args,
             [report.program.clone(), b"close".to_vec(), [report.directory.as_slice(), b"/request.json"].concat()]

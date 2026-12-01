@@ -83,7 +83,6 @@ fn drill_16_a_batch_four_conflict_is_settled_by_the_merge_job_without_an_agent()
             ..StoryLimits::default()
         },
     )
-    .with_merge_job(b".temper/merge")
     .with_forge_holds(12);
     // Four change gathers share the client with their branch and numbered pull watches.
     let mut client = world.env.limits.forge.client;
@@ -174,7 +173,7 @@ fn drill_16_a_batch_four_conflict_is_settled_by_the_merge_job_without_an_agent()
     .expect("merge spec");
     assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/merge");
     assert!(spec.find);
-    assert_eq!(spec.fallback.as_ref(), b"repo/.temper/merge");
+    assert!(spec.fallback.is_empty());
     let row = super::super::goal_landing::row(&world, conflicted);
     let branch = row.branch.clone();
     let head = fake::commit_count(&row.change.last_head.expect("member head")).expect("head");

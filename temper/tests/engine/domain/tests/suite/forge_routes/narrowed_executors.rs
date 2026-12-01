@@ -54,7 +54,7 @@ fn world() -> World {
         &stock::box_model(),
         &limits,
         StoryLimits {
-            close_job: Some((Some(b".temper/close".as_slice().into()), true)),
+            close_kind: Some(true),
             merge_kind: true,
             goal_closer: true,
             settings_owner: Some(forge_top::user_key(1, 7)),
@@ -74,8 +74,7 @@ fn world() -> World {
             }])),
             ..StoryLimits::default()
         },
-    )
-    .with_merge_job(b".temper/merge");
+    );
     world.fake_env.limits.limits.content_bytes = 2048;
     // The full close tree holds the method, main's new file and the close job's status.
     world.fake_env.limits.limits.files = u32::try_from(FILES.len() + 2).expect("close tree size");

@@ -1,5 +1,5 @@
 //! Host policy for relative workspace guide/check paths (smith/docs/design/domain/run-start.md, sections 1.1 and 1.3, and smith/docs/design/domain/run-delivery.md, section 1.1, and smith/docs/design/domain/run.md, section 11
-//! ). Admitted charters keep up to three owning paths;
+//! ). Admitted charters keep up to two owning paths;
 //! the absent policy keeps no path allocation and selects Smith defaults.
 //! Discovery, system text and exclusive checks borrow the same selection.
 //! This module knows no host workflow or filesystem; IO confines resolution,
@@ -20,12 +20,7 @@ pub struct Conventions {
     /// Missing/nontext/failed reads yield no guide; at most `guide_bytes` are read.
     pub guide: Box<[u8]>,
 
-    /// Relative executable path probed and run only in writable mounts when
-    /// a Change or separately granted delivery requires checks. No executable
-    /// means no checks; a failing check returns bounded feedback.
-    pub checks: Box<[u8]>,
-
-    /// Relative hooks directory; absent selects the check path at both moments.
+    /// Relative hooks directory; absent selects `.smith/hooks`.
     pub hooks: Option<Box<[u8]>>,
 }
 
@@ -41,7 +36,7 @@ pub(crate) fn valid(conventions: &Conventions) -> bool {
         Some(path) => valid_path(path),
         None => true,
     };
-    valid_path(&conventions.guide) && valid_path(&conventions.checks) && hooks
+    valid_path(&conventions.guide) && hooks
 }
 
 fn valid_path(path: &[u8]) -> bool {
@@ -66,14 +61,11 @@ pub(crate) fn guide(charter: &Charter) -> &[u8] {
     }
 }
 
-pub(crate) fn checks(charter: &Charter) -> &[u8] {
-    match &charter.conventions {
-        Some(conventions) => &conventions.checks,
-        None => b".smith/check",
-    }
-}
+pub(crate) const HOOKS: &[u8] = b".smith/hooks";
 
-/// The optional hooks directory, looked for before the legacy check.
-pub(crate) fn hooks(charter: &Charter) -> Option<&[u8]> {
-    charter.conventions.as_ref()?.hooks.as_deref()
+pub(crate) fn hooks(charter: &Charter) -> &[u8] {
+    match &charter.conventions {
+        Some(conventions) => conventions.hooks.as_deref().unwrap_or(HOOKS),
+        None => HOOKS,
+    }
 }

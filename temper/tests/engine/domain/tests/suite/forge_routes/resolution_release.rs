@@ -18,9 +18,6 @@ fn goal_world(merge_job: bool) -> (World, engine::Assignment, Box<[u8]>) {
         None,
         StoryLimits { merge_kind: merge_job, merge_authority: merge_job, ..StoryLimits::default() },
     );
-    if merge_job {
-        world = world.with_merge_job(b".temper/merge");
-    }
     world.adopt();
     super::goal_landing::project_plan(&mut world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));

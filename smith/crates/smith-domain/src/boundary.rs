@@ -27,8 +27,8 @@
 //!   of the sessions' tools, as the tools define them (a [`Lower::Io`] is
 //!   ended by [`Below::Done`], with `Cancelled` if a [`Lower::CancelIo`]
 //!   won its race), and the run's own looks in its workspace and
-//!   its checks (a [`Lower::Read`] by [`Below::Read`], a [`Lower::Probe`]
-//!   by [`Below::Probed`], a [`Lower::Check`] by [`Below::Checked`], or
+//!   its checks (a [`Lower::Read`] by [`Below::Read`], a [`Lower::ProbeHooks`]
+//!   by [`Below::HooksProbed`], a [`Lower::Check`] by [`Below::Checked`], or
 //!   after a [`Lower::Abort`] by [`Below::Aborted`] if the abort won). They
 //!   share a shape (a command run as a contained process, in a root, with a
 //!   deadline, is a check for the run and a shell call for the tools), and
@@ -370,13 +370,6 @@ pub enum Below {
         /// IO's one terminal for the run's pending text read.
         read: run::Read,
     },
-    /// Terminal for `Probe`: whether an executable file is at the place. A
-    /// failure or a deadline passed reads as not.
-    Probed {
-        owner: Token,
-        /// Whether IO found an executable within the named root before its deadline.
-        executable: bool,
-    },
     /// Terminal for `ProbeHooks`: no hooks directory, or its two checks.
     HooksProbed { owner: Token, hooks: Option<run::Hooks> },
     /// Terminal for `Check`: what the checks' process did.
@@ -459,9 +452,6 @@ pub enum Lower {
         max: u32,
         deadline: Time,
     },
-    /// Find out whether an executable file is at `at`, giving up at
-    /// `deadline`.
-    Probe { owner: Token, at: run::Place, deadline: Time },
     /// Find the delivery hooks in the directory at `at`; ends in `HooksProbed`.
     ProbeHooks { owner: Token, at: run::Place, deadline: Time },
     /// Run the executable at `program`, in its repository's root, as a

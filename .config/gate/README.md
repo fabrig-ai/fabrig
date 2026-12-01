@@ -248,8 +248,6 @@ Each list has one entry per line; `#` starts a comment line.
 - **`.temper/hooks/config.toml`:** the non-executable hook time file, which sets
   the `close` timeout to 1,800 seconds (`temper/docs/design/protocol/hooks.md`, 2.3).
   A change to it takes the same Gate route as a change to `deliver` or `finish`.
-- **Compatibility wrappers:** `.temper/pre-pr` runs `deliver`, `.temper/merge`
-  runs `merge`, and `.temper/close` and `.temper/checked-close` run `close`.
 - **`.config/fixture-readers.toml`:** the readers and generators of every tracked
   `**/fixtures/**` file (`tools/tiers/design.md`, 9;
   `skein/docs/foundation/testing-strategy.md`, 8).

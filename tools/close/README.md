@@ -100,8 +100,7 @@ change ends, each seed printed so that it replays (`--seed N`).
 
 The close hook runs `tools/close/close.py` to settle status, then runs
 `tools/pre-pr/pre_pr.py --close` from the repository root, even when settlement
-stages nothing. The older `.temper/close` and `.temper/checked-close` both
-forward to the hook. The check compares the goal's tree with the newest
+stages nothing. The check compares the goal's tree with the newest
 published main commit that the goal contains (`tools/pre-pr/design.md`, 1)
 and returns its exit status to the worker. A missing verifier, unavailable
 comparison, failed check or expired job prevents successful close. The worker still

@@ -96,7 +96,7 @@ fn crash_open(
     for _ in 0..8_u32 {
         let next = match prepared.as_slice() {
             [run::Request::Read { owner, .. }] => Some(run::Event::Read { owner: *owner, read: run::Read::Missing }),
-            [run::Request::Probe { owner, .. }] => Some(run::Event::Probed { owner: *owner, executable: false }),
+            [run::Request::ProbeHooks { owner, .. }] => Some(run::Event::HooksProbed { owner: *owner, hooks: None }),
             [run::Request::Open { .. }] => None,
             _ => panic!("preparation request: {prepared:?}"),
         };

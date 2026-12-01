@@ -136,11 +136,11 @@ fn a_merge_jobs_spec_is_its_command_and_its_two_commits() {
     use temper_protocol_worker_wire::v1::{self, Record};
     for (head, head_text) in COMMITS {
         for (base, base_text) in COMMITS {
-            let bytes = forge::jobs::merge(b"fabrig", Some(b".temper/merge"), head, base, 4096).expect("merge spec");
+            let bytes = forge::jobs::merge(b"fabrig", head, base, 4096).expect("merge spec");
             let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).unwrap();
             assert_eq!(decoded.command.as_ref(), b"fabrig/.temper/hooks/merge");
             assert!(decoded.find && !decoded.refusal);
-            assert_eq!(decoded.fallback.as_ref(), b"fabrig/.temper/merge");
+            assert!(decoded.fallback.is_empty());
             let expected = alloc::format!(
                 "{{\"version\":1,\"head\":\"{}\",\"base\":\"{}\"}}",
                 core::str::from_utf8(head_text).unwrap(),
@@ -148,8 +148,8 @@ fn a_merge_jobs_spec_is_its_command_and_its_two_commits() {
             );
             assert_eq!(decoded.request.as_ref(), expected.as_bytes());
             let bound = u32::try_from(bytes.len()).unwrap();
-            assert_eq!(forge::jobs::merge(b"fabrig", Some(b".temper/merge"), head, base, bound), Some(bytes));
-            assert_eq!(forge::jobs::merge(b"fabrig", Some(b".temper/merge"), head, base, bound - 1), None);
+            assert_eq!(forge::jobs::merge(b"fabrig", head, base, bound), Some(bytes));
+            assert_eq!(forge::jobs::merge(b"fabrig", head, base, bound - 1), None);
         }
     }
 }
@@ -159,18 +159,15 @@ fn a_merge_jobs_spec_is_its_command_and_its_two_commits() {
 fn a_close_jobs_spec_is_its_command_and_its_request() {
     use temper_protocol_worker_wire::v1::{self, Record};
     let request = br#"{"version":1,"goal":7,"changes":[{"task":9,"landed":true}]}"#;
-    let bytes = forge::jobs::close(b"fabrig", Some(b".temper/close"), request, 16384).expect("close spec");
+    let bytes = forge::jobs::close(b"fabrig", request, 16384).expect("close spec");
     let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("job spec");
     assert_eq!(decoded.command.as_ref(), b"fabrig/.temper/hooks/close");
     assert!(decoded.find && decoded.refusal);
-    assert_eq!(decoded.fallback.as_ref(), b"fabrig/.temper/close");
+    assert!(decoded.fallback.is_empty());
     assert_eq!(decoded.request.as_ref(), request);
     let bound = u32::try_from(bytes.len()).expect("bounded spec");
-    assert_eq!(forge::jobs::close(b"fabrig", Some(b".temper/close"), request, bound), Some(bytes));
-    assert_eq!(
-        forge::jobs::close(b"fabrig", Some(b".temper/close"), request, bound.checked_sub(1).expect("nonempty spec")),
-        None
-    );
+    assert_eq!(forge::jobs::close(b"fabrig", request, bound), Some(bytes));
+    assert_eq!(forge::jobs::close(b"fabrig", request, bound.checked_sub(1).expect("nonempty spec")), None);
 }
 
 /// temper/docs/design/domain/forge/change/README.md, 1: parameter 16 carries canonical commit text.

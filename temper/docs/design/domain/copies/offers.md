@@ -70,9 +70,9 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   says (smith's `domain/run-delivery.md`, 1.2).
 - **What the worker reads in the checked tree,** reported with the
   delivery: the finish hook's relation, `same` where
-  `.temper/hooks/finish` is a link to `deliver` by the hooks' link rule,
-  or where the checkout has no `.temper/hooks/` and one check stands for
-  both moments; `none` where `.temper/hooks/` holds no `finish`; `other`
+  `.temper/hooks/finish` is a link to `deliver` by the hooks' link rule;
+  `none` where the checkout has no `.temper/hooks/` or it holds no
+  `finish` (`../../protocol/hooks.md`, section 5); `other`
   otherwise, a file of its own, though its bytes be `deliver`'s
   ([../../draft/hooks.md](../../draft/hooks.md), 3.1); and the `deliver`
   hook's identity, the object id of `.temper/hooks/deliver` in the

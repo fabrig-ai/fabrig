@@ -13375,7 +13375,7 @@ fn step_with_merge_bound(
 fn merge_fits(d: &Domain, row: &ChangeRow, head: &skein_forge::api::Commit, base: &skein_forge::api::Commit) -> bool {
     if let Some((bound, _)) = d.merge_kind
         && let Some(repository) = d.repositories.get(&row.repository)
-        && crate::jobs::merge_fits(&repository.name, d.merge_job(repository.project), head, base, bound)
+        && crate::jobs::merge_fits(&repository.name, head, base, bound)
     {
         true
     } else {

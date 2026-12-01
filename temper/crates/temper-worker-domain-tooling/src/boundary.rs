@@ -32,10 +32,10 @@ pub struct Spec {
 }
 
 /// Discovery, when requested, and the ceiling of commands run as hooks.
-#[derive(PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Hooks {
-    /// `Some` asks to find the moment's hook, with an empty path for no fallback.
-    pub fallback: Option<Fallback>,
+    /// Whether to find the moment's hook rather than run a required command.
+    pub find: bool,
     pub ceiling: u32,
     /// What the prepared merge says about the hook's path.
     pub conflict: Option<Conflict>,
@@ -43,19 +43,9 @@ pub struct Hooks {
 
 impl Hooks {
     #[must_use]
-    pub fn new(fallback: Option<Box<[u8]>>, ceiling: u32) -> Self {
-        let mut hooks = Self { fallback: None, ceiling, conflict: None };
-        if let Some(program) = fallback {
-            hooks.fallback = Some(Fallback { program, conflict: None });
-        }
-        hooks
+    pub const fn new(find: bool, ceiling: u32) -> Self {
+        Self { find, ceiling, conflict: None }
     }
-}
-
-#[derive(PartialEq, Eq, Debug)]
-pub struct Fallback {
-    pub program: Box<[u8]>,
-    pub conflict: Option<Conflict>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -137,7 +127,7 @@ pub enum Exit {
     Signal,
     /// A check of the command failed before it could be spawned. The tail is the failure line.
     NotRun,
-    /// Discovery found neither a hook nor an applicable fallback.
+    /// Discovery found no hook.
     Absent,
     /// The command ran past its own time; its tail starts with the reason.
     Time,

@@ -126,8 +126,7 @@ its tests, is `cluster.md`.
     `key` commands, run as jobs on a worker for a landing by turn.
     - **hooks.md:** a repository's hooks, `.temper/hooks/deliver`,
       `finish`, `pre-merge`, `merge` and `close`: how long each may run, how each is
-      found, and the rule by repository while the older paths and
-      settings stay.
+      found, and that a repository runs its hooks alone.
     - **temper-dir.md:** what temper reads of a repository's
       `.temper/` and the one judgement it makes of it: entries, each
       file's form and format, names, links and home.

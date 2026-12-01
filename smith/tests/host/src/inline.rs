@@ -87,8 +87,7 @@ pub fn workspace_start(seed: u64, job: smith_agent_world::Job) -> host::Start {
     charter.grants.agents = false;
     charter.conventions = Some(run::Conventions {
         guide: b"AGENTS.md".as_slice().into(),
-        checks: b"check-ok".as_slice().into(),
-        hooks: None,
+        hooks: Some(b".smith/hooks".as_slice().into()),
     });
     let mut source = start(seed, job);
     source.charter = host::Charter::new(charter, settings.limits.run.run_bytes).expect("bounded workspace charter");
@@ -190,7 +189,10 @@ impl World {
                     skein_fake_machine::Item::file(b"src/lib.rs", b"pub fn answer() -> u32 { 42 }\n"),
                     skein_fake_machine::Item::file(b"README.md", b"smith"),
                     skein_fake_machine::Item::file(b"AGENTS.md", b"The answer is in src/lib.rs"),
-                    skein_fake_machine::Item { mode: 0o755, ..skein_fake_machine::Item::file(b"check-ok", b"") },
+                    skein_fake_machine::Item::directory(b".smith"),
+                    skein_fake_machine::Item::directory(b".smith/hooks"),
+                    skein_fake_machine::Item::file(b".smith/hooks/deliver", b"").mode(0o755),
+                    skein_fake_machine::Item::link(b".smith/hooks/finish", b"deliver"),
                 ],
                 smith_protocol_machine::Limits {
                     operations: 8,
@@ -526,9 +528,6 @@ impl World {
                     }
                     Lower::Read { owner, at, max, deadline } => self
                         .machine_request(agent, smith_protocol_machine::FromDomain::Read { owner, at, max, deadline }),
-                    Lower::Probe { owner, at, deadline } => {
-                        self.machine_request(agent, smith_protocol_machine::FromDomain::Probe { owner, at, deadline });
-                    }
                     Lower::ProbeHooks { owner, at, deadline } => {
                         self.machine_request(
                             agent,
@@ -557,7 +556,6 @@ impl World {
         let terminal = match self.machine.request(request) {
             smith_protocol_machine::ToDomain::Done { owner, done } => Below::Done { owner, done },
             smith_protocol_machine::ToDomain::Read { owner, read } => Below::Read { owner, read },
-            smith_protocol_machine::ToDomain::Probed { owner, executable } => Below::Probed { owner, executable },
             smith_protocol_machine::ToDomain::HooksProbed { owner, hooks } => Below::HooksProbed { owner, hooks },
             smith_protocol_machine::ToDomain::Checked { owner, ran } => Below::Checked { owner, ran },
             smith_protocol_machine::ToDomain::Aborted { owner } => Below::Aborted { owner },

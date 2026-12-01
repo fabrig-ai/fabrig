@@ -657,7 +657,7 @@ pub static PAGES: [Page; 84] = [
         name: "settings-fields",
         kind: Kind::Reference,
         title: "Settings fields",
-        summary: "JSON types, bounds and effects for settings files and `settings show`.",
+        summary: "Settings files and `settings show`: JSON types, bounds, effects.",
         text: include_str!("../help/reference/settings-fields.md"),
     },
     Page {

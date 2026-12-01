@@ -65,7 +65,7 @@ fn the_finish_receipt_reads_the_commit_not_the_working_hooks() {
     scenario.checkout.write(&[scenario.at.as_slice(), b"/", DELIVER].concat(), b"working deliver\n");
     scenario.checkout.write(&[scenario.at.as_slice(), b"/", FINISH].concat(), b"working finish\n");
     for (name, has_deliver, finish, linked, expected) in [
-        ("no hook directory", false, None, false, FinishHook::Same),
+        ("no hook directory", false, None, false, FinishHook::None),
         ("deliver alone", true, None, false, FinishHook::None),
         ("finish links to deliver", true, Some(b"deliver".as_slice()), true, FinishHook::Same),
         ("finish has deliver's bytes", true, Some(SCRIPT), false, FinishHook::Other),

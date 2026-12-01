@@ -1,4 +1,4 @@
-//! Bounded guide prefixes and executable probes (protocol/agent.md, section 2).
+//! Bounded guide prefixes and delivery-hook probes (protocol/agent.md, section 2).
 //! The open descriptor is kept only until its close terminal; the component
 //! knows no file content before the file layer reports it.
 
@@ -15,14 +15,10 @@ use crate::boundary::{Below, ToDomain};
 pub(crate) enum Guide {
     /// An open has been requested for a guide prefix.
     OpeningRead { max: u32, deadline: Time },
-    /// An open has been requested for executable metadata.
-    OpeningProbe { deadline: Time },
     /// The hooks directory and its two entries are being probed.
     Hooks(crate::hook_probe::Probe),
     /// A bounded prefix is being read.
     Reading { file: Token, len: u64, max: u32 },
-    /// Metadata is being read.
-    Probing { file: Token },
     /// The descriptor is closing before the domain terminal.
     Closing { terminal: ToDomain },
 }
@@ -36,7 +32,7 @@ impl Guide {
     /// Cancellation may stop the active read, but must leave descriptor close to settle.
     pub(crate) const fn cancellable(&self) -> bool {
         match self {
-            Self::OpeningRead { .. } | Self::OpeningProbe { .. } | Self::Reading { .. } | Self::Probing { .. } => true,
+            Self::OpeningRead { .. } | Self::Reading { .. } => true,
             Self::Hooks(probe) => probe.cancellable(),
             Self::Closing { .. } => false,
         }
@@ -76,16 +72,6 @@ impl Guide {
                 file::Event::Cancelled { .. } => Next::Done(ToDomain::Read { owner, read: run::Read::Failed }),
                 _ => unreachable!("open read terminal"),
             },
-            Guide::OpeningProbe { deadline } => match event {
-                file::Event::Opened { file, .. } => {
-                    below.push(Below::File { request: file::Request::Stat { owner, file }, deadline });
-                    Next::Continue(Guide::Probing { file })
-                }
-                file::Event::Failed { .. } | file::Event::Cancelled { .. } => {
-                    Next::Done(ToDomain::Probed { owner, executable: false })
-                }
-                _ => unreachable!("probe open terminal"),
-            },
             Guide::Reading { file, len, max } => {
                 let read = match event {
                     file::Event::Read { bytes, .. } => text(bytes, len, max),
@@ -93,14 +79,6 @@ impl Guide {
                     _ => unreachable!("read terminal"),
                 };
                 close(owner, file, ToDomain::Read { owner, read }, below)
-            }
-            Guide::Probing { file } => {
-                let executable = match event {
-                    file::Event::Stated { stat, .. } => stat.kind == kernel::Kind::File && stat.mode & 0o111 != 0,
-                    file::Event::Failed { .. } | file::Event::Cancelled { .. } => false,
-                    _ => unreachable!("stat terminal"),
-                };
-                close(owner, file, ToDomain::Probed { owner, executable }, below)
             }
             Guide::Closing { terminal } => {
                 match event {

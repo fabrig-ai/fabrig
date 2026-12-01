@@ -509,7 +509,7 @@ fn guide_read_cuts_utf8_and_closes_before_answer() {
 }
 
 #[test]
-fn cancelling_a_guide_open_waits_for_its_observed_file_terminal() {
+fn cancelling_a_discovery_open_waits_for_its_observed_file_terminal() {
     let owner = Token::new(61);
     let at = run::Place { root: Token::new(10), path: Box::from(&b"AGENTS.md"[..]) };
     let deadline = Time::from_nanos(100);
@@ -518,11 +518,16 @@ fn cancelling_a_guide_open_waits_for_its_observed_file_terminal() {
             FromDomain::Read { owner, at: at.clone(), max: 3, deadline },
             ToDomain::Read { owner, read: run::Read::Failed },
         ),
-        (FromDomain::Probe { owner, at, deadline }, ToDomain::Probed { owner, executable: false }),
+        (
+            FromDomain::ProbeHooks { owner, at, deadline },
+            ToDomain::HooksProbed { owner, hooks: Some(run::Hooks::UNREADABLE) },
+        ),
     ] {
         let mut harness = Harness::new();
         harness.request(request);
-        let Some(Below::OpenRead { .. }) = harness.below.pop() else { panic!("expected an observed guide open") };
+        let Some(Below::OpenRead { .. } | Below::OpenDirectory { .. }) = harness.below.pop() else {
+            panic!("expected a discovery open");
+        };
         harness.request(FromDomain::Cancel { owner });
         assert_eq!(harness.below.pop(), Some(Below::CancelFile { owner }));
         assert!(harness.above.is_empty(), "cancel request does not fabricate the guide's terminal");
@@ -738,7 +743,7 @@ fn directory_request(operation: u32, path: &[u8]) -> FromDomain {
             deadline,
         },
         5 => FromDomain::Read { owner, at, max: 16, deadline },
-        6 => FromDomain::Probe { owner, at, deadline },
+        6 => FromDomain::ProbeHooks { owner, at, deadline },
         7 => FromDomain::Check {
             results: None,
             owner,
@@ -1075,11 +1080,7 @@ fn listed(output: &[u8], depth: tools::Depth, maximum: u32, bytes: u64, glob: Op
     }
     match terminals.pop().expect("one listing terminal") {
         ToDomain::Done { done, .. } => done,
-        ToDomain::Read { .. }
-        | ToDomain::Probed { .. }
-        | ToDomain::HooksProbed { .. }
-        | ToDomain::Checked { .. }
-        | ToDomain::Aborted { .. } => {
+        ToDomain::Read { .. } | ToDomain::HooksProbed { .. } | ToDomain::Checked { .. } | ToDomain::Aborted { .. } => {
             panic!("listing terminal")
         }
     }
@@ -1354,7 +1355,7 @@ fn checks_receive_their_results_directory_and_create_it_before_exec() {
         };
         harness.request(FromDomain::Check {
             owner: Token::new(90),
-            program: run::Place { root: Token::new(10), path: b".smith/check".as_slice().into() },
+            program: run::Place { root: Token::new(10), path: b".smith/hooks/deliver".as_slice().into() },
             results: match results {
                 Some(path) => Some(Box::from(path)),
                 None => None,
@@ -1367,7 +1368,7 @@ fn checks_receive_their_results_directory_and_create_it_before_exec() {
         match results {
             None => {
                 assert_eq!(spawn.env.as_ref(), &[Box::from(b"KEEP=yes".as_slice())]);
-                assert_eq!(spawn.program.as_ref(), b".smith/check");
+                assert_eq!(spawn.program.as_ref(), b".smith/hooks/deliver");
                 assert!(spawn.args.is_empty());
             }
             Some(_) => {
@@ -1381,7 +1382,7 @@ fn checks_receive_their_results_directory_and_create_it_before_exec() {
                 assert_eq!(spawn.program.as_ref(), b"/bin/sh");
                 assert_eq!(spawn.args[0].as_ref(), b"-c");
                 assert_eq!(spawn.args[1].as_ref(), b"/bin/mkdir -p -- \"$SMITH_CHECK_RESULTS\" && exec \"$1\"");
-                assert_eq!(spawn.args[3].as_ref(), b".smith/check");
+                assert_eq!(spawn.args[3].as_ref(), b".smith/hooks/deliver");
             }
         }
     }

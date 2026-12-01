@@ -19,7 +19,7 @@ fn gate(members: u16) -> (Domain, ReceiptKey, api::Run) {
 fn prepared_gate(members: u16, format: Format, blocking: bool, retries: u32) -> (Domain, ReceiptKey, api::Run) {
     let (mut d, key, run) = reporting_gate(format);
     let project = d.landing.projects.get_mut(&5).unwrap();
-    project.5.gate_retries = retries;
+    project.3.gate_retries = retries;
     project.1[0].gates[0].blocking = blocking;
     let mut row = d.landing(61).unwrap().clone();
     row.landing.round.branch = b"temper/1/l61".as_slice().into();

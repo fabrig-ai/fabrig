@@ -47,7 +47,6 @@ pub(crate) struct JobWorkspace {
 /// (temper/docs/design/domain/root-translation.md, 2.1).
 #[derive(Hash, Debug)]
 pub(crate) struct AssignmentParts {
-    pub check_timeout: Option<skein_lib::Duration>,
     pub sections: Box<[BriefSection]>,
     pub saved: Box<[u64]>,
     pub workstream: u64,

@@ -120,9 +120,13 @@ fn configuration_is_the_table_reference() {
 }
 
 #[test]
-fn merge_help_names_the_hook_and_limits_legacy_fallback_to_repositories_without_hooks() {
+fn merge_help_names_only_the_repository_hook() {
     let page = String::from_utf8(reference().into_vec()).expect("UTF-8");
-    assert!(page.contains(
-        "the repository's `.temper/hooks/merge`, or the project's `merge_job` in a repository without `.temper/hooks/`"
-    ));
+    let (_, contract) = page.split_once("## The merge command").expect("merge section");
+    assert!(contract.contains("The command is the repository's `.temper/hooks/merge`."));
+    assert!(!contract.contains("merge_job"));
+    assert!(
+        contract
+            .contains("Without the hook, temper delivers a clean merge or sends a conflict straight to resolution.")
+    );
 }

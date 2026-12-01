@@ -6,7 +6,7 @@ use skein_fake_checkout::{Checkout, Exit, Program};
 /// The activation instruction expected by independent resumed-history oracles.
 pub const RESUME: &[u8] = b"A new activation starts with the fresh bounded turns and wall time in ## Budget. Earlier exhaustion and finish-now instructions are superseded for this activation. Continue the saved work; spending remains bounded by the task's remaining funds.";
 
-pub(crate) const CHECKS: &[u8] = b".temper/pre-pr";
+pub(crate) const CHECKS: &[u8] = b".temper/hooks/deliver";
 
 pub(crate) const CODE: &[u8] = b"src/lib.rs";
 
@@ -37,7 +37,25 @@ pub(crate) fn seed(disk: &mut Checkout) -> u64 {
             },
         );
     }
+    disk.link(b"work/.temper/hooks/finish", b"deliver");
     disk.root(b"work")
+}
+
+// Fake check files have a shebang instead of mode bits. Real sibling-link and
+// file classification is exercised by the machine world.
+pub(crate) fn hooks(disk: &Checkout, at: &smith_domain::run::Place) -> Option<smith_domain::run::Hooks> {
+    use smith_domain::run::{Hook, Hooks};
+
+    disk.scan(at.root.raw(), &at.path, 0).ok()?;
+    let hook = |leaf| {
+        let path = [&*at.path, b"/", leaf].concat();
+        if disk.load(at.root.raw(), &path, 4096).is_ok_and(|(text, _)| text.starts_with(b"#!")) {
+            Hook::Executable
+        } else {
+            Hook::Missing
+        }
+    };
+    Some(Hooks { deliver: hook(b"deliver".as_slice()), finish: hook(b"finish") })
 }
 
 pub(crate) fn check(disk: &Checkout, root: u64) -> (bool, Vec<u8>) {

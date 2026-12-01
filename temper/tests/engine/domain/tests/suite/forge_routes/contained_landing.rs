@@ -147,7 +147,6 @@ fn a_catch_up_whose_merge_is_retrying_lands_at_the_goal_branchs_pushed_tip() {
     let (mut world, goal, _, head) = goal_world_with_limits(
         true,
         true,
-        true,
         &StoryLimits { result_bytes: Some(1024), inbox_bytes: Some(4096), ..StoryLimits::default() },
     );
     let main = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"main", b"main work", 1)

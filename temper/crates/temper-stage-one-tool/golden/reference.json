@@ -939,7 +939,7 @@
       "row": "the merge job",
       "kind": "box",
       "confirm": "document",
-      "prerequisite": "the project's `merge_job`, `.temper/merge`, in `application.landing`"
+      "prerequisite": "`.temper/hooks/merge` in the repository"
     },
     {
       "id": "box.tier-goal",
@@ -967,7 +967,7 @@
       "row": "the project's checks",
       "kind": "box",
       "confirm": "forge",
-      "prerequisite": "`.temper/pre-pr` and `.temper/merge` in the repository"
+      "prerequisite": "`.temper/hooks/deliver`, `finish` and `merge` in the repository"
     },
     {
       "id": "box.rules-files",
@@ -1012,7 +1012,7 @@
     {
       "id": "coding.pre-pr",
       "role": "coding",
-      "words": "Run the project's checks, `.temper/pre-pr`, before delivering",
+      "words": "Run the project's checks, its `deliver` and `finish` hooks, before delivering",
       "source": "reference-code-production.md, 6 and 14"
     },
     {

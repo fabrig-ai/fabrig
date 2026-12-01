@@ -153,7 +153,8 @@ fn mixed_disk() -> (Checkout, run::Workspace) {
     ] {
         disk.mkdir(name);
         disk.write(&[name, b"/AGENTS.md"].concat(), &[b"guide-", name].concat());
-        disk.write(&[name, b"/.temper/pre-pr"].concat(), b"#!checks");
+        disk.write(&[name, b"/.temper/hooks/deliver"].concat(), b"#!checks");
+        disk.link(&[name, b"/.temper/hooks/finish"].concat(), b"deliver");
         disk.write(&[name, b"/src/lib.rs"].concat(), b"pub fn answer() -> u32 { 43 }\n");
         disk.write(&[name, b"/data.txt"].concat(), b"old");
         if git {
@@ -254,7 +255,7 @@ enum CheckEnd {
 fn check_attempt(reads: &[(Token, &[u8])], end: CheckEnd, bound: Duration) -> run::Ran {
     let request = FromDomain::Check {
         owner: Token::new(1),
-        program: run::Place { root: Token::new(1), path: b".temper/pre-pr".as_slice().into() },
+        program: run::Place { root: Token::new(1), path: b".temper/hooks/deliver".as_slice().into() },
         results: None,
         bound,
         cap: Time::ZERO.saturating_add(bound),
@@ -315,8 +316,9 @@ fn delivery_check_story(finishing: bool, attempts: Vec<run::Ran>, feedback: Opti
     let mut world = World::with_workspace_scripts(settings, None, Some(workspace), disk, scripts);
     world.script_checks(attempts);
     if let Some((kind, exit, given_ms)) = feedback {
+        let moment = if finishing { "finish" } else { "deliver" };
         let expected =
-            format!("{kind} repository=\"work\" check=\".temper/pre-pr\" exit={exit} given_ms={given_ms} cut=");
+            format!("{kind} repository=\"work\" check=\".temper/hooks/{moment}\" exit={exit} given_ms={given_ms} cut=");
         let mut answered = false;
         for _ in 0..10_000 {
             assert!(!world.drive(1), "must return feedback before it can deliver");
@@ -385,7 +387,8 @@ fn a_delivery_to_three_directories_failing_in_the_second_names_that_directory() 
     let mut directories = Vec::new();
     for name in [b"one".as_slice(), b"two", b"three"] {
         disk.mkdir(name);
-        disk.write(&[name, b"/.temper/pre-pr"].concat(), b"#!checks");
+        disk.write(&[name, b"/.temper/hooks/deliver"].concat(), b"#!checks");
+        disk.link(&[name, b"/.temper/hooks/finish"].concat(), b"deliver");
         disk.write(&[name, b"/src/lib.rs"].concat(), b"pub fn answer() -> u32 { 43 }\n");
         directories.push(run::Directory {
             results: None,
@@ -474,10 +477,10 @@ fn mixed_git_plain_and_readonly_mounts_share_discovery_and_child_authority() {
         discovery,
         [
             (b"read".as_slice(), roots[0], b"AGENTS.md".as_slice()),
-            (b"probe", roots[0], b".temper/pre-pr"),
+            (b"probe", roots[0], b".temper/hooks"),
             (b"read", roots[1], b"AGENTS.md"),
             (b"read", roots[2], b"AGENTS.md"),
-            (b"probe", roots[2], b".temper/pre-pr"),
+            (b"probe", roots[2], b".temper/hooks"),
             (b"read", roots[3], b"AGENTS.md"),
         ]
     );

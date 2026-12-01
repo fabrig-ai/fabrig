@@ -94,7 +94,7 @@ pub(crate) fn assign(
         }
         Ok(_) if job.kind == JobKind(1) => return refuse(domain, run, attempt, b"prepare command", env, out),
         Ok(spec) if job.kind == tooling::HEAD_KIND => {
-            if !spec.command.is_empty() || spec.fallback.is_some() {
+            if !spec.command.is_empty() || spec.find {
                 return refuse(domain, run, attempt, b"head command", env, out);
             }
             let Some(request) = head::decode(&spec.request) else {
@@ -218,7 +218,7 @@ pub(crate) fn run(
                 refusal: spec.refusal,
                 result: spec.result,
                 outdated: spec.outdated,
-                hooks: tooling::Hooks::new(spec.fallback, ceiling),
+                hooks: tooling::Hooks::new(spec.find, ceiling),
             },
             deadline,
             directory: path.finish(),
@@ -318,33 +318,20 @@ fn spawn(domain: &mut Domain, env: &Env<Limits>, mut op: tooling::Request, out: 
         unreachable!("called for a job's spawn request");
     };
     let owner = *owner;
-    if let Some(workspace) = domain.jobs.get(&owner) {
-        if let Some(command) = in_directory(program, dir)
-            && let Some((repository, hook)) = tooling::hook_path(command)
+    if let Some(workspace) = domain.jobs.get(&owner)
+        && let Some(command) = in_directory(program, dir)
+        && let Some((repository, hook)) = tooling::hook_path(command)
+    {
+        let conflict = workspace::job_command_conflict(domain, *workspace, repository, hook);
+        if let Some(conflict) = conflict
+            && !hooks.find
         {
-            let conflict = workspace::job_command_conflict(domain, *workspace, repository, hook);
-            if let Some(conflict) = conflict
-                && hooks.fallback.is_none()
-            {
-                let tail = tooling::hook_failure(hook, conflict.why());
-                step(domain, env, tooling::Event::Exited { owner, exit: tooling::Exit::NotRun, tail });
-                step(domain, env, tooling::Event::Gone { owner });
-                return;
-            }
-            hooks.conflict = conflict;
+            let tail = tooling::hook_failure(hook, conflict.why());
+            step(domain, env, tooling::Event::Exited { owner, exit: tooling::Exit::NotRun, tail });
+            step(domain, env, tooling::Event::Gone { owner });
+            return;
         }
-        if let Some(fallback) = &mut hooks.fallback
-            && let Some(command) = in_directory(&fallback.program, dir)
-        {
-            for (index, byte) in command.iter().enumerate() {
-                if *byte == b'/' {
-                    let (repository, path) = command.split_at_checked(index).expect("separator in path");
-                    let path = path.strip_prefix(b"/").expect("separator in path");
-                    fallback.conflict = workspace::job_command_conflict(domain, *workspace, repository, path);
-                    break;
-                }
-            }
-        }
+        hooks.conflict = conflict;
     }
     out.push(Request::Job { owner, op });
 }

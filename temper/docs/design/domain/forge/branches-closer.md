@@ -31,10 +31,8 @@ comes and lands its branch, and the report carries what the run said
      landed changes have not been closed, the closer makes the step,
      reading nothing of the repository first; its job finds the close
      command in its checkout of the branch's tip, its `.temper/hooks/close`,
-     or, where the tip holds no `.temper/hooks/`, its project's
-     `close_job`, none there ending the step with no change
-     (`../../protocol/hooks.md`, 4.2 and 5;
-     `../../protocol/configuration/engine.md`). The step is a change
+     none there ending the step with no change
+     (`../../protocol/hooks.md`, 4.2 and 5). The step is a change
      into the goal's branch whose producer is the close job, kind 4
      (`../worker/jobs.md`), as a catch-up's is the merge job: its bytes
      parameter 17 the close request (`../../protocol/tooling.md`, 4.2;

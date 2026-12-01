@@ -290,7 +290,6 @@ impl Harness {
                     | crate::Lower::Job { .. }
                     | crate::Lower::CancelIo { .. }
                     | crate::Lower::Read { .. }
-                    | crate::Lower::Probe { .. }
                     | crate::Lower::ProbeHooks { .. }
                     | crate::Lower::Check { .. }
                     | crate::Lower::Abort { .. },
@@ -335,8 +334,8 @@ impl Harness {
         let run = *run;
         let emitted = self.step(Event::Below(crate::Below::Read { owner: run, read: run::Read::Missing }));
         let prepared = match emitted.as_ref() {
-            [Request::Lower(crate::Lower::Probe { owner, .. })] => {
-                self.step(Event::Below(crate::Below::Probed { owner: *owner, executable: false }))
+            [Request::Lower(crate::Lower::ProbeHooks { owner, .. })] => {
+                self.step(Event::Below(crate::Below::HooksProbed { owner: *owner, hooks: None }))
             }
             [Request::Lower(crate::Lower::Complete { .. })] => emitted,
             _ => panic!("expected convention probe or prepared main, got {emitted:?}"),
@@ -436,8 +435,7 @@ fn charter() -> Charter {
         models: Box::new([]),
         conventions: Some(smith_domain_run::Conventions {
             guide: b"AGENTS.md".as_slice().into(),
-            checks: b".temper/pre-pr".as_slice().into(),
-            hooks: None,
+            hooks: Some(b".temper/hooks".as_slice().into()),
         }),
         resume: false,
         waiting: Duration::from_secs(30),
@@ -571,8 +569,8 @@ fn oversized_resume_history_is_refused_when_the_conversation_opens() {
     };
     let emitted = h.step(Event::Below(crate::Below::Read { owner: *run, read: run::Read::Missing }));
     let emitted = match emitted.as_ref() {
-        [Request::Lower(crate::Lower::Probe { owner, .. })] => {
-            h.step(Event::Below(crate::Below::Probed { owner: *owner, executable: false }))
+        [Request::Lower(crate::Lower::ProbeHooks { owner, .. })] => {
+            h.step(Event::Below(crate::Below::HooksProbed { owner: *owner, hooks: None }))
         }
         _ => emitted,
     };
@@ -906,10 +904,10 @@ fn an_opening_larger_than_a_session_holds_refuses_main_as_invalid() {
         panic!("expected an admitted run, got {emitted:?}");
     };
     let emitted = h.step(Event::Below(crate::Below::Read { owner: *run, read: run::Read::Missing }));
-    let [Request::Lower(crate::Lower::Probe { .. })] = &*emitted else {
+    let [Request::Lower(crate::Lower::ProbeHooks { .. })] = &*emitted else {
         panic!("writable directory probes checks before opening: {emitted:?}");
     };
-    let emitted = h.step(Event::Below(crate::Below::Probed { owner: *run, executable: false }));
+    let emitted = h.step(Event::Below(crate::Below::HooksProbed { owner: *run, hooks: None }));
     let [Request::Answer { to: _, answer, read: _, detail: _ }] = &*emitted else {
         panic!("expected the run's answer, got {emitted:?}");
     };
@@ -1134,7 +1132,6 @@ fn assert_no_provider_completion(emitted: &[Request]) {
                 | crate::Lower::Job { .. }
                 | crate::Lower::CancelIo { .. }
                 | crate::Lower::Read { .. }
-                | crate::Lower::Probe { .. }
                 | crate::Lower::ProbeHooks { .. }
                 | crate::Lower::Check { .. }
                 | crate::Lower::Abort { .. },
@@ -1450,8 +1447,8 @@ fn convention_workspace() -> Workspace {
 /// not to Smith's selection. Read-only mounts supply guides but no check probe.
 fn convention_main(harness: &mut Harness, selected: Option<run::Conventions>) -> (Token, Token, Prompt) {
     let (guide_path, check_path) = match &selected {
-        Some(conventions) => (conventions.guide.as_ref(), conventions.checks.as_ref()),
-        None => (b"AGENTS.md".as_slice(), b".smith/check".as_slice()),
+        Some(conventions) => (conventions.guide.as_ref(), conventions.hooks.as_deref().unwrap_or(b".smith/hooks")),
+        None => (b"AGENTS.md".as_slice(), b".smith/hooks".as_slice()),
     };
     let guide_path = bytes(guide_path);
     let check_path = bytes(check_path);
@@ -1506,14 +1503,17 @@ fn convention_main(harness: &mut Harness, selected: Option<run::Conventions>) ->
         owner: run,
         read: run::Read::Text { text: bytes(text), whole: false },
     }));
-    let [Request::Lower(crate::Lower::Probe { owner, at, deadline })] = emitted.as_ref() else {
+    let [Request::Lower(crate::Lower::ProbeHooks { owner, at, deadline })] = emitted.as_ref() else {
         panic!("only writable directory has a check probe: {emitted:?}");
     };
     assert_eq!(*owner, run);
     assert_eq!(at.root, Token::new(900));
     assert_eq!(at.path, check_path);
     assert_eq!(*deadline, Time::ZERO.saturating_add(LIMITS.run.io_timeout));
-    let emitted = harness.step(Event::Below(crate::Below::Probed { owner: run, executable: true }));
+    let emitted = harness.step(Event::Below(crate::Below::HooksProbed {
+        owner: run,
+        hooks: Some(run::Hooks { deliver: run::Hook::Executable, finish: run::Hook::Executable }),
+    }));
     let [Request::Lower(crate::Lower::Read { owner, at, .. })] = emitted.as_ref() else {
         panic!("readonly mount still supplies a guide: {emitted:?}");
     };
@@ -1538,23 +1538,22 @@ fn convention_main(harness: &mut Harness, selected: Option<run::Conventions>) ->
     if guide_path.as_ref() != b"AGENTS.md" {
         assert!(skein_lib::bytes::find(system, b"AGENTS.md").is_none());
     }
-    if check_path.as_ref() != b".temper/pre-pr" {
-        assert!(skein_lib::bytes::find(system, b".temper/pre-pr").is_none());
-    }
+    assert!(skein_lib::bytes::find(system, b".temper/pre-pr").is_none());
     (run, main, prompt)
 }
 
 #[test]
-fn caller_conventions_select_default_custom_and_explicit_legacy_check_delivery_paths() {
+fn caller_conventions_select_default_and_custom_hooks() {
     for (selected, expected_path) in [
-        (None, b".smith/check".as_slice()),
+        (None, b".smith/hooks/finish".as_slice()),
+        (Some(run::Conventions { guide: bytes(b"AGENTS.md"), hooks: None }), b".smith/hooks/finish".as_slice()),
         (
-            Some(run::Conventions { guide: bytes(b"docs/WORKFLOW"), checks: bytes(b".ci/check-suite"), hooks: None }),
-            b".ci/check-suite".as_slice(),
+            Some(run::Conventions { guide: bytes(b"docs/WORKFLOW"), hooks: Some(bytes(b".ci/check-suite")) }),
+            b".ci/check-suite/finish".as_slice(),
         ),
         (
-            Some(run::Conventions { guide: bytes(b"AGENTS.md"), checks: bytes(b".temper/pre-pr"), hooks: None }),
-            b".temper/pre-pr".as_slice(),
+            Some(run::Conventions { guide: bytes(b"AGENTS.md"), hooks: Some(bytes(b".temper/hooks")) }),
+            b".temper/hooks/finish".as_slice(),
         ),
     ] {
         let mut harness = Harness::new();
@@ -1612,7 +1611,7 @@ fn custom_check_cancellation_waits_for_the_abort_terminal() {
     let mut harness = Harness::new();
     let (run, main, _) = convention_main(
         &mut harness,
-        Some(run::Conventions { guide: bytes(b"docs/WORKFLOW"), checks: bytes(b".ci/check-suite"), hooks: None }),
+        Some(run::Conventions { guide: bytes(b"docs/WORKFLOW"), hooks: Some(bytes(b".ci/check-suite")) }),
     );
     let emitted = harness.answer(
         main,
@@ -1666,9 +1665,9 @@ fn invalid_conventions_are_refused_at_original_root_start_before_any_effect() {
         for bad_guide in [true, false] {
             let mut harness = Harness::new();
             let conventions = if bad_guide {
-                run::Conventions { guide: bytes(path), checks: bytes(b".ci/check"), hooks: None }
+                run::Conventions { guide: bytes(path), hooks: Some(bytes(b".ci/check")) }
             } else {
-                run::Conventions { guide: bytes(b"docs/GUIDE"), checks: bytes(path), hooks: None }
+                run::Conventions { guide: bytes(b"docs/GUIDE"), hooks: Some(bytes(path)) }
             };
             let emitted = harness.step(Event::Start(crate::Start {
                 workspace: Some(workspace()),
@@ -1749,8 +1748,7 @@ fn maximum_custom_guide_headings_obey_the_session_receiving_limit_after_discover
         let selected = if maximum_paths {
             Some(run::Conventions {
                 guide: Box::new([b'g'; run::Conventions::PATH_CAPACITY]),
-                checks: Box::new([b'c'; run::Conventions::PATH_CAPACITY]),
-                hooks: None,
+                hooks: Some(Box::new([b'c'; run::Conventions::PATH_CAPACITY])),
             })
         } else {
             None
@@ -1858,8 +1856,8 @@ fn scalar_prepared(charter: Charter) -> (Harness, Box<[Request]>) {
     };
     let emitted = harness.step(Event::Below(crate::Below::Read { owner: *run, read: run::Read::Missing }));
     let prepared = match emitted.as_ref() {
-        [Request::Lower(crate::Lower::Probe { owner, .. })] => {
-            harness.step(Event::Below(crate::Below::Probed { owner: *owner, executable: false }))
+        [Request::Lower(crate::Lower::ProbeHooks { owner, .. })] => {
+            harness.step(Event::Below(crate::Below::HooksProbed { owner: *owner, hooks: None }))
         }
         _ => emitted,
     };
@@ -2029,8 +2027,8 @@ fn the_selected_endpoint_progress_reaches_the_original_root_completion() {
         assert_eq!(run, owner);
         let emitted = harness.step(Event::Below(crate::Below::Read { owner: *owner, read: run::Read::Missing }));
         let prepared = match emitted.as_ref() {
-            [Request::Lower(crate::Lower::Probe { owner, .. })] => {
-                harness.step(Event::Below(crate::Below::Probed { owner: *owner, executable: false }))
+            [Request::Lower(crate::Lower::ProbeHooks { owner, .. })] => {
+                harness.step(Event::Below(crate::Below::HooksProbed { owner: *owner, hooks: None }))
             }
             [Request::Lower(crate::Lower::Complete { .. })] => emitted,
             _ => panic!("original root preparation: {emitted:?}"),
