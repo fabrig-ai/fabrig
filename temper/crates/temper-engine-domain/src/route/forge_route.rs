@@ -228,6 +228,7 @@ pub(super) fn restore_links(domain: &mut Domain, env: &Env<Limits>, decision: &m
     outputs(domain, env, decision, &mut output);
     if let Err(failure) = linked {
         let phase = Some(jig_domain_core::start::Phase::RestoreConnector { connector: domain.config.forge_connector });
+        domain.start_phase = phase;
         let stop = match failure {
             forge::StartLink::Row(key) => crate::StartStop::ForgeRow(key),
             forge::StartLink::Fit(failure) => crate::StartStop::ForgeFit { phase, failure },
@@ -1909,11 +1910,19 @@ fn configured_gates(
 }
 
 fn review_roster(domain: &mut Domain, env: &Env<Limits>, task: u64) -> Option<jig_domain_contract::settings::Roster> {
-    const REQUEST: Token = Token::new(0);
     let project = domain.forge.repository(domain.forge.change(task)?.repository)?.project;
-    let connector = Connector(domain.config.forge_connector);
+    project_roster(&mut domain.engine, env, Connector(domain.config.forge_connector), project)
+}
+
+pub(super) fn project_roster(
+    engine: &mut jig_domain_core::Engine,
+    env: &Env<Limits>,
+    connector: Connector,
+    project: u32,
+) -> Option<jig_domain_contract::settings::Roster> {
+    const REQUEST: Token = Token::new(0);
     let up = Up::Effects(effects::Up::ProjectRoster { request: REQUEST, project });
-    let mut output = crate::engine::step(&mut domain.engine, env, engine::Event::Connector(connector, up));
+    let mut output = crate::engine::step(engine, env, engine::Event::Connector(connector, up));
     let Some(engine::Request::Ask(source, Ask::Effects(effects::Ask::ProjectRoster { request: REQUEST, facts }))) =
         output.pop()
     else {
@@ -5748,7 +5757,18 @@ fn outputs_judging(
             forge::Request::MarkedForges => domain.mark_forges(),
             forge::Request::PartMarked { task } => super::parts::marked(domain, task),
             forge::Request::Waits { task, waits } => {
-                super::forge_up(domain, Up::Procedures(procedures::Up::Waits { task, waits }));
+                // A forge record and its panel can outlive the procedure that owns its waits.
+                if let Some(context) = domain.forge.procedure_context(task)
+                    && match context.phase {
+                        tasks::Phase::Ended(_) => false,
+                        tasks::Phase::Waiting
+                        | tasks::Phase::Active(_)
+                        | tasks::Phase::Held { .. }
+                        | tasks::Phase::Closing(_) => true,
+                    }
+                {
+                    super::forge_up(domain, Up::Procedures(procedures::Up::Waits { task, waits }));
+                }
             }
             forge::Request::Marked { tasks } => {
                 const {
@@ -5789,7 +5809,7 @@ fn outputs_judging(
                 | forge::Stored::Writer(_)
                 | forge::Stored::PersonLink(_) = &record
                 {
-                    domain.give_signers();
+                    domain.give_signers(env);
                 }
                 if let forge::Stored::Entry { entry, .. } = &record {
                     entry_numbers::keep(domain, env, entry.number);
@@ -5837,8 +5857,12 @@ fn outputs_judging(
                 }
             }
             forge::Request::Erase { key } => {
-                if let forge::Key::Forge(_) | forge::Key::Repository(_) | forge::Key::Writer(_) = &key {
-                    domain.give_signers();
+                if let forge::Key::Forge(_)
+                | forge::Key::Repository(_)
+                | forge::Key::Writer(_)
+                | forge::Key::PersonLink { .. } = &key
+                {
+                    domain.give_signers(env);
                 }
                 if let forge::Key::Milestone(task) = &key {
                     super::parts::marked(domain, *task);
@@ -5918,7 +5942,7 @@ fn outputs_judging(
                         );
                         match outcome {
                             Ok(seeds) => {
-                                domain.give_signers();
+                                domain.give_signers(env);
                                 report_adoption(domain, &adopted.repository);
                                 // A non-home writer also waits for its adoption to be durable
                                 // before the forge can observe its own .temper/ revision.

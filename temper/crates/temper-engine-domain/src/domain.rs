@@ -380,6 +380,11 @@ impl Domain {
                 return flight.reply_bound;
             }
         }
+        if let Some(run) = self.claimed_run(key.task, key.attempt)
+            && let Some(channel) = run.channel
+        {
+            return self.attempt_reply_bound(channel);
+        }
         self.limits.host_reply_bytes
     }
 
@@ -1253,13 +1258,26 @@ fn finish_close(
         out.push(Request::Stop);
         return false;
     }
-    let mut outputs = Queue::uncapped();
-    if domain.start_runtime() {
-        engine::finish(&mut domain.engine, &environment_core(env), &mut outputs);
-    }
-    let finished = outputs.is_empty();
-    route_engine_requests(domain, env, &mut decision, outputs);
     route_into(domain, env, &mut decision);
+    let mut finished = true;
+    while domain.start_runtime() && domain.start_stop.is_none() {
+        let mut outputs = Queue::uncapped();
+        engine::finish(&mut domain.engine, &environment_core(env), &mut outputs);
+        if outputs.is_empty() {
+            break;
+        }
+        finished = false;
+        route_engine_requests(domain, env, &mut decision, outputs);
+        route_into(domain, env, &mut decision);
+        if domain.stopping {
+            break;
+        }
+    }
+    if domain.start_stop.is_some() {
+        domain.kinds = Box::default();
+        out.push(Request::Stop);
+        return false;
+    }
     domain.kinds = Box::default();
     domain.refresh_status(env);
     if finishing_only && !decision.overrun() {

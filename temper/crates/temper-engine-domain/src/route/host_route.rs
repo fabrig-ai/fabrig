@@ -641,7 +641,13 @@ pub(super) fn take_up(
     flight.project_open = caller.project_open;
     flight.deadline = Some(deadline);
     flight.requester = Some(caller.delegation.requester);
-    if let ops::Payer::Party(person) = caller.context.payer {
+    if let ops::Party::Task(requester) = caller.delegation.requester
+        && let Some(parent) = caller.context.lineage.first()
+        && parent.task == requester
+        && parent.requester == (ops::Party::Deployment { project: caller.delegation.project })
+        && let ops::Executor::Procedure { .. } = parent.executor
+        && let ops::Payer::Party(person) = caller.context.payer
+    {
         flight.read_payer = Some(person);
     }
     if super::forge_route::status_route::status_agent(caller.context.executor) {

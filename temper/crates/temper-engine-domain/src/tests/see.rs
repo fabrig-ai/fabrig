@@ -404,7 +404,14 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
             assert!(domain.work.is_empty(), "a refused first read stops");
             assert_eq!(
                 delivered(&mut domain, &env, decision, line.as_bytes()),
-                SeeAnswer::NotRead(if why == Why::Busy { SeeNotRead::Busy } else { SeeNotRead::Unknown })
+                SeeAnswer::NotRead(if why == Why::Busy {
+                    SeeNotRead::Busy
+                } else {
+                    match requester {
+                        Party::Task(_) | Party::Deployment { .. } => SeeNotRead::NoPerson,
+                        Party::Person(_) => SeeNotRead::Unknown,
+                    }
+                })
             );
             continue;
         }

@@ -87,7 +87,11 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             );
         }
         Assemble::ProofRestored { task, attempt, tools, project, requester, executor, contract } => {
-            crate::link::keep_run(domain, task, crate::link::Run { attempt, project, requester, executor, contract });
+            crate::link::keep_run(
+                domain,
+                task,
+                crate::link::Run { attempt, project, requester, executor, contract, channel: None },
+            );
             super::settings_parts::restored(domain, task, attempt, tools);
         }
         Assemble::ProofDropped { task, attempt } => {

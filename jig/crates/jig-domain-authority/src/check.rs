@@ -110,6 +110,28 @@ pub struct ExecutorFinding {
     pub source: Source,
 }
 
+fn named_executors(
+    task: &Delegate,
+    kinds: &[crate::Executor],
+    member: u32,
+    source: Source,
+    denied: bool,
+    out: &mut Queue<ExecutorFinding>,
+) {
+    if denied {
+        out.push(ExecutorFinding { member, executor: task.executor, source });
+    }
+    let descendants = &task.authority.delegation.kinds;
+    for (at, &executor) in descendants.iter().enumerate() {
+        if executor != task.executor
+            && !kinds.contains(&executor)
+            && !descendants.get(..at).expect("earlier kinds in this member").contains(&executor)
+        {
+            out.push(ExecutorFinding { member, executor, source });
+        }
+    }
+}
+
 /// Batch reservations are all-or-nothing. Every direct child consumes one lifetime task slot in
 /// addition to the capacity allotted below that child. Root's pure bounded creation check,
 /// returning the strictest answer and proposed replacement funding numbers only on allowance.
@@ -203,16 +225,20 @@ fn batch(
                 Source::Project => &policy.ceiling.delegation.kinds,
                 Source::Deployment => &domain.rules().ceiling.delegation.kinds,
             };
-            if !kinds.contains(&task.executor) {
+            let denied = !kinds.contains(&task.executor);
+            if denied {
                 let strict = if origin == source { task_answer } else { Answer::Refuse };
                 find(&mut answer, why, strict, Finding::Executor { source: origin });
-                if let Some(ref mut executors) = executors {
-                    executors.push(ExecutorFinding {
-                        member: u32::try_from(at).expect("checked batch count"),
-                        executor: task.executor,
-                        source: origin,
-                    });
-                }
+            }
+            if let Some(ref mut executors) = executors {
+                named_executors(
+                    task,
+                    kinds,
+                    u32::try_from(at).expect("checked batch count"),
+                    origin,
+                    denied,
+                    executors,
+                );
             }
         }
         spend = match spend {

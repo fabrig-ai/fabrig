@@ -180,6 +180,7 @@ fn review_root() -> (Domain, skein_lib::Env<crate::Limits>, u64) {
         &env,
         task,
         Run {
+            channel: None,
             attempt: 1,
             project: 1,
             requester: tasks::Party::Task(7),

@@ -85,6 +85,12 @@ impl Driver {
             self.connect_forges();
         }
     }
+    /// Copy the configuration used by this driver's restart oracle.
+    #[must_use]
+    pub fn restart_configuration(&self) -> engine::Config {
+        crate::oracle::config::copy(&self.restart_config)
+    }
+
     /// Replace a root together with the configuration used by its restart oracle.
     pub fn replace_root(&mut self, mut configuration: engine::Config) {
         for worker in &mut configuration.core.defaults.workers {

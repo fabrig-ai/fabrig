@@ -250,11 +250,6 @@ fn project_refusal(domain: &Domain, facts: &Facts, asked: &settings::Asked, chec
         ) {
             return Some(why);
         }
-        if landing.temper_dir_sign_off
-            && let Some(why) = sign_off_refusal(domain, facts, asked.scope)
-        {
-            return Some(why);
-        }
         if let Some(repairs) = &landing.repairs {
             return project_settings::repair_refusal(
                 &facts.current,
@@ -267,41 +262,35 @@ fn project_refusal(domain: &Domain, facts: &Facts, asked: &settings::Asked, chec
     project_settings::refusal(facts, forge, asked, standing_owner, check_file)
 }
 
-fn sign_off_refusal(domain: &Domain, facts: &Facts, project: u32) -> Option<Box<[u8]>> {
-    let owner = jig_domain_core_vocabulary::people::Role::Owner.number();
-    for (forge, host) in domain.forge.writable_forges(project) {
-        if fake_forge(domain, forge) {
-            return Some(b"temper_dir_sign_off: the playground's forge has no accounts".as_slice().into());
-        }
-        if eligible_roster(domain, project_settings::members(facts, project), forge, owner) == 0 {
-            return Some(skein_lib::bytes::concat(&[
-                b"temper_dir_sign_off: no eligible project owner on forge ",
-                host,
-            ]));
-        }
-    }
-    None
-}
-
 impl Domain {
     /// Projected signer availability, not a setting (temper/docs/design/protocol/temper-dir.md, 8.2).
-    pub(crate) fn give_signers(&mut self) {
+    pub(crate) fn give_signers(&mut self, env: &Env<Limits>) {
         let pairs = self.forge.writable_forge_pairs();
         let mut signers = skein_lib::Map::with_capacity(pairs.len());
+        let mut owner_signers = skein_lib::Set::with_capacity(pairs.len());
+        let connector = jig_domain_contract::Connector(self.config.forge_connector);
+        let owner = jig_domain_core_vocabulary::people::Role::Owner.number();
+        let mut read_project = None;
+        let mut roster = None;
         for (&(project, forge), &host) in &pairs {
-            let roster = self.engine.project_roster(project);
-            let owner = jig_domain_core_vocabulary::people::Role::Owner.number();
             let gap = if fake_forge(self, forge) {
                 Some(forge::Signers::Playground)
-            } else if eligible_roster(self, &roster.members, forge, owner) == 0 {
-                Some(forge::Signers::NoOwner(host.into()))
             } else {
-                None
+                if read_project != Some(project) {
+                    roster = super::forge_route::project_roster(&mut self.engine, env, connector, project);
+                    read_project = Some(project);
+                }
+                let eligible =
+                    if let Some(roster) = &roster { eligible_roster(self, &roster.members, forge, owner) } else { 0 };
+                if eligible == 0 { Some(forge::Signers::NoOwner(host.into())) } else { None }
             };
             if let Some(gap) = gap {
                 signers.insert((project, forge), gap).expect("one signer gap per forge and project");
+            } else {
+                owner_signers.insert((project, forge)).expect("one signer set per forge and project");
             }
         }
+        self.forge.take_temper_dir_owner_signers(owner_signers);
         self.forge.give_signers(signers);
     }
 }
@@ -493,6 +482,9 @@ pub(super) fn work_signers(
 }
 
 fn fake_forge(domain: &Domain, forge: u16) -> bool {
+    if let Some(record) = domain.forge.record(forge) {
+        return record.mode == forge::Mode::Fake;
+    }
     match domain.forge.configured(forge) {
         Some(configured) => configured.mode == temper_engine_domain_forge::Mode::Fake,
         None => false,
@@ -713,13 +705,13 @@ pub(super) fn read(
                     None => None,
                 },
                 revision,
-                areas_from: if kind == 14 { held_areas(&domain.forge, setting_scope) } else { None },
-                combine_from: if kind == 18 {
+                areas_from: if kind == 14 && number == 1 { held_areas(&domain.forge, setting_scope) } else { None },
+                combine_from: if kind == 4 && number == 1 {
                     temper_engine_domain_translate::project_ways::held_combine(&domain.forge, setting_scope)
                 } else {
                     None
                 },
-                files: if kind == 17 || kind == 18 {
+                files: if (kind == 4 || kind == 5) && number == 1 {
                     temper_engine_domain_translate::project_ways::repository_files(&domain.forge, setting_scope)
                 } else {
                     Box::new([])

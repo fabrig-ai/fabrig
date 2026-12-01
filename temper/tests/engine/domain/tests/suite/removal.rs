@@ -113,7 +113,7 @@ fn stop_cancelled_runs(d: &mut Driver) {
 
 fn crash(d: &mut Driver, seed: u64) {
     d.store.crash(seed);
-    let mut config = walking::config(71);
+    let mut config = d.restart_configuration();
     config.forges = Box::new([]);
     config.identities = Box::new([]);
     config.forge.writers = Box::new([]);
@@ -140,7 +140,8 @@ fn fixture() -> (Driver, u64, u64) {
         panic!("live producer")
     };
     let tasks::Party::Task(change) = row.requester else { panic!("change producer") };
-    let mut d = Driver::cold(world.store, walking::config(71), &world.env.limits);
+    let config = world.restart_configuration();
+    let mut d = Driver::cold(world.store, config, &world.env.limits);
     d.env = world.env;
     d.root = world.root;
     d.ends = world.ends;

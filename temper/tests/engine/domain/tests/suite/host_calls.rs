@@ -1420,9 +1420,10 @@ fn reference_person_world(missing: &str) -> (PersonWorld, engine::Assignment) {
 
 fn reference_existing_policy(world: &mut PersonWorld, policy: jig_domain_core::ConfiguredPolicy) {
     use jig_domain_core::settings as s;
+    let against = world.root.settings_revision();
     world.send(engine::Event::Party({
         let change = Box::new(s::Change {
-            against: 1,
+            against,
             running: s::Running::Stays,
             items: Box::new([s::Item {
                 setting: s::Setting::ProjectPolicy { project: 1 },
@@ -1452,7 +1453,8 @@ fn reference_existing_policy(world: &mut PersonWorld, policy: jig_domain_core::C
     assert!(
         world.web_replies.iter().any(|reply| matches!(
             reply,
-            jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::SettingsChanged { revision: 2 })
+            jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::SettingsChanged { revision })
+                if *revision == against + 1
         )),
         "existing project updated: {:?}",
         world.web_replies

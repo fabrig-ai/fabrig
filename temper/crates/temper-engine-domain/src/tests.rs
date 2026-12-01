@@ -736,6 +736,7 @@ pub(crate) fn restore_people(
 pub(crate) fn place_run_proof(domain: &mut Domain, task: u64, worker: Option<u32>, attempt: u64, placement: Token) {
     if let Some(row) = test_access::core(&domain.engine).tasks.task(task) {
         let facts = crate::link::Run {
+            channel: None,
             attempt,
             project: row.project,
             requester: row.requester,

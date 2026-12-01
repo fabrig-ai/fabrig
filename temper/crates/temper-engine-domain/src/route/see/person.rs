@@ -110,6 +110,7 @@ fn answered_part(domain: &mut Domain, to: ReplyTo, answer: Part) {
     let project = flight.project.expect("caller project");
     let party = read_person(flight);
     let access = flight.see_access;
+    let no_person = flight.requester.is_some() && party.is_none();
     let (see, _) = flight_context(&mut flight.render);
     let address = super::address(&see.line, project);
     let person = match &mut see.reading {
@@ -126,6 +127,9 @@ fn answered_part(domain: &mut Domain, to: ReplyTo, answer: Part) {
     match next {
         Step::Read(read) => {
             ask(domain, ReplyTo::new(right), key, read);
+        }
+        Step::Deliver(Some(SeeNotRead::Unknown)) if no_person => {
+            deliver(domain, right, SeeAnswer::NotRead(SeeNotRead::NoPerson));
         }
         Step::Deliver(Some(why)) => deliver(domain, right, SeeAnswer::NotRead(why)),
         Step::Deliver(None) => {

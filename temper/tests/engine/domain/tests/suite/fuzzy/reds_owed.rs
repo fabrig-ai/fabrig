@@ -151,7 +151,7 @@ fn reopen(driver: &mut Driver, run: &engine::Assignment) {
 
 fn run(seed: u64) -> (Vec<forge::Finding>, Vec<Vec<(u64, u32)>>) {
     let (mut driver, run, repair, _) = super::findings::scenario();
-    let milestone_rows: Vec<_> = MILESTONES
+    let mut milestone_rows: Vec<_> = MILESTONES
         .into_iter()
         .map(|task| Record::Forge {
             row: Box::new(forge::Stored::Milestone(forge::MilestoneRow {
@@ -170,6 +170,29 @@ fn run(seed: u64) -> (Vec<forge::Finding>, Vec<Vec<(u64, u32)>>) {
             })),
         })
         .collect();
+    // A project member sees the forge's totals through jig's retained task read.
+    let mut retained = driver.task(run.task).expect("run to supply the fixture's project and requester").clone();
+    for number in MILESTONES {
+        retained.number = number;
+        retained.root = number;
+        retained.depth = 0;
+        retained.label = 8;
+        retained.executor = jig_domain_tasks::Executor::Procedure {
+            connector: jig_domain_core::RECURRING,
+            code: jig_domain_core::GATHERING,
+        };
+        retained.ended_at = Some(Wall::EPOCH);
+        retained.phase =
+            jig_domain_tasks::Phase::Ended(jig_domain_tasks::Ending::Done(jig_domain_tasks::TaskResult::Report {
+                words: Box::new([]),
+            }));
+        milestone_rows.push(Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Summary(Box::new(
+            jig_domain_tasks::TaskSummary::of(&retained),
+        )))));
+        milestone_rows.push(Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Ended(Box::new(
+            retained.clone(),
+        )))));
+    }
     driver.store.seed(milestone_rows.into_boxed_slice(), Box::new([]));
     reopen(&mut driver, &run);
     let mut rng = Rng::new(seed);

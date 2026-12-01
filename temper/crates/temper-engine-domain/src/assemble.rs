@@ -23,6 +23,7 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
                 domain,
                 task,
                 crate::link::Run {
+                    channel: None,
                     attempt,
                     project,
                     requester,
@@ -52,6 +53,7 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
                 domain,
                 task,
                 crate::link::Run {
+                    channel: None,
                     attempt,
                     project,
                     requester,

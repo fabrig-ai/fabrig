@@ -452,6 +452,7 @@ fn land_method(
     assert!(row.way_policy.is_none());
     assert_eq!(row.change.gates.iter().map(|gate| gate.number).collect::<Vec<_>>(), [1]);
     approve(world, &reviewer);
+    post_approval_read(world, task, OWNER);
     landed(world, task);
     let head = translate::commit(head);
     assert!(

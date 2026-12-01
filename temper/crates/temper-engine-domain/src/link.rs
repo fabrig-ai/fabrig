@@ -37,6 +37,7 @@ enum Diagnostic {
 #[derive(Hash, Debug)]
 pub(crate) struct Run {
     pub attempt: u64,
+    pub channel: Option<Token>,
     pub project: u32,
     pub requester: tasks::Party,
     pub executor: tasks::Executor,
@@ -260,6 +261,11 @@ pub(crate) fn delivery(
     match down {
         port::Down::Assign(value) => {
             let assignment = assignment(domain, *value);
+            if let Some(run) = domain.claimed_runs.get_mut(&assignment.task)
+                && run.attempt == assignment.attempt
+            {
+                run.channel = Some(channel);
+            }
             crate::route::forge_route::subscribe_documents(domain, env, &assignment);
             crate::route::forge_route::push_admission::keep(
                 domain,

@@ -129,6 +129,25 @@ impl Snapshot {
         Ok(())
     }
 
+    #[must_use]
+    pub fn session_expired(&self, sign_in: u64, wall: skein_lib::Wall) -> bool {
+        let key = Key::Core(core::Key::People(people::Key::SignIn(sign_in)));
+        matches!(self.rows.get(&key), Some(Record::Core(core::Record::People(people::Stored::SignIn { expires, .. }))) if *expires <= wall)
+    }
+
+    /// Compare at the read's wall: advancing a surviving peer's reply timer may expire a sign-in.
+    pub fn compare_answer_at(&self, index: usize, answer: Answer, wall: skein_lib::Wall) -> Result<(), String> {
+        let (sign_in, read) = &self.queries[index];
+        if self.session_expired(*sign_in, wall) {
+            return if answer == Answer::None(core::reads::Why::SignedOut) {
+                Ok(())
+            } else {
+                Err(format!("restart oracle {read:?}, expired sign-in {sign_in}: expected SignedOut, got {answer:?}"))
+            };
+        }
+        self.compare_answer(index, answer)
+    }
+
     pub fn compare_answer(&self, index: usize, answer: Answer) -> Result<(), String> {
         let before = &self.answers[index];
         // Exact equality also implies equality under the pair's durable projection.

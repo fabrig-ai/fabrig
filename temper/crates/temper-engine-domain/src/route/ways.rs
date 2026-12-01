@@ -63,12 +63,6 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
             jig_domain_core_vocabulary::people::Stored::Roles { project, .. }
             | jig_domain_core_vocabulary::people::Stored::Policy { project, .. },
         ) => mark(domain, *project),
-        Record::Tasks(
-            jig_domain_core_vocabulary::tasks::Stored::Live(task)
-            | jig_domain_core_vocabulary::tasks::Stored::Ended(task),
-        ) if task.label == 3 => {
-            mark(domain, task.project);
-        }
         Record::Core(_) | Record::People(_) | Record::Tasks(_) | Record::Notes(_) | Record::Accounts(_) => {}
     }
 }

@@ -2876,6 +2876,12 @@ impl World {
         self.restart_same();
     }
 
+    /// The fixture's deployed configuration, for a story that moves its store to a different driver.
+    #[must_use]
+    pub fn restart_configuration(&self) -> engine::Config {
+        crate::oracle::config::copy(&self.restart_config)
+    }
+
     pub fn restart_same(&mut self) {
         self.restart_domain(crate::oracle::config::copy(&self.restart_config), true);
     }
@@ -4899,12 +4905,15 @@ impl World {
         snapshot.compare_rows_after_restart(&self.store.rows).unwrap_or_else(|finding| panic!("{finding}"));
         crate::oracle::compare_forges(forges, self.root.forges()).unwrap_or_else(|finding| panic!("{finding}"));
         for (index, (sign_in, read)) in snapshot.queries.iter().enumerate() {
+            let wall = self.env.wall;
             let answer = self.oracle_read(*sign_in, read.clone());
-            snapshot.compare_answer(index, answer).unwrap_or_else(|finding| panic!("{finding}"));
+            snapshot.compare_answer_at(index, answer, wall).unwrap_or_else(|finding| panic!("{finding}"));
         }
         for ((sign_in, project, subject), before) in subjects.iter().zip(documents) {
+            let expired = snapshot.session_expired(*sign_in, self.env.wall);
             let after = self.oracle_document(*sign_in, *project, *subject);
-            crate::oracle::compare_forge(*project, *subject, before, after)
+            let expected = if expired { None } else { before };
+            crate::oracle::compare_forge(*project, *subject, expected, after)
                 .unwrap_or_else(|finding| panic!("{finding}"));
         }
         self.oracle_settle();

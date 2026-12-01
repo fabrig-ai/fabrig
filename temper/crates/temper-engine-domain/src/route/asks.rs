@@ -529,6 +529,7 @@ pub(super) fn connector_ask(
                 if let settings::Ask::Revision { facts } = &ask {
                     super::page_reads::keep_public_setting(domain, facts);
                     domain.work_settings.revision(facts);
+                    domain.give_signers(env);
                     super::findings::keep_areas(domain, facts);
                     domain.forge.revise_charter_floors(&facts.current);
                     super::playground::revision(domain, facts);
@@ -597,6 +598,9 @@ pub(super) fn connector_ask(
         Ask::Effects(effects::Ask::CharterHolder { project, charter, label, task }) => {
             if connector == domain.config.forge_connector {
                 domain.forge.charter_holder_notice(project, charter, label, task);
+                if label == 3 {
+                    super::ways::mark(domain, project);
+                }
             }
         }
         Ask::Resources(resources::Ask::WriterTaken { task, resource, writer }) => {

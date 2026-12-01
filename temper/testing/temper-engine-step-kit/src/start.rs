@@ -221,7 +221,11 @@ pub fn start_engine_with_reports(
                 )
                 | Peer::Account(_),
             )
-            | jig_domain_core::Request::Ask(_, Ask::Lifecycle(lifecycle::Ask::CatchUp)) => continue,
+            | jig_domain_core::Request::Ask(
+                _,
+                Ask::Lifecycle(lifecycle::Ask::CatchUp)
+                | Ask::Settings(jig_domain_contract::settings::Ask::Revision { .. }),
+            ) => continue,
             other => panic!("unexpected engine startup output: {other:?}"),
         };
         api::step(engine, env, input, &mut outputs);

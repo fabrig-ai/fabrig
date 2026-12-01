@@ -171,7 +171,17 @@ pub(crate) fn file_root() -> (Domain, Env<Limits>) {
     let mut limits = resume_fixture::limits();
     limits.forge.repositories = 4;
     limits.forge.client.repositories = 4;
-    resume_fixture::root_with_config_and_limits(resume_fixture::config(7), &limits)
+    let records = [
+        crate::Record::Core(core::Record::People(people::Stored::Person {
+            number: READER,
+            identity: people::Identity { key: forge::user_key(1, 7), login: Box::new([]), name: Box::new([]) },
+        })),
+        crate::Record::Core(core::Record::People(people::Stored::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: READER, role: people::Role::Owner }]),
+        })),
+    ];
+    resume_fixture::root_with_records(resume_fixture::config(7), &limits, &records)
 }
 
 /// The four repositories have a taken file, a newly saved file, no file,

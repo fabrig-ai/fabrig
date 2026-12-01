@@ -499,7 +499,7 @@ pub(crate) fn route_engine_requests(
                     save_connector_answer(domain, &env.limits, decision, row.key);
                 }
                 if let core::Record::People(people::Stored::Person { .. } | people::Stored::Roles { .. }) = &record {
-                    domain.give_signers();
+                    domain.give_signers(env);
                 }
                 let write = Write::Save(Record::Core(record));
                 domain.hold_bytes(crate::budget::turn_bytes(&write));
@@ -517,7 +517,7 @@ pub(crate) fn route_engine_requests(
             }
             store::Write::Erase(key) => {
                 if let core::Key::People(people::Key::Person(_) | people::Key::Roles(_)) = &key {
-                    domain.give_signers();
+                    domain.give_signers(env);
                 }
                 if let core::Key::Core(core::CoreKey::Settings(core::settings::Key::ProjectCharters {
                     project,

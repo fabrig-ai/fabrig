@@ -270,7 +270,7 @@ fn a_note_write_to_another_project_is_refused() {
 /// The startup fixture has finished restoring; deliver its proof notice at the root's port.
 pub(crate) fn restored_proof(root: &mut Domain, env: &Env<Limits>, task: u64, run: crate::link::Run) {
     use core::engine::{Peer, host::Assemble};
-    let crate::link::Run { attempt, project, requester, executor, contract } = run;
+    let crate::link::Run { attempt, project, requester, executor, contract, channel: _ } = run;
     let mut requests = Queue::with_capacity(1);
     requests.push(core::Request::Now(Peer::Hosting(Assemble::ProofRestored {
         task,
@@ -299,6 +299,7 @@ fn a_restored_change_attempt_names_its_pushed_resource() {
         &env,
         TASK,
         crate::link::Run {
+            channel: None,
             attempt: ATTEMPT,
             project: PROJECT,
             requester: tasks::Party::Person(1),
@@ -359,6 +360,7 @@ fn a_restored_requester_is_you_in_the_settings_inventory() {
         &env,
         task,
         crate::link::Run {
+            channel: None,
             attempt: ATTEMPT,
             project: PROJECT,
             requester: tasks::Party::Person(OWNER),
