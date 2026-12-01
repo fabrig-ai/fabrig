@@ -90,10 +90,19 @@ pub(super) fn stock_request(world: &World, template: &jig_domain_core::Template)
 }
 
 pub(super) fn stock_goal_world() -> (World, jig_domain_people::PartyIntent) {
+    stock_goal_world_with_inbox(None)
+}
+
+fn stock_goal_world_with_inbox(inbox: Option<u32>) -> (World, jig_domain_people::PartyIntent) {
     let defaults = stock_defaults();
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     limits.documents.lines = 8;
     limits.forge.change_policy.questions = 1;
+    if let Some(inbox) = inbox {
+        limits.tasks.inbox_messages = inbox;
+        limits.tasks.run_inbox = inbox;
+        limits.people.inbox_entries = inbox;
+    }
     let mut world = World::configured_stock_limits_with(
         &defaults,
         &stock::box_model(),
@@ -126,6 +135,15 @@ pub(super) fn running_stock_goal() -> (World, engine::Assignment, Box<[u8]>) {
 pub(super) fn running_stock_goal_after(before: fn(&mut World)) -> (World, engine::Assignment, Box<[u8]>) {
     let (mut world, request) = stock_goal_world();
     before(&mut world);
+    run_stock_goal(world, request)
+}
+
+pub(super) fn running_stock_goal_with_inbox(room: u32) -> (World, engine::Assignment, Box<[u8]>) {
+    let (world, request) = stock_goal_world_with_inbox(Some(room));
+    run_stock_goal(world, request)
+}
+
+fn run_stock_goal(mut world: World, request: jig_domain_people::PartyIntent) -> (World, engine::Assignment, Box<[u8]>) {
     let outcome = ask(&mut world, GOAL_REQUEST, request);
     let people::Outcome::Created { first: goal, last, .. } = outcome else {
         panic!("stock goal must be admitted: {outcome:?}")

@@ -13336,6 +13336,10 @@ impl Domain {
 }
 
 #[cfg(test)]
+#[path = "tests/copy_holdings.rs"]
+mod copy_holding_tests;
+
+#[cfg(test)]
 #[path = "tests/queue_turn.rs"]
 mod queue_turn_tests;
 

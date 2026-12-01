@@ -16,6 +16,8 @@ mod branches;
 mod delegate;
 #[path = "copies/exits.rs"]
 mod exits;
+#[path = "copies/holdings.rs"]
+mod holdings;
 
 #[path = "copies/milestone.rs"]
 mod milestone;
@@ -1716,7 +1718,11 @@ fn host_chat_and_finish(world: &mut World) {
 }
 
 fn held_chat() -> (World, u64, u64, u64) {
-    let mut world = adopted(unadopted().with_finish_job());
+    held_chat_in(unadopted())
+}
+
+fn held_chat_in(world: World) -> (World, u64, u64, u64) {
+    let mut world = adopted(world.with_finish_job());
     host_chat_and_finish(&mut world);
     let mut request = call(Command::Chat, None);
     request.values.budget = None;

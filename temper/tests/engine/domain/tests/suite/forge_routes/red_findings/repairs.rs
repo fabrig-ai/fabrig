@@ -231,7 +231,7 @@ fn landing_row(project: u32, landing: s::ProjectLanding) -> Record {
 pub(super) fn save(world: &mut World, kind: u32, value: &s::Value, key: u8) {
     save_in(world, 1, kind, value, key);
 }
-pub(super) fn save_in(world: &mut World, project: u32, kind: u32, value: &s::Value, key: u8) {
+pub(in crate::forge_routes) fn save_in(world: &mut World, project: u32, kind: u32, value: &s::Value, key: u8) {
     let items = Box::new([kinds::item(kind, project, 1, value)]);
     let against = kinds::revision(&world.store.rows);
     world.send(engine::Event::Party({

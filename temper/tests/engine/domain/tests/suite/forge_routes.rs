@@ -25,7 +25,7 @@ fn cancel_task(world: &mut World, task: u64) {
     cancel_task_with_key(world, task, 96);
 }
 
-fn cancel_task_with_key(world: &mut World, task: u64, key: u8) {
+fn request_cancel(world: &mut World, task: u64, key: u8) {
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
@@ -40,6 +40,10 @@ fn cancel_task_with_key(world: &mut World, task: u64, key: u8) {
         models: Box::new([]),
         kinds: Box::new([]),
     }));
+}
+
+fn cancel_task_with_key(world: &mut World, task: u64, key: u8) {
+    request_cancel(world, task, key);
     if let Some(run) = world.assigned.iter().find(|run| run.task == task).cloned() {
         // The scripted worker drains its cancelled run and returns its racing result.
         goal_landing::finish_run(world, &run, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
@@ -113,6 +117,7 @@ mod delegates;
 mod branch_reads;
 #[path = "forge_routes/change_tool.rs"]
 pub(super) mod change_tool;
+mod copy_holding_checks;
 mod document_reads;
 mod read_contracts;
 

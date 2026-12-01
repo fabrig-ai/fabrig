@@ -9,6 +9,9 @@ use jig_domain_core::test_access;
 use skein_forge::api::Read;
 use temper_protocol_worker_wire::v1 as wire;
 
+#[path = "work_documents/holdings.rs"]
+mod holdings;
+
 const CHANNEL: Token = Token::new(7);
 const REPO: &[u8] = b"org/repo";
 const CONTRACTS: &[u8] = b"contracts.md";
