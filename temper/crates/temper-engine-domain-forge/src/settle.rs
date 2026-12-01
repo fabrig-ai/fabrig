@@ -183,6 +183,7 @@ pub(crate) fn cap(
         | change::Decision::Failed
         | change::Decision::NoChange
         | change::Decision::Hold(_)
+        | change::Decision::WaitForOwner { .. }
         | change::Decision::ReplayJudgement(_) => decision,
     }
 }

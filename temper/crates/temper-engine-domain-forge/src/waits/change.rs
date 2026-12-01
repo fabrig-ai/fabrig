@@ -92,6 +92,10 @@ fn held_answers(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32) -> L
 }
 
 fn waited(d: &Domain, env: &Env<Limits>, row: &ChangeRow) -> Option<Reported> {
+    let phase = answer_step(row)?;
+    if let Some(wait) = owner_sign_off(row, phase) {
+        return Some(wait);
+    }
     let phase = live_step(d, row)?;
     let forge = row.repository.forge;
     if let Some(since) = d.change_waiting_for_fresh(row) {
@@ -133,6 +137,9 @@ pub(super) fn live_step(d: &Domain, row: &ChangeRow) -> Option<u32> {
 }
 
 pub(super) fn own_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32) -> Option<Reported> {
+    if let Some(wait) = owner_sign_off(row, phase) {
+        return Some(wait);
+    }
     if let Some(wait) = room::waited(d, &env.limits, row.task, phase) {
         return Some(wait);
     }
@@ -174,6 +181,16 @@ fn delegate_live(row: &ChangeRow, observed: Option<&Observed>) -> bool {
     }
 }
 
+fn owner_sign_off(row: &ChangeRow, step: u32) -> Option<Reported> {
+    let ask = row.owner_ask?;
+    if row.frozen() || row.change.last_head != Some(ask.head) {
+        return None;
+    }
+    let mut things = List::with_capacity(1);
+    things.push(thing(code::THING_TASK, ask.task)).expect("one owner ask");
+    Some(sign_off_wait(step, things, ask.since))
+}
+
 fn sign_off(d: &Domain, row: &ChangeRow, step: u32) -> Option<Reported> {
     let since = row.change.ready_since?;
     row.pull?;
@@ -197,12 +214,16 @@ fn sign_off(d: &Domain, row: &ChangeRow, step: u32) -> Option<Reported> {
             }
         }
     }
-    Some(Reported {
+    Some(sign_off_wait(step, things, since))
+}
+
+fn sign_off_wait(step: u32, things: List<Thing>, since: Wall) -> Reported {
+    Reported {
         kind: WaitKind::SignOff,
         object: WaitObject::Procedure { step, things },
         since,
         bound: ReportedBound::Figure(AtBound::Overdue),
-    })
+    }
 }
 
 fn verification_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, step: u32, since: Wall) -> Option<Reported> {

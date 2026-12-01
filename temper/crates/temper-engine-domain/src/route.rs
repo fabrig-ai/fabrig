@@ -884,6 +884,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
         let hold = forge_route::task_hold(domain.config.forge_connector, row);
         domain.forge.refresh_task_hold(*task, hold);
         domain.forge.refresh_spec_revision(*task, row.revisions.spec, &mut out);
+        forge_route::owner_ask::recover(domain, env, decision, *task);
     }
     if let forge::Event::PersonOf { .. } = &event {
         let party = domain.engine.core().people.sole_owner();

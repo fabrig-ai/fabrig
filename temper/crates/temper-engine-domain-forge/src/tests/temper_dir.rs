@@ -223,6 +223,9 @@ fn decided(requests: &[Request]) -> bool {
 
 fn decision(requests: &[Request]) -> (Decision, Option<&ChangeEvidence>) {
     for request in requests {
+        if let Request::OwnerApproval { task: CHANGE, until, .. } = request {
+            return (Decision::Wait { until: Some(*until) }, None);
+        }
         if let Request::ChangeDecision { task: CHANGE, decision, evidence, .. } = request {
             return (*decision, evidence.as_ref());
         }
@@ -300,6 +303,7 @@ fn an_incomplete_walk_waits_for_the_owner_with_temper_at_either_tip() {
         d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
         let requests = collected(out);
         assert!(matches!(decision(&requests).0, Decision::Wait { .. }));
+        assert_owner_wait(&requests, b"more than temper could read through, so it may touch .temper/");
         assert!(d.temper_dir_owner_short(d.change(CHANGE).expect("fixture change")));
     }
 }
@@ -848,8 +852,19 @@ fn ci_additions_and_removals_wait_even_without_an_owner_on_the_forge() {
         d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
         let requests = collected(out);
         assert!(matches!(decision(&requests).0, Decision::Wait { .. }), "{mode:?}, adding: {head_ci}");
+        assert_owner_wait(&requests, b".temper/ci.toml, which decides the project's gates and tiers");
         assert!(d.temper_dir_owner_short(d.change(CHANGE).expect("fixture change")));
     }
+}
+
+fn assert_owner_wait(requests: &[Request], expected: &[u8]) {
+    let mut found = None;
+    for request in requests {
+        if let Request::OwnerApproval { task: CHANGE, head: HEAD, what, .. } = request {
+            assert!(found.replace(what.as_ref()).is_none(), "one owner ask");
+        }
+    }
+    assert_eq!(found, Some(expected));
 }
 
 const OWNERS_ASK: u64 = 81;
@@ -993,4 +1008,144 @@ fn a_cancelled_owner_ask_does_not_change_the_row() {
     let before = d.change(CHANGE).unwrap().clone();
     assert!(end_owner_ask(&mut d, OwnerAskEnd::Cancelled).is_empty());
     assert_eq!(d.change(CHANGE), Some(&before));
+}
+
+#[test]
+fn the_owners_ask_names_the_hooks_or_first_three_sorted_temper_paths() {
+    for (entries, what) in [
+        (
+            Vec::new().into_boxed_slice(),
+            b".temper/: .temper/hooks/deliver".as_slice(),
+        ),
+        (
+            Box::new([blob(b"z", 4, 0o100_644), blob(b"helper", 3, 0o100_644), blob(b"detail", 2, 0o100_644), blob(b"a", 1, 0o100_644)]),
+            b"temper's method in .temper/: .temper/charters/a, .temper/charters/detail, .temper/charters/helper and 1 more".as_slice(),
+        ),
+    ] {
+        let mut d = fixture(first(), Way::Queue, b"main");
+        let mut signers = skein_lib::Set::with_capacity(1);
+        signers.insert((temper_revision::PROJECT, REPO.forge)).unwrap();
+        d.take_temper_dir_owner_signers(signers);
+        gather(&mut d, BASE, Status::Passed);
+        let mut trees = Trees::new();
+        trees.put(BASE, Box::new([]));
+        let method = !entries.is_empty();
+        let changed = if method {
+            directory(&mut d, HEAD, b".temper", b"charters", EntryKind::Directory);
+            let charters = folder(b"charters", trees.intern(entries));
+            folder(b".temper", trees.intern(Box::new([charters])))
+        } else {
+            directory(&mut d, HEAD, b".temper", b"hooks", EntryKind::Directory);
+            nest(&mut trees, b".temper/hooks/deliver", 1)
+        };
+        file_read(&mut d, BASE, b".temper", Err(Error::Missing));
+        trees.put(HEAD, Box::new([changed]));
+        let mut requests = tree_reads(&mut d, BASE, &trees, true).0;
+        if method {
+            requests = file_read(&mut d, HEAD, b".temper/charters", Ok(Answer::Directory {
+                head: HEAD, path: b".temper/charters".as_slice().into(), entries: Box::new([]), truncated: false,
+            }));
+        }
+        let (owner, _) = owner_check(&requests);
+        let mut out = Queue::uncapped();
+        d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
+        assert_owner_wait(&collected(out), what);
+    }
+}
+
+#[test]
+fn a_forge_approval_withdraws_the_ask_in_the_merge_decision() {
+    let mut d = owner_ask_fixture();
+    let owner = ci_owner_check(&mut d);
+    let mut out = Queue::uncapped();
+    d.temper_dir_reviewed(
+        &env(),
+        owner,
+        (
+            &[Reviewer {
+                person: SIGNER,
+                role: 0,
+                head: HEAD,
+                verdict: skein_forge::api::Verdict::Approve,
+                at: env().wall,
+            }],
+            None,
+        ),
+        &mut out,
+    );
+    let requests = collected(out);
+    assert!(matches!(decision(&requests).0, Decision::Effect(Effect::Merge { .. })));
+    withdrawn(&d, &requests, b"an owner's approval on the forge counted first");
+}
+
+fn cancellation(requests: &[Request]) -> Option<&'static [u8]> {
+    for request in requests {
+        if let Request::WithdrawOwnerAsk { change: CHANGE, task: OWNERS_ASK, reason } = request {
+            return Some(reason);
+        }
+    }
+    None
+}
+
+fn withdrawn(d: &Domain, requests: &[Request], why: &[u8]) {
+    assert!(d.change(CHANGE).unwrap().owner_ask.is_none());
+    assert_eq!(cancellation(requests), Some(why));
+    for request in requests {
+        if let Request::Save { record: Stored::ChangeHot(row), .. } = request
+            && row.task == CHANGE
+            && row.owner_ask.is_none()
+        {
+            return;
+        }
+    }
+    panic!("the withdrawal saves the cleared link");
+}
+
+#[test]
+fn only_the_superseding_change_save_clears_the_ask() {
+    for (state, head, base, why) in [
+        (policy::State::Checking { head: MOVED }, MOVED, b"main".as_slice(), b"its change has a new head".as_slice()),
+        (policy::State::Landed { merge: BASE, since: env().wall }, HEAD, b"main", b"its change landed"),
+        (policy::State::Ended, HEAD, b"main", b"its change ended"),
+        (first(), HEAD, b"other", b"its change left its landing branch"),
+        (
+            policy::State::Held { was: Box::new(first()), hold: policy::Hold::new(policy::Cause::Stalled, env().wall) },
+            HEAD,
+            b"main",
+            b"",
+        ),
+    ] {
+        let mut d = owner_ask_fixture();
+        let mut row = d.change(CHANGE).unwrap().clone();
+        row.change.state = state;
+        row.change.last_head = Some(head);
+        row.base = base.into();
+        let mut out = Queue::uncapped();
+        domain::save_change(&mut d, &mut out, row);
+        let requests = collected(out);
+        if why.is_empty() {
+            assert_eq!(d.change(CHANGE).unwrap().owner_ask.unwrap().task, OWNERS_ASK);
+            assert_eq!(cancellation(&requests), None);
+        } else {
+            withdrawn(&d, &requests, why);
+        }
+    }
+}
+
+#[test]
+fn a_release_from_no_person_reaches_the_owner_wait_again() {
+    let mut d = owner_ask_fixture();
+    let owner = ci_owner_check(&mut d);
+    d.temper_dir_reviewed(&env(), owner, (&[], None), &mut Queue::uncapped());
+    let requests = outputs(
+        &mut d,
+        Event::OwnerAskUnavailable { task: CHANGE, words: Box::from(&b"no person owns the project"[..]) },
+    );
+    withdrawn(&d, &requests, b"no person owns the project");
+    assert!(matches!(d.change(CHANGE).unwrap().change.state, policy::State::Held { .. }));
+    outputs(&mut d, Event::ReleaseChange { task: CHANGE, release: None });
+    let (owner, _) = owner_check(&gather(&mut d, BASE, Status::Passed));
+    let mut out = Queue::uncapped();
+    d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
+    assert_owner_wait(&collected(out), b".temper/ci.toml, which decides the project's gates and tiers");
 }

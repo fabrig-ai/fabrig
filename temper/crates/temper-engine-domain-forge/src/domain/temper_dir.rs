@@ -2,7 +2,7 @@
 //! and temper/docs/design/domain/forge/goal-plan.md, 5).
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, State};
-use skein_lib::{Decimal, Env, Overflow, Queue, Token, Writer};
+use skein_lib::{Decimal, Env, List, Overflow, Queue, Token, Wall, Writer};
 use temper_engine_domain_forge_change as change;
 use temper_protocol_temper_dir::{Home, Reading, Touch, Verdict};
 
@@ -11,8 +11,8 @@ pub(crate) use path_bound::judge as judge_tree;
 
 use super::{PendingStep, StepStage, finish_step, gather_read, prepared_head, step_evidence};
 use crate::{
-    ChangeRow, CiEvidence, Domain, DotGoal, Limits, OwnerAskEnd, Repository, Request, Reviewer, Role, SignOff,
-    TemperDirCheck, TemperDirEvidence, dot_goal, judge, standing::owner_at,
+    ChangeRow, CiEvidence, Domain, DotGoal, Limits, OwnerAsk, OwnerAskEnd, Repository, Request, Reviewer, Role,
+    SignOff, TemperDirCheck, TemperDirEvidence, dot_goal, judge, standing::owner_at,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -906,6 +906,92 @@ fn passed(
     }
 }
 
+pub(super) fn ask_owner(d: &Domain, row: &ChangeRow, step: &PendingStep, until: Wall, out: &mut Queue<Request>) {
+    let walked = d.tree_walks.result(step.walked.expect("an owner wait follows a walk")).expect("the kept walk");
+    let head = step.branch.expect("an owner wait has a head");
+    let what = owner_what(walked);
+    super::emit(out, Request::OwnerApproval { task: row.task, head, what, until });
+}
+
+fn owner_what(walked: &crate::tree_reads::Kept) -> Box<[u8]> {
+    let prefix: &[u8] = match walked.touch {
+        Touch::Ci => return Box::from(&b".temper/ci.toml, which decides the project's gates and tiers"[..]),
+        Touch::Method => b"temper's method in .temper/: ",
+        Touch::Temper => b".temper/: ",
+        Touch::Unknown => return Box::from(&b"more than temper could read through, so it may touch .temper/"[..]),
+        Touch::None => unreachable!("an uncovered change asks no owner"),
+    };
+    let mut words = List::uncapped();
+    crate::routing::append(&mut words, prefix);
+    let mut count = 0_u64;
+    for path in &walked.paths() {
+        if !path.starts_with(b".temper/") {
+            continue;
+        }
+        if count < 3 {
+            if count > 0 {
+                crate::routing::append(&mut words, b", ");
+            }
+            crate::routing::append(&mut words, path);
+        }
+        count = count.saturating_add(1);
+    }
+    if count > 3 {
+        crate::routing::append(&mut words, b" and ");
+        crate::routing::append(&mut words, Decimal::of(count.saturating_sub(3)).as_bytes());
+        crate::routing::append(&mut words, b" more");
+    }
+    words.into_boxed()
+}
+
+pub(super) fn link(d: &mut Domain, change: u64, ask: OwnerAsk, out: &mut Queue<Request>) {
+    let Some(row) = d.changes.get_mut(&change) else { return };
+    if row.frozen() || row.change.last_head != Some(ask.head) || row.owner_ask.is_some() {
+        return;
+    }
+    row.owner_ask = Some(ask);
+    let row = row.clone();
+    super::save_change(d, out, row);
+}
+
+pub(super) fn no_person(d: &mut Domain, env: &Env<Limits>, task: u64, words: &[u8], out: &mut Queue<Request>) {
+    withdraw_saved(d, task, b"no person owns the project", out);
+    super::hold_candidate_member(d, env, task, words, out);
+}
+
+pub(super) fn withdraw_saved(d: &mut Domain, task: u64, reason: &'static [u8], out: &mut Queue<Request>) {
+    let Some(row) = d.changes.get_mut(&task) else { return };
+    if withdraw(row, reason, out) {
+        let row = row.clone();
+        super::save_change(d, out, row);
+    }
+}
+
+fn withdraw(row: &mut ChangeRow, reason: &'static [u8], out: &mut Queue<Request>) -> bool {
+    let Some(ask) = row.owner_ask.take() else { return false };
+    super::emit(out, Request::WithdrawOwnerAsk { change: row.task, task: ask.task, reason });
+    true
+}
+
+/// The link survives holds and a turn's departure as long as the change and its head still qualify.
+pub(super) fn withdraw_if_superseded(d: &Domain, row: &mut ChangeRow, out: &mut Queue<Request>) -> bool {
+    let Some(ask) = row.owner_ask else { return false };
+    let reason: &[u8] = if super::landed_commit(&row.change.state).is_some() {
+        b"its change landed"
+    } else if row.frozen() {
+        b"its change ended"
+    } else if row.change.last_head != Some(ask.head) {
+        b"its change has a new head"
+    } else if let Some(repository) = d.repository(row.repository)
+        && guards(row, repository)
+    {
+        return false;
+    } else {
+        b"its change left its landing branch"
+    };
+    withdraw(row, reason, out)
+}
+
 pub(super) fn owner_ask_ended(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -947,6 +1033,11 @@ pub(super) fn owner_ask_ended(
 
 impl Domain {
     pub(crate) fn temper_dir_owner_short(&self, row: &ChangeRow) -> bool {
+        if let Some(ask) = row.owner_ask
+            && Some(ask.head) == row.change.last_head
+        {
+            return true;
+        }
         let Some(pass) = self.temper_dir_passes.get(&row.task) else { return false };
         pass.owner_short
             && row.change.last_head == Some(pass.judged.pair.head)
@@ -973,9 +1064,7 @@ impl Domain {
                 match judge::temper_dir_approval(head, &row.change.clean, reviews, pending.reviews_complete) {
                     (crate::JudgeVerdict::Met, _) => change::TemperDir::Passed,
                     (crate::JudgeVerdict::Wait, _) => change::TemperDir::AwaitingOwner {
-                        until: skein_lib::Wall::from_nanos(
-                            env.wall.as_nanos().saturating_add(env.limits.queue_window.as_nanos()),
-                        ),
+                        until: Wall::from_nanos(env.wall.as_nanos().saturating_add(env.limits.queue_window.as_nanos())),
                     },
                     (crate::JudgeVerdict::Refuse, requested) => {
                         change::TemperDir::OwnerRequested { head: requested.expect("approval refusal names a review") }
@@ -998,6 +1087,15 @@ impl Domain {
                 | change::TemperDir::GoalRemake { .. }
                 | change::TemperDir::GoalBase => false,
             };
+        }
+        if pending.temper_dir.fact == change::TemperDir::Passed
+            && !pending.woken
+            && let Some(ask) = row.owner_ask
+            && ask.head == judged.pair.head
+            && judge::temper_dir_approval(head, &row.change.clean, (reviews.0, None), pending.reviews_complete).0
+                == crate::JudgeVerdict::Met
+        {
+            withdraw_saved(self, pending.task, b"an owner's approval on the forge counted first", out);
         }
         finish_step(self, env, pending, out);
         crate::status::recount_marked(self, &env.limits, before, out);

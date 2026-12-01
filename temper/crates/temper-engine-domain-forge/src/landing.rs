@@ -1064,6 +1064,7 @@ pub(crate) fn waiting(d: &Domain, row: &crate::ChangeRow) -> bool {
         && crate::domain::temper_dir::member_checked(d, row)
         && d.landing_of(row.task).is_none()
         && !d.turn_approval_wait(row)
+        && row.owner_ask.is_none()
 }
 fn ordered_changes(d: &Domain, joined: &[u64], graph: &[crate::ChangeDependencies]) -> Box<[u64]> {
     let mut ordered = List::with_capacity(d.landing.limits.changes);

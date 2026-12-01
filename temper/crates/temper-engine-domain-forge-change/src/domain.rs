@@ -1665,7 +1665,12 @@ fn temper_gate(change: &Change, head: [u8; 32], facts: &Facts, now: Wall, limits
     } else if let State::Queued { .. } | State::First { .. } | State::Ready { .. } = change.state {
         change.state = State::Gating { head, asked: Box::new([]) };
     }
-    Some(Stepped { took: None, change, decision: Decision::Wait { until } })
+    let decision = if let TemperDir::AwaitingOwner { until } = facts.temper_dir {
+        Decision::WaitForOwner { until }
+    } else {
+        Decision::Wait { until }
+    };
+    Some(Stepped { took: None, change, decision })
 }
 
 fn no_change(mut change: Change, words: Box<[u8]>) -> Stepped {
@@ -1759,12 +1764,15 @@ fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now:
         change.owns_turn = false;
         return Stepped { took: None, change, decision: Decision::Wait { until: None } };
     }
-    if let (Way::Queue, TemperDir::AwaitingOwner { .. }) = (change.way, facts.temper_dir) {
+    let decision = if let (Way::Queue, TemperDir::AwaitingOwner { until }) = (change.way, facts.temper_dir) {
         // Keep its first ready time while it waits out of the queue.
         change.owns_turn = false;
+        Decision::WaitForOwner { until }
     } else if let Some(stepped) = temper_gate(&change, head, facts, now, limits) {
         return stepped;
-    }
+    } else {
+        Decision::Ready
+    };
     let since = match change.ready_since {
         Some(since) => since,
         None => {
@@ -1782,7 +1790,7 @@ fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now:
         change.state = State::Queued { head, ready_since: since };
     }
     change.since = now;
-    Stepped { took, change, decision: Decision::Ready }
+    Stepped { change, decision, took }
 }
 
 fn cancelling_gates(mut change: Change, head: [u8; 32], facts: &Facts, now: Wall, limits: &Limits) -> Stepped {

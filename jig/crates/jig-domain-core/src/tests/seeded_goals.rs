@@ -240,14 +240,23 @@ fn a_seeded_goal_requires_lifetime_room_and_a_delegation_level() {
 }
 
 fn person_core() -> (Core, Limits) {
+    approval_core(true)
+}
+
+fn approval_core(project_allows_owners: bool) -> (Core, Limits) {
     let (_, mut limits) = tree_core();
     limits.authority.executors = limits.authority.executors.max(3);
     limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(3);
     let mut config = config(17);
     let role = authority::Executor::Role(0);
     let policy = &mut config.seed_projects[0].policy.policy;
-    for given in [&mut config.defaults.rules.ceiling, &mut policy.ceiling, &mut policy.roles[0].authority] {
-        given.delegation.kinds = Box::new([authority::Executor::Charter(1), authority::Executor::Procedure(1), role]);
+    let without_role =
+        || -> Box<[_]> { Box::new([authority::Executor::Charter(1), authority::Executor::Procedure(1)]) };
+    let with_role =
+        || -> Box<[_]> { Box::new([authority::Executor::Charter(1), authority::Executor::Procedure(1), role]) };
+    config.defaults.rules.ceiling.delegation.kinds = with_role();
+    for given in [&mut policy.ceiling, &mut policy.roles[0].authority] {
+        given.delegation.kinds = if project_allows_owners { with_role() } else { without_role() };
     }
     let declarations = fixture_declarations(&config, &[], &[], &[]);
     let mut core = core_with_declarations(config, &limits, &declarations);
@@ -399,4 +408,139 @@ fn a_seeded_goal_binds_an_internal_admission_reply_when_the_engine_takes_make() 
         }
     }
     assert!(refused, "the seeded goal has an admission reply: {out:?}");
+}
+
+fn approval_fixture(project_allows_owners: bool, executor: tasks::Executor, room: u32, depth: u32) -> (Core, Limits) {
+    let (mut core, limits) = approval_core(project_allows_owners);
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::OpenPeriod { reply_to: ReplyTo::new(Token::new(1)), project: 1, period: 2, budget: 20_000 },
+    );
+    let mut parent = new_row(&core, TASK, tasks::Funder::Period { project: 1, period: 2 }, None);
+    parent.executor = executor;
+    parent.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: room, depth };
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([parent]));
+    assert!(core.tasks.task(TASK).is_some());
+    core.counters.deployment.tasks = TASK;
+    (core, limits)
+}
+
+const PROCEDURE: tasks::Executor = tasks::Executor::Procedure { connector: DECLARED.0, code: 1 };
+
+fn approval_contract() -> tasks::Contract {
+    tasks::Contract::Approval {
+        state: b"the procedure's state".as_slice().into(),
+        part: Part { connector: DECLARED.0, kind: PartKind::Procedure, key: PartKey::Number(TASK) },
+    }
+}
+
+fn prepared_approval(core: &mut Core, contract: tasks::Contract) -> (u64, procedures::Up) {
+    let mut context = core.tasks.delegation(TASK).expect("asking task");
+    // Also exercise final admission when an application builds a request with an out-of-date seed context.
+    context.tasks_left = 4;
+    context.authority.delegation.depth = 2;
+    let seed = core.application_delegate_seed(TASK).expect("person seed");
+    let number = seed.number();
+    let made = seed.person(TASK, &context, tasks::PersonAddress::Role(0), question_spec(), contract).unwrap();
+    (number, made)
+}
+
+fn check_approval(
+    core: Core,
+    limits: &Limits,
+    number: u64,
+    made: procedures::Up,
+    expected: Result<(), tasks::Refusal>,
+) {
+    assert_eq!(core.check_make(limits, &made), expected, "preflight");
+    let mut engine = Engine::from_core(core);
+    make_goal(&mut engine, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, made);
+    if expected.is_ok() {
+        let made = engine.core().tasks.task(number).expect("admitted by the making");
+        assert_eq!(made.requester, tasks::Party::Task(TASK));
+        assert_eq!(made.executor, tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+        assert_eq!(made.contract, approval_contract());
+    } else {
+        assert!(engine.core().tasks.task(number).is_none(), "refused by the making");
+    }
+    assert!(engine.core().tasks.task(TASK).unwrap().authority.delegation.kinds.is_empty(), "the parent gains no role");
+}
+
+#[test]
+fn a_procedure_can_ask_for_approval_without_delegation_to_the_role() {
+    let (mut core, limits) = approval_fixture(true, PROCEDURE, 4, 2);
+    let (number, made) = prepared_approval(&mut core, approval_contract());
+    check_approval(core, &limits, number, made, Ok(()));
+}
+
+#[test]
+fn a_procedures_approval_cannot_pass_the_current_project_ceiling() {
+    let (mut core, limits) = approval_fixture(false, PROCEDURE, 4, 2);
+    let (number, made) = prepared_approval(&mut core, approval_contract());
+    check_approval(core, &limits, number, made, Err(tasks::Refusal::Executor));
+}
+
+#[test]
+fn a_report_or_an_agents_approval_still_needs_the_role_in_its_delegation() {
+    for (executor, contract) in [
+        (PROCEDURE, tasks::Contract::Report { words: 32 }),
+        (tasks::Executor::Agent { charter: 1 }, approval_contract()),
+    ] {
+        let (mut core, limits) = approval_fixture(true, executor, 4, 2);
+        let (number, made) = prepared_approval(&mut core, contract);
+        check_approval(core, &limits, number, made, Err(tasks::Refusal::Executor));
+    }
+}
+
+#[test]
+fn an_approval_with_authority_or_about_another_part_still_needs_the_role() {
+    for case in 0_u32..8 {
+        let (mut core, limits) = approval_fixture(true, PROCEDURE, 4, 2);
+        let (number, mut made) = prepared_approval(&mut core, approval_contract());
+        let procedures::Up::MakeApplicationDelegate { batch, .. } = &mut made else { panic!("a seeded ask") };
+        let member = batch.first_mut().unwrap();
+        match case {
+            0 => {
+                member.authority.budget.spend = 1;
+                member.numbers.budget = 1;
+            }
+            1 => member.authority.tools = tasks::Tools(1),
+            2 => {
+                member.authority.grants = Box::new([tasks::Grant {
+                    connector: DECLARED.0,
+                    kind: 1,
+                    pattern: tasks::Pattern {
+                        segments: Box::new([]),
+                        last: tasks::Last::Exact(b"own".as_slice().into()),
+                    },
+                }]);
+            }
+            3 => member.authority.notes = tasks::Scopes::GOAL,
+            4 => member.authority.delegation.tasks = 1,
+            5 => member.authority.delegation.depth = 1,
+            6 => member.authority.models = tasks::Models::All,
+            7 => {
+                let tasks::Contract::Approval { part, .. } = &mut member.contract else { panic!("approval") };
+                part.key = PartKey::Number(TASK.saturating_add(1));
+            }
+            _ => unreachable!(),
+        }
+        check_approval(core, &limits, number, made, Err(tasks::Refusal::Executor));
+    }
+}
+
+#[test]
+fn a_procedures_approval_still_needs_tree_room_and_a_level() {
+    for (room, depth, why) in [(0, 2, tasks::Refusal::Tree), (4, 0, tasks::Refusal::Depth)] {
+        let (mut core, limits) = approval_fixture(true, PROCEDURE, room, depth);
+        let context = core.tasks.delegation(TASK).unwrap();
+        let seed = core.application_delegate_seed(TASK).unwrap();
+        assert_eq!(
+            seed.person(TASK, &context, tasks::PersonAddress::Role(0), question_spec(), approval_contract()),
+            Err(why)
+        );
+        let (number, made) = prepared_approval(&mut core, approval_contract());
+        check_approval(core, &limits, number, made, Err(why));
+    }
 }

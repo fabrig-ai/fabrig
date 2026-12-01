@@ -18,7 +18,7 @@ const SIGN_IN: u64 = 10;
 const HEAD: [u8; 32] = [9; 32];
 const STATE: &[u8] = b"the change at its requested head";
 
-fn roster(domain: &mut Domain, env: &Env<Limits>, role: people::Role, kind: people::Kind) {
+pub(super) fn roster(domain: &mut Domain, env: &Env<Limits>, role: people::Role, kind: people::Kind) {
     let provider = match kind {
         people::Kind::Person => 3,
         people::Kind::Service => 1,

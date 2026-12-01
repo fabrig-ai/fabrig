@@ -1130,3 +1130,28 @@ fn an_ordinary_way_may_take_more_than_twenty_four_stops() {
         TemperDirCheck::Passed { tree: turn.candidate, ci: CiEvidence::default() }
     );
 }
+
+#[test]
+fn a_turn_member_reports_the_owner_ask_and_keeps_it_when_the_turn_ends() {
+    use jig_domain_core_vocabulary::waits::{AtBound, ReportedBound};
+    use temper_client_protocol_wire::waits::{CHANGE_READY, THING_TASK};
+    let mut turn = Turn::new(false, true, false);
+    assert_eq!(turn.d.landing_of(FIRST), Some(TASK));
+    let ask = OwnerAsk { task: 71, revision: 1, head: turn.head, since: Wall::from_nanos(1) };
+    let requests = outputs(&mut turn.d, Event::OwnerAskLinked { change: FIRST, ask });
+    let wait = WaitReport {
+        kind: WaitKind::SignOff,
+        ..step_wait(
+            CHANGE_READY,
+            ask.since,
+            ReportedBound::Figure(AtBound::Overdue),
+            &[wait_thing(THING_TASK, ask.task)],
+        )
+    };
+    assert_eq!(wait_report(&requests, FIRST), Some([wait].as_slice()));
+    let mut out = Queue::uncapped();
+    landing::closing(&mut turn.d, &turn.clock, TASK, ReleaseEnding::Cancelled, &mut out);
+    assert_eq!(turn.d.landing_of(FIRST), None);
+    assert_eq!(turn.d.change(FIRST).unwrap().owner_ask, Some(ask));
+    assert!(!out.iter().any(|request| matches!(request, Request::WithdrawOwnerAsk { .. })));
+}

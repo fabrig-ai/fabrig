@@ -2882,6 +2882,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 }
             }
         }
+        Event::OwnerAskLinked { change, ask } => temper_dir::link(d, change, ask, out),
+        Event::OwnerAskUnavailable { task, words } => temper_dir::no_person(d, env, task, &words, out),
         Event::OwnerAskEnded { change, task, end } => temper_dir::owner_ask_ended(d, env, change, task, end, out),
         Event::ReviewsChanged { task } => reviews_changed(d, env, task, out),
         Event::ReviewRequested { task, head } => {
@@ -7583,6 +7585,12 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
         }
         d.review_requests.remove(&row.task);
         heard.review_request = None;
+        let owner_wait = if let change::Decision::WaitForOwner { until } = stepped.decision {
+            stepped.decision = change::Decision::Wait { until: Some(until) };
+            Some(until)
+        } else {
+            None
+        };
         let advanced = stepped.change != row.change;
         if stepped.decision == change::Decision::Hold(change::Cause::Stalled)
             && pending.stall.is_none()
@@ -7707,6 +7715,7 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
                 drive_check(d, env, row, pending, None, out);
                 return;
             }
+            change::Decision::WaitForOwner { .. } => unreachable!("owner wait is routed separately"),
             change::Decision::None if advanced => {}
             change::Decision::RepairEnded { head } => {
                 if row.ci_recheck.is_some() {
@@ -7831,6 +7840,10 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
                         ),
                     )
                 };
+                if let Some(until) = owner_wait {
+                    temper_dir::ask_owner(d, &row, &pending, until, out);
+                    return;
+                }
                 let needs_evidence =
                     if let change::Decision::Delegate(change::Delegate::Merge { from: None, .. }) = choice {
                         true
@@ -12656,6 +12669,9 @@ fn save_change_parts_marking(d: &mut Domain, out: &mut Queue<Request>, mut row: 
         let current = d.changes.get_mut(&row.task).expect("saved change is retained");
         current.regate = None;
         current.delegate_words = None;
+    }
+    if temper_dir::withdraw_if_superseded(d, &mut row, out) {
+        d.changes.get_mut(&row.task).expect("saved change").owner_ask = None;
     }
     if let Some(signed) = row.owner_signed
         && row.change.last_head != Some(signed.head)

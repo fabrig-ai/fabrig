@@ -3407,6 +3407,16 @@ pub enum Event {
         task: u64,
         head: skein_forge::api::Commit,
     },
+    /// Jig made an owner ask, or the root found an unlinked live one.
+    OwnerAskLinked {
+        change: u64,
+        ask: OwnerAsk,
+    },
+    /// The project has no person who can take this owner ask.
+    OwnerAskUnavailable {
+        task: u64,
+        words: Box<[u8]>,
+    },
     /// A linked owner ask ended (temper/docs/design/domain/forge/temper-dir.md, 5.3).
     OwnerAskEnded {
         change: u64,
@@ -4039,6 +4049,19 @@ pub enum Request {
         evidence: ChangeEvidence,
         /// The pending step, when it needs the root’s mapped owner reviews.
         temper_dir: Option<Token>,
+    },
+    /// This step waits for an owner to approve landing the change at its own head.
+    OwnerApproval {
+        task: u64,
+        head: skein_forge::api::Commit,
+        what: Box<[u8]>,
+        until: skein_lib::Wall,
+    },
+    /// Cancel an ask as its change clears the link.
+    WithdrawOwnerAsk {
+        change: u64,
+        task: u64,
+        reason: &'static [u8],
     },
     /// A change policy step and its checked effect entry, when any.
     ChangeDecision {

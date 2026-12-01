@@ -919,3 +919,25 @@ fn a_red_changes_outage_pauses_its_hold_timer_without_advancing_its_since() {
         matches!(&d.change(CHANGE).unwrap().change.state, State::Held { hold, .. } if hold.cause == Cause::Stalled)
     );
 }
+
+#[test]
+fn a_linked_owner_ask_reports_its_own_opening_and_overdue_bound() {
+    let mut d = started();
+    let mut row = opened(State::Queued { head: HEAD, ready_since: env().wall });
+    row.change.last_head = Some(HEAD);
+    // An ordinary live delegate must not suppress the ask's wait.
+    row.delegate = Some((CHILD, Delegate::Gate { number: 1, head: HEAD }));
+    outputs(&mut d, Event::Change { row });
+    let ask = OwnerAsk { task: CHILD + 1, head: HEAD, revision: 1, since: earlier() };
+    let requests = outputs(&mut d, Event::OwnerAskLinked { change: CHANGE, ask });
+    let expected = WaitReport {
+        kind: WaitKind::SignOff,
+        ..step_wait(
+            code::CHANGE_QUEUED,
+            ask.since,
+            ReportedBound::Figure(AtBound::Overdue),
+            &[wait_thing(code::THING_TASK, ask.task)],
+        )
+    };
+    assert_eq!(wait_report(&requests, CHANGE), Some([expected].as_slice()));
+}

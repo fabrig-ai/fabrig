@@ -720,6 +720,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ChangeRelayStalled { .. }
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
+        | Request::OwnerApproval { .. }
+        | Request::WithdrawOwnerAsk { .. }
         | Request::Reviewed { .. }
         | Request::Read { .. }
         | Request::BriefClient { .. }
@@ -842,6 +844,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ChangeRelayStalled { .. }
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
+        | Request::OwnerApproval { .. }
+        | Request::WithdrawOwnerAsk { .. }
         | Request::Reviewed { .. }
         | Request::Read { .. }
         | Request::BriefClient { .. }
@@ -957,6 +961,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ChangeRelayStalled { .. }
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
+        | Request::OwnerApproval { .. }
+        | Request::WithdrawOwnerAsk { .. }
         | Request::Reviewed { .. }
         | Request::Read { .. }
         | Request::BriefClient { .. }

@@ -75,6 +75,7 @@ mod closer_route;
 pub(crate) mod copy_idle;
 pub(crate) mod follow_route;
 pub(super) mod owner_answer;
+pub(super) mod owner_ask;
 pub(crate) use closer_route::{
     Pending as CloserStep, goal_report, made as closer_made, refused as closer_refused, resume_closer_step,
     start_closer_step,
@@ -3520,6 +3521,7 @@ fn change_decision(domain: &mut Domain, env: &Env<Limits>, task: u64, choice: fo
     change_decision_from_read(domain, env, task, choice, None, None, None);
 }
 
+#[expect(clippy::too_many_lines, reason = "translate the exhaustive change decision and its follow-up in one step")]
 fn change_decision_from_read(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -3601,8 +3603,11 @@ fn change_decision_from_read(
             }
         }
         forge_change::Decision::Wait { until } => wait_change_decision(domain, env, task, until),
-        forge_change::Decision::Cancel => unreachable!("cancel is routed before procedure admission"),
-        forge_change::Decision::EndHold => unreachable!("ending a CI hold is routed before procedure admission"),
+        forge_change::Decision::WaitForOwner { .. }
+        | forge_change::Decision::Cancel
+        | forge_change::Decision::EndHold => {
+            unreachable!("owner waits, cancellation and ending a CI hold are routed separately")
+        }
         forge_change::Decision::CancelProducer => cancel_change_producer(domain, task),
         forge_change::Decision::None | forge_change::Decision::Effect(_) => ProcedureStep::new(StepEnd::Wait),
         forge_change::Decision::Delegate(kind) => {
@@ -3669,6 +3674,7 @@ fn outputs_judging(
 ) {
     while let Some(request) = out.pop() {
         if let forge::Request::ChangeDecision { task, .. }
+        | forge::Request::OwnerApproval { task, .. }
         | forge::Request::ReplayJudgement { task, .. }
         | forge::Request::ChangeRelayStalled { task } = &request
         {
@@ -4540,6 +4546,12 @@ fn outputs_judging(
                     landing_decision(domain, env, task, choice, &head_trailers);
                 }
             }
+            forge::Request::OwnerApproval { task, head, what, until } => {
+                owner_ask::step(domain, env, decision, task, head, &what, until);
+            }
+            forge::Request::WithdrawOwnerAsk { change, task, reason } => {
+                owner_ask::cancel(domain, env, change, task, reason);
+            }
             forge::Request::Reviewed { task, evidence, temper_dir: Some(owner) } => {
                 let (reviews, signed) = if let Some(row) = domain.forge.change(task) {
                     (landing_reviewers(domain, env, row, &evidence), owner_answer::eligible(domain, row))
@@ -4653,6 +4665,9 @@ fn outputs_judging(
                             close_at,
                             close_refusal.as_deref(),
                         );
+                    }
+                    forge_change::Decision::WaitForOwner { .. } => {
+                        unreachable!("the forge routes the owner wait separately")
                     }
                     forge_change::Decision::ReplayJudgement(_) => {
                         unreachable!("the forge carries the account evidence separately")

@@ -763,6 +763,8 @@ pub enum Decision {
     None,
     /// Wait for a fact or deadline to change.
     Wait { until: Option<Wall> },
+    /// The landing is short of its `.temper/` owner sign-off.
+    WaitForOwner { until: Wall },
     /// Create one bounded delegate.
     Delegate(Delegate),
     /// Commit one effect to the top's outbox.
