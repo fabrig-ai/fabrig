@@ -222,6 +222,68 @@ executor = {{ agent = "draft" }}
 }
 
 #[test]
+fn delegate_prompts_choose_the_resolved_base_landing_and_start_budget() {
+    use temper_engine_domain_ways::capture_delegate_exit;
+    let room = Room::new();
+    let no_change = br"headline = 'Plain'
+start = 'first'
+takes = ['words']
+[tasks.first]
+executor = { agent = 'implementer' }
+budget = 100.05";
+    let delegates = br"headline = 'Build'
+start = 'first'
+takes = ['words', 'documents']
+[tasks.first]
+executor = { agent = 'implementer' }
+delegates = { build = {} }
+[tasks.build]
+executor = 'change'
+into = 'base'
+producer = 'implement'
+gates = []
+landing = { ci = false, up_to_date = true }
+[tasks.implement]
+executor = { agent = 'implementer' }
+contract = 'change'";
+    for (file, budget, prompt) in [
+        (
+            no_change.as_slice(),
+            Some(10_005),
+            b"Hand this over? It lands nothing by itself. It may spend up to 100.05.".as_slice(),
+        ),
+        (delegates.as_slice(), None, b"Hand this over? Its changes land once up to date."),
+    ] {
+        let way = read_way(b"fast", file).unwrap();
+        let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
+        let offer = capture_delegate_exit(&way, &work, Box::default()).unwrap();
+        assert_eq!((offer.spend, offer.prompt.as_ref()), (budget, prompt));
+        assert!(offer.recipe.is_empty() && offer.recipe_digest.is_some());
+    }
+}
+
+#[test]
+fn a_delegate_digest_pins_resolved_recipe_changes_not_the_catalogue_location() {
+    use temper_engine_domain_ways::capture_delegate_exit;
+    let room = Room::new();
+    let way = stock(b"hand-it-over");
+    let mut inputs = room.input(&way.name, &WorkValues::EMPTY);
+    let captured =
+        |inputs: &Resolving<'_>| capture_delegate_exit(&way, &resolve(inputs, &way).unwrap(), Box::default()).unwrap();
+    let before = captured(&inputs);
+    assert!(before.recipe_digest.is_some());
+    inputs.revision = 14;
+    inputs.source = b"A new commit".as_slice().into();
+    let moved = captured(&inputs);
+    assert_eq!(before.recipe_digest, moved.recipe_digest);
+    assert_eq!(moved.revision, 14);
+    inputs.questions = Questions::None;
+    let changed = captured(&inputs);
+    assert_eq!(changed.prompt, before.prompt, "routing questions is not part of the prompt");
+    assert_ne!(changed.recipe_digest, before.recipe_digest);
+}
+
+#[test]
 fn stock_ways_resolve_their_procedures_and_deployment_charters() {
     let room = Room::new();
     let hand = stock(b"hand-it-over");

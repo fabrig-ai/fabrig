@@ -343,8 +343,42 @@ pub fn decided_task_to_record(value: &temper_engine_domain_forge::DecidedTask) -
 }
 
 #[must_use]
+pub fn answered_to_record(value: &temper_engine_domain_forge::DecisionAnswer) -> temper_client_protocol_wire::v1::Answered {
+    let temper_engine_domain_forge::DecisionAnswer { asker: field_000000, question: field_000001, head: field_000002 } = value;
+    temper_client_protocol_wire::v1::Answered {
+        asker: *field_000000,
+        question: *field_000001,
+        head: match field_000002 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+pub fn suggestion_to_record(value: &temper_engine_domain_forge::Suggestion) -> Result<temper_client_protocol_wire::v1::Suggestion, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::Suggestion { options: field_000000, took: field_000001, why: field_000002 } = value;
+    Ok(temper_client_protocol_wire::v1::Suggestion {
+        options: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::SUGGESTION_OPTIONS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        took: *field_000001,
+        why: field_000002.clone()
+    })
+}
+
+#[must_use]
 pub fn decision_to_record(value: &temper_engine_domain_forge::DecisionView) -> temper_client_protocol_wire::v1::Decision {
-    let temper_engine_domain_forge::DecisionView { number: field_000000, task: field_000001, at: field_000002, question: field_000003, took: field_000004, why: field_000005, overturned: field_000006, reach: field_000007, facts: field_000008, goal: field_000009 } = value;
+    let temper_engine_domain_forge::DecisionView { number: field_000000, task: field_000001, at: field_000002, question: field_000003, took: field_000004, why: field_000005, overturned: field_000006, reach: field_000007, facts: field_000008, goal: field_000009, answered: field_000010 } = value;
     temper_client_protocol_wire::v1::Decision {
         number: *field_000000,
         task: *field_000001,
@@ -367,19 +401,39 @@ pub fn decision_to_record(value: &temper_engine_domain_forge::DecisionView) -> t
                 Some(converted)
             }
             None => None,
+        },
+        answered: match field_000010 {
+            Some(item) => {
+                let converted = answered_to_record(item);
+                Some(converted)
+            }
+            None => None,
         }
     }
 }
 
-#[must_use]
-pub fn asked_to_record(value: &temper_engine_domain_forge::AskedView) -> temper_client_protocol_wire::v1::Asked {
-    let temper_engine_domain_forge::AskedView { number: field_000000, task: field_000001, at: field_000002, reach: field_000003 } = value;
-    temper_client_protocol_wire::v1::Asked {
+pub fn asked_to_record(value: &temper_engine_domain_forge::AskedView) -> Result<temper_client_protocol_wire::v1::Asked, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::AskedView { number: field_000000, task: field_000001, at: field_000002, reach: field_000003, answered: field_000004, suggestion: field_000005 } = value;
+    Ok(temper_client_protocol_wire::v1::Asked {
         number: *field_000000,
         task: *field_000001,
         at: skein_codec::convert::wall_to_record(field_000002),
-        reach: reach_to_record(field_000003)
-    }
+        reach: reach_to_record(field_000003),
+        answered: match field_000004 {
+            Some(item) => {
+                let converted = answered_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        suggestion: match field_000005 {
+            Some(item) => {
+                let converted = suggestion_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        }
+    })
 }
 
 pub fn decisions_to_record(value: &temper_engine_domain_forge::DecisionsView) -> Result<temper_client_protocol_wire::v1::Decisions, temper_client_protocol_wire::v1::Problem> {
@@ -401,7 +455,7 @@ pub fn decisions_to_record(value: &temper_engine_domain_forge::DecisionsView) ->
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::DECISIONS_ASKED.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
-                let converted = asked_to_record(item);
+                let converted = asked_to_record(item)?;
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
@@ -1098,6 +1152,15 @@ pub fn open_refusal_to_record(value: &temper_engine_domain_forge::OpenRefusal) -
 }
 
 #[must_use]
+pub fn attend_to_domain(record: temper_client_protocol_wire::v1::Attend) -> temper_engine_domain_forge::Attend {
+    let temper_client_protocol_wire::v1::Attend { chat: field_000000, leave: field_000001 } = record;
+    temper_engine_domain_forge::Attend {
+        chat: field_000000,
+        leave: field_000001
+    }
+}
+
+#[must_use]
 pub fn accept_offer_to_domain(record: temper_client_protocol_wire::v1::AcceptOffer) -> temper_engine_domain_forge::AcceptOffer {
     let temper_client_protocol_wire::v1::AcceptOffer { project: field_000000, task: field_000001, offer: field_000002, budget: field_000003 } = record;
     temper_engine_domain_forge::AcceptOffer {
@@ -1158,6 +1221,13 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge::LandRefusal) -
                 }
                 None => None,
             }
+        }),
+        temper_engine_domain_forge::LandRefusal::DelegateNotAccepted => temper_client_protocol_wire::v1::LandRefusal::DelegateNotAccepted,
+        temper_engine_domain_forge::LandRefusal::Started { task: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::Started(temper_client_protocol_wire::v1::OfferWork {
+            task: *field_000000
+        }),
+        temper_engine_domain_forge::LandRefusal::Words { words: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::Words(temper_client_protocol_wire::v1::OfferRefusalWords {
+            words: field_000000.clone()
         }),
     })
 }
@@ -2371,10 +2441,36 @@ pub fn chat_exit_to_record(value: &temper_engine_domain_forge::CopyExitView) -> 
     })
 }
 
-#[must_use]
-pub fn standing_offer_to_record(value: &temper_engine_domain_forge::CopyOfferView) -> temper_client_protocol_wire::v1::StandingOffer {
-    let temper_engine_domain_forge::CopyOfferView { number: field_000000, commit: field_000001, title: field_000002, saves_after: field_000003, prompt: field_000004, way: field_000005, documents: field_000006 } = value;
-    temper_client_protocol_wire::v1::StandingOffer {
+pub fn offer_goal_to_record(value: &temper_engine_domain_forge::OfferGoal) -> Result<temper_client_protocol_wire::v1::OfferGoal, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::OfferGoal { name: field_000000, title: field_000001, after: field_000002, budget: field_000003, budget_line: field_000004, words: field_000005 } = value;
+    Ok(temper_client_protocol_wire::v1::OfferGoal {
+        name: field_000000.clone(),
+        title: field_000001.clone(),
+        after: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::OFFER_GOAL_AFTER.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        budget: *field_000003,
+        budget_line: match field_000004 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        words: field_000005.clone()
+    })
+}
+
+pub fn standing_offer_to_record(value: &temper_engine_domain_forge::CopyOfferView) -> Result<temper_client_protocol_wire::v1::StandingOffer, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::CopyOfferView { number: field_000000, commit: field_000001, title: field_000002, saves_after: field_000003, prompt: field_000004, way: field_000005, documents: field_000006, goals: field_000007 } = value;
+    Ok(temper_client_protocol_wire::v1::StandingOffer {
         number: *field_000000,
         commit: *field_000001,
         title: field_000002.clone(),
@@ -2399,8 +2495,60 @@ pub fn standing_offer_to_record(value: &temper_engine_domain_forge::CopyOfferVie
                 Some(converted)
             }
             None => None,
+        },
+        goals: {
+            let source = field_000007;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::STANDING_OFFER_GOALS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = offer_goal_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
         }
+    })
+}
+
+#[must_use]
+pub fn standing_offer_row_to_record(value: &temper_engine_domain_forge::StandingOffer) -> temper_client_protocol_wire::v1::StandingOfferRow {
+    let temper_engine_domain_forge::StandingOffer { chat: field_000000, number: field_000001, way: field_000002, title: field_000003, prompt: field_000004, attended: field_000005 } = value;
+    temper_client_protocol_wire::v1::StandingOfferRow {
+        chat: *field_000000,
+        number: *field_000001,
+        way: match field_000002 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        title: field_000003.clone(),
+        prompt: match field_000004 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        attended: *field_000005
     }
+}
+
+pub fn offers_to_record(value: &temper_engine_domain_forge::Offers) -> Result<temper_client_protocol_wire::v1::Offers, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::Offers { rows: field_000000, cut: field_000001 } = value;
+    Ok(temper_client_protocol_wire::v1::Offers {
+        rows: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::OFFERS_ROWS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = standing_offer_row_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        cut: *field_000001
+    })
 }
 
 #[must_use]
@@ -2410,6 +2558,88 @@ pub fn copy_change_to_record(value: &temper_engine_domain_forge::CopyChangeView)
         task: *field_000000,
         state: field_000001.clone()
     }
+}
+
+#[must_use]
+pub fn copy_work_milestone_to_record(value: &temper_engine_domain_forge::CopyWorkMilestone) -> temper_client_protocol_wire::v1::CopyWorkMilestone {
+    let temper_engine_domain_forge::CopyWorkMilestone { goals: field_000000, landed: field_000001 } = value;
+    temper_client_protocol_wire::v1::CopyWorkMilestone {
+        goals: *field_000000,
+        landed: *field_000001
+    }
+}
+
+#[must_use]
+pub fn copy_work_red_to_record(value: &temper_engine_domain_forge::CopyWorkRed) -> temper_client_protocol_wire::v1::CopyWorkRed {
+    let temper_engine_domain_forge::CopyWorkRed { goal: field_000000, key: field_000001 } = value;
+    temper_client_protocol_wire::v1::CopyWorkRed {
+        goal: *field_000000,
+        key: field_000001.clone()
+    }
+}
+
+#[must_use]
+pub fn copy_work_suggestion_to_record(value: &temper_engine_domain_forge::CopyWorkSuggestion) -> temper_client_protocol_wire::v1::CopyWorkSuggestion {
+    let temper_engine_domain_forge::CopyWorkSuggestion { took: field_000000, why: field_000001 } = value;
+    temper_client_protocol_wire::v1::CopyWorkSuggestion {
+        took: field_000000.clone(),
+        why: field_000001.clone()
+    }
+}
+
+#[must_use]
+pub fn copy_work_question_to_record(value: &temper_engine_domain_forge::CopyWorkQuestion) -> temper_client_protocol_wire::v1::CopyWorkQuestion {
+    let temper_engine_domain_forge::CopyWorkQuestion { task: field_000000, number: field_000001, suggestion: field_000002 } = value;
+    temper_client_protocol_wire::v1::CopyWorkQuestion {
+        task: *field_000000,
+        number: *field_000001,
+        suggestion: match field_000002 {
+            Some(item) => {
+                let converted = copy_work_suggestion_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+pub fn copy_started_to_record(value: &temper_engine_domain_forge::CopyStartedView) -> Result<temper_client_protocol_wire::v1::CopyStarted, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::CopyStartedView { offer: field_000000, way: field_000001, task: field_000002, state: field_000003, milestone: field_000004, reds: field_000005, questions: field_000006, answered: field_000007, cut: field_000008 } = value;
+    Ok(temper_client_protocol_wire::v1::CopyStarted {
+        offer: *field_000000,
+        way: field_000001.clone(),
+        task: *field_000002,
+        state: field_000003.clone(),
+        milestone: match field_000004 {
+            Some(item) => {
+                let converted = copy_work_milestone_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        reds: {
+            let source = field_000005;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::COPY_STARTED_REDS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = copy_work_red_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        questions: {
+            let source = field_000006;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::COPY_STARTED_QUESTIONS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = copy_work_question_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        answered: *field_000007,
+        cut: *field_000008
+    })
 }
 
 #[must_use]
@@ -2423,7 +2653,7 @@ pub fn copy_ask_to_record(value: &temper_engine_domain_forge::CopyAsk) -> temper
 }
 
 pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Result<temper_client_protocol_wire::v1::CopyAnswer, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008, exits: field_000009 } = value;
+    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008, exits: field_000009, offers: field_000010, started: field_000011, attended: field_000012 } = value;
     Ok(temper_client_protocol_wire::v1::CopyAnswer {
         branch: field_000000.clone(),
         head: *field_000001,
@@ -2447,7 +2677,7 @@ pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Re
         },
         offer: match field_000005 {
             Some(item) => {
-                let converted = standing_offer_to_record(item);
+                let converted = standing_offer_to_record(item)?;
                 Some(converted)
             }
             None => None,
@@ -2479,7 +2709,28 @@ pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Re
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
-        }
+        },
+        offers: {
+            let source = field_000010;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::COPY_ANSWER_OFFERS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = standing_offer_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        started: {
+            let source = field_000011;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::COPY_ANSWER_STARTED.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = copy_started_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        attended: *field_000012
     })
 }
 

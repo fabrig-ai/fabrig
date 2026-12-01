@@ -51,6 +51,7 @@ pub(crate) fn call(
         );
         return;
     }
+    let notice = super::copy_hearing::red(domain, env, goal, &call);
     let mut out = Queue::uncapped();
     let result = match call {
         RedCall::Record { key, at, why } => {
@@ -78,6 +79,11 @@ pub(crate) fn call(
         RedCall::List => unreachable!("list answered above"),
     };
     forge_route::outputs(domain, env, decision, &mut out);
+    if result.is_ok()
+        && let Some(notice) = notice
+    {
+        super::copy_hearing::keep(domain, notice);
+    }
     if let Err(why @ forge::RedRefusal::Full { .. }) = result {
         // The refusal itself is the account; its release belongs to the person.
         forge_up(

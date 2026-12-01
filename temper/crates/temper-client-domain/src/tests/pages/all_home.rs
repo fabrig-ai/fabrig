@@ -654,6 +654,22 @@ fn overturn_uses_the_displayed_rows_project_on_wide_pages() {
     }
 }
 #[test]
+fn overturn_sends_to_the_asker_even_if_the_answering_chat_ended() {
+    let mut fixture = Across::new(&[FIRST, SECOND], Address::AllHome);
+    let mut row = crate::tests::decided::decision(FIRST, 0);
+    row.answered = Some(w::Answered { asker: 39, question: 41, head: None });
+    row.facts.as_mut().expect("task facts").ended = Some(w::DecidedEnd { at: 1, done: true });
+    fixture.decisions(SECOND, &[row]);
+    let out = fixture.act(Act::Away(pages::away::Act::Overturn { project: SECOND, number: FIRST }));
+    assert_eq!(sends(&out).as_ref(), [forge::decided::overturn(SECOND, FIRST, &fixture.limits.forge).unwrap()]);
+    let key = last_key(&fixture);
+    let out = fixture.told(key, family_answer(w::Outcome::Overturned));
+    let sent = sends(&out);
+    let [jig_client::Ask::Jig(ask)] = sent.as_ref() else { panic!("one message to the work") };
+    let c::Ask::Message { project, task, .. } = ask.as_ref() else { panic!("overturn sends words") };
+    assert_eq!((*project, *task), (SECOND, 39));
+}
+#[test]
 fn ask_words_are_bounded_and_handed_to_the_unsent_composer() {
     type AskCase = (&'static str, Address, &'static [u32], Option<u32>, &'static [u8], Option<u32>);
     let rows: [AskCase; 5] = [

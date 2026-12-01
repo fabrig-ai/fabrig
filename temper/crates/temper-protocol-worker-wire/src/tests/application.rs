@@ -124,7 +124,7 @@ fn temper_roots_round_trip_in_their_carried_directions() {
     // default on the way back. The payloads use the real temper encoders.
     let mut text = wire::TEXT.replace("account: option u64 save:", "dropped account: option u64 = none save:");
     for end in [
-        "documents: option DocumentsItem = none }",
+        "read_goals: bool = false }",
         "replayed: list 64 Replayed = [] }",
         "record Guides { guides: list 64 Guide }",
         "documents: option Landing = none }",
@@ -336,8 +336,44 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
 
 // The deployed shape before the copy fields, with admission still present.
 #[expect(clippy::disallowed_types, reason = "the layout fixture derives a schema text for the previous worker")]
+fn before_goals() -> String {
+    let mut text = wire::TEXT.replace(" read_goals: bool = false", "").replace(" goals: DeliveryGoals = not_read", "");
+    for line in wire::TEXT.split_inclusive('\n') {
+        if line.starts_with("record Goal ")
+            || line.starts_with("record Goals ")
+            || line.starts_with("record GoalsFault ")
+            || line.starts_with("enum DeliveryGoals ")
+        {
+            text = text.replace(line, "");
+        }
+    }
+    text
+}
+
+#[test]
+fn a_chat_waits_for_a_worker_that_reads_goals_but_a_goal_does_not() {
+    use jig_protocol_worker_wire::layouts::{Cause, Nested};
+    use skein_codec::{layout::Mode, schema::parse};
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let old = parse(before_goals().as_bytes()).unwrap();
+    let mut older = peer(&old);
+    let root = Nested::Carried(Carried::Items);
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    let mut items = fixtures::items(1);
+    older.down(root, &crate::items(&items), &mut out).expect("a goal's items are unchanged");
+    let bytes = transcode(Mode::Read, &old, &engine, "Items", out.as_slice());
+    assert_eq!(v1::Items::decode(&fixtures::limits(), &mut skein_lib::Reader::new(&bytes)).unwrap(), items);
+    out.clear();
+    items.read_goals = true;
+    let refused = older.down(root, &crate::items(&items), &mut out).expect_err("a chat needs a goals reader");
+    assert_eq!(refused.cause, Cause::Field);
+    assert_eq!(&*refused.kept(), b"the worker's layout cannot keep temper-worker-wire Items.read_goals: field");
+    assert_eq!(out.as_slice(), []);
+}
+
+#[expect(clippy::disallowed_types, reason = "the layout fixture derives a schema text for the previous worker")]
 fn before_copies() -> String {
-    wire::TEXT
+    before_goals()
         .replace("record Replay { branch: bytes 1024 from: fixed 32 onto: fixed 32 }\n", "")
         .replace(", replay: Replay", "")
         .replace("record Target { branch: bytes 1024 expected: option fixed 32 }\n", "")
@@ -392,17 +428,19 @@ fn an_older_offer_ask_reads_without_a_way_or_hook() {
     use jig_protocol_worker_wire::layouts::Nested;
     use skein_codec::{layout::Mode, schema::parse};
     let engine = parse(wire::TEXT.as_bytes()).unwrap();
-    let older = wire::TEXT.replace(" way: option bytes 32 = none hook: option bytes 64 = none", "");
+    let older = before_goals().replace(" way: option bytes 32 = none hook: option bytes 64 = none", "");
     let worker = parse(older.as_bytes()).unwrap();
     let mut peer = peer(&worker);
     let mut out = skein_lib::Buffer::with_capacity(1024);
     let ask = v1::Ask::Admit(v1::Admit {
+        documents_parent: None,
         documents: None,
         tag: 4,
         branch: b"offer".as_slice().into(),
         expected: Some([2; 32]),
         commit: [3; 32],
         offer: Some(v1::OfferFacts {
+            goals: v1::DeliveryGoals::NotRead,
             title: b"Offer".as_slice().into(),
             body: b"Checked".as_slice().into(),
             finish: v1::FinishHook::Same,
@@ -423,6 +461,7 @@ fn an_older_offer_ask_reads_without_a_way_or_hook() {
 fn admission_ask_and_answers_round_trip() {
     let limits = fixtures::limits();
     let facts = v1::OfferFacts {
+        goals: v1::DeliveryGoals::NotRead,
         way: Some(b"land".as_slice().into()),
         hook: Some(Box::from([b'd'; 40])),
         title: b"Offer".as_slice().into(),
@@ -433,6 +472,7 @@ fn admission_ask_and_answers_round_trip() {
         [(None, None, false), (Some([2; 32]), Some(facts), false), (Some([2; 32]), None, true)]
     {
         let ask = v1::Ask::Admit(v1::Admit {
+            documents_parent: None,
             documents: None,
             offer,
             rewind,
@@ -634,6 +674,40 @@ fn before_documents() -> skein_codec::schema::Schema {
 }
 
 #[test]
+fn an_older_worker_keeps_the_source_ref_and_the_pinned_start() {
+    use jig_protocol_worker_wire::layouts::Nested;
+    use skein_codec::{layout::Mode, schema::parse};
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let previous = wire::TEXT
+        .replace(" droppable destination:", " destination:")
+        .replace(" destination: option bytes 1024 = none", "")
+        .replace(" documents_parent: option fixed 32 = none", "");
+    let worker = parse(previous.as_bytes()).unwrap();
+    let mut value = fixtures::items(1);
+    value.documents = Some(v1::DocumentsItem {
+        tag: 7,
+        name: b"documents".as_slice().into(),
+        remote: b"org/shop.git".as_slice().into(),
+        git: None,
+        identity: 1,
+        account: None,
+        reference: b"refs/temper/7/d7".as_slice().into(),
+        start: Some([4; 32]),
+        writable: true,
+        destination: Some(b"refs/temper/7/d8".as_slice().into()),
+    });
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    peer(&worker)
+        .down(Nested::Carried(Carried::Items), &crate::items(&value), &mut out)
+        .expect("only the new write destination is droppable");
+    let bytes = transcode(Mode::Read, &worker, &engine, "Items", out.as_slice());
+    let mut reader = skein_lib::Reader::new(&bytes);
+    value.documents.as_mut().unwrap().destination = None;
+    assert_eq!(v1::Items::decode(&fixtures::limits(), &mut reader).unwrap(), value);
+    assert!(reader.is_empty());
+}
+
+#[test]
 fn an_older_worker_drops_only_the_documents_item() {
     use jig_protocol_worker_wire::layouts::Nested;
     use skein_codec::{layout::Mode, schema::parse};
@@ -644,6 +718,7 @@ fn an_older_worker_drops_only_the_documents_item() {
     value.hook_timeout_max_seconds = 1_800;
     let kept = value.clone();
     value.documents = Some(v1::DocumentsItem {
+        destination: None,
         tag: 7,
         name: b"documents".as_slice().into(),
         remote: b"org/shop.git".as_slice().into(),
@@ -676,6 +751,7 @@ fn older_saved_and_admit_read_with_no_documents() {
     repositories.push(v1::SavedRepository { tag: 7, from_saved: false, landing: v1::Landing::Moved }).unwrap();
     let saved = v1::Saved { repositories, documents: None };
     let ask = v1::Ask::Admit(v1::Admit {
+        documents_parent: None,
         tag: 7,
         branch: b"change/7".as_slice().into(),
         expected: Some([4; 32]),
@@ -721,6 +797,7 @@ fn a_documents_admission_ask_reads_from_the_previous_layout() {
     let engine = parse(wire::TEXT.as_bytes()).unwrap();
     let worker = parse(before_documents_end().as_bytes()).unwrap();
     let ask = v1::Ask::Admit(v1::Admit {
+        documents_parent: None,
         tag: 7,
         branch: b"refs/temper/7/d7".as_slice().into(),
         expected: Some([4; 32]),

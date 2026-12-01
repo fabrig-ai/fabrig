@@ -80,6 +80,14 @@ impl Text {
         }
         self.put(bytes.get(start..).expect("decimal range"));
     }
+    /// Print an amount with a hundred spend units to the whole.
+    pub fn amount(&mut self, value: u64) {
+        self.number(value.checked_div(100).expect("nonzero divisor"));
+        let tail = value.checked_rem(100).expect("nonzero divisor");
+        let tens = tail.checked_div(10).expect("nonzero divisor");
+        let ones = tail.checked_rem(10).expect("nonzero divisor");
+        self.put(&[b'.', digit(tens), digit(ones)]);
+    }
     pub fn words(&mut self, bytes: &[u8]) {
         let end = text_end(bytes, self.room);
         self.room = self.room.checked_sub(end).expect("within text budget");
@@ -132,6 +140,10 @@ impl Text {
         }
     }
 }
+fn digit(value: u64) -> u8 {
+    b'0'.checked_add(u8::try_from(value).expect("one digit")).expect("ASCII digit")
+}
+
 #[must_use]
 pub fn text_end(bytes: &[u8], most: usize) -> usize {
     let mut end = bytes.len().min(most);

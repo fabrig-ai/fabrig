@@ -48,7 +48,7 @@ pub(crate) use crate::{
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
-use jig_domain_contract::ops::Actor;
+use jig_domain_contract::ops::{Actor, Op};
 use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -180,16 +180,24 @@ pub(crate) struct ProcedureCreation {
 impl Core {
     /// Build the act for a translated call, in its task's project.
     #[must_use]
-    pub fn run_act(
-        &self,
-        call: CallKey,
-        reply: ReplyTo,
-        op: jig_domain_contract::ops::Op,
-        carrying: Option<crate::Carrying>,
-    ) -> Option<Hosting> {
+    pub fn run_act(&self, call: CallKey, reply: ReplyTo, op: Op, carrying: Option<crate::Carrying>) -> Option<Hosting> {
         let project = self.tasks.task(call.task)?.project;
         let act = crate::vocabulary::run_act(call, reply, project, op);
         Some(Hosting::Act { act: Box::new(act), carrying, models: Box::new([]) })
+    }
+
+    /// Answer the asker's question as this conversation, for a host-tool call the application judged.
+    #[must_use]
+    pub fn run_answer(
+        &self,
+        call: CallKey,
+        reply: ReplyTo,
+        asker: u64,
+        question: u64,
+        words: Box<[u8]>,
+    ) -> Option<Hosting> {
+        let project = self.tasks.task(call.task)?.project;
+        Some(Hosting::ApplicationAnswer { to: reply, key: call, project, asker, question, words })
     }
 
     /// Check a named run call against its live task and policy before routing it.
@@ -696,10 +704,15 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
         | CoreEvent::Party(PartyIn::Act { act, carrying, models })
         | CoreEvent::Hosting(Hosting::Act { act, carrying, models }) => match act.by {
             Actor::Party { .. } => party::acts::start(core, env, work, act, carrying, models),
-            Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),
+            Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models, false),
             Actor::Deployment { .. } => party::deployment_acts::start(core, env, work, None, act, carrying, models),
             Actor::Procedure { task, step } => refuse_procedure_act(core, task, step, carrying),
         },
+        CoreEvent::Hosting(Hosting::ApplicationAnswer { to, key, project, asker, question, words }) => {
+            let op = Op::Message { task: asker, kind: tasks::MessageKind::Answer { question }, words };
+            let act = crate::vocabulary::run_act(key, to, project, op);
+            run::calls::act(core, env, work, act, None, &[], true)
+        }
         CoreEvent::EffectStart { owner, connector, origin } => {
             crate::effects::start(core, env, owner, connector, origin)
         }

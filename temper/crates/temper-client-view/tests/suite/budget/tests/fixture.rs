@@ -698,6 +698,7 @@ impl Project {
                     milestone: Some(from(1000, "Decision milestone")),
                     ended: Some(f::DecidedEnd { at: RECENT, done: true }),
                 }),
+                answered: None,
             })
             .unwrap();
         }

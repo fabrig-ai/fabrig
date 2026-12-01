@@ -99,6 +99,7 @@ pub(crate) fn document(
                                 document @ (Document::Landing(_)
                                 | Document::Landings(_)
                                 | Document::Devices(_)
+                                | Document::Offers(_)
                                 | Document::Follows(_)
                                 | Document::Aways(_)
                                 | Document::Decisions(_)
@@ -137,6 +138,9 @@ fn panel(
 ) -> Result<Option<Document>, views::End> {
     if connector != domain.config.forge_connector {
         return Ok(None);
+    }
+    if subject == forge::OFFERS_SUBJECT && scope == ApplicationScope::Own {
+        return Ok(Some(Document::Offers(super::copy_read::offers(domain, env.wall, party))));
     }
     if let Some(task) = forge::copy_task(subject) {
         // Deployment copy watches use the party's own scope; the holder supplies the project.

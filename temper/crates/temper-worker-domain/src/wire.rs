@@ -5,6 +5,7 @@
 
 pub use crate::push::{PushDiagnostic, PushFailure, PushReason};
 use alloc::boxed::Box;
+pub use temper_worker_domain_checkout::goals;
 
 /// Workspace items whose channel bytes did not decode (protocol/channel.md, 7).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -49,6 +50,7 @@ pub enum Ask {
         offer: Option<OfferFacts>,
         rewind: bool,
         documents: Option<DocumentsChange>,
+        documents_parent: Option<[u8; 32]>,
     },
     /// A started dependency's landing (temper/docs/design/domain/worker/checkouts.md, Its ask).
     Landed {
@@ -59,6 +61,7 @@ pub enum Ask {
 
 #[derive(PartialEq, Eq, Debug)]
 pub struct OfferFacts {
+    pub goals: goals::Delivery,
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
     pub finish: FinishHook,
@@ -165,6 +168,7 @@ pub struct DocumentsItem {
     pub reference: Box<[u8]>,
     pub start: Option<[u8; 32]>,
     pub writable: bool,
+    pub destination: Option<Box<[u8]>>,
 }
 
 /// The repositories a run works in (`domain/worker/hosted-runs.md`, 1.1). The checkout

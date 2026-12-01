@@ -2002,6 +2002,7 @@ fn decision_at_bounds() -> v1::Decision {
             away: false,
         },
         facts: None,
+        answered: None,
     }
 }
 

@@ -79,6 +79,13 @@ pub fn host_part(
             table.asking = table.asking.plus(cost);
         }
     }
+    let message = jig_domain_tasks::Tools(jig_domain_core::ToolFamilies::JIG.message.0);
+    for tool in crate::calls::copy_chat_tools(Duration::from_secs(1), message, message) {
+        if tool.name.as_ref() == b"decided" {
+            charter.grants.host_tools = Box::new([tool]);
+            table.copy_answer = difference(measure(&charter, limits, &endpoints), fixed);
+        }
+    }
     let widest = temper_engine_domain::RunPolicy::EVERY_FAMILY;
     for spec in crate::calls::SPECS {
         use crate::calls::Offer;

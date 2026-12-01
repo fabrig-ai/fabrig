@@ -2574,6 +2574,7 @@ impl World {
                 | top::Request::GoalUntopic { .. }
                 | top::Request::ProjectionFailed { .. }
                 | top::Request::LandingNews { .. }
+                | top::Request::WorkLanded { .. }
                 | top::Request::AskDropped { .. }
                 | top::Request::Decided { .. }
                 | top::Request::StatusRun { .. }

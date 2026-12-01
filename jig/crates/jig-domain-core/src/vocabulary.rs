@@ -192,12 +192,14 @@ impl CoreEvent {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "the exhaustive task admission classes stay in one match")]
 fn tasks_new_work(event: &tasks::Event) -> bool {
     match event {
         tasks::Event::Place { .. }
         | tasks::Event::Lift { .. }
         | tasks::Event::MoveToNewest { .. }
         | tasks::Event::Compound { .. }
+        | tasks::Event::CloseConversation { .. }
         | tasks::Event::Resource { .. }
         | tasks::Event::ResourceAccess { .. }
         | tasks::Event::Kinds { .. }
@@ -230,6 +232,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::Message { .. }
         | tasks::Event::PersonQuestion { .. }
         | tasks::Event::PersonQuestionAnswer { .. }
+        | tasks::Event::ApplicationQuestionAnswer { .. }
         | tasks::Event::AnswerOfferedQuestion { .. }
         | tasks::Event::Talk { .. }
         | tasks::Event::Leave { .. }

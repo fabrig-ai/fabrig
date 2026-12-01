@@ -34,6 +34,23 @@ pub(super) fn shape(limits: &Limits, intent: &PartyIntent) -> Option<Refusal> {
     None
 }
 
+/// Recipes and recipe names are supplied by applications, never by the keyed client request.
+pub(super) fn client_recipes(intent: &PartyIntent) -> Option<Refusal> {
+    if let Some(
+        Op::Create { batch: Batch::People(batch) }
+        | Op::Delegate { batch, .. }
+        | Op::Propose { proposed: Proposed::Batch(Batch::People(batch)), .. },
+    ) = intent.single()
+    {
+        for member in batch {
+            if member.recipes.is_some() || member.recipe.is_some() {
+                return Some(Refusal::Recipe { words: Box::from(b"only the application supplies recipes".as_slice()) });
+            }
+        }
+    }
+    None
+}
+
 fn valid_scope(scope: ApplicationScope, op: &Op) -> bool {
     match op {
         Op::Application { .. } | Op::Propose { proposed: Proposed::Settings { .. }, .. } => true,

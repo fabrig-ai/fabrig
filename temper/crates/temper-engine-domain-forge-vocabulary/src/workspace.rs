@@ -76,6 +76,8 @@ pub struct DocumentsItem {
     pub reference: Box<[u8]>,
     pub start: Option<skein_forge::api::Commit>,
     pub writable: bool,
+    /// A different, not yet created write ref when reading an offer's source.
+    pub destination: Option<Box<[u8]>>,
 }
 
 /// Concrete checkout roots for one assignment; the workstream that owns

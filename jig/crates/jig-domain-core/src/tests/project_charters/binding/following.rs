@@ -37,18 +37,49 @@ fn task(core: &mut Core, env: &Env<Limits>, number: u64, charter: u32, standing:
         new.recipes = Some(Box::new(work_recipes(start, recipe(b"child", charter, report))));
     }
     core.reclaim();
-    let out = party(
-        core,
-        env,
-        u8::try_from(number.checked_add(100).unwrap()).unwrap(),
-        jig_domain_people::PartyIntent::one(
-            contract::requests::ApplicationScope::Project(PROJECT),
-            ops::Op::Create { batch: ops::Batch::People(Box::new([new])) },
-        ),
+    let key = u8::try_from(number.checked_add(100).unwrap()).unwrap();
+    let intent = jig_domain_people::PartyIntent::one(
+        contract::requests::ApplicationScope::Project(PROJECT),
+        ops::Op::Create { batch: ops::Batch::People(Box::new([new])) },
     );
+    let out = if work { application_create(core, env, key, intent) } else { party(core, env, key, intent) };
     let Some(row) = core.tasks.task(number) else { panic!("task {number} was refused: {out:?}") };
     assert_eq!(row.work, if work { number } else { 0 });
     assert_eq!(row.flags.ended_by == tasks::EndedBy::Standing, standing);
+}
+
+fn application_create(
+    core: &mut Core,
+    env: &Env<Limits>,
+    key: u8,
+    intent: jig_domain_people::PartyIntent,
+) -> Queue<Output> {
+    let out = step(
+        core,
+        env,
+        CoreEvent::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(u64::from(key))), sign_in: 10, key: [key; 16] },
+                intent.scope,
+                ops::Op::Application { connector: 1, digest: [5; 32] },
+            )),
+            carrying: Some(Carrying::Application { owner: Token::new(106), carried: None }),
+            models: Box::new([]),
+        },
+    );
+    for row in &out {
+        if let Output::Port(Request::Ask(_, contract::Ask::Requests(contract::requests::Ask::Decide { request, .. }))) =
+            row
+        {
+            return connector_step(
+                core,
+                env,
+                1,
+                contract::Up::Requests(contract::requests::Up::Part { request: *request, intent }),
+            );
+        }
+    }
+    panic!("work request was not admitted: {out:?}");
 }
 
 fn row(core: &Core, number: u64) -> &tasks::TaskRecord {

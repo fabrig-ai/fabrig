@@ -36,6 +36,15 @@ pub struct QuestionTicket {
 }
 
 impl QuestionCredit {
+    /// The original addressee, even when a different task holds the question.
+    #[must_use]
+    pub fn addressed(&self) -> Party {
+        match self.passed {
+            Some(passed) => Party::Task(passed.task),
+            None => self.asked,
+        }
+    }
+
     pub(crate) fn ticket(&self, asker: u64) -> QuestionTicket {
         let recipient = match self.asked {
             Party::Task(task) => task,
@@ -332,7 +341,9 @@ pub(crate) fn person_question(
     word: Word,
     out: &mut Queue<Request>,
 ) {
-    let Some(recipient) = record(domain, task) else { return refused(reply_to, Some(task), Refusal::Unknown, out) };
+    let Some(recipient) = record(domain, task) else {
+        return refused(reply_to, Some(task), Refusal::Unknown, out);
+    };
     if recipient.requester != Party::Person(person) || word.kind != MessageKind::Question {
         return refused(reply_to, Some(task), Refusal::Reference, out);
     }
@@ -425,6 +436,22 @@ pub(crate) fn person_answer(
         crate::wake::after_message(domain, env, recipient, previous, word, out);
     }
     out.push(Request::Sent { reply_to, task, word });
+}
+
+pub(crate) fn application_answer(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    reply_to: ReplyTo,
+    project: u32,
+    (conversation, question): (u64, u64),
+    operation: crate::Message,
+    out: &mut Queue<Request>,
+) {
+    let crate::Message { task: asker, word } = operation;
+    match party_answer(domain, env, project, asker, question, word, QuestionAnswerer::Task(conversation), false, out) {
+        Ok((task, word)) => out.push(Request::Sent { reply_to, task, word }),
+        Err(why) => refused(reply_to, Some(asker), why, out),
+    }
 }
 
 pub(crate) fn offered_answer(

@@ -296,7 +296,7 @@ fn the_copy_accepts_its_live_holder_and_settles_only_its_own_head() {
     admit_copy(&mut d, COPY, HOLDER, ATTEMPT, CopyPush::default()).unwrap();
     assert_eq!(d.copy(HOLDER).unwrap().copy_head, TIP);
     let mut out = Queue::uncapped();
-    d.observe(&name(COPY), Some(AFTER), Actor::Writer, &mut out);
+    d.observe(&name(COPY), Some(AFTER), Actor::Writer, env().wall, &mut out);
     marked_copy(&out.into_boxed());
     let copy = d.copy(HOLDER).unwrap();
     assert_eq!((copy.copy_head, copy.offer_head, copy.base, copy.offer.clone()), (AFTER, TIP, TIP, None));
@@ -310,13 +310,15 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, offer).unwrap();
     assert_eq!(d.copy(HOLDER).unwrap().offer, None, "admission is not settlement");
     let mut out = Queue::uncapped();
-    d.observe(&name(OFFER), Some(AFTER), Actor::Writer, &mut out);
+    d.observe(&name(OFFER), Some(AFTER), Actor::Writer, env().wall, &mut out);
     marked_copy(&out.into_boxed());
     let row = d.copy(HOLDER).unwrap();
     let OfferFacts { title, body, finish, .. } = facts();
     assert_eq!(
         row.offer,
         Some(CopyOffer {
+            kept_at: env().wall,
+            goals: Box::default(),
             documents: None,
             number: 1,
             commit: AFTER,
@@ -332,6 +334,7 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
             spend: None,
             prompt: Box::new([]),
             hook: None,
+            recipe_digest: None,
         })
     );
     assert_eq!((row.copy_head, row.offer_head, row.next_offer), (TIP, AFTER, 2));
@@ -351,6 +354,7 @@ fn pending_offer_documents_survive_restart_and_leave_with_the_settled_write() {
                     work: HOLDER,
                     reference: b"refs/temper/temper/7/d8".as_slice().into(),
                     repository: REPO,
+                    source: None,
                     head: Some(DOCS),
                     saved: None,
                 }),
@@ -461,7 +465,7 @@ fn a_replay_starts_at_due_and_only_its_settled_rewind_moves_the_base() {
     claim_copy(&mut d, ATTEMPT, due);
     admit_copy(&mut d, COPY, HOLDER, ATTEMPT, CopyPush { rewind: true, offer: None, exit: None }).unwrap();
     assert_eq!(d.copy(HOLDER).unwrap().due, due);
-    d.observe(&name(COPY), Some(AFTER), Actor::Writer, &mut Queue::uncapped());
+    d.observe(&name(COPY), Some(AFTER), Actor::Writer, env().wall, &mut Queue::uncapped());
     let row = d.copy(HOLDER).unwrap();
     assert_eq!((row.base, row.copy_head, row.due), (ONTO, AFTER, None));
 }
@@ -505,7 +509,7 @@ fn a_repair_offer_names_the_change_and_head_assigned_to_its_turn() {
     claim_copy(&mut d, ATTEMPT, due);
     d.copies.get_mut(&HOLDER).unwrap().due = None;
     admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, CopyPush { rewind: false, offer: Some(facts()), exit: None }).unwrap();
-    d.observe(&name(OFFER), Some(AFTER), Actor::Writer, &mut Queue::uncapped());
+    d.observe(&name(OFFER), Some(AFTER), Actor::Writer, env().wall, &mut Queue::uncapped());
     assert_eq!(d.copy(HOLDER).unwrap().offer.as_ref().unwrap().repairs, Some(repair));
 }
 
@@ -596,6 +600,8 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
         let mut d = ready_copy(None);
         let row = d.copies.get_mut(&HOLDER).unwrap();
         row.offer = Some(CopyOffer {
+            kept_at: env().wall,
+            goals: Box::default(),
             documents: None,
             number: 1,
             commit: TIP,
@@ -611,6 +617,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
             spend: None,
             prompt: Box::new([]),
             hook: None,
+            recipe_digest: None,
         });
         row.next_offer = 2;
         let tag = row.repository;
@@ -625,7 +632,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
         for (attempt, before, commit, saves) in [(ATTEMPT, TIP, AFTER, 1), (ATTEMPT + 1, AFTER, NEXT, 2)] {
             claim_copy(&mut d, attempt, None);
             let write = |d: &mut Domain| {
-                d.observe(&name(COPY), Some(commit), Actor::Writer, &mut Queue::uncapped());
+                d.observe(&name(COPY), Some(commit), Actor::Writer, env().wall, &mut Queue::uncapped());
             };
             let saved = |d: &mut Domain| {
                 outputs(
@@ -679,7 +686,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
         )
         .unwrap();
         let mut out = Queue::uncapped();
-        d.observe(&name(OFFER), Some(NEXT), Actor::Writer, &mut out);
+        d.observe(&name(OFFER), Some(NEXT), Actor::Writer, env().wall, &mut out);
         marked_copy(&out.into_boxed());
         let offer = view(&d).offer.unwrap();
         assert_eq!((offer.number, offer.commit, offer.saves_after), (2, NEXT, 0));

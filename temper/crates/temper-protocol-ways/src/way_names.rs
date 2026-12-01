@@ -1,5 +1,5 @@
 //! Names and reference text for the way reader (temper/docs/design/protocol/way-file.md, 7.3).
-use crate::{Command, GrantValue};
+use crate::{Command, GrantValue, Take};
 use jig_domain_tasks::REASON_NAMES;
 use skein_lib::{Overflow, Writer, bytes};
 use temper_protocol_reaches::Kind;
@@ -256,17 +256,37 @@ const WAY: &[Row] = &[
     Row { absent: b"The project default", ..REACHES_KEY },
     row(
         b"takes",
-        b"An array of distinct offer inputs; this build reads only `diff`",
+        b"An array of distinct offer inputs; `diff` takes nothing beside it",
         b"Not a chat exit",
         b"Choose what the way's start takes from a chat's offer.",
     ),
 ];
-const TAKES: &[Row] = &[row(
-    b"diff",
-    b"Alone, on a way starting with a handed change into `base`",
-    b"Do not land the offered commit",
-    b"Land the offered commit as a change from the chat's offer ref. Only an accept starts this way.",
-)];
+const TAKES: &[Row] = &[
+    row(
+        Take::Diff.name(),
+        b"Alone, on a way starting with a handed change into `base`",
+        b"Do not land the offered commit",
+        b"Land the offered commit as a change from the chat's offer ref. Only an accept starts this way.",
+    ),
+    row(
+        Take::Branch.name(),
+        b"On a start holding a branch",
+        b"Do not start a branch at the offered commit",
+        b"Start the way's branch at the offered commit.",
+    ),
+    row(
+        Take::Words.name(),
+        b"On any start",
+        b"The offer's title alone",
+        b"Use the offer's title and body as the request.",
+    ),
+    row(
+        Take::Documents.name(),
+        b"On an agent, a gathering or a change an agent produces",
+        b"Do not take the chat's documents",
+        b"Start the agent's or each gathered goal's documents at their offered commit; a change's agents read them read-only.",
+    ),
+];
 
 const EXECUTOR: Row = recipe(
     For::EveryRecipe,

@@ -259,7 +259,7 @@ fn finish_creation(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, requ
         CreationKind::Batch { beneath, person, given, stubs, executors } => {
             let first = creating.members.first().expect("nonempty batch").number;
             let project = creating.members.first().expect("nonempty batch").project;
-            if beneath.is_none() {
+            if let tasks::Funder::Pool { .. } = creating.members.first().expect("nonempty batch").funder {
                 let (period, pool) = core.open_person_pool(project, person);
                 if let Some(event) = period {
                     routed.work.push(Work::Event(CoreEvent::Tasks(event)));

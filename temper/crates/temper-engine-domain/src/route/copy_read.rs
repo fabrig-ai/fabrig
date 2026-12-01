@@ -1,9 +1,9 @@
 //! A holder's readable copy (temper/docs/design/domain/copies/README.md, 6; offers.md, 7).
 use super::{Domain, Limits, forge, people, tasks};
 use alloc::boxed::Box;
-use skein_lib::{Decimal, Env, List, Writer, bytes};
-use temper_engine_domain_ways::work::{change, offers::exits};
-use temper_protocol_temper_dir::{ExitKind, Take};
+use skein_lib::{Env, Wall};
+use temper_engine_domain_views::copy;
+use temper_engine_domain_ways::work::{change, offers::exit_views};
 
 pub(super) fn read(
     domain: &Domain,
@@ -33,12 +33,23 @@ pub(super) fn document(
     if !domain.core().open_project(holder.project) || super::kinds::read_role(domain, party, holder.project).is_none() {
         return Err(End::NotAllowed);
     }
-    Ok(view(domain, env, holder))
+    Ok(view(domain, env, holder, party))
 }
 
-fn view(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord) -> Option<Box<forge::CopyView>> {
-    let copy = domain.forge.copy(holder.number)?;
-    let mut view = domain.forge.copy_view(copy, holder.project, holder.root, env.limits.forge.name_bytes)?;
+fn copies(domain: &Domain) -> copy::Copies<'_> {
+    copy::Copies { core: domain.core(), forge: &domain.forge, depth: domain.limits.tasks.depth }
+}
+
+pub(super) fn chat_person(domain: &Domain, task: u64) -> Option<u64> {
+    copy::chat_person(&copies(domain), task)
+}
+
+pub(super) fn offers(domain: &Domain, wall: Wall, party: u64) -> forge::Offers {
+    copy::offers(&copies(domain), wall, party)
+}
+
+fn view(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord, party: u64) -> Option<Box<forge::CopyView>> {
+    let mut view = copy::view(&copies(domain), env.wall, env.limits.forge.name_bytes, holder, party)?;
     view.exits = read_exits(domain, holder.project);
     if let Some(offer) = &mut view.offer
         && offer.way.is_none()
@@ -47,124 +58,14 @@ fn view(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord) -> Optio
         && let Some(context) = domain.tasks().run_context(holder.number)
         && let Some(recorded) = change::read(domain.core(), &context, text, None, domain.forge.charters().review)
     {
-        offer.prompt = Some(landing_waits(&recorded.way.landing));
+        offer.prompt = Some(copy::landing_waits(&recorded.way.landing));
     }
-    let mut asks = List::with_capacity(2);
-    if let Some(holder_ask) = ask(domain.tasks(), holder) {
-        asks.push(holder_ask).expect("one hold on the holder");
-    }
-    if let Some(link) = copy.change
-        && let Some(change) = domain.tasks().task(link.task)
-        && change.project == holder.project
-        && let Some(change_ask) = ask(domain.tasks(), change)
-    {
-        asks.push(change_ask).expect("one hold on the change");
-    }
-    view.state = state(copy, &holder.phase, !asks.is_empty());
-    view.asks = asks.into_boxed();
-    Some(Box::new(view))
+    Some(view)
 }
 
 fn read_exits(domain: &Domain, project: u32) -> Box<[forge::CopyExitView]> {
     let Ok(catalogue) = super::work::catalog(domain, project) else { return Box::default() };
-    let Ok(exits) = exits(&catalogue) else { return Box::default() };
-    let mut view = List::with_capacity(u32::try_from(exits.len()).expect("bounded exits"));
-    for exit in exits {
-        let kind = match exit.kind {
-            ExitKind::Landing => forge::CopyExitKind::Landing,
-            ExitKind::Delegate => forge::CopyExitKind::Delegate,
-        };
-        let mut takes = List::with_capacity(4);
-        for take in exit.takes {
-            let take = match take {
-                Take::Diff => forge::CopyExitTake::Diff,
-                Take::Branch => forge::CopyExitTake::Branch,
-                Take::Words => forge::CopyExitTake::Words,
-                Take::Documents => forge::CopyExitTake::Documents,
-            };
-            takes.push(take).expect("one of four inputs");
-        }
-        view.push(forge::CopyExitView {
-            name: exit.name,
-            kind,
-            headline: exit.headline,
-            line: exit.line,
-            takes: takes.into_boxed(),
-        })
-        .expect("one row per exit");
-    }
-    view.into_boxed()
-}
-
-fn ask(domain: &tasks::Domain, row: &tasks::TaskRecord) -> Option<forge::CopyAsk> {
-    let tasks::Phase::Held { why, source, .. } = &row.phase else { return None };
-    if *why == tasks::Hold::Circle {
-        return None; // This hold lifts by itself when the circle breaks.
-    }
-    let words = match source.as_deref() {
-        Some(tasks::HoldSource::Account { words, .. } | tasks::HoldSource::Wait { words }) if !words.is_empty() => {
-            let text = bytes::utf8_replaced(words);
-            bytes::copy_of(bytes::utf8_prefix(&text, tasks::HOLD_WORDS))
-        }
-        Some(_) | None => tasks::hold_words(Some(domain), row)?.bytes,
-    };
-    Some(forge::CopyAsk { task: row.number, revision: row.revisions.hold, words })
-}
-
-fn state(copy: &forge::CopyRecord, phase: &tasks::Phase, asks: bool) -> forge::CopyState {
-    use forge::CopyState;
-    match phase {
-        tasks::Phase::Ended(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { was: tasks::Was::Closing(_), .. } => {
-            return CopyState::Closed;
-        }
-        tasks::Phase::Active(_) | tasks::Phase::Waiting | tasks::Phase::Held { .. } => {}
-    }
-    if asks {
-        return CopyState::AsksYou;
-    }
-    if let tasks::Phase::Active(tasks::Active::Running { .. }) = phase {
-        return CopyState::Pairing;
-    }
-    let Some(change) = copy.change else { return CopyState::Paused };
-    if !change.landed {
-        return CopyState::Landing;
-    }
-    if let Some(forge::CopyDue::Replay { .. }) = copy.due {
-        match copy.turn {
-            Some(turn) if turn.start == copy.due => {}
-            Some(_) | None => return CopyState::Landed,
-        }
-    }
-    CopyState::Paused
-}
-
-fn landing_waits(rule: &forge::change_way::WayRequirements) -> Box<[u8]> {
-    let mut measure = Writer::measure(usize::MAX);
-    write_waits(rule, &mut measure);
-    let mut out = Writer::new(measure.written());
-    write_waits(rule, &mut out);
-    out.finish()
-}
-
-fn write_waits(rule: &forge::change_way::WayRequirements, out: &mut Writer) {
-    let mut separator = b"".as_slice();
-    for (required, words) in [(rule.ci, b"lands after CI".as_slice()), (rule.up_to_date, b"once up to date")] {
-        if required {
-            out.put(separator).expect("measured waits");
-            out.put(words).expect("measured waits");
-            separator = b", ";
-        }
-    }
-    for approval in &rule.approvals {
-        out.put(separator).expect("measured waits");
-        out.put(b"after ").expect("measured waits");
-        out.put(Decimal::of(u64::from(approval.people)).as_bytes()).expect("measured waits");
-        out.put(b" approvals").expect("measured waits");
-        separator = b", ";
-    }
-    if separator.is_empty() {
-        out.put(b"lands at once").expect("measured waits");
-    }
+    exit_views(&catalogue)
 }
 
 #[cfg(test)]

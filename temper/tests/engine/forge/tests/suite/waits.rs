@@ -136,6 +136,7 @@ fn a_held_answer_reports_its_dependency_and_the_blockers_since() {
         number: QUESTION,
         line: b"Which branch?".as_slice().into(),
         words: b"Which branch?".as_slice().into(),
+        person: None,
         stands: change::Stands::Asked,
     }]);
     world.event(top::Event::Change { row });
@@ -151,6 +152,7 @@ fn a_held_answer_reports_its_dependency_and_the_blockers_since() {
             message_bytes: MESSAGE_BYTES,
             asked: &[],
             answer: Some(change::RelayAnswer { question: QUESTION, words: b"main" }),
+            can_ask: true,
             ended: &[],
             released: false,
             dependency: Some(DEPENDENCY),

@@ -1,7 +1,7 @@
 //! Two worlds in lockstep compare by digest at each iteration, and by text where they differ
 //! and once at a seed's end (skein/docs/foundation/testing-strategy.md, 6; skein/docs/design/runtime/lib-containers.md, 1.1).
 
-use core::fmt::{Debug, Display};
+use core::fmt::{self, Debug, Display, Write};
 use core::hash::{Hash, Hasher};
 
 /// Panics, with both states' text, unless `first` and `replay` digest alike.
@@ -33,11 +33,22 @@ pub fn same_text<T: Debug>(first: &T, replay: &T, at: &dyn Display) {
 /// Returns a text mismatch, holding what `Hash` leaves out by design.
 pub fn check_text<T: Debug>(first: &T, replay: &T, at: &dyn Display) -> Result<(), String> {
     let first_text = format!("{first:?}");
-    let replay_text = format!("{replay:?}");
-    if first_text != replay_text {
-        return Err(format!("complete state at {at}\nfirst: {first_text}\nreplay: {replay_text}"));
+    // Compare the replay's Debug output as it is written. Only a mismatch
+    // needs a second full rendering for the diagnostic.
+    let mut remaining = RemainingText(Some(&first_text));
+    if write!(remaining, "{replay:?}").is_ok() && remaining.0 == Some("") {
+        return Ok(());
     }
-    Ok(())
+    Err(format!("complete state at {at}\nfirst: {first_text}\nreplay: {replay:?}"))
+}
+
+struct RemainingText<'a>(Option<&'a str>);
+
+impl Write for RemainingText<'_> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.0 = self.0.and_then(|rest| rest.strip_prefix(text));
+        self.0.map(|_| ()).ok_or(fmt::Error)
+    }
 }
 
 fn digest<T: Hash>(state: &T) -> u64 {

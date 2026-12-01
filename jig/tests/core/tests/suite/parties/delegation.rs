@@ -19,7 +19,7 @@ fn with_role(seed: u64, role: Option<people::Role>, holder: bool) -> World {
     with_initial(seed, role, holder, None)
 }
 fn closer_world(seed: u64) -> World {
-    gathering_world(seed, Some(people::Role::Member), true, true, None, false)
+    gathering_world(seed, Some(people::Role::Member), true, true, None, false, GatheringPlacement::Root)
 }
 fn with_initial(
     seed: u64,
@@ -27,8 +27,15 @@ fn with_initial(
     holder: bool,
     initial: Option<fn(people::PartyIntent) -> people::PartyIntent>,
 ) -> World {
-    gathering_world(seed, role, holder, false, initial, false)
+    gathering_world(seed, role, holder, false, initial, false, GatheringPlacement::Root)
 }
+
+#[derive(Clone, Copy)]
+enum GatheringPlacement {
+    Root,
+    BeneathChat,
+}
+
 fn gathering_world(
     seed: u64,
     role: Option<people::Role>,
@@ -36,6 +43,7 @@ fn gathering_world(
     closer: bool,
     initial: Option<fn(people::PartyIntent) -> people::PartyIntent>,
     person_answers: bool,
+    placement: GatheringPlacement,
 ) -> World {
     jig_core_world::stories::offers::world_with_policy_and_initial(
         seed,
@@ -48,6 +56,10 @@ fn gathering_world(
             limits.core.tasks.project_tasks = 16;
             limits.core.tasks.tree_tasks = 16;
             limits.core.tasks.delegates = 8;
+            if let GatheringPlacement::BeneathChat = placement {
+                limits.core.tasks.depth = 2;
+                limits.core.fleet.slots = 2;
+            }
             if !holder {
                 limits.core.authority.roles = 2;
                 let mut member = policy.roles[0].clone();
@@ -389,7 +401,8 @@ fn a_partys_gathering_ends_with_its_procedures_result() {
 }
 
 pub(crate) fn question_world(seed: u64, person_answers: bool) -> World {
-    let mut world = gathering_world(seed, Some(people::Role::Member), true, false, None, person_answers);
+    let mut world =
+        gathering_world(seed, Some(people::Role::Member), true, false, None, person_answers, GatheringPlacement::Root);
     let mut parent = gathering();
     parent.authority.tools = jig_domain_core::ToolFamilies::JIG.message.0;
     create(&mut world, Box::new([parent]));
@@ -657,4 +670,224 @@ fn a_gatherings_question_passes_from_its_person_at_eight_hours() {
             context: None,
         })
     );
+}
+
+fn chat_with_no_delegation(mut intent: people::PartyIntent) -> people::PartyIntent {
+    let op = intent.ops.get_mut(0).expect("initial chat create");
+    let ops::Op::Create { batch: ops::Batch::People(batch) } = op else { panic!("chat fixture") };
+    batch[0].authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    batch[0].authority.deadline = None;
+    batch[0].authority.spend = 10;
+    batch[0].budget = people::Budget::Named;
+    intent
+}
+
+#[test]
+fn only_the_application_starts_a_single_party_funded_work_beneath_a_chat() {
+    use super::super::application_delegates::{party_part, party_recipe, party_work};
+    let mut world = with_initial(740, Some(people::Role::Member), true, Some(chat_with_no_delegation));
+    let before = live_row(&world, CHAT).numbers;
+    let mut work = people_member(b"start work", 0);
+    work.budget = people::Budget::AsAllowed { cap: None };
+    let start = party_recipe(b"start", &work);
+    party_work(&mut work, b"hand-it-over", Box::new([start]));
+    delegate(&mut world, 140, CHAT, Box::new([work.clone()]));
+    assert!(matches!(world.people_answers.last(), Some(people::Reply::Refused(people::Refusal::Recipe { .. }))));
+    let malformed = party_part(
+        &mut world,
+        141,
+        0,
+        ops::Op::Delegate { task: CHAT, batch: Box::new([work.clone(), people_member(b"extra", 0)]) },
+    );
+    assert!(matches!(malformed.party_refusal(), Some(people::Refusal::Recipe { .. })), "{malformed:?}");
+    let mut beyond_role = work.clone();
+    beyond_role.budget = people::Budget::Named;
+    beyond_role.authority.spend = 101;
+    let too_large = party_part(&mut world, 142, 0, ops::Op::Delegate { task: CHAT, batch: Box::new([beyond_role]) });
+    assert!(
+        matches!(
+            too_large.party_refusal(),
+            Some(people::Refusal::Authority { lacking: people::Lack::Budget { needs: 101, left: 100 }, .. })
+        ),
+        "{too_large:?}"
+    );
+    assert!(live_row(&world, CHAT).delegates.is_empty());
+    let (pool, old) = world.domain.core().person_pool(PROJECT, PARTY);
+    let outcome = party_part(&mut world, 143, 0, ops::Op::Delegate { task: CHAT, batch: Box::new([work.clone()]) });
+    assert_eq!(
+        outcome,
+        people::Outcome::Created { first: G, last: G, given: Some(people::Given { task: G, amount: 100 }) }
+    );
+    assert_eq!(live_row(&world, CHAT).numbers, before);
+    assert_eq!(live_row(&world, CHAT).made, 2);
+    let (_, after) = world.domain.core().person_pool(PROJECT, PARTY);
+    assert_eq!(after.reserved, old.reserved + 100);
+    let row = live_row(&world, G);
+    assert_eq!(
+        (row.work, row.recipe.as_deref(), row.requester, row.funder),
+        (G, Some(b"start".as_slice()), tasks::Party::Task(CHAT), pool)
+    );
+    let parent = world.assignments[0];
+    let child =
+        jig_core_world::fixtures::member(&world, tasks::Executor::Agent { charter: CHARTER }, b"run delegation");
+    world.send(world.run_act(
+        jig_domain_core::CallKey { task: parent.0, attempt: parent.1, completion: 1, position: 0 },
+        skein_lib::ReplyTo::new(skein_lib::Token::new(40_101)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) },
+        None,
+    ));
+    assert!(
+        matches!(world.answers.last(), Some((_, _, jig_domain_core::CallPart::DelegationDenied { .. }))),
+        "{:?}",
+        world.answers.last()
+    );
+    let signed = world.sign_in.expect("member signed in");
+    let owner = owner(&mut world);
+    ask_as(
+        &mut world,
+        owner,
+        144,
+        people::PartyIntent::one(
+            people::ApplicationScope::Project(PROJECT),
+            ops::Op::SetPool { person: PARTY, budget: after.reserved + 7 },
+        ),
+    );
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Outcome(people::Outcome::PoolSet { person: PARTY, project: PROJECT }))
+    );
+    world.sign_in = Some(signed);
+    work.budget = people::Budget::Named;
+    work.authority.spend = 8;
+    let unaffordable = party_part(&mut world, 145, 1, ops::Op::Delegate { task: CHAT, batch: Box::new([work]) });
+    assert!(
+        matches!(
+            unaffordable.party_refusal(),
+            Some(people::Refusal::Authority { lacking: people::Lack::Budget { needs: 8, left: 7 }, .. })
+        ),
+        "{unaffordable:?}"
+    );
+    assert_eq!(live_row(&world, CHAT).delegates.as_ref(), &[G]);
+}
+
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one durable story follows the gathering, its delegate, and their conversation"
+)]
+fn a_gathering_beneath_a_chat_passes_its_delegates_questions_proposals_and_holds() {
+    use super::super::application_delegates::{party_part, party_recipe, party_work};
+    use jig_domain_core::{self as core, documents, reads};
+    use skein_lib::{ReplyTo, Token};
+    let mut world =
+        gathering_world(741, None, true, false, Some(chat_with_no_delegation), true, GatheringPlacement::BeneathChat);
+
+    let mut parent = gathering();
+    delegate(&mut world, 145, CHAT, Box::new([parent.clone()]));
+    assert!(
+        world
+            .people_answers
+            .last()
+            .is_some_and(|reply| matches!(reply, people::Reply::Outcome(outcome) if outcome.party_refusal().is_some()))
+    );
+    assert!(live_row(&world, CHAT).delegates.is_empty());
+    parent.authority.tools = core::ToolFamilies::JIG.message.0 | core::ToolFamilies::JIG.propose.0;
+    let mut child = people_member(b"ask", 30);
+    child.authority.tools = parent.authority.tools;
+    child.recipe = Some(b"join".as_slice().into());
+    let mut start = party_recipe(b"start", &parent);
+    start.gathers = child.recipe.clone();
+    party_work(&mut parent, b"collect", Box::new([start, party_recipe(b"join", &child)]));
+    let outcome = party_part(&mut world, 146, 0, ops::Op::Delegate { task: CHAT, batch: Box::new([parent]) });
+    assert_eq!(outcome, people::Outcome::Created { first: G, last: G, given: None });
+    let funder = live_row(&world, G).funder;
+    assert!(matches!(funder, tasks::Funder::Pool { person: PARTY, .. }));
+    let joined = party_part(&mut world, 147, 1, ops::Op::Delegate { task: G, batch: Box::new([child]) });
+    assert_eq!(joined, people::Outcome::Created { first: A, last: A, given: None });
+    assert_eq!((live_row(&world, A).work, live_row(&world, A).funder), (G, tasks::Funder::Task(G)));
+    let question = gathering_question(&mut world);
+    assert_eq!(
+        world.domain.core().tasks.waiting_effect_problem(A).map(|problem| problem.why),
+        Some(tasks::Refusal::KeptQuestion { question })
+    );
+    assert!(live_row(&world, G).question_lines.is_empty());
+    assert!(live_row(&world, G).inbox.is_empty());
+    assert_eq!(live_row(&world, CHAT).question_lines.last().expect("question waiting at the chat").message, question);
+    let sign_in = world.sign_in.expect("signed in");
+    assert_eq!(
+        inbox(&mut world, sign_in, reads::Group::Questions),
+        vec![documents::InboxObject::Question { message: question }]
+    );
+    let chat_attempt = world.assignments.iter().rev().find(|(task, _)| *task == CHAT).expect("chat run").1;
+    world.send(world.run_act(
+        core::CallKey { task: CHAT, attempt: chat_attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(40_102)),
+        ops::Op::Message {
+            task: A,
+            kind: tasks::MessageKind::Answer { question },
+            words: b"from chat".as_slice().into(),
+        },
+        None,
+    ));
+    assert!(matches!(world.answers.last(), Some((_, _, core::CallPart::ToolDenied { findings, .. }))
+        if findings.as_ref() == [a::Finding::Reference]));
+    assert_eq!(live_row(&world, A).questions[0].number, question);
+    ask_as(
+        &mut world,
+        sign_in,
+        148,
+        people::PartyIntent::one(
+            people::ApplicationScope::Project(PROJECT),
+            ops::Op::Message {
+                task: CHAT,
+                kind: tasks::MessageKind::Answer { question },
+                words: b"from person".as_slice().into(),
+            },
+        ),
+    );
+    assert!(matches!(
+        world.people_answers.last(),
+        Some(people::Reply::Outcome(people::Outcome::QuestionAnswered { .. }))
+    ));
+    let row = live_row(&world, A);
+    assert!(row.questions.is_empty());
+    assert!(row.inbox.iter().any(|word| word.from == tasks::Party::Task(G)
+        && word.kind == (tasks::MessageKind::Answer { question })
+        && word.words.as_ref() == b"from person"
+        && word.eligible));
+
+    let proposal = tasks::ProposalAction::Widen { task: A, authority: live_row(&world, A).authority.clone() };
+    let env = world.env();
+    assert_eq!(
+        world.domain.core().proposal_holder(&env.limits.core, A, &proposal, false, None, env.wall),
+        Some(tasks::ProposalHolder::Person(PARTY)),
+    );
+    world.send(jig_test_domain::Event::connector_up(
+        CONNECTOR,
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task: A,
+            why: tasks::Hold::Drift,
+            source: None,
+        }),
+    ));
+    let escalation = &live_row(&world, A).escalation;
+    assert!(
+        matches!(escalation, tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Person(PARTY), .. }),
+        "{escalation:?}"
+    );
+
+    world.restart_current();
+    assert!(world.domain.ready(), "restart: {:?}", world.domain.start_failure());
+
+    let row = live_row(&world, G);
+    assert_eq!((row.work, row.funder, row.requester), (G, funder, tasks::Party::Task(CHAT)));
+    assert_eq!(world.domain.core().work(G).expect("restored work").name.as_ref(), b"collect");
+    ask_as(
+        &mut world,
+        sign_in,
+        149,
+        people::PartyIntent::one(people::ApplicationScope::Project(PROJECT), ops::Op::Conclude { task: G }),
+    );
+    assert!(live_row(&world, G).concluded.is_some_and(|concluded| concluded.by == PARTY));
+    assert_eq!(live_row(&world, G).delegates.as_ref(), &[A]);
 }

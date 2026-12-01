@@ -48,7 +48,7 @@ pub enum Delivery {
         agents: Box<temper_engine_domain_forge::settings::AgentFigures>,
         revision: u32,
     },
-    /// A need's push, held behind its decision's commit (attention.md, 7.2).
+    /// A need's push, held behind its decision's commit (domain/forge/being-told.md, 2).
     Push(crate::Push),
     /// The project's ways (temper/docs/design/domain/forge/change/branch-path.md).
     Ways {
@@ -139,6 +139,11 @@ pub enum Delivery {
     /// Release a committed connector entry to its client.
     ForgeCommitted {
         entry: u64,
+    },
+    /// Continue the accept only after the preceding act and its place commit.
+    MilestoneNext {
+        request: Token,
+        place: u8,
     },
     /// Let the forge read an adoption only once its role seed is committed.
     TakeForgeAdoption {
@@ -601,6 +606,7 @@ impl Decision {
             | Delivery::MoveStanding { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::ForgeCommitted { .. }
+            | Delivery::MilestoneNext { .. }
             | Delivery::TakeForgeAdoption { .. }
             | Delivery::ForgeCall { .. }
             | Delivery::Bound { .. }

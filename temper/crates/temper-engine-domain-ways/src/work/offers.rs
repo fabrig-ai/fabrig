@@ -46,6 +46,38 @@ pub fn exits(catalog: &Catalog<'_>) -> Result<Box<[method::Exit]>, Refusal> {
     Ok(method::exits(offered.as_slice()))
 }
 
+/// Project the offered catalogue's exits into a readable copy.
+#[must_use]
+pub fn exit_views(catalog: &Catalog<'_>) -> Box<[forge::CopyExitView]> {
+    let Ok(exits) = exits(catalog) else { return Box::default() };
+    let mut view = List::with_capacity(u32::try_from(exits.len()).expect("bounded exits"));
+    for exit in exits {
+        let kind = match exit.kind {
+            method::ExitKind::Landing => forge::CopyExitKind::Landing,
+            method::ExitKind::Delegate => forge::CopyExitKind::Delegate,
+        };
+        let mut takes = List::with_capacity(4);
+        for take in exit.takes {
+            let take = match take {
+                method::Take::Diff => forge::CopyExitTake::Diff,
+                method::Take::Branch => forge::CopyExitTake::Branch,
+                method::Take::Words => forge::CopyExitTake::Words,
+                method::Take::Documents => forge::CopyExitTake::Documents,
+            };
+            takes.push(take).expect("one of four inputs");
+        }
+        view.push(forge::CopyExitView {
+            name: exit.name,
+            kind,
+            headline: exit.headline,
+            line: exit.line,
+            takes: takes.into_boxed(),
+        })
+        .expect("one row per exit");
+    }
+    view.into_boxed()
+}
+
 pub fn select(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>, command: Command) -> Result<Way, Refusal> {
     let (way, _) = select_start(project, catalog, wanted, command, false)?;
     Ok(way)
@@ -365,7 +397,8 @@ pub fn fitting<'a>(catalog: &Catalog<'_>, granted: &'a [Box<[u8]>], command: Com
     fitting.into_boxed()
 }
 
-fn names(catalog: &Catalog<'_>) -> Box<[Box<[u8]>]> {
+#[must_use]
+pub fn names(catalog: &Catalog<'_>) -> Box<[Box<[u8]>]> {
     match catalog {
         Catalog::Own { ways, .. } => ways.offer.clone(),
         Catalog::Stock => {

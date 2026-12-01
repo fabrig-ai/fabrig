@@ -463,7 +463,7 @@ fn missing(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: Making, out
 pub(crate) fn parent_waiting(d: &Domain, pending: &Making) -> bool {
     match d.goal_bases.get(&pending.name) {
         Some(crate::GoalBase::Parent(parent)) => waiting(d, parent),
-        Some(crate::GoalBase::Refused(_)) | None => false,
+        Some(crate::GoalBase::Offered(_) | crate::GoalBase::Refused(_)) | None => false,
     }
 }
 
@@ -482,14 +482,16 @@ fn read_base(d: &mut Domain, env: &Env<Limits>, owner: Token, task: u64, out: &m
         make(d, env, owner, task, row.base, out);
         return;
     }
-    if let Some(crate::GoalBase::Refused(reason)) = d.goal_bases.get(&pending.name) {
-        failed(task, pending.name.clone(), reason, out);
-        let pending = take_making(d, owner, task);
-        wake(d, &pending.name, out);
-        released(d, task, out);
-        return;
+    match d.goal_bases.get(&pending.name) {
+        Some(crate::GoalBase::Offered(commit)) => make(d, env, owner, task, *commit, out),
+        Some(crate::GoalBase::Refused(reason)) => {
+            failed(task, pending.name.clone(), reason, out);
+            let pending = take_making(d, owner, task);
+            wake(d, &pending.name, out);
+            released(d, task, out);
+        }
+        Some(crate::GoalBase::Parent(_)) | None => start_read(d, env, owner, MakingRead::Base, out),
     }
-    start_read(d, env, owner, MakingRead::Base, out);
 }
 
 fn start_read(d: &mut Domain, env: &Env<Limits>, owner: Token, read: MakingRead, out: &mut Queue<Request>) {
@@ -571,10 +573,14 @@ fn make(d: &mut Domain, env: &Env<Limits>, owner: Token, task: u64, commit: Comm
     }
     let pending = take_making(d, owner, task);
     let goal = is_goal(d, &pending.name);
+    let caught_up = match d.goal_bases.get(&pending.name) {
+        Some(crate::GoalBase::Offered(_)) => None,
+        Some(crate::GoalBase::Parent(_) | crate::GoalBase::Refused(_)) | None => Some(commit),
+    };
     let hold = d.holds.get_mut(&pending.name).expect("making's hold");
     hold.writer = Some(Writer::Entry(number));
     if goal {
-        hold.caught_up = Some(commit);
+        hold.caught_up = caught_up;
         hold.dot_goal = DotGoal::Documents;
     }
     save_hold(out, hold.clone());
@@ -901,7 +907,7 @@ fn base_branch(
     match goal {
         Some(crate::GoalBase::Parent(parent)) => crate::items::branch_bytes(parent),
         Some(crate::GoalBase::Refused(_)) => None,
-        None => Some(d.repositories.get(&repository)?.landing.clone()),
+        Some(crate::GoalBase::Offered(_)) | None => Some(d.repositories.get(&repository)?.landing.clone()),
     }
 }
 

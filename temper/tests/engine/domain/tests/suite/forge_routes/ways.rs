@@ -581,9 +581,10 @@ fn milestone(world: &mut World) {
             why: b"It covers the changed example.".as_slice().into(),
             paths: Box::new([]),
             under: 0,
+            answers: None,
         }),
     );
-    assert!(matches!(answer, engine::CallAnswer::Decided { took: Some(words), reach: Some(reach) }
+    assert!(matches!(answer, engine::CallAnswer::Decided { took: Some(words), reach: Some(reach), feedback: None, }
         if words.as_ref() == b"Focused" && reach.decided()));
 
     let child = delegate_change(world, &goal, 109, b"Revise the example on the goal branch");

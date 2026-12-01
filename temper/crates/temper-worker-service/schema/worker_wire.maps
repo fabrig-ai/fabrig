@@ -49,6 +49,10 @@ record CheckResults = w::CheckResults to record {
 }
 record Head
 enum FinishHook = w::FinishHook to record
+record Goal = w::goals::Goal to record { after slice }
+record Goals = w::goals::Goals to record { goals slice }
+record GoalsFault = w::goals::GoalsFault to record
+enum DeliveryGoals = w::goals::Delivery to record { read tuple, fault tuple }
 record OfferFacts = w::OfferFacts to record { title via own::offer_title, body via own::offer_body }
 enum DocumentEdit = w::DocumentEdit to record
 record EditedDocument = w::EditedDocument to record

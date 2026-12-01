@@ -131,6 +131,77 @@ pub fn check_results_to_domain(record: temper_protocol_worker_wire::v1::CheckRes
 }
 
 #[must_use]
+pub fn goal_to_domain(record: temper_protocol_worker_wire::v1::Goal) -> temper_engine_domain::wire::goals::Goal {
+    let temper_protocol_worker_wire::v1::Goal { name: field_000000, title: field_000001, after: field_000002, budget: field_000003, words: field_000004, line: field_000005, budget_line: field_000006 } = record;
+    temper_engine_domain::wire::goals::Goal {
+        name: field_000000,
+        title: field_000001,
+        after: {
+            let source = field_000002;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        budget: match field_000003 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        words: field_000004,
+        line: field_000005,
+        budget_line: match field_000006 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn goals_to_domain(record: temper_protocol_worker_wire::v1::Goals) -> temper_engine_domain::wire::goals::Goals {
+    let temper_protocol_worker_wire::v1::Goals { goals: field_000000 } = record;
+    temper_engine_domain::wire::goals::Goals {
+        goals: {
+            let source = field_000000;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = goal_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
+#[must_use]
+pub fn goals_fault_to_domain(record: temper_protocol_worker_wire::v1::GoalsFault) -> temper_engine_domain::wire::goals::GoalsFault {
+    let temper_protocol_worker_wire::v1::GoalsFault { line: field_000000, why: field_000001 } = record;
+    temper_engine_domain::wire::goals::GoalsFault {
+        line: field_000000,
+        why: field_000001
+    }
+}
+
+#[must_use]
+pub fn delivery_goals_to_domain(record: temper_protocol_worker_wire::v1::DeliveryGoals) -> temper_engine_domain::wire::goals::Delivery {
+    match record {
+        temper_protocol_worker_wire::v1::DeliveryGoals::NotRead => temper_engine_domain::wire::goals::Delivery::NotRead,
+        temper_protocol_worker_wire::v1::DeliveryGoals::None => temper_engine_domain::wire::goals::Delivery::None,
+        temper_protocol_worker_wire::v1::DeliveryGoals::Read(held) => temper_engine_domain::wire::goals::Delivery::Read(goals_to_domain(held)),
+        temper_protocol_worker_wire::v1::DeliveryGoals::Fault(held) => temper_engine_domain::wire::goals::Delivery::Fault(goals_fault_to_domain(held)),
+    }
+}
+
+#[must_use]
 pub fn document_edit_to_domain(record: temper_protocol_worker_wire::v1::DocumentEdit) -> temper_engine_domain::DocumentEdit {
     match record {
         temper_protocol_worker_wire::v1::DocumentEdit::Added => temper_engine_domain::DocumentEdit::Added,

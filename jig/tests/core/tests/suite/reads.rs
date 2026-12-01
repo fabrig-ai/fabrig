@@ -1176,6 +1176,160 @@ fn a_task_answering_for_its_person_is_refused_by_name() {
     assert_eq!(jig_core_world::fixtures::live_row(&world, delegate).questions.len(), 1);
 }
 
+const APPLICATION_ANSWER: &[u8] = b"proceed with the work";
+
+fn application_answer(
+    world: &mut jig_core_world::world::World,
+    key: core::CallKey,
+    asker: u64,
+    question: u64,
+) -> core::CallPart {
+    let reply_to = skein_lib::ReplyTo::new(skein_lib::Token::new(52_000 + u64::from(key.completion)));
+    let event = world
+        .domain
+        .core()
+        .run_answer(key, reply_to, asker, question, APPLICATION_ANSWER.into())
+        .expect("live call task");
+    world.send(root::Event::Engine(core::Event::Hosting(event)));
+    let (_, answered, part) = world.answers.last().expect("named call answer");
+    assert_eq!(*answered, key);
+    part.clone()
+}
+
+fn application_question_world(seed: u64) -> (jig_core_world::world::World, u64, u64, u64) {
+    let (mut world, director) = question_world_with_switch(seed, None, None, true);
+    let delegate = chat_task(&world);
+    let question = question(&mut world, director, 1);
+    (world, director, delegate, question)
+}
+
+#[test]
+fn an_application_answers_as_the_conversation_even_across_restart() {
+    const SEED: u64 = 819;
+    let (mut world, director, delegate, question) = application_question_world(SEED);
+    let needs = inbox_needs(&mut world, 991, reads::Group::Questions);
+    assert!(needs.iter().any(|entry| entry.object == documents::InboxObject::Question { message: question }));
+    let key = run_key(&world, director, 2);
+    let env = world.env();
+    let connector = jig::Connector(1);
+    let request = skein_lib::Token::new(51_000);
+    let event = core::Event::Connector(connector, jig::Up::Requests(jig::requests::Up::Reserve { request, key }));
+    let mut out = skein_lib::Queue::uncapped();
+    core::engine::step(world.domain.engine_mut(), &env.with(env.limits.core), event, &mut out);
+    assert!(matches!(
+        out.pop(),
+        Some(core::Request::Ask(source, jig::Ask::Requests(jig::requests::Ask::Reserved { request: got, reserved: true })))
+        if source == connector && got == request
+    ));
+    let core::CallPart::Sent { message, deferred: false, passed: None } =
+        application_answer(&mut world, key, delegate, question)
+    else {
+        panic!("application answer: {:?}", world.answers.last());
+    };
+    assert!(live_task(&world, delegate).questions.is_empty());
+    assert!(live_task(&world, delegate).inbox.iter().any(|word| word.number == message
+        && word.from == tasks::Party::Task(director)
+        && word.eligible
+        && word.kind == tasks::MessageKind::Answer { question }
+        && word.words.as_ref() == APPLICATION_ANSWER));
+    assert!(!live_task(&world, director).inbox.iter().any(|word| matches!(
+        word.kind,
+        tasks::MessageKind::QuestionAnswered { .. } | tasks::MessageKind::PassedAnswer { .. }
+    )));
+
+    restart_with_person_answers(&mut world, SEED);
+    assert_eq!(inbox_needs(&mut world, 992, reads::Group::Questions), []);
+    let resolution = live_task(&world, director).question_lines[0].resolution.as_ref().expect("retained resolution");
+    assert_eq!(resolution.by, tasks::QuestionAnswerer::Task(director));
+    assert_eq!(resolution.notice, None);
+    ask(&mut world, 993, reads::Read::Question { task: director, message: question });
+    let reads::EndedValue::Question { answer: Some(answer), .. } = past(&world) else { panic!("retained answer") };
+    assert_eq!(answer.task, delegate);
+    assert_eq!(
+        answer.line,
+        tasks::Line::Words {
+            message,
+            by: tasks::Party::Task(director),
+            kind: tasks::MessageKind::Answer { question },
+            words: APPLICATION_ANSWER.into(),
+        }
+    );
+}
+
+#[test]
+fn the_applications_answer_refuses_both_later_answerers() {
+    let (mut world, director, delegate, question) = application_question_world(820);
+    let first = run_key(&world, director, 2);
+    assert!(matches!(application_answer(&mut world, first, delegate, question), core::CallPart::Sent { .. }));
+    let before = world.commits.len();
+    let again = run_key(&world, director, 3);
+    assert_eq!(
+        application_answer(&mut world, again, delegate, question),
+        core::CallPart::MessageRefused(tasks::Problem::new(
+            Some(delegate),
+            tasks::Refusal::QuestionAnswered { question, by: tasks::QuestionAnswerer::Task(director) }
+        ))
+    );
+    request(
+        &mut world,
+        101,
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops::Op::Message {
+                task: director,
+                kind: ops::MessageKind::Answer { question },
+                words: b"late answer".as_slice().into(),
+            },
+        ),
+    );
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::QuestionAnswered {
+            question,
+            by: people::QuestionAnswerer::Task(director)
+        })))
+    );
+    assert!(
+        !world.commits[before..]
+            .iter()
+            .flatten()
+            .any(|write| matches!(write, root::Write::Save(root::Record::Core(core::Record::Tasks(_))))),
+        "neither refusal writes task state or activity"
+    );
+}
+
+#[test]
+fn the_application_only_answers_the_conversations_person_inbox_questions() {
+    let (mut world, director, delegate, to_director) = application_question_world(821);
+    let to_delegate = task_only_question(&mut world, director, delegate);
+    let refused = core::CallPart::MessageRefused(tasks::Problem::new(Some(director), tasks::Refusal::Reference));
+    for (completion, question) in [(2, to_director), (3, to_delegate)] {
+        let key = run_key(&world, delegate, completion);
+        assert_eq!(application_answer(&mut world, key, director, question), refused);
+    }
+    reply(&mut world, delegate, director, to_delegate, 4);
+}
+
+fn task_only_question(world: &mut jig_core_world::world::World, director: u64, delegate: u64) -> u64 {
+    message(world, director, delegate, 2, tasks::MessageKind::Question, b"task-only question?")
+}
+
+#[test]
+fn with_the_switch_off_the_application_uses_the_ordinary_answer() {
+    let (mut world, director) = question_world(822, None);
+    let delegate = chat_task(&world);
+    let question = task_only_question(&mut world, director, delegate);
+    let key = run_key(&world, delegate, 1);
+    let core::CallPart::Sent { message, deferred: false, passed: None } =
+        application_answer(&mut world, key, director, question)
+    else {
+        panic!("ordinary answer: {:?}", world.answers.last());
+    };
+    assert!(live_task(&world, director).inbox.iter().any(|word| word.number == message
+        && word.from == tasks::Party::Task(delegate)
+        && word.kind == tasks::MessageKind::Answer { question }));
+}
+
 #[test]
 fn enabling_direct_answers_accepts_an_open_relay_question_after_restart() {
     let seed = 813;

@@ -533,6 +533,7 @@ impl Driver {
             | Delivery::AssignedJob { .. }
             | Delivery::Link { .. }
             | Delivery::ForgeCommitted { .. }
+            | Delivery::MilestoneNext { .. }
             | Delivery::TakeForgeAdoption { .. }
             | Delivery::ForgeCall { .. }
             | Delivery::Procedure { .. }

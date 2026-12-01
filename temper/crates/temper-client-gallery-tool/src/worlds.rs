@@ -1251,6 +1251,7 @@ fn world_in_layout(
                         | w::Watch::Ways(_)
                         | w::Watch::Trials
                         | w::Watch::Approvals
+                        | w::Watch::Offers
                         | w::Watch::Copy(_)
                         | w::Watch::Findings(_)
                         | w::Watch::Changes(_)
@@ -6002,6 +6003,7 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
                     None
                 },
             }),
+            answered: None,
         })
         .expect("four Home decisions");
     }

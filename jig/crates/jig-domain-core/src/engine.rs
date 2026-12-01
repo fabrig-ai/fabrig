@@ -173,6 +173,7 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
                 && engine.core.pending_calls.get(&key) != Some(&crate::CallHolder::Application) => {}
         Event::Hosting(
             input @ (host::Hosting::Act { .. }
+            | host::Hosting::ApplicationAnswer { .. }
             | host::Hosting::Read { .. }
             | host::Hosting::Decided { .. }
             | host::Hosting::Subscribe { .. }),

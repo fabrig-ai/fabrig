@@ -51,6 +51,10 @@ record CheckResults = e::wire::CheckResults to domain {
 }
 record Head
 enum FinishHook by hand
+record Goal = e::wire::goals::Goal to domain { after slice }
+record Goals = e::wire::goals::Goals to domain { goals slice }
+record GoalsFault = e::wire::goals::GoalsFault to domain
+enum DeliveryGoals = e::wire::goals::Delivery to domain { read tuple, fault tuple }
 record OfferFacts by hand
 enum DocumentEdit = e::DocumentEdit to domain
 record EditedDocument = e::EditedDocument to domain

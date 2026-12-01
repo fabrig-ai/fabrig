@@ -2216,7 +2216,7 @@ fn advance(
                     if turn_top(row) == Some(index) {
                         // The turn may update the stored row while interpreting this read.
                         let row = row.clone();
-                        p.turn_tip = observe_tip(d, &env.limits, repo, &row.landing.branch, Some(main), out);
+                        p.turn_tip = observe_tip(d, env, repo, &row.landing.branch, Some(main), out);
                         if wait_for_record(d, &row, &p, p.turn_tip, out) {
                             return;
                         }
@@ -2386,7 +2386,7 @@ fn advance(
                 return;
             };
             let row = row.clone();
-            if !judge_turn_pull(d, &env.limits, &row, &mut p, &pull, out) {
+            if !judge_turn_pull(d, env, &row, &mut p, &pull, out) {
                 return;
             }
             collect(d, env, owner, p, out);
@@ -3291,14 +3291,14 @@ fn turn_top(row: &LandingRow) -> Option<u16> {
 
 pub(crate) fn observe_tip(
     d: &mut Domain,
-    limits: &Limits,
+    env: &Env<Limits>,
     repository: api::Repository,
     branch: &[u8],
     tip: Option<api::Commit>,
     out: &mut Queue<Request>,
 ) -> Seen {
-    let Some(name) = writes::branch(limits, repository, branch) else { return Seen::Current };
-    d.observe(&name, tip, Actor::Unknown, out)
+    let Some(name) = writes::branch(&env.limits, repository, branch) else { return Seen::Current };
+    d.observe(&name, tip, Actor::Unknown, env.wall, out)
 }
 
 fn wait_for_record(d: &mut Domain, row: &LandingRow, p: &Pending, seen: Seen, out: &mut Queue<Request>) -> bool {
@@ -3333,7 +3333,7 @@ pub(crate) fn settle_turn_merge(
 
 fn judge_turn_pull(
     d: &mut Domain,
-    limits: &Limits,
+    env: &Env<Limits>,
     row: &LandingRow,
     p: &mut Pending,
     pull: &api::Pull,
@@ -3342,8 +3342,8 @@ fn judge_turn_pull(
     let top = turn_top(row).expect("turn pull has a top");
     let member = row.landing.members.get(usize::from(top)).expect("top");
     let number = row.landing.round.pull.expect("turn pull");
-    let name = writes::branch(limits, repository(member), &member.branch).expect("admitted prefix branch");
-    let seen = d.observe_pull(&name, number, pull, out);
+    let name = writes::branch(&env.limits, repository(member), &member.branch).expect("admitted prefix branch");
+    let seen = d.observe_pull(&name, number, pull, env.wall, out);
     if wait_for_record(d, row, p, seen, out) {
         return false;
     }
@@ -3351,12 +3351,12 @@ fn judge_turn_pull(
         policy::RoundPull::Changed
     } else if let Some(commit) = pull.merged {
         if Some(commit) == member.candidate {
-            settle_turn_merge(d, limits, row, top, true, out);
+            settle_turn_merge(d, &env.limits, row, top, true, out);
         }
         policy::RoundPull::Merged(commit)
     } else if pull.state == api::State::Closed {
         // An outside close is drift, but it still ends this round unlanded.
-        settle_turn_merge(d, limits, row, top, false, out);
+        settle_turn_merge(d, &env.limits, row, top, false, out);
         policy::RoundPull::Closed
     } else if Some(pull.commit) == member.candidate && (pull.base_commit.is_none() || pull.base_commit == member.base) {
         policy::RoundPull::Open

@@ -54,6 +54,8 @@ fn occupied() -> forge::Decided {
         reach: decided::reach(Kind::Findings, Class::Ask, false),
         overturned: false,
         goal: None,
+        answered: None,
+        suggestion: None,
     }
 }
 

@@ -165,7 +165,7 @@ This document holds the forge's request records, split from [`records.md`](recor
   *forge refused*, `too large`, the family's bound reached; or *unknown*,
   no longer held, which the subject `status` answers.
 - **`AddDevice`:** of the party's own scope, from a person
-  (`../../domain/forge/attention.md`, 7.1): `endpoint`, 1 to 1,024
+  (`../../domain/forge/being-told.md`, 1): `endpoint`, 1 to 1,024
   bytes; `p256dh`, 65 bytes; `auth`, 16 bytes; `label`, 1 to 60 bytes of
   UTF-8. The browser takes them from its push subscription, the keys
   as `PushSubscription.getKey` gives them; `temper ctl push add` from a
@@ -177,7 +177,7 @@ This document holds the forge's request records, split from [`records.md`](recor
   push services), `malformed` (a key or the label) or `too_many`; or
   *unknown*, no longer held, which the subject `devices` answers.
 - **`RemoveDevice`:** of the party's own scope
-  (`../../domain/forge/attention.md`, 7.1): `number`, u32. Its outcome:
+  (`../../domain/forge/being-told.md`, 1): `number`, u32. Its outcome:
   *removed*, `device_removed`, no fields, once the row's erasure has
   committed; *device refused*, `unknown`, the party holds no such
   device; or *unknown*, no longer held.

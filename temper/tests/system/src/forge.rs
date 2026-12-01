@@ -386,6 +386,7 @@ impl World {
         let (number, event) = self.protocol.admit(
             (crate::world::CHANNEL, run.task, run.attempt),
             worker_wire::Admit {
+                documents_parent: None,
                 documents: None,
                 offer: None,
                 rewind: false,

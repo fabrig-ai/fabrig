@@ -15,7 +15,7 @@ pub struct Asked<'a> {
     pub words: &'a [u8],
 }
 
-/// The requester's answer, naming the change's own question rather than the asker's.
+/// The requester's answer, naming the change's own question credit (zero for a person task).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct RelayAnswer<'a> {
     pub question: u64,
@@ -32,6 +32,8 @@ pub struct RelayHeard<'a> {
     pub message_bytes: usize,
     pub asked: &'a [Asked<'a>],
     pub answer: Option<RelayAnswer<'a>>,
+    /// Whether this step can pass a taken question to the requester.
+    pub can_ask: bool,
     /// Askers among the open questions' that have ended.
     pub ended: &'a [u64],
     /// The change was released from its questions hold since its last step.
@@ -259,6 +261,7 @@ fn take_questions(
             line: first_line(asked.words),
             words: bytes::copy_of(asked.words),
             stands: Stands::Taken,
+            person: None,
         };
         open.push(question).expect("open question room was checked");
     }
@@ -277,7 +280,7 @@ fn prepare_held_delivery(question: &mut Open, heard: &RelayHeard<'_>, room: usiz
     match &mut question.stands {
         Stands::Taken | Stands::Asked => Ok(None),
         Stands::Held { question: number, blocked, .. } => {
-            // Question zero is a legacy hold, whose requester was never told it was held.
+            // Question zero has no requester-side credit for delivery notices.
             let needed = if *number == 0 { 1 } else { 2 };
             if heard.dependency.is_some() || room < needed {
                 refresh_blocker(blocked, heard.dependency, heard.now);
@@ -319,6 +322,9 @@ fn next_act(question: &Open, heard: &RelayHeard<'_>, limits: &Limits, taken: u32
             let spent = taken >= limits.questions;
             if spent && !heard.released {
                 return Some(RelayAct::Hold);
+            }
+            if !heard.can_ask {
+                return None;
             }
             match route {
                 Route::Up => Some(RelayAct::Ask { asker, number, reasons: Box::new([]) }),

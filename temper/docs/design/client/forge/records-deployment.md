@@ -28,7 +28,7 @@ This document holds the forge's deployment records, split from [`records.md`](re
   `program_login` (optional bytes, at most 8,192), *the printed command*
   below; and `push` (optional bytes, 65), the public half of the
   deployment's VAPID key, which a browser subscribes with, none while
-  push is off (`../../domain/forge/attention.md`, 7.3), the record's last
+  push is off (`../../domain/forge/being-told.md`, 3), the record's last
   field. On the wire it is `Reading`'s `deployment`, beside `playground`.
 - **The printed command:** what the pages print works when pasted. Where
   the deployment's one worker is on the engine's machine

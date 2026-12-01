@@ -1,5 +1,5 @@
 //! Home's status procedure and its agent (temper/docs/design/domain/forge/attention.md, 3).
-use super::{Box, Domain, Env, Limits, ProcedureStep, RunWorkspace, STATUS_CODE, StepEnd, Work, forge, tasks};
+use super::{Box, Domain, Env, Limits, ProcedureStep, STATUS_CODE, StepEnd, Work, forge, tasks};
 use jig_domain_contract::ops::Why;
 use jig_domain_contract::procedures;
 
@@ -226,20 +226,5 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, why: &Why) -> bool {
             finish(domain, task, None);
             true
         }
-    }
-}
-
-pub(super) fn workspace(domain: &Domain, context: &tasks::RunContext) -> RunWorkspace {
-    RunWorkspace {
-        size: 0,
-        workspace: super::ForgeWorkspace {
-            hook_timeout_max_seconds: super::hook_timeout_max_seconds(domain, context.project),
-            ..super::ForgeWorkspace::default()
-        },
-        workstream: context.task,
-        writes: Box::new([]),
-        names: Box::new([]),
-        designs: Box::new([]),
-        own_holds: Box::new([]),
     }
 }

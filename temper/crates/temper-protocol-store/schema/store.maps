@@ -93,14 +93,19 @@ enum CopyLanding = d::CopyLanding { explained tuple }
 record CopySave = d::CopySave { at via s::wall }
 enum FinishHook = d::FinishHook
 record CopyRepair = d::CopyRepair
+record OfferWork
 enum CopyOfferState = d::CopyOfferState
 record Documents = d::Documents
-record CopyOffer = d::CopyOffer
+record OfferGoal = d::OfferGoal { after slice }
+record CopyOffer = d::CopyOffer { goals slice, kept_at via s::wall }
+record CopyExitOffer = d::CopyExitOffer
+record OlderOffer = d::OlderOffer
 record CopyChange = d::CopyChange
 record CopyReplay
 enum CopyDue = d::CopyDue
 record CopyTurn = d::CopyTurn
-record CopyRecord = d::CopyRecord { conflicts slice, asks slice }
+record MilestoneStart = d::MilestoneStart { goals slice, made slice }
+record CopyRecord = d::CopyRecord { conflicts slice, asks slice, offers slice, older_offers slice, milestones slice }
 record LimitHold = d::LimitHold { at via s::wall }
 record LandingsTopic
 record CiTopic
@@ -193,6 +198,10 @@ enum ReachClass = temper_protocol_reaches::Class
 record ReachSet stands for number
 enum ReachReason = temper_protocol_reaches::Reason { set tuple }
 record Reach by hand
+record DecidedQuestionNumber stands for question
+record DecidedDestination
+record DecidedChoice
+enum DecidedFeedback = d::DecidedFeedback { not_open tuple, not_work tuple, already_judged tuple, meanwhile tuple, not_sent tuple }
 record CallDecided
 record NamedCall = d::NamedCall
 record LiveBranch stands for branch
@@ -324,11 +333,13 @@ record WorkMoved
 enum WorkOutcome = d::WorkOutcome
 record WorkAnswer stands for outcome
 record OfferLanding
+record OfferStarted { goals slice }
 record OfferRequester
 record SupersededOffer
 record CopyBusy
 record WayNotExit { exits slice }
 record RecipeChanged
+record OfferRefusalWords
 enum LandRefusal = d::LandRefusal
 record LandRefused
 enum ApplicationOutcome = d::ApplicationOutcome { adopted tuple, core_refused tuple, forge_refused tuple, make_refused tuple, follow tuple, open_refused tuple, work tuple }
@@ -528,6 +539,8 @@ record ProjectFacts = d::ProjectFacts { last_landed via s::wall, last_main via s
 record PersonBrief = d::PersonBrief { unpaid via s::wall }
 record Looked = d::Looked { previous via s::wall, latest via s::wall }
 record Away = d::Away { since via s::wall, until via s::wall, off via s::wall }
+record DecidedAnswer = d::DecisionAnswer
+record Suggestion = d::Suggestion { options slice }
 record Decided by hand
 enum ClosingStep = o::Step
 record ClosingRun = o::Running
@@ -627,6 +640,7 @@ record WayGate = d::change_way::WayGate
 record WayPathRule = d::change_way::WayPathRule { patterns slice, gates slice }
 record ChangeShare = d::change_way::ChangeShare { with slice }
 record ChangeWay = d::change_way::ChangeWay { gates slice, rules slice }
+record HandedDocuments = d::HandedDocuments
 record ChangeCold = d::ChangeCold { prepared_source = source, way_policy boxed, source = opened_source }
 record Regate = d::Regate
 record CloseRefused = c::CloseRefused
@@ -717,8 +731,8 @@ record WriteEntry
 enum WriteSender = wr::Sender
 enum WriteState = wr::WriteState
 record OfferFacts = d::OfferFacts
-record OfferExit = d::OfferExit
-record CopyWriteOffer
+record OfferExit = d::OfferExit { offered_ways slice, goals slice }
+record CopyWriteOffer { exit boxed }
 enum CopyWrite = d::CopyWrite
 enum DocumentEdit = d::DocumentEdit
 record EditedDocument = d::EditedDocument

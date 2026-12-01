@@ -236,12 +236,15 @@ fn a_waiting_head_is_ordered_once_and_remembers_the_older_head() {
         assert_eq!(entry.state, WriteState::Uncertain);
         let mut out = Queue::uncapped();
         begin(&mut d);
-        assert_eq!(d.observe(&name(G), Some(PUSH), Actor::Other, &mut out), Seen::Owed, "even drift waits");
+        assert_eq!(d.observe(&name(G), Some(PUSH), Actor::Other, env().wall, &mut out), Seen::Owed, "even drift waits");
         no_drift(&finish_reads(&mut d, Some(older)));
         no_drift(&contains(&mut d, fixtures::HEAD, WAITING, holds_waiting));
         assert_eq!(d.branch_head(&name(G)), Some(newer));
         let mut restarted = restored(G, Box::new([Stored::Writes(d.writes.get(&name(G)).unwrap().clone())]));
-        assert_eq!(restarted.observe(&name(G), Some(older), Actor::Unknown, &mut out), Seen::Behind { order: 1 });
+        assert_eq!(
+            restarted.observe(&name(G), Some(older), Actor::Unknown, env().wall, &mut out),
+            Seen::Behind { order: 1 }
+        );
     }
 }
 
@@ -253,15 +256,15 @@ fn a_changes_lost_slot_is_read_before_its_branch_is_judged() {
     link(&mut d, &[GOAL, fixtures::CHANGE], true).unwrap();
     begin(&mut d);
     let mut out = Queue::uncapped();
-    assert_eq!(d.observe(&name(C), Some(fixtures::HEAD), Actor::Unknown, &mut out), Seen::Owed);
+    assert_eq!(d.observe(&name(C), Some(fixtures::HEAD), Actor::Unknown, env().wall, &mut out), Seen::Owed);
     finish_reads(&mut d, Some(fixtures::HEAD));
     let call = branch_call(&mut d, C);
     let asked = outputs(&mut d, fixtures::change_step());
     no_change_decision(&asked);
-    assert_eq!(d.observe(&name(C), Some(fixtures::HEAD), Actor::Unknown, &mut out), Seen::Owed);
+    assert_eq!(d.observe(&name(C), Some(fixtures::HEAD), Actor::Unknown, env().wall, &mut out), Seen::Owed);
     fixtures::answer(&mut d, call, Ok(Answer::Commit(PUSH)));
     no_drift(&contains(&mut d, PUSH, fixtures::HEAD, true));
-    assert_eq!(d.observe(&name(C), Some(PUSH), Actor::Unknown, &mut out), Seen::Current);
+    assert_eq!(d.observe(&name(C), Some(PUSH), Actor::Unknown, env().wall, &mut out), Seen::Current);
     assert_eq!(d.nearest_write(&name(C)).unwrap().state, WriteState::Confirmed);
 }
 

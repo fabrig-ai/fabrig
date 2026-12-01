@@ -87,7 +87,7 @@ pub(super) fn branch(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, o
         pin
     };
     let held_new_head = super::change_requester_writing(d, row);
-    let seen = d.observe(&name, pending.branch, actor, out);
+    let seen = d.observe(&name, pending.branch, actor, env.wall, out);
     match seen {
         Seen::Current | Seen::Explained { .. } | Seen::Drift { .. } if accept && pending.branch.is_some() => {
             Judgement::Read
@@ -172,7 +172,7 @@ pub(super) fn base(
     let row = d.changes.get(&pending.task).expect("live step");
     let Some(name) = writes::branch(&env.limits, row.repository, &row.base) else { return Judgement::Read };
     let actor = actor(d, row, Some(commit), BehindRead::Base);
-    match d.observe(&name, Some(commit), actor, out) {
+    match d.observe(&name, Some(commit), actor, env.wall, out) {
         Seen::Behind { .. } => behind(BehindRead::Base, writes::record_head(d, &name), Some(commit)),
         Seen::Owed => Judgement::Owed,
         // An unexplained move of the *base branch* is not a change's drift.
@@ -204,7 +204,7 @@ pub(super) fn pull(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, out
     let target_changed = pull.base != target;
     let number = row.pull.unwrap_or(pull.number);
     let closed = pull.state == State::Closed;
-    let read = d.observe_pull_state(&name, number, pull, Some(&target), out);
+    let read = d.observe_pull_state(&name, number, pull, Some(&target), env.wall, out);
     // The forge's report of a merge is decisive even if its head or base
     // commit view has not caught up. Cancellation also settles, never holds.
     if pull.merged.is_some() || pending.heard.cancelled {

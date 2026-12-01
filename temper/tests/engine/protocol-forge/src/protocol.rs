@@ -828,6 +828,7 @@ impl Protocol {
                 | top::Request::GoalUntopic { .. }
                 | top::Request::ProjectionFailed { .. }
                 | top::Request::LandingNews { .. }
+                | top::Request::WorkLanded { .. }
                 | top::Request::AskDropped { .. }
                 | top::Request::LandingDecision { .. }
                 | top::Request::Decided { .. }

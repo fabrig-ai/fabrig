@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+temper-protocol-ways.workspace = true
 skein-lib.workspace = true
 temper-protocol-member-message.workspace = true
 

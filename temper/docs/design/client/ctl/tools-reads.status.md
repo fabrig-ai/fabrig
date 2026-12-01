@@ -5,6 +5,7 @@
 
 
 
+
 - **Not yet:** 1: `draft list`, `draft ready` and `draft not-ready`,
   absent from the table [in flight: change 665].
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the

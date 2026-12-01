@@ -1414,6 +1414,8 @@ fn why_root(state: &str, rows: &[(u64, u64, temper_protocol_reaches::Reach)]) ->
                     task: *task,
                     at: *at,
                     reach: temper_protocol_reaches::reach_record(reach),
+                    answered: None,
+                    suggestion: None,
                 })
                 .unwrap();
         }
@@ -1749,7 +1751,14 @@ fn stop_fixture(
     }
     let mut asked = List::with_capacity(1);
     asked
-        .push(w::Asked { number: 1, task: f::TASK, at: 0, reach: temper_protocol_reaches::reach_record(&reach) })
+        .push(w::Asked {
+            number: 1,
+            task: f::TASK,
+            at: 0,
+            reach: temper_protocol_reaches::reach_record(&reach),
+            answered: None,
+            suggestion: None,
+        })
         .unwrap();
     let decisions = w::Decisions { project: fixtures::PROJECT, rows: List::with_capacity(0), asked, cut: false };
     super::welcome::up(
@@ -2140,6 +2149,21 @@ fn stop_asking_offers_closes_and_sends_the_narrowed_change_or_person_fact() {
     }
 }
 
+fn ordinary_asked(
+    number: u32,
+    task: u64,
+    reach: temper_protocol_reaches::Reach,
+) -> temper_client_protocol_wire::v1::Asked {
+    temper_client_protocol_wire::v1::Asked {
+        number,
+        task,
+        at: 0,
+        reach: temper_protocol_reaches::reach_record(&reach),
+        answered: None,
+        suggestion: None,
+    }
+}
+
 #[test]
 fn keep_asking_uses_its_own_open_card_and_suppresses_its_subject_at_once() {
     use pages::stop_asking::{self, Act as Stop};
@@ -2161,7 +2185,7 @@ fn keep_asking_uses_its_own_open_card_and_suppresses_its_subject_at_once() {
         question.from = Some(c::Requester::Task(42));
         let mut asked = List::with_capacity(2);
         for (number, task, reach) in [(1, f::TASK, first_reach), (2, 42, second_reach)] {
-            asked.push(w::Asked { number, task, at: 0, reach: temper_protocol_reaches::reach_record(&reach) }).unwrap();
+            asked.push(ordinary_asked(number, task, reach)).unwrap();
         }
         let document = w::Decisions { project: fixtures::PROJECT, rows: List::with_capacity(0), asked, cut: false };
         super::welcome::up(

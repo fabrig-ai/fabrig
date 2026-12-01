@@ -67,6 +67,7 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         documents_item_remote: bounds.remote_bytes,
         documents_item_git_some: v1::CEILINGS.documents_item_git_some,
         documents_item_reference: bounds.name_bytes,
+        documents_item_destination_some: bounds.name_bytes,
         job_spec_command: v1::CEILINGS.job_spec_command,
         job_spec_request: v1::CEILINGS.job_spec_request,
         job_spec_fallback: v1::CEILINGS.job_spec_fallback,
@@ -107,6 +108,13 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         offer_facts_body: v1::CEILINGS.offer_facts_body,
         offer_facts_way_some: v1::CEILINGS.offer_facts_way_some,
         offer_facts_hook_some: v1::CEILINGS.offer_facts_hook_some,
+        goal_name: v1::CEILINGS.goal_name,
+        goal_title: v1::CEILINGS.goal_title,
+        goal_after: v1::CEILINGS.goal_after,
+        goal_after_item: v1::CEILINGS.goal_after_item,
+        goal_words: v1::CEILINGS.goal_words,
+        goals_goals: v1::CEILINGS.goals_goals,
+        goals_fault_why: v1::CEILINGS.goals_fault_why,
         unadmitted_words: v1::CEILINGS.unadmitted_words,
     };
     match v1::check_limits(&limits) {

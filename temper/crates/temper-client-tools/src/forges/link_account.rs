@@ -232,7 +232,9 @@ fn decode(family: &Family, pending: &Pending, limits: &Limits) -> Option<Answer>
         | w::Outcome::Unread
         | w::Outcome::WorkMoved(_)
         | w::Outcome::OfferLanding(_)
-        | w::Outcome::LandRefused(_) => None,
+        | w::Outcome::LandRefused(_)
+        | w::Outcome::OfferStarted(_)
+        | w::Outcome::Attended => None,
     }
 }
 

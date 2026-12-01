@@ -6,11 +6,12 @@ use temper_client_protocol_wire::{
     self as wire,
     v1::{self as w, Record},
 };
+pub(super) use temper_fixtures::tool_calls::KEYED_WAYS as KEYED;
+use temper_fixtures::tool_calls::WAY_NAME as NAME;
 
 const PROJECT: u32 = 1;
 const ROOT: u64 = 812;
 const REVISION: u64 = 41;
-const NAME: &str = "hand-it-over";
 const SOURCE: &[u8] = b"shop/.temper/ways";
 const IGNORED_BUILD: &[u8] = b"build: model no-such: the deployment holds no such model";
 const IGNORED_GATE: &[u8] = b"review: model extra: charter reviewer's settings offer no such model";
@@ -19,10 +20,6 @@ const GOAL: &[&str] = &["goal", "start", "Design the store", "--project", "shop"
 const CHAT: &[&str] = &["chat", "start", "--project", "shop", "--budget", "4.00", "hello", "--key", "start-chat"];
 const CHANGE: &[&str] = &["change", "start", "Store shape\nChanges to its layout", "--project", "shop"];
 const MOVE: &[&str] = &["way", "update", "812"];
-pub(super) const KEYED: &[&[&str]] = &[
-    &["change", "start", "Store shape", "--project", "shop", "--way", NAME, "--as-allowed", "--key", "start-work"],
-    &["way", "update", "812", "--key", "move-work"],
-];
 
 fn root() -> f::Harness {
     root_at(f::SEED)

@@ -125,7 +125,13 @@ fn to_offer(h: &mut Harness, hold: Token, op: Op, commit: Commit, way: Option<Bo
     branch_read(h.next(hold, Done::FinishHook { finish, hook: hook.clone() }), OFFER);
     assert_eq!(
         end(h, hold, Done::Fetched { commit: OFFERED }),
-        question(hold, OFFER, OFFERED, commit, crate::Admission::Offer { message: message(), finish, way, hook })
+        question(
+            hold,
+            OFFER,
+            OFFERED,
+            commit,
+            crate::Admission::Offer { message: message(), finish, way, hook, goals: crate::goals::Delivery::None }
+        )
     );
     push_of(grant(h, hold), OFFER, OFFERED, commit, false);
     assert_eq!(
@@ -169,6 +175,98 @@ fn the_saved_copy_is_offered_without_making_another_commit() {
     };
     let hook = h.next(hold, Done::Unchanged);
     to_offer(&mut h, hold, hook, NEXT, None);
+}
+
+#[test]
+fn each_checked_offer_reads_the_goals_in_that_deliverys_documents() {
+    use crate::documents::{File, Item, Operation};
+    use crate::goals::{Delivery, GoalsFault};
+    const EXAMPLE: &[u8] = b"# Goals\n\n## shape: The store's new shape\nBudget: 20\n\nRewrite the store to the shape the draft names.\n\n## reads: Reads of the new shape\nAfter: shape\nBudget: 20\n\nThe reads the pages draw.\n";
+    let mut h = Harness::new(LIMITS);
+    let mut spec = saved();
+    spec.documents = Some(Box::new(Item {
+        name: bytes(b"documents"),
+        remote: bytes(b"org/repo.git"),
+        git: None,
+        identity: 1,
+        account: None,
+        reference: bytes(b"refs/temper/7/d7"),
+        destination: None,
+        start: None,
+        writable: true,
+        task: 4,
+        run: 5,
+    }));
+    let hold = h.ready(CLIENT.raw(), spec);
+    let bad = b"# Goals\n\n## No colon";
+    let mut previous_code = OLD;
+    let mut previous_offer = OFFERED;
+    let cases = [
+        (NEXT, None, None, Delivery::None),
+        (ONTO, Some(EXAMPLE), Some(Commit::new([6; 32])), Delivery::Read(crate::goals::read(EXAMPLE).unwrap())),
+        (
+            FROM,
+            Some(bad.as_slice()),
+            Some(Commit::new([7; 32])),
+            Delivery::Fault(GoalsFault { line: 3, why: bytes(b"a goal begins with a line `## NAME: TITLE`") }),
+        ),
+    ];
+    for (code, file, documents, expected_goals) in cases {
+        let scan = checked(&mut h, hold, Some(bytes(b"milestone")));
+        let Op::Documents { operation, .. } = scan else { panic!("scan the documents") };
+        assert_eq!(*operation, Operation::Scan);
+        let files: Box<[File]> = if let Some(bytes) = file {
+            Box::new([File { name: crate::goals::FILE.into(), bytes: bytes.into() }])
+        } else {
+            Box::default()
+        };
+        let mut op = h.next(hold, Done::DocumentFiles { files });
+        if let Some(commit) = documents {
+            let Op::Documents { operation, .. } = op else { panic!("commit the documents") };
+            let Operation::Commit { .. } = *operation else { panic!("commit the documents") };
+            let Request::AdmitPush { admission: crate::Admission::Documents { .. }, .. } =
+                end(&mut h, hold, Done::Committed { commit })
+            else {
+                panic!("admit the documents push")
+            };
+            let Op::Documents { operation, .. } = grant(&mut h, hold) else { panic!("push the documents") };
+            let Operation::Push { .. } = *operation else { panic!("push the documents") };
+            let Request::TellDocuments { .. } = end(&mut h, hold, Done::Succeeded) else {
+                panic!("settle the documents push")
+            };
+            op = io(h.one(Event::DocumentsTold { hold, answer: Ok(()) }), hold);
+        }
+        let Op::Commit { .. } = op else { panic!("commit the copy") };
+        branch_read(h.next(hold, Done::Committed { commit: code }), COPY);
+        assert_eq!(
+            end(&mut h, hold, Done::Fetched { commit: previous_code }),
+            question(hold, COPY, previous_code, code, crate::Admission::Ordinary)
+        );
+        push_of(grant(&mut h, hold), COPY, previous_code, code, false);
+        let Op::FinishHook { .. } = h.next(hold, Done::Succeeded) else { panic!("inspect the checked tree") };
+        let finish = crate::FinishHook::Same;
+        branch_read(h.next(hold, Done::FinishHook { finish, hook: None }), OFFER);
+        assert_eq!(
+            end(&mut h, hold, Done::Fetched { commit: previous_offer }),
+            question(
+                hold,
+                OFFER,
+                previous_offer,
+                code,
+                crate::Admission::Offer {
+                    message: message(),
+                    finish,
+                    hook: None,
+                    way: Some(bytes(b"milestone")),
+                    goals: expected_goals,
+                },
+            )
+        );
+        push_of(grant(&mut h, hold), OFFER, previous_offer, code, false);
+        let Request::Pushed { .. } = end(&mut h, hold, Done::Succeeded) else { panic!("end the delivery") };
+        previous_offer = code;
+        previous_code = code;
+    }
 }
 
 fn applying(h: &mut Harness) -> Token {

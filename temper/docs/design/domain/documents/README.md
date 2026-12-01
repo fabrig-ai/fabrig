@@ -66,6 +66,15 @@ the forges were checked for.
   publishes a chat's saves.
 - **Made by its first save** (4), at no base: a work that never writes a
   document has no ref and makes no write.
+- **Or started at an offer's:** a work started by accepting a chat's
+  offer for a way that takes `documents` (`../copies/offers.md`, 3.2),
+  an agent or each goal of a milestone, starts at the offer's documents
+  commit: its record is made at the accept with that commit as its head
+  and the chat's ref as its **source**, where the commit is read from
+  until the work has a ref of its own, and its first save, a child of
+  that commit, makes its ref. A work started from an offer with no
+  documents commit starts with none. A change started so holds no
+  documents of its own: its agents read the chat's (5).
 - **No holding:** the ref is no resource of jig's. Its one writer is the
   host, for the work's own run, admitted by the engine at the head the
   work's record keeps (4); nothing else writes it, and nothing deletes it
@@ -86,8 +95,8 @@ the forges were checked for.
   writes it with its file tools, as its *Checkout* section lists it, and
   no check runs in it.
 - **Prepared** at the commit the assignment names: the ref fetched by
-  its full name, the commit taken where it is the ref's tip or reachable
-  from it, its tree's regular files at its top level written into the
+  its full name, the work's own or, while it has none, its source's (2),
+  the commit taken where it is the ref's tip or reachable from it, its tree's regular files at its top level written into the
   directory. With no commit, the directory is empty. A commit the ref
   doesn't reach fails the preparation as a missing commit
   (`../worker/hosted-runs.md`, 1.3). A chat's warm workspace has the
@@ -137,8 +146,10 @@ the forges were checked for.
   author temper's identity for the run, its subject `Documents of task
   T, saved by run R as it delivered` or `… as it ended`.
 - **Pushed** to the ref by the worker, under a lease: the ref at the
-  expected head, or absent where it names none, as a branch's push under
-  its lease is (`../worker/checkouts-push.md`), the ref named in full.
+  expected head, or absent where it names none or where the work has no
+  ref of its own yet, its head its source's commit (2), as a branch's
+  push under its lease is (`../worker/checkouts-push.md`), the ref named
+  in full.
 - **Admitted** by the engine as any push is (`../forge/writes.md`, 2),
   for the work's own run alone, its attempt the work's live one, at the
   head the record keeps or at the run's own push not yet settled; any
@@ -226,6 +237,19 @@ the forges were checked for.
   read one hears the newer alone, its `from` commit showing the gap.
   This is how a coordinator's corrected shape reaches its changes today,
   by its words, carried by code.
+- **A change handed documents:** a change an accept starts for a way
+  whose start is a change taking `documents` (`../copies/offers.md`,
+  3.2) carries bytes parameter 23, `TASK:COMMIT`, the chat and its
+  documents' commit the offer keeps, COMMIT 40 or 64 lowercase
+  hexadecimal digits (`../forge/change/README.md`). Each agent run on it,
+  its producer's, a repair's, a resolution's and a review's, is given
+  that commit read-only from the chat's ref, as a goal's change's runs
+  are given their goal's, with the line `The documents you were handed
+  are the read-only directory NAME in your workspace, at COMMIT as task
+  T saved them when it offered this work.`, COMMIT 12 hex digits. The
+  commit never moves: no correction reaches the change, whose request
+  is its words. A value in another form refuses the change's start as a
+  malformed parameter.
 
 ## 6. An offer's documents
 
@@ -241,9 +265,9 @@ the forges were checked for.
 - **Pinned by the work's ref:** the ref only moves forward, each save a
   child of the last, and nothing deletes it (7), so every commit an
   offer keeps stays reachable from it, with no ref of the offer's own.
-- **Read by** `task show`, with the offer (8), and by the way that takes
-  `documents` once delegate exits are built
-  (`../../draft/one-door.execution.md`, C3).
+- **Read by** `task show`, with the offer (8), and by the work an accept
+  starts for a way that takes `documents` (2 and 5;
+  `../copies/offers.md`, 3.2 and 3.3).
 
 ## 7. Kept
 
@@ -279,7 +303,10 @@ the task, refused otherwise as `task show` refuses:
   T's documents``. A work with none: `task T has no documents`.
 - **`temper ctl documents versions TASK [--page N]`:** the ref's history
   from its head, newest first, 50 to a page: each commit, when it was
-  saved and its subject (4).
+  saved and its subject (4). A work started at an offer's documents
+  (2) reads its history from its head, its source's versions before
+  its start among it, and while it has no ref of its own, its head is
+  read from its source's ref.
 - **`temper ctl documents change TASK FROM [TO]`:** the change between
   two versions, TO the head where left out: each file added, removed or
   changed, in name order, and their unified diff, computed by the client
@@ -370,6 +397,12 @@ while the plan is built and run after its landing:
 - **dev.fabrig.ai** needs no step by hand: its goals gain documents with
   their next run, which its charters' words name only as the brief does,
   and no page changes.
+- **A source, and parameter 23** (2 and 5): the documents' record gains
+  its source, none by default, so a record of the build before reads as
+  a work with its own ref or none; a change of the build before carries
+  no parameter 23 and reads none. A run whose documents are read from a
+  source fetches that ref as it fetches its own, so a worker of the
+  build before prepares it as it prepares any.
 
 ## 12. Testing
 
@@ -393,6 +426,14 @@ worlds, the forge's and the engine's worlds; real-git stories compiled.
   word, a cut patch, none to an ended task.
 - **Offers:** an offer keeping the documents' commit and its receipt
   binding it; `task show` printing it.
+- **Started at an offer's** (2 and 5): a work's record made with the
+  offer's commit as its head and the chat's ref as its source; its
+  first run prepared from the source, its first save a child pushed
+  with the lease absent, making its ref and dropping the source;
+  `documents versions` and `show` of such a work before and after its
+  first save; a change carrying parameter 23 giving each of its agent
+  runs the chat's commit read-only, with the line, and hearing no
+  correction; a malformed parameter 23 refusing its start.
 - **Kept:** at a goal's and a chat's release, read into the kept record
   within bounds, `reading` resumed after a restart, erased with the
   record; a work with no head keeping none; the ref left.
@@ -421,8 +462,6 @@ worlds, the forge's and the engine's worlds; real-git stories compiled.
 
 - **Showing them:** the pane and the work's page, from the reads of 8
   (`../../draft/one-door.execution.md`, C5 and C6).
-- **A delegate exit taking `documents`,** its work's ref started at the
-  offer's commit (`../../draft/one-door.execution.md`, C3).
 - **Retention:** a deployment's rule for deleting a work's ref once its
   record is erased, and deleting by a push where a forge's API deletes
   only branches.

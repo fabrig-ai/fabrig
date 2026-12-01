@@ -12,7 +12,7 @@
   covers a change by the path sets it touches, so every rule covers
   every change into its branches.
 
-- **Not yet:** `mail`: designed and not built, as `../../domain/forge/attention.md`, 7.4 is.
+- **Not yet:** `mail`: designed and not built, as `../../domain/forge/being-told.md`, 4 is.
 
 
 - **Not yet:** the project's landing settings, *The delivery checks' bound*: the project's landing settings have no `check_timeout_ms` (`temper-service/src/startup/application/landing.rs`), so every run's checks have the agent's `check_timeout`.

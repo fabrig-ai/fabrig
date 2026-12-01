@@ -5,7 +5,7 @@ use temper_engine_domain_forge::settings::{SizedValue, Value};
 use temper_engine_domain_room::{LimitChange, journal_run_bytes};
 
 pub use temper_engine_domain_room::{
-    BRIEF_ROOM, Cost, HostPart, Measure, Refusal, Short, Unfit, WAKES, Wake, carried_charter,
+    BRIEF_ROOM, COPY_CHAT_CHARTER, Cost, HostPart, Measure, Refusal, Short, Unfit, WAKES, Wake, carried_charter,
 };
 pub(crate) use temper_engine_domain_room::{ModelLimits, RUN_BYTES_SETTING};
 

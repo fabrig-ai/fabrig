@@ -1,9 +1,12 @@
 //! View addresses use ASCII spaces (temper/docs/design/client/pages/chat/conversation.md, 3).
+use crate::{Address as SeeAddress, address as see_address};
 use alloc::boxed::Box;
 use jig_domain_people::Proposer;
 use skein_lib::{List, bytes};
 
-pub(super) enum Address {
+/// One address from a chat reply's `view` block.
+#[derive(Debug)]
+pub enum ViewAddress {
     Way(Box<[u8]>),
     Path { repository: Box<[u8]>, branch: Option<Box<[u8]>>, revision: Option<u32> },
     Proposal { proposer: Proposer, number: u64 },
@@ -35,10 +38,12 @@ fn repository_name(name: &[u8]) -> bool {
     !owner.is_empty() && !tail.is_empty() && bytes::find(tail, b"/").is_none()
 }
 
-pub(super) fn parse(line: &[u8]) -> Address {
+/// Parse a view address, using the `see` grammar for proposal addresses.
+#[must_use]
+pub fn view_address(line: &[u8]) -> ViewAddress {
     for byte in line {
         if byte.is_ascii_whitespace() && *byte != b' ' {
-            return Address::Unknown;
+            return ViewAddress::Unknown;
         }
     }
     let mut words = List::uncapped();
@@ -59,67 +64,67 @@ pub(super) fn parse(line: &[u8]) -> Address {
         && *first == b"way"
     {
         if names.is_empty() {
-            return Address::Unknown;
+            return ViewAddress::Unknown;
         }
         let mut name = Box::from(b"".as_slice());
         for word in names {
             name = bytes::concat(&[&name, if name.is_empty() { b"" } else { b" " }, word]);
         }
-        return Address::Way(name);
+        return ViewAddress::Way(name);
     }
     let mut revision = None;
     if let [rest @ .., b"@revision", number] = words {
-        let Some(number) = natural(number) else { return Address::Unknown };
+        let Some(number) = natural(number) else { return ViewAddress::Unknown };
         revision = Some(number);
         words = rest;
     }
     match words {
-        [word] if revision.is_none() && word.eq_ignore_ascii_case(b"roles") => Address::Roles,
+        [word] if revision.is_none() && word.eq_ignore_ascii_case(b"roles") => ViewAddress::Roles,
         [b"path", repository] if repository_name(repository) => {
-            Address::Path { repository: (*repository).into(), branch: None, revision }
+            ViewAddress::Path { repository: (*repository).into(), branch: None, revision }
         }
         [b"path", repository, branch] if repository_name(repository) && *branch != b"@revision" => {
-            Address::Path { repository: (*repository).into(), branch: Some((*branch).into()), revision }
+            ViewAddress::Path { repository: (*repository).into(), branch: Some((*branch).into()), revision }
         }
         [b"charter", number] => match natural(number) {
-            Some(number) => Address::Charter { number, revision },
-            None => Address::Unknown,
+            Some(number) => ViewAddress::Charter { number, revision },
+            None => ViewAddress::Unknown,
         },
         [b"rule", word] if revision.is_none() => {
-            let Some(at) = bytes::find(word, b"/") else { return Address::Unknown };
+            let Some(at) = bytes::find(word, b"/") else { return ViewAddress::Unknown };
             let after = at.checked_add(1).expect("rule address offset");
             let kind = natural(word.get(..at).expect("rule kind"));
             let number = natural(word.get(after..).expect("rule number"));
             match (kind, number) {
-                (Some(kind @ (1 | 2)), Some(number)) => Address::Rule { kind, number },
-                _ => Address::Unknown,
+                (Some(kind @ (1 | 2)), Some(number)) => ViewAddress::Rule { kind, number },
+                _ => ViewAddress::Unknown,
             }
         }
-        [b"proposal", ..] if revision.is_none() => match crate::route::see::address(line, 0) {
-            crate::route::see::Address::Proposal { proposer, number } => Address::Proposal { proposer, number },
-            crate::route::see::Address::Ways
-            | crate::route::see::Address::Inventory
-            | crate::route::see::Address::Setting(_)
-            | crate::route::see::Address::Landing
-            | crate::route::see::Address::Gates { .. }
-            | crate::route::see::Address::Revisions
-            | crate::route::see::Address::Revision { .. }
-            | crate::route::see::Address::Page { .. }
-            | crate::route::see::Address::Search { .. }
-            | crate::route::see::Address::File { .. }
-            | crate::route::see::Address::Me
-            | crate::route::see::Address::Project
-            | crate::route::see::Address::Goals { .. }
-            | crate::route::see::Address::Tasks
-            | crate::route::see::Address::Task { .. }
-            | crate::route::see::Address::Tree { .. }
-            | crate::route::see::Address::Activity { .. }
-            | crate::route::see::Address::Turn { .. }
-            | crate::route::see::Address::Change { .. }
-            | crate::route::see::Address::Changes
-            | crate::route::see::Address::Inbox
-            | crate::route::see::Address::Unknown => Address::Unknown,
+        [b"proposal", ..] if revision.is_none() => match see_address(line, 0) {
+            SeeAddress::Proposal { proposer, number } => ViewAddress::Proposal { proposer, number },
+            SeeAddress::Ways
+            | SeeAddress::Inventory
+            | SeeAddress::Setting(_)
+            | SeeAddress::Landing
+            | SeeAddress::Gates { .. }
+            | SeeAddress::Revisions
+            | SeeAddress::Revision { .. }
+            | SeeAddress::Page { .. }
+            | SeeAddress::Search { .. }
+            | SeeAddress::File { .. }
+            | SeeAddress::Me
+            | SeeAddress::Project
+            | SeeAddress::Goals { .. }
+            | SeeAddress::Tasks
+            | SeeAddress::Task { .. }
+            | SeeAddress::Tree { .. }
+            | SeeAddress::Activity { .. }
+            | SeeAddress::Turn { .. }
+            | SeeAddress::Change { .. }
+            | SeeAddress::Changes
+            | SeeAddress::Inbox
+            | SeeAddress::Unknown => ViewAddress::Unknown,
         },
-        _ => Address::Unknown,
+        _ => ViewAddress::Unknown,
     }
 }

@@ -30,6 +30,7 @@ fn decided_decodes() {
                 kind: expected,
                 paths: Box::new([]),
                 under: 0,
+                answers: None,
             })
         );
     }
@@ -189,9 +190,60 @@ fn its_answers_read_as_the_design_says() {
                     ),
                 }
             };
-            let answer = crate::answer_for_decided(&engine::CallAnswer::Decided { took: took.clone(), reach }, how);
+            let answer = crate::answer_for_decided(
+                &engine::CallAnswer::Decided { took: took.clone(), reach, feedback: None },
+                how,
+            );
             assert_eq!(answer.text(), words.as_bytes());
             assert!(!answer.error());
         }
     }
+}
+
+#[test]
+fn answers_names_a_positive_integer() {
+    for question in [1, u64::MAX] {
+        let call = decided(b"decided", &with_fields(&format!(r#""answers":{question}"#))).unwrap();
+        let engine::Tool::Decided(call) = call.tool else { panic!("decision call") };
+        assert_eq!(call.answers, Some(question));
+    }
+    assert_eq!(
+        decided(b"decided", &with_fields(r#""answers":0"#)),
+        Err(Problem::Range(b"answers: question number at least 1"))
+    );
+    for not_an_integer in ["true", "1.5", "null", "-1", "\"12\""] {
+        decided(b"decided", &with_fields(&format!(r#""answers":{not_an_integer}"#))).unwrap_err();
+    }
+}
+
+#[test]
+fn the_copy_chats_message_offer_adds_only_decided_with_answers() {
+    let message = jig_domain_tasks::Tools(2);
+    let timeout = skein_lib::Duration::from_secs(1);
+    let ordinary = crate::calls::tools_for(timeout, message, message, false);
+    let copy = crate::calls::copy_chat_tools(timeout, message, message);
+    let extra = copy_decided(&copy).expect("copy chat's decided");
+    assert_eq!(copy.len(), ordinary.len() + 1);
+    for tool in &ordinary {
+        assert!(copy.contains(tool));
+    }
+    let schema = crate::json::parse(&extra.schema).unwrap();
+    let mut requires_answers = false;
+    for member in schema.required(b"required").unwrap().array(b"required").unwrap() {
+        requires_answers |= member.text(b"required").unwrap().as_ref() == b"answers";
+    }
+    assert!(requires_answers);
+    for (charter, authority) in [(message, jig_domain_tasks::Tools(0)), (jig_domain_tasks::Tools(0), message)] {
+        assert!(copy_decided(&crate::calls::copy_chat_tools(timeout, charter, authority)).is_none());
+    }
+}
+
+#[expect(clippy::manual_find, reason = "the step crate disallows Iterator::find")]
+fn copy_decided(tools: &[smith_domain_run::HostTool]) -> Option<&smith_domain_run::HostTool> {
+    for tool in tools {
+        if tool.name.as_ref() == b"decided" {
+            return Some(tool);
+        }
+    }
+    None
 }

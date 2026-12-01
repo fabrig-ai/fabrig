@@ -253,18 +253,21 @@ fn branch_judgement_distinguishes_current_explained_behind_drift_and_absent() {
     head(&mut d, &branch, T);
     let mut out = Queue::uncapped();
     d.admit(&branch, push(T, C), SENDER, &mut out).unwrap();
-    assert_eq!(d.observe(&branch, Some(T), Actor::Unknown, &mut out), Seen::Current);
-    assert_eq!(d.observe(&branch, Some(C), Actor::Other, &mut out), Seen::Drift { nearest: Some(1) });
-    assert_eq!(d.observe(&branch, Some(C), Actor::Writer, &mut out), Seen::Explained { order: 1 });
+    assert_eq!(d.observe(&branch, Some(T), Actor::Unknown, env().wall, &mut out), Seen::Current);
+    assert_eq!(d.observe(&branch, Some(C), Actor::Other, env().wall, &mut out), Seen::Drift { nearest: Some(1) });
+    assert_eq!(d.observe(&branch, Some(C), Actor::Writer, env().wall, &mut out), Seen::Explained { order: 1 });
     assert_eq!(kept(&d, &branch).entries[0].state, WriteState::Confirmed);
     assert_eq!(kept(&d, &branch).head, Some(C));
     d.admit(&branch, push(C, D), SENDER, &mut out).unwrap();
-    assert_eq!(d.observe(&branch, Some(D), Actor::Unknown, &mut out), Seen::Explained { order: 2 });
-    assert_eq!(d.observe(&branch, Some(C), Actor::Unknown, &mut out), Seen::Behind { order: 2 });
-    assert_eq!(d.observe(&branch, Some(UNKNOWN), Actor::Unknown, &mut out), Seen::Drift { nearest: Some(2) });
-    assert_eq!(d.observe(&branch, None, Actor::Unknown, &mut out), Seen::Drift { nearest: Some(2) });
+    assert_eq!(d.observe(&branch, Some(D), Actor::Unknown, env().wall, &mut out), Seen::Explained { order: 2 });
+    assert_eq!(d.observe(&branch, Some(C), Actor::Unknown, env().wall, &mut out), Seen::Behind { order: 2 });
+    assert_eq!(
+        d.observe(&branch, Some(UNKNOWN), Actor::Unknown, env().wall, &mut out),
+        Seen::Drift { nearest: Some(2) }
+    );
+    assert_eq!(d.observe(&branch, None, Actor::Unknown, env().wall, &mut out), Seen::Drift { nearest: Some(2) });
     d.admit(&branch, Operation::Delete { before: Some(D) }, SENDER, &mut out).unwrap();
-    assert_eq!(d.observe(&branch, None, Actor::Unknown, &mut out), Seen::Explained { order: 3 });
+    assert_eq!(d.observe(&branch, None, Actor::Unknown, env().wall, &mut out), Seen::Explained { order: 3 });
     assert_eq!(kept(&d, &branch).head, None);
 }
 
@@ -291,9 +294,9 @@ fn an_update_intent_checks_both_pinned_commits_before_explaining_a_head() {
     head(&mut d, &branch, T);
     let mut out = Queue::uncapped();
     d.admit(&branch, Operation::Update { pull: PULL, before: T, base: C, after: None }, SENDER, &mut out).unwrap();
-    assert_eq!(d.observe(&branch, Some(D), Actor::Unknown, &mut out), Seen::Drift { nearest: Some(1) });
+    assert_eq!(d.observe(&branch, Some(D), Actor::Unknown, env().wall, &mut out), Seen::Drift { nearest: Some(1) });
     d.writes.get_mut(&branch).expect("update record").entries[0].state = WriteState::Sent;
-    assert_eq!(d.observe(&branch, Some(D), Actor::Unknown, &mut out), Seen::Owed);
+    assert_eq!(d.observe(&branch, Some(D), Actor::Unknown, env().wall, &mut out), Seen::Owed);
     contains(&mut d, D, T, true);
     let out = contains(&mut d, D, C, true);
     let row = saved(&out, &branch);
@@ -335,10 +338,10 @@ fn a_late_merge_never_rewinds_a_design_push_and_an_unordered_one_is_compared_onc
         assert_eq!(saved(&ended, &base).head, Some(C));
         let mut out = Queue::uncapped();
         if made == M {
-            assert_eq!(d.observe(&base, Some(M), Actor::Unknown, &mut out), Seen::Behind { order: 2 });
+            assert_eq!(d.observe(&base, Some(M), Actor::Unknown, env().wall, &mut out), Seen::Behind { order: 2 });
         } else {
-            assert_eq!(d.observe(&base, Some(made), Actor::Unknown, &mut out), Seen::Owed);
-            assert_eq!(d.observe(&base, Some(made), Actor::Unknown, &mut out), Seen::Owed);
+            assert_eq!(d.observe(&base, Some(made), Actor::Unknown, env().wall, &mut out), Seen::Owed);
+            assert_eq!(d.observe(&base, Some(made), Actor::Unknown, env().wall, &mut out), Seen::Owed);
             let (call, op) = fixtures::next_call(&mut d);
             assert_eq!(op, Op::Read(Read::Compare { before: C, after: made }));
             fixtures::answer(
@@ -354,7 +357,7 @@ fn a_late_merge_never_rewinds_a_design_push_and_an_unordered_one_is_compared_onc
                 }),
             );
             let expected = if holds { Seen::Current } else { Seen::Behind { order: 1 } };
-            assert_eq!(d.observe(&base, Some(made), Actor::Unknown, &mut out), expected);
+            assert_eq!(d.observe(&base, Some(made), Actor::Unknown, env().wall, &mut out), expected);
             no_call(&super::ready(&mut d));
         }
     }
@@ -372,22 +375,22 @@ fn a_pull_is_judged_against_its_own_transitions_and_both_branch_heads() {
     let mut out = Queue::uncapped();
     d.admit(&branch, Operation::Open { pull: Some(PULL), head: HEAD, base: BASE.into() }, SENDER, &mut out).unwrap();
     pull.state = State::Closed;
-    assert_eq!(d.observe_pull(&branch, PULL, &pull, &mut out), Seen::Drift { nearest: Some(1) });
+    assert_eq!(d.observe_pull(&branch, PULL, &pull, env().wall, &mut out), Seen::Drift { nearest: Some(1) });
     d.admit(&branch, Operation::Close { pull: PULL }, SENDER, &mut out).unwrap();
-    assert_eq!(d.observe_pull(&branch, PULL, &pull, &mut out), Seen::Explained { order: 2 });
+    assert_eq!(d.observe_pull(&branch, PULL, &pull, env().wall, &mut out), Seen::Explained { order: 2 });
     pull.state = State::Open;
     d.admit(&branch, Operation::Reopen { pull: PULL }, SENDER, &mut out).unwrap();
-    assert_eq!(d.observe_pull(&branch, PULL, &pull, &mut out), Seen::Explained { order: 3 });
+    assert_eq!(d.observe_pull(&branch, PULL, &pull, env().wall, &mut out), Seen::Explained { order: 3 });
     pull.base = b"another".as_slice().into();
-    assert_eq!(d.observe_pull(&branch, PULL, &pull, &mut out), Seen::Drift { nearest: Some(3) });
+    assert_eq!(d.observe_pull(&branch, PULL, &pull, env().wall, &mut out), Seen::Drift { nearest: Some(3) });
     pull.base = BASE.into();
     d.admit(&branch, push(HEAD, C), SENDER, &mut out).unwrap();
-    assert_eq!(d.observe(&branch, Some(C), Actor::Writer, &mut out), Seen::Explained { order: 4 });
-    assert_eq!(d.observe_pull(&branch, PULL, &pull, &mut out), Seen::Behind { order: 4 });
+    assert_eq!(d.observe(&branch, Some(C), Actor::Writer, env().wall, &mut out), Seen::Explained { order: 4 });
+    assert_eq!(d.observe_pull(&branch, PULL, &pull, env().wall, &mut out), Seen::Behind { order: 4 });
     pull.commit = C;
     d.admit(&base, push(T, D), SENDER, &mut out).unwrap();
-    d.observe(&base, Some(D), Actor::Writer, &mut out);
-    assert_eq!(d.observe_pull(&branch, PULL, &pull, &mut out), Seen::Behind { order: 1 });
+    d.observe(&base, Some(D), Actor::Writer, env().wall, &mut out);
+    assert_eq!(d.observe_pull(&branch, PULL, &pull, env().wall, &mut out), Seen::Behind { order: 1 });
 }
 
 #[test]
@@ -452,7 +455,7 @@ fn a_full_branch_names_its_senders_and_only_evicts_an_old_confirmed_write() {
     head(&mut d, &branch, T);
     for (before, after) in [(T, C), (C, D)] {
         d.admit(&branch, push(before, after), Sender::Attempt { task: TASK, attempt: 1 }, &mut out).unwrap();
-        assert!(matches!(d.observe(&branch, Some(after), Actor::Writer, &mut out), Seen::Explained { .. }));
+        assert!(matches!(d.observe(&branch, Some(after), Actor::Writer, env().wall, &mut out), Seen::Explained { .. }));
     }
     fill(&mut d, &branch, 3, D, &mut out);
     assert_eq!(
@@ -615,7 +618,7 @@ fn recording_an_earlier_members_merge_never_writes_the_rounds_final_base() {
     head(&mut d, &branch, HEAD);
     let mut out = Queue::uncapped();
     d.admit(&base, push(M, C), Sender::Attempt { task: TASK, attempt: 2 }, &mut out).unwrap();
-    assert_eq!(d.observe(&base, Some(C), Actor::Writer, &mut out), Seen::Explained { order: 1 });
+    assert_eq!(d.observe(&base, Some(C), Actor::Writer, env().wall, &mut out), Seen::Explained { order: 1 });
     let saved_base = kept(&d, &base);
 
     let admitted = outputs(

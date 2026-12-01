@@ -243,6 +243,7 @@ pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told
                 | w::Request::SetAway(_)
                 | w::Request::SetDraft(_)
                 | w::Request::OpenChange(_)
+                | w::Request::Attend(_)
                 | w::Request::AcceptOffer(_)
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)
@@ -410,6 +411,8 @@ fn answer(request: &Ask, outcome: &Outcome, number: u32, json: bool, limits: &Li
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
         | w::Outcome::OfferLanding(_)
+        | w::Outcome::Attended
+        | w::Outcome::OfferStarted(_)
         | w::Outcome::LandRefused(_)
         | w::Outcome::Tier(_)
         | w::Outcome::Filed(_)
@@ -517,7 +520,7 @@ fn finish(called: Called, printed: jig::Printed, out: &mut Queue<Out>) {
     out.push(Out::Printed { number: called.number, printed });
 }
 
-/// Label validation at the ctl boundary (attention.md, 7.1).
+/// Label validation at the ctl boundary (domain/forge/being-told.md, 1).
 #[must_use]
 #[expect(clippy::disallowed_methods, reason = "ctl validates the device label before sending it")]
 pub fn valid_label(label: &[u8]) -> bool {
