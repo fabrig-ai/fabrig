@@ -53,7 +53,7 @@ pub(super) fn change_step_at(d: &mut Domain, head: api::Commit) -> change::Decis
             Op::Read(Read::Commits { .. }) => Answer::Commits { commits: Box::new([]), more: false },
             Op::Read(Read::Reviews { .. }) => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
             Op::Read(Read::Compare { before, after }) => {
-                Answer::Compare { before, after, ahead: 1, behind: 0, files: Box::new([]), changed: 0 }
+                Answer::Compare { base: None, before, after, ahead: 1, behind: 0, files: Box::new([]), changed: 0 }
             }
             Op::Read(_) | Op::Write(_) => panic!("unexpected change read {op:?}"),
         };

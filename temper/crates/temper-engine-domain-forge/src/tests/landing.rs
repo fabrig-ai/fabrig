@@ -1105,7 +1105,7 @@ fn ordinary_turn_paths(d: &mut Domain, requests: Box<[Request]>) -> Box<[Request
     while checking_temper_dir(d) {
         let (call, op) = fixtures::next_call(d);
         let answer = if let Op::Read(Read::Compare { before, after }) = op {
-            Ok(Answer::Compare { before, after, ahead: 1, behind: 0, files: Box::new([]), changed: 0 })
+            Ok(Answer::Compare { base: None, before, after, ahead: 1, behind: 0, files: Box::new([]), changed: 0 })
         } else {
             assert!(matches!(&op, Op::Read(Read::File { path, .. }) if path.as_ref() == b".temper"), "{op:?}");
             Err(Error::Missing)
@@ -1347,6 +1347,7 @@ fn the_turn_reads_paths_only_for_a_branch_rule_naming_sets() {
                 &mut d,
                 call,
                 Ok(Answer::Compare {
+                    base: None,
                     before: fixtures::BASE,
                     after: fixtures::HEAD,
                     ahead: 1,
@@ -1408,7 +1409,15 @@ fn the_turn_judges_path_approvals_from_its_complete_candidate_comparison() {
         let answer = if refused {
             Err(Error::Missing)
         } else {
-            Ok(Answer::Compare { before, after, ahead: 1, behind: 0, changed, files: Box::new([path.into()]) })
+            Ok(Answer::Compare {
+                base: None,
+                before,
+                after,
+                ahead: 1,
+                behind: 0,
+                changed,
+                files: Box::new([path.into()]),
+            })
         };
         fixtures::answer(&mut d, call, answer);
         let requests = answer_open_round(&mut d);
@@ -2221,7 +2230,7 @@ fn step_departed_change(d: &mut Domain, head: [u8; 32], cancelled: bool) -> Box<
             Op::Read(Read::Checks { .. }) => fixtures::checks(skein_forge::api::Check::Passed),
             Op::Read(Read::Compare { before, after }) => {
                 assert_eq!((before, after), (fixtures::HEAD, head), "comparison of the admitted push");
-                Answer::Compare { before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }
+                Answer::Compare { base: None, before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }
             }
             Op::Read(_) | Op::Write(_) => panic!("unexpected departed change read {op:?}"),
         };

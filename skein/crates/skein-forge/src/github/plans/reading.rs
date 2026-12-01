@@ -87,6 +87,7 @@ pub(super) fn pull(value: document::Pull, ci: api::Ci) -> Result<api::Pull, api:
         base: value.base,
         commit: value.head_commit,
         base_commit: Some(value.base_commit),
+        merge_base: None,
         merged,
         mergeable: value.mergeable == Some(true),
         ci,

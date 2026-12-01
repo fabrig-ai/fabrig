@@ -801,14 +801,7 @@ pub fn remaining_answers() -> [skein_forge::api::Answer; 6] {
             more: true,
             cut: false,
         },
-        Answer::Compare {
-            before: [9; 32],
-            after: [10; 32],
-            files: Box::new([file().path, Box::new([11])]),
-            ahead: 22,
-            behind: 3,
-            changed: 12,
-        },
+        compare(None),
         Answer::Checks(Box::new([status(), skein_forge::api::Status { job: None, ..status() }])),
         Answer::Collaborators {
             collaborators: Box::new([
@@ -818,6 +811,18 @@ pub fn remaining_answers() -> [skein_forge::api::Answer; 6] {
             more: true,
         },
     ]
+}
+
+pub fn compare(base: Option<skein_forge::api::Commit>) -> skein_forge::api::Answer {
+    skein_forge::api::Answer::Compare {
+        base,
+        before: [9; 32],
+        after: [10; 32],
+        files: Box::new([file().path, Box::new([11])]),
+        ahead: 22,
+        behind: 3,
+        changed: 12,
+    }
 }
 
 pub fn pull() -> skein_forge::api::Pull {
@@ -830,6 +835,7 @@ pub fn pull() -> skein_forge::api::Pull {
         base: Box::new([5]),
         commit: [6; 32],
         base_commit: Some([7; 32]),
+        merge_base: None,
         merged: Some([8; 32]),
         mergeable: true,
         ci: Ci::Passed,

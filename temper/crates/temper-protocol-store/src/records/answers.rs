@@ -32,6 +32,7 @@ pub(super) fn encode_pull(value: &d::Pull) -> w::Pull {
         base,
         commit,
         base_commit,
+        merge_base: _,
         merged,
         mergeable,
         ci,
@@ -62,6 +63,7 @@ pub(super) fn decode_pull(value: w::Pull) -> d::Pull {
         base,
         commit,
         base_commit,
+        merge_base: None,
         merged,
         mergeable,
         ci: topics::decode_ci(ci),
@@ -90,7 +92,7 @@ pub(super) fn encode(value: &d::Answer) -> w::Answer {
         d::Answer::PullFiles { head, files, more, cut } => {
             w::Answer::PullFiles(encode_pull_files_answer(*head, files, *more, *cut))
         }
-        d::Answer::Compare { before, after, ahead, behind, files, changed } => {
+        d::Answer::Compare { before, after, ahead, behind, files, changed, base: _ } => {
             w::Answer::Compare(encode_compare_answer(*before, *after, *ahead, *behind, files, *changed))
         }
         d::Answer::Checks(statuses) => w::Answer::Checks(encode_checks_answer(statuses)),
@@ -173,7 +175,7 @@ pub(super) fn decode(value: w::Answer, bounds: &Bounds) -> Result<d::Answer, Und
         }
         w::Answer::Compare(value) => {
             let w::CompareAnswer { before, after, ahead, behind, files, changed } = value;
-            d::Answer::Compare { before, after, ahead, behind, changed, files: files.into_boxed() }
+            d::Answer::Compare { before, after, ahead, behind, changed, files: files.into_boxed(), base: None }
         }
         w::Answer::Checks(value) => {
             let w::ChecksAnswer { statuses } = value;

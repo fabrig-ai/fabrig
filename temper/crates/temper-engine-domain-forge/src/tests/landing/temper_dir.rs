@@ -452,6 +452,7 @@ impl Turn {
             base: pull.base,
             commit: commit_bytes(pull.commit),
             base_commit: pull.base_commit.map(commit_bytes),
+            merge_base: pull.merge_base.map(commit_bytes),
             merged: pull.merged.map(commit_bytes),
             mergeable: pull.mergeable,
             ci: api::Ci::None,

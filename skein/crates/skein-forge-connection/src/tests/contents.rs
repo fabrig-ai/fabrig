@@ -56,6 +56,7 @@ fn measured_contents() -> [(&'static str, Answer, u64); 4] {
         (
             "comparison",
             Answer::Compare {
+                base: None,
                 before: BASE,
                 after: HEAD,
                 files: Box::new([Box::from(&b"x"[..])]),

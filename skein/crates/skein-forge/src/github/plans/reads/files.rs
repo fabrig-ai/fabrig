@@ -277,6 +277,7 @@ impl Plan {
                 behind: comparison.behind_by,
                 files,
                 changed: self.files.changed,
+                base: comparison.merge_base,
             },
             bounds,
         )

@@ -84,7 +84,7 @@ fn gather_head(d: &mut Domain, head: Commit, base: Commit, contains_base: Status
             fixtures::answer(
                 d,
                 call,
-                Ok(Answer::Compare { before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }),
+                Ok(Answer::Compare { base: None, before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }),
             );
         } else {
             assert_eq!(op, Op::Read(Read::Reviews { number: 1, page: 1, skip: 0 }));
@@ -101,6 +101,7 @@ fn compare(d: &mut Domain, base: Commit, path: &[u8], whole: bool) -> Box<[Reque
         d,
         call,
         Ok(Answer::Compare {
+            base: None,
             before: base,
             after: HEAD,
             ahead: 1,
@@ -462,7 +463,15 @@ fn judge_own_head(
         let (call, op) = fixtures::next_call(d);
         let Op::Read(read) = op else { panic!("judgement only reads, got {op:?}") };
         let answer = if unknown && matches!(read, Read::Compare { before, after } if before == base && after == head) {
-            Ok(Answer::Compare { before: base, after: head, changed: 1, files: Box::new([]), ahead: 1, behind: 0 })
+            Ok(Answer::Compare {
+                base: None,
+                before: base,
+                after: head,
+                changed: 1,
+                files: Box::new([]),
+                ahead: 1,
+                behind: 0,
+            })
         } else {
             // Root listings are coverage probes; the offers file proves which trees were judged.
             if let Read::File { head, ref path, .. } = read

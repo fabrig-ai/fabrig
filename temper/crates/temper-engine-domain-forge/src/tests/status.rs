@@ -83,6 +83,7 @@ fn observe_pull(d: &mut Domain) {
         head: Box::from(b"temper/51".as_slice()),
         commit: HEAD,
         base_commit: Some(FIRST),
+        merge_base: None,
         base: Box::from(b"main".as_slice()),
         mergeable: true,
         reviewers: Box::new([]),

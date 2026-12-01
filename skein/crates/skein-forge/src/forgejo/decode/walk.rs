@@ -117,7 +117,7 @@ fn fields(kind: Kind) -> &'static [Field] {
                     field(b"base", Read::Object(Kind::Item(Item::Base))),
                     field(b"merged", Read::Boolean),
                     optional(b"merge_commit_sha", Read::Id { empty: false }),
-                    optional(b"merge_base", Read::Id { empty: false }),
+                    optional(b"merge_base", Read::Id { empty: true }),
                     field(b"mergeable", Read::Boolean),
                     field(b"requested_reviewers", Read::Array(Kind::Item(Item::Reviewers))),
                 ]

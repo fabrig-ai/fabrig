@@ -294,6 +294,7 @@ impl World {
                     Some(_) | None => Box::new([]),
                 };
                 Ok(Answer::Compare {
+                    base: None,
                     before,
                     after,
                     changed: skein_lib::len_u64(files.len()),

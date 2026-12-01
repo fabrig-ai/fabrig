@@ -1083,6 +1083,7 @@ mod tests {
                     base: b"main".as_slice().into(),
                     commit: [1; 32],
                     base_commit: None,
+                    merge_base: None,
                     merged: None,
                     mergeable: true,
                     ci: skein_forge::api::Ci::None,

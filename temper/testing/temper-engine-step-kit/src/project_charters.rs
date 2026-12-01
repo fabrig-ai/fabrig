@@ -362,6 +362,7 @@ macro_rules! project_charter_fixture {
                         (_, Ok(raw::Answer::Commit(tip))) => Ok(Answer::Commit(fake::commit_bytes(tip))),
                         (_, Ok(raw::Answer::Comparison { base, head, ahead, behind, files, .. })) => {
                             Ok(Answer::Compare {
+                                base: None,
                                 before: fake::commit_bytes(base),
                                 after: fake::commit_bytes(head),
                                 ahead,

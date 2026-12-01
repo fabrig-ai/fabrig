@@ -373,7 +373,7 @@ fn prepare_at_head(d: &mut Domain, head: skein_forge::api::Commit) -> Box<[Reque
             }
             Op::Read(Read::Reviews { .. }) => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
             Op::Read(Read::Compare { before, after }) => {
-                Answer::Compare { before, after, files: Box::new([]), ahead: 0, behind: 0, changed: 0 }
+                Answer::Compare { base: None, before, after, files: Box::new([]), ahead: 0, behind: 0, changed: 0 }
             }
             Op::Read(_) | Op::Write(_) => panic!("prepare read: {op:?}"),
         };
@@ -1084,7 +1084,7 @@ pub(super) fn step_at_head_for(d: &mut Domain, task: u64, head: skein_forge::api
             Op::Read(Read::Commits { .. }) => Answer::Commits { commits: Box::new([]), more: false },
             Op::Read(Read::Reviews { .. }) => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
             Op::Read(Read::Compare { before, after }) => {
-                Answer::Compare { before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }
+                Answer::Compare { base: None, before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }
             }
             Op::Read(_) | Op::Write(_) => panic!("head step: {op:?}"),
         };

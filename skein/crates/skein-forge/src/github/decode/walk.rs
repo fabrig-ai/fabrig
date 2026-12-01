@@ -316,6 +316,7 @@ fn document_fields(node: Node) -> &'static [Field] {
                     field(b"ahead_by", Read::Number),
                     field(b"behind_by", Read::Number),
                     field(b"files", Read::Container(Role::Document(Node::CompareFiles))),
+                    optional(b"merge_base_commit", Read::Container(Role::Document(Node::MergeBase))),
                 ]
             }
         }

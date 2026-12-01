@@ -103,7 +103,7 @@ fn gather(d: &mut Domain, number: u64) -> Gather {
             Read::Checks { .. } => fixtures::checks(api::Check::Passed),
             Read::Commits { .. } => Answer::Commits { commits: Box::new([]), more: false },
             Read::Compare { before, after } => {
-                Answer::Compare { before, after, files: Box::new([]), ahead: 1, behind: 0, changed: 0 }
+                Answer::Compare { base: None, before, after, files: Box::new([]), ahead: 1, behind: 0, changed: 0 }
             }
             Read::Reviews { .. } => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
             Read::File { path, .. }

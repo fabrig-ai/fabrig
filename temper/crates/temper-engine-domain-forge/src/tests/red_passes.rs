@@ -84,6 +84,7 @@ fn merged_pull() -> PendingStep {
             head: b"temper/51".as_slice().into(),
             commit: HEAD,
             base_commit: Some(FIRST),
+            merge_base: None,
             base: b"temper/7/g7".as_slice().into(),
             state: skein_forge::api::State::Closed,
             merged: Some(FIRST),

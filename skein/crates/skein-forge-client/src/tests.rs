@@ -303,6 +303,7 @@ fn fresh_reads_reject_answers_inconsistent_with_their_calls() {
                 (
                     Read::Compare { before: [1; 32], after: [2; 32] },
                     Answer::Compare {
+                        base: None,
                         before: [0; 32],
                         after: [2; 32],
                         files: Box::new([]),
@@ -318,6 +319,7 @@ fn fresh_reads_reject_answers_inconsistent_with_their_calls() {
                 (
                     Read::Compare { before: [1; 32], after: [2; 32] },
                     Answer::Compare {
+                        base: None,
                         before: [1; 32],
                         after: [2; 32],
                         ahead: 22,
@@ -343,6 +345,7 @@ fn fresh_reads_reject_answers_inconsistent_with_their_calls() {
                         base: Box::new([]),
                         commit: [1; 32],
                         base_commit: None,
+                        merge_base: None,
                         merged: None,
                         mergeable: true,
                         ci: api::Ci::None,
@@ -409,6 +412,7 @@ fn input_rows_are_checked_before_scanning_or_forwarding_them() {
         // Mismatched endpoints must not reach validation before bounded admission.
         // Comparison paths retain a row bound; branch names have only a byte bound.
         let answer = Answer::Compare {
+            base: None,
             before: [3; 32],
             after: [4; 32],
             ahead: 0,
@@ -440,8 +444,15 @@ fn compare_names_fit_rows_independently_of_counts() {
         for _ in 0..file_rows {
             files.push(Box::from(*b"file")).expect("file room");
         }
-        let answer =
-            Answer::Compare { before, after, ahead: commit_rows, behind: 0, changed: 12, files: files.into_boxed() };
+        let answer = Answer::Compare {
+            base: None,
+            before,
+            after,
+            ahead: commit_rows,
+            behind: 0,
+            changed: 12,
+            files: files.into_boxed(),
+        };
         assert!(skein_forge::measure::answer(&answer).unwrap() < u64::from(h.env.limits.answer_bytes));
         let expected = if admitted {
             Ok(answer.clone())

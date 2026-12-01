@@ -120,6 +120,7 @@ pub fn open_pull() -> skein_forge::api::Pull {
         base: Box::from(b"main".as_slice()),
         commit: HEAD,
         base_commit: Some(BASE),
+        merge_base: None,
         merged: None,
         mergeable: true,
         ci: skein_forge::api::Ci::Passed,
@@ -430,6 +431,7 @@ pub fn ordinary_paths(d: &mut Domain, clock: &Env<Limits>, mut out: Queue<Reques
                 panic!("expected the change's comparison, got {op:?}");
             };
             let paths = skein_forge::api::Answer::Compare {
+                base: None,
                 before,
                 after,
                 ahead: 1,
