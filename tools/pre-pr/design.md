@@ -1083,7 +1083,11 @@ cause.
   count. Then:
   - for each failure this delivery made: its check (`format`, `old-forms
     <tree>`, `clippy <package>`, `test <binary id> <name>`, `build`,
-    `build fuzzy`, `check <name>` for a check that failed of itself), then the last lines
+    `build fuzzy`, `check <name>` for a check that failed of itself; a
+    command says what failed, since a typed refusal carries names alone:
+    `Python tests <suite>: <its first FAIL: or ERROR: line, else its log's
+    last line>`, `build check: <rustc's code, place and message>`, each at
+    most 200 bytes, read from the stream as it passes), then the last lines
     of its log: a test's JUnit output, with its alone label last where it
     has one, an error's rendered text, a tool's
     output; each at most 1,536 bytes, cut at a line's start and marked
