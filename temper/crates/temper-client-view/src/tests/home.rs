@@ -4324,6 +4324,46 @@ fn decided_row_names_its_tasks_milestone() {
 }
 
 #[test]
+fn home_decided_names_the_goal_between_what_it_took_and_its_work() {
+    const GOAL_TITLE: &[u8] = b"Repair 1 test failing in after";
+    for (has_title, expected) in
+        [(true, "A repair goal: Repair 1 test failing in after · Triager"), (false, "A repair goal · Triager")]
+    {
+        let mut away = away_fixture(1);
+        let row = away.rows.get_mut(0).unwrap();
+        row.goal = Some(700);
+        row.goal_title = if has_title { Some(GOAL_TITLE.into()) } else { None };
+        row.took = b"A repair goal".as_slice().into();
+        row.facts.as_mut().unwrap().title = b"Triager".as_slice().into();
+        let root = default_away(away);
+        for browser in [false, true] {
+            let view = status_view(&root, browser);
+            let tree = view.tree();
+            let line = styled(tree, crate::look::HOME_DECIDED_LINE);
+            let nodes = subtree(tree, line.id);
+            contains(&f::nodes_text(nodes), expected);
+            for (style, words) in
+                [(crate::look::DECISION_TOOK, "A repair goal"), (crate::look::HOME_DECIDED_WORK, " · Triager")]
+            {
+                let node = styled(tree, style);
+                assert_eq!(f::nodes_text(subtree(tree, node.id)).as_ref(), words.as_bytes());
+            }
+            let mut shown = false;
+            for node in nodes {
+                if node.styles.as_slice().contains(&crate::look::HOME_DECIDED_GOAL_TITLE) {
+                    assert_eq!(f::nodes_text(subtree(tree, node.id)).as_ref(), b": Repair 1 test failing in after");
+                    shown = true;
+                }
+            }
+            assert_eq!(shown, has_title);
+            if !browser {
+                contains(&printed(&view), expected);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_row_says_title_and_clock() {
     for (kind, class, reason, away_on, allowed) in [
         (w::ReachKind::Tests, w::ReachClass::Decide, w::ReachReason::Kind, false, Some("Allowed: test-only changes.")),

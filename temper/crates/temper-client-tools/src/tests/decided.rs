@@ -63,6 +63,7 @@ fn row(number: u32) -> w::Decision {
         reach: reach(w::ReachClass::Decide),
         facts: None,
         goal: Some(GOAL),
+        goal_title: None,
         answered: None,
     }
 }

@@ -1683,7 +1683,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-reserved-865",
         b"temper-reserved-866",
         b"temper-reserved-867",
-        b"temper-reserved-868",
+        b"temper-home-decided-goal-title",
         b"temper-reserved-869",
         b"temper-reserved-870",
         b"temper-reserved-871",
@@ -2262,6 +2262,7 @@ pub const HOME_LINE_AGE: Style = Style { owner: owner(), token: 816 };
 pub const HOME_LINE_DETAIL: Style = Style { owner: owner(), token: 817 };
 pub const HOME_DECIDED_LINE: Style = Style { owner: owner(), token: 818 };
 pub const HOME_DECIDED_WORK: Style = Style { owner: owner(), token: 819 };
+pub const HOME_DECIDED_GOAL_TITLE: Style = Style { owner: owner(), token: 868 };
 /// Home’s remaining cards.
 pub const HOME_MORE: Style = Style { owner: owner(), token: 489 };
 /// A group's question, rows and context (client/pages/home.md, 1).

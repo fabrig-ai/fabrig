@@ -480,6 +480,7 @@ impl World {
                 facts: None,
                 answered: None,
                 goal: None,
+                goal_title: None,
             })
             .expect("bounded density fixture");
         }

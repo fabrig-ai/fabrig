@@ -150,6 +150,7 @@ pub struct DecisionView {
     pub facts: Option<DecidedTask>,
     pub answered: Option<DecisionAnswer>,
     pub goal: Option<u64>,
+    pub goal_title: Option<Box<[u8]>>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DecidedTask {

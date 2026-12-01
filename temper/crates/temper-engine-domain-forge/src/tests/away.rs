@@ -586,6 +586,7 @@ fn decisions_say_the_options_words() {
             rows: Box::new([
                 DecisionView {
                     goal: None,
+                    goal_title: None,
                     number: 1,
                     task: KEY.task,
                     at: NOW,
@@ -599,6 +600,7 @@ fn decisions_say_the_options_words() {
                 },
                 DecisionView {
                     goal: None,
+                    goal_title: None,
                     number: 3,
                     task: KEY.task,
                     at: NOW,

@@ -42,6 +42,11 @@ fn decision_landed_draws_its_tick() {
 }
 
 #[test]
+fn home_decided_draws_the_goal_title_in_ink() {
+    assert!(CSS.contains("#app > .temper-home .temper-home-decided-goal-title { color: var(--gf-ink); }"));
+}
+
+#[test]
 fn column_pages_share_one_width() {
     assert_eq!(property_values(":root", "--temper-column"), ["760px"]);
     assert_eq!(CSS.matches("--temper-column:").count(), 1, "one definition of the column width");

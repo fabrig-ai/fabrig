@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x56, 0x8c, 0x6f, 0x6e, 0xc9, 0x10, 0x18, 0xc9, 0x98, 0xf6, 0xaf, 0xc6, 0x30, 0x49, 0xa1, 0xd4, 0x31, 0xf1, 0xbb,
-    0x33, 0x34, 0xd6, 0x37, 0x67, 0xdc, 0xba, 0xb9, 0xa6, 0x8c, 0x6a, 0x68, 0xf6,
+    0x88, 0xc8, 0x0c, 0xc1, 0x65, 0xa6, 0x8e, 0x9f, 0x34, 0xaf, 0x55, 0xf1, 0x8f, 0x2f, 0x84, 0x1f, 0xe5, 0x55, 0xf2,
+    0x6e, 0xb4, 0xd5, 0x02, 0xd0, 0xdc, 0xff, 0x9a, 0x66, 0xb2, 0xab, 0x8a, 0xbf,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -64,6 +64,7 @@ pub struct Limits {
     pub decision_question: u32,
     pub decision_took: u32,
     pub decision_why: u32,
+    pub decision_goal_title_some: u32,
     pub decisions_rows: u32,
     pub decisions_asked: u32,
     pub make_copy_address: u32,
@@ -502,6 +503,7 @@ pub const CEILINGS: Limits = Limits {
     decision_question: 400,
     decision_took: 120,
     decision_why: 400,
+    decision_goal_title_some: 256,
     decisions_rows: 128,
     decisions_asked: 128,
     make_copy_address: 512,
@@ -940,6 +942,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "decision_question",
     "decision_took",
     "decision_why",
+    "decision_goal_title_some",
     "decisions_rows",
     "decisions_asked",
     "make_copy_address",
@@ -1382,6 +1385,7 @@ impl Limits {
             self.decision_question,
             self.decision_took,
             self.decision_why,
+            self.decision_goal_title_some,
             self.decisions_rows,
             self.decisions_asked,
             self.make_copy_address,
@@ -1825,6 +1829,7 @@ impl Limits {
             decision_question: self.decision_question.min(most),
             decision_took: self.decision_took.min(most),
             decision_why: self.decision_why.min(most),
+            decision_goal_title_some: self.decision_goal_title_some.min(most),
             decisions_rows: self.decisions_rows.min(most),
             decisions_asked: self.decisions_asked.min(most),
             make_copy_address: self.make_copy_address.min(most),
@@ -2265,6 +2270,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::DECISION_QUESTION,
     paths::DECISION_TOOK,
     paths::DECISION_WHY,
+    paths::DECISION_GOAL_TITLE,
     paths::DECISIONS_ROWS,
     paths::DECISIONS_ASKED,
     paths::MAKE_COPY_ADDRESS,
@@ -2897,6 +2903,7 @@ pub mod paths {
     pub const DECISION_FACTS: Path = Path::new("Decision.facts");
     pub const DECISION_GOAL: Path = Path::new("Decision.goal");
     pub const DECISION_ANSWERED: Path = Path::new("Decision.answered");
+    pub const DECISION_GOAL_TITLE: Path = Path::new("Decision.goal_title");
     pub const DECISION_TAIL: Path = Path::new("Decision (tail)");
     pub const ASKED_NUMBER: Path = Path::new("Asked.number");
     pub const ASKED_TASK: Path = Path::new("Asked.task");
@@ -8674,6 +8681,7 @@ pub struct Decision {
     pub facts: Option<DecidedTask>,
     pub goal: Option<u64>,
     pub answered: Option<Answered>,
+    pub goal_title: Option<Box<[u8]>>,
 }
 
 // Record: Decision.
@@ -8693,11 +8701,13 @@ impl Decision {
         skein_codec::bounds::Node::Option { item: 10 },
         skein_codec::bounds::Node::Named("Answered"),
         skein_codec::bounds::Node::Option { item: 12 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 13] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, decision_goal_title_some) },
+        skein_codec::bounds::Node::Option { item: 14 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 100;
+    pub const ENCODED_AT_ZERO: u64 = 105;
 }
 
 impl Record for Decision {
@@ -8733,6 +8743,7 @@ impl Record for Decision {
         field::write(field::Optional { item: field::Nested }, &self.facts, limits, out, paths::DECISION_FACTS)?;
         field::write(field::Optional { item: field::U64 }, &self.goal, limits, out, paths::DECISION_GOAL)?;
         field::write(field::Optional { item: field::Nested }, &self.answered, limits, out, paths::DECISION_ANSWERED)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.decision_goal_title_some.min(CEILINGS.decision_goal_title_some) } }, &self.goal_title, limits, out, paths::DECISION_GOAL_TITLE)?;
         Ok(())
     }
 
@@ -8749,6 +8760,7 @@ impl Record for Decision {
             facts: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DECISION_FACTS)?,
             goal: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DECISION_GOAL)?,
             answered: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DECISION_ANSWERED)?,
+            goal_title: field::read(field::Optional { item: field::Bytes { limit: limits.decision_goal_title_some.min(CEILINGS.decision_goal_title_some) } }, limits, reader, paths::DECISION_GOAL_TITLE)?,
         })
     }
 }
@@ -8874,7 +8886,7 @@ impl Record for Decisions {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::put(out, &VERSION.to_be_bytes(), paths::DECISIONS_VERSION)?;
         field::write(field::U32, &self.project, limits, out, paths::DECISIONS_PROJECT)?;
-        field::write(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 43, item: field::Nested }, &self.rows, limits, out, paths::DECISIONS_ROWS)?;
+        field::write(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 44, item: field::Nested }, &self.rows, limits, out, paths::DECISIONS_ROWS)?;
         field::write(field::Sequence { limit: limits.decisions_asked.min(CEILINGS.decisions_asked), minimum: 29, item: field::Nested }, &self.asked, limits, out, paths::DECISIONS_ASKED)?;
         field::write(field::Boolean, &self.cut, limits, out, paths::DECISIONS_CUT)?;
         Ok(())
@@ -8884,7 +8896,7 @@ impl Record for Decisions {
         field::version(reader, VERSION, paths::DECISIONS_VERSION)?;
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::DECISIONS_PROJECT)?,
-            rows: field::read(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 43, item: field::Nested }, limits, reader, paths::DECISIONS_ROWS)?,
+            rows: field::read(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 44, item: field::Nested }, limits, reader, paths::DECISIONS_ROWS)?,
             asked: field::read(field::Sequence { limit: limits.decisions_asked.min(CEILINGS.decisions_asked), minimum: 29, item: field::Nested }, limits, reader, paths::DECISIONS_ASKED)?,
             cut: field::read(field::Boolean, limits, reader, paths::DECISIONS_CUT)?,
         })
@@ -43138,6 +43150,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.decision_question,
     CEILINGS.decision_took,
     CEILINGS.decision_why,
+    CEILINGS.decision_goal_title_some,
     CEILINGS.decisions_rows,
     CEILINGS.decisions_asked,
     CEILINGS.make_copy_address,
