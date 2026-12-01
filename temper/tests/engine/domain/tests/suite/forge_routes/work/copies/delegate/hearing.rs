@@ -72,13 +72,17 @@ pub(in super::super) fn landed(world: &mut World, change: u64) -> String {
     String::from_utf8(hex[..12].to_vec()).expect("short merge commit")
 }
 
-fn accept_work(world: &mut World, chat: u64, offer: u32, key: u8) -> u64 {
+pub(in super::super) fn accept_work(world: &mut World, chat: u64) -> u64 {
+    accept_work_at(world, chat, 1, 181)
+}
+
+fn accept_work_at(world: &mut World, chat: u64, offer: u32, key: u8) -> u64 {
     let request =
         forge_top::AcceptOffer { budget: forge_top::OpenBudget::Amount(WORK_BUDGET), ..accept_request(chat, offer) };
     work_task(&application(world, key, u64::from(key), Application::AcceptOffer(request)), None)
 }
 
-fn handover(world: &mut World, title: &[u8]) -> (u64, u64) {
+pub(in super::super) fn handover(world: &mut World, title: &[u8]) -> (u64, u64) {
     let (chat, run) = chat(world);
     let branch = run.workspace.repositories[0].push.as_deref().expect("copy branch");
     let head = world.run_push_edit(&run, branch, b"chat.txt", b"Proposed handover", 1);
@@ -87,11 +91,11 @@ fn handover(world: &mut World, title: &[u8]) -> (u64, u64) {
         deliver_as(world, &run, head, facts),
         wire::Landing::Landed(wire::Commit { commit: translate::commit(head) })
     );
-    let change = accept_work(world, chat, 1, 181);
+    let change = accept_work(world, chat);
     (chat, change)
 }
 
-fn producer(world: &mut World, change: u64) -> engine::Assignment {
+pub(in super::super) fn producer(world: &mut World, change: u64) -> engine::Assignment {
     let producer = (0..BOUND)
         .find_map(|_| {
             world.tick();
@@ -108,14 +112,14 @@ fn producer(world: &mut World, change: u64) -> engine::Assignment {
     first_turn(world, producer)
 }
 
-fn deliver_change(world: &mut World, change: u64, title: &[u8]) {
+pub(in super::super) fn deliver_change(world: &mut World, change: u64, title: &[u8]) {
     let producer = producer(world, change);
     let row = world.store.change(change).expect("registered change");
     let base = world.fake.branch(REPO_PATH, &row.base).expect("change's base");
     change_tool::deliver_change_from(world, &producer, &row.branch, title, base);
 }
 
-fn review_is_live(world: &World, task: u64) -> bool {
+pub(in super::super) fn review_is_live(world: &World, task: u64) -> bool {
     world.store.change_hot(task).is_some_and(|row| matches!(row.delegate, Some((_, change::Delegate::Gate { .. }))))
 }
 
@@ -195,16 +199,16 @@ fn copy_goal_world(offers: &[u8], extra: &[(&[u8], &[u8])]) -> World {
     method_world(small_messages(), &files)
 }
 
-fn accepted_goal() -> (World, u64, engine::Assignment) {
+pub(in super::super) fn accepted_goal() -> (World, u64, engine::Assignment) {
     let mut world = copy_goal_world(b"offer = ['deliver']", &[]);
     let (chat, run) = chat(&mut world);
     deliver_exit(&mut world, &run, GOAL_WAY, b"Proposed goal");
-    let goal = accept_work(&mut world, chat, 1, 181);
+    let goal = accept_work(&mut world, chat);
     let run = first_turn(&mut world, goal);
     (world, chat, run)
 }
 
-fn red(world: &mut World, goal: &engine::Assignment, call: u64, act: RedCall) {
+pub(in super::super) fn red(world: &mut World, goal: &engine::Assignment, call: u64, act: RedCall) {
     let answer = world.scripted_call(goal, call, Tool::Red(act));
     let engine::CallAnswer::Red(answer) = answer else { panic!("red answer: {answer:?}") };
     assert!(matches!(*answer, engine::RedToolAnswer::Write(reply) if reply.result.is_ok()));
@@ -263,9 +267,9 @@ contract = 'change'
     deliver_exit(&mut world, &first, GOAL_WAY, b"Proposed goal");
     let second = say(&mut world, chat, 181);
     deliver_exit(&mut world, &second, HAND, b"Hand over a patch");
-    let goal = accept_work(&mut world, chat, 1, 182);
+    let goal = accept_work_at(&mut world, chat, 1, 182);
     let goal = first_turn(&mut world, goal);
-    let change = accept_work(&mut world, chat, 2, 183);
+    let change = accept_work_at(&mut world, chat, 2, 183);
     let before = world.assigned.len();
     // The goal is still live, so the successful hand-over is not the last delegate result.
     deliver_change(&mut world, change, b"Small fix");
@@ -294,7 +298,7 @@ fn an_accepted_goal_reads_cancelled_or_failed_after_it_ends() {
         let mut world = goal_world(b"takes = ['words']\n");
         let (chat, run) = chat(&mut world);
         deliver_exit(&mut world, &run, GOAL_WAY, b"Proposed goal");
-        let task = accept_work(&mut world, chat, 1, 181);
+        let task = accept_work(&mut world, chat);
         let goal = first_turn(&mut world, task);
         if cancelled {
             cancel_task(&mut world, goal.task);

@@ -3820,6 +3820,10 @@ pub enum Request {
     },
     /// The deployment's forges document changed.
     MarkedForges,
+    /// The chat named by an erased judgement of its work (domain/copies/following.md, 7).
+    CopyJudgementErased {
+        chat: u64,
+    },
     /// A finding's blame marks its goals' and milestones' parts (domain/red-findings.md, 10).
     PartMarked {
         task: u64,

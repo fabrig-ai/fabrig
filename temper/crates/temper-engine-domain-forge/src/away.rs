@@ -218,6 +218,15 @@ pub(crate) fn overturn(
     d.connect.answer(request, token, Answered::Overturn(answer), out);
 }
 
+fn erase_decided(d: &mut Domain, project: u32, number: u32, out: &mut Queue<Request>) {
+    if let Some(row) = d.decisions.remove(&(project, number))
+        && row.answered.is_some()
+    {
+        out.push(Request::CopyJudgementErased { chat: row.task });
+    }
+    out.push(Request::Erase { key: Key::Decided { project, number } });
+}
+
 pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Request>) {
     let mut erases = List::with_capacity(d.aways.len());
     for ((party, held), _) in &d.aways {
@@ -238,8 +247,7 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
     }
     if !erases.is_empty() {
         for number in erases.into_boxed() {
-            d.decisions.remove(&(project, number));
-            out.push(Request::Erase { key: Key::Decided { project, number } });
+            erase_decided(d, project, number, out);
         }
         out.push(Request::Marked { tasks: Box::new([decided_subject(project)]) });
     }
@@ -269,8 +277,7 @@ impl Domain {
         let slot = decided_slot(self, env, project, Some(&mut erases));
         let swept = !erases.is_empty();
         for number in erases.into_boxed() {
-            self.decisions.remove(&(project, number));
-            out.push(Request::Erase { key: Key::Decided { project, number } });
+            erase_decided(self, project, number, out);
         }
         let Some(slot) = slot else {
             if swept {
@@ -279,8 +286,7 @@ impl Domain {
             return None;
         };
         if let Some(number) = slot.evict {
-            self.decisions.remove(&(project, number));
-            out.push(Request::Erase { key: Key::Decided { project, number } });
+            erase_decided(self, project, number, out);
         }
         row.number = slot.number;
         self.decisions.insert((project, slot.number), row.clone()).expect("admitted project's decision room");

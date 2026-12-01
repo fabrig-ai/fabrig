@@ -722,6 +722,7 @@ impl Protocol {
                 | top::Request::MakingAct { .. }
                 | top::Request::ApplicationDone { .. }
                 | top::Request::MarkedForges
+                | top::Request::CopyJudgementErased { .. }
                 | top::Request::PartMarked { .. }
                 | top::Request::Waits { .. }
                 | top::Request::Marked { .. } => {}

@@ -599,6 +599,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::SaveTemperRevision { .. }
                 | top::Request::MarkedForges
                 | top::Request::Waits { .. }
+                | top::Request::CopyJudgementErased { .. }
                 | top::Request::PartMarked { .. }
                 | top::Request::Marked { .. }
                 | top::Request::Erase { .. }

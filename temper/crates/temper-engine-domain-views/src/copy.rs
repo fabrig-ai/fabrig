@@ -23,12 +23,11 @@ impl Copies<'_> {
 #[must_use]
 pub fn chat_person(domain: &Copies<'_>, task: u64) -> Option<u64> {
     let row = domain.tasks().task(task)?;
-    if !row.flags.conversation || !domain.core.open_project(row.project) {
+    if !row.flags.conversation
+        || !domain.core.open_project(row.project)
+        || forge::copy_closed(&row.phase, row.grace.is_some())
+    {
         return None;
-    }
-    match row.phase {
-        tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => return None,
-        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => {}
     }
     match row.requester {
         tasks::Party::Person(person) => Some(person),
@@ -73,7 +72,7 @@ pub fn view(
     {
         asks.push(change_ask).expect("one hold on the change");
     }
-    view.state = state(copy, &holder.phase, !asks.is_empty());
+    view.state = state(copy, &holder.phase, holder.grace.is_some(), !asks.is_empty());
     view.asks = asks.into_boxed();
     view.started = work::read(domain, copy, holder, party);
     Some(Box::new(view))
@@ -95,13 +94,10 @@ fn ask(domain: &tasks::Domain, row: &tasks::TaskRecord) -> Option<forge::CopyAsk
 }
 
 #[must_use]
-pub fn state(copy: &forge::CopyRecord, phase: &tasks::Phase, asks: bool) -> forge::CopyState {
+pub fn state(copy: &forge::CopyRecord, phase: &tasks::Phase, grace: bool, asks: bool) -> forge::CopyState {
     use forge::CopyState;
-    match phase {
-        tasks::Phase::Ended(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { was: tasks::Was::Closing(_), .. } => {
-            return CopyState::Closed;
-        }
-        tasks::Phase::Active(_) | tasks::Phase::Waiting | tasks::Phase::Held { .. } => {}
+    if forge::copy_closed(phase, grace) {
+        return CopyState::Closed;
     }
     if asks {
         return CopyState::AsksYou;

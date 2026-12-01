@@ -681,6 +681,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LinkNoted { .. }
         | Request::PersonLinkNoted { .. }
         | Request::Waits { .. }
+        | Request::CopyJudgementErased { .. }
         | Request::PartMarked { .. }
         | Request::Marked { .. }
         | Request::Adopted { .. }
@@ -802,6 +803,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LinkNoted { .. }
         | Request::PersonLinkNoted { .. }
         | Request::Waits { .. }
+        | Request::CopyJudgementErased { .. }
         | Request::PartMarked { .. }
         | Request::Marked { .. }
         | Request::Resource { .. }
@@ -917,6 +919,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LinkNoted { .. }
         | Request::PersonLinkNoted { .. }
         | Request::Waits { .. }
+        | Request::CopyJudgementErased { .. }
         | Request::PartMarked { .. }
         | Request::Marked { .. }
         | Request::Resource { .. }

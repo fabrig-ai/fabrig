@@ -849,7 +849,9 @@ fn goal_topics(domain: &mut Domain, env: &Env<Limits>, feed: &jig_domain_core::P
     }
 }
 
-pub(super) use temper_engine_domain_translate::copy_news::closed as copy_closed;
+pub(super) fn copy_closed(row: &tasks::TaskRecord) -> bool {
+    forge::copy_closed(&row.phase, row.grace.is_some())
+}
 
 pub(crate) fn subscribe_copy(domain: &mut Domain, env: &Env<Limits>, holder: u64) {
     subscribe_work_topic(domain, env, holder, forge::Topic::Copy { holder });
@@ -3650,6 +3652,18 @@ pub(crate) fn outputs(
     outputs_judging(domain, env, decision, out, None);
 }
 
+pub(super) fn marked(domain: &mut Domain, tasks: &[u64]) {
+    const {
+        assert!(forge::MARKED <= crate::limits::VIEWS.subjects_per_change, "forge marks fit the views subject budget");
+    }
+    assert!(tasks.len() <= skein_lib::usize_of(forge::MARKED), "bounded panel marks");
+    let mut subjects = List::with_capacity(forge::MARKED);
+    for task in tasks {
+        subjects.push(Token::new(*task)).expect("bounded panel marks");
+    }
+    super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
+}
+
 struct ClaimJudgement {
     task: u64,
     taken: bool,
@@ -3950,20 +3964,8 @@ fn outputs_judging(
             forge::Request::Waits { task, waits } => {
                 super::forge_up(domain, Up::Procedures(procedures::Up::Waits { task, waits }));
             }
-            forge::Request::Marked { tasks } => {
-                const {
-                    assert!(
-                        forge::MARKED <= crate::limits::VIEWS.subjects_per_change,
-                        "forge marks fit the views subject budget"
-                    );
-                }
-                assert!(tasks.len() <= skein_lib::usize_of(forge::MARKED), "bounded panel marks");
-                let mut subjects = List::with_capacity(forge::MARKED);
-                for task in tasks {
-                    subjects.push(Token::new(task)).expect("bounded panel marks");
-                }
-                super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
-            }
+            forge::Request::Marked { tasks } => marked(domain, &tasks),
+            forge::Request::CopyJudgementErased { chat } => super::copy_marks::work_changed(domain, chat),
             forge::Request::Settled { unfinished } => crate::settling::finished(domain, unfinished),
             forge::Request::UnreadableAreas { project, commit } => {
                 super::diagnostics::emit(domain, crate::Fact::UnreadableAreas { project, commit });
@@ -3985,6 +3987,7 @@ fn outputs_judging(
                 );
             }
             forge::Request::Save { mut record, release, read_afresh } => {
+                super::copy_marks::forge_saved(domain, &record);
                 if let forge::Stored::Forge(_)
                 | forge::Stored::Repository(_)
                 | forge::Stored::Writer(_)
@@ -4039,6 +4042,7 @@ fn outputs_judging(
                 }
             }
             forge::Request::Erase { key } => {
+                super::copy_marks::forge_erased(domain, &key);
                 if let forge::Key::Forge(_) | forge::Key::Repository(_) | forge::Key::Writer(_) = &key {
                     domain.give_signers();
                 }

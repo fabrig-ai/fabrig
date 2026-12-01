@@ -68,7 +68,7 @@ fn a_copy_chat_is_attended_only_by_its_person_and_without_a_durable_lease() {
     world.close();
 }
 
-fn watch_offers(world: &mut World) {
+pub(super) fn watch_offers(world: &mut World) {
     let record = client::watching(&c::Watching { watch: c::Watch::Offers });
     let input = jig_protocol_engine_clients::ToApplication::Watch {
         watcher: OFFERS,
@@ -92,7 +92,7 @@ fn watch_offers(world: &mut World) {
     world.send(event);
 }
 
-fn watched_offers(world: &mut World) -> c::Offers {
+pub(super) fn watched_offers(world: &mut World) -> c::Offers {
     use c::Record;
     for _ in 0..BOUND {
         if let Some(index) = world.oracle_documents.iter().position(|(watcher, _)| *watcher == OFFERS) {
@@ -109,7 +109,7 @@ fn watched_offers(world: &mut World) -> c::Offers {
     panic!("offers watch did not deliver");
 }
 
-fn numbers(offers: &c::Offers) -> Vec<(u64, u32)> {
+pub(super) fn numbers(offers: &c::Offers) -> Vec<(u64, u32)> {
     offers.rows.iter().map(|offer| (offer.chat, offer.number)).collect()
 }
 
