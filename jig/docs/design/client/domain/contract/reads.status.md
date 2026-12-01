@@ -9,7 +9,6 @@ per-account provider-list narrowing, list history or new-label deadlines.
 `ReadLists` carries the provider and returns the number of reads; account
 times reach the accounts watch without marking an unchanged offer.
 
-- **Not yet:** 1: a read is answered busy as soon as the engine's loads are full, with no wait for its turn [in flight: change 29959].
 - **Not yet:** 1: a deleted project's read answers unknown, not gone [in flight: change 629].
 - **Not yet:** 1: an `inbox` read of needs past the engine's cached prefix goes to the store, which holds none [in flight: change 7577].
 

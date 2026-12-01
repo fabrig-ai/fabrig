@@ -2,7 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
-- **Not yet:** 2.1: `idle` and `Timer::Advance` know no read waiting for room [in flight: change 29959].
 - **Not yet:** 2.3: temper's Home status census, a leaver's standing roles, the copy sweep's idle holders and trials' rows still read the core through `Engine::core` (`peers.md`, 9).
 - **Design departs:** 2.1: the engine has `finish`, `seal` and
   `reclaim` beside the draft's five functions
