@@ -4,13 +4,33 @@ use crate::translate::{
     service, verdict, watch_inputs,
 };
 use crate::{
-    Alert, ClientDocument, ClientScope, DocumentMissing, Domain, Effect, Event, Limits, Out, Request, WatchDecision,
-    fire_system, step_system,
+    Alert, ClientDocument, ClientScope, DocumentMissing, Domain, Effect, Event, Held, Limits, Now, Out, Request,
+    SystemRequest, WatchDecision, Write, fire_system, step_system,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::{self as jig, effects, lifecycle, ops, parts, procedures, requests, topics};
 use requests::ApplicationScope;
-use skein_lib::{Env, List, Map, Queue, Token};
+use skein_lib::{Env, List, Map, Queue, ReplyTo, Token};
+
+/// The kinds and capabilities this connector declares.
+#[must_use]
+pub fn declaration(number: jig::Connector, vocabulary: &crate::Vocabulary) -> jig::Declaration {
+    jig::Declaration {
+        connector: number,
+        resources: Box::new([]),
+        effects: Box::new([effects::EffectKind {
+            kind: vocabulary.silence_effect,
+            form: effects::EffectForm::Set,
+            recovery: effects::Recovery::Keyed,
+            waits_for_dependencies: false,
+        }]),
+        projects_goals: false,
+        plans: false,
+        settings_revisions: false,
+        judges_entrances: false,
+        held_keys: 0,
+    }
+}
 
 /// Deployment policy for the two requirements this connector judges.
 #[derive(Clone, Copy, Debug)]
@@ -86,7 +106,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
     match event {
         Event::Ask(ask) => match ask {
             jig::Ask::Lifecycle(ask) => match ask {
-                lifecycle::Ask::Restore { .. } => out.push(Out::LoadRestore),
+                lifecycle::Ask::Restore { .. } => out.push(Out::Held(Held::LoadRestore)),
                 lifecycle::Ask::CatchUp => step_system(domain, env, Event::ReadAfresh, &mut system),
                 lifecycle::Ask::ReleaseProject { project } => {
                     out.push(Out::Up(jig::Up::Lifecycle(lifecycle::Up::Released { project })));
@@ -132,6 +152,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         | Event::Release { .. }
         | Event::Judge { .. }
         | Event::Read { .. }
+        | Event::StagedRead { .. }
         | Event::Subscribe { .. }
         | Event::Unsubscribe { .. }
         | Event::LinkWatch { .. }
@@ -360,7 +381,7 @@ fn documents(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, out: &mut 
                 None => Err(DocumentMissing::Unknown),
             };
             domain.client_subjects.remove(&read);
-            out.push(Out::ClientRead { reply, answer });
+            out.push(Out::Held(Held::ClientRead { reply, answer }));
             return;
         }
         parts::Ask::Lines(ask) => {
@@ -450,8 +471,9 @@ fn news(out: &mut Queue<Out>, subscribers: Box<[crate::Classed]>, words: &[u8]) 
 }
 
 fn say_system(domain: &mut Domain, env: &Env<Limits>, mut system: Queue<Request>, out: &mut Queue<Out>) {
-    for _ in 0..system.len() {
-        match system.pop().expect("connector output count") {
+    // A continuation within this decision appends more work to this connector's queue.
+    while let Some(request) = system.pop() {
+        match request {
             Request::Described { token, effect } => say_effect(
                 out,
                 effects::Up::Described {
@@ -476,8 +498,10 @@ fn say_system(domain: &mut Domain, env: &Env<Limits>, mut system: Queue<Request>
                     },
                 );
             }
-            Request::Make { key } => out.push(Out::AfterCommit(Box::new(Event::Make { key }))),
-            Request::WakeProcedure { task } => out.push(Out::AfterCommit(Box::new(Event::WakeReleased { task }))),
+            Request::Make { key } => out.push(Out::Held(Held::AfterCommit(Box::new(Event::Make { key })))),
+            Request::WakeProcedure { task } => {
+                out.push(Out::Held(Held::AfterCommit(Box::new(Event::WakeReleased { task }))));
+            }
             Request::WatchDecision { task, step, decision } => watch_step(domain, out, task, Some(step), decision),
             Request::Triage { watch, alerts, delegate, .. } => {
                 watch_step(domain, out, watch, None, WatchDecision::Triage { alerts, delegate });
@@ -492,22 +516,34 @@ fn say_system(domain: &mut Domain, env: &Env<Limits>, mut system: Queue<Request>
                 };
                 out.push(Out::Up(jig::Up::Lifecycle(lifecycle::Up::Done { stage })));
                 if stage == lifecycle::RestartStage::ReadAfresh {
-                    out.push(Out::Continue(Box::new(Event::Restart)));
+                    step_system(domain, env, Event::Restart, &mut system);
                 }
             }
-            Request::Save { record } => out.push(Out::Save { record }),
-            Request::Erase { key } => out.push(Out::Erase { key }),
-            Request::System(request) => out.push(Out::System(request)),
+            Request::Save { record } => out.push(Out::Write(Write::Save { record })),
+            Request::Erase { key } => out.push(Out::Write(Write::Erase { key })),
+            Request::System(request) => match request {
+                SystemRequest::Read { .. } => out.push(Out::Now(Now::System(request))),
+                SystemRequest::Facts { .. } | SystemRequest::Silence { .. } | SystemRequest::FindSilence { .. } => {
+                    out.push(Out::Held(Held::System(request)));
+                }
+            },
             Request::Changed { service } => out.push(Out::Changed { service }),
             Request::WatchInterest { task, subscription, topic } => {
-                out.push(Out::WatchInterest { task, subscription, topic });
+                out.push(Out::Up(jig::Up::Topics(topics::Up::Subscribe {
+                    reply: ReplyTo::new(Token::new(subscription)),
+                    task,
+                    subscription: topics::Subscription {
+                        number: subscription,
+                        kind: ops::SubscriptionKind::Topic { connector: domain.port.number, topic },
+                    },
+                })));
             }
             Request::AssociationRefused { task, step, reason } => {
-                out.push(Out::AssociationRefused { task, step, reason });
+                out.push(Out::Held(Held::AssociationRefused { task, step, reason }));
             }
-            Request::Answer { token, bytes } => out.push(Out::Answer { token, bytes }),
-            Request::Refused { token } => out.push(Out::ReadRefused { token }),
-            Request::Verdict { .. } => {}
+            Request::Answer { token, bytes } => out.push(Out::Now(Now::ReadAnswer { token, bytes })),
+            Request::StagedReadAnswer { token, bytes } => out.push(Out::StagedReadAnswer { token, bytes }),
+            Request::Refused { .. } | Request::Verdict { .. } => {}
             Request::Document { .. } | Request::ReadAnswered { .. } => unreachable!("documents cross the parts port"),
         }
     }

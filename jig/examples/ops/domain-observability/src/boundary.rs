@@ -356,6 +356,8 @@ pub enum Event {
     Judge { token: Token, requirement: Requirement, service: Service, freshness: u64 },
     /// Serve a bounded agent read.
     Read { token: Token, read: Read },
+    /// Read on behalf of a staged host call.
+    StagedRead { token: Token, read: Read },
     /// Subscribe one task to a topic, with its own thresholds.
     Subscribe { task: u64, topic: Topic, wake_at: u8, keep_at: u8 },
     /// Bind the watch's alert interests to its creator-authorized core subscription.
@@ -394,6 +396,50 @@ pub enum Event {
     System(SystemEvent),
 }
 
+/// The admission class of this connector's event.
+#[must_use]
+pub fn class(event: &Event) -> jig_domain_contract::Class {
+    use self::{Event as O, SystemEvent as S};
+    use jig_domain_contract::Class;
+    match event {
+        O::System(event) => match event {
+            S::HealthChanged { .. } | S::Alert { own: false, .. } => Class::New,
+            S::Fact { .. } | S::Alert { own: true, .. } | S::ReadDone { .. } | S::Applied { .. } | S::Found { .. } => {
+                Class::Taken
+            }
+        },
+        O::Subscribe { .. } | O::Describe { .. } => Class::New,
+        O::DocumentPrepare { .. }
+        | O::DocumentForget { .. }
+        | O::Document { .. }
+        | O::ReadDocument { .. }
+        | O::Close { .. }
+        | O::Release { .. }
+        | O::Judge { .. }
+        | O::Read { .. }
+        | O::StagedRead { .. }
+        | O::LinkWatch { .. }
+        | O::Unsubscribe { .. }
+        | O::StartWatch { .. }
+        | O::StopWatch { .. }
+        | O::WakeWatch { .. }
+        | O::WatchStep { .. }
+        | O::ProcedureDelegateOutcome { .. }
+        | O::Keep { .. }
+        | O::Drop { .. }
+        | O::Make { .. }
+        | O::MakeEntry { .. }
+        | O::Restore { .. }
+        | O::RestoreDone
+        | O::ReadAfresh
+        | O::Restart
+        | O::Ask(_)
+        | O::Released(_)
+        | O::StageEffect { .. }
+        | O::WakeReleased { .. } => Class::Taken,
+    }
+}
+
 /// Events supplied by the production system beneath this connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum SystemEvent {
@@ -411,7 +457,7 @@ pub enum SystemEvent {
     Found { key: Key, found: bool },
 }
 
-/// Calls released to the production system only after the root's commit.
+/// Calls to the production system. Only a bounded stream read may leave immediately.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum SystemRequest {
     /// Refresh a service's health and metric history.
@@ -424,35 +470,56 @@ pub enum SystemRequest {
     FindSilence { key: Key, rule: Box<[u8]> },
 }
 
-/// What the connector asks its root to route or commit.
+/// Outputs at the connector's step boundary (jig/docs/design/domain/connectors.md, 2).
 #[derive(Debug)]
 pub enum Out {
-    /// Load this connector's live records after the journal releases the request.
-    LoadRestore,
-    /// What this connector says to the engine in this decision.
     Up(jig_domain_contract::Up),
-    /// Feed an internal continuation back after its commit.
-    AfterCommit(Box<Event>),
-    /// Feed an internal continuation back in this decision.
-    Continue(Box<Event>),
-    /// An admitted client read's own held answer.
-    ClientRead { reply: skein_lib::ReplyTo, answer: Result<crate::ClientDocument, crate::DocumentMissing> },
-    /// Save a connector-owned record.
+    Write(Write),
+    Held(Held),
+    Now(Now),
+    /// The answer or refusal for a staged host read, routed to the engine in this decision.
+    StagedReadAnswer {
+        token: Token,
+        bytes: Option<Box<[u8]>>,
+    },
+    /// News of a service change for the infrastructure connector.
+    Changed {
+        service: Service,
+    },
+}
+
+/// Changes to the connector's own records.
+#[derive(Debug)]
+pub enum Write {
     Save { record: Record },
-    /// Erase a connector-owned record.
     Erase { key: RecordKey },
-    /// A call to the system below the connector.
+}
+
+/// Outputs that leave only after the decision is durable.
+#[derive(Debug)]
+pub enum Held {
+    LoadRestore,
     System(SystemRequest),
-    /// A watch's task-scoped topic interest, chosen by its procedure owner.
-    WatchInterest { task: u64, subscription: u64, topic: u64 },
-    /// Report a refused agent read under its owner.
-    ReadRefused { token: Token },
-    /// A read answer for a tool, bounded by the requested size.
-    Answer { token: Token, bytes: Box<[u8]> },
+    ClientRead {
+        reply: skein_lib::ReplyTo,
+        answer: Result<crate::ClientDocument, crate::DocumentMissing>,
+    },
+    AfterCommit(Box<Event>),
     /// A conflicting or malformed owner association was refused.
-    AssociationRefused { task: u64, step: u64, reason: crate::AssociationRefusal },
-    /// Tell the connector's neighbour that a service changed.
-    Changed { service: Service },
+    AssociationRefused {
+        task: u64,
+        step: u64,
+        reason: crate::AssociationRefusal,
+    },
+}
+
+/// Outputs that may leave through the journal's door.
+#[derive(Debug)]
+pub enum Now {
+    /// A read that changes nothing durable.
+    System(SystemRequest),
+    /// A direct read's bounded answer.
+    ReadAnswer { token: Token, bytes: Box<[u8]> },
 }
 
 /// System-side outcomes before translation at the connector's port.
@@ -476,6 +543,8 @@ pub enum Request {
     Verdict { token: Token, verdict: Verdict },
     /// A read answer for a tool, bounded by the requested size.
     Answer { token: Token, bytes: Box<[u8]> },
+    /// A staged read answered or was refused.
+    StagedReadAnswer { token: Token, bytes: Option<Box<[u8]>> },
     /// An alert classified per subscriber.
     News { alert: Alert, subscribers: Box<[Classed]> },
     /// A health change classified per subscriber.

@@ -59,7 +59,7 @@ pub(super) fn poll(peers: &mut Outside, store: &Store) -> Vec<Input<root::Event>
             },
         })
         .collect();
-    vec![Input::Event(root::Event::Party(core::engine::party::In::Act {
+    vec![Input::Event(root::Event::Jig(jig_domain_core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(90020)), sign_in, key: [78; 16] },
             jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -88,5 +88,5 @@ pub(super) fn poll(peers: &mut Outside, store: &Store) -> Vec<Input<root::Event>
         )),
         carrying: None,
         models: Box::new([]),
-    }))]
+    })))]
 }

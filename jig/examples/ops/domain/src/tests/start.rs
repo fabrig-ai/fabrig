@@ -1,35 +1,48 @@
 //! Journal barriers and cold starts (jig/docs/design/domain/engine/restart.md).
-use super::{Domain, Env, Event, Limits, Output, Released, Store, core, fixture, step, take};
+use super::{
+    Domain, Env, Event, Limits, ObservabilityOutput, Output, Store, core, fixture, infrastructure, observability, step,
+    take,
+};
 use crate::{Key, Range, Record, Write};
-use core::engine::{Resume, application, store};
+use core::engine::{Peer, Resume, application, store};
 use core::start::Phase;
 use jig_domain_core::test_access;
 use skein_lib::{List, Map, Token};
 
 pub(super) fn page(load: Token, items: Box<[store::Item]>, next: Option<store::Cursor>) -> Event {
-    Event::Store(Store::Engine(store::In::Loaded {
+    Event::Jig(core::Event::Store(store::In::Loaded {
         load,
         result: store::Answer::Rows(store::Rows::Start { items, next }),
     }))
 }
 
 pub(super) fn switched() -> Event {
-    Event::Store(Store::Engine(store::In::Switched))
+    Event::Jig(core::Event::Store(store::In::Switched))
+}
+
+pub(super) fn load_range(output: &Output) -> Option<Range> {
+    if let Output::Infrastructure(infrastructure::Held::LoadRestore) = output {
+        return Some(Range::Infrastructure);
+    }
+    if let Output::Observability(ObservabilityOutput::Held(observability::Held::LoadRestore)) = output {
+        return Some(Range::Observability);
+    }
+    None
 }
 
 pub(super) fn empty_connector(range: Range) -> Event {
     match range {
-        Range::Infrastructure => Event::Infrastructure(super::infrastructure::Event::RestoreDone),
-        Range::Observability => Event::Observability(super::observability::Event::RestoreDone),
+        Range::Infrastructure => Event::Infrastructure(infrastructure::Event::RestoreDone),
+        Range::Observability => Event::Observability(observability::Event::RestoreDone),
     }
 }
 
 pub(super) fn load_core(domain: &mut Domain, env: &Env<Limits>) -> Token {
-    step(domain, env, Event::Restart { pending: false });
+    step(domain, env, Event::Jig(core::Event::Store(store::In::Opened { pending: false })));
     let outputs = take(domain, env);
     let [
-        Output::EngineApplication(application::Out::Start { phase: Some(Phase::LoadCore) }),
-        Output::Store(store::Out::Load { load, range: store::Range::Start { ranges, after: None } }),
+        Output::Jig(Peer::Application(application::Out::Start { phase: Some(Phase::LoadCore) })),
+        Output::Jig(Peer::Store(store::Out::Load { load, range: store::Range::Start { ranges, after: None } })),
     ] = outputs.as_ref()
     else {
         panic!("the start asks for the core first: {outputs:?}")
@@ -43,7 +56,7 @@ fn take_without_start(domain: &mut Domain, env: &Env<Limits>) -> Box<[Output]> {
     let outputs = take(domain, env);
     let mut kept = List::with_capacity(u32::try_from(outputs.len()).expect("bounded output count"));
     for output in outputs {
-        if let Output::EngineApplication(application::Out::Start { .. }) = output {
+        if let Output::Jig(Peer::Application(application::Out::Start { .. })) = output {
             continue;
         }
         kept.push(output).expect("at most the original output count");
@@ -88,7 +101,7 @@ fn charter_overlay(short: bool) -> core::settings::Value {
 fn a_charter_change_fits_before_it_can_apply() {
     use jig_domain_people as people;
     let (mut domain, env, room) = exact_charter_room();
-    step(&mut domain, &env, Event::Restart { pending: false });
+    step(&mut domain, &env, Event::Jig(core::Event::Store(store::In::Opened { pending: false })));
     super::settle(&mut domain, &env);
     let identity = people::Identity {
         key: people::IdentityKey { provider: 0, subject: 7_u64.to_be_bytes().into() },
@@ -98,19 +111,19 @@ fn a_charter_change_fits_before_it_can_apply() {
     step(
         &mut domain,
         &env,
-        Event::Party(core::engine::party::In::SignIn {
+        Event::Jig(core::Event::Party(core::engine::party::In::SignIn {
             reply_to: skein_lib::ReplyTo::new(Token::new(101)),
             identity,
             held: None,
             until: None,
-        }),
+        })),
     );
     let mut sign_in = None;
     for output in super::settle(&mut domain, &env) {
-        if let Output::Party(core::engine::party::Out::Reply {
+        if let Output::Jig(Peer::Party(core::engine::party::Out::Reply {
             reply: people::Reply::SignedIn { sign_in: session, .. },
             ..
-        }) = output
+        })) = output
         {
             sign_in = Some(session);
         }
@@ -122,7 +135,7 @@ fn a_charter_change_fits_before_it_can_apply() {
         step(
             &mut domain,
             &env,
-            Event::Party({
+            Event::Jig(core::Event::Party({
                 let change = Box::new(core::settings::Change {
                     against,
                     running: core::settings::Running::Stays,
@@ -148,7 +161,7 @@ fn a_charter_change_fits_before_it_can_apply() {
                     carrying: Some(core::Carrying::Settings(change)),
                     models: Box::new([]),
                 }
-            }),
+            })),
         );
         let outputs = super::settle(&mut domain, &env);
         if short {
@@ -161,10 +174,10 @@ fn a_charter_change_fits_before_it_can_apply() {
             let expected = jig_protocol_charter::Unfit { charter: 1, bound: Some(room + 7), room }.words();
             let mut refused = false;
             for output in &outputs {
-                if let Output::Party(core::engine::party::Out::Reply {
+                if let Output::Jig(Peer::Party(core::engine::party::Out::Reply {
                     reply: people::Reply::Refused(people::Refusal::Judged { at: 0, setting: named, why }),
                     ..
-                }) = output
+                })) = output
                 {
                     assert_eq!((*named, why.as_ref()), (setting, expected.as_ref()));
                     refused = true;
@@ -201,8 +214,10 @@ fn a_restored_charter_fits_before_the_start_leaves_load_core() {
             assert!(test_access::core(&domain.engine).settings.current().changed(setting));
         } else {
             assert!(!domain.ready());
-            let [Output::EngineApplication(application::Out::Refused { phase: Phase::LoadCore, .. }), Output::Stop] =
-                outputs.as_ref()
+            let [
+                Output::Jig(Peer::Application(application::Out::Refused { phase: Phase::LoadCore, .. })),
+                Output::Stop,
+            ] = outputs.as_ref()
             else {
                 panic!("oversize restore: {outputs:?}")
             };
@@ -233,12 +248,15 @@ fn the_seed_and_its_start_continuation_share_one_decision() {
     assert!(take(&mut domain, &env).is_empty(), "the continuation waits for the seed");
     step(&mut domain, &env, Event::Store(Store::Committed { number: *number, fill: 0 }));
     let outputs = take_without_start(&mut domain, &env);
-    let [Output::ToChild(Released::Resume(resume))] = outputs.as_ref() else { panic!("one durable seed continuation") };
+    let [Output::ToChild(event)] = outputs.as_ref() else { panic!("one durable seed continuation") };
+    let Event::Jig(core::Event::Resume(resume)) = **event else { panic!("resume the engine's seed") };
     assert!(!domain.ready(), "a released continuation still needs its input");
-    step(&mut domain, &env, Event::Released(Released::Resume(*resume)));
+    step(&mut domain, &env, Event::Jig(core::Event::Resume(resume)));
     assert_eq!(domain.start_phase(), Some(Phase::LoadInbox));
     let outputs = take_without_start(&mut domain, &env);
-    let [Output::Store(store::Out::Load { .. })] = outputs.as_ref() else { panic!("the inbox load follows the seed") };
+    let [Output::Jig(Peer::Store(store::Out::Load { .. }))] = outputs.as_ref() else {
+        panic!("the inbox load follows the seed")
+    };
 }
 
 #[test]
@@ -262,7 +280,7 @@ fn a_recorded_fit_failure_stops_at_its_start_phase() {
     }
     step(&mut domain, &env, page(load, items.into_boxed(), None));
     let outputs = take_without_start(&mut domain, &env);
-    let [Output::EngineApplication(application::Out::Refused { phase: Phase::LoadCore, .. }), Output::Stop] =
+    let [Output::Jig(Peer::Application(application::Out::Refused { phase: Phase::LoadCore, .. })), Output::Stop] =
         outputs.as_ref()
     else {
         panic!("the recorded fit failure stops the root: {outputs:?}")
@@ -302,8 +320,12 @@ fn restoring_numbering_keeps_the_next_page_and_numbers_the_first_commit() {
         ),
     );
     let outputs = take_without_start(&mut domain, &env);
-    let [Output::Store(store::Out::Load { load: next, range: store::Range::Start { after: Some(after), .. } })] =
-        outputs.as_ref()
+    let [
+        Output::Jig(Peer::Store(store::Out::Load {
+            load: next,
+            range: store::Range::Start { after: Some(after), .. },
+        })),
+    ] = outputs.as_ref()
     else {
         panic!("numbering must preserve the held page without a commit: {outputs:?}")
     };
@@ -314,11 +336,16 @@ fn restoring_numbering_keeps_the_next_page_and_numbers_the_first_commit() {
     for _ in 0..16_u32 {
         let outputs = take_without_start(&mut domain, &env);
         match outputs.as_ref() {
-            [Output::Store(store::Out::Load { load, range: store::Range::Start { after: None, .. } })] => {
+            [Output::Jig(Peer::Store(store::Out::Load { load, range: store::Range::Start { after: None, .. } }))] => {
                 step(&mut domain, &env, page(*load, Box::new([]), None));
             }
-            [Output::ConnectorLoad(range)] => step(&mut domain, &env, empty_connector(range.clone())),
-            [Output::Store(store::Out::Switch)] => step(&mut domain, &env, switched()),
+            [
+                output @ (Output::Infrastructure(infrastructure::Held::LoadRestore)
+                | Output::Observability(ObservabilityOutput::Held(observability::Held::LoadRestore))),
+            ] => {
+                step(&mut domain, &env, empty_connector(load_range(output).expect("connector restore request")));
+            }
+            [Output::Jig(Peer::Store(store::Out::Switch))] => step(&mut domain, &env, switched()),
             [Output::Commit { number, writes }] => {
                 assert_eq!(*number, COMMITS + 1);
                 let mut wires = false;
@@ -340,14 +367,14 @@ fn a_crash_after_the_wires_commit_starts_afresh_and_reaches_open() {
     let mut rows = Map::uncapped();
     let _abandoned = {
         let mut original = original;
-        step(&mut original, &env, Event::Restart { pending: false });
+        step(&mut original, &env, Event::Jig(core::Event::Store(store::In::Opened { pending: false })));
         let continuation = drive(&mut original, &env, &mut rows, true).expect("the durable Wires continuation");
         assert_eq!(original.start_phase(), Some(Phase::Wires));
         assert!(!original.ready());
         continuation
     };
     let (mut restarted, _) = fixture();
-    step(&mut restarted, &env, Event::Restart { pending: false });
+    step(&mut restarted, &env, Event::Jig(core::Event::Store(store::In::Opened { pending: false })));
     assert!(drive(&mut restarted, &env, &mut rows, false).is_none());
     assert!(restarted.ready());
     assert_eq!(restarted.start_phases.as_slice().first(), Some(&Phase::LoadCore));
@@ -358,13 +385,13 @@ fn a_crash_after_the_wires_commit_starts_afresh_and_reaches_open() {
 fn a_rehearsing_snapshot_stops_before_switch_while_a_normal_start_switches() {
     let (mut original, env) = fixture();
     let mut rows = Map::uncapped();
-    step(&mut original, &env, Event::Restart { pending: false });
+    step(&mut original, &env, Event::Jig(core::Event::Store(store::In::Opened { pending: false })));
     assert!(drive(&mut original, &env, &mut rows, false).is_none());
     assert!(original.ready());
     let snapshot = rows.clone();
 
     let (mut rehearsal, _) = fixture();
-    step(&mut rehearsal, &env, Event::Restart { pending: false });
+    step(&mut rehearsal, &env, Event::Jig(core::Event::Store(store::In::Opened { pending: false })));
     assert!(drive_start(&mut rehearsal, &env, &mut rows, false, true).is_none());
     assert_eq!(rehearsal.start_phase(), Some(Phase::Switch));
     assert_eq!(rehearsal.start_failure(), None);
@@ -373,7 +400,7 @@ fn a_rehearsing_snapshot_stops_before_switch_while_a_normal_start_switches() {
     assert!(take(&mut rehearsal, &env).is_empty(), "no effect follows an unanswered switch");
 
     let (mut restarted, _) = fixture();
-    step(&mut restarted, &env, Event::Restart { pending: false });
+    step(&mut restarted, &env, Event::Jig(core::Event::Store(store::In::Opened { pending: false })));
     assert!(drive(&mut restarted, &env, &mut rows, false).is_none());
     assert!(restarted.ready());
     assert_eq!(restarted.start_phase(), None);
@@ -395,7 +422,10 @@ fn drive_start(
     for _ in 0..64_u32 {
         for output in take(domain, env) {
             match output {
-                Output::Store(store::Out::Load { load, range: store::Range::Start { ranges, after: None } }) => {
+                Output::Jig(Peer::Store(store::Out::Load {
+                    load,
+                    range: store::Range::Start { ranges, after: None },
+                })) => {
                     let mut items = List::with_capacity(rows.len());
                     for range in ranges {
                         for (key, row) in &*rows {
@@ -409,8 +439,11 @@ fn drive_start(
                     }
                     step(domain, env, page(load, items.into_boxed(), None));
                 }
-                Output::ConnectorLoad(range) => step(domain, env, empty_connector(range)),
-                Output::Store(store::Out::Switch) => {
+                output @ (Output::Infrastructure(infrastructure::Held::LoadRestore)
+                | Output::Observability(ObservabilityOutput::Held(observability::Held::LoadRestore))) => {
+                    step(domain, env, empty_connector(load_range(&output).expect("connector restore request")));
+                }
+                Output::Jig(Peer::Store(store::Out::Switch)) => {
                     if stop_before_switch {
                         return None;
                     }
@@ -435,23 +468,21 @@ fn drive_start(
                     step(domain, env, Event::Store(Store::Committed { number, fill: 0 }));
                     assert!(!cut || !domain.ready(), "Wires release precedes Open");
                 }
-                Output::ToChild(Released::Resume(continuation)) if wires && cut => return Some(continuation),
-                Output::ToChild(child) => step(domain, env, Event::Released(child)),
-                Output::Account(_) | Output::EngineApplication(application::Out::Start { .. }) => {}
-                other @ (Output::ProjectMade { .. }
-                | Output::EngineApplication(_)
-                | Output::ApplicationDocument { .. }
-                | Output::ApplicationRead { .. }
-                | Output::IncidentAssociationRefused { .. }
+                Output::ToChild(child) => {
+                    if let Event::Jig(core::Event::Resume(continuation)) = *child
+                        && wires
+                        && cut
+                    {
+                        return Some(continuation);
+                    }
+                    step(domain, env, *child);
+                }
+                Output::Jig(Peer::Account(_) | Peer::Application(application::Out::Start { .. })) => {}
+                other @ (Output::ApplicationDocument { .. }
                 | Output::Application { .. }
-                | Output::Store(_)
-                | Output::Party(_)
-                | Output::PartyNow(_)
+                | Output::Jig(_)
                 | Output::Observability(_)
                 | Output::Infrastructure(_)
-                | Output::Read { .. }
-                | Output::Host { .. }
-                | Output::Assemble(_)
                 | Output::Stop) => panic!("an empty start only loads and commits: {other:?}"),
             }
         }

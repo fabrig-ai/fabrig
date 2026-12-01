@@ -136,6 +136,7 @@ impl World {
                 | obs::Request::Restarted { .. }
                 | obs::Request::Verdict { .. }
                 | obs::Request::Answer { .. }
+                | obs::Request::StagedReadAnswer { .. }
                 | obs::Request::News { .. }
                 | obs::Request::Health { .. }
                 | obs::Request::WatchInterest { .. }
@@ -190,6 +191,7 @@ impl World {
                 | obs::Request::Erase { .. }
                 | obs::Request::Verdict { .. }
                 | obs::Request::Answer { .. }
+                | obs::Request::StagedReadAnswer { .. }
                 | obs::Request::News { .. }
                 | obs::Request::Health { .. }
                 | obs::Request::WatchInterest { .. }

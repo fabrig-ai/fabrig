@@ -1,4 +1,5 @@
 //! Call decoding and answer rendering on arrival, before the fleet fences a run.
+use super::host::HostOutput;
 use super::tools;
 use core::engine::host;
 use jig_domain_core as core;
@@ -38,21 +39,23 @@ impl Stand {
     }
 
     pub fn arrival(&mut self, event: root::Event) -> root::Event {
-        if let root::Event::Host { channel, input: host::In::Up(LinkUp::Ask { run, attempt, number, .. }) } = &event {
-            return root::Event::Host {
-                channel: *channel,
-                input: host::In::Ask(Box::new(host::Ask {
+        if let root::Event::Jig(core::Event::Host(channel, host::In::Up(LinkUp::Ask { run, attempt, number, .. }))) =
+            &event
+        {
+            return root::Event::Jig(core::Event::Host(
+                *channel,
+                host::In::Ask(Box::new(host::Ask {
                     run: *run,
                     attempt: *attempt,
                     number: *number,
                     decoded: host::Asked::Answered(jig_domain_link::AskAnswer::Refused),
                 })),
-            };
+            ));
         }
-        let root::Event::Host {
+        let root::Event::Jig(core::Event::Host(
             channel,
-            input: host::In::Up(LinkUp::Call { run, attempt, call: name, tool, writes, input, deadline, contract: _ }),
-        } = event
+            host::In::Up(LinkUp::Call { run, attempt, call: name, tool, writes, input, deadline, contract: _ }),
+        )) = event
         else {
             return event;
         };
@@ -161,8 +164,8 @@ impl Stand {
         self.calls.entry(key).or_insert_with(|| (channel, call.name.clone(), call.tool.clone()));
     }
 
-    pub fn forget_relay(&mut self, channel: host::Channel, output: &root::HostOutput) {
-        let root::HostOutput::Link(LinkDown::Relayed { run, attempt, call, .. }) = output else { return };
+    pub(crate) fn forget_relay(&mut self, channel: host::Channel, output: &HostOutput) {
+        let HostOutput::Link(LinkDown::Relayed { run, attempt, call, .. }) = output else { return };
         let Some(name) = jig_protocol_charter::call_key(call, attempt.raw()) else { return };
         let key = core::CallKey {
             task: run.raw(),
@@ -186,16 +189,16 @@ impl Stand {
     ) -> Option<root::Event> {
         let (_, _, tool) = self.calls.remove(&key)?;
         let call = jig_conformance::core::peers::settled_answer(tool, protocol::settings_answer(answer));
-        Some(root::Event::CallAnswered { to, call })
+        Some(root::Event::Jig(core::Event::Hosting(host::Hosting::Answered { to, answer: Some(call) })))
     }
 
     pub fn answer(&mut self, to: ReplyTo, key: core::CallKey, part: &core::CallPart, durable: bool) -> root::Event {
         let (_, _, tool) = self.calls.remove(&key).expect("protocol call envelope");
         let call = jig_conformance::core::peers::settled_answer(tool, protocol::render(part));
         if durable {
-            root::Event::Hosting(host::Hosting::Rendered { to, key, call })
+            root::Event::Jig(core::Event::Hosting(host::Hosting::Rendered { to, key, call }))
         } else {
-            root::Event::CallAnswered { to, call }
+            root::Event::Jig(core::Event::Hosting(host::Hosting::Answered { to, answer: Some(call) }))
         }
     }
 
@@ -212,7 +215,7 @@ impl Stand {
 }
 
 fn envelope(channel: host::Channel, call: host::Call) -> root::Event {
-    root::Event::Host { channel, input: host::In::Call(Box::new(call)) }
+    root::Event::Jig(core::Event::Host(channel, host::In::Call(Box::new(call))))
 }
 fn staged(channel: host::Channel, key: core::CallKey, call: host::Call, body: root::CallBody) -> root::Event {
     root::Event::StagedCall {
@@ -232,10 +235,10 @@ fn problem(tool: &[u8], why: protocol::Problem) -> host::Decoded {
     host::Decoded::Answered(core::SettledAnswer::Host { error: rendered.error, body: rendered.text })
 }
 fn answered(to: ReplyTo, tool: Box<[u8]>, error: bool, body: Box<[u8]>) -> root::Event {
-    root::Event::CallAnswered {
+    root::Event::Jig(core::Event::Hosting(host::Hosting::Answered {
         to,
-        call: core::SettledCall { serial: 0, tool, answer: core::SettledAnswer::Host { error, body } },
-    }
+        answer: Some(core::SettledCall { serial: 0, tool, answer: core::SettledAnswer::Host { error, body } }),
+    }))
 }
 
 #[cfg(test)]
@@ -248,7 +251,7 @@ fn ops_refuses_application_asks_at_decode() {
     let attempt = Token::new(29);
     let event =
         stand.arrival(crate::worker::up_event(LinkUp::Ask { run, attempt, number: 31, bytes: Box::new([1, 2]) }));
-    let root::Event::Host { channel, input: host::In::Ask(ask) } = &event else {
+    let root::Event::Jig(core::Event::Host(channel, host::In::Ask(ask))) = &event else {
         panic!("the wire ask must not pass through to the root");
     };
     assert_eq!((channel.0, ask.run, ask.attempt, ask.number), (Token::new(7), run, attempt, 31));

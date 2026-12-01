@@ -1,15 +1,17 @@
 //! Real Ops domain on the conformance loop, retaining scripted non-person peers
 //! (client/domain/testing.md, 5; examples.md, 10).
 use crate::conformance::Store;
-use crate::conformance::{self, Config, Ops, Systems as OpsSystems};
+use crate::conformance::{self, Config, Entrance, Ops, Systems as OpsSystems};
 use jig_client_kit::harness::Observed;
 use jig_client_kit::joint::truth::Truth;
 use jig_conformance::Systems as Ports;
 use jig_conformance::{Application, Clock, Harness, Input, Opaque, Output, Played, Reading, referee};
 use jig_domain_core as core;
-use jig_domain_core::engine::host;
+use jig_domain_core::engine::{Peer, host, party};
 use jig_domain_people as people;
-use jig_ops_domain as root;
+use jig_ops_domain::{self as root, ObservabilityOutput};
+use jig_ops_domain_infrastructure as infra;
+use jig_ops_domain_observability as obs;
 use skein_lib::Time;
 
 pub type Rows = Store;
@@ -46,40 +48,23 @@ pub struct Systems {
 pub struct OpsApplication;
 
 fn client_owned(delivery: &root::Output) -> bool {
-    match delivery {
-        root::Output::Party(
-            core::engine::party::Out::Reply { .. }
-            | core::engine::party::Out::Read { .. }
-            | core::engine::party::Out::Delivery { .. }
-            | core::engine::party::Out::WatchEnded { .. }
-            | core::engine::party::Out::ApplicationWatchEnded { .. }
-            | core::engine::party::Out::CarriedUnused { .. },
-        )
-        | root::Output::ApplicationDocument { .. }
-        | root::Output::ApplicationRead { .. }
-        | root::Output::Application { .. }
-        | root::Output::PartyNow(
-            core::engine::party::Out::RunText { .. }
-            | core::engine::party::Out::WatchRefused { .. }
-            | core::engine::party::Out::SignInRefused { .. },
-        ) => true,
-        root::Output::Party(_)
-        | root::Output::PartyNow(_)
-        | root::Output::IncidentAssociationRefused { .. }
-        | root::Output::Account(_)
-        | root::Output::Commit { .. }
-        | root::Output::ConnectorLoad(_)
-        | root::Output::Store(_)
-        | root::Output::Observability(_)
-        | root::Output::Infrastructure(_)
-        | root::Output::Read { .. }
-        | root::Output::Host { .. }
-        | root::Output::ToChild(_)
-        | root::Output::EngineApplication(_)
-        | root::Output::ProjectMade { .. }
-        | root::Output::Assemble(_)
-        | root::Output::Stop => false,
-    }
+    matches!(
+        delivery,
+        root::Output::Jig(Peer::Party(
+            party::Out::Reply { .. }
+                | party::Out::Read { .. }
+                | party::Out::Delivery { .. }
+                | party::Out::WatchEnded { .. }
+                | party::Out::ApplicationWatchEnded { .. }
+                | party::Out::CarriedUnused { .. }
+                | party::Out::RunText { .. }
+                | party::Out::WatchRefused { .. }
+                | party::Out::SignInRefused { .. },
+        )) | root::Output::ApplicationDocument { .. }
+            | root::Output::Infrastructure(infra::Held::ClientRead { .. })
+            | root::Output::Observability(ObservabilityOutput::Held(obs::Held::ClientRead { .. }))
+            | root::Output::Application { .. }
+    )
 }
 
 impl Application for OpsApplication {
@@ -87,19 +72,19 @@ impl Application for OpsApplication {
     type Store = Store;
     type Config = Config;
     type Systems = Systems;
-    type Event = root::Event;
+    type Event = Entrance;
     type Output = Box<root::Output>;
 
     fn build(config: &Config) -> root::Domain {
         Ops::build(config)
     }
-    fn step(domain: &mut root::Domain, config: &Config, clock: Clock, input: Input<root::Event>) {
+    fn step(domain: &mut root::Domain, config: &Config, clock: Clock, input: Input<Entrance>) {
         Ops::step(domain, config, clock, input);
     }
     fn release(domain: &mut root::Domain, config: &Config, clock: Clock) -> Vec<Output<root::Write, Self::Output>> {
         Ops::release(domain, config, clock)
     }
-    fn due(domain: &root::Domain, config: &Config, clock: Clock) -> Option<root::Event> {
+    fn due(domain: &root::Domain, config: &Config, clock: Clock) -> Option<Entrance> {
         Ops::due(domain, config, clock)
     }
     fn reclaim(domain: &mut root::Domain) {
@@ -115,7 +100,7 @@ impl Application for OpsApplication {
             Played::Own(output) => Played::Own(output),
         }
     }
-    fn event(event: core::Event) -> root::Event {
+    fn event(event: core::Event) -> Entrance {
         Ops::event(event)
     }
 }
@@ -140,7 +125,7 @@ impl std::ops::DerefMut for Systems {
 
 impl Systems {
     pub(super) fn inbound(&mut self, store: &Rows, event: &mut root::Event) {
-        if let root::Event::Party(core::engine::party::In::Act { act, carrying: None, .. }) = event
+        if let root::Event::Jig(core::Event::Party(core::engine::party::In::Act { act, carrying: None, .. })) = event
             && let jig_domain_contract::ops::Actor::Party { sign_in, key, .. } = &act.by
         {
             let intent = people::PartyIntent { scope: act.scope, ops: act.ops.clone(), compound: act.compound };
@@ -149,7 +134,7 @@ impl Systems {
         if let root::Event::Application { sign_in, key, value, digest, .. } = event {
             self.application_asks.push((*sign_in, *key, value.clone(), *digest));
         }
-        if let root::Event::Party(core::engine::party::In::Delivered { watcher }) = event {
+        if let root::Event::Jig(core::Event::Party(core::engine::party::In::Delivered { watcher })) = event {
             self.protocol.acknowledged(*watcher);
         }
         self.conformance.inbound(store, event);
@@ -187,10 +172,9 @@ impl Ports<OpsApplication> for Systems {
         store: &mut Rows,
         clock: Clock,
         mut delivery: Box<root::Output>,
-    ) -> Result<Vec<root::Event>, referee::Violation> {
+    ) -> Result<Vec<Entrance>, referee::Violation> {
         match delivery.as_mut() {
-            root::Output::ApplicationDocument { document, .. }
-            | root::Output::ApplicationRead { answer: Ok(document), .. } => {
+            root::Output::ApplicationDocument { document, .. } => {
                 self.conformance.client_document(store, document);
             }
             root::Output::Application { to, outcome } => {
@@ -198,10 +182,10 @@ impl Ports<OpsApplication> for Systems {
                 *to = skein_lib::ReplyTo::new(reply);
                 self.conformance.application_answer(reply.raw(), outcome);
             }
-            _ => {}
+            other => self.conformance.client_read(store, other),
         }
         // The finite response latency lets the person see the restarting panel.
-        if let root::Output::Infrastructure(jig_ops_domain_infrastructure::SystemRequest::Apply { .. }) = *delivery {
+        if let root::Output::Infrastructure(infra::Held::System(infra::SystemRequest::Apply { .. })) = *delivery {
             self.delayed_infrastructure
                 .push((clock.now.checked_add(1_000_000_000).expect("finite system response"), *delivery));
             return Ok(Vec::new());
@@ -218,7 +202,7 @@ impl Ports<OpsApplication> for Systems {
         store: &Rows,
         clock: Clock,
         part: host::Assemble,
-    ) -> Result<Vec<root::Event>, referee::Violation> {
+    ) -> Result<Vec<Entrance>, referee::Violation> {
         self.conformance.hosting(store, clock, part)
     }
     fn call(
@@ -227,7 +211,7 @@ impl Ports<OpsApplication> for Systems {
         clock: Clock,
         call: Opaque,
         number: u32,
-    ) -> Result<Vec<root::Event>, referee::Violation> {
+    ) -> Result<Vec<Entrance>, referee::Violation> {
         self.conformance.call(store, clock, call, number)
     }
     fn ended(
@@ -247,14 +231,14 @@ impl Ports<OpsApplication> for Systems {
         clock: Clock,
         ready: bool,
         ports: &mut Vec<core::Event>,
-    ) -> Result<Vec<root::Event>, referee::Violation> {
+    ) -> Result<Vec<Entrance>, referee::Violation> {
         let mut events = self.conformance.poll(store, clock, ready, ports)?;
         if ready && self.replay_news {
             self.replay_news = false;
             for (own, alert) in &self.alert_news {
-                events.push(root::Event::Observability(jig_ops_domain_observability::Event::System(
+                events.push(Entrance::Event(root::Event::Observability(jig_ops_domain_observability::Event::System(
                     jig_ops_domain_observability::SystemEvent::Alert { own: *own, alert: alert.clone() },
-                )));
+                ))));
             }
         }
         let delayed = std::mem::take(&mut self.delayed_infrastructure);
