@@ -136,6 +136,7 @@ pub struct HoldingEntry {
 pub enum HoldingRef {
     Question { question: u64 },
     Connector { connector: u16, subject: Box<[u8]>, generation: u64 },
+    Message { message: u64 },
 }
 
 /// Work kept for a connector beside the holder's inbox.
@@ -432,7 +433,7 @@ pub struct TaskRecord {
     pub inbox: Box<[Word]>,
     /// Directing words and answers taken by a run but not recorded, in increasing message order
     /// (jig/docs/design/domain/tasks/messages.md, 2).
-    pub unrecorded: Box<[Word]>,
+    pub unrecorded: Box<[crate::KeptMessage]>,
     /// Resource names with saved state, ordered and unique.
     pub saved: Box<[SavedResource]>,
     /// Some attempt of this task committed a turn, so its next preparation must read its transcript.
@@ -457,7 +458,7 @@ pub struct TaskRecord {
     pub room_wait: Option<crate::RoomWait>,
     /// A question-form message to its requester has been admitted; never cleared.
     pub asked_requester: bool,
-    /// Newest unrecorded message that woke an idle park; 0 for none, never lowered
+    /// Legacy idle-wake watermark, retained without use.
     /// (jig/docs/design/domain/tasks/lifecycle.md, 2).
     pub words_woken: u64,
     /// Current attempt (domain/tasks/lifecycle.md, 12.1).

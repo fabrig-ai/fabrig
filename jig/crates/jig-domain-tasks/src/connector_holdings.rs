@@ -189,6 +189,7 @@ pub(crate) fn defer_subject(
         return crate::capacity::refused(domain, env, reply_to, *problem, out);
     };
     let outcome = match holding {
+        NamedHolding::Message { message } => crate::words::defer(domain, env, &act, message, admission, out),
         NamedHolding::Connector { connector, generation } => commit_deferral(
             domain,
             env,
@@ -217,6 +218,7 @@ pub(crate) fn defer_subject(
 // The named holding kinds and their dispatch are closed here, beside their admission.
 enum NamedHolding {
     Connector { connector: u16, generation: u64 },
+    Message { message: u64 },
 }
 
 fn resolve_subject(domain: &Domain, task: u64, subject: &[u8]) -> Option<NamedHolding> {
@@ -231,6 +233,14 @@ fn resolve_subject(domain: &Domain, task: u64, subject: &[u8]) -> Option<NamedHo
         {
             first = Some(holding);
         }
+    }
+    if let Some(message) = crate::words::named(row, subject)
+        && match first {
+            Some(holding) => message.word.at <= holding.started,
+            None => true,
+        }
+    {
+        return Some(NamedHolding::Message { message: message.word.number });
     }
     let first = first?;
     Some(NamedHolding::Connector { connector: first.connector, generation: first.generation })

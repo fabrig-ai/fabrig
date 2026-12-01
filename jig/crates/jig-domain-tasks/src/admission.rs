@@ -119,7 +119,9 @@ fn finish_turn(
         session.last = environment.wall;
     }
     task.turn = turn;
-    crate::inbox::take(task, read, Some(&outstanding), keeps_words);
+    let receipt = crate::Heard { attempt: u32::try_from(attempt).unwrap_or(0), at: environment.wall };
+    crate::words::take_entries(task, read, &outstanding, receipt.at);
+    crate::inbox::take(task, read, Some(&outstanding), if keeps_words { Some(receipt) } else { None });
     task.ever_turned = true;
     task.last_reply = task.last_reply.checked_add(1).expect("reply ordinal admitted");
     crate::activity::append(

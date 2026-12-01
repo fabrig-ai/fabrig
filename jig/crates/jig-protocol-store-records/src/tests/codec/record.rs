@@ -28,25 +28,35 @@ fn current_record() -> domain::TaskRecord {
 }
 
 #[test]
-fn task_records_store_kept_answers_apart_and_read_them_in_number_order() {
+fn task_records_store_kept_answers_and_results_apart_in_number_order() {
+    const SLOTS: u32 = 5; // a waiting word and four unrecorded messages
     let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
-    let limits = tasks_limits();
+    let limits = wire::Limits { task_interests_inbox: SLOTS, ..tasks_limits() };
     let words = |number| domain::Word { from: domain::Party::Person(3), ..fixtures::task_word(number) };
     let mut record = current_record();
     record.questions = Box::new([]);
-    record.unrecorded = Box::new([
-        words(7),
-        domain::Word {
-            from: domain::Party::Task(2),
-            kind: domain::MessageKind::Answer { question: 5 },
-            words: b"The answer".as_slice().into(),
-            at: Wall::from_nanos(63),
-            hits: 0,
-            eligible: false,
-            ..fixtures::task_word(9)
-        },
-        words(12),
-    ]);
+    let receipt = domain::Heard { attempt: 2, at: Wall::from_nanos(64) };
+    record.unrecorded = Box::new(
+        [
+            words(7),
+            domain::Word {
+                from: domain::Party::Task(2),
+                kind: domain::MessageKind::Answer { question: 5 },
+                words: b"The answer".as_slice().into(),
+                at: Wall::from_nanos(63),
+                hits: 0,
+                eligible: false,
+                ..fixtures::task_word(9)
+            },
+            domain::Word {
+                from: domain::Party::Task(8),
+                kind: domain::MessageKind::Result(domain::ResultKind::Failed),
+                ..fixtures::task_word(10)
+            },
+            words(12),
+        ]
+        .map(|word| domain::KeptMessage::new(word, receipt)),
+    );
     record.last_message = 12;
     record.words_woken = 9;
     let live = live_record(record.clone());
@@ -71,13 +81,21 @@ fn task_records_store_kept_answers_apart_and_read_them_in_number_order() {
         assert_eq!([first.number, last.number], [7, 12]);
         let [answer] = interests.unrecorded_answers.as_slice() else { panic!("one kept answer") };
         assert_eq!(answer.number, 9);
+        let [result] = interests.unrecorded_results.as_slice() else { panic!("one kept result") };
+        assert_eq!(result.number, 10);
         if let wire::Value::EndedTalk(ended) = row.value {
             // The Ended tag holds BeforeTalk directly.
             let ended_row = wire::Row { value: wire::Value::Ended(ended.record), models: row.models };
             let bytes = ended_row.encode(&limits).expect("ended task without talk fits");
             assert_eq!(tasks::decode(&bytes, &limits, &names), Ok(stored.clone()));
         }
-        assert_eq!(saved_tasks(&stored), Ok(stored));
+        let decoded = if let domain::Stored::Live(row) = &stored {
+            let cold = crate::codec::encode(&fixtures::cold_task(row), &fixtures::codec_limits(), &names).unwrap();
+            tasks::decode_live(&bytes, &cold, &limits, &names)
+        } else {
+            tasks::decode(&bytes, &limits, &names)
+        };
+        assert_eq!(decoded, Ok(stored));
     }
 }
 
@@ -559,8 +577,10 @@ fn kept_answers_still_share_the_inbox_count() {
     let mut record = current_record();
     record.inbox = Box::new([fixtures::task_word(5), fixtures::task_word(7), fixtures::task_word(11)]);
     // Three waiting words, the fixture's credit and one kept answer need five slots.
-    record.unrecorded =
-        Box::new([domain::Word { kind: domain::MessageKind::Answer { question: 3 }, ..fixtures::task_word(9) }]);
+    record.unrecorded = Box::new([domain::KeptMessage {
+        word: domain::Word { kind: domain::MessageKind::Answer { question: 3 }, ..fixtures::task_word(9) },
+        state: domain::HoldingState::EMPTY,
+    }]);
     let row = domain::Stored::Ended(Box::new(record));
     let bound = bound_problem(wire::paths::TASK_INTERESTS_INBOX);
     let bytes = tasks::encode(&row, &wider, &names).expect("within wider count");

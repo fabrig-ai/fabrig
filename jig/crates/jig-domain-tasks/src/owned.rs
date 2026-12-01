@@ -457,8 +457,14 @@ fn run_sources_bytes(sources: Option<&crate::RunSources>) -> Option<u64> {
 pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
     let mut inbox_bytes = bytes(size_of_val(&*task.inbox))?.checked_add(bytes(size_of_val(&*task.refused))?)?;
     inbox_bytes = inbox_bytes.checked_add(bytes(size_of_val(&*task.unrecorded))?)?;
-    for word in task.inbox.iter().chain(task.unrecorded.iter()) {
+    for word in &task.inbox {
         inbox_bytes = inbox_bytes.checked_add(word_bytes(word)?)?;
+    }
+    for message in &task.unrecorded {
+        inbox_bytes = inbox_bytes.checked_add(word_bytes(&message.word)?)?;
+        if let Some(deferral) = &message.state.deferral {
+            inbox_bytes = inbox_bytes.checked_add(bytes(deferral.words.len())?)?;
+        }
     }
     let mut saved_bytes = bytes(size_of_val(&*task.saved))?;
     for resource in &task.saved {

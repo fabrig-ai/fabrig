@@ -236,12 +236,13 @@ fn read_subscriptions(source: List<wire::Subscription>) -> Box<[domain::Subscrip
 struct StoredInbox {
     items: List<wire::InboxItem>,
     answers: List<wire::Word>,
+    results: List<wire::Word>,
 }
 
 // Credits, waiting messages and unrecorded messages still share the admitted inbox slots.
 fn inbox(
     source: &[domain::Word],
-    unrecorded: &[domain::Word],
+    unrecorded: &[domain::KeptMessage],
     credits: &[domain::QuestionCredit],
     limits: &wire::Limits,
 ) -> Result<StoredInbox, wire::Problem> {
@@ -252,17 +253,26 @@ fn inbox(
     let context = &Context::new(limits, None);
     let mut items = List::with_capacity(limits.task_interests_inbox);
     let mut answers = List::with_capacity(limits.task_interests_unrecorded_answers);
+    let mut results = List::with_capacity(limits.task_interests_unrecorded_results);
     for credit in credits {
         items
             .push(wire::InboxItem::Credit(Box::new(mapped::question_credit_to_record(credit))))
             .expect("counted inbox slots");
     }
     for word in source {
-        items.push(wire::InboxItem::Word(mapped::word_to_record(word, context)?)).expect("counted inbox slots");
+        items.push(wire::InboxItem::Word(super::word_to_record(word, context)?)).expect("counted inbox slots");
     }
-    for word in unrecorded {
-        let stored = mapped::word_to_record(word, context)?;
-        match word.kind {
+    for message in unrecorded {
+        let mut stored = super::word_to_record(&message.word, context)?;
+        if message.state != domain::HoldingState::EMPTY {
+            stored.holding = Some(super::holding_state_to_record(&message.state));
+        }
+        match message.word.kind {
+            MessageKind::Result(domain::ResultKind::Failed) => {
+                if results.push(stored).is_err() {
+                    return Err(problem(wire::paths::TASK_INTERESTS_UNRECORDED_RESULTS));
+                }
+            }
             MessageKind::Answer { .. } => {
                 if answers.push(stored).is_err() {
                     return Err(problem(wire::paths::TASK_INTERESTS_UNRECORDED_ANSWERS));
@@ -298,55 +308,70 @@ fn inbox(
             }
         }
     }
-    Ok(StoredInbox { items, answers })
+    Ok(StoredInbox { items, answers, results })
 }
 struct Inbox {
     words: Box<[domain::Word]>,
-    unrecorded: Box<[domain::Word]>,
+    unrecorded: Box<[domain::KeptMessage]>,
     credits: Box<[domain::QuestionCredit]>,
 }
 
 fn read_inbox(
     source: List<wire::InboxItem>,
     answers: List<wire::Word>,
+    results: List<wire::Word>,
     limits: &wire::Limits,
 ) -> Result<Inbox, wire::Problem> {
-    let count = source.len().saturating_add(answers.len());
+    let count = source.len().saturating_add(answers.len()).saturating_add(results.len());
     if count > limits.task_interests_inbox {
         return Err(problem(wire::paths::TASK_INTERESTS_INBOX));
     }
     let context = &Context::new(limits, None);
     let mut words = List::with_capacity(source.len());
     let mut credits = List::with_capacity(source.len());
-    let mut unrecorded = List::with_capacity(count);
-    let mut answers = answers.into_boxed().into_iter().peekable();
+    let mut kept = skein_lib::Map::with_capacity(count);
     for member in source.into_boxed() {
         match member {
             wire::InboxItem::Word(word) => {
-                words.push(mapped::word_to_domain(word, context)?).expect("same number of items");
+                words.push(super::word_to_domain(word, context)?).expect("same number of items");
             }
-            wire::InboxItem::Unrecorded(word) => {
-                // Both lists are written oldest first. Move the answers that precede this word.
-                for _ in 0..answers.len() {
-                    let Some(answer) = answers.peek() else { break };
-                    if answer.number >= word.number {
-                        break;
-                    }
-                    let answer = answers.next().expect("peeked answer");
-                    unrecorded.push(mapped::word_to_domain(answer, context)?).expect("counted inbox slots");
-                }
-                unrecorded.push(mapped::word_to_domain(word, context)?).expect("counted inbox slots");
-            }
+            wire::InboxItem::Unrecorded(word) => read_kept(&mut kept, word, context)?,
             wire::InboxItem::Credit(credit) => {
                 credits.push(mapped::question_credit_to_domain(*credit)).expect("same number of items");
             }
         }
     }
-    for answer in answers {
-        unrecorded.push(mapped::word_to_domain(answer, context)?).expect("counted inbox slots");
+    for messages in [answers, results] {
+        for word in messages.into_boxed() {
+            read_kept(&mut kept, word, context)?;
+        }
+    }
+    let mut unrecorded = List::with_capacity(kept.len());
+    for _ in 0..kept.len() {
+        let (&number, _) = kept.first().expect("counted messages");
+        let message = kept.remove(&number).expect("first message exists");
+        unrecorded.push(message).expect("counted inbox slots");
     }
     Ok(Inbox { words: words.into_boxed(), unrecorded: unrecorded.into_boxed(), credits: credits.into_boxed() })
 }
+
+fn read_kept(
+    kept: &mut skein_lib::Map<u64, domain::KeptMessage>,
+    mut word: wire::Word,
+    context: &Context,
+) -> Result<(), wire::Problem> {
+    let state = match word.holding.take() {
+        Some(state) => super::holding_state_to_domain(state),
+        None => domain::HoldingState::EMPTY,
+    };
+    let word = super::word_to_domain(word, context)?;
+    let number = word.number;
+    if kept.insert(number, domain::KeptMessage { word, state }).expect("counted inbox slots").is_some() {
+        return Err(wire::paths::WORD_NUMBER.problem(skein_codec::Reason::Bound));
+    }
+    Ok(())
+}
+
 fn saved(source: &[domain::SavedResource], limits: &wire::Limits) -> Result<List<wire::SavedResource>, wire::Problem> {
     let mut members = List::with_capacity(limits.task_interests_saved);
     for member in source {
@@ -540,7 +565,7 @@ fn read_notice_credits(source: List<wire::NoticeCredit>) -> Box<[domain::NoticeC
 }
 
 fn task_interests(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<wire::TaskInterests, wire::Problem> {
-    let StoredInbox { items, answers } = inbox(&source.inbox, &source.unrecorded, &source.questions, limits)?;
+    let StoredInbox { items, answers, results } = inbox(&source.inbox, &source.unrecorded, &source.questions, limits)?;
     Ok(wire::TaskInterests {
         holdings: holdings(&source.holdings, limits)?,
         holds_taken: source.holds_taken,
@@ -559,6 +584,7 @@ fn task_interests(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<
         made: source.made,
         notice_credits: notice_credits(&source.notice_credits, limits)?,
         unrecorded_answers: answers,
+        unrecorded_results: results,
     })
 }
 
@@ -603,7 +629,7 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
     };
 
     let Inbox { words: inbox, unrecorded, credits: questions } =
-        read_inbox(interests.inbox, interests.unrecorded_answers, limits)?;
+        read_inbox(interests.inbox, interests.unrecorded_answers, interests.unrecorded_results, limits)?;
     Ok(domain::TaskRecord {
         work: 0,
         recipe: None,
@@ -1020,7 +1046,7 @@ pub fn live_hot(
         )?,
         added: hot_added(added, limits)?,
     };
-    let StoredInbox { items, answers } = self::inbox(inbox, unrecorded, questions, limits)?;
+    let StoredInbox { items, answers, results } = self::inbox(inbox, unrecorded, questions, limits)?;
     let interests = wire::TaskInterests {
         holdings: self::holdings(holdings, limits)?,
         holds_taken: *holds_taken,
@@ -1039,6 +1065,7 @@ pub fn live_hot(
         made: *made,
         notice_credits: self::notice_credits(notice_credits, limits)?,
         unrecorded_answers: answers,
+        unrecorded_results: results,
     };
     let outcome = wire::TaskOutcome {
         attempt: *attempt,

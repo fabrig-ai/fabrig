@@ -2,7 +2,7 @@
 use super::{conditions, credit_for, first_asker};
 use crate::domain::{Alarm, record, task_mut};
 use crate::{
-    Active, ConnectorHolding, Domain, HoldingEntry, HoldingEntryKind, HoldingRef, HoldingState, Limits, Phase, Request,
+    Active, Domain, HoldingEntry, HoldingEntryKind, HoldingRef, HoldingState, KeptMessage, Limits, Phase, Request,
     TaskRecord,
 };
 use skein_lib::{Duration, Env, List, Map, Queue, Wall};
@@ -31,16 +31,17 @@ enum Scan {
     Unspent,
     Next {
         questions: bool,
-        connectors: bool,
+        non_questions: bool,
         at: Option<Wall>,
     },
     Entries {
         questions: bool,
         question_early: bool,
         connector_early: bool,
+        messages_at_park: Option<bool>,
         through: Wall,
         ordered: Map<u64, ()>,
-        connectors: List<HoldingEntry>,
+        non_questions: List<HoldingEntry>,
         immediate: usize,
     },
 }
@@ -77,19 +78,36 @@ impl Scan {
         false
     }
 
-    fn connector(&mut self, holding: &ConnectorHolding) {
+    fn non_question_due(&mut self, holding: &HoldingState, message: bool) -> bool {
         match self {
             Self::Unspent => {}
-            Self::Next { connectors, at, .. } => next(&holding.state, *connectors, at),
-            Self::Entries { connector_early, through, connectors, immediate, .. } => {
-                if due(&holding.state, *connector_early, *through) {
-                    let entry = HoldingEntry { holding: holding.reference(), kind: HoldingEntryKind::Reminder };
-                    let immediate = connectors.as_slice().get(..*immediate).expect("immediate entries stay first");
-                    if !immediate.contains(&entry) {
-                        connectors.push(entry).expect("bounded connector holdings");
+            Self::Next { non_questions, at, .. } => next(holding, *non_questions, at),
+            Self::Entries { connector_early, messages_at_park, ordered, through, .. } => {
+                let early = if message {
+                    match messages_at_park {
+                        Some(true) if ordered.is_empty() => true,
+                        Some(_) => return false,
+                        None => false,
                     }
+                } else {
+                    *connector_early
+                };
+                return due(holding, early, *through);
+            }
+        }
+        false
+    }
+
+    fn include(&mut self, reference: HoldingRef) {
+        match self {
+            Self::Entries { non_questions, immediate, .. } => {
+                let entry = HoldingEntry { holding: reference, kind: HoldingEntryKind::Reminder };
+                let immediate = non_questions.as_slice().get(..*immediate).expect("immediate entries stay first");
+                if !immediate.contains(&entry) {
+                    non_questions.push(entry).expect("bounded non-question holdings");
                 }
             }
+            Self::Unspent | Self::Next { .. } => unreachable!("only a selected reminder is included"),
         }
     }
 }
@@ -115,7 +133,14 @@ fn scan(domain: &Domain, row: &TaskRecord, read: &mut Scan) -> bool {
         }
     }
     for holding in &row.connector_holdings {
-        read.connector(holding);
+        if read.non_question_due(&holding.state, false) {
+            read.include(holding.reference());
+        }
+    }
+    for KeptMessage { word, state } in &row.unrecorded {
+        if read.non_question_due(state, true) {
+            read.include(HoldingRef::Message { message: word.number });
+        }
     }
     false
 }
@@ -128,6 +153,14 @@ struct Reasons {
     questions: bool,
     question_early: bool,
     connector_early: bool,
+    // None is an idle clock tick; Some permits or suppresses the park rule.
+    messages_at_park: Option<bool>,
+}
+
+struct Reminders {
+    question: bool,
+    non_question: bool,
+    message: bool,
 }
 
 fn remind(
@@ -135,35 +168,41 @@ fn remind(
     row: &TaskRecord,
     through: Wall,
     reasons: Reasons,
-    connectors: List<HoldingEntry>,
+    non_questions: List<HoldingEntry>,
     out: &mut Queue<Request>,
-) -> (bool, bool) {
+) -> Reminders {
     let mut read = Scan::Entries {
         questions: reasons.questions,
         question_early: reasons.question_early,
         connector_early: reasons.connector_early,
+        messages_at_park: reasons.messages_at_park,
         through,
         ordered: Map::uncapped(),
-        immediate: skein_lib::usize_of(connectors.len()),
-        connectors,
+        immediate: skein_lib::usize_of(non_questions.len()),
+        non_questions,
     };
     scan(domain, row, &mut read);
-    let Scan::Entries { ordered, connectors, .. } = read else { unreachable!("scan keeps its kind") };
+    let Scan::Entries { ordered, non_questions, .. } = read else { unreachable!("scan keeps its kind") };
     let question = !ordered.is_empty();
-    let connector = !connectors.is_empty();
-    if question || connector {
+    let non_question = !non_questions.is_empty();
+    let mut message = false;
+    if question || non_question {
         let mut entries = List::uncapped();
         for (&question, ()) in &ordered {
             entries
                 .push(HoldingEntry { holding: HoldingRef::Question { question }, kind: HoldingEntryKind::Reminder })
                 .expect("bounded reminder batch");
         }
-        for entry in connectors.into_boxed() {
+        for entry in non_questions.into_boxed() {
+            match &entry.holding {
+                HoldingRef::Message { .. } => message = true,
+                HoldingRef::Question { .. } | HoldingRef::Connector { .. } => {}
+            }
             entries.push(entry).expect("bounded reminder batch");
         }
         out.push(Request::HoldingEntriesDue { task: row.number, entries: entries.into_boxed() });
     }
-    (question, connector)
+    Reminders { question, non_question, message }
 }
 
 /// A live or coming run collects pace entries at its park. Questions get
@@ -184,9 +223,14 @@ pub(crate) fn after_park(
             return (false, false);
         }
     };
-    let reasons =
-        Reasons { questions: questions && parked && eligible(domain, row), question_early, connector_early: true };
-    remind(domain, row, env.wall, reasons, List::uncapped(), out)
+    let reasons = Reasons {
+        questions: questions && parked && eligible(domain, row),
+        question_early,
+        connector_early: true,
+        messages_at_park: Some(questions && row.phase == Phase::Active(Active::Idle)),
+    };
+    let reminders = remind(domain, row, env.wall, reasons, List::uncapped(), out);
+    (reminders.non_question, reminders.message)
 }
 
 pub(crate) fn while_idle(
@@ -200,12 +244,13 @@ pub(crate) fn while_idle(
     if row.phase != Phase::Active(Active::Idle) {
         return false;
     }
-    let reasons = Reasons { questions: eligible(domain, row), question_early, connector_early: false };
-    let (question, connector) = remind(domain, row, through, reasons, List::uncapped(), out);
-    question || connector
+    let reasons =
+        Reasons { questions: eligible(domain, row), question_early, connector_early: false, messages_at_park: None };
+    let reminders = remind(domain, row, through, reasons, List::uncapped(), out);
+    reminders.question || reminders.non_question
 }
 
-/// A dead connector deferral is due at once. At idle, number it together
+/// A dead non-question deferral is due at once. At idle, number it together
 /// with every other holding due by this clock tick.
 pub(super) fn after_loss(
     domain: &Domain,
@@ -215,7 +260,12 @@ pub(super) fn after_loss(
     out: &mut Queue<Request>,
 ) {
     if row.phase == Phase::Active(Active::Idle) {
-        let reasons = Reasons { questions: eligible(domain, row), question_early: false, connector_early: false };
+        let reasons = Reasons {
+            questions: eligible(domain, row),
+            question_early: false,
+            connector_early: false,
+            messages_at_park: None,
+        };
         remind(domain, row, through, reasons, entries, out);
     } else {
         out.push(Request::HoldingEntriesDue { task: row.number, entries: entries.into_boxed() });
@@ -233,6 +283,7 @@ pub(crate) fn published(domain: &mut Domain, holder: u64) {
     if task.holding_alarm.is_some()
         || !row.question_lines.is_empty()
         || !row.connector_holdings.is_empty()
+        || !row.unrecorded.is_empty()
         || domain.passed_questions.range((holder, 0)..=(holder, u64::MAX)).next().is_some()
     {
         changed(domain, holder);
@@ -248,10 +299,10 @@ pub(crate) fn refresh(domain: &mut Domain, env: &Env<Limits>) {
 
 fn schedule(domain: &mut Domain, env: &Env<Limits>, holder: u64) {
     let Some(row) = record(domain, holder) else { return };
-    let mut read = Scan::Next { questions: false, connectors: false, at: None };
+    let mut read = Scan::Next { questions: false, non_questions: false, at: None };
     if crate::moving::mutable(&row.phase) {
         let idle = row.phase == Phase::Active(Active::Idle);
-        read = Scan::Next { questions: idle && eligible(domain, row), connectors: idle, at: None };
+        read = Scan::Next { questions: idle && eligible(domain, row), non_questions: idle, at: None };
         scan(domain, row, &mut read);
     }
     let Scan::Next { at, .. } = read else { unreachable!("scan keeps its kind") };

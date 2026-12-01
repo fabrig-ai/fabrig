@@ -49,7 +49,7 @@ pub(crate) fn stepped(
         live.record.spec.words = words;
     }
     live.record.attempt = step;
-    crate::inbox::take(&mut live.record, read, None, false);
+    crate::inbox::take(&mut live.record, read, None, None);
     live.procedure_offered = None;
     let woken = live.procedure_woken;
     live.procedure_woken = false;
@@ -212,7 +212,7 @@ fn check(
     }
     parent.attempt = step;
     parent.phase = Phase::Active(Active::Idle);
-    crate::inbox::take(&mut parent, read, None, false);
+    crate::inbox::take(&mut parent, read, None, None);
     let mut delegates = List::with_capacity(env.limits.delegates);
     for child in &parent.delegates {
         delegates.push(*child).expect("bounded delegates");

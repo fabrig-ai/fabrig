@@ -162,8 +162,12 @@ pub(crate) fn offered(domain: &Domain, number: u64, word: &Word) -> bool {
 /// The attempt's kept reasons and the kinds that wake this activation
 /// (jig/docs/design/domain/tasks/messages.md, 6).
 pub(crate) fn reasons(domain: &Domain, number: u64, inbox: &[Word]) -> crate::Reasons {
-    let mut reasons = record(domain, number).expect("activation task live").reasons;
+    let row = record(domain, number).expect("activation task live");
+    let mut reasons = row.reasons;
     for word in inbox {
+        if crate::words::is_entry(row, word) {
+            continue;
+        }
         let wakes = match rule(domain, number, word) {
             WakeRule::Immediate => true,
             WakeRule::Batch { .. } | WakeRule::Paced { .. } => word.eligible,
@@ -449,6 +453,7 @@ pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out
         crate::escalation::waiting_for(domain, number),
         crate::questions::waiting_for(domain, number),
         crate::connector_holdings::project(row),
+        crate::words::project(row),
     ] {
         for word in entries {
             if record(domain, number).expect("decision holder live").phase != Phase::Active(Active::Idle) {

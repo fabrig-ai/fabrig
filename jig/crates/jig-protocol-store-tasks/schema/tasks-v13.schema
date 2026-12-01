@@ -236,7 +236,13 @@ record ResultMessage { kind: ResultKind }
 record MetMessage { dependency: u64 removed: bool }
 enum MessageKind { escalation: EscalationMessage, proposal: ProposalMessage, person_stalled: StalledMessage, proposal_decision: DecisionMessage, words, effect_not_made: EffectMessage, amendment: AmendmentMessage, question, answer: AnswerMessage, notice: NoticeMessage, timer: TimerMessage, news: NewsMessage, result: ResultMessage, met: MetMessage, finish_requested: AmendmentMessage, settings_decision: SettingsDecisionMessage, question_ended: AnswerMessage, question_answered: AnswerMessage, question_owed, nothing_awaited, passed_question: AnswerMessage, passed_answer: AnswerMessage, deferral_met: AnswerMessage, question_reminder: AnswerMessage }
 record Passed { task: u64 requester: bool }
-record Word { number: u64 from: Party kind: MessageKind words: bytes 524288 at: u64 hits: u32 eligible: bool droppable passed: option Passed = none droppable each: bool = false }
+record DeferTask { task: u64 }
+record DeferAt { at: u64 }
+enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
+record Deferral was QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
+record Heard { attempt: u32 at: u64 }
+record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none }
+record Word { number: u64 from: Party kind: MessageKind words: bytes 524288 at: u64 hits: u32 eligible: bool droppable passed: option Passed = none droppable each: bool = false droppable holding: option HoldingState = none }
 enum InvalidResult { form, verdict, words, change, followups }
 record FailedEnd { class: Class invalid_result: option InvalidResult }
 enum SuspendWhy { stopped, restarted }
@@ -285,12 +291,6 @@ record PersonOffer { holder: PersonAddress since: u64 }
 record PersonWait { since: u64 stall: duration deadline: u64 notice: option PersonStallNotice offer: option PersonOffer = none }
 record RecurringState { template: RecurringTemplate last_batch: list 1024 Number last_period: u64 pending_period: option u64 }
 record QuestionRelay { entry: u64 words: bytes 524288 }
-record DeferTask { task: u64 }
-record DeferAt { at: u64 }
-enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
-record Deferral was QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
-record Heard { attempt: u32 at: u64 }
-record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none }
 record ConnectorHolding { connector: u16 subject: bytes 64 generation: u64 line: bytes 256 entry: option u64 state: HoldingState started: u64 = 0 wakes: bool = true }
 record QuestionOffer { holder: EscalationHolder since: u64 relay: option QuestionRelay droppable holding: option HoldingState = none droppable context: option Deferral = none }
 record QuestionCredit { number: u64 answerer: Party asked: Party line: u64 offer: option QuestionOffer = none droppable passed: option Passed = none }
@@ -405,6 +405,7 @@ record TaskInterests {
     made: u32
     notice_credits: list 128 NoticeCredit = []
     droppable unrecorded_answers: list 130 Word = []
+    droppable unrecorded_results: list 130 Word = []
 }
 record RoomProject { project: u32 }
 enum LiveRoom { deployment, project: RoomProject }

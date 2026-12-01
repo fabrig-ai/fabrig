@@ -447,6 +447,28 @@ fn a_failure_still_wakes_a_closer_ended_task() {
     world.claim(TASK, 2);
     read_inbox(&mut world);
     world.terminal(TASK, tasks::End::Parked);
+    assert_eq!(world.record(TASK).closer, None);
+    let context = world.run_context(TASK);
+    let [reminder] = context.inbox.as_ref() else { panic!("failure reminder") };
+    assert_eq!(reminder.kind, tasks::MessageKind::HoldingReminder);
+    world.claim(TASK, 3);
+    let attempt = world.runs[&TASK];
+    assert_eq!(
+        jig_tasks_world::response(&mut world, |reply_to| tasks::Event::Turn {
+            reply_to,
+            holding_offers: Box::new([]),
+            task: TASK,
+            attempt,
+            turn: 1,
+            read: Some(reminder.number),
+            offered: Some(reminder.number),
+            outstanding: Box::new([reminder.number]),
+            refused: Box::new([]),
+            cumulative: 0,
+        }),
+        Reply::Turn(tasks::Accepted::New)
+    );
+    world.terminal(TASK, tasks::End::Parked);
     assert!(world.record(TASK).closer.is_some());
 }
 

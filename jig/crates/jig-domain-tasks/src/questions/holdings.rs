@@ -185,6 +185,7 @@ pub(crate) fn restore_heard(domain: &mut Domain, env: &Env<Limits>) {
                 updated |= date_undated_receipt(offer.holding.as_mut(), env.wall);
             }
         }
+        updated |= crate::words::restore(row, env.wall);
         if updated {
             changed(domain, holder);
         }
@@ -337,6 +338,13 @@ pub(crate) fn numbered(
         let question = match &entry.holding {
             HoldingRef::Question { question } if mutable => *question,
             HoldingRef::Question { .. } => continue,
+            HoldingRef::Message { message } => {
+                if mutable && let Some(word) = crate::words::numbered(domain, &env.limits, holder, *message, numbered) {
+                    words.push(word).expect("numbered entries fit");
+                    changed(domain, holder);
+                }
+                continue;
+            }
             HoldingRef::Connector { .. } => {
                 if (mutable || entry.kind == HoldingEntryKind::Offer)
                     && let Some(word) = crate::connector_holdings::numbered(domain, &env.limits, holder, numbered, out)

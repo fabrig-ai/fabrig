@@ -99,6 +99,7 @@ mod funders;
 mod hold_origin;
 mod hold_words;
 pub use hold_words::{HOLD_WORDS, HoldWords, hold_words};
+pub use words::KeptMessage;
 mod holds;
 mod inbox;
 pub use inbox::words_address;

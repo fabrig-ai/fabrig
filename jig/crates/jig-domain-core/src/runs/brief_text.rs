@@ -228,6 +228,7 @@ fn task_section(core: &Core, task: u64, part: BriefPart, parts: u32, bytes: u32)
 
 const WAITING_OPENING: &[u8] = b"Questions asked of you, still open, oldest first:\n";
 const ANSWERS_OPENING: &[u8] = b"Answers to your questions, not yet recorded, oldest first:\n";
+const RESULTS_OPENING: &[u8] = b"Results of your delegates, not yet recorded, oldest first:\n";
 const WORDS_OPENING: &[u8] = b"Words sent to you, not yet recorded, oldest first:\n";
 
 fn question_heading(core: &Core, question: &tasks::WaitingQuestion) -> Box<[u8]> {
@@ -292,7 +293,13 @@ fn deferral_line(writer: &mut Writer, prefix: &[u8], deferral: &tasks::Deferral)
     }
 }
 
-fn kept_message(text: &mut WaitingText, word: &tasks::Word, question: Option<u64>) {
+enum KeptKind {
+    Answer { question: u64 },
+    Failed,
+    Words,
+}
+
+fn kept_message(text: &mut WaitingText, word: &tasks::Word, kind: KeptKind) {
     let (label, sender) = match word.from {
         tasks::Party::Person(number) => (b"Person ".as_slice(), number),
         tasks::Party::Task(number) => (b"Task ".as_slice(), number),
@@ -300,11 +307,13 @@ fn kept_message(text: &mut WaitingText, word: &tasks::Word, question: Option<u64
     };
     text.put(label);
     text.put(Decimal::of(sender).as_bytes());
-    if let Some(question) = question {
-        text.put(b" answered your question ");
-        text.put(Decimal::of(question).as_bytes());
-    } else {
-        text.put(b" wrote");
+    match kind {
+        KeptKind::Answer { question } => {
+            text.put(b" answered your question ");
+            text.put(Decimal::of(question).as_bytes());
+        }
+        KeptKind::Failed => text.put(b" failed"),
+        KeptKind::Words => text.put(b" wrote"),
     }
     let number = Decimal::of(word.number);
     let addressed = Decimal::of(if let Some(passed) = word.passed { passed.task } else { 0 });
@@ -352,7 +361,7 @@ fn waiting_read(core: &Core, task: u64, carried: u32, bytes: u32) -> BriefRead {
 fn waiting_text(
     core: &Core,
     questions: &List<tasks::WaitingQuestion>,
-    unrecorded: &[tasks::Word],
+    unrecorded: &[tasks::KeptMessage],
     bytes: u32,
 ) -> BriefRead {
     if questions.is_empty() && unrecorded.is_empty() {
@@ -404,9 +413,10 @@ impl WaitingText {
 fn render_waiting(
     core: &Core,
     questions: &List<tasks::WaitingQuestion>,
-    unrecorded: &[tasks::Word],
+    unrecorded: &[tasks::KeptMessage],
     text: &mut WaitingText,
 ) -> Option<()> {
+    use tasks::{MessageFamily, Spoken};
     if !questions.is_empty() {
         text.open(WAITING_OPENING);
         for question in questions {
@@ -416,15 +426,15 @@ fn render_waiting(
         }
     }
     let mut answers_open = false;
-    for word in unrecorded {
-        use tasks::{MessageFamily, Spoken};
+    for message in unrecorded {
+        let word = &message.word;
         match tasks::message_family(&word.kind) {
             MessageFamily::Spoken(Spoken::Answer { question }) => {
                 if !answers_open {
                     text.open(ANSWERS_OPENING);
                     answers_open = true;
                 }
-                kept_message(text, word, Some(question));
+                kept_message(text, word, KeptKind::Answer { question });
             }
             MessageFamily::Spoken(Spoken::Question | Spoken::Words)
             | MessageFamily::Hint(_)
@@ -434,14 +444,25 @@ fn render_waiting(
             | MessageFamily::Virtual => {}
         }
     }
+    let mut results_open = false;
+    for message in unrecorded {
+        if message.word.kind.result() == Some(&tasks::ResultKind::Failed) {
+            if !results_open {
+                text.open(RESULTS_OPENING);
+                results_open = true;
+            }
+            kept_message(text, &message.word, KeptKind::Failed);
+        }
+    }
     let mut words_open = false;
-    for word in unrecorded {
+    for message in unrecorded {
+        let word = &message.word;
         if word.kind == tasks::MessageKind::Words {
             if !words_open {
                 text.open(WORDS_OPENING);
                 words_open = true;
             }
-            kept_message(text, word, None);
+            kept_message(text, word, KeptKind::Words);
         }
     }
     Some(())
@@ -932,30 +953,33 @@ mod tests {
                 row.funder = tasks::Funder::Task(9);
             }
             if number == 2 {
-                row.unrecorded = Box::new([
-                    tasks::Word {
-                        number: 77,
-                        from: tasks::Party::Person(42),
-                        kind: tasks::MessageKind::Words,
-                        words: b"Also add a /ready endpoint beside /health.".as_slice().into(),
-                        at: Wall::from_nanos(1),
-                        hits: 1,
-                        eligible: true,
-                        each: false,
-                        passed: None,
-                    },
-                    tasks::Word {
-                        number: 78,
-                        from: tasks::Party::Task(9),
-                        kind: tasks::MessageKind::Words,
-                        words: b"Keep the caf\xc3\xa9.\nTwo lines.\n".as_slice().into(),
-                        at: Wall::from_nanos(2),
-                        hits: 1,
-                        eligible: true,
-                        each: false,
-                        passed: None,
-                    },
-                ]);
+                row.unrecorded = Box::new(
+                    [
+                        tasks::Word {
+                            number: 77,
+                            from: tasks::Party::Person(42),
+                            kind: tasks::MessageKind::Words,
+                            words: b"Also add a /ready endpoint beside /health.".as_slice().into(),
+                            at: Wall::from_nanos(1),
+                            hits: 1,
+                            eligible: true,
+                            each: false,
+                            passed: None,
+                        },
+                        tasks::Word {
+                            number: 78,
+                            from: tasks::Party::Task(9),
+                            kind: tasks::MessageKind::Words,
+                            words: b"Keep the caf\xc3\xa9.\nTwo lines.\n".as_slice().into(),
+                            at: Wall::from_nanos(2),
+                            hits: 1,
+                            eligible: true,
+                            each: false,
+                            passed: None,
+                        },
+                    ]
+                    .map(|word| tasks::KeptMessage { word, state: tasks::HoldingState::EMPTY }),
+                );
             }
             if number == first_holder && question {
                 row.question_lines = Box::new([tasks::QuestionLine {
@@ -1004,6 +1028,45 @@ mod tests {
         writer.put(b"\n").expect("blank line");
         writer.put(WORDS_TEXT).expect("words");
         writer.finish()
+    }
+
+    #[test]
+    fn waiting_shows_a_whole_failed_result_between_answers_and_words() {
+        let (core, _) = kept_words_with_offer(false, None);
+        let row = core.tasks.task(2).expect("brief task");
+        let receipt = tasks::Heard { attempt: 1, at: Wall::EPOCH };
+        let answer = tasks::KeptMessage::new(
+            tasks::Word {
+                number: 81,
+                kind: tasks::MessageKind::Answer { question: 40 },
+                words: b"The second form: 3.2's table is wrong.".as_slice().into(),
+                ..row.unrecorded[0].word.clone()
+            },
+            receipt,
+        );
+        let failure = tasks::KeptMessage::new(
+            tasks::Word {
+                number: 90,
+                from: tasks::Party::Task(29),
+                kind: tasks::MessageKind::Result(tasks::ResultKind::Failed),
+                words: b"The build of the parser fails:\nsee its report.".as_slice().into(),
+                ..row.unrecorded[0].word.clone()
+            },
+            receipt,
+        );
+        let mut messages = List::with_capacity(4);
+        for message in &row.unrecorded {
+            messages.push(message.clone()).expect("two directing words");
+        }
+        messages.push(answer).expect("kept answer");
+        messages.push(failure).expect("kept result");
+        let BriefRead::Got(parts) = waiting_text(&core, &List::with_capacity(0), messages.as_slice(), 4096) else {
+            panic!("waiting text")
+        };
+        let [part] = parts.as_ref() else { panic!("one waiting section") };
+        assert_eq!(part.left, 0);
+        let prefix = b"Answers to your questions, not yet recorded, oldest first:\nPerson 42 answered your question 40 (message 81); once it is in a spec or a note, mark_read messages=[81], or name 81 in that note's records:\nThe second form: 3.2's table is wrong.\n\nResults of your delegates, not yet recorded, oldest first:\nTask 29 failed (message 90); once it is in a spec or a note, mark_read messages=[90], or name 90 in that note's records:\nThe build of the parser fails:\nsee its report.\n\n";
+        assert_eq!(part.bytes.as_ref(), skein_lib::bytes::concat(&[prefix, WORDS_TEXT]).as_ref());
     }
 
     #[test]

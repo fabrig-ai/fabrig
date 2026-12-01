@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x10, 0xb5, 0x5e, 0xc0, 0xd6, 0xa0, 0x0d, 0xca, 0xfc, 0xc6, 0xbb, 0xf2, 0xe3, 0x00, 0x79, 0xf8, 0xa8, 0xf5, 0xa4,
-    0xd9, 0xf0, 0x78, 0xb4, 0xa3, 0x6e, 0x48, 0xc7, 0x19, 0x9c, 0x45, 0x59, 0xbd,
+    0x2f, 0x5f, 0xe5, 0x13, 0x18, 0xd1, 0x8b, 0x39, 0x13, 0xe7, 0x95, 0x88, 0xeb, 0x88, 0x66, 0x11, 0xc9, 0xc8, 0x95,
+    0x24, 0x1d, 0x67, 0xd0, 0xbc, 0x5f, 0x84, 0x37, 0xee, 0xaa, 0x8f, 0x14, 0x1a,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -97,6 +97,7 @@ pub struct Limits {
     pub refused_retry_reason_some: u32,
     pub approval_message_state: u32,
     pub verdict_message_fields: u32,
+    pub deferral_words: u32,
     pub word_words: u32,
     pub guide_workspace: u32,
     pub guide_commit: u32,
@@ -111,7 +112,6 @@ pub struct Limits {
     pub rejected_escalation_reason: u32,
     pub recurring_state_last_batch: u32,
     pub question_relay_words: u32,
-    pub deferral_words: u32,
     pub connector_holding_subject: u32,
     pub connector_holding_line: u32,
     pub saved_resource_path: u32,
@@ -134,6 +134,7 @@ pub struct Limits {
     pub task_interests_saved: u32,
     pub task_interests_notice_credits: u32,
     pub task_interests_unrecorded_answers: u32,
+    pub task_interests_unrecorded_results: u32,
     pub before_talk_started_from: u32,
     pub task_record_connector_holdings: u32,
     pub hot_history_question_lines: u32,
@@ -242,6 +243,7 @@ pub const CEILINGS: Limits = Limits {
     refused_retry_reason_some: 128,
     approval_message_state: 524_288,
     verdict_message_fields: 1_048_576,
+    deferral_words: 200,
     word_words: 524_288,
     guide_workspace: 256,
     guide_commit: 256,
@@ -256,7 +258,6 @@ pub const CEILINGS: Limits = Limits {
     rejected_escalation_reason: 524_288,
     recurring_state_last_batch: 1_024,
     question_relay_words: 524_288,
-    deferral_words: 200,
     connector_holding_subject: 64,
     connector_holding_line: 256,
     saved_resource_path: 65_536,
@@ -279,6 +280,7 @@ pub const CEILINGS: Limits = Limits {
     task_interests_saved: 64,
     task_interests_notice_credits: 128,
     task_interests_unrecorded_answers: 130,
+    task_interests_unrecorded_results: 130,
     before_talk_started_from: 64,
     task_record_connector_holdings: 128,
     hot_history_question_lines: 128,
@@ -387,6 +389,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "refused_retry_reason_some",
     "approval_message_state",
     "verdict_message_fields",
+    "deferral_words",
     "word_words",
     "guide_workspace",
     "guide_commit",
@@ -401,7 +404,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "rejected_escalation_reason",
     "recurring_state_last_batch",
     "question_relay_words",
-    "deferral_words",
     "connector_holding_subject",
     "connector_holding_line",
     "saved_resource_path",
@@ -424,6 +426,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "task_interests_saved",
     "task_interests_notice_credits",
     "task_interests_unrecorded_answers",
+    "task_interests_unrecorded_results",
     "before_talk_started_from",
     "task_record_connector_holdings",
     "hot_history_question_lines",
@@ -536,6 +539,7 @@ impl Limits {
             self.refused_retry_reason_some,
             self.approval_message_state,
             self.verdict_message_fields,
+            self.deferral_words,
             self.word_words,
             self.guide_workspace,
             self.guide_commit,
@@ -550,7 +554,6 @@ impl Limits {
             self.rejected_escalation_reason,
             self.recurring_state_last_batch,
             self.question_relay_words,
-            self.deferral_words,
             self.connector_holding_subject,
             self.connector_holding_line,
             self.saved_resource_path,
@@ -573,6 +576,7 @@ impl Limits {
             self.task_interests_saved,
             self.task_interests_notice_credits,
             self.task_interests_unrecorded_answers,
+            self.task_interests_unrecorded_results,
             self.before_talk_started_from,
             self.task_record_connector_holdings,
             self.hot_history_question_lines,
@@ -686,6 +690,7 @@ impl Limits {
             refused_retry_reason_some: self.refused_retry_reason_some.min(most),
             approval_message_state: self.approval_message_state.min(most),
             verdict_message_fields: self.verdict_message_fields.min(most),
+            deferral_words: self.deferral_words.min(most),
             word_words: self.word_words.min(most),
             guide_workspace: self.guide_workspace.min(most),
             guide_commit: self.guide_commit.min(most),
@@ -700,7 +705,6 @@ impl Limits {
             rejected_escalation_reason: self.rejected_escalation_reason.min(most),
             recurring_state_last_batch: self.recurring_state_last_batch.min(most),
             question_relay_words: self.question_relay_words.min(most),
-            deferral_words: self.deferral_words.min(most),
             connector_holding_subject: self.connector_holding_subject.min(most),
             connector_holding_line: self.connector_holding_line.min(most),
             saved_resource_path: self.saved_resource_path.min(most),
@@ -723,6 +727,7 @@ impl Limits {
             task_interests_saved: self.task_interests_saved.min(most),
             task_interests_notice_credits: self.task_interests_notice_credits.min(most),
             task_interests_unrecorded_answers: self.task_interests_unrecorded_answers.min(most),
+            task_interests_unrecorded_results: self.task_interests_unrecorded_results.min(most),
             before_talk_started_from: self.before_talk_started_from.min(most),
             task_record_connector_holdings: self.task_record_connector_holdings.min(most),
             hot_history_question_lines: self.hot_history_question_lines.min(most),
@@ -833,6 +838,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::REFUSED_RETRY_REASON,
     paths::APPROVAL_MESSAGE_STATE,
     paths::VERDICT_MESSAGE_FIELDS,
+    paths::DEFERRAL_WORDS,
     paths::WORD_WORDS,
     paths::GUIDE_WORKSPACE,
     paths::GUIDE_COMMIT,
@@ -847,7 +853,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::REJECTED_ESCALATION_REASON,
     paths::RECURRING_STATE_LAST_BATCH,
     paths::QUESTION_RELAY_WORDS,
-    paths::DEFERRAL_WORDS,
     paths::CONNECTOR_HOLDING_SUBJECT,
     paths::CONNECTOR_HOLDING_LINE,
     paths::SAVED_RESOURCE_PATH,
@@ -870,6 +875,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TASK_INTERESTS_SAVED,
     paths::TASK_INTERESTS_NOTICE_CREDITS,
     paths::TASK_INTERESTS_UNRECORDED_ANSWERS,
+    paths::TASK_INTERESTS_UNRECORDED_RESULTS,
     paths::BEFORE_TALK_STARTED_FROM,
     paths::TASK_RECORD_CONNECTOR_HOLDINGS,
     paths::HOT_HISTORY_QUESTION_LINES,
@@ -1502,6 +1508,28 @@ pub mod paths {
     pub const PASSED_TASK: Path = Path::new("Passed.task");
     pub const PASSED_REQUESTER: Path = Path::new("Passed.requester");
     pub const PASSED_TAIL: Path = Path::new("Passed (tail)");
+    pub const DEFER_TASK_TASK: Path = Path::new("DeferTask.task");
+    pub const DEFER_TASK_TAIL: Path = Path::new("DeferTask (tail)");
+    pub const DEFER_AT_AT: Path = Path::new("DeferAt.at");
+    pub const DEFER_AT_TAIL: Path = Path::new("DeferAt (tail)");
+    pub const DEFER_UNTIL_TAG: Path = Path::new("DeferUntil (tag)");
+    pub const DEFERRAL_UNTIL: Path = Path::new("Deferral.until");
+    pub const DEFERRAL_WORDS: Path = Path::new("Deferral.words");
+    pub const DEFERRAL_SINCE: Path = Path::new("Deferral.since");
+    pub const DEFERRAL_ATTEMPT: Path = Path::new("Deferral.attempt");
+    pub const DEFERRAL_CONDITION: Path = Path::new("Deferral.condition");
+    pub const DEFERRAL_MET: Path = Path::new("Deferral.met");
+    pub const DEFERRAL_TAIL: Path = Path::new("Deferral (tail)");
+    pub const HEARD_ATTEMPT: Path = Path::new("Heard.attempt");
+    pub const HEARD_AT: Path = Path::new("Heard.at");
+    pub const HEARD_TAIL: Path = Path::new("Heard (tail)");
+    pub const HOLDING_STATE_SEEN: Path = Path::new("HoldingState.seen");
+    pub const HOLDING_STATE_REMINDER: Path = Path::new("HoldingState.reminder");
+    pub const HOLDING_STATE_REMINDED: Path = Path::new("HoldingState.reminded");
+    pub const HOLDING_STATE_DEFERRAL: Path = Path::new("HoldingState.deferral");
+    pub const HOLDING_STATE_HEARD: Path = Path::new("HoldingState.heard");
+    pub const HOLDING_STATE_MARK: Path = Path::new("HoldingState.mark");
+    pub const HOLDING_STATE_TAIL: Path = Path::new("HoldingState (tail)");
     pub const WORD_NUMBER: Path = Path::new("Word.number");
     pub const WORD_FROM: Path = Path::new("Word.from");
     pub const WORD_KIND: Path = Path::new("Word.kind");
@@ -1511,6 +1539,7 @@ pub mod paths {
     pub const WORD_ELIGIBLE: Path = Path::new("Word.eligible");
     pub const WORD_PASSED: Path = Path::new("Word.passed");
     pub const WORD_EACH: Path = Path::new("Word.each");
+    pub const WORD_HOLDING: Path = Path::new("Word.holding");
     pub const WORD_TAIL: Path = Path::new("Word (tail)");
     pub const INVALID_RESULT_TAG: Path = Path::new("InvalidResult (tag)");
     pub const FAILED_END_CLASS: Path = Path::new("FailedEnd.class");
@@ -1672,28 +1701,6 @@ pub mod paths {
     pub const QUESTION_RELAY_ENTRY: Path = Path::new("QuestionRelay.entry");
     pub const QUESTION_RELAY_WORDS: Path = Path::new("QuestionRelay.words");
     pub const QUESTION_RELAY_TAIL: Path = Path::new("QuestionRelay (tail)");
-    pub const DEFER_TASK_TASK: Path = Path::new("DeferTask.task");
-    pub const DEFER_TASK_TAIL: Path = Path::new("DeferTask (tail)");
-    pub const DEFER_AT_AT: Path = Path::new("DeferAt.at");
-    pub const DEFER_AT_TAIL: Path = Path::new("DeferAt (tail)");
-    pub const DEFER_UNTIL_TAG: Path = Path::new("DeferUntil (tag)");
-    pub const DEFERRAL_UNTIL: Path = Path::new("Deferral.until");
-    pub const DEFERRAL_WORDS: Path = Path::new("Deferral.words");
-    pub const DEFERRAL_SINCE: Path = Path::new("Deferral.since");
-    pub const DEFERRAL_ATTEMPT: Path = Path::new("Deferral.attempt");
-    pub const DEFERRAL_CONDITION: Path = Path::new("Deferral.condition");
-    pub const DEFERRAL_MET: Path = Path::new("Deferral.met");
-    pub const DEFERRAL_TAIL: Path = Path::new("Deferral (tail)");
-    pub const HEARD_ATTEMPT: Path = Path::new("Heard.attempt");
-    pub const HEARD_AT: Path = Path::new("Heard.at");
-    pub const HEARD_TAIL: Path = Path::new("Heard (tail)");
-    pub const HOLDING_STATE_SEEN: Path = Path::new("HoldingState.seen");
-    pub const HOLDING_STATE_REMINDER: Path = Path::new("HoldingState.reminder");
-    pub const HOLDING_STATE_REMINDED: Path = Path::new("HoldingState.reminded");
-    pub const HOLDING_STATE_DEFERRAL: Path = Path::new("HoldingState.deferral");
-    pub const HOLDING_STATE_HEARD: Path = Path::new("HoldingState.heard");
-    pub const HOLDING_STATE_MARK: Path = Path::new("HoldingState.mark");
-    pub const HOLDING_STATE_TAIL: Path = Path::new("HoldingState (tail)");
     pub const CONNECTOR_HOLDING_CONNECTOR: Path = Path::new("ConnectorHolding.connector");
     pub const CONNECTOR_HOLDING_SUBJECT: Path = Path::new("ConnectorHolding.subject");
     pub const CONNECTOR_HOLDING_GENERATION: Path = Path::new("ConnectorHolding.generation");
@@ -1875,6 +1882,7 @@ pub mod paths {
     pub const TASK_INTERESTS_MADE: Path = Path::new("TaskInterests.made");
     pub const TASK_INTERESTS_NOTICE_CREDITS: Path = Path::new("TaskInterests.notice_credits");
     pub const TASK_INTERESTS_UNRECORDED_ANSWERS: Path = Path::new("TaskInterests.unrecorded_answers");
+    pub const TASK_INTERESTS_UNRECORDED_RESULTS: Path = Path::new("TaskInterests.unrecorded_results");
     pub const TASK_INTERESTS_TAIL: Path = Path::new("TaskInterests (tail)");
     pub const ROOM_PROJECT_PROJECT: Path = Path::new("RoomProject.project");
     pub const ROOM_PROJECT_TAIL: Path = Path::new("RoomProject (tail)");
@@ -14292,6 +14300,367 @@ impl Record for Passed {
     }
 }
 
+// Type: DeferTask.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DeferTask {
+    pub task: u64,
+}
+
+// Record: DeferTask.
+impl DeferTask {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for DeferTask {
+    type Limits = Limits;
+    const TAIL: Path = paths::DEFER_TASK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferTask")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferTask")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::DEFER_TASK_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::DEFER_TASK_TASK)?,
+        })
+    }
+}
+
+// Type: DeferAt.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DeferAt {
+    pub at: u64,
+}
+
+// Record: DeferAt.
+impl DeferAt {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for DeferAt {
+    type Limits = Limits;
+    const TAIL: Path = paths::DEFER_AT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferAt")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferAt")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.at, limits, out, paths::DEFER_AT_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            at: field::read(field::U64, limits, reader, paths::DEFER_AT_AT)?,
+        })
+    }
+}
+
+// Type: DeferUntil.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum DeferUntil {
+    Answer(AnswerMessage),
+    Task(DeferTask),
+    At(DeferAt),
+}
+
+// Record: DeferUntil.
+impl DeferUntil {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("AnswerMessage"),
+        skein_codec::bounds::Node::Named("DeferTask"),
+        skein_codec::bounds::Node::Named("DeferAt"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for DeferUntil {
+    type Limits = Limits;
+    const TAIL: Path = paths::DEFER_UNTIL_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferUntil")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferUntil")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Answer(value) => { field::put(out, &[0], paths::DEFER_UNTIL_TAG)?; value.write(limits, out) },
+            Self::Task(value) => { field::put(out, &[1], paths::DEFER_UNTIL_TAG)?; value.write(limits, out) },
+            Self::At(value) => { field::put(out, &[2], paths::DEFER_UNTIL_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::DEFER_UNTIL_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Answer(AnswerMessage::read(limits, reader)?)),
+            1 => Ok(Self::Task(DeferTask::read(limits, reader)?)),
+            2 => Ok(Self::At(DeferAt::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::DEFER_UNTIL_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: Deferral.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Deferral {
+    pub until: DeferUntil,
+    pub words: Box<[u8]>,
+    pub since: u64,
+    pub attempt: u32,
+    pub condition: Option<u64>,
+    pub met: Option<u64>,
+}
+
+// Record: Deferral.
+impl Deferral {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("DeferUntil"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, deferral_words) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 43;
+}
+
+impl Record for Deferral {
+    type Limits = Limits;
+    const TAIL: Path = paths::DEFERRAL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Deferral")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Deferral")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.until, limits, out, paths::DEFERRAL_UNTIL)?;
+        field::write(field::Bytes { limit: limits.deferral_words.min(CEILINGS.deferral_words) }, &self.words, limits, out, paths::DEFERRAL_WORDS)?;
+        field::write(field::U64, &self.since, limits, out, paths::DEFERRAL_SINCE)?;
+        field::write(field::U32, &self.attempt, limits, out, paths::DEFERRAL_ATTEMPT)?;
+        field::write(field::Optional { item: field::U64 }, &self.condition, limits, out, paths::DEFERRAL_CONDITION)?;
+        field::write(field::Optional { item: field::U64 }, &self.met, limits, out, paths::DEFERRAL_MET)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            until: field::read(field::Nested, limits, reader, paths::DEFERRAL_UNTIL)?,
+            words: field::read(field::Bytes { limit: limits.deferral_words.min(CEILINGS.deferral_words) }, limits, reader, paths::DEFERRAL_WORDS)?,
+            since: field::read(field::U64, limits, reader, paths::DEFERRAL_SINCE)?,
+            attempt: field::read(field::U32, limits, reader, paths::DEFERRAL_ATTEMPT)?,
+            condition: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DEFERRAL_CONDITION)?,
+            met: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DEFERRAL_MET)?,
+        })
+    }
+}
+
+// Type: Heard.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Heard {
+    pub attempt: u32,
+    pub at: u64,
+}
+
+// Record: Heard.
+impl Heard {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for Heard {
+    type Limits = Limits;
+    const TAIL: Path = paths::HEARD_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Heard")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Heard")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.attempt, limits, out, paths::HEARD_ATTEMPT)?;
+        field::write(field::U64, &self.at, limits, out, paths::HEARD_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            attempt: field::read(field::U32, limits, reader, paths::HEARD_ATTEMPT)?,
+            at: field::read(field::U64, limits, reader, paths::HEARD_AT)?,
+        })
+    }
+}
+
+// Type: HoldingState.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct HoldingState {
+    pub seen: bool,
+    pub reminder: Option<u64>,
+    pub reminded: bool,
+    pub deferral: Option<Deferral>,
+    pub heard: Option<Heard>,
+    pub mark: Option<u64>,
+}
+
+// Record: HoldingState.
+impl HoldingState {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Named("Deferral"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Named("Heard"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 7, 9] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 77;
+}
+
+impl Record for HoldingState {
+    type Limits = Limits;
+    const TAIL: Path = paths::HOLDING_STATE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HoldingState")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HoldingState")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Boolean, &self.seen, limits, out, paths::HOLDING_STATE_SEEN)?;
+        field::write(field::Optional { item: field::U64 }, &self.reminder, limits, out, paths::HOLDING_STATE_REMINDER)?;
+        field::write(field::Boolean, &self.reminded, limits, out, paths::HOLDING_STATE_REMINDED)?;
+        field::write(field::Optional { item: field::Nested }, &self.deferral, limits, out, paths::HOLDING_STATE_DEFERRAL)?;
+        field::write(field::Optional { item: field::Nested }, &self.heard, limits, out, paths::HOLDING_STATE_HEARD)?;
+        field::write(field::Optional { item: field::U64 }, &self.mark, limits, out, paths::HOLDING_STATE_MARK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            seen: field::read(field::Boolean, limits, reader, paths::HOLDING_STATE_SEEN)?,
+            reminder: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HOLDING_STATE_REMINDER)?,
+            reminded: field::read(field::Boolean, limits, reader, paths::HOLDING_STATE_REMINDED)?,
+            deferral: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLDING_STATE_DEFERRAL)?,
+            heard: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLDING_STATE_HEARD)?,
+            mark: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HOLDING_STATE_MARK)?,
+        })
+    }
+}
+
 // Type: Word.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Word {
@@ -14304,6 +14673,7 @@ pub struct Word {
     pub eligible: bool,
     pub passed: Option<Passed>,
     pub each: bool,
+    pub holding: Option<HoldingState>,
 }
 
 // Record: Word.
@@ -14319,11 +14689,13 @@ impl Word {
         skein_codec::bounds::Node::Named("Passed"),
         skein_codec::bounds::Node::Option { item: 7 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8, 9] },
+        skein_codec::bounds::Node::Named("HoldingState"),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 71;
+    pub const ENCODED_AT_ZERO: u64 = 149;
 }
 
 impl Record for Word {
@@ -14357,6 +14729,7 @@ impl Record for Word {
         field::write(field::Boolean, &self.eligible, limits, out, paths::WORD_ELIGIBLE)?;
         field::write(field::Optional { item: field::Nested }, &self.passed, limits, out, paths::WORD_PASSED)?;
         field::write(field::Boolean, &self.each, limits, out, paths::WORD_EACH)?;
+        field::write(field::Optional { item: field::Nested }, &self.holding, limits, out, paths::WORD_HOLDING)?;
         Ok(())
     }
 
@@ -14371,6 +14744,7 @@ impl Record for Word {
             eligible: field::read(field::Boolean, limits, reader, paths::WORD_ELIGIBLE)?,
             passed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WORD_PASSED)?,
             each: field::read(field::Boolean, limits, reader, paths::WORD_EACH)?,
+            holding: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WORD_HOLDING)?,
         })
     }
 }
@@ -15117,7 +15491,7 @@ impl HeardMessage {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 71;
+    pub const ENCODED_AT_ZERO: u64 = 149;
 }
 
 impl Record for HeardMessage {
@@ -15169,7 +15543,7 @@ impl NotifiedMessage {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 80;
+    pub const ENCODED_AT_ZERO: u64 = 158;
 }
 
 impl Record for NotifiedMessage {
@@ -16066,7 +16440,7 @@ impl Line {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 81;
+    pub const ENCODED_AT_ZERO: u64 = 159;
 }
 
 impl Record for Line {
@@ -16151,7 +16525,7 @@ impl ActivityLine {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 105;
+    pub const ENCODED_AT_ZERO: u64 = 183;
 }
 
 impl Record for ActivityLine {
@@ -17287,367 +17661,6 @@ impl Record for QuestionRelay {
         Ok(Self {
             entry: field::read(field::U64, limits, reader, paths::QUESTION_RELAY_ENTRY)?,
             words: field::read(field::Bytes { limit: limits.question_relay_words.min(CEILINGS.question_relay_words) }, limits, reader, paths::QUESTION_RELAY_WORDS)?,
-        })
-    }
-}
-
-// Type: DeferTask.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct DeferTask {
-    pub task: u64,
-}
-
-// Record: DeferTask.
-impl DeferTask {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
-}
-
-impl Record for DeferTask {
-    type Limits = Limits;
-    const TAIL: Path = paths::DEFER_TASK_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferTask")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferTask")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U64, &self.task, limits, out, paths::DEFER_TASK_TASK)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            task: field::read(field::U64, limits, reader, paths::DEFER_TASK_TASK)?,
-        })
-    }
-}
-
-// Type: DeferAt.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct DeferAt {
-    pub at: u64,
-}
-
-// Record: DeferAt.
-impl DeferAt {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
-}
-
-impl Record for DeferAt {
-    type Limits = Limits;
-    const TAIL: Path = paths::DEFER_AT_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferAt")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferAt")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U64, &self.at, limits, out, paths::DEFER_AT_AT)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            at: field::read(field::U64, limits, reader, paths::DEFER_AT_AT)?,
-        })
-    }
-}
-
-// Type: DeferUntil.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum DeferUntil {
-    Answer(AnswerMessage),
-    Task(DeferTask),
-    At(DeferAt),
-}
-
-// Record: DeferUntil.
-impl DeferUntil {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("AnswerMessage"),
-        skein_codec::bounds::Node::Named("DeferTask"),
-        skein_codec::bounds::Node::Named("DeferAt"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
-}
-
-impl Record for DeferUntil {
-    type Limits = Limits;
-    const TAIL: Path = paths::DEFER_UNTIL_TAG;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferUntil")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferUntil")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        match self {
-            Self::Answer(value) => { field::put(out, &[0], paths::DEFER_UNTIL_TAG)?; value.write(limits, out) },
-            Self::Task(value) => { field::put(out, &[1], paths::DEFER_UNTIL_TAG)?; value.write(limits, out) },
-            Self::At(value) => { field::put(out, &[2], paths::DEFER_UNTIL_TAG)?; value.write(limits, out) },
-        }
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let tag = reader.u8().ok_or(Problem { path: paths::DEFER_UNTIL_TAG, reason: skein_codec::Reason::Short })?;
-        match tag {
-            0 => Ok(Self::Answer(AnswerMessage::read(limits, reader)?)),
-            1 => Ok(Self::Task(DeferTask::read(limits, reader)?)),
-            2 => Ok(Self::At(DeferAt::read(limits, reader)?)),
-            3..=u8::MAX => Err(Problem { path: paths::DEFER_UNTIL_TAG, reason: skein_codec::Reason::Tag }),
-        }
-    }
-}
-
-// Type: Deferral.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Deferral {
-    pub until: DeferUntil,
-    pub words: Box<[u8]>,
-    pub since: u64,
-    pub attempt: u32,
-    pub condition: Option<u64>,
-    pub met: Option<u64>,
-}
-
-// Record: Deferral.
-impl Deferral {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("DeferUntil"),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, deferral_words) },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 43;
-}
-
-impl Record for Deferral {
-    type Limits = Limits;
-    const TAIL: Path = paths::DEFERRAL_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Deferral")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Deferral")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.until, limits, out, paths::DEFERRAL_UNTIL)?;
-        field::write(field::Bytes { limit: limits.deferral_words.min(CEILINGS.deferral_words) }, &self.words, limits, out, paths::DEFERRAL_WORDS)?;
-        field::write(field::U64, &self.since, limits, out, paths::DEFERRAL_SINCE)?;
-        field::write(field::U32, &self.attempt, limits, out, paths::DEFERRAL_ATTEMPT)?;
-        field::write(field::Optional { item: field::U64 }, &self.condition, limits, out, paths::DEFERRAL_CONDITION)?;
-        field::write(field::Optional { item: field::U64 }, &self.met, limits, out, paths::DEFERRAL_MET)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            until: field::read(field::Nested, limits, reader, paths::DEFERRAL_UNTIL)?,
-            words: field::read(field::Bytes { limit: limits.deferral_words.min(CEILINGS.deferral_words) }, limits, reader, paths::DEFERRAL_WORDS)?,
-            since: field::read(field::U64, limits, reader, paths::DEFERRAL_SINCE)?,
-            attempt: field::read(field::U32, limits, reader, paths::DEFERRAL_ATTEMPT)?,
-            condition: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DEFERRAL_CONDITION)?,
-            met: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DEFERRAL_MET)?,
-        })
-    }
-}
-
-// Type: Heard.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Heard {
-    pub attempt: u32,
-    pub at: u64,
-}
-
-// Record: Heard.
-impl Heard {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 12;
-}
-
-impl Record for Heard {
-    type Limits = Limits;
-    const TAIL: Path = paths::HEARD_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Heard")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Heard")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U32, &self.attempt, limits, out, paths::HEARD_ATTEMPT)?;
-        field::write(field::U64, &self.at, limits, out, paths::HEARD_AT)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            attempt: field::read(field::U32, limits, reader, paths::HEARD_ATTEMPT)?,
-            at: field::read(field::U64, limits, reader, paths::HEARD_AT)?,
-        })
-    }
-}
-
-// Type: HoldingState.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct HoldingState {
-    pub seen: bool,
-    pub reminder: Option<u64>,
-    pub reminded: bool,
-    pub deferral: Option<Deferral>,
-    pub heard: Option<Heard>,
-    pub mark: Option<u64>,
-}
-
-// Record: HoldingState.
-impl HoldingState {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Named("Deferral"),
-        skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Named("Heard"),
-        skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 7, 9] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 77;
-}
-
-impl Record for HoldingState {
-    type Limits = Limits;
-    const TAIL: Path = paths::HOLDING_STATE_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HoldingState")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HoldingState")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Boolean, &self.seen, limits, out, paths::HOLDING_STATE_SEEN)?;
-        field::write(field::Optional { item: field::U64 }, &self.reminder, limits, out, paths::HOLDING_STATE_REMINDER)?;
-        field::write(field::Boolean, &self.reminded, limits, out, paths::HOLDING_STATE_REMINDED)?;
-        field::write(field::Optional { item: field::Nested }, &self.deferral, limits, out, paths::HOLDING_STATE_DEFERRAL)?;
-        field::write(field::Optional { item: field::Nested }, &self.heard, limits, out, paths::HOLDING_STATE_HEARD)?;
-        field::write(field::Optional { item: field::U64 }, &self.mark, limits, out, paths::HOLDING_STATE_MARK)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            seen: field::read(field::Boolean, limits, reader, paths::HOLDING_STATE_SEEN)?,
-            reminder: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HOLDING_STATE_REMINDER)?,
-            reminded: field::read(field::Boolean, limits, reader, paths::HOLDING_STATE_REMINDED)?,
-            deferral: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLDING_STATE_DEFERRAL)?,
-            heard: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLDING_STATE_HEARD)?,
-            mark: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HOLDING_STATE_MARK)?,
         })
     }
 }
@@ -19684,6 +19697,7 @@ pub struct TaskInterests {
     pub made: u32,
     pub notice_credits: List<NoticeCredit>,
     pub unrecorded_answers: List<Word>,
+    pub unrecorded_results: List<Word>,
 }
 
 // Record: TaskInterests.
@@ -19717,11 +19731,13 @@ impl TaskInterests {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_interests_notice_credits), item: 24, size: size_of::<NoticeCredit>() },
         skein_codec::bounds::Node::Named("Word"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_interests_unrecorded_answers), item: 26, size: size_of::<Word>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 25, 27] },
+        skein_codec::bounds::Node::Named("Word"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_interests_unrecorded_results), item: 28, size: size_of::<Word>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 25, 27, 29] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 115;
+    pub const ENCODED_AT_ZERO: u64 = 119;
 }
 
 impl Record for TaskInterests {
@@ -19762,7 +19778,8 @@ impl Record for TaskInterests {
         field::write(field::Nested, &self.ever_turned, limits, out, paths::TASK_INTERESTS_EVER_TURNED)?;
         field::write(field::U32, &self.made, limits, out, paths::TASK_INTERESTS_MADE)?;
         field::write(field::Sequence { limit: limits.task_interests_notice_credits.min(CEILINGS.task_interests_notice_credits), minimum: 16, item: field::Nested }, &self.notice_credits, limits, out, paths::TASK_INTERESTS_NOTICE_CREDITS)?;
-        field::write(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 33, item: field::Nested }, &self.unrecorded_answers, limits, out, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?;
+        field::write(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 34, item: field::Nested }, &self.unrecorded_answers, limits, out, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?;
+        field::write(field::Sequence { limit: limits.task_interests_unrecorded_results.min(CEILINGS.task_interests_unrecorded_results), minimum: 34, item: field::Nested }, &self.unrecorded_results, limits, out, paths::TASK_INTERESTS_UNRECORDED_RESULTS)?;
         Ok(())
     }
 
@@ -19784,7 +19801,8 @@ impl Record for TaskInterests {
             ever_turned: field::read(field::Nested, limits, reader, paths::TASK_INTERESTS_EVER_TURNED)?,
             made: field::read(field::U32, limits, reader, paths::TASK_INTERESTS_MADE)?,
             notice_credits: field::read(field::Sequence { limit: limits.task_interests_notice_credits.min(CEILINGS.task_interests_notice_credits), minimum: 16, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_NOTICE_CREDITS)?,
-            unrecorded_answers: field::read(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 33, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?,
+            unrecorded_answers: field::read(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 34, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?,
+            unrecorded_results: field::read(field::Sequence { limit: limits.task_interests_unrecorded_results.min(CEILINGS.task_interests_unrecorded_results), minimum: 34, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_UNRECORDED_RESULTS)?,
         })
     }
 }
@@ -20183,7 +20201,7 @@ impl BeforeTalk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1425;
+    pub const ENCODED_AT_ZERO: u64 = 1429;
 }
 
 impl Record for BeforeTalk {
@@ -20323,7 +20341,7 @@ impl TaskRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1490;
+    pub const ENCODED_AT_ZERO: u64 = 1494;
 }
 
 impl Record for TaskRecord {
@@ -20690,7 +20708,7 @@ impl LiveHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1409;
+    pub const ENCODED_AT_ZERO: u64 = 1413;
 }
 
 impl Record for LiveHot {
@@ -22008,7 +22026,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1491;
+    pub const ENCODED_AT_ZERO: u64 = 1495;
 }
 
 impl Record for Value {
@@ -22162,7 +22180,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1497;
+    pub const ENCODED_AT_ZERO: u64 = 1501;
 }
 
 impl Record for Row {
@@ -26432,6 +26450,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.refused_retry_reason_some,
     CEILINGS.approval_message_state,
     CEILINGS.verdict_message_fields,
+    CEILINGS.deferral_words,
     CEILINGS.word_words,
     CEILINGS.guide_workspace,
     CEILINGS.guide_commit,
@@ -26446,7 +26465,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.rejected_escalation_reason,
     CEILINGS.recurring_state_last_batch,
     CEILINGS.question_relay_words,
-    CEILINGS.deferral_words,
     CEILINGS.connector_holding_subject,
     CEILINGS.connector_holding_line,
     CEILINGS.saved_resource_path,
@@ -26469,6 +26487,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.task_interests_saved,
     CEILINGS.task_interests_notice_credits,
     CEILINGS.task_interests_unrecorded_answers,
+    CEILINGS.task_interests_unrecorded_results,
     CEILINGS.before_talk_started_from,
     CEILINGS.task_record_connector_holdings,
     CEILINGS.hot_history_question_lines,
