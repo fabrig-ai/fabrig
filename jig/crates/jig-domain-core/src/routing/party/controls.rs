@@ -496,7 +496,7 @@ pub(crate) fn talk_request(
     ) {
         Ok(event) => routed.work.push(Work::Tasks(event)),
         Err(why) => {
-            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }))
+            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
         }
     }
 }
