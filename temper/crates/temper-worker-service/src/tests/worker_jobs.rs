@@ -274,27 +274,21 @@ fn a_result_file_shorter_than_its_bound_reads_exact_bytes() {
 #[test]
 fn a_job_spec_that_does_not_decode_reaches_the_root_undecodable() {
     use temper_protocol_worker_wire::v1::{self, Record};
-    let mut valid = v1::JobSpec {
+    let valid = v1::JobSpec {
         command: b"app/.temper/hooks/close".as_slice().into(),
         request: b"{}".as_slice().into(),
         refusal: true,
         result: 512,
         outdated: true,
-        find: true,
     };
-    let deployed = valid.encode(&v1::CEILINGS).unwrap();
-    valid.find = false;
-    let default = valid.encode(&v1::CEILINGS).unwrap();
-    let mut trailing = Writer::new(deployed.len().checked_add(1).unwrap());
-    trailing.put(&deployed).unwrap();
+    let encoded = valid.encode(&v1::CEILINGS).unwrap();
+    let mut trailing = Writer::new(encoded.len().checked_add(1).unwrap());
+    trailing.put(&encoded).unwrap();
     trailing.put(&[0]).unwrap();
     let trailing = trailing.finish();
-    for (spec, good, items_good) in [
-        (deployed.as_ref(), true, true),
-        (default.as_ref(), true, true),
-        (b"".as_slice(), false, true),
-        (trailing.as_ref(), false, false),
-    ] {
+    for (spec, good, items_good) in
+        [(encoded.as_ref(), true, true), (b"".as_slice(), false, true), (trailing.as_ref(), false, false)]
+    {
         let mut stand = fixtures::started_worker();
         let worker = &mut stand.worker;
         let link::Request::Down { down: hub::LinkDown::Assign { assignment }, mut parts } =
@@ -550,7 +544,6 @@ fn finish_spec_decodes_and_its_result_keeps_whole_paths_within_the_bound() {
         refusal: false,
         result: 512,
         outdated: false,
-        find: false,
     };
     let bytes = spec.encode(&v1::CEILINGS).unwrap();
     assert_eq!(

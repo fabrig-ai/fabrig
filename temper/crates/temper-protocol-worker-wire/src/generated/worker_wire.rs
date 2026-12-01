@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0x4e, 0xb3, 0x3c, 0x09, 0x1e, 0x34, 0x26, 0xb1, 0x01, 0x3f, 0x91, 0xd2, 0xaa, 0xdb, 0xf6, 0x61, 0x03, 0xac, 0x7b,
-    0x70, 0x12, 0x02, 0x4f, 0xa3, 0x72, 0x06, 0x65, 0x5e, 0x9b, 0x78, 0x4f, 0x2a,
+    0xcf, 0x4e, 0xd6, 0xd7, 0x4c, 0x1c, 0xff, 0x63, 0xb7, 0x08, 0x77, 0x36, 0xfc, 0xf3, 0x74, 0xc8, 0xfb, 0x3b, 0x35,
+    0x14, 0x63, 0x59, 0x4f, 0x9b, 0x70, 0xff, 0xf2, 0xde, 0x13, 0x24, 0x03, 0x51,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -520,7 +520,6 @@ pub mod paths {
     pub const JOB_SPEC_REFUSAL: Path = Path::new("JobSpec.refusal");
     pub const JOB_SPEC_RESULT: Path = Path::new("JobSpec.result");
     pub const JOB_SPEC_OUTDATED: Path = Path::new("JobSpec.outdated");
-    pub const JOB_SPEC_FIND: Path = Path::new("JobSpec.find");
     pub const JOB_SPEC_TAIL: Path = Path::new("JobSpec (tail)");
     pub const LANDED_TAG: Path = Path::new("Landed.tag");
     pub const LANDED_COMMIT: Path = Path::new("Landed.commit");
@@ -1505,7 +1504,6 @@ pub struct JobSpec {
     pub refusal: bool,
     pub result: u32,
     pub outdated: bool,
-    pub find: bool,
 }
 
 // Record: JobSpec.
@@ -1516,12 +1514,11 @@ impl JobSpec {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 15;
+    pub const ENCODED_AT_ZERO: u64 = 14;
 }
 
 impl Record for JobSpec {
@@ -1551,7 +1548,6 @@ impl Record for JobSpec {
         field::write(field::Boolean, &self.refusal, limits, out, paths::JOB_SPEC_REFUSAL)?;
         field::write(field::U32, &self.result, limits, out, paths::JOB_SPEC_RESULT)?;
         field::write(field::Boolean, &self.outdated, limits, out, paths::JOB_SPEC_OUTDATED)?;
-        field::write(field::Boolean, &self.find, limits, out, paths::JOB_SPEC_FIND)?;
         Ok(())
     }
 
@@ -1562,7 +1558,6 @@ impl Record for JobSpec {
             refusal: field::read(field::Boolean, limits, reader, paths::JOB_SPEC_REFUSAL)?,
             result: field::read(field::U32, limits, reader, paths::JOB_SPEC_RESULT)?,
             outdated: field::read(field::Boolean, limits, reader, paths::JOB_SPEC_OUTDATED)?,
-            find: field::read(field::Boolean, limits, reader, paths::JOB_SPEC_FIND)?,
         })
     }
 }
