@@ -42,9 +42,9 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
 - **Closed when its fix clears** (section 7): a landing whose change
   says `Fixes #n` closes finding n once the landing is cleared, not
   when it lands. A finding a person closes on the forge is closed in
-  temper. A red finding filed under `wait: landed` is blamed on its
-  landing and cleared by a run that passes its tests instead
-  (`red-findings.md`).
+  temper. A red finding a tier's run files, under `wait: landed` or
+  `wait: cleared`, is blamed on its landing and cleared by a run that
+  passes its tests instead (`red-findings.md`, sections 2 and 3).
 - **QA after landing** (section 8): marks (`QA:` trailers, a `qa`
   label), a chooser, one pass at a time per project on the newest
   cleared main, a tester with no forge effects whose findings are filed.
@@ -143,8 +143,8 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   filed anew, naming the open ones it overlaps. A delivery's check is a
   source as a tier or gate is, named `check`: its flake's signature is
   the repository, `check`, the test's key as its one id and no first line
-  (`forge/reds.md`, 5.8). Open is any state but `dropped`; a red
-  finding filed under `wait: landed` is open until cleared, whatever
+  (`forge/reds.md`, 5.8). Open is any state but `dropped`; a blamed
+  red finding (`red-findings.md`, 3) is open until cleared, whatever
   its state, and holds its ids while open (`red-findings.md`, section 7).
 - **Kept on the record** as options appended after its fields
   (`../protocol/store.md`, 2): `signature`, the repository (its forge
@@ -153,7 +153,7 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   most 512 bytes, in byte order), or none and `many` (`red-findings.md`,
   section 5), and the first line (at most 512 bytes, empty for a
   check's); and `seen`, the times a flake was seen, from 1. A finding
-  filed otherwise has neither. A red finding filed under `wait: landed`
+  filed otherwise has neither. A red finding a tier's run files
   keeps its blame and its clearing too (`red-findings.md`, section 9).
   The ids' two bounds are the
   signature's own, and a start holds `forge.tiers.failing_tests` and
@@ -212,7 +212,7 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   - **to the backlog:** `backlog`, until a later triage;
   - **dropped,** with a reason: `dropped`, the reason kept, and its
     issue closed with the reason as a comment;
-  - **repaired,** for red findings filed under `wait: landed`: one
+  - **repaired,** for blamed red findings (`red-findings.md`, 3): one
     repair goal for several, made as the triager's delegate and each
     routed to it, its attempt counted (`red-repairs.md`, section 4);
   - **blamed,** for the same: its blame moved to another landing or to
@@ -240,8 +240,9 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   body, names finding n in the project's home. The finding is closed,
   with a comment naming the landing, once that landing is cleared
   (after-landing.md, 5.3), not when it lands; a red landing closes
-  nothing until it is repaired. A red finding filed under `wait:
-  landed` is closed by no landing: a run that passes its tests clears
+  nothing until it is repaired. A blamed red finding, filed by a tier's
+  run under `wait: landed` or `wait: cleared` (`red-findings.md`, 3),
+  is closed by no landing: a run that passes its tests clears
   it, and the landing that names it is named in that run's comments
   (`red-findings.md`, section 6).
 - **The forge's own keywords** would close it at the merge: an owned

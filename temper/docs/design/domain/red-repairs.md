@@ -331,8 +331,9 @@ is at its size's mark:
 - **Any goal a red is routed to,** by `repair`, by `route` (the
   culprit's live goal included), by a goal started on a person's
   answer, or as its red is filed under `wait: cleared`
-  (`red-findings.md`, 2): at its end, each uncleared red finding with a
-  blame, filed under `landed` or so, that is `routed` to it is judged. A
+  (`red-findings.md`, 2): at its end, each uncleared blamed red finding
+  (`red-findings.md`, 3), whichever wait filed it, that is `routed` to
+  it is judged. A
   finding routed by `route` or by its filing gains a
   repair record then, its attempts 0, so a routed goal counts in no
   cap.
@@ -442,8 +443,7 @@ is at its size's mark:
   memory, until the next start.
 - **Findings on:** the draft also refuses `repairs` without findings
   on; kind 4's `findings` member isn't built (`landing-settings.md`,
-  1.1), and red findings file under `wait: landed` alone, so the check
-  waits for that member.
+  1.1), so the check waits for that member.
 
 ## 8. The store and the wires
 
