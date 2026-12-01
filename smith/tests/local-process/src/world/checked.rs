@@ -5,9 +5,9 @@ use skein_fake_llm_domain::api;
 use skein_fake_machine::{How, Item, Machine, Opened};
 use skein_lib::Queue;
 
-pub(super) const CHECK: &[u8] = b".smith-test/hooks/finish";
+const FINISH: &[u8] = b".smith-test/hooks/finish";
 const DELIVER: &[u8] = b".smith-test/hooks/deliver";
-pub(super) const CHECK_FILE: &[u8] = b"#!/bin/sh\n";
+const CHECK_FILE: &[u8] = b"#!/bin/sh\n";
 const COMMAND: &[u8] = b"printf 'ran\n' > command.txt";
 const CHECK_INPUTS: [(&[u8], &[u8]); 3] =
     [(b"result.txt", b"new\n"), (b"original.txt", b"edited\n"), (b"command.txt", b"ran\n")];
@@ -52,9 +52,14 @@ pub(super) fn command(files: &mut Machine, call: &skein_sim::Call, answers: &mut
             files.close(work);
             0
         }
-        DELIVER | CHECK => {
+        FINISH => {
             assert!(args.is_empty(), "the check runs without arguments");
             let work = files.open(root, dir, How::Directory).expect("check working directory");
+            let script = files.open(work, FINISH, How::Read).expect("linked finish hook");
+            let deliver = files.open(work, DELIVER, How::ReadNoFollow).expect("deliver hook beside finish");
+            assert_eq!(files.node(script), files.node(deliver), "finish runs the deliver hook");
+            files.close(deliver);
+            files.close(script);
             let passed = CHECK_INPUTS.iter().all(|(path, expected)| file_matches(files, work, path, expected));
             if passed {
                 write(files, work, b"checks-ran.txt", b"checked\n");
