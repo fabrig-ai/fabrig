@@ -3,24 +3,10 @@ use super::{Act, Limits, Pending, jig, w};
 use alloc::boxed::Box;
 use jig::render::Text;
 use skein_json::writer::Encoder;
-use temper_client_tools_attention::finding_delivery as delivery;
+use temper_client_tools_attention::finding_read::{
+    held_json, holder, reference, row_fields, row_text, show_json, show_text, tier_no_longer_run,
+};
 
-fn holder(value: &w::Holder, out: &mut Text) {
-    match value {
-        w::Holder::Task(task) => {
-            out.put(b"task ");
-            out.number(task.number);
-        }
-        w::Holder::Party(party) => {
-            out.put(b"party ");
-            out.number(party.number);
-        }
-        w::Holder::Role(role) => {
-            out.put(b"role ");
-            out.number(u64::from(role.number));
-        }
-    }
-}
 fn owner(value: &w::AreaOwner, out: &mut Text) {
     match value {
         w::AreaOwner::Task(task) => {
@@ -43,79 +29,6 @@ fn owner(value: &w::AreaOwner, out: &mut Text) {
             out.put(b"charter ");
             out.put(&charter.name);
         }
-    }
-}
-fn reference(project: u32, number: u32, out: &mut Text) {
-    out.number(u64::from(project));
-    out.put(b"/");
-    out.number(u64::from(number));
-}
-fn state(value: &w::FindingState) -> &'static [u8] {
-    match value {
-        w::FindingState::New => b"new",
-        w::FindingState::Routed => b"routed",
-        w::FindingState::Backlog => b"backlog",
-        w::FindingState::Dropped => b"dropped",
-    }
-}
-fn kind(value: &w::FindingKind) -> &'static [u8] {
-    match value {
-        w::FindingKind::Qa => b"qa",
-        w::FindingKind::Flake => b"flake",
-        w::FindingKind::Red => b"red",
-        w::FindingKind::Review => b"review",
-        w::FindingKind::Feedback => b"feedback",
-    }
-}
-fn severity(value: &w::Severity) -> &'static [u8] {
-    match value {
-        w::Severity::Low => b"low",
-        w::Severity::Medium => b"medium",
-        w::Severity::High => b"high",
-    }
-}
-fn row_text(project: u32, row: &w::FindingRow, list: bool, out: &mut Text) {
-    reference(project, row.number, out);
-    for word in [state(&row.state), kind(&row.kind), severity(&row.severity), row.area.as_deref().unwrap_or(b"-")] {
-        out.put(b" \xc2\xb7 ");
-        out.put(word);
-    }
-    out.put(b" \xc2\xb7 ");
-    holder(&row.holder, out);
-    if list {
-        out.put(b" \xc2\xb7 ");
-        delivery::short(row.delivery.as_ref(), out);
-    }
-    out.put(b" \xc2\xb7 ");
-    out.put(&row.title);
-    if let Some(cleared) = &row.cleared {
-        out.put(b" \xc2\xb7 cleared by ");
-        clearing_text(cleared, out);
-    }
-}
-fn tier_no_longer_run(tier: &[u8], out: &mut Text) {
-    out.put(b"tier ");
-    out.put(tier);
-    out.put(b", no longer run");
-}
-fn clearing_text(cleared: &w::FindingClearing, out: &mut Text) {
-    out.put(&cleared.tier);
-    out.put(b" run ");
-    out.number(cleared.run);
-}
-fn clearing_json(cleared: Option<&w::FindingClearing>, out: &mut Encoder) {
-    match cleared {
-        Some(cleared) => {
-            out.object_start();
-            out.key(b"tier");
-            out.string(&cleared.tier);
-            out.key(b"run");
-            out.unsigned(cleared.run);
-            out.key(b"at");
-            out.unsigned(cleared.at);
-            out.object_end();
-        }
-        None => out.null(),
     }
 }
 fn list_text(findings: &w::Findings, out: &mut Text) {
@@ -162,141 +75,6 @@ fn list_text(findings: &w::Findings, out: &mut Text) {
     if findings.cut {
         out.put(b"[cut]\n");
     }
-}
-fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
-    row_text(project, &detail.row, false, out);
-    out.put(b"\nfiler: ");
-    match &detail.filer {
-        w::Filer::Task(task) => {
-            out.put(b"task ");
-            out.number(task.number);
-        }
-        w::Filer::Party(party) => {
-            out.put(b"party ");
-            out.number(party.number);
-        }
-    }
-    out.put(b"\nfiled: ");
-    out.number(detail.row.at);
-    out.put(b"\n");
-    if let Some(delivery) = &detail.row.delivery {
-        delivery::holding(delivery, out);
-    }
-    if let Some(why) = &detail.row.why {
-        out.put(b"handed on: ");
-        out.put(why);
-        out.put(b"\n");
-    }
-    if let Some(goal) = &detail.row.goal {
-        out.put(b"goal: task ");
-        out.number(*goal);
-        out.put(b"\n");
-    }
-    if let Some(reason) = &detail.row.reason {
-        out.put(b"dropped: ");
-        out.put(reason);
-        out.put(b"\n");
-    }
-    if let Some(blame) = &detail.blame {
-        blame_text(blame, out);
-    }
-    if let Some(cleared) = &detail.row.cleared {
-        out.put(b"cleared: ");
-        clearing_text(cleared, out);
-        out.put(b" at ");
-        jig::render::document::clock::minute(skein_lib::Wall::from_nanos(cleared.at), out);
-        out.put(b"\n");
-    } else if let Some(tier) = &detail.row.no_longer_run {
-        tier_no_longer_run(tier, out);
-        out.put(b"\n");
-    }
-    out.put(b"\n");
-    out.put(&detail.body);
-    if !detail.body.ends_with(b"\n") {
-        out.put(b"\n");
-    }
-    if !detail.outlook.is_empty() {
-        out.put(b"\n");
-        out.put(&detail.outlook);
-        if !detail.outlook.ends_with(b"\n") {
-            out.put(b"\n");
-        }
-    }
-}
-fn strength(value: &w::BlameStrength) -> &'static [u8] {
-    match value {
-        w::BlameStrength::Owned => b"owned",
-        w::BlameStrength::Suspected => b"suspected",
-        w::BlameStrength::Unblamed => b"none",
-        w::BlameStrength::Moved => b"moved",
-    }
-}
-fn blame_text(blame: &w::FindingBlame, out: &mut Text) {
-    out.put(b"blame: ");
-    out.put(strength(&blame.strength));
-    out.put(b"\n");
-    for landing in &blame.landings {
-        out.put(b"  landing ");
-        for byte in landing.commit.iter().take(6) {
-            out.put(&[skein_lib::bytes::hex_digit(byte >> 4_u8), skein_lib::bytes::hex_digit(byte & 15)]);
-        }
-        out.put(b": ");
-        if landing.goals.is_empty() {
-            out.put(b"no goal");
-        }
-        for (index, goal) in landing.goals.iter().enumerate() {
-            if index != 0 {
-                out.put(b"; ");
-            }
-            out.put(b"goal ");
-            out.number(goal.goal);
-            if let Some(milestone) = &goal.milestone {
-                out.put(b" in milestone ");
-                out.number(*milestone);
-            }
-            if let Some(person) = &goal.person {
-                out.put(b", person ");
-                out.number(*person);
-            }
-        }
-        out.put(b"\n");
-    }
-}
-fn blame_json(blame: Option<&w::FindingBlame>, out: &mut Encoder) {
-    let Some(blame) = blame else {
-        out.null();
-        return;
-    };
-    out.object_start();
-    out.key(b"strength");
-    out.string(strength(&blame.strength));
-    out.key(b"landings");
-    out.array_start();
-    for landing in &blame.landings {
-        out.object_start();
-        out.key(b"commit");
-        jig::render::document::hex(&landing.commit, out);
-        out.key(b"goals");
-        out.array_start();
-        for goal in &landing.goals {
-            out.object_start();
-            out.key(b"goal");
-            out.unsigned(goal.goal);
-            for (key, value) in [(b"milestone".as_slice(), goal.milestone.as_ref()), (b"person", goal.person.as_ref())]
-            {
-                out.key(key);
-                match value {
-                    Some(value) => out.unsigned(*value),
-                    None => out.null(),
-                }
-            }
-            out.object_end();
-        }
-        out.array_end();
-        out.object_end();
-    }
-    out.array_end();
-    out.object_end();
 }
 fn success(bytes: Box<[u8]>) -> jig::Printed {
     jig::Printed { file: jig::FileEnd::Keep, status: 0, stdout: bytes, stderr: Box::default() }
@@ -465,24 +243,6 @@ fn refusal_text(pending: &Pending, why: &w::FindingRefusal, out: &mut Text) {
         }
     }
 }
-fn held_json(value: &w::Holder, out: &mut Encoder) {
-    out.object_start();
-    match value {
-        w::Holder::Task(value) => {
-            out.key(b"task");
-            out.unsigned(value.number);
-        }
-        w::Holder::Party(value) => {
-            out.key(b"party");
-            out.unsigned(value.number);
-        }
-        w::Holder::Role(value) => {
-            out.key(b"role");
-            out.unsigned(u64::from(value.number));
-        }
-    }
-    out.object_end();
-}
 fn owner_json(value: &w::AreaOwner, out: &mut Encoder) {
     out.object_start();
     match value {
@@ -508,50 +268,6 @@ fn owner_json(value: &w::AreaOwner, out: &mut Encoder) {
         }
     }
     out.object_end();
-}
-pub(crate) fn row_fields(project: u32, row: &w::FindingRow, include_delivery: bool, out: &mut Encoder) {
-    out.key(b"project");
-    out.unsigned(u64::from(project));
-    out.key(b"number");
-    out.unsigned(u64::from(row.number));
-    for (key, value) in [
-        (b"state".as_slice(), state(&row.state)),
-        (b"kind", kind(&row.kind)),
-        (b"severity", severity(&row.severity)),
-        (b"title", &row.title),
-    ] {
-        out.key(key);
-        out.string(value);
-    }
-    out.key(b"area");
-    optional(row.area.as_deref(), out);
-    out.key(b"holder");
-    held_json(&row.holder, out);
-    if include_delivery {
-        out.key(b"delivery");
-        delivery::json(row.delivery.as_ref(), out);
-    }
-    out.key(b"at");
-    out.unsigned(row.at);
-    out.key(b"why");
-    optional(row.why.as_deref(), out);
-    out.key(b"goal");
-    match &row.goal {
-        Some(goal) => out.unsigned(*goal),
-        None => out.null(),
-    }
-    out.key(b"reason");
-    optional(row.reason.as_deref(), out);
-    out.key(b"cleared");
-    clearing_json(row.cleared.as_ref(), out);
-    out.key(b"no_longer_run");
-    optional(row.no_longer_run.as_deref(), out);
-}
-fn optional(value: Option<&[u8]>, out: &mut Encoder) {
-    match value {
-        Some(value) => out.string(value),
-        None => out.null(),
-    }
 }
 fn list_json(findings: &w::Findings, out: &mut Encoder) {
     out.object_start();
@@ -604,34 +320,6 @@ fn list_json(findings: &w::Findings, out: &mut Encoder) {
         }
         None => out.null(),
     }
-    out.object_end();
-}
-fn show_json(project: u32, detail: &w::FindingDetail, out: &mut Encoder) {
-    out.object_start();
-    row_fields(project, &detail.row, true, out);
-    out.key(b"blame");
-    blame_json(detail.blame.as_ref(), out);
-    out.key(b"body");
-    out.string(&detail.body);
-    out.key(b"outlook");
-    if detail.outlook.is_empty() {
-        out.null();
-    } else {
-        out.string(&detail.outlook);
-    }
-    out.key(b"filer");
-    out.object_start();
-    match &detail.filer {
-        w::Filer::Task(task) => {
-            out.key(b"task");
-            out.unsigned(task.number);
-        }
-        w::Filer::Party(party) => {
-            out.key(b"party");
-            out.unsigned(party.number);
-        }
-    }
-    out.object_end();
     out.object_end();
 }
 fn hex_byte(byte: u8) -> [u8; 2] {

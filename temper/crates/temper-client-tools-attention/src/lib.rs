@@ -1,5 +1,5 @@
 //! The ctl tools for chat attendance, standing offers and Decided for you,
-//! and the attention state of findings.
+//! and finding readouts.
 //! See temper/docs/design/client/ctl/tools-reads.md and tools-acts.md, 1.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -9,6 +9,7 @@ extern crate alloc;
 pub mod attention;
 pub mod decided;
 pub mod finding_delivery;
+pub mod finding_read;
 pub mod inbox;
 
 use alloc::boxed::Box;

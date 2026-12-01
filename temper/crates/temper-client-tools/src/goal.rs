@@ -13,6 +13,7 @@ use jig_client::{Client, Handle, Readout, Watchable, contract as c};
 use skein_json::writer::Encoder;
 use temper_client_domain_forge::forge::findings::{self, Stands};
 use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_client_tools_attention::finding_read;
 
 pub(crate) fn next(reading: &Reading) -> Option<(u32, Watchable)> {
     if reading.called.call.tool != rows::GOAL_SHOW_AT || reading.pages.contains_key(&2) {
@@ -135,7 +136,7 @@ fn encode(project: u32, rows: &[w::FindingRow], out: &mut Encoder) {
     out.array_start();
     for row in rows {
         out.object_start();
-        finding::render::row_fields(project, row, false, out);
+        finding_read::row_fields(project, row, false, out);
         out.key(b"stands");
         out.object_start();
         out.key(b"kind");
