@@ -1,6 +1,6 @@
 # milestones: status
 
-2026-11-30. Where the design lags or departs from [milestones.md](milestones.md).
+2026-12-01. Where the design lags or departs from [milestones.md](milestones.md).
 
 Its jig part is designed and built: jig's gathering, a party's `Delegate` beneath a task and a party's batch naming an ended dependency (jig's `domain/tasks/gatherings.md`; `domain/tasks/README.md`, section 4). Sections 3, 6, 7 and 8 are designed, milestone M2 of [home-for-a-person.execution.md](home-for-a-person.execution.md): a milestone's template, identity and reads (`../domain/milestones.md`), and `temper ctl`'s tools (`../client/ctl/milestones.md`). Sections 4 and 5 are designed, milestone M3, goal 5517: a goal's waits (`../client/pages/work.md`, 1, *Goals*), a milestone's reads, words and page (`../client/pages/milestone.md`), Home's grouped Goals (`../client/pages/home.md`, 1, *Goals*), Work's card (`../client/pages/work.md`, 1, *Work*), Needs you's names (`../client/pages/needs-you.md`, 1) and a goal's "in NAME" (`../client/pages/goal.md`, 2).
 
