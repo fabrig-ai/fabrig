@@ -25,6 +25,7 @@ pub(crate) struct Task {
     // A stall still to route after the one requester notice has run.
     pub person_stall_clock: bool,
     pub grace_alarm: Option<Alarm>,
+    pub holding_alarm: Option<Alarm>,
     pub procedure_offered: Option<ProcedureOffer>,
     // The step collecting connector holdings in the current decision, if any.
     pub procedure_holdings: Option<u64>,
@@ -51,6 +52,7 @@ impl Task {
             alarm: None,
             person_stall_clock: false,
             grace_alarm: None,
+            holding_alarm: None,
             procedure_offered: None,
             procedure_holdings: None,
             procedure_woken: false,
@@ -96,6 +98,8 @@ pub struct Domain {
     pub(crate) stubs: Map<u64, crate::Stub>,
     pub(crate) alarms: Deadlines<u64>,
     pub(crate) grace_alarms: Deadlines<u64>,
+    pub(crate) holding_alarms: Deadlines<u64>,
+    pub(crate) holding_changes: skein_lib::Set<u64>,
     pub(crate) timers: Deadlines<u64>,
     pub(crate) timer_capacity: u32,
     // A due timer keeps room until its notice removes or rearms it.
@@ -176,6 +180,7 @@ impl Domain {
         for at in [
             self.alarms.next(),
             self.grace_alarms.next(),
+            self.holding_alarms.next(),
             self.timers.next(),
             self.wakes.next(),
             self.proposal_alarms.next(),
@@ -349,6 +354,8 @@ impl Domain {
             stubs: Map::with_capacity(crate::limits::stub_capacity(limits).expect("valid stub bound")),
             alarms: Deadlines::with_capacity(limits.tasks),
             grace_alarms: Deadlines::with_capacity(limits.tasks),
+            holding_alarms: Deadlines::with_capacity(limits.tasks),
+            holding_changes: skein_lib::Set::with_capacity(limits.tasks),
             timers: Deadlines::with_capacity(timer_capacity),
             timer_capacity,
             timer_subscriptions: 0,
@@ -861,13 +868,47 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
 }
 
 /// Admit an event with the core's resolved charter bindings, in its batch order.
-#[expect(clippy::too_many_lines, reason = "the closed task event vocabulary dispatches to focused handlers")]
 pub fn step_with_charters(
     domain: &mut Domain,
     env: &Env<Limits>,
     event: Event,
     bindings: &[Option<crate::CharterBinding>],
     quiet_news_due: bool,
+    out: &mut Queue<Request>,
+) {
+    step_with_facts(domain, env, event, bindings, quiet_news_due, HoldingAdmission::NONE, out);
+}
+
+/// Facts the core supplies for a connector's deferral at the tasks entrance.
+#[derive(Clone, Copy, Debug)]
+pub struct HoldingAdmission {
+    pub subscription: Option<u64>,
+    pub reads_project: bool,
+}
+
+impl HoldingAdmission {
+    const NONE: Self = Self { subscription: None, reads_project: false };
+}
+
+/// Apply a connector holding event with its resolved subscription facts.
+pub fn step_with_holding_admission(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    event: Event,
+    admission: HoldingAdmission,
+    out: &mut Queue<Request>,
+) {
+    step_with_facts(domain, env, event, &[], false, admission, out);
+}
+
+#[expect(clippy::too_many_lines, reason = "the closed task event vocabulary dispatches to focused handlers")]
+fn step_with_facts(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    event: Event,
+    bindings: &[Option<crate::CharterBinding>],
+    quiet_news_due: bool,
+    holding_admission: HoldingAdmission,
     out: &mut Queue<Request>,
 ) {
     let output_start = out.len();
@@ -1338,7 +1379,7 @@ pub fn step_with_charters(
             crate::placed::Lift { by, number: hold, revision, with_tasks },
             out,
         ),
-        Event::Hold { task, why } => crate::run::hold(domain, env, task, why, out),
+        Event::HoldTask { task, why } => crate::run::hold(domain, env, task, why, out),
         Event::HoldFrom { task, why, source } => crate::run::hold_from(domain, env, task, why, Some(source), out),
         Event::EffectsSettled { task } => crate::closing::effects_settled(domain, env, task, out),
         Event::IdleBound { task, resource, bound } => {
@@ -1348,6 +1389,21 @@ pub fn step_with_charters(
         Event::Settled { task } => crate::closing::settled(domain, env, task, out),
         Event::QuestionOwedNotice { task, message } => crate::questions::owed(domain, env, task, message, out),
         Event::RecheckStuck => crate::stuck::review(domain, env, out),
+        Event::Hold { connector, task, subject, generation, line } => {
+            crate::connector_holdings::start(domain, env, task, connector, subject, generation, line, out);
+        }
+        Event::Settle { connector, task, subject, generation } => {
+            crate::connector_holdings::settle(domain, env, task, connector, &subject, generation, out);
+        }
+        Event::DeferHolding { connector, task, subject, generation, attempt, until, words } => {
+            crate::connector_holdings::defer(
+                domain,
+                env,
+                crate::connector_holdings::Defer { connector, task, subject, generation, attempt, until, words },
+                holding_admission,
+                out,
+            );
+        }
         Event::HoldingEntries { task, entries } => {
             crate::questions::holdings::numbered(domain, env, task, &entries, out);
         }
@@ -1370,7 +1426,7 @@ pub fn step_with_charters(
         Event::Restored => {
             let replay = domain.checked();
             if replay {
-                crate::questions::holdings::restore_seen(domain, &env.limits);
+                crate::questions::holdings::restore_heard(domain, env);
             }
             crate::stored::restored(domain, env, out);
             if replay && domain.ready() {
@@ -1387,6 +1443,7 @@ pub fn step_with_charters(
         crate::closing::progress(domain, env, out);
     }
     crate::questions::flush(domain, env, output_start, out);
+    crate::questions::holdings::pace::refresh(domain, env);
     crate::settings::released(domain, held, out);
     crate::stuck::request_review(domain, out);
     crate::work_moves::terminals(domain, was_ready, output_start, out);
@@ -1418,6 +1475,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         return;
     }
     let held = crate::settings::before(domain);
+    crate::questions::holdings::pace::fire(domain, env, out);
     crate::grace::fire(domain, env, out);
     crate::subscriptions::timer_due(domain, env, out);
     crate::wake::fire(domain, env, out);
@@ -1457,6 +1515,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     }
     crate::closing::progress(domain, env, out);
     crate::questions::flush(domain, env, output_start, out);
+    crate::questions::holdings::pace::refresh(domain, env);
     crate::settings::released(domain, held, out);
     crate::stuck::request_review(domain, out);
     crate::work_moves::terminals(domain, true, output_start, out);
@@ -1564,6 +1623,12 @@ impl Domain {
         }
         for word in crate::questions::waiting_for(self, number) {
             last = last.max(word.number);
+        }
+        for holding in &task.connector_holdings {
+            last = last.max(holding.entry.unwrap_or(0)).max(holding.state.reminder.unwrap_or(0));
+            if let Some(deferral) = &holding.state.deferral {
+                last = last.max(deferral.met.unwrap_or(0));
+            }
         }
         Some(last)
     }
@@ -1795,6 +1860,7 @@ pub(crate) fn save_live(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     // Compare the waiting holder before replacing the published snapshot.
     crate::escalation::refresh_holder(domain, env, number);
     crate::questions::index(domain, number);
+    crate::questions::holdings::pace::published(domain, number);
     crate::stuck::refresh(domain, number);
     let id = *domain.names.get(&number).expect("published task is named");
     let task = domain.tasks.get_mut(id).expect("published task is live");
@@ -2179,6 +2245,7 @@ pub(crate) fn make_admitted(
             delegates: Box::new([]),
             references: Box::new([]),
             questions: Box::new([]),
+            connector_holdings: Box::new([]),
             notice_credits: Box::new([]),
             subscriptions: Box::new([]),
             wake: new.wake,

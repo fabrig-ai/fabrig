@@ -80,7 +80,7 @@ pub(crate) fn introduce(
     out.push(Request::Done { reply_to: to });
 }
 
-pub(crate) fn end(domain: &mut Domain, env: &Env<Limits>, ended: u64) {
+pub(crate) fn end(domain: &mut Domain, env: &Env<Limits>, ended: u64, out: &mut Queue<Request>) {
     let ending = record(domain, ended).expect("ending task still indexed");
     let procedure = match ending.executor {
         crate::Executor::Procedure { .. } => true,
@@ -142,7 +142,7 @@ pub(crate) fn end(domain: &mut Domain, env: &Env<Limits>, ended: u64) {
         }
         row.record.questions = credits.into_boxed();
         for question in ended_questions.into_boxed() {
-            crate::questions::holdings::conditions::answer_ended(domain, &env.limits, number, question);
+            crate::questions::holdings::conditions::answer_ended(domain, env, number, question, out);
             crate::questions::owe(domain, number, question);
         }
         crate::questions::changed(domain, number);

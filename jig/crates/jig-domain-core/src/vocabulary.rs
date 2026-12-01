@@ -284,6 +284,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::Make { .. }
         | tasks::Event::MakeApplicationDelegate { .. }
         | tasks::Event::Hold { .. }
+        | tasks::Event::HoldTask { .. }
         | tasks::Event::HoldFrom { .. } => true,
         tasks::Event::CloseProject { .. }
         | tasks::Event::Charters { .. }
@@ -319,6 +320,8 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::PreparationCounted { .. }
         | tasks::Event::EffectsSettled { .. }
         | tasks::Event::Retained { .. }
+        | tasks::Event::Settle { .. }
+        | tasks::Event::DeferHolding { .. }
         | tasks::Event::Settled { .. }
         | tasks::Event::PersonStallNotice { .. }
         | tasks::Event::RearmPersonStall { .. }

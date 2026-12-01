@@ -43,7 +43,7 @@ fn a_cancel_offer_counts_the_tree_it_would_end() {
 #[test]
 fn a_release_offer_on_an_uncertain_effect_says_uncertain() {
     let (mut core, limits) = make_tree();
-    send_task(&mut core, &limits, tasks::Event::Hold { task: HELD, why: tasks::Hold::Uncertain { entry: 1 } });
+    send_task(&mut core, &limits, tasks::Event::HoldTask { task: HELD, why: tasks::Hold::Uncertain { entry: 1 } });
     assert_eq!(task_offer(&core, &limits, HELD, Act::Release).effect, Some(Effect::Release(ReleaseEffect::Uncertain)));
 }
 #[test]

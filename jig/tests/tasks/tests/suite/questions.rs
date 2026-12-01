@@ -6,6 +6,8 @@ use jig_tasks_world::{
 use skein_lib::{Queue, ReplyTo, Token, Wall};
 
 mod deferrals;
+mod pace;
+mod receipts;
 
 const REQUESTER: u64 = 1;
 const ASKER: u64 = 2;
@@ -817,7 +819,7 @@ fn an_untaken_reminder_wakes_again_with_its_number_after_restore() {
     read_and_park_requester(&mut world, ATTEMPT + 2);
     assert_idle_without_tries(&world, REQUESTER);
     let holding = world.record(REQUESTER).question_lines[0].holding.as_ref().unwrap();
-    assert!(holding.seen && holding.reminded && holding.reminder.is_none());
+    assert!(holding.heard.is_some() && holding.reminded && holding.reminder.is_none());
     world.restart();
     assert_idle_without_tries(&world, REQUESTER);
     assert_eq!(message(&mut world, Party::Task(ASKER), REQUESTER, number + 1, MessageKind::Words), Reply::Done);
@@ -1055,7 +1057,7 @@ fn restore_infers_seen_when_the_old_inbox_lacks_the_question() {
     world.records.insert(Key::Live(REQUESTER), Stored::Live(old_idle));
     world.restart();
     let number = assert_reminder(&world, REQUESTER, QUESTION);
-    assert!(world.record(REQUESTER).question_lines[0].holding.as_ref().unwrap().seen);
+    assert!(world.record(REQUESTER).question_lines[0].holding.as_ref().unwrap().heard.is_some());
     world.restart();
     assert_eq!(assert_reminder(&world, REQUESTER, QUESTION), number);
 }
@@ -1506,7 +1508,7 @@ fn the_passed_up_holding_is_seen_and_reminded_at_the_new_holder_only() {
     assert_idle_without_tries(&world, REQUESTER);
     read_run_inbox(&mut world, COVERING_TASK, ATTEMPT);
     let offer = world.record(ASKER).questions[0].offer.as_ref().unwrap();
-    assert!(offer.holding.as_ref().unwrap().seen);
+    assert!(offer.holding.as_ref().unwrap().heard.is_some());
     world.terminal(COVERING_TASK, End::Parked);
     let reminder = assert_reminder(&world, COVERING_TASK, QUESTION);
     assert!(reminder > PASSED_ENTRY);
@@ -1568,11 +1570,12 @@ fn a_deferred_delivery_does_not_wake_even_with_an_escalation_waiting() {
         world.claim(REQUESTER, ATTEMPT);
         let Some(Stored::Live(row)) = world.records.get_mut(&Key::Live(REQUESTER)) else { panic!("live requester") };
         row.wake.words = WakeRule::Never;
-        row.question_lines[0].holding = Some(QuestionHolding {
-            seen: false,
+        row.question_lines[0].holding = Some(HoldingState {
+            heard: None,
+            mark: None,
             reminder: None,
             reminded: false,
-            deferral: Some(QuestionDeferral {
+            deferral: Some(Deferral {
                 until: DeferUntil::At { at: Wall::from_nanos(1_000_000) },
                 words: b"wait for the result".as_slice().into(),
                 since: Wall::EPOCH,
@@ -1631,7 +1634,7 @@ fn a_fence_taking_the_met_entry_ends_the_deferral() {
     const MET: u64 = 10;
     let mut world = goal_waits_for_a_live_asker();
     let Some(Stored::Live(row)) = world.records.get_mut(&Key::Live(REQUESTER)) else { panic!("live requester") };
-    row.question_lines[0].holding.as_mut().unwrap().deferral = Some(QuestionDeferral {
+    row.question_lines[0].holding.as_mut().unwrap().deferral = Some(Deferral {
         until: DeferUntil::Task { task: ASKER },
         words: b"need its report".as_slice().into(),
         since: Wall::EPOCH,
@@ -1644,7 +1647,7 @@ fn a_fence_taking_the_met_entry_ends_the_deferral() {
     world.send(Event::HoldingEntries {
         task: REQUESTER,
         entries: Box::new([NumberedEntry {
-            entry: HoldingEntry { question: QUESTION, kind: HoldingEntryKind::Met },
+            entry: HoldingEntry { holding: HoldingRef::Question { question: QUESTION }, kind: HoldingEntryKind::Met },
             number: MET,
         }]),
     });
@@ -1656,5 +1659,5 @@ fn a_fence_taking_the_met_entry_ends_the_deferral() {
     read_and_park_requester(&mut world, ATTEMPT + 1);
     assert_idle_without_tries(&world, REQUESTER);
     let holding = world.record(REQUESTER).question_lines[0].holding.as_ref().unwrap();
-    assert!(holding.seen && holding.deferral.is_none());
+    assert!(holding.heard.is_some() && holding.deferral.is_none());
 }

@@ -810,16 +810,22 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     if !park && !defer_wake && (!parked || !kept.owes) {
         crate::wake::after_run(domain, env, number, out);
     }
-    let question = end_kind == crate::EndKind::Parked
-        && !narrowed
-        && !park
-        && !defer_wake
-        && crate::stuck::park(domain, env, number, out);
+    let question_park = end_kind == crate::EndKind::Parked && !narrowed && !park && !defer_wake;
+    let early = question_park && crate::stuck::park(domain, env, number);
+    let (question, connector) = if terminal_parks {
+        crate::questions::holdings::pace::after_park(domain, env, number, question_park, early, out)
+    } else {
+        (false, false)
+    };
+    if connector && !kept.owes {
+        task_mut(domain, number).expect("reminded holder live").record.tries = previous_tries;
+    }
     let words = end_kind == crate::EndKind::Parked
         && !narrowed
         && !park
         && !defer_wake
         && !question
+        && !connector
         && words_left_unrecorded(domain, number);
     if words {
         task_mut(domain, number).expect("idle words task").record.tries = previous_tries;
@@ -1076,6 +1082,7 @@ pub(crate) fn nothing_awaited(domain: &Domain, row: &crate::TaskRecord) -> bool 
         || row.flags.result_conversation()
         || !ends::for_record(row).finishes_alone()
         || !row.questions.is_empty()
+        || !row.connector_holdings.is_empty()
         || !row.delegates.is_empty()
     {
         return false;

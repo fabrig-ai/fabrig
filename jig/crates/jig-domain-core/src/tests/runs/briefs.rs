@@ -1146,7 +1146,7 @@ fn stale_preparation_abandons_a_plan_or_drops_each_held_part() {
         step_core_for_test(
             &mut engine,
             &env,
-            CoreEvent::Tasks(tasks::Event::Hold { task: TASK, why: tasks::Hold::Budget }),
+            CoreEvent::Tasks(tasks::Event::HoldTask { task: TASK, why: tasks::Hold::Budget }),
             &mut out,
         );
         let out = out.into_boxed();

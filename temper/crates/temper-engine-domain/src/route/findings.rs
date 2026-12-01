@@ -364,7 +364,8 @@ fn subscribe(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ta
         | topics::Ask::CallReserved { .. }
         | topics::Ask::Subscribed { .. }
         | topics::Ask::Unsubscribed { .. }
-        | topics::Ask::Ended { .. } => unreachable!("the engine answers the number request"),
+        | topics::Ask::Ended { .. }
+        | topics::Ask::Holding { .. } => unreachable!("the engine answers the number request"),
     }
 }
 

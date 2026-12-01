@@ -438,6 +438,7 @@ pub fn live_task(number: u64) -> core::Record {
         result_followups: Box::new([]),
         references: Box::new([]),
         questions: Box::new([]),
+        connector_holdings: Box::new([]),
         notice_credits: Box::new([]),
         subscriptions: Box::new([]),
         wake: tasks::WakePolicy::DEFAULT,

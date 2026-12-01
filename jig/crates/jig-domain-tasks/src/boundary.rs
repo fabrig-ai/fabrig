@@ -107,8 +107,8 @@ pub struct QuestionOffer {
     pub holder: crate::EscalationHolder,
     pub since: Wall,
     pub relay: Option<QuestionRelay>,
-    pub holding: Option<crate::QuestionHolding>,
-    pub context: Option<crate::QuestionDeferral>,
+    pub holding: Option<crate::HoldingState>,
+    pub context: Option<crate::Deferral>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -117,20 +117,39 @@ pub struct QuestionRelay {
     pub words: Box<[u8]>,
 }
 
-/// A question holding's projected, core-numbered delivery (jig/docs/design/domain/tasks/deferrals.md, 5).
+/// A holding's projected, core-numbered delivery (jig/docs/design/domain/tasks/deferrals.md, 5).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum HoldingEntryKind {
     Reminder,
     Met,
+    Offer,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct HoldingEntry {
-    pub question: u64,
+    pub holding: HoldingRef,
     pub kind: HoldingEntryKind,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+/// The holding for which the entry is numbered.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum HoldingRef {
+    Question { question: u64 },
+    Connector { connector: u16, subject: Box<[u8]>, generation: u64 },
+}
+
+/// Work kept for a connector beside the holder's inbox.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ConnectorHolding {
+    pub connector: u16,
+    pub subject: Box<[u8]>,
+    pub generation: u64,
+    pub line: Box<[u8]>,
+    pub entry: Option<u64>,
+    pub state: crate::HoldingState,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct NumberedEntry {
     pub entry: HoldingEntry,
     pub number: u64,
@@ -395,6 +414,8 @@ pub struct TaskRecord {
     pub references: Box<[u64]>,
     /// Open questions with one reserved answer slot apiece.
     pub questions: Box<[QuestionCredit]>,
+    /// The connector's live assignments, oldest generation first by arrival.
+    pub connector_holdings: Box<[ConnectorHolding]>,
     /// Incoming procedure questions that still keep space for a notice.
     pub notice_credits: Box<[crate::NoticeCredit]>,
     /// Standing interests that end with the task.
@@ -554,7 +575,10 @@ pub enum Accepted {
 /// Root-issued semantic task/finance inputs after authorization and transport fencing;
 /// notifications have no reply destination and may be ignored if stale. (domain/tasks/README.md, section 4 and domain/tasks/lifecycle.md).
 #[derive(PartialEq, Eq, Hash, Debug)]
-#[expect(clippy::large_enum_variant, reason = "proposed operations stay inline and are priced by size_of")]
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(clippy::large_enum_variant, reason = "proposed operations stay inline and are priced by size_of")
+)]
 pub enum Event {
     /// Record a live task's kept words. Root checks that the caller is its run
     /// (jig/docs/design/domain/tasks/messages.md, 2).
@@ -1207,7 +1231,7 @@ pub enum Event {
     },
     /// Authorized notification preserving prior state and issuing `Stop` for any live run;
     /// absent tasks and unchanged reasons have no output.
-    Hold {
+    HoldTask {
         /// `Live` task to hold while retaining its prior phase; a changed reason
         /// replaces the current hold, and advances its revision.
         task: u64,
@@ -1272,6 +1296,31 @@ pub enum Event {
     },
     /// Recheck left-alone parks after routing the change's own wakes.
     RecheckStuck,
+    /// A topics connector starts a holding for a live agent task.
+    Hold {
+        connector: u16,
+        task: u64,
+        subject: Box<[u8]>,
+        generation: u64,
+        line: Box<[u8]>,
+    },
+    /// A topics connector ends its matching generation.
+    Settle {
+        connector: u16,
+        task: u64,
+        subject: Box<[u8]>,
+        generation: u64,
+    },
+    /// A topics connector defers a generation on behalf of its holder.
+    DeferHolding {
+        connector: u16,
+        task: u64,
+        subject: Box<[u8]>,
+        generation: u64,
+        attempt: u32,
+        until: crate::DeferUntil,
+        words: Box<[u8]>,
+    },
     /// The core has numbered the deliveries in this decision.
     HoldingEntries {
         task: u64,
@@ -1450,6 +1499,14 @@ pub enum Request {
     HoldingEntriesDue {
         task: u64,
         entries: Box<[HoldingEntry]>,
+    },
+    /// Notify the owner about this generation in the decision that changed it.
+    HoldingNews {
+        connector: u16,
+        holder: u64,
+        subject: Box<[u8]>,
+        generation: u64,
+        news: jig_domain_contract::topics::HoldingNews,
     },
     /// Make the idle task's closer instead of numbering a notice (domain/tasks/lifecycle-endings.md, 3).
     CloserDue {
@@ -1736,7 +1793,10 @@ pub fn message_family(kind: &MessageKind) -> MessageFamily {
         | MessageKind::DeferralMet { .. }
         | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
-        | MessageKind::PassedAnswer { .. } => MessageFamily::Virtual,
+        | MessageKind::PassedAnswer { .. }
+        | MessageKind::Holding
+        | MessageKind::HoldingReminder
+        | MessageKind::HoldingMet => MessageFamily::Virtual,
     }
 }
 
@@ -1767,7 +1827,10 @@ pub fn procedure_input(kind: MessageKind) -> Option<ProcedureInput> {
         | MessageKind::NothingAwaited
         | MessageKind::QuestionEnded { .. }
         | MessageKind::Timer { .. }
-        | MessageKind::PersonStalled { .. } => None,
+        | MessageKind::PersonStalled { .. }
+        | MessageKind::Holding
+        | MessageKind::HoldingReminder
+        | MessageKind::HoldingMet => None,
     }
 }
 

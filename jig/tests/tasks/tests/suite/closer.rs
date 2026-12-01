@@ -556,7 +556,7 @@ fn a_closer_that_fails_spends_a_run_try_and_is_made_again() {
 }
 
 fn route_hold(world: &mut World, task: u64) {
-    world.send(tasks::Event::Hold { task, why: tasks::Hold::Procedure });
+    world.send(tasks::Event::HoldTask { task, why: tasks::Hold::Procedure });
     let revision = world.record(task).escalation.revision();
     world.send(tasks::Event::RoutedEscalation {
         task,
@@ -586,7 +586,7 @@ fn a_held_closer_escalates_to_its_task_once() {
     assert_eq!(world.record(TASK).closer, Some(closer));
     let wakes = world.activations(TASK);
     let escalation = world.record(closer).escalation.clone();
-    world.send(tasks::Event::Hold { task: closer, why: tasks::Hold::Procedure });
+    world.send(tasks::Event::HoldTask { task: closer, why: tasks::Hold::Procedure });
     assert_eq!(world.record(closer).escalation, escalation);
     assert_eq!(world.activations(TASK), wakes);
     assert_eq!(

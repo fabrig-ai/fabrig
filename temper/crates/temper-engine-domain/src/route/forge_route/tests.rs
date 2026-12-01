@@ -5690,7 +5690,7 @@ fn a_persons_release_reaches_the_row_without_holding_its_task_again() {
     let task_env = env.with(env.limits.tasks);
     let mut out = skein_lib::Queue::uncapped();
     for event in [
-        tasks::Event::Hold { task, why: tasks::Hold::EffectFailed },
+        tasks::Event::HoldTask { task, why: tasks::Hold::EffectFailed },
         tasks::Event::Release {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(10)),
             by: tasks::Party::Deployment { project: 1 },

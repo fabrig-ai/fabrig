@@ -1,17 +1,18 @@
 //! Parked tasks and the wakes that can still move them (jig/docs/design/domain/tasks/stuck.md, 2–6).
 use crate::domain::record;
-use crate::questions::holdings;
+use crate::questions::holdings::pace;
 use crate::{
     Active, Domain, EndedBy, EscalationHolder, Executor, Limits, Party, Phase, ProposalState, Request, ResultsWake,
     SubscriptionKind, TaskRecord,
 };
 use alloc::boxed::Box;
-use skein_lib::{Env, List, Map, Queue, Set};
+use skein_lib::{Env, List, Map, Queue, Set, Wall};
 
 #[derive(Hash, Debug)]
 struct LeftAlone {
     order: u64,
     visited: Box<[u64]>,
+    paced_through: Option<Wall>,
 }
 
 /// The reverse index contains only the bounded prefixes that left a task idle.
@@ -60,7 +61,7 @@ impl Index {
             self.readers.insert((*visited, order, task), ()).expect("one index entry per visit");
         }
         self.left
-            .insert(task, LeftAlone { order, visited: walk.visited.into_boxed() })
+            .insert(task, LeftAlone { order, visited: walk.visited.into_boxed(), paced_through: None })
             .expect("one walk per live task");
     }
 
@@ -144,17 +145,25 @@ pub(crate) fn ended(domain: &mut Domain, task: u64) {
 }
 
 /// A dead deferral can make an idle holder eligible without any retained walk.
-pub(crate) fn deferral_ended(domain: &mut Domain, task: u64) {
-    let Some(row) = record(domain, task) else { return };
+pub(crate) fn deferral_ended(domain: &mut Domain, task: u64, paced_through: Option<Wall>) -> bool {
+    let Some(row) = record(domain, task) else { return false };
     if !candidate(domain, row) {
-        return;
+        return false;
     }
     if !domain.stuck.left.contains_key(&task) {
         let order = domain.stuck.next_order();
-        domain.stuck.left.insert(task, LeftAlone { order, visited: Box::new([]) }).expect("one walk per live task");
+        domain
+            .stuck
+            .left
+            .insert(task, LeftAlone { order, visited: Box::new([]), paced_through: None })
+            .expect("one walk per live task");
     }
-    let order = domain.stuck.left.get(&task).expect("holder remembered").order;
-    domain.stuck.dirty.insert((order, task)).expect("one review per left-alone task");
+    let left = domain.stuck.left.get_mut(&task).expect("holder remembered");
+    if let Some(through) = paced_through {
+        left.paced_through = Some(through);
+    }
+    domain.stuck.dirty.insert((left.order, task)).expect("one review per left-alone task");
+    true
 }
 
 /// Wait until the change's own notices and result have been routed, so an
@@ -184,7 +193,16 @@ pub(crate) fn review(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
     domain.stuck.queued = false;
     for _ in 0..env.limits.tasks {
         let Some((_, task)) = domain.stuck.dirty.pop_first() else { break };
-        if record(domain, task).is_some() && park(domain, env, task, out) {
+        if record(domain, task).is_none() {
+            continue;
+        }
+        let paced = match domain.stuck.left.get(&task) {
+            Some(left) => left.paced_through,
+            None => None,
+        };
+        let through = paced.unwrap_or(env.wall).max(env.wall);
+        let early = park(domain, env, task);
+        if (early || paced.is_some()) && pace::while_idle(domain, task, through, early, out) {
             // A subsequent judgment sees the numbered entries and their activation.
             break;
         }
@@ -192,16 +210,12 @@ pub(crate) fn review(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
 }
 
 fn candidate(domain: &Domain, row: &TaskRecord) -> bool {
-    row.phase == Phase::Active(Active::Idle)
-        && row.wake.questions
-        && crate::words::keeping(domain, row)
-        && crate::run::ends::for_record(row).finishes_alone()
-        && holdings::can_remind(domain, row)
+    row.phase == Phase::Active(Active::Idle) && pace::eligible(domain, row) && pace::can_remind_at_park(domain, row)
 }
 
 /// An idle park is judged before its changes can cause other walks to run.
-/// Returns whether the holding entries took the park.
-pub(crate) fn park(domain: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) -> bool {
+/// Returns whether the question's early reminder is due at this judgment.
+pub(crate) fn park(domain: &mut Domain, env: &Env<Limits>, task: u64) -> bool {
     let row = record(domain, task).expect("park names live task");
     if !candidate(domain, row) {
         domain.stuck.remove(task);
@@ -212,9 +226,7 @@ pub(crate) fn park(domain: &mut Domain, env: &Env<Limits>, task: u64, out: &mut 
         domain.stuck.keep(task, walk);
         return false;
     }
-    let entries = holdings::reminders(domain, row);
     domain.stuck.remove(task);
-    out.push(Request::HoldingEntriesDue { task, entries });
     true
 }
 

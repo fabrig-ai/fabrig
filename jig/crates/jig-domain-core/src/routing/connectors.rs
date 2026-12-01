@@ -125,7 +125,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 }
                 let event = match hold_source {
                     Some(source) => tasks::Event::HoldFrom { task, why, source },
-                    None => tasks::Event::Hold { task, why },
+                    None => tasks::Event::HoldTask { task, why },
                 };
                 task_operation(core, env, work, event)
             }
@@ -159,6 +159,21 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 task_operation(core, env, work, tasks::Event::Unsubscribe { reply_to: reply, task, subscription })
             }
             topics::Up::Notice { task, word } => task_operation(core, env, work, tasks::Event::Notice { task, word }),
+            topics::Up::Hold { task, subject, generation, line } => task_operation(
+                core,
+                env,
+                work,
+                tasks::Event::Hold { connector: source, task, subject, generation, line },
+            ),
+            topics::Up::Settle { task, subject, generation } => {
+                task_operation(core, env, work, tasks::Event::Settle { connector: source, task, subject, generation })
+            }
+            topics::Up::Defer { task, subject, generation, attempt, until, words } => task_operation(
+                core,
+                env,
+                work,
+                tasks::Event::DeferHolding { connector: source, task, subject, generation, attempt, until, words },
+            ),
         },
         Up::Parts(up) => match up {
             parts::Up::Made { watcher, outcome } => {

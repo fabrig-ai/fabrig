@@ -59,6 +59,7 @@ fn connector_class(up: &Up) -> Class {
         Up::Act { .. }
         | Up::Topics(
             topics::Up::News { .. }
+            | topics::Up::Hold { .. }
             | topics::Up::Subscribe { .. }
             | topics::Up::Unsubscribe { .. }
             | topics::Up::Notice { .. },
@@ -127,7 +128,13 @@ fn connector_class(up: &Up) -> Class {
             | procedures::Up::Wake { .. }
             | procedures::Up::Repair(_),
         )
-        | Up::Topics(topics::Up::NumberTopic { .. } | topics::Up::NumberCall { .. } | topics::Up::ReserveCall { .. })
+        | Up::Topics(
+            topics::Up::NumberTopic { .. }
+            | topics::Up::NumberCall { .. }
+            | topics::Up::ReserveCall { .. }
+            | topics::Up::Settle { .. }
+            | topics::Up::Defer { .. },
+        )
         | Up::Projections(projections::Up::Settled { .. } | projections::Up::Outbox { .. })
         | Up::Settings(
             settings::Up::Judged { .. }

@@ -4,17 +4,81 @@ use crate::generated::tasks as mapped;
 use crate::tasks_v13::{self as wire, Record};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
-use skein_lib::Reader;
+use skein_lib::{List, Reader};
 type Limits = wire::Limits;
 
 pub fn problem(value: &tasks::Problem, limits: &Limits) -> Result<Box<[u8]>, wire::Problem> {
-    let value = mapped::task_problem_to_record(value)?;
-    value.encode(limits)
+    let tasks::Problem { task, why, blocked_by, capacity, recipe, deferral } = value;
+    let (deferral, deferral_horizon) = deferral_fields(*deferral);
+    let blocked_by = if let Some(numbers) = blocked_by {
+        let Ok(count) = u32::try_from(numbers.len()) else {
+            return Err(wire::paths::TASK_PROBLEM_BLOCKED_BY.problem(skein_codec::Reason::Bound));
+        };
+        let mut list = List::with_capacity(count);
+        for &value in numbers.as_ref() {
+            list.push(wire::Number { value }).expect("one output per blocked task");
+        }
+        Some(list)
+    } else {
+        None
+    };
+    wire::TaskProblem {
+        task: *task,
+        why: mapped::refusal_to_record(why),
+        blocked_by,
+        capacity: if let Some(capacity) = capacity { Some(mapped::capacity_to_record(capacity)) } else { None },
+        recipe: recipe.clone(),
+        deferral,
+        deferral_horizon,
+    }
+    .encode(limits)
 }
 pub fn read_problem(bytes: &[u8], limits: &Limits) -> Result<tasks::Problem, wire::Problem> {
-    let value = wire::TaskProblem::decode(limits, &mut Reader::new(bytes))?;
-    Ok(mapped::task_problem_to_domain(value))
+    let wire::TaskProblem { task, why, blocked_by, capacity, recipe, deferral, deferral_horizon } =
+        wire::TaskProblem::decode(limits, &mut Reader::new(bytes))?;
+    let deferral = if let Some(horizon) = deferral_horizon {
+        Some(tasks::DeferralRefusal::AtHorizon { horizon })
+    } else {
+        match deferral {
+            Some(why) => Some(mapped::deferral_refusal_to_domain(why)),
+            None => None,
+        }
+    };
+    let blocked_by = if let Some(list) = blocked_by {
+        let mut numbers = List::with_capacity(list.len());
+        for number in list.into_boxed() {
+            numbers.push(number.value).expect("one output per blocked task");
+        }
+        Some(numbers.into_boxed())
+    } else {
+        None
+    };
+    let capacity = if let Some(capacity) = capacity { Some(mapped::capacity_to_domain(capacity)) } else { None };
+    Ok(tasks::Problem { task, why: mapped::refusal_to_domain(why), blocked_by, capacity, recipe, deferral })
 }
+fn deferral_fields(value: Option<tasks::DeferralRefusal>) -> (Option<wire::DeferralRefusal>, Option<u64>) {
+    use tasks::DeferralRefusal as Domain;
+    use wire::DeferralRefusal as Kept;
+    let Some(value) = value else { return (None, None) };
+    let kept = match value {
+        Domain::NotOpen { question } => Kept::NotOpen(wire::DeferralQuestion { question }),
+        Domain::NotHeld { question } => Kept::NotHeld(wire::DeferralQuestion { question }),
+        Domain::NoBound { question } => Kept::NoBound(wire::DeferralQuestion { question }),
+        Domain::Words => Kept::Words,
+        Domain::Answer { question } => Kept::Answer(wire::DeferralQuestion { question }),
+        Domain::Task { task } => Kept::Task(wire::DeferralTask { task }),
+        Domain::AtPast => Kept::AtPast,
+        Domain::AtBound { question, bound } => {
+            Kept::AtBound(wire::DeferralAtBound { question, bound: bound.as_nanos() })
+        }
+        Domain::Circle { question } => Kept::Circle(wire::DeferralQuestion { question }),
+        Domain::AtHorizon { horizon } => return (None, Some(horizon)),
+        // Connector replies do not leave a task problem.
+        Domain::HoldingNotHeld | Domain::ConditionRoom => return (None, None),
+    };
+    (Some(kept), None)
+}
+
 pub fn end(value: &tasks::End, limits: &Limits) -> Result<Box<[u8]>, wire::Problem> {
     let value = wire::EndRecord { value: mapped::end_to_record(value, &Context::new(limits, None))? };
     value.encode(limits)

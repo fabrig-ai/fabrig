@@ -155,7 +155,7 @@ fn goal_turn(world: &mut World, attempt: u64, turn: u32, entry: Option<u64>) {
 fn a_handled_wake_does_not_reactivate_a_parked_goal() {
     let mut world = notification_goal();
     for target in [2, 3] {
-        world.send(Event::Hold { task: target, why: jig_domain_tasks::Hold::Budget });
+        world.send(Event::HoldTask { task: target, why: jig_domain_tasks::Hold::Budget });
     }
     let cause = world.record(1).inbox[0].number;
     assert!(world.record(1).inbox.iter().all(|word| matches!(
@@ -204,7 +204,7 @@ fn a_handled_wake_does_not_reactivate_a_parked_goal() {
 
 fn goal_with_read_escalation() -> World {
     let mut world = notification_goal();
-    world.send(Event::Hold { task: 2, why: jig_domain_tasks::Hold::Budget });
+    world.send(Event::HoldTask { task: 2, why: jig_domain_tasks::Hold::Budget });
     let notice = world.record(1).inbox[0].number;
     consume_goal_wake(&mut world, 4, notice);
     world.send(Event::RoutedEscalation {

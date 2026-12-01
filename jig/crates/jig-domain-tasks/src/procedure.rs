@@ -39,7 +39,7 @@ pub(crate) fn stepped(
     };
     crate::inbox::keep_refusals(domain, number, &[]);
     if let Some(read) = read {
-        crate::questions::holdings::take(domain, number, read, None);
+        crate::questions::holdings::take(domain, number, read, None, step, env.wall);
     }
     let live = task_mut(domain, number).expect("procedure step preflighted");
     if let Some(started_from) = checked.started_from {

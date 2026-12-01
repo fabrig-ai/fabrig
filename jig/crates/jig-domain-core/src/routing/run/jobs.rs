@@ -29,7 +29,7 @@ pub(crate) fn activate(core: &mut Core, work: &mut Queue<Work>, task: u64) {
         super::preparation::mark_preparing(core, work, task);
         work.push(Work::PlanPreparation { task, moved: false });
     } else {
-        work.push(Work::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects }));
+        work.push(Work::Tasks(tasks::Event::HoldTask { task, why: tasks::Hold::Effects }));
     }
 }
 

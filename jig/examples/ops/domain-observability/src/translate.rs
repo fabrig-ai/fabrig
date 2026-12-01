@@ -140,6 +140,9 @@ pub(crate) fn watch_inputs(inbox: Box<[ops::Word]>) -> Box<[crate::WatchInput]> 
             ops::MessageKind::Escalation { .. }
             | ops::MessageKind::Proposal { .. }
             | ops::MessageKind::DeferralMet { .. }
+            | ops::MessageKind::Holding
+            | ops::MessageKind::HoldingReminder
+            | ops::MessageKind::HoldingMet
             | ops::MessageKind::QuestionReminder { .. }
             | ops::MessageKind::PassedQuestion { .. }
             | ops::MessageKind::PassedAnswer { .. }

@@ -68,7 +68,7 @@ fn a_kept_agents_retry_alarm_leaves_it_idle_without_a_claim() {
 #[test]
 fn a_held_kept_agent_releases_idle_without_a_claim() {
     let mut world = pair();
-    world.send(Event::Hold { task: KEPT, why: Hold::Budget });
+    world.send(Event::HoldTask { task: KEPT, why: Hold::Budget });
     keep(&mut world, false);
     world.activations.clear();
     response(&mut world, |reply_to| Event::Release {
@@ -82,7 +82,7 @@ fn a_held_kept_agent_releases_idle_without_a_claim() {
 #[test]
 fn an_amendment_adding_a_dependency_and_releasing_keeps_the_agent_idle() {
     let mut world = pair();
-    world.send(Event::Hold { task: KEPT, why: Hold::Budget });
+    world.send(Event::HoldTask { task: KEPT, why: Hold::Budget });
     world.activations.clear();
     assert_eq!(keep(&mut world, true), Reply::Done);
     assert_eq!(world.record(KEPT).waiting_on.as_ref(), [DEPENDENCY]);
@@ -92,7 +92,7 @@ fn an_amendment_adding_a_dependency_and_releasing_keeps_the_agent_idle() {
 #[test]
 fn a_compound_amendment_then_release_keeps_the_agent_idle() {
     let mut world = pair();
-    world.send(Event::Hold { task: KEPT, why: Hold::Budget });
+    world.send(Event::HoldTask { task: KEPT, why: Hold::Budget });
     world.activations.clear();
     let mut operations = List::with_capacity(PAIR);
     operations

@@ -216,7 +216,7 @@ follow from the limits that bound each kind (4).
   judged at each park (`../../domain/tasks/stuck.md`, 5), so the field
   is a tombstone in the tasks family's schema
   (`skein/docs/design/data/codec/README.md`, 3), and a record that
-  holds one reads with it dropped. A question's holding, its seen fact,
+  holds one reads with it dropped. A question's holding, its heard fact,
   reminder and deferral, rides on its position and on its asker's
   offer, and a pass-up's context on the offer, each a `droppable`
   option read as none (`../../domain/tasks/deferrals.md`, 7).

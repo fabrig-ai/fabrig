@@ -372,8 +372,9 @@ application as its first user.
   and the names, and the decisions it took on what this document left
   open. The tasks' documents include failures and holds (`tasks/lifecycle-holds.md`),
   dependencies and endings (`tasks/lifecycle-endings.md`), a parked
-  task found stuck (`tasks/stuck.md`), and a question deferred until
-  what its run names (`tasks/deferrals.md`). The core's
+  task found stuck (`tasks/stuck.md`), work handed to a task and
+  reminded while owed (`tasks/holdings.md`), and a holding deferred
+  until what its run names (`tasks/deferrals.md`). The core's
   include its vocabulary (`engine/vocabulary.md`), decisions and the store
   (`engine/decisions.md`), and its world (`engine/world.md`); transcripts
   (`engine/executors-transcripts.md`) and tools (`engine/executors-tools.md`);

@@ -196,7 +196,7 @@ fn a_delegate_change_refreshes_its_requesters_task_document() {
         &limits,
         CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
     );
-    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: 2, why: tasks::Hold::Budget }));
+    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::HoldTask { task: 2, why: tasks::Hold::Budget }));
     let out = finish_watch_outputs(&mut core, &limits);
     let mut delivered = false;
     for request in &out {

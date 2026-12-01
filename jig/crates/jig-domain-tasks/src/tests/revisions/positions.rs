@@ -7,7 +7,7 @@ fn a_held_task_names_the_position_of_its_hold_row() {
     let mut h = Harness::new();
     h.make(vec![task(1, &[])]);
     assert_eq!(live(&h, 1).hold, 0);
-    h.send(Event::Hold { task: 1, why: Hold::Stopped });
+    h.send(Event::HoldTask { task: 1, why: Hold::Stopped });
     assert_eq!(live(&h, 1).hold, 3);
     h.route(1, EscalationHolder::Person(9), 1);
     h.restart();
@@ -18,7 +18,7 @@ fn a_held_task_names_the_position_of_its_hold_row() {
         operation: Release { task: 1, revision: None, again: None, message: None },
     });
     assert_eq!(live(&h, 1).hold, 3);
-    h.send(Event::Hold { task: 1, why: Hold::Budget });
+    h.send(Event::HoldTask { task: 1, why: Hold::Budget });
     assert_eq!(live(&h, 1).hold, 5);
     let Stored::Hold(row) = &h.stored[&Key::Hold { task: 1, position: 5 }] else { panic!() };
     assert_eq!(row.held.why, Hold::Budget);
@@ -46,7 +46,11 @@ fn unanswered_questions_survive_reads_and_refuse_past_the_position_bound() {
     });
     h.send(Event::Started { task: 2, attempt: 1 });
     question_cycles(&mut h);
-    let seen = Some(crate::QuestionHolding { seen: true, reminder: None, reminded: false, deferral: None });
+    let seen = Some(crate::HoldingState {
+        heard: Some(crate::Heard { attempt: 1, at: Wall::EPOCH }),
+        mark: Some(Wall::EPOCH),
+        ..crate::HoldingState::EMPTY
+    });
     let expected = [
         crate::QuestionLine { message: 3, line: 5, answer: None, resolution: None, holding: seen.clone() },
         crate::QuestionLine { message: 1, line: 3, answer: None, resolution: None, holding: seen },

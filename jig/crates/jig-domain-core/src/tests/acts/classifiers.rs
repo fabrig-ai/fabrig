@@ -49,7 +49,7 @@ fn every_act_keeps_its_decision_admission() {
             },
         },
     );
-    send_task(&mut core, &limits, tasks::Event::Hold { task: HELD, why: tasks::Hold::Uncertain { entry: 1 } });
+    send_task(&mut core, &limits, tasks::Event::HoldTask { task: HELD, why: tasks::Hold::Uncertain { entry: 1 } });
     let revision = core.tasks.escalation(HELD).unwrap().escalation.revision();
     send_task(
         &mut core,

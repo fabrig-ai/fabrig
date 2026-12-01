@@ -57,12 +57,103 @@ pub fn read_result_kind(source: wire::ResultKind, limits: &wire::Limits) -> Resu
 
 /// Translate `MessageKind` to its durable value.
 pub fn message_kind(source: &domain::MessageKind, limits: &wire::Limits) -> Result<wire::MessageKind, wire::Problem> {
-    mapped::message_kind_to_record(source, &Context::new(limits, None))
+    message_kind_to_record(source, &Context::new(limits, None))
 }
 /// Read `MessageKind` from its durable value.
 pub fn read_message_kind(
     source: wire::MessageKind,
     limits: &wire::Limits,
 ) -> Result<domain::MessageKind, wire::Problem> {
-    mapped::message_kind_to_domain(source, &Context::new(limits, None))
+    message_kind_to_domain(source, &Context::new(limits, None))
+}
+
+// A connector offer lives on its holding, not in an inbox or an activity row.
+pub fn message_kind_to_record(
+    source: &domain::MessageKind,
+    context: &Context,
+) -> Result<wire::MessageKind, wire::Problem> {
+    use domain::MessageKind as D;
+    use wire::MessageKind as W;
+    Ok(match *source {
+        D::Escalation { task, revision } => W::Escalation(wire::EscalationMessage { task, revision }),
+        D::Proposal { proposer, proposal, kind } => {
+            W::Proposal(wire::ProposalMessage { proposer, proposal, kind: mapped::proposal_kind_to_record(&kind) })
+        }
+        D::PersonStalled { task } => W::PersonStalled(wire::StalledMessage { task }),
+        D::ProposalDecision { proposal, accepted } => W::ProposalDecision(wire::DecisionMessage { proposal, accepted }),
+        D::Words => W::Words,
+        D::EffectNotMade { entry } => W::EffectNotMade(wire::EffectMessage { entry }),
+        D::Amendment { revision } => W::Amendment(wire::AmendmentMessage { revision }),
+        D::Question => W::Question,
+        D::Answer { question } => W::Answer(wire::AnswerMessage { question }),
+        D::Notice { subscription, target, state } => {
+            W::Notice(wire::NoticeMessage { subscription, target, state: mapped::notice_state_to_record(&state) })
+        }
+        D::Timer { subscription } => W::Timer(wire::TimerMessage { subscription }),
+        D::News { subscription, class } => {
+            W::News(wire::NewsMessage { subscription, class: mapped::news_class_to_record(&class) })
+        }
+        D::Result(ref result) => {
+            W::Result(wire::ResultMessage { kind: super::result_kind_to_record(result, context)? })
+        }
+        D::Met { dependency, removed } => W::Met(wire::MetMessage { dependency, removed }),
+        D::FinishRequested { revision } => W::FinishRequested(wire::AmendmentMessage { revision }),
+        D::SettingsDecision { proposal, outcome } => W::SettingsDecision(wire::SettingsDecisionMessage {
+            proposal,
+            outcome: mapped::settings_outcome_to_record(&outcome),
+        }),
+        D::QuestionEnded { question } => W::QuestionEnded(wire::AnswerMessage { question }),
+        D::QuestionAnswered { question } => W::QuestionAnswered(wire::AnswerMessage { question }),
+        D::QuestionOwed => W::QuestionOwed,
+        D::NothingAwaited => W::NothingAwaited,
+        D::PassedQuestion { question } => W::PassedQuestion(wire::AnswerMessage { question }),
+        D::PassedAnswer { question } => W::PassedAnswer(wire::AnswerMessage { question }),
+        D::DeferralMet { question } => W::DeferralMet(wire::AnswerMessage { question }),
+        D::QuestionReminder { question } => W::QuestionReminder(wire::AnswerMessage { question }),
+        D::Holding | D::HoldingReminder | D::HoldingMet => {
+            return Err(wire::paths::WORD_KIND.problem(skein_codec::Reason::Tag));
+        }
+    })
+}
+
+pub fn message_kind_to_domain(
+    source: wire::MessageKind,
+    context: &Context,
+) -> Result<domain::MessageKind, wire::Problem> {
+    use domain::MessageKind as D;
+    use wire::MessageKind as W;
+    Ok(match source {
+        W::Escalation(wire::EscalationMessage { task, revision }) => D::Escalation { task, revision },
+        W::Proposal(wire::ProposalMessage { proposer, proposal, kind }) => {
+            D::Proposal { proposer, proposal, kind: mapped::proposal_kind_to_domain(kind) }
+        }
+        W::PersonStalled(wire::StalledMessage { task }) => D::PersonStalled { task },
+        W::ProposalDecision(wire::DecisionMessage { proposal, accepted }) => D::ProposalDecision { proposal, accepted },
+        W::Words => D::Words,
+        W::EffectNotMade(wire::EffectMessage { entry }) => D::EffectNotMade { entry },
+        W::Amendment(wire::AmendmentMessage { revision }) => D::Amendment { revision },
+        W::Question => D::Question,
+        W::Answer(wire::AnswerMessage { question }) => D::Answer { question },
+        W::Notice(wire::NoticeMessage { subscription, target, state }) => {
+            D::Notice { subscription, target, state: mapped::notice_state_to_domain(state) }
+        }
+        W::Timer(wire::TimerMessage { subscription }) => D::Timer { subscription },
+        W::News(wire::NewsMessage { subscription, class }) => {
+            D::News { subscription, class: mapped::news_class_to_domain(class) }
+        }
+        W::Result(wire::ResultMessage { kind }) => D::Result(super::result_kind_to_domain(kind, context)?),
+        W::Met(wire::MetMessage { dependency, removed }) => D::Met { dependency, removed },
+        W::FinishRequested(wire::AmendmentMessage { revision }) => D::FinishRequested { revision },
+        W::SettingsDecision(wire::SettingsDecisionMessage { proposal, outcome }) => {
+            D::SettingsDecision { proposal, outcome: mapped::settings_outcome_to_domain(outcome) }
+        }
+        W::QuestionEnded(wire::AnswerMessage { question }) => D::QuestionEnded { question },
+        W::QuestionAnswered(wire::AnswerMessage { question }) => D::QuestionAnswered { question },
+        W::QuestionOwed => D::QuestionOwed,
+        W::NothingAwaited => D::NothingAwaited,
+        W::PassedQuestion(wire::AnswerMessage { question }) => D::PassedQuestion { question },
+        W::PassedAnswer(wire::AnswerMessage { question }) => D::PassedAnswer { question },
+        W::DeferralMet(wire::AnswerMessage { question }) => D::DeferralMet { question },
+        W::QuestionReminder(wire::AnswerMessage { question }) => D::QuestionReminder { question },
+    })
 }

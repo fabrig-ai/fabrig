@@ -767,7 +767,8 @@ fn topic_ask(domain: &mut Domain, env: &Env<Limits>, ask: topics::Ask, raw: &mut
         topics::Ask::TopicNumbered { .. }
         | topics::Ask::CallNumbered { .. }
         | topics::Ask::CallReserved { .. }
-        | topics::Ask::Refused { .. } => return,
+        | topics::Ask::Refused { .. }
+        | topics::Ask::Holding { .. } => return,
     };
     domain.port.interests.remove(&subscription);
     for (_, interest) in &domain.port.interests {

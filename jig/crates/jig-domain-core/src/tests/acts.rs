@@ -1339,7 +1339,7 @@ fn a_procedure_repeat_is_refused_before_authority_and_its_uncertain_effect_keeps
             batch: Box::new([new]),
         },
     );
-    send_task(&mut core, &limits, tasks::Event::Hold { task: 1, why: tasks::Hold::Procedure });
+    send_task(&mut core, &limits, tasks::Event::HoldTask { task: 1, why: tasks::Hold::Procedure });
     let mut procedure = core.tasks.task(1).expect("procedure made").clone();
     let ask = jig_domain_people::PartyIntent::one(
         jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -1391,7 +1391,7 @@ fn measure_task(
             batch: Box::new([new]),
         },
     );
-    send_task(core, limits, tasks::Event::Hold { task: 7, why });
+    send_task(core, limits, tasks::Event::HoldTask { task: 7, why });
     core.tasks.task(7).expect("held task").revisions.hold
 }
 
@@ -1411,7 +1411,7 @@ fn measure_lifts_the_named_hold_and_replays_only_the_kept_answer() {
                 operation: tasks::Release { task: 7, revision: None, again: None, message: None },
             },
         );
-        send_task(&mut core, &limits, tasks::Event::Hold { task: 7, why: tasks::Hold::Procedure });
+        send_task(&mut core, &limits, tasks::Event::HoldTask { task: 7, why: tasks::Hold::Procedure });
     }
     let before = core.tasks.task(7).unwrap().clone();
     assert_eq!(before.revisions.hold, 3);
@@ -1435,7 +1435,7 @@ fn measure_lifts_the_named_hold_and_replays_only_the_kept_answer() {
     assert_eq!(due.phase, tasks::Phase::Active(tasks::Active::Due));
     assert_eq!(due.due_reason, tasks::Why::Measured);
     assert_eq!(due.revisions.hold, 3);
-    send_task(&mut core, &limits, tasks::Event::Hold { task: 7, why: tasks::Hold::Procedure });
+    send_task(&mut core, &limits, tasks::Event::HoldTask { task: 7, why: tasks::Hold::Procedure });
     let held_again = core.tasks.task(7).unwrap().clone();
     assert_eq!(held_again.revisions.hold, 4);
     assert_eq!(ask_now(&mut core, &limits, 4, measure), people::Outcome::Released { task: 7 });

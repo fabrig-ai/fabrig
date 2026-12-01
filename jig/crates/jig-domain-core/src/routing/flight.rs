@@ -379,6 +379,9 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         | tasks::Event::PreparationPaused { .. }
         | tasks::Event::PreparationCounted { .. }
         | tasks::Event::Hold { .. }
+        | tasks::Event::Settle { .. }
+        | tasks::Event::DeferHolding { .. }
+        | tasks::Event::HoldTask { .. }
         | tasks::Event::HoldFrom { .. }
         | tasks::Event::EffectsSettled { .. }
         | tasks::Event::Retained { .. }

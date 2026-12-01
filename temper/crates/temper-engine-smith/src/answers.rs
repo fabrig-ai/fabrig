@@ -1494,6 +1494,12 @@ fn deferral_problem(text: &mut Text, problem: &tasks::Problem, why: tasks::Defer
             text.add(b"'s bound, ")?;
             text.number(bound.as_nanos())
         }
+        DeferralRefusal::AtHorizon { horizon } => {
+            text.add(b"until at: the time is more than six hours ahead, past ")?;
+            text.number(horizon)
+        }
+        DeferralRefusal::HoldingNotHeld => text.add(b"the holding is not held here"),
+        DeferralRefusal::ConditionRoom => ordinary_task_problem(text, problem),
         DeferralRefusal::Circle { question } => {
             text.add(b"deferring question ")?;
             text.number(question)?;

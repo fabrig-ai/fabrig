@@ -109,6 +109,9 @@ pub fn is_answer(kind: &tasks::MessageKind) -> bool {
         tasks::MessageKind::Answer { .. } => true,
         tasks::MessageKind::Question
         | tasks::MessageKind::DeferralMet { .. }
+        | tasks::MessageKind::Holding
+        | tasks::MessageKind::HoldingReminder
+        | tasks::MessageKind::HoldingMet
         | tasks::MessageKind::QuestionReminder { .. }
         | tasks::MessageKind::PassedQuestion { .. }
         | tasks::MessageKind::PassedAnswer { .. }

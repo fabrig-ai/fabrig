@@ -60,6 +60,9 @@ pub fn words(word: &tasks::Word) -> Box<[u8]> {
         }
         tasks::MessageKind::QuestionEnded { question } => (b"Question ended unanswered ".as_slice(), question),
         tasks::MessageKind::DeferralMet { .. }
+        | tasks::MessageKind::Holding
+        | tasks::MessageKind::HoldingReminder
+        | tasks::MessageKind::HoldingMet
         | tasks::MessageKind::QuestionReminder { .. }
         | tasks::MessageKind::NothingAwaited
         | tasks::MessageKind::QuestionOwed

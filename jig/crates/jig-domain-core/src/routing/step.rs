@@ -45,6 +45,17 @@ pub(crate) fn step_tasks_with_charters(
     bindings: &[Option<tasks::CharterBinding>],
     out: &mut Queue<tasks::Request>,
 ) {
+    if let tasks::Event::DeferHolding { task, until, .. } = &event {
+        let subscription = match until {
+            tasks::DeferUntil::Answer { .. } => None,
+            tasks::DeferUntil::Task { .. } | tasks::DeferUntil::At { .. } => {
+                crate::fresh(&mut core.counters, crate::Family::Message)
+            }
+        };
+        let admission = tasks::HoldingAdmission { subscription, reads_project: core.task_reads_project(*task) };
+        tasks::step_with_holding_admission(&mut core.tasks, &env.with(env.limits.tasks), event, admission, out);
+        return;
+    }
     // These events can arrive after loads or effects. Stamp the fact only at the child entrance.
     if let tasks::Event::Make { creator, maker, reads_project, .. } = &mut event {
         *reads_project = maker.is_none() && core.creator_reads_project(*creator);

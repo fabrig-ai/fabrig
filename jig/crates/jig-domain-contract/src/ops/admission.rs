@@ -168,18 +168,40 @@ pub enum Refusal {
     },
 }
 
-/// The check that refused a question deferral (jig/docs/design/domain/tasks/deferrals.md, 3).
+/// The check that refused a deferral (jig/docs/design/domain/tasks/deferrals.md, 3).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum DeferralRefusal {
-    NotOpen { question: u64 },
-    NotHeld { question: u64 },
-    NoBound { question: u64 },
+    NotOpen {
+        question: u64,
+    },
+    NotHeld {
+        question: u64,
+    },
+    NoBound {
+        question: u64,
+    },
     Words,
-    Answer { question: u64 },
-    Task { task: u64 },
+    Answer {
+        question: u64,
+    },
+    Task {
+        task: u64,
+    },
     AtPast,
-    AtBound { question: u64, bound: Wall },
-    Circle { question: u64 },
+    AtBound {
+        question: u64,
+        bound: Wall,
+    },
+    AtHorizon {
+        horizon: u64,
+    },
+    Circle {
+        question: u64,
+    },
+    /// The named connector generation is not held here.
+    HoldingNotHeld,
+    /// The connector deferral has no number or room for its condition.
+    ConditionRoom,
 }
 
 /// `Refusal` location and reason returned to the root; batch-wide failures may have no single task

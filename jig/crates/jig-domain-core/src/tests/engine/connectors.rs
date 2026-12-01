@@ -977,6 +977,7 @@ fn a_topic_notifies_only_its_connector() {
                     | topics::Ask::Unsubscribed { .. }
                     | topics::Ask::Refused { .. }
                     | topics::Ask::Ended { .. }
+                    | topics::Ask::Holding { .. }
                     | topics::Ask::TopicNumbered { .. }
                     | topics::Ask::CallNumbered { .. }
                     | topics::Ask::CallReserved { .. }) => panic!("wrong topic ask: {other:?}"),

@@ -449,7 +449,7 @@ fn a_held_notice_carries_the_holds_revision() {
     let mut world = World::new(317, LIMITS);
     assert_eq!(world.make(Party::Person(REQUESTER), vec![task(REQUESTER, &[])]), Reply::Made(vec![REQUESTER]));
     assert_eq!(world.make(Party::Task(REQUESTER), vec![task(CHILD, &[])]), Reply::Made(vec![CHILD]));
-    world.send(Event::Hold { task: CHILD, why: Hold::Budget });
+    world.send(Event::HoldTask { task: CHILD, why: Hold::Budget });
     world.send(Event::Subscribe {
         reads_project: false,
         reply_to: ReplyTo::new(Token::new(REPLY)),

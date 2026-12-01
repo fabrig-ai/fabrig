@@ -1,45 +1,50 @@
-# Deferred questions
+# Deferrals
 
-Provisional, 2026-11-30. A question asked of a task at each of its
-holders: whether a run of the holder has seen it, a run's act deferring
-it until something named, what that does to the holder's wakes, the
-entries that bring it back, and how a deferral passes up and is kept.
-Written from `temper/docs/design/draft/deferred-questions.md`, 3 to 7
-and 11. A question's credit, its answer and its end are
-`lifecycle-endings.md`, 1; its pass-up at its bound `messages.md`, 2; the
-reminder a seen question left without a word gets is the stuck check's
-(`stuck.md`, 5); what those waiting see of a deferral, on the asker's
-wait and among the holder's received questions, is
-`../engine/waits.md`, 2 and 4.
+Provisional, 2026-11-30, revised 2026-12-01. A holding deferred by its
+holder until something named (`holdings.md`, 5): the act, what it
+waits for and for how long, what that does to the holder's wakes and
+reminders, the entries that bring it back, and how a question's
+deferral passes up and is kept; and where a question's holding is kept
+and when it is heard. Written from
+`temper/docs/design/draft/deferred-questions.md`, 3 to 7 and 11, and
+`temper/docs/design/draft/hint-backstop.md`, 4, 5 and 9. A holding, its
+receipt and its reminder are `holdings.md`'s. A question's credit, its
+answer and its end are `lifecycle-endings.md`, 1; its pass-up at its
+bound `messages.md`, 2; the walk that judges a question's reminder at a
+park is the stuck check's (`stuck.md`, 5); what those waiting see of a
+deferral, on the asker's wait and among the holder's received
+questions, is `../engine/waits.md`, 2 and 4.
 
 ## 1. In one page
 
-- **A holding** (2) is a question at one holder: its first holder, or a
-  task it was passed up to. Each keeps its own seen fact, reminder and
-  deferral.
-- **Seen** (2) is exact: a committed fence of the holder's attempt took
+- **A question's holding** (2) is a question at one holder: its first
+  holder, or a task it was passed up to (`holdings.md`, 7). Each keeps
+  its own heard fact, reminder and deferral.
+- **Heard** (2) is exact: a committed fence of the holder's attempt took
   the question's word or entry by its offered number. A question never
-  seen keeps the inbox's rules (`messages.md`, 2 and 3).
+  heard keeps the inbox's rules (`messages.md`, 2 and 3).
 - **Deferring** (3): `message`'s `defer` form names a question the task
-  holds, what it waits for (the answer to a question the task asked, a
-  task's end, or a time) and why. The act installs its condition in its
-  own commit, or is refused by name.
-- **Deferred, it wakes nothing** (4). When the condition is met, the task
-  is made due with an entry saying so; when it can no longer be met, the
-  deferral ends and the question is judged as seen and left open.
-- **Holding entries** (5): the met deferral and the stuck check's
-  reminder reach the next run as numbered entries, always offered, never
-  cut, until a fence takes them.
-- **The bound is the backstop** (6). A deferral moves no bound. Passed
-  up, the question starts a fresh holding, the old deferral shown as
-  context.
-- **Kept** (7) as droppable members, so the previous build reads every
-  question as unseen and undeferred, and an older build keeping a newer
-  store goes back to the inbox's rules.
+  holds, and a connector's `defer` one of its holdings on the holder's
+  behalf, with what it waits for (the answer to a question the task
+  asked, a task's end, or a time at most six hours ahead) and why. The
+  act installs its condition in its own commit, or is refused by name.
+- **Deferred, it wakes and reminds nothing** (4). When the condition is
+  met, the task is made due with an entry saying so; when it can no
+  longer be met, or six hours pass unmet, the deferral ends and the
+  holding is owed again (`holdings.md`, 6).
+- **Holding entries** (5): a connector holding's offer, the met deferral
+  and the reminder reach runs as numbered entries until a fence takes
+  them.
+- **A question's bound is its backstop** (6). A deferral moves no bound.
+  Passed up, the question starts a fresh holding, the old deferral
+  shown as context.
+- **Kept** (7) as droppable members, so an older build keeping a newer
+  store goes back to its own rules.
 
-## 2. Holdings and the seen fact
+## 2. A question's holding and its heard fact
 
-- **A holding** is the question at its current holder:
+- **A question's holding** (`holdings.md`, 7) is the question at its
+  current holder:
   - *at its first holder,* the task it was asked of, while it has not
     passed on: kept on the question's position at that task
     (`../../protocol/store/README.md`, 10.7);
@@ -54,29 +59,31 @@ wait and among the holder's received questions, is
   holding**: it wakes, quiets and reminds nothing, and its holder that
   was the first keeps only its right to answer (`messages.md`, 2) and
   its waiting section's line (`../engine/briefs.md`, 1.2). A delivery
-  of it still waiting in a former holder's inbox, never seen, keeps the
+  of it still waiting in a former holder's inbox, never heard, keeps the
   inbox's rules there.
-- **Seen.** A question is seen in its holding once a committed fence of
-  an attempt of its holder takes the question's word, at its first
+- **Heard.** A question is heard in its holding once a committed fence
+  of an attempt of its holder takes the question's word, at its first
   holder, or its passed-up entry, at a task it was passed up to, by its
   number among the attempt's exact offers (`messages.md`, 2, *Carried
   whole and read oldest first*). The tasks child records it in that
-  fence's own decision. A start list cut short, an offer the run
-  refused, and a relay committed but not reached by a fence leave it
-  unseen. What a run's parts cover, or the brief's waiting section
-  showing it, never makes it seen. Once seen it stays seen in that
-  holding, and later runs find it in their waiting section: a seen
-  passed-up entry is no longer carried as an entry.
-- **Unseen,** a question is judged as every other message: its waiting
+  fence's own decision, with the attempt and the fence's wall instant
+  as its receipt (`holdings.md`, 4). A start list cut short, an offer
+  the run refused, and a relay committed but not reached by a fence
+  leave it unheard. What a run's parts cover, or the brief's waiting
+  section showing it, never makes it heard. Once heard it stays heard
+  in that holding, and later runs find it in their waiting section: a
+  heard passed-up entry is no longer carried as an entry.
+- **Unheard,** a question is judged as every other message: its waiting
   delivery wakes the task when the run ends, as its kind's policy says
   (`messages.md`, 2, *Refused or unread, a message stays*, and 3). This
   document changes nothing for it, but that the deferral (4) quiets it
   too.
-- **Restored from the previous build,** a question's position holds no
-  seen fact. A question open at its first holder whose word that
-  holder's inbox no longer holds is read as seen at the restore, since
-  only a fence takes a question's word; a passed-up holding is read as
-  unseen, its entry carried again as before.
+- **Restored from an earlier build:** a seen fact with no receipt is
+  read as heard (`holdings.md`, 9). A question's position holding no
+  holding at all, open at its first holder, whose word that holder's
+  inbox no longer holds is read as heard at the restore, since only a
+  fence takes a question's word; a passed-up offer holding none is read
+  as unheard, its entry carried again as before.
 
 ## 3. Deferring a question
 
@@ -92,16 +99,25 @@ wait and among the holder's received questions, is
     `subscribe`'s timer names one.
 
   It sends the asker nothing.
+- **A connector's act:** its `defer` (`holdings.md`, 8), made on its
+  holder's behalf by the holder's own call to the connector's tool,
+  names one of its holdings by subject and generation, the calling
+  attempt, an `until` as below, and its words, 1 to 200 bytes on one
+  line. It is answered `deferred` or `defer_refused` in that decision,
+  and the connector words its own answer to the call.
 - **Admitted** for an open question N whose current holding is this
   task's (2), asked by `target`, whose asker has a `question` or `party`
   wait for it with a bound (`../engine/waits.md`, 4 and 5). The core
   stamps the act with that bound, read where the asker's waits are
   computed. A question with no such wait, as one asked of a task other
   than its asker's requester, has no backstop and is refused. Naming N
-  is the run's own act, so it needs no seen fact: a run may read a
+  is the run's own act, so it needs no heard fact: a run may read a
   question and defer it in the same turn. An attempt on a host tools'
   contract older than the one declaring the form can't call it
-  (`temper/docs/design/protocol/wires.md`, 7).
+  (`temper/docs/design/protocol/wires.md`, 7). A connector's `defer` is
+  admitted for a holding of its own that the task holds at that
+  generation, heard or not; it has no bound, so the six hours (below)
+  are its backstop and the bound's checks are a question's alone.
 - **Each `until`'s condition,** checked and installed in the act's own
   commit:
   - *answer:* Q must be a live credit of this task's own. Its credit is
@@ -115,15 +131,19 @@ wait and among the holder's received questions, is
     for its notice (`messages.md`, 4 and 5). A delegate's result, a
     person task's answer and a change landing are each a task's end.
     Met by its notice of T's end; dead by its notice `unreadable`.
-  - *at:* TIME after the act's instant and before N's bound; a timer
-    subscription, once, numbered by the core, in the same room. Met
-    when it fires.
+  - *at:* TIME after the act's instant, at most six hours after it,
+    and, for a question, before N's bound; a timer subscription, once,
+    numbered by the core, in the same room. Met when it fires.
 
   A deferral's watch or timer is an ordinary subscription of the
   holder's, counted in its room; the deferral names it as its
   condition, and its notice or timer word meets the deferral instead of
   waking the task by its own kind. A run's `unsubscribe` of it removes
   it and ends the deferral dead.
+- **Six hours at most** (the user, 2026-12-01): an `at` more than six
+  hours after the act's instant is refused, and a deferral until an
+  answer or a task's end still unmet six hours after its *since* ends
+  dead then (4).
 - **No circle of deferrals.** A deferral is refused where it closes a
   circle, checked as a new dependency is (`holds.md`, 7), over these
   edges: from a holding deferred until Q's answer, to Q's current
@@ -144,7 +164,9 @@ wait and among the holder's received questions, is
   identity (the subscription's number, none for an answer), and, once
   met, its entry's number (5).
 - **Its answer** is `Question N deferred`. **Its refusals,** each naming
-  the check that failed:
+  the check that failed, the `at` checks in the order past, bound,
+  six hours; a connector's `defer` is refused by the same checks, but
+  the bound's, and the connector words them:
 
   | Why | Words |
   |---|---|
@@ -157,16 +179,18 @@ wait and among the holder's received questions, is
   | task | `Refused: until task T: ` then the watch's own refusal, as `subscribe` answers it |
   | at, past | `Refused: until at: the time is not after now` |
   | at, bound | `Refused: until at: the time is not before question N's bound, B` (B in Unix-epoch nanoseconds) |
+  | at, six hours | `Refused: until at: the time is more than six hours ahead, past H` (H in Unix-epoch nanoseconds) |
   | at, room | as `subscribe` answers a full subscription room |
   | circle | `Refused: deferring question N so would close a circle of deferrals` |
 
 ## 4. What a deferral does
 
-- **No wake of its own.** While its holding is deferred, a question is
-  no reason for a run (`messages.md`, 6). The leftover pass at a run's
+- **No wake of its own, and no reminder.** While its holding is
+  deferred, it is not owed, so it is never reminded (`holdings.md`, 6),
+  and a question is no reason for a run (`messages.md`, 6). The leftover pass at a run's
   end, the stuck check (`stuck.md`, 4) and an escalation holder's wake
   on every message (`messages.md`, 3) all skip a delivery of a question
-  whose holding is seen or deferred. A fresh, unrelated message still
+  whose holding is heard or deferred. A fresh, unrelated message still
   wakes an escalation holder.
 - **Met, it makes the task due.** When the answer settles, the watched
   task ends or the time comes, the tasks child records the deferral met
@@ -181,9 +205,14 @@ wait and among the holder's received questions, is
   never made. An `at` is admitted only before the bound.
 - **Dead, it ends.** A deferral whose condition can no longer be met (3:
   its question ends unanswered, its watch ends unreadable, or its
-  condition is unsubscribed) ends in the decision that kills it, its
-  watch or timer removed. Its question is then judged as a seen
-  question left open (`stuck.md`, 4), in that decision.
+  condition is unsubscribed), or that is unmet six hours after its
+  *since* (3), ends in the decision that kills it, its watch or timer
+  removed. Its holding is then owed again, its pace mark that instant
+  (`holdings.md`, 6): a connector holding is due its reminder at once,
+  and a question is judged as a heard question left open (`stuck.md`,
+  4), in that decision. A holding that ends its deferral unheard is
+  heard then, its receipt the deferral's own attempt and *since*,
+  since that act named it (`holdings.md`, 4).
 - **A run in between** finds the deferred question in its waiting
   section with its deferral (`../engine/briefs.md`, 1.2), and may answer
   it early or defer it again.
@@ -199,36 +228,43 @@ wait and among the holder's received questions, is
 
 ## 5. Holding entries
 
-- **Two kinds:** a met deferral, and the stuck check's reminder of a
-  seen question left without a word (`stuck.md`, 5). Each is kept on its
-  holding until a fence takes it, and reaches runs as an entry read as
-  a passed-up question is (`messages.md`, 2, *Entries are read as
-  messages are*): projected, taking no inbox room, waking the task on
-  arrival.
+- **Three kinds:** a connector holding's offer (`holdings.md`, 3), a
+  met deferral, and the reminder of a heard holding left owed
+  (`holdings.md`, 6). Each is kept on its holding until a fence takes
+  it, and reaches runs as an entry read as a passed-up question is
+  (`messages.md`, 2, *Entries are read as messages are*): projected,
+  taking no inbox room, waking the task on arrival.
 - **Numbered by the core** in the decision that makes it, a fresh
   message number, as a nothing-awaited notice's is (`lifecycle.md`, 2).
   Several made in one decision are numbered together and share one
   activation.
 - **Always offered, never cut.** Each is offered to every run whatever
-  its parts, and its kind is `question` among the run's reasons, so the
-  part for questions is read (`messages.md`, 6). A run's start carries
-  every pending holding entry within its inbox's room before any other
-  message, the rest filling what is left, oldest first; one past the
-  room waits for the next run. They are carried in number order with
-  the rest.
+  its parts; a question's kind is `question` among the run's reasons, so
+  the part for questions is read, and a connector holding's `news`
+  (`messages.md`, 6). A run's start carries every pending reminder and
+  met entry within its inbox's room before any other message, the rest,
+  connector holdings' offers among them, filling what is left, oldest
+  first (`holdings.md`, 3); one past the room waits for relay or the
+  next run. They are carried in number order with the rest.
 - **Taken by a fence** that reaches its number among the attempt's
-  exact offers: a met entry's taking ends its deferral, and a
-  reminder's spends the holding's once (`stuck.md`, 5). One left
-  untaken, refused or past a fence, wakes the task again when the run
-  ends, as an unread message would.
-- **From** the question's asker, so its line names who asked.
+  exact offers: an offer's taking makes its holding heard (`holdings.md`,
+  4); a met entry's ends its deferral and moves the holding's pace mark;
+  a reminder's spends the holding's reminder for that hearing and moves
+  its mark (`holdings.md`, 6). One left untaken, refused or past a
+  fence, wakes the task again when the run ends, as an unread message
+  would.
+- **From** the question's asker, so its line names who asked; a
+  connector holding's from its owner, as that connector's news is.
 - **Its words:**
   - met: `Your deferral of question N is met: CAUSE. You deferred it because WHY. Answer it, or defer it again.`,
     CAUSE `the answer to question Q has come`, `task T has ended` or
     `the time you named has come`;
-  - reminder: `Question N is still open: answer it, or defer it naming what you wait for.`
+  - reminder: `Question N is still open: answer it, or defer it naming what you wait for.`;
+  - a connector holding's met: `Your deferral of SUBJECT is met: CAUSE. You deferred it because WHY. Settle it, or defer it again.`,
+    and its offer and reminder as `holdings.md`, 3 and 6 give them.
 
-  N is the question's own number, the one the answer form takes.
+  N is the question's own number, the one the answer form takes;
+  SUBJECT the holding's subject as its owner names it.
 
 ## 6. The bound, the pass-up and the end
 
@@ -240,8 +276,8 @@ wait and among the holder's received questions, is
   former one (2): its deferral's condition is disarmed, and the
   deferral, its `until`, reason, *since* and attempt, is kept on the new
   offer as **context**, shown to the new holder (`../engine/briefs.md`,
-  1.2). The new holding is unseen, with no deferral and its reminder
-  unspent; the new holder may defer it in turn. A party holder keeps
+  1.2). The new holding is unheard, with no deferral, its reminder
+  unspent and no pace mark; the new holder may defer it in turn. A party holder keeps
   the context for the next task holder, which shows the deferral of the
   last task holding it left, none where that one had none.
 - **At the last holder** the question is overdue (`proposals.md`,
@@ -252,7 +288,7 @@ wait and among the holder's received questions, is
   condition in that decision. A question ending unanswered, or its
   holder ending, ends its holding the same way.
 - **Moved.** A move that gives a question a new first holder
-  (`changes.md`) starts its holding afresh there, unseen and
+  (`changes.md`) starts its holding afresh there, unheard and
   undeferred, disarming the old deferral's condition.
 
 ## 7. Kept
@@ -260,34 +296,39 @@ wait and among the holder's received questions, is
 - **Optional members, read as none, kept as droppable** (`../../protocol/store/layouts.md`, 5.6):
   the holding on a question's position, and the holding and the context
   on an asker's offer, in the tasks family's schema; each a
-  `droppable` option with its default `none`. The previous build's
-  store reads every question as unseen and undeferred (2, *Restored from
-  the previous build*), and an older build keeping a newer store drops
-  them and goes back to the inbox's rules; the watch or timer a dropped
-  deferral named then wakes its task once, as a plain notice or timer
-  word.
+  `droppable` option with its default `none`; within a holding, its
+  receipt and its pace mark (`holdings.md`, 9). A store of an earlier
+  build reads as 2, *Restored from an earlier build*, says, and an
+  older build keeping a newer store drops them and goes back to its own
+  rules; the watch or timer a dropped deferral named then wakes its
+  task once, as a plain notice or timer word. A connector holding keeps
+  its deferral in its own row (`holdings.md`, 9).
 - **The act's answer and refusals keep the previous layout too:** the
   answer is the `sent` call part with a `droppable` mark `deferred`, its
   message the question's number; a refusal is a `TaskProblem` with a
   `droppable` member naming the deferral's check, beside a `why` the
   previous build reads (`State` for each, `Circle` for a circle, the
-  watch's own for a `task` until). An older build drops them and renders
-  `Message N sent` and the bare refusal.
-- **The entries' kinds,** `deferral_met` and `question_reminder` among
-  the stored message kinds, are projected and never written as an
-  inbox word or an activity line, so no stored value holds them.
+  watch's own for a `task` until). The six hours' refusal is a further
+  `droppable` member beside the deferral's check, so the previous build
+  drops it and renders the bare refusal too. An older build drops them
+  and renders `Message N sent` and the bare refusal.
+- **The entries' kinds,** `deferral_met`, `question_reminder` and the
+  connector holdings' kinds among the stored message kinds, are
+  projected and never written as an inbox word or an activity line, so
+  no stored value holds them.
 - **A restart keeps a deferral** and its condition: a credit and a watch
   survive as they do, and a timer re-arms as every timer does. A time
   that passed while the engine was down is met at the restart, as a
-  timer's is. A pending entry keeps its number.
+  timer's is, and six hours that passed end their deferral at the
+  restart. A pending entry keeps its number.
 - **Tested both ways:** the previous layout opened by this build, and a
   store holding a committed deferral, a pending entry and a defer's call
   answer reopened by the previous build's plan.
 
 ## 8. Open questions
 
-- Deferring proposals, escalations and words, once questions show the
-  shape works (the draft, 12).
+- Deferring proposals, escalations and words as holdings
+  (`holdings.md`, 10).
 - A reminder inside the run: `wait` answering that a question is still
   open before it parks, which crosses smith's boundary (the draft, 12).
 - What `until` can name beyond an answer, a task and a time.
