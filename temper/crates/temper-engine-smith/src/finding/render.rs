@@ -4,7 +4,11 @@ use alloc::boxed::Box;
 use skein_lib::{List, Writer, bytes};
 use smith_domain_run::HostAnswer;
 use temper_engine_domain::FindingToolAnswer;
-use temper_engine_domain_forge::{self as f, settings::AreaOwner};
+use temper_engine_domain_forge::{
+    self as f,
+    findings::{DeferUntil, HoldingState},
+    settings::AreaOwner,
+};
 
 pub(crate) fn render(answer: &FindingToolAnswer, cap: usize) -> HostAnswer {
     if let FindingToolAnswer::List(doc) = answer {
@@ -13,7 +17,7 @@ pub(crate) fn render(answer: &FindingToolAnswer, cap: usize) -> HostAnswer {
     let mut text = Text::new();
     let result = match answer {
         FindingToolAnswer::Write(reply) => write(&mut text, reply),
-        FindingToolAnswer::Show { project, number, finding } => shown(&mut text, *project, *number, finding.as_ref()),
+        FindingToolAnswer::Show { project, number, finding } => shown(&mut text, *project, *number, finding.as_deref()),
         FindingToolAnswer::List(_) => unreachable!("list uses whole rows"),
     };
     let result = match result {
@@ -152,7 +156,7 @@ fn write(text: &mut Text, reply: &f::FindingReply) -> Result<bool, Problem> {
     }
     Ok(false)
 }
-fn row(text: &mut Text, project: u32, row: &f::FindingRow) -> Result<(), Problem> {
+fn row(text: &mut Text, project: u32, row: &f::FindingRow, list: bool) -> Result<(), Problem> {
     identity(text, project, row.number)?;
     text.add(b" ")?;
     text.add(match row.state {
@@ -179,8 +183,74 @@ fn row(text: &mut Text, project: u32, row: &f::FindingRow) -> Result<(), Problem
     text.literal(row.area.as_deref().unwrap_or(b"-"))?;
     text.add(b" ")?;
     holder(text, row.holder)?;
+    if list {
+        text.add(b" ")?;
+        match &row.delivery {
+            None => text.add(b"-")?,
+            Some(f::Delivery::Unknown) => text.add(b"delivery unknown")?,
+            Some(f::Delivery::Held { state, .. }) => delivery_state(text, state)?,
+        }
+    }
     text.add(b": ")?;
     text.literal(&row.title)
+}
+fn delivery_state(text: &mut Text, state: &HoldingState) -> Result<(), Problem> {
+    match state {
+        HoldingState::Delivered => text.add(b"unheard"),
+        HoldingState::Blocked => text.add(b"blocked"),
+        HoldingState::Heard { .. } => text.add(b"owed"),
+        HoldingState::Settled => text.add(b"settled"),
+        HoldingState::Deferred { until, .. } => {
+            text.add(b"deferred until ")?;
+            match *until {
+                DeferUntil::Answer { question } => {
+                    text.add(b"the answer to question ")?;
+                    text.number(question)
+                }
+                DeferUntil::Task { task } => {
+                    text.add(b"task ")?;
+                    text.number(task)?;
+                    text.add(b" ends")
+                }
+                DeferUntil::At { at } => {
+                    text.add(b"Unix-epoch ns ")?;
+                    text.number(at.as_nanos())
+                }
+            }
+        }
+    }
+}
+fn holding(text: &mut Text, delivery: &f::Delivery) -> Result<(), Problem> {
+    text.add(b"\nholding: ")?;
+    let f::Delivery::Held { task, generation, since, state, raised } = delivery else {
+        return text.add(b"delivery unknown");
+    };
+    holder(text, f::Holder::Task(*task))?;
+    text.add(b", generation ")?;
+    text.number(*generation)?;
+    text.add(b", ")?;
+    delivery_state(text, state)?;
+    match state {
+        HoldingState::Delivered | HoldingState::Blocked => {
+            text.add(b" since ")?;
+            text.number(since.as_nanos())?;
+            if *raised {
+                text.add(b", raised to the project's owners")?;
+            }
+        }
+        HoldingState::Heard { attempt, at } => {
+            text.add(b": heard by attempt ")?;
+            text.number(u64::from(*attempt))?;
+            text.add(b" at ")?;
+            text.number(at.as_nanos())?;
+        }
+        HoldingState::Deferred { words, .. } => {
+            text.add(b", because ")?;
+            text.literal(words)?;
+        }
+        HoldingState::Settled => {}
+    }
+    Ok(())
 }
 fn tier_no_longer_run(text: &mut Text, tier: &[u8]) -> Result<(), Problem> {
     text.add(b"tier ")?;
@@ -188,7 +258,7 @@ fn tier_no_longer_run(text: &mut Text, tier: &[u8]) -> Result<(), Problem> {
     text.add(b", no longer run")
 }
 fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(), Problem> {
-    row(text, project, &finding.row)?;
+    row(text, project, &finding.row, false)?;
     text.add(b"\nfiler: ")?;
     holder(
         text,
@@ -197,6 +267,9 @@ fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(),
             f::Filer::Party(n) => f::Holder::Party(n),
         },
     )?;
+    if let Some(delivery) = &finding.row.delivery {
+        holding(text, delivery)?;
+    }
     text.add(b"\nat: ")?;
     text.number(finding.row.at.as_nanos())?;
     if let Some(why) = &finding.row.why {
@@ -259,7 +332,7 @@ fn list_lines(doc: &f::Findings) -> Result<List<Box<[u8]>>, Problem> {
     lines.push(text.finish(false)?.into_parts().0).expect("one triager");
     for finding in &doc.rows {
         let mut text = Text::new();
-        row(&mut text, doc.project, finding)?;
+        row(&mut text, doc.project, finding, true)?;
         if let Some(tier) = &finding.no_longer_run {
             text.literal(b" \xc2\xb7 ")?;
             tier_no_longer_run(&mut text, tier)?;

@@ -619,3 +619,52 @@ fn check_flakes_file_with_a_signature_and_count_only_equal_open_flakes_in_the_pr
     assert_eq!(write.row.number, 2);
     assert_eq!(write.row.seen, Some(1));
 }
+
+#[test]
+fn finding_row_projects_the_holding_or_its_legacy_delivery() {
+    use crate::findings::{DeferUntil, Delivery, FindingHolding, HoldingState};
+
+    let d = domain();
+    let mut finding = blamed_red(174, FindingState::New);
+    let since = Wall::from_nanos(10);
+    let area_holder = Holder::Party(4);
+    for (state, raised) in [
+        (HoldingState::Delivered, true),
+        (HoldingState::Blocked, false),
+        (HoldingState::Heard { attempt: 3, at: Wall::from_nanos(20) }, false),
+        (
+            HoldingState::Deferred {
+                until: DeferUntil::Answer { question: 41 },
+                words: b"grouping with 2/162".as_slice().into(),
+            },
+            false,
+        ),
+        (HoldingState::Settled, false),
+    ] {
+        finding.holding =
+            Some(FindingHolding { holder: Some(17817), generation: 2, since, state: state.clone(), due: None, raised });
+        let row = d.finding_row(&finding, area_holder);
+        assert_eq!(row.holder, area_holder);
+        assert_eq!(row.delivery, Some(Delivery::Held { task: 17817, generation: 2, since, state, raised }));
+    }
+
+    finding.holding = Some(FindingHolding::unassigned(since));
+    assert_eq!(d.finding_row(&finding, Holder::Task(57)).delivery, None);
+
+    finding.holding = None;
+    for (state, holder, expected) in [
+        (FindingState::New, Holder::Task(57), Some(Delivery::Unknown)),
+        (FindingState::New, area_holder, None),
+        (FindingState::New, Holder::Role(0), None),
+        (FindingState::Routed, area_holder, Some(Delivery::Unknown)),
+        (FindingState::Backlog, Holder::Task(57), None),
+        (FindingState::Dropped, Holder::Task(57), None),
+    ] {
+        finding.state = state;
+        finding.goal = if state == FindingState::Routed { Some(17817) } else { None };
+        assert_eq!(d.finding_row(&finding, holder).delivery, expected, "{state:?}, {holder:?}");
+    }
+    finding.state = FindingState::New;
+    finding.cleared = Some(FindingCleared { run: 13, at: since });
+    assert_eq!(d.finding_row(&finding, Holder::Task(57)).delivery, None);
+}

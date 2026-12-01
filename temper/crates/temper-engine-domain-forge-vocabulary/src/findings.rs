@@ -528,6 +528,20 @@ pub struct FindingRow {
     pub reason: Option<Box<[u8]>>,
     pub cleared: Option<FindingClearing>,
     pub no_longer_run: Option<Box<[u8]>>,
+    pub delivery: Option<Delivery>,
+}
+/// A finding's delivery (temper/docs/design/domain/finding-holdings.md, 4 and 9).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Delivery {
+    /// An earlier build's finding, open and held by a task.
+    Unknown,
+    Held {
+        task: u64,
+        generation: u64,
+        since: Wall,
+        state: HoldingState,
+        raised: bool,
+    },
 }
 /// Clearing shown beside a finding (domain/red-findings.md, 6 and 10).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -608,6 +622,30 @@ impl Finding {
                 None => None,
             },
             no_longer_run: None,
+            delivery: self.delivery(holder),
+        }
+    }
+
+    fn delivery(&self, holder: Holder) -> Option<Delivery> {
+        if let Some(holding) = &self.holding {
+            return Some(Delivery::Held {
+                task: holding.holder?,
+                generation: holding.generation,
+                since: holding.since,
+                state: holding.state.clone(),
+                raised: holding.raised,
+            });
+        }
+        if self.cleared.is_some() {
+            return None;
+        }
+        match self.state {
+            FindingState::Routed => Some(Delivery::Unknown),
+            FindingState::New => match holder {
+                Holder::Task(_) => Some(Delivery::Unknown),
+                Holder::Party(_) | Holder::Role(_) => None,
+            },
+            FindingState::Backlog | FindingState::Dropped => None,
         }
     }
 }

@@ -4,6 +4,8 @@ use alloc::boxed::Box;
 use jig::render::Text;
 use skein_json::writer::Encoder;
 
+mod delivery;
+
 fn holder(value: &w::Holder, out: &mut Text) {
     match value {
         w::Holder::Task(task) => {
@@ -73,7 +75,7 @@ fn severity(value: &w::Severity) -> &'static [u8] {
         w::Severity::High => b"high",
     }
 }
-fn row_text(project: u32, row: &w::FindingRow, out: &mut Text) {
+fn row_text(project: u32, row: &w::FindingRow, list: bool, out: &mut Text) {
     reference(project, row.number, out);
     for word in [state(&row.state), kind(&row.kind), severity(&row.severity), row.area.as_deref().unwrap_or(b"-")] {
         out.put(b" \xc2\xb7 ");
@@ -81,6 +83,10 @@ fn row_text(project: u32, row: &w::FindingRow, out: &mut Text) {
     }
     out.put(b" \xc2\xb7 ");
     holder(&row.holder, out);
+    if list {
+        out.put(b" \xc2\xb7 ");
+        delivery::short(row.delivery.as_ref(), out);
+    }
     out.put(b" \xc2\xb7 ");
     out.put(&row.title);
     if let Some(cleared) = &row.cleared {
@@ -145,7 +151,7 @@ fn list_text(findings: &w::Findings, out: &mut Text) {
     holder(&findings.holder, out);
     out.put(b"\n");
     for row in &findings.rows {
-        row_text(findings.project, row, out);
+        row_text(findings.project, row, true, out);
         if row.cleared.is_none()
             && let Some(tier) = &row.no_longer_run
         {
@@ -159,7 +165,7 @@ fn list_text(findings: &w::Findings, out: &mut Text) {
     }
 }
 fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
-    row_text(project, &detail.row, out);
+    row_text(project, &detail.row, false, out);
     out.put(b"\nfiler: ");
     match &detail.filer {
         w::Filer::Task(task) => {
@@ -174,6 +180,9 @@ fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
     out.put(b"\nfiled: ");
     out.number(detail.row.at);
     out.put(b"\n");
+    if let Some(delivery) = &detail.row.delivery {
+        delivery::holding(delivery, out);
+    }
     if let Some(why) = &detail.row.why {
         out.put(b"handed on: ");
         out.put(why);
@@ -501,7 +510,7 @@ fn owner_json(value: &w::AreaOwner, out: &mut Encoder) {
     }
     out.object_end();
 }
-pub(crate) fn row_fields(project: u32, row: &w::FindingRow, out: &mut Encoder) {
+pub(crate) fn row_fields(project: u32, row: &w::FindingRow, include_delivery: bool, out: &mut Encoder) {
     out.key(b"project");
     out.unsigned(u64::from(project));
     out.key(b"number");
@@ -519,6 +528,10 @@ pub(crate) fn row_fields(project: u32, row: &w::FindingRow, out: &mut Encoder) {
     optional(row.area.as_deref(), out);
     out.key(b"holder");
     held_json(&row.holder, out);
+    if include_delivery {
+        out.key(b"delivery");
+        delivery::json(row.delivery.as_ref(), out);
+    }
     out.key(b"at");
     out.unsigned(row.at);
     out.key(b"why");
@@ -577,7 +590,7 @@ fn list_json(findings: &w::Findings, out: &mut Encoder) {
     out.array_start();
     for row in &findings.rows {
         out.object_start();
-        row_fields(findings.project, row, out);
+        row_fields(findings.project, row, true, out);
         out.object_end();
     }
     out.array_end();
@@ -596,7 +609,7 @@ fn list_json(findings: &w::Findings, out: &mut Encoder) {
 }
 fn show_json(project: u32, detail: &w::FindingDetail, out: &mut Encoder) {
     out.object_start();
-    row_fields(project, &detail.row, out);
+    row_fields(project, &detail.row, true, out);
     out.key(b"blame");
     blame_json(detail.blame.as_ref(), out);
     out.key(b"body");

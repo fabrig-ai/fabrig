@@ -135,7 +135,7 @@ fn encode(project: u32, rows: &[w::FindingRow], out: &mut Encoder) {
     out.array_start();
     for row in rows {
         out.object_start();
-        finding::render::row_fields(project, row, out);
+        finding::render::row_fields(project, row, false, out);
         out.key(b"stands");
         out.object_start();
         out.key(b"kind");

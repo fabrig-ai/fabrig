@@ -276,6 +276,7 @@ fn row(number: u32) -> f::FindingRow {
         reason: None,
         cleared: None,
         no_longer_run: None,
+        delivery: None,
     }
 }
 #[test]
@@ -307,13 +308,13 @@ fn finding_answers_use_the_tools_words_and_mark_refusals_as_errors() {
     let shown = answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
         project: 3,
         number: 12,
-        finding: Some(f::FindingAnswer {
+        finding: Some(Box::new(f::FindingAnswer {
             row: f::FindingRow { goal: Some(99), reason: Some(b"duplicate".as_slice().into()), ..row(12) },
             body: "reproduce é".as_bytes().into(),
             filer: f::Filer::Task(2),
             blame: None,
             outlook: Box::new([]),
-        }),
+        })),
     })));
     assert!(!shown.error());
     assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nfiler: task 2\nat: 19\nwhy: flake\ngoal: task 99\nreason: duplicate\n\nreproduce é".as_bytes());
@@ -331,17 +332,17 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
         areas_from: None,
     }))));
     assert!(!listed.error());
-    assert_eq!(listed.text(), "triager (-, task 40)\n3/12 new red high tests task 40: boot flaké · tier nightly, no longer run\n3/11 new red high tests task 40: boot flaké".as_bytes());
+    assert_eq!(listed.text(), "triager (-, task 40)\n3/12 new red high tests task 40 -: boot flaké · tier nightly, no longer run\n3/11 new red high tests task 40 -: boot flaké".as_bytes());
     let shown = answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
         project: 3,
         number: 12,
-        finding: Some(f::FindingAnswer {
+        finding: Some(Box::new(f::FindingAnswer {
             row: retired,
             body: b"reproduce".as_slice().into(),
             filer: f::Filer::Task(2),
             blame: None,
             outlook: Box::new([]),
-        }),
+        })),
     })));
     assert!(!shown.error());
     assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nfiler: task 2\nat: 19\nwhy: flake\ntier nightly, no longer run\n\nreproduce".as_bytes());
@@ -352,13 +353,13 @@ fn finding_show_separates_the_body_and_outlook() {
     let shown = answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
         project: 3,
         number: 12,
-        finding: Some(f::FindingAnswer {
+        finding: Some(Box::new(f::FindingAnswer {
             row: row(12),
             body: b"reproduce".as_slice().into(),
             filer: f::Filer::Task(2),
             blame: None,
             outlook: b"Repair: you decide\nAttempts: 0 of 2".as_slice().into(),
-        }),
+        })),
     })));
     assert!(!shown.error());
     assert!(shown.text().ends_with(b"\n\nreproduce\n\nRepair: you decide\nAttempts: 0 of 2"));
@@ -404,12 +405,12 @@ fn finding_list_fits_whole_lines_and_counts_every_omitted_entry() {
         areas_from: None,
     };
     let answer = engine::CallAnswer::Finding(Box::new(Answer::List(doc)));
-    let first = "tests (charter 13, task 40): Suite\ntriager (task 40, task 40)\n3/12 new red high tests task 40: boot flaké\nand 2 more";
+    let first = "tests (charter 13, task 40): Suite\ntriager (task 40, task 40)\n3/12 new red high tests task 40 -: boot flaké\nand 2 more";
     let rendered = crate::answer_bounded(&answer, u32::try_from(first.len()).unwrap());
     assert!(!rendered.error());
     assert_eq!(rendered.text(), first.as_bytes());
     let whole = crate::answer(&answer);
-    assert!(core::str::from_utf8(whole.text()).unwrap().ends_with("3/10 new red high tests task 40: boot flaké"));
+    assert!(core::str::from_utf8(whole.text()).unwrap().ends_with("3/10 new red high tests task 40 -: boot flaké"));
     for bound in 0..=whole.text().len() {
         let rendered = crate::answer_bounded(&answer, u32::try_from(bound).unwrap());
         assert!(rendered.text().len() <= bound);
@@ -508,4 +509,92 @@ fn finding_tool_list_names_a_file_area_without_an_owner() {
         rendered.text(),
         b"areas from .temper/areas.toml at abababababab\nstore no owner: The store\ntriager (-, role 0)"
     );
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, clippy::disallowed_methods, reason = "whole rendered lines are checked as UTF-8")]
+fn finding_show_and_list_print_every_delivery_state() {
+    use f::findings::{DeferUntil, HoldingState};
+    let held = |state, raised| {
+        Some(f::Delivery::Held { task: 17817, generation: 2, since: Wall::from_nanos(10), state, raised })
+    };
+    let deferred =
+        |until| held(HoldingState::Deferred { until, words: b"grouping with 2/162".as_slice().into() }, false);
+    for (delivery, short, holding_line) in [
+        (held(HoldingState::Delivered, false), "unheard", "\nholding: task 17817, generation 2, unheard since 10"),
+        (
+            held(HoldingState::Delivered, true),
+            "unheard",
+            "\nholding: task 17817, generation 2, unheard since 10, raised to the project's owners",
+        ),
+        (held(HoldingState::Blocked, false), "blocked", "\nholding: task 17817, generation 2, blocked since 10"),
+        (
+            held(HoldingState::Blocked, true),
+            "blocked",
+            "\nholding: task 17817, generation 2, blocked since 10, raised to the project's owners",
+        ),
+        (
+            held(HoldingState::Heard { attempt: 3, at: Wall::from_nanos(20) }, false),
+            "owed",
+            "\nholding: task 17817, generation 2, owed: heard by attempt 3 at 20",
+        ),
+        (
+            deferred(DeferUntil::Answer { question: 41 }),
+            "deferred until the answer to question 41",
+            "\nholding: task 17817, generation 2, deferred until the answer to question 41, because grouping with 2/162",
+        ),
+        (
+            deferred(DeferUntil::Task { task: 57 }),
+            "deferred until task 57 ends",
+            "\nholding: task 17817, generation 2, deferred until task 57 ends, because grouping with 2/162",
+        ),
+        (
+            deferred(DeferUntil::At { at: Wall::from_nanos(30) }),
+            "deferred until Unix-epoch ns 30",
+            "\nholding: task 17817, generation 2, deferred until Unix-epoch ns 30, because grouping with 2/162",
+        ),
+        (held(HoldingState::Settled, false), "settled", "\nholding: task 17817, generation 2, settled"),
+        (Some(f::Delivery::Unknown), "delivery unknown", "\nholding: delivery unknown"),
+        (None, "-", ""),
+    ] {
+        let (holder, holder_words) =
+            if delivery.is_some() { (f::Holder::Task(17817), "task 17817") } else { (f::Holder::Party(8), "party 8") };
+        let row = f::FindingRow {
+            holder,
+            delivery,
+            area: None,
+            title: b"Red after landing on main: tier slow".as_slice().into(),
+            ..row(174)
+        };
+        let show = answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
+            project: 2,
+            number: 174,
+            finding: Some(Box::new(f::FindingAnswer {
+                row: row.clone(),
+                body: b"reproduce".as_slice().into(),
+                filer: f::Filer::Party(8),
+                blame: None,
+                outlook: Box::new([]),
+            })),
+        })));
+        assert!(!show.error());
+        let expected = format!(
+            "2/174 new red high - {holder_words}: Red after landing on main: tier slow\nfiler: party 8{holding_line}\nat: 19\nwhy: flake\n\nreproduce"
+        );
+        assert_eq!(core::str::from_utf8(show.text()).unwrap(), expected);
+        let list = answer(&engine::CallAnswer::Finding(Box::new(Answer::List(f::Findings {
+            project: 2,
+            rows: Box::new([row]),
+            areas: Box::new([]),
+            triager: None,
+            holder,
+            cut: false,
+            areas_from: None,
+        }))));
+        assert!(!list.error());
+        let expected = format!(
+            "triager (-, {holder_words})\n2/174 new red high - {holder_words} {short}: Red after landing on main: tier slow"
+        );
+        assert_eq!(core::str::from_utf8(list.text()).unwrap(), expected);
+    }
 }

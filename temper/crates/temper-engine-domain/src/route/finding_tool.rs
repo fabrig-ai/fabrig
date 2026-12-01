@@ -106,7 +106,11 @@ pub(crate) fn call(
         }
         FindingCall::Show { number } => {
             let funds = findings::triager_funds(domain, project, named);
-            let finding = findings::read_by(domain, env, project, number, by, roster, Some(&caller.context), funds);
+            let finding =
+                match findings::read_by(domain, env, project, number, by, roster, Some(&caller.context), funds) {
+                    Some(finding) => Some(Box::new(finding)),
+                    None => None,
+                };
             host_route::read(
                 domain,
                 to,

@@ -641,6 +641,7 @@ fn finding_root_with(count: u32, kind: temper_client_protocol_wire::v1::FindingK
                     reason: None,
                     cleared: None,
                     no_longer_run: None,
+                    delivery: None,
                 })
                 .collect::<Vec<_>>();
             let document = w::Findings {

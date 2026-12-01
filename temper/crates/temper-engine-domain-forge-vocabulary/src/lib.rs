@@ -112,8 +112,8 @@ pub use drafts::{
 };
 pub use findings::{
     AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, BlameMove, BlameStrength,
-    BlamedGoal, BlamedLanding, CheckFlake, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer, Finding,
-    FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone, FindingHolding, FindingKind,
+    BlamedGoal, BlamedLanding, CheckFlake, Delivery, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer,
+    Finding, FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone, FindingHolding, FindingKind,
     FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature, FindingState, FindingWrite, Findings,
     FindingsFilter, HandFinding, HandFindingAnswer, Holder, HoldingState, RepairAct, RepairJudging, Severity, Triage,
     TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject, owner,
