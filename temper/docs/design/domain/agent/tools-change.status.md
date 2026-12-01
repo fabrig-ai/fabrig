@@ -1,6 +1,6 @@
 # tools-change: status
 
-2026-11-30. Where the tree's code lags or departs from [tools-change.md](tools-change.md).
+2026-12-01. Where the tree's code lags or departs from [tools-change.md](tools-change.md).
 
 
 
@@ -20,3 +20,7 @@ real-model or browser outcome.
   refused, because `temper-engine-smith/src/answers.rs` renders
   `model outside the charter` without that detail although the typed
   refusal retains it. No reason is recorded.
+- **Not yet:** 1, *A person's report has a floor*: `delegate`'s schema
+  says only `A person's or a role's report: words at least 1.`, never
+  what `words` counts, and a `Refusal::Contract` reads `at least 1`
+  [in flight: change 28495].
