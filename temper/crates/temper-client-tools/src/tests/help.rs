@@ -561,6 +561,11 @@ fn the_playground_push_and_deployment_references_are_what_the_table_renders() {
     reference_matches(b"push", b"ctl-push");
     reference_matches(b"deployment", b"ctl-deployment");
 }
+#[test]
+fn decided_help_matches_its_reference() {
+    reference_matches(b"decided", b"ctl-decided");
+}
+
 mod reference {
     #[test]
     fn the_reference_documents_match_the_table() {

@@ -17,6 +17,7 @@ mod change;
 mod charter;
 mod checkpoint;
 mod copy;
+mod decided;
 mod demo;
 mod documents;
 mod drafts;

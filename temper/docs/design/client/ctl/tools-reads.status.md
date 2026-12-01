@@ -2,7 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
-- **Not yet:** 1: `decided list` [in flight: change 28365].
 
 
 

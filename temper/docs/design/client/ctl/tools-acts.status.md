@@ -2,7 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
-- **Not yet:** 1: `decided overturn` [in flight: change 28365].
 - **Departs:** 1, the `task cancel` row: on a chat holding a copy, a
   same-key retry is replayed only from the kept request. A fresh rebuild
   after the close cannot reconstruct the move list, so it is refused
