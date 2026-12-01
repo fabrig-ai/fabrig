@@ -927,7 +927,9 @@ fn panel_step(value: forge::PanelStep, limits: &w::Limits) -> Option<w::Step> {
     Some(record)
 }
 
-pub(crate) use parts::reason_to_record;
+pub(crate) fn reason_to_record(value: &w::Reason) -> w::Reason {
+    value.clone()
+}
 
 pub(crate) fn attention_to_record(value: &w::Attention) -> w::Attention {
     value.clone()

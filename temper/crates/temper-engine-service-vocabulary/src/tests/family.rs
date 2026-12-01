@@ -837,7 +837,7 @@ fn landing_repair_panel(reason: change::Repair, gate: u16) {
     value.in_landing = Some(13);
     value.task = 4;
     value.runs = Some(15);
-    value.step = forge::PanelStep::Repairing(reason);
+    value.step = forge::PanelStep::repairing(&reason);
     let decoded = decoded_panel(value, &fixtures::forge_table(&[]));
     assert_eq!(decoded.task, 4);
     assert_eq!(decoded.runs, Some(15));
@@ -885,10 +885,10 @@ fn every_panel_step_keeps_its_payload_on_the_wire() {
         (forge::PanelStep::First, w::Step::First),
         (forge::PanelStep::Updating, w::Step::Updating),
         (forge::PanelStep::Resolving, w::Step::Resolving),
-        (forge::PanelStep::Repairing(change::Repair::Ci), repairing(w::Reason::Ci)),
-        (forge::PanelStep::Repairing(change::Repair::Gate(9)), repairing(w::Reason::Gate(w::GateReason { gate: 9 }))),
-        (forge::PanelStep::Repairing(change::Repair::Semantic), repairing(w::Reason::Semantic)),
-        (forge::PanelStep::Repairing(change::Repair::Review { head: [7; 32] }), repairing(w::Reason::Review)),
+        (forge::PanelStep::repairing(&change::Repair::Ci), repairing(w::Reason::Ci)),
+        (forge::PanelStep::repairing(&change::Repair::Gate(9)), repairing(w::Reason::Gate(w::GateReason { gate: 9 }))),
+        (forge::PanelStep::repairing(&change::Repair::Semantic), repairing(w::Reason::Semantic)),
+        (forge::PanelStep::repairing(&change::Repair::Review { head: [7; 32] }), repairing(w::Reason::Review)),
         (forge::PanelStep::Landing, w::Step::Landing),
         (forge::PanelStep::Landed { merge: [8; 32] }, w::Step::Landed(w::Landed { merge: [8; 32] })),
     ] {
@@ -3880,8 +3880,8 @@ fn the_worst_small_changes_document_fits_its_decision() {
         attending_more: 0,
     });
     let bytes = document.owned_bytes();
-    // The shared Document enum charges inline space for the Change variant's signed slice too.
-    assert_eq!(bytes, 171_408, "the stock's worst changes document's measured floor");
+    // This charges both the shared Document enum's inline storage and the owned rows.
+    assert_eq!(bytes, 171_288, "the stock's worst changes document's measured floor");
     assert!(
         bytes <= usize::try_from(limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes)).unwrap(),
         "changes document owns {bytes} bytes; allowance {}",
@@ -5647,7 +5647,7 @@ fn a_landing_repair_keeps_its_change_panel_readable() {
         },
     ] {
         let mut value = panel();
-        value.step = forge::PanelStep::Repairing(reason);
+        value.step = forge::PanelStep::repairing(&reason);
         value.way = change::Way::Turn;
         value.in_landing = Some(61);
         value.runs = Some(88);

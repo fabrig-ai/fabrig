@@ -1,7 +1,10 @@
-//! History's text and JSON (temper/docs/design/domain/landing-history.md, 5.1 and 5.2).
+//! Landing history and evidence in text and JSON (temper/docs/design/domain/landing-history.md, 5.1 and 5.2;
+//! temper/docs/design/domain/landing.md, 14).
 #![no_std]
 #![forbid(unsafe_code)]
 extern crate alloc;
+
+pub mod details;
 
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits as JsonLimits};
