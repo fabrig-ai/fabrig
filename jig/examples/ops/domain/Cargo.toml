@@ -14,7 +14,6 @@ jig-protocol-tools.workspace = true
 jig-ops-protocol-observability.workspace = true
 jig-domain-contract.workspace = true
 jig-domain-core.workspace = true
-jig-domain-link.workspace = true
 jig-protocol-charter.workspace = true
 jig-ops-domain-observability.workspace = true
 jig-ops-domain-infrastructure.workspace = true
@@ -23,6 +22,7 @@ smith-charter.workspace = true
 [dev-dependencies]
 jig-domain-accounts.workspace = true
 jig-domain-fleet.workspace = true
+jig-domain-link.workspace = true
 jig-domain-notes.workspace = true
 jig-domain-people.workspace = true
 jig-domain-tasks.workspace = true

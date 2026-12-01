@@ -1,41 +1,20 @@
 //! The root wraps its children's vocabulary. Replace the connector arms when
 //! copying this application; keep Store and Released (domain/root.md, 2–4).
-use crate::{Range, Write};
+use crate::Write;
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_core::engine::host::{self, Assembled, Channel, Hosting};
-use jig_domain_core::fleet;
-use jig_domain_link::LinkDown;
+use jig_domain_core::engine::{Peer, host::Channel};
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
 use skein_lib::{Duration, Queue, ReplyTo, Token, Wall};
 
-/// One store response, belonging to its named owner.
+/// The store’s answer to one journal commit.
 #[derive(Debug)]
 pub enum Store {
     /// This whole transaction is durable.
     Committed { number: u64, fill: u64 },
     /// This transaction failed and no later held output may leave.
     Failed { number: u64 },
-    /// An answer on the engine’s store port.
-    Engine(core::engine::store::In),
-}
-
-/// A released output addressed to a child; iterate feeds it back as one event.
-#[derive(Debug)]
-pub enum Released {
-    /// One infrastructure entry may now be made.
-    Infrastructure(infrastructure::Event),
-    /// One observability entry may now be made.
-    Observability(observability::Event),
-    /// A claimed run or job assembled for placement.
-    Hosting(Assembled),
-    /// Charter encoding failed for the committed assignment.
-    Unencodable { channel: Channel, run: Token, attempt: Token },
-    /// A durable engine output for a numbered connector.
-    Connector(jig_domain_contract::Connector, jig_domain_contract::Released),
-    /// Resume the start after its decision is durable.
-    Resume(core::engine::Resume),
 }
 
 /// The application's part of a host call, kept inert until the fleet admits it.
@@ -56,6 +35,7 @@ pub struct StagedCall {
 
 /// Inputs to the reference root; protocol adapters supply typed child values.
 #[derive(Debug)]
+#[expect(clippy::large_enum_variant, reason = "the engine port crosses whole, without a second allocation")]
 pub enum Event {
     /// Watch a typed connector subject, named within the client's declared scope.
     WatchApplication {
@@ -81,46 +61,16 @@ pub enum Event {
         digest: [u8; 32],
         value: infrastructure::ApplicationRequest,
     },
-    /// A decoded party input.
-    Party(core::engine::party::In),
-    /// An input addressed to an engine port.
-    Engine(core::Event),
-    /// Observability's typed protocol input.
+    /// One input to the engine, by its own port.
+    Jig(core::Event),
+    /// One input to each configured connector.
     Observability(observability::Event),
-    /// Infrastructure's typed protocol input.
     Infrastructure(infrastructure::Event),
-    /// One input from the workers' channel or its answer reader.
-    Host {
-        channel: Channel,
-        input: host::In,
-    },
     StagedCall {
         channel: Channel,
         call: Box<StagedCall>,
     },
-    /// A typed store terminal or page.
     Store(Store),
-    /// A child-addressed output released by the journal.
-    Released(Released),
-    /// Begin the core's cold-start script.
-    Restart {
-        pending: bool,
-    },
-    /// Finish work already owed by the root.
-    Continue,
-    /// One due core timer.
-    Timer(core::Timer),
-    /// One observability retry deadline.
-    ObservabilityTimer,
-    /// One infrastructure retry deadline.
-    InfrastructureTimer,
-    /// A rendered answer returns by the engine's hosts port.
-    Hosting(Hosting),
-    /// A rendered no-record answer, for a read or an undecodable call.
-    CallAnswered {
-        to: ReplyTo,
-        call: core::SettledCall,
-    },
     /// A decoded infrastructure effect with the core's caller envelope.
     Effect {
         to: ReplyTo,
@@ -128,27 +78,6 @@ pub enum Event {
         effect: infrastructure::Effect,
         deadline: Wall,
         proposal: Option<Box<[u8]>>,
-    },
-}
-
-/// One delivery to a host on the workers' channel.
-#[derive(Debug)]
-pub enum HostOutput {
-    /// Typed release for the in-process conformance port.
-    Engine(Box<host::Down>),
-    Link(LinkDown),
-    TurnBusy {
-        run: Token,
-        attempt: Token,
-        turn: u32,
-    },
-    PartBusy {
-        run: Token,
-        attempt: Token,
-        part: u32,
-    },
-    Refuse {
-        hello: Option<fleet::HelloRefused>,
     },
 }
 
@@ -161,49 +90,44 @@ pub enum Timer {
     Observability,
     /// Infrastructure's retry deadline.
     Infrastructure,
+    /// Finishing while the engine stops, without firing an engine timer.
+    Finish,
 }
 
 /// The journal is the only source of root outputs.
 #[derive(Debug)]
 pub enum Output {
-    /// A made project, released after its commit.
-    ProjectMade { project: u32, period: core::engine::application::FundingPeriod },
     /// One whole connector-owned document held behind the journal's barrier.
-    ApplicationDocument { watcher: Token, document: ClientDocument },
-    /// One connector-owned read terminal after all reflected commits are durable.
-    ApplicationRead { reply: ReplyTo, answer: Result<ClientDocument, ClientMissing> },
-    /// A connector refused an incident association; the journal preserves the reason.
-    IncidentAssociationRefused { task: u64, step: u64, reason: observability::AssociationRefusal },
+    ApplicationDocument {
+        watcher: Token,
+        document: ClientDocument,
+    },
     /// Infrastructure's own outcome, released only by the commit barrier.
-    Application { to: ReplyTo, outcome: infrastructure::ApplicationOutcome },
+    Application {
+        to: ReplyTo,
+        outcome: infrastructure::ApplicationOutcome,
+    },
     /// One atomic transaction, numbered by the journal.
-    Commit { number: u64, writes: Queue<Write> },
-    /// Load the connector's own records.
-    ConnectorLoad(Range),
-    /// Delivery to the clients’ component.
-    Party(core::engine::party::Out),
-    /// Immediate client output, not held until a commit.
-    PartyNow(core::engine::party::Out),
-    /// A held engine store request, released after preceding commits.
-    Store(core::engine::store::Out),
-    /// A host response for the protocol stand to render.
-    Assemble(host::Assemble),
-    /// A report for the application, released at the engine's mark.
-    EngineApplication(core::engine::application::Out),
-    /// An immediate request to the accounts component.
-    Account(jig_domain_core::accounts::Request),
-    /// One request to the shared production's observability API.
-    Observability(observability::SystemRequest),
-    /// One request to the shared production's infrastructure API.
-    Infrastructure(infrastructure::SystemRequest),
-    /// A bounded read answer, with no state-changing effect.
-    Read { owner: Token, bytes: Box<[u8]> },
-    /// An encoded delivery or channel notice to a host.
-    Host { channel: Channel, output: HostOutput },
-    /// Feed this released continuation back as an event.
-    ToChild(Released),
+    Commit {
+        number: u64,
+        writes: Queue<Write>,
+    },
+    /// A delivery to an engine peer, kept at the engine's mark.
+    Jig(Peer),
+    /// A connector's output, at the mark given by the connector.
+    Observability(ObservabilityOutput),
+    Infrastructure(infrastructure::Held),
+    /// Feed this continuation back at its place among the released outputs.
+    ToChild(Box<Event>),
     /// A failed journal commit or refused restart stopped this engine.
     Stop,
+}
+
+/// Observability has both held outputs and outputs through the door.
+#[derive(Debug)]
+pub enum ObservabilityOutput {
+    Held(observability::Held),
+    Now(observability::Now),
 }
 
 /// Each connector owns its typed client subject; the root reads its variant only.
@@ -218,11 +142,4 @@ pub enum ClientSubject {
 pub enum ClientDocument {
     Infrastructure(Box<infrastructure::ClientDocument>),
     Observability(Box<observability::ClientDocument>),
-}
-
-/// A connector-owned read's total refusal translation.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ClientMissing {
-    Unknown,
-    NotAllowed,
 }

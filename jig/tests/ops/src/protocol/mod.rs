@@ -44,6 +44,7 @@ fn decimal(bytes: &[u8]) -> Option<u64> {
 }
 
 mod calls;
+pub(crate) mod host;
 mod json;
 mod tools;
 pub use calls::Stand;
@@ -63,4 +64,36 @@ pub fn tools(timeout: Duration) -> Box<[charter::Tool]> {
         })
         .chain(tools::declarations(timeout))
         .collect()
+}
+
+/// Reports with no observer in the ops worlds need not be played by a fake.
+pub(crate) fn observed(output: &jig_ops_domain::Output) -> bool {
+    use jig_domain_core::engine::{Peer, application::Out, host::Assemble};
+    use jig_ops_domain::Output;
+    !matches!(
+        output,
+        Output::Jig(
+            Peer::Application(
+                Out::BriefFailed { .. }
+                    | Out::Workers(_)
+                    | Out::Providers(_)
+                    | Out::SettingsRestored { .. }
+                    | Out::SettingsBrought(_)
+                    | Out::RunSettingsRefused { .. }
+                    | Out::SettingsHead { .. }
+                    | Out::CaughtUp { .. }
+                    | Out::FundingPolicy { .. }
+                    | Out::SoleOwner { .. }
+                    | Out::FundingPeriod { .. }
+                    | Out::Status { .. }
+                    | Out::Catalogue { .. }
+                    | Out::RequestRefused { .. }
+            ) | Peer::Hosting(
+                Assemble::Dropped { .. }
+                    | Assemble::ProofRestored { .. }
+                    | Assemble::ProofDropped { .. }
+                    | Assemble::CallRoomRefused { .. }
+            )
+        )
+    )
 }

@@ -11,31 +11,15 @@ pub use jig_domain_core::engine::Class;
 #[must_use]
 pub fn class(event: &Event) -> Class {
     match event {
-        Event::Party(input) => input.class(),
-        Event::Engine(input) => engine::class(input),
-        Event::Timer(timer) => {
-            if timer.new_work() {
-                Class::New
-            } else {
-                Class::Taken
-            }
-        }
+        Event::Jig(input) => engine::class(input),
         Event::Observability(event) => observability::class(event),
         Event::Infrastructure(event) => infrastructure::class(event),
-        Event::Host { input, .. } => input.class(),
-        Event::Hosting(input) => input.class(),
         Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
         | Event::Effect { .. }
         | Event::StagedCall { .. } => Class::New,
-        Event::Restart { .. }
-        | Event::Store(..)
-        | Event::Released(..)
-        | Event::Continue
-        | Event::ObservabilityTimer
-        | Event::InfrastructureTimer
-        | Event::CallAnswered { .. } => Class::Taken,
+        Event::Store(_) => Class::Taken,
     }
 }
 

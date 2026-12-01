@@ -1,16 +1,89 @@
-//! Assemble outputs in the decision that owns them. A copying application
-//! replaces its tools and connector results; charter conversion stays shared
-//! (domain/root.md, 7; domain/hosts/charters.md).
-use crate::domain::Work;
-use crate::{Domain, Limits};
+//! Take an output's application parts in the decision that owns them.
+//! Peers with no application parts leave unread (jig/docs/design/domain/root.md, 7).
+use crate::{ClientDocument, Domain, Event, Output};
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_core::engine::host::{Assembled, Hosting, Job};
-use jig_domain_link as link;
-use jig_protocol_charter as charter;
-use skein_lib::{Env, Queue, ReplyTo};
+use jig_domain_core::engine::{
+    Peer, application,
+    host::{Assemble, Assembled, Hosting, Job},
+    party,
+};
+use jig_ops_domain_connectors::{Connector, connector, number};
+use skein_lib::Token;
 
-pub(crate) fn assemble(claimed: core::Claimed) -> Assembled {
+pub(crate) struct Assembly {
+    pub(crate) output: Option<Output>,
+    /// A watch ending also forgets the connector's part in this decision.
+    pub(crate) forget: Option<(u16, Token)>,
+}
+
+impl Assembly {
+    const CONSUMED: Self = Self { output: None, forget: None };
+
+    fn deliver(output: Output) -> Self {
+        Self { output: Some(output), forget: None }
+    }
+}
+
+pub(crate) fn assemble(domain: &mut Domain, peer: Peer) -> Assembly {
+    match peer {
+        Peer::Hosting(Assemble::Claimed(claimed)) => Assembly::deliver(Output::ToChild(Box::new(Event::Jig(
+            core::Event::Hosting(Hosting::Assembled(claimed_run(*claimed))),
+        )))),
+        Peer::Party(party::Out::ApplicationDelivery { watcher, connector: owner, subject }) => {
+            let document = match connector(owner) {
+                Some(Connector::Infrastructure) => ClientDocument::Infrastructure(Box::new(
+                    domain.infrastructure.take_document(subject).expect("ready document belongs to its connector"),
+                )),
+                Some(Connector::Observability) => ClientDocument::Observability(Box::new(
+                    domain.observability.take_document(subject).expect("ready document belongs to its connector"),
+                )),
+                None => unreachable!("configured connector"),
+            };
+            Assembly::deliver(Output::ApplicationDocument { watcher, document })
+        }
+        Peer::Party(party::Out::ApplicationWatchEnded { watcher, connector: owner, subject, why }) => Assembly {
+            output: Some(Output::Jig(Peer::Party(party::Out::WatchEnded { watcher, why }))),
+            forget: Some((owner, subject)),
+        },
+        Peer::Party(party::Out::Applied { to, connector: owner, token }) => {
+            assert!(owner == number(Connector::Infrastructure), "application request owner");
+            let outcome = domain
+                .infrastructure
+                .application_outcome(token)
+                .expect("kept people token has its retained connector outcome");
+            Assembly::deliver(Output::Application { to, outcome })
+        }
+        // The engine reports restart numbering and its gate through this port.
+        Peer::Application(application::Out::Numbered { commits }) => {
+            domain.restored_commits = Some(commits);
+            Assembly::CONSUMED
+        }
+        Peer::Application(application::Out::Start { phase }) => {
+            domain.start = crate::domain::StartState::Reported(phase);
+            #[cfg(test)]
+            if let Some(phase) = phase {
+                domain.start_phases.push(phase).expect("the start's finite phase list");
+            }
+            Assembly::deliver(Output::Jig(Peer::Application(application::Out::Start { phase })))
+        }
+        Peer::Application(application::Out::Refused { phase, failure }) => {
+            domain.start_failure = Some((phase, failure));
+            domain.journal.stop();
+            Assembly::CONSUMED
+        }
+        peer @ (Peer::Party(_)
+        | Peer::Hosting(_)
+        | Peer::Application(_)
+        | Peer::Store(_)
+        | Peer::Connector(..)
+        | Peer::Host(..)
+        | Peer::Resume(_)
+        | Peer::Account(_)) => Assembly::deliver(Output::Jig(peer)),
+    }
+}
+
+fn claimed_run(claimed: core::Claimed) -> Assembled {
     let core::Claimed { task, attempt, workspace, run, .. } = claimed;
     assert!(workspace.is_empty(), "ops has no workspace planner");
     match run {
@@ -29,48 +102,4 @@ pub(crate) fn assemble(claimed: core::Claimed) -> Assembled {
             workspace: None,
         })),
     }
-}
-
-pub(crate) fn encode_assignment(
-    domain: &Domain,
-    env: &Env<Limits>,
-    assignment: &core::Assignment,
-) -> Option<link::Assignment> {
-    // The codec still rejects missing endpoint names and invalid fields
-    // (for example, non-UTF-8 text or a field over its codec limit).
-    let encoded = charter::hosted(
-        assignment,
-        charter::RootParts {
-            tools: domain.tools.clone(),
-            endpoints: &domain.charter_endpoints,
-            deployment: &domain.deployment,
-            limits: &env.limits.charter,
-        },
-    )?;
-    // Some settings apply inside the core, such as a provider list's
-    // catalogue update, without an application refusal. Backstop those here.
-    if skein_lib::len_u64(encoded.assignment.charter.len()) <= domain.charter_bytes { Some(encoded) } else { None }
-}
-/// One connector read's route back to the engine.
-#[derive(Debug)]
-pub(crate) struct ReadCall {
-    to: ReplyTo,
-    tool: Box<[u8]>,
-}
-
-pub(crate) fn read_answer(call: ReadCall, error: bool, body: Box<[u8]>, work: &mut Queue<Work>) {
-    let answer = core::SettledCall { serial: 0, tool: call.tool, answer: core::SettledAnswer::Host { error, body } };
-    work.push(Work::Engine(core::Event::Hosting(Hosting::Answered { to: call.to, answer: Some(answer) })));
-}
-
-pub(crate) fn connector_read(
-    domain: &mut Domain,
-    to: ReplyTo,
-    tool: Box<[u8]>,
-    read: jig_ops_domain_observability::Read,
-    work: &mut Queue<Work>,
-) {
-    let token = domain.token();
-    domain.read_calls.insert(token, ReadCall { to, tool }).expect("uncapped read calls");
-    work.push(Work::Observability(jig_ops_domain_observability::Event::StagedRead { token, read }));
 }
