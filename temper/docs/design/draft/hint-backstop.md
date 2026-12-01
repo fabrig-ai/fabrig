@@ -1,102 +1,118 @@
-# hint-backstop: what a task is told it holds is never lost
+# hint-backstop: what a task is handed to do is never lost or forgotten
 
-Draft, 2026-12-01, on the user's word. A task hears through its inbox what it now holds: a finding filed to it, a landing of its work. Today that news is a hint, merged per subscription, and nothing checks afterwards that the task ever heard it. On 12-01 the triager held a red for two hours without knowing, because a second finding's news replaced the first's before any run read it. This draft gives the task side the rule jig's connectors already keep for the world: hints for speed, the owner's durable record as the truth, and a backstop that reads the record when a hint goes missing (`jig/docs/design/domain/connectors-facts.md`, 1.1 and 1.2). It generalises the seen fact that `deferred-questions.md` built for questions to every message that names what it is about.
+Draft, 2026-12-01, on the user's word, revised the same day after its review round and the user's rulings: an item a run received but left unhandled is reminded, the backstop keeps one fixed pace for every holder, and a person's inbox is out of scope. On 12-01 the triager held a red for two hours without knowing, because a second finding's news replaced the first's before any run read it, and nothing checked. A model's run can also receive work and leave it unhandled. `deferred-questions.md` built the cure for one kind of work, questions: an exact seen fact, a deferral naming what it waits for, one reminder, and the bound as the backstop. This draft makes that shape the engine's one way to hand a task work, with the owner's durable record as the truth and the inbox as the wake, as jig's connectors keep the world: hints for speed, reads for truth, polling behind them (`jig/docs/design/domain/connectors-facts.md`, 1.1 and 1.2).
 
 ## 1. In one page
 
-1. **Every news item and notice names its subject** (3): the thing it is about, such as a finding, a change or a branch, and says whether it is a *hint*, where the newest supersedes the rest, or an *item*, a piece of work owed to the task that matters one by one.
-2. **One entry a subject** (4). Two subjects never share an entry while the inbox has room. Past that, the subscription's merged slot keeps the newest and names every other subject it stands for, so none is dropped without its name.
-3. **Taken, an exact fact the owner hears** (5). An entry is taken when a committed fence of its holder's run took it, as a question is seen (`jig/docs/design/domain/tasks/deferrals.md`, 2). For an item, jig tells its owner, so the owner knows what each holder has heard and when.
-4. **Settled, the owner's word** (6). The owner says when an item needs nothing more: a finding leaves `new`, or is handed on. A settled item's waiting entry leaves unread, and it wakes nothing.
-5. **The owner's backstop** (7). At its holder's news pace, the owner sends again every item it sent that is neither taken nor settled. A re-sent item merges with a waiting one of its subject, so it costs nothing where the first still waits, and brings it back within one pace where it was lost.
-6. **Everyone sees an item's state** (8): sent, waiting, heard by which run and when, sent again, or settled.
-7. **Each sender says which kind it sends** (9): findings and a chat's work landings are items; landing steps, forge topics, watch notices, timers and amendments are hints. Words, questions and answers keep their own rules.
+1. **A holding** (3) is a piece of work an owner hands a task: a finding to triage, a red to repair, a question to answer. Its owner keeps it, durably, from the moment it assigns it, sent or not.
+2. **Heard, an exact fact** (4): a holding is heard when a committed fence of its holder's run took an offer naming it, at its version. Only what the offer named counts. jig gives the owner the receipt in the fence's decision.
+3. **Three states** (5): **settled**, the owner sees it handled; **deferred**, the holder said not now, why and until what; **owed**, heard and neither.
+4. **The holder sees what it holds** (6): every run's brief lists its owed and unheard holdings from the owners' records, a bounded page oldest first, as a run sees its open questions today. Inbox news only wakes it.
+5. **Reminded** (7): an owed holding wakes its holder once at the park after it was heard, then once a day while it stays owed. A met deferral wakes it too.
+6. **The backstop** (8): every 30 minutes, the same for every holder, each owner signals again what it handed out and no run has heard, and records a delivery it couldn't make.
+7. **Questions come first** (9): deferred-questions' seen fact, deferral and reminder move onto the shared holding, with the question's bound and pass-up kept as its own.
+8. **Where it applies** (10): findings, direct reds, a copy's repair approvals and failed saves, questions, proposals and escalations are holdings; landing steps, forge topics, watches, timers and amendments stay hints; a person's inbox stays out (11).
 
 ## 2. Where it starts
 
 | What happened | Why it went on | Section |
 |---|---|---|
-| 12-01 07:47:40Z: after-landing run 106 filed red 2/174 and flake 2/175 to the triager, task 17817, in one decision. Its activity logged both arrivals; run 35136 was given 2/175's news alone, dropped it as a flake and parked. 2/174 waited two hours, until a person's message woke the triager at 09:45Z | Findings news shares one merged slot per subscription (`temper/docs/design/domain/areas.md`, 5), so 2/175's text replaced 2/174's waiting entry before any run read it (`temper/crates/temper-engine-domain/src/route/findings.rs`, its `news` helper, `each: false`) | 3, 4 |
-| No wake came within the 30-minute news pace | Pacing looks only at entries still waiting (`jig/docs/design/domain/tasks/messages.md`, 3). The replaced entry was gone and the taken one was read, so nothing was left to wake on | 5, 7 |
-| The triager didn't list what it held, though its stock words ask it to | Merged news is designed as "a hint to read afresh" (`jig/docs/design/domain/tasks/messages.md`, 2), and reading afresh was left to a model's run. Nothing in code checked it | 5, 7 |
-| Change 28882 (12-01) sends findings news with `each`, one entry a finding while the inbox has room | A stopgap: past the room, the merged slot still replaces silently, and other senders keep merging distinct subjects, a goal's landing steps on its subscription 0 among them (`temper/crates/temper-engine-domain/src/route/forge_route/landing_route.rs`, `tell_change`) | 4, 9 |
-| `deferred-questions.md` (11-30) records whether a question was seen and reminds once | Questions only: "every other message" keeps today's rules (its section 3) | 5 |
+| 12-01 07:47:40Z: after-landing run 106 filed red 2/174 and flake 2/175 to the triager, task 17817, in one decision. Run 35136 was offered 2/175's news alone, dropped it and parked; 2/174 waited until a person's message at 09:45Z | Findings news shared one merged slot per subscription (`temper/docs/design/domain/areas.md`, 5), and the triager's charter asks it to read what it holds, which its run didn't do. Nothing in code knew 2/174 was never heard | 3, 4, 6 |
+| No wake came within the 30-minute news pace | Pacing looks only at entries still waiting (`jig/docs/design/domain/tasks/messages.md`, 3); the replaced entry was gone | 8 |
+| Change 28882 (12-01) sends findings news with `each`, one entry a finding while the inbox has room | A stopgap: past the room the merged slot still keeps only the newest text, and nothing reminds an item heard but left | 6, 7 |
+| `deferred-questions.md` (11-30) records whether a question was seen, lets a run defer it, and reminds once | Questions only (its section 3); findings, reds, approvals and decisions each keep their own rule or none | 9, 10 |
+| A survey of every kind of work an agent is told (12-01) | Questions hold a seen bit, directing words a recorded rule, results and answers kept room, proposals an exact read; news and notices hold nothing, and the largest hole is work arriving as news whose units matter one by one, a red above all | 10 |
 
-## 3. Hints and items
+## 3. A holding
 
-- **A subject** is what a message is about, named by its sender in at most 64 bytes: the resource's own name within its topic, such as a finding's `P/N`, a change's number, a branch, a head, a pull request or a commented object. jig compares subjects as bytes and reads nothing else in them.
-- **A kind:**
-  - *hint:* the newest says all the subject's earlier ones said, since it is a nudge to read the subject's state afresh. A branch's landings, a head's CI and a pull request's state are hints;
-  - *item:* a piece of work owed to the task, each one counting until its owner settles it (6). A finding filed or handed to its holder is an item.
-- **jig's own notices name theirs:** a watch's notice its target task, a timer its subscription, an amendment its task, each a hint. Their subject is their subscription already, so this changes nothing for them but the name.
-- **No subject, as today:** a message an older sender sent with none reads as a hint whose subject is its subscription, merged as now.
-- **Words, questions, answers, results and decisions** keep their own entries and rules (`jig/docs/design/domain/tasks/messages.md`, 2). A question's seen fact stays as `deferred-questions.md` built it.
+- **Who and what:** an owner (a connector, such as temper's findings, or jig itself for questions and proposals), a subject the owner names in at most 64 bytes (`2/174`, a question's number), the holder task, and a **generation** the owner advances each time the holding starts again: filed, handed back, reopened after a repair. Receipts, deferrals and reminders are kept per generation, so a stale receipt or settle from an earlier holding of the same subject changes nothing.
+- **Started by the assignment,** in the owner's decision that assigns the work, before and whatever any send does: a finding filed to its holder or routed to a goal, a question asked. A holding whose first signal was refused, merged away or never sent is owed all the same.
+- **Ended by the owner:** settled (5), or transferred, the old generation ending as the new holder's starts, or ended with the holder, as a task that ends leaves the owner to reassign or close it.
+- **Bounded by the owner's own table:** one current delivery state per holding, no history. A live holding is never evicted to make room; an owner that must drop one ends it with a stated reason.
 
-## 4. One entry a subject
+## 4. Delivered, offered, heard
 
-- **Admitted by its subscription and subject.** A hint replaces a waiting hint of the same subscription and subject: the newer text, the first arrival's time, and the two wake flags joined, as today's merge keeps them (`jig/docs/design/domain/tasks/messages.md`, 2). An item replaces a waiting item of the same subject the same way, since a second item about one finding, such as its labels changing, is the same work. Different subjects never replace each other.
-- **Room as each has it today.** A subject's entry is admitted while the inbox has room for it as words would be. Past that, the subscription's merged slot, kept for it as now, takes the newest message and a line naming every other subject it stands for: `Also waiting: 2/175, 2/176 and 3 more`, at most 256 bytes, the count past them exact. A subject in the line is waiting, as its own entry would be.
-- **Replaces `each`.** `each` becomes the hint and item kinds: a sender that sends `each` today sends items (9), and news with `each` from an older build reads as an item whose subject is its message number.
-- **Ordered as now.** Entries keep their numbers and are offered oldest first (`jig/docs/design/domain/tasks/messages.md`, 6). A merged slot keeps the number of its first arrival.
+- **Delivered:** the owner's signal was admitted to the holder's inbox. A refusal (no subscription room, no inbox room) is recorded as **blocked**, not as delivered, and the backstop retries it (8).
+- **Offered:** the holding, at its generation and version, is named in an attempt's exact offer set: on its own entry or on a line of the brief's page (6).
+- **Heard:** a committed fence took that offer. Only the subjects the offer named count: a summary line or a count acknowledges nothing, so an item past the page is still unheard. An offered entry keeps its number and text until its fence or its attempt ends; a change gives it a fresh number, so one number never describes two payloads.
+- **The owner hears of it in the same decision.** The fence's decision sends the owner a receipt, `heard { holder, subject, generation, attempt, at }`, as an ask on the owner's topic capability, and the owner's write joins that decision. jig's own holdings record it directly, as the seen fact does now (`jig/crates/jig-domain-tasks/src/questions/holdings.rs`).
+- **Heard is not handled.** A fence proves the offer was in a turn that committed, not that the model acted on it: that is what owed and its reminders are for (5, 7).
 
-## 5. Taken, a fact the owner hears
+## 5. Settled, deferred, owed
 
-- **Taken** is `deferrals.md`'s seen fact for every entry: a committed fence of an attempt of the holder took it, by its number among the attempt's exact offers (`jig/docs/design/domain/tasks/deferrals.md`, 2). A taken merged slot takes every subject its line names with it. An entry the run was never offered, or that a fence didn't reach, isn't taken, whatever the activity log shows of its arrival.
-- **The owner hears it, for items alone.** In the fence's decision, jig sends the item's connector one `Taken { task, subscription, subjects, at }` for the items that fence took, as it sends the connector other facts. A hint's taking stays inside jig, as now.
-- **The owner keeps it** with the item: per holder, when it was last sent, when last taken and by which attempt. temper keeps it on the finding's row for its holder.
-- **Arrival is not hearing.** The task's activity keeps logging each arrival as it does. A client that shows an item's state shows the owner's record (8), never the activity line.
+- **Settled,** by the owner's own act on the work, in one decision that also retires the holding's pending signals and reminders: a finding the triager routed, repaired, backlogged, dropped or handed on; a finding routed to a goal, when the goal ends and its tier judges it, or the goal hands it on; a question answered; a proposal decided. A fence that commits after a settle completes its offer and reopens nothing; a settle after a receipt still ends the holding.
+- **Deferred,** by the holder: the work, why, and until what, as `deferred-questions.md`, 4 defers a question: an answer it asked for, a task's end, or a time, within the owner's bound. A finding's `defer` is the `finding` tool's act; a question's stays `message`'s `defer` form. Met, it wakes the holder with "your deferral of 2/174 is met"; dead, the holding is owed again. A triager's queue of findings it means to group becomes deferrals with their reason, "grouping with 2/162 and 2/163", instead of silence.
+- **Owed:** heard, neither settled nor deferred. So for every holding the owner can say which: unheard, blocked, owed, deferred until what, or settled.
 
-## 6. Settled, the owner's word
+## 6. What the holder sees
 
-- **The owner settles an item** for a holder when it needs nothing more from that holder: `Settle { task, subscription, subject }`. A waiting entry of it leaves the inbox unread, its name leaves a merged slot's line, and it makes the task due for nothing.
-- **temper settles a finding** for its holder when the finding leaves `new` (routed, repaired, backlogged or dropped) or is handed to another holder, who gets an item of its own (`temper/docs/design/domain/findings.md`, 6; `temper/docs/design/domain/areas.md`, 5). A finding routed to a goal is a new item for that goal.
-- **Settled on taking,** where the owner keeps no state for it: a chat's work landings (9) settle as their fence takes them.
-- **So the owner knows every item's state:** sent, waiting, taken by which run and when, sent again, or settled. A taken item left unsettled is the holder's choice, such as a triager's queue of findings it means to group (`temper/docs/design/domain/areas.md`, 6).
+- **Its holdings in every brief.** A required brief section, *What you hold*, lists the holder's unheard and owed holdings and its met deferrals, read from the owners' records: one line each, subject and title, oldest first, within its own budget, with "and N more: `finding list --mine`" past it. Its lines are the offer: a fence that takes the brief takes the holdings it named, and no others. Deferred holdings are listed by count, with when the next comes due.
+- **Questions are this section's first kind:** the waiting section that shows a run its open questions today (`jig/docs/design/domain/tasks/messages.md`, 2) becomes *What you hold*'s questions.
+- **The inbox only wakes.** An owner sends one coalesced signal per holder ("you hold 3 new findings"), merged freely, carrying no work. `each` news stays a fast path where it fits, its text a copy of what the section shows.
 
-## 7. The owner's backstop
+## 7. Reminded
 
-- **Hints for speed, the record for truth.** As a connector keeps its working set up by reading what changed, sooner when a hint arrives, with polling as the backstop (`jig/docs/design/domain/connectors-facts.md`, 1.1), the owner keeps its holders' items up the same way: the item's news is the hint, the owner's record is the state.
-- **At its holder's news pace,** the standing role's 30 minutes (`temper/docs/design/domain/agent/standing.md`, 2) or the holder's own wake policy's, the owner reads its items sent and neither taken nor settled, older than one pace, and sends each again, once a pace. A re-sent item merges with a waiting entry of its subject (4), so it adds no entry and no wake where the first still waits. Where the first was lost, by a merge, a bug or a restart, it is back within one pace.
-- **Never for a taken item.** A taken, unsettled item was heard: the holder chose to leave it. Whether it earns one reminder after a long span is open (12).
-- **Bounded.** One read a pace of the owner's open items, bounded by its own table's caps (`temper/docs/design/domain/findings.md`, 9), and one message a lost item. A holder that can't take room for the re-send gets it in the merged slot's line (4).
-- **Across restarts:** the record is durable and the pace's alarm re-arms at start, as every engine alarm does. An item sent before a restart and not taken is sent again at the first pace after it.
+- **Once at the park after it was heard,** a holding left owed gives one numbered entry, always offered: "You heard finding 2/174 and left it: settle it or defer it." As the question's reminder (`jig/docs/design/domain/tasks/stuck.md`, 5), with no try spent, but for any holder, standing roles and chats included, by this age rule rather than the stuck walk.
+- **Then once a day** while it stays owed, coalesced: one wake carries every reminder due to that holder. A deferral silences them until it is met or dies.
+- **Questions keep their bound** instead of the daily reminder: one reminder, then the bound passes the question up (9).
 
-## 8. What everyone sees
+## 8. The backstop
 
-- **The item's state on its subject's page and reads.** `finding show` prints, for its holder: `heard by task 17817's attempt 35167 at 09:46Z`, `sent at 07:47Z, not heard yet; again at 08:17Z`, or `settled`. `finding list` marks the holder's items not heard yet.
-- **A run sees what it holds.** Its brief offers its entries as now, a merged slot with its `Also waiting:` line. A run that lists its findings sees the unheard ones marked.
-- **A person sees the same,** through the findings page and Home, which read the owner's record.
+- **Every 30 minutes, for every holder** (the user, 2026-12-01): each owner's alarm takes its holdings delivered and not heard, blocked, or never delivered, older than one pace, and signals each holder again, its due time `since + 30 min` on the holding's own clock. After a restart, what is overdue is due at once.
+- **A repeat costs nothing where the first still waits:** an owner's repeat signal of a delivery already waiting changes neither its hits, age, wake eligibility nor number. Recovering a lost one may make the holder due: that is the point.
+- **Bounded:** one alarm decision takes a page of due holdings, oldest first, and leaves the rest due for the next, under the decision's own write bound.
+- **Hints for speed, the record for truth:** as a connector keeps its working set up by reading what changed, sooner when a hint arrives, with polling behind it (`jig/docs/design/domain/connectors-facts.md`, 1.1), an owner keeps its holders up the same way.
 
-## 9. Which sender sends which
+## 9. Questions, ported
 
-| Sender | Subject | Kind | Settled |
+`deferred-questions.md` built this shape narrowly; this draft gives it one home and moves questions onto it:
+
+- **Their seen fact** becomes a question holding's heard receipt, at its first holder and at each holder it passes up to, each a generation.
+- **Their deferral** becomes the shared deferral record, the `message` tool's `defer` form unchanged.
+- **Their reminder** becomes the shared reminder, keeping its once a holding and no try spent.
+- **Kept as theirs:** who may answer, the asker's credit, the room an answer keeps, the bound and pass-up (`bounded-waits.md`, 4.2), and the stuck walk's edges.
+
+So the code is one holding record in jig's task domain, used first by questions (`jig/crates/jig-domain-tasks/src/questions/holdings.rs`, `jig/crates/jig-domain-tasks/src/deferrals.rs`, `jig/crates/jig-domain-tasks/src/stuck.rs`), then by each owner as it joins, rather than a second mechanism beside the first.
+
+## 10. Where it applies
+
+Ranked by the harm a lost or forgotten one does today, from the survey of 12-01.
+
+| What | Owner | Settled when | Kind |
 |---|---|---|---|
-| a project's findings (`temper/crates/temper-engine-domain/src/route/findings.rs`, `news`) | the finding, `P/N` | item | leaves `new` or is handed on (6) |
-| a goal's landing steps (`temper/crates/temper-engine-domain/src/route/forge_route/landing_route.rs`, `tell_change`) | the change | hint | |
-| forge topics: a branch's landings, a head's CI, a pull request's state, comments (`temper/crates/temper-engine-domain/src/route/forge_route.rs`, `Request::News`; `temper/docs/design/domain/forge/topics.md`, 1.1) | the branch, head, pull request or object | hint | |
-| a chat's work landings (`temper/crates/temper-engine-domain/src/route/copy_hearing.rs`, `each` today) | the landing | item | on taking |
-| jig's watch notices, timers, amendments | target, timer, task | hint | |
+| A finding held by the triager or an area's owner | temper's findings (`temper/crates/temper-engine-domain/src/route/findings.rs`) | it leaves `new`, or is handed on | holding |
+| A finding routed to a goal, a repair goal's among them | temper's findings | the goal ends and its tier judges it, or the goal hands it on | holding |
+| A red after landing sent straight to a goal (`temper/crates/temper-engine-domain-forge/src/tiers/red.rs`) | temper's tiers | its finding's settlement | holding |
+| A copy's repair approval and a failed documents save (`temper/crates/temper-engine-domain-forge/src/domain/copy_repair.rs`; `temper/docs/design/domain/documents/README.md`) | temper's copies | the copy acts on it | holding |
+| A question asked of a task | jig | answered, or passed up | holding (9) |
+| A proposal or escalation to decide (`jig/docs/design/domain/tasks/proposals.md`) | jig | decided, or passed up | holding: its own authority, verdicts and stall alarm kept, the receipt and reminder shared |
+| A failed delegate's result, a requester's directing words (`jig/crates/jig-domain-tasks/src/words.rs`) | jig | recorded, as words are | holding, after the others |
+| A chat's work landings and its red lines (`temper/docs/design/domain/copies/following.md`) | temper's copies | taken | holding, settled on hearing |
+| Landing steps, a branch's landings, CI, a pull request's state, comments, watches, timers, amendments | each topic's owner | — | hint: the newest supersedes, and each names the read that recovers its state |
+| Kept room for results and answers, a required ask, nothing-awaited | jig | their own rules | neither: already guaranteed by room or tries |
 
-A goal's landing steps today all share subscription 0, so two changes' steps replace each other. Named by change, each change's newest step waits on its own.
+## 11. A person's inbox stays out
 
-## 10. Across restarts and builds
+Once a thing is confirmed in a person's inbox, the person owns it (the user, 2026-12-01). Needs you already reads live holdings by their current holder and drops a card when its holding ends.
 
-- **Added members with defaults** (`skein/docs/design/data/codec/layouts.md`): a message's subject and kind, a merged slot's line, an item's sent and taken record. A store row of the build before reads as a hint whose subject is its subscription, merged as now, and a finding with no record reads as sent and not heard, so the first pace after the upgrade sends each held `new` finding once.
-- **New facts both ways,** `Taken` up and `Settle` down, are members of the connector's existing messages, converted by the engine at a worker's or connector's layout as every member is. A sender at the build before sends no subject, and its news merges as today.
+## 12. Across restarts and builds
 
-## 11. How it's tested
+- **Added, never moved** (`skein/docs/design/data/codec/layouts.md`): the holding record, its receipts and deferrals are added members and rows with defaults; `each` stays as it is through the change, and its absence is read at the owner's boundary as today.
+- **Older holdings:** a finding the build before filed reads `delivery unknown`; the first backstop pass after the upgrade signals each held `new` finding once, so a few already heard come back once. Questions keep the seen fact they have, read as the holding's receipt.
+- **One decision for both halves:** a receipt and the fence, a settle and the retiring of its signals, are committed together, through the root's decision as connector asks and writes already are.
+
+## 13. How it's tested
 
 Focused and fuzzy suites only.
 
-- **The case, red first:** two findings filed to one holder in one decision both reach its next run, in filing order, and the one the run never shows is sent again within a pace while the shown one isn't. Change 28882's test stays.
-- **In jig's tasks world** (`jig/tests/tasks/`): hints of one subject replace each other and of two don't; an inbox one entry short puts the newest in the merged slot with the others named; a taken merged slot takes every subject it names; a settle drops a waiting entry unread and its name from the line; a fence that never reached an entry leaves it untaken.
-- **In temper's engine domain world:** `Taken` recorded on the finding for its holder; settled on route, repair, backlog, drop and hand-off; the backstop sending only untaken, unsettled items, once a pace; `finding show` and `list` printing the state.
-- **A fuzzy check in jig's worlds:** across restores and full inboxes, every item sent is taken, settled or waiting by name within one pace, and none is sent again once taken.
-- **temper's stock triager story** (`temper/tests/engine/domain/`): two findings filed at once are both triaged, the second without a person's message.
-- **Expectations this draft changes:** tests that count merged findings news, or a goal's landing-step news on subscription 0, each assigned to the goal that changes the behaviour.
+- **The incident, red first:** two findings filed at once both reach the triager's next run; with one forced outside the offer, only that one is signalled again within a pace, and the heard one isn't.
+- **In jig's tasks world** (`jig/tests/tasks/`): a page past its budget leaves the rest unheard; an offer whose entry changes before its fence credits only what it named; a stale receipt or settle of an earlier generation is ignored; a settle racing a fence reopens nothing; a reminder once at park, then daily, silenced by a deferral and back when it dies.
+- **In temper's engine domain world:** holdings started by filing, routing and hand-off, including a refused subscription; settled on each of the owner's acts; the backstop's due times, page and restart; `finding defer`, its met and dead ends.
+- **Questions:** deferred-questions' own tests pass unchanged on the shared record.
+- **A fuzzy check across restores and full inboxes:** every holding is heard, deferred, settled or blocked-and-retried within one pace of becoming due, and no receipt is invented.
 
-## 12. Open questions
+## 14. Open questions
 
-- **A taken item left unsettled:** whether it earns one reminder after a long span, such as a day, as a seen question earns one (`deferred-questions.md`, 6), or stays the holder's choice. The draft's default is no reminder: the triager's queue is deliberate.
-- **The backstop's pace for a goal** a finding is routed to: its own wake policy's news pace, or a fixed span.
-- **A person's inbox** (Needs you) as an owner of items with the same states, later.
+- **The reminder's pace after the first:** daily, the draft's default, or longer for low-severity holdings.
+- **A deferral's longest span:** the owner's bound, such as seven days, after which the holding is owed again.
+- **A red sent straight to a goal:** a holding of its own, or only its finding's.
