@@ -1269,6 +1269,51 @@ fn agent_markdown_bullets_keep_their_own_mark_at_every_depth() {
     }
 }
 
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test compares nonblank lines of the frame's UTF-8 text")]
+fn agent_markdown_tables_share_columns() {
+    use skein_ui_screen::{Focus, Frame, Size, render};
+    let bytes = b"Two paths:\n\n| Step | Notes |\n| --- | --- |\n\
+                  | Send | Pack the files carefully before handing them over |\n| Done | Ready |";
+    for (columns, expected) in [
+        (
+            80,
+            concat!(
+                "✦ Two paths:\n",
+                "  Step │ Notes\n",
+                "  ─────┼──────────────────────────────────────────────────\n",
+                "  Send │ Pack the files carefully before handing them over\n",
+                "  ─────┼──────────────────────────────────────────────────\n",
+                "  Done │ Ready\n",
+            ),
+        ),
+        (
+            40,
+            concat!(
+                "✦ Two paths:\n",
+                "  Step │ Notes\n",
+                "  ─────┼────────────────────────────────\n",
+                "  Send │ Pack the files carefully before\n",
+                "       │ handing them over\n",
+                "  ─────┼────────────────────────────────\n",
+                "  Done │ Ready\n",
+            ),
+        ),
+    ] {
+        let size = Size { rows: 24, columns };
+        for growing in [false, true] {
+            let view = draw(data(Box::new([Entry::Agent { words: bytes.as_slice().into(), growing }])), None, columns);
+            let mut frame = Frame::new(size);
+            render(view.tree(), &crate::theme(Scheme::Dark, None), size, &mut Focus::default(), &mut frame);
+            let text = frame.text();
+            let mut lines = core::str::from_utf8(&text).unwrap().lines().filter(|line| !line.is_empty());
+            for expected in expected.lines() {
+                assert_eq!(lines.next(), Some(expected), "{columns} columns; growing: {growing}");
+            }
+        }
+    }
+}
+
 // A later edit moves the lines written earlier in the turn before sections are found.
 #[expect(clippy::disallowed_macros, clippy::disallowed_types, reason = "table rows name their line changes")]
 #[test]
