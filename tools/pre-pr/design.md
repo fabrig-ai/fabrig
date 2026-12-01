@@ -419,7 +419,7 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
 - **Changed packages (C):** the members owning a changed code input.
 - **Shared inputs at close:** `Cargo.lock`, the root `Cargo.toml`,
   `.config/nextest.toml`, the two toolchain paths (`rust-toolchain` and
-  `rust-toolchain.toml`), and everything under the root's `.cargo/`.
+  `rust-toolchain.toml`), and code inputs under the root's `.cargo/`.
   Close reads the head's files and package map, and reads base files
   with `git show BASE:PATH` from the checkout's own objects. A missing
   base blob, missing head file or unreadable comparison reaches every
@@ -435,8 +435,14 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
     lock formats reach every package.
   - **Root manifest.** A change to workspace dependencies selects
     members that inherit those keys in their manifests, including
-    target-specific, build and dev dependencies. The member list and
-    workspace lints add no packages. Profile overrides for a named
+    target-specific, build and dev dependencies. A changed path entry
+    also selects the member it names. Changes to `features` or
+    `default-features` also select the users of the named packages
+    through the base and head locks, since Cargo unifies features across
+    workspace members. Changes to `workspace.lints.rust` select the
+    members that inherit workspace lints. An unreadable member manifest
+    reaches every package. The member list and changes to Clippy or
+    rustdoc lints alone add no packages. Profile overrides for a named
     package select that member or the workspace users of the named
     external package. Other changes, including workspace package
     defaults, resolver, patches and profile settings shared by
@@ -451,10 +457,12 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
     head's binary names, ids, kinds and packages. If a profile's
     default filter gives different answers on a binary, or leaves
     different predicates on its unknown test names, close selects
-    that binary. An override changed at its position selects the
-    binaries either version of its filter could match. A changed
-    test group selects the binaries the overrides naming it could
-    match. A top-level setting outside test groups, a close profile
+    that binary. Close skips overrides with a platform and aligns the
+    remaining overrides in file order by content. Added, removed,
+    edited or moved overrides select the binaries their filters could
+    match, including matches of both versions of an edited filter.
+    A changed test group selects the binaries the overrides naming it
+    could match. A top-level setting outside test groups, a close profile
     added or removed, other settings shared by a close profile's
     tests, and an unsupported filter reach every package.
 - **Direct dependents (D):** the members outside C one of whose
@@ -794,8 +802,9 @@ dependents follow as for a changed manifest (section 3). The affected
 nextest binaries join the test selection at their own targets and add
 no dependents. Both join the selection from changed paths. The
 focused and fuzzy runs each apply their own profile to that selection,
-with later-tier targets omitted as usual. Delivery and the landing
-gate keep their own selection.
+with later-tier targets omitted as usual. A whole-package selection
+includes examples and benches with `test = true` as test targets.
+Delivery and the landing gate keep their own selection.
 
 Run the focused packages' selected targets in one `tools/tiers/one-process
 --out DIR default --offline --locked --no-tests=warn -p … -E …`,

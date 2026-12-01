@@ -97,6 +97,35 @@ class ProtocolTests(unittest.TestCase):
                 self.assertIn('ok a' if scenario == 'pass' else 'failed a', logfile.read_text())
 
 
+class FiltersetTests(unittest.TestCase):
+    def test_specialization_preserves_evaluation_for_known_test_names(self):
+        filterset = runpy.run_path(str(HERE / 'one_process.py'))['filterset']
+        binary = dict(package='leaf', binary='suite', binary_id='leaf::suite', kind='test')
+        smoke = ('test', '=', '=smoke', False)
+        not_fuzzy = ('test', '/', '/^fuzzy::/', True)
+        rows = (
+            ('package(=leaf) & test(=smoke)', smoke, True, (True, False, False)),
+            ('binary_id(=top::suite) | not (kind(test) & test(/^fuzzy::/))',
+             not_fuzzy, True, (True, True, False)),
+            ('test(=smoke) - test(/^fuzzy::/)', ('and', smoke, not_fuzzy), True, (True, False, False)),
+            ('package(=top) & test(=smoke)', False, False, (False, False, False)),
+            ('binary(=suite) | test(=smoke)', True, True, (True, True, True)),
+        )
+        for expression, partial, could_match, known in rows:
+            with self.subTest(expression=expression):
+                specialized = filterset(expression, specialize=True)
+                full = filterset(expression, specialize=False)
+                default = filterset(expression)
+                self.assertEqual(specialized(binary), partial)
+                self.assertIs(full(binary), could_match)
+                self.assertIs(default(binary), could_match)
+                for name, result in zip(('smoke', 'other', 'fuzzy::case'), known):
+                    case = dict(binary, test=name)
+                    self.assertIs(full(case), result)
+                    self.assertIs(default(case), result)
+                    self.assertIs(specialized(case), full(case))
+
+
 class ConfigurationTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(dir=HERE.parents[1], prefix='tiers-one-config-')

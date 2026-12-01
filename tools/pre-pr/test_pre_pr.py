@@ -1685,25 +1685,71 @@ class Changes(unittest.TestCase):
         self.assert_shared('Cargo.lock', lock, lock + 'dependencies = ["missing"]\n', self.all_packages,
                            "every package: Cargo.lock (lock dependency 'missing' has no unique entry)")
 
-    def test_workspace_manifest_members_and_lints_do_not_select_tests(self):
-        manifest = '[workspace]\nmembers = ["skein/leaf"]\n[workspace.lints.rust]\nunsafe_code = "warn"\n'
+    def write_member_manifests(self, **manifests):
+        for name, manifest in manifests.items():
+            path = self.root / 'skein' / name / 'Cargo.toml'
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(manifest)
+
+    def test_workspace_rust_lints_select_inheriting_members_and_their_dependents(self):
+        self.write_member_manifests(leaf='[lints]\nworkspace = true\n', middle='',
+                                    top='[lints.rust]\nunsafe_code = "warn"\n')
+        manifest = '[workspace.lints.rust]\nunsafe_code = "warn"\n'
+        self.assert_shared('Cargo.toml', manifest, manifest.replace('warn', 'deny'), self.leaf_and_consumer,
+                           'Cargo.toml: change to workspace lints selects 1 package')
+
+    def test_workspace_rust_lints_stay_wide_if_a_member_manifest_cannot_be_read(self):
+        manifest = '[workspace.lints.rust]\nunsafe_code = "warn"\n'
+        groups, output = self.shared_plan('Cargo.toml', manifest, manifest.replace('warn', 'deny'))
+        self.assertEqual(groups, self.all_packages)
+        self.assertIn('every package: Cargo.toml (', output)
+
+    def test_workspace_members_and_non_rust_lints_do_not_select_tests(self):
+        manifest = ('[workspace]\nmembers = ["skein/leaf"]\n[workspace.lints.clippy]\nall = "warn"\n'
+                    '[workspace.lints.rustdoc]\nbroken_intra_doc_links = "warn"\n')
         head = manifest.replace('"skein/leaf"', '"skein/leaf", "skein/top"').replace('warn', 'deny')
         self.assert_shared('Cargo.toml', manifest, head, {},
                            'Cargo.toml: change to workspace lints and members selects 0 packages')
 
     def test_workspace_dependency_selects_only_inheriting_members_and_their_dependents(self):
-        manifests = {
-            'leaf': '[target."cfg(unix)".build-dependencies]\nborrowed.workspace = true\n',
-            'middle': '[dependencies]\nleaf = { path = "../leaf" }\n',
-            'top': '[dependencies]\nborrowed = { package = "serde", version = "1" }\n',
-        }
-        for name, manifest in manifests.items():
-            path = self.root / 'skein' / name / 'Cargo.toml'
-            path.parent.mkdir(parents=True)
-            path.write_text(manifest)
+        self.write_member_manifests(
+            leaf='[target."cfg(unix)".build-dependencies]\nborrowed.workspace = true\n',
+            middle='[dependencies]\nleaf = { path = "../leaf" }\n',
+            top='[dependencies]\nborrowed = { package = "serde", version = "1" }\n',
+        )
         root = '[workspace.dependencies]\nborrowed = { package = "serde", version = "1" }\n'
         self.assert_shared('Cargo.toml', root, root.replace('"1"', '"2"'), self.leaf_and_consumer,
                            'Cargo.toml: workspace dependencies borrowed selects 1 package')
+
+    def test_workspace_dependency_feature_edits_select_transitive_users_in_both_lock_graphs(self):
+        self.write_member_manifests(leaf='[dependencies]\nborrowed.workspace = true\n', middle='',
+                                    top='[dependencies]\nbridge = "1"\n')
+        lock = (
+            'version = 4\n'
+            '[[package]]\nname = "leaf"\nversion = "0.1.0"\ndependencies = ["serde"]\n'
+            '[[package]]\nname = "bridge"\nversion = "1.0.0"\nsource = "registry+index"\n'
+            'dependencies = ["serde"]\n'
+            '[[package]]\nname = "serde"\nversion = "1.0.0"\nsource = "registry+index"\n'
+        )
+        with_user = lock + '[[package]]\nname = "top"\nversion = "0.1.0"\ndependencies = ["bridge"]\n'
+        path = self.root / 'Cargo.lock'
+        root = ('[workspace.dependencies]\n'
+                'borrowed = { package = "serde", version = "1", features = ["derive"], default-features = false }\n')
+        for old_lock, new_lock in ((lock, with_user), (with_user, lock)):
+            path.write_text(old_lock)
+            self.git('add', 'Cargo.lock')
+            self.git('commit', '--allow-empty', '-qm', 'lock graph')
+            path.write_text(new_lock)
+            for old, new in (('"derive"', '"alloc"'), ('= false', '= true')):
+                with self.subTest(user_at_base=old_lock == with_user, option=old):
+                    self.assert_shared('Cargo.toml', root, root.replace(old, new), self.all_packages,
+                                       'Cargo.toml: workspace dependencies borrowed selects 2 packages')
+
+    def test_workspace_path_dependency_edit_selects_the_member_it_names(self):
+        self.write_member_manifests(leaf='', middle='', top='[dependencies]\nborrowed.workspace = true\n')
+        root = '[workspace.dependencies]\nborrowed = { package = "leaf", path = "skein/leaf", version = "1" }\n'
+        self.assert_shared('Cargo.toml', root, root.replace('"1"', '"2"'), self.all_packages,
+                           'Cargo.toml: workspace dependencies borrowed selects 2 packages')
 
     def test_package_profile_selects_the_member_and_its_direct_dependents(self):
         profile = '[profile.dev.package.leaf]\nopt-level = 1\n'
@@ -1742,15 +1788,32 @@ class Changes(unittest.TestCase):
                 self.assert_shared(path, '# base\n', head, self.all_packages, f'every package: {path} ({reason})')
 
     def test_other_cargo_files_and_both_toolchain_paths_stay_wide(self):
-        for path in ('.cargo/other.md', 'rust-toolchain', 'rust-toolchain.toml'):
+        for path in ('.cargo/other.toml', 'rust-toolchain', 'rust-toolchain.toml'):
             with self.subTest(path=path):
                 self.assert_shared(path, 'before\n', 'after\n', self.all_packages,
                                    f'every package: {path} (shared build input changed)')
+
+    def test_undeclared_cargo_markdown_does_not_select_close_tests(self):
+        groups, output = self.shared_plan('.cargo/notes.md', 'before\n', 'after\n')
+        self.assertEqual(groups, {})
+        self.assertNotIn('.cargo/notes.md', output)
 
     def test_missing_base_blob_stays_wide(self):
         alias = '[alias]\nexample = "check"\n'
         self.assert_shared('.cargo/config.toml', alias, alias.replace('check', 'build'), self.all_packages,
                            'every package: .cargo/config.toml (base blob unavailable)', missing_blob=True)
+
+    def test_base_blobs_are_read_with_network_fetches_disabled(self):
+        path = 'Cargo.toml'
+        (self.root / path).write_text('[workspace]\n')
+        env = dict(self.env, GIT_ALLOW_PROTOCOL='https', GIT_NO_LAZY_FETCH='0')
+        base_blob = subprocess.CompletedProcess([], 0, stdout=b'[workspace]\n')
+        with mock.patch.object(subprocess, 'run', return_value=base_blob) as run, redirect_stdout(io.StringIO()):
+            effects = PRE.workspace_effects(self.root, (path,), {}, self.root, env, self.main)
+        self.assertFalse(effects['wide'])
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], ['git', 'show', f'{self.main}:{path}'])
+        self.assertEqual(run.call_args.kwargs['env'], dict(env, GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1'))
 
     def test_campaign_nextest_profile_does_not_select_tests(self):
         config = '[profile.default]\ndefault-filter = "all()"\n[profile.campaign-jig]\nretries = 1\n'
@@ -1793,6 +1856,22 @@ class Changes(unittest.TestCase):
         self.assert_shared('.config/nextest.toml', config, config.replace('leaf', 'top'),
                            {(('--test', 'suite'),): ['leaf', 'top']},
                            ".config/nextest.toml: default overrides selects 2 test programs' packages")
+
+    def test_inserted_or_removed_nextest_override_selects_only_its_matches(self):
+        other = ('[[profile.default.overrides]]\nfilter = "binary_id(=top::suite)"\n'
+                 '[[profile.default.overrides]]\nfilter = "binary_id(=middle::suite)"\n')
+        leaf = '[[profile.default.overrides]]\nfilter = "binary_id(=leaf::suite)"\n'
+        for before, after in ((other, leaf + other), (leaf + other, other), (leaf + other, other + leaf)):
+            with self.subTest(before=before, after=after):
+                self.assert_shared('.config/nextest.toml', before, after, self.leaf_suite,
+                                   ".config/nextest.toml: default overrides selects 1 test program's package")
+
+    def test_macos_only_override_edit_does_not_select_tests(self):
+        config = ('[[profile.default.overrides]]\nplatform = \'cfg(target_os = "macos")\'\n'
+                  'slow-timeout = { period = "2s" }\n'
+                  '[[profile.default.overrides]]\nfilter = "binary_id(=leaf::suite)"\n')
+        self.assert_shared('.config/nextest.toml', config, config.replace('2s', '3s'), {},
+                           ".config/nextest.toml: close settings unchanged selects 0 test programs' packages")
 
     def test_nextest_override_order_changes_the_matching_binaries(self):
         leaf = '[[profile.default.overrides]]\nfilter = "binary_id(=leaf::suite)"\npriority = 1\n'
@@ -2461,6 +2540,11 @@ class Gate(unittest.TestCase):
             root = Path(tmp)
             paths = ['.temper/hooks/deliver', '.temper/hooks/finish']
             self.assertEqual(PRE.code_inputs(paths, {'packages': [], 'workspace_members': []}, root), paths)
+
+    def test_undeclared_cargo_markdown_is_prose_for_gate_classification(self):
+        paths = ['.cargo/notes.md', '.cargo/other.toml']
+        data = {'packages': [], 'workspace_members': []}
+        self.assertEqual(PRE.code_inputs(paths, data, HERE, globs=[]), ['.cargo/other.toml'])
 
     def test_finish_hook_selects_checker_tests(self):
         self.assertEqual(GATE.route({'.temper/hooks/finish'}), 'checker')
