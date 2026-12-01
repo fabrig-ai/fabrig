@@ -47,6 +47,15 @@ pub(crate) enum Body {
     Chat(chat::Chat),
     Place(foot::Notes),
 }
+impl Body {
+    fn has_run(&self) -> bool {
+        match self {
+            Self::Chat(chat) => chat.has_run(),
+            Self::Launchpad(_) | Self::Welcome(_) | Self::Starting(_) | Self::Place(_) => false,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct Signed {
     pub body: Body,
@@ -529,8 +538,11 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             }
         };
         let start_ended = if let Body::Launchpad(part) = &body { part.start == launchpad::Start::Ended } else { false };
-        let data = Signed { body, foot: foot::read(root, tui, &view.words, wall) };
-        signed(view, &data, out);
+        let mut foot = foot::read(root, tui, &view.words, wall);
+        if !tui.calls_shown() && body.has_run() {
+            foot.calls = foot::Calls::Folded;
+        }
+        signed(view, &Signed { body, foot }, out);
         start_ended
     };
     view.built = Some((root_shown, revision));

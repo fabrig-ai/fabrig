@@ -302,6 +302,7 @@ fn decision(number: u32) -> h::Decided {
         project: 2,
         line: DecisionLine {
             goal: None,
+            goal_title: None,
             project: 2,
             reach: None,
             number,

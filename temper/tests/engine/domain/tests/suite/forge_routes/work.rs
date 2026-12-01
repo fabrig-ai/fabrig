@@ -287,6 +287,27 @@ executor = { agent = 'careful', model = 'extra' }
 }
 
 #[test]
+fn a_landed_long_way_line_reaches_the_ways_wire_cut() {
+    let way = format!("line = '{}'\n{GOAL_FILE}", "x".repeat(300));
+    let mut world = method_world(
+        unadopted(),
+        &[(WAY_FILE, b"offer = ['grind']"), (CHARTER, CHARTER_WORDS), (b".temper/ways/grind.toml", way.as_bytes())],
+    );
+    let read = ways(&mut world);
+    let encoded = temper_engine_service_vocabulary::family::forge_read(
+        engine::ForgeReadAnswer::Ways(Box::new(read)),
+        b"",
+        &wire::CEILINGS,
+    )
+    .expect("the Ways answer fits the wire");
+    let answer = wire::Ways::decode(&wire::CEILINGS, &mut skein_lib::Reader::new(&encoded)).expect("the wire Ways");
+    let [offered] = answer.offered.as_slice() else { panic!("expected one offered way: {answer:?}") };
+    assert_eq!(offered.name.as_ref(), b"grind");
+    assert_eq!(offered.line.as_deref(), Some(format!("{}…", "x".repeat(157)).as_bytes()));
+    world.close();
+}
+
+#[test]
 fn ways_preview_bounds_lines_at_utf8_boundaries() {
     const RECIPES: usize = 8;
     const CEILING: usize = 480;

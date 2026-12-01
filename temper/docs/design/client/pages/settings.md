@@ -4,7 +4,7 @@
 
 - **Settings and Deployment** (`../../draft/surfaces.md`, sections 7 and 8):
   two frames of tabs, each tab a page in the rail's frame, in one `.col` as
-  Home's (720 wide, gap 60; 32 on a phone). *How work runs*, the project's
+  Home's (the one column's width, `../web/look.md`, 7, gap 60; 32 on a phone). *How work runs*, the project's
   process, holds the tabs How work runs and Repositories, "How work runs"
   current in the rail; *Deployment*, the deployment's own, holds Accounts,
   Forges, Models, Workers, Members and Limits, "Deployment" current at the

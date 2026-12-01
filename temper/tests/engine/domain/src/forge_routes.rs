@@ -164,6 +164,8 @@ pub struct World {
     restart_config: engine::Config,
     /// Delivered forge documents, including updates to a live watch.
     pub oracle_documents: Vec<(Token, forge_top::Document)>,
+    /// Ways documents delivered to the same watch as the home's method moves.
+    pub ways_documents: Vec<(Token, engine::ways::WaysDocument)>,
     pub watch_ends: Option<Vec<(Token, jig_domain_views::End)>>,
     /// Delivered deployment forge rows, including updates to a live watch.
     pub forges_documents: Vec<(Token, forge_top::Forges)>,
@@ -207,6 +209,7 @@ pub struct World {
     pub link_answers: Vec<(Token, forge_top::LinkAccountAnswer)>,
     pub work_answers: Option<Vec<(Token, engine::ApplicationAnswer)>>,
     pub ways_reads: Vec<engine::WorkWays>,
+    pub ways_batches: Vec<(ReplyTo, Box<engine::WaysBatchAnswer>)>,
     /// Durable limit-setting words at the service face.
     pub limit_settings: Vec<engine::Request>,
     pub follow_answers: Vec<Option<Box<[u8]>>>,
@@ -1952,6 +1955,7 @@ impl World {
             idle_revision: None,
             checked_quiet: None,
             oracle_documents: Vec::new(),
+            ways_documents: Vec::new(),
             watch_ends: None,
             forges_documents: Vec::new(),
             documents: Vec::new(),
@@ -1987,6 +1991,7 @@ impl World {
             link_answers: Vec::new(),
             work_answers: None,
             ways_reads: Vec::new(),
+            ways_batches: Vec::new(),
             limit_settings: Vec::new(),
             follow_answers: Vec::new(),
             finding_triages: Vec::new(),
@@ -3391,6 +3396,9 @@ impl World {
                     Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Ways(ways), .. } => {
                         self.ways_reads.push(*ways);
                     }
+                    Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::WaysBatch(answer) } => {
+                        self.ways_batches.push((reply, answer));
+                    }
                     Delivery::Link { down: host::LinkDown::Asked { number, answer, .. }, .. } => {
                         assert!(self.push_answers.insert(number, answer).is_none(), "one answer per ask");
                     }
@@ -3403,6 +3411,10 @@ impl World {
                         self.events.push_back(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
                     }
                     Delivery::ForgeDocument { watcher, document } => self.oracle_documents.push((watcher, *document)),
+                    Delivery::Ways { watcher, document } => {
+                        self.ways_documents.push((watcher, *document));
+                        self.events.push_back(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
+                    }
                     Delivery::WatchEnded { watcher, why } => {
                         if let Some(ends) = &mut self.watch_ends {
                             ends.push((watcher, why));

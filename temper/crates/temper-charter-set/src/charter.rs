@@ -8,10 +8,13 @@ use core::fmt;
 use skein_lib::{List, usize_of};
 use skein_toml::{Document, Entry, Limit, ValueKind, Why};
 
+const LINE_BYTES: usize = 184;
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct CharterFile {
     pub format: u32,
     pub settings: Option<Box<str>>,
+    pub line: Option<Box<str>>,
     pub instructions: Box<str>,
     pub parts: Box<[FilePart]>,
 }
@@ -48,6 +51,7 @@ enum Fault {
     NewerFormat(i64),
     UnknownKey(Box<str>),
     SettingsType,
+    BadLine,
     SettingsName(Box<str>),
     MissingReason(Box<str>),
     EmptyReason(Box<str>),
@@ -75,6 +79,7 @@ impl fmt::Display for CharterFault {
                 f,
                 "unknown key `{key}`: a charter's file holds words alone; models, tools, wakes and budgets are settings"
             ),
+            Fault::BadLine => f.write_str("`line`: one line of 1 to 184 bytes"),
             Fault::SettingsType => f.write_str("`settings`: a charter name"),
             Fault::SettingsName(name) => {
                 write!(f, "`{name}` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter")
@@ -111,10 +116,11 @@ pub fn read_charter(text: &str, reasons: &[&str]) -> Result<CharterFile, Charter
     if text.len() > usize_of(CHARTER_BYTES) {
         return Err(CharterFault { line: 0, kind: Fault::TooLong });
     }
-    let mut charter = CharterFile { format: 1, settings: None, instructions: "".into(), parts: Box::new([]) };
+    let mut charter =
+        CharterFile { format: 1, settings: None, line: None, instructions: "".into(), parts: Box::new([]) };
     let (body, first_line) = if let Some(rest) = opening(text) {
         let (front, body, first_line) = split_front(rest).ok_or(CharterFault { line: 1, kind: Fault::Unclosed })?;
-        charter.settings = front_settings(front)?;
+        read_front(&mut charter, front)?;
         (body, first_line)
     } else {
         (text, 1)
@@ -123,7 +129,7 @@ pub fn read_charter(text: &str, reasons: &[&str]) -> Result<CharterFile, Charter
     Ok(charter)
 }
 
-fn front_settings(front: &str) -> Result<Option<Box<str>>, CharterFault> {
+fn read_front(charter: &mut CharterFile, front: &str) -> Result<(), CharterFault> {
     let doc = match skein_toml::parse(front.as_bytes(), &TOML_LIMITS) {
         Ok(doc) => doc,
         Err(fault) => return Err(CharterFault { line: source_line(fault.line), kind: Fault::Toml(fault.why) }),
@@ -132,17 +138,36 @@ fn front_settings(front: &str) -> Result<Option<Box<str>>, CharterFault> {
     if let Some(entry) = doc.get(root, b"format") {
         check_format(&doc, entry)?;
     }
-    let mut settings = None;
     for index in 0..doc.table_len(root).expect("the root is a table") {
         let entry = doc.entry(root, index).expect("the index is in the root table");
         let key = toml_text(&doc, entry.key);
         match key {
             "format" => {}
-            "settings" => settings = Some(read_settings(&doc, entry)?),
+            "settings" => charter.settings = Some(read_settings(&doc, entry)?),
+            "line" => charter.line = Some(read_line(&doc, entry)?),
             _ => return Err(CharterFault { line: source_line(entry.line), kind: Fault::UnknownKey(key.into()) }),
         }
     }
-    Ok(settings)
+    Ok(())
+}
+
+fn read_line(doc: &Document, entry: Entry) -> Result<Box<str>, CharterFault> {
+    match entry.value.kind {
+        ValueKind::String(text) => {
+            let text = toml_text(doc, text);
+            if !text.is_empty() && text.len() <= LINE_BYTES && !text.contains(['\n', '\r']) {
+                return Ok(text.into());
+            }
+        }
+        ValueKind::Integer(_)
+        | ValueKind::Float(_)
+        | ValueKind::Boolean(_)
+        | ValueKind::DateTime { .. }
+        | ValueKind::Array(_)
+        | ValueKind::Table(_)
+        | ValueKind::ArrayOfTables(_) => {}
+    }
+    Err(CharterFault { line: source_line(entry.line), kind: Fault::BadLine })
 }
 
 fn check_format(doc: &Document, entry: Entry) -> Result<(), CharterFault> {

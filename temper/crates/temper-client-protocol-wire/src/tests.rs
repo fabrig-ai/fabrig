@@ -90,6 +90,45 @@ fn checks_one_past_their_count_are_refused() {
 }
 
 #[test]
+fn a_gathered_branch_path_round_trips_32_stops_and_refuses_33() {
+    const STOPS: u32 = 32;
+    let limits = v1::CEILINGS;
+    let stop = v1::Stop {
+        actor: v1::Actor::Code,
+        step: v1::PathStep::Check,
+        words: Box::from(b"check".as_slice()),
+        needed: false,
+        over: Box::default(),
+        opens: v1::Opens::Nothing,
+        card: v1::Card { who: Box::default(), name: Box::default(), facts: List::with_capacity(0), line: None },
+    };
+    let mut stops = List::with_capacity(STOPS + 1);
+    for _ in 0..STOPS {
+        stops.push(stop.clone()).expect("room for 32 stops");
+    }
+    let mut path = v1::BranchPath {
+        repository: None,
+        branch: Box::from(b"main".as_slice()),
+        stops,
+        gathered: Some(v1::Gathered { first: 1, end: STOPS - 1, recipe: Box::from(b"goal".as_slice()) }),
+    };
+    let bytes = path.encode(&limits).expect("32 stops fit");
+    assert_eq!(v1::BranchPath::decode(&limits, &mut Reader::new(&bytes)), Ok(path.clone()));
+
+    path.stops.push(stop).expect("room for the refused stop");
+    let bound = v1::paths::BRANCH_PATH_STOPS.problem(skein_codec::Reason::Bound);
+    assert_eq!(path.encode(&limits), Err(bound));
+
+    // A peer can send an overlong list count even though the encoder refuses it.
+    let mut writer = skein_lib::Writer::new(13);
+    writer.put(&[0]).expect("no repository");
+    writer.put(&4_u32.to_be_bytes()).expect("branch length");
+    writer.put(b"main").expect("branch");
+    writer.put(&(STOPS + 1).to_be_bytes()).expect("overlong count");
+    assert_eq!(v1::BranchPath::decode(&limits, &mut Reader::new(&writer.finish())), Err(bound));
+}
+
+#[test]
 fn each_outcome_round_trips_unchanged() {
     let limits = fixtures::limits();
     for (row, outcome) in fixtures::outcome_rows().into_iter().enumerate() {
@@ -1298,6 +1337,83 @@ fn ways_panel_round_trips() {
 }
 
 #[test]
+fn ways_panel_round_trips_offered_paths_and_defaults_missing_rows() {
+    let limits = fixtures::limits();
+    let mut panel =
+        crate::decode_ways_panel(fixed_value("record_ways_panel_smallest.bin"), &limits).expect("an empty ways panel");
+    panel.offered = List::from_boxed(Box::new([
+        v1::WayRow {
+            name: b"hand-it-over".as_slice().into(),
+            headline: b"Hand it over".as_slice().into(),
+            line: Some(b"Describe a change".as_slice().into()),
+            exit: Some(v1::ExitKind::Delegate),
+            takes: List::from_boxed(Box::new([v1::ExitTake::Words, v1::ExitTake::Documents])),
+            path: Some(panel.own.clone()),
+            faults: List::with_capacity(0),
+        },
+        v1::WayRow {
+            name: b"direct".as_slice().into(),
+            headline: b"Start directly".as_slice().into(),
+            line: None,
+            exit: None,
+            takes: List::with_capacity(0),
+            path: None,
+            faults: List::with_capacity(0),
+        },
+    ]));
+    let bytes = crate::ways_panel(&panel);
+    assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
+
+    let current = ways_panel_through_earlier_layout(&bytes, " offered: list 64 WayRow");
+    panel.offered = List::with_capacity(0);
+    assert_eq!(crate::decode_ways_panel(&current, &limits), Some(panel));
+}
+
+#[test]
+fn ways_panel_round_trips_gallery_and_defaults_missing_gallery() {
+    let limits = v1::CEILINGS;
+    let mut panel = crate::decode_ways_panel(fixed_value("record_ways_panel_smallest.bin"), &limits).unwrap();
+    let bytes = fixed_value("record_gallery_row_full.bin");
+    let mut row = v1::GalleryRow::decode(&limits, &mut Reader::new(bytes)).unwrap();
+    row.path = Some(panel.own.clone());
+    panel.gallery = List::from_boxed(Box::new([row]));
+    let bytes = crate::ways_panel(&panel);
+    assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
+
+    let current = ways_panel_through_earlier_layout(&bytes, " gallery: list 32 GalleryRow");
+    panel.gallery = List::with_capacity(0);
+    assert_eq!(crate::decode_ways_panel(&current, &limits), Some(panel));
+}
+
+fn ways_panel_through_earlier_layout(bytes: &[u8], removed: &str) -> Box<[u8]> {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    let source = crate::CLIENT_SCHEMA;
+    let (prefix, field) = source.split_once(removed).unwrap();
+    let (_, suffix) = field.split_once(" }").unwrap();
+    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
+    let old = schema::parse(&previous).unwrap();
+    let new = schema::parse(source.as_bytes()).unwrap();
+    let old_root = old.root(b"WaysPanel", None).unwrap();
+    let new_root = new.root(b"WaysPanel", None).unwrap();
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).unwrap();
+    let mut work = Workspace::new();
+    let room = u32::try_from(bytes.len()).unwrap();
+    let mut earlier = Buffer::with_capacity(room);
+    let mut current = Buffer::with_capacity(room);
+    assert!(work.fit(&write_old));
+    write_old.convert(bytes, &mut earlier, &mut work).unwrap();
+    assert!(work.fit(&read_old));
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    current.as_slice().into()
+}
+
+#[test]
 fn ways_path_rules_accept_every_bound_and_refuse_one_past() {
     let limits = fixtures::limits();
     let base =
@@ -1347,6 +1463,54 @@ fn ways_path_rules_accept_every_bound_and_refuse_one_past() {
 }
 
 #[test]
+fn a_ways_batch_read_round_trips_names_defaults_and_text() {
+    const PROJECT: u32 = 7;
+    let read = v1::WaysBatchRead {
+        project: PROJECT,
+        offer: List::from_boxed(Box::new([b"hotfix".as_slice().into()])),
+        default: List::from_boxed(Box::new([v1::WaysDefault {
+            command: v1::Command::Change,
+            way: b"hotfix".as_slice().into(),
+        }])),
+        files: List::from_boxed(Box::new([v1::BatchFile {
+            path: b".temper/ways/hotfix.toml".as_slice().into(),
+            // File payloads are bytes: the judgement, not the wire, diagnoses bad UTF-8.
+            text: Box::new([0xff]),
+        }])),
+    };
+    let record = v1::Reading { read: v1::Read::WaysBatch(read) };
+    let bytes = crate::reading(&record);
+    assert_eq!(crate::decode_reading(&bytes, &v1::CEILINGS), Some(record));
+}
+
+#[test]
+fn a_ways_batch_answer_round_trips_rows_faults_and_exits() {
+    const PAST: u32 = 1;
+    let answer = v1::WaysBatchAnswer {
+        ways: List::from_boxed(Box::new([v1::WayRow {
+            name: b"hotfix".as_slice().into(),
+            headline: Box::default(),
+            line: None,
+            exit: None,
+            takes: List::uncapped(),
+            path: None,
+            faults: List::from_boxed(Box::new([b".temper/ways/hotfix.toml:2: unknown key `extra`".as_slice().into()])),
+        }])),
+        faults: List::from_boxed(Box::new([b".temper/ways.toml:2: wrong default".as_slice().into()])),
+        past: PAST,
+        exits: List::from_boxed(Box::new([v1::ChatExit {
+            name: b"hand-it-over".as_slice().into(),
+            headline: b"Hand it over".as_slice().into(),
+            line: None,
+            kind: v1::ExitKind::Delegate,
+            takes: List::from_boxed(Box::new([v1::ExitTake::Words, v1::ExitTake::Documents])),
+        }])),
+    };
+    let bytes = answer.encode(&v1::CEILINGS).unwrap();
+    assert_eq!(crate::decode_ways_batch_answer(&bytes, &v1::CEILINGS), Some(answer));
+}
+
+#[test]
 fn view_answer_round_trips() {
     let limits = fixtures::limits();
     let view = v1::ViewRead { project: 1, address: b"way Quick".as_slice().into() };
@@ -1359,6 +1523,57 @@ fn view_answer_round_trips() {
         assert_eq!(crate::view_answer(&record).as_ref(), bytes);
         assert_eq!(crate::decode_view_answer(&fixtures::trailing(bytes), &v1::CEILINGS), None);
     }
+}
+
+fn charter_view_with_line(line: Option<Box<[u8]>>) -> v1::ViewAnswer {
+    v1::ViewAnswer {
+        view: v1::View::Charter(v1::CharterView {
+            charter: 1,
+            card: v1::Card {
+                who: b"an agent".as_slice().into(),
+                name: b"the coder".as_slice().into(),
+                facts: List::uncapped(),
+                line,
+            },
+        }),
+    }
+}
+
+#[test]
+fn a_card_line_round_trips_at_its_bound() {
+    const LINE_BYTES: usize = 184; // Card.line in client/forge/records.md, 13.
+    let line = Box::from([b'x'; LINE_BYTES]);
+    let view = charter_view_with_line(Some(line));
+    assert_eq!(crate::decode_view_answer(&crate::view_answer(&view), &v1::CEILINGS), Some(view));
+}
+
+#[test]
+fn an_earlier_card_layout_defaults_to_no_line() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    const ROOM: u32 = 4096; // Room for the one charter card in either layout.
+    let source = crate::CLIENT_SCHEMA;
+    let (prefix, suffix) = source.split_once("facts: list 4 Fact line: option text 184 = none").unwrap();
+    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b"facts: list 4 Fact", suffix.as_bytes()]);
+    let old = schema::parse(&previous).unwrap();
+    let new = schema::parse(source.as_bytes()).unwrap();
+    let old_root = old.root(b"ViewAnswer", None).unwrap();
+    let new_root = new.root(b"ViewAnswer", None).unwrap();
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("Card.line defaults to none");
+    let mut work = Workspace::new();
+    let mut earlier = Buffer::with_capacity(ROOM);
+    let mut current = Buffer::with_capacity(ROOM);
+    let view = charter_view_with_line(Some(b"Makes the change.".as_slice().into()));
+    assert!(work.fit(&write_old));
+    write_old.convert(&crate::view_answer(&view), &mut earlier, &mut work).unwrap();
+    assert!(work.fit(&read_old));
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    assert_eq!(crate::decode_view_answer(current.as_slice(), &v1::CEILINGS), Some(charter_view_with_line(None)));
 }
 
 #[test]
@@ -2017,6 +2232,7 @@ fn aways_rows_are_bounded_at_construction_and_decode() {
 fn decision_at_bounds() -> v1::Decision {
     v1::Decision {
         goal: None,
+        goal_title: None,
         number: u32::MAX,
         task: u64::MAX,
         at: u64::MAX,
@@ -2040,11 +2256,14 @@ fn decision_at_bounds() -> v1::Decision {
 
 #[test]
 fn decision_task_facts_round_trip_at_their_bounds() {
-    // records.md, 6: both chip titles fit in 256 bytes.
+    // temper/docs/design/client/forge/records.md, 6: each chip title fits in 256 bytes.
     const CHIP_TITLE: usize = 256;
     let limits = fixtures::limits();
-    for done in [false, true] {
+    let goal_title: Box<[u8]> = Box::new([b'g'; CHIP_TITLE]);
+    for (done, goal_title) in [(false, None), (true, Some(goal_title))] {
         let row = v1::Decision {
+            goal_title,
+            goal: done.then_some(u64::MAX),
             facts: Some(v1::DecidedTask {
                 title: Box::new([b't'; CHIP_TITLE]),
                 milestone: Some(v1::ChangeFrom { task: u64::MAX, title: Box::new([b'm'; CHIP_TITLE]) }),

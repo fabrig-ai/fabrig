@@ -2,7 +2,7 @@
 use crate::way_stock::{HAND_IT_OVER, MILESTONE, STOCK_LAND};
 use skein_lib::{Overflow, Writer};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GalleryKind {
     Way,
     Defaults,

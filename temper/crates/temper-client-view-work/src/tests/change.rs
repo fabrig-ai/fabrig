@@ -309,7 +309,7 @@ fn each_hold_draws_its_step_and_exact_reason_as_a_notice() {
         (w::Hold::Missing, "its branch is missing on the forge"),
         (w::Hold::Closed, "its pull request was closed on the forge"),
         (w::Hold::Retargeted, "its pull request was retargeted on the forge"),
-        (w::Hold::Failed, "a delegate or a write failed for good"),
+        (w::Hold::Failed, "a change stopped: its agent failed, or the forge refused a push"),
         (w::Hold::Rejected, "a person rejected a gate"),
     ] {
         let mut parts = parts(w::Step::First);

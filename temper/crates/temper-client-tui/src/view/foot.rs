@@ -35,7 +35,7 @@ pub(crate) struct Foot {
     pub running: Option<Box<[u8]>>,
     pub project: Option<Box<[u8]>>,
     pub paused: bool,
-    pub calls_shown: bool,
+    pub calls: Calls,
     pub pause: bool,
     pub session: bool,
     pub launchpad: bool,
@@ -50,6 +50,12 @@ pub(crate) struct Foot {
     pub goal: Option<Box<[u8]>>,
     pub list: Option<Options>,
     pub reply: Box<[Event]>,
+}
+#[derive(Debug)]
+pub(crate) enum Calls {
+    None,
+    Folded,
+    Shown,
 }
 #[derive(Debug)]
 pub(crate) struct Rule {
@@ -315,7 +321,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         playground: front::playground(root, project),
         project: project_name(root, project),
         paused,
-        calls_shown: tui.calls_shown() && super::conversation_drawn(root, tui),
+        calls: if tui.calls_shown() && super::conversation_drawn(root, tui) { Calls::Shown } else { Calls::None },
         pause: talking.is_none() && shared::offered(root, task, Command::Pause),
         session,
         launchpad: place.is_none() && chat.is_none(),
@@ -495,10 +501,13 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
         if let Some(session) = &part.talk_session {
             right.push((copy_of(session), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
         }
-        if part.calls_shown {
-            for word in [Word::CallsShown, Word::CallsHide] {
-                right.push((words.say(word, &[]), look::HINT, QuietPart::Calls)).expect("ten quiet line parts");
-            }
+        let calls: &[Word] = match part.calls {
+            Calls::None => &[],
+            Calls::Folded => &[Word::CallsShow],
+            Calls::Shown => &[Word::CallsShown, Word::CallsHide],
+        };
+        for word in calls {
+            right.push((words.say(*word, &[]), look::HINT, QuietPart::Calls)).expect("ten quiet line parts");
         }
         if list_focused {
             right.push((words.say(Word::ListKeys, &[]), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");

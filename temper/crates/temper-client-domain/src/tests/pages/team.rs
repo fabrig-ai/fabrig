@@ -1198,6 +1198,7 @@ fn charter_view(charter: u32, label: &[u8], value: &[u8]) -> temper_client_proto
     use temper_client_protocol_wire::v1 as w;
     let fact = w::Fact { label: label.into(), value: value.into() };
     let card = w::Card {
+        line: None,
         name: b"Prover".as_slice().into(),
         who: b"an agent".as_slice().into(),
         facts: List::from_boxed(Box::new([fact])),

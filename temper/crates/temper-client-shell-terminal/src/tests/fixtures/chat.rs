@@ -396,6 +396,7 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
     use skein_lib::List;
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let card = w::Card {
+        line: None,
         who: b"an agent".as_slice().into(),
         name: b"the reviewer".as_slice().into(),
         facts: List::with_capacity(0),
@@ -418,6 +419,7 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
     })
     .collect();
     let path = w::BranchPath {
+        gathered: None,
         repository: Some(b"playground/widget".as_slice().into()),
         branch: b"main".as_slice().into(),
         stops: List::from_boxed(stops),
@@ -450,6 +452,8 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
         words: None,
         may_change: true,
         files: if with_files { settings_files() } else { List::with_capacity(0) },
+        offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
     })
 }

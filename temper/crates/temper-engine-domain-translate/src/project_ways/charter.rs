@@ -38,20 +38,12 @@ pub fn charter_card(
     ways::View::Charter {
         charter: number,
         card: ways::Card {
+            line: Some(ways::instruction_line(&charter.instructions.bytes)),
             who: b"an agent".as_slice().into(),
             name,
             facts: Box::new([
                 fact(b"Models", &models(facts, charter)),
-                fact(
-                    b"Can",
-                    ways::can(
-                        charter.workspace.inspect,
-                        charter.workspace.modify,
-                        charter.workspace.shell,
-                        charter.agents,
-                        charter.workspace.tools.0 & jig_domain_core::ToolFamilies::JIG.settings != 0,
-                    ),
-                ),
+                fact(b"Can", &super::agents::can_words(charter, super::chat_charter(facts, connector) == Some(number))),
                 fact(b"Wakes", &wakes(charter.wake)),
                 ways::Fact {
                     label: b"Asked to".as_slice().into(),

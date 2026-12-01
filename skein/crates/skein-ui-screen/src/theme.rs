@@ -87,6 +87,8 @@ pub enum Align {
 pub struct Mark {
     pub glyph: char,
     pub paint: Paint,
+    /// Columns after the glyph, at least one.
+    pub gap: u8,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -161,7 +163,7 @@ impl Theme {
         }
         for (at, look) in self.styles.iter().enumerate() {
             if let Some(mark) = look.mark
-                && !valid_glyph(mark.glyph)
+                && (!valid_glyph(mark.glyph) || mark.gap == 0)
             {
                 return false;
             }

@@ -123,6 +123,12 @@ fn home_line(
     }
     b.open(Role::Text);
     text(b, Role::Text, super::home::first_sentence(&row.took), Some(look::DECISION_TOOK));
+    if let Some(title) = row.goal_title.as_deref()
+        && row.goal.is_some()
+    {
+        let goal = skein_lib::bytes::concat(&[b": ", title]);
+        text(b, Role::Text, &goal, Some(look::HOME_DECIDED_GOAL_TITLE));
+    }
     let work = skein_lib::bytes::concat(&[&w.say(Word::ToolSeparator, &[]), &title]);
     text(b, Role::Text, &work, Some(look::HOME_DECIDED_WORK));
     b.close();

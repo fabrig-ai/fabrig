@@ -7317,6 +7317,7 @@ dependencies = [
  "temper-engine-domain-ways",
  "temper-engine-step-kit",
  "temper-protocol-temper-dir",
+ "temper-protocol-ways",
 ]
 
 [[package]]
@@ -7907,6 +7908,7 @@ dependencies = [
  "temper-protocol-brief",
  "temper-protocol-reaches",
  "temper-protocol-store",
+ "temper-protocol-ways",
  "temper-protocol-worker-wire",
  "temper-service-core",
  "temper-test-env",

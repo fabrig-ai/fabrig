@@ -683,7 +683,9 @@ fn the_terminal_numbers_filters_and_cards_with_their_from_headline_and_rows() {
         "[4] Changes · 4",
         "[5] Waits",
         "[6] Chats · 1",
-        "[7] goal membership-handoff",
+        "[7] change Witness rejoin test",
+        "[8] chat with you",
+        "[9] goal membership-handoff",
         "Six of nine tasks landed.",
         "Written by the goal at 07:54",
         "Witness retention",
@@ -933,7 +935,7 @@ fn attention_is_under_the_milestone_link_without_repeating_its_reds() {
         let quote = subtree_text(&tree, quote);
         assert!(skein_lib::bytes::find(&quote, b"Known headline.").is_some());
         assert!(skein_lib::bytes::find(&quote, b"reds after landing owed").is_none());
-        assert!(has(&tree, "what needs attention first, then newest activity"));
+        assert!(has(&tree, "what needs attention first, then newest started"));
         if words.shell == crate::words::Shell::Terminal {
             let mut print = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
             skein_ui_text::render(&tree, b"temper", None, &mut print);

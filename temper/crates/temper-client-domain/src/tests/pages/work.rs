@@ -52,16 +52,16 @@ fn answered() -> work::Known {
     work::Known { goals: true, needs: true, milestones: true, chats: true, changes: true, drafts: true }
 }
 
-fn goal(task: u64, live: bool, activity: u64) -> Goal {
-    Goal { task, live, activity: wall(activity), milestone: None, ended_at: None }
+fn goal(task: u64, live: bool) -> Goal {
+    Goal { task, live, milestone: None, ended_at: None }
 }
 
 fn chat(task: u64, activity: u64, draft: bool) -> Chat {
     Chat { task, activity: wall(activity), draft }
 }
 
-fn queued(task: u64, place: u32, since: u64, belongs: Belongs) -> Change {
-    Change { signed: None, task, at: Where::Queued { place, since: wall(since) }, belongs }
+fn queued(task: u64, place: u32, belongs: Belongs) -> Change {
+    Change { signed: None, task, at: Where::Queued { place }, belongs }
 }
 
 fn landed(task: u64, at: u64, belongs: Belongs) -> Change {
@@ -106,19 +106,19 @@ fn each_item_is_placed_by_its_own_facts() {
         },
         Case {
             name: "live goals get cards; ended goals still count",
-            facts: facts(&[goal(1, true, 10), goal(2, false, 20)], &[], &[]),
+            facts: facts(&[goal(1, true), goal(2, false)], &[], &[]),
             wall: wall(NOW),
             want: work(&[card(Item::Goal(1), &[])], &[], &[], Filters { goals: 2, ..Filters::default() }),
         },
         Case {
             name: "a live goal's queued change has no card of its own",
-            facts: facts(&[goal(1, true, 10)], &[queued(11, 1, 20, Belongs::Goal(1))], &[]),
+            facts: facts(&[goal(1, true)], &[queued(11, 1, Belongs::Goal(1))], &[]),
             wall: wall(NOW),
             want: work(&[card(Item::Goal(1), &[11])], &[], &[], Filters { goals: 1, changes: 1, ..Filters::default() }),
         },
         Case {
             name: "an ended goal's queued change has its own card",
-            facts: facts(&[goal(1, false, 10)], &[queued(11, 1, 20, Belongs::Goal(1))], &[]),
+            facts: facts(&[goal(1, false)], &[queued(11, 1, Belongs::Goal(1))], &[]),
             wall: wall(NOW),
             want: work(
                 &[card(Item::Change(11), &[])],
@@ -129,25 +129,25 @@ fn each_item_is_placed_by_its_own_facts() {
         },
         Case {
             name: "an unlisted goal's queued change has its own card",
-            facts: facts(&[], &[queued(11, 1, 20, Belongs::Goal(1))], &[]),
+            facts: facts(&[], &[queued(11, 1, Belongs::Goal(1))], &[]),
             wall: wall(NOW),
             want: work(&[card(Item::Change(11), &[])], &[], &[], Filters { changes: 1, ..Filters::default() }),
         },
         Case {
             name: "a listed chat holds its queued change",
-            facts: facts(&[], &[queued(11, 1, 20, Belongs::Chat(1))], &[chat(1, 10, false)]),
+            facts: facts(&[], &[queued(11, 1, Belongs::Chat(1))], &[chat(1, 10, false)]),
             wall: wall(NOW),
             want: work(&[card(Item::Chat(1), &[11])], &[], &[], Filters { changes: 1, chats: 1, ..Filters::default() }),
         },
         Case {
             name: "an unlisted chat's queued change has its own card",
-            facts: facts(&[], &[queued(11, 1, 20, Belongs::Chat(1))], &[]),
+            facts: facts(&[], &[queued(11, 1, Belongs::Chat(1))], &[]),
             wall: wall(NOW),
             want: work(&[card(Item::Change(11), &[])], &[], &[], Filters { changes: 1, ..Filters::default() }),
         },
         Case {
             name: "a queued change belonging to nothing has its own card",
-            facts: facts(&[], &[queued(11, 1, 20, Belongs::Nothing)], &[]),
+            facts: facts(&[], &[queued(11, 1, Belongs::Nothing)], &[]),
             wall: wall(NOW),
             want: work(&[card(Item::Change(11), &[])], &[], &[], Filters { changes: 1, ..Filters::default() }),
         },
@@ -159,7 +159,7 @@ fn each_item_is_placed_by_its_own_facts() {
         },
         Case {
             name: "a draft with a queued change belongs to both sections",
-            facts: facts(&[], &[queued(11, 1, 20, Belongs::Chat(1))], &[chat(1, 10, true)]),
+            facts: facts(&[], &[queued(11, 1, Belongs::Chat(1))], &[chat(1, 10, true)]),
             wall: wall(NOW),
             want: work(
                 &[card(Item::Chat(1), &[11])],
@@ -177,12 +177,12 @@ fn each_item_is_placed_by_its_own_facts() {
         Case {
             name: "a goal holds queued changes by place then all its landed changes newest first",
             facts: facts(
-                &[goal(1, true, 10)],
+                &[goal(1, true)],
                 &[
                     landed(14, WEEK_AGO - 1, Belongs::Goal(1)),
-                    queued(12, 2, 50, Belongs::Goal(1)),
+                    queued(12, 2, Belongs::Goal(1)),
                     landed(13, NOW, Belongs::Goal(1)),
-                    queued(11, 1, 20, Belongs::Goal(1)),
+                    queued(11, 1, Belongs::Goal(1)),
                     landed(15, NOW + 1, Belongs::Goal(1)),
                 ],
                 &[],
@@ -201,9 +201,9 @@ fn each_item_is_placed_by_its_own_facts() {
                 &[],
                 &[
                     landed(14, NOW - 1, Belongs::Chat(1)),
-                    queued(12, 2, 50, Belongs::Chat(1)),
+                    queued(12, 2, Belongs::Chat(1)),
                     landed(13, NOW, Belongs::Chat(1)),
-                    queued(11, 1, 20, Belongs::Chat(1)),
+                    queued(11, 1, Belongs::Chat(1)),
                 ],
                 &[chat(1, 10, false)],
             ),
@@ -216,34 +216,30 @@ fn each_item_is_placed_by_its_own_facts() {
             ),
         },
         Case {
-            name: "In flight uses each card's own activity, never its changes' times or queue place",
+            name: "In flight uses each card's own task, never its changes' tasks or queue place",
             facts: facts(
-                &[goal(1, true, 20)],
-                &[
-                    queued(11, 1, 80, Belongs::Goal(1)),
-                    queued(12, 3, 30, Belongs::Nothing),
-                    queued(13, 2, 5, Belongs::Chat(2)),
-                ],
+                &[goal(1, true)],
+                &[queued(11, 1, Belongs::Goal(1)), queued(12, 3, Belongs::Nothing), queued(13, 2, Belongs::Chat(2))],
                 &[chat(2, 40, false)],
             ),
             wall: wall(NOW),
             want: work(
-                &[card(Item::Chat(2), &[13]), card(Item::Change(12), &[]), card(Item::Goal(1), &[11])],
+                &[card(Item::Change(12), &[]), card(Item::Chat(2), &[13]), card(Item::Goal(1), &[11])],
                 &[],
                 &[],
                 Filters { goals: 1, changes: 3, chats: 1, drafts: 0 },
             ),
         },
         Case {
-            name: "In flight ties use the lower task across all three kinds",
+            name: "In flight uses the higher task across all three kinds",
             facts: facts(
-                &[goal(3, true, 20)],
-                &[queued(1, 2, 20, Belongs::Nothing), queued(11, 1, 90, Belongs::Chat(2))],
+                &[goal(3, true)],
+                &[queued(1, 2, Belongs::Nothing), queued(11, 1, Belongs::Chat(2))],
                 &[chat(2, 20, false)],
             ),
             wall: wall(NOW),
             want: work(
-                &[card(Item::Change(1), &[]), card(Item::Chat(2), &[11]), card(Item::Goal(3), &[])],
+                &[card(Item::Goal(3), &[]), card(Item::Chat(2), &[11]), card(Item::Change(1), &[])],
                 &[],
                 &[],
                 Filters { goals: 1, changes: 2, chats: 1, drafts: 0 },
@@ -347,7 +343,7 @@ fn each_item_is_placed_by_its_own_facts() {
         },
         Case {
             name: "first goal row wins, including ended before live",
-            facts: facts(&[goal(1, false, 10), goal(1, true, 20)], &[queued(11, 1, 20, Belongs::Goal(1))], &[]),
+            facts: facts(&[goal(1, false), goal(1, true)], &[queued(11, 1, Belongs::Goal(1))], &[]),
             wall: wall(NOW),
             want: work(
                 &[card(Item::Change(11), &[])],
@@ -357,11 +353,11 @@ fn each_item_is_placed_by_its_own_facts() {
             ),
         },
         Case {
-            name: "first live goal row wins, including its activity",
-            facts: facts(&[goal(2, true, 10), goal(2, false, 30), goal(1, true, 20)], &[], &[]),
+            name: "first live goal row wins over its ended row",
+            facts: facts(&[goal(2, true), goal(2, false), goal(1, true)], &[], &[]),
             wall: wall(NOW),
             want: work(
-                &[card(Item::Goal(1), &[]), card(Item::Goal(2), &[])],
+                &[card(Item::Goal(2), &[]), card(Item::Goal(1), &[])],
                 &[],
                 &[],
                 Filters { goals: 2, ..Filters::default() },
@@ -370,8 +366,8 @@ fn each_item_is_placed_by_its_own_facts() {
         Case {
             name: "first change row wins before sorting, including its owner and state",
             facts: facts(
-                &[goal(1, true, 10)],
-                &[queued(11, 2, 20, Belongs::Goal(1)), landed(11, NOW, Belongs::Chat(2))],
+                &[goal(1, true)],
+                &[queued(11, 2, Belongs::Goal(1)), landed(11, NOW, Belongs::Chat(2))],
                 &[chat(2, 30, false)],
             ),
             wall: wall(NOW),
@@ -381,23 +377,23 @@ fn each_item_is_placed_by_its_own_facts() {
             name: "first chat row wins, including draft and activity",
             facts: facts(
                 &[],
-                &[queued(11, 1, 50, Belongs::Chat(2)), queued(12, 2, 50, Belongs::Nothing)],
-                &[chat(2, 10, true), chat(2, 90, false)],
+                &[queued(11, 1, Belongs::Chat(2)), queued(12, 2, Belongs::Nothing)],
+                &[chat(2, 10, true), chat(2, 90, false), chat(3, 20, true)],
             ),
             wall: wall(NOW),
             want: work(
                 &[card(Item::Change(12), &[]), card(Item::Chat(2), &[11])],
-                &[card(Item::Draft(2), &[])],
+                &[card(Item::Draft(3), &[]), card(Item::Draft(2), &[])],
                 &[],
-                Filters { drafts: 1, goals: 0, changes: 2, chats: 1 },
+                Filters { drafts: 2, goals: 0, changes: 2, chats: 1 },
             ),
         },
         Case {
             name: "task numbers are deduplicated within each kind alone",
-            facts: facts(&[goal(1, true, 10)], &[queued(1, 1, 20, Belongs::Chat(1))], &[chat(1, 30, true)]),
+            facts: facts(&[goal(1, true)], &[queued(1, 1, Belongs::Chat(1))], &[chat(1, 30, true)]),
             wall: wall(NOW),
             want: work(
-                &[card(Item::Chat(1), &[1]), card(Item::Goal(1), &[])],
+                &[card(Item::Goal(1), &[]), card(Item::Chat(1), &[1])],
                 &[card(Item::Draft(1), &[])],
                 &[],
                 Filters { drafts: 1, goals: 1, changes: 1, chats: 1 },
@@ -407,7 +403,7 @@ fn each_item_is_placed_by_its_own_facts() {
         milestone_project(false),
         Case {
             name: "an undrawn milestone leaves its live goal a card",
-            facts: facts(&[Goal { milestone: Some(100), ..goal(3, true, 10) }], &[], &[]),
+            facts: facts(&[Goal { milestone: Some(100), ..goal(3, true) }], &[], &[]),
             wall: wall(NOW),
             want: work(&[card(Item::Goal(3), &[])], &[], &[], Filters { goals: 1, ..Filters::default() }),
         },
@@ -428,20 +424,19 @@ fn each_item_is_placed_by_its_own_facts() {
     }
 }
 
-// A milestone's newest goal activity moves its single card, including an ended goal's activity.
 fn milestone_project(live: bool) -> Case {
     let mut facts = facts(
         &[
-            Goal { milestone: Some(100), ..goal(5, true, 40) },
-            Goal { milestone: Some(100), ..goal(3, true, 20) },
-            Goal { milestone: Some(100), ..goal(4, false, 80) },
-            goal(99, true, 80),
-            goal(101, true, 80),
+            Goal { milestone: Some(100), ..goal(5, true) },
+            Goal { milestone: Some(100), ..goal(3, true) },
+            Goal { milestone: Some(100), ..goal(4, false) },
+            goal(99, true),
+            goal(101, true),
         ],
-        &[queued(1, 1, 100, Belongs::Goal(3)), landed(2, NOW, Belongs::Goal(3))],
+        &[queued(1, 1, Belongs::Goal(3)), landed(2, NOW, Belongs::Goal(3))],
         &[],
     );
-    facts.milestones = list(&[work::Milestone { task: 100, live, activity: wall(10), ended_at: None }]);
+    facts.milestones = list(&[work::Milestone { task: 100, live, ended_at: None }]);
     let mut milestone = card(Item::Milestone(100), &[]);
     milestone.goals = list(&[
         work::GoalLine { task: 3, changes: card(Item::Goal(3), &[1]).changes },
@@ -449,7 +444,7 @@ fn milestone_project(live: bool) -> Case {
     ]);
     Case {
         name: if live {
-            "live milestone holds its goals and only their queued changes, ties by task"
+            "live milestone holds its goals and only their queued changes, placed by its own task"
         } else {
             "ended milestone leaves live goals their own cards"
         },
@@ -457,11 +452,11 @@ fn milestone_project(live: bool) -> Case {
         wall: wall(NOW),
         want: work(
             if live {
-                list(&[card(Item::Goal(99), &[]), milestone, card(Item::Goal(101), &[])]).into_boxed()
+                list(&[card(Item::Goal(101), &[]), milestone, card(Item::Goal(99), &[])]).into_boxed()
             } else {
                 list(&[
-                    card(Item::Goal(99), &[]),
                     card(Item::Goal(101), &[]),
+                    card(Item::Goal(99), &[]),
                     card(Item::Goal(5), &[]),
                     card(Item::Goal(3), &[1, 2]),
                 ])
@@ -480,11 +475,11 @@ fn whole_project() -> Case {
     Case {
         name: "the whole small project",
         facts: facts(
-            &[goal(1, true, 100), goal(2, true, 90)],
+            &[goal(1, true), goal(2, true)],
             &[
-                queued(11, 1, 10, Belongs::Goal(1)),
-                queued(12, 3, 80, Belongs::Nothing),
-                queued(13, 2, 20, Belongs::Chat(3)),
+                queued(11, 1, Belongs::Goal(1)),
+                queued(12, 3, Belongs::Nothing),
+                queued(13, 2, Belongs::Chat(3)),
                 landed(14, NOW - 20, Belongs::Goal(1)),
                 landed(15, NOW - 10, Belongs::Goal(2)),
                 landed(16, NOW, Belongs::Nothing),
@@ -497,10 +492,10 @@ fn whole_project() -> Case {
         wall: wall(NOW),
         want: work(
             &[
-                card(Item::Goal(1), &[11, 14]),
-                card(Item::Goal(2), &[15, 18]),
                 card(Item::Change(12), &[]),
                 card(Item::Chat(3), &[13, 17]),
+                card(Item::Goal(2), &[15, 18]),
+                card(Item::Goal(1), &[11, 14]),
             ],
             &[card(Item::Draft(4), &[]), card(Item::Draft(5), &[])],
             &[16, 15, 14, 17],
@@ -760,7 +755,7 @@ fn facts_gather_answered_lists_and_each_kind_and_owner() {
     }
     // A read document makes the person's chat a draft, independent of its changes.
     let facts = work::facts(&fixture.root, f::PROJECT).expect("all lists answered");
-    assert_eq!(facts.goals, list(&[goal(1, true, 10), goal(2, false, 20)]));
+    assert_eq!(facts.goals, list(&[goal(1, true), goal(2, false)]));
     assert_eq!(facts.chats, list(&[chat(3, 30, true)]), "live/closed duplicate kept once");
     for (task, expected) in [
         (11, Belongs::Goal(1)),
@@ -780,7 +775,7 @@ fn facts_gather_answered_lists_and_each_kind_and_owner() {
         if task == 15 {
             assert_eq!(found.at, Where::Landed { at: wall(NOW), default_branch: true });
         } else {
-            assert_eq!(found.at, Where::Queued { place: u32::try_from(task - 10).unwrap(), since: wall(40) });
+            assert_eq!(found.at, Where::Queued { place: u32::try_from(task - 10).unwrap() });
         }
     }
     assert_eq!(work::place(&facts, wall(NOW)).drafts, list(&[card(Item::Draft(3), &[])]));
@@ -1173,19 +1168,15 @@ fn landed_rows_keep_their_own_signers_on_cards_and_the_newest_goal_landing() {
     let mut chat_change = landed(13, NOW, Belongs::Chat(3));
     chat_change.signed = Some(b"signed by Kit".as_slice().into());
     let placed = work::place(
-        &facts(
-            &[goal(1, true, NOW)],
-            &[old, newest, chat_change, queued(14, 1, NOW, Belongs::Chat(3))],
-            &[chat(3, NOW, false)],
-        ),
+        &facts(&[goal(1, true)], &[old, newest, chat_change, queued(14, 1, Belongs::Chat(3))], &[chat(3, NOW, false)]),
         wall(NOW),
     );
     assert_eq!(placed.landed.get(1).unwrap().signed.as_deref(), Some(b"signed by you".as_slice()));
     assert_eq!(placed.landed.get(0).unwrap().signed.as_deref(), Some(b"signed by Kit".as_slice()));
-    let goal_rows = &placed.in_flight.get(0).unwrap().changes;
+    let goal_rows = &placed.in_flight.get(1).unwrap().changes;
     assert_eq!(goal_rows.get(0).unwrap().signed.as_deref(), Some(b"signed by you".as_slice()));
     assert_eq!(goal_rows.get(1).unwrap().signed.as_deref(), Some(b"signed by Sam".as_slice()));
-    let chat_rows = &placed.in_flight.get(1).unwrap().changes;
+    let chat_rows = &placed.in_flight.get(0).unwrap().changes;
     assert_eq!(chat_rows.get(0).unwrap().signed, None, "queued");
     assert_eq!(chat_rows.get(1).unwrap().signed.as_deref(), Some(b"signed by Kit".as_slice()));
 }
@@ -1329,7 +1320,7 @@ fn busy_live_goals_use_the_same_milestone_as_goals_groups() {
     child.parts = list(&[c::RowPart::Failed(c::PartFailure::Busy)]);
     deliver(goals, &child);
     let mut facts = work::facts(&root, f::PROJECT).unwrap();
-    assert_eq!(facts.goals.as_slice(), [Goal { milestone: Some(100), ..goal(200, true, 10) }]);
+    assert_eq!(facts.goals.as_slice(), [Goal { milestone: Some(100), ..goal(200, true) }]);
     // The other lists gate drawing, not the gathered membership.
     facts.known = answered();
     let placed = work::place(&facts, wall(NOW));

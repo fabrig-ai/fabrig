@@ -15,6 +15,23 @@ use temper_engine_domain_translate::project_ways;
 
 impl World {
     #[must_use]
+    pub fn ways_inputs(&self, project: u32, sign_in: u64) -> Option<ways::Inputs> {
+        let core = test_access::core(self.root.test_engine());
+        let party = core.people.sign_in_person(sign_in)?;
+        let facts = facts(core, project, party)?;
+        Some(project_ways::inputs(
+            &facts,
+            self.root.forge(),
+            *self.restart_config.core.connectors.first()?,
+            project,
+            core.people.kind(party)?,
+            &[],
+            None,
+            None,
+        ))
+    }
+
+    #[must_use]
     pub fn work_path(&self, root: u64, party: u64, repository: Option<&[u8]>) -> Option<ways::Path> {
         let core = test_access::core(self.root.test_engine());
         let forge = self.root.forge();

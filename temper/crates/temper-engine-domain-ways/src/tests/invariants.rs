@@ -15,6 +15,10 @@ pub(crate) fn bounds_at(path: &Path, limit: usize) {
         for text in [&stop.words, &stop.over, &stop.card.who, &stop.card.name] {
             assert!(skein_lib::bytes::is_utf8(text), "text ends at a character boundary");
         }
+        let line = stop.card.line.as_deref().expect("every stop has a line");
+        assert!((1..=ASKED).contains(&line.len()), "nonempty line within bound");
+        assert!(skein_lib::bytes::is_utf8(line), "line ends at a character boundary");
+        assert!(!line.contains(&b'\n') && !line.contains(&b'\r'), "one line");
         for fact in &stop.card.facts {
             assert!(fact.label.len() <= LABEL, "label bound");
             let bound = if fact.label.as_ref() == b"Asked to" { ASKED } else { VALUE };

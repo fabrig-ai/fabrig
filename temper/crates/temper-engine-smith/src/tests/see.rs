@@ -511,9 +511,9 @@ fn branch_path() -> temper_engine_domain::ways::Path {
         step,
         words: words.as_bytes().into(),
         opens: Opens::Nothing,
-        card: Card { who: Box::new([]), name: Box::new([]), facts: Box::new([]) },
+        card: Card { line: None, who: Box::new([]), name: Box::new([]), facts: Box::new([]) },
     });
-    Path { repository: None, branch: b"main".as_slice().into(), stops: Box::new(stops) }
+    Path { gathered: None, repository: None, branch: b"main".as_slice().into(), stops: Box::new(stops) }
 }
 
 #[test]
@@ -546,6 +546,8 @@ fn ways_text_names_the_current_path_and_the_readers_permission() {
             words: None,
             may_change,
             files: Box::default(),
+            offered: Box::default(),
+            gallery: Box::default(),
         };
         let own = if own.is_empty() { String::new() } else { format!("\n{own}{PATH}\n") };
         let expected = format!(
@@ -592,6 +594,8 @@ fn ways_text_prints_path_rules_and_empty_cells_as_none() {
         words: None,
         may_change: true,
         files: Box::default(),
+        offered: Box::default(),
+        gallery: Box::default(),
         rules: PathRules {
             rows: Box::new([
                 PathRule {

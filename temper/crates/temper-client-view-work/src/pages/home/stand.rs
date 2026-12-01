@@ -44,7 +44,7 @@ pub(super) fn draw(
     b.open(Role::Region);
     b.name(&name);
     super::section_head(b, words, bindings, &heading, Some((&words.say(Word::RailWork, &[]), address.clone())), None);
-    let names = goal_view::Names::of(root);
+    let names = goal_view::Names::for_stand(root);
     if !stand.lines.is_empty() {
         b.open(if words.shell == Shell::Browser { Role::List } else { Role::Slot });
         b.style(look::HOME_STAND);
@@ -102,6 +102,7 @@ struct Row<'a> {
     mark: &'static [u8],
     state: Box<[u8]>,
     token: Style,
+    wait: Option<Box<[u8]>>,
     progress: Progress<'a>,
 }
 
@@ -154,6 +155,7 @@ fn live<'a>(
                 mark: live_mark(state == milestones::State::Waits),
                 state: word,
                 token,
+                wait: None,
                 progress: Progress::Milestone {
                     lines,
                     needing: milestone_view::needing(milestone, goals),
@@ -166,13 +168,23 @@ fn live<'a>(
             let page = root.pages().goals()?;
             let state =
                 goals::state(&line.chip, page.needs_person(task), page.report(task).is_some(), line.delegates_total);
-            let (word, token) = goal_view::state_word(words, state, names, &line.chip);
+            let (mut word, token) = goal_view::state_word(words, state, names, &line.chip);
+            let waits = token == look::GOALS_STATE_WAITS;
+            let (word, wait) = if waits {
+                if let Some(first) = word.first_mut() {
+                    first.make_ascii_uppercase();
+                }
+                (words.say(Word::HomeStandWaiting, &[]), Some(word))
+            } else {
+                (word, None)
+            };
             Some(Row {
                 address: Address::Task { task },
                 title: line.chip.title.bytes(),
-                mark: live_mark(token == look::GOALS_STATE_WAITS),
+                mark: live_mark(waits),
                 state: word,
                 token,
+                wait,
                 progress: Progress::Goal { line, state },
             })
         }
@@ -184,6 +196,7 @@ fn live<'a>(
                 mark: live_mark(change.waits),
                 state: change.state,
                 token: change_token(change.waits),
+                wait: None,
                 progress: Progress::None,
             })
         }
@@ -203,6 +216,7 @@ fn live<'a>(
                 mark: live_mark(false),
                 state,
                 token,
+                wait: None,
                 progress: Progress::None,
             })
         }
@@ -270,7 +284,7 @@ fn ended<'a>(root: &'a Domain, words: &Words, times: &mut Times, end: &home::End
     };
     let clock = times.say(words, TimeForm::Clock, end.at);
     let state = words.say(Word::HomeStandEnded, &[Hole::Name(words.say(state, &[])), Hole::Name(clock)]);
-    Some(Row { address: Address::Task { task }, title, mark, state, token, progress: Progress::None })
+    Some(Row { address: Address::Task { task }, title, mark, state, token, wait: None, progress: Progress::None })
 }
 
 fn draw_row(b: &mut Builder, bindings: &mut Bindings, words: &Words, row: Row<'_>, extra: &Extra) {
@@ -281,6 +295,11 @@ fn draw_row(b: &mut Builder, bindings: &mut Bindings, words: &Words, row: Row<'_
         10.. => words.say(Word::HomeStandLandedCut, &[]),
     };
     let mark = if extra.attention { b"!" } else { row.mark };
+    let detail = if extra.attention {
+        extra.why.as_deref().zip(Some(look::HOME_STAND_REASON))
+    } else {
+        row.wait.as_deref().zip(Some(look::HOME_STAND_WAIT))
+    };
     let count = match &row.progress {
         Progress::Goal { line, .. } if line.delegates_total > 0 => {
             count(words, u64::from(line.delegates_done), u64::from(line.delegates_total))
@@ -341,15 +360,15 @@ fn draw_row(b: &mut Builder, bindings: &mut Bindings, words: &Words, row: Row<'_
         if !row.state.is_empty() {
             inline(b, look::HOME_STAND_STATE, Some(row.token), &row.state);
         }
-        if let Some(why) = &extra.why {
-            inline(b, look::HOME_STAND_REASON, None, why);
+        if let Some((text, style)) = detail {
+            inline(b, style, None, text);
         }
         b.close();
     } else {
         b.text(Run::Plain, &name);
         b.close();
-        if let Some(why) = &extra.why {
-            super::text(b, Role::Paragraph, why, Some(look::HOME_STAND_REASON));
+        if let Some((text, style)) = detail {
+            super::text(b, Role::Paragraph, text, Some(style));
         }
     }
     b.close();

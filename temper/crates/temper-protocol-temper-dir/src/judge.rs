@@ -5,7 +5,7 @@ use crate::{
     way_judgement,
 };
 use alloc::boxed::Box;
-use skein_lib::bytes;
+use skein_lib::{Set, bytes};
 use temper_protocol_hooks as hooks;
 pub(crate) use temper_protocol_ways::judgement::Report;
 
@@ -13,25 +13,57 @@ pub(crate) use temper_protocol_ways::judgement::Report;
 /// Way faults derived from the project's floor enter at their file as in a forge read.
 #[must_use]
 pub fn judge_files(files: &[(&[u8], &[u8])], deployment: &DeploymentCharters, way_faults: &[Fault]) -> Verdict {
-    Reading::from_files(files).judge_with_way_faults(Home::Here, deployment, way_faults)
+    let reading = Reading::from_files(files);
+    reading.judge_with_way_faults(Home::Here, deployment, way_faults, Some(&reading))
+}
+
+/// Judge a candidate tree against the reading it is laid on, also noting fault paths past the report cap.
+#[must_use]
+pub fn judge_files_with_omissions(
+    files: &[(&[u8], &[u8])],
+    deployment: &DeploymentCharters,
+    way_faults: &[Fault],
+    laid_on: &[(&[u8], &[u8])],
+) -> (Verdict, Set<Box<[u8]>>) {
+    let reading = Reading::from_files(files);
+    let below = Reading::from_files(laid_on);
+    let (verdict, omitted) = reading.judge_report(
+        Home::Here,
+        deployment,
+        way_faults,
+        reading.ci_faults(),
+        Some(&below),
+        Report::tracking_omissions(),
+    );
+    (verdict, omitted.expect("this report tracks omitted fault paths"))
 }
 
 impl Reading {
     /// Judge the completed reading, including a reading stopped at a bound.
+    /// A way's line is held to its bound unless its file also reads byte for byte in `laid_on`.
     #[must_use]
-    pub fn judge(&self, home: Home, deployment: &DeploymentCharters) -> Verdict {
-        self.judge_with_way_faults(home, deployment, &[])
+    pub fn judge(&self, home: Home, deployment: &DeploymentCharters, laid_on: Option<&Reading>) -> Verdict {
+        self.judge_with_way_faults(home, deployment, &[], laid_on)
     }
 
     /// Keep any caller-supplied faults just after their way's file, in the same report bound.
     #[must_use]
-    pub fn judge_with_way_faults(&self, home: Home, deployment: &DeploymentCharters, faults: &[Fault]) -> Verdict {
+    pub fn judge_with_way_faults(
+        &self,
+        home: Home,
+        deployment: &DeploymentCharters,
+        faults: &[Fault],
+        laid_on: Option<&Reading>,
+    ) -> Verdict {
+        self.judge_with_ci_faults(home, deployment, faults, self.ci_faults(), laid_on)
+    }
+
+    fn ci_faults(&self) -> Box<[Fault]> {
         let ci = if self.ci_tree.is_none() { self.ci() } else { None };
-        let ci_faults = match ci {
+        match ci {
             Some(bytes) => read_ci(bytes).err().unwrap_or_default(),
             None => Box::default(),
-        };
-        self.judge_with_ci_faults(home, deployment, faults, ci_faults)
+        }
     }
 
     /// Judge with CI faults already gathered by the caller: either the file's
@@ -43,9 +75,21 @@ impl Reading {
         deployment: &DeploymentCharters,
         faults: &[Fault],
         ci_faults: Box<[Fault]>,
+        laid_on: Option<&Reading>,
     ) -> Verdict {
+        self.judge_report(home, deployment, faults, ci_faults, laid_on, Report::bounded()).0
+    }
+
+    fn judge_report(
+        &self,
+        home: Home,
+        deployment: &DeploymentCharters,
+        faults: &[Fault],
+        ci_faults: Box<[Fault]>,
+        laid_on: Option<&Reading>,
+        mut report: Report,
+    ) -> (Verdict, Option<Set<Box<[u8]>>>) {
         let mut ci_faults = ci_faults.into_iter();
-        let mut report = Report::bounded();
         if self.root_cut {
             report.add(ROOT, 0, cut_words());
         }
@@ -67,7 +111,7 @@ impl Reading {
                 Kept::File { kind, held: Held::Bytes(body) } => match kind {
                     Format::Offers => way_judgement::check_ways(self, body, deployment, &mut report),
                     Format::Way => {
-                        way_judgement::check_way(self, path, body, deployment, &mut report);
+                        way_judgement::check_way(self, path, body, deployment, &mut report, laid_on);
                         for fault in faults {
                             if fault.path.as_ref() == path.as_ref() {
                                 report.add(path, fault.line, fault.why.clone());
@@ -104,8 +148,9 @@ impl Reading {
                 report.add(path, 0, why);
             }
         }
+        let omitted = report.take_omissions();
         let (faults, more) = report.into_parts();
-        Verdict { method: self.has_method(), ci: self.entries.contains_key(CI_TOML), faults, more }
+        (Verdict { method: self.has_method(), ci: self.entries.contains_key(CI_TOML), faults, more }, omitted)
     }
 }
 
@@ -176,6 +221,7 @@ mod tests {
                 None,
                 &deployment,
                 &mut report,
+                None,
             );
             let (faults, more) = report.into_parts();
             assert_eq!(faults.as_ref(), [], "{:?}", stock.name);

@@ -31,8 +31,8 @@
 - **Changes** (the user's greenfield mock's `changes.html`; `README.md`,
   section 3): `Changes { project }`, at `/projects/<project>/changes`, Work
   under its Changes filter (`../pages/work.md`, 1, *Work*), a
-  project page in the rail's frame, a column as Home's, at most 720 px
-  wide and centred, its parts 60 px apart, 32 on a phone. BRANCH below is
+  project page in the rail's frame, a column as Home's, at most the one
+  column's width (`../web/look.md`, 7) and centred, its parts 60 px apart, 32 on a phone. BRANCH below is
   the name of the one branch the queues go into; with none queued, the
   document's `landing` (`records.md`); with more than one, or no name to say, the
   heading says "landing" and the lede "its branch". In order:
