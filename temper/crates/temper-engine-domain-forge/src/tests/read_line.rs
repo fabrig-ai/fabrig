@@ -1,6 +1,7 @@
 //! Forge admission turns (temper/docs/design/domain/forge/keeping-up.md, 3).
 use super::*;
-use skein_forge::api::{Answer, Error, Op, Read};
+use crate::domain::read_line::{self, Waiter};
+use skein_forge::api::{Answer, Error, Op, Permission, Read, UserPermission};
 use skein_forge_client::Event as Client;
 use temper_engine_domain_forge_landing::Preparation;
 
@@ -145,9 +146,16 @@ impl Pressure {
         self.answer(Ok(Answer::Commit(TIP)));
     }
 
-    fn answer(&mut self, result: Result<Answer, Error>) {
+    fn answer(&mut self, result: Result<Answer, Error>) -> Queue<Request> {
         let call = self.calls.pop().expect("a call is out");
-        fixtures::answer_at(&mut self.d, &self.clock, call, result);
+        fixtures::answer_at(&mut self.d, &self.clock, call, result)
+    }
+
+    fn refresh_capabilities(&mut self) -> (Token, Queue<Request>) {
+        let mut out = Queue::uncapped();
+        capabilities::refresh(&mut self.d, &self.clock, REPO, &mut out);
+        let (owner, _) = self.d.capabilities.iter().next().expect("refresh keeps its owner");
+        (*owner, out)
     }
 
     fn send(&mut self) -> Op {
@@ -359,7 +367,7 @@ fn a_closers_pinned_plan_read_keeps_its_place_and_the_head_listing() {
     }));
     assert_eq!(p.d.closer_checked(CLOSER, STEP), None, "Busy must not end the check or restart it at the tips");
     let (owner, _) = p.d.closing.reads.iter().next().expect("the same closer read");
-    let waiter = domain::read_line::Waiter::Closer(*owner);
+    let waiter = Waiter::Closer(*owner);
     assert_eq!(p.d.read_line.retry_at(waiter), Some(p.clock.now.saturating_add(p.clock.limits.client.backoff)));
     p.making(LATER, LATER_BRANCH);
     p.advance(1);
@@ -379,6 +387,148 @@ fn a_closers_pinned_plan_read_keeps_its_place_and_the_head_listing() {
         "the base answer combines with the retained head listing"
     );
     assert_eq!(p.send(), Op::Read(branch(LATER_BRANCH)), "the later making takes the next turn");
+}
+
+const AUTHOR: u64 = 7;
+const PERMISSION: Read = Read::Permission { user: AUTHOR };
+const NARROWED: Kinds = Kinds {
+    read: false,
+    push: false,
+    open: false,
+    land: false,
+    review: false,
+    status: false,
+    comment: false,
+    issue: false,
+    branch: false,
+};
+
+fn permission(permission: Permission) -> Answer {
+    Answer::Permission(UserPermission { user: AUTHOR, login: Box::default(), permission })
+}
+
+fn saved_kinds(out: &Queue<Request>) -> Option<Kinds> {
+    for request in out {
+        if let Request::Save { record: Stored::Repository(row), .. } = request
+            && row.provider == REPO
+        {
+            return Some(row.kinds);
+        }
+    }
+    None
+}
+
+#[test]
+fn a_capability_refresh_takes_the_first_freed_call() {
+    let repo = adopted();
+    let mut p = Pressure::adopted(clock(), repo.clone());
+    let (owner, started) = p.refresh_capabilities();
+    let waiter = Waiter::Capabilities(owner);
+    assert_eq!(saved_kinds(&started), Some(NARROWED));
+    assert_eq!(p.d.read_line.retry_at(waiter), Some(p.clock.now.saturating_add(p.clock.limits.client.backoff)));
+    p.free();
+    assert_eq!(p.d.read_line.ready_head(), Some(waiter));
+    assert_eq!(p.send(), Op::Read(PERMISSION));
+    let mut same_owner = false;
+    for (_, caller, _) in &p.d.inspection_client().inspection_call_facts() {
+        if **caller == skein_forge_client::CallOwner::Read(owner) {
+            same_owner = true;
+            break;
+        }
+    }
+    assert!(same_owner, "the retry keeps its owner");
+    assert_eq!(p.d.read_line.retry_at(waiter), None);
+
+    for _ in 1..STOCK_PENDING {
+        p.free();
+    }
+    p.answer(Ok(permission(Permission::Admin)));
+    assert_eq!(p.send(), Op::Read(Read::Settings));
+    p.answer(Ok(Answer::Settings(repo.settings)));
+    assert_eq!(p.send(), Op::Read(Read::Protection { branch: repo.landing }));
+    let finished = p.answer(Ok(Answer::Protection(None)));
+    assert_eq!(saved_kinds(&finished), Some(repo.kinds));
+    assert_eq!(p.d.repository(REPO).expect("adopted repo").kinds, repo.kinds);
+    assert!(p.d.capabilities.is_empty());
+}
+
+#[test]
+fn a_capability_refresh_retries_its_current_stage_without_rereading_permission() {
+    let mut repo = adopted();
+    repo.landing = b"staging".as_slice().into();
+    let mut settings = repo.settings.clone();
+    settings.default_branch = b"moved".as_slice().into();
+    let mut p = Pressure::adopted(clock(), repo);
+    p.free();
+    let (owner, _) = p.refresh_capabilities();
+    let waiter = Waiter::Capabilities(owner);
+    // While the other calls stay out, each stage still occupies the last slot
+    // when its terminal tries to admit the next stage.
+    for (read, answer) in
+        [(PERMISSION, permission(Permission::Read)), (Read::Settings, Answer::Settings(settings.clone()))]
+    {
+        let (call, op) = fixtures::next_at(&mut p.d, &p.clock);
+        assert_eq!(op, Op::Read(read));
+        assert!(!p.d.inspection_client().has_room());
+        fixtures::answer_at(&mut p.d, &p.clock, call, Ok(answer));
+        assert_eq!(p.d.read_line.ready_head(), Some(waiter), "the next stage must wait for room");
+        assert_eq!(p.d.repository(REPO).expect("adopted repo").kinds, NARROWED);
+    }
+
+    let (call, op) = fixtures::next_at(&mut p.d, &p.clock);
+    assert_eq!(op, Op::Read(Read::Protection { branch: b"staging".as_slice().into() }));
+    let finished = fixtures::answer_at(&mut p.d, &p.clock, call, Err(Error::Forbidden));
+    assert_eq!(saved_kinds(&finished), Some(Kinds { read: true, ..NARROWED }));
+    let row = p.d.repository(REPO).expect("adopted repo");
+    assert_eq!(row.settings, settings);
+    assert_eq!(row.protection, Protection::Unknown);
+    assert_eq!(row.landing.as_ref(), b"staging");
+}
+
+#[test]
+fn an_unavailable_capability_read_ends_the_refresh() {
+    let mut clock = clock();
+    clock.limits.client.read_attempts = 1;
+    let mut p = Pressure::adopted(clock, adopted());
+    p.free();
+    let (owner, _) = p.refresh_capabilities();
+    assert_eq!(p.send(), Op::Read(PERMISSION));
+    for _ in 1..STOCK_PENDING {
+        p.free();
+    }
+    let finished = p.answer(Err(Error::Unavailable));
+    assert_eq!(saved_kinds(&finished), None);
+    assert!(p.d.capabilities.is_empty());
+    assert_eq!(p.d.read_line.retry_at(Waiter::Capabilities(owner)), None);
+    assert_eq!(p.d.repository(REPO).expect("adopted repo").kinds, NARROWED);
+    for request in &p.turn() {
+        assert!(!matches!(request, Request::Call { .. }), "no read follows the terminal failure");
+    }
+}
+
+#[test]
+fn a_released_repository_or_missing_writer_ends_a_waiting_refresh_at_its_turn() {
+    for released in [true, false] {
+        let mut p = Pressure::adopted(clock(), adopted());
+        let (owner, _) = p.refresh_capabilities();
+        let waiter = Waiter::Capabilities(owner);
+        if released {
+            p.step(Event::ForgetAdoption { repository: REPO, restore: None });
+            assert!(p.d.repository(REPO).is_none());
+        } else {
+            p.d.writers.remove(&REPO.forge);
+        }
+        p.free();
+        assert_eq!(p.d.read_line.ready_head(), Some(waiter));
+        let calls = p.d.inspection_client().inspection_calls();
+        assert!(read_line::serve(&mut p.d, &p.clock, &mut Queue::uncapped()), "the line retires the head");
+        assert_eq!(p.d.inspection_client().inspection_calls(), calls, "no new call is admitted");
+        assert_eq!(p.d.read_line.retry_at(waiter), None);
+        assert!(p.d.capabilities.is_empty());
+        if !released {
+            assert_eq!(p.d.repository(REPO).expect("adopted repo").kinds, NARROWED);
+        }
+    }
 }
 
 #[test]
