@@ -264,6 +264,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 )
             }
             procedures::Up::MakePersonQuestion(question) => questions::make(core, env, work, source, *question),
+            procedures::Up::MakePersonApproval(approval) => questions::approval(core, env, work, source, *approval),
             procedures::Up::MakePartyPerson(made) => {
                 questions::make_party_person(work, *made);
                 Queue::uncapped()

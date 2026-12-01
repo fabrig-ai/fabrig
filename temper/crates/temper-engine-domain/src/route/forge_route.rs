@@ -24,6 +24,7 @@ use temper_engine_domain_procedures::projection;
 use temper_engine_domain_procedures::registration::{self, HandedPin};
 
 use alloc::boxed::Box;
+use temper_engine_domain_translate::resource_hold_words;
 use temper_engine_domain_forge_landing as landing;
 pub const FOLLOW_CODE: u32 = 7;
 // The project's roles (temper/docs/design/domain/forge/change/branch-path.md).
@@ -237,8 +238,6 @@ pub(super) fn restore_links(domain: &mut Domain, env: &Env<Limits>, decision: &m
             forge::StartLink::Link(link) => crate::StartStop::ForgeLink { phase, link },
         };
         domain.stop_start(stop);
-    } else {
-        domain.take_start_owner_signers(env);
     }
 }
 
@@ -250,7 +249,7 @@ fn keep_live_tasks(domain: &mut Domain, env: &Env<Limits>, tasks: Box<[u64]>, li
     }
 }
 
-fn task_contexts(domain: &mut Domain, env: &Env<Limits>, tasks: Box<[u64]>) -> Box<[requests::NamedTask]> {
+pub(super) fn task_contexts(domain: &mut Domain, env: &Env<Limits>, tasks: Box<[u64]>) -> Box<[requests::NamedTask]> {
     const REQUEST: Token = Token::new(0);
     let connector = Connector(domain.config.forge_connector);
     let event =
@@ -2305,7 +2304,7 @@ fn change_decision_from_read(
             }
         }
         forge_change::Decision::Wait { until } => wait_change_decision(domain, env, task, until),
-        forge_change::Decision::Cancel => unreachable!("cancel is routed before procedure admission"),
+        forge_change::Decision::WaitForOwner { .. } | forge_change::Decision::Cancel => unreachable!("owner waits and cancellation are routed before procedure admission"),
         forge_change::Decision::EndHold => unreachable!("ending a CI hold is routed before procedure admission"),
         forge_change::Decision::CancelProducer => procedure_delegates::cancel_change_producer(&domain.forge, task),
         forge_change::Decision::None | forge_change::Decision::Effect(_) => ProcedureStep::new(StepEnd::Wait),
@@ -2699,7 +2698,7 @@ fn outputs_judging(
                 | forge::Stored::Writer(_)
                 | forge::Stored::PersonLink(_) = &record
                 {
-                    domain.give_signers(env);
+                    super::refresh_signers(domain);
                 }
                 super::copy_marks::forge_saved(domain, &record);
                 if let forge::Stored::Entry { entry, .. } = &record {
@@ -2753,7 +2752,7 @@ fn outputs_judging(
                 | forge::Key::Writer(_)
                 | forge::Key::PersonLink { .. } = &key
                 {
-                    domain.give_signers(env);
+                    super::refresh_signers(domain);
                 }
                 super::copy_marks::forge_erased(domain, &key);
                 if let forge::Key::Milestone(task) = &key {
@@ -2834,7 +2833,7 @@ fn outputs_judging(
                         );
                         match outcome {
                             Ok(seeds) => {
-                                domain.give_signers(env);
+                                super::refresh_signers(domain);
                                 report_adoption(domain, &adopted.repository);
                                 // A non-home writer also waits for its adoption to be durable
                                 // before the forge can observe its own .temper/ revision.
@@ -3070,7 +3069,7 @@ fn outputs_judging(
                 );
             }
             forge::Request::Up(Up::Lifecycle(lifecycle::Up::Done { stage: forge::RestartStage::Restored })) => {
-                super::approvals::refresh_signers(domain);
+                super::refresh_signers(domain);
                 let mut keys = Queue::uncapped();
                 domain.forge.restore_milestone_keys(&mut keys);
                 for _ in 0..keys.len() {
@@ -3262,10 +3261,10 @@ fn outputs_judging(
             }
             forge::Request::Reviewed { task, evidence, temper_dir: Some(owner) } => {
                 let roster = review_roster(domain, env, task);
-                let reviews = if let Some(row) = domain.forge.change(task)
+                let (reviews, signed) = if let Some(row) = domain.forge.change(task)
                     && let Some(roster) = &roster
                 {
-                    landing_reviewers(domain, env, row, &evidence, roster)
+                    (landing_reviewers(domain, env, row, &evidence, roster), effect_routes::owner_sign_off(row, roster))
                 } else {
                     (None, None)
                 };
@@ -3789,22 +3788,6 @@ fn retain_review_wait(
         subjects.push(Token::new(crate::APPROVALS_SUBJECT)).expect("approvals beside the panel");
         super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
     }
-}
-
-/// Save alongside the admitted entry, before its commit can hand the merge to the forge.
-fn keep_sign_offs(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    task: u64,
-    change: u64,
-    head: [u8; 32],
-    evidence: &forge::ChangeEvidence,
-) {
-    let row = domain.forge.change(change).expect("admitted change");
-    let reviewers = landing_reviewers(domain, env, row, evidence).expect("admitted reviewers");
-    let reviews = (reviewers.reviewers.as_ref(), owner_answer::eligible(domain, row));
-    let signed = domain.forge.landing_sign_offs(task, head, evidence, reviews);
-    domain.work.push(Work::Forge(forge::Event::Signed { task: change, signed }));
 }
 
 fn judge_effect(

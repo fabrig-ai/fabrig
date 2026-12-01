@@ -25,6 +25,7 @@ impl Core {
             | procedures::Up::Wake { .. }
             | procedures::Up::Control { .. }
             | procedures::Up::MakePersonQuestion(_)
+            | procedures::Up::MakePersonApproval(_)
             | procedures::Up::MakePartyPerson(_)
             | procedures::Up::Repair(_) => return Err(tasks::Refusal::Batch),
         };

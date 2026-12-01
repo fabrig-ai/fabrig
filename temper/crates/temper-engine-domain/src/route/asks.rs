@@ -554,7 +554,7 @@ pub(super) fn connector_ask(
                 if let settings::Ask::Revision { facts } = &ask {
                     super::page_reads::keep_public_setting(domain, facts);
                     domain.work_settings.revision(facts);
-                    domain.give_signers(env);
+                    super::refresh_signers(domain);
                     super::findings::keep_areas(domain, facts);
                     domain.forge.revise_charter_floors(&facts.current);
                     super::playground::revision(domain, facts);

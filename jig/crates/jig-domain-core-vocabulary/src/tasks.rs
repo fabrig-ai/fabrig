@@ -4,7 +4,7 @@ pub use jig_domain_tasks::{
     ANSWER_NOTICE_BYTES, AccountWhy, Active, ActivityLine, Added, AddressChange, Amendment, AmendmentHistory,
     AnswerLine, AttemptRow, Authority, AuthorityExecutor, Bound, Budget, Cancel, Capacity, CapacityAction,
     CapacityCause, CapacityRefusal, Change, ChangeTitle, CharterRef, CharterScope, Circle, Class, Closer, Closing,
-    Concluded, Contract, Deadline, DecidedProposal, DeferUntil, DeferralRefusal, DelegateState, Delegation,
+    Concluded, Contract, Deadline, DecidedProposal, REPORT_FLOOR, DeferUntil, DeferralRefusal, DelegateState, Delegation,
     DelegationContext, Edge, End, EndKind, EndedBy, EndedByParty, EndedByProject, Ending, Endings, Escalation,
     EscalationDecider, EscalationHolder, EscalationOutcome, Exceeded, Executor, FieldRule, Flags, Fresh, Funder,
     FundingRecord, Grace, Grant, Guide, HOLD_ACCOUNT_BYTES, HOLD_WORDS, Held, History, Hold, HoldRow, HoldSource,

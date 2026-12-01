@@ -25,6 +25,28 @@ pub(super) fn make(
 ) -> Queue<Output> {
     let (request, by) = (question.request, question.by);
     let prepared = prepare(core, env, question);
+    make_prepared(core, env, work, (connector, request, by), prepared)
+}
+
+pub(super) fn approval(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    connector: u16,
+    approval: procedures::PersonApproval,
+) -> Queue<Output> {
+    let procedures::PersonApproval { request, task, address, words, state, part } = approval;
+    let prepared = prepare_task(core, env, task, address, words, tasks::Contract::Approval { state, part });
+    make_prepared(core, env, work, (connector, request, QuestionBy::Task(task)), prepared)
+}
+
+fn make_prepared(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    (connector, request, by): (u16, Token, QuestionBy),
+    prepared: Result<(u64, procedures::Up), PersonQuestionRefused>,
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     let (number, prepared) = match prepared {
         Ok(made) => made,
@@ -59,25 +81,34 @@ fn prepare(
 ) -> Result<(u64, procedures::Up), PersonQuestionRefused> {
     let PersonQuestion { by, project, address, words, report, .. } = question;
     match by {
-        QuestionBy::Task(task) => {
-            let context = core.tasks.delegation(task).ok_or(PersonQuestionRefused::Task(tasks::Refusal::Tree))?;
-            let seed = core.application_delegate_seed(task).ok_or(PersonQuestionRefused::Task(tasks::Refusal::Tree))?;
-            let number = seed.number();
-            let spec = tasks::Spec { words, job: None, asks: false, parameters: Box::new([]), inputs: Box::new([]) };
-            let made = match seed.person(task, &context, address, spec, tasks::Contract::Report { words: report }) {
-                Ok(made) => made,
-                Err(why) => return Err(PersonQuestionRefused::Task(why)),
-            };
-            if let Err(why) = core.check_make(&env.limits, &made) {
-                return Err(PersonQuestionRefused::Task(why));
-            }
-            Ok((number, made))
-        }
+        QuestionBy::Task(task) => prepare_task(core, env, task, address, words, tasks::Contract::Report { words: report }),
         QuestionBy::Party(person) => match core.prepare_party_person(env, project, person, address, words, report) {
             Ok(made) => Ok(made),
             Err(why) => Err(PersonQuestionRefused::Party(why)),
         },
     }
+}
+
+fn prepare_task(
+    core: &mut Core,
+    env: &Env<Limits>,
+    task: u64,
+    address: tasks::PersonAddress,
+    words: Box<[u8]>,
+    contract: tasks::Contract,
+) -> Result<(u64, procedures::Up), PersonQuestionRefused> {
+    let context = core.tasks.delegation(task).ok_or(PersonQuestionRefused::Task(tasks::Refusal::Tree))?;
+    let seed = core.application_delegate_seed(task).ok_or(PersonQuestionRefused::Task(tasks::Refusal::Tree))?;
+    let number = seed.number();
+    let spec = tasks::Spec { words, job: None, asks: false, parameters: Box::new([]), inputs: Box::new([]) };
+    let made = match seed.person(task, &context, address, spec, contract) {
+        Ok(made) => made,
+        Err(why) => return Err(PersonQuestionRefused::Task(why)),
+    };
+    if let Err(why) = core.check_make(&env.limits, &made) {
+        return Err(PersonQuestionRefused::Task(why));
+    }
+    Ok((number, made))
 }
 
 pub(super) fn make_party_person(work: &mut Queue<Work>, made: procedures::PartyPerson) {

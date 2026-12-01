@@ -231,7 +231,11 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             domain.work.push(Work::Engine(core::Event::Party(party::In::Whose { reply_to, sign_in })));
         }
         Event::Party(crate::PartyInput::Act { act, carrying, models, kinds }) => {
-            party_act(domain, act, carrying, models, kinds);
+            let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+            party_act(domain, env, &mut decision, act, carrying, models, kinds);
+            route_into(domain, env, &mut decision);
+            close(domain, env, decision, out);
+            return;
         }
         Event::Party(crate::PartyInput::SignOut { reply_to, sign_in }) => {
             domain.work.push(Work::Engine(core::Event::Party(party::In::SignOut { reply_to, sign_in })));
@@ -468,14 +472,6 @@ pub(crate) fn route_engine_requests(
                         retired_titles.insert(row.number).expect("one retirement per title list");
                     }
                 }
-                if let core::Record::Core(core::CoreRecord::Settings(core::settings::Record::Revision {
-                    history: false,
-                    revision,
-                })) = &record
-                    && revision.head.number == domain.settings_revision()
-                {
-                    domain.give_deployment_charters();
-                }
                 temper_engine_domain_views::parts::saved(&mut domain.parts, &record);
                 crate::decided::saved(domain, &record, &amended);
                 forge_route::milestone_saved(domain, &record);
@@ -507,7 +503,7 @@ pub(crate) fn route_engine_requests(
                     save_connector_answer(domain, &env.limits, decision, row.key);
                 }
                 if let core::Record::People(people::Stored::Person { .. } | people::Stored::Roles { .. }) = &record {
-                    domain.give_signers(env);
+                    refresh_signers(domain);
                 }
                 let write = Write::Save(Record::Core(record));
                 domain.hold_bytes(crate::budget::turn_bytes(&write));
@@ -525,7 +521,7 @@ pub(crate) fn route_engine_requests(
             }
             store::Write::Erase(key) => {
                 if let core::Key::People(people::Key::Person(_) | people::Key::Roles(_)) = &key {
-                    domain.give_signers(env);
+                    refresh_signers(domain);
                 }
                 if let core::Key::Core(core::CoreKey::Settings(core::settings::Key::ProjectCharters {
                     project,
@@ -920,9 +916,24 @@ pub(crate) fn forge_up(domain: &mut Domain, up: Up) {
     if let Up::Requests(requests::Up::Marked { subjects }) = &up
         && subjects.as_slice().contains(&Token::new(crate::APPROVALS_SUBJECT))
     {
-        approvals::refresh_signers(domain);
+        refresh_signers(domain);
     }
     domain.work.push(Work::Connector(jig_domain_contract::Connector(domain.config.forge_connector), up));
+}
+
+fn refresh_signers(domain: &mut Domain) {
+    let mut projects = domain.forge.approval_signers();
+    for quote in domain.forge.writable_adoptions() {
+        if !projects.contains_key(&quote.project) {
+            projects.insert(quote.project, List::with_capacity(0)).expect("bounded projects");
+        }
+    }
+    let connector = jig_domain_contract::Connector(domain.config.forge_connector);
+    for (&project, persons) in &projects {
+        domain.work.push(Work::Connector(connector, Up::Parts(jig_domain_contract::parts::Up::Signers {
+            project, persons: persons.clone().into_boxed(),
+        })));
+    }
 }
 
 fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, event: forge::Event) {
@@ -1039,19 +1050,13 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
 fn party_act(
     domain: &mut Domain,
     env: &Env<Limits>,
+    decision: &mut Decision,
     mut act: Box<Act>,
     carrying: Option<core::Carrying>,
     models: Box<[Box<[u8]>]>,
     kinds: Box<[crate::KindValue]>,
 ) {
-    let refusal = if let Some(why) = roster_refusal(domain, &act) {
-        Some(why)
-    } else if let Some(why) = forge_route::owner_answer::refusal(domain, env, &act) {
-        Some(why)
-    } else {
-        settings_carrying_refusal(domain, carrying.as_ref(), kinds)
-    };
-    if let Some(why) = refusal {
+    if let Some(why) = forge_route::owner_answer::refusal(domain, env, decision, &act) {
         let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
         let request = Request::Party(crate::PartyRequest::Deliver(Delivery::WebReply {
             to: reply,

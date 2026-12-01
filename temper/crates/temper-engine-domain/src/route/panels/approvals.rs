@@ -36,8 +36,10 @@ pub(super) fn document(
             }
             if let Some(mut row) = approvals::row(&domain.forge, &wait, party, facts.members.as_slice(), &humans) {
                 row.bound = sign_off_bound(domain, row.task);
-                if let Some(context) = domain.forge.procedure_context(row.task) {
-                    row.goal = context.goal.as_ref().map(|goal| goal.task);
+                if let Some(context) = domain.forge.procedure_context(row.task)
+                    && let Some(goal) = &context.goal
+                {
+                    row.goal = Some(goal.task);
                 }
                 rows.push(row).expect("bounded by live changes");
             }
@@ -67,7 +69,7 @@ fn follow_needs(domain: &Domain, env: &Env<Limits>, party: u64) -> (Box<[FollowN
         let Some(setting) = domain.forge.follow(row.project, row.follow) else { continue };
         if row.stopped.is_some()
             || setting.owner != settings::FollowOwner::Person(party)
-            || !super::super::forge_route::follow_route::live(domain, task)
+            || !temper_engine_domain_procedures::follow::live(&domain.forge, task)
         {
             continue;
         }

@@ -1,8 +1,6 @@
 //! Retained accounts of procedure decisions and resource holds
 //! (temper/docs/design/domain/forge/change/repairs.md and temper/docs/design/domain/forge/change/drift.md, 1 and temper/docs/design/domain/forge/branches.md).
 
-use super::forge::hold_words::append_recovery;
-pub(super) use super::forge::hold_words::{effect, findings};
 use super::{
     Domain, EffectDescription, Env, Limits, List, ProcedureStep, append, append_change_replies, authority, forge, tasks,
 };
@@ -109,10 +107,6 @@ pub(crate) fn hold(domain: &mut Domain, task: u64, reason: &[u8]) {
     hold_as(domain, task, tasks::Hold::Procedure, reason);
 }
 
-pub(super) fn taken_words(domain: &Domain, resource: &forge::Name, by: u64) -> Box<[u8]> {
-    hold_words::taken_words(&domain.forge, resource, by)
-}
-
 /// Retain the resource and its recorded observation in the goal's drift account.
 pub(super) fn drift(domain: &mut Domain, task: u64, resource: &forge::Name) {
     let recorded = match domain.forge.hold(resource) {
@@ -121,28 +115,6 @@ pub(super) fn drift(domain: &mut Domain, task: u64, resource: &forge::Name) {
     };
     let words = resource_hold_words::drift_words(&domain.forge, resource, recorded);
     hold_as(domain, task, tasks::Hold::Drift, words.as_slice());
-}
-
-fn drift_words(domain: &Domain, resource: &forge::Name, recorded: Option<&forge::Drift>) -> List<u8> {
-    hold_words::drift_words(&domain.forge, resource, recorded)
-}
-
-pub(super) fn make_words(domain: &Domain, resource: &forge::Name, reason: &[u8]) -> Box<[u8]> {
-    hold_words::make_words(&domain.forge, resource, reason)
-}
-
-pub(super) fn lost_words(domain: &Domain, task: u64, attempt: u64, resource: &forge::Name, reason: &[u8]) -> Box<[u8]> {
-    hold_words::lost_words(&domain.forge, task, attempt, resource, reason)
-}
-
-pub(super) fn refused_words(
-    domain: &Domain,
-    task: Option<u64>,
-    operation: &[u8],
-    resource: Option<&forge::Name>,
-    cause: forge::RefusalCause,
-) -> Box<[u8]> {
-    hold_words::refused_words(&domain.forge, task, operation, resource, cause)
 }
 
 pub(crate) fn hold_as(domain: &mut Domain, task: u64, why: tasks::Hold, reason: &[u8]) {
@@ -329,7 +301,7 @@ mod tests {
             change: forge::DriftChange::Branch { expected, observed: Some(observed) },
         };
         let mut words = resource_hold_words::drift_words(&domain.forge, &resource, Some(&recorded));
-        append_recovery(u64::MAX, u64::MAX, &mut words);
+        forge::hold_words::append_recovery(u64::MAX, u64::MAX, &mut words);
         for text in [
             super::super::commit_text(&expected),
             super::super::commit_text(&observed),

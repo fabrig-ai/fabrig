@@ -9,6 +9,7 @@ use jig_protocol_store::{codec, keys, tasks_v13 as wire};
 use skein_lib::Reader;
 use wire::Record as _;
 /// Every key is compared; exceptions are enumerated and checked, never removed silently.
+#[expect(clippy::too_many_lines, reason = "history reports every permitted source-to-target difference in one comparison")]
 pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delegation: &RestartDelegation) {
     assert_eq!(after.active, before.active + 1, "one whole copied generation");
     assert_eq!(before.secrets, after.secrets, "every secret record preserved");
@@ -100,7 +101,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
                 allowed.push("wires cleared the previous worker opening");
             } else if matches!(named, Some(Key::Tasks(_)))
                 && tasks_relayout(before, after, key, &registry)
-                && serving_task(before, key) == serving_task(after, key)
+                && serving_task(&mut source, key) == serving_task(&mut target, key)
             {
                 allowed.push("a tasks row rewritten at the current tasks layout, its value unchanged");
             } else if let Some(Key::Tasks(tasks::Key::LiveCold(task))) = named
@@ -343,9 +344,8 @@ fn tasks_relayout(before: &Maps, after: &Maps, key: &[u8], registry: &std::colle
         && registry.contains(target.as_ref())
 }
 
-fn serving_task(maps: &Maps, key: &[u8]) -> Box<[u8]> {
-    crate::referee::durable::serving_row(&maps.store, key)
-        .expect("tasks row converts through its generation's registry")
+fn serving_task(reader: &mut MapReader<'_>, key: &[u8]) -> Box<[u8]> {
+    reader.serving(key).expect("tasks row converts through its generation's registry")
 }
 
 /// The startup allowance for live delegation (jig/docs/design/domain/engine/settings-store.md, 1).
@@ -370,6 +370,7 @@ impl RestartDelegation {
         Self { brought, limits }
     }
 
+    #[expect(clippy::too_many_arguments, reason = "both generation maps and their readers verify each rewritten task")]
     fn brought_row(
         &self,
         before: &Maps,
@@ -393,7 +394,7 @@ impl RestartDelegation {
         if !before.store.contains_key(hot.as_ref()) {
             return false;
         }
-        let bytes = serving_task(before, &hot);
+        let bytes = serving_task(source, &hot);
         let Ok(wire::Row { value: wire::Value::LiveHot(hot), .. }) =
             wire::Row::decode(&self.limits, &mut Reader::new(&bytes))
         else {
