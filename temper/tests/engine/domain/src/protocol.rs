@@ -168,6 +168,25 @@ pub fn shutdown(channel: Token, task: u64, attempt: u64, spent: u64) -> engine::
     )
 }
 
+/// A read as relayed by the worker, with the run's completion and original input.
+#[must_use]
+pub fn host_read(task: u64, attempt: u64, completion: u32, tool: &[u8], input: &[u8]) -> host::LinkUp {
+    let mut name = skein_lib::Writer::new(16);
+    name.put(&attempt.to_be_bytes()).expect("attempt");
+    name.put(&completion.to_be_bytes()).expect("completion");
+    name.put(&0_u32.to_be_bytes()).expect("first call in the completion");
+    host::LinkUp::Call {
+        run: Token::new(task),
+        attempt: Token::new(attempt),
+        contract: Protocol::TOOL_CONTRACT,
+        call: name.finish(),
+        tool: tool.into(),
+        writes: false,
+        input: input.into(),
+        deadline: Duration::from_secs(10),
+    }
+}
+
 /// One hub record with no application part.
 #[must_use]
 pub fn up(channel: Token, up: host::LinkUp, parts: engine::Parts) -> engine::Event {
@@ -234,6 +253,7 @@ fn fixture_call(
             attempt: Token::new(attempt),
             name: name.to_be_bytes().into(),
             tool: tool.into(),
+            input: Box::new([]),
             writes: true,
             deadline: Duration::from_secs(10),
             decoded,

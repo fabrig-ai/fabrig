@@ -5793,6 +5793,7 @@ fn typed_call(driver: &mut Driver, assignment: &engine::Assignment, name: &[u8])
             attempt: Token::new(assignment.attempt),
             name: name.into(),
             tool: TYPED_TOOL.into(),
+            input: Box::new([]),
             writes: false,
             deadline: Duration::from_secs(2),
             decoded: engine::CallInput::Tool(engine::Call {
