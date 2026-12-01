@@ -40,6 +40,7 @@ fn message_words(world: &mut World, source: Party, target: u64, number: u64, kin
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         },
@@ -421,6 +422,7 @@ fn person_asked_with(limits: &Limits) -> World {
             at: Wall::EPOCH,
             hits: 1,
             eligible: false,
+            each: false,
             passed: None,
         },
     });
@@ -449,6 +451,7 @@ fn person_reply_with(world: &mut World, person: u64, words: &[u8]) -> Reply {
             at: Wall::EPOCH,
             hits: 1,
             eligible: false,
+            each: false,
             passed: None,
         },
     })
@@ -1445,6 +1448,7 @@ fn an_active_goals_subscription_inbox_reservations_outlive_a_read() {
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         });

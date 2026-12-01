@@ -60,6 +60,7 @@ fn reasons_classify_every_kind_and_its_offering() {
             at: Wall::EPOCH,
             hits: 1,
             eligible: false,
+            each: false,
             passed: None,
         };
         assert_eq!(offered(&word, R::EMPTY), empty, "{:?} from {from:?}: empty offering", word.kind);

@@ -56,6 +56,7 @@ pub(crate) fn say(world: &mut World, number: u64, held: bool) {
                     at: Wall::EPOCH,
                     hits: 1,
                     eligible: false,
+                    each: false,
                     passed: held.then_some(tasks::Passed { task: TASK, requester: true }),
                 },
             },

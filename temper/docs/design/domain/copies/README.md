@@ -230,6 +230,15 @@ copy and run as before (`../agent/agents.md`).
   person funds them (jig's `domain/people/acts.md`, 3). A delegate whose
   move jig refuses refuses the close whole, naming it, so the person
   cancels or keeps it first.
+- **Closed from the close's start:** the chat's cancel leaves its last
+  turn the chat template's grace to finish, 5 seconds in the stock,
+  while its task stays live (jig's `domain/tasks/changes.md`, 5,
+  *Cancelling with a grace*); from the
+  decision that begins it, its grace set, or its task held from closing,
+  an accept of its offers is refused as one of an ended chat
+  (`offers.md`, 3.1), and its standing offers leave its person's
+  `offers` (`following.md`, 7), so nothing is started beneath it to be
+  cancelled with it.
 - **Its work's questions after the close** go to its person at once,
   without a suggestion (`../../draft/one-door.md`, 6). A moved change,
   its requester now that person, passes each question its agents ask,
@@ -267,7 +276,8 @@ copy and run as before (`../agent/agents.md`).
   and its documents' line (`../documents/README.md`, 8). The client's wire
   serves the joined details on read, and the copy's record (`offers.md`, 8)
   is watched by its `Copy { task }` watch under the read's visibility,
-  delivered again at each change to the record, which
+  delivered again at each change to the record and as its work moves
+  (`following.md`, 7, *Marked as its work moves*), which
   `task show --until offered` waits on (`../../client/ctl/tools-waiting.md`),
   and which the terminal's `/ways` and its prompts are to draw later.
 - **Talking and closing** are `task message`, `task answer` for the

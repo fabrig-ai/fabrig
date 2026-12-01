@@ -443,6 +443,7 @@ fn replay_cases_cover_every_keyed_verb_in_the_tools_table() {
     for argv in super::milestone::KEYED.iter().chain(super::super::way::KEYED) {
         covered.push(f::call(argv).tool);
     }
+    covered.push(f::call(super::super::decided::KEYED).tool);
     covered.push(rows::AMEND_AT);
     for (index, tool) in crate::table::TOOLS.iter().enumerate() {
         if tool.keyed != crate::jig::table::Keyed::Never {

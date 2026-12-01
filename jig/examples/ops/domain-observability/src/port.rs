@@ -422,6 +422,7 @@ fn news(out: &mut Queue<Out>, subscribers: Box<[crate::Classed]>, words: &[u8]) 
             subscription: subscriber.subscription,
             topic: subscriber.task,
             class: news_class(subscriber.class),
+            each: false,
             words: Box::from(words),
         })));
     }

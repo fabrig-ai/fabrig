@@ -105,6 +105,7 @@ impl Core {
             at,
             hits: 1,
             eligible: false,
+            each: false,
             passed: None,
         };
         if let Some(question) = question
@@ -527,6 +528,7 @@ impl Core {
                 at,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         }
@@ -546,6 +548,7 @@ impl Core {
                 at,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         }

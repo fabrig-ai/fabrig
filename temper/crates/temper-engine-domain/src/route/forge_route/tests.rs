@@ -1097,7 +1097,7 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
 
 #[test]
 fn forge_resource_holds_name_the_branch_holder_and_failed_run() {
-    use super::{forge, holds};
+    use super::{forge, resource_hold_words};
     let (domain, _) = two_forges();
     let resource = forge::Name {
         forge: 3,
@@ -1105,9 +1105,12 @@ fn forge_resource_holds_name_the_branch_holder_and_failed_run() {
         what: forge::What::Branch(Box::new([Box::from(b"temper".as_slice()), Box::from(b"7".as_slice())])),
     };
     assert!(domain.forge.change(7).is_none(), "an agent task has no change row");
-    assert_eq!(holds::taken_words(&domain, &resource, 9).as_ref(), b"branch temper/7 in org/repo is taken by holder 9");
     assert_eq!(
-        holds::lost_words(&domain, 7, 4, &resource, b"forge policy refused the operation").as_ref(),
+        resource_hold_words::taken_words(&domain.forge, &resource, 9).as_ref(),
+        b"branch temper/7 in org/repo is taken by holder 9"
+    );
+    assert_eq!(
+        resource_hold_words::lost_words(&domain.forge, 7, 4, &resource, b"forge policy refused the operation").as_ref(),
         b"task 7's branch temper/7 in org/repo could not be read again after run 4 ended: forge policy refused the operation"
     );
 }
@@ -3492,6 +3495,7 @@ fn live_delegate_amendment(
                 at: env.wall,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             })
             .unwrap();
@@ -3558,6 +3562,7 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
         at: env.wall,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     }]);
     reset_tasks_for_restore(&mut domain, &env, 7);
@@ -6010,6 +6015,7 @@ fn a_prepare_inbox_answer_precedes_a_live_child_without_a_record() {
         at: env.wall,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     }]);
     assert_eq!(read_preparation(&mut domain, &env, &row, &context), Preparation::Idle);

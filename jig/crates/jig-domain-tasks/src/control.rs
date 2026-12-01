@@ -610,6 +610,7 @@ fn check_amend_fields(
         at: env.wall,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     };
     let before = old.settings();
@@ -1103,6 +1104,7 @@ fn check_release_with_authority(
             at: env.wall,
             hits: 1,
             eligible: false,
+            each: false,
             passed: None,
         };
         let Some(prepared) =

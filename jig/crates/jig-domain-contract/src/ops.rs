@@ -341,6 +341,8 @@ pub struct Word {
     pub hits: u32,
     /// A batching threshold already reached, retained across restart.
     pub eligible: bool,
+    /// News kept as a separate inbox entry rather than a merged hint.
+    pub each: bool,
     /// The mark of a word that passed up rather than reaching its addressee.
     pub passed: Option<Passed>,
 }

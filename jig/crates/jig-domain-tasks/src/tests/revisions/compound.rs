@@ -175,6 +175,7 @@ fn words_then_a_stop_release_in_one_request_wake_the_task() {
         at: test.env.wall,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     };
     compound(
@@ -239,6 +240,7 @@ fn words_alone_keep_the_hold_and_its_revision() {
                     at: test.env.wall,
                     hits: 1,
                     eligible: true,
+                    each: false,
                     passed: None,
                 },
             },

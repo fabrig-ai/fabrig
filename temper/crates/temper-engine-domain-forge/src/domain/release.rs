@@ -316,6 +316,7 @@ fn outputs(
             | Request::Reachable { .. }
             | Request::CarriedUnused { .. }
             | Request::EraseCarried { .. }
+            | Request::CopyJudgementErased { .. }
             | Request::PartMarked { .. }
             | Request::Waits { .. }
             | Request::FollowStalled { .. }

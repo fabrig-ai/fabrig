@@ -420,7 +420,7 @@ fn queued_news(domain: &Domain, task: u64) -> Box<[QueuedNews<'_>]> {
         .filter_map(|work| {
             if let Work::Connector(
                 connector,
-                Up::Topics(topics::Up::News { task: to, subscription, topic, class, words }),
+                Up::Topics(topics::Up::News { task: to, subscription, topic, class, each: false, words }),
             ) = work
             {
                 assert_eq!(*connector, Connector(domain.config.forge_connector));

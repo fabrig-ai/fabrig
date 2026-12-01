@@ -23,6 +23,9 @@ mod milestone;
 mod multiple;
 pub(crate) use multiple::seeded_multiple_exits;
 
+#[path = "copies/watch.rs"]
+mod watch;
+
 const CHANNEL: Token = Token::new(7);
 const REPO_PATH: &[u8] = b"org/repo";
 

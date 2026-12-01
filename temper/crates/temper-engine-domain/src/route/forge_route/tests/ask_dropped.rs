@@ -23,8 +23,10 @@ fn route_drop(goal: Option<u64>) -> Domain {
 #[test]
 fn dropped_ask_reaches_the_goal_as_bounded_kept_news() {
     let mut domain = route_drop(Some(GOAL));
-    let Some(Work::Connector(connector, Up::Topics(topics::Up::News { task, subscription, topic, class, words }))) =
-        domain.work.pop()
+    let Some(Work::Connector(
+        connector,
+        Up::Topics(topics::Up::News { task, subscription, topic, class, each: false, words }),
+    )) = domain.work.pop()
     else {
         panic!("goal news")
     };

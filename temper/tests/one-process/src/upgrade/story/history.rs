@@ -1,4 +1,5 @@
 //! Byte-for-byte history, with registry, job and startup differences named.
+//! Live task puts use the current layout (`jig/docs/design/protocol/store/layouts.md`, 4).
 use super::{Maps, Wall};
 use crate::referee::durable::MapReader;
 use jig_domain_authority::Executor;
@@ -14,12 +15,13 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     let registry = crate::upgrade::registry_upgrade(before, after);
     let mut registry_seen = std::collections::BTreeSet::new();
     let keys: std::collections::BTreeSet<_> = before.store.keys().chain(after.store.keys()).collect();
-    let mut release = chat_release(before, after, upgrade_started);
+    let mut source = MapReader::new(&before.store);
+    let mut target = MapReader::new(&after.store);
+    let mut release = chat_release(before, after, &mut source, &mut target, upgrade_started);
     let mut allowed = Vec::new();
     for key in keys {
         let old = before.store.get(key);
         let new = after.store.get(key);
-        let named = jig_protocol_store::keys::decode(key);
         if old == new {
             continue;
         }
@@ -31,9 +33,11 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             registry_seen.insert(key.clone());
             continue;
         }
+        let named = keys::decode(key);
         if let Some(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Deployment)) = named {
-            let mut expected = before.deployment().unwrap_or_else(|problem| panic!("old header: {problem}"));
-            let found = after.deployment().unwrap_or_else(|problem| panic!("new header: {problem}"));
+            let mut expected =
+                Maps::read_deployment(&mut source).unwrap_or_else(|problem| panic!("old header: {problem}"));
+            let found = Maps::read_deployment(&mut target).unwrap_or_else(|problem| panic!("new header: {problem}"));
             assert!(found.commits > expected.commits, "upgrade commits carry on");
             expected.commits = found.commits;
             allowed.push("registry, job, restore and wires commit position");
@@ -56,6 +60,10 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
                 allowed.push("wait floors set at the upgrade's first start");
             }
             assert_eq!(found, expected, "all other header fields, including any previously kept floors, preserved");
+        } else if let Some(Key::Tasks(tasks::Key::Live(task))) = named
+            && live_layout(before, after, &mut source, &registry, key, task)
+        {
+            allowed.push("startup wrote the unchanged hot part of a task with widened delegation at its new layout");
         } else {
             let own = jig_protocol_store::keys::decode_own(key);
             if own == Some(jig_protocol_store::keys::Own::Wires) {
@@ -91,7 +99,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
                 assert!(old.is_some() && new.is_none(), "the start's wires clear the previous worker opening");
                 allowed.push("wires cleared the previous worker opening");
             } else if let Some(Key::Tasks(tasks::Key::LiveCold(task))) = named
-                && delegation.brought_row(before, task, old.map(Vec::as_slice), new.map(Vec::as_slice))
+                && delegation.brought_row(&mut source, task, old.map(Vec::as_slice), new.map(Vec::as_slice))
             {
                 allowed.push("startup appended release-brought executors to a live task's cold authority");
             } else {
@@ -104,8 +112,61 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     eprintln!("upgrade history allowed: {allowed:?}");
 }
 
+/// Bringing delegation writes both parts. The cold change is checked separately;
+/// the hot put only re-encodes its fields, including `Word.each = false` for old words.
+fn live_layout(
+    before: &Maps,
+    after: &Maps,
+    source: &mut MapReader<'_>,
+    registry: &std::collections::BTreeSet<Vec<u8>>,
+    key: &[u8],
+    task: u64,
+) -> bool {
+    let cold = keys::encode(&Key::Tasks(tasks::Key::LiveCold(task)), 64).expect("cold task key");
+    let (Some(old_cold), Some(new_cold)) = (before.store.get(cold.as_ref()), after.store.get(cold.as_ref())) else {
+        return false;
+    };
+    if old_cold == new_cold {
+        return false;
+    }
+    let (Some(old), Some(new)) = (before.store.get(key), after.store.get(key)) else { return false };
+    let family = crate::upgrade::CURRENT_SETS
+        .sets
+        .iter()
+        .flat_map(|set| set.families)
+        .find(|f| f.name == "jig-store-tasks")
+        .expect("task family");
+    let ty = family
+        .types
+        .iter()
+        .find(|ty| ty.keys.iter().any(|range| range.from <= key && key < range.to))
+        .expect("live task value type");
+    let layout = |id| {
+        keys::encode_own(&keys::Own::Layout { family: family.name.into(), number: ty.number, id }, 1024)
+            .expect("task layout key")
+    };
+    let (Some(old_id), Some(new_id)) = (Reader::new(old).u16(), Reader::new(new).u16()) else { return false };
+    let new_layout = layout(new_id);
+    if !before.store.contains_key(layout(old_id).as_ref())
+        || before.store.contains_key(new_layout.as_ref())
+        || !registry.contains(new_layout.as_ref())
+    {
+        return false;
+    }
+    let mut expected = source.serving(key).expect("source live task converts");
+    expected[..2].copy_from_slice(&new_id.to_be_bytes());
+    assert!(new.as_slice() == expected.as_ref(), "live task {task} retains every field after layout conversion");
+    true
+}
+
 /// Release the new stock instructions, holding the source's charter for live tasks.
-fn chat_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::collections::BTreeSet<Vec<u8>> {
+fn chat_release(
+    before: &Maps,
+    after: &Maps,
+    source: &mut MapReader<'_>,
+    target: &mut MapReader<'_>,
+    upgrade_started: Wall,
+) -> std::collections::BTreeSet<Vec<u8>> {
     use jig_domain_core::{CoreKey, Key, settings};
     use jig_protocol_store::{keys, settings_v3 as wire};
     use skein_codec::Record;
@@ -116,8 +177,6 @@ fn chat_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::coll
     if before.store.get(&default) == after.store.get(&default) {
         return std::collections::BTreeSet::new();
     }
-    let mut source = MapReader::new(&before.store);
-    let mut target = MapReader::new(&after.store);
     let old = source.serving(&default).expect("stock release row");
     let mut expected = wire::Default::decode(&wire::CEILINGS, &mut Reader::new(&old)).expect("stock charter default");
     let previous = expected.revision;
@@ -151,7 +210,7 @@ fn chat_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::coll
         panic!("source charter default")
     };
     let settings::Value::Charter(old) = old.value else { panic!("source charter") };
-    let models = source_models(before, &mut source, &limits.settings, &names);
+    let models = source_models(before, source, &limits.settings, &names);
     let resolved = settings::charters::resolved(&old, &models, &engine.limits.core).expect("resolved source charter");
     let bytes = target.serving(&kept).expect("stock release row");
     let settings::Record::Charter { value, .. } = jig_protocol_store::codec::settings::decode(
@@ -258,17 +317,17 @@ impl RestartDelegation {
         Self { brought, limits }
     }
 
-    fn brought_row(&self, before: &Maps, task: u64, old: Option<&[u8]>, new: Option<&[u8]>) -> bool {
+    fn brought_row(&self, source: &mut MapReader<'_>, task: u64, old: Option<&[u8]>, new: Option<&[u8]>) -> bool {
         let (Some(old), Some(new)) = (old, new) else { return false };
         if !self.brought_cold_row(old, new) {
             return false;
         }
-        // Authority lives entirely in the cold part. The hot part must still
-        // compare byte for byte, and its project and phase qualify this task.
+        // Authority lives entirely in the cold part. The hot part's fields
+        // are checked separately; its source project and phase qualify this task.
         let hot = keys::encode(&Key::Tasks(tasks::Key::Live(task)), 64).expect("live task key");
-        let Some(bytes) = before.store.get(hot.as_ref()) else { return false };
+        let bytes = source.serving(&hot).expect("source live task converts");
         let Ok(wire::Row { value: wire::Value::LiveHot(hot), .. }) =
-            wire::Row::decode(&self.limits, &mut Reader::new(bytes))
+            wire::Row::decode(&self.limits, &mut Reader::new(&bytes))
         else {
             return false;
         };
@@ -278,8 +337,8 @@ impl RestartDelegation {
     }
 
     fn brought_cold_row(&self, before: &[u8], after: &[u8]) -> bool {
-        // Both builds in this story keep the current tasks layout. Compare
-        // wire rows to retain even the stored model-name table.
+        // Both builds keep the same cold layout. Compare wire rows to retain
+        // even the stored model-name table.
         let (Ok(mut old), Ok(new)) = (
             wire::Row::decode(&self.limits, &mut Reader::new(before)),
             wire::Row::decode(&self.limits, &mut Reader::new(after)),

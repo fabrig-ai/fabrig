@@ -123,12 +123,12 @@ pub const ME: Tool = Tool {
 pub const INBOX: Tool = Tool {
     name: b"inbox",
     line: b"Read what waits on your party, then its updates",
-    prints: b"A line per item, its task and what waits; a question's words, cut and marked past the line's bound, then `read whole: task activity TASK` when cut and `answer: task answer TASK N TEXT`; a person task's `read: task show TASK`; then `read on with: inbox ... --after CURSOR` or `no more`, and, unfiltered, `digest: inbox`",
+    prints: b"A line per item, its task and what waits; a question's words, cut and marked past the line's bound, then `read whole: task activity TASK` when cut and `answer: task answer TASK N TEXT`; a person task's `read: task show TASK`; a chat's suggestion under a question and unattended chats' standing offers with their accepts on the first page; then `read on with: inbox ... --after CURSOR` or `no more`, and, unfiltered, `digest: inbox`",
     result: b"inbox",
     forms: &[&[
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Optional, b"Only this project"),
-        flag(b"kind", b"questions|proposals|escalations|person-tasks|results|replies", Kind::Group, Optional, b"Only this group"),
-        flag(b"root", b"TASK", Kind::Number, Optional, b"Only what waits under this goal, by its task number"),
+        flag(b"kind", b"questions|proposals|escalations|person-tasks|results|replies|offers", Kind::Group, Optional, b"Only this group"),
+        flag(b"root", b"TASK", Kind::Number, Optional, b"Only what waits under this goal, or offers of this chat, by its task number"),
         flag(b"after", b"CURSOR", Kind::Cursor, Optional, b"The cursor a page printed, to read on"),
         flag(b"since", b"DIGEST", Kind::Digest, Optional, b"Wait until it differs from the read that printed DIGEST"),
         flag(b"until", b"CONDITION", Kind::Condition, Optional, b"Wait until it holds: waiting, updates, or changed"),
@@ -136,7 +136,7 @@ pub const INBOX: Tool = Tool {
     ]],
     keyed: Keyed::Never,
     area: 1,
-    notes: b"Questions, proposals, escalations and person tasks come first;\nupdates, results and replies, follow once those are read whole.\nA page holds at most 32 lines. A filtered or continued read has\nno digest: wait on the inbox unfiltered.\n",
+    notes: b"Questions, proposals, escalations and person tasks come first.\nUnattended chats' offers follow the needs on the first page only;\n--kind offers prints them alone. Updates (results and replies)\nfollow once needs are read whole. A page holds at most 32 inbox\nrows, apart from offers. A filtered or continued read has no digest:\nwait on the inbox unfiltered.\n",
 };
 pub const WAITS_AT: u8 = 121;
 pub(crate) const WAIT_KINDS: [WaitKind; 12] = [

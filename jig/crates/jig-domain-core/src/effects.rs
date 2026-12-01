@@ -1492,7 +1492,7 @@ fn projection_refused(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>
         }
     }
     if let Some(contract::topics::Up::Notice { task, word }) =
-        core.connector_news(goal, 0, tasks::NewsClass::Kept, Box::from(words), env.wall)
+        core.connector_news(goal, 0, tasks::NewsClass::Kept, false, Box::from(words), env.wall)
     {
         work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Notice { task, word })));
     }

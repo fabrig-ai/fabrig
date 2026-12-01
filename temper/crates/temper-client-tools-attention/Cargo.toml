@@ -1,0 +1,18 @@
+[package]
+name = "temper-client-tools-attention"
+description = "Chat attendance, standing offers, and decisions for the client tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+jig-client.workspace = true
+skein-json.workspace = true
+skein-lib.workspace = true
+temper-client-domain-forge.workspace = true
+temper-client-protocol-wire.workspace = true
+temper-client-tools-jig.workspace = true
+[lints]
+workspace = true

@@ -298,6 +298,7 @@ fn settings_inbox_outcomes_keep_the_revision_and_rejection_reason() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         };
         assert_eq!(engine::inbox_words(1, &word).as_ref(), expected.as_bytes());

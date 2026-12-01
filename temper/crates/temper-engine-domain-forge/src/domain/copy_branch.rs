@@ -29,6 +29,14 @@ impl Domain {
         self.copies.get(&task)
     }
 
+    /// The chat whose own landing change this is (domain/copies/README.md, 6).
+    #[must_use]
+    pub fn linked_copy(&self, task: u64) -> Option<u64> {
+        let holder = super::handed_holder(self, self.change(task)?)?;
+        let link = self.copy(holder)?.change?;
+        (link.task == task).then_some(holder)
+    }
+
     /// Retained copies in task order, for the root to join to live requesters.
     #[must_use]
     pub fn copy_tasks(&self) -> Box<[u64]> {

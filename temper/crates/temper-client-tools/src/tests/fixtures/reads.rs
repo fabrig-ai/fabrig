@@ -215,3 +215,47 @@ pub(crate) const PROPOSAL_CALL: &[&str] = &["proposal", "show", "p73/7"];
 pub(crate) fn answered_question() -> c::ReadResult {
     documents::answered_question(act_text(b""))
 }
+
+impl Harness {
+    pub(crate) fn deliver_family(&mut self, call: u32, subject: &client::Watchable, record: client::Family) {
+        let watch = self.watch_token(subject);
+        self.serving = Some(call);
+        self.client(client::Event::Up { up: client::Up::FamilyDelivered { watch, digest: [0; 32], record } });
+        self.serving = None;
+    }
+
+    pub(super) fn empty_inbox_supplements(&mut self, call: u32) {
+        use temper_client_protocol_wire::{
+            self as wire,
+            v1::{self as w, Record},
+        };
+        for _ in 0..=self.limits.tools.rows {
+            let mut answer = None;
+            for (token, subject) in &self.watches {
+                let client::Watchable::Family { record, .. } = subject else { continue };
+                if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
+                    continue;
+                }
+                let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS) else { continue };
+                let bytes = if watching.watch == w::Watch::Offers {
+                    w::Offers { rows: List::with_capacity(0), cut: false }.encode(&w::CEILINGS).expect("empty offers")
+                } else if let w::Watch::Decided(subject) = watching.watch {
+                    wire::decisions(&w::Decisions {
+                        project: subject.project,
+                        rows: List::with_capacity(0),
+                        asked: List::with_capacity(0),
+                        cut: false,
+                    })
+                } else {
+                    continue;
+                };
+                answer = Some((*token, client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes }));
+                break;
+            }
+            let Some((watch, record)) = answer else { return };
+            self.serving = Some(call);
+            self.client(client::Event::Up { up: client::Up::FamilyDelivered { watch, digest: [0; 32], record } });
+            self.serving = None;
+        }
+    }
+}
