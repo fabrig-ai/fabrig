@@ -1152,6 +1152,26 @@ pub fn open_refusal_to_record(value: &temper_engine_domain_forge::OpenRefusal) -
 }
 
 #[must_use]
+pub fn command_to_record(value: &temper_engine_domain::WorkCommand) -> temper_client_protocol_wire::v1::Command {
+    match value {
+        temper_engine_domain::WorkCommand::Chat => temper_client_protocol_wire::v1::Command::Chat,
+        temper_engine_domain::WorkCommand::Change => temper_client_protocol_wire::v1::Command::Change,
+        temper_engine_domain::WorkCommand::Goal => temper_client_protocol_wire::v1::Command::Goal,
+        temper_engine_domain::WorkCommand::Milestone => temper_client_protocol_wire::v1::Command::Milestone,
+    }
+}
+
+#[must_use]
+pub fn command_to_domain(record: temper_client_protocol_wire::v1::Command) -> temper_engine_domain::WorkCommand {
+    match record {
+        temper_client_protocol_wire::v1::Command::Chat => temper_engine_domain::WorkCommand::Chat,
+        temper_client_protocol_wire::v1::Command::Change => temper_engine_domain::WorkCommand::Change,
+        temper_client_protocol_wire::v1::Command::Goal => temper_engine_domain::WorkCommand::Goal,
+        temper_client_protocol_wire::v1::Command::Milestone => temper_engine_domain::WorkCommand::Milestone,
+    }
+}
+
+#[must_use]
 pub fn attend_to_domain(record: temper_client_protocol_wire::v1::Attend) -> temper_engine_domain_forge::Attend {
     let temper_client_protocol_wire::v1::Attend { chat: field_000000, leave: field_000001 } = record;
     temper_engine_domain_forge::Attend {
@@ -2518,6 +2538,62 @@ pub fn history_reply_to_record(value: &temper_engine_domain_forge::history::Repl
 }
 
 #[must_use]
+pub fn ways_default_to_domain(record: temper_client_protocol_wire::v1::WaysDefault) -> temper_engine_domain::WaysDefault {
+    let temper_client_protocol_wire::v1::WaysDefault { command: field_000000, way: field_000001 } = record;
+    temper_engine_domain::WaysDefault {
+        command: command_to_domain(field_000000),
+        way: field_000001
+    }
+}
+
+#[must_use]
+pub fn batch_file_to_domain(record: temper_client_protocol_wire::v1::BatchFile) -> temper_engine_domain_forge::DotTemperFile {
+    let temper_client_protocol_wire::v1::BatchFile { path: field_000000, text: field_000001 } = record;
+    temper_engine_domain_forge::DotTemperFile {
+        path: field_000000,
+        bytes: field_000001
+    }
+}
+
+#[must_use]
+pub fn ways_batch_read_to_domain(record: temper_client_protocol_wire::v1::WaysBatchRead) -> temper_engine_domain::WaysBatchRead {
+    let temper_client_protocol_wire::v1::WaysBatchRead { project: field_000000, offer: field_000001, default: field_000002, files: field_000003 } = record;
+    temper_engine_domain::WaysBatchRead {
+        project: field_000000,
+        offer: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        default: {
+            let source = field_000002;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = ways_default_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        files: {
+            let source = field_000003;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = batch_file_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
+#[must_use]
 pub fn copy_state_to_record(value: &temper_engine_domain_forge::CopyState) -> temper_client_protocol_wire::v1::CopyState {
     match value {
         temper_engine_domain_forge::CopyState::Pairing => temper_client_protocol_wire::v1::CopyState::Pairing,
@@ -2570,6 +2646,43 @@ pub fn chat_exit_to_record(value: &temper_engine_domain_forge::CopyExitView) -> 
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
                 let converted = exit_take_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+pub fn ways_batch_answer_to_record(value: &temper_engine_domain::WaysBatchAnswer) -> Result<temper_client_protocol_wire::v1::WaysBatchAnswer, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain::WaysBatchAnswer { ways: field_000000, faults: field_000001, past: field_000002, exits: field_000003 } = value;
+    Ok(temper_client_protocol_wire::v1::WaysBatchAnswer {
+        ways: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_BATCH_ANSWER_WAYS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = way_row_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        faults: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_BATCH_ANSWER_FAULTS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        past: *field_000002,
+        exits: {
+            let source = field_000003;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_BATCH_ANSWER_EXITS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = chat_exit_to_record(item)?;
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated

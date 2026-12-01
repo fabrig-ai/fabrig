@@ -153,6 +153,7 @@ record UnderPrefix
 record CopyRef
 record NamePast
 enum OpenRefusal = f::OpenRefusal { several tuple }
+enum Command = d::WorkCommand both ways
 record Attend = f::Attend to domain
 record AcceptOffer = f::AcceptOffer to domain
 record OfferWork
@@ -313,12 +314,16 @@ enum HistoryReply = history::Reply
 
 record MilestoneAnswer by hand
 record LimitHold by hand
+record WaysDefault = d::WaysDefault to domain
+record BatchFile = f::DotTemperFile to domain { text = bytes }
+record WaysBatchRead = d::WaysBatchRead to domain { offer slice, default slice, files slice }
 enum Read by hand
 # A readable holder and its standing offer (domain/copies/README.md, 6).
 enum CopyState = f::CopyState
 enum CopySaveOutcome = f::CopySaveOutcome
 record CopySaved = f::CopySaveView { at via s::wall }
 record ChatExit = f::CopyExitView { takes slice }
+record WaysBatchAnswer = d::WaysBatchAnswer { ways slice, faults slice, exits slice }
 record OfferGoal = f::OfferGoal { after slice }
 record StandingOffer = f::CopyOfferView { goals slice }
 record StandingOfferRow = f::StandingOffer

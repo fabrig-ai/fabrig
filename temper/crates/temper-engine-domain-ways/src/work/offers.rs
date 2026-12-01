@@ -54,6 +54,12 @@ pub fn exits(catalog: &Catalog<'_>) -> Result<Box<[method::Exit]>, Refusal> {
 #[must_use]
 pub fn exit_views(catalog: &Catalog<'_>) -> Box<[forge::CopyExitView]> {
     let Ok(exits) = exits(catalog) else { return Box::default() };
+    exit_views_from(exits)
+}
+
+/// Give parsed chat exits the copy's vocabulary.
+#[must_use]
+pub fn exit_views_from(exits: Box<[method::Exit]>) -> Box<[forge::CopyExitView]> {
     let mut view = List::with_capacity(u32::try_from(exits.len()).expect("bounded exits"));
     for exit in exits {
         view.push(forge::CopyExitView {

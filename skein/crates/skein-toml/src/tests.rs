@@ -374,3 +374,16 @@ fn refuses_documents_one_past_each_limit() {
         assert_eq!(parse(input, limits).expect_err("one past the bound refuses"), refusal, "{input:?}");
     }
 }
+
+#[test]
+fn omitting_root_keys_leaves_the_other_statements_intact() {
+    for (before, after) in [
+        ("\u{feff}\"\\u006fffer\" = [\n  'a', # a bracket ]\n]\nformat = 1 # kept\n", "\u{feff}format = 1 # kept\n"),
+        ("default.x = 'a'\nformat = 1\ndefault.y = 'b'\n[chat]\ndefault = 2\n", "format = 1\n[chat]\ndefault = 2\n"),
+        ("['default']\nx = 'a'\n[[defaults.rules]]\nname = 'b'\n", "[[defaults.rules]]\nname = 'b'\n"),
+        ("default = { x = 'a' }\n[chat]\nmessage = '''\n[default]\n'''\n", "[chat]\nmessage = '''\n[default]\n'''\n"),
+    ] {
+        let result = crate::without_root_keys(before.as_bytes(), &ROOM, &[b"offer", b"default"]).unwrap();
+        assert_eq!(result.as_ref(), after.as_bytes());
+    }
+}

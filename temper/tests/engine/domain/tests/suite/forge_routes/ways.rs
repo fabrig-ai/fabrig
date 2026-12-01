@@ -198,16 +198,7 @@ fn a_home_landing_redraws_the_watched_offer_in_order() {
 
 #[test]
 fn an_unread_home_has_no_offered_ways() {
-    let mut world = configured_world();
-    let max_bytes = temper_protocol_ways::judgement::FILE_BYTES.min(world.env.limits.forge.client.answer_bytes);
-    world.scripted_forge_reads.push((
-        Read::File { head: translate::commit(1), path: b".temper".as_slice().into(), max_bytes },
-        Err(skein_forge::api::Error::Forbidden),
-    ));
-    world.adopt();
-    until(&mut world, "an unread home", |world| {
-        world.root.project_temper_revision(PROJECT).filter(|row| row.number == 0 && row.refused.is_some()).map(|_| ())
-    });
+    let mut world = unread_home();
     let document = watch_ways(&mut world);
     assert!(document.offered.is_empty());
     assert_eq!(document.ways.len(), 3);
@@ -890,4 +881,380 @@ fn assert_unreachable_recipe_refused(world: &mut World, goal: &engine::Assignmen
         refusal.contains("in way `milestone`") && refusal.contains("can start: none"),
         "goal edge refusal: {refusal}"
     );
+}
+
+const HOTFIX: &[u8] = b"hotfix";
+const GOAL_CHARTER_PATH: &[u8] = b".temper/charters/goal.md";
+const MILESTONE_PATH: &[u8] = b".temper/ways/milestone.toml";
+const BATCH_READ: ReplyTo = ReplyTo::new(Token::new(0x7001));
+const BATCH_OFFER: &[&[u8]] = &[HAND, MILESTONE, HOTFIX];
+const COMPOSED_BATCH_KEYS: &[u8] = b"offer = [\"hand-it-over\", \"milestone\", \"hotfix\"]\ndefault = {}\n";
+
+fn hotfix() -> temper_protocol_ways::GalleryFile {
+    let entry = temper_protocol_ways::gallery().iter().find(|entry| entry.name == HOTFIX).expect("gallery hotfix");
+    let [file] = entry.files else { panic!("the hotfix only adds its way's file") };
+    *file
+}
+
+fn batch_home() -> World {
+    let mut world = world();
+    let goal = legacy_goal(&mut world);
+    let build = charter(b"implementer", BUILD_WORDS);
+    let review = charter(b"reviewer", REVIEW_WORDS);
+    let plan = charter(b"goal", GOAL_WORDS);
+    land_method(
+        &mut world,
+        &goal,
+        101,
+        HAND_PATH,
+        &[
+            (WAYS_PATH, OFFER),
+            (HAND_PATH, stock_way(HAND)),
+            (MILESTONE_PATH, stock_way(MILESTONE)),
+            (b".temper/charters/implementer.md", &build),
+            (b".temper/charters/reviewer.md", &review),
+            (GOAL_CHARTER_PATH, &plan),
+        ],
+    );
+    goal_landing::finish_goal(&mut world, &goal);
+    super::tiers::sign_in(&mut world);
+    world.oracle_settle();
+    world
+}
+
+fn preview(
+    world: &mut World,
+    offer: &[&[u8]],
+    defaults: &[(w::Command, &[u8])],
+    files: &[(&[u8], &[u8])],
+) -> Result<Box<engine::WaysBatchAnswer>, jig_domain_core::reads::Why> {
+    use jig_domain_core::reads::Answer;
+    let read = w::Read::WaysBatch(w::WaysBatchRead {
+        project: PROJECT,
+        offer: List::from_boxed(offer.iter().map(|name| Box::from(*name)).collect()),
+        default: List::from_boxed(
+            defaults
+                .iter()
+                .map(|(command, way)| w::WaysDefault { command: command.clone(), way: (*way).into() })
+                .collect(),
+        ),
+        files: List::from_boxed(
+            files.iter().map(|&(path, text)| w::BatchFile { path: path.into(), text: text.into() }).collect(),
+        ),
+    });
+    let event = family::to_root(
+        &jig_protocol_config::Directories::working(),
+        jig_protocol_engine_clients::ToApplication::Read {
+            reply: BATCH_READ,
+            sign_in: world.signed_in.expect("reader signed in"),
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            record: wire::reading(&w::Reading { read }),
+            scope: people::ApplicationScope::Project(PROJECT),
+            window: Window { rows: 1, after: None },
+        },
+        &Forges::with_capacity(0),
+        None,
+        &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
+        None,
+        &w::CEILINGS,
+    )
+    .expect("route the project read");
+    let index = world.ways_batches.len();
+    let refusals = world.reads.len();
+    world.send(event);
+    until(world, "one batch answer", |world| {
+        if let Some((reply, answer)) = world.ways_batches.get(index) {
+            assert_eq!(*reply, BATCH_READ);
+            return Some(Ok(answer.clone()));
+        }
+        if let Some((reply, Answer::None(why))) = world.reads.get(refusals) {
+            assert_eq!(*reply, BATCH_READ);
+            return Some(Err(*why));
+        }
+        None
+    })
+}
+
+#[test]
+fn a_batch_draws_over_the_landed_method_without_saving() {
+    use forge_top::{CopyExitKind, CopyExitTake};
+    use temper_engine_domain_translate::project_ways;
+    use temper_protocol_ways::{read_way, read_ways_toml};
+
+    let mut world = batch_home();
+    watch_ways(&mut world);
+    world.oracle_settle();
+    let previous = revision(&world);
+    let watches = world.ways_documents.len();
+    let commits = world.store.header().commits;
+    let assigned = world.assigned.len();
+    let file = hotfix();
+    let answer = preview(&mut world, BATCH_OFFER, &[], &[(file.path, file.text)]).unwrap();
+
+    let inputs = world.ways_inputs(PROJECT, world.signed_in.unwrap()).unwrap();
+    let catalogue = read_ways_toml(COMPOSED_BATCH_KEYS).unwrap();
+    let forge = world.root.forge();
+    let sources: Vec<_> = previous.files.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref())).collect();
+    let charters = forge_top::project_charters(&sources);
+    let reviewer = forge.deployment_charters().reviewer.as_ref();
+    let drawn =
+        |name, text| project_ways::way_row(&read_way(name, text).unwrap(), &catalogue, reviewer, &charters, &inputs);
+    assert_eq!(
+        answer.ways.as_ref(),
+        [drawn(HAND, stock_way(HAND)), drawn(MILESTONE, stock_way(MILESTONE)), drawn(HOTFIX, file.text)]
+    );
+    assert!(answer.faults.is_empty());
+    let exits: Vec<_> = answer.exits.iter().map(|exit| (exit.name.as_ref(), exit.kind, exit.takes.as_ref())).collect();
+    let takes = [CopyExitTake::Words, CopyExitTake::Documents];
+    assert_eq!(
+        exits,
+        [(HAND, CopyExitKind::Delegate, takes.as_slice()), (MILESTONE, CopyExitKind::Delegate, takes.as_slice())]
+    );
+    let record = family::forge_read(engine::ForgeReadAnswer::WaysBatch(answer), b"", &w::CEILINGS).unwrap();
+    assert_eq!(
+        wire::decode_ways_batch_answer(&record, &w::CEILINGS).unwrap().ways.len(),
+        u32::try_from(BATCH_OFFER.len()).unwrap()
+    );
+    world.oracle_settle();
+    assert_eq!(revision(&world), previous);
+    assert_eq!(world.ways_documents.len(), watches, "the active ways subject was not marked");
+    assert_eq!(world.store.header().commits, commits, "a preview does not save");
+    assert_eq!(world.assigned.len(), assigned, "a preview starts nothing");
+    world.close();
+}
+
+#[test]
+fn a_bad_ways_file_does_not_hide_the_other_paths() {
+    let mut world = batch_home();
+    let file = hotfix();
+    let damaged = [b"extra = true\n".as_slice(), file.text].concat();
+    let answer = preview(&mut world, BATCH_OFFER, &[], &[(file.path, &damaged)]).unwrap();
+    let [hand, milestone, bad] = answer.ways.as_ref() else { panic!("three offered rows") };
+    assert!(hand.path.is_some() && milestone.path.is_some());
+    assert!(bad.path.is_none());
+    assert_eq!(bad.faults.as_ref(), [Box::from(b".temper/ways/hotfix.toml:1: unknown key `extra`".as_slice())]);
+    assert!(answer.faults.is_empty());
+    world.close();
+}
+
+#[test]
+fn the_batch_and_landing_judge_the_same_composed_tree() {
+    const OFFER_WRONG_DEFAULT: &[u8] = b"offer = [\"hand-it-over\"]\ndefault.goal = \"hand-it-over\"\n";
+    let mut world = batch_home();
+    let bad_front = [b"+++\nmodel = 'fast'\n+++\n".as_slice(), GOAL_WORDS].concat();
+    let answer = preview(&mut world, &[HAND], &[(w::Command::Goal, HAND)], &[(GOAL_CHARTER_PATH, &bad_front)]).unwrap();
+    let expected = [
+        b".temper/charters/goal.md:2: unknown key `model`: a charter's file holds words alone; models, tools, wakes and budgets are settings".as_slice(),
+        b".temper/ways.toml:2: `default.goal` names `hand-it-over`, which starts with a change",
+    ];
+    assert_eq!(answer.faults.iter().map(AsRef::as_ref).collect::<Vec<_>>(), expected);
+    let mut composed = revision(&world);
+    for file in &mut composed.files {
+        match file.path.as_ref() {
+            WAYS_PATH => file.bytes = OFFER_WRONG_DEFAULT.into(),
+            GOAL_CHARTER_PATH => file.bytes = bad_front.as_slice().into(),
+            _ => {}
+        }
+    }
+    let forge = world.root.forge();
+    let judged = forge.judge_temper_revision(&composed, forge.deployment_charters());
+    let words: Vec<_> = judged
+        .faults
+        .iter()
+        .map(|fault| {
+            let mut measure =
+                skein_lib::Writer::measure(usize::try_from(w::CEILINGS.ways_batch_answer_faults_item).unwrap());
+            fault.write(&mut measure).unwrap();
+            let mut writer = skein_lib::Writer::new(measure.written());
+            fault.write(&mut writer).unwrap();
+            writer.finish()
+        })
+        .collect();
+    assert_eq!((answer.faults, answer.past), (words.into_boxed_slice(), judged.more));
+    world.close();
+}
+
+#[test]
+fn the_batch_counts_judgement_faults_past_the_sixteenth() {
+    use std::fmt::Write as _;
+
+    const RETAINED: u32 = w::CEILINGS.ways_batch_answer_faults;
+    let mut world = batch_home();
+    let file = hotfix();
+    let mut damaged = String::new();
+    for i in 0..=RETAINED {
+        writeln!(damaged, "unknown{i} = true").unwrap();
+    }
+    let text = [damaged.as_bytes(), file.text].concat();
+    let answer = preview(&mut world, BATCH_OFFER, &[], &[(file.path, &text)]).unwrap();
+    let hotfix = answer.ways.last().unwrap();
+    assert_eq!(hotfix.faults.len(), usize::try_from(RETAINED).unwrap());
+    assert_eq!(answer.past, 1);
+    world.close();
+}
+
+#[test]
+fn a_batch_of_direct_starts_has_no_chat_exits() {
+    let mut world = batch_home();
+    let file = hotfix();
+    let answer = preview(&mut world, &[HOTFIX], &[], &[(file.path, file.text)]).unwrap();
+    assert!(answer.exits.is_empty());
+    assert!(answer.faults.is_empty());
+    assert!(answer.ways[0].path.is_some());
+    world.close();
+}
+
+#[test]
+fn stock_ways_draw_when_the_home_has_no_catalogue() {
+    let mut world = world();
+    super::tiers::sign_in(&mut world);
+    let watched = watch_ways(&mut world);
+    let answer = preview(&mut world, &[MILESTONE, HAND], &[], &[]).unwrap();
+    let [_, hand, milestone] = watched.offered.as_ref() else { panic!("stock offers") };
+    assert_eq!(answer.ways.as_ref(), [milestone.clone(), hand.clone()]);
+    world.close();
+}
+
+fn unread_home() -> World {
+    let mut world = configured_world();
+    let max_bytes = temper_protocol_ways::judgement::FILE_BYTES.min(world.env.limits.forge.client.answer_bytes);
+    world.scripted_forge_reads.push((
+        Read::File { head: translate::commit(1), path: b".temper".as_slice().into(), max_bytes },
+        Err(skein_forge::api::Error::Forbidden),
+    ));
+    world.adopt();
+    until(&mut world, "an unread home", |world| {
+        world.root.project_temper_revision(PROJECT).filter(|row| row.number == 0 && row.refused.is_some()).map(|_| ())
+    });
+    world
+}
+
+fn assert_whole_refusal(mut world: World, expected: &[u8]) {
+    super::tiers::sign_in(&mut world);
+    let answer = preview(&mut world, &[HAND], &[], &[]).expect("member reads the whole-batch refusal");
+    assert_eq!(answer.faults.as_ref(), [Box::from(expected)]);
+    assert!(answer.ways.is_empty());
+    assert!(answer.exits.is_empty());
+    assert_eq!(answer.past, 0);
+    world.close();
+}
+
+#[test]
+fn a_batch_refuses_whole_without_a_home() {
+    assert_whole_refusal(configured_world(), b".temper/: this project has no home repository");
+}
+
+#[test]
+fn a_batch_refuses_whole_when_its_home_is_unread() {
+    assert_whole_refusal(unread_home(), b".temper/: the home's tree isn't read yet");
+}
+
+#[test]
+fn a_signed_in_outsider_cannot_read_the_batch() {
+    const OUTSIDER: u64 = 48;
+    let mut world = world();
+    world.signed_in = None;
+    world.send(engine::Event::Party(engine::PartyInput::SignedIn {
+        until: None,
+        held: None,
+        reply_to: ReplyTo::new(Token::new(OUTSIDER)),
+        identity: people::Identity {
+            key: forge_top::user_key(1, OUTSIDER),
+            login: b"outside".as_slice().into(),
+            name: b"Outside".as_slice().into(),
+        },
+    }));
+    world.oracle_settle();
+    assert_eq!(preview(&mut world, &[HAND], &[], &[]).unwrap_err(), jig_domain_core::reads::Why::Unknown);
+    world.close();
+}
+
+#[test]
+fn a_batch_refuses_a_way_at_thirty_three_stops() {
+    const FLOOR_REVIEWS: u32 = 3;
+    const OFFERS_WITH_RULES: &[u8] = br#"offer = ["hand-it-over"]
+[[defaults.sets]]
+name = "code"
+patterns = ["src/**"]
+[[defaults.rules]]
+sets = ["code"]
+approvals = [{ role = 1, people = 1 }]
+"#;
+    let mut world = configured_world().with_landing_deployment(Box::new([engine::LandingRule {
+        sets: Box::default(),
+        connector: 1,
+        kind: 4,
+        enforce: false,
+        pattern: authority::Pattern {
+            segments: [b"forge".as_slice(), b"forge.example", b"org", b"repo", b"branch"].map(Box::from).into(),
+            last: authority::Last::Open(Box::default()),
+        },
+        ci: false,
+        up_to_date: false,
+        gates: (1..=FLOOR_REVIEWS)
+            .map(|number| engine::Gate { number, blocking: false, freshness: engine::Freshness::Clean })
+            .collect(),
+        approvals: Box::default(),
+    }]));
+    let build = charter(b"implementer", BUILD_WORDS);
+    let review = charter(b"reviewer", REVIEW_WORDS);
+    world = work::method_world(
+        world,
+        &[
+            (WAYS_PATH, OFFERS_WITH_RULES),
+            (HAND_PATH, stock_way(HAND)),
+            (b".temper/charters/implementer.md", &build),
+            (b".temper/charters/reviewer.md", &review),
+        ],
+    );
+    let nested = std::str::from_utf8(stock_way(MILESTONE)).unwrap()
+        .replace("gathers = \"goal\"\n", concat!(
+            "gathers = \"goal\"\nholds = [\"branch\"]\ninto = \"base\"\ngates = []\ncatch_up = \"after-each-landing\"\n",
+            "landing = { ci = false, up_to_date = true, approvals = [{ role = \"owner\", people = 1 }] }\n",
+        ))
+        .replace("executor = { agent = \"goal\" }\ncontract = \"report\"", "executor = { agent = \"reviewer\" }")
+        .replace("lands = \"whole\"\ninto = \"base\"\ngates = []", "into = \"parent\"\ngates = [\"review\"]")
+        .replace("delegates = { change = {} }", "delegates = { change = { at_most = 2 } }")
+        .replace("landing = { ci = false, up_to_date = false }", "gates = []\nlanding = { ci = false, up_to_date = true }")
+        .replace("agent = \"implementer\"", "agent = \"reviewer\"")
+        .replace("[reaches]", "[tasks.review]\nexecutor = { agent = \"reviewer\" }\ncontract = \"verdict\"\n\n[reaches]");
+    let answer = preview(&mut world, &[MILESTONE], &[], &[(MILESTONE_PATH, nested.as_bytes())]).unwrap();
+    let [row] = answer.ways.as_ref() else { panic!("one offered way") };
+    assert!(row.path.is_none(), "a refused way has no path");
+    assert_eq!(row.faults.as_ref(), [Box::from(
+        b".temper/ways/milestone.toml: `goal`'s path into its parent's branch takes 33 stops; a nested path holds at most 32".as_slice(),
+    )]);
+    world.close();
+}
+
+#[test]
+fn files_outside_the_batch_directories_fault_the_batch() {
+    const OUTSIDE: &[u8] = b".temper/ways/extra/hotfix.toml";
+    let mut world = world();
+    super::tiers::sign_in(&mut world);
+    let file = hotfix();
+    let answer = preview(&mut world, &[HOTFIX], &[], &[(file.path, file.text), (OUTSIDE, file.text)]).unwrap();
+    assert!(answer.faults.iter().any(
+        |fault| fault.as_ref() == b".temper/ways/extra/hotfix.toml: a batch holds ways' and charters' files alone"
+    ));
+    world.close();
+}
+
+#[test]
+fn a_way_with_an_omitted_fault_has_no_path() {
+    const RETAINED: u32 = w::CEILINGS.ways_batch_answer_faults;
+    let mut world = batch_home();
+    let file = hotfix();
+    let damaged = std::str::from_utf8(file.text).unwrap().replace("agent = \"implementer\"", "agent = \"not-kept\"");
+    let missing: Vec<_> = (0..RETAINED).map(|i| format!("missing-{i}")).collect();
+    let mut offer: Vec<_> = missing.iter().map(String::as_bytes).collect();
+    offer.extend([HAND, HOTFIX]);
+    let answer = preview(&mut world, &offer, &[], &[(file.path, damaged.as_bytes())]).unwrap();
+    let [.., hand, hotfix] = answer.ways.as_ref() else { panic!("retained and faulty ways") };
+    assert!(hand.path.is_some());
+    assert!(hotfix.path.is_none() && hotfix.faults.is_empty());
+    assert_eq!(answer.faults.len(), usize::try_from(RETAINED).unwrap());
+    assert_eq!(answer.past, 1);
+    world.close();
 }

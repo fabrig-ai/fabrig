@@ -1463,6 +1463,54 @@ fn ways_path_rules_accept_every_bound_and_refuse_one_past() {
 }
 
 #[test]
+fn a_ways_batch_read_round_trips_names_defaults_and_text() {
+    const PROJECT: u32 = 7;
+    let read = v1::WaysBatchRead {
+        project: PROJECT,
+        offer: List::from_boxed(Box::new([b"hotfix".as_slice().into()])),
+        default: List::from_boxed(Box::new([v1::WaysDefault {
+            command: v1::Command::Change,
+            way: b"hotfix".as_slice().into(),
+        }])),
+        files: List::from_boxed(Box::new([v1::BatchFile {
+            path: b".temper/ways/hotfix.toml".as_slice().into(),
+            // File payloads are bytes: the judgement, not the wire, diagnoses bad UTF-8.
+            text: Box::new([0xff]),
+        }])),
+    };
+    let record = v1::Reading { read: v1::Read::WaysBatch(read) };
+    let bytes = crate::reading(&record);
+    assert_eq!(crate::decode_reading(&bytes, &v1::CEILINGS), Some(record));
+}
+
+#[test]
+fn a_ways_batch_answer_round_trips_rows_faults_and_exits() {
+    const PAST: u32 = 1;
+    let answer = v1::WaysBatchAnswer {
+        ways: List::from_boxed(Box::new([v1::WayRow {
+            name: b"hotfix".as_slice().into(),
+            headline: Box::default(),
+            line: None,
+            exit: None,
+            takes: List::uncapped(),
+            path: None,
+            faults: List::from_boxed(Box::new([b".temper/ways/hotfix.toml:2: unknown key `extra`".as_slice().into()])),
+        }])),
+        faults: List::from_boxed(Box::new([b".temper/ways.toml:2: wrong default".as_slice().into()])),
+        past: PAST,
+        exits: List::from_boxed(Box::new([v1::ChatExit {
+            name: b"hand-it-over".as_slice().into(),
+            headline: b"Hand it over".as_slice().into(),
+            line: None,
+            kind: v1::ExitKind::Delegate,
+            takes: List::from_boxed(Box::new([v1::ExitTake::Words, v1::ExitTake::Documents])),
+        }])),
+    };
+    let bytes = answer.encode(&v1::CEILINGS).unwrap();
+    assert_eq!(crate::decode_ways_batch_answer(&bytes, &v1::CEILINGS), Some(answer));
+}
+
+#[test]
 fn view_answer_round_trips() {
     let limits = fixtures::limits();
     let view = v1::ViewRead { project: 1, address: b"way Quick".as_slice().into() };

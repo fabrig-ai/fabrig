@@ -3887,6 +3887,17 @@ fn the_worst_small_changes_document_fits_its_decision() {
 }
 
 #[test]
+fn the_worst_ways_batch_answer_fits_its_decision() {
+    let limits = crate::limits::stock();
+    let delivery_bytes = limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes);
+    let worst = w::WaysBatchAnswer::encoded_bound(&w::CEILINGS).unwrap();
+    assert!(
+        worst <= u64::from(delivery_bytes),
+        "WaysBatchAnswer: {worst} encoded bytes; decision allowance: {delivery_bytes}"
+    );
+}
+
+#[test]
 fn the_worst_small_ways_document_fits_its_decision() {
     // A stock headline's bound (temper/docs/design/protocol/configuration/settings.md, 8).
     const HEADLINE_BYTES: u32 = 120;

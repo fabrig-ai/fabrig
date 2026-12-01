@@ -460,7 +460,7 @@ impl Text {
         self.put(b"\"");
     }
 
-    fn strings(&mut self, key: &[u8], values: &[Box<[u8]>]) {
+    pub(crate) fn strings(&mut self, key: &[u8], values: &[Box<[u8]>]) {
         self.put(key);
         self.put(b" = [");
         for (index, value) in values.iter().enumerate() {

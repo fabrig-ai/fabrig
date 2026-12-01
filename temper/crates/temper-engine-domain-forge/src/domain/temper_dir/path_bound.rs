@@ -4,10 +4,11 @@ use crate::{Domain, Limits, Repository, ci_checks};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::ProjectCharter;
 use skein_forge::api;
-use skein_lib::{Decimal, List, bytes, len_u64};
+use skein_lib::{Decimal, List, Set, bytes, len_u64};
 use temper_engine_domain_ways::{self as ways, Inputs, NESTED_STOPS, Start, candidate_start, stop_count};
 use temper_protocol_temper_dir::{
-    DeploymentCharters, Fault, Holding, Into, Reading, Verdict, WaysToml, judge_files, read_way, read_ways_toml,
+    DeploymentCharters, Fault, Holding, Into, Reading, Verdict, WaysToml, judge_files, judge_files_with_omissions,
+    read_way, read_ways_toml,
 };
 
 use crate::DotTemperRevision;
@@ -45,22 +46,49 @@ impl Domain {
     /// Judge the project's retained revision without a forge read or hook files.
     #[must_use]
     pub fn judge_temper_revision(&self, revision: &DotTemperRevision, deployment: &DeploymentCharters) -> Verdict {
-        let mut files = List::with_capacity(u32::try_from(revision.files.len()).expect("bounded revision files"));
-        let mut defaults = None;
-        for file in &revision.files {
-            files.push((file.path.as_ref(), file.bytes.as_ref())).expect("one entry per file");
-            if file.path.as_ref() == ways::work::offers::WAYS_TOML {
-                defaults = read_ways_toml(&file.bytes).ok();
-            }
+        let files = revision_files(revision);
+        let faults = retained_way_faults(self, revision.project, files.as_slice(), deployment);
+        judge_files(files.as_slice(), deployment, faults.as_slice())
+    }
+
+    /// Judge the candidate tree while noting way faults past the report cap.
+    #[must_use]
+    pub fn judge_temper_revision_with_omissions(&self, revision: &DotTemperRevision) -> (Verdict, Set<Box<[u8]>>) {
+        let deployment = self.deployment_charters();
+        let files = revision_files(revision);
+        let faults = retained_way_faults(self, revision.project, files.as_slice(), deployment);
+        judge_files_with_omissions(files.as_slice(), deployment, faults.as_slice())
+    }
+}
+
+/// The paths and bytes of a retained tree, used by judgement and drawing.
+#[must_use]
+pub fn revision_files(revision: &DotTemperRevision) -> List<(&[u8], &[u8])> {
+    let mut files = List::with_capacity(u32::try_from(revision.files.len()).expect("bounded revision files"));
+    for file in &revision.files {
+        files.push((file.path.as_ref(), file.bytes.as_ref())).expect("one entry per file");
+    }
+    files
+}
+
+fn retained_way_faults(
+    domain: &Domain,
+    project: u32,
+    files: &[(&[u8], &[u8])],
+    deployment: &DeploymentCharters,
+) -> List<Fault> {
+    let mut defaults = None;
+    for &(path, text) in files {
+        if path == ways::work::offers::WAYS_TOML {
+            defaults = read_ways_toml(text).ok();
         }
-        if let Some(defaults) = defaults
-            && let Some(repository) = self.home(revision.project)
-        {
-            let faults = way_faults(self, repository, files.as_slice(), &defaults, deployment);
-            judge_files(files.as_slice(), deployment, faults.as_slice())
-        } else {
-            judge_files(files.as_slice(), deployment, &[])
-        }
+    }
+    if let Some(defaults) = defaults
+        && let Some(repository) = domain.home(project)
+    {
+        way_faults(domain, repository, files, &defaults, deployment)
+    } else {
+        List::uncapped()
     }
 }
 
