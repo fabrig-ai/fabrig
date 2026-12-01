@@ -26,6 +26,7 @@ pub enum Case {
     NoHookConflicted,
     NoHookClean,
     PreMergeTrees,
+    WrongCommand,
 }
 
 fn kind() -> tooling::Kind {
@@ -47,8 +48,10 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     }
     let mut world = World::new(seed, kind(), limits);
     world.repository = b"fabrig".as_slice().into();
-    let find = no_hook(case);
-    let program = if find || case == Case::ConflictedHook { HOOK_COMMAND } else { b"fabrig/tools/merge" };
+    let program = if case == Case::WrongCommand { b"fabrig/tools/merge".as_slice() } else { HOOK_COMMAND };
+    if matches!(case, Case::Settled | Case::Left | Case::Marked) {
+        world.forge.advance(REMOTE, b"topic", HOOK_PATH, b"command\n");
+    }
     let path = if case == Case::ConflictedHook { HOOK_PATH } else { b"code" };
     let main_path = if case == Case::NoHookClean { b"from-main".as_slice() } else { path };
     if case == Case::PreMergeTrees {
@@ -67,15 +70,17 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     let base = world.forge.advance(REMOTE, b"main", main_path, b"base\n");
     world.event(Event::Ready)?;
     assert_eq!(world.report.kinds.as_ref(), [kind().bound]);
-    assign(&mut world, head, base, program, find)?;
-    if case == Case::ConflictedHook {
-        world.written()?;
-        assert!(world.operations.is_empty(), "an unmerged hook never reaches the spawn boundary");
-    } else if find {
-        world.absent(program, case != Case::NoHookConflicted)?;
-    } else {
-        let owner = world.start(program)?;
-        command(&mut world, owner, head, base, case)?;
+    assign(&mut world, head, base, program)?;
+    match case {
+        Case::WrongCommand => world.hook_path_refused(),
+        Case::ConflictedHook => conflicted_hook(&mut world)?,
+        Case::NoHookConflicted | Case::NoHookClean | Case::PreMergeTrees => {
+            world.absent(program, case != Case::NoHookConflicted)?;
+        }
+        Case::Settled | Case::Left | Case::Marked => {
+            let owner = world.start(program)?;
+            command(&mut world, owner, head, base, case)?;
+        }
     }
     let commit = world.forge.branch(REMOTE, b"topic").expect("delivery branch");
     let answer = world.report.answer.as_ref().expect("one terminal answer");
@@ -89,7 +94,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
                 Case::NoHookConflicted => br#"{"settled":[],"hook":"none"}"#,
                 Case::NoHookClean => br#"{"settled":[]}"#,
                 Case::PreMergeTrees => br#"{"pre-merge":"replayed the split","settled":[]}"#,
-                Case::Marked | Case::ConflictedHook => unreachable!("the job finished"),
+                Case::Marked | Case::ConflictedHook | Case::WrongCommand => unreachable!("the job finished"),
             };
             assert_eq!(received.as_ref(), expected);
             assert!(work.saved.is_none());
@@ -111,6 +116,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
             };
             assert_eq!(*work, host::Work { left: None, saved: None });
         }
+        Case::WrongCommand => {} // Checked at assignment, before any tooling operation.
     }
     if delivered {
         assert_eq!(world.report.pushes, 1);
@@ -130,11 +136,17 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     Ok(world.report)
 }
 
-fn no_hook(case: Case) -> bool {
-    case == Case::NoHookClean || case == Case::NoHookConflicted || case == Case::PreMergeTrees
+fn conflicted_hook(world: &mut World) -> Result<(), String> {
+    let owner = world.spawning_with_conflict(HOOK_COMMAND, Some(tooling::Conflict::Path))?;
+    world.event(Event::Job {
+        owner,
+        event: tooling::Event::Exited { owner, exit: tooling::Exit::NotRun, tail: HOOK_CONFLICT.into() },
+    })?;
+    assert!(world.operations.is_empty(), "the failed check does not read a result");
+    world.event(Event::Job { owner, event: tooling::Event::Gone { owner } })
 }
 
-fn assign(world: &mut World, head: u64, base: u64, program: &[u8], find: bool) -> Result<(), String> {
+fn assign(world: &mut World, head: u64, base: u64, program: &[u8]) -> Result<(), String> {
     world.event(Event::AssignJob {
         job: host::JobAssignment {
             run: RUN,
@@ -178,7 +190,6 @@ fn assign(world: &mut World, head: u64, base: u64, program: &[u8], find: bool) -
             refusal: false,
             result: 512,
             outdated: false,
-            find,
         }),
     })?;
     Ok(())

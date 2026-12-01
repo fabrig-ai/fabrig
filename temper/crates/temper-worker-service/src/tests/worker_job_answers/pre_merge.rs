@@ -343,11 +343,9 @@ impl Report {
 fn run(case: Case<'_>) -> Report {
     let (mut worker, mut peer) = merge_worker();
     let mut event = merge_assignment();
-    let root::Event::AssignJob { job, items: Ok(items), spec: Ok(spec) } = &mut event else { unreachable!() };
+    let root::Event::AssignJob { job, items: Ok(items), .. } = &mut event else { unreachable!() };
     job.deadline = Duration::from_secs(case.deadline);
     items.hook_timeout_max_seconds = case.ceiling;
-    spec.command = b"app/.temper/hooks/merge".as_slice().into();
-    spec.find = true;
     let mut script =
         Script { case, seen: List::with_capacity(32), result: None, merged: false, request_present: false };
     let mut out = Queue::uncapped();
