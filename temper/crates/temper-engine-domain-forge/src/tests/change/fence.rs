@@ -3,6 +3,88 @@ use super::*;
 use skein_forge::api::{self, Answer, Op, Read};
 use temper_engine_domain_forge_change as change;
 
+pub(super) fn gating() -> ChangeRow {
+    let mut row = waits::opened(change::State::Held {
+        was: Box::new(change::State::Gating { head: fixtures::HEAD, asked: Box::new([]) }),
+        hold: change::Hold::new(change::Cause::Failed, Wall::EPOCH),
+    });
+    row.change.last_checked = Some(fixtures::HEAD);
+    row
+}
+
+pub(super) fn release(at: Wall) -> Event {
+    Event::ReleaseChange { task: fixtures::CHANGE, release: Some(TaskRelease { revision: 1, at, measure: false }) }
+}
+
+#[test]
+fn a_release_restarts_the_due_gather_without_another_offer() {
+    let mut d = waits::started();
+    let row = gating();
+    let branch = Read::Branch { branch: row.branch.clone() };
+    outputs(&mut d, Event::Change { row });
+    fixtures::step_change(&mut d);
+    let (old, op) = fixtures::next_call(&mut d);
+    assert_eq!(op, Op::Read(branch.clone()));
+
+    outputs(&mut d, release(env().wall));
+    let (fresh, op) = fixtures::next_call(&mut d);
+    assert_eq!(op, Op::Read(branch));
+    assert_ne!(fresh, old);
+    let decided = finish_gating(&mut d, fresh);
+    assert_ready(&decided);
+}
+
+#[test]
+fn the_offered_step_joins_the_releases_gather() {
+    let mut d = waits::started();
+    let row = gating();
+    let branch = Read::Branch { branch: row.branch.clone() };
+    outputs(&mut d, Event::Change { row });
+    fixtures::step_change(&mut d);
+    let _old = fixtures::next_call(&mut d);
+
+    outputs(&mut d, release(env().wall));
+    fixtures::step_change(&mut d);
+    let (fresh, op) = fixtures::next_call(&mut d);
+    assert_eq!(op, Op::Read(branch));
+    // The branch, base and pull once, not a second gather after their answers.
+    let decided = finish_gating(&mut d, fresh);
+    assert_ready(&decided);
+}
+
+fn finish_gating(d: &mut Domain, branch: Token) -> Box<[Request]> {
+    fixtures::answer(d, branch, Ok(Answer::Commit(fixtures::HEAD)));
+    for (read, answer) in [
+        (Read::Branch { branch: b"main".as_slice().into() }, Answer::Commit(fixtures::BASE)),
+        (Read::Pull { number: 1, ci: true }, Answer::Pull(fixtures::open_pull())),
+    ] {
+        let (call, op) = fixtures::next_call(d);
+        assert_eq!(op, Op::Read(read), "the release decides from fresh reads");
+        fixtures::answer(d, call, Ok(answer));
+    }
+    let ancestry = fixtures::finish_open(d);
+    for request in &ancestry {
+        if let Request::ChangeDecision { .. } = request {
+            return ancestry;
+        }
+    }
+    fixtures::answer_next_ordinary(d, Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }))
+}
+
+fn assert_ready(out: &[Request]) {
+    assert!(
+        out.contains(&Request::ChangeDecision {
+            task: fixtures::CHANGE,
+            decision: change::Decision::Ready,
+            entry: None,
+            evidence: None,
+            close_at: None,
+            close_refusal: None,
+        }),
+        "the release's gather decides: {out:?}"
+    );
+}
+
 fn held_pull() -> (Domain, Name) {
     let mut d = fixtures::connected_domain();
     outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });

@@ -1503,7 +1503,11 @@ fn wait_held(world: &mut World, task: u64) {
 }
 
 fn held_review() -> (World, u64, [u8; 32]) {
-    let (mut world, first, head) = review_world();
+    held_review_in(review_fixture())
+}
+
+fn held_review_in(world: World) -> (World, u64, [u8; 32]) {
+    let (mut world, first, head) = review_in(world);
     let change = requester(&world, first.task);
     finish_review(&mut world, &first, tasks::TaskResult::Failure { reason: b"cannot read the pull".as_slice().into() });
     let second = next_assignment(&mut world, 3);
@@ -1517,12 +1521,11 @@ fn release(world: &mut World, task: u64) {
     release_held(world, task, false);
 }
 
-fn release_held(world: &mut World, task: u64, judgement: bool) {
-    use temper_engine_domain_forge_change::State;
+fn release_act(world: &World, task: u64) -> engine::Event {
     let revision = live_task(world, task).revisions.hold;
     let mut key = [95; 16];
     key[15] = u8::try_from(revision).expect("small hold revision");
-    world.send(engine::Event::Party(engine::PartyInput::Act {
+    engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
             let intent = jig_domain_people::PartyIntent::one(
                 jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -1542,7 +1545,13 @@ fn release_held(world: &mut World, task: u64, judgement: bool) {
         carrying: None,
         models: Box::new([]),
         kinds: Box::new([]),
-    }));
+    })
+}
+
+fn release_held(world: &mut World, task: u64, judgement: bool) {
+    use temper_engine_domain_forge_change::State;
+    let revision = live_task(world, task).revisions.hold;
+    world.send(release_act(world, task));
     // Inspect the decision before either row is durable or any forge read answers.
     let writes = world
         .store
@@ -1799,6 +1808,106 @@ fn held_for(why: temper_engine_domain_forge_change::Cause) -> (World, u64, [u8; 
         record: forge_top::Stored::Change(Box::new(row)),
     })));
     (world, task, head)
+}
+
+#[test]
+fn releasing_idle_gating_reaches_its_verdict_without_forge_news() {
+    let (mut world, task, head) = gating_release_world();
+    release(&mut world, task);
+    assert_released_ready(&mut world, task, head);
+    world.close();
+}
+
+#[test]
+fn releasing_due_gating_reaches_its_verdict_without_forge_news() {
+    let (mut world, task, head) = gating_release_world();
+    let old = hold_gating_read(&mut world, task);
+    let bound = skein_lib::Wall::from_nanos(
+        world.env.wall.as_nanos().saturating_add(world.env.limits.forge.change_policy.stall.as_nanos()),
+    );
+    // Take the party's release before allowing Jig to offer a later activation.
+    world.immediate.push_back(release_act(&world, task));
+    world.flush();
+    assert_eq!(
+        world.root.forge().inspection_change_read_bound(task),
+        Some(bound),
+        "the release decision already started the replacement gather"
+    );
+    assert_released_ready(&mut world, task, head);
+    world.out.push(old);
+    world.collect();
+    world.close();
+}
+
+fn gating_release_world() -> (World, u64, [u8; 32]) {
+    use temper_engine_domain_forge_change::{Cause, GateReport, State, Status};
+    let (mut world, task, head) = held_review_in(review_fixture().with_landing_held(true));
+    let mut row = change_row(&world, task);
+    let State::Held { was, hold } = &row.change.state else { panic!("held at gating") };
+    assert!(matches!(was.as_ref(), State::Gating { head: pinned, .. } if *pinned == head));
+    assert_eq!(hold.cause, Cause::Failed);
+    // The gate has approved this exact head. Model a hold due to a fault
+    // outside the change, leaving its branch, base and pull untouched.
+    let [gate] = row.change.gates.as_ref() else { panic!("the review gate") };
+    row.verdicts =
+        Box::new([GateReport { revision: row.spec_revision, number: gate.number, head, status: Status::Passed }]);
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::Restore {
+        record: forge_top::Stored::Change(Box::new(row)),
+    })));
+    (world, task, head)
+}
+
+fn hold_gating_read(world: &mut World, task: u64) -> engine::Request {
+    use temper_engine_domain_forge_change::{EffectResult, Heard, Status};
+    const OFFERED_ENTRY: u64 = 9000; // Gating has no write to take this candidate.
+    world.held_reads = Some(Vec::new());
+    world.hold_read_for = Some(task);
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::StepChange {
+        task,
+        entry: OFFERED_ENTRY,
+        heard: Heard {
+            review_request: None,
+            closer_waiting: false,
+            start_conflict: None,
+            lacking: None,
+            spend: None,
+            delegate: Status::Unknown,
+            delegate_running: false,
+            flake: false,
+            no_test: false,
+            delegate_live: false,
+            effect: EffectResult::None,
+            released: false,
+            cancelled: false,
+        },
+        gates: Box::new([]),
+        queue_repair_active: false,
+        kept: false,
+        merge_job: false,
+        pending: Box::new([]),
+    })));
+    for _ in 0..MAX_TICKS {
+        if let Some(read) = world.held_reads.as_mut().and_then(Vec::pop) {
+            world.held_reads = None;
+            world.hold_read_for = None;
+            return read;
+        }
+        world.tick();
+    }
+    panic!("the due step has not asked its first read");
+}
+
+fn assert_released_ready(world: &mut World, task: u64, head: [u8; 32]) {
+    use temper_engine_domain_forge_change::State;
+    for _ in 0..MAX_TICKS {
+        world.tick();
+        if matches!(change_row(world, task).change.state,
+            State::Ready { head: ready, .. } | State::Queued { head: ready, .. } if ready == head)
+        {
+            return;
+        }
+    }
+    panic!("release did not reach its verdict at the same head: {:?}", change_row(world, task).change);
 }
 
 #[test]

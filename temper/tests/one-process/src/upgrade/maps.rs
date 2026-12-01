@@ -37,7 +37,7 @@ impl Maps {
         use jig_domain_core::{CoreKey, CoreRecord, Key};
         use jig_protocol_store::{codec, keys};
         let key = keys::encode(&Key::Core(CoreKey::Deployment), 64).expect("deployment key");
-        let bytes = durable::serving_row(&self.store, &key)?;
+        let bytes = durable::MapReader::new(&self.store).serving(&key)?;
         let limits = crate::stories::playground::codec();
         match codec::core::decode(&bytes, &limits) {
             Ok(CoreRecord::Deployment(header)) => Ok(header),
