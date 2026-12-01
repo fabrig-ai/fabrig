@@ -35,11 +35,9 @@ fn check_call(
 ) -> Option<(ops::Why, AdmissionDetail)> {
     let mut findings = Queue::uncapped();
     let (answer, detail) = match check {
-        CallCheck::Tool(kind) => {
-            let family = kind.family();
-            let part = core.authorize_tool(key, kind)?;
-            let CallPart::ToolDenied { answer, findings } = part else { unreachable!("tool authority denial") };
-            return Some((ops::Why::Denied { answer, findings }, AdmissionDetail::Tool(family)));
+        CallCheck::Tool(kind) => return tool(core, key, kind),
+        CallCheck::CharterTool { charter, tool, instead } => {
+            return charter_tool(core, key, caller, charter, tool, instead);
         }
         CallCheck::Note(scope) => {
             if core.note_readable(key.task, &scope) {
@@ -65,6 +63,41 @@ fn check_call(
     denied(answer, findings, detail)
 }
 
+fn tool(core: &Core, key: CallKey, kind: crate::ToolKind) -> Option<(ops::Why, AdmissionDetail)> {
+    let family = kind.family();
+    let part = core.authorize_tool(key, kind)?;
+    let CallPart::ToolDenied { answer, findings } = part else { unreachable!("tool authority denial") };
+    Some((ops::Why::Denied { answer, findings }, AdmissionDetail::Tool(family)))
+}
+
+fn charter_tool(
+    core: &Core,
+    key: CallKey,
+    caller: &Caller,
+    charter: u32,
+    ordinary: crate::ToolKind,
+    instead: Option<crate::ToolKind>,
+) -> Option<(ops::Why, AdmissionDetail)> {
+    if caller.context.executor == (ops::Executor::Agent { charter })
+        && let Some(binding) = core.charter(charter)
+    {
+        let offered = binding.policy.tools.0;
+        if let Some(alternate) = instead {
+            let mask = core.tool_family(&alternate).0;
+            if offered & mask != 0 && caller.delegation.authority.tools.0 & mask != 0 {
+                return None;
+            }
+        }
+        if offered & core.tool_family(&ordinary).0 == 0 {
+            return Some((
+                ops::Why::Denied { answer: authority::Answer::Refuse, findings: Box::new([authority::Finding::Tool]) },
+                AdmissionDetail::Tool(ordinary.family()),
+            ));
+        }
+    }
+    tool(core, key, ordinary)
+}
+
 fn delegation(core: &Core, caller: &Caller, tasks: Box<[authority::Delegate]>) -> Option<(ops::Why, AdmissionDetail)> {
     // An explicit batch is checked as asked against the stored creator and each live ceiling.
     let mut findings = Queue::uncapped();
@@ -84,3 +117,6 @@ fn denied(
     }
     Some((ops::Why::Denied { answer, findings: findings.into_boxed() }, detail))
 }
+
+#[cfg(test)]
+mod tests;

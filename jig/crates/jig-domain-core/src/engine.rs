@@ -139,49 +139,12 @@ impl Engine {
         crate::routing::run::briefs::reattached(&self.core, env, task, attempt)
     }
 
-    /// Prepare a connector-judged answer as this conversation, still subject to Jig's checks.
-    #[must_use]
-    pub fn run_answer(
-        &self,
-        key: crate::CallKey,
-        to: skein_lib::ReplyTo,
-        asker: u64,
-        question: u64,
-        words: Box<[u8]>,
-    ) -> Option<host::Hosting> {
-        self.core.run_answer(key, to, asker, question, words)
-    }
-
     /// Whether this live agent task admits the named tool family to its run.
     #[must_use]
     pub fn task_tool_offered(&self, task: u64, tool: crate::authority::Tools) -> bool {
         let Some(row) = self.core.tasks.task(task) else { return false };
         let crate::tasks::Executor::Agent { .. } = row.executor else { return false };
         self.core.charter_of(task).policy.tools.0 & row.authority.tools.0 & tool.0 != 0
-    }
-
-    /// Read the committed part of an exact keyed call.
-    #[must_use]
-    pub fn replay_call(&self, key: crate::CallKey) -> Option<crate::CallReplay> {
-        self.core.replay_call(key)
-    }
-
-    /// A conversation's own open question, addressed to its current person.
-    #[must_use]
-    pub fn chat_question_asker(&self, chat: u64, person: u64, question: u64) -> Option<u64> {
-        let row = self.core.tasks.task(chat)?;
-        if self.core.conversation_requester(row) != Some(person) {
-            return None;
-        }
-        let ticket = self.core.tasks.question_ticket(chat, question)?;
-        if ticket.asked == chat
-            && ticket.by.is_none()
-            && self.core.people.question_person(chat, question) == Some(person)
-        {
-            Some(ticket.asker)
-        } else {
-            None
-        }
     }
 
     /// The person whose live conversation this is, in an open project.

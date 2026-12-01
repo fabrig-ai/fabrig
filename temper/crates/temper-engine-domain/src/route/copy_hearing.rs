@@ -5,15 +5,13 @@ use skein_forge::api::Commit;
 use temper_engine_domain_translate::copy_news::{self, Notice};
 
 pub(super) fn landed(domain: &mut Domain, env: &Env<Limits>, change: u64, merge: Commit) {
-    if let Some(notice) =
-        copy_news::landed(&domain.engine, &domain.forge, env.limits.tasks.message_bytes, change, merge)
-    {
+    if let Some(notice) = copy_news::landed(&domain.forge, env.limits.tasks.message_bytes, change, merge) {
         keep(domain, notice);
     }
 }
 
 pub(super) fn red(domain: &Domain, env: &Env<Limits>, goal: u64, call: &RedCall) -> Option<Notice> {
-    copy_news::red(&domain.engine, &domain.forge, env.limits.tasks.message_bytes, goal, call)
+    copy_news::red(&domain.forge, env.limits.tasks.message_bytes, goal, call)
 }
 
 pub(super) fn keep(domain: &mut Domain, notice: Notice) {

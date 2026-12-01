@@ -305,7 +305,7 @@ impl Core {
         Some(CallPart::ToolDenied { answer, findings: findings.into_boxed() })
     }
 
-    fn tool_family(&self, kind: &ToolKind) -> authority::Tools {
+    pub(crate) fn tool_family(&self, kind: &ToolKind) -> authority::Tools {
         use crate::ToolFamily;
         match kind.family() {
             ToolFamily::Delegate => self.settings.tools.delegate,

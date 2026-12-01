@@ -3470,6 +3470,12 @@ fn return_call_room(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
 
 /// Assemble connector evidence without replacing the core's status decision.
 pub(crate) fn effect_answer(domain: &Domain, key: CallKey, part: &jig_domain_core::CallPart) -> CallAnswer {
+    // The question's core part records the message; its complementary payload is the call's reply.
+    if let Some(forge::CallPayload::Decided { took, reach, feedback }) =
+        domain.forge.named_answer(crate::translate::named_call(key))
+    {
+        return CallAnswer::Decided { took, reach, feedback };
+    }
     effect_routes::effect_answer(&domain.forge, key, part)
 }
 

@@ -118,10 +118,19 @@ pub enum Decoded {
 #[derive(Hash, Debug)]
 pub enum CallCheck {
     Tool(crate::ToolKind),
+    /// A named charter may substitute an offered family, or must offer the ordinary one.
+    CharterTool {
+        charter: u32,
+        tool: crate::ToolKind,
+        instead: Option<crate::ToolKind>,
+    },
     Note(ops::notes::Scope),
     Read(Box<authority::Effect>),
     RunWrite(Box<authority::Effect>),
-    Choice { charter: u32, choice: tasks::LlmChoice },
+    Choice {
+        charter: u32,
+        choice: tasks::LlmChoice,
+    },
     Delegate(Box<[authority::Delegate]>),
 }
 

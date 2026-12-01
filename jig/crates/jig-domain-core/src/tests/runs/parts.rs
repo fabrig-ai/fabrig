@@ -408,6 +408,55 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
     }
 }
 
+fn subscribe_after_plan(core: &mut Core, limits: &Limits) -> u64 {
+    let attempt = *core.preparation_attempts.get(&1).expect("first preparation has an attempt");
+    let out = last_empty_window_page(core, limits, 1);
+    finish_brief(core, limits, notes_load(&out));
+    answer_plan(core, limits);
+    let subscription = contract::topics::Subscription {
+        number: 31,
+        kind: tasks::SubscriptionKind::Topic { connector: SERVING, topic: 31 },
+    };
+    watch_connector_outputs(
+        core,
+        limits,
+        SERVING,
+        contract::Up::Topics(contract::topics::Up::Subscribe {
+            reply: ReplyTo::new(Token::new(251)),
+            task: 1,
+            subscription,
+        }),
+    );
+    assert_eq!(core.tasks.task(1).unwrap().subscriptions.as_ref(), &[subscription]);
+    attempt
+}
+
+#[test]
+fn a_subscription_after_plan_keeps_the_preparation_and_claims_its_attempt() {
+    let (mut core, limits) = preparing_parts(true, true);
+    let attempt = subscribe_after_plan(&mut core, &limits);
+    let out = finish_section(&mut core, &limits);
+    let mut claimed = None;
+    for request in &out {
+        if let Some(assignment) = super::briefs::agent_assignment(request) {
+            claimed = Some(assignment.attempt);
+            break;
+        }
+    }
+    assert_eq!(claimed, Some(attempt), "the preparation reaches claim with its original attempt");
+    assert_eq!(core.tasks.task(1).unwrap().attempt, attempt);
+}
+
+#[test]
+fn a_newly_offered_word_after_plan_still_retires_the_preparation() {
+    let (mut core, limits) = preparing_parts(true, true);
+    subscribe_after_plan(&mut core, &limits);
+    drop(arrive(&mut core, &limits, tasks::Party::Person(1), tasks::MessageKind::Words));
+    assert!(!core.contexts.contains_key(&1));
+    assert!(!core.preparation_attempts.contains_key(&1));
+    assert_eq!(core.tasks.task(1).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
+}
+
 #[test]
 fn overlay_run_preparation_selects_default_then_overlay_parts() {
     let (mut core, mut limits) = make_tree();

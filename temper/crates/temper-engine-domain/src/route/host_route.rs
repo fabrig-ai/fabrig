@@ -156,6 +156,7 @@ fn stage(
     } else {
         Box::new([])
     };
+    let answers = if let crate::Tool::Decided(call) = &body.tool { call.answers } else { None };
     domain
         .host_calls
         .stage(
@@ -163,25 +164,24 @@ fn stage(
             Staged { task, attempt, name: name.into(), tool: tool.into(), body, reply_bound, first_read_check },
         )
         .expect("the staged call lives only through its fence");
-    host::Decoded::Staged { owner, connector, completion, position, recorded, checks, named_tasks, answers: None }
+    host::Decoded::Staged { owner, connector, completion, position, recorded, checks, named_tasks, answers }
 }
 
 fn call_checks(domain: &Domain, task: u64, attempt: u64, tool: &crate::Tool) -> (Box<[host::CallCheck]>, u32) {
     use jig_domain_core::ToolKind;
     use jig_domain_core_vocabulary::notes::{Recall, Scope};
     let mut checks = List::with_capacity(5);
-    let kind = if let crate::Tool::Decided(call) = tool
-        && call.answers.is_some()
+    if let crate::Tool::Decided(call) = tool
         && domain.forge.copy(task).is_some()
-        && let Some(run) = domain.engine.task_context(task)
-        && let ops::Executor::Agent { charter: temper_engine_domain_room::COPY_CHAT_CHARTER } = run.executor
-        && domain.engine.task_tool_offered(task, domain.config.tool_families.message)
     {
-        Some(ToolKind::Message { target: task })
-    } else {
-        super::tool_kind(tool)
-    };
-    if let Some(kind) = kind {
+        checks
+            .push(host::CallCheck::CharterTool {
+                charter: temper_engine_domain_room::COPY_CHAT_CHARTER,
+                tool: ToolKind::Control,
+                instead: call.answers.is_some().then_some(ToolKind::Message { target: task }),
+            })
+            .expect("one tool family");
+    } else if let Some(kind) = super::tool_kind(tool) {
         checks.push(host::CallCheck::Tool(kind)).expect("one tool family");
     }
     if let crate::Tool::Document { .. } = tool
@@ -342,7 +342,7 @@ pub(super) fn take_up(
     ask: requests::Ask,
     decided: Option<Box<jig_domain_core::CallPart>>,
 ) {
-    let requests::Ask::Call { owner, to, key, caller, disposition, named_tasks, deadline, .. } = ask else {
+    let requests::Ask::Call { owner, to, key, caller, disposition, named_tasks, deadline, answering } = ask else {
         unreachable!("call take-up")
     };
     let Staged { name, tool, body, reply_bound, .. } =
@@ -416,11 +416,12 @@ pub(super) fn take_up(
         return;
     }
     let settings = super::settings_parts::Caller { tools: caller.tools, roster: caller.roster.clone() };
+    let facts = super::tools::CallFacts { caller: &caller, named: &named_tasks, answering: answering.as_ref() };
     if let crate::Tool::ProposeSettingsNote { .. } = &body.tool {
         domain.host_calls.render_mut(&right).expect("settings note flight").settings_caller = Some(Box::new(settings));
-        relay_payload(domain, env, decision, to, key, body, None, Some((&caller, &named_tasks)));
+        relay_payload(domain, env, decision, to, key, body, None, Some(facts));
     } else {
-        relay_payload(domain, env, decision, to, key, body, Some(&settings), Some((&caller, &named_tasks)));
+        relay_payload(domain, env, decision, to, key, body, Some(&settings), Some(facts));
     }
 }
 

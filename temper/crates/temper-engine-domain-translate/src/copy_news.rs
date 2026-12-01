@@ -19,19 +19,19 @@ struct Following {
     offer: u32,
 }
 
-fn following(engine: &jig_domain_core::Engine, forge: &forge::Domain, task: u64) -> Option<Following> {
-    let mut current = engine.task_context(task)?;
-    for _ in 0..current.lineage.len() {
-        let tasks::Party::Task(parent) = current.requester else { return None };
-        let chat = engine.task_context(parent)?;
-        if let Some(copy) = forge.copy(parent)
-            && !closed(&chat.phase)
-            && let Some(offer) = started_offer(copy, current.task)
+fn following(forge: &forge::Domain, context: &tasks::RunContext) -> Option<Following> {
+    let mut task = context.task;
+    for parent in &context.lineage {
+        let chat = parent.task;
+        if let Some(copy) = forge.copy(chat)
+            && let Some(holder) = forge.holding_task_context(chat)
+            && !closed(&holder.phase)
+            && let Some(offer) = started_offer(copy, task)
         {
-            let subscription = forge.topic_subscriber(parent, &forge::Topic::Copy { holder: parent })?;
-            return Some(Following { chat: parent, subscription: subscription.number, offer });
+            let subscription = forge.topic_subscriber(chat, &forge::Topic::Copy { holder: chat })?;
+            return Some(Following { chat, subscription: subscription.number, offer });
         }
-        current = chat;
+        task = chat;
     }
     None
 }
@@ -51,14 +51,9 @@ fn started_offer(copy: &forge::CopyRecord, task: u64) -> Option<u32> {
 }
 
 #[must_use]
-pub fn landed(
-    engine: &jig_domain_core::Engine,
-    forge: &forge::Domain,
-    bound: u32,
-    change: u64,
-    merge: Commit,
-) -> Option<Notice> {
-    let following = following(engine, forge, change)?;
+pub fn landed(forge: &forge::Domain, bound: u32, change: u64, merge: Commit) -> Option<Notice> {
+    let context = forge.procedure_context(change)?;
+    let following = following(forge, context)?;
     let row = forge.change(change)?;
     let task = Decimal::of(change);
     let offer = Decimal::of(u64::from(following.offer));
@@ -81,14 +76,9 @@ pub fn landed(
 }
 
 #[must_use]
-pub fn red(
-    engine: &jig_domain_core::Engine,
-    forge: &forge::Domain,
-    bound: u32,
-    goal: u64,
-    call: &RedCall,
-) -> Option<Notice> {
-    let following = following(engine, forge, goal)?;
+pub fn red(forge: &forge::Domain, bound: u32, goal: u64, call: &RedCall) -> Option<Notice> {
+    let context = forge.holding_task_context(goal)?;
+    let following = following(forge, context)?;
     let task = Decimal::of(goal);
     let offer = Decimal::of(u64::from(following.offer));
     let (act, key, why, at, commit) = match call {

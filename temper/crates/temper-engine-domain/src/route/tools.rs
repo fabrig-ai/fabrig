@@ -73,6 +73,12 @@ pub(super) fn resume_call(
     true
 }
 
+pub(crate) struct CallFacts<'a> {
+    pub caller: &'a jig_domain_contract::requests::Caller,
+    pub named: &'a [jig_domain_contract::requests::NamedTask],
+    pub answering: Option<&'a jig_domain_contract::requests::Answering>,
+}
+
 #[expect(
     clippy::too_many_lines,
     clippy::too_many_arguments,
@@ -86,7 +92,7 @@ pub(crate) fn relay_payload(
     key: crate::CallKey,
     body: crate::Call,
     caller: Option<&super::settings_parts::Caller>,
-    facts: Option<(&jig_domain_contract::requests::Caller, &[jig_domain_contract::requests::NamedTask])>,
+    facts: Option<CallFacts<'_>>,
 ) {
     let right = reply_to.into_token();
     if let Tool::ReadBranchFile { repository, mut branch, path, mut max_bytes } = body.tool {
@@ -131,7 +137,8 @@ pub(crate) fn relay_payload(
         Tool::Remember { action } => super::remember::call(domain, env, decision, reply_to, key, action),
         Tool::Red(call) => super::red_tool::call(domain, env, decision, reply_to, key, call),
         Tool::Finding(call) => {
-            super::finding_tool::call(domain, env, decision, reply_to, key, call, facts.expect("finding caller"));
+            let facts = facts.expect("finding caller");
+            super::finding_tool::call(domain, env, decision, reply_to, key, call, (facts.caller, facts.named));
         }
         Tool::Follow(call) => super::follow_tool::call(
             domain,
@@ -140,10 +147,11 @@ pub(crate) fn relay_payload(
             reply_to,
             key,
             call,
-            facts.expect("follow caller").0.context.project,
+            facts.expect("follow caller").caller.context.project,
         ),
         Tool::Decided(call) => {
-            super::decided::call(domain, env, decision, reply_to, key, call, &facts.expect("decided caller").0.context);
+            let facts = facts.expect("decided caller");
+            super::decided::call(domain, env, decision, reply_to, key, call, &facts.caller.context, facts.answering);
         }
         tool @ Tool::ProposeSettingsNote { .. } => {
             super::host_route::settings_note(
@@ -171,7 +179,7 @@ pub(crate) fn relay_payload(
                 decision,
                 reply_to,
                 key,
-                facts.expect("work tool call context").0,
+                facts.expect("work tool call context").caller,
                 WorkTool::Change(changes),
             );
         }
@@ -183,7 +191,7 @@ pub(crate) fn relay_payload(
                 decision,
                 reply_to,
                 key,
-                facts.expect("work tool call context").0,
+                facts.expect("work tool call context").caller,
                 WorkTool::Goal(goal),
             );
         }
@@ -202,7 +210,7 @@ pub(crate) fn relay_payload(
             named_answer(domain, reply_to, key, core::CallPart::ProposalRefused(tasks::Problem::new(None, why)));
         }
         Tool::Delegate { batch } => {
-            if let Some(words) = role_control::batch(domain, &facts.expect("delegate caller").0.context, &batch) {
+            if let Some(words) = role_control::batch(domain, &facts.expect("delegate caller").caller.context, &batch) {
                 refuse_role_call(domain, reply_to, words.into());
             } else {
                 delegate_call(domain, env, reply_to, key, batch);
@@ -227,7 +235,7 @@ pub(crate) fn relay_payload(
             ProposedAction::Batch(batch) => {
                 propose_batch(
                     domain,
-                    &facts.expect("proposal caller").0.context,
+                    &facts.expect("proposal caller").caller.context,
                     reply_to,
                     key,
                     batch,
@@ -241,8 +249,8 @@ pub(crate) fn relay_payload(
         },
         Tool::Amend { keep_parameters, target, revision, amendment } => {
             if let Some(words) = role_control::amendment(
-                &facts.expect("amend caller").0.context,
-                super::work::named(facts.expect("amend facts").1, target),
+                &facts.as_ref().expect("amend caller").caller.context,
+                super::work::named(facts.expect("amend facts").named, target),
                 &amendment,
             ) {
                 refuse_role_call(domain, reply_to, words);

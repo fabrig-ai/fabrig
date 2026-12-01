@@ -9,6 +9,7 @@ use temper_protocol_reaches::Classes;
 /// Text parameter of the work's recipes (temper/docs/design/domain/ways/README.md, 6).
 const WORK_CLASSES: u32 = 1;
 
+#[expect(clippy::too_many_arguments, reason = "the staged question's facts accompany the named call")]
 pub(crate) fn call(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -17,15 +18,17 @@ pub(crate) fn call(
     key: CallKey,
     call: forge::DecidedCall,
     context: &tasks::RunContext,
+    answering: Option<&jig_domain_contract::requests::Answering>,
 ) {
     let mut answered = None;
+    let mut classes_from = context;
     let mut force = always(&context.spec.words);
-    let party = if let Some(question) = call.answers {
-        match copy_decisions::chat_question(&domain.engine, &domain.forge, env.limits.tasks.depth, key.task, question) {
-            Ok((party, _, answer)) => {
-                if let Some(asker) = domain.engine.task_context(answer.asker) {
-                    force |= always(&asker.spec.words);
-                }
+    let party = if call.answers.is_some() {
+        let answering = answering.expect("jig judges the staged question with the call");
+        match copy_decisions::chat_question(&domain.forge, context, answering) {
+            Ok((party, asker, answer)) => {
+                force |= always(&asker.spec.words);
+                classes_from = asker;
                 answered = Some(answer);
                 Some(party)
             }
@@ -48,7 +51,7 @@ pub(crate) fn call(
         decide_call(domain, env, decision, to, key, CallAnswer::Decided { took: None, reach: None, feedback: None });
         return;
     };
-    let work_classes = match work_classes(context) {
+    let work_classes = match work_classes(classes_from) {
         Ok(classes) => classes,
         Err(note) => {
             super::diagnostics::emit(domain, crate::Fact::WorkClassesUnreadable(note));
@@ -84,42 +87,53 @@ pub(super) fn judged(
     use forge::{DecidedFeedback as Feedback, QuestionDecision};
     let feedback = match question {
         Some(QuestionDecision::Answer { asker, question, words }) => {
-            let token = to.into_token();
-            if let Some(answer) = domain.engine.run_answer(key, ReplyTo::new(token), asker, question, words) {
-                let routed = super::forge_route::step_engine(domain, env, super::core::Event::Hosting(answer));
-                if let Some(super::core::CallReplay::Core(part)) = domain.engine.replay_call(key) {
-                    let feedback = if let super::core::CallPart::Sent { .. } = part {
-                        Feedback::Answered { asker, question }
-                    } else if let super::core::CallPart::MessageRefused(problem) = part
-                        && let tasks::Refusal::QuestionAnswered { .. } = problem.why
-                    {
-                        Feedback::Meanwhile(question)
-                    } else {
-                        Feedback::NotSent(question)
-                    };
-                    let answer = CallAnswer::Decided { took, reach, feedback: Some(feedback) };
-                    assert!(
-                        super::keep_connector_answer(domain, key, answer) == Ok(None),
-                        "reserved named decision payload"
-                    );
-                }
-                super::route_engine_requests(domain, env, decision, routed);
-                return;
-            }
-            decide_call(
-                domain,
-                env,
-                decision,
-                ReplyTo::new(token),
+            let right = to.into_token();
+            let project = super::call_project(domain, key, right).expect("the admitted call's project");
+            let input = super::core::engine::host::Hosting::ApplicationAnswer {
+                to: ReplyTo::new(right),
                 key,
-                CallAnswer::Decided { took, reach, feedback: Some(Feedback::NotSent(question)) },
-            );
+                project,
+                asker,
+                question,
+                words,
+            };
+            let routed = super::forge_route::step_engine(domain, env, super::core::Event::Hosting(input));
+            if let Some(part) = written_part(&routed, key) {
+                let feedback = if let super::core::CallPart::Sent { .. } = part {
+                    Feedback::Answered { asker, question }
+                } else if let super::core::CallPart::MessageRefused(problem) = part
+                    && let tasks::Refusal::QuestionAnswered { .. } = problem.why
+                {
+                    Feedback::Meanwhile(question)
+                } else {
+                    Feedback::NotSent(question)
+                };
+                let answer = CallAnswer::Decided { took, reach, feedback: Some(feedback) };
+                assert!(
+                    super::keep_connector_answer(domain, key, answer) == Ok(None),
+                    "reserved named decision payload"
+                );
+            }
+            super::route_engine_requests(domain, env, decision, routed);
             return;
         }
         Some(QuestionDecision::Suggest { question, choice }) => Some(Feedback::Suggested { question, choice }),
         None => None,
     };
     decide_call(domain, env, decision, to, key, CallAnswer::Decided { took, reach, feedback });
+}
+
+fn written_part(outputs: &skein_lib::Queue<super::core::Request>, key: CallKey) -> Option<&super::core::CallPart> {
+    for output in outputs {
+        if let super::core::Request::Write(super::store::Write::Save(super::core::Record::Core(
+            super::core::CoreRecord::Call(row),
+        ))) = output
+            && row.key == key
+        {
+            return Some(&row.part);
+        }
+    }
+    None
 }
 
 fn work_classes(row: &tasks::RunContext) -> Result<Option<Classes>, crate::WorkClassesDiagnostic> {

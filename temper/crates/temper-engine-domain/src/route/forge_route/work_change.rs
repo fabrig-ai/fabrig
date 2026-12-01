@@ -181,6 +181,9 @@ pub(super) fn goal_base(
     row: &tasks::RunContext,
     name: &forge::Name,
 ) -> Option<forge::GoalBase> {
+    if let Some(commit) = work::offered_branch(row) {
+        return Some(forge::GoalBase::Offered(commit));
+    }
     catch_up::goal_base(&domain.forge, env, row, name)
 }
 

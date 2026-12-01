@@ -50,7 +50,7 @@ pub(crate) fn preparation_offered(core: &Core, context: &tasks::RunContext) -> t
 }
 
 /// Compare fresh preparation facts after excluding newer words that add no reason and
-/// are kept by the prepared parts. Activity history does not fence the preparation.
+/// are kept by the prepared parts. Activity history and subscriptions do not fence the preparation.
 pub(crate) fn preparation_facts(core: &Core, context: &tasks::RunContext) -> Option<Box<tasks::RunContext>> {
     let mut current = current_context(core, context)?;
     // Run contexts carry their inbox in message order.
@@ -71,6 +71,7 @@ pub(crate) fn preparation_facts(core: &Core, context: &tasks::RunContext) -> Opt
     // Admitting a word advances activity even if the prepared parts keep it in the inbox.
     current.activity = context.activity;
     current.last_activity = context.last_activity;
+    current.subscriptions.clone_from(&context.subscriptions);
     if current.as_ref() != context {
         return None;
     }
