@@ -129,7 +129,8 @@ fn only_landing_repairs_with_named_failed_tests_offer_the_flake_choice() {
                     | change::Repair::Semantic
                     | change::Repair::Gate(_)
                     | change::Repair::Review { .. }
-                    | change::Repair::TemperDir { .. },
+                    | change::Repair::TemperDir { .. }
+                    | change::Repair::Owner { .. },
                 )
                 | change::Delegate::Produce
                 | change::Delegate::Close
@@ -167,6 +168,7 @@ fn an_inbox_repair_verdict_reaches_the_forge_as_a_flake_with_its_words() {
         at: env.wall,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
         from: tasks::Party::Task(52),
         kind: tasks::MessageKind::Result(tasks::ResultKind::Verdict {
@@ -290,6 +292,7 @@ fn an_inbox_repair_verdict_reaches_the_forge_as_no_test_with_its_words() {
         at: env.wall,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
         from: tasks::Party::Task(52),
         kind: tasks::MessageKind::Result(tasks::ResultKind::Verdict {

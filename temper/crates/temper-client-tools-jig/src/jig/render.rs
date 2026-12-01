@@ -264,6 +264,19 @@ impl Part<'_> {
 }
 /// Application vocabulary for enum phrases, parts and changes, borrowed for this step alone.
 pub trait Parts: core::fmt::Debug {
+    fn inbox_watch(&self, _subject: crate::jig::runner::inbox::Subject) -> Option<jig_client::Watchable> {
+        None
+    }
+    fn inbox_delivery(
+        &self,
+        _subject: crate::jig::runner::inbox::Subject,
+        _record: &jig_client::Family,
+        _inbox: &mut crate::jig::runner::inbox::Inbox,
+    ) -> bool {
+        false
+    }
+    fn inbox_offers_text(&self, _inbox: &crate::jig::runner::inbox::Inbox, _out: &mut Text) {}
+    fn inbox_offers_json(&self, _inbox: &crate::jig::runner::inbox::Inbox, _out: &mut Encoder) {}
     /// Supplemental application reads use the same retained read set and call identity.
     fn extra_read(&self, _reading: &crate::jig::runner::reads::Reading) -> Option<(u32, jig_client::Readable)> {
         None

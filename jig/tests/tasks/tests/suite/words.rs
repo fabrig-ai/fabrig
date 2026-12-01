@@ -41,6 +41,7 @@ fn say(world: &mut World, from: Party, target: u64, number: u64, kind: MessageKi
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         },

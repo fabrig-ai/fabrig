@@ -1529,12 +1529,15 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::ChangeRelayStalled { .. }
                 | top::Request::RelayRefusal { .. }
                 | top::Request::Reviewed { .. }
+                | top::Request::OwnerApproval { .. }
+                | top::Request::WithdrawOwnerAsk { .. }
                 | top::Request::Resource { .. }
                 | top::Request::Adopted { .. }
                 | top::Request::Save { .. }
                 | top::Request::SaveTemperRevision { .. }
                 | top::Request::MarkedForges
                 | top::Request::Waits { .. }
+                | top::Request::CopyJudgementErased { .. }
                 | top::Request::FollowStalled { .. }
                 | top::Request::PartMarked { .. }
                 | top::Request::Marked { .. }

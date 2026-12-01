@@ -5,6 +5,7 @@
 
 extern crate alloc;
 
+pub mod approvals;
 pub mod changes_from;
 pub mod closer;
 pub mod copy;
@@ -13,3 +14,8 @@ pub mod documents;
 pub mod milestones;
 pub mod parts;
 pub mod task_lineage;
+
+#[cfg(test)]
+mod fuzzy {
+    mod approval_people;
+}

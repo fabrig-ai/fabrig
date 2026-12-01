@@ -14,17 +14,13 @@ use crate::DotTemperRevision;
 
 pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading, limits: &Limits) -> Verdict {
     let faults = read_way_faults(d, provider, reading);
-    let signers = match d.repository(provider) {
-        Some(repository) => d.signers(repository.project, provider.forge),
-        None => &crate::Signers::Owners,
-    };
     let home = super::home(d, provider);
     let deployment = d.deployment_charters();
     if let Some(file) = reading.ci_file() {
         let ci_faults = ci_checks(file, provider, limits).err().unwrap_or_default();
-        reading.judge_with_ci_faults(home, deployment, signers, faults.as_slice(), ci_faults)
+        reading.judge_with_ci_faults(home, deployment, faults.as_slice(), ci_faults)
     } else {
-        reading.judge_with_way_faults(home, deployment, signers, faults.as_slice())
+        reading.judge_with_way_faults(home, deployment, faults.as_slice())
     }
 }
 

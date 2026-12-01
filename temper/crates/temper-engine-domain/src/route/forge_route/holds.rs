@@ -1,12 +1,15 @@
 //! Retained accounts of procedure decisions and resource holds
 //! (temper/docs/design/domain/forge/change/repairs.md and temper/docs/design/domain/forge/change/drift.md, 1 and temper/docs/design/domain/forge/branches.md).
 
+use super::forge::hold_words::append_recovery;
+pub(super) use super::forge::hold_words::{effect, findings};
 use super::{
     Domain, EffectDescription, Env, Limits, List, ProcedureStep, append, append_change_replies, authority, forge, tasks,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Why;
 use jig_domain_contract::{Connector, Up, resources};
+use temper_engine_domain_translate::resource_hold_words;
 
 pub(super) fn source(domain: &Domain, entry: Option<u64>, words: Box<[u8]>) -> tasks::HoldSource {
     temper_engine_domain_procedures::delegates::hold_source(domain.config.forge_connector, entry, words)
@@ -116,7 +119,7 @@ pub(super) fn drift(domain: &mut Domain, task: u64, resource: &forge::Name) {
         Some(hold) => hold.drift.as_ref(),
         None => None,
     };
-    let words = drift_words(domain, resource, recorded);
+    let words = resource_hold_words::drift_words(&domain.forge, resource, recorded);
     hold_as(domain, task, tasks::Hold::Drift, words.as_slice());
 }
 
@@ -325,8 +328,8 @@ mod tests {
             at: skein_lib::Wall::from_nanos(u64::MAX),
             change: forge::DriftChange::Branch { expected, observed: Some(observed) },
         };
-        let mut words = drift_words(&domain, &resource, Some(&recorded));
-        forge::hold_words::append_recovery(u64::MAX, u64::MAX, &mut words);
+        let mut words = resource_hold_words::drift_words(&domain.forge, &resource, Some(&recorded));
+        append_recovery(u64::MAX, u64::MAX, &mut words);
         for text in [
             super::super::commit_text(&expected),
             super::super::commit_text(&observed),

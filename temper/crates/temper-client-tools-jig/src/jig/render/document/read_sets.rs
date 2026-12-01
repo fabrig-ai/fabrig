@@ -275,7 +275,7 @@ pub(super) fn encode(
             }
 
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(page))) => {
-                super::encode_owner_inbox_page(page, wall, out, budget);
+                super::encode_owner_inbox_page(page, &reading.inbox, wall, out, budget);
             }
             Readout::Limit | Readout::NotServed { .. } | Readout::Jig(_) | Readout::Family { .. } => {
                 unreachable!("validated read value")
@@ -289,6 +289,7 @@ pub(super) fn encode(
     }
     if reading.called.call.tool == 1 {
         super::question::encode(reading, out);
+        reading.parts.inbox_offers_json(&reading.inbox, out);
         out.key(b"read_on");
         match super::super::lists::inbox_cursor(reading, limits.rows) {
             Some(cursor) => out.string(&super::super::lists::read_on(&reading.called.call, 3, &cursor)),

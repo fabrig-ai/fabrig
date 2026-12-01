@@ -7,8 +7,6 @@ The files crossing the summary boundary follow
 import contextlib
 import errno
 import fnmatch
-import functools
-import hashlib
 import io
 import json
 import math
@@ -488,112 +486,11 @@ def target_flags(binary_id):
     return ['--test', target]
 
 
-def cargo_test_roots(cargo, selection, env):
-    """Fingerprint each build root with the features and dependencies Cargo resolved for it."""
-    raw = subprocess.check_output([*cargo, 'test', '--no-run', '--offline', '--locked',
-                                   '-Z', 'unstable-options', '--unit-graph', *selection],
-                                  env=env, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    graph = json.loads(raw)
-    if graph['version'] != 1:
-        raise ValueError('unknown Cargo unit graph version')
-
-    @functools.cache
-    def fingerprint(index):
-        unit = graph['units'][index]
-        dependencies = [dict(edge, index=fingerprint(edge['index'])) for edge in unit['dependencies']]
-        data = json.dumps(dict(unit, dependencies=dependencies), sort_keys=True).encode()
-        return hashlib.sha256(data).hexdigest()
-
-    roots = set()
-    for index in graph['roots']:
-        unit = graph['units'][index]
-        if unit['mode'] != 'doctest':  # nextest lists executable tests only
-            roots.add((unit['pkg_id'], unit['mode'], tuple(unit['target']['kind']),
-                       unit['target']['name'], fingerprint(index)))
-    return roots
-
-
 def runs_layer(layer, selected_layers):
     """The repository step follows checks, not a layer of its own (tools/tiers/layers.md, 9.1)."""
     if layer == CPU['REPOSITORY_STEP_LAYER']:
         layer = 'checks'
     return CPU['layer_selected'](layer, selected_layers)
-
-
-def profile_target_groups(selection, metadata, filters, cargo, env, table=None, selected_layers=None, layer_omissions=None):
-    """Skip integration targets that neither delivery profile can select."""
-    members = {package['name']: package for package in metadata['packages']}
-    if selection == ['--workspace']:
-        ids = set(metadata['workspace_members'])
-        names = sorted(name for name, package in members.items() if package['id'] in ids)
-    elif selection and len(selection) % 2 == 0 and all(flag == '-p' for flag in selection[::2]):
-        names = selection[1::2]
-    else:
-        return [selection]
-    broad, narrowed, omitted = [], [], {}
-    excluded = set()
-    for name in names:
-        package = members[name]
-        keep, skip = [], {}
-        for target in package['targets']:
-            binary = target_binary_id(package, target)
-            if binary is None:
-                continue
-            fields = dict(package=name, binary=target['name'], binary_id=binary, kind='test')
-            _, layer = place(binary, package['manifest_path'], metadata['workspace_root'], table)
-            excluded_layer = not runs_layer(layer, selected_layers)
-            if excluded_layer:
-                excluded.add(binary)
-            if excluded_layer or (target['kind'] == ['test'] and not any(matches(fields) for matches in filters)):
-                skip[package['id'], 'test', tuple(target['kind']), target['name']] = binary
-            else:
-                keep.extend(target_flags(binary))
-        # Explicit Cargo selectors can require a feature that a broad build would skip.
-        if not skip or any(t.get('required-features') for t in package['targets']):
-            broad.extend(['-p', name])
-        else:
-            omitted.update(skip)
-            if keep:
-                narrowed.append(['-p', name, *keep])
-    if not omitted:
-        return [selection]
-
-    groups = ([broad] if broad else []) + narrowed
-    # Package groups can unify different dependency features. Only use the narrower
-    # listings when all retained build roots have the original compilation graph.
-    try:
-        expected = {root for root in cargo_test_roots(cargo, selection, env) if root[:4] not in omitted}
-        actual = set()
-        for group in groups:
-            actual.update(cargo_test_roots(cargo, group, env))
-        if actual != expected:
-            print('profile targets: keeping full listing (Cargo build roots differ)', flush=True)
-            return [selection]
-    except (OSError, subprocess.CalledProcessError, KeyError, ValueError):
-        print('profile targets: keeping full listing (Cargo build roots unavailable)', flush=True)
-        return [selection]
-    if layer_omissions is not None:
-        layer_omissions.update(excluded.intersection(omitted.values()))
-    print('profile targets: skip linking ' + ', '.join(sorted(omitted.values())), flush=True)
-    return groups
-
-
-def profile_targets(selection, metadata, config, cargo, env, table=None, selected_layers=None, layer_omissions=None):
-    """Plan a build or listing from the union of the focused and fuzzy filters."""
-    try:
-        profiles = tomllib.loads(Path(config).read_text()).get('profile', {})
-        focused = profiles.get('default', {}).get('default-filter', 'all()')
-        fuzzy = profiles.get('fuzzy', {}).get('default-filter', focused)
-        return profile_target_groups(selection, metadata, (filterset(focused), filterset(fuzzy)),
-                                     cargo, env, table, selected_layers, layer_omissions)
-    except (OSError, KeyError, TypeError, ValueError) as error:
-        print(f'profile targets: keeping full listing ({error})', flush=True)
-        return [selection]
-
-
-def read_metadata(cargo, env):
-    return json.loads(subprocess.check_output([cargo, 'metadata', '--format-version', '1', '--no-deps'],
-                                              env=env, stdin=subprocess.DEVNULL, text=True))
 
 
 def workspace_binaries(metadata, listing, table):
@@ -1172,15 +1069,10 @@ def listed_plan(command, env, profile, limits, config, walls, layers, picks=None
         print(text, end='', flush=True)
         output.extend(text.encode('utf-8', 'backslashreplace'))
 
+    # Keep retired build controls out of the saved test environment.
     env = env.copy()
-    layer_omissions = set()
-    pre_pr_targets = env.pop('TIERS_PRE_PR_TARGETS', '') == '1'
-    profile_build = env.pop('TIERS_PROFILE_TARGETS', '') == '1'
-    if ((pre_pr_targets or profile_build) and profile in ('default', 'fuzzy')
-            and picks is None and not caller_filter and selections is None):
-        metadata = read_metadata(cargo, env)
-        selections = profile_targets(selection, metadata, config, [*prefix, cargo], env,
-                                     table, selected_layers, layer_omissions)
+    env.pop('TIERS_PRE_PR_TARGETS', None)
+    env.pop('TIERS_PROFILE_TARGETS', None)
 
     # Listing and build belong to the caller's prefix; metadata builds nothing, so it runs beside the listing.
     metadata_process = None
@@ -1225,6 +1117,7 @@ def listed_plan(command, env, profile, limits, config, walls, layers, picks=None
     plan = make_plan(listing, metadata, env, cargo, profile, overrides, default_filter,
                      caller_filter or picks is not None, groups, settings, table)
     kept = []
+    layer_omissions = set()
     for binary in plan['binaries']:
         if not runs_layer(binary['layer'], selected_layers):
             layer_omissions.add(binary['binary_id'])

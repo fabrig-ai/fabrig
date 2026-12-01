@@ -55,12 +55,6 @@ temper-protocol-worker-wire.workspace = true
 temper-service-core.workspace = true
 
 [dev-dependencies]
-jig-domain-tasks.workspace = true
-jig-domain-people.workspace = true
-jig-domain-fleet.workspace = true
-jig-domain-authority.workspace = true
-jig-domain-accounts.workspace = true
-temper-engine-domain = { workspace = true, features = ["test-access"] }
 skein-codegen.workspace = true
 temper-config-shell.workspace = true
 serde_json.workspace = true

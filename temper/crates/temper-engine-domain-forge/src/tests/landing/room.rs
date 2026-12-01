@@ -199,7 +199,7 @@ fn answer_for(op: Op, base: api::Commit, run: Option<&api::Run>) -> Result<Answe
         }
         Op::Read(Read::File { path, .. }) if path.as_ref() == b".temper" => Err(Error::Missing),
         Op::Read(Read::Compare { before, after }) => {
-            Ok(Answer::Compare { before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) })
+            Ok(Answer::Compare { base: None, before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) })
         }
         Op::Read(_) | Op::Write(_) => panic!("unexpected landing read {op:?}"),
     }

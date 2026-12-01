@@ -98,10 +98,10 @@ fn pending(task: u64) -> PendingStep {
         contains_catch_up: change::Status::Unknown,
         reviews: Box::new([]),
         reviews_complete: true,
-        paths: Box::new([]),
-        paths_whole: false,
+        walked: None,
         temper_dir: temper_dir::Check::new(),
         woken: false,
+        released_gather: false,
         retry_at: None,
         read: None,
     }

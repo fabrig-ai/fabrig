@@ -23,6 +23,14 @@ pub fn limits() -> root::Limits {
     *LIMITS.get_or_init(profile)
 }
 
+/// Give this fixture room for person reports and preserve the inbox room beyond its result reservations.
+pub fn admit_person_reports(limits: &mut root::Limits, simultaneous_delegates: u32) {
+    let tasks = &mut limits.core.tasks;
+    let extra = jig_domain_tasks::REPORT_FLOOR.saturating_sub(tasks.result_bytes);
+    tasks.result_bytes += extra;
+    tasks.inbox_bytes += simultaneous_delegates * extra;
+}
+
 #[expect(clippy::too_many_lines, reason = "the walking fixture states every child bound")]
 fn profile() -> root::Limits {
     let retry = tasks::Retry { retries: 1, base: Duration::from_millis(10), max: Duration::from_secs(1) };

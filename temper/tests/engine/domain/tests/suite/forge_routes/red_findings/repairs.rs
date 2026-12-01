@@ -385,8 +385,7 @@ fn a_named_repair_makes_one_funded_goal_and_routes_two_findings_in_its_kept_deci
 
 fn assert_routed(world: &World, goal: u64) {
     let routed = news(world, goal);
-    assert_eq!(routed.len(), 1, "one ordinary coalesced findings-topic hint");
-    assert_eq!(routed[0].hits, 2);
+    assert_eq!(routed.len(), 2, "one unread news entry per routed finding");
     let heard: Vec<_> = world
         .store
         .rows
@@ -402,8 +401,11 @@ fn assert_routed(world: &World, goal: u64) {
         .collect();
     assert_eq!(heard.len(), 2);
     let making_wall = heard[0].at;
-    for (number, message) in [1, 2].into_iter().zip(heard) {
-        assert!(message.words.starts_with(format!("Finding 1/{number} for you: Broken {number}\n").as_bytes()));
+    for ((number, inbox), activity) in [1, 2].into_iter().zip(routed).zip(heard) {
+        let line = format!("Finding 1/{number} for you: Broken {number}\n");
+        assert!(inbox.words.starts_with(line.as_bytes()));
+        assert_eq!(inbox.hits, 1);
+        assert!(activity.words.starts_with(line.as_bytes()));
     }
     for number in [1, 2] {
         let repair = row(world, number).repair.as_ref().expect("repair story fixture");

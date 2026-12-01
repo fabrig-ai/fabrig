@@ -1,10 +1,13 @@
 //! Fixtures for CLI layout, plumbing, manifests and shrinking exceptions.
 
-use std::path::Path;
+use std::{fs, os::unix::fs::symlink, path::Path};
 
 use fabrig_boundary::cli::{
-    Binary, Exception, binaries, judged, layout_findings, main_findings, manifest_findings, members, source_path,
+    Binary, Exception, binaries, judged, layout_findings, main_findings, manifest_findings, members,
+    snapshot_test_access_findings, source_path, test_access_findings,
 };
+use fabrig_boundary::snapshot::Snapshot;
+use skein_scratch::Scratch;
 
 #[test]
 fn exceptions_only_shrink() {
@@ -66,7 +69,7 @@ fn main_size_counts_all_lines_and_requires_readable_sources() {
         ("\n".repeat(31), vec!["demo demo"]),
         (format!("{}last line", "line\n".repeat(30)), vec!["demo demo"]),
     ] {
-        assert_eq!(main_findings(&binaries, |_| Ok(source.clone())).expect("readable"), expected);
+        assert_eq!(main_findings(&binaries, |_| Ok(source.as_str())).expect("readable"), expected);
     }
     assert_eq!(
         main_findings(&binaries, |_| Err("unreadable".to_owned())),
@@ -101,7 +104,7 @@ fn features_are_found_in_every_dependency_form_and_only_external_root_entries_ar
             "[dependencies]\ndemo = { path = 'demo', version = 'features # optional', package = 'features' } # features = []\n",
             vec![],
         ),
-        (false, "[package.metadata]\nfeatures = []\noptional = true\n", vec![]),
+        (false, "[package.metadata]\nfeatures = []\noptional = true\n", vec!["features"]),
         (
             true,
             "[workspace.dependencies]\ndemo = { version = '1', features = ['one', 'two'], optional = true }\n",
@@ -120,35 +123,170 @@ fn features_are_found_in_every_dependency_form_and_only_external_root_entries_ar
 }
 
 #[test]
-fn only_test_access_is_permitted_in_test_dependencies() {
+fn no_member_is_exempt_from_the_feature_rule() {
     let core = "jig/crates/jig-domain-core/Cargo.toml";
     let member = "jig/examples/member/Cargo.toml";
     let world = "jig/tests/world/Cargo.toml";
     for (manifest, source, expected) in [
-        (core, "[features]\ntest-access = []\n", None),
-        (core, "[features]\ntest-access = []\nother = []\n", Some("[features]")),
-        (member, "[features]\ntest-access = []\n", Some("[features]")),
-        (member, "[dev-dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n", None),
-        (world, "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n", None),
+        (core, "[features]\ntest-access = []\n", "[features]"),
+        (core, "[features]\ntest-access = []\nother = []\n", "[features]"),
+        (member, "[features]\ntest-access = []\n", "[features]"),
+        (
+            member,
+            "[dev-dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n",
+            "jig-domain-core",
+        ),
+        (
+            world,
+            "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n",
+            "jig-domain-core",
+        ),
         (
             member,
             "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n",
-            Some("jig-domain-core"),
+            "jig-domain-core",
         ),
         (
             world,
             "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access', 'other'] }\n",
-            Some("jig-domain-core"),
+            "jig-domain-core",
         ),
         (
             world,
             "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access'], optional = true }\n",
-            Some("jig-domain-core"),
+            "jig-domain-core",
         ),
+        (
+            member,
+            "[dependencies]\njig-domain-core = { workspace = true, default-features = false }\n",
+            "jig-domain-core",
+        ),
+        (member, "[[test]]\nname = 'suite'\nrequired-features = ['test-access']\n", "required-features"),
+        (member, "[[bin]]\nname = 'demo'\n'required-features' = []\n", "required-features"),
+        (member, "package.metadata.nested = [{ 'default-features' = true }]\n", "default-features"),
+        (member, "dependencies = { demo = { workspace = true, features = [] } }\n", "demo"),
     ] {
-        let expected: Vec<_> = expected.into_iter().map(|finding| format!("{manifest}: {finding}")).collect();
-        assert_eq!(manifest_findings(manifest, source, false).expect("the fixture reads"), expected, "{source}");
+        assert_eq!(
+            manifest_findings(manifest, source, false).expect("the fixture reads"),
+            [format!("{manifest}: {expected}")],
+            "{source}"
+        );
     }
+}
+
+#[test]
+fn only_test_paths_and_core_declarations_may_name_test_access() {
+    let source = "\n// some Rust\nuse jig_domain_core::test_access;\n";
+    for path in [
+        "jig/crates/jig-domain-core/src/lib.rs",
+        "jig/crates/jig-domain-core/src/test_access.rs",
+        "jig/testing/kit/src/a.rs",
+        "jig/tests/world/src/a.rs",
+        "tests/boundary/src/a.rs",
+        "temper/crates/demo/src/tests/a.rs",
+        "temper/crates/demo/src/route/tests.rs",
+        "temper/crates/demo/tests/suite.rs",
+    ] {
+        assert!(test_access_findings(path, source).is_empty(), "{path}");
+    }
+    for path in [
+        "temper/crates/demo/src/lib.rs",
+        "temper/crates/demo/src/test_access.rs",
+        "temper/crates/demo/src/testing/a.rs",
+        "temper/crates/demo/src/not_tests/a.rs",
+        "jig/crates/jig-domain-core/src/routing/lib.rs",
+    ] {
+        assert_eq!(test_access_findings(path, source), [format!("{path}:3: only test sources may name test_access")]);
+    }
+}
+
+#[test]
+fn the_test_access_rule_reads_whole_words_in_comments_and_strings_too() {
+    let path = "temper/crates/demo/src/lib.rs";
+    let source = "// test_access_more or more_test_access\n// test_access\nconst NAME: &str = \"test_access\";\n";
+    assert_eq!(
+        test_access_findings(path, source),
+        [
+            format!("{path}:2: only test sources may name test_access"),
+            format!("{path}:3: only test sources may name test_access")
+        ]
+    );
+}
+
+#[test]
+fn snapshot_test_access_prefilter_keeps_the_unfiltered_findings() {
+    let scratch = Scratch::new("cli-access-prefilter");
+    let root = scratch.path();
+    let rust_sources = [
+        ("src/lib.rs", "use jig_domain_core::test_access;\n// test_access\nconst NAME: &str = r#\"test_access\"#;\n"),
+        ("src/other.rs", "// test_accessor\n"),
+        ("jig/tests/world/src/lib.rs", "// test_access\n"),
+        ("jig/testing/kit/src/lib.rs", "// test_access\n"),
+        ("src/tests.rs", "// test_access\n"),
+    ];
+    for (path, text) in rust_sources {
+        let file = root.join(path);
+        fs::create_dir_all(file.parent().expect("fixture parent")).expect("make fixture directories");
+        fs::write(file, text).expect("write Rust fixture");
+    }
+    fs::write(root.join("notes.md"), "test_access\n").expect("write non-Rust fixture");
+    let snapshot = Snapshot::walked(root).expect("list fixture paths");
+
+    let unfiltered: Vec<_> =
+        rust_sources.into_iter().flat_map(|(path, text)| test_access_findings(path, text)).collect();
+    assert_eq!(
+        unfiltered,
+        [
+            "src/lib.rs:1: only test sources may name test_access",
+            "src/lib.rs:2: only test sources may name test_access",
+            "src/lib.rs:3: only test sources may name test_access",
+        ]
+    );
+    assert_eq!(snapshot_test_access_findings(&snapshot).expect("scan fixture paths"), unfiltered);
+}
+
+#[test]
+fn snapshot_test_access_skips_non_utf8_without_the_name() {
+    let scratch = Scratch::new("cli-access-noncandidate");
+    fs::write(scratch.path().join("unrelated.rs"), b"\xff\n").expect("write non-UTF-8 Rust fixture");
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture paths");
+    assert_eq!(snapshot_test_access_findings(&snapshot), Ok(Vec::new()));
+}
+
+#[test]
+fn snapshot_test_access_names_the_non_utf8_candidate() {
+    let scratch = Scratch::new("cli-access-bad-utf8");
+    let path = "invalid.rs";
+    let file = scratch.path().join(path);
+    fs::write(&file, b"\xfftest_access\n").expect("write non-UTF-8 Rust fixture");
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture paths");
+    let why = fs::read_to_string(file).expect_err("non-UTF-8 fixture");
+    assert_eq!(snapshot_test_access_findings(&snapshot), Err(format!("{path}: {why}")));
+}
+
+#[test]
+fn snapshot_test_access_names_the_unreadable_source() {
+    let scratch = Scratch::new("cli-access-missing");
+    let path = "missing.rs";
+    let file = scratch.path().join(path);
+    fs::write(&file, "// test_access\n").expect("write Rust fixture");
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture paths");
+    fs::remove_file(&file).expect("remove listed source");
+    let why = fs::read(file).expect_err("removed fixture");
+    assert_eq!(snapshot_test_access_findings(&snapshot), Err(format!("{path}: {why}")));
+}
+
+#[test]
+fn snapshot_test_access_follows_a_symlinked_source() {
+    let scratch = Scratch::new("cli-access-symlink");
+    let root = scratch.path();
+    fs::write(root.join("target.txt"), "// test_access\n").expect("write symlink target");
+    symlink("target.txt", root.join("linked.rs")).expect("make symlinked Rust fixture");
+    let snapshot = Snapshot::walked(root).expect("list fixture paths");
+    assert_eq!(
+        snapshot_test_access_findings(&snapshot).expect("scan symlinked source"),
+        ["linked.rs:1: only test sources may name test_access"]
+    );
 }
 
 #[test]

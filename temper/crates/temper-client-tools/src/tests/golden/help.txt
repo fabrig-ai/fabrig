@@ -10,6 +10,7 @@ task  Tasks: read one and its parts, and act on it
 documents  Documents: read a task's files, their versions and their changes
 chat  Chats: start, read, attend or close one
 offer  Offers: read your chats' standing offers
+decided  Decided for you: read or overturn a decision
 milestone  Milestones: make one, say whole, list and show its goals
 goal  Goals: start one in a way or from a template, or read one and its reds after landing
 role  Standing roles: start, list, read their Now or report, and talk

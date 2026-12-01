@@ -9,6 +9,7 @@ use skein_lib::{Deadlines, Env, Queue};
 mod accounts;
 pub mod acts;
 pub mod application;
+pub mod inbox;
 pub(crate) mod milestone;
 mod moves;
 pub(crate) mod proposal;

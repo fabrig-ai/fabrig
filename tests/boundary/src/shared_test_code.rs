@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use crate::snapshot::Snapshot;
 use crate::{Package, Trees};
 
 /// A path at or below which a package may share test sources.
@@ -25,14 +26,14 @@ pub struct Sharing {
 
 /// Find files compiled by two or more test binaries of one package.
 #[must_use]
-pub fn measure(workspace: &Path, package: &Package, trees: &mut Trees) -> Sharing {
+pub fn measure(snapshot: &Snapshot, package: &Package, trees: &mut Trees<'_>) -> Sharing {
     let mut sharing = Sharing { package: package.name.clone(), files: BTreeMap::new(), failures: Vec::new() };
     for target in package.targets.iter().filter(|target| target.test) {
         let tree = trees.tree(&package.directory, &target.root);
         let binary = format!("{} {}", target.kinds.join("/"), target.name);
         sharing.failures.extend(tree.failures.into_iter().map(|why| format!("{binary}: {why}")));
         for file in tree.files.keys() {
-            match file.strip_prefix(workspace) {
+            match file.strip_prefix(snapshot.root()) {
                 Ok(path) => sharing.files.entry(path.to_path_buf()).or_default().push(binary.clone()),
                 Err(why) => sharing.failures.push(format!("{binary}: {}: {why}", file.display())),
             }

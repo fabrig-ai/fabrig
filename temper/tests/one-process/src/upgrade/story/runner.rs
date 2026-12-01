@@ -15,15 +15,41 @@ pub fn unsettled() {
 
 /// A fixed completed operation during the copy-to-wires interval.
 pub fn power_loss(point: usize) {
-    run(Some(Selection::Fixed(point)), false);
+    let calibration = calibrate_power_loss();
+    run(Some((&calibration, Selection::Fixed(point))), false);
 }
 /// A seed draws one service submission across the whole upgrade start.
 pub fn drawn_power_loss(seed: u64) {
-    run(Some(Selection::Drawn(seed)), false);
+    calibrate_power_loss().drawn_power_loss(seed);
 }
 enum Selection {
     Fixed(usize),
     Drawn(u64),
+}
+
+/// The fault-free upgrade is the same setup for every cut seed. Keep only the
+/// measured submission bounds and the pre-upgrade forge ledger, not the world.
+pub struct Calibration {
+    points: [u32; 4],
+    ledger_before: Vec<skein_fake_forge_domain::Observation>,
+}
+
+impl Calibration {
+    pub fn drawn_power_loss(&self, seed: u64) {
+        run(Some((self, Selection::Drawn(seed))), false);
+    }
+}
+
+#[must_use]
+pub fn calibrate_power_loss() -> Calibration {
+    let World { disk, configuration, transport, store, ledger } = prepare(false);
+    let ledger_before = mutations(&ledger.borrow());
+    let _disk = phase(disk, &configuration, &transport, &store, &ledger, true, None);
+    assert_eq!(mutations(&ledger.borrow()), ledger_before, "calibration makes no forge mutation");
+    let points = STATE.with(|s| s.borrow().points.fixed());
+    assert!(points.windows(2).all(|pair| pair[0] <= pair[1]), "copy, seal, switch, wires in order: {points:?}");
+    close_observer();
+    Calibration { points, ledger_before }
 }
 
 pub(super) struct World {
@@ -67,29 +93,32 @@ pub fn settled_image(directory: &Path, scratch: &Path) {
             "{why}; rewrite with TEMPER_TEST_UPGRADE_IMAGE=1 and upgrade::the_settled_image_matches_the_story alone"
         );
     }
-    world::lower_store(None);
-    STORE.with(|s| *s.borrow_mut() = None);
+    close_observer();
 }
 
-fn run(selection: Option<Selection>, kill: bool) {
+fn close_observer() {
+    world::lower_store(None);
+    STORE.with(|s| *s.borrow_mut() = None);
+    STATE.with(|s| *s.borrow_mut() = State::default());
+}
+
+fn prepare(kill: bool) -> World {
     STATE.with(|s| *s.borrow_mut() = State { end_after_kill: kill, ..State::default() });
     setup();
-    let (world, before) = if kill {
+    let (mut world, before) = if kill {
         let mut world = story();
         let maps = Maps::read(&mut world.disk);
         (world, maps)
     } else {
         image::load(&image::directory())
     };
-    let World { mut disk, configuration, transport, store, ledger } = world;
     if kill {
         assert!(STATE.with(|s| s.borrow().killed), "the service was killed, not drained");
     } else {
-        assert!(store.borrow().pending.is_empty(), "settled stop has no pending commit");
+        assert!(world.store.borrow().pending.is_empty(), "settled stop has no pending commit");
     }
     STATE.with(|s| s.borrow_mut().end_after_kill = false);
-    let ledger_before = mutations(&ledger.borrow());
-    let before_files = image::generation(&mut disk, before.active);
+    let before_files = image::generation(&mut world.disk, before.active);
     STATE.with(|s| {
         let mut s = s.borrow_mut();
         s.before = Some(before);
@@ -97,44 +126,31 @@ fn run(selection: Option<Selection>, kill: bool) {
         s.upgrade = true;
         s.points = cuts::Points::default();
     });
-    store.borrow_mut().recovering();
-    let ledger = if let Some(selection) = selection {
-        let _calibration = phase(disk, &configuration, &transport, &store, &ledger, true, None);
-        assert_eq!(mutations(&ledger.borrow()), ledger_before, "calibration makes no forge mutation");
-        let before = STATE.with(|s| {
-            let s = s.borrow();
-            let points = s.points.fixed();
-            assert!(points.windows(2).all(|pair| pair[0] <= pair[1]), "copy, seal, switch, wires in order: {points:?}");
-            match selection {
-                Selection::Fixed(index) => points[index],
-                Selection::Drawn(seed) => {
-                    let mut draw = skein_lib::Rng::new(seed);
-                    points[0] + u32::try_from(draw.below(u64::from(points[3] - points[0] + 1))).expect("bounded cut")
-                }
+    world.store.borrow_mut().recovering();
+    world
+}
+
+fn run(selection: Option<(&Calibration, Selection)>, kill: bool) {
+    let World { disk, configuration, transport, store, ledger } = prepare(kill);
+    let (cut, ledger_before) = if let Some((calibration, selection)) = selection {
+        let points = calibration.points;
+        let before = match selection {
+            Selection::Fixed(index) => points[index],
+            Selection::Drawn(seed) => {
+                let mut draw = skein_lib::Rng::new(seed);
+                points[0] + u32::try_from(draw.below(u64::from(points[3] - points[0] + 1))).expect("bounded cut")
             }
-        });
+        };
         eprintln!("upgrade power cut before service submission {before}");
-        let (world, source) = image::load(&image::directory());
-        let World { mut disk, configuration, transport, store, ledger } = world;
-        store.borrow_mut().recovering();
-        STATE.with(|s| {
-            let mut s = s.borrow_mut();
-            s.before_files = image::generation(&mut disk, source.active);
-            s.before = Some(source);
-            s.upgrade = true;
-            s.checked = false;
-            s.points = cuts::Points::default();
-            s.seal_cut = matches!(selection, Selection::Fixed(1));
-            s.ran.clear();
-        });
-        let _disk =
-            phase(disk, &configuration, &transport, &store, &ledger, true, Some((before, skein_world::Cut::PowerLoss)));
-        assert_eq!(STATE.with(|s| s.borrow().epoch), 2, "power loss restarted the service");
-        ledger
+        STATE.with(|s| s.borrow_mut().seal_cut = matches!(selection, Selection::Fixed(1)));
+        (Some((before, skein_world::Cut::PowerLoss)), calibration.ledger_before.clone())
     } else {
-        let _disk = phase(disk, &configuration, &transport, &store, &ledger, true, None);
-        ledger
+        (None, mutations(&ledger.borrow()))
     };
+    let _disk = phase(disk, &configuration, &transport, &store, &ledger, true, cut);
+    if cut.is_some() {
+        assert_eq!(STATE.with(|s| s.borrow().epoch), 2, "power loss restarted the service");
+    }
     STATE.with(|s| {
         let s = s.borrow();
         if s.seal_cut {
@@ -152,8 +168,7 @@ fn run(selection: Option<Selection>, kill: bool) {
         "no forge mutation is repeated while recovering or continuing"
     );
     assert_eq!(ledger.borrow().iter().filter(|o| matches!(o, skein_fake_forge_domain::Observation::Opened {title,..} if title.as_ref() == b"Upgrade once")).count(), 1, "uncertain write made once across starts");
-    world::lower_store(None);
-    STORE.with(|s| *s.borrow_mut() = None);
+    close_observer();
 }
 
 #[expect(clippy::too_many_lines, reason = "one phase binds the fixture owner sets and restores the stopped peer")]

@@ -75,7 +75,7 @@ fn reviewers() -> [Reviewer; 1] {
 }
 
 fn judged(d: &Domain, requirement: u16, evidence: &ChangeEvidence, reviewers: &[Reviewer]) -> Option<JudgeVerdict> {
-    d.judge_landing(5, requirement, 0, CHANGE, HEAD, evidence, reviewers)
+    d.judge_landing(5, requirement, 0, CHANGE, HEAD, evidence, (reviewers, None))
 }
 
 fn landing(d: &mut Domain) {
@@ -156,11 +156,11 @@ fn a_stale_review_neither_authorizes_nor_refuses_a_merge() {
             };
             for status in [change::Status::Passed, change::Status::Failed] {
                 evidence.gates[0].status = status;
-                assert_eq!(d.judge_landing(5, 5, 0, task, HEAD, &evidence, &[]), Some(JudgeVerdict::Wait));
+                assert_eq!(d.judge_landing(5, 5, 0, task, HEAD, &evidence, (&[], None)), Some(JudgeVerdict::Wait));
             }
             evidence.gates[0].revision = 1;
             evidence.gates[0].status = change::Status::Passed;
-            assert_eq!(d.judge_landing(5, 5, 0, task, HEAD, &evidence, &[]), Some(JudgeVerdict::Met));
+            assert_eq!(d.judge_landing(5, 5, 0, task, HEAD, &evidence, (&[], None)), Some(JudgeVerdict::Met));
         }
     }
 }
@@ -208,13 +208,13 @@ fn the_landing_rules_meet_wait_and_refuse_as_their_criteria() {
     landing(&mut d);
     for (status, expected) in [(Passed, Met), (Pending, Wait), (Failed, Refuse)] {
         evidence.gates[0].status = status;
-        assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, &old_reviewers), Some(expected));
+        assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, (&old_reviewers, None)), Some(expected));
     }
     let mut ci = rule();
     ci.ci = true;
     keep(&mut d, 0, 1, ci);
     evidence.ci = Failed;
-    assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, &[]), Some(Met), "landing CI judges its receipts");
+    assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, (&[], None)), Some(Met), "landing CI judges its receipts");
 }
 
 #[test]
@@ -313,8 +313,8 @@ fn a_branch_no_enforcing_rule_covers_meets_both() {
     landing(&mut d);
     for requirement in [5, 6] {
         assert_eq!(judged(&d, requirement, &evidence, &[]), Some(JudgeVerdict::Met));
-        assert_eq!(d.judge_landing(5, requirement, 0, 61, HEAD, &evidence, &[]), Some(JudgeVerdict::Met));
-        assert_eq!(d.judge_landing(5, requirement, 0, 61, [9; 32], &evidence, &[]), None);
+        assert_eq!(d.judge_landing(5, requirement, 0, 61, HEAD, &evidence, (&[], None)), Some(JudgeVerdict::Met));
+        assert_eq!(d.judge_landing(5, requirement, 0, 61, [9; 32], &evidence, (&[], None)), None);
     }
 }
 
@@ -332,7 +332,7 @@ fn up_to_date_by_the_landing_rules() {
     ] {
         evidence.contains_base = status;
         assert_eq!(judged(&d, 6, &evidence, &[]), Some(expected));
-        assert_eq!(d.judge_landing(5, 6, 0, 61, HEAD, &evidence, &[]), Some(expected));
+        assert_eq!(d.judge_landing(5, 6, 0, 61, HEAD, &evidence, (&[], None)), Some(expected));
     }
     keep(&mut d, 0, 1, rule());
     evidence.contains_base = change::Status::Failed;
@@ -413,11 +413,11 @@ fn project_rules_add_to_the_deployments() {
     row.landing.members = Box::new([first, second]);
     landing_routes::restore_landing(&mut d, row);
 
-    assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, &[]), Some(JudgeVerdict::Refuse));
+    assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, (&[], None)), Some(JudgeVerdict::Refuse));
     evidence.head = Some([8; 32]);
     evidence.ci = change::Status::Failed;
     assert_eq!(
-        d.judge_landing(5, 5, 0, 61, [8; 32], &evidence, &[]),
+        d.judge_landing(5, 5, 0, 61, [8; 32], &evidence, (&[], None)),
         Some(JudgeVerdict::Met),
         "member's base selects its rules"
     );
@@ -513,7 +513,7 @@ fn requirement_5_is_guarded_and_6_observed() {
         assert!(!d.guards_landing(5, 6, parameters));
         for requirement in [5, 6] {
             assert_eq!(
-                d.judge_landing(5, requirement, parameters, CHANGE, HEAD, &evidence, &[]),
+                d.judge_landing(5, requirement, parameters, CHANGE, HEAD, &evidence, (&[], None)),
                 Some(JudgeVerdict::Met)
             );
         }
@@ -526,7 +526,7 @@ fn owner_attached_requirements_1_to_4_wait_without_a_criteria_table() {
     for requirement in 1..=4 {
         for parameters in [0, u32::MAX] {
             assert_eq!(
-                domain.judge_landing(5, requirement, parameters, CHANGE, HEAD, &evidence, &reviewers()),
+                domain.judge_landing(5, requirement, parameters, CHANGE, HEAD, &evidence, (&reviewers(), None)),
                 Some(JudgeVerdict::Wait)
             );
             assert!(!domain.guards_landing(5, requirement, parameters));
@@ -790,64 +790,124 @@ fn approval_waits_keep_the_heads_first_time_and_order() {
     assert!(d.review_since(CHANGE).is_none());
 }
 
+pub(super) fn set_path_class(d: &mut Domain, pattern: &[u8]) {
+    use skein_codec::Record as _;
+    use temper_protocol_reaches::{Classes, PathSet};
+    let mut classes = Classes::stock(temper_protocol_reaches::Way::AgentsReview);
+    classes.sets =
+        Box::new([PathSet { number: 1, name: b"observed".as_slice().into(), patterns: Box::new([pattern.into()]) }]);
+    let size = temper_protocol_reaches::classes_record(&classes)
+        .unwrap()
+        .measure(&temper_client_protocol_wire::v1::CEILINGS)
+        .unwrap();
+    d.keep_settings(
+        &env(),
+        2,
+        None,
+        &[Asked { kind: 8, scope: 5, number: 1, edit: Edit::Set(SizedValue { size, value: Value::Classes(classes) }) }],
+        &mut Queue::uncapped(),
+    );
+}
+
+pub(super) fn gather_rule_paths(
+    d: &mut Domain,
+    pull_base: Option<skein_forge::api::Commit>,
+    behind: bool,
+) -> (Token, skein_forge::api::Op) {
+    use skein_forge::api::{Answer, Op, Read};
+    set_path_class(d, b"docs/**");
+    let mut required = rule();
+    required.sets = Box::new([1]);
+    required.enforce = false;
+    keep(d, 5, 1, required);
+    fixtures::step_change(d);
+    fixtures::answer_next(d, Ok(Answer::Commit(HEAD)));
+    fixtures::answer_next(d, Ok(Answer::Commit(fixtures::BASE)));
+    fixtures::answer_next(
+        d,
+        Ok(Answer::Pull(skein_forge::api::Pull { merge_base: pull_base, ..fixtures::open_pull() })),
+    );
+    for _ in 0_u32..4 {
+        let (call, op) = fixtures::next_call(d);
+        match op {
+            Op::Read(Read::Checks { .. }) => {
+                fixtures::answer(d, call, Ok(fixtures::checks(skein_forge::api::Check::Passed)));
+            }
+            Op::Read(Read::Commits { after, .. }) => {
+                let commits: Box<[_]> = if behind {
+                    Box::new([skein_forge::api::CommitMessage {
+                        id: after,
+                        time: 0,
+                        parents: Box::new([]),
+                        message: Box::new([]),
+                    }])
+                } else {
+                    Box::new([])
+                };
+                fixtures::answer(d, call, Ok(Answer::Commits { commits, more: false }));
+            }
+            Op::Read(Read::Reviews { number: 1, page: 1, skip: 0 }) => return (call, op),
+            Op::Read(_) | Op::Write(_) => panic!("checks and ancestry before reviews, got {op:?}"),
+        }
+    }
+    fixtures::next_call(d)
+}
+
 #[test]
-fn step_reads_its_own_diff_after_reviews_and_requires_complete_endpoints() {
-    use skein_forge::api::{Answer, Error, Op, Read};
-    for (before, after, changed, failed, whole) in [
-        (fixtures::BASE, HEAD, 1, false, true),
-        (HEAD, HEAD, 1, false, false),
-        (fixtures::BASE, fixtures::BASE, 1, false, false),
-        (fixtures::BASE, HEAD, 2, false, false),
-        (fixtures::BASE, HEAD, 1, true, false),
+fn a_step_walks_its_own_edits_after_reviews() {
+    use super::walk::{Pages, Trees, blob, folder};
+    use skein_forge::api::{Answer, Op, Read};
+    const FORK: skein_forge::api::Commit = [99; 32];
+    const OTHER: skein_forge::api::Commit = [98; 32];
+    for (behind, comparison, pull, before, touched) in [
+        (true, Some(FORK), Some(OTHER), FORK, false),
+        (true, None, Some(FORK), FORK, false),
+        (true, None, None, fixtures::BASE, true),
+        (false, None, Some(FORK), fixtures::BASE, true),
     ] {
         let mut d = queued_fixture();
-        let mut required = rule();
-        required.sets = Box::new([1]);
-        required.enforce = false;
-        keep(&mut d, 5, 1, required);
-        fixtures::step_change(&mut d);
-        fixtures::answer_next(&mut d, Ok(Answer::Commit(HEAD)));
-        fixtures::answer_next(&mut d, Ok(Answer::Commit(fixtures::BASE)));
-        fixtures::answer_next(&mut d, Ok(Answer::Pull(fixtures::open_pull())));
-        fixtures::finish_open(&mut d);
-        fixtures::answer_next(&mut d, Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }));
-        let (call, op) = fixtures::next_call(&mut d);
-        assert_eq!(op, Op::Read(Read::Compare { before: fixtures::BASE, after: HEAD }));
-        let result = if failed {
-            Err(Error::Missing)
-        } else {
-            Ok(Answer::Compare {
-                before,
-                after,
-                ahead: 1,
-                behind: 0,
-                changed,
-                files: Box::new([b"docs/a.md".as_slice().into()]),
-            })
-        };
-        fixtures::answer(&mut d, call, result);
-        assert_eq!(d.change_touched(CHANGE).whole, whole, "{before:?}, {after:?}, {changed}, failed {failed}");
-        if !whole {
-            assert_eq!(d.change_touched(CHANGE), Touched::UNKNOWN);
+        let (call, read) = gather_rule_paths(&mut d, pull, behind);
+        assert_eq!(read, Op::Read(Read::Reviews { number: 1, page: 1, skip: 0 }));
+        fixtures::answer(&mut d, call, Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }));
+        if behind {
+            let (call, op) = fixtures::next_call(&mut d);
+            assert_eq!(op, Op::Read(Read::Compare { before: fixtures::BASE, after: HEAD }));
+            fixtures::answer(
+                &mut d,
+                call,
+                Ok(Answer::Compare {
+                    before: fixtures::BASE,
+                    after: HEAD,
+                    base: comparison,
+                    ahead: 1,
+                    behind: 1,
+                    changed: 547,
+                    files: Box::new([]),
+                }),
+            );
         }
+        let mut trees = Trees::new();
+        let docs = trees.intern(Box::new([blob(b"a.md", 1, 0o100_644)]));
+        trees.put(fixtures::BASE, Box::new([folder(b"docs", docs)]));
+        trees.put(FORK, Box::new([]));
+        trees.put(HEAD, Box::new([]));
+        for object in [before, HEAD].into_iter().chain(touched.then_some(docs)) {
+            let (call, op) = fixtures::next_call(&mut d);
+            let read = Read::Tree { object, page: 1 };
+            assert_eq!(op, Op::Read(read.clone()));
+            fixtures::answer(&mut d, call, Ok(trees.answer(&read, Pages::Whole)));
+        }
+        let result = d.change_touched(CHANGE);
+        assert!(result.whole);
+        assert_eq!(result.sets & 1 != 0, touched);
     }
 }
 
 #[test]
-fn a_busy_paths_read_finishes_the_gather_without_paths() {
+fn a_busy_tree_read_waits_with_no_paths() {
     use skein_forge::api::{Answer, Op, Read};
     let mut d = queued_fixture();
-    let mut required = rule();
-    required.sets = Box::new([1]);
-    required.enforce = false;
-    keep(&mut d, 5, 1, required);
-    fixtures::step_change(&mut d);
-    fixtures::answer_next(&mut d, Ok(Answer::Commit(HEAD)));
-    fixtures::answer_next(&mut d, Ok(Answer::Commit(fixtures::BASE)));
-    fixtures::answer_next(&mut d, Ok(Answer::Pull(fixtures::open_pull())));
-    fixtures::finish_open(&mut d);
-    let (call, op) = fixtures::next_call(&mut d);
-    assert_eq!(op, Op::Read(Read::Reviews { number: 1, page: 1, skip: 0 }));
+    let (call, _) = gather_rule_paths(&mut d, None, false);
     for owner in 1_u64..u64::from(CLIENT.pending) {
         outputs(
             &mut d,
@@ -858,40 +918,17 @@ fn a_busy_paths_read_finishes_the_gather_without_paths() {
             }),
         );
     }
-    assert_eq!(domain::read_session::client_refusals(&mut d), 0);
-    let mut clock = env();
-    let requests = fixtures::answer_at(
-        &mut d,
-        &clock,
-        call,
-        Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }),
-    );
-    assert_eq!(
-        domain::read_session::client_refusals(&mut d),
-        2,
-        "paths and the method probe were refused at admission"
-    );
-    assert!(!d.steps.is_empty(), "the busy probe still needs an answer");
-    for request in &requests {
-        assert!(!matches!(request, Request::ChangeDecision { .. }), "the step still owes its probe");
-    }
-    let settings = d.repository(REPO).unwrap().settings.clone();
-    for _ in 1..CLIENT.pending {
-        let (call, op) = fixtures::next_at(&mut d, &clock);
-        assert_eq!(op, Op::Read(Read::Settings));
-        fixtures::answer_at(&mut d, &clock, call, Ok(Answer::Settings(settings.clone())));
-    }
-    let timed = fixtures::advance(&mut d, &mut clock, Duration::from_secs(1));
-    let requests = fixtures::ordinary_method_probes(&mut d, &clock, timed);
-    assert!(d.steps.is_empty(), "paths are optional: {requests:?}");
+    let requests =
+        fixtures::answer(&mut d, call, Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }));
+    assert_eq!(domain::read_session::client_refusals(&mut d), 1, "only the walk was refused");
+    assert!(d.steps.is_empty(), "the failed walk isn't cached or retried in this gather");
     assert_eq!(d.change_touched(CHANGE), Touched::UNKNOWN);
-    let mut decided = false;
+    let mut waiting = false;
     for request in &requests {
-        if let Request::ChangeDecision { .. } = request {
-            decided = true;
-        }
+        waiting |= matches!(request, Request::ChangeDecision { decision: change::Decision::Wait { .. }, .. });
+        assert!(!matches!(request, Request::Call { op: Op::Write(_), .. }));
     }
-    assert!(decided, "the refused paths still complete the step");
+    assert!(waiting);
 }
 
 #[test]
@@ -957,7 +994,7 @@ fn path_rules_select_merge_waits_gates_panels_and_approval_rows() {
     }
 }
 
-fn queued_fixture() -> Domain {
+pub(super) fn queued_fixture() -> Domain {
     let (mut d, _) = fixture();
 
     fixtures::connect(&mut d);

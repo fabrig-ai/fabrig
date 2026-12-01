@@ -1600,7 +1600,9 @@ fn ordinary_task_problem(text: &mut Text, problem: &tasks::Problem) -> Result<()
         Refusal::Executor => text.add(b"executor"),
         Refusal::Spec => text.add(b"specification"),
         Refusal::Contract => {
-            text.add(b"result contract (words at most the result bound; a person's or a role's report at least 1)")
+            text.add(b"result contract (words at most the result bound; a person's or a role's report at least ")?;
+            text.number(u64::from(jig_domain_tasks::REPORT_FLOOR))?;
+            text.add(b")")
         }
         Refusal::AuthorityShape => text.add(b"authority shape"),
         Refusal::Inputs => text.add(b"historical inputs"),
@@ -1991,7 +1993,7 @@ fn forge_answer_at(text: &mut Text, answer: &api::Answer, at: (u32, u32)) -> Res
             }
             page_end(text, *more, *cut, files.len(), at)?;
         }
-        api::Answer::Compare { before, after, ahead, behind, files, changed } => {
+        api::Answer::Compare { before, after, ahead, behind, files, changed, .. } => {
             text.commit(after)?;
             text.add(b" is ")?;
             text.number(*ahead)?;

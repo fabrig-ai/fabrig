@@ -2,7 +2,7 @@ use jig_domain_tasks::{
     self as tasks, Active, Cancel, CapacityCause, Class, End, Event, Hold, Key, Mode, Owner, Party, Phase, PlacedHold,
     Proposal, ProposalAction, ProposalHolder, ProposalState, Refusal, Release, Scope, Stored,
 };
-use jig_tasks_world::{LIMITS, Reply, World, task};
+use jig_tasks_world::{LIMITS, PERSON_REPORT_LIMITS, Reply, World, task, task_for};
 
 const STOP_HOLD: u64 = 100;
 
@@ -495,12 +495,11 @@ fn placed_releases_match_cause_releases_for_agents_and_people() {
     // An agent is activated once; a person needs no executor request.
     const CASES: [(tasks::Executor, u32); 2] = [(AGENT, 1), (PERSON_EXECUTOR, 0)];
     for (executor, requests) in CASES {
-        let mut cause = World::new(PROCEDURE_SEED, LIMITS);
-        let mut placed = World::new(PROCEDURE_SEED, LIMITS);
+        let mut cause = World::new(PROCEDURE_SEED, PERSON_REPORT_LIMITS);
+        let mut placed = World::new(PROCEDURE_SEED, PERSON_REPORT_LIMITS);
         for w in [&mut cause, &mut placed] {
-            let mut new = task(RELEASED_TASK, &[]);
-            new.executor = executor;
-            w.make(PROCEDURE_OWNER, vec![new]);
+            let new = task_for(RELEASED_TASK, &[], executor);
+            assert_eq!(w.make(PROCEDURE_OWNER, vec![new]), Reply::Made(vec![RELEASED_TASK]));
         }
         cause.send(Event::Hold { task: RELEASED_TASK, why: Hold::Stopped });
         stop(&mut placed, RELEASED_TASK, 1, PROCEDURE_HOLD);

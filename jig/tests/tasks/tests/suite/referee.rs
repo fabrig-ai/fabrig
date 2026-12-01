@@ -550,6 +550,7 @@ fn message_and_escalation_referee_rejects_lost_delivery_and_missing_holder() {
         at: Wall::EPOCH,
         hits: 1,
         eligible: false,
+        each: false,
         passed: None,
     };
     let mut judge = Accounting::default();

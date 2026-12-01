@@ -347,6 +347,7 @@ fn the_landing_branch_reads_its_workflows_again_only_when_they_may_have_changed(
                 let call = expect_read(&mut d, Read::Compare { before: [3; 32], after: TIP });
                 let result = match files {
                     Some(path) => Ok(Answer::Compare {
+                        base: None,
                         before: [3; 32],
                         after: TIP,
                         files: Box::new([path.into()]),

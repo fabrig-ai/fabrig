@@ -128,6 +128,8 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `forge.follow_message_bytes` | bytes | 512 | next start | Message bytes retained per follow commit. |
 | `forge.follow_skips` | count | 8 | next start | Skips retained per follow. |
 | `forge.follow_reason_bytes` | bytes | 256 | next start | Bytes per follow skip reason. |
+| `forge.tree_reads` | count | 2,048 | next start | Pages read per walk of two trees. |
+| `forge.tree_bytes` | bytes | 8,388,608 | next start | Answer bytes per walk of two trees. |
 | `forge.landing_rules` | count | 4 | next start | Bounds landing rules per scope. |
 | `forge.brief_sections` | count | 40 | next start | Bounds forge brief sections gathered at once. |
 | `forge.brief_bytes` | bytes | 131,584 | next start | Bounds bytes retained for one gathered forge brief section. |

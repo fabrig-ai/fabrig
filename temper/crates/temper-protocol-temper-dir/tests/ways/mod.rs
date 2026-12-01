@@ -150,7 +150,7 @@ fn stock_deployment() -> DeploymentCharters {
 
 fn judge_ways(reading: &Reading) {
     assert_eq!(
-        reading.judge(Home::Here, &stock_deployment(), &Signers::Owners),
+        reading.judge(Home::Here, &stock_deployment()),
         Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }
     );
 }

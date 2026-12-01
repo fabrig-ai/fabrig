@@ -5,12 +5,12 @@ mod application;
 #[cfg(test)]
 pub(crate) use application::judged_act_outputs;
 mod applications;
-pub(crate) mod approvals;
 mod asks;
 pub(crate) mod calendar;
 pub(crate) mod checkpoints;
 mod copy_hearing;
-pub(crate) mod copy_read;
+pub(crate) mod copy_marks;
+mod copy_read;
 mod diagnostics;
 pub(crate) mod documents_read;
 pub(crate) mod forge_route;
@@ -448,6 +448,7 @@ pub(crate) fn route_engine_requests(
             }
             continue;
         };
+        copy_marks::core_write(domain, &write);
         match write {
             store::Write::Wires => {
                 save(decision, &env.limits, Write::Wires);
@@ -467,10 +468,19 @@ pub(crate) fn route_engine_requests(
                         retired_titles.insert(row.number).expect("one retirement per title list");
                     }
                 }
+                if let core::Record::Core(core::CoreRecord::Settings(core::settings::Record::Revision {
+                    history: false,
+                    revision,
+                })) = &record
+                    && revision.head.number == domain.settings_revision()
+                {
+                    domain.give_deployment_charters();
+                }
                 temper_engine_domain_views::parts::saved(&mut domain.parts, &record);
                 crate::decided::saved(domain, &record, &amended);
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
+                forge_route::owner_answer::saved(domain, &record);
                 findings::escalating::saved(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
                     drop(domain.catch_up.made(row.number));
@@ -924,6 +934,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
     | forge::Event::Ask(jig_domain_contract::Ask::Lifecycle(jig_domain_contract::lifecycle::Ask::CatchUp)) = &event
     {
         temper_engine_domain_views::parts::restored(&mut domain.parts, &domain.forge);
+        copy_marks::restored(domain);
         prepare_wait_catch_up(domain);
         for task in domain.forge.change_tasks() {
             if let Some(row) = domain.forge.procedure_context(task) {
@@ -941,6 +952,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
         let revision = row.revisions.spec;
         domain.forge.refresh_task_hold(*task, hold);
         domain.forge.refresh_spec_revision(*task, revision, &mut out);
+        forge_route::owner_ask::recover(domain, env, decision, *task);
     }
     if let forge::Event::PersonOf { .. } = &event {
         let party = domain.sole_owner;
@@ -1027,11 +1039,28 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
 /// Screen application-specific values before asking the core.
 fn party_act(
     domain: &mut Domain,
+    env: &Env<Limits>,
     mut act: Box<Act>,
     carrying: Option<core::Carrying>,
     models: Box<[Box<[u8]>]>,
     kinds: Box<[crate::KindValue]>,
 ) {
+    let refusal = if let Some(why) = roster_refusal(domain, &act) {
+        Some(why)
+    } else if let Some(why) = forge_route::owner_answer::refusal(domain, env, &act) {
+        Some(why)
+    } else {
+        settings_carrying_refusal(domain, carrying.as_ref(), kinds)
+    };
+    if let Some(why) = refusal {
+        let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
+        let request = Request::Party(crate::PartyRequest::Deliver(Delivery::WebReply {
+            to: reply,
+            reply: people::Reply::Refused(why),
+        }));
+        assert!(now(domain, request), "party refusal door reserved");
+        return;
+    }
     // Only a standalone message was redirected; a question answer or compound keeps its task.
     if !act.compound
         && let Some(Op::Message { task, kind: MessageKind::Words, .. }) = act.ops.get_mut(0)

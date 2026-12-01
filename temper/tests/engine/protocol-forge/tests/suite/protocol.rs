@@ -98,6 +98,9 @@ fn change_row() -> top::ChangeRow {
         effect_account: None,
         producer_failure: None,
         temper_dir_fault: None,
+        owner_ask: None,
+        owner_signed: None,
+        owner_words: None,
         runner_ci: None,
         close_at: None,
         report: Box::new([]),
@@ -593,12 +596,15 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::ChangeRelayStalled { .. }
                 | top::Request::RelayRefusal { .. }
                 | top::Request::Reviewed { .. }
+                | top::Request::OwnerApproval { .. }
+                | top::Request::WithdrawOwnerAsk { .. }
                 | top::Request::Resource { .. }
                 | top::Request::Adopted { .. }
                 | top::Request::Save { .. }
                 | top::Request::SaveTemperRevision { .. }
                 | top::Request::MarkedForges
                 | top::Request::Waits { .. }
+                | top::Request::CopyJudgementErased { .. }
                 | top::Request::PartMarked { .. }
                 | top::Request::Marked { .. }
                 | top::Request::Erase { .. }
@@ -970,6 +976,9 @@ fn a_github_change_waits_out_a_ninety_second_ci_and_merges_on_its_verdict() {
                     match decision {
                         change::Decision::Failed => panic!("unexpected source failure"),
                         change::Decision::Wait { until: at } => until = at,
+                        change::Decision::WaitForOwner { .. } => {
+                            unreachable!("the forge routes the owner wait separately")
+                        }
                         change::Decision::Hold(why) => hold_reason = Some(why),
                         change::Decision::ReplayJudgement(replay) => hold_reason = Some(replay.cause()),
                         change::Decision::Finish { .. } => finished = true,

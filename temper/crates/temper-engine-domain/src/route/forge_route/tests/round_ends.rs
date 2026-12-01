@@ -78,6 +78,7 @@ fn open_pull(number: u64, head: Box<[u8]>, base: Box<[u8]>, commit: api::Commit)
         base,
         commit,
         base_commit: Some(BASE),
+        merge_base: None,
         merged: None,
         mergeable: true,
         ci: api::Ci::Passed,
@@ -416,7 +417,7 @@ impl Round {
             Read::Protection { .. } => Ok(Answer::Protection(None)),
             Read::File { .. } => Err(Error::Missing),
             Read::Compare { before, after } => {
-                Ok(Answer::Compare { before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) })
+                Ok(Answer::Compare { base: None, before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) })
             }
             other => panic!("unexpected round read {other:?}"),
         }

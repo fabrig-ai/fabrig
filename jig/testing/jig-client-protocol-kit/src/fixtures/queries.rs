@@ -34,7 +34,9 @@ pub fn task_lines(story: &crate::client::Story, handle: Handle) -> Option<&c::Ta
 #[must_use]
 pub fn person_tasks() -> List<c::NewTask> {
     let mut tasks = tracked_tasks();
-    tasks.get_mut(0).expect("first member").executor = c::Executor::Person(c::PersonAddress::Party(super::FIRST_OWNER));
+    let person = tasks.get_mut(0).expect("first member");
+    person.executor = c::Executor::Person(c::PersonAddress::Party(super::FIRST_OWNER));
+    person.contract = c::NewContract::Report { words: jig_domain_tasks::REPORT_FLOOR };
     tasks
 }
 #[must_use]

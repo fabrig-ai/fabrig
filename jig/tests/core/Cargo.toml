@@ -7,12 +7,15 @@ license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[lib]
+test = false
+
 [dependencies]
 jig-core-kit.workspace = true
 jig-test-profile.workspace = true
 jig-test-domain.workspace = true
 jig-domain-contract.workspace = true
-jig-domain-core = { workspace = true, features = ["test-access"] }
+jig-domain-core.workspace = true
 jig-domain-tasks.workspace = true
 jig-domain-people.workspace = true
 jig-domain-fleet.workspace = true

@@ -170,7 +170,15 @@ fn prepared_source_moves_skip_only_a_whole_plan_only_comparison() {
         let answer = read(
             &mut d,
             Read::Compare { before: S, after: TIP },
-            Ok(Answer::Compare { before: S, after: TIP, ahead: 1, behind: 0, files: Box::new([path.into()]), changed }),
+            Ok(Answer::Compare {
+                base: None,
+                before: S,
+                after: TIP,
+                ahead: 1,
+                behind: 0,
+                files: Box::new([path.into()]),
+                changed,
+            }),
         );
         let expected = if skip {
             c::Decision::Wait { until: None }

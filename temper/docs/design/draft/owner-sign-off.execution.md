@@ -6,7 +6,7 @@
 
 | Goal | Draft parts | Needs | State |
 |---|---|---|---|
-| O1, exact coverage and the sign-off in Needs you: the walk of the trees with the forge kit's `Tree` reads, GitHub's `Tree` served and Forgejo's end of listing made to agree, bounded by `forge.tree_reads` and `forge.tree_bytes` with `.temper/` first and failing closed, deciding the `.temper/` check's categories and rules' `Touched` at each question's own endpoints; the owners' person task with jig's approval contract over the change's head, opened once, linked durably and withdrawn in the decision that supersedes it; its answer admitted only from a person holding role 0, checked again at admission; the sign-off recorded with the change beside the forge's approvals; no refusal of `ci.toml` for want of a forge account; the `sign-off` wait naming its ask | 3, 4, 5 | nothing | not started |
+| O1, exact coverage and the sign-off in Needs you: the walk of the trees with the forge kit's `Tree` reads, GitHub's `Tree` served and Forgejo's end of listing made to agree, bounded by `forge.tree_reads` and `forge.tree_bytes` with `.temper/` first and failing closed, deciding the `.temper/` check's categories and rules' `Touched` at each question's own endpoints; the owners' person task with jig's approval contract over the change's head, opened once, linked durably and withdrawn in the decision that supersedes it; its answer admitted only from a person holding role 0, checked again at admission; the sign-off recorded with the change beside the forge's approvals; no refusal of `ci.toml` for want of a forge account; the `sign-off` wait naming its ask | 3, 4, 5 | nothing | landed; its walk after landing not yet run |
 
 ## 2. Order
 

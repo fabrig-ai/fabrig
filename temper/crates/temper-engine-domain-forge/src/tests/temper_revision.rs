@@ -198,6 +198,7 @@ impl World {
         panic!("the connector did not settle");
     }
 
+    #[expect(clippy::too_many_lines, reason = "the fixture translates its scripted forge reads and answers together")]
     pub(crate) fn answer_for(&mut self, repository: api::Repository, read: &Read) -> Result<Answer, Error> {
         let raw_read = if let Read::Branch { branch } = read {
             raw::Read::Branch { branch: branch.clone() }
@@ -210,6 +211,12 @@ impl World {
             }
         } else if let Read::File { head, path, .. } = read {
             raw::Read::File { commit: fake::commit_count(head).unwrap(), path: path.clone() }
+        } else if let Read::Tree { object, page } = read {
+            let object = match fake::commit_count(object) {
+                Some(n) if fake::commit_bytes(n) == *object => raw::TreeOf::Commit(n),
+                _ => raw::TreeOf::Tree(object[..20].try_into().unwrap()),
+            };
+            raw::Read::GitTree { object, page: *page, limit: self.env.limits.client.rows }
         } else if let Read::Compare { before, after } = read {
             raw::Read::Compare {
                 base: fake::commit_count(before).unwrap(),
@@ -252,12 +259,33 @@ impl World {
         } else if let raw::Answer::Comparison { base, head, ahead, behind, files, .. } = answer {
             let changed = u64::try_from(files.len()).unwrap();
             Ok(Answer::Compare {
+                base: None,
                 before: fake::commit_bytes(base),
                 after: fake::commit_bytes(head),
                 ahead,
                 behind,
                 changed,
                 files: files.into_vec().into_iter().map(|f| f.path).collect(),
+            })
+        } else if let raw::Answer::GitTree { entries, truncated } = answer {
+            Ok(Answer::Tree {
+                more: truncated || entries.len() == usize::try_from(self.env.limits.client.rows).unwrap(),
+                entries: entries
+                    .into_iter()
+                    .map(|entry| {
+                        let mut object = [0; 32];
+                        object[..20].copy_from_slice(&entry.object);
+                        api::TreeEntry {
+                            name: entry.name,
+                            mode: entry.mode,
+                            object,
+                            kind: match entry.kind {
+                                raw::TreeEntryKind::Tree => api::TreeEntryKind::Tree,
+                                raw::TreeEntryKind::Blob => api::TreeEntryKind::Blob,
+                            },
+                        }
+                    })
+                    .collect(),
             })
         } else if let Read::File { head, path, max_bytes } = read {
             if let raw::Answer::File(mut bytes) = answer {

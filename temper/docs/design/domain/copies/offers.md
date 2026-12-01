@@ -243,7 +243,7 @@ milestone (3.3).
 ### 3.1 Refusals, and a landing exit
 
 1. **Refusals, in order, nothing made:** a task that isn't a chat, or
-   has ended; a sender who isn't its requester; an offer it has never
+   has ended, its close begun counting so (`README.md`, 5); a sender who isn't its requester; an offer it has never
    made; one superseded, naming the newest of its way; one retired,
    saying its base moved; one landed; one starting or started, naming
    its work, ``offer 5 started task 812``; for a landing exit's offer,

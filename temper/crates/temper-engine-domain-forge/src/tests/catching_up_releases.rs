@@ -650,14 +650,23 @@ fn landing_criteria_wait_until_rebuild_and_the_fresh_reads() {
         entries: Box::new([]),
     };
     let mut d = restored(C, Box::new([Stored::Change(Box::new(change)), Stored::Landing(row.clone())]));
-    assert_eq!(landing::judge(&d, &row, Criterion::Ci, fixtures::HEAD, &evidence, &[]), Some(JudgeVerdict::Wait));
+    assert_eq!(
+        landing::judge(&d, &row, Criterion::Ci, fixtures::HEAD, &evidence, (&[], None)),
+        Some(JudgeVerdict::Wait)
+    );
     begin(&mut d);
-    assert_eq!(landing::judge(&d, &row, Criterion::Ci, fixtures::HEAD, &evidence, &[]), Some(JudgeVerdict::Wait));
+    assert_eq!(
+        landing::judge(&d, &row, Criterion::Ci, fixtures::HEAD, &evidence, (&[], None)),
+        Some(JudgeVerdict::Wait)
+    );
     let done = finish_reads(&mut d, Some(fixtures::HEAD));
     assert!(done.contains(&Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Done {
         stage: RestartStage::ReadAfresh
     }))));
-    assert_eq!(landing::judge(&d, &row, Criterion::Ci, fixtures::HEAD, &evidence, &[]), Some(JudgeVerdict::Met));
+    assert_eq!(
+        landing::judge(&d, &row, Criterion::Ci, fixtures::HEAD, &evidence, (&[], None)),
+        Some(JudgeVerdict::Met)
+    );
 }
 
 #[test]

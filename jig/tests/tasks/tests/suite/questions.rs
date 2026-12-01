@@ -1,6 +1,8 @@
 //! Requester question keeps and task-batched exits (domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md).
 use jig_domain_tasks::{self as tasks, Cancel, *};
-use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY, Reply, World, task};
+use jig_tasks_world::{
+    LIMITS, PERSON, PERSON_PARTY, PERSON_REPORT_EXTRA, PERSON_REPORT_LIMITS, Reply, World, person_report, task,
+};
 use skein_lib::{Queue, ReplyTo, Token, Wall};
 
 mod deferrals;
@@ -38,6 +40,7 @@ fn message_words(world: &mut World, source: Party, target: u64, number: u64, kin
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         },
@@ -53,6 +56,12 @@ fn pair_with_asks(asks: bool) -> World {
 }
 
 fn pair_with_limits(asks: bool, limits: &Limits) -> World {
+    let mut world = unclaimed_pair(asks, limits);
+    world.claim(ASKER, ATTEMPT);
+    world
+}
+
+fn unclaimed_pair(asks: bool, limits: &Limits) -> World {
     let mut world = World::new(880, *limits);
     let mut parent = task(REQUESTER, &[]);
     parent.numbers.budget = 1_000;
@@ -63,7 +72,6 @@ fn pair_with_limits(asks: bool, limits: &Limits) -> World {
     child.funder = Funder::Task(REQUESTER);
     child.wake.answers = false;
     world.make(Party::Task(REQUESTER), vec![child]);
-    world.claim(ASKER, ATTEMPT);
     world
 }
 
@@ -155,14 +163,19 @@ fn a_question_keep_permits_cancellation() {
 
 #[test]
 fn a_question_through_a_person_task_keeps_nothing() {
-    let mut world = pair();
-    let mut person = task(PERSON_TASK, &[]);
-    person.executor = Executor::Person(PersonAddress::Person(PERSON));
+    let mut world = unclaimed_pair(true, &PERSON_REPORT_LIMITS);
+    world.claim_budget(ASKER, ATTEMPT, 80); // Leave 20 for its person delegate.
+    assert_eq!(message(&mut world, Party::Task(ASKER), REQUESTER, QUESTION, MessageKind::Question), Reply::Done);
+    assert_eq!(
+        message(&mut world, Party::Task(REQUESTER), ASKER, ANSWER, MessageKind::Answer { question: QUESTION }),
+        Reply::Done
+    );
+    let mut person = person_report(PERSON_TASK, &[], PersonAddress::Person(PERSON));
     person.funder = Funder::Task(ASKER);
     person.numbers.budget = 20;
     person.authority.budget.spend = 20;
-    world.make(Party::Task(ASKER), vec![person]);
-    message(&mut world, Party::Task(ASKER), PERSON_TASK, QUESTION, MessageKind::Words);
+    assert_eq!(world.make(Party::Task(ASKER), vec![person]), Reply::Made(vec![PERSON_TASK]));
+    assert_eq!(message(&mut world, Party::Task(ASKER), PERSON_TASK, LATER_QUESTION, MessageKind::Words), Reply::Done);
     assert!(world.record(ASKER).questions.is_empty());
     // Detachment is a separate task rule; finishing with delegate cancellation
     // demonstrates that words introduced no question keep.
@@ -409,6 +422,7 @@ fn person_asked_with(limits: &Limits) -> World {
             at: Wall::EPOCH,
             hits: 1,
             eligible: false,
+            each: false,
             passed: None,
         },
     });
@@ -437,6 +451,7 @@ fn person_reply_with(world: &mut World, person: u64, words: &[u8]) -> Reply {
             at: Wall::EPOCH,
             hits: 1,
             eligible: false,
+            each: false,
             passed: None,
         },
     })
@@ -1102,7 +1117,7 @@ fn an_open_question_does_not_poll_while_something_can_bring_the_answer() {
         AwaitingAnswer::Resuming,
         AwaitingAnswer::Standing,
     ] {
-        let mut world = World::new(883, LIMITS);
+        let mut world = World::new(883, PERSON_REPORT_LIMITS);
         let mut parent = task(REQUESTER, &[]);
         parent.numbers.budget = 1_000;
         parent.authority.budget.spend = 1_000;
@@ -1144,8 +1159,7 @@ fn an_open_question_does_not_poll_while_something_can_bring_the_answer() {
                 assert_eq!(response(&mut world, |reply_to| Event::Propose { reply_to, proposal }), Reply::Done);
             }
             AwaitingAnswer::Person => {
-                let mut person = task(PERSON_TASK, &[]);
-                person.executor = Executor::Person(PersonAddress::Person(PERSON));
+                let mut person = person_report(PERSON_TASK, &[], PersonAddress::Person(PERSON));
                 person.numbers.budget = 20;
                 person.authority.budget.spend = 20;
                 person.funder = Funder::Task(REQUESTER);
@@ -1319,11 +1333,12 @@ fn subscribing_goal(limits: &Limits) -> World {
     goal.authority.budget.spend = 1_000;
     assert_eq!(world.make(PERSON_PARTY, vec![goal]), Reply::Made(vec![GOAL]));
     let delegates = [GOAL_CHILD, GOAL_PEER, GOAL_PERSON].map(|number| {
-        let mut delegate = task(number, &[]);
+        let mut delegate = if number == GOAL_PERSON {
+            person_report(number, &[], PersonAddress::Person(PERSON))
+        } else {
+            task(number, &[])
+        };
         delegate.funder = Funder::Task(GOAL);
-        if number == GOAL_PERSON {
-            delegate.executor = Executor::Person(PersonAddress::Person(PERSON));
-        }
         delegate
     });
     assert_eq!(world.make(Party::Task(GOAL), delegates.into()), Reply::Made(vec![23, 25, 35]));
@@ -1379,7 +1394,14 @@ fn replace_interest(world: &mut World, obsolete: u64, subscription: Subscription
 
 #[test]
 fn an_active_goals_subscription_limit_names_task_and_timer_refusals() {
-    let mut world = subscribing_goal(&Limits { subscriptions: 4, inbox_messages: 12, ..LIMITS });
+    // Three delegates and five subscriptions each reserve result bytes.
+    const INBOX_BYTES: u32 = LIMITS.inbox_bytes + 8 * PERSON_REPORT_EXTRA;
+    let mut world = subscribing_goal(&Limits {
+        subscriptions: 4,
+        inbox_messages: 12,
+        inbox_bytes: INBOX_BYTES,
+        ..PERSON_REPORT_LIMITS
+    });
     for subscription in [
         task_interest(1, GOAL_CHILD),
         task_interest(2, GOAL_PEER),
@@ -1401,9 +1423,14 @@ fn an_active_goals_subscription_limit_names_task_and_timer_refusals() {
 fn an_active_goals_subscription_inbox_reservations_outlive_a_read() {
     // The goal keeps core news, three delegates' results and a person-stall slot.
     // Two standing interests then fill either the message or byte bound alone.
-    for limits in
-        [Limits { inbox_messages: 7, run_inbox: 7, ..LIMITS }, Limits { message_bytes: 16, inbox_bytes: 176, ..LIMITS }]
-    {
+    // Three delegates and two subscriptions each reserve the whole result bound.
+    const EXTRA_BYTES: u32 = 5 * PERSON_REPORT_EXTRA;
+    const BYTES_AT_MESSAGE_EDGE: u32 = LIMITS.inbox_bytes + EXTRA_BYTES;
+    const BYTES_AT_BYTE_EDGE: u32 = 176 + EXTRA_BYTES;
+    for limits in [
+        Limits { inbox_messages: 7, run_inbox: 7, inbox_bytes: BYTES_AT_MESSAGE_EDGE, ..PERSON_REPORT_LIMITS },
+        Limits { message_bytes: 16, inbox_bytes: BYTES_AT_BYTE_EDGE, ..PERSON_REPORT_LIMITS },
+    ] {
         let mut world = subscribing_goal(&limits);
         assert_eq!(subscribe_goal(&mut world, task_interest(1, GOAL_CHILD)), Reply::Done);
         assert_eq!(subscribe_goal(&mut world, timer_interest(2)), Reply::Done);
@@ -1421,6 +1448,7 @@ fn an_active_goals_subscription_inbox_reservations_outlive_a_read() {
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                each: false,
                 passed: None,
             },
         });

@@ -28,6 +28,7 @@ fn proposing_world() -> World {
 fn person_task(person: u64) -> engine::Delegate {
     let mut member = report_delegate(b"May I continue?", Box::new([]));
     member.executor = tasks::Executor::Person(tasks::PersonAddress::Person(person));
+    member.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     member.authority.tools = tasks::Tools(0);
     member
 }

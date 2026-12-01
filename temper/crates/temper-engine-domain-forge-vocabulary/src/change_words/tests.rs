@@ -885,6 +885,17 @@ fn a_persons_request_repair_words_open_with_its_head() {
 }
 
 #[test]
+fn an_owner_repair_brief_names_the_head_and_quotes_the_answer() {
+    let mut row = change_row(Some(42));
+    row.owner_words = Some(b"Keep the protected CI gate.".as_slice().into());
+    let why = super::forge_change::Repair::Owner { head: SHA1 };
+    let expected = b"An owner of the project asked for changes to this landing in temper, at abcdef012345:\nKeep the protected CI gate.\n";
+    let bound = u32::try_from(expected.len() + super::REPAIR_PRESERVATION.len()).unwrap();
+    let words = super::repair_words(&row, why, None, &[], bound).unwrap();
+    assert_eq!(words.as_ref(), skein_lib::bytes::concat(&[expected, super::REPAIR_PRESERVATION]).as_ref());
+}
+
+#[test]
 fn a_gate_repairs_words_open_with_its_number_kind_and_head() {
     use super::forge_change::{Freshness, Gate, GateKind, Repair};
     let mut row = change_row(Some(42));
@@ -1197,6 +1208,7 @@ fn preservation_words_yield_to_the_current_request_and_answers() {
     assert!(super::resolution_words(None, &[], u32::try_from(compact.len() - 1).unwrap()).is_none());
 }
 
+#[expect(clippy::too_many_lines, reason = "the fixture names each field of the change row")]
 fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
     use super::{forge, forge_change as change};
     forge::ChangeRow {
@@ -1287,6 +1299,9 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         effect_account: None,
         producer_failure: None,
         temper_dir_fault: None,
+        owner_ask: None,
+        owner_signed: None,
+        owner_words: None,
         runner_ci: None,
         close_at: None,
         report: Box::new([]),
@@ -1512,7 +1527,8 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
                             | Repair::Semantic
                             | Repair::Gate(_)
                             | Repair::Review { .. }
-                            | Repair::TemperDir { .. } => before,
+                            | Repair::TemperDir { .. }
+                            | Repair::Owner { .. } => before,
                         };
                         assert!(preservation.ends_with(super::REPAIR_PRESERVATION));
                     }

@@ -34,7 +34,6 @@ impl State {
         self.port.bytes
     }
 
-    #[cfg(feature = "test-access")]
     pub(crate) const fn pieces_dropped(&self) -> u64 {
         self.port.pieces_dropped
     }

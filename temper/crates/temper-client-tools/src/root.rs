@@ -33,6 +33,7 @@ pub struct Root {
     landings: crate::landing::Landings,
     devices: crate::push::Devices,
     attention: crate::attention::Attention,
+    decisions: crate::decided::Decisions,
     findings: crate::finding::Findings,
     follows: crate::follow::Follows,
     tiers: crate::tier::Tiers,
@@ -108,6 +109,7 @@ impl Root {
             landings: crate::landing::Landings::new(),
             devices: crate::push::Devices::new(),
             attention: crate::attention::Attention::new(rows),
+            decisions: crate::decided::Decisions::new(rows, seed),
             findings: crate::finding::Findings::new(),
             follows: crate::follow::Follows::new(),
             tiers: crate::tier::Tiers::new(),
@@ -233,6 +235,7 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
             let active = active
                 .saturating_add(root.devices.calls())
                 .saturating_add(root.attention.calls())
+                .saturating_add(root.decisions.calls())
                 .saturating_add(root.tiers.calls())
                 .saturating_add(root.opens.calls())
                 .saturating_add(root.ways.calls())
@@ -247,13 +250,31 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 root.next = call_number.checked_add(1);
                 root.patience
                     .insert(call_number, (number, env.now.saturating_add(crate::limits::call_deadline(&call))));
-                let forge = crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name
-                    == crate::adopt::ROW.name;
+                let table = crate::table::TOOLS;
+                let name = table.get(usize::from(call.tool)).expect("parsed tool").name;
                 let called = runner::Called { number, call_number, call, json, value };
                 if crate::push::owns(&called.call) {
                     crate::push::call(&mut root.devices, &root.client, env, called, &mut child);
-                } else if crate::attention::owns(&called.call) {
-                    crate::attention::call(&mut root.attention, &root.client, env, called, &mut child);
+                } else if crate::attention::owns(name) {
+                    crate::attention::call(
+                        &mut root.attention,
+                        crate::forge::me(&root.client),
+                        env.limits.domain.forge,
+                        &env.limits.tools,
+                        table,
+                        called,
+                        &mut child,
+                    );
+                } else if crate::decided::owns(name) {
+                    crate::decided::call(
+                        &mut root.decisions,
+                        crate::forge::me(&root.client),
+                        env.limits.domain.forge,
+                        &env.limits.tools,
+                        table,
+                        called,
+                        &mut child,
+                    );
                 } else if crate::finding::owns(&called.call) {
                     crate::finding::call(&mut root.findings, &root.client, env, called, &mut child);
                 } else if crate::making::owns(&called.call) {
@@ -276,7 +297,7 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                     crate::forges::call(&mut root.forges, &root.client, env, called, &mut child);
                 } else if crate::drafts::owns(&called.call) {
                     crate::drafts::call(&mut root.drafts, &root.client, env, called, &mut child);
-                } else if forge {
+                } else if name == crate::adopt::ROW.name {
                     crate::forge::call(&mut root.adopter, &root.client, &env.limits, called, &mut child);
                 } else {
                     runner::call(&mut root.runner, &root.client, &tools_env(env), called, &mut child);
@@ -542,7 +563,24 @@ fn route_owner(
                 legacy_start(root, env, legacy, child);
             }
             crate::push::told(&mut root.devices, &root.client, env, &told, child);
-            crate::attention::told(&mut root.attention, &root.client, env, &told, child);
+            crate::attention::told(
+                &mut root.attention,
+                &root.client,
+                env.limits.domain.forge,
+                &env.limits.tools,
+                DIAGNOSTIC_PREFIX,
+                &told,
+                child,
+            );
+            crate::decided::told(
+                &mut root.decisions,
+                &root.client,
+                &env.limits.domain,
+                &env.limits.tools,
+                DIAGNOSTIC_PREFIX,
+                &told,
+                child,
+            );
             crate::finding::told(&mut root.findings, &root.client, env, &told, child);
             crate::making::told(&mut root.maker, &root.client, env, &told, child);
             crate::tier::told(&mut root.tiers, env, &told, child);
@@ -562,7 +600,10 @@ fn route_owner(
     if me_changed {
         crate::way::ready(&mut root.ways, &root.client, env, child);
         crate::push::ready(&mut root.devices, &root.client, env, child);
-        crate::attention::ready(&mut root.attention, &root.client, env, child);
+        let me = crate::forge::me(&root.client);
+        let table = crate::table::TOOLS;
+        crate::attention::ready(&mut root.attention, me, env.limits.domain.forge, table, child);
+        crate::decided::ready(&mut root.decisions, me, env.limits.domain.forge, table, child);
         crate::finding::ready(&mut root.findings, &root.client, env, child);
         crate::drafts::ready(&mut root.drafts, &root.client, env, child);
         crate::change::open::ready(&mut root.opens, &root.client, env, child);
@@ -660,6 +701,23 @@ mod tests;
 #[derive(Debug)]
 pub struct Parts;
 impl jig::render::Parts for Parts {
+    fn inbox_watch(&self, subject: runner::inbox::Subject) -> Option<jig_client::Watchable> {
+        Some(crate::inbox::watch(subject))
+    }
+    fn inbox_delivery(
+        &self,
+        subject: runner::inbox::Subject,
+        record: &jig_client::Family,
+        inbox: &mut runner::inbox::Inbox,
+    ) -> bool {
+        crate::inbox::delivery(subject, record, inbox)
+    }
+    fn inbox_offers_text(&self, inbox: &runner::inbox::Inbox, out: &mut jig::render::Text) {
+        crate::inbox::offers_text(inbox, out);
+    }
+    fn inbox_offers_json(&self, inbox: &runner::inbox::Inbox, out: &mut skein_json::writer::Encoder) {
+        crate::inbox::offers_json(inbox, out);
+    }
     fn task_details_read(&self, project: u32, task: u64) -> Option<jig_client::Readable> {
         Some(crate::copy::read(project, task))
     }

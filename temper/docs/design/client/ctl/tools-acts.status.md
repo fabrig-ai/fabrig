@@ -1,7 +1,6 @@
 # tools-acts: status
 
-2026-11-30. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
-
+2026-12-01. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
 - **Departs:** 1, the `task cancel` row: on a chat holding a copy, a
   same-key retry is replayed only from the kept request. A fresh rebuild

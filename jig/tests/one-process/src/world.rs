@@ -163,6 +163,11 @@ fn service_chat(inherited: &Inherited, chat: fixtures::Chat) -> Proc {
     };
     let mut host =
         start_service_with_agent(root, worker, Some(inherited.signal), fixtures::prepared(chat), None, &agent);
+    if chat == fixtures::Chat::Drawn {
+        let mut limits = fixtures::store_limits().root.core;
+        limits.tasks.result_bytes = jig_domain_tasks::REPORT_FLOOR;
+        host.codec = jig_protocol_store::codec::limits(&limits).expect("drawn chat fixture codecs");
+    }
     if chat == fixtures::Chat::DelegateWait {
         host.wire = crate::referee::agent::Wire::for_park();
     }

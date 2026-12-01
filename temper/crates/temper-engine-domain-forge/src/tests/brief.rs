@@ -588,7 +588,7 @@ fn a_pull_section_reads_its_own_tasks_moved_head() {
         assert!(brief::brief_answer(
             &mut d,
             owner,
-            Ok(Answer::Compare { before, after, files: Box::new([]), ahead: 0, behind: 0, changed: 0 }),
+            Ok(Answer::Compare { base: None, before, after, files: Box::new([]), ahead: 0, behind: 0, changed: 0 }),
             LIMITS.client.rows,
             env().now,
             &mut out
@@ -746,6 +746,7 @@ fn a_late_brief_answer_for_completed_work_is_dropped() {
         row.change.state = change::State::Landed { since: env().wall, merge: fixtures::BASE };
         let answer = if compared {
             Answer::Compare {
+                base: None,
                 before: HEAD,
                 after: fixtures::BASE,
                 files: Box::new([]),
@@ -862,6 +863,7 @@ fn resolution_section(files: Box<[skein_forge::api::File]>) -> Box<[u8]> {
         &mut d,
         owner,
         Ok(Answer::Compare {
+            base: None,
             before: HEAD,
             after: fixtures::BASE,
             files: Box::default(),
@@ -940,7 +942,7 @@ fn non_text_pull_section(state: change::State, head: [u8; 32], files: Box<[skein
     assert!(brief::brief_answer(
         &mut d,
         owner,
-        Ok(Answer::Compare { before, after, files: Box::new([]), ahead: 0, behind: 1, changed: 0 }),
+        Ok(Answer::Compare { base: None, before, after, files: Box::new([]), ahead: 0, behind: 1, changed: 0 }),
         LIMITS.client.rows,
         env().now,
         &mut out
@@ -2030,6 +2032,7 @@ fn oversized_files_name_the_count_only_when_the_pull_gave_one() {
             &mut d,
             owner,
             Ok(Answer::Compare {
+                base: None,
                 before: HEAD,
                 after: fixtures::BASE,
                 files: Box::new([]),

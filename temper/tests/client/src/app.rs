@@ -356,6 +356,29 @@ impl App for Temper {
         }
         seen
     }
+    fn seen_view(view: &Self::View) -> Vec<Seen> {
+        use domain::pages::{self, needs};
+        let mut seen = Self::seen(Self::tree(view));
+        let View::Person(view) = view else { return seen };
+        // Decode only the Undo buttons the person can press in this tree:
+        // their rendered actions identify the held lines, including a toast.
+        for node in view.tree().nodes() {
+            if node.role == skein_ui::Role::Button
+                && node.name.as_deref() == Some(b"Undo")
+                && let Some(domain::Event::Act {
+                    action:
+                        Action::Pages(pages::Act::Needs(needs::Act::Undo { subject: needs::Subject::Object(object) })),
+                }) = view::event(view, node.id, Act::Press)
+            {
+                seen.push(Seen::Card {
+                    key: observe::key(object),
+                    state: jig_client_kit::harness::CardSeen::Held,
+                    revision: None,
+                });
+            }
+        }
+        seen
+    }
     fn sent(request: &Request) -> Option<Sent> {
         let Request::Unlinked {
             request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { attempt, key, request, .. } },

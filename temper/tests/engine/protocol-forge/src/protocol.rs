@@ -722,6 +722,7 @@ impl Protocol {
                 | top::Request::MakingAct { .. }
                 | top::Request::ApplicationDone { .. }
                 | top::Request::MarkedForges
+                | top::Request::CopyJudgementErased { .. }
                 | top::Request::PartMarked { .. }
                 | top::Request::Waits { .. }
                 | top::Request::Marked { .. } => {}
@@ -847,6 +848,8 @@ impl Protocol {
                 | top::Request::ChangeRelayStalled { .. }
                 | top::Request::RelayRefusal { .. }
                 | top::Request::Reviewed { .. }
+                | top::Request::OwnerApproval { .. }
+                | top::Request::WithdrawOwnerAsk { .. }
                 | top::Request::News { .. }
                 | top::Request::Read { .. }
                 | top::Request::BriefReady { .. }

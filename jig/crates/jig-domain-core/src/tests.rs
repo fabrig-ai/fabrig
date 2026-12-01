@@ -1198,6 +1198,13 @@ fn documents_clamp_oversized_windows_and_reject_invalid_bounds() {
     assert_eq!(document_bound(&limits.documents), None);
 }
 
+// A single delegate reserves the full result bound, independently of its contract.
+fn admit_person_reports(limits: &mut Limits) {
+    let extra = tasks::REPORT_FLOOR.saturating_sub(limits.tasks.result_bytes);
+    limits.tasks.inbox_bytes = limits.tasks.inbox_bytes.saturating_add(extra);
+    limits.tasks.result_bytes = limits.tasks.result_bytes.max(tasks::REPORT_FLOOR);
+}
+
 fn tree_core() -> (Core, Limits) {
     tree_core_with_kinds(Box::new([]), Box::new([]))
 }
@@ -1647,7 +1654,8 @@ fn documents_proposal_tracks_the_current_holder_and_funding_after_a_pass() {
 
 #[test]
 fn person_address_proposals_keep_the_named_revision_and_actual_beforefacts() {
-    let (mut core, limits) = tree_core();
+    let (mut core, mut limits) = tree_core();
+    admit_person_reports(&mut limits);
     let root = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
     send_task(
         &mut core,
@@ -1663,6 +1671,7 @@ fn person_address_proposals_keep_the_named_revision_and_actual_beforefacts() {
     );
     let mut child = new_row(&core, 2, tasks::Funder::Task(1), None);
     child.executor = tasks::Executor::Person(tasks::PersonAddress::Role(u32::MAX));
+    child.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     send_task(
         &mut core,
         &limits,
@@ -1922,6 +1931,7 @@ fn question_document(words: &[u8], bound: u32) -> Question {
                     at: Wall::from_nanos(9),
                     hits: 1,
                     eligible: true,
+                    each: false,
                     passed: None,
                 },
             },
@@ -1977,6 +1987,7 @@ fn documents_question_words_are_bounded_and_answered_questions_end() {
                     at: Wall::from_nanos(9),
                     hits: 1,
                     eligible: true,
+                    each: false,
                     passed: None,
                 },
             },
@@ -2056,6 +2067,7 @@ fn documents_question_words_are_bounded_and_answered_questions_end() {
                     at: Wall::from_nanos(10),
                     hits: 1,
                     eligible: true,
+                    each: false,
                     passed: None,
                 },
             },
@@ -4023,6 +4035,7 @@ fn stored_reply_reads_exact_child_activity_and_preserves_original_word_facts() {
         at: Wall::from_nanos(17),
         hits: 2,
         eligible: true,
+        each: false,
         passed: None,
     };
     let line = tasks::ActivityLine {

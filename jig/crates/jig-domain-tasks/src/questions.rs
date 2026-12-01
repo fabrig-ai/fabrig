@@ -267,6 +267,7 @@ fn offered_word(asker: u64, question: u64, offer: &QuestionOffer) -> Option<Word
         at: offer.since,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     })
 }
@@ -546,6 +547,7 @@ fn notice_word(question: u64, by: QuestionAnswerer, notice: &QuestionAnswerNotic
         at: notice.at,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     }
 }
@@ -717,6 +719,7 @@ fn append_notice(
         at: env.wall,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     };
     let admission = if word.kind == MessageKind::QuestionOwed {

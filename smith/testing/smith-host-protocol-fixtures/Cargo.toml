@@ -7,6 +7,9 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[lib]
+test = false
+
 [dependencies]
 smith-host-protocol.workspace = true
 smith-channel.workspace = true

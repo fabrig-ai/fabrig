@@ -227,7 +227,7 @@ record LandingRepair
 record LandedBelow = c::Landed
 record LandingBelow by hand
 record LandingRepairAt
-enum Repair = c::Repair { gate tuple, review { commit = head }, temper_dir { commit = head } }
+enum Repair = c::Repair { gate tuple, review { commit = head }, temper_dir { commit = head }, owner { commit = head } }
 record RepairValue stands for why
 record DelegateGate
 record MergeDelegate
@@ -287,6 +287,7 @@ record Questions = c::Questions { open slice, waiting slice, answered slice, ame
 record ChangeFailure
 enum ChangeEnding = d::Ending
 record SignOff = d::SignOff { at via s::wall }
+record OwnerAsk = d::OwnerAsk { since via s::wall }
 record ChangeFollows = d::ChangeFollows { commits slice }
 enum Phase = temper_engine_domain_forge_issues::Phase
 record PlanItem = temper_engine_domain_forge_issues::PlanItem { text via s::text }

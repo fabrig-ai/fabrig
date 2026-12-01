@@ -14,7 +14,8 @@ pub(crate) enum Admission {
     Refusable,
     /// Its sender already kept one slot and its maximum bytes.
     RoomKept,
-    /// A subscription or amendment replaces its earlier unread hint.
+    /// A subscription or amendment replaces its earlier unread hint, unless
+    /// the connector requested a separate entry and the inbox has room.
     Merged,
 }
 
@@ -119,17 +120,21 @@ pub(crate) fn prepare_staged(
                 return None;
             }
         }
+        Admission::Merged if word.each => {
+            word.each = room_staged(domain, staged, limits, number, 1, word.words.len());
+        }
         Admission::RoomKept | Admission::Merged => {}
     }
     let activity_word = word.clone();
     let previous = if task.last_message == 0 { None } else { Some(task.last_message) };
     let key = match admission {
-        Admission::Merged => merge_key(&word.kind),
-        Admission::Refusable | Admission::RoomKept => None,
+        Admission::Merged if !word.each => merge_key(&word.kind),
+        Admission::Merged | Admission::Refusable | Admission::RoomKept => None,
     };
     let mut inbox = List::with_capacity(limits.inbox_messages.saturating_add(3));
     for old in task.inbox {
-        if key.is_some()
+        if !old.each
+            && key.is_some()
             && key == merge_key(&old.kind)
             && !match &task.grace {
                 Some(grace) => grace.message == old.number,

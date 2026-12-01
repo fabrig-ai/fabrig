@@ -62,7 +62,8 @@ pub(super) fn landing(reason: change::Repair) -> bool {
         | change::Repair::Semantic
         | change::Repair::Gate(_)
         | change::Repair::Review { .. }
-        | change::Repair::TemperDir { .. } => false,
+        | change::Repair::TemperDir { .. }
+        | change::Repair::Owner { .. } => false,
     }
 }
 

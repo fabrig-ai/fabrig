@@ -95,6 +95,7 @@ pub(crate) fn world() -> PersonWorld {
     bounds.tasks.authority_bytes = 270;
     bounds.tasks.inbox_messages = 8;
     bounds.tasks.inbox_bytes = 8 * bounds.tasks.message_bytes;
+    temper_engine_domain_world::fixtures::admit_person_reports(&mut bounds, 4);
     bounds.tasks.run_inbox = 8;
     bounds.tasks.depth = 4;
     bounds.documents.rows = 12;
@@ -282,6 +283,7 @@ pub(crate) fn world() -> PersonWorld {
         panic!("other task")
     };
     batch[0].executor = people::TaskExecutor::Person(people::PersonAddress::Role(0));
+    batch[0].contract = people::Contract::Report { words: jig_domain_tasks::REPORT_FLOOR };
     batch[0].flags.conversation = false;
     batch[0].flags.listed = true;
     batch[0].budget = people::Budget::Named;

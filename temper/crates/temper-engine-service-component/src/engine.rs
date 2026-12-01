@@ -970,6 +970,10 @@ fn dispatch(engine: &mut Engine) -> bool {
             trace.dispatched(&request);
         }
         route::request(engine, request);
+        // Do not submit a later commit past one the store will never receive.
+        if let Some(Up::Failed { .. }) = engine.store.routed.iter().next_back() {
+            return false;
+        }
         // A scripted neighbour keeps the real root productive across release cycles.
         #[cfg(test)]
         if let Some(trace) = &mut engine.release_trace

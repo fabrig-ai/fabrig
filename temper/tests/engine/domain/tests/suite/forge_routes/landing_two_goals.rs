@@ -162,6 +162,7 @@ fn reviewed_batch(world: &mut World) -> (u64, [(u64, u64); 2]) {
     let a = goal(world, 92, b"Make turn-a");
     let mut latch = temper_engine_domain_world::fixtures::report_delegate(b"Wait for the batch", Box::new([]));
     latch.executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+    latch.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     let engine::CallAnswer::Delegated(made) =
         world.scripted_call(&a, 95, engine::Tool::Delegate { batch: Box::new([latch]) })
     else {

@@ -361,6 +361,7 @@ fn staged_amendment_release(w: &mut World) {
                     at: w.env.wall,
                     hits: 1,
                     eligible: true,
+                    each: false,
                     passed: None,
                 },
             }),

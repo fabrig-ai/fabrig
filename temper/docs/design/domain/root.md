@@ -455,9 +455,19 @@ counted at the root, which sees them all.
   as the store's routing does (jig's `protocol/store/README.md`, 3): a
   record by its key, a proposal through its task's live record, a page
   of notes, a read, a window page by page. It keeps one translation per
-  issued page or point load, and at most one notes page in flight. A
-  joined read past the service's `root.loads.loads` translation room is
-  answered busy to its reader.
+  issued page or point load, and at most one notes page in flight.
+- **Its reads' room.** The engine's reads and the root's joined part
+  reads share one translation room, sized to both their bounds at once:
+  the engine's read lane, `load_slots` and the two reads it keeps for
+  erasure's walks (jig's `domain/engine/decisions.md`, 1.3), and the
+  root's archive reads, `root.loads.loads`, which carry its part reads.
+  So no read either admits is past it. It must be: an erasure page
+  answered busy is asked again at once, so a refusal can never pace
+  those reads. A read past the room all the same is answered busy to its
+  reader (`../protocol/service-routing.md`, 1), and a read the store
+  answers with a failure of its own (a corrupt row) reaches its reader
+  failed, its translation freed with it, so each read takes its room
+  only until its one terminal.
 - **A window's pages.** The service reads a window a page of
   `root.loads.rows` turns at a time, each page the load's next answer in
   the order read, and goes on to the next page in the same load, so a

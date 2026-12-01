@@ -329,6 +329,18 @@ pub fn seal(engine: &mut Engine, wrote: bool, out: &mut Queue<Request>) {
     }
 }
 
+/// Live host pieces the engine did not deliver as text or input.
+#[must_use]
+pub const fn host_pieces_dropped(engine: &Engine) -> u64 {
+    engine.core.hosting.pieces_dropped()
+}
+
+/// Discard queued child observations without changing a decision.
+#[doc(hidden)]
+pub fn drain_facts(engine: &mut Engine, limits: &Limits) {
+    engine.core.drain_facts(limits);
+}
+
 /// Reclaim retired slots at the iteration boundary.
 pub fn reclaim(engine: &mut Engine) {
     engine.core.reclaim();

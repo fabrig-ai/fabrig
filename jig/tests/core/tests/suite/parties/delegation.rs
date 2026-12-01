@@ -585,6 +585,7 @@ fn delegate_has_task_act_reach_and_refuses_ended_and_person_creators() {
     let mut world = person_world(382);
     let mut person = people_member(b"person", 10);
     person.executor = people::TaskExecutor::Person(people::PersonAddress::Role(MEMBER_ROLE));
+    person.contract = people::Contract::Report { words: jig_domain_tasks::REPORT_FLOOR };
     create(&mut world, Box::new([person]));
     delegate(&mut world, 103, G, Box::new([people_member(b"child", 10)]));
     refusal(

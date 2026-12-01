@@ -71,7 +71,7 @@ fn a_signal_during_wires_drains_without_opening_mark_gated_components() {
     let engine = service.engine.as_mut().unwrap();
     unmade(engine);
     engine.store.hold_mark = false;
-    assert!(engine.store.down(mark));
+    engine.store.down(mark).expect("fixture store request admitted");
     drain(&mut service);
     assert!(service.engine.as_ref().unwrap().store.host.mark_durable(), "the stopped start's wires became durable");
 }

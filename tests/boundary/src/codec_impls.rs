@@ -17,3 +17,24 @@ pub fn findings(path: &str, source: &str) -> Vec<String> {
         .map(|line| format!("{path}:{line}: only generated code may implement Record or Field"))
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::{codec_implementation_lines, scan_codec_implementation_lines};
+
+    #[test]
+    fn codec_prefilter_agrees_with_the_full_tokenizer() {
+        for source in [
+            "fn example() {}",
+            "impl Example {}",
+            "fn example(_: Record) {}",
+            "// impl Record for Example {}",
+            r##"r#"impl Field for Example {}"#"##,
+            r#""\"impl Record for Example {}\"""#,
+            "impl codec::Record for Example {}",
+            "macro_rules! example { () => { impl<T> codec::Field<T> for Example {} }; }",
+        ] {
+            assert_eq!(codec_implementation_lines(source), scan_codec_implementation_lines(source), "{source:?}");
+        }
+    }
+}

@@ -27,6 +27,7 @@ fn configuration() -> (root::Config, root::Limits) {
     let (mut config, mut limits) = jig_test_profile::effect_fixture(SEED, false);
     // The fixture offers a charter, a procedure and the owner's person role.
     // A root, the live person task used as an absent person, a procedure and its delegate.
+    jig_test_profile::admit_person_reports(&mut limits, 2);
     limits.engine.tasks.tasks = TASK_SLOTS;
     limits.engine.tasks.project_tasks = TASK_SLOTS;
     limits.engine.tasks.tree_tasks = 3;
@@ -73,6 +74,7 @@ fn world() -> World {
     });
     let mut member = jig_test_profile::fixtures::people_member(b"check the answer", 0);
     member.executor = people::TaskExecutor::Person(people::PersonAddress::Role(ROLE));
+    member.contract = people::Contract::Report { words: tasks::REPORT_FLOOR };
     ask(
         &mut world,
         51,
@@ -173,6 +175,7 @@ fn person_reply(world: &World) -> Option<Refusal> {
 fn party_create(world: &mut World, person: u64) -> Option<Refusal> {
     let mut member = jig_test_profile::fixtures::people_member(b"a named executor", 0);
     member.executor = people::TaskExecutor::Person(people::PersonAddress::Person(person));
+    member.contract = people::Contract::Report { words: tasks::REPORT_FLOOR };
     ask(
         world,
         52,
@@ -471,7 +474,7 @@ fn raw_new(world: &mut World) -> tasks::New {
         executor: tasks::Executor::Person(tasks::PersonAddress::Role(ROLE)),
         llm: None,
         spec: source.spec.clone(),
-        contract: source.contract.clone(),
+        contract: tasks::Contract::Report { words: tasks::REPORT_FLOOR },
         authority: source.authority.clone(),
         deadline: tasks::Deadline::Named,
         numbers: tasks::Numbers { budget: 0, spent: 0, spent_below: 0, reserved: 0 },

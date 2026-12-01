@@ -540,9 +540,11 @@ fn a_procedures_requester_can_answer_only_its_open_question_with_direct_answers_
 
 #[test]
 fn offered_person_handoffs_and_answers_reach_the_child_and_change_the_offer() {
-    let (mut core, limits) = make_tree();
+    let (mut core, mut limits) = make_tree();
+    admit_person_reports(&mut limits);
     let mut row = new_row(&core, 5, tasks::Funder::Period { project: 1, period: 1 }, None);
     row.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
+    row.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     send_task(
         &mut core,
         &limits,
@@ -648,9 +650,11 @@ fn offered_person_handoffs_and_answers_reach_the_child_and_change_the_offer() {
 
 #[test]
 fn a_named_person_can_answer_without_project_membership() {
-    let (mut core, limits) = make_tree();
+    let (mut core, mut limits) = make_tree();
+    admit_person_reports(&mut limits);
     let mut row = new_row(&core, 5, tasks::Funder::Period { project: 1, period: 1 }, None);
     row.executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+    row.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     send_task(
         &mut core,
         &limits,

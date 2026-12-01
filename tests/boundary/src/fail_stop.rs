@@ -116,15 +116,15 @@ pub fn installs_first(mut source: &str) -> bool {
 
 /// Each binary that breaches the rule or cannot be read: `PACKAGE BINARY: PATH: why`.
 #[must_use]
-pub fn breaches<F>(binaries: &[Binary], read: F) -> Vec<String>
+pub fn breaches<'a, F>(binaries: &[Binary], read: F) -> Vec<String>
 where
-    F: Fn(&Binary) -> Result<String, String>,
+    F: Fn(&Binary) -> Result<&'a str, String>,
 {
     binaries
         .iter()
         .filter_map(|binary| {
             let why = match read(binary) {
-                Ok(source) if installs_first(&source) => return None,
+                Ok(source) if installs_first(source) => return None,
                 Ok(_) => "main does not install skein_fail_stop's hook first".to_owned(),
                 Err(why) => format!("cannot read source: {why}"),
             };

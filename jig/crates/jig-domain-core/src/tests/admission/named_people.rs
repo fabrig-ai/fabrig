@@ -11,6 +11,7 @@ const PERIOD: tasks::Funder = tasks::Funder::Period { project: 1, period: 1 };
 fn person_task(core: &Core, number: u64) -> tasks::New {
     let mut row = new_row(core, number, PERIOD, None);
     row.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
+    row.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     row.authority.tools = tasks::Tools(0);
     row.authority.models = tasks::Models::NONE;
     row.authority.budget.spend = 0;
@@ -93,7 +94,8 @@ fn raw_writers_refuse_unknown_people_before_any_child_changes() {
         for named in [PERSON, PERSON_TASK] {
             let case = if named == PERSON { "held" } else { "absent" };
             std::eprintln!("route {route}, named person {named}, case {case}");
-            let (mut core, limits) = tree_core();
+            let (mut core, mut limits) = tree_core();
+            admit_person_reports(&mut limits);
             make_task(&mut core, &limits, PERSON);
             let opens = core.open_person_pool(1, PERSON);
             for event in [opens.0, opens.1].into_iter().flatten() {

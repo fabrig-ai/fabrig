@@ -143,13 +143,26 @@ impl Core {
         ))
     }
 
-    /// Application procedures need no selectable kind; application questions must reach their person's role.
+    /// An application's questions use the task's delegation, except for a procedure's own approval ask.
     pub(crate) fn check_application_person(&self, task: u64, batch: &[tasks::New]) -> Result<(), tasks::Refusal> {
         for member in batch {
             if let tasks::Executor::Person(_) = member.executor {
-                let context = self.tasks.delegation(task).ok_or(tasks::Refusal::Unknown)?;
+                let mut context = self.tasks.delegation(task).ok_or(tasks::Refusal::Unknown)?;
                 let executor =
                     self.delegation_executor(context.project, member.executor).ok_or(tasks::Refusal::Executor)?;
+                if let Some(parent) = self.tasks.task(task)
+                    && procedure_approval(parent, member)
+                {
+                    if context.tasks_left == 0 {
+                        return Err(tasks::Refusal::Tree);
+                    }
+                    if context.authority.delegation.depth == 0 {
+                        return Err(tasks::Refusal::Depth);
+                    }
+                    // Replace only the executor check against this task. The checker still applies
+                    // both current ceilings and keeps the original accounting and depth.
+                    context.authority.delegation.kinds = Box::new([executor.contract()]);
+                }
                 let member = jig_domain_authority::Delegate {
                     executor,
                     authority: crate::translate::tasks_authority(&member.authority),
@@ -241,4 +254,23 @@ impl Core {
         }
         Ok(())
     }
+}
+
+fn procedure_approval(parent: &tasks::TaskRecord, member: &tasks::New) -> bool {
+    let tasks::Executor::Procedure { connector, .. } = parent.executor else { return false };
+    let tasks::Contract::Approval { part, .. } = &member.contract else { return false };
+    let authority = &member.authority;
+    part.connector == connector
+        && part.kind == tasks::PartKind::Procedure
+        && part.key == tasks::PartKey::Number(parent.number)
+        && member.numbers.budget == 0
+        && authority.budget.spend == 0
+        && authority.tools == tasks::Tools(0)
+        && authority.models == tasks::Models::Named(0)
+        && authority.grants.is_empty()
+        && authority.notes == tasks::Scopes(0)
+        && authority.note_resources.is_empty()
+        && authority.delegation.kinds.is_empty()
+        && authority.delegation.tasks == 0
+        && authority.delegation.depth == 0
 }

@@ -1,10 +1,7 @@
 //! Scan source names, comments and literals for the kit vocabulary.
 
-use std::{
-    fs::File,
-    io::{BufRead, BufReader},
-    path::Path,
-};
+use crate::Files;
+use std::{collections::BTreeSet, path::Path};
 
 const CLIENT_SCHEMA: &str = "crates/jig-client-protocol-wire/schema/client-v45.schema";
 const PUBLIC_SCHEMA: &str = "crates/jig-client-protocol-wire/schema/public-v2.schema";
@@ -15,33 +12,60 @@ fn identifier_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_' || byte >= 128
 }
 
-fn codec_module(kit: &Path, name: &str) -> bool {
-    let Some((family, version)) = name.rsplit_once("_v") else {
-        return false;
-    };
-    // Client layouts can have a different path suffix from the frozen family version.
-    let wire_schema = match family {
-        "client" => Some(CLIENT_SCHEMA),
-        "public" => Some(PUBLIC_SCHEMA),
-        _ => None,
-    };
-    if let Some(schema) = wire_schema {
-        let Ok(file) = File::open(kit.join(schema)) else { return false };
-        let header = format!("family jig-{family}-wire {version}");
-        return BufReader::new(file).lines().next().is_some_and(|line| line.is_ok_and(|line| line == header));
+const SCHEMA_DIRECTORIES: [&str; 8] = [
+    "crates/jig-protocol-store-core/schema",
+    "crates/jig-protocol-store-families/schema",
+    "crates/jig-protocol-store-people/schema",
+    "crates/jig-protocol-store-settings/schema",
+    "crates/jig-protocol-store-tasks/schema",
+    "crates/jig-client-view-codec/schema",
+    "crates/jig-client-protocol-wire/schema",
+    "crates/jig-protocol-engine-clients-codec/schema",
+];
+
+pub(crate) struct SchemaNames<'a> {
+    retained: BTreeSet<(&'a str, &'a str)>,
+    client: Option<&'a str>,
+    public: Option<&'a str>,
+}
+
+fn first_line<'a>(files: &Files<'a>, path: &Path) -> Option<&'a str> {
+    let bytes = files.bytes(path).ok()?;
+    let line = bytes.split_inclusive(|&byte| byte == b'\n').next()?;
+    std::str::from_utf8(line).ok()?.lines().next()
+}
+
+impl<'a> SchemaNames<'a> {
+    pub(crate) fn new(files: &Files<'a>, kit: &Path) -> Self {
+        let retained = files
+            .under(kit)
+            .filter_map(|path| {
+                let relative = path.strip_prefix(kit).ok()?;
+                let parent = relative.parent()?.to_str()?;
+                if !SCHEMA_DIRECTORIES.contains(&parent) {
+                    return None;
+                }
+                let stem = relative.file_name()?.to_str()?.strip_suffix(".schema")?;
+                let name = stem.rsplit_once("-v")?;
+                files.is_file(path).then_some(name)
+            })
+            .collect();
+        // Client layouts can have a different path suffix from the frozen family version.
+        let client =
+            first_line(files, &kit.join(CLIENT_SCHEMA)).and_then(|line| line.strip_prefix("family jig-client-wire "));
+        let public =
+            first_line(files, &kit.join(PUBLIC_SCHEMA)).and_then(|line| line.strip_prefix("family jig-public-wire "));
+        Self { retained, client, public }
     }
-    [
-        "crates/jig-protocol-store-core/schema",
-        "crates/jig-protocol-store-families/schema",
-        "crates/jig-protocol-store-people/schema",
-        "crates/jig-protocol-store-settings/schema",
-        "crates/jig-protocol-store-tasks/schema",
-        "crates/jig-client-view-codec/schema",
-        "crates/jig-client-protocol-wire/schema",
-        "crates/jig-protocol-engine-clients-codec/schema",
-    ]
-    .iter()
-    .any(|directory| kit.join(directory).join(format!("{family}-v{version}.schema")).is_file())
+
+    fn codec_module(&self, name: &str) -> bool {
+        let Some((family, version)) = name.rsplit_once("_v") else { return false };
+        match family {
+            "client" => self.client == Some(version),
+            "public" => self.public == Some(version),
+            _ => self.retained.contains(&(family, version)),
+        }
+    }
 }
 
 fn forbidden_name(name: &str, codec: bool) -> bool {
@@ -315,7 +339,7 @@ pub(crate) enum Scan<'a> {
     Vocabulary,
     #[cfg(test)]
     Names,
-    KitNames(&'a Path),
+    KitNames(&'a SchemaNames<'a>),
 }
 
 // Vocabulary searches and the source walk share source locations.
@@ -375,7 +399,8 @@ pub(crate) fn scan(path: &Path, source: &str, words: &[String], mode: Scan<'_>) 
                 && !approval_kind
                 && !approval_input_bound
                 && forbidden_name(name, false)
-                && (!matches!(mode, Scan::KitNames(kit) if codec_module(kit, name)) || forbidden_name(name, true))
+                && (!matches!(mode, Scan::KitNames(schemas) if schemas.codec_module(name))
+                    || forbidden_name(name, true))
             {
                 failures.push(format!("{}:{line}: identifier {name}", path.display()));
             }

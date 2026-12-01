@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 temper-charter-set.workspace = true
+temper-client-tools-attention.workspace = true
 temper-client-tools-history.workspace = true
 temper-client-tools-jig.workspace = true
 skein-push.workspace = true
@@ -33,7 +34,7 @@ skein-scratch.workspace = true
 serde_json.workspace = true
 temper-test-env.workspace = true
 temper-fixtures.workspace = true
-jig-domain-core = { workspace = true, features = ["test-access"] }
+jig-domain-core.workspace = true
 jig-domain-tasks.workspace = true
 jig-domain-people.workspace = true
 jig-test-profile.workspace = true

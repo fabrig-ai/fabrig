@@ -415,10 +415,12 @@ fn unaccepted_follow_with_tables(
             person_executor: true,
             tier: Some(temper_engine_domain_world::tier_runs::Tier::default()),
             spec_bytes: Some(2048),
+            // Tier results already have room. The person question also fits
+            // the relayed message bound.
+            message_bytes: Some(message_bytes.unwrap_or(tasks::REPORT_FLOOR)),
             applications: Some(24),
             inbox_messages: Some(16),
             inbox_bytes: Some(4096),
-            message_bytes,
             tasks_batch: Some(8),
             authority_batch: Some(8),
             task_delegates: Some(16),

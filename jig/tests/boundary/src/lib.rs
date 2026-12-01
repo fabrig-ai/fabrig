@@ -4,7 +4,10 @@ pub mod client_names;
 pub mod manifest;
 pub mod repository;
 
+pub use files::Files;
+
 mod accounts;
+mod files;
 mod names;
 mod tools;
 

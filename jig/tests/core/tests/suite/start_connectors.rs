@@ -615,6 +615,7 @@ fn restored_access_controls_workspace_writers_during_start() {
                 at: h.env.wall,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             };
             let env = h.env.with(h.env.limits.tasks);

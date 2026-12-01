@@ -969,6 +969,7 @@ fn stored_waiting_and_reply_entries_keep_separate_original_contexts_and_activity
         at: Wall::EPOCH,
         hits: 0,
         eligible: true,
+        each: false,
         passed: None,
     }]);
     owner.question_lines = Box::new([tasks::QuestionLine {
@@ -1013,6 +1014,7 @@ fn stored_waiting_and_reply_entries_keep_separate_original_contexts_and_activity
         at: Wall::from_nanos(9),
         hits: 0,
         eligible: true,
+        each: false,
         passed: None,
     };
     let line = tasks::ActivityLine {

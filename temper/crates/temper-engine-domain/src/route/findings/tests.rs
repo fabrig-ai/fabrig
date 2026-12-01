@@ -567,7 +567,7 @@ fn queued_news(domain: &Domain, task: u64) -> Box<[QueuedNews<'_>]> {
         .filter_map(|work| {
             if let Work::Connector(
                 connector,
-                Up::Topics(topics::Up::News { task: to, subscription, topic, class, words }),
+                Up::Topics(topics::Up::News { task: to, subscription, topic, class, each: true, words }),
             ) = work
             {
                 assert_eq!(*connector, Connector(domain.config.forge_connector));
@@ -580,6 +580,40 @@ fn queued_news(domain: &Domain, task: u64) -> Box<[QueuedNews<'_>]> {
             None
         })
         .collect()
+}
+#[test]
+fn two_findings_filed_in_one_decision_wait_separately_for_their_holder() {
+    let (mut domain, mut env, task) = triager();
+    env.limits.tasks.inbox_messages = 8;
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
+    let flake = forge::FileFinding {
+        project: 1,
+        kind: forge::FindingKind::Flake,
+        severity: forge::Severity::Low,
+        area: None,
+        title: b"Flake".as_slice().into(),
+        body: Box::default(),
+    };
+    assert_eq!(
+        file_finding(&mut domain, &env, &mut decision, Filer::Party(1), flake),
+        forge::FileFindingAnswer::Filed { number: 2 }
+    );
+    super::super::route_into(&mut domain, &env, &mut decision);
+
+    let holder = domain.tasks().task(task).unwrap();
+    let subscription = domain.forge.topic_subscriber(task, &forge::Topic::Findings { project: 1 }).unwrap().number;
+    let kind = tasks::MessageKind::News { subscription, class: tasks::NewsClass::Wakes };
+    let mut news = holder.inbox.iter().filter(|word| word.kind == kind);
+    assert_eq!(
+        news.next().map(|word| word.words.as_ref()),
+        Some(b"Finding 1/1 is yours: Red\nred, high, no area\n".as_slice())
+    );
+    assert_eq!(
+        news.next().map(|word| word.words.as_ref()),
+        Some(b"Finding 1/2 is yours: Flake\nflake, low, no area\n".as_slice())
+    );
+    assert!(news.next().is_none());
 }
 #[test]
 fn a_holder_with_one_subscription_slot_left_takes_the_filing_and_news() {

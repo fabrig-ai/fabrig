@@ -200,7 +200,10 @@ impl Story {
     /// The person-parts fixture before sign-in, so a referee can see the first stream open.
     #[must_use]
     pub fn person_parts(seed: u64, edit: impl FnOnce(&mut jig_test_domain::Limits)) -> Self {
-        Self::parts(seed, crate::fixtures::person_batch_config(seed), edit)
+        Self::parts(seed, crate::fixtures::person_batch_config(seed), |limits| {
+            jig_test_profile::admit_person_reports(limits, 0);
+            edit(limits);
+        })
     }
 
     fn parts(seed: u64, mut config: jig_test_domain::Config, edit: impl FnOnce(&mut jig_test_domain::Limits)) -> Self {
@@ -353,8 +356,9 @@ impl Story {
     /// A batch fixture whose owner may create a person task at their held role.
     #[must_use]
     pub fn live_person_batch(seed: u64) -> Self {
-        let mut story =
-            Self::configured(seed, &crate::fixtures::query_limits(), crate::fixtures::person_batch_config(seed));
+        let mut limits = crate::fixtures::query_limits();
+        jig_test_profile::admit_person_reports(&mut limits, 0);
+        let mut story = Self::configured(seed, &limits, crate::fixtures::person_batch_config(seed));
         story.sign_in();
         assert!(story.run_until(|s| s.client.link().state == jig_client::Link::Live, RUNNING_WAIT));
         story

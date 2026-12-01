@@ -179,6 +179,7 @@ impl Reachable {
                 | document::Row::Review(_)
                 | document::Row::CommitMessage(_)
                 | document::Row::Commit(_)
+                | document::Row::TreeEntry(_)
                 | document::Row::Rule(_)
                 | document::Row::Entry { .. }
                 | document::Row::File(_) => return Err(Why::Unexpected),

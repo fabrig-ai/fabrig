@@ -178,6 +178,7 @@ pub(in crate::tests) fn pull(head: [u8; 32]) -> api::Pull {
         base: Box::from(&b"main"[..]),
         commit: head,
         base_commit: Some([2; 32]),
+        merge_base: None,
         merged: None,
         mergeable: true,
         ci: api::Ci::Passed,

@@ -49,6 +49,7 @@ pub const REPOSITORIES: &[(&[u8], &[u8], u32)] = &[(b"acme", b"shop", 7), (b"acm
 pub const PARTY: u64 = 1;
 pub const SEED: u64 = 1101;
 pub const WITHIN: Duration = Duration::from_secs(1);
+pub const ANSWER_WITHIN: Duration = temper_client_domain::pages::needs::HOLD.saturating_add(WITHIN);
 
 /// Two owned projects, using To begin's second seeded project's shape
 /// (temper/docs/design/testing/checks.md, 3; temper/docs/design/client/pages/README.md).

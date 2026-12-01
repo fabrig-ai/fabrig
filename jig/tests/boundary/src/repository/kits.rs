@@ -1,10 +1,8 @@
 //! Kit independence (jig/docs/design/rails.md, 1.6).
 
-use crate::manifest::workspace::{Package, jig_packages};
-use std::{
-    collections::{BTreeMap, BTreeSet, VecDeque},
-    path::Path,
-};
+use super::Inventory;
+use crate::manifest::workspace::Package;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 // Kits by design, whatever their names say (jig/docs/design/domain/testing-fakes.md, 1).
 const WORLD_KITS: [&str; 2] = ["skein-world", "smith-agent-process-world"];
@@ -79,23 +77,23 @@ pub(crate) fn drop_in_breaches(packages: &[Package]) -> Vec<String> {
         .collect()
 }
 
-pub fn kit_packages_depend_on_no_world_except_world_kits(root: &Path) {
-    let packages = jig_packages(&root.join("jig"));
+pub fn kit_packages_depend_on_no_world_except_world_kits(input: &Inventory<'_>) {
+    let packages = input.packages();
     assert!(!packages.is_empty(), "metadata includes jig packages");
-    let failures = world_breaches(&packages);
+    let failures = world_breaches(packages);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn kit_packages_have_no_dev_dependency_cycles(root: &Path) {
-    let cycles = dev_cycles(&jig_packages(&root.join("jig")));
+pub fn kit_packages_have_no_dev_dependency_cycles(input: &Inventory<'_>) {
+    let cycles = dev_cycles(input.packages());
     assert!(cycles.is_empty(), "{}", cycles.join("\n"));
 }
 
-pub fn drop_in_kits_link_no_test_application_package(root: &Path) {
-    let packages = jig_packages(&root.join("jig"));
+pub fn drop_in_kits_link_no_test_application_package(input: &Inventory<'_>) {
+    let packages = input.packages();
     for name in DROP_IN_KITS {
         assert_eq!(packages.iter().filter(|package| package.name == name).count(), 1, "one {name} package");
     }
-    let failures = drop_in_breaches(&packages);
+    let failures = drop_in_breaches(packages);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

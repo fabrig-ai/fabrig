@@ -146,6 +146,7 @@ class Packages(unittest.TestCase):
                                  format_changes=mock.Mock(return_value=[]),
                                  citations=mock.Mock(return_value=(0, [])),
                                  outward=mock.Mock(return_value=(0, [])),
+                                 harness=mock.Mock(return_value=(0, [])),
                                  close_test_profile=mock.Mock(return_value=([], set())),
                                  close_budgets=mock.Mock(return_value=[])), redirect_stdout(io.StringIO()):
             errors = []
@@ -164,9 +165,63 @@ class Packages(unittest.TestCase):
             (('--test', 'repository'),): ['fabrig-boundary'],
         })
 
+    def declare_readers(self, text):
+        path = self.root / '.config/gate/read-by-tests.txt'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
     def test_unowned_code_adds_no_step_or_package(self):
         self.add_repository_step()
         self.assertEqual(self.close_plan('tools/x.py', '.config/x.toml'), {})
+        self.declare_readers('docs/readerless.md\n')
+        self.assertEqual(self.close_plan('docs/readerless.md'), {})
+
+    def test_unowned_path_selects_only_its_declared_target_and_the_step(self):
+        self.add_repository_step()
+        self.add_package('pkg', 'skein/pkg', tests=('pins', 'other'))
+        self.add_package('consumer', 'skein/consumer', ('pkg',))
+        for reader, flags in [('pkg::pins', ('--test', 'pins')), ('pkg', ('--lib',))]:
+            with self.subTest(reader=reader):
+                self.declare_readers(f'  owned.md\t{reader}  # a reader outside its package\n')
+                self.assertEqual(self.close_plan('owned.md'), {
+                    (flags,): ['pkg'],
+                    (('--test', 'repository'),): ['fabrig-boundary'],
+                })
+
+    def test_owned_path_combines_owners_dependents_and_all_matching_readers(self):
+        self.add_repository_step()
+        self.add_package('other', 'skein/other')
+        path = 'skein/leaf/docs/input.md'
+        self.declare_readers(f'{path} top::suite middle::suite\nskein/leaf/docs/* other top::suite\n')
+        self.assertEqual(self.close_plan(path), {
+            (('--lib',), ('--test', 'live'), ('--test', 'suite')): ['leaf', 'middle'],
+            (('--test', 'suite'),): ['top'],
+            (('--lib',),): ['other'],
+            (('--test', 'repository'),): ['fabrig-boundary'],
+        })
+
+    def test_path_readers_skip_later_tier_targets(self):
+        self.add_repository_step()
+        tiers = self.root / 'tools/tiers'
+        tiers.mkdir(parents=True)
+        (tiers / 'layers.toml').write_text('[skein]\n"leaf::live" = "real-loop"\n"top::live" = "end-to-end"\n')
+        self.declare_readers('owned.md leaf::live top::live\n')
+        self.assertEqual(self.close_plan('owned.md'), {(('--test', 'repository'),): ['fabrig-boundary']})
+
+    def test_matching_unknown_path_readers_are_refused_with_their_line(self):
+        self.packages['top']['targets'][0]['test'] = False
+        self.packages['top']['targets'][1]['test'] = False
+        for reader in ('missing', 'leaf::missing', 'top', 'top::suite'):
+            with self.subTest(reader=reader):
+                self.declare_readers(f'# declarations\n\nother.md leaf::suite\n  owned.md leaf {reader} # stale\n')
+                self.assertEqual(self.close_plan('other.md'), {(('--test', 'suite'),): ['leaf']})
+                for paths in [('owned.md',), ('owned.md', '.cargo/config.toml')]:
+                    with self.assertRaises(PRE.CheckFindings) as caught:
+                        self.close_plan(*paths)
+                    errors = caught.exception.errors
+                    self.assertEqual(PRE.outcome(PRE.failure_groups(errors)), 'refused')
+                    self.assertEqual(errors[0]['log'],
+                                     f'pre-pr: .config/gate/read-by-tests.txt:4: {reader} names no test binary\n')
 
     def test_workspace_wide_input_selects_every_package(self):
         self.add_repository_step()
@@ -214,6 +269,99 @@ class Packages(unittest.TestCase):
         commands = list(PLAN.rust_commands(groups, {'leaf': helper, 'middle': helper}, self.root / 'target/close'))
         self.assertEqual(commands[0], ['cargo', 'build', '--offline', '--locked', '-p', 'fixture', '--bin', 'serve'])
         self.assertEqual(len(commands), 3)
+
+
+class Harness(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.env = {**os.environ, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull}
+        self.packages = {}
+        self.enterContext(mock.patch.object(subprocess, 'Popen', side_effect=self.git_only))
+        self.log = self.enterContext(redirect_stdout(io.StringIO()))
+        self.git('init', '-q')
+
+    def git_only(self, args, **kwargs):
+        self.assertEqual(args[0], 'git')
+        return POPEN(args, **kwargs)
+
+    def git(self, *args):
+        subprocess.run(['git', *args], cwd=self.root, env=self.env, check=True, capture_output=True)
+
+    def source(self, path, text):
+        file = self.root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text)
+        return str(file)
+
+    def package(self, name, directory, source, *, enabled=True, kind='lib'):
+        manifest = self.source(f'{directory}/Cargo.toml', f'[package]\nname = "{name}"\n')
+        entry = 'src/main.rs' if kind == 'bin' else 'src/lib.rs'
+        file = self.source(f'{directory}/{entry}', source)
+        targets = [dict(kind=[kind], test=enabled, src_path=file)]
+        self.packages[name] = dict(id=name, name=name, manifest_path=manifest, targets=targets)
+        return targets
+
+    def test_scoped_manifest_and_source_changes_judge_both_harness_settings(self):
+        self.package('empty', 'apps/empty', '/// The `#[test]` attribute.\n')
+        self.package('hidden', 'apps/[hidden]', '#[test]\nfn hidden() {}\n', enabled=False)
+        self.package('unrelated', 'apps/unrelated', '')
+        self.git('add', '.')
+        paths = ['apps/empty/Cargo.toml', 'apps/[hidden]/src/deleted.rs', 'apps/unrelated/tests/suite.rs']
+        code, errors = PRE.timed('harness', lambda: PRE.harness(self.root, self.env, self.packages, paths))
+        self.assertEqual(code, 1)
+        self.assertEqual([error['name'] for error in errors], [
+            'empty builds a unit-test program with no tests: add test = false to its [lib]',
+            "hidden's unit tests never run: its [lib] says test = false",
+        ])
+        self.assertRegex(self.log.getvalue(), r'pre-pr: harness: failed, \d+\.\d{3} s\n$')
+
+    def test_a_library_kept_off_by_name_passes_with_its_tests(self):
+        self.package('skein-playground-world', 'skein/tests/playground', '#[cfg(test)]\nmod tests {}\n', enabled=False)
+        self.git('add', '.')
+        self.assertEqual(PRE.harness(self.root, self.env, self.packages, None), (0, []))
+
+    def test_full_scan_accepts_markers_and_excludes_separate_targets(self):
+        self.package('plain', 'plain', '#[test]\nfn case() {}\n')
+        self.package('tokio', 'tokio', '    #[tokio::test(flavor = "current_thread")]\n', kind='rlib')
+        self.package('conditional', 'conditional', '#! [cfg ( test )]\n')
+        targets = self.package('off', 'off', '', enabled=False)
+        suite = self.source('off/src/suite.rs', '#[test]\n')
+        targets.append(dict(kind=['test'], test=True, src_path=suite))
+        self.source('off/src/bin/tool/helpers.rs', '#[test]\n')
+        self.source('off/tests/standalone.rs', '#[test]\n')
+        self.package('binary', 'binary', '', kind='bin')
+        self.git('add', '.')
+        self.assertEqual(PRE.harness(self.root, self.env, self.packages), (0, []))
+
+    def test_a_change_scans_the_rest_of_its_library(self):
+        self.package('leaf', 'leaf', '', enabled=False)
+        self.source('leaf/src/nested/cases.rs', '#[cfg(test)]\n')
+        self.git('add', '.')
+        code, errors = PRE.harness(self.root, self.env, self.packages, ['leaf/src/lib.rs'])
+        self.assertEqual(code, 1)
+        self.assertIn("leaf's unit tests never run", errors[0]['name'])
+
+    def test_git_failure_breaks_the_check(self):
+        self.package('leaf', 'leaf', '')
+        response = subprocess.CompletedProcess([], 128, b'', b'fatal: cannot read index\n')
+        with mock.patch.object(PRE, 'git', return_value=response):
+            code, errors = PRE.harness(self.root, self.env, self.packages)
+        self.assertEqual(code, 2)
+        self.assertEqual(errors[0]['broke'], 'fatal: cannot read index')
+
+    def test_delivery_shares_package_metadata_with_formatting(self):
+        self.package('leaf', 'leaf', '', enabled=False)
+        self.git('add', '.')
+        data = dict(packages=list(self.packages.values()), workspace_members=list(self.packages))
+        errors = []
+        with mock.patch.object(PRE, 'metadata', return_value=data) as metadata, \
+             mock.patch.object(PRE, 'run', return_value=(0, '')), \
+             mock.patch.object(PRE, 'citations', return_value=(0, [])), \
+             mock.patch.object(PRE, 'outward', return_value=(0, [])):
+            PRE.workspace_checks(self.root, ['leaf/Cargo.toml'], 'tree', self.env, errors, {})
+        metadata.assert_called_once_with(self.root, self.env)
+        self.assertEqual(errors, [])
+        self.assertRegex(self.log.getvalue(), r'pre-pr: harness: passed, \d+\.\d{3} s\n$')
 
 
 class Delivery(unittest.TestCase):
@@ -662,9 +810,9 @@ class Delivery(unittest.TestCase):
 
     def test_changed_rust_files_format_their_packages_and_wide_inputs_the_workspace(self):
         data = {'packages': [{'id': 'leaf', 'name': 'leaf', 'edition': '2021',
-                              'manifest_path': str(self.root / 'leaf/Cargo.toml')},
+                              'manifest_path': str(self.root / 'leaf/Cargo.toml'), 'targets': []},
                              {'id': 'twig', 'name': 'twig', 'edition': '2024',
-                              'manifest_path': str(self.root / 'twig/Cargo.toml')}],
+                              'manifest_path': str(self.root / 'twig/Cargo.toml'), 'targets': []}],
                 'workspace_members': ['leaf', 'twig']}
         cases = [(['leaf/src/lib.rs', 'twig/Cargo.toml', 'fixtures/orphan.rs', 'docs/a.md'],
                   [['cargo', 'fmt', '-p', 'leaf', '-p', 'twig', '--', '--check']]),
@@ -815,6 +963,43 @@ class Delivery(unittest.TestCase):
             PRE.finish('tree', 'b' * 40, errors, self.root, {}, 'close', [], ['head'])
         self.assertEqual(err.getvalue(), 'focused tests: FAIL 0.1s leaf::suite a_case\n')
 
+    def test_a_failed_python_suite_is_named_by_its_suite_and_first_failed_case(self):
+        suite = 'tools/pre-pr/test_pre_pr.py'
+        failed = (b'..F\n' + b'=' * 70 + b'\nFAIL: test_b (__main__.Case.test_b)\n' + b'-' * 70 +
+                  b'\nTraceback (most recent call last):\nAssertionError: 1 != 2\n\n' + b'=' * 70 +
+                  b'\nERROR: test_c (__main__.Case.test_c)\n\nRan 3 tests in 0.1s\n\nFAILED (failures=1, errors=1)\n')
+        cases = [(failed, f'Python tests {suite}: FAIL: test_b (__main__.Case.test_b)'),
+                 (b'Traceback (most recent call last):\nModuleNotFoundError: No module named x\n',
+                  f'Python tests {suite}: ModuleNotFoundError: No module named x'),
+                 (b'', f'Python tests {suite}')]
+        for raw, name in cases:
+            def tool(args, root, env, output=None, stdout=False, raw=raw):
+                if args[3] != suite:
+                    return 0, ''
+                log = PRE.Tail()
+                for line in raw.splitlines(keepends=True):
+                    output(line, log)
+                return 1, log.text()
+            with self.subTest(name=name), mock.patch.object(PRE, 'run', side_effect=tool), \
+                 mock.patch.object(PRE, 'outward', return_value=(0, [])), \
+                 mock.patch.object(PRE.sys, 'stdout', io.TextIOWrapper(io.BytesIO())):
+                errors = []
+                PRE.workspace_checks(self.root, ['tools/pre-pr/pre_pr.py'], 'tree', self.env, errors, {})
+                self.assertEqual([error['name'] for error in errors], [name])
+                env = {'TEMPER_CLOSE_REFUSAL': '3', 'TEMPER_JOB': str(self.root)}
+                with redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(PRE.finish('tree', 'b' * 40, errors, self.root, env, 'close', (), ['a' * 40]), 3)
+                self.assertEqual(err.getvalue(), PRE.stderr_line(name))
+                result = json.loads((self.root / 'result.json').read_text())
+                self.assertEqual(result['refused']['failures'], [name])
+
+    def test_a_commands_failure_name_keeps_200_bytes_at_a_characters_end(self):
+        self.assertEqual(PRE.named('build check', ''), 'build check')
+        name = PRE.named('Python tests t.py', 'FAIL: ' + 'é' * 200)
+        self.assertLessEqual(len(name.encode()), 200)
+        self.assertTrue(name.startswith('Python tests t.py: FAIL: éé'))
+        self.assertEqual(name, name.encode().decode())
+
     def test_close_receipt_records_only_the_checked_tree(self):
         self.assertEqual(PRE.finish('staged', None, [], self.root, {}, 'close', ['dest'], ['head']), 0)
         receipt = json.loads((self.root / 'target/temper/goal-close-pre-pr.json').read_text())
@@ -825,9 +1010,12 @@ class Delivery(unittest.TestCase):
     def test_known_outward_failure_requires_a_complete_scan(self):
         key = ('test', 'fabrig-boundary::repository', 'outward::no_file_names_the_lab')
         with mock.patch.object(PRE, 'outward', return_value=(0, [])) as outward, \
-             mock.patch.object(PRE, 'citations', return_value=(0, [])):
+             mock.patch.object(PRE, 'citations', return_value=(0, [])), \
+             mock.patch.object(PRE, 'metadata', return_value={'packages': [], 'workspace_members': []}), \
+             mock.patch.object(PRE, 'harness', return_value=(0, [])) as harness:
             PRE.workspace_checks(self.root, ['other'], 'tree', {}, self.errors, self.outcomes, [key])
         outward.assert_called_once_with(self.root, {}, None)
+        harness.assert_called_once_with(self.root, {}, {}, None)
         self.assertEqual(self.outcomes[key[1:]], {'outcome': 'passed'})
 
     def test_close_compiler_error_survives_a_long_log_and_hold_truncation(self):
@@ -1518,8 +1706,9 @@ class CloseBudgets(unittest.TestCase):
             'future::suite': self.binary(110 * self.G, 80, commit=self.main),
         }}
         self.profile['binaries'][self.BINARY]['counts'][self.main] = 50 * self.G
-        # The allowance's own rules; the close's margin has a test of its own.
+        # The allowance's own rules; the close's margin and warning have tests of their own.
         self.enterContext(mock.patch.object(PRE, 'CLOSE_MARGIN', 0))
+        self.enterContext(mock.patch.object(PRE, 'CLOSE_BUDGETS_WARN', False))
         self.budget_table()
 
     def git_only(self, args, **kwargs):
@@ -1581,6 +1770,13 @@ class CloseBudgets(unittest.TestCase):
         entry, = receipt['failures']
         self.assertEqual(entry['figures'], [figure])
         self.assertIn('instruction growth over allowance', entry['detail'])
+
+    def test_while_budgets_warn_a_refusal_is_a_warning(self):
+        self.publish()
+        with mock.patch.object(PRE, 'CLOSE_BUDGETS_WARN', True):
+            self.assertEqual(self.verdict(self.result(self.process(30 * self.G))), [])
+        self.assertIn('budgets: past the allowance at close, a warning while budgets warn:\n'
+                      'skein default step: instruction growth over allowance', self.log.getvalue())
 
     def test_repository_step_does_not_affect_close_instruction_judgement(self):
         step, checks = 'fabrig-boundary::repository', 'fabrig-boundary::sizes'
@@ -2031,11 +2227,14 @@ class Gate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for name in ('tools/example/rules.py', 'tools/example/test_rules.py', 'tools/example/test_more.py',
-                         'tools/lonely/tool.py'):
+                         'tools/lonely/tool.py', 'tools/read/x.py', 'tools/read/test_x.py'):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / name).touch()
             (root / 'tools/pre-pr').mkdir(parents=True)
-            (root / 'tools/pre-pr/pre_pr.py').write_text('def test_input_globs(root):\n    return ["tools/read/*"]\n')
+            (root / 'tools/pre-pr/pre_pr.py').write_bytes((HERE / 'pre_pr.py').read_bytes())
+            declarations = root / '.config/gate/read-by-tests.txt'
+            declarations.parent.mkdir(parents=True)
+            declarations.write_text('tools/read/* pkg::t\n')
             for paths, status, commands in [
                     (b'tools/example/rules.py\0', 0, [['python3', '-I', '-B', 'tools/example/test_more.py'],
                                                      ['python3', '-I', '-B', 'tools/example/test_rules.py']]),
@@ -2046,6 +2245,26 @@ class Gate(unittest.TestCase):
                     with mock.patch.object(subprocess, 'check_output', return_value=paths), redirect_stdout(io.StringIO()):
                         self.assertEqual(GATE.checks(root, 'base', 'head', root, execute), status)
                     self.assertEqual([call.args[0] for call in execute.call_args_list], commands)
+
+    def test_declared_docs_classify_with_or_without_readers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'tools/pre-pr').mkdir(parents=True)
+            (root / 'tools/pre-pr/pre_pr.py').write_bytes((HERE / 'pre_pr.py').read_bytes())
+            declarations = root / '.config/gate/read-by-tests.txt'
+            declarations.parent.mkdir(parents=True)
+            data = {'packages': [], 'workspace_members': []}
+            paths = ['docs/x.md']
+            for entry in ('docs/x.md', 'docs/x.md pkg::t'):
+                with self.subTest(entry=entry):
+                    declarations.write_text(entry + '\n')
+                    self.assertEqual(PRE.code_inputs(paths, data, root), paths)
+                    execute = mock.Mock()
+                    answer = subprocess.CompletedProcess([], 0, json.dumps(data).encode(), b'')
+                    with mock.patch.object(subprocess, 'check_output', return_value=b'docs/x.md\0'), \
+                         mock.patch.object(subprocess, 'run', return_value=answer):
+                        self.assertEqual(GATE.checks(root, 'base', 'head', root, execute), 1)
+                    execute.assert_not_called()
 
     def test_delivery_hooks_are_code_inputs(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -16,7 +16,7 @@ const GOAL_WAY: &[u8] = b"deliver";
 const GOAL_PATH: &[u8] = b".temper/ways/deliver.toml";
 const CHANGE_PATH: &[u8] = b".temper/ways/hand-it-over.toml";
 
-fn chat(world: &mut World) -> (u64, engine::Assignment) {
+pub(super) fn chat(world: &mut World) -> (u64, engine::Assignment) {
     host_stock(world);
     let (chat, _, _) = started(start(world, 180, chat_request()), b"chat");
     (chat, first_turn(world, chat))
@@ -418,7 +418,7 @@ fn party_act(world: &mut World, key: skein_lib::RequestKey, intent: people::Part
     panic!("no outcome for the party's act: {:?}", &world.web_replies[before..]);
 }
 
-fn ctl_act(world: &mut World, ask: &c::Ask, key: skein_lib::RequestKey) -> c::Answer {
+pub(super) fn ctl_act(world: &mut World, ask: &c::Ask, key: skein_lib::RequestKey) -> c::Answer {
     let (intent, models) = crate::root_routes::open_chat::client_request_with_models(ask, Box::new([]));
     assert!(models.is_empty());
     match party_act(world, key, intent) {
@@ -724,7 +724,7 @@ use super::super::super::decided;
 use temper_protocol_reaches::{Class, Classes, Item, Kind, Reason, Subject};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Always {
+pub(super) enum Always {
     Neither,
     Chat,
     Asker,
@@ -732,16 +732,22 @@ enum Always {
 
 const IMPLEMENTATION_QUESTION: &[u8] = b"Which behaviour should we keep?";
 
-struct AskingHandover {
-    world: World,
-    chat: engine::Assignment,
+pub(super) struct AskingHandover {
+    pub(super) world: World,
+    pub(super) chat: engine::Assignment,
     producer: engine::Assignment,
-    change: u64,
-    question: u64,
+    pub(super) change: u64,
+    pub(super) question: u64,
     head: Option<Box<[u8]>>,
 }
 
-fn asking_handover(way_class: &str, project_class: Class, always: Always, push: bool, rows: u32) -> AskingHandover {
+pub(super) fn asking_handover(
+    way_class: &str,
+    project_class: Class,
+    always: Always,
+    push: bool,
+    rows: u32,
+) -> AskingHandover {
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     limits.forge.decided_per_project = rows;
     let defaults = goal_branch::stock_defaults();
@@ -881,7 +887,7 @@ fn park_pushed(world: &mut World, run: &engine::Assignment, commit: skein_forge:
     world.drain_cut();
 }
 
-fn person_answers(world: &mut World, chat: u64, question: u64) {
+pub(super) fn person_answers(world: &mut World, chat: u64, question: u64) {
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new(Act::one(
             Actor::Party {

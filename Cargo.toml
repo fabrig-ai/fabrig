@@ -379,6 +379,7 @@ members = [
     "temper/crates/temper-client-domain-forge",
     "temper/crates/temper-client-domain-pages",
     "temper/crates/temper-client-tools",
+    "temper/crates/temper-client-tools-attention",
     "temper/crates/temper-client-tools-history",
     "temper/crates/temper-client-tools-jig",
     "temper/crates/temper-service",
@@ -505,6 +506,7 @@ publish = false
 [workspace.dependencies]
 temper-engine-domain-world = { path = "temper/tests/engine/domain" }
 aho-corasick = { version = "1.1.5", default-features = false, features = ["std", "perf-literal"] }
+memchr = { version = "2.8" }
 syn = { version = "2", features = ["full", "visit", "extra-traits", "visit-mut"] }
 skein-fork = { path = "skein/testing/skein-fork" }
 skein-rows = { path = "skein/testing/skein-rows" }
@@ -826,6 +828,7 @@ temper-twin-tool = { path = "temper/crates/temper-twin-tool" }
 temper-qa-tool = { path = "temper/crates/temper-qa-tool" }
 temper-stage-one-tool = { path = "temper/crates/temper-stage-one-tool" }
 temper-client-tools = { path = "temper/crates/temper-client-tools" }
+temper-client-tools-attention = { path = "temper/crates/temper-client-tools-attention" }
 temper-client-tools-history = { path = "temper/crates/temper-client-tools-history" }
 temper-client-tools-jig = { path = "temper/crates/temper-client-tools-jig" }
 temper-box-shell = { path = "temper/crates/temper-box-shell" }
@@ -1003,6 +1006,19 @@ opt-level = 3
 debug-assertions = false
 
 [profile.dev.package.sha2]
+opt-level = 3
+
+# The repository step uses these crates for its syn parses and name matchers.
+[profile.dev.package.syn]
+opt-level = 3
+
+[profile.dev.package.proc-macro2]
+opt-level = 3
+
+[profile.dev.package.memchr]
+opt-level = 3
+
+[profile.dev.package.aho-corasick]
 opt-level = 3
 
 [profile.dev.package.jig-boundary]

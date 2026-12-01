@@ -67,6 +67,8 @@ fn append_ops(step: &mut ProcedureStep, added: Box<[Op]>) {
 
 mod closer_route;
 pub(crate) mod follow_route;
+pub(super) mod owner_answer;
+pub(super) mod owner_ask;
 pub(crate) use closer_route::{
     goal_report, made as closer_made, refused as closer_refused, resume_closer_step, start_closer_step,
 };
@@ -1350,7 +1352,7 @@ fn making_account(
     if hold.task != task {
         return false;
     }
-    if words.starts_with(&holds::make_words(domain, &name, b"")) {
+    if words.starts_with(&resource_hold_words::make_words(&domain.forge, &name, b"")) {
         return true;
     }
     // A write's terminal account can supersede MakeFailed's read account.
@@ -2356,6 +2358,18 @@ pub(crate) fn outputs(
     outputs_judging(domain, env, decision, out, None);
 }
 
+pub(super) fn marked(domain: &mut Domain, tasks: &[u64]) {
+    const {
+        assert!(forge::MARKED <= crate::limits::VIEWS.subjects_per_change, "forge marks fit the views subject budget");
+    }
+    assert!(tasks.len() <= skein_lib::usize_of(forge::MARKED), "bounded panel marks");
+    let mut subjects = List::with_capacity(forge::MARKED);
+    for task in tasks {
+        subjects.push(Token::new(*task)).expect("bounded panel marks");
+    }
+    super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
+}
+
 struct ClaimJudgement {
     task: u64,
     taken: bool,
@@ -2371,6 +2385,7 @@ fn outputs_judging(
 ) {
     while let Some(request) = out.pop() {
         if let forge::Request::ChangeDecision { task, .. }
+        | forge::Request::OwnerApproval { task, .. }
         | forge::Request::ReplayJudgement { task, .. }
         | forge::Request::ChangeRelayStalled { task } = &request
         {
@@ -2657,20 +2672,8 @@ fn outputs_judging(
             forge::Request::Waits { task, waits } => {
                 super::forge_up(domain, Up::Procedures(procedures::Up::Waits { task, waits }));
             }
-            forge::Request::Marked { tasks } => {
-                const {
-                    assert!(
-                        forge::MARKED <= crate::limits::VIEWS.subjects_per_change,
-                        "forge marks fit the views subject budget"
-                    );
-                }
-                assert!(tasks.len() <= skein_lib::usize_of(forge::MARKED), "bounded panel marks");
-                let mut subjects = List::with_capacity(forge::MARKED);
-                for task in tasks {
-                    subjects.push(Token::new(task)).expect("bounded panel marks");
-                }
-                super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
-            }
+            forge::Request::Marked { tasks } => marked(domain, &tasks),
+            forge::Request::CopyJudgementErased { chat } => super::copy_marks::work_changed(domain, chat),
             forge::Request::Settled { unfinished } => crate::settling::finished(domain, unfinished),
             forge::Request::UnreadableAreas { project, commit } => {
                 super::diagnostics::emit(domain, crate::Fact::UnreadableAreas { project, commit });
@@ -2698,6 +2701,7 @@ fn outputs_judging(
                 {
                     domain.give_signers(env);
                 }
+                super::copy_marks::forge_saved(domain, &record);
                 if let forge::Stored::Entry { entry, .. } = &record {
                     entry_numbers::keep(domain, env, entry.number);
                 }
@@ -2751,6 +2755,7 @@ fn outputs_judging(
                 {
                     domain.give_signers(env);
                 }
+                super::copy_marks::forge_erased(domain, &key);
                 if let forge::Key::Milestone(task) = &key {
                     super::parts::marked(domain, *task);
                 }
@@ -2912,13 +2917,14 @@ fn outputs_judging(
                         subscription,
                         topic: subscription,
                         class,
+                        each: false,
                         words: news_words(&news, env.limits.tasks.message_bytes),
                     }),
                 );
             }
             forge::Request::Taken { task, resource, by } => {
                 if admission_refused(domain, task, &mut claim) {
-                    let words = holds::taken_words(domain, &resource, by);
+                    let words = resource_hold_words::taken_words(&domain.forge, &resource, by);
                     holds::hold_as(domain, task, tasks::Hold::HoldsWaited, &words);
                 }
             }
@@ -2934,7 +2940,13 @@ fn outputs_judging(
             }
             forge::Request::ResourceRefused { task, operation, resource, cause } => {
                 if admission_refused(domain, task, &mut claim) {
-                    let words = holds::refused_words(domain, Some(task), operation, resource.as_ref(), cause);
+                    let words = resource_hold_words::refused_words(
+                        &domain.forge,
+                        Some(task),
+                        operation,
+                        resource.as_ref(),
+                        cause,
+                    );
                     match cause {
                         forge::RefusalCause::Limit { member, .. } => {
                             let set = limit_holds::set(member, operation, resource.as_ref());
@@ -2949,8 +2961,8 @@ fn outputs_judging(
                 }
             }
             forge::Request::HeadRefused { task, resource, configured, needed } => {
-                let words = holds::refused_words(
-                    domain,
+                let words = resource_hold_words::refused_words(
+                    &domain.forge,
                     task,
                     b"record branch head",
                     Some(&resource),
@@ -2971,11 +2983,11 @@ fn outputs_judging(
                 }
             }
             forge::Request::MakeFailed { task, resource, reason } => {
-                let words = holds::make_words(domain, &resource, &reason);
+                let words = resource_hold_words::make_words(&domain.forge, &resource, &reason);
                 holds::hold_as(domain, task, tasks::Hold::EffectFailed, &words);
             }
             forge::Request::LostReadFailed { task, attempt, resource, reason } => {
-                let words = holds::lost_words(domain, task, attempt, &resource, &reason);
+                let words = resource_hold_words::lost_words(&domain.forge, task, attempt, &resource, &reason);
                 holds::hold_as(domain, task, tasks::Hold::ResourceUnavailable, &words);
             }
             forge::Request::Outcome { entry, task, outcome, account } => {
@@ -3242,6 +3254,12 @@ fn outputs_judging(
                     landing_decision(domain, env, task, choice, &head_trailers);
                 }
             }
+            forge::Request::OwnerApproval { task, head, what, until } => {
+                owner_ask::step(domain, env, decision, task, head, &what, until);
+            }
+            forge::Request::WithdrawOwnerAsk { change, task, reason } => {
+                owner_ask::cancel(domain, env, change, task, reason);
+            }
             forge::Request::Reviewed { task, evidence, temper_dir: Some(owner) } => {
                 let roster = review_roster(domain, env, task);
                 let reviews = if let Some(row) = domain.forge.change(task)
@@ -3249,10 +3267,10 @@ fn outputs_judging(
                 {
                     landing_reviewers(domain, env, row, &evidence, roster)
                 } else {
-                    None
+                    (None, None)
                 };
                 let reviewers = if let Some(reviews) = &reviews { reviews.reviewers.as_ref() } else { &[] };
-                domain.forge.temper_dir_reviewed(&super::environment_forge(env), owner, reviewers, out);
+                domain.forge.temper_dir_reviewed(&super::environment_forge(env), owner, (reviewers, signed), out);
             }
             forge::Request::Reviewed { task, evidence, temper_dir: None } => {
                 if let Some(roster) = review_roster(domain, env, task) {
@@ -3355,6 +3373,9 @@ fn outputs_judging(
                             close_at,
                             close_refusal.as_deref(),
                         );
+                    }
+                    forge_change::Decision::WaitForOwner { .. } => {
+                        unreachable!("the forge routes the owner wait separately")
                     }
                     forge_change::Decision::ReplayJudgement(_) => {
                         unreachable!("the forge carries the account evidence separately")
@@ -3768,6 +3789,22 @@ fn retain_review_wait(
         subjects.push(Token::new(crate::APPROVALS_SUBJECT)).expect("approvals beside the panel");
         super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
     }
+}
+
+/// Save alongside the admitted entry, before its commit can hand the merge to the forge.
+fn keep_sign_offs(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    change: u64,
+    head: [u8; 32],
+    evidence: &forge::ChangeEvidence,
+) {
+    let row = domain.forge.change(change).expect("admitted change");
+    let reviewers = landing_reviewers(domain, env, row, evidence).expect("admitted reviewers");
+    let reviews = (reviewers.reviewers.as_ref(), owner_answer::eligible(domain, row));
+    let signed = domain.forge.landing_sign_offs(task, head, evidence, reviews);
+    domain.work.push(Work::Forge(forge::Event::Signed { task: change, signed }));
 }
 
 fn judge_effect(

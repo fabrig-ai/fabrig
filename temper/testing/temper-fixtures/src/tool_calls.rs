@@ -184,6 +184,8 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     CLOSE_CALL,
     &["chat", "attend", "41"],
     &["offer", "list"],
+    &["decided", "list", "--project", "shop"],
+    &["decided", "overturn", "--project", "shop", "1", "--key", "overturn"],
     &["task", "answer", "41", "3", "yes"],
     &["proposal", "decide", "t41/3", "accept"],
     WITHDRAW_CALL,

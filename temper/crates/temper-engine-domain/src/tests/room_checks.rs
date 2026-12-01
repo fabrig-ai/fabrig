@@ -395,6 +395,61 @@ fn fixed_host(charter: &crate::Charter) -> crate::room::HostPart {
     crate::room::HostPart { fixed: crate::room::Cost { owned: 66_012_u64.checked_sub(bytes).unwrap(), ..ZERO }, ..base }
 }
 
+fn project_file(instructions: u32, parts: u32, reason: &[u8], part_bytes: u32) -> Box<[u8]> {
+    let header = skein_lib::bytes::concat(&[b"\n## part, on: ", reason, b"\n"]);
+    let instructions = bytes(instructions);
+    let part = bytes(part_bytes);
+    let sections = header.len().checked_add(part.len()).unwrap().checked_mul(usize::try_from(parts).unwrap()).unwrap();
+    let mut file = skein_lib::Writer::new(instructions.len().checked_add(sections).unwrap());
+    file.put(&instructions).unwrap();
+    for _ in 0..parts {
+        file.put(&header).unwrap();
+        file.put(&part).unwrap();
+    }
+    file.finish()
+}
+
+#[expect(clippy::disallowed_methods, reason = "the project file fixture writes ASCII Markdown")]
+fn composed(fields: &crate::Charter, overlay: &settings::Overlay, file: &[u8]) -> crate::Charter {
+    let file = temper_protocol_temper_dir::read_project_charter(b"implementer", ::core::str::from_utf8(file).unwrap())
+        .unwrap();
+    let mut project = fields.clone();
+    project.policy.instructions = file.instructions;
+    project.parts = file.parts;
+    settings::overlaid(&project, overlay)
+}
+
+fn judge_project(
+    file: &[u8],
+    deployment: &temper_engine_domain_forge::DeploymentCharters,
+) -> temper_protocol_temper_dir::Verdict {
+    use skein_forge::api::{Answer, Entry, EntryKind};
+    use temper_protocol_temper_dir::{Home, Reading, Workflows};
+    let head = [0; 32];
+    let mut read = Reading::new(head, 65_536, Workflows::Forgejo);
+    for (path, name, kind) in [
+        (b".temper".as_slice(), b"charters".as_slice(), EntryKind::Directory),
+        (b".temper/charters".as_slice(), b"implementer.md".as_slice(), EntryKind::File),
+    ] {
+        read.take(&Ok(Answer::Directory {
+            head,
+            path: path.into(),
+            truncated: false,
+            entries: Box::new([Entry { name: name.into(), kind }]),
+        }))
+        .unwrap();
+    }
+    read.take(&Ok(Answer::File {
+        head,
+        path: b".temper/charters/implementer.md".as_slice().into(),
+        bytes: file.into(),
+        truncated: false,
+    }))
+    .unwrap();
+    assert!(read.next().is_none());
+    read.judge(Home::Here, deployment)
+}
+
 #[test]
 fn a_root_without_an_agent_checks_fixed_but_not_rendered_room() {
     let host = crate::room::HostPart { bound: None, allowance: 65_536, ..HOST };

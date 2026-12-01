@@ -196,6 +196,8 @@ pub(super) fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), 
         b"forge.follow_reason_bytes" => {
             limits.forge.follow_reason_bytes = u32::try_from(value).or(Err(Refused::Range))?;
         }
+        b"forge.tree_reads" => limits.forge.tree_reads = u32::try_from(value).or(Err(Refused::Range))?,
+        b"forge.tree_bytes" => limits.forge.tree_bytes = value,
         b"forge.landing_rules" => limits.forge.landing_rules = u32::try_from(value).or(Err(Refused::Range))?,
         b"forge.brief_sections" => limits.forge.brief_sections = u32::try_from(value).or(Err(Refused::Range))?,
         b"forge.brief_bytes" => limits.forge.brief_bytes = u32::try_from(value).or(Err(Refused::Range))?,
@@ -387,7 +389,7 @@ pub struct Name {
 }
 
 /// Every name the service override parser takes, including delegated setup host names.
-pub static NAMES: [Name; 198] = [
+pub static NAMES: [Name; 200] = [
     Name {
         name: "live_goals",
         unit: Unit::Count,
@@ -982,6 +984,20 @@ pub static NAMES: [Name; 198] = [
         applies: Applies::NextStart,
         line: "Bytes per follow skip reason.",
         value: |limits| u64::from(limits.forge.follow_reason_bytes),
+    },
+    Name {
+        name: "forge.tree_reads",
+        unit: Unit::Count,
+        applies: Applies::NextStart,
+        line: "Pages read per walk of two trees.",
+        value: |limits| u64::from(limits.forge.tree_reads),
+    },
+    Name {
+        name: "forge.tree_bytes",
+        unit: Unit::Bytes,
+        applies: Applies::NextStart,
+        line: "Answer bytes per walk of two trees.",
+        value: |limits| limits.forge.tree_bytes,
     },
     Name {
         name: "forge.landing_rules",

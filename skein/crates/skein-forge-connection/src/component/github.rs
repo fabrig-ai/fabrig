@@ -614,6 +614,7 @@ impl Common {
                 | document::Row::Remark(_)
                 | document::Row::Review(_)
                 | document::Row::CommitMessage(_)
+                | document::Row::TreeEntry(_)
                 | document::Row::Commit(_)
                 | document::Row::Entry { .. }
                 | document::Row::File(_),

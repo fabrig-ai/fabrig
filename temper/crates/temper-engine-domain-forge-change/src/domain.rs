@@ -1,5 +1,6 @@
 //! One level-triggered change step (domain/forge/change/README.md).
 //! Updates with no result or outstanding write decide again (temper/docs/design/domain/forge/updates.md, 1).
+//! A moved head starts its own stall (temper/docs/design/domain/forge/change/stalls.md, 1).
 //!
 //! The top keeps the returned state and commits each decision before it sends
 //! a delegate or effect. The top reports Pending while a write is outstanding.
@@ -160,7 +161,8 @@ fn moved_delegate_base(change: &Change, facts: &Facts) -> Option<[u8; 32]> {
             | Repair::LandingAt { .. }
             | Repair::Gate(_)
             | Repair::Review { .. }
-            | Repair::TemperDir { .. } => Some(facts.base_tip),
+            | Repair::TemperDir { .. }
+            | Repair::Owner { .. } => Some(facts.base_tip),
         },
         State::Taking { .. }
         | State::Producing { .. }
@@ -830,7 +832,7 @@ fn reenter(
     } else {
         change.state.clone()
     };
-    reenter_phase(change, &was, why, facts, standing)
+    reenter_phase(change, &was, why, facts, standing, now)
 }
 
 fn release_red(mut change: Change, why: Repair, prior: &Hold, facts: &Facts, now: Wall) -> Stepped {
@@ -842,12 +844,7 @@ fn release_red(mut change: Change, why: Repair, prior: &Hold, facts: &Facts, now
         change.state = State::Producing { requested: false };
         return Stepped { took: None, change, decision: Decision::None };
     };
-    change.last_head = Some(head);
-    let checked = match facts.pull {
-        Pull::Open { .. } => pushed(&change, head),
-        Pull::Closed => State::Reopening { requested: false, retarget: false },
-        Pull::Missing | Pull::Merged { .. } => State::Opening { requested: false },
-    };
+    let checked = reenter_head(&mut change, previous, head, facts.pull, now);
     if !matches_open(facts.pull) || Some(head) != previous || (why.ci() && green_head(facts).is_some()) {
         change.state = checked;
         return Stepped { took: None, change, decision: Decision::None };
@@ -902,7 +899,7 @@ fn replay_judgement(change: Change, judged: Option<Judged>, now: Wall, replay: R
     stepped
 }
 
-fn reenter_phase(mut change: Change, was: &State, why: Cause, facts: &Facts, standing: &Heard) -> Stepped {
+fn reenter_phase(mut change: Change, was: &State, why: Cause, facts: &Facts, standing: &Heard, now: Wall) -> Stepped {
     match why {
         Cause::PullClosed => {
             change.state = State::Reopening { requested: true, retarget: false };
@@ -928,18 +925,11 @@ fn reenter_phase(mut change: Change, was: &State, why: Cause, facts: &Facts, sta
         },
         Cause::BranchMoved => {
             if let State::WaitingProducer { .. } = was {
-                change.state = reentry(&mut change, was, why, facts, standing);
+                change.state = reentry(&mut change, was, why, facts, standing, now);
                 return Stepped { took: None, change, decision: Decision::None };
             }
             change.state = match facts.branch {
-                Some(head) => {
-                    change.last_head = Some(head);
-                    match facts.pull {
-                        Pull::Open { .. } => pushed(&change, head),
-                        Pull::Closed => State::Reopening { requested: false, retarget: false },
-                        Pull::Missing | Pull::Merged { .. } => State::Opening { requested: false },
-                    }
-                }
+                Some(head) => reentry_at_head(&mut change, was, head, facts.pull, now),
                 None => State::Producing { requested: false },
             };
             Stepped { took: None, change, decision: Decision::None }
@@ -957,18 +947,13 @@ fn reenter_phase(mut change: Change, was: &State, why: Cause, facts: &Facts, sta
         | Cause::Rejected
         | Cause::Authority(_)
         | Cause::Copy { .. } => {
-            change.state = reentry(&mut change, was, why, facts, standing);
+            change.state = reentry(&mut change, was, why, facts, standing, now);
             Stepped { took: None, change, decision: Decision::None }
         }
     }
 }
 
-fn reentry(change: &mut Change, was: &State, why: Cause, facts: &Facts, standing: &Heard) -> State {
-    let pull = facts.pull;
-    let open = match pull {
-        Pull::Open { .. } => true,
-        Pull::Missing | Pull::Closed | Pull::Merged { .. } => false,
-    };
+fn reentry(change: &mut Change, was: &State, why: Cause, facts: &Facts, standing: &Heard, now: Wall) -> State {
     match was {
         State::Opening { .. } | State::Reopening { .. } if standing.effect == EffectResult::Pending => was.clone(),
         State::Checking { .. }
@@ -979,25 +964,10 @@ fn reentry(change: &mut Change, was: &State, why: Cause, facts: &Facts, standing
         | State::First { .. }
         | State::Opening { .. }
         | State::Reopening { .. }
-            if facts.branch.is_none() =>
+            if facts.branch.is_none() || !matches_open(facts.pull) =>
         {
-            State::Producing { requested: false }
-        }
-        State::Checking { .. }
-        | State::Judging { .. }
-        | State::Gating { .. }
-        | State::Ready { .. }
-        | State::Queued { .. }
-        | State::First { .. }
-        | State::Opening { .. }
-        | State::Reopening { .. }
-            if !open =>
-        {
-            change.last_head = facts.branch;
-            match pull {
-                Pull::Closed => State::Reopening { requested: false, retarget: false },
-                Pull::Missing | Pull::Open { .. } | Pull::Merged { .. } => State::Opening { requested: false },
-            }
+            let Some(head) = facts.branch else { return State::Producing { requested: false } };
+            reentry_at_head(change, was, head, facts.pull, now)
         }
         State::Checking { head }
         | State::Ready { head, .. }
@@ -1008,13 +978,11 @@ fn reentry(change: &mut Change, was: &State, why: Cause, facts: &Facts, standing
             if facts.drift.is_none() && facts.branch != Some(*head) =>
         {
             let observed = facts.branch.expect("release read a branch");
-            change.last_head = Some(observed);
-            pushed(change, observed)
+            reenter_head(change, Some(*head), observed, facts.pull, now)
         }
         State::Opening { .. } | State::Reopening { .. } => {
             let head = facts.branch.expect("release read a branch with an open pull");
-            change.last_head = Some(head);
-            pushed(change, head)
+            reentry_at_head(change, was, head, facts.pull, now)
         }
         State::Ready { head, ready_since } | State::Judging { head, ready_since, .. }
             if facts.ask.is_some() && change.way == Way::Turn =>
@@ -1056,6 +1024,29 @@ fn reentry(change: &mut Change, was: &State, why: Cause, facts: &Facts, standing
         | State::Repairing { .. }
         | State::WaitingCopy { .. }
         | State::Landing { .. } => was.clone(),
+    }
+}
+
+fn reentry_at_head(change: &mut Change, was: &State, head: [u8; 32], pull: Pull, now: Wall) -> State {
+    let previous = was.pinned_head().or(change.last_head);
+    reenter_head(change, previous, head, pull, now)
+}
+
+// A release on the same head still counts from admission.
+fn reenter_head(change: &mut Change, previous: Option<[u8; 32]>, head: [u8; 32], pull: Pull, now: Wall) -> State {
+    take_head(change, previous, head, now);
+    match pull {
+        Pull::Open { .. } => pushed(change, head),
+        Pull::Closed => State::Reopening { requested: false, retarget: false },
+        Pull::Missing | Pull::Merged { .. } => State::Opening { requested: false },
+    }
+}
+
+fn take_head(change: &mut Change, previous: Option<[u8; 32]>, head: [u8; 32], now: Wall) {
+    change.last_head = Some(head);
+    if previous != Some(head) {
+        change.since = now;
+        change.clock = None;
     }
 }
 
@@ -1389,7 +1380,8 @@ fn opening(
     let Some(head) = facts.branch else {
         return waiting(change, facts, now, limits);
     };
-    change.last_head = Some(head);
+    let previous = change.last_head;
+    take_head(&mut change, previous, head, now);
     match facts.pull {
         Pull::Open { .. } => {
             change.state = pushed(&change, head);
@@ -1664,7 +1656,12 @@ fn temper_gate(change: &Change, head: [u8; 32], facts: &Facts, now: Wall, limits
     } else if let State::Queued { .. } | State::First { .. } | State::Ready { .. } = change.state {
         change.state = State::Gating { head, asked: Box::new([]) };
     }
-    Some(Stepped { took: None, change, decision: Decision::Wait { until } })
+    let decision = if let TemperDir::AwaitingOwner { until } = facts.temper_dir {
+        Decision::WaitForOwner { until }
+    } else {
+        Decision::Wait { until }
+    };
+    Some(Stepped { took: None, change, decision })
 }
 
 fn no_change(mut change: Change, words: Box<[u8]>) -> Stepped {
@@ -1758,12 +1755,15 @@ fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now:
         change.owns_turn = false;
         return Stepped { took: None, change, decision: Decision::Wait { until: None } };
     }
-    if let (Way::Queue, TemperDir::AwaitingOwner { .. }) = (change.way, facts.temper_dir) {
+    let decision = if let (Way::Queue, TemperDir::AwaitingOwner { until }) = (change.way, facts.temper_dir) {
         // Keep its first ready time while it waits out of the queue.
         change.owns_turn = false;
+        Decision::WaitForOwner { until }
     } else if let Some(stepped) = temper_gate(&change, head, facts, now, limits) {
         return stepped;
-    }
+    } else {
+        Decision::Ready
+    };
     let since = match change.ready_since {
         Some(since) => since,
         None => {
@@ -1781,7 +1781,7 @@ fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now:
         change.state = State::Queued { head, ready_since: since };
     }
     change.since = now;
-    Stepped { took, change, decision: Decision::Ready }
+    Stepped { change, decision, took }
 }
 
 fn cancelling_gates(mut change: Change, head: [u8; 32], facts: &Facts, now: Wall, limits: &Limits) -> Stepped {
@@ -2102,6 +2102,7 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
             }
             Repair::Review { .. } => copy_of(b"Review requested changes"),
             Repair::TemperDir { .. } => copy_of(b".temper/ check failed"),
+            Repair::Owner { .. } => copy_of(b"An owner requested changes in temper"),
             Repair::Gate(number) => skein_lib::bytes::concat(&[b"Gate ", Decimal::of(number).as_bytes(), b" failed"]),
         };
         return hold_copy(change, holder, head, &words, now);
@@ -2117,7 +2118,8 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
         | Repair::LandingAt { .. }
         | Repair::Landing { .. }
         | Repair::Review { .. }
-        | Repair::TemperDir { .. } => {
+        | Repair::TemperDir { .. }
+        | Repair::Owner { .. } => {
             change.clean = Box::new([]);
         }
     }
@@ -2239,7 +2241,7 @@ fn repairing(
         }
     }
     if !requested {
-        if let Repair::TemperDir { head } = why {
+        if let Repair::TemperDir { head } | Repair::Owner { head } = why {
             let Some(observed) = facts.branch else { return waiting(change, facts, now, limits) };
             if observed != head {
                 return take_pushed_head(change, observed, now);
@@ -2322,7 +2324,8 @@ fn waiting_producer(
         return Stepped { took: None, change, decision: Decision::Wait { until: None } };
     }
     let Some(head) = facts.branch else { return waiting(change, facts, now, limits) };
-    change.last_head = Some(head);
+    let previous = change.last_head;
+    take_head(&mut change, previous, head, now);
     let released = change.released_resolution;
     if change.way == Way::Turn {
         change.released_resolution = false;

@@ -97,6 +97,18 @@ impl Text {
             .checked_add(bytes.len().checked_sub(end).expect("text cut within value"))
             .expect("document bound");
     }
+    /// Keep a field on one line, replacing ASCII controls with spaces.
+    pub fn single_line_words(&mut self, words: &[u8]) {
+        let mut from = 0;
+        for (at, byte) in words.iter().enumerate() {
+            if byte.is_ascii_control() {
+                self.words(words.get(from..at).expect("position in words"));
+                self.words(b" ");
+                from = at.checked_add(1).expect("one control byte");
+            }
+        }
+        self.words(words.get(from..).expect("position in words"));
+    }
     /// A result's words follow its state, with multiline words indented within the text budget.
     pub fn result_words(&mut self, bytes: &[u8]) {
         if bytes.is_empty() {

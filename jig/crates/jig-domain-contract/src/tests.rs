@@ -74,6 +74,7 @@ fn all_capabilities_can_be_used_from_the_contract_alone() {
             subscription: SUBSCRIPTION,
             topic: TOPIC,
             class: topics::NewsClass::Wakes,
+            each: false,
             words: Box::new([]),
         }),
         Up::Parts(parts::Up::Made { watcher: WATCHER, outcome: parts::Made::Ready }),

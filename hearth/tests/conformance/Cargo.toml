@@ -6,6 +6,9 @@ license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[lib]
+test = false
+
 [dependencies]
 hearth-protocol-mmdebstrap.workspace = true
 hearth-test-mirror.workspace = true

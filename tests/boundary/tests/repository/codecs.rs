@@ -1,7 +1,5 @@
 //! The repository step's codecs checks (tools/repository-step/design.md, 2).
 
-use std::process::Command;
-
 use fabrig_boundary::codecs::{Allowance, Exception, Package, VersionAllowance, findings, packages, version_findings};
 
 const ALLOWED: &[Allowance] = &[
@@ -41,13 +39,9 @@ const VERSION_ALLOWED: &[VersionAllowance] = &[VersionAllowance {
 }];
 
 pub(super) fn workspace_packages() -> Vec<Package> {
-    let output = Command::new("cargo")
-        .args(["metadata", "--no-deps", "--format-version", "1", "--locked"])
-        .current_dir(skein_scratch::paths::workspace())
-        .output()
-        .expect("cargo metadata starts");
-    assert!(output.status.success(), "cargo metadata: {}\n{}", output.status, String::from_utf8_lossy(&output.stderr));
-    packages(&String::from_utf8(output.stdout).expect("cargo metadata is UTF-8")).expect("workspace metadata reads")
+    let snapshot = super::support::snapshot();
+    let metadata = snapshot.metadata().unwrap_or_else(|why| panic!("{why}"));
+    packages(snapshot, metadata).expect("workspace metadata reads")
 }
 
 #[test]

@@ -61,7 +61,7 @@ fn fixture() -> Vec<Binary> {
 #[test]
 fn a_breach_names_the_package_the_binary_and_the_path() {
     assert_eq!(
-        breaches(&fixture(), |_| Ok("fn main() {}".to_owned())),
+        breaches(&fixture(), |_| Ok("fn main() {}")),
         [
             "fixture-a first: skein/a/other.rs: main does not install skein_fail_stop's hook first",
             "fixture-a second: shared/main.rs: main does not install skein_fail_stop's hook first",

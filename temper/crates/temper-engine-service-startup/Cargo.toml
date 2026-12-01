@@ -33,7 +33,7 @@ temper-protocol-worker-wire.workspace = true
 temper-service-core.workspace = true
 
 [dev-dependencies]
-temper-engine-domain = { workspace = true, features = ["test-access"] }
+temper-engine-domain.workspace = true
 jig-domain-contract.workspace = true
 temper-docs.workspace = true
 skein-checks.workspace = true

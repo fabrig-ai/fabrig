@@ -19,6 +19,7 @@ fn issue(row: &Row) -> &crate::github::document::Issue {
         | Row::SkippedBranch
         | Row::Log(_)
         | Row::Installation(_)
+        | Row::TreeEntry(_)
         | Row::CommitMessage(_)
         | Row::Commit(_)
         | Row::Entry { .. }
@@ -41,6 +42,7 @@ fn comment(row: &Row) -> &crate::github::document::Comment {
         | Row::SkippedBranch
         | Row::Log(_)
         | Row::Installation(_)
+        | Row::TreeEntry(_)
         | Row::CommitMessage(_)
         | Row::Commit(_)
         | Row::Entry { .. }
@@ -202,6 +204,7 @@ fn github_item_long_body() {
                 | Row::SkippedBranch
                 | Row::Log(_)
                 | Row::Installation(_)
+                | Row::TreeEntry(_)
                 | Row::CommitMessage(_)
                 | Row::Commit(_)
                 | Row::Entry { .. }

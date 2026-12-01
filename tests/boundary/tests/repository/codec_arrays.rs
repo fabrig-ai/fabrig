@@ -2,8 +2,10 @@
 
 use fabrig_boundary::codec_arrays::findings;
 
+use crate::support::snapshot;
+
 #[test]
 fn generated_codecs_name_no_array_counts() {
-    let failures = findings(&skein_scratch::paths::workspace());
+    let failures = findings(snapshot());
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

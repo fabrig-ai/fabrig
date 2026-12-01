@@ -12,7 +12,7 @@ fn checkpoint_requests_draw_sixteen_fresh_bytes_at_the_store_route() {
     for token in [Token::new(42), Token::new(43)] {
         let mut expected = [0; 16];
         random.fill(&mut expected);
-        let Some(store::Request::Checkpoint { owner, draw }) =
+        let Ok(store::Request::Checkpoint { owner, draw }) =
             route::down(&mut routes, root::StoreRequest::Checkpoint { token })
         else {
             panic!("checkpoint request")

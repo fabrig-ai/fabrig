@@ -23,6 +23,7 @@ mod protection;
 mod pulls;
 mod reviews;
 mod size;
+mod trees;
 
 /// The reads planned by the GitHub dialect.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -47,6 +48,7 @@ enum Read {
     Compare { before: api::Commit, after: api::Commit },
     Commits { before: api::Commit, after: api::Commit, page: u32 },
     History { head: api::Commit, page: u32 },
+    Tree { object: api::Commit, page: u32 },
     PullFiles { number: u64, head: api::Commit, page: u32, skip: u32, sides: bool },
     Job { attempt: api::JobAttempt, max_bytes: u32, part: api::LogPart, state_only: bool },
 }
@@ -72,6 +74,7 @@ enum Stage {
     Raw,
     Directory,
     Compare,
+    Tree,
     FilePull,
     MergeBase,
     FileListing,
@@ -113,13 +116,14 @@ pub struct Plan {
     job_step: Option<api::Step>,
     files: files::State,
     commits: List<api::CommitMessage>,
+    tree: trees::Page,
     protection: protection::State,
 }
 impl Plan {
     #[must_use]
     pub fn new(repository: api::Repository, read: api::Read) -> Self {
         let read = match read {
-            api::Read::Runs { .. } | api::Read::Run { .. } | api::Read::Tree { .. } | api::Read::Artifact { .. } => {
+            api::Read::Runs { .. } | api::Read::Run { .. } | api::Read::Artifact { .. } => {
                 unreachable!("turn calls refused before read plan")
             }
             api::Read::Locate { owner, name } => Read::Locate { owner, name },
@@ -135,6 +139,7 @@ impl Plan {
             api::Read::Compare { before, after } => Read::Compare { before, after },
             api::Read::Commits { before, after, page } => Read::Commits { before, after, page },
             api::Read::History { head, page } => Read::History { head, page },
+            api::Read::Tree { object, page } => Read::Tree { object, page },
             api::Read::File { head, path, max_bytes } => Read::File { head, path, max_bytes },
             api::Read::Reviews { number, page, skip } => Read::Reviews { number, page, skip },
             api::Read::Remarks { number, review, page, skip } => Read::Remarks { number, review, page, skip },
@@ -176,6 +181,7 @@ impl Plan {
             job_step: None,
             files: files::State::new(),
             commits: List::with_capacity(0),
+            tree: trees::Page::new(),
             protection: protection::State::new(),
         }
     }
@@ -208,6 +214,7 @@ impl Plan {
             Read::Pull { .. } | Read::PullFor { .. } | Read::Statuses { .. } => self.pull_admission(bounds)?,
             Read::Checks { .. } => self.checks_admission(bounds)?,
             Read::Commits { .. } | Read::History { .. } => self.commits_admission(bounds)?,
+            Read::Tree { page, .. } => self.tree.admit(*page, bounds)?,
             Read::Compare { .. } | Read::PullFiles { .. } => self.files_admission(bounds)?,
             Read::File { path, max_bytes, .. } => {
                 let path = u32::try_from(path.len()).ok().ok_or(api::Error::TooLarge(Excess::unnamed()))?;
@@ -266,6 +273,7 @@ impl Plan {
             Read::Permission { .. } => return self.permission_initial(),
             Read::Compare { .. } => return self.compare_initial(),
             Read::Commits { .. } | Read::History { .. } => return self.commits_initial(),
+            Read::Tree { .. } => return self.tree_initial(),
             Read::PullFiles { .. } => return self.pull_files_initial(),
             Read::File { .. } => return self.file_initial(),
             Read::Reviews { .. } => return self.reviews_initial(),
@@ -308,6 +316,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::Tree { .. }
             | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
@@ -400,6 +409,7 @@ impl Plan {
                         | Read::File { .. }
                         | Read::Compare { .. }
                         | Read::Commits { .. }
+                        | Read::Tree { .. }
                         | Read::History { .. }
                         | Read::PullFiles { .. }
                         | Read::Protection { .. }
@@ -453,6 +463,7 @@ impl Plan {
                                 | document::Document::HookConfig(_)
                                 | document::Document::Conversion(_)
                                 | document::Document::User(_)
+                                | document::Document::Tree { .. }
                                 | document::Document::Compare(_)
                                 | document::Document::Permission(_)
                                 | document::Document::Id(_)
@@ -499,6 +510,7 @@ impl Plan {
         tables: &mut Tables,
     ) -> api::Error {
         let asked = if let (Read::Branch { .. } | Read::Ref { .. }, Stage::Read)
+        | (Read::Tree { .. }, Stage::Tree)
         | (Read::File { .. }, Stage::Raw)
         | (Read::PullFor { .. }, Stage::Listing) = (&self.read, self.stage)
         {
@@ -523,6 +535,7 @@ impl Plan {
     ) -> Result<(), api::Error> {
         match self.read {
             Read::Commits { .. } | Read::History { .. } => return self.commit_row(row, bounds),
+            Read::Tree { .. } => return self.tree_row(row, bounds),
             Read::Protection { .. } => return self.protection_row(row, bounds),
             Read::Checks { .. } => return self.checks_row(row, bounds),
             Read::File { .. } => {
@@ -580,6 +593,7 @@ impl Plan {
             | document::Row::Pull(_)
             | document::Row::Context(_)
             | document::Row::Run(_)
+            | document::Row::TreeEntry(_)
             | document::Row::CommitMessage(_)
             | document::Row::Commit(_)
             | document::Row::Entry { .. }

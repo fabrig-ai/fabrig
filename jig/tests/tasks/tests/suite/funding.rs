@@ -230,6 +230,7 @@ fn priced_terminals_charge_but_live_delegates_park_without_a_try() {
                 at: w.env.wall,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             },
         },

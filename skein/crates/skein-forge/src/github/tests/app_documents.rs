@@ -368,6 +368,7 @@ fn github_app_secrets_hidden() {
             | Document::App(_)
             | Document::HookConfig(_)
             | Document::User(_)
+            | Document::Tree { .. }
             | Document::Compare(_)
             | Document::Permission(_)
             | Document::Id(_)
@@ -458,6 +459,7 @@ fn github_app_server_round_trip() {
                 | Request::PullFiles { .. }
                 | Request::Compare { .. }
                 | Request::Commits { .. }
+                | Request::Tree { .. }
                 | Request::History { .. }
                 | Request::Raw { .. }
                 | Request::RulesForBranch { .. }
@@ -516,7 +518,7 @@ fn write_answer(case: &DocumentCase, out: &mut Writer) -> Result<(), skein_lib::
         Document::HookConfig(row) => server::hook(row, out),
         Document::Conversion(row) => server::conversion(row, out),
         Document::User(row) => server::user(row, out),
-        Document::Compare(_) => panic!("App fixture"),
+        Document::Tree { .. } | Document::Compare(_) => panic!("App fixture"),
         Document::Permission(value) => server::permission(*value, out),
         Document::Id(id) => server::id(*id, out),
         Document::Number(number) => server::number(*number, out),
@@ -535,6 +537,7 @@ fn write_answer(case: &DocumentCase, out: &mut Writer) -> Result<(), skein_lib::
                     | Row::Run(_)
                     | Row::Issue(_)
                     | Row::Comment(_)
+                    | Row::TreeEntry(_)
                     | Row::CommitMessage(_)
                     | Row::Commit(_)
                     | Row::Entry { .. }

@@ -234,7 +234,8 @@ impl Plan {
                     )));
                 }
             }
-            crate::github::document::Row::CommitMessage(_)
+            crate::github::document::Row::TreeEntry(_)
+            | crate::github::document::Row::CommitMessage(_)
             | crate::github::document::Row::Entry { .. }
             | crate::github::document::Row::Installation(_)
             | crate::github::document::Row::Rule(_)
@@ -277,6 +278,7 @@ impl Plan {
                 behind: comparison.behind_by,
                 files,
                 changed: self.files.changed,
+                base: comparison.merge_base,
             },
             bounds,
         )

@@ -211,6 +211,7 @@ fn answer_measurement_counts_each_variants_owned_data_bytes() {
             "measure_answer_file: comparison files",
             (
                 Answer::Compare {
+                    base: Some([3; 32]),
                     before: [1; 32],
                     after: [2; 32],
                     ahead: 1,
@@ -228,6 +229,7 @@ fn answer_measurement_counts_each_variants_owned_data_bytes() {
             "measure_answer_counts: no owned bytes",
             (
                 Answer::Compare {
+                    base: Some([3; 32]),
                     before: [1; 32],
                     after: [2; 32],
                     ahead: 1,
@@ -306,6 +308,7 @@ fn answer_measurement_counts_each_variants_owned_data_bytes() {
                     base: Box::from(WORD),
                     commit: [1; 32],
                     base_commit: None,
+                    merge_base: Some([3; 32]),
                     merged: None,
                     mergeable: false,
                     ci: api::Ci::None,

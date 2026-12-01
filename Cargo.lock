@@ -148,28 +148,13 @@ version = "0.0.0"
 dependencies = [
  "aho-corasick",
  "jig-boundary",
- "jig-protocol-config",
+ "memchr",
  "serde_json",
  "skein-codec",
  "skein-codegen",
- "skein-forge",
- "skein-llm",
  "skein-scratch",
  "skein-shell",
- "smith-local-domain",
- "smith-local-protocol",
- "smith-protocol-llm",
  "syn 2.0.119",
- "temper-client-gallery-tool",
- "temper-client-journeys-tool",
- "temper-client-walk-lines",
- "temper-config-shell",
- "temper-engine-domain-forge-vocabulary",
- "temper-engine-service-component",
- "temper-engine-service-startup",
- "temper-engine-service-stock",
- "temper-fake",
- "temper-fetch",
  "toml",
 ]
 
@@ -1860,15 +1845,9 @@ dependencies = [
 name = "jig-ops-domain"
 version = "0.0.0"
 dependencies = [
- "jig-domain-accounts",
  "jig-domain-contract",
  "jig-domain-core",
- "jig-domain-fleet",
  "jig-domain-link",
- "jig-domain-notes",
- "jig-domain-people",
- "jig-domain-tasks",
- "jig-domain-views",
  "jig-ops-domain-connectors",
  "jig-ops-domain-infrastructure",
  "jig-ops-domain-observability",
@@ -5580,6 +5559,7 @@ dependencies = [
  "skein-llm",
  "skein-llm-connection",
  "skein-llm-kit",
+ "skein-scratch",
  "skein-tls",
  "smith-domain",
  "smith-domain-tools-fixtures",
@@ -6417,6 +6397,7 @@ dependencies = [
  "temper-engine-service-startup",
  "temper-fake",
  "temper-qa-tool",
+ "temper-recordings",
  "temper-shell",
  "temper-worker-service",
 ]
@@ -6598,6 +6579,7 @@ dependencies = [
  "temper-client-domain-forge",
  "temper-client-protocol-wire",
  "temper-client-shell-terminal",
+ "temper-client-tools-attention",
  "temper-client-tools-history",
  "temper-client-tools-jig",
  "temper-docs",
@@ -6607,6 +6589,18 @@ dependencies = [
  "temper-protocol-ways",
  "temper-settings-form",
  "temper-test-env",
+]
+
+[[package]]
+name = "temper-client-tools-attention"
+version = "0.0.0"
+dependencies = [
+ "jig-client",
+ "skein-json",
+ "skein-lib",
+ "temper-client-domain-forge",
+ "temper-client-protocol-wire",
+ "temper-client-tools-jig",
 ]
 
 [[package]]
@@ -7066,20 +7060,11 @@ dependencies = [
 name = "temper-engine-domain"
 version = "0.0.0"
 dependencies = [
- "jig-client",
- "jig-domain-accounts",
- "jig-domain-authority",
- "jig-domain-brief",
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-core-vocabulary",
- "jig-domain-fleet",
  "jig-domain-host",
  "jig-domain-link",
- "jig-domain-notes",
- "jig-domain-people",
- "jig-domain-tasks",
- "jig-domain-views",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-worker-wire",
@@ -7089,14 +7074,10 @@ dependencies = [
  "skein-forge-client",
  "skein-json",
  "skein-lib",
- "skein-ui",
  "skein-world",
  "smith-domain-run",
  "temper-charter-set",
- "temper-client-domain",
  "temper-client-protocol-wire",
- "temper-client-view",
- "temper-engine-domain",
  "temper-engine-domain-boundary",
  "temper-engine-domain-calendar",
  "temper-engine-domain-forge",
@@ -7425,24 +7406,29 @@ dependencies = [
 name = "temper-engine-domain-views"
 version = "0.0.0"
 dependencies = [
+ "jig-client",
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-core-vocabulary",
- "jig-domain-people",
- "jig-domain-tasks",
  "jig-test-profile",
  "skein-codec",
  "skein-forge",
  "skein-json",
  "skein-lib",
+ "skein-ui",
+ "temper-client-domain",
  "temper-client-protocol-wire",
+ "temper-client-view",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-closer",
  "temper-engine-domain-forge-issues",
+ "temper-engine-domain-limits",
  "temper-engine-domain-store",
+ "temper-engine-domain-translate",
  "temper-engine-step-kit",
  "temper-limits-fixtures",
+ "temper-protocol-reaches",
 ]
 
 [[package]]
@@ -7652,16 +7638,11 @@ version = "0.0.0"
 dependencies = [
  "jig-client",
  "jig-client-protocol-wire",
- "jig-domain-accounts",
- "jig-domain-authority",
  "jig-domain-brief",
  "jig-domain-contract",
  "jig-domain-core",
- "jig-domain-fleet",
  "jig-domain-host",
  "jig-domain-link",
- "jig-domain-people",
- "jig-domain-tasks",
  "jig-domain-views",
  "jig-protocol-accounts",
  "jig-protocol-charter",
@@ -7850,12 +7831,8 @@ dependencies = [
  "jig-domain-authority",
  "jig-domain-contract",
  "jig-domain-core",
- "jig-domain-fleet",
  "jig-domain-host",
  "jig-domain-link",
- "jig-domain-notes",
- "jig-domain-people",
- "jig-domain-tasks",
  "jig-protocol-accounts",
  "jig-protocol-charter",
  "jig-protocol-config",
@@ -8161,6 +8138,7 @@ version = "0.0.0"
 dependencies = [
  "skein-forge",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -8757,6 +8735,8 @@ dependencies = [
  "skein-scratch",
  "skein-shell",
  "temper-config-shell",
+ "temper-fake",
+ "temper-recordings",
  "temper-test-env",
 ]
 

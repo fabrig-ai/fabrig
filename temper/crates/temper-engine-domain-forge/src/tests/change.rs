@@ -3120,7 +3120,7 @@ fn failed_head_jobs_are_read_once_and_only_runner_faults_run_again() {
                 },
                 Op::Read(Read::Reviews { .. }) => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
                 Op::Read(Read::Compare { before, after }) => {
-                    Answer::Compare { before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }
+                    Answer::Compare { base: None, before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }
                 }
                 other @ (Op::Read(_) | Op::Write(_)) => panic!("{name}: unexpected {other:?}"),
             };
@@ -3785,7 +3785,7 @@ fn a_capacity_refusal_retries_only_the_unanswered_read_and_keeps_the_gather() {
             Op::Read(Read::Commits { .. }) => Answer::Commits { commits: Box::new([]), more: false },
             Op::Read(Read::Reviews { .. }) => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
             Op::Read(Read::Compare { before, after }) => {
-                Answer::Compare { before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }
+                Answer::Compare { base: None, before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) }
             }
             Op::Read(_) | Op::Write(_) => panic!("the gather keeps its first reads: {op:?}"),
         };
@@ -3910,7 +3910,7 @@ fn a_repair_claiming_during_a_change_read_keeps_its_own_delivery() {
             Op::Read(Read::Checks { .. }) => fixtures::checks(skein_forge::api::Check::Passed),
             Op::Read(Read::Commits { .. }) => Answer::Commits { commits: Box::new([]), more: false },
             Op::Read(Read::Compare { before, after }) => {
-                Answer::Compare { before, after, ahead: 0, behind: 1, files: Box::new([]), changed: 0 }
+                Answer::Compare { base: None, before, after, ahead: 0, behind: 1, files: Box::new([]), changed: 0 }
             }
             Op::Read(Read::Reviews { .. }) => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
             Op::Read(_) | Op::Write(_) => panic!("change read: {op:?}"),

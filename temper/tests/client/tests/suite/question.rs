@@ -33,8 +33,11 @@ impl Question {
         Self { asker, number }
     }
 
-    fn acknowledged(&self) -> Find {
-        Find::text(format!("You answered question {} in your inbox", self.number).as_bytes())
+    fn acknowledged(&self) -> Step<Address> {
+        Step::See {
+            find: Find::text(format!("You answered question {} in your inbox", self.number).as_bytes()),
+            within: f::ANSWER_WITHIN,
+        }
     }
 }
 
@@ -78,6 +81,13 @@ fn draft(world: &mut Pages, client: ClientId) {
             Step::Type { find: Find::named(Role::TextArea, b"Answer words"), words: ANSWER.into() },
         ],
     );
+}
+
+fn confirm_held(world: &mut Pages, client: ClientId, task: u64, question: &Question) {
+    follow(world, client, vec![see(Find::exactly_named(Role::Button, b"Undo")), see(Find::text(b"Answered"))]);
+    let message = jig_domain_tasks::MessageKind::QuestionAnswered { question: question.number };
+    let chat = world.front().engine.task(task).expect("chat still open");
+    assert!(!chat.inbox.iter().any(|word| word.kind == message), "the held answer has not been sent");
 }
 
 fn answer() -> Step<Address> {
@@ -182,7 +192,7 @@ fn assert_answer_received(world: &mut Pages, client: ClientId, task: u64, questi
         })
         .collect();
     assert_eq!(answers, [words], "one whole answer on the asking task");
-    follow(world, client, vec![Step::Go { address: f::chat_page(task) }, see(question.acknowledged())]);
+    follow(world, client, vec![Step::Go { address: f::chat_page(task) }, question.acknowledged()]);
 }
 
 fn assert_person_answer(world: &mut Pages, client: ClientId, task: u64, question: &Question) {
@@ -253,7 +263,7 @@ fn question_and_answer_keep_utf8_and_lines_at_the_receiving_bound() {
             see(Find::text(b"Answered")),
             Step::Go { address: f::chat_page(task) },
             see(Find::text("Café <&>?".as_bytes())),
-            see(info.acknowledged()),
+            info.acknowledged(),
         ],
     );
     let question_turn = turn(&world, client, &question);
@@ -268,23 +278,29 @@ fn question_and_answer_keep_utf8_and_lines_at_the_receiving_bound() {
 fn answered_card_stays_until_inbox_is_read_again() {
     let (mut world, client, task, question) = setup();
     draft(&mut world, client);
+    let answered_line = Find::exactly_named(Role::Link, b"Question chat");
     follow(
         &mut world,
         client,
         vec![
             answer(),
             see(Find::text(b"Answered")),
-            see(Find::text(QUESTION)),
+            see(answered_line.clone()),
+            see(Find::text(ANSWER)),
             gone(Find::exactly_named(Role::Link, b"Needs you 1")),
             see(Find::exactly_named(Role::Link, b"Needs you")),
             Step::Go { address: f::chat_page(task) },
-            see(question.acknowledged()),
+            question.acknowledged(),
             Step::Go { address: f::inbox() },
             gone(Find::named(Role::TextArea, b"Answer words")),
             gone(Find::text(QUESTION)),
-            gone(Find::text(b"Answered")),
+            gone(Find::exactly_named(Role::Button, b"Undo")),
+            // Reopening the inbox removes the open question, not the session's
+            // non-interactive record of its answer (needs-you-state.md, 2).
+            see(answered_line),
+            see(Find::text(b"Answered")),
             Step::Go { address: f::chat_page(task) },
-            see(question.acknowledged()),
+            question.acknowledged(),
         ],
     );
     assert_person_answer(&mut world, client, task, &question);
@@ -297,12 +313,7 @@ fn inbox_answer_is_acknowledged_and_keeps_lines_after_navigation_and_reload() {
     follow(
         &mut world,
         client,
-        vec![
-            answer(),
-            see(Find::text(b"Answered")),
-            Step::Go { address: f::chat_page(task) },
-            see(question.acknowledged()),
-        ],
+        vec![answer(), see(Find::text(b"Answered")), Step::Go { address: f::chat_page(task) }, question.acknowledged()],
     );
     assert_person_answer(&mut world, client, task, &question);
     follow(
@@ -317,7 +328,7 @@ fn inbox_answer_is_acknowledged_and_keeps_lines_after_navigation_and_reload() {
             // A client closed on any page opens at the inbox (client/root.md, 1.4).
             see(Find::exactly_named(Role::Heading { level: 1 }, b"Inbox")),
             Step::Go { address: f::chat_page(task) },
-            see(question.acknowledged()),
+            question.acknowledged(),
         ],
     );
     assert_person_answer(&mut world, client, task, &question);
@@ -336,7 +347,7 @@ fn answer_survives_leaving_and_reopening_both_pages() {
             Step::Go { address: f::chats_page() },
             see(Find::exactly_named(Role::Link, format!("T{task}").as_bytes())),
             Step::Press { find: Find::exactly_named(Role::Link, format!("T{task}").as_bytes()) },
-            see(question.acknowledged()),
+            question.acknowledged(),
         ],
     );
     assert_person_answer(&mut world, client, task, &question);
@@ -348,7 +359,7 @@ fn answer_survives_leaving_and_reopening_both_pages() {
             see(Find::exactly_named(Role::Heading { level: 1 }, b"Inbox")),
             gone(Find::text(QUESTION)),
             Step::Go { address: f::chat_page(task) },
-            see(question.acknowledged()),
+            question.acknowledged(),
         ],
     );
     assert_person_answer(&mut world, client, task, &question);
@@ -358,20 +369,12 @@ fn answer_survives_leaving_and_reopening_both_pages() {
 fn double_press_waits_for_confirmation_and_delivers_one_answer() {
     let (mut world, client, task, question) = setup();
     draft(&mut world, client);
-    world.fault(FrontFault::Slow { span: Duration::from_millis(100) });
+    let due = world.now().saturating_add(temper_client_domain::pages::needs::HOLD);
     let button = node(&world, client, &Find::exactly_named(Role::Button, b"Answer"));
     world.fault(Fault::DoublePress { client, node: button });
-    follow(
-        &mut world,
-        client,
-        vec![
-            see(Find::text(b"Pending")),
-            gone(Find::text(b"Answered")),
-            see(Find::text(b"Answered")),
-            Step::Go { address: f::chat_page(task) },
-            see(question.acknowledged()),
-        ],
-    );
+    confirm_held(&mut world, client, task, &question);
+    world.fault_at(due, FrontFault::Slow { span: Duration::from_millis(100) });
+    follow(&mut world, client, vec![Step::Go { address: f::chat_page(task) }, question.acknowledged()]);
     assert_person_answer(&mut world, client, task, &question);
 }
 
@@ -379,19 +382,11 @@ fn double_press_waits_for_confirmation_and_delivers_one_answer() {
 fn lost_confirmation_retries_without_losing_the_answer() {
     let (mut world, client, task, question) = setup();
     draft(&mut world, client);
+    follow(&mut world, client, vec![answer()]);
+    confirm_held(&mut world, client, task, &question);
     world.fault(FrontFault::NoAnswer);
-    follow(
-        &mut world,
-        client,
-        vec![
-            answer(),
-            see(Find::text(b"Pending")),
-            gone(Find::text(b"Answered")),
-            see(Find::text(b"Answered")),
-            Step::Go { address: f::chat_page(task) },
-            see(question.acknowledged()),
-        ],
-    );
+    follow(&mut world, client, vec![Step::Go { address: f::chat_page(task) }, question.acknowledged()]);
+    assert_eq!(world.front().answers_to_lose(), 0, "the first confirmation was lost");
     assert_person_answer(&mut world, client, task, &question);
 }
 
@@ -410,7 +405,7 @@ fn reload_during_pending_preserves_the_answer_request() {
             Step::Reload,
             see(Find::exactly_named(Role::Heading { level: 1 }, b"Inbox")),
             Step::Go { address: f::chat_page(task) },
-            see(question.acknowledged()),
+            question.acknowledged(),
         ],
     );
     assert_person_answer(&mut world, client, task, &question);

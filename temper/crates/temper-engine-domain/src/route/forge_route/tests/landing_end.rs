@@ -76,7 +76,7 @@ fn ending_wakes(choice: landing::Decision) {
         super::forge_request(&mut domain, &env, forge::Request::LandingNews { task, member: 0, step });
         let Some(Work::Connector(
             connector,
-            Up::Topics(topics::Up::News { task: goal, subscription, topic, class, words: heard }),
+            Up::Topics(topics::Up::News { task: goal, subscription, topic, class, each: false, words: heard }),
         )) = domain.work.pop()
         else {
             panic!("goal gets news")

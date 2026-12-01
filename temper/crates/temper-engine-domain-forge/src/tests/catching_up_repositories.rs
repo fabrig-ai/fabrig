@@ -453,24 +453,33 @@ fn landing_judgement_waits_for_all_member_repositories() {
         reviews_complete: true,
         size: None,
     };
-    assert_eq!(landing::judge(&d, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, &[]), Some(JudgeVerdict::Wait));
+    assert_eq!(
+        landing::judge(&d, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, (&[], None)),
+        Some(JudgeVerdict::Wait)
+    );
     available(&mut d, &env(), true);
-    assert_eq!(landing::judge(&d, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, &[]), Some(JudgeVerdict::Met));
+    assert_eq!(
+        landing::judge(&d, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, (&[], None)),
+        Some(JudgeVerdict::Met)
+    );
     let mut held = row.landing.members[0].clone();
     held.repository = temper_engine_domain_forge_landing::Repository { forge: REPO.forge, repository: REPO.repository };
     row.landing.members = vec![row.landing.members[0].clone(), held].into_boxed_slice();
-    assert_eq!(landing::judge(&d, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, &[]), Some(JudgeVerdict::Wait));
+    assert_eq!(
+        landing::judge(&d, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, (&[], None)),
+        Some(JudgeVerdict::Wait)
+    );
 
     let (mut restored, _, mut clock) = landing_with_unread_facts(false);
     let row = restored.landing(LANDING).unwrap().clone();
     assert_eq!(
-        landing::judge(&restored, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, &[]),
+        landing::judge(&restored, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, (&[], None)),
         Some(JudgeVerdict::Wait)
     );
     let seen = retry_available(&mut restored, &mut clock, false);
     assert!(seen.contains(&Request::WakeProcedure { task: LANDING }));
     assert_eq!(
-        landing::judge(&restored, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, &[]),
+        landing::judge(&restored, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, (&[], None)),
         Some(JudgeVerdict::Met)
     );
     assert!(waits::landing::waited(&restored, &clock.limits, LANDING).is_none());

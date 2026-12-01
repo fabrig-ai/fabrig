@@ -12,21 +12,21 @@ use forge_top::{CopyOfferState as State, LandRefusal};
 
 const MILESTONE: &[u8] = b"milestone";
 const BUDGET: u64 = 6_000;
-const ACCEPT: u8 = 187;
+pub(super) const ACCEPT: u8 = 187;
 const GOAL_WORDS: [&[u8]; 3] = [
     b"The store's new shape\n\nRewrite the store to the shape the draft names.",
     b"Reads of the new shape\n\nThe reads the pages draw.",
     b"Draw the pages\n\n",
 ];
 
-struct Offered {
-    world: World,
-    call: forge_top::AcceptOffer,
+pub(super) struct Offered {
+    pub(super) world: World,
+    pub(super) call: forge_top::AcceptOffer,
     documents: u64,
     after: Option<u64>,
 }
 
-fn offered(wait: bool) -> Offered {
+pub(super) fn offered(wait: bool) -> Offered {
     // Keep the stock work and lower only the fake LLM prices so a goal with 20 can run.
     let mut model = stock::box_model();
     model.input_price = 1;
@@ -321,23 +321,7 @@ fn the_copy_counts_milestone_goals_and_hears_its_goals_landing() {
         panic!("{answer:?}")
     };
     let [first, _, _] = goals.as_ref() else { panic!("three goals made") };
-    let goal = first_turn(&mut world, *first);
-    let branch = goal.workspace.repositories[0].push.clone().expect("goal branch");
-    let head = world.run_push_edit(&goal, &branch, b"store.txt", b"Store layout", 1);
-    goal_landing::status(&mut world, head, raw::Check::Passed);
-    goal_landing::finish_run(
-        &mut world,
-        &goal,
-        tasks::TaskResult::Report { words: b"Implemented the layout".as_slice().into() },
-    );
-    let closer = (0..BOUND)
-        .find_map(|_| {
-            world.tick();
-            live_task(&world, goal.task).closer
-        })
-        .expect("goal's closer");
-    let change = goal_closer::wait_landing(&mut world, closer);
-    let merge = landed(&mut world, change);
+    let (change, merge) = land_goal(&mut world, *first);
     let row = world.store.change(change).expect("closer's change");
     assert_eq!(row.base.as_ref(), b"main");
     let title = str::from_utf8(&row.title).expect("closer's title");
@@ -345,17 +329,38 @@ fn the_copy_counts_milestone_goals_and_hears_its_goals_landing() {
         notices(&world, call.task),
         [format!("Your work landed: task {change}, `{title}`, into main at {merge} (offer 1).")]
     );
-    for _ in 0..BOUND {
-        if goal_landing::ended(&world, goal.task).is_some() {
-            break;
-        }
-        world.tick();
-    }
     let view = world.party_copy(PROJECT, call.task).expect("chat copy");
     let [work] = view.started.as_ref() else { panic!("one accepted milestone") };
     assert_eq!(work.task, task);
     assert_eq!(work.milestone, Some(forge_top::CopyWorkMilestone { goals: 3, landed: 1 }));
     world.close();
+}
+
+pub(super) fn land_goal(world: &mut World, first: u64) -> (u64, String) {
+    let goal = first_turn(world, first);
+    let branch = goal.workspace.repositories[0].push.clone().expect("goal branch");
+    let head = world.run_push_edit(&goal, &branch, b"store.txt", b"Store layout", 1);
+    goal_landing::status(world, head, raw::Check::Passed);
+    goal_landing::finish_run(
+        world,
+        &goal,
+        tasks::TaskResult::Report { words: b"Implemented the layout".as_slice().into() },
+    );
+    let closer = (0..BOUND)
+        .find_map(|_| {
+            world.tick();
+            live_task(world, goal.task).closer
+        })
+        .expect("goal's closer");
+    let change = goal_closer::wait_landing(world, closer);
+    let merge = landed(world, change);
+    for _ in 0..BOUND {
+        if goal_landing::ended(world, goal.task).is_some() {
+            break;
+        }
+        world.tick();
+    }
+    (change, merge)
 }
 
 #[test]

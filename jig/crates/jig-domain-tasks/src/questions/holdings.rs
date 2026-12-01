@@ -460,7 +460,7 @@ fn entry_word(asker: u64, question: u64, number: u64, kind: HoldingEntryKind, ho
             )
         }
     };
-    Word { number, from: Party::Task(asker), kind, words, at, hits: 1, eligible: true, passed: None }
+    Word { number, from: Party::Task(asker), kind, words, at, hits: 1, eligible: true, each: false, passed: None }
 }
 
 fn met_cause(until: DeferUntil) -> Box<[u8]> {

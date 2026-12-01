@@ -17,7 +17,20 @@ stuck) is bounded by a stall, the deployment's
 `forge.change_policy.stall_ms` (`../../../protocol/configuration/limits.md`),
 counted from the head's push, the write it waits on or the last
 release; past it, the change is held. No step of a change's way waits
-past it with no hold. At checking, the stall counts CI's running, not
+past it with no hold.
+
+- **A fresh head counts afresh:** a step that takes a head its branch
+  moved to, at whatever step and whoever pushed it, counts the stall
+  from taking it, a release's re-entry onto a moved head among them
+  (`repairs-releases.md`, 3, step 4), as any step that advances starts
+  a fresh wait (`../../../draft/bounded-waits.md`, 3.3). No count from
+  before the move, a release's included, holds the change at the head
+  it has just taken.
+- **A release's wait is bounded:** from the release, its fresh reads
+  are counted as any step's reads are (below), and the step they run
+  waits within this stall, counted from the release, like any other
+  (`repairs-releases.md`, 3, step 3), so a released change that nothing
+  moves is held again at its bound. At checking, the stall counts CI's running, not
 its wait for a runner, and that wait has its own bound (section 2). The
 default, 30 minutes, outlasts an ordinary CI run so a healthy change
 is never held just for waiting, yet tells the person of a check that

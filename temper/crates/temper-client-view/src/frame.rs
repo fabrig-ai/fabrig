@@ -953,6 +953,19 @@ pub(crate) fn toast(
             let label = crate::pages::ask::answered_label(w, label);
             (w.say(Word::ToastAnswered, &[skein_ui::phrases::Hole::Name(label)]), Some(*subject))
         }
+        Toasted::AnswerRefused { object, title, outcome } => {
+            let title = if title.is_empty() {
+                match crate::common::inbox::source_task(*object) {
+                    Some(task) => w.say(Word::Task, &[skein_ui::phrases::Hole::Number(task)]),
+                    None => w.say(Word::HomeQuestion, &[]),
+                }
+            } else {
+                title.clone()
+            };
+            let prefix = w.say(Word::ToastAnswerRefused, &[skein_ui::phrases::Hole::Name(title)]);
+            let refusal = crate::shared::answer_feedback(outcome, w).words();
+            (skein_lib::bytes::concat(&[&prefix, &refusal]), None)
+        }
         Toasted::Way { name, revision, kept } => {
             let word = if *kept { Word::ToastWayKept } else { Word::ToastWayUsed };
             (
@@ -1070,6 +1083,7 @@ pub(crate) fn toast(
         | Toasted::OverturnEnded
         | Toasted::OverturnAlready
         | Toasted::Answered { .. }
+        | Toasted::AnswerRefused { .. }
         | Toasted::Later
         | Toasted::NotSent
         | Toasted::Paused

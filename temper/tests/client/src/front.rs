@@ -1296,6 +1296,9 @@ impl Joint {
             engine_limits.people.inbox_tasks = tasks * 2;
             engine_limits.tasks.inbox_bytes =
                 engine_limits.tasks.message_bytes.checked_mul(8).expect("question and answer slots fit");
+            if kinds.iter().any(|kind| matches!(kind, authority::Executor::Role(_))) {
+                temper_engine_domain_world::fixtures::admit_person_reports(&mut engine_limits, delegates);
+            }
             engine_limits.fleet.slots = 2;
             engine_limits.fleet.attempts = 4;
             engine_limits.journal.writes = 4096;

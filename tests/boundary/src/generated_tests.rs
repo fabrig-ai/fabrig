@@ -4,9 +4,9 @@
 //! failures. An exception that covers no finding fails the check too.
 
 use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
+use crate::snapshot::Snapshot;
 use crate::{Package, has_test_code, packages, record_source};
 
 /// An exception for one generated record source or library test target.
@@ -60,43 +60,23 @@ impl Check {
     }
 }
 
-/// An absent directory is empty; any other failure, including a dangling
-/// symlink or a file in place of the directory, must not hide record code.
-fn directory(package: &Package, relative: &str, check: &mut Check) -> Vec<PathBuf> {
-    let path = package.directory.join(relative);
-    match fs::symlink_metadata(&path) {
-        Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+fn inspect(snapshot: &Snapshot, package: &Package, check: &mut Check) {
+    let path = package.directory.join("src/generated");
+    let files = match snapshot.direct_entries(&path, false) {
+        Ok(files) => files,
         Err(why) => {
-            check.unreadable(package, &path, &why);
-            return Vec::new();
+            check.unreadable(package, &path, why);
+            return;
         }
-        Ok(_) => (),
-    }
-    let mut files = Vec::new();
-    match fs::read_dir(&path) {
-        Ok(entries) => {
-            for entry in entries {
-                match entry {
-                    Ok(entry) => files.push(entry.path()),
-                    Err(why) => check.unreadable(package, &path, &why),
-                }
-            }
-        }
-        Err(why) => check.unreadable(package, &path, &why),
-    }
-    files.sort();
-    files
-}
-
-fn inspect(package: &Package, check: &mut Check) {
+    };
     let mut has_records = false;
-    for file in directory(package, "src/generated", check) {
-        match record_source(&file) {
+    for file in files {
+        match record_source(snapshot, &file) {
             Ok(Some(source)) => {
                 has_records = true;
                 let name = file.file_name().expect("record filename");
                 let relative = format!("src/generated/{}", name.to_string_lossy());
-                if has_test_code(&source) {
+                if has_test_code(source) {
                     check.finding(
                         package,
                         &relative,
@@ -105,7 +85,7 @@ fn inspect(package: &Package, check: &mut Check) {
                 }
             }
             Ok(None) => (),
-            Err(why) => check.unreadable(package, &file, &why),
+            Err(why) => check.unreadable(package, &file, why),
         }
     }
     if !has_records {
@@ -130,10 +110,10 @@ fn inspect(package: &Package, check: &mut Check) {
 ///
 /// # Errors
 /// Returns an error for malformed or incomplete Cargo metadata.
-pub fn scan(metadata: &str) -> Result<Check, String> {
+pub fn scan(snapshot: &Snapshot, metadata: &str) -> Result<Check, String> {
     let mut check = Check::default();
     for package in packages(metadata)? {
-        inspect(&package, &mut check);
+        inspect(snapshot, &package, &mut check);
     }
     Ok(check)
 }

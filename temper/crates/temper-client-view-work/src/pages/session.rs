@@ -156,18 +156,7 @@ fn link(b: &mut Builder, bindings: &mut Bindings, words: &[u8], address: Address
     b.close();
 }
 
-/// The line under a composer past what one message holds (client/view.md, 4).
-pub(crate) fn over(b: &mut Builder, w: &Words, characters: u64) {
-    if characters == 0 {
-        return;
-    }
-    let line = if characters == 1 {
-        w.say(Word::ComposerOverOne, &[])
-    } else {
-        w.say(Word::ComposerOver, &[Hole::Name(crate::words::grouped(characters))])
-    };
-    text(b, Role::Status, &line, None);
-}
+pub(crate) use crate::common::chat::composer_over as over;
 
 /// The browser bar keeps the chat's number (client/pages/README.md).
 pub(crate) fn number(b: &mut Builder, w: &Words, task: u64) {

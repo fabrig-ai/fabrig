@@ -471,6 +471,25 @@ task had made it.
   does not reach that person's role, as the task's own delegate to them
   would be (section 3); `Core::check_make` runs that check too, so the
   application may try another person in the same decision.
+- **A procedure's approval ask:** a person task the application makes
+  for its own live procedure task, with an approval contract
+  (people/README.md, section 7), asking the project's people about a
+  state the procedure holds: temper's owners' sign-off on a change
+  (temper's `domain/forge/temper-dir.md`, 5.1). Its words are the
+  application's, never the task's run's, and its answer grants nothing
+  but a match of that state, so the task's own delegation need not reach
+  the role it asks: the role, or the person's role, is checked against
+  the ceilings a delegate's executor is held to, the rules' and the
+  project's policy's as they stand (section 6, *Effective authority*),
+  and refused beyond them as beyond authority. Only a task whose
+  executor is a procedure makes one this way, and only with no spend,
+  tools, grants, notes or delegation; any other person task, a report's
+  contract or an agent's task among them, is checked within the task's
+  delegation as the one above is. The rest of the making is checked as
+  it is (`Tree`, `Depth`, the people it names), and `Core::check_make`
+  runs the same checks. So a goal whose roles were narrowed away, or
+  made by a party whose role reaches no owner, still has its procedure
+  ask the owners, while its agents reach no one new.
 - **A party's person task,** for the same act called by a person: a
   zero-spend person task that party creates, with the authority its
   `Create` would hold, made by the application in its own decision. Its

@@ -3100,6 +3100,9 @@ pub fn repair_to_record(value: &temper_engine_domain_forge_change::Repair) -> cr
         temper_engine_domain_forge_change::Repair::TemperDir { head: field_000000 } => crate::v25::Repair::TemperDir(crate::v25::Commit {
             commit: *field_000000
         }),
+        temper_engine_domain_forge_change::Repair::Owner { head: field_000000 } => crate::v25::Repair::Owner(crate::v25::Commit {
+            commit: *field_000000
+        }),
     }
 }
 
@@ -3141,6 +3144,12 @@ pub fn repair_to_domain(record: crate::v25::Repair) -> temper_engine_domain_forg
         crate::v25::Repair::TemperDir(held) => {
             let crate::v25::Commit { commit: field_000000 } = held;
             temper_engine_domain_forge_change::Repair::TemperDir {
+                head: field_000000
+            }
+        },
+        crate::v25::Repair::Owner(held) => {
+            let crate::v25::Commit { commit: field_000000 } = held;
+            temper_engine_domain_forge_change::Repair::Owner {
                 head: field_000000
             }
         },
@@ -3938,6 +3947,28 @@ pub fn sign_off_to_domain(record: crate::v25::SignOff) -> temper_engine_domain_f
         person: field_000000,
         head: field_000001,
         at: skein_codec::convert::wall_to_domain(field_000002)
+    }
+}
+
+#[must_use]
+pub fn owner_ask_to_record(value: &temper_engine_domain_forge_vocabulary::OwnerAsk) -> crate::v25::OwnerAsk {
+    let temper_engine_domain_forge_vocabulary::OwnerAsk { task: field_000000, revision: field_000001, head: field_000002, since: field_000003 } = value;
+    crate::v25::OwnerAsk {
+        task: *field_000000,
+        revision: *field_000001,
+        head: *field_000002,
+        since: skein_codec::convert::wall_to_record(field_000003)
+    }
+}
+
+#[must_use]
+pub fn owner_ask_to_domain(record: crate::v25::OwnerAsk) -> temper_engine_domain_forge_vocabulary::OwnerAsk {
+    let crate::v25::OwnerAsk { task: field_000000, revision: field_000001, head: field_000002, since: field_000003 } = record;
+    temper_engine_domain_forge_vocabulary::OwnerAsk {
+        task: field_000000,
+        revision: field_000001,
+        head: field_000002,
+        since: skein_codec::convert::wall_to_domain(field_000003)
     }
 }
 

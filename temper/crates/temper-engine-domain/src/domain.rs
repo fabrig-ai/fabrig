@@ -12,8 +12,6 @@ use jig_domain_core::Timer;
 use jig_domain_core::engine::{self, Admit, Engine, application::FundingPeriod};
 use jig_domain_core::settings::{CatalogueModel, Setting, catalogue};
 use jig_domain_core::start::{Failure, Linked};
-#[cfg(any(test, feature = "test-access"))]
-use jig_domain_core::test_access;
 use jig_domain_core_vocabulary::authority;
 use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::tasks;
@@ -101,6 +99,9 @@ pub struct Domain {
     pub(crate) trial_waits: Map<u64, jig_domain_core::documents::TaskRunWait>,
     pub(crate) parts: temper_engine_domain_views::parts::Memory,
     pub(crate) page_tasks: crate::route::page_reads::Tasks,
+    pub(crate) copy_marks: temper_engine_domain_translate::copy_marks::Memory,
+    pub(crate) changes_from: temper_engine_domain_views::changes_from::Memory,
+    pub(crate) decided: temper_engine_domain_views::decided::Memory,
     pub(crate) journal: Journal,
     pub(crate) journal_stop: Option<crate::JournalStop>,
     /// Store credit: sent and cumulatively answered commit numbers.
@@ -404,7 +405,7 @@ impl Domain {
     }
 
     /// The engine for worlds using Jig's test-only access between iterations.
-    #[cfg(feature = "test-access")]
+    #[doc(hidden)]
     #[must_use]
     pub const fn test_engine(&self) -> &Engine {
         &self.engine
@@ -519,12 +520,6 @@ impl Domain {
     }
 
     /// The connector's retained method revision for a project.
-    /// Who can sign a change of `ci.toml` on this project's forge.
-    #[must_use]
-    pub fn temper_signers(&self, project: u32, forge: u16) -> &forge::Signers {
-        self.forge.signers(project, forge)
-    }
-
     #[must_use]
     pub fn project_temper_revision(&self, project: u32) -> Option<&forge::DotTemperRevision> {
         self.forge.temper_revision(project)
@@ -893,6 +888,9 @@ impl Domain {
             trial_waits: Map::with_capacity(crate::limits::trial_limits(limits).rows),
             parts: temper_engine_domain_views::parts::Memory::new(),
             page_tasks: crate::route::page_reads::Tasks::new(limits.loads.loads),
+            copy_marks: temper_engine_domain_translate::copy_marks::Memory::empty(),
+            changes_from: temper_engine_domain_views::changes_from::Memory::new(),
+            decided: temper_engine_domain_views::decided::Memory::new(),
             adoption_restore: Map::with_capacity(limits.forge.adoptions),
             making_replies: Map::with_capacity(limits.forge.makings),
             forge_subscribing: Map::with_capacity(limits.fleet.calls),
@@ -1138,10 +1136,10 @@ impl Domain {
     }
 
     /// Discard queued child observations in a test world, without emitting an effect or terminal.
-    #[cfg(any(test, feature = "test-access"))]
+    #[doc(hidden)]
     pub fn drain_facts(&mut self) {
         self.changed();
-        test_access::core_mut(&mut self.engine).drain_facts(&core_limits(&self.limits));
+        engine::drain_facts(&mut self.engine, &core_limits(&self.limits));
     }
 
     /// Take the oldest accepted failed answer's operator evidence, once.
@@ -1181,7 +1179,7 @@ impl Domain {
     /// (jig's `domain/hosts/hub.md`, 5; `jig/docs/design/domain/engine/views.md`).
     #[must_use]
     pub const fn pieces_dropped(&self) -> u64 {
-        test_access::host_pieces_dropped(&self.engine)
+        engine::host_pieces_dropped(&self.engine)
     }
 
     /// How many of the root's own facts were dropped for want of room.
