@@ -4,12 +4,7 @@ use alloc::boxed::Box;
 use skein_lib::{Decimal, List};
 
 pub(super) fn holds_copy(domain: &Domain, recipe: &tasks::Recipe) -> bool {
-    for symbol in &recipe.template.resources {
-        if symbol.connector == domain.config.forge_connector && symbol.symbol == forge::COPY_SYMBOL {
-            return true;
-        }
-    }
-    false
+    temper_engine_domain_translate::members::holds_copy(domain.config.forge_connector, recipe)
 }
 
 pub(super) fn admit(domain: &Domain, project: u32, person: u64) -> Result<(), Refusal> {
@@ -30,7 +25,7 @@ pub(super) fn admit(domain: &Domain, project: u32, person: u64) -> Result<(), Re
 
 fn recipe_holds_copy(domain: &Domain, task: &tasks::TaskRecord) -> bool {
     let Some(name) = task.recipe.as_deref() else { return false };
-    let Some(work) = domain.core().work(task.number) else { return false };
+    let Some(work) = domain.tasks().work(task.number) else { return false };
     let Some(recipe) = work.named(name) else { return false };
     holds_copy(domain, recipe)
 }

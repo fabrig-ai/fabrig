@@ -3,9 +3,9 @@ use jig_client::{Ask, contract::Scope};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 const FORGE: u16 = 3;
-pub(super) const KEEP: &[&str] = &["forge", "link-client", "3", "forgejo-client"];
+use temper_fixtures::tool_calls::LINK_CLIENT_CALL as KEEP;
 const CLEAR: &[&str] = &["forge", "link-client", "3"];
-pub(super) const START: &[&str] = &["forge", "link", "3"];
+use temper_fixtures::tool_calls::LINK_FORGE_CALL as START;
 const FINISH: &[&str] = &["forge", "link", "3", "AAAAA-AAAAA"];
 const ADDRESS: &[u8] = b"https://forge.example/login/oauth/authorize?state=fixture";
 

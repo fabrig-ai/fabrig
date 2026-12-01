@@ -1,4 +1,5 @@
 use super::*;
+use copy::state;
 
 #[test]
 fn copy_states_follow_the_holder_the_asks_and_the_linked_change() {

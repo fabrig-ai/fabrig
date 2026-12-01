@@ -82,9 +82,14 @@ pub(crate) fn relay_payload(
     match replay {
         Some(answer) => relay_call(domain, &env.limits, decision, reply_to, answer),
         None => {
-            if let Some(kind) = tool_kind(&body.tool)
-                && let Some(part) = domain.engine.core().authorize_tool(key, kind)
-            {
+            let denied = if let Tool::Decided(call) = &body.tool {
+                super::decided::denied(domain, key, call.answers)
+            } else if let Some(kind) = tool_kind(&body.tool) {
+                domain.engine.core().authorize_tool(key, kind)
+            } else {
+                None
+            };
+            if let Some(part) = denied {
                 if reading {
                     super::host_route::read(
                         domain,

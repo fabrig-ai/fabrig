@@ -733,12 +733,12 @@ real ones never do.
 
 ## 6. Push services and mail
 
-What a person is told while away (`../domain/forge/attention.md`,
-section 7) leaves the engine for a push service, and some day for a
+What a person is told while away (`../domain/forge/being-told.md`
+) leaves the engine for a push service, and some day for a
 mail server. Neither is reached by a test.
 
 - **At the root's boundary,** in the engine's and the client's worlds:
-  the root's push deliveries (`../domain/forge/attention.md`, 7.2) are
+  the root's push deliveries (`../domain/forge/being-told.md`, 2) are
   taken by the world, as a forge's calls are in the domain's tests,
   recorded with their party, device, topic and payload, and answered
   `Pushed` with the answer the story scripts, `Made` by default. So a
@@ -756,4 +756,4 @@ mail server. Neither is reached by a test.
   whose endpoint is the fake's, `http://ORIGIN/push/NAME`, and whose
   keys are a fixture's.
 - **A fake mail sink** is not built, nor is mail
-  (`../domain/forge/attention.md`, 7.4).
+  (`../domain/forge/being-told.md`, 4).

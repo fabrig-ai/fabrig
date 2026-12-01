@@ -63,6 +63,8 @@ pub struct HostPart {
     pub always: Cost,
     /// `ToolFamilies::JIG`'s bit order, delegate first, ask last.
     pub families: [Cost; 12],
+    /// The copy chat's message-family form of `decided`.
+    pub copy_answer: Cost,
     /// An asking charter's own declarations.
     pub asking: Cost,
     /// The asking form of `propose_settings`.
@@ -115,6 +117,9 @@ pub struct Short {
     pub bound: u64,
 }
 
+/// The stock charter that can answer a question of its copy's work.
+pub const COPY_CHAT_CHARTER: u32 = 17;
+
 impl HostPart {
     /// An empty measurement table, before the service fills it and sets its allowance.
     pub const EMPTY: Self = Self {
@@ -126,6 +131,7 @@ impl HostPart {
         speed_alias: Cost::ZERO,
         always: Cost::ZERO,
         families: [Cost::ZERO; 12],
+        copy_answer: Cost::ZERO,
         asking: Cost::ZERO,
         asking_settings: Cost::ZERO,
         inspect: 0,
@@ -191,6 +197,13 @@ impl HostPart {
             };
         }
         let mut cost = self.always;
+        let tools = charter.policy.tools.0;
+        if charter.number == COPY_CHAT_CHARTER
+            && tools & ToolFamilies::JIG.message.0 != 0
+            && tools & ToolFamilies::JIG.control.0 == 0
+        {
+            cost = cost.plus(self.copy_answer);
+        }
         let mut bit = 1_u64;
         for family in self.families {
             if charter.policy.tools.0 & bit != 0 {

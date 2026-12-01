@@ -315,6 +315,8 @@ pub fn deliver_asked_for(
                 task: f::INBOX_TASK,
                 at: 0,
                 reach: temper_protocol_reaches::reach_record(&reach),
+                answered: None,
+                suggestion: None,
             })
             .unwrap();
     }
@@ -370,6 +372,7 @@ pub fn decisions_delivered(
                 away: false,
             },
             facts: Some(w::DecidedTask { title: b"Decided task".as_slice().into(), milestone: None, ended: None }),
+            answered: None,
         })
         .unwrap();
     }

@@ -3,7 +3,7 @@ use crate::way_checks::{find, is_handed_change};
 use crate::way_names::Place;
 use crate::way_recipe::executor_name;
 use crate::way_toml::{File, line, repeated};
-use crate::{Executor, Exit, ExitKind, Holding, Take, Way};
+use crate::{Executor, Exit, ExitKind, Holding, Producer, Take, Way};
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
 
@@ -77,24 +77,19 @@ pub(crate) fn read_takes(file: &mut File, way: &Way) -> Box<[Take]> {
         if let Some(start) = start {
             placement(file, at, take, start);
         }
-        match take {
-            Take::Diff => {}
-            Take::Branch | Take::Words | Take::Documents => {
-                let why = bytes::concat(&[b"`takes`: this temper-engine takes no `", take.name(), b"` from an offer"]);
-                file.faults.add(at, why);
-            }
-        }
     }
-    if has_diff && before == file.faults.count() { Box::new([Take::Diff]) } else { Box::default() }
+    if before == file.faults.count() { values.into_boxed() } else { Box::default() }
 }
 
 fn named(name: &[u8]) -> Option<Take> {
-    // Later builds' names get their own refusal rather than an unknown-input fault.
+    if !Place::Takes.recognizes(name) {
+        return None;
+    }
     match name {
         b"branch" => Some(Take::Branch),
         b"words" => Some(Take::Words),
         b"documents" => Some(Take::Documents),
-        b"diff" if Place::Takes.recognizes(name) => Some(Take::Diff),
+        b"diff" => Some(Take::Diff),
         _ => None,
     }
 }
@@ -103,12 +98,14 @@ fn placement(file: &mut File, at: u32, take: Take, start: &crate::Recipe) {
     let needs: &[u8] = match take {
         Take::Diff if !is_handed_change(start) => b"is a handed change",
         Take::Branch if start.holds != Some(Holding::Branch) => b"holds a branch",
-        Take::Documents if start.executor == Executor::Person || start.executor == Executor::Change => {
-            b"is an agent or a gathering"
-        }
+        Take::Documents if !takes_documents(start) => b"is an agent, a gathering or a change an agent produces",
         Take::Diff | Take::Branch | Take::Documents | Take::Words => return,
     };
-    let class = executor_name(&start.executor);
+    let class = if take == Take::Documents && is_handed_change(start) {
+        b"handed change"
+    } else {
+        executor_name(&start.executor)
+    };
     let article = if class == b"agent" { b"an ".as_slice() } else { b"a " };
     let why = bytes::concat(&[
         b"`takes`: `",
@@ -122,4 +119,16 @@ fn placement(file: &mut File, at: u32, take: Take, start: &crate::Recipe) {
         class,
     ]);
     file.faults.add(at, why);
+}
+
+fn takes_documents(start: &crate::Recipe) -> bool {
+    match start.executor {
+        Executor::Agent { .. } | Executor::Gathering => true,
+        Executor::Person => false,
+        // Recipe agreement checks that a named producer is an agent.
+        Executor::Change => match &start.producer {
+            Some(Producer::Recipe(_)) => true,
+            Some(Producer::Handed) | None => false,
+        },
+    }
 }

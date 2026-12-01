@@ -6,8 +6,9 @@ use skein_forge_client::{Condition, Effect, Entry};
 use temper_engine_domain_forge as top;
 use temper_engine_domain_forge_landing as landing;
 use temper_engine_forge_world::{
-    REPO, World,
+    LIMITS, REPO, World,
     restarts::{BRANCH, GOAL, goal_name as name, synthetic_missing_branch},
+    translate,
 };
 
 const OWNER: u64 = 63;
@@ -159,6 +160,27 @@ fn finish_making(world: &mut World) {
         1,
         "only the other resource held the fresh pass open"
     );
+}
+
+#[test]
+fn an_offered_start_makes_the_branch_without_marking_its_base_caught_up() {
+    const MAIN: &[u8] = b"main";
+    let mut world = World::new(378);
+    world.adopt();
+    let offered = world.branch(MAIN);
+    world.push_file(MAIN, b"advanced", b"Work after the offer");
+    assert_ne!(world.branch(MAIN), offered);
+    world.event(top::Event::HoldGoal {
+        entry: 1,
+        task: GOAL,
+        resource: name(),
+        base: top::GoalBase::Offered(translate::commit(offered)),
+    });
+    world.run_for(super::copy_branch::EFFECT_TICKS);
+    assert_eq!(world.branch(BRANCH), offered);
+    assert_eq!(world.domain().close_base(REPO, BRANCH, &LIMITS).as_deref(), Some(MAIN));
+    let hold = world.domain().hold(&name()).expect("the offered branch's hold");
+    assert_eq!(hold.caught_up, None, "the offer was not a read of the base");
 }
 
 #[test]

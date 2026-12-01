@@ -103,6 +103,8 @@ pub fn answer(record: &jig_client::Family, limits: &w::Limits, link: &link::Limi
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
         | w::Outcome::OfferLanding(_)
+        | w::Outcome::Attended
+        | w::Outcome::OfferStarted(_)
         | w::Outcome::LandRefused(_)
         | w::Outcome::Tier(_)
         | w::Outcome::NotTheirs
@@ -200,6 +202,8 @@ pub fn set_up_answer(record: &jig_client::Family, limits: &w::Limits) -> Option<
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
         | w::Outcome::OfferLanding(_)
+        | w::Outcome::Attended
+        | w::Outcome::OfferStarted(_)
         | w::Outcome::LandRefused(_)
         | w::Outcome::Tier(_)
         | w::Outcome::NotTheirs

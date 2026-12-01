@@ -1,4 +1,4 @@
-//! A person's push devices and deliveries (temper/docs/design/domain/forge/attention.md, 7.1–7.2).
+//! A person's push devices and deliveries (temper/docs/design/domain/forge/being-told.md, 1–2).
 use crate::{Answered, Domain, Key, Limits, Request, Stored};
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Map, Queue, Token, Wall};
@@ -28,7 +28,10 @@ pub(crate) fn add(
     let answer = add_row(d, env.wall, party, call, out);
     d.connect.answer(request, token, Answered::Device(answer), out);
 }
-#[expect(clippy::disallowed_methods, reason = "the connector judges the device label as UTF-8 (attention.md, 7.1)")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the connector judges the device label as UTF-8 (domain/forge/being-told.md, 1)"
+)]
 fn add_row(d: &mut Domain, wall: Wall, party: u64, call: AddDevice, out: &mut Queue<Request>) -> DeviceAnswer {
     let Some(state) = &d.devices else { return DeviceAnswer::Refused(DeviceRefusal::Off) };
     let Some(services) = &state.push else { return DeviceAnswer::Refused(DeviceRefusal::Off) };
@@ -138,7 +141,7 @@ pub(crate) fn remove(d: &mut Domain, request: Token, token: Token, party: u64, n
     };
     d.connect.answer(request, token, Answered::Device(answer), out);
 }
-/// Only the subscription named by this answer may be erased (attention.md, 7.2).
+/// Only the subscription named by this answer may be erased (domain/forge/being-told.md, 2).
 pub(crate) fn pushed(
     d: &mut Domain,
     party: u64,
@@ -162,7 +165,7 @@ pub(crate) fn pushed(
 }
 
 impl Domain {
-    /// Read the arrival's deliveries without writing any connector state (attention.md, 7.2).
+    /// Read the arrival's deliveries without writing any connector state (domain/forge/being-told.md, 2).
     #[must_use]
     pub fn pushes(&self, party: u64, topic: &[u8], payload: &[u8]) -> Box<[Push]> {
         let Some(state) = &self.devices else { return Box::new([]) };

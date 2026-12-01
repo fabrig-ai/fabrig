@@ -200,6 +200,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             work: n,
             repository: REPO,
             reference: b"refs/temper/temper/1/d1".as_slice().into(),
+            source: None,
             head: None,
             saved: None,
         }),
@@ -282,6 +283,8 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
                 matched: 0,
                 away: false,
             },
+            answered: None,
+            suggestion: None,
         }),
         RecordKind::Device => Stored::Device(Device {
             party: n,

@@ -17,6 +17,7 @@ const DIR: &[u8] = b"documents-2";
 
 fn item(start: Option<u64>) -> Item {
     Item {
+        destination: None,
         name: DIR.into(),
         remote: REMOTE.into(),
         git: None,
@@ -31,6 +32,10 @@ fn item(start: Option<u64>) -> Item {
 }
 
 fn prepare(world: &mut World, start: Option<u64>, copy: Option<bool>) -> Prepared {
+    prepare_item(world, item(start), copy)
+}
+
+fn prepare_item(world: &mut World, item: Item, copy: Option<bool>) -> Prepared {
     let mut spec = merge_spec(world, Case::Unchanged);
     if let Some(copy) = copy {
         let repo = &mut spec.repositories[0];
@@ -40,7 +45,7 @@ fn prepare(world: &mut World, start: Option<u64>, copy: Option<bool>) -> Prepare
     } else {
         spec.repositories = Box::new([]);
     }
-    spec.documents = Some(Box::new(item(start)));
+    spec.documents = Some(Box::new(item));
     let Request::Prepared { prepared, .. } = world.finish(Event::Prepare { client: Token::new(9), spec }, false) else {
         panic!("prepare terminal");
     };
@@ -71,12 +76,16 @@ fn release(world: &mut World) {
 }
 
 fn move_ref(world: &mut World, expected: Option<u64>, name: &[u8], bytes: &[u8]) -> u64 {
+    move_ref_at(world, REF, expected, name, bytes)
+}
+
+fn move_ref_at(world: &mut World, reference: &[u8], expected: Option<u64>, name: &[u8], bytes: &[u8]) -> u64 {
     let commit = world
         .forge
         .commit_documents(expected, [(name.to_vec(), bytes.to_vec())].into(), b"Other writer")
         .expect("scenario fixture");
     assert_eq!(
-        world.forge.move_documents(REMOTE, REF, commit, expected),
+        world.forge.move_documents(REMOTE, reference, commit, expected),
         Ok(temper_fake_checkout::git::Pushed::Pushed)
     );
     commit
@@ -119,12 +128,19 @@ fn write(world: &mut World, ending: bool) -> Request {
 }
 
 fn admit(request: Request, old: Option<u64>) -> (Token, u64, Change) {
-    let Request::AdmitPush { hold, branch, expected, commit, admission: Admission::Documents(change), .. } = request
+    admit_at(request, old, None)
+}
+
+fn admit_at(request: Request, old: Option<u64>, source: Option<u64>) -> (Token, u64, Change) {
+    let Request::AdmitPush {
+        hold, branch, expected, commit, admission: Admission::Documents { change, parent }, ..
+    } = request
     else {
         panic!("documents must be admitted: {request:?}")
     };
     assert_eq!(&*branch, REF);
     assert_eq!(expected, old.map(translate::commit));
+    assert_eq!(parent, source.map(translate::commit));
     (hold, translate::fake(commit), change)
 }
 
@@ -214,6 +230,46 @@ pub fn waits_for_documents_and_admits_ordered_edits_under_the_last_lease() {
     assert_eq!(world.forge.tree(second), world.disk.tree(&docs(b"")));
     let (_, saved) = answer(write(world, true), true);
     assert_eq!(saved, Saved::Landing(Box::new(Landing::Unchanged)));
+    release(world);
+}
+
+pub fn offered_documents_fetch_at_the_pin_and_save_under_an_absent_lease() {
+    const SOURCE: &[u8] = b"refs/temper/temper/1/d1";
+    const NOTE: &[u8] = b"note.md";
+    let world = &mut World::new(71, Case::Unchanged, 8);
+    let offered = move_ref_at(world, SOURCE, None, NOTE, b"at the offer\n");
+    let chat_tip = move_ref_at(world, SOURCE, Some(offered), NOTE, b"after the offer\n");
+    let mut from_offer = item(Some(offered));
+    from_offer.reference = SOURCE.into();
+    from_offer.destination = Some(REF.into());
+
+    let workspace = ready(&prepare_item(world, from_offer.clone(), None));
+    assert_eq!(world.disk.content(&path(workspace, NOTE)), Some(b"at the offer\n".as_slice()));
+    let (_, unchanged) = answer(write(world, true), true);
+    assert_eq!(unchanged, Saved::Landing(Box::new(Landing::Unchanged)));
+    assert!(world.forge.fetch_documents(REMOTE, REF).is_err());
+    assert!(!world.document_ops.iter().any(|op| matches!(op, Operation::Commit { .. } | Operation::Push { .. })));
+    release(world);
+
+    let workspace = ready(&prepare_item(world, from_offer, None));
+    world.disk.write(&path(workspace, NOTE), b"owned now\n");
+    let (hold, first, edit) = admit_at(write(world, false), None, Some(offered));
+    assert_eq!(world.forge.parent(first), Some(offered));
+    assert_eq!(edit.files[0].edit, Edit::Changed);
+    let (_, saved) = answer(settle(world, hold), false);
+    assert_landed(&saved, first);
+    assert_eq!(world.forge.fetch_documents(REMOTE, SOURCE), Ok(chat_tip));
+    assert_eq!(world.forge.fetch_documents(REMOTE, REF), Ok(first));
+
+    world.disk.write(&path(workspace, NOTE), b"another save\n");
+    let (hold, second, _) = admit(write(world, true), Some(first));
+    assert_eq!(world.forge.parent(second), Some(first));
+    let (_, saved) = answer(settle(world, hold), true);
+    assert_landed(&saved, second);
+    release(world);
+
+    let workspace = ready(&prepare(world, Some(second), None));
+    assert_eq!(world.disk.content(&path(workspace, NOTE)), Some(b"another save\n".as_slice()));
     release(world);
 }
 

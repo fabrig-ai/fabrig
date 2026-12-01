@@ -31,6 +31,7 @@ fn start(writable: bool) -> World {
     assignment.assignment.save = false; // The documents item alone asks for step 7.
     let mut items = items.expect("scenario fixture");
     items.documents = Some(wire::DocumentsItem {
+        destination: None,
         tag: 22,
         name: b"documents".as_slice().into(),
         remote: REMOTE.into(),
@@ -74,8 +75,18 @@ pub fn delivered_without_repository_changes_and_then_nothing() {
             world.document_settlements, world.documents_admits
         )
     };
-    let [wire::Ask::Admit { tag, branch, expected, commit, offer, rewind, documents: Some(change) }] =
-        &world.documents_admits[..]
+    let [
+        wire::Ask::Admit {
+            tag,
+            branch,
+            expected,
+            commit,
+            offer,
+            rewind,
+            documents: Some(change),
+            documents_parent: None,
+        },
+    ] = &world.documents_admits[..]
     else {
         panic!("the documents go through Admit: {:?}", world.documents_admits)
     };

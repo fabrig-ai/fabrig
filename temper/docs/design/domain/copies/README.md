@@ -35,7 +35,8 @@ copy and run as before (`../agent/agents.md`).
   stock `chat` charter takes the implementer's tools, `shell` included
   where a deployment grants it; its host pushes to its own refs alone;
   jig refuses every task it asks for; its sub-agents inspect alone. Its
-  brief lists its exits.
+  brief lists its exits. Its person's accept of a delegate exit starts
+  work beneath it, theirs to fund (`offers.md`, 3.2).
 - **Bounded** (5): no worker held between turns; its own budget pays
   its turns; an idle ask after three days; at most 16 live copies per
   person, each a project's setting; closing deletes its refs.
@@ -53,8 +54,9 @@ copy and run as before (`../agent/agents.md`).
 - **Its names,** under the repository's prefix and the work's root, as
   temper's other branches (`../forge/branches.md`): the copy
   `<prefix><root>/p<task>`, the offer `<prefix><root>/o<task>`, the task
-  the chat's, which is its work's root. The offer ref is the pin of the
-  landing exit's offer (`offers.md`, 2).
+  the chat's, which is its work's root. The offer ref pins the newest
+  offer, of whatever exit, and the copy every older standing one
+  (`offers.md`, 2).
 - **Held from the start:** the chat's template names the copy's
   symbol, which the connector resolves into the two refs' holdings as a
   goal's symbol resolves into its branch's (`../forge/branches.md`, 1),
@@ -184,7 +186,10 @@ copy and run as before (`../agent/agents.md`).
   batch, a proposal or an amendment, a leaf's included, whatever its
   charter grants; its stock charter names no delegate family, so it is
   declared no `goal`, `change` or `delegate` (`../agent/tools.md`). The
-  change an offer opens is its person's (`offers.md`, 3).
+  change a landing exit's offer opens is its person's (`offers.md`, 3.1);
+  the work a delegate exit's starts is beneath the chat, made by its
+  person's act and funded by them, its authority theirs, never the
+  chat's (`offers.md`, 3.2; jig's `domain/authority-checks.md`, 1.4).
 - **Its sub-agents inspect alone:** a review in place, when its person
   asks for one, is a sub-agent with `inspect`, on a model the charter
   lists (smith's `domain/run.md`, 5.3, *In conversation, inspect
@@ -212,7 +217,29 @@ copy and run as before (`../agent/agents.md`).
   funds, and no worker between turns.
 - **Closing,** by its person's cancel: its run ends, its refs are
   deleted (2), its funds released; a change it opened stays open, its
-  person's, its repairs then temper's (`offers.md`, 5).
+  person's, its repairs then temper's (`offers.md`, 5). Closing ends the
+  chat, not its work (`../../draft/one-door.md`, 6): in the same
+  decision, each live task beneath it, the work its offers started, is
+  moved to its person, who funds it already, with its open questions,
+  its proposals and its escalations (jig's `domain/tasks/changes.md`,
+  6), and the chat, cancelled, accepts nothing more and answers nothing
+  late. `temper ctl task cancel` and `chat close` of a chat holding a
+  copy each send it as one compound request, every live delegate moved,
+  then the chat cancelled (jig's `client/domain/client/helpers.md`,
+  `close_chat`); the deployment's `Close` moves them too, since its
+  person funds them (jig's `domain/people/acts.md`, 3). A delegate whose
+  move jig refuses refuses the close whole, naming it, so the person
+  cancels or keeps it first.
+- **Its work's questions after the close** go to its person at once,
+  without a suggestion (`../../draft/one-door.md`, 6). A moved change,
+  its requester now that person, passes each question its agents ask,
+  and one it had taken but not yet passed up, as a follow's change
+  passes one to a person owner (`../forge/follows.md`, 4,
+  *Questions*): a person task addressed to them, its words `Change N
+  asks (question Q): WORDS`; when that task ends, the change answers
+  question Q with its result's words, or, cancelled or failed, with
+  `The change's person gave no answer.` One passed up before the close
+  moves with the change, and its person answers it in their inbox.
 
 ## 6. Starting one, and what a person reads
 
@@ -244,7 +271,13 @@ copy and run as before (`../agent/agents.md`).
   `task show --until offered` waits on (`../../client/ctl/tools-waiting.md`),
   and which the terminal's `/ways` and its prompts are to draw later.
 - **Talking and closing** are `task message`, `task answer` for the
-  agent's own questions, `task release` for its asks, and `task cancel`.
+  agent's own questions, `task release` for its asks, and `task cancel`
+  or `chat close`, which move its live work to its person (5).
+- **The work it started:** `task show` on a chat lists, for each offer
+  it started, the offer's number and way and the work's root, with that
+  task's state, from the copy's record (`offers.md`, 3.2), and each
+  work's state, its questions waiting with the chat's suggestion and
+  whether the chat is attended (`following.md`, 6 and 7).
 
 ## 7. Upgrades
 
@@ -296,6 +329,11 @@ Focused, with fuzzy where it says; a story in temper's world.
   home; a `--way` refused; a `--template` starting today's chat.
 - **Its brief:** the *Exits* section, with the stock `land`, a
   project's landing exit, and none.
+- **Closing keeps its work:** `task cancel` and `chat close` of a chat
+  with a live hand-over and a live milestone, each moved to the person
+  in one decision with their open questions, the chat cancelled and its
+  refs deleted; a move refused refusing the close whole; a chat of
+  today's pages closed as today.
 - **Bounds:** the idle ask once per idle span, released and asked again
   after another span; a start past the cap refused naming the open ones.
 - **A story:** a chat started from `temper ctl` over the fake forge, two
@@ -305,9 +343,10 @@ Focused, with fuzzy where it says; a story in temper's world.
 
 ## 9. Later
 
-- **Delegate exits,** and a close moving the chat's live work to its
-  person (`../../draft/one-door.execution.md`, C3); following its work
-  (C4).
+- **Following its work** (`../../draft/one-door.execution.md`, C4).
+- **A page's close** of a chat holding a copy: the pages send a plain
+  cancel, which ends its work with it, until their pass composes the
+  close of 5 (`../../draft/one-door.execution.md`, C5 and C6).
 - **One copy, one change,** closed at landing, as a way of its own.
 - **The pages:** a chat's offers drawn as prompts, the diff and the
   states, from the reads above (`../../draft/one-door.execution.md`, C5

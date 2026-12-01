@@ -7,8 +7,21 @@ use jig_domain_contract::{
 use temper_engine_domain_forge_change as change;
 use temper_protocol_worker_wire::v1 as wire;
 
+#[path = "copies/attention.rs"]
+mod attention;
+#[path = "copies/branches.rs"]
+mod branches;
+#[path = "copies/delegate.rs"]
+mod delegate;
 #[path = "copies/exits.rs"]
 mod exits;
+
+#[path = "copies/milestone.rs"]
+mod milestone;
+
+#[path = "copies/multiple.rs"]
+mod multiple;
+pub(crate) use multiple::seeded_multiple_exits;
 
 const CHANNEL: Token = Token::new(7);
 const REPO_PATH: &[u8] = b"org/repo";
@@ -147,6 +160,7 @@ const DELIVERY_TITLE: &[u8] = b"The chat's edit";
 
 fn offer_facts(finish: wire::FinishHook, way: Option<&[u8]>, hook: Option<&[u8]>) -> wire::OfferFacts {
     wire::OfferFacts {
+        goals: wire::DeliveryGoals::NotRead,
         way: way.map(Box::from),
         hook: hook.map(Box::from),
         title: DELIVERY_TITLE.into(),
@@ -167,6 +181,7 @@ fn ask_offer(
     world.ask_admission(
         (CHANNEL, run.task, run.attempt),
         wire::Admit {
+            documents_parent: None,
             documents: None,
             tag: item.tag,
             branch: branch.into(),
@@ -199,7 +214,8 @@ fn deliver_as(world: &mut World, run: &engine::Assignment, commit: u64, facts: w
         world.external_at(
             REPO_PATH,
             1,
-            raw::Op::Git(raw::Git::Push { branch: branch.into(), commit, expected: Some(expected) })
+            // Like the worker, lease the offer even when the copy has replayed onto another base.
+            raw::Op::Git(raw::Git::PushWithLease { branch: branch.into(), commit, expected })
         ),
         raw::Answer::Pushed(raw::Pushed::Pushed)
     );
@@ -219,6 +235,10 @@ fn deliver_as(world: &mut World, run: &engine::Assignment, commit: u64, facts: w
 }
 
 fn refuse_offer(world: &mut World, run: &engine::Assignment, commit: u64, way: Option<&[u8]>, words: &[u8]) {
+    refuse_facts(world, run, commit, offer_facts(wire::FinishHook::Same, way, None), words);
+}
+
+fn refuse_facts(world: &mut World, run: &engine::Assignment, commit: u64, facts: wire::OfferFacts, words: &[u8]) {
     let item = &run.workspace.repositories[0];
     let branch = item.copy.as_ref().expect("copy checkout").offer.as_ref();
     let name = forge_top::Name {
@@ -231,13 +251,16 @@ fn refuse_offer(world: &mut World, run: &engine::Assignment, commit: u64, way: O
     let branch_before = world.fake.branch(REPO_PATH, branch);
     let copy_before = copy(world, run.task).clone();
     assert_eq!(
-        ask_offer(world, run, commit, offer_facts(wire::FinishHook::Same, way, None)),
+        ask_offer(world, run, commit, facts),
         Some(wire::Answer::Unadmitted(wire::Unadmitted { words: words.into() }))
     );
     assert_eq!(world.store.rows.get(&writes), before.as_ref(), "no write admitted for the offer ref");
     assert_eq!(world.fake.branch(REPO_PATH, branch), branch_before);
     let kept = copy(world, run.task);
-    assert_eq!((&kept.offer, kept.next_offer), (&copy_before.offer, copy_before.next_offer));
+    assert_eq!(
+        (&kept.offer, &kept.offers, kept.next_offer),
+        (&copy_before.offer, &copy_before.offers, copy_before.next_offer)
+    );
     reply(world, run, engine::Parts::none());
 }
 
@@ -270,6 +293,7 @@ fn stock_chat_gets_checked_copy_tools_and_inherits_shell() {
         assert!(charter.grants.save);
         assert!(charter.grants.tools.modify);
         assert_eq!(charter.grants.tools.shell, shell);
+        assert!(charter.grants.host_tools.iter().any(|tool| tool.name.as_ref() == b"decided"));
         reply(&mut world, &run, engine::Parts::none());
         world.close();
     }
@@ -686,7 +710,9 @@ fn assert_seeded_accept(
             (
                 forge_top::CopyOfferState::Landed
                 | forge_top::CopyOfferState::Retired
-                | forge_top::CopyOfferState::Superseded,
+                | forge_top::CopyOfferState::Superseded
+                | forge_top::CopyOfferState::Started { .. }
+                | forge_top::CopyOfferState::Starting { .. },
                 _,
             ) => {
                 assert!(matches!(answer, ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused { .. })));
@@ -1280,6 +1306,7 @@ fn replay_chat(
         world.ask_admission(
             (CHANNEL, task, run.attempt),
             wire::Admit {
+                documents_parent: None,
                 documents: None,
                 tag: item.tag,
                 branch: Box::from(copy_branch),

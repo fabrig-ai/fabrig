@@ -360,6 +360,7 @@ mod tests {
         title.push('é');
         body.push('é');
         let ask = worker::Ask::Admit {
+            documents_parent: None,
             documents: None,
             tag: 17,
             branch: b"offer".as_slice().into(),
@@ -367,6 +368,7 @@ mod tests {
             commit: [3; 32],
             rewind: false,
             offer: Some(worker::OfferFacts {
+                goals: temper_worker_domain_checkout::goals::Delivery::NotRead,
                 way: Some(b"land".as_slice().into()),
                 hook: Some(Box::from([b'f'; 64])),
                 title: title.as_bytes().into(),
@@ -403,7 +405,7 @@ mod tests {
         };
         let mut repositories = List::with_capacity(1);
         repositories.push(repository).expect("fixture repository");
-        v1::Items { documents: None, repositories, rerun: None, hook_timeout_max_seconds: 3600 }
+        v1::Items { read_goals: false, documents: None, repositories, rerun: None, hook_timeout_max_seconds: 3600 }
     }
 
     #[test]

@@ -439,6 +439,7 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Jig, "jig-store-tasks", "history"),
     (Owner::Jig, "jig-store-tasks", "attempt"),
     (Owner::Jig, "jig-store-tasks", "live_cold"),
+    (Owner::Application, "temper-store", "call"), // A decided call can answer or suggest.
     (Owner::Application, "temper-store", "application"),
     (Owner::Application, "temper-store", "setting"), // Named area and triager owners.
     (Owner::Application, "temper-store", "hold"),    // Catch-up tip defaults to none.
@@ -449,6 +450,7 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "closer"),
     (Owner::Application, "temper-store", "subscription"),
     (Owner::Application, "temper-store", "copy"),
+    (Owner::Application, "temper-store", "decided"), // Answered question and suggestion default to none.
     (Owner::Application, "temper-store", "change_cold"),
     (Owner::Application, "temper-store", "writes"),
     (Owner::Application, "temper-store", "kept_documents"),

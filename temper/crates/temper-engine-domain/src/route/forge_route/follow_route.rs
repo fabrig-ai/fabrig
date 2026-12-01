@@ -511,11 +511,7 @@ fn person(
     question: &FollowQuestion,
     setting: &forge::settings::Follow,
 ) -> Option<super::super::Delegate> {
-    let mut authority = super::child_authority(context)?;
-    authority.tools = tasks::Tools(0);
-    authority.grants = Box::new([]);
-    authority.budget.spend = 0;
-    authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    let authority = super::child_authority(context)?;
     let forge::settings::FollowOwner::Person(owner) = setting.owner else { return None };
     let mut words = List::uncapped();
     append(&mut words, b"Follow ");
@@ -526,16 +522,29 @@ fn person(
     append(&mut words, &super::decimal(question.number));
     append(&mut words, b"): ");
     append(&mut words, &question.words);
-    Some(super::super::Delegate {
+    Some(question_task(env, authority, owner, words.as_slice()))
+}
+
+pub(super) fn question_task(
+    env: &Env<Limits>,
+    mut authority: tasks::Authority,
+    person: u64,
+    words: &[u8],
+) -> super::super::Delegate {
+    authority.tools = tasks::Tools(0);
+    authority.grants = Box::new([]);
+    authority.budget.spend = 0;
+    authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    super::super::Delegate {
         recipe: None,
         recipes: None,
         charter: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
-        executor: tasks::Executor::Person(tasks::PersonAddress::Person(owner)),
+        executor: tasks::Executor::Person(tasks::PersonAddress::Person(person)),
         spec: tasks::Spec {
             job: None,
             asks: false,
-            words: forge::text::fit(words.as_slice(), skein_lib::usize_of(env.limits.tasks.spec_bytes), "…".as_bytes()),
+            words: forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.spec_bytes), "…".as_bytes()),
             parameters: Box::new([]),
             inputs: Box::new([]),
         },
@@ -550,7 +559,7 @@ fn person(
         label: 0,
         flags: tasks::Flags::PLAIN,
         budget: super::people::Budget::Named,
-    })
+    }
 }
 fn answer_questions(domain: &Domain, env: &Env<Limits>, row: &mut forge::FollowRow, decision: &mut ProcedureStep) {
     let mut kept = List::uncapped();

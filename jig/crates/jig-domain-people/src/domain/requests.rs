@@ -131,7 +131,7 @@ pub(super) fn admit_party(
         return signed_out(to, out);
     }
     let key = RequestKey { person: session.person, key: bytes };
-    if let Some(why) = super::asks::shape(&env.limits, &intent) {
+    if let Some(why) = super::asks::shape(&env.limits, &intent).or(super::asks::client_recipes(&intent)) {
         return refused(to, why, out);
     }
     if !crate::valid_model_context(&intent, &models) {

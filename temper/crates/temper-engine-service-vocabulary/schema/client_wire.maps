@@ -75,6 +75,8 @@ record Aways = f::AwaysView { rows slice }
 record ChangeFrom = f::ChangeFrom
 record DecidedEnd = f::DecidedEnd { at via s::wall }
 record DecidedTask = f::DecidedTask
+record Answered = f::DecisionAnswer
+record Suggestion = f::Suggestion { options slice }
 record Decision = f::DecisionView { at via s::wall }
 record Asked = f::AskedView { at via s::wall }
 record Decisions = f::DecisionsView { rows slice, asked slice }
@@ -150,12 +152,15 @@ record UnderPrefix
 record CopyRef
 record NamePast
 enum OpenRefusal = f::OpenRefusal { several tuple }
+record Attend = f::Attend to domain
 record AcceptOffer = f::AcceptOffer to domain
+record OfferWork
 record OfferRequester
 record SupersededOffer
 record CopyBusy
 record WayNotExit { exits slice }
 record RecipeChanged
+record OfferRefusalWords
 enum LandRefusal = f::LandRefusal
 enum Request by hand
 record Requesting by hand
@@ -307,10 +312,18 @@ record CopySaved = f::CopySaveView { at via s::wall }
 enum ExitKind = f::CopyExitKind
 enum ExitTake = f::CopyExitTake
 record ChatExit = f::CopyExitView { takes slice }
-record StandingOffer = f::CopyOfferView
+record OfferGoal = f::OfferGoal { after slice }
+record StandingOffer = f::CopyOfferView { goals slice }
+record StandingOfferRow = f::StandingOffer
+record Offers = f::Offers { rows slice }
 record CopyChange = f::CopyChangeView
+record CopyWorkMilestone = f::CopyWorkMilestone
+record CopyWorkRed = f::CopyWorkRed
+record CopyWorkSuggestion = f::CopyWorkSuggestion
+record CopyWorkQuestion = f::CopyWorkQuestion
+record CopyStarted = f::CopyStartedView { reds slice, questions slice }
 record CopyAsk = f::CopyAsk
-record CopyAnswer = f::CopyView { conflicts slice, asks slice, exits slice }
+record CopyAnswer = f::CopyView { conflicts slice, asks slice, exits slice, offers slice, started slice }
 record DocumentsSummary = d::DocumentsSummary
 record LinkedDocument = d::LinkedDocument
 record DocumentsVersion = d::DocumentsVersion { files slice }

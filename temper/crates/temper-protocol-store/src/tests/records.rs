@@ -12,8 +12,9 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
     copy.copy_head = [3; 32];
     copy.offer_head = [4; 32];
     let due = forge::CopyDue::Repair { change: 42, head: [5; 32] };
-    copy.next_offer = 2;
     copy.offer = Some(forge::CopyOffer {
+        kept_at: Wall::from_nanos(123_000_000_000),
+        goals: Box::default(),
         documents: Some([6; 32]),
         number: 1,
         commit: copy.offer_head,
@@ -29,7 +30,27 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
         spend: Some(105),
         prompt: b"Land this? It lands at once. It may spend up to 1.05.".as_slice().into(),
         hook: Some(b"0123456789abcdef0123456789abcdef01234567".as_slice().into()),
+        recipe_digest: None,
     });
+    let mut hand = copy.offer.clone().expect("landing offer");
+    hand.number = 3;
+    hand.commit = [7; 32];
+    hand.way = Some(b"hand-it-over".as_slice().into());
+    hand.recipe = Box::default();
+    hand.recipe_digest = Some([8; 32]);
+    hand.state = forge::CopyOfferState::Started { task: 44 };
+    hand.prompt = b"Hand this over? It lands at once. It may spend up to 1.05.".as_slice().into();
+    copy.copy_head = hand.commit;
+    copy.offer_head = hand.commit;
+    copy.offers = Box::new([forge::CopyExitOffer { offer: hand, saves_after: 0 }]);
+    copy.older_offers = Box::new([forge::OlderOffer {
+        number: 2,
+        way: Some(b"hand-it-over".as_slice().into()),
+        landing: false,
+        started: Some(43),
+    }]);
+    copy.next_offer = 4;
+    copy.tracked_from = 1;
     copy.saved = Some(forge::CopySave { at: Wall::from_nanos(64), outcome: forge::CopyLanding::Moved });
     copy.due = Some(due);
     copy.turn = Some(forge::CopyTurn { attempt: 3, start: Some(due) });
@@ -2853,6 +2874,7 @@ fn questions_open_follows_the_change_bound() {
                     number: u64::from(number),
                     line: Box::new([]),
                     words: Box::new([]),
+                    person: None,
                     stands: Stands::Taken,
                 })
                 .unwrap();
@@ -2873,16 +2895,18 @@ fn questions_open_follows_the_change_bound() {
 fn a_changes_questions_round_trip_unchanged() {
     use temper_engine_domain_forge_change::{Blocked, Cause, Open, Questions, Reply, Route, Stands, State, Waiting};
     const ASKER: u64 = 7;
+    const PERSON_TASK: u64 = 18;
     let mut row = fixtures::change_row(State::Held {
         was: Box::new(State::Checking { head: [1; 32] }),
         hold: temper_engine_domain_forge_change::Hold::new(Cause::Questions, Wall::EPOCH),
     });
     let mut open = skein_lib::List::uncapped();
-    for (number, stands) in [
-        (1, Stands::Taken),
-        (4, Stands::Asked),
+    for (number, person, stands) in [
+        (1, None, Stands::Taken),
+        (4, Some(PERSON_TASK), Stands::Asked),
         (
             5,
+            None,
             Stands::Held {
                 answer: b"Keep the documented behavior".as_slice().into(),
                 question: 51,
@@ -2891,6 +2915,7 @@ fn a_changes_questions_round_trip_unchanged() {
         ),
         (
             6,
+            None,
             Stands::Held {
                 answer: b"Use the alternative".as_slice().into(),
                 question: 52,
@@ -2903,6 +2928,7 @@ fn a_changes_questions_round_trip_unchanged() {
             number,
             line: b"Which behavior?".as_slice().into(),
             words: b"Which behavior?\nKeep both options.".as_slice().into(),
+            person,
             stands,
         })
         .unwrap();
@@ -3023,6 +3049,7 @@ fn standard_sized_question_words_and_held_answers_round_trip() {
         number: 1,
         line: Box::new([]),
         words: skein_lib::bytes::zeroed(262_144),
+        person: None,
         stands: Stands::Held { answer: skein_lib::bytes::zeroed(262_144), question: 0, blocked: None },
     }]);
     let row = fixtures::change_hot(row);
@@ -3052,6 +3079,7 @@ fn a_held_answer_is_bounded_by_the_forge_operation_bytes() {
             number: 1,
             line: Box::new([]),
             words: Box::new([]),
+            person: None,
             stands: Stands::Held {
                 answer: skein_lib::bytes::zeroed(usize::try_from(length).unwrap()),
                 question: 0,
@@ -3077,6 +3105,7 @@ fn an_open_questions_words_are_bounded_by_the_forge_operation_bytes() {
             number: 1,
             line: Box::new([]),
             words: skein_lib::bytes::zeroed(usize::try_from(length).unwrap()),
+            person: None,
             stands: Stands::Asked,
         }]);
         let row = fixtures::change_hot(row);
@@ -3590,6 +3619,8 @@ fn decided_row(count: usize, at: u64) -> forge::Decided {
             matched: 0,
             away: false,
         },
+        answered: None,
+        suggestion: None,
     }
 }
 #[test]
@@ -4454,6 +4485,7 @@ fn a_change_holding_a_retired_route_or_state_never_decodes() {
                 number: 1,
                 line: Box::new([]),
                 words: Box::new([]),
+                person: None,
                 stands: w::Stands::Retired,
             })
             .unwrap();
@@ -4533,6 +4565,7 @@ fn change_parts_round_trip_agree_with_keys_and_join_the_generated_rows() {
                 number: 2,
                 line: b"question".as_slice().into(),
                 words: b"whole question".as_slice().into(),
+                person: None,
                 stands: Stands::Held { answer: b"answer".as_slice().into(), question: 0, blocked: None },
             }]);
             row.change.early = Early::Started(Box::new([StartedFrom { task: 2, head: [3; 32] }]));

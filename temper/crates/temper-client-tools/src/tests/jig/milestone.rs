@@ -350,6 +350,17 @@ fn milestone_show_joins_facts_totals_and_goals_in_task_order() {
     assert_eq!(rows::MILESTONE_SHOW.result, b"milestone_show");
 }
 #[test]
+fn milestone_show_names_the_chat_and_its_person() {
+    let mut task = milestone();
+    task.requester = c::Requester::Task(801);
+    task.budget.funder = c::Funder::Pool { project: 1, person: 4, period: 1 };
+    assert_eq!(temper_client_domain_forge::milestones::facts(&task).maker, c::Requester::Task(801));
+    let answer = show(false, task, totals(false));
+    assert_eq!(answer.status, 0);
+    assert!(has(&answer.stdout, b"\nmade by task 801 for person 4 "));
+}
+
+#[test]
 fn milestone_show_prints_absent_totals_open_facts_and_an_ended_outcome() {
     let mut task = milestone();
     task.concluded = None;

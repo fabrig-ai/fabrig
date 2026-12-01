@@ -166,16 +166,32 @@ pub(super) fn held_destination(
     text: &[u8],
 ) -> Result<Box<[u8]>, ChangeRefused> {
     let Ok(recipe) = dir::read_change(text) else { return Err(BAD_CHANGE) };
+    held_into(domain, env, row, repository, recipe.into)
+}
+
+pub(super) fn held_into(
+    domain: &Domain,
+    env: &Env<Limits>,
+    row: &tasks::TaskRecord,
+    repository: &forge::Repository,
+    into: dir::Into,
+) -> Result<Box<[u8]>, ChangeRefused> {
+    if work::offered_branch(domain, row).is_some() {
+        return Ok(repository.landing.clone());
+    }
     let parent = match row.requester {
         tasks::Party::Task(parent) => Some(parent),
         tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
     };
-    destination(domain, env, parent, repository, recipe.into)
+    destination(domain, env, parent, repository, into)
 }
 
-/// Supply a goal hold's non-default base to the forge, including on restore.
+/// Supply a goal hold's start commit or non-default base to the forge, including on restore.
 pub(super) fn goal_base(domain: &Domain, env: &Env<Limits>, task: u64, name: &forge::Name) -> Option<forge::GoalBase> {
     let row = domain.tasks().task(task)?;
+    if let Some(commit) = work::offered_branch(domain, row) {
+        return Some(forge::GoalBase::Offered(commit));
+    }
     let text = held_recipe(domain, row)?;
     let repository =
         domain.forge.repository(skein_forge::api::Repository { forge: name.forge, repository: name.repository })?;

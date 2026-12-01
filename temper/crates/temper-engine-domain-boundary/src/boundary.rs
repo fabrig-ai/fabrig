@@ -478,6 +478,7 @@ pub enum Application {
     Checkpoint,
     OpenChange(forge::OpenChange),
     AcceptOffer(forge::AcceptOffer),
+    Attend(forge::Attend),
     StartWork(Box<StartWork>),
     MoveWork { task: u64 },
     Tier(forge::TierActRequest),
@@ -519,6 +520,7 @@ pub enum ApplicationAnswer {
     Reachable(forge::ReachableAnswer),
     Try(TryAnswer),
     Dismiss(forge::DismissAnswer),
+    Attend(forge::AttendAnswer),
     Looked(forge::LookedAnswer),
     SetAway(forge::SetAwayAnswer),
     SetDraft(forge::SetDraftAnswer),
@@ -1003,6 +1005,7 @@ pub fn delivery_output(delivery: Delivery) -> Request {
         | Delivery::MoveStanding { .. }
         | Delivery::FindingsOwned { .. }
         | Delivery::ForgeCommitted { .. }
+        | Delivery::MilestoneNext { .. }
         | Delivery::TakeForgeAdoption { .. }
         | Delivery::Hosting(_)
         | Delivery::Resume(_)

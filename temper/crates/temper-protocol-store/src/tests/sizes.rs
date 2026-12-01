@@ -3,15 +3,16 @@ use crate::{Undecodable, application, keys, records};
 use skein_codec::Record;
 use temper_engine_domain_forge_vocabulary as forge;
 
-// Writes dominates Row at the fixture limits; the row adds its version and variant tag.
-const APPLICATION_ROW_BYTES: u32 = 7_991_579;
+// CopyRecord dominates Row at the fixture limits; the row adds its version and variant tag.
+const APPLICATION_ROW_BYTES: u32 = 11_429_887;
+const WRITES_BYTES: u64 = 10_741_816;
 
 #[test]
 fn the_application_sizes_are_the_largest_key_and_row() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
     let limits = bounds.limits();
-    assert_eq!(crate::v25::Writes::encoded_bound(limits), Some(u64::from(APPLICATION_ROW_BYTES) - 3));
-    assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(4_710_631));
+    assert_eq!(crate::v25::Writes::encoded_bound(limits), Some(WRITES_BYTES));
+    assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(11_429_884));
     assert_eq!(crate::v25::DotTemperRevision::encoded_bound(limits), Some(4_199_278));
     assert_eq!(crate::v25::RepositoryRevision::encoded_bound(limits), Some(4_199_277));
     assert_eq!(crate::v25::TierRow::encoded_bound(limits), Some(3_995_588));

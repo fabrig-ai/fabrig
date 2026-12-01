@@ -2,10 +2,10 @@
 
 The person's own page of where temper pushes what needs them
 (`../../draft/what-reaches-you.md`, section 9;
-`../../domain/forge/attention.md`, section 7): this browser turned on or
+`../../domain/forge/being-told.md`): this browser turned on or
 off, and the devices pushes go to. It draws what the engine holds, with
 no placeholder. Mail and the digest have no row: they are not built
-(`../../domain/forge/attention.md`, 7.4).
+(`../../domain/forge/being-told.md`, 4).
 
 - **Its address,** `Told`, at `/told`, of no project: the person's menu
   (`../view-navigation.md`, 1) and, on a phone, the `Accounts` tab's last row

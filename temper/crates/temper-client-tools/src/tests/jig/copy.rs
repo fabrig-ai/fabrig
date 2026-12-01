@@ -20,12 +20,16 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
         *byte = digit;
     }
     w::CopyAnswer {
+        attended: false,
+        started: List::with_capacity(0),
+        offers: List::with_capacity(0),
         branch: b"temper/7/p7".as_slice().into(),
         head,
         base,
         saved: Some(w::CopySaved { at: AT, outcome }),
         conflicts: List::from_boxed(Box::new([b"src/button.rs".as_slice().into()])),
         offer: Some(w::StandingOffer {
+            goals: List::with_capacity(0),
             documents: Some([0x75; 32]),
             number: OFFER,
             commit: head,
@@ -44,6 +48,70 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
             takes: List::from_boxed(Box::new([w::ExitTake::Diff])),
         }])),
         state: w::CopyState::AsksYou,
+    }
+}
+
+fn handover() -> w::StandingOffer {
+    w::StandingOffer {
+        goals: List::with_capacity(0),
+        number: 3,
+        way: Some(b"hand-it-over".as_slice().into()),
+        commit: [0x12; 32],
+        documents: Some([0x34; 32]),
+        title: b"Hand off receipts".as_slice().into(),
+        saves_after: 0,
+        prompt: Some(b"Hand this over? It lands after CI.".as_slice().into()),
+    }
+}
+
+#[test]
+fn task_show_renders_each_standing_offer_in_text_and_json() {
+    let mut copy = copy_record(w::CopySaveOutcome::Landed);
+    let milestone = w::StandingOffer {
+        goals: List::from_boxed(Box::new([
+            w::OfferGoal {
+                name: b"shape".as_slice().into(),
+                title: b"Shape the store".as_slice().into(),
+                after: List::with_capacity(0),
+                budget: 2_000,
+                budget_line: Some(2),
+                words: Box::default(),
+            },
+            w::OfferGoal {
+                name: b"reads".as_slice().into(),
+                title: b"Read the store".as_slice().into(),
+                after: List::from_boxed(Box::new([b"shape".as_slice().into()])),
+                budget: 2_005,
+                budget_line: None,
+                words: b"The reads the pages draw.".as_slice().into(),
+            },
+        ])),
+        number: 4,
+        way: Some(b"milestone".as_slice().into()),
+        commit: [0x56; 32],
+        documents: None,
+        title: b"Split the work".as_slice().into(),
+        saves_after: 2,
+        prompt: Some(b"Start this milestone? Each goal lands at once.".as_slice().into()),
+    };
+    copy.offers = List::from_boxed(Box::new([handover(), milestone]));
+    for (json, fragments) in [
+        (false, [
+            b"offer 2 for land: 1a2b3c4".as_slice(),
+            b"offer 3 for hand-it-over: 1212121 \"Hand off receipts\", 0 saves after it, Hand this over? It lands after CI.; documents: 3434343434343434343434343434343434343434343434343434343434343434",
+            b"offer 4 for milestone: 5656565 \"Split the work\", 2 saves after it, Start this milestone? Each goal lands at once.; documents: none\n  goal shape: Shape the store, budget 20.00\n  goal reads: Read the store, after shape, budget 20.05\n",
+        ]),
+        (true, [
+            br#""number":2,"way":"land""#.as_slice(),
+            br#""number":3,"way":"hand-it-over","commit":"1212121212121212121212121212121212121212121212121212121212121212","title":"Hand off receipts","saves_after":0,"prompt":"Hand this over? It lands after CI.","documents":"3434343434343434343434343434343434343434343434343434343434343434""#,
+            br#""number":4,"way":"milestone","commit":"5656565656565656565656565656565656565656565656565656565656565656","title":"Split the work","saves_after":2,"prompt":"Start this milestone? Each goal lands at once.","documents":null,"goals":[{"name":"shape","title":"Shape the store","after":[],"budget":2000},{"name":"reads","title":"Read the store","after":["shape"],"budget":2005}]"#,
+        ]),
+    ] {
+        let mut root = task_show(page(Some(&copy)), json);
+        let answer = root.answer(root.next).expect("task and copy");
+        for words in fragments {
+            assert!(skein_lib::bytes::find(&answer.stdout, words).is_some(), "{answer:?}");
+        }
     }
 }
 
@@ -93,6 +161,169 @@ fn serve_copy(root: &mut f::Harness, call: u32, task: c::Task, page: Readout) {
     root.serve_readout(call, page);
 }
 
+fn chat_with_delegates() -> c::Task {
+    let mut task = f::with_delegates();
+    task.flags.conversation = true;
+    task
+}
+
+#[test]
+fn closing_a_copy_chat_moves_all_live_delegates_then_cancels() {
+    for (argv, reason, grace) in [
+        (f::ACT_CALLS[7], b"finished".as_slice(), f::CHAT_SPAN),
+        (&["task", "cancel", "41", "finished", "--grace", "0s"][..], b"finished", Duration::ZERO),
+        (f::CLOSE_CALL, b"", f::CHAT_SPAN),
+        (
+            &["chat", "close", "41", "--move", "43", "--reason", "finished", "--key", "close-chat"][..],
+            b"finished",
+            f::CHAT_SPAN,
+        ),
+    ] {
+        let mut root = f::chat_root(f::CHAT_BUDGET, f::SEED);
+        let call = root.submit(argv);
+        serve_copy(&mut root, call, chat_with_delegates(), copy_page(w::CopySaveOutcome::Landed));
+        assert_eq!(
+            f::close_operations(&root, call).as_slice(),
+            &[
+                c::Operation::Move { project: f::PROJECT, task: f::MOVED, reason: f::act_text(reason) },
+                c::Operation::Move { project: f::PROJECT, task: f::CANCELLED, reason: f::act_text(reason) },
+                c::Operation::Cancel {
+                    project: f::PROJECT,
+                    task: f::TASK,
+                    reason: f::act_text(reason),
+                    grace: Some(grace)
+                },
+            ],
+            "{argv:?}"
+        );
+    }
+}
+
+#[test]
+fn close_without_a_copy_keeps_the_legacy_asks() {
+    for conversation in [false, true] {
+        let mut task = f::with_delegates();
+        task.flags.conversation = conversation;
+        let mut root = f::chat_root(f::CHAT_BUDGET, f::SEED);
+        let cancel = root.submit(&["task", "cancel", "41", "finished", "--grace", "0s"]);
+        let close = root.submit(&["chat", "close", "41", "--move", "43", "--key", "close-chat"]);
+        for call in [cancel, close] {
+            if conversation {
+                serve_copy(&mut root, call, task.clone(), details(None, None));
+            } else {
+                root.serve(call, f::task_result(task.clone()));
+                assert!(root.copy_requested(call).is_none(), "not a conversation");
+            }
+        }
+        assert_eq!(
+            f::act_ask(&root, cancel),
+            &c::Ask::Cancel {
+                project: f::PROJECT,
+                task: f::TASK,
+                reason: f::act_text(b"finished"),
+                grace: Some(Duration::ZERO),
+            }
+        );
+        assert_eq!(
+            f::close_operations(&root, close).as_slice(),
+            &[
+                c::Operation::Move { project: f::PROJECT, task: f::MOVED, reason: f::act_text(b"") },
+                c::Operation::Cancel {
+                    project: f::PROJECT,
+                    task: f::TASK,
+                    reason: f::act_text(b""),
+                    grace: Some(f::CHAT_SPAN)
+                },
+            ]
+        );
+    }
+}
+
+#[test]
+fn an_unreadable_copy_record_does_not_fall_back_to_cancelling_the_tree() {
+    let mut root = f::chat_root(f::CHAT_BUDGET, f::SEED);
+    let call = root.submit(f::ACT_CALLS[7]);
+    serve_copy(&mut root, call, chat_with_delegates(), Readout::Limit);
+    assert!(!root.sends.contains_key(&call));
+    let printed = root.answer(call).expect("copy status unavailable");
+    assert_eq!(printed.status, 1);
+    assert!(skein_lib::bytes::find(&printed.stderr, b"nothing was sent").is_some());
+}
+
+#[test]
+fn copy_close_names_the_delegate_at_the_refused_operation() {
+    for json in [false, true] {
+        let mut root = f::chat_root(f::CHAT_BUDGET, f::SEED);
+        let call = root.submit_prepared(f::call(f::CLOSE_CALL), json, None);
+        serve_copy(&mut root, call, chat_with_delegates(), copy_page(w::CopySaveOutcome::Landed));
+        root.answered(call, c::Answer::Refused { refusal: c::Refusal::NotOffered, at: Some(1) });
+        let printed = root.answer(call).expect("move refused");
+        assert_eq!(printed.status, 2);
+        assert!(printed.stdout.is_empty());
+        let target = if json { "\"move_refused\":47" } else { "could not move task 47; chat not closed" };
+        assert!(skein_lib::bytes::find(&printed.stderr, target.as_bytes()).is_some(), "{printed:?}");
+    }
+}
+
+#[test]
+fn task_show_names_a_started_offers_work_and_state() {
+    let mut copy = copy_record(w::CopySaveOutcome::Landed);
+    copy.started = List::from_boxed(Box::new([w::CopyStarted {
+        offer: 3,
+        way: b"hand-it-over".as_slice().into(),
+        task: 12,
+        state: b"waiting".as_slice().into(),
+        milestone: None,
+        reds: List::with_capacity(0),
+        questions: List::with_capacity(0),
+        answered: 0,
+        cut: false,
+    }]));
+    for (json, expected) in [
+        (false, b"offer 3 (hand-it-over) started: task 12, waiting\n".as_slice()),
+        (true, br#""started":[{"offer":3,"way":"hand-it-over","task":12,"state":"waiting"}]"#.as_slice()),
+    ] {
+        let mut root = task_show(page(Some(&copy)), json);
+        let answer = root.answer(root.next).expect("task and its work");
+        assert_eq!(answer.status, 0);
+        assert!(skein_lib::bytes::find(&answer.stdout, expected).is_some(), "{answer:?}");
+    }
+}
+
+#[test]
+fn task_show_draws_work_facts_under_their_offer() {
+    let mut copy = copy_record(w::CopySaveOutcome::Landed);
+    copy.started = List::from_boxed(Box::new([w::CopyStarted {
+        offer: 6,
+        way: b"milestone".as_slice().into(),
+        task: 810,
+        state: b"asks you".as_slice().into(),
+        milestone: Some(w::CopyWorkMilestone { goals: 3, landed: 1 }),
+        reds: List::from_boxed(Box::new([w::CopyWorkRed { goal: 812, key: b"layout".as_slice().into() }])),
+        questions: List::from_boxed(Box::new([
+            w::CopyWorkQuestion {
+                task: 812,
+                number: 4,
+                suggestion: Some(w::CopyWorkSuggestion {
+                    took: b"Small".as_slice().into(),
+                    why: b"Less work".as_slice().into(),
+                }),
+            },
+            w::CopyWorkQuestion { task: 813, number: 5, suggestion: None },
+        ])),
+        answered: 2,
+        cut: false,
+    }]));
+    let text = b"offer 6 (milestone) started: task 810, asks you\n  goals 3, landed 1\n  red: layout\n  question 4 of task 812: suggested: Small (Less work)\n  question 5 of task 813\n  answered for you: 2\n";
+    let json = br#""started":[{"offer":6,"way":"milestone","task":810,"state":"asks you","milestone":{"goals":3,"landed":1},"reds":[{"goal":812,"key":"layout"}],"questions":[{"task":812,"number":4,"suggestion":{"took":"Small","why":"Less work"}},{"task":813,"number":5}],"answered":2}]"#;
+    for (json_mode, expected) in [(false, text.as_slice()), (true, json.as_slice())] {
+        let mut root = task_show(page(Some(&copy)), json_mode);
+        let answer = root.answer(root.next).expect("task and its work facts");
+        assert_eq!(answer.status, 0);
+        assert!(skein_lib::bytes::find(&answer.stdout, expected).is_some(), "{answer:?}");
+    }
+}
+
 #[test]
 fn task_show_appends_copy_exits_and_standing_offers() {
     let mut root = task_show(copy_page(w::CopySaveOutcome::Landed), false);
@@ -104,6 +335,7 @@ fn task_show_appends_copy_exits_and_standing_offers() {
         asks: task 31 hold 3: 2 checks failed at 1a2b3c4: task 7 repairs it\n\
         conflicts: src/button.rs\n\
         state: asks you\n\
+        attended: no\n\
         documents: none\n";
     assert_eq!(printed.status, 0);
     let document = printed.stdout.strip_suffix(lines.as_bytes()).expect("copy follows the task document");
@@ -239,6 +471,22 @@ fn offered_wait_answers_on_the_standing_copy_offer() {
 }
 
 #[test]
+fn offered_wait_answers_on_a_standing_delegate_offer() {
+    let (mut root, call) = f::plain_wait(UNTIL_OFFERED);
+    root.deliver_subject(&f::task_watch(), f::parked());
+    deliver_copy(&mut root, Some(&watched_record(false)));
+    assert!(root.answer(call).is_none(), "a parked chat is not yet offered");
+
+    let mut copy = watched_record(false);
+    copy.offers = List::from_boxed(Box::new([handover()]));
+    deliver_copy(&mut root, Some(&copy));
+    let answer = root.answer(call).expect("met when the copy delivered the offer");
+    assert_eq!(answer.status, 0);
+    assert_eq!(answer.stdout, f::appended(&parked_copy_read(Some(&copy)), b"met\n"));
+    assert!(skein_lib::bytes::find(&answer.stdout, b"offer 3 for hand-it-over: 1212121").is_some());
+}
+
+#[test]
 fn offered_wait_rechecks_the_offer_when_the_task_delivers() {
     let (mut root, call) = f::waiting_call(f::WAIT_TASK, UNTIL_OFFERED);
     deliver_copy(&mut root, Some(&watched_record(true)));
@@ -285,5 +533,24 @@ fn offered_is_a_usage_error_for_tree_and_run() {
     for read in [f::WAIT_TREE, f::WAIT_RUN] {
         let args = f::extended(read, UNTIL_OFFERED);
         assert_eq!(f::parse(args.as_slice()), Err(crate::jig::argv::Usage::Condition));
+    }
+}
+
+#[test]
+fn task_show_prints_whether_the_copy_is_attended() {
+    for (attended, text, json) in [
+        (false, b"attended: no\n".as_slice(), br#""attended":false"#.as_slice()),
+        (true, b"attended: yes\n".as_slice(), br#""attended":true"#.as_slice()),
+    ] {
+        let mut copy = copy_record(w::CopySaveOutcome::Landed);
+        copy.attended = attended;
+        for (json_mode, expected) in [(false, text), (true, json)] {
+            let mut root = task_show(page(Some(&copy)), json_mode);
+            let answer = root.answer(root.next).expect("task with copy");
+            assert!(
+                skein_lib::bytes::find(&answer.stdout, expected).is_some(),
+                "missing attendance for attended={attended}, json={json_mode}"
+            );
+        }
     }
 }

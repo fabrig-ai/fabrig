@@ -551,7 +551,7 @@ fn apply(d: &mut Domain, env: &Env<Limits>, key: (Name, u64), check: Check, foun
             }
             if contains {
                 save_changed(row, Some(head), &mut d.write_heads, out);
-                super::copy_branch::settled(d, name, Box::new([]), out);
+                super::copy_branch::settled(d, name, Box::new([]), env.wall, out);
             }
             if !contains {
                 d.write_reads.checked.insert(key, Checked { head: Some(head), observed }).expect("one check per write");
@@ -573,12 +573,13 @@ fn apply(d: &mut Domain, env: &Env<Limits>, key: (Name, u64), check: Check, foun
         }
         Found::NoProof { observed: None } => {}
         Found::Confirm { after, pull } => {
-            settle(d, name, *order, WriteState::Confirmed, after, pull, out);
+            settle(d, name, *order, WriteState::Confirmed, after, pull, env.wall, out);
         }
-        Found::Refuse => settle(d, name, *order, WriteState::Refused, None, None, out),
+        Found::Refuse => settle(d, name, *order, WriteState::Refused, None, None, env.wall, out),
     }
 }
 
+#[expect(clippy::too_many_arguments, reason = "the write settlement carries the wall for a copy offer")]
 pub(super) fn settle(
     d: &mut Domain,
     name: &Name,
@@ -586,6 +587,7 @@ pub(super) fn settle(
     state: WriteState,
     head: Option<Commit>,
     number: Option<u64>,
+    wall: skein_lib::Wall,
     out: &mut Queue<Request>,
 ) {
     let Some(row) = d.writes.get_mut(name) else { return };
@@ -636,7 +638,7 @@ pub(super) fn settle(
     }
     save_changed(row, previous, &mut d.write_heads, out);
     if state == WriteState::Confirmed {
-        super::copy_branch::settled(d, name, facts.into_boxed(), out);
+        super::copy_branch::settled(d, name, facts.into_boxed(), wall, out);
     } else if refused_offer {
         super::take_offer_documents(d, name, order, out);
     }

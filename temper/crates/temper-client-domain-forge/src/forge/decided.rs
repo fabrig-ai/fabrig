@@ -36,6 +36,15 @@ pub fn overturn(project: u32, number: u32, limits: &Limits) -> Option<Ask> {
     })
 }
 
+/// Send the overturn to the work that asked, rather than the chat that answered.
+#[must_use]
+pub fn overturn_target(row: &w::Decision) -> u64 {
+    match &row.answered {
+        Some(answered) => answered.asker,
+        None => row.task,
+    }
+}
+
 #[must_use]
 pub fn overturn_words(question: &[u8], took: &[u8], goal: Option<u64>) -> Box<[u8]> {
     // The smallest deployed composer admits 512 bytes (client/view.md, 4).
@@ -88,4 +97,56 @@ pub fn overturned(outcome: &jig_client::Outcome, limits: Limits) -> bool {
     let mut reader = skein_lib::Reader::new(&record.bytes);
     let Ok(answer) = w::Answer::decode(&bounds, &mut reader) else { return false };
     reader.is_empty() && answer.outcome == w::Outcome::Overturned
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skein_lib::List;
+
+    #[test]
+    fn the_decided_document_keeps_the_chats_work_as_the_overturn_target() {
+        let reach = w::Reach {
+            kind: w::ReachKind::Implementation,
+            class: w::ReachClass::Decide,
+            reason: w::ReachReason::Kind,
+            under: 0,
+            sets: 0,
+            matched: 0,
+            away: false,
+        };
+        let answered = w::Answered { asker: 34, question: 89, head: Some(Box::from([b'a'; 64])) };
+        let ordinary = w::Decision {
+            number: 1,
+            task: 17,
+            goal: None,
+            at: 0,
+            question: b"Which?".as_slice().into(),
+            took: b"Small".as_slice().into(),
+            why: b"It fits".as_slice().into(),
+            overturned: false,
+            reach: reach.clone(),
+            facts: None,
+            answered: None,
+        };
+        let linked = w::Decision { number: 2, answered: Some(answered.clone()), ..ordinary.clone() };
+        let suggestion = w::Suggestion {
+            options: List::from_boxed(Box::new([b"Small".as_slice().into(), b"Large".as_slice().into()])),
+            took: 0,
+            why: b"It fits".as_slice().into(),
+        };
+        let asked =
+            w::Asked { number: 3, task: 17, at: 0, reach, answered: Some(answered), suggestion: Some(suggestion) };
+        let decisions = w::Decisions {
+            project: 1,
+            rows: List::from_boxed(Box::new([ordinary, linked])),
+            asked: List::from_boxed(Box::new([asked])),
+            cut: false,
+        };
+        let family = Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: wire::decisions(&decisions) };
+        let kept = document(&family, crate::tests::fixtures::limits().forge).expect("decided document");
+        assert_eq!(kept, decisions);
+        assert_eq!(overturn_target(&kept.rows.as_slice()[0]), 17);
+        assert_eq!(overturn_target(&kept.rows.as_slice()[1]), 34);
+    }
 }

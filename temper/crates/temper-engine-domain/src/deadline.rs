@@ -98,6 +98,9 @@ impl Domain {
             return next;
         }
         if self.ready() && !self.engine_settling {
+            if self.has_milestone_restore() {
+                next = earliest(next, Some(env.now));
+            }
             next = earliest(next, wall_deadline(self.forge.copy_idle_deadline(), env.now, env.wall));
             next = earliest(
                 next,

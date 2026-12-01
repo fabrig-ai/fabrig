@@ -50,14 +50,19 @@ enum CopyLanding { conflicted: CopyFiles, explained: CopyPushFailure, landed: Co
 record CopySave { at: u64 outcome: CopyLanding }
 enum FinishHook { same, other, none }
 record CopyRepair { change: u64 head: fixed 32 }
-enum CopyOfferState { standing, superseded, landed, retired }
-record Documents { work: u64 repository: Repository reference: bytes 1024 head: option fixed 32 = none saved: option CopySave = none }
-record CopyOffer { number: u32 commit: fixed 32 base: fixed 32 finish: FinishHook title: bytes 256 body: bytes 16384 repairs: option CopyRepair = none state: CopyOfferState way: option bytes 32 = none revision: u64 = 0 recipe: bytes 232000 = 0x spend: option u64 = none prompt: bytes 512 = 0x hook: option bytes 64 = none documents: option fixed 32 = none }
+record OfferWork { task: u64 }
+enum CopyOfferState { standing, superseded, landed, retired, started: OfferWork, starting: OfferWork }
+record Documents { work: u64 repository: Repository reference: bytes 1024 head: option fixed 32 = none saved: option CopySave = none source: option u64 = none }
+record OfferGoal { name: bytes 32 title: bytes 120 after: list 16 bytes 32 budget: u64 budget_line: option u32 = none words: bytes 4096 }
+record CopyOffer { number: u32 commit: fixed 32 base: fixed 32 finish: FinishHook title: bytes 256 body: bytes 16384 repairs: option CopyRepair = none state: CopyOfferState way: option bytes 32 = none revision: u64 = 0 recipe: bytes 232000 = 0x spend: option u64 = none prompt: bytes 8192 = 0x hook: option bytes 64 = none documents: option fixed 32 = none recipe_digest: option fixed 32 = none goals: list 16 OfferGoal = [] kept_at: u64 = 0 }
+record CopyExitOffer { offer: CopyOffer saves_after: u32 }
+record OlderOffer { number: u32 way: option bytes 32 landing: bool started: option u64 = none }
 record CopyChange { task: u64 offer: u32 landed: bool = false onto: option fixed 32 commit: option fixed 32 = none }
 record CopyReplay { from: fixed 32 onto: fixed 32 }
 enum CopyDue { replay: CopyReplay, repair: CopyRepair }
 record CopyTurn { attempt: u64 start: option CopyDue }
-record CopyRecord { task: u64 repository: u64 base: fixed 32 copy_head: fixed 32 offer_head: fixed 32 saved: option CopySave = none next_offer: u32 = 1 offer: option CopyOffer = none change: option CopyChange = none due: option CopyDue = none conflicts: list 64 bytes 4096 = [] asks: list 4 u64 = [] saves_after: u32 = 0 turn: option CopyTurn = none }
+record MilestoneStart { offer: u32 project: u32 person: u64 sign_in: u64 key: fixed 16 digest: fixed 32 budget: option u64 milestone: u64 way: bytes 32 after: option u64 documents: option fixed 32 goals: list 16 OfferGoal made: list 16 u64 refusal: option bytes 1024 = none }
+record CopyRecord { task: u64 repository: u64 base: fixed 32 copy_head: fixed 32 offer_head: fixed 32 saved: option CopySave = none next_offer: u32 = 1 offer: option CopyOffer = none change: option CopyChange = none due: option CopyDue = none conflicts: list 64 bytes 4096 = [] asks: list 4 u64 = [] saves_after: u32 = 0 turn: option CopyTurn = none offers: list 16 CopyExitOffer = [] older_offers: list 256 OlderOffer = [] tracked_from: u32 = 0 milestones: list 16 MilestoneStart = [] }
 record LimitHold { task: u64 member: bytes 128 configured: u64 needed: u64 revision: u64 at: u64 room: u64 set: LimitSet order: u64 = 0 }
 # 04.2: family 5, Subscription (forge::Subscriber).
 record LandingsTopic { repository: Repository branch: bytes 4096 }
@@ -162,7 +167,11 @@ enum ReachClass { decide, ask, ask_away, wait }
 record ReachSet { number: u8 }
 enum ReachReason { kind, set: ReachSet, always }
 record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool }
-record CallDecided { took: option bytes 120 reach: option Reach }
+record DecidedQuestionNumber { question: u64 }
+record DecidedDestination { asker: u64 question: u64 }
+record DecidedChoice { question: u64 choice: bytes 120 }
+enum DecidedFeedback { not_copy, not_open: DecidedQuestionNumber, not_work: DecidedQuestionNumber, already_judged: DecidedQuestionNumber, answered: DecidedDestination, meanwhile: DecidedQuestionNumber, not_sent: DecidedQuestionNumber, suggested: DecidedChoice }
+record CallDecided { took: option bytes 120 reach: option Reach feedback: option DecidedFeedback = none }
 record NamedCall { task: u64 attempt: u64 completion: u32 position: u32 }
 
 
@@ -244,7 +253,7 @@ record LlmChoice { main: ModelEffort subagents: list 64 ModelEffort account: opt
 enum Route { none, retired, up }
 record Held { answer: bytes 262144 question: u64 = 0 dependency: option u64 = none since: option u64 = none }
 enum Stands { taken, retired, asked, held: Held }
-record Open { asker: u64 number: u64 line: bytes 256 words: bytes 262144 stands: Stands }
+record Open { asker: u64 number: u64 line: bytes 256 words: bytes 262144 stands: Stands person: option u64 = none }
 record Waiting { from: u64 number: u64 words: bytes 262144 passed: option u64 }
 record Answered { asker: u64 number: u64 line: bytes 256 answer: bytes 262144 revision: u64 = 0 }
 record Amended { revision: u64 reason: bytes 262144 }
@@ -306,14 +315,16 @@ record WorkMoved { revision: u64 = 0 }
 enum WorkOutcome { started: WorkStarted, refused: WorkRefused, unread, moved: WorkMoved }
 record WorkAnswer { outcome: WorkOutcome = unread }
 record OfferLanding { task: u64 }
+record OfferStarted { task: u64 after: option u64 = none goals: list 16 u64 = [] }
 record OfferRequester { person: u64 }
 record SupersededOffer { newest: u32 }
 record CopyBusy { change: u64 }
 record WayNotExit { way: text 32 exits: list 64 text 32 again: option u32 }
 record RecipeChanged { way: text 32 offered_revision: u64 current_revision: u64 again: option u32 }
-enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, superseded: SupersededOffer, retired, landed, busy: CopyBusy, head_moved: CopyBusy, way_not_exit: WayNotExit, recipe_changed: RecipeChanged }
+record OfferRefusalWords { words: bytes 1024 }
+enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, superseded: SupersededOffer, retired, landed, busy: CopyBusy, head_moved: CopyBusy, way_not_exit: WayNotExit, recipe_changed: RecipeChanged, delegate_not_accepted, started: OfferWork, words: OfferRefusalWords }
 record LandRefused { task: u64 offer: u32 reason: LandRefusal }
-enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused, work: WorkAnswer, offer_landing: OfferLanding, land_refused: LandRefused }
+enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused, work: WorkAnswer, offer_landing: OfferLanding, land_refused: LandRefused, offer_started: OfferStarted }
 record Application { token: u64 until: u64 outcome: ApplicationOutcome }
 # Family 16: each forge's writer, before restored effects (protocol/store.md, 2).
 record ForgeWriter { forge: u16 author: u64 }
@@ -538,7 +549,9 @@ record PersonBrief { party: u64 project: u32 brief: option StatusBrief running: 
 record Looked { party: u64 project: u32 previous: option u64 latest: u64 seen: u64 next_seen: u64 seen_main: u64 = 0 next_seen_main: u64 = 0 }
 
 record Away { party: u64 project: u32 since: u64 until: option u64 landed: u64 off: option u64 main: u64 = 0 }
-record Decided { project: u32 number: u32 party: u64 task: u64 at: u64 question: bytes 400 options: list 6 bytes 120 took: option u8 why: bytes 400 overturned: bool reach: Reach goal: option u64 = none }
+record DecidedAnswer { asker: u64 question: u64 head: option bytes 64 }
+record Suggestion { options: list 6 bytes 120 took: u8 why: bytes 400 }
+record Decided { project: u32 number: u32 party: u64 task: u64 at: u64 question: bytes 400 options: list 6 bytes 120 took: option u8 why: bytes 400 overturned: bool reach: Reach goal: option u64 = none answered: option DecidedAnswer = none suggestion: option Suggestion = none }
 
 enum ClosingStep { close, land, catch_up }
 record ClosingRun { step: ClosingStep change: u64 }
@@ -642,7 +655,8 @@ record WayGate { llm: option LlmChoice = none name: bytes 64 defaults: bool char
 record WayPathRule { patterns: list 36 bytes 80 landing: WayRequirements gates: list 17 bytes 64 unless_only: bool = false }
 record ChangeShare { alone: bool with: option list 16 bytes 32 at_most: option u16 combine: option LandingCombine }
 record ChangeWay { producer: option WayCharter landing: WayRequirements gates: list 17 WayGate rules: list 8 WayPathRule way: option bytes 32 = none priority: option u32 = none share: option ChangeShare = none }
-record ChangeCold { prepared_source: option bytes 4096 = none way_policy: option ChangeWay = none person: option u64 = none goal_title: option bytes 256 = none draft: option bytes 256 = none milestone: option u64 = none source: option ChangeSource = none goal: option u64 task: u64 repository: Repository branch: bytes 4096 base: bytes 4096 title: bytes 1048576 body: bytes 1048576 base_repair: bool producing_charter: u32 review_charter: u32 producing_llm: option LlmChoice review_llm: option LlmChoice report: bytes 1048576 repairs: option fixed 32 follows: option ChangeFollows catch_up: option fixed 32 close: option bytes 16384 }
+record HandedDocuments { task: u64 commit: fixed 32 }
+record ChangeCold { prepared_source: option bytes 4096 = none way_policy: option ChangeWay = none person: option u64 = none goal_title: option bytes 256 = none draft: option bytes 256 = none milestone: option u64 = none source: option ChangeSource = none goal: option u64 task: u64 repository: Repository branch: bytes 4096 base: bytes 4096 title: bytes 1048576 body: bytes 1048576 base_repair: bool producing_charter: u32 review_charter: u32 producing_llm: option LlmChoice review_llm: option LlmChoice report: bytes 1048576 repairs: option fixed 32 follows: option ChangeFollows catch_up: option fixed 32 close: option bytes 16384 handed_documents: option HandedDocuments = none }
 record Regate { receipt: ReceiptKey run: u64 taken: option u64 = none }
 record CloseRefused { counts: option fixed 32 }
 enum CloseOutdated { window ancestry }
@@ -764,9 +778,9 @@ record WriteEntry { task: u64 entry: u64 }
 enum WriteSender { attempt: WriteAttempt, entry: WriteEntry, previous }
 enum WriteState { admitted, sent, confirmed, refused, uncertain }
 record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook way: option bytes 32 = none hook: option bytes 64 = none }
-record OfferExit { way: bytes 32 revision: u64 recipe: bytes 232000 spend: option u64 prompt: bytes 512 }
+record OfferExit { way: bytes 32 revision: u64 recipe: bytes 232000 spend: option u64 prompt: bytes 8192 recipe_digest: option fixed 32 = none offered_ways: list 16 bytes 32 = [] goals: list 16 OfferGoal = [] }
 record CopyWriteOffer { base: fixed 32 facts: OfferFacts repairs: option CopyRepair exit: option OfferExit = none }
-enum CopyWrite { offer: CopyWriteOffer, rewind: CopyReplay }
+enum CopyWrite { offer: boxed CopyWriteOffer, rewind: CopyReplay }
 enum DocumentEdit { added, changed, removed }
 record EditedDocument { name: bytes 128 edit: DocumentEdit }
 record DocumentsChange { files: list 64 EditedDocument patch: bytes 16384 cut: u64 }

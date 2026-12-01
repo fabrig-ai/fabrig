@@ -7,11 +7,10 @@ use jig_domain_people::Proposer;
 use skein_lib::{Decimal, Env, List, ReplyTo, bytes};
 use temper_engine_domain_forge::settings;
 
+use temper_engine_domain_see::{ViewAddress, view_address};
 use temper_engine_domain_translate::project_ways::{self, not_drawn};
 
-mod address;
 mod roles;
-use address::Address;
 
 #[derive(Hash, Debug)]
 pub(crate) struct Flight {
@@ -31,13 +30,13 @@ pub(crate) fn read(
     line: Box<[u8]>,
 ) {
     let party = domain.engine.core().people.person(sign_in, env.now, env.wall).expect("authorized view reader");
-    let view = match address::parse(&line) {
-        Address::Way(name) => way(domain, project, party, &name),
-        Address::Path { repository, branch, revision } => match old_revision(domain, revision) {
+    let view = match view_address(&line) {
+        ViewAddress::Way(name) => way(domain, project, party, &name),
+        ViewAddress::Path { repository, branch, revision } => match old_revision(domain, revision) {
             Some(view) => view,
             None => path(domain, project, party, &repository, branch.as_deref()),
         },
-        Address::Charter { number, revision } => match old_revision(domain, revision) {
+        ViewAddress::Charter { number, revision } => match old_revision(domain, revision) {
             Some(view) => view,
             None => project_ways::charter_card(
                 domain.engine.core(),
@@ -48,8 +47,8 @@ pub(crate) fn read(
                 number,
             ),
         },
-        Address::Roles => roles::draw(domain, project, party),
-        Address::Rule { kind, number } => project_ways::rule_card(
+        ViewAddress::Roles => roles::draw(domain, project, party),
+        ViewAddress::Rule { kind, number } => project_ways::rule_card(
             domain.engine.core(),
             &domain.forge,
             domain.config.forge_connector,
@@ -58,7 +57,7 @@ pub(crate) fn read(
             kind,
             number,
         ),
-        Address::Proposal { proposer, number } => {
+        ViewAddress::Proposal { proposer, number } => {
             let token = reply.into_token();
             let reply = ReplyTo::new(token);
             if domain.view_reads.insert(token, Flight { project, sign_in, proposer, number }).is_err() {
@@ -77,7 +76,7 @@ pub(crate) fn read(
             super::super::route_engine_requests(domain, env, decision, outputs);
             return;
         }
-        Address::Unknown => not_drawn(&[
+        ViewAddress::Unknown => not_drawn(&[
             b"no view ",
             &line,
             "; views: way NAME · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".as_bytes(),

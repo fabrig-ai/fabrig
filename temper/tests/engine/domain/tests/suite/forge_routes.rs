@@ -68,7 +68,7 @@ mod temper_dir_goal;
 mod ways;
 #[path = "forge_routes/work.rs"]
 mod work;
-pub(crate) use work::seeded_copy_accepts;
+pub(crate) use work::{seeded_copy_accepts, seeded_multiple_exits};
 
 #[path = "forge_routes/context_projects.rs"]
 mod context_projects;

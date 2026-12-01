@@ -42,6 +42,7 @@ temper-test-env.workspace = true
 temper-service.workspace = true
 temper-worker-service.workspace = true
 temper-engine-service.workspace = true
+temper-engine-smith.workspace = true
 temper-engine-shell.workspace = true
 temper-forge-setup.workspace = true
 temper-client-shell-terminal.workspace = true

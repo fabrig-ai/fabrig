@@ -30,7 +30,7 @@ pub use address::{PULL_ADDRESS_BYTES, host, pull_address};
 use temper_engine_domain_forge_vocabulary::address;
 pub use temper_engine_domain_forge_vocabulary::*;
 mod adoption;
-pub use adoption::WorkDescription;
+pub use adoption::{DelegateOpening, MilestoneOpening, WorkDescription};
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod approvals;
 mod change_history;
@@ -99,8 +99,9 @@ pub use devices::{
 pub mod findings;
 pub use away::{
     AWAY_SUBJECT, AskedView, Away, AwaysView, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS,
-    DECIDED_QUESTION_BYTES, DECIDED_WHY_BYTES, DECISIONS_SHOWN, Decided, DecidedCall, DecisionView, DecisionsView,
-    OverturnAnswer, SetAwayAnswer, decided_subject,
+    DECIDED_QUESTION_BYTES, DECIDED_WHY_BYTES, DECISIONS_SHOWN, Decided, DecidedCall, DecidedFeedback, DecisionAnswer,
+    DecisionView, DecisionsView, OverturnAnswer, QuestionDecision, SetAwayAnswer, Suggestion, decided_answer_bytes,
+    decided_subject,
 };
 pub use findings::{
     AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, EscalateAct, Escalation,

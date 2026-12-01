@@ -21,7 +21,7 @@ use alloc::{boxed::Box, collections::BTreeMap};
 use jig_client::{Client, Event, Handle, Latest, Readable, Readout, State, Told, Watchable, Why, contract as c};
 use skein_json::writer::Encoder;
 use skein_lib::{Env, Queue};
-use temper_client_domain_forge::{forge, owner::Owner};
+use temper_client_domain_forge::{forge, owner::Owner, readout::hex};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
@@ -337,15 +337,6 @@ fn phase(phase: &w::LandingPhase) -> &'static [u8] {
         w::LandingPhase::Held => b"held",
         w::LandingPhase::Cancelled => b"cancelled",
     }
-}
-pub(super) fn hex(bytes: &[u8; 32]) -> [u8; 64] {
-    let mut digits = [0; 64];
-    for (i, digit) in digits.iter_mut().enumerate() {
-        let byte = *bytes.get(i / 2).expect("64 digits in 32 bytes");
-        let nibble = if i % 2 == 0 { byte >> 4_u8 } else { byte & 15 };
-        *digit = *b"0123456789abcdef".get(usize::from(nibble)).expect("hex nibble");
-    }
-    digits
 }
 fn receipt_text(receipt: &w::Receipted, out: &mut Text) {
     out.number(receipt.run);

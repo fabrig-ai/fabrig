@@ -172,6 +172,7 @@ pub(crate) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
         | CoreEvent::EffectStart { .. }
         | CoreEvent::Hosting(
             Hosting::Act { .. }
+            | Hosting::ApplicationAnswer { .. }
             | Hosting::Read { .. }
             | Hosting::Subscribe { .. }
             | Hosting::Assembled(_)

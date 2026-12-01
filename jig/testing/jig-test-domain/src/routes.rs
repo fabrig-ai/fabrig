@@ -119,16 +119,39 @@ fn route_engine_outputs(
             ) => {
                 domain.now.push(crate::Request::Staged(ask));
             }
-            core::Request::Ask(connector, ask) => match connector.0 {
-                1 => work.push(Work::Connector { number: 1, event: connector::Event::Ask(ask) }),
-                2 => work.push(Work::Connector { number: 2, event: connector::Event::Ask(ask) }),
-                _ => unreachable!("engine asks a configured connector"),
-            },
+            core::Request::Ask(connector, ask) => {
+                let event = scripted_part_answer(domain, ask);
+                match connector.0 {
+                    1 => work.push(Work::Connector { number: 1, event }),
+                    2 => work.push(Work::Connector { number: 2, event }),
+                    _ => unreachable!("engine asks a configured connector"),
+                }
+            }
             core::Request::Held(Peer::Connector(connector, released)) => {
                 hold(decision, Delivery::Connector(connector, released));
             }
             core::Request::Held(Peer::Store(load)) => hold(decision, Delivery::Store(load)),
         }
+    }
+}
+
+// The scripted create keeps its exact answer for the world, then uses the
+// fake's existing application continuation to finish the keyed request.
+fn scripted_part_answer(domain: &mut Domain, ask: jig::Ask) -> connector::Event {
+    use jig_domain_people::Outcome;
+    if let jig::Ask::Requests(jig::requests::Ask::PartAnswered { request, outcome }) = &ask
+        && let Some((expected, saved)) = &mut domain.scripted_part_reply
+        && *expected == *request
+    {
+        let answer = if let Outcome::Created { .. } = outcome {
+            connector::ApplicationCoreAnswer::Released
+        } else {
+            connector::ApplicationCoreAnswer::Refused(connector::application_core::Refusal::NotOffered)
+        };
+        *saved = Some(outcome.clone());
+        connector::Event::ApplicationCore { request: *request, answer }
+    } else {
+        connector::Event::Ask(ask)
     }
 }
 
@@ -253,10 +276,16 @@ pub(super) fn route_connector(
                 hold(decision, Delivery::ApplicationRead { reply, number, answer });
             }
             connector::Out::ApplicationRelease { request, project, release } => {
-                let intent = jig::requests::PartyIntent::one(
-                    jig::requests::ApplicationScope::Project(project),
-                    jig::ops::Op::Release { task: release.task, revision: release.revision, again: release.again },
-                );
+                let intent = match domain.scripted_part.take() {
+                    Some(intent) => {
+                        domain.scripted_part_reply = Some((request, None));
+                        intent
+                    }
+                    None => jig::requests::PartyIntent::one(
+                        jig::requests::ApplicationScope::Project(project),
+                        jig::ops::Op::Release { task: release.task, revision: release.revision, again: release.again },
+                    ),
+                };
                 work.push(Work::Engine(core::Event::Connector(
                     jig::Connector(number),
                     jig::Up::Requests(jig::requests::Up::Part { request, intent }),

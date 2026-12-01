@@ -100,7 +100,7 @@ fn careful_newcomer_asks_its_person_even_away_and_lands() {
     let reach = decided::reach(Kind::Implementation, Class::AskAway, true);
     let tool = decided::tool(Kind::Implementation);
     let answer = world.scripted_call(&producer, 103, tool.clone());
-    assert_eq!(answer, engine::CallAnswer::Decided { took: None, reach: Some(reach) });
+    assert_eq!(answer, engine::CallAnswer::Decided { took: None, reach: Some(reach), feedback: None });
     let asked = decided::rows(&world);
     let [row] = asked.as_slice() else { panic!("one asked decision: {asked:?}") };
     assert_eq!((row.party, row.task, row.took, row.reach), (person, producer.task, None, reach));
@@ -122,7 +122,7 @@ fn careful_newcomer_asks_its_person_even_away_and_lands() {
     world.restart_same();
     world.until(Until::Ready);
     let answer = world.scripted_call(&reviewer, 104, tool);
-    assert_eq!(answer, engine::CallAnswer::Decided { took: None, reach: None });
+    assert_eq!(answer, engine::CallAnswer::Decided { took: None, reach: None, feedback: None });
     assert_eq!(decided::rows(&world), asked, "the gate's review writes no decision");
     assert_eq!(world.merges, merges, "the review holds the merge");
     ways::approve(&mut world, &reviewer);

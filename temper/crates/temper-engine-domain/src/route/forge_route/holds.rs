@@ -317,6 +317,9 @@ pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
             Some(context) if super::prepared_parameter_conflict(&context.spec.parameters) => {
                 Some(b"malformed prepared landing parameter 22: another source or producer was also given.".as_slice())
             }
+            Some(context) if forge::routing::handed_documents(&context.spec.parameters).is_err() => {
+                Some(b"malformed handed documents parameter 23: expected TASK:COMMIT.".as_slice())
+            }
             Some(context) => super::close::refusal(domain, &context),
             None => None,
         };

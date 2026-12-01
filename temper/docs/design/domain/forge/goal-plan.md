@@ -106,13 +106,13 @@ requester's held branch*) lands g whole. Where g holds the goal's
 `.goal/`, a prepared landing lands it instead:
 
 - **A prepared landing** is a change into the base whose *source* is a
-  goal's own branch, its bytes parameter 21, the branch's name. Its own
+  goal's own branch, its bytes parameter 22, the branch's name. Its own
   branch, `temper/<root>/c<task>` (`branches.md`), held by it from its
   batch and written by its producer alone, holds its prepared heads,
   and its pull request is that branch's into its landing branch. It is
   otherwise a change on its requester's held branch: no producing
   agent, its words its requester's, one at a time on its source, which
-  its goal holds and it never deletes. Parameter 21 beside number
+  its goal holds and it never deletes. Parameter 22 beside number
   parameter 11, or beside parameter 16, 17, 18 or 19, refuses the start
   as a malformed parameter.
 - **Its head** is prepared from the source's tip S and the base's tip B:

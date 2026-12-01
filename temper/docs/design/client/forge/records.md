@@ -103,7 +103,7 @@
   scope, with no fields, its window unused; on the wire `Watching`'s
   `devices`, after its last variant, one subject for the deployment and
   each watcher's own rows, as `away`. Its document, `Devices`
-  (`../../domain/forge/attention.md`, 7.1): `rows`, at most 8, each
+  (`../../domain/forge/being-told.md`, 1): `rows`, at most 8, each
   `DeviceRow { number, label, at, endpoint }`, in number order. *The
   client watches it* while Telling you is open (`../pages/told.md`), and
   `temper ctl push list` reads it (`../ctl/tools-reads.md`, 1).
@@ -139,6 +139,24 @@
   it or its milestone has its words amended. The client reads no task for
   a row (`../pages/home-decisions.md`, 1). The fields change the client
   wire's layout, its version frozen (`../../protocol/wires.md`, 9).
+  *A chat's answers and suggestions*
+  (`../../domain/copies/following.md`, 4, 5 and 7): `Decision` and
+  `Asked` each end with `answered`, an option `= none` of `Answered {
+  asker: u64, question: u64, head: option bytes 64 }`, and `Asked` then
+  with `suggestion`, an option `= none` of `Suggestion { options: list 6
+  bytes 120, took: u8, why: bytes 400 }`.
+- **A chat attended, `Attend { chat: u64, leave: bool = false }`:** a
+  request of the forge family, answered `Attended` or refused unknown
+  (`../../domain/copies/following.md`, 6); the chat's copy record ends
+  with `attended: bool = false`.
+- **A person's standing offers, the subject `offers`:** of the party's
+  own scope, with no fields, its window unused, on the wire `Watching`'s
+  `offers`, after its last variant, one subject for the deployment and
+  each watcher's own rows, as `dismissed`. Its document, `Offers`
+  (`../../domain/copies/following.md`, 7): `rows`, at most 64, each
+  `StandingOffer { chat, number, way, title, prompt, attended }`, newest
+  last, and `cut`. `temper ctl offer list` reads it
+  (`../ctl/tools-reads.md`, 1).
 ## 7. Findings
 - **A project's findings, the subject `findings`:** of the project's
   scope, for a party with a role there; on the wire `Watching`'s

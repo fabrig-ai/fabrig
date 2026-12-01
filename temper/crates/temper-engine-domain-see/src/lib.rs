@@ -10,6 +10,8 @@ mod answer;
 pub mod forge;
 pub mod inventory;
 pub mod person;
+mod view_address;
 
 pub use address::{Address, address};
 pub use answer::*;
+pub use view_address::{ViewAddress, view_address};

@@ -302,7 +302,7 @@ impl Circle {
             DeferUntil::Task { task } => {
                 let Some(ending) = record(domain, task) else { return true };
                 for credit in &ending.questions {
-                    if credit.asked == ending.requester && !self.add(task, credit) {
+                    if credit.addressed() == ending.requester && !self.add(task, credit) {
                         return false;
                     }
                     if self.closed {

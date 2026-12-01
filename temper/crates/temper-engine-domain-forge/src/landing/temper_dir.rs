@@ -311,7 +311,7 @@ pub(super) fn answered(
                 return;
             };
             if !row.landing.round.branch.is_empty() {
-                let seen = observe_tip(d, &env.limits, p.repository, &row.landing.branch, Some(*tip), out);
+                let seen = observe_tip(d, env, p.repository, &row.landing.branch, Some(*tip), out);
                 if wait_for_record(d, row, &p, seen, out) {
                     return;
                 }

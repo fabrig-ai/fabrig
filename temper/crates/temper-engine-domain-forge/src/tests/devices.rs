@@ -1,4 +1,4 @@
-//! Device decisions, limits and private documents (attention.md, 7.1).
+//! Device decisions, limits and private documents (domain/forge/being-told.md, 1).
 #![expect(clippy::disallowed_macros, reason = "ordinary tests build bounded device fixtures")]
 #![expect(clippy::disallowed_types, reason = "ordinary tests collect the device view")]
 #![expect(clippy::disallowed_methods, reason = "ordinary assertions inspect collected device rows")]

@@ -13,6 +13,10 @@ temper/docs/design/draft/dashboards.md status-page.md # an adopted repository's 
 temper/docs/charters/stock/coordinator.md contracts.md # the goal's plan's file, at the path the goal's brief names
 temper/docs/charters/stock/design.md contracts.md # the goal's plan's file, at the path the goal's brief names
 temper/docs/charters/stock/designer.md contracts.md # the goal's plan's file, at the path the goal's brief names
+temper/crates/temper-protocol-ways/src/goals.rs goals.md # a chat's documents' file, named as data
+temper/crates/temper-protocol-ways/tests/goals.rs goals.md # a chat's documents' file, named as data
+temper/tests/engine/domain/tests/suite/forge_routes/work/copies/multiple.rs goals.md # a chat's documents' file, named as data
+temper/crates/temper-worker-domain/src/tests/reds/admission.rs goals.md # a chat's documents' file, named as data
 # History kept on purpose.
 temper/docs/design/draft/any-project.md temper/docs/charters/fabrig/goal.md # the draft names the retired deployment overlay temper/docs/charters/fabrig/, removed 2026-11-30, not a current file
 temper/docs/design/draft/archive/panics.md temper/docs/charters/fabrig/implementer.md # the draft names the retired deployment overlay temper/docs/charters/fabrig/, removed 2026-11-30, not a current file

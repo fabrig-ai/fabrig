@@ -170,6 +170,18 @@ pub(super) fn connector_ask(
                 }
             };
             if connector == domain.config.forge_connector && code == forge_route::CHANGE_CODE {
+                if super::land_offer::awaiting_landing(domain, task) {
+                    domain.work.push(Work::Connector(
+                        Connector(connector),
+                        Up::Procedures(procedures::Up::Step {
+                            task,
+                            step,
+                            code,
+                            decision: core::ProcedureStep::new(core::StepEnd::Wait),
+                        }),
+                    ));
+                    return;
+                }
                 if forge_route::delegate_record::start(domain, env, decision, &context) {
                     return;
                 }
@@ -198,6 +210,9 @@ pub(super) fn connector_ask(
         ask @ Ask::Requests(requests::Ask::PartAnswered { .. }) => {
             if connector == domain.config.forge_connector {
                 if let Ask::Requests(requests::Ask::PartAnswered { request, outcome }) = &ask {
+                    if super::land_offer::milestone::answered(domain, env, decision, *request, outcome) {
+                        return;
+                    }
                     super::land_offer::creation(domain, env, *request, outcome);
                 }
                 forward(domain, ask);
@@ -626,13 +641,22 @@ fn step_made(
         domain.work.push(Work::Forge(forge::Event::TierWords { task, words: row.spec.words.clone() }));
     }
     if let Some(pending) = domain.forge_delegating.remove(&(task, step)) {
+        let person_question = match &pending.passing {
+            Some(passing) => passing.person_question,
+            None => false,
+        };
         if let Some((kind, close_at)) = pending.delegate
-            && let Some(child) = child
+            && let Some(first) = child
         {
             // Jobs prepare at activation, after their parent row names them.
+            let child = if person_question { first.checked_add(1).expect("second task in the batch") } else { first };
             super::forge_event(domain, env, decision, forge::Event::Delegated { task, child, kind, close_at });
         }
-        if let Some(relayed) = pending.relayed {
+        if let Some(mut relayed) = pending.relayed {
+            if person_question {
+                let head = relayed.questions.open.first_mut().expect("the person task relays the open head");
+                head.person = Some(child.expect("the admitted batch made its person task"));
+            }
             let event = match pending.refusal {
                 Some(words) => forge::Event::RelayRefused { task, questions: relayed.questions, words },
                 None => forge::Event::Relayed { task, questions: relayed.questions },

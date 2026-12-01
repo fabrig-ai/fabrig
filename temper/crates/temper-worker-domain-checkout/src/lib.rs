@@ -35,6 +35,7 @@ extern crate alloc;
 mod boundary;
 mod cache;
 pub mod documents;
+pub use temper_protocol_ways::goals;
 mod domain;
 mod facts;
 pub mod git;

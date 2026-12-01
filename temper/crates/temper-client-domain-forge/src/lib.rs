@@ -22,6 +22,7 @@ pub mod owner;
 pub mod parts;
 pub mod public;
 pub mod question;
+pub mod readout;
 pub mod sign_in;
 pub mod views;
 pub mod words;

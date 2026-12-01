@@ -3,8 +3,9 @@ use super::{Domain, Env, Key, Limits, Name, Request, Stored, emit, goal_branch};
 use crate::items::{Item, Start, branch_bytes};
 use crate::workspace::CopyCheckout;
 use crate::{
-    CopyChangeView, CopyDue, CopyLanding, CopyOffer, CopyOfferState, CopyOfferView, CopyPush, CopyRecord, CopyRepair,
-    CopySave, CopyState, CopyTurn, CopyView, CopyWork, CopyWrite, Sender, What, Writer,
+    COPY_EXIT_LIMIT, COPY_OFFER_HISTORY, CopyChangeView, CopyDue, CopyExitOffer, CopyLanding, CopyOffer,
+    CopyOfferState, CopyOfferView, CopyPush, CopyRecord, CopyRepair, CopySave, CopyState, CopyTurn, CopyView, CopyWork,
+    CopyWrite, OfferExit, OlderOffer, Sender, What, Writer,
 };
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
@@ -28,6 +29,16 @@ impl Domain {
         self.copies.get(&task)
     }
 
+    /// Retained copies in task order, for the root to join to live requesters.
+    #[must_use]
+    pub fn copy_tasks(&self) -> Box<[u64]> {
+        let mut tasks = List::with_capacity(self.copies.len());
+        for (task, _) in &self.copies {
+            tasks.push(*task).expect("retained copy count");
+        }
+        tasks.into_boxed()
+    }
+
     /// Whether this destination is a copy's offer ref, rather than its saved tree.
     #[must_use]
     pub fn is_copy_offer(&self, name: &Name) -> bool {
@@ -39,6 +50,12 @@ impl Domain {
     pub fn copy_view(&self, row: &CopyRecord, project: u32, root: u64, name_bytes: u32) -> Option<CopyView> {
         let repository = self.repository_tag(project, row.repository)?;
         let branch = crate::routing::tree_branch(&repository, root, b'p', row.task, None, name_bytes)?;
+        let mut offers = List::with_capacity(COPY_EXIT_LIMIT);
+        for entry in &row.offers {
+            if entry.offer.state == CopyOfferState::Standing {
+                offers.push(offer_view(&entry.offer, entry.saves_after)).expect("bounded exits");
+            }
+        }
         Some(CopyView {
             branch,
             head: row.copy_head,
@@ -52,6 +69,7 @@ impl Domain {
                 Some(offer) if offer.state == CopyOfferState::Standing => Some(offer_view(offer, row.saves_after)),
                 Some(_) | None => None,
             },
+            offers: offers.into_boxed(),
             change: match row.change {
                 Some(change) => Some(CopyChangeView {
                     task: change.task,
@@ -62,6 +80,8 @@ impl Domain {
             asks: Box::new([]),
             state: CopyState::Paused,
             exits: Box::default(),
+            started: Box::default(),
+            attended: false,
         })
     }
 
@@ -132,7 +152,7 @@ impl Domain {
     }
 }
 
-fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
+pub(super) fn offer_title(offer: &CopyOffer) -> Box<[u8]> {
     let title = bytes::utf8_replaced(&offer.title);
     let mut end = title.len();
     let mut characters = 0_u8;
@@ -147,11 +167,16 @@ fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
         }
         characters = characters.saturating_add(1);
     }
+    bytes::copy_of(title.get(..end).expect("title's character boundary"))
+}
+
+fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
     CopyOfferView {
+        goals: offer.goals.clone(),
         number: offer.number,
         commit: offer.commit,
         documents: offer.documents,
-        title: bytes::copy_of(title.get(..end).expect("title's character boundary")),
+        title: offer_title(offer),
         saves_after,
         prompt: if offer.prompt.is_empty() { None } else { Some(offer.prompt.clone()) },
         way: offer.way.clone(),
@@ -232,10 +257,21 @@ pub(super) fn end_reads(d: &mut Domain, task: u64) {
 
 pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     if let Some(copy) = d.copies.remove(&task) {
+        for start in &copy.milestones {
+            assert_eq!(
+                d.milestone_keys.remove(&(start.person, start.key)),
+                Some((task, start.offer)),
+                "a departing copy owned this accept key"
+            );
+        }
         if let Some(linked) = copy.change
             && !linked.landed
         {
             super::copy_repair::surrender(d, env, linked.task, task, out);
+        }
+        let was_leased = d.attendance.forget(task);
+        if was_leased || copy_has_standing(&copy) {
+            mark_offers(out);
         }
         emit(out, Request::Erase { key: Key::Copy(task) });
         marked(task, out);
@@ -312,20 +348,227 @@ fn marked(task: u64, out: &mut Queue<Request>) {
     emit(out, Request::Marked { tasks: Box::new([crate::copy_subject(task)]) });
 }
 
+fn mark_offers(out: &mut Queue<Request>) {
+    emit(out, Request::Marked { tasks: Box::new([crate::OFFERS_SUBJECT]) });
+}
+
+fn copy_has_standing(row: &CopyRecord) -> bool {
+    if let Some(offer) = &row.offer
+        && offer.state == CopyOfferState::Standing
+    {
+        return true;
+    }
+    for entry in &row.offers {
+        if entry.offer.state == CopyOfferState::Standing {
+            return true;
+        }
+    }
+    false
+}
+
 /// Reuse the checked offer without writing its ref or counting another save.
-pub(crate) fn reoffer(d: &mut Domain, task: u64, exit: crate::OfferExit, out: &mut Queue<Request>) -> Option<u32> {
+pub(crate) fn reoffer(
+    d: &mut Domain,
+    task: u64,
+    previous: u32,
+    exit: OfferExit,
+    wall: Wall,
+    out: &mut Queue<Request>,
+) -> Option<u32> {
     let row = d.copies.get_mut(&task)?;
-    let offer = row.offer.as_mut()?;
+    let mut offer = row.offer(previous)?.clone();
+    let mut saves_after = row.saves_after;
+    for entry in &row.offers {
+        if entry.offer.number == previous {
+            saves_after = entry.saves_after;
+            break;
+        }
+    }
     let number = row.next_offer;
-    row.next_offer = number.checked_add(1)?;
     offer.number = number;
+    offer.kept_at = wall;
+    let ways = set_exit(&mut offer, exit);
+    keep_offer(row, offer, saves_after, Some(previous), &ways)?;
+    save(row, out);
+    mark_offers(out);
+    Some(number)
+}
+
+fn set_exit(offer: &mut CopyOffer, exit: OfferExit) -> Box<[Box<[u8]>]> {
     offer.way = Some(exit.way);
     offer.revision = exit.revision;
     offer.recipe = exit.recipe;
+    offer.recipe_digest = exit.recipe_digest;
     offer.spend = exit.spend;
     offer.prompt = exit.prompt;
+    offer.goals = exit.goals;
+    exit.offered_ways
+}
+
+/// Keep whole offers by way, and keep only the number and way of the replaced ones.
+fn keep_offer(
+    row: &mut CopyRecord,
+    offer: CopyOffer,
+    saves_after: u32,
+    reoffered: Option<u32>,
+    offered_ways: &[Box<[u8]>],
+) -> Option<()> {
+    let next = offer.number.checked_add(1)?;
+    let keep_from = next.saturating_sub(COPY_OFFER_HISTORY);
+    let mut older = List::with_capacity(COPY_OFFER_HISTORY);
+    for entry in core::mem::replace(&mut row.older_offers, Box::new([])) {
+        if entry.number >= keep_from {
+            older.push(entry).expect("history is bounded by the offer numbers");
+        }
+    }
+    if row.tracked_from == 0 {
+        row.tracked_from = match &row.offer {
+            Some(old) => old.number,
+            None => offer.number,
+        };
+    }
+    let landing = offer.recipe_digest.is_none();
+    let mut extra = List::with_capacity(COPY_EXIT_LIMIT.saturating_add(1));
+    for entry in core::mem::replace(&mut row.offers, Box::new([])) {
+        if entry.offer.way == offer.way || Some(entry.offer.number) == reoffered {
+            remember(&mut older, entry.offer, keep_from);
+        } else {
+            extra.push(entry).expect("one slot beyond the previous offers");
+        }
+    }
+    if let Some(old) = row.offer.take() {
+        if old.way == offer.way || Some(old.number) == reoffered || (landing && old.way.is_none()) {
+            remember(&mut older, old, keep_from);
+        } else if landing {
+            extra
+                .push(CopyExitOffer { offer: old, saves_after: row.saves_after })
+                .expect("a slot for the landing offer");
+        } else {
+            row.offer = Some(old);
+        }
+    }
+    if landing {
+        row.offer = Some(offer);
+        row.saves_after = saves_after;
+    } else {
+        extra.push(CopyExitOffer { offer, saves_after }).expect("a slot for the new exit");
+    }
+    if extra.len() > COPY_EXIT_LIMIT {
+        // The catalogue holds at most 16 ways. Only displace one that it no longer offers.
+        for index in 0..extra.len() {
+            let entry = extra.get(index).expect("an extra offer");
+            if let Some(way) = &entry.offer.way
+                && !offered_ways.contains(way)
+            {
+                let dropped = extra.swap_remove(index).expect("obsolete exit");
+                remember(&mut older, dropped.offer, keep_from);
+                break;
+            }
+        }
+    }
+    row.offers = extra.into_boxed();
+    row.older_offers = older.into_boxed();
+    row.next_offer = next;
+    Some(())
+}
+
+fn remember(older: &mut List<OlderOffer>, offer: CopyOffer, keep_from: u32) {
+    if offer.number >= keep_from {
+        older
+            .push(OlderOffer {
+                number: offer.number,
+                way: offer.way,
+                landing: offer.recipe_digest.is_none(),
+                started: offer.state.started(),
+            })
+            .expect("history is bounded by the offer numbers");
+    }
+}
+
+impl Domain {
+    /// Once made, the gathering and the next act are durable in the same decision.
+    pub fn save_milestone_start(&mut self, holder: u64, start: crate::MilestoneStart, out: &mut Queue<Request>) {
+        let row = self.copies.get_mut(&holder).expect("the accepting chat keeps its copy");
+        if let Some(offer) = row.mutable_offer(start.offer) {
+            offer.state = CopyOfferState::Starting { task: start.milestone };
+        }
+        for kept in &mut row.milestones {
+            if kept.offer == start.offer {
+                *kept = start;
+                save(row, out);
+                return;
+            }
+        }
+        let mut starts = List::with_capacity(crate::COPY_MILESTONE_LIMIT);
+        for kept in core::mem::replace(&mut row.milestones, Box::new([])) {
+            starts.push(kept).expect("bounded starting milestones");
+        }
+        assert_eq!(
+            self.milestone_keys.insert((start.person, start.key), (holder, start.offer)),
+            Ok(None),
+            "one indexed accept"
+        );
+        starts.push(start).expect("checked before making the gathering");
+        row.milestones = starts.into_boxed();
+        save(row, out);
+    }
+
+    pub fn finish_milestone_start(&mut self, holder: u64, number: u32, success: bool, out: &mut Queue<Request>) {
+        let Some(row) = self.copies.get_mut(&holder) else { return };
+        let mut starts = List::with_capacity(crate::COPY_MILESTONE_LIMIT);
+        for kept in core::mem::replace(&mut row.milestones, Box::new([])) {
+            if kept.offer != number {
+                starts.push(kept).expect("bounded starting milestones");
+                continue;
+            }
+            assert_eq!(
+                self.milestone_keys.remove(&(kept.person, kept.key)),
+                Some((holder, number)),
+                "the terminal releases this accept key"
+            );
+            let base = row.base;
+            if let Some(offer) = row.mutable_offer(number) {
+                offer.state = if success {
+                    CopyOfferState::Started { task: kept.milestone }
+                } else if offer.base == base {
+                    CopyOfferState::Standing
+                } else {
+                    CopyOfferState::Retired
+                };
+            } else if success {
+                for old in &mut row.older_offers {
+                    if old.number == number {
+                        old.started = Some(kept.milestone);
+                        break;
+                    }
+                }
+            }
+        }
+        row.milestones = starts.into_boxed();
+        save(row, out);
+    }
+
+    /// Whether a client's key might belong to an unfinished milestone accept.
+    #[must_use]
+    pub fn has_milestone_accepts(&self) -> bool {
+        !self.milestone_keys.is_empty()
+    }
+
+    /// An unfinished accept owns its key even when the flight is not live after a restart.
+    #[must_use]
+    pub fn milestone_accept(&self, person: u64, key: [u8; 16]) -> Option<(u64, &crate::MilestoneStart)> {
+        let &(holder, offer) = self.milestone_keys.get(&(person, key))?;
+        let copy = self.copies.get(&holder).expect("indexed copy");
+        Some((holder, copy.milestone_start(offer).expect("indexed accept")))
+    }
+}
+
+pub(crate) fn started(d: &mut Domain, holder: u64, number: u32, task: u64, out: &mut Queue<Request>) {
+    let row = d.copies.get_mut(&holder).expect("an accept's live copy");
+    let offer = row.mutable_offer(number).expect("an accept's selected offer");
+    offer.state = CopyOfferState::Started { task };
     save(row, out);
-    Some(number)
+    mark_offers(out);
 }
 
 pub(super) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
@@ -337,9 +580,10 @@ pub(super) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &
         onto: None,
         commit: Some(offer.offer.commit),
     });
-    if let Some(current) = row.offer.as_mut()
-        && current.number == offer.offer.number
-    {
+    if let Some(current) = row.mutable_offer(offer.offer.number) {
+        if current.state == CopyOfferState::Standing {
+            mark_offers(out);
+        }
         current.state = CopyOfferState::Landed;
     }
     save(row, out);
@@ -359,10 +603,8 @@ pub(super) fn finish_change(
         return;
     }
     if let Some(onto) = merge {
-        if let Some(offer) = row.offer.as_mut()
-            && offer.state == CopyOfferState::Standing
-        {
-            offer.state = CopyOfferState::Retired;
+        if retire(row, None) {
+            mark_offers(out);
         }
         change.landed = true;
         change.onto = Some(onto);
@@ -463,14 +705,41 @@ pub(super) fn answered(
     }
 }
 
+// A rewind can settle after an offer already checked at the new base.
+fn retire(row: &mut CopyRecord, keep_base: Option<Commit>) -> bool {
+    let mut retired = false;
+    if let Some(offer) = &mut row.offer {
+        retired |= retire_offer(offer, keep_base);
+    }
+    for entry in &mut row.offers {
+        retired |= retire_offer(&mut entry.offer, keep_base);
+    }
+    retired
+}
+
+fn retire_offer(offer: &mut CopyOffer, keep_base: Option<Commit>) -> bool {
+    if offer.state == CopyOfferState::Standing && Some(offer.base) != keep_base {
+        offer.state = CopyOfferState::Retired;
+        return true;
+    }
+    false
+}
+
 fn count_saved(row: &mut CopyRecord, head: Commit) {
-    if let Some(CopySave { outcome: CopyLanding::Landed { commit }, .. }) = &row.saved
-        && *commit == head
-        && let Some(offer) = &row.offer
+    let Some(CopySave { outcome: CopyLanding::Landed { commit }, .. }) = &row.saved else { return };
+    if *commit != head {
+        return;
+    }
+    if let Some(offer) = &row.offer
         && offer.state == CopyOfferState::Standing
         && offer.commit != head
     {
         row.saves_after = row.saves_after.saturating_add(1);
+    }
+    for entry in &mut row.offers {
+        if entry.offer.state == CopyOfferState::Standing && entry.offer.commit != head {
+            entry.saves_after = entry.saves_after.saturating_add(1);
+        }
     }
 }
 
@@ -567,7 +836,13 @@ fn leased(d: &Domain, name: &Name, sender: Sender, expected: Option<Commit>) -> 
 }
 
 /// Project only settled writes onto the copy record. A pending offer is consumed once.
-pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, CopyWrite)]>, out: &mut Queue<Request>) {
+pub(super) fn settled(
+    d: &mut Domain,
+    name: &Name,
+    facts: Box<[(u64, Commit, CopyWrite)]>,
+    wall: Wall,
+    out: &mut Queue<Request>,
+) {
     // Settle the side row even if the copy was released before readback.
     let mut settled = List::with_capacity(u32::try_from(facts.len()).expect("bounded writes"));
     for (order, commit, fact) in facts {
@@ -588,6 +863,7 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, Cop
         return;
     }
     let mut changed = head(row, name) != tip;
+    let mut offers_changed = false;
     if offer_ref(name) {
         row.offer_head = tip;
     } else {
@@ -599,18 +875,9 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, Cop
     for (commit, fact, documents) in settled.into_boxed() {
         match fact {
             CopyWrite::Offer { base, facts, repairs, exit } => {
-                // Only the latest offer is retained; replacing it supersedes its number.
-                if let Some(offer) = &row.offer
-                    && offer.commit == commit
-                {
-                    continue;
-                }
-                let Some(next) = row.next_offer.checked_add(1) else { continue };
-                let (way, revision, recipe, spend, prompt, hook) = match exit {
-                    Some(exit) => (Some(exit.way), exit.revision, exit.recipe, exit.spend, exit.prompt, facts.hook),
-                    None => (None, 0, Box::default(), None, Box::default(), None),
-                };
-                row.offer = Some(CopyOffer {
+                let mut offer = CopyOffer {
+                    kept_at: wall,
+                    goals: Box::default(),
                     documents,
                     number: row.next_offer,
                     commit,
@@ -619,20 +886,32 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, Cop
                     title: facts.title,
                     body: facts.body,
                     repairs,
-                    state: CopyOfferState::Standing,
-                    way,
-                    revision,
-                    recipe,
-                    spend,
-                    prompt,
-                    hook,
-                });
-                row.next_offer = next;
-                row.saves_after = 0;
-                changed = true;
+                    // A write checked on the old tree may be observed after the rewind.
+                    state: if base == row.base || pending_base(row, base) {
+                        CopyOfferState::Standing
+                    } else {
+                        CopyOfferState::Retired
+                    },
+                    way: None,
+                    revision: 0,
+                    recipe: Box::default(),
+                    recipe_digest: None,
+                    spend: None,
+                    prompt: Box::default(),
+                    hook: None,
+                };
+                let ways = match exit {
+                    Some(exit) => {
+                        offer.hook = facts.hook;
+                        set_exit(&mut offer, *exit)
+                    }
+                    None => Box::default(),
+                };
+                offers_changed |= keep_offer(row, offer, 0, None, &ways).is_some();
             }
             CopyWrite::Rewind { from, onto } => {
                 if row.due == Some(CopyDue::Replay { from, onto }) {
+                    offers_changed |= retire(row, Some(onto));
                     row.base = onto;
                     row.due = None;
                     row.conflicts = Box::new([]);
@@ -641,9 +920,16 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, Cop
             }
         }
     }
-    if changed {
+    if changed || offers_changed {
         save(row, out);
     }
+    if offers_changed {
+        mark_offers(out);
+    }
+}
+
+fn pending_base(row: &CopyRecord, base: Commit) -> bool {
+    if let Some(CopyDue::Replay { onto, .. }) = row.due { base == onto } else { false }
 }
 
 pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, out: &mut Queue<Request>) {
@@ -655,9 +941,10 @@ pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, ou
     change.commit = Some(update.commit);
     change.offer = update.number;
     row.due = None;
-    if let Some(offer) = row.offer.as_mut()
-        && offer.number == update.number
-    {
+    if let Some(offer) = row.mutable_offer(update.number) {
+        if offer.state == CopyOfferState::Standing {
+            mark_offers(out);
+        }
         offer.state = CopyOfferState::Landed;
     }
     save(row, out);
@@ -679,6 +966,8 @@ mod tests {
         let mut out = Queue::uncapped();
         let mut row = CopyRecord::new(HOLDER, 1, BASE);
         let offer = CopyOffer {
+            kept_at: Wall::EPOCH,
+            goals: Box::default(),
             documents: None,
             number: 1,
             commit: HEAD,
@@ -694,6 +983,7 @@ mod tests {
             spend: None,
             prompt: Box::new([]),
             hook: None,
+            recipe_digest: None,
         };
         row.next_offer = 2;
         row.offer = Some(offer.clone());
@@ -720,6 +1010,28 @@ mod tests {
         );
         assert_eq!(copy.due, Some(CopyDue::Replay { from: HEAD, onto: ONTO }));
         assert_eq!(copy.base, BASE, "only the settled replay moves the base");
+    }
+
+    #[test]
+    fn replacing_one_exits_offers_keeps_number_and_way_for_the_last_256_only() {
+        let (d, _) = linked();
+        let mut row = d.copy(HOLDER).unwrap().clone();
+        let land = row.offer.clone().unwrap();
+        let mut hand = land.clone();
+        hand.way = Some(b"hand-it-over".as_slice().into());
+        hand.recipe_digest = Some([4; 32]);
+        hand.state = CopyOfferState::Standing;
+        for number in 2..=COPY_OFFER_HISTORY + 3 {
+            hand.number = number;
+            keep_offer(&mut row, hand.clone(), 0, None, &[]).unwrap();
+        }
+        assert_eq!(row.offer.as_ref(), Some(&land), "the older landing slot was never replaced");
+        let [standing] = row.offers.as_ref() else { panic!("one whole handover offer") };
+        assert_eq!(standing.offer, hand);
+        assert_eq!(row.older_offers.len(), 255);
+        for (number, old) in (4..hand.number).zip(row.older_offers.iter()) {
+            assert_eq!((old.number, &old.way, old.landing), (number, &hand.way, false));
+        }
     }
 
     #[test]

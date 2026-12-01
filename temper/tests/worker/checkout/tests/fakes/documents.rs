@@ -14,3 +14,8 @@ fn documents_settle_first_and_admit_ordered_edits_under_the_last_lease() {
 fn documents_bounds_refuse_the_entire_delivery() {
     documents::refuses_every_bound_before_even_a_repository_push();
 }
+
+#[test]
+fn offered_documents_start_at_the_pin_and_save_under_an_absent_lease() {
+    documents::offered_documents_fetch_at_the_pin_and_save_under_an_absent_lease();
+}

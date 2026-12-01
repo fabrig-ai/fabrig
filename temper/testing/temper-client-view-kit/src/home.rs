@@ -837,6 +837,7 @@ pub fn away_fixture(count: u32) -> AwayFixture {
                 away: false,
             },
             facts: Some(w::DecidedTask { title: b"welcome-stall".as_slice().into(), milestone: None, ended: None }),
+            answered: None,
         })
         .unwrap();
     }

@@ -1,7 +1,8 @@
 use super::*;
 use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_temper_dir::{
-    AgentCharter, Approval, Command, Executor, Freshness, Landing, Questions, STOCK_LAND, read_ways_toml, stock_ways,
+    AgentCharter, Approval, Command, Executor, Freshness, Landing, Questions, STOCK_LAND, Take, read_way,
+    read_ways_toml, stock_ways,
 };
 
 mod faults;
@@ -63,8 +64,18 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     assert_eq!(rule.gates.as_deref().unwrap(), [Box::from(b"review".as_slice())]);
     assert_eq!(ways.tasks[0].executor, agent(b"reviewer"));
     for name in &ways.offer {
-        check_stock(&root, name);
+        let stock = stock_ways().iter().find(|stock| stock.name == name.as_ref()).expect("stock delegate way");
+        let path = format!("ways/{}.toml", core::str::from_utf8(name).expect("a way name is text"));
+        let bytes = std::fs::read(root.join(&path)).expect("frozen way");
+        let frozen = read_way(name, &bytes).expect("frozen way reads");
+        let mut built = read_way(name, stock.text).expect("stock way reads");
+        assert_eq!(built.takes.as_ref(), [Take::Words, Take::Documents]);
+        built.takes = Box::default();
+        assert_eq!(built, frozen);
+        tree.replace_file(&format!("{ROOT}/{path}"), stock.text);
     }
+    let (built, _) = tree.read(FILE_BYTES);
+    judge_ways(&built);
 }
 
 #[test]

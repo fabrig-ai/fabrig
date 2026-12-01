@@ -52,10 +52,17 @@ impl Core {
             return Err(people::Refusal::Limit { which: people::LimitKind::Arithmetic });
         };
         let (source, fallback) = self.person_pool(project, person);
-        let pool_numbers = match admission.funding(source) {
+        let mut pool_numbers = match admission.funding(source) {
             Some(numbers) => numbers,
             None => fallback,
         };
+        // A move within the same pool keeps its reservation; check its authority without charging it twice.
+        if context.funder == source {
+            pool_numbers.reserved = pool_numbers
+                .reserved
+                .checked_sub(left)
+                .ok_or(people::Refusal::Limit { which: people::LimitKind::Arithmetic })?;
+        }
         let mut giving = translate::tasks_authority(context.authority);
         giving.budget.spend = left;
         let mut findings = Queue::uncapped();

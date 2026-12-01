@@ -2323,8 +2323,14 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     matched: 0,
                     away: false,
                 };
-                let asked =
-                    w::Asked { number: 1, task: 9, at: 0, reach: temper_protocol_reaches::reach_record(&reach) };
+                let asked = w::Asked {
+                    number: 1,
+                    task: 9,
+                    at: 0,
+                    reach: temper_protocol_reaches::reach_record(&reach),
+                    answered: None,
+                    suggestion: None,
+                };
                 let document = w::Decisions {
                     project: 1,
                     rows: List::with_capacity(0),
