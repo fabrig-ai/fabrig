@@ -2199,6 +2199,38 @@ fn no_project_composer_accepts_commands() {
     no_project_lifecycle();
 }
 
+#[test]
+fn a_command_prefix_moves_and_acts_only_on_matching_rows() {
+    for (keys, command) in [
+        (&[][..], "/change"),
+        (&[(Key::Down, "/chats"), (Key::Down, "/chats"), (Key::Up, "/change")][..], "/change"),
+        (&[(Key::Down, "/chats")][..], "/chats"),
+    ] {
+        let mut host = left_off_host();
+        key_words(&mut host, "/c");
+        assert_command_focus(&mut host, "/change");
+        for (key, active) in keys {
+            empty(&host.report(Report::Key(key.clone())));
+            assert_command_focus(&mut host, active);
+        }
+        empty(&host.report(Report::Key(Key::Tab)));
+        assert_eq!(host.words(), command.as_bytes());
+    }
+    let mut host = left_off_host();
+    key_words(&mut host, "/c");
+    empty(&host.report(Report::Key(Key::Down)));
+    assert_command_focus(&mut host, "/chats");
+    empty(&host.report(Report::Key(Key::Enter)));
+    assert_eq!(host.root.pages().listing(), Some(terminal::Listing::Chats));
+    assert_eq!(host.words(), b"");
+}
+
+fn assert_command_focus(host: &mut Host, command: &str) {
+    let frame = text(host);
+    assert!(frame.lines().any(|line| line == "❯ /c"), "the composer keeps focus\n{frame}");
+    assert!(frame.lines().any(|line| line.starts_with(&format!("❯ {command} "))), "active {command}\n{frame}");
+}
+
 fn no_project_lifecycle() {
     for signing_out in [false, true] {
         let (mut host, me, _) = signed_host(false);

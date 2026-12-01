@@ -375,6 +375,45 @@ fn draw(part: foot::Foot) -> crate::View {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the frame assertions locate exact menu rows by their visible names")]
+fn a_command_prefix_paints_the_match_and_leaves_other_rows_faint() {
+    use skein_ui_screen::{Focus, Frame, Paint, Size, render};
+    let mut root = root(true, true, false, false, false);
+    act(&mut root, d::pages::Act::ChatWords { words: Box::from(*b"/c") });
+    let mut view = f::view();
+    f::build(&mut view, &Tui::new(f::ADDRESS), &root);
+    let size = Size { columns: 80, rows: 24 };
+    for scheme in [Scheme::Dark, Scheme::Light] {
+        let [("bg", background), _, _, ("faint", faint), ..] = crate::theme::palette(scheme) else {
+            unreachable!("theme palette names its background and faint paint");
+        };
+        let theme = crate::theme(scheme, Some(background));
+        let mut focus = Focus::default();
+        let mut frame = Frame::new(size);
+        render(view.tree(), &theme, size, &mut focus, &mut frame);
+        let text = frame.text();
+        let text = core::str::from_utf8(&text).unwrap();
+        let change = text.lines().position(|line| line.starts_with("❯ /change ")).expect("first match is marked");
+        let draft = text
+            .lines()
+            .position(|line| line.starts_with("  /draft    A design session"))
+            .expect("faint command keeps its name and description");
+        assert_eq!(change, draft.checked_add(1).unwrap());
+        let active = frame.row(u16::try_from(change).unwrap()).unwrap();
+        assert!(active.iter().all(|cell| cell.paint.back == theme.active.back), "active band");
+        let disabled = frame.row(u16::try_from(draft).unwrap()).unwrap();
+        assert_eq!((disabled[0].glyph, disabled[1].glyph), (' ', ' '));
+        let faint = Paint { fore: Some(faint), ..Paint::NONE };
+        for cell in &disabled[2..] {
+            if cell.glyph != ' ' {
+                assert_eq!(cell.paint, faint, "name and description are faint, not bold");
+            }
+        }
+        assert!(!text.contains("(disabled)"));
+    }
+}
+
+#[test]
 fn active_command_name_is_plain_weight() {
     use skein_ui_screen::{Focus, Frame, Size, render};
     let mut root = root(true, true, false, false, false);
@@ -556,8 +595,9 @@ fn the_foot_says_each_state() {
             good &= menu.is_some_and(|node| {
                 node.name.as_deref() == Some(b"Commands") && node.states.as_slice().contains(&State::Options)
             });
-            good &= items.len() == commands.len();
-            for (item, command) in items.iter().zip(commands) {
+            let mut matching = items.iter().filter(|item| !tree.disabled(item.id));
+            for command in commands {
+                let item = matching.next().expect("matching command row");
                 good &= item.name.as_deref() == Some(crate::command_name(*command))
                     && item.styles.as_slice() == [look::COMMAND]
                     && item.description.as_deref()
@@ -568,6 +608,8 @@ fn the_foot_says_each_state() {
                         })
                     && crate::event(&view, item.id, Act::Press) == Some(TuiEvent::Command { command: *command });
             }
+            good &= matching.next().is_none();
+            good &= kept_command_rows(&mut root, &tui, &view);
         } else if let Some(listing) = listing {
             good &= menu.is_some_and(|node| node.states.as_slice().contains(&State::Options));
             good &= tree.nodes().iter().any(|node| {
@@ -611,6 +653,28 @@ fn the_foot_says_each_state() {
     rule_states();
     question_states();
     note_states();
+}
+
+#[expect(clippy::disallowed_methods, reason = "the test compares all command names and words in draw order")]
+fn kept_command_rows(root: &mut Domain, tui: &Tui, narrowed: &crate::View) -> bool {
+    act(root, d::pages::Act::MessageWords { words: Box::from(*b"/") });
+    let mut whole = f::view();
+    f::build(&mut whole, tui, root);
+    let mut whole_items = whole.tree().nodes().iter().filter(|node| node.role == Role::MenuItem);
+    for item in narrowed.tree().nodes().iter().filter(|node| node.role == Role::MenuItem) {
+        let Some(before) = whole_items.next() else { return false };
+        if item.name != before.name || item.description != before.description {
+            return false;
+        }
+        if !item.name.as_deref().unwrap().starts_with(b"/c")
+            && (!item.states.as_slice().contains(&State::Disabled)
+                || item.styles.as_slice() != [look::FAINT]
+                || crate::event(narrowed, item.id, Act::Press).is_some())
+        {
+            return false;
+        }
+    }
+    whole_items.next().is_none()
 }
 
 #[expect(clippy::disallowed_methods, reason = "test assertions search and collect the rendered states and options")]
