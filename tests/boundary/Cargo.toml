@@ -13,6 +13,7 @@ doctest = false
 
 [dependencies]
 aho-corasick.workspace = true
+memchr.workspace = true
 serde_json.workspace = true
 skein-codec.workspace = true
 skein-scratch.workspace = true

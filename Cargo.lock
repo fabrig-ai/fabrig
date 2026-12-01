@@ -148,6 +148,7 @@ version = "0.0.0"
 dependencies = [
  "aho-corasick",
  "jig-boundary",
+ "memchr",
  "serde_json",
  "skein-codec",
  "skein-codegen",

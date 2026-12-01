@@ -1,11 +1,13 @@
 //! Fixtures for CLI layout, plumbing, manifests and shrinking exceptions.
 
-use std::path::Path;
+use std::{fs, os::unix::fs::symlink, path::Path};
 
 use fabrig_boundary::cli::{
-    Binary, Exception, binaries, judged, layout_findings, main_findings, manifest_findings, members, source_path,
-    test_access_findings,
+    Binary, Exception, binaries, judged, layout_findings, main_findings, manifest_findings, members,
+    snapshot_test_access_findings, source_path, test_access_findings,
 };
+use fabrig_boundary::snapshot::Snapshot;
+use skein_scratch::Scratch;
 
 #[test]
 fn exceptions_only_shrink() {
@@ -208,6 +210,82 @@ fn the_test_access_rule_reads_whole_words_in_comments_and_strings_too() {
             format!("{path}:2: only test sources may name test_access"),
             format!("{path}:3: only test sources may name test_access")
         ]
+    );
+}
+
+#[test]
+fn snapshot_test_access_prefilter_keeps_the_unfiltered_findings() {
+    let scratch = Scratch::new("cli-access-prefilter");
+    let root = scratch.path();
+    let rust_sources = [
+        ("src/lib.rs", "use jig_domain_core::test_access;\n// test_access\nconst NAME: &str = r#\"test_access\"#;\n"),
+        ("src/other.rs", "// test_accessor\n"),
+        ("jig/tests/world/src/lib.rs", "// test_access\n"),
+        ("jig/testing/kit/src/lib.rs", "// test_access\n"),
+        ("src/tests.rs", "// test_access\n"),
+    ];
+    for (path, text) in rust_sources {
+        let file = root.join(path);
+        fs::create_dir_all(file.parent().expect("fixture parent")).expect("make fixture directories");
+        fs::write(file, text).expect("write Rust fixture");
+    }
+    fs::write(root.join("notes.md"), "test_access\n").expect("write non-Rust fixture");
+    let snapshot = Snapshot::walked(root).expect("list fixture paths");
+
+    let unfiltered: Vec<_> =
+        rust_sources.into_iter().flat_map(|(path, text)| test_access_findings(path, text)).collect();
+    assert_eq!(
+        unfiltered,
+        [
+            "src/lib.rs:1: only test sources may name test_access",
+            "src/lib.rs:2: only test sources may name test_access",
+            "src/lib.rs:3: only test sources may name test_access",
+        ]
+    );
+    assert_eq!(snapshot_test_access_findings(&snapshot).expect("scan fixture paths"), unfiltered);
+}
+
+#[test]
+fn snapshot_test_access_skips_non_utf8_without_the_name() {
+    let scratch = Scratch::new("cli-access-noncandidate");
+    fs::write(scratch.path().join("unrelated.rs"), b"\xff\n").expect("write non-UTF-8 Rust fixture");
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture paths");
+    assert_eq!(snapshot_test_access_findings(&snapshot), Ok(Vec::new()));
+}
+
+#[test]
+fn snapshot_test_access_names_the_non_utf8_candidate() {
+    let scratch = Scratch::new("cli-access-bad-utf8");
+    let path = "invalid.rs";
+    let file = scratch.path().join(path);
+    fs::write(&file, b"\xfftest_access\n").expect("write non-UTF-8 Rust fixture");
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture paths");
+    let why = fs::read_to_string(file).expect_err("non-UTF-8 fixture");
+    assert_eq!(snapshot_test_access_findings(&snapshot), Err(format!("{path}: {why}")));
+}
+
+#[test]
+fn snapshot_test_access_names_the_unreadable_source() {
+    let scratch = Scratch::new("cli-access-missing");
+    let path = "missing.rs";
+    let file = scratch.path().join(path);
+    fs::write(&file, "// test_access\n").expect("write Rust fixture");
+    let snapshot = Snapshot::walked(scratch.path()).expect("list fixture paths");
+    fs::remove_file(&file).expect("remove listed source");
+    let why = fs::read(file).expect_err("removed fixture");
+    assert_eq!(snapshot_test_access_findings(&snapshot), Err(format!("{path}: {why}")));
+}
+
+#[test]
+fn snapshot_test_access_follows_a_symlinked_source() {
+    let scratch = Scratch::new("cli-access-symlink");
+    let root = scratch.path();
+    fs::write(root.join("target.txt"), "// test_access\n").expect("write symlink target");
+    symlink("target.txt", root.join("linked.rs")).expect("make symlinked Rust fixture");
+    let snapshot = Snapshot::walked(root).expect("list fixture paths");
+    assert_eq!(
+        snapshot_test_access_findings(&snapshot).expect("scan symlinked source"),
+        ["linked.rs:1: only test sources may name test_access"]
     );
 }
 

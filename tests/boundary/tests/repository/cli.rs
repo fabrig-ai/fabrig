@@ -10,11 +10,11 @@
 //! milestone. Exceptions only shrink: an unmatched exception fails too.
 //! Metadata, sources and manifest lines the check cannot read fail it.
 
-use std::{fs, path::Path, process::Command};
+use std::path::Path;
 
 use fabrig_boundary::cli::{
     Binary, Exception, binaries, judged, layout_findings, main_findings, manifest_findings, members,
-    test_access_findings,
+    snapshot_test_access_findings,
 };
 
 use crate::support::snapshot;
@@ -89,25 +89,7 @@ fn every_main_is_plumbing() {
 
 #[test]
 fn no_production_source_names_test_access() {
-    let root = skein_scratch::paths::workspace();
-    // Select candidates from tracked sources before reading their text for word boundaries and line numbers.
-    let output = Command::new("git")
-        .args(["grep", "-l", "-z", "-F", "test_access", "--", "*.rs"])
-        .current_dir(&root)
-        .output()
-        .expect("search tracked Rust sources");
-    assert!(
-        output.status.success() || output.status.code() == Some(1),
-        "git grep: {}: {}",
-        output.status,
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let paths = String::from_utf8(output.stdout).expect("tracked paths are UTF-8");
-    let mut findings = Vec::new();
-    for path in paths.split_terminator('\0') {
-        let source = fs::read_to_string(root.join(path)).unwrap_or_else(|why| panic!("{path}: {why}"));
-        findings.extend(test_access_findings(path, &source));
-    }
+    let findings = snapshot_test_access_findings(snapshot()).unwrap_or_else(|why| panic!("{why}"));
     assert!(findings.is_empty(), "{}", findings.join("\n"));
 }
 
