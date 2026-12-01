@@ -126,6 +126,9 @@ files are read by it too, taking `format` alone
   It is words alone: no run reads it, and the charter's instructions
   don't hold it. No stock or gallery charter writes one yet, and `charter
   copy` writes none, since a build before this one refuses the key (10).
+  An overlay's file naming `line` is refused at apply as one naming
+  `settings` is (below), ``…: `line` is a project's charter file's
+  key``: a deployment's charter's line is its first sentence.
   Any other key is a fault naming its line: ``.temper/charters/careful.md:3:
   unknown key `model`: a charter's file holds words alone; models,
   tools, wakes and budgets are settings``. A first line `+++` with no
