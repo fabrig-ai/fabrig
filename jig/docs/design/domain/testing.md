@@ -123,19 +123,27 @@ core's state they read through `Engine::core` (`engine/vocabulary.md`,
 2.3). Outside `jig-domain-core`'s own tests, none calls the core's
 entrances.
 
-**The tests' access.** Behind `jig-domain-core`'s test-only gate, its
-cargo feature `test-access`, the module `jig_domain_core::test_access`
+**The tests' access.** The module `jig_domain_core::test_access`
 gives kits and worlds the core exclusively. `core_mut(engine: &mut
 Engine) -> &mut Core` sets up a child's state that no port can give.
 `step_core(engine, env, event, out)`, the core's own step of one of its
 events with its outputs appended to `out` as the engine's `Request`,
 drives what only the core's own step routes (the fleet's host commands,
-a list's or a usage's read). The core's own `Event` is public under the
-gate alone. No production crate enables the feature: `jig-boundary`'s
-check refuses a manifest outside the test kits and worlds that does,
-and no root's non-test source reaches the module. Setting these up by
-the ports and seeded stored records instead is a later pass
-(`engine/vocabulary.md`, 3; `engine/vocabulary.status.md`).
+a list's or a usage's read). The core's own `Event` is public through
+the module alone. The module is compiled in every build, public and
+hidden from the crate's documentation (`#[doc(hidden)]`): no cargo
+feature gates it, since a feature that test builds turn on and others
+don't builds `jig-domain-core` and every crate above it twice, and no
+workspace crate has features (`skein/docs/foundation/cli.md`, 3).
+
+The gate is the repository step's rule (`tools/repository-step/design.md`,
+3): no production source names `test_access`. A source may name it only
+in `jig-domain-core`'s `lib.rs` and `test_access.rs`, in a test kit or
+world (a package under a tree's `testing/` or `tests/`), or in a test
+file (under a `tests/` directory, `src/tests/` among them, or named
+`tests.rs`). So a root's non-test source never reaches the module.
+Setting these up by the ports and seeded stored records instead is a
+later pass (`engine/vocabulary.md`, 3; `engine/vocabulary.status.md`).
 
 Its stories are engine/world.md, section 1's; its referee is `testing.md`, section 6's.
 Beside the referee, the documents the core delivers are held to a
