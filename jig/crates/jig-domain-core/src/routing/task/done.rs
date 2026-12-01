@@ -23,6 +23,7 @@ pub(crate) fn done(
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "exhaustive routing of the tasks child's completed flights")]
 pub(crate) fn complete(
     core: &mut Core,
     env: &Env<Limits>,
@@ -127,6 +128,10 @@ pub(crate) fn complete(
         | Flight::Note(_)
         | Flight::ProcedureCreation { .. }
         | Flight::SettingsOffering { .. }
+        | Flight::PublicAnswer { .. }
+        | Flight::ResumePublic { .. }
+        | Flight::ResumeHost { .. }
+        | Flight::ResumeStart(_)
         | Flight::Retired => {}
     }
 }

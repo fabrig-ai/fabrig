@@ -79,6 +79,10 @@ impl Core {
                 | Flight::Effect { .. }
                 | Flight::Note(_)
                 | Flight::SettingsOffering { .. }
+                | Flight::PublicAnswer { .. }
+                | Flight::ResumePublic { .. }
+                | Flight::ResumeHost { .. }
+                | Flight::ResumeStart(_)
                 | Flight::Retired => {}
             }
         }

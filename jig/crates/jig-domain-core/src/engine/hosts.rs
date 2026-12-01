@@ -5,7 +5,7 @@ use super::{
     Peer, Request, Resume,
     host::{Assembled, Channel, Down, In, Job},
 };
-use crate::{Assignment, Core, CoreEvent, Limits, SettledCall};
+use crate::{Assignment, Core, CoreEvent, Limits, SettledCall, routing::flight::Flight};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, requests};
 use jig_domain_fleet as fleet;
@@ -15,8 +15,6 @@ use skein_lib::{Env, Map, Queue, ReplyTo, Token};
 pub(super) mod calls;
 mod down;
 mod incoming;
-
-pub(crate) const RESUME_START: u64 = 1_u64 << 63_u32;
 
 /// The host-side configuration and the port's volatile state.
 #[derive(Hash, Debug)]
@@ -46,12 +44,10 @@ pub(super) struct Link {
     bytes: u64,
     pieces_dropped: u64,
     channels: Map<Token, ()>,
-    continuations: Map<Token, (Continuation, u64)>,
-    next_resume: u64,
 }
 
 #[derive(Hash, Debug)]
-pub(super) enum Continuation {
+pub(crate) enum Continuation {
     Fleet(fleet::Event),
     Relay { to: ReplyTo, call: SettledCall },
 }
@@ -64,9 +60,6 @@ impl Link {
             bytes: 0,
             pieces_dropped: 0,
             channels: Map::uncapped(),
-            continuations: Map::uncapped(),
-            // The start script numbers its continuations up from one.
-            next_resume: RESUME_START,
         }
     }
 
@@ -86,35 +79,39 @@ impl Link {
     fn disconnect(&mut self, channel: Token) {
         self.channels.remove(&channel);
     }
+}
 
-    fn hold(&mut self, event: fleet::Event, out: &mut Queue<Request>) {
-        self.hold_counted(event, 0, out);
-    }
+fn hold(core: &mut Core, event: fleet::Event, out: &mut Queue<Request>) {
+    hold_counted(core, event, 0, out);
+}
 
-    fn hold_counted(&mut self, event: fleet::Event, bytes: u64, out: &mut Queue<Request>) {
-        self.keep(Continuation::Fleet(event), bytes, out);
-    }
+fn hold_counted(core: &mut Core, event: fleet::Event, bytes: u64, out: &mut Queue<Request>) {
+    keep(core, Continuation::Fleet(event), bytes, out);
+}
 
-    fn hold_answer(&mut self, to: ReplyTo, call: SettledCall, out: &mut Queue<Request>) {
-        let bytes = call.owned_bytes().expect("a bounded call's owned bytes");
-        self.keep(Continuation::Relay { to, call }, bytes, out);
-    }
+fn hold_answer(core: &mut Core, to: ReplyTo, call: SettledCall, out: &mut Queue<Request>) {
+    let bytes = call.owned_bytes().expect("a bounded call's owned bytes");
+    keep(core, Continuation::Relay { to, call }, bytes, out);
+}
 
-    fn keep(&mut self, continuation: Continuation, bytes: u64, out: &mut Queue<Request>) {
-        let token = Token::new(self.next_resume);
-        self.next_resume = self.next_resume.checked_add(1).expect("host continuation names");
-        self.bytes = self.bytes.checked_add(bytes).expect("held continuation bytes fit u64");
-        assert!(
-            self.continuations.insert(token, (continuation, bytes)).expect("uncapped host continuations").is_none(),
-            "fresh continuation name"
-        );
-        out.push(Request::Held(Peer::Resume(Resume(token))));
-    }
+fn keep(core: &mut Core, continuation: Continuation, bytes: u64, out: &mut Queue<Request>) {
+    let link = &mut core.hosting.port;
+    link.bytes = link.bytes.checked_add(bytes).expect("held continuation bytes fit u64");
+    let token = core.fly(Flight::ResumeHost { continuation: Box::new(continuation), bytes });
+    out.push(Request::Held(Peer::Resume(Resume(token))));
+}
 
-    pub(super) fn resume(&mut self, token: Token) -> Option<Continuation> {
-        let (continuation, bytes) = self.continuations.remove(&token)?;
-        self.release_bytes(bytes);
-        Some(continuation)
+pub(super) fn resume(
+    core: &mut Core,
+    env: &Env<Limits>,
+    continuation: Continuation,
+    bytes: u64,
+    out: &mut Queue<Request>,
+) {
+    core.hosting.port.release_bytes(bytes);
+    match continuation {
+        Continuation::Fleet(event) => super::core_event(core, env, CoreEvent::Fleet(event), out),
+        Continuation::Relay { to, call } => calls::answered(core, to, Some(call), out),
     }
 }
 

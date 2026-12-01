@@ -3,7 +3,8 @@ use crate::engine::Request;
 use crate::tests::new_core;
 use crate::{
     CoreEvent, CoreRecord, RunProof,
-    start::{Continuation, LiveSet},
+    engine::Resume,
+    start::LiveSet,
     tests::start::{
         Action, Core, Env, Failure, Key, Output, Phase, Queue, SweepInput, Time, Wall, config, step_phase, tasks,
         through_link,
@@ -116,7 +117,7 @@ fn restore(core: &mut Core, env: &Env<crate::Limits>, record: tasks::Stored) {
     drop(crate::routing::step(core, env, CoreEvent::Tasks(tasks::Event::Restore { record })));
 }
 
-pub(in crate::tests) fn wires(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Output>) -> Continuation {
+pub(in crate::tests) fn wires(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Output>) -> Resume {
     through_link(core, env, out);
     step_phase(core.start_sweep(env, SweepInput::Finished, out), Phase::Switch);
     step_phase(core.start_done(env, Phase::Switch, out), Phase::Wires);

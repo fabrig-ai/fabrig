@@ -1,7 +1,6 @@
 //! Revocation decisions finish independently of readers (jig/docs/design/domain/people/public-reading.md, 6).
 use super::*;
 use crate::tests::new_core;
-use jig_domain_contract as contract;
 
 #[derive(Clone, Copy, Debug)]
 enum Change {
@@ -179,27 +178,29 @@ fn the_pending_table_is_separate_from_authenticated_loads_and_reclaims() {
     let (mut core, limits) = fixture();
     visibility(&mut core, &limits, true);
     let read = PublicRead { owner: 2, ..read(2, None) };
-    let first = asking(start(&mut core, &limits, 98, read), read, &[], &[]);
-    let second = asking(start(&mut core, &limits, 99, read), read, &[], &[]);
+    let first_ask = asking(start(&mut core, &limits, 98, read), read, &[], &[]);
+    let second_ask = asking(start(&mut core, &limits, 99, read), read, &[], &[]);
     assert_eq!(core.public_reads.len(), limits.load_slots);
     assert_eq!(core.loads.reads(), 0);
     outputs(start(&mut core, &limits, 100, read), &[terminal(100, PublicAnswer::Busy)]);
-    let first = answered(&mut core, &limits, 1, first, None);
-    let second = answered(&mut core, &limits, 1, second, None);
+    let first = answered(&mut core, &limits, 1, first_ask, None);
+    // Neither port can spend the other live reply right.
+    let env = environment(&limits);
+    unexpected_answer(&mut core, &env, 1, first);
+    let mut engine = crate::engine::Engine::from_core(core);
+    let mut out = Queue::uncapped();
+    crate::engine::step(&mut engine, &env, crate::engine::Event::Resume(crate::engine::Resume(second_ask)), &mut out);
+    assert!(out.is_empty());
+    let mut core = engine.core;
+    let second = answered(&mut core, &limits, 1, second_ask, None);
     for (token, reply) in [(first, 98), (second, 99)] {
         finish(&mut core, &limits, token, reply, PublicAnswer::Unknown, Time::ZERO);
     }
     let token = asking(start(&mut core, &limits, 101, read), read, &[], &[]);
-    assert_ne!(token, first, "stale connector replies cannot name the new read");
-    outputs(
-        crate::tests::connector_step(
-            &mut core,
-            &environment(&limits),
-            1,
-            contract::Up::Parts(contract::parts::Up::Public { reply: ReplyTo::new(first), answer: None }),
-        ),
-        &[],
-    );
+    for stale in [first_ask, first] {
+        assert_ne!(token, stale, "neither old address can name the new connector exchange");
+        unexpected_answer(&mut core, &env, 1, stale);
+    }
     let token = answered(&mut core, &limits, 1, token, None);
     finish(&mut core, &limits, token, 101, PublicAnswer::Unknown, Time::ZERO);
 }

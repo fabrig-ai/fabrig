@@ -3,7 +3,7 @@ use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 
-fn wires() -> (Core, Env<crate::Limits>, crate::start::Continuation) {
+fn wires() -> (Core, Env<crate::Limits>, crate::engine::Resume) {
     let limits = limits();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut configured = config(41);
@@ -34,6 +34,11 @@ fn stopping_a_start_drains_without_a_mark_or_restart_word() {
             core = new_core(configured, &env.limits).expect("loading core");
             core.start_begin(false, env.wall);
         }
+        if held {
+            core.start.held.push(Output::Port(Request::Held(Peer::Application(application::Out::Restarting {
+                wait: env.limits.fleet.restart_wait,
+            }))));
+        }
         let mut out = crate::routing::step(&mut core, &env, crate::CoreEvent::Application(application::In::Stopping));
         assert!(core.stopping());
         assert!(!core.settling());
@@ -42,11 +47,8 @@ fn stopping_a_start_drains_without_a_mark_or_restart_word() {
         let Peer::Application(application::Out::Drained) = held_output else { panic!("drained before runtime") };
         assert!(out.is_empty(), "no claims settled, mark committed, phase asked or restart word said");
         if held {
-            core.start.held.push(Output::Port(Request::Held(Peer::Application(application::Out::Restarting {
-                wait: env.limits.fleet.restart_wait,
-            }))));
-            let Action::Idle = core.start_resume(&env, continuation, &mut out) else { panic!("stopped continuation") };
-            assert!(core.start.held.is_empty(), "the released decision's continuation drops its held work");
+            assert!(core.start.held.is_empty(), "stopping drops the start's held work");
+            let Action::Idle = core.start_resume(&env, continuation, &mut out) else { panic!("stale continuation") };
         } else {
             let Action::Idle = core.start_done(&env, Phase::LoadCore, &mut out) else { panic!("stopped load") };
         }

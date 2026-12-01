@@ -36,6 +36,10 @@ pub(crate) enum Flight {
     Effect { route: Box<crate::effects::Flight> },
     Note(super::NoteRoute),
     SettingsOffering { request: Token, by: u64, number: u32, value: crate::settings::Proposal },
+    PublicAnswer { read: Token },
+    ResumePublic { read: Token },
+    ResumeHost { continuation: Box<crate::engine::hosts::Continuation>, bytes: u64 },
+    ResumeStart(crate::start::AfterCommit),
     Retired,
 }
 
@@ -71,7 +75,7 @@ impl Core {
     pub(crate) fn flights_idle(&self) -> bool {
         for (_, flight) in &self.flights {
             match flight.kind() {
-                Kind::Party | Kind::Key | Kind::Application | Kind::Watch => {}
+                Kind::Party | Kind::Key | Kind::Application | Kind::Watch | Kind::PublicAnswer | Kind::Resume => {}
                 Kind::ProcedureCreation
                 | Kind::Task
                 | Kind::EndedMark
@@ -236,6 +240,10 @@ impl Flight {
                 },
             ),
             Self::SettingsOffering { .. } => ("settings offering", None),
+            Self::PublicAnswer { .. } => ("public answer", None),
+            Self::ResumePublic { .. } => ("public read resume", None),
+            Self::ResumeHost { .. } => ("host resume", None),
+            Self::ResumeStart(_) => ("start resume", None),
             Self::Retired => return None,
         })
     }
@@ -601,6 +609,8 @@ pub(crate) enum Kind {
     Effect,
     Note,
     SettingsOffering,
+    PublicAnswer,
+    Resume,
 }
 
 impl Flight {
@@ -634,6 +644,8 @@ impl Flight {
             Self::Effect { .. } => Kind::Effect,
             Self::Note(_) => Kind::Note,
             Self::SettingsOffering { .. } => Kind::SettingsOffering,
+            Self::PublicAnswer { .. } => Kind::PublicAnswer,
+            Self::ResumePublic { .. } | Self::ResumeHost { .. } | Self::ResumeStart(_) => Kind::Resume,
         }
     }
 }

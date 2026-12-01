@@ -682,7 +682,10 @@ fn a_finished_run_uses_its_decoded_result_and_acknowledges_after_commit() {
     let commit = journal.commit().expect("terminal commits");
     journal.committed(commit.number);
     journal.release(&mut released);
-    let ack = step(&mut engine, &env, Event::Resume(released.pop().expect("durable terminal resumes")));
+    let resume = released.pop().expect("durable terminal resumes");
+    let ack = step(&mut engine, &env, Event::Resume(resume));
+    assert!(step(&mut engine, &env, Event::Resume(resume)).is_empty(), "the terminal acknowledges only once");
+    assert!(test_access::core(&engine).inspection_flight(0).is_none(), "the acknowledgement flight ended");
     for output in &ack {
         if let Request::Held(Peer::Host(
             FIRST,

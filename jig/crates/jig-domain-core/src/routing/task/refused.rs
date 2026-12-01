@@ -205,6 +205,10 @@ fn refuse_flight(
         | Flight::Note(_)
         | Flight::ProcedureCreation { .. }
         | Flight::SettingsOffering { .. }
+        | Flight::PublicAnswer { .. }
+        | Flight::ResumePublic { .. }
+        | Flight::ResumeHost { .. }
+        | Flight::ResumeStart(_)
         | Flight::Retired
         | Flight::PersonEscalation(_) => {}
     }

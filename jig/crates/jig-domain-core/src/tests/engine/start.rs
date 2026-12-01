@@ -550,7 +550,7 @@ fn empty_store_opens_through_every_phase() {
     world.page();
     world.switch();
     let resume = world.continuation();
-    world.step(Event::Resume(Resume(Token::new(resume.0.raw().checked_add(1).expect("next token")))));
+    world.step(Event::Resume(Resume(Token::new(u64::MAX))));
     assert!(
         world.out.is_empty() && !test_access::core(&world.engine).start_opened(),
         "an unknown continuation opens nothing"
@@ -1286,6 +1286,30 @@ fn stopping_drops_an_outstanding_start_page() {
     world.step(world.store.load(load, range));
     assert!(world.out.is_empty(), "a page delivered after stopping cannot number or load again");
     assert_eq!(test_access::core(&world.engine).start_phase(), Some(Phase::LoadCore));
+}
+
+#[test]
+fn stopping_drops_the_held_wires_flight() {
+    let mut world = World::new(Box::new([]), 2);
+    world.reach_restore();
+    world.reach_sweep();
+    world.page();
+    world.switch();
+    let resume = world.continuation();
+    let core = test_access::core(&world.engine);
+    let (_, token, kind, owner) = core.inspection_flight(0).expect("the held Wires flight is inspected");
+    assert_eq!((token, kind, owner), (resume.0, "start resume", None));
+
+    world.step(Event::Application(application::In::Stopping));
+    let Some(Request::Held(Peer::Application(application::Out::Drained))) = world.out.pop() else {
+        panic!("stopping drains the start");
+    };
+    assert!(test_access::core(&world.engine).inspection_flight(0).is_none());
+    world.step(Event::Resume(resume));
+    assert!(world.out.is_empty(), "the halted start's Resume is stale");
+    let core = test_access::core(&world.engine);
+    assert_eq!(core.start_phase(), Some(Phase::Wires));
+    assert!(!core.start_opened());
 }
 
 #[test]

@@ -1,10 +1,10 @@
 //! Serve the core's start script through its ports (`jig/docs/design/domain/engine/vocabulary.md`, 2.6).
 
-use super::{Action, ApplicationWhy, Failure, Phase, RestoreRange, SweepInput};
+use super::{Action, AfterCommit, ApplicationWhy, Failure, Phase, RestoreRange, Resumed, SweepInput};
 use crate::engine::{Peer, Request};
 use crate::{
     Core, Limits, Output, Record,
-    engine::{Resume, application, store},
+    engine::{application, store},
 };
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, Up, effects, lifecycle, resources, settings};
@@ -17,7 +17,6 @@ enum Wait {
     Load(Token),
     Restored(Connector),
     Switched,
-    Resume,
     Halted,
 }
 
@@ -42,8 +41,10 @@ impl State {
 
 /// Drop the port exchanges when this start will not advance again.
 pub(crate) fn stop(core: &mut Core) {
-    if core.start_phase().is_some() && core.start.port.wait != Wait::Dormant {
+    if core.start_phase().is_some() {
         halt(core);
+        core.start.held.clear();
+        core.start.waiting_tasks.clear();
     }
 }
 
@@ -51,7 +52,7 @@ fn halt(core: &mut Core) {
     core.start.port.wait = Wait::Halted;
     core.start.port.sweep = None;
     core.start.port.ranges = None;
-    core.start.waiting = None;
+    core.discard_start_resume();
     core.start.census = None;
     core.start.fill = None;
 }
@@ -193,51 +194,25 @@ fn standing_resources(core: &Core, connector: Connector, out: &mut Queue<Output>
     }
 }
 
-pub(crate) fn resume(core: &mut Core, env: &Env<Limits>, resume: Resume, out: &mut Queue<Output>) {
-    if core.start.port.wait != Wait::Resume {
-        return;
-    }
-    let continuation = core.start.waiting.as_ref().expect("held start continuation");
-    if resume.0.raw() != continuation.sequence {
-        return;
-    }
-    let continuation = continuation.clone();
-    let previous = core.start_phase();
+pub(crate) fn resume(core: &mut Core, env: &Env<Limits>, after: AfterCommit, out: &mut Queue<Output>) {
     let mut requests = Queue::uncapped();
-    core.start.port.wait = Wait::Ready;
-    let action = core.start_resume(env, continuation, &mut requests);
-    if previous == Some(Phase::Sweep) {
-        let Action::Step(Phase::Sweep) = action else {
+    match core.start_resumed(env, after, &mut requests) {
+        Resumed::Drive(action) => {
+            append_started(&action, requests, out);
             drive(core, env, action, out);
-            return;
-        };
-        append_requests(requests, out);
-        sweep(core, env, out);
-    } else if core.start_phase() == Some(Phase::AdoptRuns) {
-        // The continuation activates the restored tasks as it enters this phase.
-        report(out, application::Out::Start { phase: Some(Phase::AdoptRuns) });
-        append_started(&action, requests, out);
-        match action {
-            Action::Step(Phase::AdoptRuns) => finish(core, env, Phase::AdoptRuns, out),
-            action @ (Action::Refused(_)
-            | Action::Idle
-            | Action::Commit(_)
-            | Action::Step(
-                Phase::LoadCore
-                | Phase::LoadInbox
-                | Phase::RestoreConnector { .. }
-                | Phase::Link
-                | Phase::Sweep
-                | Phase::Switch
-                | Phase::Wires
-                | Phase::Open,
-            )) => {
-                drive(core, env, action, out);
+        }
+        Resumed::SweepPage => sweep(core, env, out),
+        Resumed::Adopted(result) => {
+            // The continuation activates restored tasks as it enters this phase.
+            report(out, application::Out::Start { phase: Some(Phase::AdoptRuns) });
+            match result {
+                Ok(()) => {
+                    append_requests(requests, out);
+                    finish(core, env, Phase::AdoptRuns, out);
+                }
+                Err(failure) => refused(core, failure, out),
             }
         }
-    } else {
-        append_started(&action, requests, out);
-        drive(core, env, action, out);
     }
 }
 
@@ -281,9 +256,8 @@ fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue
     for _ in 0_u8..3 {
         let phase = match action {
             Action::Step(phase) => phase,
-            Action::Commit(continuation) => {
-                core.start.port.wait = Wait::Resume;
-                out.push(Output::Port(Request::Held(Peer::Resume(Resume(Token::new(continuation.sequence))))));
+            Action::Commit(resume) => {
+                out.push(Output::Port(Request::Held(Peer::Resume(resume))));
                 return;
             }
             Action::Refused(failure) => {

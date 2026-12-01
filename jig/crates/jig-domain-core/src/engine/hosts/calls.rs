@@ -77,7 +77,7 @@ pub(in crate::engine) fn call(
     if recorded {
         if let Some(call) = core.call_settled.get(&key).cloned() {
             // A concurrent arrival can see the record before its write is durable.
-            core.hosting.port.hold_answer(to, call, out);
+            super::hold_answer(core, to, call, out);
             drop_staged(decoded, out);
             return;
         }
@@ -247,7 +247,7 @@ pub(in crate::engine) fn rendered(
                 out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Call(record)))));
             }
             // Even a replay can name a row whose commit has not reached the store yet.
-            core.hosting.port.hold_answer(to, call, out);
+            super::hold_answer(core, to, call, out);
         }
         Err(tool) => {
             let token = to.into_token();

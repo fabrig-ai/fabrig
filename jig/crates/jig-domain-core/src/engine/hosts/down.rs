@@ -193,7 +193,8 @@ fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<CoreEvent>, ou
         }
         HostWork::Relay { task, attempt, word } => {
             let bytes = skein_lib::length::len_u64(word.words.len());
-            link.hold_counted(
+            super::hold_counted(
+                core,
                 fleet::Event::Inbound { run: Token::new(task), attempt: Token::new(attempt), message: word },
                 bytes,
                 out,
@@ -206,15 +207,20 @@ fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<CoreEvent>, ou
             {
                 link.jobs.remove(&task);
             }
-            link.hold(fleet::Event::Acknowledge { run: Token::new(task), attempt: Token::new(attempt) }, out);
+            super::hold(core, fleet::Event::Acknowledge { run: Token::new(task), attempt: Token::new(attempt) }, out);
             return;
         }
         HostWork::TaskTurnKept { task, attempt, turn } => {
-            link.hold(fleet::Event::TurnKept { run: Token::new(task), attempt: Token::new(attempt), turn }, out);
+            super::hold(
+                core,
+                fleet::Event::TurnKept { run: Token::new(task), attempt: Token::new(attempt), turn },
+                out,
+            );
             return;
         }
         HostWork::TaskPartKept { key } => {
-            link.hold(
+            super::hold(
+                core,
                 fleet::Event::PartKept {
                     run: Token::new(key.task),
                     attempt: Token::new(key.attempt),
@@ -225,7 +231,7 @@ fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<CoreEvent>, ou
             return;
         }
         HostWork::StopRun { task, attempt } => {
-            link.hold(fleet::Event::Cancel { run: Token::new(task), attempt: Token::new(attempt) }, out);
+            super::hold(core, fleet::Event::Cancel { run: Token::new(task), attempt: Token::new(attempt) }, out);
             return;
         }
         HostWork::Refuse { channel, hello } => {
