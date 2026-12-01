@@ -331,16 +331,15 @@ file. What is read of the files, and the judgement made of them, is
   entrance a kind 4 member takes; no file of `.temper/` names it, so no
   landing turns it off, whether a guard holds at all being the owners'
   (`../../draft/temper-dir-settings.md`, section 2).
-- **In force where an owner can sign:** on, it holds on each of the
-  project's writable forges where one owner's approval can be given:
-  not a playground's forge, which has no accounts, and one where a
-  person holding the project's owner role has an account the root knows
-  as theirs, temper's writer apart. The root judges it, for
-  each project and forge, at the start that takes kind 4, and gives the
-  forge those it holds on; elsewhere the sign-off asks nothing, and a
-  change lands as with it off. On is never refused: kind 4 is set
-  whole, on its default, so refusing on would refuse every change of
-  kind 4 where no owner can sign.
+- **In force wherever it is on:** on, it holds on each of the project's
+  writable forges, the playground's included and one where no owner has
+  an account, since an owner signs in temper (5.1): the setting alone
+  decides, the owners' choice of whether the method's and `.temper/`'s
+  changes wait at all (draft-9, 2026-12-01, making
+  `../../draft/owner-sign-off.md`, 4.4 explicit: a limit to forges where
+  an owner has an account was only ever about who could sign). Where no
+  person owns the project, a covered change holds (5.2). On is never
+  refused.
 - **What it covers:** a change into the landing branch of one of the
   project's writable repositories (`adoption.md`, 12) whose walk
   (4) touches any path under `.temper/`, hooks included, whether or not
@@ -364,7 +363,7 @@ file. What is read of the files, and the judgement made of them, is
     approval is judged for a member (`../../landing-turn.md`, 1).
 - **Not a rule:** it takes no rule's slot and no path set, and holds
   whatever the floor's rules ask.
-- **Off, or not in force, the floor alone guards `.temper/`:** a rule by path naming
+- **Off, the floor alone guards `.temper/`:** a rule by path naming
   `.temper/` is how owners ask for a person meanwhile
   (`../../draft/ways-temper-dir.md`, 6), but for `ci.toml`, below.
 - **`ci.toml` always waits for an owner:** a change covered by its
@@ -511,11 +510,9 @@ file. What is read of the files, and the judgement made of them, is
   (8).
 - **dev.fabrig.ai:** fabrig's `.temper/` holds hooks alone, so its
   record says it holds no temper's method and none of its changes is
-  covered by the check (4). The sign-off, on where project 2's kind 4
-  value predates the field, covers each change touching `.temper/` on
-  a forge where an owner has an account, which then waits for an
-  owner's approval; owners who want them to land as before turn it off
-  in project 2's kind 4.
+  covered by the check (4). Project 2 runs with the sign-off off, so
+  only a change of `ci.toml` asks its owner, in Needs you or on the
+  forge (draft-9, 2026-12-01).
 - **A repository's own revision** (3.1) is a new family of the forge's,
   registered as `DotTemperRevision` is, and no version moves. A store an
   earlier build wrote holds no row of it: each writable repository is
@@ -524,8 +521,11 @@ file. What is read of the files, and the judgement made of them, is
   1.4). fabrig's repositories hold no `ci.toml` until a landing adds
   one, so each reads as a verified absence, and none of their changes is
   covered by it.
-- **Where the sign-off is in force** (5) is memory alone and crosses no
-  wire.
+- **On every forge** (5): a project whose sign-off is on, the default,
+  asks its owners on the playground's forge and where no owner has an
+  account too, where an earlier build let a change touching `.temper/`
+  land unasked; its stories answer the ask (draft-9, 2026-12-01).
+  Nothing stored or sent moves for it.
 - **The ask and the sign-off in temper** (5.1, 5.3): the change's row
   gains `owner_ask`, `owner_signed` and `owner_words`, each added with
   its default, none, and its `Repair` a reason, `owner`, appended to the
@@ -573,11 +573,11 @@ it says; a story crossing the root in temper's world.
   round ending unlanded; a base that faults holds the suspects, repairs
   none and lands the rest; a member's own fault repairs before it joins.
 - **The sign-off:** on by default and off where kind 4 says so; off,
-  or on a playground's forge, or where no owner has an account, waits
-  for nothing; in force, it waits for an owner's approval at the head or
-  one a clean update carried, for a method change and for a hooks-only
-  change in a project without method alike; an owner's request for
-  changes repairs; on is accepted on a playground's forge.
+  waits for nothing; on, it waits on every forge, the playground's and
+  one where no owner has an account included, for an owner's approval
+  at the head or one a clean update carried, for a method change and
+  for a hooks-only change in a project without method alike; an owner's
+  request for changes repairs; on is accepted on a playground's forge.
 - **The ask:** a covered change short of a sign-off opens one ask,
   addressed to role 0, its words naming what it touches, and reports a
   `sign-off` wait naming it; a restart or a retried step opens no

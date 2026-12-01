@@ -337,8 +337,8 @@ this judgement's, at its line. Missing, it is silent.
 - **Who may sign** is a person holding the project's owner role, on the
   forge where the root knows their account
   (`../domain/forge/adoption-person.md`, 3) or in temper at any time
-  (`../domain/forge/temper-dir.md`, 5.2). Where `temper_dir_sign_off` is
-  in force is the forge's, judged at the start that takes kind 4
+  (`../domain/forge/temper-dir.md`, 5.2). `temper_dir_sign_off` is in
+  force wherever it is on, on every forge
   (`../domain/forge/temper-dir.md`, 5).
 
 ## 9. Testing
