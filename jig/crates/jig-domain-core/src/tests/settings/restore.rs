@@ -59,8 +59,8 @@ fn fixture_with_count(newest: u32, count: u32) -> (Core, Limits) {
     finish_people(&mut core.people, &env);
     send_task(&mut core, &limits, tasks::Event::Check);
     send_task(&mut core, &limits, tasks::Event::Restored);
-    core.current.head.number = newest;
-    core.current.oldest = 1;
+    core.settings.current_mut().head.number = newest;
+    core.settings.current_mut().oldest = 1;
     (core, limits)
 }
 fn send(core: &mut Core, limits: &Limits, event: CoreEvent) -> Box<[Output]> {
@@ -125,7 +125,7 @@ fn record(
     items: Box<[s::RevisionItem]>,
     applications: Box<[app::RevisionRecorded]>,
 ) -> s::Revision {
-    let mut head = core.current.head.clone();
+    let mut head = core.settings.current().head.clone();
     head.number = number;
     head.against = number.checked_sub(1).unwrap();
     s::Revision { head, items, applications }
@@ -134,7 +134,7 @@ fn item(setting: s::Setting, replaced: s::Replaced) -> s::RevisionItem {
     s::RevisionItem { setting, replaced, edit: s::Edit::Reset }
 }
 fn charter(core: &Core, number: u32, words: &[u8]) -> s::Value {
-    let mut charter = core.current.charter(1).unwrap().clone();
+    let mut charter = core.settings.current().charter(1).unwrap().clone();
     charter.number = number;
     charter.policy.instructions = words.into();
     s::Value::Charter(Box::new(charter))
@@ -146,7 +146,7 @@ fn page(core: &mut Core, limits: &Limits, output: &[Output], records: Box<[s::Re
     let mut rows = List::with_capacity(range.rows);
     for revision in records {
         let value = Record::Core(CoreRecord::Settings(s::Record::Revision {
-            history: revision.head.number != core.current.newest(),
+            history: revision.head.number != core.settings.current().newest(),
             revision,
         }));
         rows.push(Row {
@@ -175,7 +175,7 @@ fn restored(core: &Core, output: &[Output]) -> (u64, s::Proposal) {
     let people::Outcome::Restored { proposal, to, left_out } = outcome(output) else { panic!("restored: {output:?}") };
     assert_eq!(to, people::Role::Owner.number());
     assert!(left_out.is_empty());
-    (proposal, core.settings_proposals.get(&(Proposer::Party(1), u32::try_from(proposal).unwrap())).unwrap().clone())
+    (proposal, core.settings.proposals().get(&(Proposer::Party(1), u32::try_from(proposal).unwrap())).unwrap().clone())
 }
 
 #[test]
@@ -231,7 +231,7 @@ fn a_restore_reads_every_page_of_the_history_after_r() {
         output = page(&mut core, &limits, &output, Box::new([revision]));
     }
     assert_eq!(restored(&core, &output).1.items[0].edit, s::Edit::Set(value));
-    assert!(core.restoring.pending.is_none());
+    assert!(core.settings.restoring().pending().is_none());
 }
 #[test]
 fn a_restore_of_a_forgotten_revision_names_the_oldest_kept() {
@@ -254,7 +254,7 @@ fn a_restore_of_the_newest_is_empty() {
 fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
     let (mut core, limits) = fixture(2);
     let output = ask(&mut core, &limits, 1, 1);
-    core.current.head.number = 3;
+    core.settings.current_mut().head.number = 3;
     let (load, _) = load(&output);
     let output = send_store(
         &mut core,
@@ -262,7 +262,7 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
         engine_store::In::Loaded { load, result: engine_store::Answer::Failed(engine_store::Failure::Busy) },
     );
     assert_eq!(outcome(&output), people::Outcome::refused(people::Refusal::Stale { newest: 3 }));
-    assert!(core.restoring.pending.is_none());
+    assert!(core.settings.restoring().pending().is_none());
 }
 #[test]
 fn a_restore_past_the_whole_set_is_refused_too_large() {
@@ -335,7 +335,7 @@ fn a_restore_leaves_out_and_names_a_deleted_projects_items() {
         left_out.as_ref(),
         &[s::Setting::Application { kind: 2, scope: 2, number: 1 }, s::Setting::ProjectPolicy { project: 2 }]
     );
-    let set = core.settings_proposals.get(&(Proposer::Party(1), u32::try_from(proposal).unwrap())).unwrap();
+    let set = core.settings.proposals().get(&(Proposer::Party(1), u32::try_from(proposal).unwrap())).unwrap();
     assert_eq!(set.items.len(), 1);
     assert!(set.applications.is_empty());
 }
@@ -414,7 +414,7 @@ fn a_restore_asks_the_connector_for_an_applications_replaced_values() {
             app::Recorded { kind: 1, scope: 0, number: 2, edit: app::SizedEdit::Reset },
         ]
     );
-    assert!(core.current.applications.is_empty());
+    assert!(core.settings.current().applications.is_empty());
     for request in &output {
         assert!(match request {
             Output::Port(Request::Ask(
@@ -589,8 +589,8 @@ fn a_connectors_refusal_drops_its_restore_proposal_values() {
         })
     );
     assert!(drops(&output).as_ref().contains(&(1, key)));
-    assert!(core.settings_proposals.is_empty());
-    assert!(core.restoring.pending.is_none());
+    assert!(core.settings.proposals().is_empty());
+    assert!(core.settings.restoring().pending().is_none());
 }
 #[test]
 fn a_restore_reason_is_cut_at_a_character_boundary() {
@@ -651,7 +651,7 @@ fn application_sizes_and_charter_counts_are_checked_before_the_proposal_is_kept(
                 }
             })
         );
-        assert!(core.settings_proposals.is_empty());
+        assert!(core.settings.proposals().is_empty());
         assert!(drops(&output).as_ref().contains(&(1, key)));
     }
 }
@@ -745,7 +745,7 @@ fn a_busy_history_load_is_retryable_under_the_same_key() {
         }
     }
     assert!(busy);
-    assert!(core.restoring.pending.is_none());
+    assert!(core.settings.restoring().pending().is_none());
     let output = ask(&mut core, &limits, 1, 1);
     let (_, range) = self::load(&output);
     assert_eq!(range.scope, Scope::SettingsHistory { first: 2, last: 2, newest: 2, whole: false });

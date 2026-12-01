@@ -4,12 +4,13 @@
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
+use crate::runs::preparation::NoteBrief;
 use crate::{
     CallPart, Core, Key, Limits, Output, Record, RoutedCall, Write,
     engine::store,
     reads::Answer,
     routing::{
-        NoteBrief, NoteRoute, Work,
+        NoteRoute, Work,
         flight::Flight,
         party::dispatch::{Party, Routed},
         refusals::note_person_refusal,
@@ -178,11 +179,12 @@ pub(crate) fn tag_notes(
             notes::Request::Load { owner, range } => {
                 load(core, env, work, &mut out, owner, range);
             }
-            notes::Request::Written { owner, name, revision, change } => match core.take_note(owner) {
+            notes::Request::Written { owner, name, revision, change } => match core.flights.take_note(owner) {
                 Some(NoteRoute::Call { to, key, records }) => {
                     if !records.is_empty() {
-                        let token =
-                            core.fly_call(to.into_token(), RoutedCall::RecordNote { key, name, revision, change });
+                        let token = core
+                            .flights
+                            .fly_call(to.into_token(), RoutedCall::RecordNote { key, name, revision, change });
                         work.push(Work::Tasks(tasks::Event::RecordWords {
                             reply_to: ReplyTo::new(token),
                             task: key.task,
@@ -224,7 +226,7 @@ pub(crate) fn tag_notes(
                 }
                 None => {}
             },
-            notes::Request::Deleted { owner, name } => match core.take_note(owner) {
+            notes::Request::Deleted { owner, name } => match core.flights.take_note(owner) {
                 Some(NoteRoute::Person { request }) => {
                     work.push(Work::People(people::Event::Decided {
                         request,
@@ -245,7 +247,7 @@ pub(crate) fn tag_notes(
                 }
                 None => {}
             },
-            notes::Request::Recalled { owner, entries, more } => match core.take_note(owner) {
+            notes::Request::Recalled { owner, entries, more } => match core.flights.take_note(owner) {
                 Some(NoteRoute::Call { to, key, .. }) => {
                     let part = match recalled(core, key.task, entries, more) {
                         Some(Answer::Recalled { entries, more }) => CallPart::NoteRecalled { entries, more },
@@ -275,7 +277,7 @@ pub(crate) fn tag_notes(
                     more,
                 })))),
             },
-            notes::Request::Indexed { owner, lines, more } => match core.take_note(owner) {
+            notes::Request::Indexed { owner, lines, more } => match core.flights.take_note(owner) {
                 Some(NoteRoute::Brief { task }) => work.push(Work::BriefNotes { task, lines, more }),
                 Some(NoteRoute::Preferences { task }) => {
                     append(crate::routing::run::preferences::indexed(core, env, work, task, lines, more), &mut out);
@@ -293,10 +295,10 @@ pub(crate) fn tag_notes(
                     }))));
                 }
             },
-            notes::Request::Refused { owner, why } => match core.take_note(owner) {
+            notes::Request::Refused { owner, why } => match core.flights.take_note(owner) {
                 Some(NoteRoute::Call { to, key, .. }) => match why {
                     notes::Refusal::Busy => {
-                        core.release_pending_call(key);
+                        core.calls.release_pending_call(key);
                         if core.current_proof(key.task, key.attempt) {
                             out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::NoteBusy { to, key }))));
                         }
@@ -370,9 +372,9 @@ pub(crate) fn tag_notes(
 /// Only the preparation that asked for notes may use the answer. Keep the
 /// route until the child answers, so that its terminal is consumed here.
 pub(crate) fn abandon_preparation(core: &mut Core, task: u64) {
-    let _pending = core.pending_note_briefs.remove(&task);
+    core.preparation.cancel_note_wait(task);
     let mut owner = None;
-    for (id, flight) in &core.flights {
+    for (id, flight) in core.flights.iter() {
         if let Flight::Note(
             NoteRoute::Brief { task: preparing }
             | NoteRoute::Preferences { task: preparing }
@@ -385,31 +387,23 @@ pub(crate) fn abandon_preparation(core: &mut Core, task: u64) {
         }
     }
     if let Some(owner) = owner {
-        *core.flights.get_mut(owner).expect("pending notes route") = Flight::Note(NoteRoute::AbandonedPreparation);
+        core.flights.abandon_preparation(owner);
     }
 }
 
 pub(crate) fn resume_brief(core: &mut Core, work: &mut Queue<Work>) {
-    if !core.notes.busy() {
-        let mut waiting = None;
-        for (&task, state) in &core.pending_note_briefs {
-            if *state == NoteBrief::Operation {
-                waiting = Some(task);
-                break;
-            }
-        }
-        if let Some(task) = waiting {
-            let _pending = core.pending_note_briefs.remove(&task);
-            work.push(Work::StartBrief { task });
-        }
+    if !core.notes.busy()
+        && let Some(task) = core.preparation.take_note_operation()
+    {
+        work.push(Work::StartBrief { task });
     }
 }
 
 fn defer_brief(core: &mut Core, work: &mut Queue<Work>, task: u64) {
     crate::routing::run::results::clear(core, task);
-    let _attempt = core.preparation_attempts.remove(&task);
-    drop(core.contexts.remove(&task));
-    drop(core.dependency_results.remove(&task));
+    core.preparation.discard_attempt(task);
+    core.preparation.discard_context(task);
+    core.runs.discard_results(task);
     core.discard_transcript(task);
     if wait_for_notes(core, work, task, NoteBrief::Activation) {
         work.push(Work::Tasks(tasks::Event::PreparationWaiting { task }));
@@ -419,7 +413,7 @@ fn defer_brief(core: &mut Core, work: &mut Queue<Work>, task: u64) {
 /// One wait per live task; a full table pauses as capacity
 /// (`jig/docs/design/domain/engine/briefs.md`, 2.2).
 pub(crate) fn wait_for_notes(core: &mut Core, work: &mut Queue<Work>, task: u64, wait: NoteBrief) -> bool {
-    if core.pending_note_briefs.insert(task, wait).is_ok() {
+    if core.preparation.wait_for_notes(task, wait) {
         return true;
     }
     work.push(Work::PreparationFailed {

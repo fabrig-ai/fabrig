@@ -13,8 +13,7 @@ const WORDS: &[u8] = b"the next start would leave no room";
 
 fn engine() -> (Engine, Env<Limits>) {
     let env = environment();
-    let mut engine = fresh_engine(&env.limits);
-    engine.core.declarations[0].judges_entrances = true;
+    let mut engine = engine_with_settings_notices(&env.limits, true, false);
     fixtures::open_core(&mut engine.core, &env);
     (engine, env)
 }
@@ -67,32 +66,34 @@ fn refused(engine: &mut Engine, env: &Env<Limits>, owner: ReplyTo, setting: Sett
 fn a_party_settings_change_and_proposal_are_judged_with_their_base_values() {
     let (mut engine, env) = engine();
     let setting = Setting::Charter(1);
-    let default = engine.core.current.default_value(setting).unwrap().clone();
+    let default = engine.core.settings.current().default_value(setting).unwrap().clone();
     let mut changed = default.as_charter().unwrap().clone();
     changed.policy.instructions = b"currently kept charter".as_slice().into();
     engine
         .core
-        .current
+        .settings
+        .current_mut()
         .changes
         .insert(setting, Changed { value: Some(Value::Charter(Box::new(changed.clone()))), revision: 3 })
         .unwrap();
     let overrides: Box<[s::Override]> = Box::new([s::Override {
-        name: b"core.settings.alternatives".as_slice().into(),
+        name: b"core.settings.configured().alternatives".as_slice().into(),
         value: 3,
         reason: Box::new([]),
     }]);
     engine
         .core
-        .current
+        .settings
+        .current_mut()
         .changes
         .insert(Setting::Limits, Changed { value: Some(Value::Limits(overrides.clone())), revision: 3 })
         .unwrap();
     let link = s::CharterCapabilities { source: 1, target: 2 };
-    engine.core.current.charter_capabilities = Some(link);
+    engine.core.settings.current_mut().charter_capabilities = Some(link);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     let before = hash.hash_one(&engine.core);
     let expected = Item { setting, edit: Edit::Reset };
-    let against = engine.core.current.newest();
+    let against = engine.core.settings.current().newest();
     for proposed in [false, true] {
         let items: Box<[Item]> = Box::new([expected.clone()]);
         let (op, carrying) = if proposed {
@@ -143,5 +144,5 @@ fn a_model_add_is_judged_as_the_numbered_model_jig_would_install() {
     assert_eq!(value.model.endpoint, 1);
     assert_eq!(value.source, s::ModelSource::Person);
     refused(&mut engine, &env, asked.reply, *setting, 0);
-    assert!(engine.core.current.value(*setting).is_none());
+    assert!(engine.core.settings.current().value(*setting).is_none());
 }

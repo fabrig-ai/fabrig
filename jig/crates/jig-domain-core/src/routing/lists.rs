@@ -19,14 +19,14 @@ pub(crate) fn answered(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, 
             accounts::Event::ListFailed { read, failure: failed(failure), at: env.wall }
         }
         link::ListOutcome::Listed(rows) => {
-            let list = match core.settings.llm_providers.get(provider) {
+            let list = match core.settings.configured().llm_providers.get(provider) {
                 Some(value) => value.list.as_ref(),
                 None => None,
             };
             match list {
                 None => accounts::Event::ListFailed { read, failure: accounts::ReadFailure::Unreachable, at: env.wall },
                 Some(list) => {
-                    let models = s::catalogue::entries(&core.current);
+                    let models = s::catalogue::entries(core.settings.current());
                     let change = s::catalogue::from_list(
                         provider,
                         list,
@@ -34,7 +34,7 @@ pub(crate) fn answered(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, 
                         core.accounts.listed_names(provider, account),
                         env.wall,
                         &models,
-                        &core.settings.endpoints,
+                        &core.settings.configured().endpoints,
                     );
                     // The root's deployment header and the account's record share this commit.
                     let room = s::writes_bound(&env.limits)
@@ -48,7 +48,7 @@ pub(crate) fn answered(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, 
                             s::Decider::List { provider },
                             None,
                             s::Change {
-                                against: core.current.newest(),
+                                against: core.settings.current().newest(),
                                 items: change.items,
                                 running: s::Running::Stays,
                             },

@@ -77,7 +77,7 @@ fn a_task_row_restores_the_child_and_its_run_correlation() {
     let (mut core, env) = loading();
     assert_eq!(core.restore(&env, Record::Tasks(tasks::Stored::Live(Box::new(row.clone())))), Restore::Kept);
     assert_eq!(core.tasks.task(1), Some(&row));
-    assert_eq!(core.restoring_proofs.get(&1).expect("run correlation").attempt, 3);
+    assert_eq!(core.runs.restoring().get(&1).expect("run correlation").attempt, 3);
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn a_policy_row_restores_the_project_and_its_name() {
         core.restore(&env, Record::People(people::Stored::Policy { project: 1, name: "Project 1".into(), value })),
         Restore::Kept
     );
-    assert_eq!(core.names.get(&1).expect("project name").as_ref(), "Project 1");
+    assert_eq!(core.project_name(1).expect("project name"), "Project 1");
     assert!(core.authority.policy(1).is_some());
 }
 
@@ -170,13 +170,13 @@ fn adopted_runs_reach_the_fleet_without_a_root_event() {
     let mut out = Queue::uncapped();
     let token = super::runs::wires(&mut core, &env, &mut out);
     step_phase(core.start_resume(&env, token, &mut out), Phase::AdoptRuns);
-    assert_eq!(core.adopted.len(), 2);
+    assert_eq!(core.lifecycle.adoption_count(), 2);
     assert_eq!(core.fleet.attempts(), 0);
     let Action::Step(Phase::Open) = core.start_done(&env, Phase::AdoptRuns, &mut out) else {
         panic!("the fleet adopts before connector reads")
     };
-    assert!(core.adopted.is_empty());
-    assert!(core.unreported_restored.contains_key(&2));
+    assert!(core.lifecycle.adoptions_idle());
+    assert!(core.runs.restored_unreported(2).is_some());
     assert_eq!(core.fleet.attempts(), 1);
     assert_eq!(core.tasks.task(1).expect("engine claim settled").refusals, 1);
     assert!(!core.start_opened());

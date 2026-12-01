@@ -14,9 +14,9 @@ pub(crate) struct Loaded {
 
 pub(crate) fn loaded(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, answer: Answer) -> Queue<Output> {
     let Answer { request, task, party, through, busy } = answer;
-    let Some((request, mark)) = core.take_ended_mark(request) else { return Queue::uncapped() };
+    let Some((request, mark)) = core.flights.take_ended_mark(request) else { return Queue::uncapped() };
     let Some((person, people::Seen::Conversation { task: number, through: wanted })) =
-        core.people.seen_context(core.people_request(request).expect("party route"))
+        core.people.seen_context(core.flights.people_request(request).expect("party route"))
     else {
         return Queue::uncapped();
     };
@@ -28,7 +28,8 @@ pub(crate) fn loaded(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>,
         }));
         return Queue::uncapped();
     }
-    let Some(super::flight::Flight::Party { request }) = core.land_kind(request, super::flight::Kind::Party) else {
+    let Some(super::flight::Flight::Party { request }) = core.flights.land_kind(request, super::flight::Kind::Party)
+    else {
         return Queue::uncapped();
     };
     let mut child = Queue::uncapped();

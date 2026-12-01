@@ -21,12 +21,12 @@ pub(crate) fn report(
         return out;
     }
     if waits.is_empty() {
-        if core.reported_waits.remove(&task).is_none() {
+        if !core.waits.discard_report(task) {
             return out;
         }
     } else {
-        if let Some(previous) = core.reported_waits.get(&task)
-            && previous.as_ref() == waits.as_slice()
+        if let Some(previous) = core.waits.report(task)
+            && previous == waits.as_slice()
         {
             return out;
         }
@@ -37,9 +37,9 @@ pub(crate) fn report(
                 *things = List::from_boxed(things.to_boxed());
             }
         }
-        let _previous = core.reported_waits.insert(task, report).expect("bounded by live tasks");
+        core.waits.keep_report(task, report);
     }
-    core.wait_alarms.changed(task);
+    core.waits.alarms_mut().changed(task);
     core.touch_task_number(&env.limits, task);
     tell(core, connector, task, &mut out);
     out
@@ -48,7 +48,7 @@ pub(crate) fn report(
 /// The same sign-off report is visible only while its procedure is idle.
 /// A task save can change that, or change the deadline a report uses.
 pub(crate) fn task_saved(core: &Core, task: u64, out: &mut Queue<Output>) {
-    let Some(report) = core.reported_waits.get(&task) else { return };
+    let Some(report) = core.waits.report(task) else { return };
     let Some(row) = core.tasks.task(task) else { return };
     let tasks::Executor::Procedure { connector, .. } = row.executor else { return };
     for wait in report {
@@ -79,7 +79,7 @@ fn admit(core: &Core, connector: u16, task: u64, waits: &[Reported]) -> Result<(
     if owner != connector {
         return Err(ReportRefusal::WrongConnector);
     }
-    check_report(waits, core.wait_limits.waits)
+    check_report(waits, core.config.wait_limits().waits)
 }
 
 /// Check what a procedure's replacement report may hold, independent of its task.

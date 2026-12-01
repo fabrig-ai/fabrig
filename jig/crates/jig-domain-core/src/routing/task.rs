@@ -50,13 +50,11 @@ fn tag_outputs(
         tag_tasks(core, env, next, &mut pending, &mut out, turn);
     }
     let holders = core.tasks.live_agent_tasks();
-    if holders != core.settings_holders {
-        core.settings_holders = holders;
+    if core.watches.settings_holders_changed(holders) {
         core.touch_settings();
     }
     let capacity_mark = core.tasks.capacity_mark();
-    if capacity_mark != core.task_capacity_mark || capacity_mark == u64::MAX {
-        core.task_capacity_mark = capacity_mark;
+    if core.watches.task_capacity_changed(capacity_mark) {
         core.touch_deployment();
     }
     assert!(pending.is_empty(), "task_routes_drained");
@@ -153,7 +151,7 @@ fn not_offered(core: &mut Core, env: &Env<Limits>, refusal: BindingRefusal) -> Q
     {
         let request = *request;
         core.tasks.unpin_reports(token);
-        core.reclaim_flight(id);
+        core.flights.reclaim(id);
         super::children::append_people(
             core,
             env,
@@ -224,7 +222,7 @@ pub(crate) fn route_connector_repair(
         reads_project: false,
         maker: None,
         places: Box::new([]),
-        reply_to: ReplyTo::new(core.internal(Internal::Repair { number: seed.number })),
+        reply_to: ReplyTo::new(core.flights.internal(Internal::Repair { number: seed.number })),
         creator: tasks::Party::Deployment { project: seed.project },
         batch: Box::new([tasks::New {
             recipe: None,
@@ -277,7 +275,7 @@ pub(crate) fn route_person_task(
         reads_project: false,
         maker: None,
         places: Box::new([]),
-        reply_to: ReplyTo::new(core.internal(Internal::Repair { number: seed.number })),
+        reply_to: ReplyTo::new(core.flights.internal(Internal::Repair { number: seed.number })),
         creator: tasks::Party::Deployment { project: jig_domain_people::DEPLOYMENT },
         batch: Box::new([tasks::New {
             recipe: None,
@@ -383,7 +381,7 @@ fn route_batch(
         && let Some(tasks::Tracking::Tracked { .. }) = amendment.tracked
         && let Some(row) = core.tasks.task(*task)
         && row.tracked.is_none()
-        && core.projections.len() >= env.limits.tasks.tasks
+        && core.effects.projections().len() >= env.limits.tasks.tasks
     {
         let problem = tasks::Problem::new(Some(*task), tasks::Refusal::Goals);
         let reply_to = super::flight::take_reply(reply_to);
@@ -465,7 +463,7 @@ fn question_event(core: &Core, limits: &Limits, event: tasks::Event) -> Result<t
     if let Err(why) = crate::admission::messages::route(core, limits.tasks.depth, project, &mut operation) {
         return Err(tasks::Request::Refused { reply_to, problem: tasks::Problem::new(Some(operation.task), why) });
     }
-    if core.person_answers
+    if core.config.person_answers()
         && operation.word.kind == tasks::MessageKind::Question
         && let Some(row) = core.tasks.task(operation.task)
         && let Some(person) = core.conversation_requester(row)
@@ -549,7 +547,7 @@ fn follow(core: &mut Core, env: &Env<Limits>, event: tasks::Event, pending: &mut
         if let tasks::Request::ProcedureRefused { .. } = &request
             && let Some(token) = procedure
         {
-            drop(core.land_kind(token, Kind::ProcedureStep));
+            drop(core.flights.land_kind(token, Kind::ProcedureStep));
         }
         pending.push(request);
     }
@@ -602,7 +600,7 @@ fn tag_tasks(
                 Some(_) | None => return,
             };
             assert!(task == key.task, "a run records only its task's words");
-            core.reclaim_flight(id);
+            core.flights.reclaim(id);
             super::run::calls::call_decision(core, out, ReplyTo::new(request), key, part);
         }
         tasks::Request::Released { revision } => terminals::released(core, env, revision, out),
@@ -655,7 +653,7 @@ fn tag_tasks(
             terminals::end_topic(task, subscription, connector, out);
         }
         tasks::Request::WriterWaiting { reply_to, .. } => {
-            if let Some(Flight::Claim(claim)) = core.land_kind(reply_to.into_token(), Kind::Claim) {
+            if let Some(Flight::Claim(claim)) = core.flights.land_kind(reply_to.into_token(), Kind::Claim) {
                 terminals::claim_failed(core, env, claim.task, pending, out);
             }
         }

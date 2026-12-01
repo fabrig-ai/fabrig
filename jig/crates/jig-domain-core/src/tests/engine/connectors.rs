@@ -256,7 +256,7 @@ fn an_effect_owner_is_given_before_its_description_is_asked() {
     let funder = open_period(core, &env, PROJECT);
     let goal = crate::tests::new_row(core, TASK, funder, Some(1));
     fixtures::make_batch(core, &env.limits, tasks::Party::Person(1), Box::new([goal]));
-    assert!(core.projections.contains_key(&TASK));
+    assert!(core.effects.projections().contains_key(&TASK));
     drop(crate::finish_decision(core, &env));
     let mut out = Queue::uncapped();
     let request = OWNER;
@@ -270,7 +270,7 @@ fn an_effect_owner_is_given_before_its_description_is_asked() {
     };
     assert_eq!(echoed, request);
     assert!(out.is_empty(), "only the owner notification");
-    assert!(test_access::core(&engine).judgements.outstanding().is_none(), "the owner is not a judgement");
+    assert!(test_access::core(&engine).decision.judgements().outstanding().is_none(), "the owner is not a judgement");
 
     let start = Up::Effects(effects::Up::Start {
         owner: Token::new(u64::MAX),
@@ -299,10 +299,13 @@ fn an_effect_owner_is_given_before_its_description_is_asked() {
     );
     assert!(out.is_empty(), "an unasked answer follows its normal route");
     // Pin the invariant without invoking the fail-stop on an incomplete decision.
-    assert_eq!(test_access::core(&engine).judgements.outstanding(), Some((DECLARER.0, Subject::Describe(owner))));
+    assert_eq!(
+        test_access::core(&engine).decision.judgements().outstanding(),
+        Some((DECLARER.0, Subject::Describe(owner)))
+    );
 
     engine::step(&mut engine, &env, Event::Connector(DECLARER, Up::Effects(effects::Up::Busy { owner })), &mut out);
-    assert!(test_access::core(&engine).judgements.outstanding().is_none());
+    assert!(test_access::core(&engine).decision.judgements().outstanding().is_none());
     engine::finish(&mut engine, &env, &mut out);
 }
 
@@ -320,8 +323,8 @@ fn a_lines_operation_can_end_in_a_later_decision() {
             facts: List::with_capacity(0),
         })),
     )));
-    core.judgements.issued(&asks);
-    assert_eq!(core.judgements.outstanding(), None, "a pending lines operation is not a judgement");
+    core.decision.judgements_mut().issued(&asks);
+    assert_eq!(core.decision.judgements().outstanding(), None, "a pending lines operation is not a judgement");
     drop(crate::finish_decision(&mut core, &env));
 }
 
@@ -374,7 +377,7 @@ fn a_kept_effect_names_its_tasks_project() {
     let mut goal = crate::tests::new_row(core, TASK, funder, Some(TRACKED));
     goal.project = OTHER_PROJECT;
     fixtures::make_batch(core, &env.limits, tasks::Party::Person(PERSON), Box::new([goal]));
-    let owner = core.effect_owner();
+    let owner = core.flights.effect_owner();
     let mut out = Queue::uncapped();
     let start = effects::Up::Start { owner, origin: effects::EffectOrigin::Projection { goal: TASK, entry: None } };
     engine::step(&mut engine, &env, Event::Connector(DECLARER, Up::Effects(start)), &mut out);
@@ -401,6 +404,14 @@ fn a_kept_effect_names_its_tasks_project() {
 }
 
 fn engine_with_effect_grant(project: u32, requirements: &[authority::Requirement]) -> (Engine, Env<Limits>) {
+    engine_with_effect_grant_and_entrance(project, requirements, false)
+}
+
+fn engine_with_effect_grant_and_entrance(
+    project: u32,
+    requirements: &[authority::Requirement],
+    judges_entrances: bool,
+) -> (Engine, Env<Limits>) {
     const PROJECTS_WITH_EFFECT: u32 = 2; // The default project and the effect's project.
     let mut env = environment();
     env.limits.people.people = 3; // The deployment owner and two project members.
@@ -423,7 +434,9 @@ fn engine_with_effect_grant(project: u32, requirements: &[authority::Requirement
             crate::SeedProject { number: project, name: Box::from("Another project"), policy: seed.policy.clone() };
         config.seed_projects = Box::new([config.seed_projects[0].clone(), other]);
     }
-    let mut engine = Engine::new(config, &declarations(), &env.limits).expect("connector with a grant");
+    let mut declarations = declarations();
+    declarations[0].judges_entrances = judges_entrances;
+    let mut engine = Engine::new(config, &declarations, &env.limits).expect("connector with a grant");
     fixtures::open_core(&mut engine.core, &env);
     (engine, env)
 }
@@ -600,7 +613,7 @@ fn settings_outputs_use_the_application_port_and_brief_asks_use_the_connector_po
 #[test]
 fn terminal_notifications_only_reach_their_declarer() {
     let (_, mut engine, env) = port_twins();
-    let token = engine.core.internal(crate::routing::flight::Internal::Acknowledge);
+    let token = engine.core.flights.internal(crate::routing::flight::Internal::Acknowledge);
     let mut tasks = Queue::uncapped();
     tasks.push(tasks::Request::Acknowledged {
         reply_to: ReplyTo::new(token),
@@ -721,7 +734,7 @@ fn engine_with_subscribing_run() -> (Engine, Env<Limits>) {
     let core = &mut engine.core;
     crate::tests::make_task(core, &env.limits, TASK);
     let proof = crate::RunProof::claimed(TASK, CALL.attempt, TASK, None, jig_domain_fleet::HostKind::Worker);
-    core.proofs.insert(TASK, proof).expect("proof for the subscribing run");
+    core.runs.seed_proof(TASK, proof);
     let _previous_message = crate::fresh(&mut core.counters, crate::Family::Message).expect("one prior message");
     (engine, env)
 }
@@ -764,7 +777,7 @@ fn the_core_settles_subscriptions_after_any_connector_notification() {
             let mut out = Queue::uncapped();
             crate::tests::step_core_for_test(&mut engine, &env, call, &mut out);
             assert_subscription_answer(&out, key, ask, &part);
-            assert!(!test_access::core(&engine).pending_calls.contains_key(&key));
+            assert!(!test_access::core(&engine).calls.call_pending(key));
             drop(crate::finish_decision(&mut engine.core, &env));
         }
     }
@@ -937,7 +950,7 @@ fn a_topic_notifies_only_its_connector() {
     for (remove, accepted) in [(false, true), (true, true), (false, false), (true, false)] {
         let (_, mut engine, env) = port_twins();
         let core = &mut engine.core;
-        assert!(core.reserve_call(CALL, crate::CallHolder::Routed));
+        assert!(core.calls.reserve_call(CALL, crate::CallHolder::Routed));
         let route = if remove {
             crate::RoutedCall::Unsubscribe {
                 key: CALL,
@@ -948,7 +961,7 @@ fn a_topic_notifies_only_its_connector() {
         } else {
             crate::RoutedCall::Subscribe { key: CALL, subscription: SUBSCRIPTION, topic: Some((EMPTY.0, TOPIC)) }
         };
-        let reply_to = ReplyTo::new(core.fly_call(OWNER, route));
+        let reply_to = ReplyTo::new(core.flights.fly_call(OWNER, route));
         let answer = if accepted {
             tasks::Request::Done { reply_to }
         } else {

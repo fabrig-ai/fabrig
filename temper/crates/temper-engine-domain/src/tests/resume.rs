@@ -258,7 +258,7 @@ fn a_runtime_commit_updates_the_cores_store_fill() {
     crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message).unwrap();
     let number = release_header_commit(&mut domain, &env);
     crate::try_step(&mut domain, &env, Event::Store(StoreInput::Committed { number, fill: REPORTED_FILL })).unwrap();
-    assert_eq!(test_access::core(&domain.engine).fill, REPORTED_FILL);
+    assert_eq!(test_access::core(&domain.engine).store.fill(), REPORTED_FILL);
 }
 
 fn release_header_commit(domain: &mut Domain, env: &Env<Limits>) -> u64 {
@@ -734,7 +734,7 @@ fn a_project_live_task_and_forge_repository_open_together() {
     assert!(domain.ready());
     assert!(test_access::core(&domain.engine).tasks.task(goal).is_some());
     assert_eq!(domain.forge.repository(repo.provider), Some(&repo));
-    assert_eq!(test_access::core(&domain.engine).projects.as_slice(), [1]);
+    assert_eq!(test_access::core(&domain.engine).projects.numbers().as_slice(), [1]);
     assert_eq!((store.switches, store.wires), (1, 2));
 }
 
@@ -873,14 +873,14 @@ fn a_crash_after_wires_commit_drops_its_delivery_and_cold_loads_the_same_state()
     store.run(&mut domain, &env, true);
     assert_eq!(domain.start_phase(), Some(jig_domain_core::start::Phase::Wires));
     assert!(!domain.ready());
-    let projects = test_access::core(&domain.engine).projects.clone();
+    let projects = test_access::core(&domain.engine).projects.numbers().clone();
     let deployment = domain.deployment();
     drop(domain);
     let (mut domain, _) = cold();
     crate::step(&mut domain, &env, Event::Restart { pending: false });
     store.run(&mut domain, &env, false);
     assert!(domain.ready());
-    assert_eq!(test_access::core(&domain.engine).projects, projects);
+    assert_eq!(test_access::core(&domain.engine).projects.numbers(), &projects);
     assert_eq!(domain.deployment().projects, deployment.projects);
     assert_eq!(domain.deployment().people, deployment.people);
     assert_eq!(domain.deployment().tasks, deployment.tasks);
@@ -986,7 +986,7 @@ fn a_start_without_pending_still_takes_switch_and_commits_wires_with_its_continu
     let number = wires_commit(&mut domain, &env);
     assert_eq!(domain.start_phase(), Some(Phase::Wires));
     crate::step(&mut domain, &env, Event::Store(StoreInput::Committed { number, fill: 23 }));
-    assert_eq!(test_access::core(&domain.engine).fill, 0, "the engine keeps fill before adoption");
+    assert_eq!(test_access::core(&domain.engine).store.fill(), 0, "the engine keeps fill before adoption");
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
     crate::release(&mut domain, &env, &mut out);
@@ -998,7 +998,7 @@ fn a_start_without_pending_still_takes_switch_and_commits_wires_with_its_continu
     };
     assert!(out.is_empty());
     crate::step(&mut domain, &env, Event::Released(released));
-    assert_eq!(test_access::core(&domain.engine).fill, 23, "the engine applies fill as it adopts");
+    assert_eq!(test_access::core(&domain.engine).store.fill(), 23, "the engine applies fill as it adopts");
 }
 
 #[test]
@@ -1274,11 +1274,11 @@ fn only_the_last_startup_census_is_handed_to_the_core_with_the_kept_fill() {
     store.fill = 24;
     store.run(&mut domain, &env, true);
     assert_eq!(domain.start_phase(), Some(jig_domain_core::start::Phase::Wires));
-    assert_eq!(test_access::core(&domain.engine).fill, 0);
+    assert_eq!(test_access::core(&domain.engine).store.fill(), 0);
     crate::try_step(&mut domain, &env, Event::Store(StoreInput::Census(census(12)))).unwrap();
     assert_eq!(deployment_census(&domain, &env), None);
     store.run(&mut domain, &env, false);
     assert!(domain.ready());
-    assert_eq!(test_access::core(&domain.engine).fill, 24);
+    assert_eq!(test_access::core(&domain.engine).store.fill(), 24);
     assert_eq!(deployment_census(&domain, &env), Some(census(12)));
 }

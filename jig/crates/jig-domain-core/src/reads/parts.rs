@@ -83,7 +83,7 @@ fn plan(core: &Core, asks: &List<PartAsk>, has_rows: bool) -> Map<u16, List<Slot
 }
 
 fn declared(core: &Core, ask: &PartAsk) -> Option<documents::parts::PartKind> {
-    for kind in &core.part_kinds {
+    for kind in core.config.part_kinds() {
         if (kind.owner, kind.kind) == (ask.owner, ask.kind) {
             return Some(*kind);
         }
@@ -289,8 +289,8 @@ pub(crate) fn inbox(
     watcher: Token,
     mut document: documents::Inbox,
 ) -> Queue<Output> {
-    let binding = core.watch_binding(watcher).expect("making inbox watch");
-    let subject = &core.view_names.get(binding.subject).expect("bound inbox subject").subject;
+    let binding = core.flights.watch_binding(watcher).expect("making inbox watch");
+    let subject = core.watches.subject(binding.subject).expect("bound inbox subject");
     let documents::Subject::Inbox { project, parts, .. } = subject else { unreachable!("inbox subject") };
     let filter = super::Filter { project: *project, goal: None };
     let mut live = List::with_capacity(document.needs.len());
@@ -327,7 +327,7 @@ pub(crate) fn inbox(
         facts: List::with_capacity(0),
         history: history::Pending::new(),
     };
-    core.watch_binding_mut(watcher).expect("making inbox watch").inbox_needs = need_tasks;
+    core.flights.watch_binding_mut(watcher).expect("making inbox watch").inbox_needs = need_tasks;
     let page = Box::new(TaskPage { live, live_next: None, ended: EndedGroup::None, ended_mark: 0 });
     watch_page(core, env, watcher, Scope::Inbox { group: super::Group::Needs, filter }, page, making)
 }
@@ -340,8 +340,8 @@ fn watch_page(
     mut page: Box<TaskPage>,
     making: Making,
 ) -> Queue<Output> {
-    let _marked = core.changed_watches.remove(&watcher);
-    let binding = core.watch_binding_mut(watcher).expect("making watch");
+    core.watches.unmark_watch(watcher);
+    let binding = core.flights.watch_binding_mut(watcher).expect("making watch");
     binding.parts = retry::Wait::None;
     let (party, sign_in) = (binding.party, binding.sign_in);
     if making.waiting.is_empty() || core.loads.reads() >= env.limits.load_slots {

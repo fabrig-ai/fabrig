@@ -98,7 +98,7 @@ fn narrow(world: &mut World) {
     let core = jig_domain_core::test_access::core(world.root.test_engine());
     let live = core.authority.policy(1).expect("live policy");
     let mut rules = core.authority.rules().clone();
-    let mut policy = core.current.policy(1).expect("configured policy").clone();
+    let mut policy = core.settings.current().policy(1).expect("configured policy").clone();
     policy.policy = live.clone();
     assert!(rules.ceiling.delegation.kinds.contains(&AUTH_KIND));
     assert!(policy.policy.ceiling.delegation.kinds.contains(&AUTH_KIND));

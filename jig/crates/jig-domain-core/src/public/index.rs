@@ -16,7 +16,7 @@ mod hooks;
 mod relations;
 
 use super::{PublicCounts, PublicLine};
-use crate::PublicIndexLimits;
+use crate::{PublicIndexLimits, admission::projects::Projects};
 use alloc::boxed::Box;
 pub(crate) use hooks::{follow, publish, restored};
 use jig_domain_tasks as tasks;
@@ -95,7 +95,7 @@ pub(crate) enum Change {
 /// A decision's borrow, including the ending row after it leaves the live arena.
 pub(crate) struct CoreTasks<'a> {
     tasks: &'a tasks::Domain,
-    names: &'a Map<u32, Box<str>>,
+    projects: &'a Projects,
     changed: Option<&'a tasks::TaskRecord>,
 }
 
@@ -123,7 +123,7 @@ impl Index {
         self.pending(project);
         let Some(slot) = self.projects.get_mut(&project) else { return };
         if slot.is_none() {
-            *slot = Some(Project::new(core.names.get(&project).expect("public project has a name"), *limits));
+            *slot = Some(Project::new(core.projects.name(project).expect("public project has a name"), *limits));
         }
         slot.as_mut().expect("built entry").rebuild(core, *limits, project, self.depth);
     }

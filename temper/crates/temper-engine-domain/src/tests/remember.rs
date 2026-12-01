@@ -532,7 +532,7 @@ fn a_refused_remember_call_writes_nothing() {
         assert!(out.is_empty(), "{rule}: no further load");
         assert!(domain.work.is_empty(), "{rule}: no write");
         assert_eq!(rendered(&mut domain), C::Remember(Box::new(Answer::Refused(expected))), "{rule}");
-        assert!(!test_access::core(&domain.engine).call_parts.contains_key(&key), "{rule}: no call record");
+        assert!(test_access::core(&domain.engine).calls.decision(key).is_none(), "{rule}: no call record");
         domain.archive_reads.reclaim();
         if !busy(&load) {
             assert!(domain.archive_reads.is_empty(), "{rule}: no retained read");

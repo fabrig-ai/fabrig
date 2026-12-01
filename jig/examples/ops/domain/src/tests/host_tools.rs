@@ -287,7 +287,7 @@ fn a_staged_effect_is_forgotten_on_each_fence_or_moved_into_its_decision() {
     let key = core::CallKey { task: run.run.raw(), attempt: run.attempt.raw(), completion: 1, position: 0 };
     let core = test_access::core(&domain.engine);
     assert!(
-        core.call_pending(key) || core.call_parts.contains_key(&key),
+        core.call_pending(key) || core.calls.decision(key).is_some(),
         "the effect entered the usual effect decision"
     );
 

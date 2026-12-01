@@ -32,7 +32,7 @@ impl Core {
     /// Default readiness also joins at most models × accounts × hosts, without reserving slots.
     #[must_use = "retain the checked choice or its waiting reason"]
     pub fn run_choice(&self, task: u64) -> Result<RunChoice, RunWait> {
-        self.run_choice_for_policy(task, None, (self.run_now, self.run_wall))
+        self.run_choice_for_policy(task, None, (self.decision.now(), self.decision.wall()))
     }
 
     /// Reuse a policy already chosen from this immutable core during admission.
@@ -73,7 +73,7 @@ impl Core {
         let candidates = self.accounts.candidates(
             super::coverage::payer(payer),
             provider,
-            self.settings.model_ways(&policy.model),
+            self.settings.configured().model_ways(&policy.model),
             preferred,
             excluded,
             coverage.as_slice(),
@@ -105,7 +105,7 @@ impl Core {
                 let selection = self.accounts.select(
                     super::coverage::payer(payer),
                     provider,
-                    self.settings.model_ways(&policy.model),
+                    self.settings.configured().model_ways(&policy.model),
                     Some(*account),
                     None,
                     coverage.as_slice(),
@@ -191,7 +191,7 @@ impl Core {
                 }
             }
             if binding.is_none() {
-                let mut ways = self.settings.model_ways(model);
+                let mut ways = self.settings.configured().model_ways(model);
                 ways.program = false;
                 if let accounts::Selection::Chosen { account, source } =
                     self.accounts.select(super::coverage::payer(payer), other, ways, None, None, coverage, facts, now)
@@ -201,7 +201,7 @@ impl Core {
             }
             let Some(binding) = binding else { continue };
             let kind = self.accounts.source(binding.source).expect("selected source").kind;
-            if self.settings.model_endpoint(model, kind).is_none()
+            if self.settings.configured().model_endpoint(model, kind).is_none()
                 || (kind == accounts::Kind::Program && model.program != policy.model.program)
             {
                 continue;
@@ -216,7 +216,7 @@ impl Core {
     }
 
     pub(crate) fn provider(&self, model: &crate::Model) -> Option<u32> {
-        self.settings.llm_providers.get(model.provider)?;
+        self.settings.configured().llm_providers.get(model.provider)?;
         Some(model.provider)
     }
 }
@@ -228,7 +228,7 @@ impl Core {
     /// Recheck recorded identities before a newly placed assignment leaves.
     #[must_use]
     pub(crate) fn claim_bindings_usable(&self, task: u64, attempt: u64) -> bool {
-        let Some(proof) = self.proofs.get(&task) else { return false };
+        let Some(proof) = self.runs.proof(task) else { return false };
         if proof.attempt != attempt || proof.accounts.is_empty() {
             return false;
         }
@@ -239,7 +239,7 @@ impl Core {
             Some(channel) => channel,
             None => match proof.host {
                 fleet::HostKind::Engine => {
-                    let Some(number) = self.own_worker else { return false };
+                    let Some(number) = self.config.own_worker() else { return false };
                     let Some(position) = number.checked_sub(1) else { return false };
                     let Some(channel) = self.fleet.worker_channel(position) else { return false };
                     channel
@@ -257,12 +257,12 @@ impl Core {
         let main = &policy.model;
         let main_provider = self.provider(main);
         for binding in &proof.accounts {
-            let mut ways = self.settings.model_ways(main);
+            let mut ways = self.settings.configured().model_ways(main);
             if main_provider != Some(binding.provider) {
                 ways = accounts::Ways { program: false, direct: false };
                 for model in &policy.alternatives {
                     if self.provider(model) == Some(binding.provider) {
-                        ways.direct |= self.settings.model_ways(model).direct;
+                        ways.direct |= self.settings.configured().model_ways(model).direct;
                     }
                 }
             }
@@ -274,7 +274,7 @@ impl Core {
                 None,
                 coverage.as_slice(),
                 facts.as_slice(),
-                self.run_now,
+                self.decision.now(),
             );
             if selected != (accounts::Selection::Chosen { account: binding.account, source: binding.source }) {
                 return false;
@@ -295,11 +295,11 @@ impl Core {
             &policy,
             main_binding,
             (facts.as_slice(), coverage.as_slice()),
-            self.run_now,
+            self.decision.now(),
         );
         if !eligible || bindings.as_ref() != proof.accounts.as_ref() {
             return false;
         }
-        self.credentials_ready(task, self.run_now)
+        self.credentials_ready(task, self.decision.now())
     }
 }

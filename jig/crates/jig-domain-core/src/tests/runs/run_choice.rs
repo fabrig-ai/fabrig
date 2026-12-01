@@ -62,7 +62,7 @@ pub(in crate::tests) fn host_with_endpoints(
     bounds.program_endpoints = endpoints;
     let mut declared: Vec<_> = names
         .iter()
-        .filter_map(|name| core.settings.models.iter().find(|model| model.name.as_ref() == *name))
+        .filter_map(|name| core.settings.configured().models.iter().find(|model| model.name.as_ref() == *name))
         .map(|model| EndpointBound { endpoint: model.endpoint, window: 8192, output: 1024 })
         .collect();
     declared.sort_by_key(|endpoint| endpoint.endpoint);
@@ -102,6 +102,10 @@ pub(in crate::tests) fn host_with_endpoints(
     }
 }
 fn ready(none: bool) -> (Core, Limits) {
+    ready_configured(none, None, None)
+}
+
+fn ready_configured(none: bool, own_worker: Option<u32>, planner: Option<u16>) -> (Core, Limits) {
     let (base, mut limits) = core();
     limits.accounts.accounts = 4;
     limits.accounts.holder_accounts = 4;
@@ -109,6 +113,7 @@ fn ready(none: bool) -> (Core, Limits) {
     limits.fleet.workers = 2;
     limits.run_bytes = 4096;
     let mut config = config(41);
+    config.own_worker = own_worker;
     let mut same = scripted_model();
     same.name = b"same".as_slice().into();
     let mut other = scripted_model();
@@ -127,9 +132,13 @@ fn ready(none: bool) -> (Core, Limits) {
         offers: accounts::Offers { sign_in: !none, key: false, programs: Box::new([]) },
     };
     config.settings.llm_providers.providers = Box::new([config.settings.llm_providers.providers[0].clone(), provider]);
-    let mut core = seeded_core(config, &limits).expect("fixture core configuration");
+    let mut declarations = empty_declarations(&config);
+    for declaration in &mut declarations {
+        declaration.plans = planner == Some(declaration.connector.0);
+    }
+    let mut core = seeded_core_with_declarations(config, &declarations, &limits).expect("fixture core configuration");
     core.people = base.people;
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     restore_key_account(&mut core, &limits, 0, 1, 1);
     if !none {
         restore_key_account(&mut core, &limits, 3, 2, 2);
@@ -151,7 +160,7 @@ fn a_precomputed_policy_keeps_its_model_and_matching_host() {
     policy.alternatives = Box::new([policy.model.clone(), policy.alternatives[0].clone()]);
     policy.model = main;
     let choice = core
-        .run_choice_for_policy(TASK, Some(policy.clone()), (core.run_now, core.run_wall))
+        .run_choice_for_policy(TASK, Some(policy.clone()), (core.decision.now(), core.decision.wall()))
         .expect("precomputed policy is usable");
     assert_eq!(choice.policy, policy, "the account and host probe keeps the supplied policy");
     assert_eq!(choice.placement.channel, SECOND, "only the second host serves its main model");
@@ -173,7 +182,7 @@ fn placement_worker(core: &mut Core, limits: &Limits, worker: u32, channel: Toke
     fleet_event(
         core,
         limits,
-        core.run_wall,
+        core.decision.wall(),
         fleet::Event::Hello {
             worker,
             channel,
@@ -208,10 +217,10 @@ fn a_suspension_overrides_affinity_and_free_room_only_before_its_until() {
         assert_eq!(core.run_choice(TASK).unwrap().placement.channel, FIRST, "ordinary placement");
         suspended_on_second(&mut core, &limits);
         assert_eq!(core.run_choice(TASK).unwrap().placement.channel, SECOND);
-        core.run_wall = RESUME_UNTIL;
+        core.decision.set_clock(core.decision.now(), RESUME_UNTIL);
         assert_eq!(core.run_choice(TASK).unwrap().placement.channel, FIRST, "the window excludes equality");
         assert_eq!(document_wait(&core, &limits), None);
-        core.run_wall = Wall::from_nanos(101);
+        core.decision.set_clock(core.decision.now(), Wall::from_nanos(101));
         assert_eq!(core.run_choice(TASK).unwrap().placement.channel, FIRST, "expired suspension");
     }
 }
@@ -352,7 +361,7 @@ fn an_unavailable_suspension_worker_is_not_replaced_or_explained_by_another_host
             Some(TaskRunWait::Worker { worker: 2, until: RESUME_UNTIL }),
             "{unavailable:?}"
         );
-        core.run_wall = RESUME_UNTIL;
+        core.decision.set_clock(core.decision.now(), RESUME_UNTIL);
         if let Unavailable::RefusedHello = unavailable {
             let Some(TaskRunWait::Refused(_)) = document_wait(&core, &limits) else {
                 panic!("the expired window permits the hello refusal");
@@ -381,7 +390,7 @@ fn a_suspended_task_waits_for_its_paused_worker_until_it_resumes_or_the_window_e
         );
         assert_eq!(core.run_choice(TASK).unwrap().placement.channel, SECOND);
         fleet_event(&mut core, &limits, Wall::EPOCH, fleet::Event::Paused { channel: SECOND, state });
-        core.run_wall = RESUME_UNTIL;
+        core.decision.set_clock(core.decision.now(), RESUME_UNTIL);
         assert_eq!(core.run_choice(TASK).unwrap().placement.channel, FIRST);
         assert_eq!(document_wait(&core, &limits), None);
     }
@@ -411,9 +420,12 @@ fn a_suspended_tasks_account_and_credential_waits_still_name_their_cause() {
     let (mut core, limits) = ready(false);
     suspended_on_second(&mut core, &limits);
     assert_eq!(core.run_choice(TASK).unwrap().placement.channel, SECOND);
-    assert_eq!(core.workspace_credentials.insert(TASK, Box::new([7])), Ok(None));
+    assert_eq!(core.preparation.keep_credentials(TASK, Box::new([7])), None);
     let context = core.tasks.run_context(TASK).unwrap();
-    assert_eq!(core.run_admission(&context, core.run_wall, Box::new([])), RunAdmission::Wait(RunWait::Credential));
+    assert_eq!(
+        core.run_admission(&context, core.decision.wall(), Box::new([])),
+        RunAdmission::Wait(RunWait::Credential)
+    );
     assert_eq!(document_wait(&core, &limits), Some(TaskRunWait::Credential));
 }
 
@@ -425,10 +437,10 @@ fn restored_claims_pass_their_worker_setting_as_a_position() {
         let mut proof = RunProof::claimed(TASK, 7, 7, None, fleet::HostKind::Worker);
         proof.worker = number;
         proof.crossed = crossed;
-        core.proofs.insert(TASK, proof).unwrap();
+        core.runs.seed_proof(TASK, proof);
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         core.adopt(&env, TASK, 7, 0);
-        let position = match core.adopted.pop().expect("restored claim") {
+        let position = match core.lifecycle.pop_adoption().expect("restored claim") {
             fleet::Event::Adopt { worker, .. } if !crossed => worker,
             fleet::Event::Cross { worker, .. } if crossed => worker,
             other => panic!("restored claim: {other:?}"),
@@ -475,8 +487,8 @@ fn a_due_agent_s_readiness_is_its_admission_in_every_state() {
             State::Usable | State::NoHost | State::Limited | State::BudgetWithoutHost => false,
         };
         if credential {
-            assert_eq!(core.workspace_credentials.insert(TASK, Box::new([7])), Ok(None));
-            assert!(!core.credentials_ready(TASK, core.run_now));
+            assert_eq!(core.preparation.keep_credentials(TASK, Box::new([7])), None);
+            assert!(!core.credentials_ready(TASK, core.decision.now()));
         }
         let mut row = core.tasks.task(TASK).unwrap().clone();
         let changed = match state {
@@ -486,7 +498,7 @@ fn a_due_agent_s_readiness_is_its_admission_in_every_state() {
             }
             State::DeadlineWithCredential => {
                 row.authority.budget.deadline = Some(Wall::EPOCH);
-                core.run_wall = Wall::from_nanos(1);
+                core.decision.set_clock(core.decision.now(), Wall::from_nanos(1));
                 true
             }
             State::Usable | State::NoHost | State::Limited | State::Credential => false,
@@ -503,11 +515,11 @@ fn a_due_agent_s_readiness_is_its_admission_in_every_state() {
         });
         let context = core.tasks.run_context(TASK).unwrap();
         assert_eq!(core.tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due), "{state:?}");
-        assert_eq!(core.run_admission(&context, core.run_wall, Box::new([])), expected, "{state:?}");
-        assert_eq!(core.agent_ready(TASK, false, core.run_now, core.run_wall), is_ready, "{state:?}");
-        core.due.insert(TASK, false).expect("due fixture fits");
-        assert_eq!(core.due_ready(core.run_now, core.run_wall), is_ready, "{state:?}");
-        assert_eq!(core.take_due(core.run_now, core.run_wall).is_some(), is_ready, "{state:?}");
+        assert_eq!(core.run_admission(&context, core.decision.wall(), Box::new([])), expected, "{state:?}");
+        assert_eq!(core.agent_ready(TASK, false, core.decision.now(), core.decision.wall()), is_ready, "{state:?}");
+        core.preparation.remember_due(TASK, false);
+        assert_eq!(core.due_ready(core.decision.now(), core.decision.wall()), is_ready, "{state:?}");
+        assert_eq!(core.take_due(core.decision.now(), core.decision.wall()).is_some(), is_ready, "{state:?}");
     }
 }
 
@@ -539,7 +551,7 @@ fn run_and_job_checks_move_only_the_suspended_tasks_deadline() {
             assert_eq!(admission, RunAdmission::Hold(tasks::Hold::Deadline));
             assert_eq!(job, Err(RunAdmission::Hold(tasks::Hold::Deadline)));
             // A credential wait cannot hide the moved deadline's hold.
-            assert_eq!(core.workspace_credentials.insert(TASK, Box::new([7])), Ok(None));
+            assert_eq!(core.preparation.keep_credentials(TASK, Box::new([7])), None);
             assert_eq!(
                 core.run_admission(&context, minute(at), Box::new([])),
                 RunAdmission::Hold(tasks::Hold::Deadline)
@@ -561,7 +573,7 @@ fn a_due_procedure_steps_before_a_due_agent() {
     const LATER: Wall = Wall::from_nanos(1);
     for (same_goal, later) in [(true, false), (true, true), (false, false)] {
         let (mut core, limits) = tree_core();
-        core.opened = true;
+        core.lifecycle.set_opened_for_test(true);
         let (creator, funder, agent_priority, procedure_priority) = if same_goal {
             let mut goal = new_row(&core, GOAL, PERIOD, Some(1));
             goal.numbers.budget = 300;
@@ -640,7 +652,7 @@ fn a_lower_numbered_goals_waiting_run_starts_first() {
         (Some(1), Some(1), EARLIER, OLDER),
     ] {
         let (mut core, limits) = tree_core();
-        core.opened = true;
+        core.lifecycle.set_opened_for_test(true);
         for (task, priority, since) in [(OLDER, older_priority, EARLIER), (NEWER, newer_priority, newer_since)] {
             let row = new_row(&core, task, tasks::Funder::Period { project: 1, period: 1 }, priority);
             fixtures::make_batch_at(&mut core, &limits, tasks::Party::Person(1), Box::new([row]), since);
@@ -695,7 +707,7 @@ fn a_lower_numbered_goals_waiting_run_starts_first() {
         );
         while out.pop().is_some() {}
         for task in [NEWER, OLDER] {
-            core.due.insert(task, false).expect("due fixture fits");
+            core.preparation.remember_due(task, false);
         }
         let env = Env { now: Time::ZERO, wall: LATER, limits };
         assert_ne!(core.due(env.now, env.wall), Some(Timer::Activate), "both runs wait for the occupied slot");
@@ -722,8 +734,11 @@ fn a_lower_numbered_goals_waiting_run_starts_first() {
         for (task, remaining) in [(expected, 1), (other, 0)] {
             assert_eq!(core.due(env.now, env.wall), Some(Timer::Activate), "the freed slot makes work eligible");
             drop(fire(&mut core, &env, Timer::Activate));
-            assert!(core.contexts.contains_key(&task), "task {task} prepares: {older_priority:?}, {newer_priority:?}");
-            assert_eq!(core.due.len(), remaining, "each fire takes exactly one task");
+            assert!(
+                core.preparation.contexts().contains_key(&task),
+                "task {task} prepares: {older_priority:?}, {newer_priority:?}"
+            );
+            assert_eq!(core.preparation.due_tasks().len(), remaining, "each fire takes exactly one task");
         }
     }
 }
@@ -777,9 +792,9 @@ fn a_none_provider_is_retained_without_a_credential_grant() {
 fn an_unknown_reset_wait_has_no_readiness_spin_after_a_long_advance() {
     let (mut core, limits) = ready(false);
     account(&mut core, &limits, accounts::Event::Limited { account: 1, reset: None });
-    core.run_now = Time::ZERO.saturating_add(Duration::from_secs(1_000_000));
-    core.due.insert(TASK, false).expect("due fixture fits");
-    assert!(!core.due_ready(core.run_now, core.run_wall));
+    core.decision.set_clock(Time::ZERO.saturating_add(Duration::from_secs(1_000_000)), core.decision.wall());
+    core.preparation.remember_due(TASK, false);
+    assert!(!core.due_ready(core.decision.now(), core.decision.wall()));
     assert_eq!(
         core.run_choice(TASK),
         Err(RunWait::Account {
@@ -797,13 +812,13 @@ fn adoption_uses_recorded_sources_through_refresh_and_removal() {
     let mut proof = RunProof::claimed(TASK, 7, 7, None, fleet::HostKind::Worker);
     proof.placement = Some(FIRST);
     proof.accounts = Box::new([authority::AccountBinding { provider: 2, account: 3, source: 2 }]);
-    core.proofs.insert(TASK, proof).unwrap();
+    core.runs.seed_proof(TASK, proof);
     for usable in [true, false] {
         if !usable {
             account(&mut core, &limits, accounts::Event::Limited { account: 2, reset: None });
         }
         core.adopt(&Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, TASK, 7, 0);
-        let fleet::Event::Adopt { holds, grants, .. } = core.adopted.pop().unwrap() else {
+        let fleet::Event::Adopt { holds, grants, .. } = core.lifecycle.pop_adoption().unwrap() else {
             panic!("recorded adoption")
         };
         assert_eq!(holds.as_ref(), [fleet::GrantName { table: GrantTable::Accounts, account: 2 }]);
@@ -811,12 +826,13 @@ fn adoption_uses_recorded_sources_through_refresh_and_removal() {
         if let Some(grant) = grants.first() {
             assert_eq!(grant.account, 2);
         }
-        core.unreported_restored.remove(&TASK);
+        core.runs.take_restored_report(TASK);
     }
-    core.proofs.get_mut(&TASK).unwrap().accounts[0] =
-        authority::AccountBinding { provider: 1, account: 99, source: 99 };
+    core.runs.proof_mut(TASK).unwrap().accounts[0] = authority::AccountBinding { provider: 1, account: 99, source: 99 };
     core.adopt(&Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, TASK, 7, 0);
-    let fleet::Event::Adopt { grants, .. } = core.adopted.pop().unwrap() else { panic!("removed source history") };
+    let fleet::Event::Adopt { grants, .. } = core.lifecycle.pop_adoption().unwrap() else {
+        panic!("removed source history")
+    };
     assert!(grants.is_empty(), "the usable source 1 cannot replace removed source 99");
 }
 
@@ -864,7 +880,7 @@ fn terminal_after_zero_reset(account_terminal: bool) -> tasks::Tries {
     proof.accounts = Box::new([authority::AccountBinding { provider: 1, account: 0, source: 1 }]);
     proof.account_failure = Some(1);
     proof.account_terminal = account_terminal;
-    core.proofs.insert(TASK, proof).unwrap();
+    core.runs.seed_proof(TASK, proof);
     let _out = step_answer(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
@@ -927,7 +943,7 @@ fn a_shutdown_answer_uses_its_worker_and_current_restart_window() {
         limits.fleet.restart_wait = window;
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         claim_account_run(&mut core, &env, 7);
-        core.proofs.insert(TASK, RunProof::claimed(TASK, 7, 7, None, fleet::HostKind::Worker)).unwrap();
+        core.runs.seed_proof(TASK, RunProof::claimed(TASK, 7, 7, None, fleet::HostKind::Worker));
         drop(crate::routing::decide_work(
             &mut core,
             &env,
@@ -938,7 +954,7 @@ fn a_shutdown_answer_uses_its_worker_and_current_restart_window() {
                 terminal: terminal_fixture(fleet::Outcome::Stopped),
             },
         ));
-        let end = &core.proofs.get(&TASK).unwrap().terminal.as_ref().unwrap().end;
+        let end = &core.runs.proof(TASK).unwrap().terminal.as_ref().unwrap().end;
         assert_eq!(
             *end,
             if let Some(worker) = worker {
@@ -984,7 +1000,7 @@ fn a_usable_terminal_pauses_each_claim_without_spending_a_try() {
         proof.accounts = Box::new([authority::AccountBinding { provider: 1, account: 0, source: 1 }]);
         proof.account_failure = Some(1);
         proof.account_terminal = true;
-        core.proofs.insert(TASK, proof).unwrap();
+        core.runs.seed_proof(TASK, proof);
         drop(step_answer(&mut core, &env, account_run_answer(attempt)));
         let row = core.tasks.task(TASK).unwrap();
         assert_ne!(
@@ -1009,7 +1025,7 @@ fn a_usable_terminal_pauses_each_claim_without_spending_a_try() {
         assert_eq!(reason.as_ref(), b"account 0's source ended the run and is usable again");
         assert!(reason.len() <= skein_lib::usize_of(tasks::REASON_BYTES));
         let paused = row.phase.clone();
-        core.due.insert(TASK, false).expect("due fixture fits");
+        core.preparation.remember_due(TASK, false);
         env.now = Time::from_nanos(until.as_nanos() - 1);
         env.wall = Wall::from_nanos(until.as_nanos() - 1);
         let out = fire(&mut core, &env, Timer::Tasks);
@@ -1019,15 +1035,15 @@ fn a_usable_terminal_pauses_each_claim_without_spending_a_try() {
             }
         }
         assert_eq!(core.tasks.task(TASK).unwrap().phase, paused);
-        assert!(!core.due_ready(core.run_now, core.run_wall));
-        assert!(core.take_due(core.run_now, core.run_wall).is_none());
+        assert!(!core.due_ready(core.decision.now(), core.decision.wall()));
+        assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
         claim_account_run(&mut core, &env, attempt + 1);
         assert_eq!(core.tasks.task(TASK).unwrap().phase, paused, "no claim before the pause ends");
         env.now = Time::from_nanos(until.as_nanos() + 1);
         env.wall = Wall::from_nanos(until.as_nanos() + 1);
         drop(fire(&mut core, &env, Timer::Tasks));
         assert_eq!(core.tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
-        assert_eq!(core.take_due(core.run_now, core.run_wall).unwrap().task, TASK);
+        assert_eq!(core.take_due(core.decision.now(), core.decision.wall()).unwrap().task, TASK);
         assert_eq!(core.run_choice(TASK).unwrap().accounts[0].account, 0);
         claim_account_run(&mut core, &env, attempt + 1);
         assert_eq!(
@@ -1052,9 +1068,9 @@ fn an_unusable_terminal_rechecks_and_waits_for_its_account() {
         proof.accounts = Box::new([authority::AccountBinding { provider: 1, account: 0, source: 1 }]);
         proof.account_failure = Some(1);
         proof.account_terminal = true;
-        core.proofs.insert(TASK, proof).unwrap();
+        core.runs.seed_proof(TASK, proof);
         drop(step_answer(&mut core, &env, account_run_answer(7)));
-        assert_eq!(core.proofs.get(&TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Recheck);
+        assert_eq!(core.runs.proof(TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Recheck);
         let row = core.tasks.task(TASK).unwrap();
         assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
         assert_eq!(row.tries, tasks::Tries::NONE);
@@ -1064,9 +1080,9 @@ fn an_unusable_terminal_rechecks_and_waits_for_its_account() {
             core.run_choice(TASK),
             Err(RunWait::Account { account: Some(0), source: Some(1), why: accounts::WaitWhy::Source(source.state) })
         );
-        core.due.insert(TASK, false).expect("due fixture fits");
-        assert!(!core.due_ready(core.run_now, core.run_wall));
-        assert!(core.take_due(core.run_now, core.run_wall).is_none());
+        core.preparation.remember_due(TASK, false);
+        assert!(!core.due_ready(core.decision.now(), core.decision.wall()));
+        assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
     }
 }
 
@@ -1074,7 +1090,7 @@ fn an_unusable_terminal_rechecks_and_waits_for_its_account() {
 fn a_retained_due_context_is_refreshed_before_preparation() {
     let (mut core, _) = ready(false);
     crate::routing::children::remember_due(&mut core, TASK, false);
-    let current = core.take_due(core.run_now, core.run_wall).unwrap();
+    let current = core.take_due(core.decision.now(), core.decision.wall()).unwrap();
     assert_eq!(current.payer, tasks::Payer::Project(1));
     assert_eq!(current.numbers.budget, 100);
 }
@@ -1082,14 +1098,14 @@ fn a_retained_due_context_is_refreshed_before_preparation() {
 #[test]
 fn a_held_tasks_due_context_leaves_the_queue() {
     let (mut core, limits) = ready(false);
-    core.due.insert(TASK, false).expect("due fixture fits");
+    core.preparation.remember_due(TASK, false);
     drop(watch_outputs(
         &mut core,
         &limits,
         CoreEvent::Tasks(tasks::Event::HoldTask { task: TASK, why: tasks::Hold::Uncertain { entry: 1 } }),
     ));
-    assert!(core.take_due(core.run_now, core.run_wall).is_none());
-    assert!(core.due.is_empty());
+    assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
+    assert!(core.preparation.due_tasks().is_empty());
 }
 
 #[test]
@@ -1111,7 +1127,7 @@ fn a_task_document_preserves_an_unknown_account_reset() {
 #[test]
 fn a_task_document_distinguishes_an_application_credential_wait() {
     let (mut core, limits) = ready(false);
-    core.workspace_credentials.insert(TASK, Box::new([7])).unwrap();
+    drop(core.preparation.keep_credentials(TASK, Box::new([7])));
     let document = task_from_row(&core, &limits, 1, core.tasks.task(TASK).unwrap(), Wall::EPOCH).unwrap();
     assert_eq!(document.run_wait, Some(TaskRunWait::Credential));
 }
@@ -1151,9 +1167,8 @@ fn a_progress_count_leaves_due_task_watches_unmarked() {
         },
         &mut out,
     );
-    let subject =
-        core.view_names.insert(WatchedSubject { subject: Subject::Task { task: TASK }, watchers: 1 }).unwrap();
-    core.fly(flight::Flight::Watch {
+    let subject = core.watches.bind_subject(Subject::Task { task: TASK }).unwrap();
+    core.flights.fly(flight::Flight::Watch {
         watcher: Token::new(99),
         binding: WatchBinding {
             party: 1,
@@ -1175,7 +1190,7 @@ fn a_progress_count_leaves_due_task_watches_unmarked() {
             report: fleet::Report::Count { kind: CountKind::TextArrived, elapsed: Duration::ZERO, count: 1 },
         }),
     );
-    assert!(core.changed_views.is_empty());
+    assert!(core.watches.subject_marks().is_empty());
 }
 
 const OWNER: u64 = 1;
@@ -1195,11 +1210,12 @@ pub(in crate::tests) fn inventory(core: &mut Core, limits: &Limits, channel: Tok
 }
 pub(in crate::tests) fn placement_fleet(core: &Core, limits: &Limits) -> fleet::Domain {
     let mut config = config(41);
-    config.settings.models = core.settings.models.clone();
+    config.settings.models = core.settings.configured().models.clone();
     config.defaults.charters[0].hosts = core.charter(1).unwrap().hosts;
     config.defaults.charters[0].policy = core.charter(1).unwrap().policy.clone();
-    config.defaults.charters[0].policy.alternatives = core.settings.models[1..].into();
-    let mut fleet = fixtures::restored_fleet_for(limits, fleet_needs::configured(&config, limits), core.own_worker);
+    config.defaults.charters[0].policy.alternatives = core.settings.configured().models[1..].into();
+    let mut fleet =
+        fixtures::restored_fleet_for(limits, fleet_needs::configured(&config, limits), core.config.own_worker());
     fleet.configure_workers(crate::limits::problems(&config.defaults.workers, limits).unwrap());
     fleet
 }
@@ -1216,13 +1232,32 @@ fn placement_with_accounts(
     personal_first: bool,
     extra: Vec<accounts::Stored>,
 ) -> (Core, Limits) {
-    let (mut core, limits) = ready(false);
-    core.current.test_charter_mut(1).policy.alternatives = Box::new([]);
+    placement_on(ready(false), main_holder, login_holder, personal_first, extra)
+}
+
+pub(super) fn placement_with_worker_and_planner(
+    main_holder: accounts::Holder,
+    login_holder: accounts::Holder,
+    personal_first: bool,
+    own_worker: Option<u32>,
+    planner: Option<u16>,
+) -> (Core, Limits) {
+    placement_on(ready_configured(false, own_worker, planner), main_holder, login_holder, personal_first, Vec::new())
+}
+
+fn placement_on(
+    (mut core, limits): (Core, Limits),
+    main_holder: accounts::Holder,
+    login_holder: accounts::Holder,
+    personal_first: bool,
+    extra: Vec<accounts::Stored>,
+) -> (Core, Limits) {
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives = Box::new([]);
     if personal_first {
-        core.settings.models[0].program = Some(b"claude_code".as_slice().into());
-        core.current.test_charter_mut(1).policy.model.program = Some(b"claude_code".as_slice().into());
+        core.settings.configured_mut().models[0].program = Some(b"claude_code".as_slice().into());
+        core.settings.current_mut().test_charter_mut(1).policy.model.program = Some(b"claude_code".as_slice().into());
     }
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     let program_account = if main_holder == login_holder { 0 } else { 2 };
     let mut records = vec![
         accounts::Stored::Account {
@@ -1385,7 +1420,7 @@ fn a_direct_run_takes_a_worker_without_kept_logins() {
 #[test]
 fn an_unnamed_kept_login_closes_a_host() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Deployment, accounts::Holder::Party(OWNER), false);
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     restore_key_account(&mut core, &limits, 0, 1, 1);
     account(&mut core, &limits, accounts::Event::Want);
     granted(&mut core, &limits, 1);
@@ -1435,11 +1470,15 @@ fn two_people_s_kept_logins_close_a_host() {
 }
 #[test]
 fn the_engine_never_takes_a_program_source() {
-    let (mut core, limits) = placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
-    core.current.test_charter_mut(1).hosts = fleet::Kinds::Engine;
-    let mut limits = limits;
+    let (mut core, mut limits) = placement_with_worker_and_planner(
+        accounts::Holder::Party(OWNER),
+        accounts::Holder::Party(OWNER),
+        true,
+        Some(fixtures::OWN_POSITION + 1),
+        None,
+    );
+    core.settings.current_mut().test_charter_mut(1).hosts = fleet::Kinds::Engine;
     limits.fleet.engine_slots = 1;
-    core.own_worker = Some(fixtures::OWN_POSITION + 1);
     core.fleet = placement_fleet(&core, &limits);
     host(&mut core, &limits, fixtures::ENGINE, &[b"scripted"]);
     assert_eq!(
@@ -1473,7 +1512,8 @@ fn a_retained_provider_binds_an_account_the_rule_allows() {
     }
     let (mut core, limits) =
         placement_with_accounts(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), false, extra);
-    core.current.test_charter_mut(1).policy.alternatives = Box::new([core.settings.models[2].clone()]);
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives =
+        Box::new([core.settings.configured().models[2].clone()]);
     granted(&mut core, &limits, 7);
     granted(&mut core, &limits, 6);
     let choice = core.run_choice(TASK).unwrap();
@@ -1495,7 +1535,7 @@ fn a_login_kept_after_the_check_fails_the_assignment_recheck() {
     let mut proof = RunProof::claimed(TASK, 7, 7, None, choice.placement.kind);
     proof.placement = Some(choice.placement.channel);
     proof.accounts = choice.accounts;
-    core.proofs.insert(TASK, proof).unwrap();
+    core.runs.seed_proof(TASK, proof);
     inventory(&mut core, &limits, FIRST, Box::new([login(b"personal", LoginState::Usable)]));
     assert!(!core.claim_bindings_usable(TASK, 7));
 }
@@ -1533,8 +1573,9 @@ fn a_declared_model_s_account_takes_no_program_source() {
             },
         ],
     );
-    core.settings.models[2].program = Some(b"claude_code".as_slice().into());
-    core.current.test_charter_mut(1).policy.alternatives = Box::new([core.settings.models[2].clone()]);
+    core.settings.configured_mut().models[2].program = Some(b"claude_code".as_slice().into());
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives =
+        Box::new([core.settings.configured().models[2].clone()]);
     let mut out = Queue::uncapped();
     fleet::step(
         &mut core.fleet,
@@ -1558,8 +1599,9 @@ fn a_declared_model_s_account_takes_no_program_source() {
 #[test]
 fn a_declared_model_with_mains_program_shares_mains_account() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
-    core.settings.models[1].program = core.settings.models[0].program.clone();
-    core.current.test_charter_mut(1).policy.alternatives = Box::new([core.settings.models[1].clone()]);
+    core.settings.configured_mut().models[1].program = core.settings.configured().models[0].program.clone();
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives =
+        Box::new([core.settings.configured().models[1].clone()]);
     core.fleet = placement_fleet(&core, &limits);
     let mut out = Queue::uncapped();
     fleet::step(
@@ -1581,7 +1623,7 @@ fn a_declared_model_with_mains_program_shares_mains_account() {
         choice.accounts.as_ref(),
         &[authority::AccountBinding { provider: 1, account: 0, source: PERSONAL_SOURCE }]
     );
-    assert_eq!(choice.policy.alternatives.as_ref(), core::slice::from_ref(&core.settings.models[1]));
+    assert_eq!(choice.policy.alternatives.as_ref(), core::slice::from_ref(&core.settings.configured().models[1]));
 }
 
 fn fleet_event(core: &mut Core, limits: &Limits, wall: Wall, event: fleet::Event) {
@@ -1598,7 +1640,7 @@ fn due_and_preparing_documents_refine_only_the_host_wait_from_an_actual_refused_
         let (mut core, mut limits) = ready(false);
         limits.fleet.history = 0;
         limits.fleet.engine_slots = 1;
-        core.current.test_charter_mut(1).hosts = fleet::Kinds::Both;
+        core.settings.current_mut().test_charter_mut(1).hosts = fleet::Kinds::Both;
         let mut configuration = config(41);
         configuration.defaults.charters[0].hosts = fleet::Kinds::Both;
         let needs = fleet_needs::configured(&configuration, &limits);
@@ -1640,12 +1682,12 @@ fn due_and_preparing_documents_refine_only_the_host_wait_from_an_actual_refused_
         }));
         assert_eq!(document_wait(&core, &limits), expected);
         assert!(core.fleet.hello_refusals().is_empty());
-        core.current.test_charter_mut(1).hosts = match kind {
+        core.settings.current_mut().test_charter_mut(1).hosts = match kind {
             fleet::HostKind::Engine => fleet::Kinds::Workers,
             fleet::HostKind::Worker => fleet::Kinds::Engine,
         };
         assert_eq!(document_wait(&core, &limits), Some(TaskRunWait::Host), "another kind cannot explain this task");
-        core.current.test_charter_mut(1).hosts = fleet::Kinds::Both;
+        core.settings.current_mut().test_charter_mut(1).hosts = fleet::Kinds::Both;
         send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(FIRST), task: TASK });
         assert_eq!(core.tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
         assert_eq!(document_wait(&core, &limits), expected);
@@ -1944,7 +1986,7 @@ fn a_standing_refusal_does_not_replace_account_or_credential_waits_or_placed_wor
         },
     );
     assert_eq!(document_wait(&core, &limits), None, "an admitted compatible path remains usable");
-    core.workspace_credentials.insert(TASK, Box::new([7])).unwrap();
+    drop(core.preparation.keep_credentials(TASK, Box::new([7])));
     assert_eq!(document_wait(&core, &limits), Some(TaskRunWait::Credential));
     account(&mut core, &limits, accounts::Event::Limited { account: 1, reset: None });
     assert_eq!(
@@ -2011,20 +2053,20 @@ fn claim_existing_open(core: &mut Core, limits: &Limits, attempt: u64) {
     let mut proof = RunProof::claimed(OPEN_TASK, attempt, attempt, None, fleet::HostKind::Worker);
     proof.placement = Some(FIRST);
     proof.accounts = Box::new([authority::AccountBinding { provider: 1, account: 0, source: PERSONAL_SOURCE }]);
-    core.proofs.insert(OPEN_TASK, proof).unwrap();
+    core.runs.seed_proof(OPEN_TASK, proof);
 }
 
 fn crossed_claim() -> (Core, Env<Limits>) {
     let (mut core, limits) = ready(false);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
-    core.proofs.get_mut(&OPEN_TASK).unwrap().crossed = true;
+    core.runs.proof_mut(OPEN_TASK).unwrap().crossed = true;
     (core, Env { now: Time::ZERO, wall: Wall::EPOCH, limits })
 }
 
 fn crossed_callback(worked: bool) -> (u32, u32, tasks::End) {
     let (mut core, mut env) = crossed_claim();
     core.adopt(&env, OPEN_TASK, OPEN_ATTEMPT, 0);
-    let fleet::Event::Cross { reply_to, run, attempt, .. } = core.adopted.pop().unwrap() else {
+    let fleet::Event::Cross { reply_to, run, attempt, .. } = core.lifecycle.pop_adoption().unwrap() else {
         panic!("crossed claim")
     };
     // Exercise the parent's handling of either fleet terminal while its
@@ -2034,7 +2076,7 @@ fn crossed_callback(worked: bool) -> (u32, u32, tasks::End) {
     env.wall = Wall::from_nanos(env.limits.fleet.grace.as_nanos());
     drop(fire(&mut core, &env, Timer::Fleet));
     let task = core.tasks.task(OPEN_TASK).unwrap();
-    let proof = core.proofs.get(&OPEN_TASK).unwrap();
+    let proof = core.runs.proof(OPEN_TASK).unwrap();
     (task.tries.lost, task.refusals, proof.terminal.as_ref().unwrap().end.clone())
 }
 
@@ -2055,10 +2097,12 @@ fn a_crossed_claim_passes_its_committed_turns_or_calls_to_the_fleet() {
     for (kept, call, expected) in [(0, None, false), (1, None, true), (0, Some(key), true), (0, Some(earlier), false)] {
         let (mut core, env) = crossed_claim();
         if let Some(call) = call {
-            core.call_parts.insert(call, CallPart::Controlled).unwrap();
+            core.calls.seed_decision(call, CallPart::Controlled);
         }
         core.adopt(&env, OPEN_TASK, OPEN_ATTEMPT, kept);
-        let fleet::Event::Cross { worked, .. } = core.adopted.pop().unwrap() else { panic!("crossed claim") };
+        let fleet::Event::Cross { worked, .. } = core.lifecycle.pop_adoption().unwrap() else {
+            panic!("crossed claim")
+        };
         assert_eq!(worked, expected);
     }
 }
@@ -2082,14 +2126,14 @@ fn invalid_start_answer(attempt: u64, refused: &[u64]) -> FencedAnswer {
 fn unusable_history_keeps_its_transient_class_while_an_account_waits() {
     let (mut core, limits) = ready(false);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
-    core.proofs.get_mut(&OPEN_TASK).expect("claimed proof").account_terminal = true;
+    core.runs.proof_mut(OPEN_TASK).expect("claimed proof").account_terminal = true;
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
     let FencedAnswer { end, unusable_history, .. } = &mut answer;
     *end = tasks::End::Failed(tasks::Class::Transient);
     *unusable_history = true;
     let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
     assert_eq!(
-        core.proofs.get(&OPEN_TASK).expect("answered proof").terminal.as_ref().expect("terminal").end,
+        core.runs.proof(OPEN_TASK).expect("answered proof").terminal.as_ref().expect("terminal").end,
         tasks::End::Failed(tasks::Class::Transient)
     );
     assert_eq!(core.tasks.task(OPEN_TASK).expect("retrying task").tries.transient, 1);
@@ -2116,7 +2160,7 @@ fn a_finite_conversations_finish_keeps_spend_and_saved_work_without_a_result() {
     assert_eq!(task.tries, tasks::Tries::NONE);
     assert_eq!(task.saved, saved);
     assert!(task.parked_result.is_none());
-    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
+    assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
     for request in &out {
         if let Output::Port(Request::Write(Write::Save(Record::Tasks(
             tasks::Stored::Result(_) | tasks::Stored::Ended(_),
@@ -2163,30 +2207,30 @@ fn a_stale_grants_refusal_does_not_recheck() {
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap(), &before);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().refusals, before.refusals);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
-    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().attempt, current);
-    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal, None);
+    assert_eq!(core.runs.proof(OPEN_TASK).unwrap().attempt, current);
+    assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal, None);
     assert!(out.is_empty());
 }
 
 #[test]
 fn an_alternatives_program_source_does_not_spare_a_try() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Deployment, accounts::Holder::Party(OWNER), false);
-    let mut alternative = core.settings.models[2].clone();
+    let mut alternative = core.settings.configured().models[2].clone();
     alternative.program = Some(b"claude_code".as_slice().into());
-    core.current.test_charter_mut(1).policy.alternatives = Box::new([alternative]);
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives = Box::new([alternative]);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
     let bindings = Box::new([
         authority::AccountBinding { provider: 1, account: 0, source: 1 },
         authority::AccountBinding { provider: 2, account: 2, source: PERSONAL_SOURCE },
     ]);
-    core.proofs.get_mut(&OPEN_TASK).unwrap().accounts = bindings.clone();
+    core.runs.proof_mut(OPEN_TASK).unwrap().accounts = bindings.clone();
     let refusals = core.tasks.task(OPEN_TASK).unwrap().refusals;
     let _out = step_answer(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
         invalid_start_answer(OPEN_ATTEMPT, &[]),
     );
-    let proof = core.proofs.get(&OPEN_TASK).unwrap();
+    let proof = core.runs.proof(OPEN_TASK).unwrap();
     assert_eq!(proof.terminal.as_ref().unwrap().end, tasks::End::Failed(tasks::Class::Invalid));
     assert_eq!(proof.accounts.as_ref(), bindings.as_ref());
     let task = core.tasks.task(OPEN_TASK).unwrap();
@@ -2201,7 +2245,7 @@ fn an_alternatives_program_source_does_not_spare_a_try() {
 fn an_invalid_start_spends_a_try_despite_wrong_provider() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
-    core.proofs.get_mut(&OPEN_TASK).unwrap().accounts[0].provider = 2;
+    core.runs.proof_mut(OPEN_TASK).unwrap().accounts[0].provider = 2;
     let refusals = core.tasks.task(OPEN_TASK).unwrap().refusals;
     let _out = step_answer(
         &mut core,
@@ -2209,7 +2253,7 @@ fn an_invalid_start_spends_a_try_despite_wrong_provider() {
         invalid_start_answer(OPEN_ATTEMPT, &[]),
     );
     assert_eq!(
-        core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
+        core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
         tasks::End::Failed(tasks::Class::Invalid)
     );
     let task = core.tasks.task(OPEN_TASK).unwrap();
@@ -2223,7 +2267,7 @@ fn a_grants_refusal_above_the_offered_message_is_invalid() {
     const OFFERED: u64 = 1;
     let (mut core, limits) = placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
-    core.proofs.get_mut(&OPEN_TASK).unwrap().offered = Some(OFFERED);
+    core.runs.proof_mut(OPEN_TASK).unwrap().offered = Some(OFFERED);
     let refusals = core.tasks.task(OPEN_TASK).unwrap().refusals;
     let _out = step_answer(
         &mut core,
@@ -2231,7 +2275,7 @@ fn a_grants_refusal_above_the_offered_message_is_invalid() {
         invalid_start_answer(OPEN_ATTEMPT, &[OFFERED + 1]),
     );
     assert_eq!(
-        core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
+        core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
         tasks::End::Failed(tasks::Class::Invalid)
     );
     let task = core.tasks.task(OPEN_TASK).unwrap();
@@ -2242,7 +2286,7 @@ fn a_grants_refusal_above_the_offered_message_is_invalid() {
 #[test]
 fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice() {
     use jig_domain_contract::parts;
-    let (mut core, limits) = ready(false);
+    let (mut core, limits) = ready_configured(false, None, Some(1));
     open(&mut core, &limits);
     granted(&mut core, &limits, 2);
     let choice = core.run_choice(OPEN_TASK).unwrap();
@@ -2250,9 +2294,8 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     assert_eq!(bindings.len(), 2);
     assert_eq!(bindings[1], authority::AccountBinding { provider: 2, account: 3, source: 2 });
     let part = Token::new(7);
-    core.connector_recipients.plans.insert(1).unwrap();
     super::briefs::prepare(&mut core, &limits, OPEN_TASK);
-    let attempt = *core.preparation_attempts.get(&OPEN_TASK).unwrap();
+    let attempt = core.preparation.attempt(OPEN_TASK).unwrap();
     drop(super::briefs::plan_fixture(&mut core, &limits, OPEN_TASK));
     let out = watch_connector_outputs(
         &mut core,
@@ -2290,7 +2333,7 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     let task = core.tasks.task(OPEN_TASK).unwrap().clone();
     account(&mut core, &limits, accounts::Event::Limited { account: 2, reset: None });
     assert!(!core.claim_bindings_usable(OPEN_TASK, attempt));
-    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().accounts, bindings);
+    assert_eq!(core.runs.proof(OPEN_TASK).unwrap().accounts, bindings);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap(), &task);
     let out = watch_connector_outputs(
         &mut core,
@@ -2322,8 +2365,8 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
     assert_eq!(row.tries, tasks::Tries::NONE);
     assert_eq!(row.retry_notice, None);
-    assert!(core.due.contains_key(&OPEN_TASK));
-    assert!(!core.proofs.contains_key(&OPEN_TASK));
+    assert!(core.preparation.due_tasks().contains_key(&OPEN_TASK));
+    assert!(core.runs.proof(OPEN_TASK).is_none());
 }
 
 #[test]
@@ -2331,9 +2374,9 @@ fn a_repaired_source_makes_the_waiting_open_task_due() {
     let (mut core, limits) = ready(false);
     open(&mut core, &limits);
     account(&mut core, &limits, accounts::Event::Limited { account: 1, reset: None });
-    core.due.insert(OPEN_TASK, false).expect("due fixture fits");
-    assert!(!core.due_ready(core.run_now, core.run_wall));
-    assert!(core.take_due(core.run_now, core.run_wall).is_none());
+    core.preparation.remember_due(OPEN_TASK, false);
+    assert!(!core.due_ready(core.decision.now(), core.decision.wall()));
+    assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
     assert_eq!(
         core.run_choice(OPEN_TASK),
         Err(RunWait::Account {
@@ -2352,9 +2395,9 @@ fn a_repaired_source_makes_the_waiting_open_task_due() {
             change: accounts::Change::Resume { source: 1 },
         },
     );
-    assert!(core.due_ready(core.run_now, core.run_wall));
-    assert_eq!(core.take_due(core.run_now, core.run_wall).unwrap().task, OPEN_TASK);
-    assert!(core.take_due(core.run_now, core.run_wall).is_none());
+    assert!(core.due_ready(core.decision.now(), core.decision.wall()));
+    assert_eq!(core.take_due(core.decision.now(), core.decision.wall()).unwrap().task, OPEN_TASK);
+    assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
     assert_eq!(
         core.run_choice(OPEN_TASK).unwrap().accounts.as_ref(),
         &[authority::AccountBinding { provider: 1, account: 0, source: 1 }]
@@ -2375,7 +2418,7 @@ fn a_repeated_grants_refusal_spends_its_tries() {
         claim_existing_open(&mut core, &limits, attempt);
         let _out = step_answer(&mut core, &env, invalid_start_answer(attempt, &[]));
         assert_eq!(
-            core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
+            core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
             tasks::End::Failed(tasks::Class::Invalid)
         );
         let task = core.tasks.task(OPEN_TASK).unwrap();
@@ -2396,10 +2439,10 @@ fn a_repeated_grants_refusal_spends_its_tries() {
             source: None,
         }
     );
-    core.due.insert(OPEN_TASK, false).expect("due fixture fits");
-    assert!(!core.due_ready(core.run_now, core.run_wall));
-    assert!(core.take_due(core.run_now, core.run_wall).is_none());
-    assert_eq!(core.proofs.len(), 1);
+    core.preparation.remember_due(OPEN_TASK, false);
+    assert!(!core.due_ready(core.decision.now(), core.decision.wall()));
+    assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
+    assert_eq!(core.runs.claims().len(), 1);
 }
 
 #[test]
@@ -2412,10 +2455,10 @@ fn an_open_task_chooses_its_program_source() {
         &[authority::AccountBinding { provider: 1, account: 0, source: PERSONAL_SOURCE }]
     );
     assert_eq!(choice, core.run_choice(TASK).unwrap());
-    core.due.insert(OPEN_TASK, false).expect("due fixture fits");
-    assert!(core.due_ready(core.run_now, core.run_wall));
-    assert_eq!(core.take_due(core.run_now, core.run_wall).unwrap().task, OPEN_TASK);
-    assert!(core.take_due(core.run_now, core.run_wall).is_none());
+    core.preparation.remember_due(OPEN_TASK, false);
+    assert!(core.due_ready(core.decision.now(), core.decision.wall()));
+    assert_eq!(core.take_due(core.decision.now(), core.decision.wall()).unwrap().task, OPEN_TASK);
+    assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().attempt, 0);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
 }
@@ -2450,11 +2493,11 @@ fn claim_rechecks_the_same_open_model_and_grant_view() {
         let mut proof = RunProof::claimed(task, OPEN_ATTEMPT, OPEN_ATTEMPT, None, choice.placement.kind);
         proof.placement = Some(choice.placement.channel);
         proof.accounts = choice.accounts;
-        core.proofs.insert(task, proof).unwrap();
+        core.runs.seed_proof(task, proof);
         assert!(core.claim_bindings_usable(task, OPEN_ATTEMPT));
         account(&mut core, &limits, accounts::Event::Limited { account: 1, reset: None });
         assert!(!core.claim_bindings_usable(task, OPEN_ATTEMPT));
-        assert_eq!(core.proofs.get(&task).unwrap().accounts, bindings);
+        assert_eq!(core.runs.proof(task).unwrap().accounts, bindings);
     }
 }
 
@@ -2474,9 +2517,9 @@ fn an_invalid_start_spends_a_try_across_fences_and_endings() {
                     placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
                 make_task_ended_by(&mut core, &limits, OPEN_TASK, ending);
                 claim_existing_open(&mut core, &limits, OPEN_ATTEMPT);
-                core.proofs.get_mut(&OPEN_TASK).unwrap().accounts[0].source = if program { PERSONAL_SOURCE } else { 1 };
+                core.runs.proof_mut(OPEN_TASK).unwrap().accounts[0].source = if program { PERSONAL_SOURCE } else { 1 };
                 if accepted_turn {
-                    core.proofs.get_mut(&OPEN_TASK).unwrap().turn =
+                    core.runs.proof_mut(OPEN_TASK).unwrap().turn =
                         Some(TurnProof { turn: 1, cumulative: 0, read: None });
                 }
                 let _out = step_answer(
@@ -2499,7 +2542,7 @@ fn an_invalid_start_spends_a_try_across_fences_and_endings() {
                     core.tasks.task(OPEN_TASK).unwrap().tries,
                     tasks::Tries { invalid: 1, ..tasks::Tries::NONE }
                 );
-                let terminal = core.proofs.get(&OPEN_TASK).unwrap().terminal.clone();
+                let terminal = core.runs.proof(OPEN_TASK).unwrap().terminal.clone();
                 assert_eq!(terminal.as_ref().unwrap().end, tasks::End::Failed(tasks::Class::Invalid));
                 let before = core.tasks.task(OPEN_TASK).unwrap().clone();
                 let _replay = step_answer(
@@ -2508,7 +2551,7 @@ fn an_invalid_start_spends_a_try_across_fences_and_endings() {
                     invalid_start_answer(OPEN_ATTEMPT, &[]),
                 );
                 assert_eq!(core.tasks.task(OPEN_TASK).unwrap(), &before);
-                assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal, terminal);
+                assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal, terminal);
             }
         }
     }
@@ -2519,20 +2562,20 @@ fn an_open_task_retains_its_program_endpoint_alternative() {
     const PROGRAM_ENDPOINT: u32 = 17;
     let (mut core, limits) = ready(false);
     open(&mut core, &limits);
-    core.current.test_charter_mut(1).policy.alternatives[0].endpoint = PROGRAM_ENDPOINT;
-    core.settings.models[1].endpoint = PROGRAM_ENDPOINT;
+    core.settings.current_mut().test_charter_mut(1).policy.alternatives[0].endpoint = PROGRAM_ENDPOINT;
+    core.settings.configured_mut().models[1].endpoint = PROGRAM_ENDPOINT;
     let mut old = placement_fleet(&core, &limits);
     core::mem::swap(&mut core.fleet, &mut old);
     host_with_endpoints(&mut core, &limits, FIRST, &[b"scripted", b"same"], Box::new([]), Box::new([PROGRAM_ENDPOINT]));
     let choice = core.run_choice(OPEN_TASK).unwrap();
-    let mut expected = core.current.test_charter_mut(1).policy.alternatives[0].clone();
+    let mut expected = core.settings.current_mut().test_charter_mut(1).policy.alternatives[0].clone();
     expected.effort = Some(b"low".as_slice().into());
     assert_eq!(choice.policy.alternatives.as_ref(), core::slice::from_ref(&expected));
     assert_eq!(choice, core.run_choice(TASK).unwrap());
     let mut proof = RunProof::claimed(OPEN_TASK, 7, 7, None, choice.placement.kind);
     proof.placement = Some(choice.placement.channel);
     proof.accounts = choice.accounts;
-    core.proofs.insert(OPEN_TASK, proof).unwrap();
+    core.runs.seed_proof(OPEN_TASK, proof);
     assert!(core.claim_bindings_usable(OPEN_TASK, 7));
 }
 
@@ -2544,10 +2587,10 @@ fn a_program_host_and_its_replacement_make_open_due() {
     let mut old = placement_fleet(&core, &limits);
     core::mem::swap(&mut core.fleet, &mut old);
     host_with_endpoints(&mut core, &limits, FIRST, &[b"scripted", b"same"], Box::new([]), Box::new([endpoint]));
-    core.due.insert(OPEN_TASK, false).expect("due fixture fits");
-    assert!(core.due_ready(core.run_now, core.run_wall));
-    assert_eq!(core.take_due(core.run_now, core.run_wall).unwrap().task, OPEN_TASK);
-    assert!(core.take_due(core.run_now, core.run_wall).is_none());
+    core.preparation.remember_due(OPEN_TASK, false);
+    assert!(core.due_ready(core.decision.now(), core.decision.wall()));
+    assert_eq!(core.take_due(core.decision.now(), core.decision.wall()).unwrap().task, OPEN_TASK);
+    assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
     let document = task_from_row(&core, &limits, 1, core.tasks.task(OPEN_TASK).unwrap(), Wall::EPOCH).unwrap();
     assert_eq!(document.run_wait, None);
     let mut out = Queue::uncapped();
@@ -2558,12 +2601,12 @@ fn a_program_host_and_its_replacement_make_open_due() {
         &mut out,
     );
     core.fleet.reclaim();
-    core.due.insert(OPEN_TASK, false).expect("due fixture fits");
+    core.preparation.remember_due(OPEN_TASK, false);
     assert_eq!(core.run_choice(OPEN_TASK), Err(RunWait::Host));
-    assert!(!core.due_ready(core.run_now, core.run_wall));
+    assert!(!core.due_ready(core.decision.now(), core.decision.wall()));
     host(&mut core, &limits, Token::new(9), &[b"scripted", b"same"]);
-    assert_eq!(core.take_due(core.run_now, core.run_wall).unwrap().task, OPEN_TASK);
-    assert!(core.take_due(core.run_now, core.run_wall).is_none());
+    assert_eq!(core.take_due(core.decision.now(), core.decision.wall()).unwrap().task, OPEN_TASK);
+    assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().attempt, 0);
 }
 
@@ -2592,11 +2635,11 @@ fn an_open_start_takes_the_first_eligible_hosts_answer_in_either_order() {
         host_with_endpoints(&mut core, &limits, program, &[b"scripted", b"same"], Box::new([]), Box::new([endpoint]));
         host(&mut core, &limits, native, &[b"scripted", b"same"]);
         assert_eq!(core.run_choice(OPEN_TASK).unwrap().placement.channel, FIRST);
-        core.due.insert(OPEN_TASK, false).expect("due fixture fits");
-        assert!(core.due_ready(core.run_now, core.run_wall));
-        assert_eq!(core.take_due(core.run_now, core.run_wall).unwrap().task, OPEN_TASK);
-        assert!(core.take_due(core.run_now, core.run_wall).is_none());
-        assert!(core.proofs.get(&OPEN_TASK).is_none());
+        core.preparation.remember_due(OPEN_TASK, false);
+        assert!(core.due_ready(core.decision.now(), core.decision.wall()));
+        assert_eq!(core.take_due(core.decision.now(), core.decision.wall()).unwrap().task, OPEN_TASK);
+        assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
+        assert!(core.runs.proof(OPEN_TASK).is_none());
         assert_eq!(core.tasks.task(OPEN_TASK).unwrap().attempt, 0);
     }
 }
@@ -2613,12 +2656,12 @@ fn an_infrastructure_failure_rechecks_while_its_account_waits() {
         let (mut core, limits) =
             placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
         claim_open(&mut core, &limits, OPEN_ATTEMPT);
-        core.proofs.get_mut(&OPEN_TASK).unwrap().account_terminal = true;
+        core.runs.proof_mut(OPEN_TASK).unwrap().account_terminal = true;
         let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
         let FencedAnswer { end, .. } = &mut answer;
         *end = failure;
         let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
-        assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Recheck);
+        assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Recheck);
         assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
         assert_eq!(core.tasks.task(OPEN_TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
     }
@@ -2628,13 +2671,13 @@ fn an_infrastructure_failure_rechecks_while_its_account_waits() {
 fn a_bound_failure_is_not_rechecked_while_its_account_waits() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
-    core.proofs.get_mut(&OPEN_TASK).unwrap().account_terminal = true;
+    core.runs.proof_mut(OPEN_TASK).unwrap().account_terminal = true;
     let exceeded = tasks::Exceeded { bound: tasks::Bound::Reasoning, value: 2048 };
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
     let FencedAnswer { end, .. } = &mut answer;
     *end = tasks::End::Exceeded(exceeded);
     let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
-    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Exceeded(exceeded));
+    assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Exceeded(exceeded));
     let task = core.tasks.task(OPEN_TASK).unwrap();
     assert_eq!(
         task.phase,
@@ -2691,7 +2734,7 @@ fn an_answer_whose_followups_pass_the_batch_bytes_is_invalid() {
                 refused: Box::new([]),
             },
         );
-        let terminal = core.proofs.get(&OPEN_TASK).unwrap().terminal.clone();
+        let terminal = core.runs.proof(OPEN_TASK).unwrap().terminal.clone();
         assert_eq!(terminal.as_ref().unwrap().end, tasks::End::Failed(tasks::Class::Invalid));
         let before = core.tasks.task(OPEN_TASK).unwrap().clone();
         let _replay = step_answer(
@@ -2700,7 +2743,7 @@ fn an_answer_whose_followups_pass_the_batch_bytes_is_invalid() {
             invalid_start_answer(OPEN_ATTEMPT, &[]),
         );
         assert_eq!(core.tasks.task(OPEN_TASK).unwrap(), &before);
-        assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal, terminal);
+        assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal, terminal);
     }
 }
 
@@ -2763,7 +2806,7 @@ fn a_chat_stopped_for_its_next_choice_keeps_a_parked_terminal() {
     let FencedAnswer { end, .. } = &mut answer;
     *end = tasks::End::Failed(tasks::Class::Agent);
     drop(step_answer(&mut core, &env, answer));
-    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
+    assert_eq!(core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
 }
 
@@ -2771,7 +2814,7 @@ fn a_chat_stopped_for_its_next_choice_keeps_a_parked_terminal() {
 fn a_first_later_run_changes_provider_and_its_claim_keeps_the_account() {
     let (mut core, limits) = ready(false);
     granted(&mut core, &limits, 2);
-    core.current.test_charter_mut(1).policy.resume = false;
+    core.settings.current_mut().test_charter_mut(1).policy.resume = false;
     let mut row = core.tasks.task(TASK).unwrap().clone();
     let ledger = *core.tasks.funding(row.funder).unwrap();
     row.kept_account = Some(0);
@@ -2819,7 +2862,7 @@ fn a_version_refusal_pauses_without_closing_the_window_or_counting_a_try() {
     let (mut core, limits) = ready(false);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
     let before = core.tasks.task(OPEN_TASK).unwrap().tries;
-    core.proofs.get_mut(&OPEN_TASK).unwrap().window =
+    core.runs.proof_mut(OPEN_TASK).unwrap().window =
         Some(CurrentWindow { attempt: OPEN_ATTEMPT, turn: 1, closed: false });
     let reason: Box<[u8]> = b"version mismatch: smith-charter 5, the worker reads 4".as_slice().into();
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
@@ -2831,7 +2874,7 @@ fn a_version_refusal_pauses_without_closing_the_window_or_counting_a_try() {
     assert_eq!(task.retry_notice, Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }));
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = task.phase else { panic!("pause") };
     assert_eq!(
-        core.proofs.get(&OPEN_TASK).unwrap().window,
+        core.runs.proof(OPEN_TASK).unwrap().window,
         Some(CurrentWindow { attempt: OPEN_ATTEMPT, turn: 1, closed: false })
     );
 }
@@ -2938,12 +2981,12 @@ fn untooled_answer(attempt: u64) -> FencedAnswer {
 fn an_untooled_program_refuses_once_without_a_try_and_leaves_its_place_to_other_tasks() {
     let (mut core, limits) = untooled_fixture();
     let before = core.tasks.task(OPEN_TASK).unwrap().tries;
-    core.proofs.get_mut(&OPEN_TASK).unwrap().account_terminal = true;
+    core.runs.proof_mut(OPEN_TASK).unwrap().account_terminal = true;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     drop(step_answer(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
     let reason: Box<[u8]> =
         b"claude_code started without smith's tools: account personal on worker box-1".as_slice().into();
-    let proof = core.proofs.get(&OPEN_TASK).unwrap();
+    let proof = core.runs.proof(OPEN_TASK).unwrap();
     assert_eq!(proof.terminal.as_ref().unwrap().end, tasks::End::RefusedWithReason { reason: reason.clone() });
     let task = core.tasks.task(OPEN_TASK).unwrap().clone();
     assert_eq!(task.tries, before);
@@ -2971,7 +3014,7 @@ fn an_untooled_task_with_no_place_waits_without_timer_driven_claims() {
     env.wall = until;
     drop(fire(&mut core, &env, Timer::Tasks));
     claim_existing_open(&mut core, &limits, OPEN_ATTEMPT + 1);
-    core.proofs.get_mut(&OPEN_TASK).unwrap().placement = Some(SECOND);
+    core.runs.proof_mut(OPEN_TASK).unwrap().placement = Some(SECOND);
     drop(step_answer(&mut core, &env, untooled_answer(OPEN_ATTEMPT + 1)));
     assert_eq!(
         core.fleet.untooled(Token::new(OPEN_TASK)),
@@ -2984,9 +3027,9 @@ fn an_untooled_task_with_no_place_waits_without_timer_driven_claims() {
     env.now = core.tasks.next_deadline().unwrap();
     env.wall = until;
     drop(fire(&mut core, &env, Timer::Tasks));
-    core.due.insert(OPEN_TASK, false).expect("due fixture fits");
-    assert!(!core.due_ready(core.run_now, core.run_wall));
-    assert!(core.take_due(core.run_now, core.run_wall).is_none());
+    core.preparation.remember_due(OPEN_TASK, false);
+    assert!(!core.due_ready(core.decision.now(), core.decision.wall()));
+    assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().attempt, OPEN_ATTEMPT + 1);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
 }
@@ -3010,11 +3053,11 @@ fn a_program_fault_rechecks_an_already_checked_claim() {
 #[test]
 fn an_untooled_answer_without_a_main_program_binding_stays_a_run_failure() {
     let (mut core, limits) = untooled_fixture();
-    core.proofs.get_mut(&OPEN_TASK).unwrap().accounts =
+    core.runs.proof_mut(OPEN_TASK).unwrap().accounts =
         Box::new([authority::AccountBinding { provider: 1, account: 0, source: 1 }]);
     drop(step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, untooled_answer(OPEN_ATTEMPT)));
     assert_eq!(
-        core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
+        core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
         tasks::End::Failed(tasks::Class::Run)
     );
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries.run, 1);
@@ -3092,7 +3135,7 @@ fn an_untooled_answer_names_the_current_claim_channel_after_adoption() {
         core.fleet.untooled(Token::new(OPEN_TASK)),
         Some(fleet::Untooled { channel: SECOND, worker: 1, source: SourceName::new(b"personal").unwrap() })
     );
-    let end = &core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end;
+    let end = &core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end;
     assert_eq!(
         *end,
         tasks::End::RefusedWithReason {
@@ -3105,8 +3148,8 @@ fn an_untooled_answer_names_the_current_claim_channel_after_adoption() {
 fn an_untooled_reason_keeps_its_head_and_names_an_unconfigured_worker_by_number() {
     for program in [b"claude_code".to_vec(), "é".repeat(100).into_bytes(), vec![0xff; 200]] {
         let (mut core, limits) = untooled_fixture();
-        core.current.test_charter_mut(1).policy.model.program = Some(program.clone().into_boxed_slice());
-        core.settings.models[0].program = Some(program.clone().into_boxed_slice());
+        core.settings.current_mut().test_charter_mut(1).policy.model.program = Some(program.clone().into_boxed_slice());
+        core.settings.configured_mut().models[0].program = Some(program.clone().into_boxed_slice());
         core.fleet.configure_workers(jig_domain_link::Membership::empty());
         drop(step_answer(
             &mut core,
@@ -3114,7 +3157,7 @@ fn an_untooled_reason_keeps_its_head_and_names_an_unconfigured_worker_by_number(
             untooled_answer(OPEN_ATTEMPT),
         ));
         let tasks::End::RefusedWithReason { reason } =
-            &core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end
+            &core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end
         else {
             panic!("place refusal")
         };
@@ -3155,13 +3198,13 @@ fn a_checked_or_resigned_login_reopens_the_tasks_program_place() {
 #[test]
 fn a_program_fault_preserves_the_holders_source_order_on_its_worker() {
     let (mut core, limits) = untooled_fixture();
-    let mut direct = core.settings.models[0].clone();
+    let mut direct = core.settings.configured().models[0].clone();
     direct.program = None;
     direct.name = b"direct".as_slice().into();
     direct.endpoint = 9;
-    core.settings.models = Box::new([core.settings.models[0].clone(), direct]);
-    core.settings.endpoints = Box::new([
-        core.settings.endpoints[0].clone(),
+    core.settings.configured_mut().models = Box::new([core.settings.configured().models[0].clone(), direct]);
+    core.settings.configured_mut().endpoints = Box::new([
+        core.settings.configured().endpoints[0].clone(),
         EndpointFacts { providers: Box::new([1]), direct: Box::new([1]), number: 9, dialect: 1, program: None },
     ]);
     core.fleet = placement_fleet(&core, &limits);
@@ -3214,7 +3257,7 @@ fn a_settling_core_leaves_a_waiting_attempt_unplaced_after_a_slot_frees() {
     let mut proof = RunProof::claimed(2, 12, 12, None, placement.kind);
     proof.accounts = choice.accounts;
     proof.placement = Some(placement.channel);
-    core.proofs.insert(2, proof).expect("proof room");
+    core.runs.seed_proof(2, proof);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let fleet_env = env.with(limits.fleet);
     let mut out = Queue::uncapped();
@@ -3322,7 +3365,7 @@ fn account_wait_counts_from_the_later_source_reset_or_retry() {
 #[test]
 fn the_bound_alarm_counts_two_hours_from_an_unmoved_account_reset() {
     let (mut core, limits) = ready(false);
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     suspended_on_second(&mut core, &limits);
     let reset = Duration::from_secs(3_600).as_nanos();
     let start = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };

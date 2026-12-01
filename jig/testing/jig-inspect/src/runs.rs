@@ -74,7 +74,7 @@ pub(crate) fn host_calls(core: &Core, into: &mut Inspection) {
         relations::host_call(into, key, if cancelled(core, key) { CANCELLED } else { CALL_RECORD });
         after = Some(key);
     }
-    for (&key, part) in &core.call_parts {
+    for (&key, part) in core.calls.decisions() {
         let side = if cancelled(core, key) {
             CANCELLED
         } else if let CallPart::Effect { entry, .. } = part

@@ -129,12 +129,8 @@ fn role_spend_changes_only_the_named_roles_period_spend() {
         assert_eq!(core.authority.policy(1), Some(&expected));
         assert_eq!(
             answer,
-            policy::snapshot(
-                &expected,
-                core.permission_roles.get(&1).unwrap(),
-                core.template_overrides.get(&1).unwrap(),
-            )
-            .unwrap()
+            policy::snapshot(&expected, core.projects.permissions(1).unwrap(), core.projects.overrides(1).unwrap(),)
+                .unwrap()
         );
     }
 }

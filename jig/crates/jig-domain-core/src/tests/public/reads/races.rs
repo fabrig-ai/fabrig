@@ -180,7 +180,7 @@ fn the_pending_table_is_separate_from_authenticated_loads_and_reclaims() {
     let read = PublicRead { owner: 2, ..read(2, None) };
     let first_ask = asking(start(&mut core, &limits, 98, read), read, &[], &[]);
     let second_ask = asking(start(&mut core, &limits, 99, read), read, &[], &[]);
-    assert_eq!(core.public_reads.len(), limits.load_slots);
+    assert_eq!(core.public.pending_reads(), limits.load_slots);
     assert_eq!(core.loads.reads(), 0);
     outputs(start(&mut core, &limits, 100, read), &[terminal(100, PublicAnswer::Busy)]);
     let first = answered(&mut core, &limits, 1, first_ask, None);
@@ -215,7 +215,7 @@ fn a_newer_commit_extends_the_wait_before_completion() {
     let next = wait(out);
     assert_ne!(next, token, "the older barrier does not complete the read and is not reusable");
     outputs(resume(&mut core, &environment(&limits), token), &[]);
-    assert_eq!(core.public_reads.len(), 1);
+    assert_eq!(core.public.pending_reads(), 1);
     let board = PublicDocument::Board(PublicBoard {
         project: 1,
         name: Box::from("Project 1"),

@@ -9,7 +9,7 @@ const RECURRING_TASK: u64 = 100;
 const PERIOD: u64 = 1;
 
 fn restore_account(core: &mut Core, limits: &Limits, uses: Option<Box<[Use]>>) {
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     let mut out = Queue::uncapped();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.accounts };
     for record in [
@@ -83,7 +83,7 @@ fn a_task_amendment_uses_its_targets_financial_payer() {
 #[test]
 fn a_delegate_preflight_uses_the_parents_financial_payer() {
     let (mut core, limits) = family();
-    core.proofs.insert(1, RunProof::claimed(1, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(1, RunProof::claimed(1, 1, 1, None, fleet::HostKind::Worker));
     let member = new_row(&core, 3, tasks::Funder::Task(1), None);
     let delegate = Delegate {
         recipe: None,

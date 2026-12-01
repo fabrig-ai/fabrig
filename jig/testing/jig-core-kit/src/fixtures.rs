@@ -630,7 +630,7 @@ pub fn opened_before_catch_up(seed: u64) -> Engine {
     start.open();
     let core = test_access::core(&start.engine);
     assert!(core.ready() && core.start_opened());
-    for &connector in &core.connectors {
+    for &connector in core.config.connectors() {
         assert!(!core.caught_up(connector));
     }
     start.engine

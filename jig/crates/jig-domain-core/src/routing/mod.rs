@@ -76,7 +76,7 @@ impl Core {
     #[must_use]
     pub(crate) fn reserve_connector_call(&mut self, key: CallKey) -> bool {
         self.start_runtime_input();
-        self.reserve_call(key, CallHolder::Application)
+        self.calls.reserve_call(key, CallHolder::Application)
     }
 
     /// Retain a connector subscription's task-hub continuation with its named call.
@@ -90,10 +90,10 @@ impl Core {
         topic: u64,
     ) -> Option<Token> {
         self.start_runtime_input();
-        if !self.reserve_call(key, CallHolder::Routed) {
+        if !self.calls.reserve_call(key, CallHolder::Routed) {
             return None;
         }
-        Some(self.fly_call(token, RoutedCall::Subscribe { key, subscription, topic: Some((connector, topic)) }))
+        Some(self.flights.fly_call(token, RoutedCall::Subscribe { key, subscription, topic: Some((connector, topic)) }))
     }
 }
 
@@ -310,18 +310,18 @@ impl Core {
     pub(crate) fn tool_family(&self, kind: &ToolKind) -> authority::Tools {
         use crate::ToolFamily;
         match kind.family() {
-            ToolFamily::Delegate => self.settings.tools.delegate,
-            ToolFamily::Message => self.settings.tools.message,
-            ToolFamily::Control => self.settings.tools.control,
-            ToolFamily::Decide => self.settings.tools.decide,
-            ToolFamily::Propose => self.settings.tools.propose,
-            ToolFamily::Subscribe => self.settings.tools.subscribe,
-            ToolFamily::Effect => self.settings.tools.effect,
-            ToolFamily::Note => self.settings.tools.note,
-            ToolFamily::Recall => self.settings.tools.recall,
-            ToolFamily::Read => self.settings.tools.read,
-            ToolFamily::Settings => authority::Tools(self.settings.tools.settings),
-            ToolFamily::Ask => self.settings.tools.ask,
+            ToolFamily::Delegate => self.settings.configured().tools.delegate,
+            ToolFamily::Message => self.settings.configured().tools.message,
+            ToolFamily::Control => self.settings.configured().tools.control,
+            ToolFamily::Decide => self.settings.configured().tools.decide,
+            ToolFamily::Propose => self.settings.configured().tools.propose,
+            ToolFamily::Subscribe => self.settings.configured().tools.subscribe,
+            ToolFamily::Effect => self.settings.configured().tools.effect,
+            ToolFamily::Note => self.settings.configured().tools.note,
+            ToolFamily::Recall => self.settings.configured().tools.recall,
+            ToolFamily::Read => self.settings.configured().tools.read,
+            ToolFamily::Settings => authority::Tools(self.settings.configured().tools.settings),
+            ToolFamily::Ask => self.settings.configured().tools.ask,
         }
     }
 
@@ -350,18 +350,9 @@ pub(crate) enum NoteRoute {
     AbandonedPreparation,
 }
 
-/// One task's wait within the live-tasks bound (`limits.tasks.tasks`)
-/// (`jig/docs/design/domain/engine/briefs.md`, 2.2).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub(crate) enum NoteBrief {
-    Operation,
-    /// The tasks child's next Activate returns to the owner's due queue.
-    Activation,
-}
-
 impl Core {
     pub(crate) fn begin_note_route(&mut self, route: NoteRoute) -> Token {
-        self.fly(flight::Flight::Note(route))
+        self.flights.fly(flight::Flight::Note(route))
     }
 }
 
@@ -408,8 +399,8 @@ pub(crate) fn step_store(core: &mut Core, env: &Env<Limits>, input: crate::engin
         }
         In::Fill { bytes } => {
             if hold_store_report(core) {
-                if !core.stopping && core.start_failure().is_none() {
-                    core.start.fill = Some(bytes);
+                if !core.stopping() && core.start_failure().is_none() {
+                    core.lifecycle.script_mut().report_fill(bytes);
                 }
                 return Queue::uncapped();
             }
@@ -417,8 +408,8 @@ pub(crate) fn step_store(core: &mut Core, env: &Env<Limits>, input: crate::engin
         }
         In::Census(value) => {
             if hold_store_report(core) {
-                if !core.stopping && core.start_failure().is_none() {
-                    core.start.census = Some(value);
+                if !core.stopping() && core.start_failure().is_none() {
+                    core.lifecycle.script_mut().report_census(value);
                 }
                 return Queue::uncapped();
             }
@@ -570,9 +561,8 @@ struct Decision {
 
 impl Decision {
     fn begin(core: &mut Core, env: &Env<Limits>) -> Self {
-        let oldest = core.current.oldest;
-        core.run_now = env.now;
-        core.run_wall = env.wall;
+        let oldest = core.settings.current().oldest;
+        core.decision.set_clock(env.now, env.wall);
         // The first dispatch takes one route; only its continuations need queuing.
         let remaining = env.limits.routes.checked_sub(1).expect("sibling_routes_drained");
         Self { oldest, remaining }
@@ -587,7 +577,7 @@ impl Decision {
         if core.start_failure().is_some() {
             return Queue::uncapped();
         }
-        core.judgements.issued(&out);
+        core.decision.judgements_mut().issued(&out);
         out
     }
 }
@@ -604,7 +594,7 @@ pub(crate) fn drain_siblings(
     for _ in 0..remaining {
         // A resumed preparation may be stale or need no notes operation.
         // Drain its continuations before waking the next waiter while notes is idle.
-        if resume_notes && work.is_empty() && !core.stopping && !core.settling {
+        if resume_notes && work.is_empty() && !core.stopping() && !core.settling() {
             effect::note::resume_brief(core, work);
         }
         let Some(next) = work.pop() else { break };
@@ -629,9 +619,8 @@ pub(crate) fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Output>
         assert!(phase == crate::start::Phase::Link, "account wants attach after all loading");
         assert!(!core.accounts.restore_finished(), "account wants link once");
     }
-    let oldest = core.current.oldest;
-    core.run_now = env.now;
-    core.run_wall = env.wall;
+    let oldest = core.settings.current().oldest;
+    core.decision.set_clock(env.now, env.wall);
     let mut work = Queue::uncapped();
     let mut out = route_account(core, env, &mut work, accounts::Event::Want);
     assert!(work.is_empty(), "wanting the accounts answers no party");
@@ -651,14 +640,14 @@ pub(crate) fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Output>
                     | Request::Now(_),
                 )
                 | Output::Host(_) => {
-                    core.start.held.push(request);
+                    core.lifecycle.script_mut().hold(request);
                 }
             }
         }
         core.start_collect_failure();
         return writes;
     }
-    core.judgements.issued(&out);
+    core.decision.judgements_mut().issued(&out);
     out
 }
 
@@ -682,7 +671,7 @@ pub(crate) fn start_task_outputs(
     out: &mut Queue<Output>,
 ) {
     let mut routed = tag_task_outputs(core, env, child);
-    core.judgements.issued(&routed);
+    core.decision.judgements_mut().issued(&routed);
     for _ in 0..routed.len() {
         let request = routed.pop().expect("bounded restored task outputs");
         out.push(request);
@@ -692,10 +681,9 @@ pub(crate) fn start_task_outputs(
 /// Resume the fleet's next held placement or relay through the core's sibling routes.
 pub(crate) fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     core.start_runtime_input();
-    let oldest = core.current.oldest;
-    core.run_now = env.now;
-    core.run_wall = env.wall;
-    if core.stopping {
+    let oldest = core.settings.current().oldest;
+    core.decision.set_clock(env.now, env.wall);
+    if core.stopping() {
         return stopping::empty();
     }
     let mut child = Queue::uncapped();
@@ -711,7 +699,7 @@ pub(crate) fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Output> 
     crate::loads::resume_waiting(core, &env.limits, &mut out);
     crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
-    core.judgements.issued(&out);
+    core.decision.judgements_mut().issued(&out);
     out
 }
 
@@ -764,11 +752,11 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
         CoreEvent::Application(input) => route_application(core, env, work, input),
         CoreEvent::StoreLoaded { load, result } => crate::loads::loaded(core, env, work, load, result),
         CoreEvent::StoreFill { bytes } => {
-            core.fill = bytes;
+            core.store.report_fill(bytes);
             stopping::empty()
         }
         CoreEvent::StoreCensus(value) => {
-            core.census = Some(value);
+            core.store.report_census(value);
             core.touch_deployment();
             stopping::empty()
         }
@@ -813,7 +801,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             crate::reads::application_watch::open(core, task, party, account)
         }
         CoreEvent::Party(PartyIn::UnwatchTaskForApplication { task }) => {
-            core.application_watches.close(task);
+            core.watches.application_mut().close(task);
             Queue::uncapped()
         }
         CoreEvent::Party(PartyIn::Watch { watcher, sign_in, subject, window }) => {
@@ -823,7 +811,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             view::routes::open_run(core, env, watcher, sign_in, task, turn, offset)
         }
         CoreEvent::Party(PartyIn::Unwatch { watcher }) => {
-            let Some(watcher) = core.watch_flight_id(watcher) else {
+            let Some(watcher) = core.flights.watch_flight_id(watcher) else {
                 let mut out = Queue::uncapped();
                 out.push(Output::Port(Request::Held(Peer::Party(PartyOut::WatchEnded {
                     watcher,
@@ -834,11 +822,11 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             route_view(core, env, views::Event::EndWatch { watcher, end: views::End::Unwatched })
         }
         CoreEvent::Party(PartyIn::Delivered { watcher }) => {
-            let Some(watcher) = core.watch_flight_id(watcher) else { return Queue::uncapped() };
+            let Some(watcher) = core.flights.watch_flight_id(watcher) else { return Queue::uncapped() };
             route_view(core, env, views::Event::Delivered { watcher })
         }
         CoreEvent::Party(PartyIn::StreamDelivered { watcher }) => {
-            let Some(watcher) = core.watch_flight_id(watcher) else { return Queue::uncapped() };
+            let Some(watcher) = core.flights.watch_flight_id(watcher) else { return Queue::uncapped() };
             view::routes::stream_delivered(core, env, watcher)
         }
         CoreEvent::RunCall { run, attempt, call } => view::routes::run_call(core, env, run, attempt, call),
@@ -923,10 +911,10 @@ fn route_application(
         }
         In::Charters { set, followers } => core.take_project_charters(env, set, &followers),
         In::Settling => {
-            core.settling = true;
+            core.lifecycle.begin_settling();
             stopping::empty()
         }
-        In::StartRecurring { .. } | In::Period { .. } if core.settling => stopping::empty(),
+        In::StartRecurring { .. } | In::Period { .. } if core.settling() => stopping::empty(),
         In::Stopping => stopping::start(core, env, work),
         In::Act { act, carrying, models } => match act.by {
             Actor::Deployment { reply: Some(_), .. } => {
@@ -972,7 +960,7 @@ fn unused_act_carrying(carrying: Option<crate::Carrying>, out: Queue<Output>) ->
 #[expect(clippy::too_many_lines, reason = "the timer vocabulary routes each owner's requests exhaustively")]
 pub(crate) fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Output> {
     if timer == Timer::Advance {
-        if core.stopping {
+        if core.stopping() {
             return stopping::empty();
         }
         return resume_fleet(core, env);
@@ -981,12 +969,11 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Ou
     if !core.ready() {
         return stopping::empty();
     }
-    core.run_now = env.now;
-    core.run_wall = env.wall;
+    core.decision.set_clock(env.now, env.wall);
     if core.inspection_timer_withheld(timer) {
         return stopping::empty();
     }
-    let oldest = core.current.oldest;
+    let oldest = core.settings.current().oldest;
     let mut out = match timer {
         Timer::Advance => unreachable!("advance uses the resumption route"),
         Timer::Activate => {
@@ -1076,7 +1063,7 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Ou
     crate::loads::resume_waiting(core, &env.limits, &mut out);
     crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
-    core.judgements.issued(&out);
+    core.decision.judgements_mut().issued(&out);
     out
 }
 
@@ -1096,7 +1083,7 @@ pub(crate) fn deletion_people(core: &mut Core, env: &Env<Limits>, event: people:
 
 /// Drain deletion's bounded sibling decisions without a new root input or extent.
 pub(crate) fn deletion_work(core: &mut Core, env: &Env<Limits>, first: Work, out: &mut Queue<Output>) {
-    let previous = core.deletions.route(true);
+    let previous = core.projects.deletions_mut().route(true);
     let mut work = Queue::uncapped();
     work.push(first);
     for _ in 0..env.limits.routes {
@@ -1107,7 +1094,7 @@ pub(crate) fn deletion_work(core: &mut Core, env: &Env<Limits>, first: Work, out
         }
     }
     assert!(work.is_empty(), "deletion sibling routes drained");
-    let _previous = core.deletions.route(previous);
+    let _previous = core.projects.deletions_mut().route(previous);
 }
 
 fn message_reference(task: &tasks::TaskRecord, target: u64) -> bool {

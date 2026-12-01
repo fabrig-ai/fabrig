@@ -31,7 +31,7 @@ impl Holders {
 }
 
 pub(crate) fn saved(core: &mut Core, row: &tasks::TaskRecord, restoring: bool) {
-    if core.connector_recipients.effects.is_empty() {
+    if core.config.effect_recipients().is_empty() {
         return;
     }
     let tasks::Executor::Agent { charter } = row.executor else { return };
@@ -45,7 +45,7 @@ pub(crate) fn saved(core: &mut Core, row: &tasks::TaskRecord, restoring: bool) {
             false
         }
     };
-    let holders = &mut core.charter_holders;
+    let holders = core.effects.charter_holders_mut();
     if holders.candidates.contains_key(&candidate) == live {
         return;
     }
@@ -61,11 +61,11 @@ pub(crate) fn saved(core: &mut Core, row: &tasks::TaskRecord, restoring: bool) {
 }
 
 pub(crate) fn changed(core: &mut Core, out: &mut Queue<Output>) {
-    let before = core::mem::replace(&mut core.charter_holders.before, Map::uncapped());
+    let before = core::mem::replace(&mut core.effects.charter_holders_mut().before, Map::uncapped());
     for (&key, &previous) in &before {
-        let task = core.charter_holders.first(key);
+        let task = core.effects.charter_holders().first(key);
         if task != previous {
-            for &connector in core.connector_recipients.effects.as_ref() {
+            for &connector in core.config.effect_recipients() {
                 tell(out, Connector(connector), key, task);
             }
         }
@@ -73,11 +73,11 @@ pub(crate) fn changed(core: &mut Core, out: &mut Queue<Output>) {
 }
 
 pub(crate) fn restore(core: &Core, connector: Connector, out: &mut Queue<Output>) {
-    if !core.connector_recipients.effects.contains(&connector.0) {
+    if !core.config.effect_recipients().contains(&connector.0) {
         return;
     }
     let mut previous = None;
-    for (&(key, task), ()) in &core.charter_holders.candidates {
+    for (&(key, task), ()) in &core.effects.charter_holders().candidates {
         if previous != Some(key) {
             tell(out, connector, key, Some(task));
             previous = Some(key);

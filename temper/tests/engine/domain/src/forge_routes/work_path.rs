@@ -99,12 +99,12 @@ fn facts(core: &Core, project: u32, party: u64) -> Option<ProjectFacts> {
             .expect("fixture facts fit");
     }
     let mut models = List::uncapped();
-    for (at, model) in core.settings.models.iter().enumerate() {
+    for (at, model) in core.settings.configured().models.iter().enumerate() {
         if model.is_hole() {
             continue;
         }
         let index = u8::try_from(at).expect("bounded model index");
-        let (shown, withdrawn) = match core.current.value(Setting::Model(u32::from(index) + 1)) {
+        let (shown, withdrawn) = match core.settings.current().value(Setting::Model(u32::from(index) + 1)) {
             Some(Value::Model(row)) => (row.shown.clone(), row.withdrawn),
             _ => (None, false),
         };
@@ -118,7 +118,7 @@ fn facts(core: &Core, project: u32, party: u64) -> Option<ProjectFacts> {
         charters,
         models,
         offer: core.offer(tasks::Payer::Party(party), project, allowed),
-        settings: SettingsWindow { newest: core.current.newest(), oldest: 0 },
+        settings: SettingsWindow { newest: core.settings.current().newest(), oldest: 0 },
         application_settings: List::with_capacity(0),
     })
 }

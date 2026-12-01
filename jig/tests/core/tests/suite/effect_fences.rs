@@ -320,8 +320,8 @@ fn a_conflicting_late_terminal_cannot_replace_an_already_committed_answer() {
     }
     assert_eq!(
         test_access::core(&core)
-            .proofs
-            .get(&key.task)
+            .runs
+            .proof(key.task)
             .expect("retained proof")
             .terminal
             .as_ref()
@@ -340,8 +340,8 @@ fn a_conflicting_late_terminal_cannot_replace_an_already_committed_answer() {
     }
     assert_eq!(
         test_access::core(&core)
-            .proofs
-            .get(&key.task)
+            .runs
+            .proof(key.task)
             .expect("retained proof")
             .terminal
             .as_ref()
@@ -611,7 +611,7 @@ fn an_undeclared_kind_is_refused_before_a_run_or_procedure_asks_its_judge() {
         assert_eq!(test_access::core(&core).tasks.task(asking).expect("live requester").numbers, before);
         if !procedure {
             assert_eq!(
-                test_access::core(&core).call_parts.get(&key),
+                test_access::core(&core).calls.decision(key),
                 Some(&core::CallPart::EffectDenied { answer: authority::Answer::Refuse, findings: Box::new([]) })
             );
         }
@@ -772,7 +772,7 @@ fn a_kept_agent_effect_call_is_answered_with_its_pending_dependency() {
     assert!(outputs.iter().any(|request| matches!(request,
         core::Request::Held(held) if matches!(held, Peer::Hosting(Assemble::Answer { key: named, part: core::CallPart::EffectRefused(why), .. }) if *named == key && *why == problem)
     )));
-    assert_eq!(test_access::core(&core).call_parts.get(&key), Some(&core::CallPart::EffectRefused(problem)));
+    assert_eq!(test_access::core(&core).calls.decision(key), Some(&core::CallPart::EffectRefused(problem)));
 }
 
 #[test]
@@ -799,7 +799,7 @@ fn a_kept_tasks_refused_effect_is_denied_rather_than_kept() {
         )
     )));
     assert!(matches!(
-        test_access::core(&core).call_parts.get(&key),
+        test_access::core(&core).calls.decision(key),
         Some(core::CallPart::EffectDenied { answer: authority::Answer::Refuse, .. })
     ));
 }

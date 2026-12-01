@@ -514,7 +514,7 @@ impl Inputs<'_> {
     #[must_use]
     pub fn refused_speed(&self, model: u8, choice: &tasks::LlmChoice) -> Option<skein_lib::Name<32>> {
         // Resolving a charter keeps this row's declared speed names and their order.
-        let configured = self.core.settings.models.get(usize::from(model));
+        let configured = self.core.settings.configured().models.get(usize::from(model));
         for entry in core::iter::once(&choice.main).chain(&choice.subagents) {
             if entry.model != model {
                 continue;
@@ -534,7 +534,7 @@ impl Inputs<'_> {
     }
 
     fn speed_refusal(&self, model: u8, speed: &[u8]) -> Box<[u8]> {
-        let configured = self.core.settings.models.get(usize::from(model));
+        let configured = self.core.settings.configured().models.get(usize::from(model));
         let mut words = List::uncapped();
         append(&mut words, b"speed ");
         append(&mut words, speed);

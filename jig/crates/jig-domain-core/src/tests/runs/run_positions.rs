@@ -159,7 +159,7 @@ fn a_partys_run_text_read_names_retained_changes_without_a_watcher() {
     run_text_outputs(&mut engine.core, &limits, 7, 1, 0, b"first");
     assert_eq!(read_run_text(&mut engine, &limits), Answer::RunText(Some((7, 1))));
 
-    engine.core.proofs.get_mut(&1).expect("claimed test run").attempt = 8;
+    engine.core.runs.proof_mut(1).expect("claimed test run").attempt = 8;
     run_text_outputs(&mut engine.core, &limits, 8, 1, 0, b"next");
     assert_eq!(read_run_text(&mut engine, &limits), Answer::RunText(Some((8, 2))));
 

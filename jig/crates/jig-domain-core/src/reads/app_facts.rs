@@ -74,7 +74,7 @@ pub(super) fn ended(answer: &Answer, retained: &mut Map<u64, TaskFacts>) -> Opti
 }
 
 pub(super) fn settings_window(core: &Core, limits: &Limits) -> SettingsWindow {
-    SettingsWindow { newest: core.current.newest(), oldest: super::settings::oldest(core, limits) }
+    SettingsWindow { newest: core.settings.current().newest(), oldest: super::settings::oldest(core, limits) }
 }
 
 fn project_facts(core: &Core, limits: &Limits, party: u64, project: u32) -> Option<ApplicationFacts> {
@@ -103,7 +103,7 @@ fn project_facts(core: &Core, limits: &Limits, party: u64, project: u32) -> Opti
 fn application_settings(core: &Core, project: u32) -> List<(Setting, Option<u32>)> {
     use crate::settings::application::Follows;
     let mut settings = List::uncapped();
-    for (&setting, state) in &core.current.applications {
+    for (&setting, state) in &core.settings.current().applications {
         let Setting::Application { scope, .. } = setting else { continue };
         if scope == project {
             let revision = match state.follows {
@@ -181,12 +181,13 @@ fn leading_sentence(instructions: &[u8], bytes: u32) -> Text {
 
 fn catalogue(core: &Core) -> List<ModelFacts> {
     let mut models = List::with_capacity(tasks::MODELS);
-    for (at, model) in core.settings.models.iter().enumerate() {
+    for (at, model) in core.settings.configured().models.iter().enumerate() {
         if model.is_hole() {
             continue;
         }
         let number = u32::try_from(at).expect("bounded models").checked_add(1).expect("model number");
-        let (shown, withdrawn) = if let Some(Value::Model(row)) = core.current.value(Setting::Model(number)) {
+        let (shown, withdrawn) = if let Some(Value::Model(row)) = core.settings.current().value(Setting::Model(number))
+        {
             (row.shown.clone(), row.withdrawn)
         } else {
             (None, false)

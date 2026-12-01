@@ -11,29 +11,14 @@ use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
 
-impl Core {
-    /// Whether the root has told the core to settle before its stop.
-    #[must_use]
-    pub fn settling(&self) -> bool {
-        self.settling
-    }
-
-    /// Whether new work is refused while the service drains.
-    #[must_use]
-    pub fn stopping(&self) -> bool {
-        self.stopping
-    }
-}
-
 /// Settle each agent claim on a host in this process as interrupted, then
 /// refuse what would commit (jig/docs/design/domain/engine/restart.md, 5).
 pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) -> Queue<Output> {
-    let mut claims = List::with_capacity(core.proofs.len());
-    for (&task, proof) in &core.proofs {
+    let mut claims = List::with_capacity(core.runs.claims().len());
+    for (&task, proof) in core.runs.claims() {
         if !core.start_opened()
-            || (!core.workers_in_process && proof.host != fleet::HostKind::Engine)
-            || core.unreported_restored.contains_key(&task)
-            || core.restoring_proofs.contains_key(&task)
+            || (!core.config.workers_in_process() && proof.host != fleet::HostKind::Engine)
+            || core.runs.correlating_restore(task)
         {
             continue;
         }
@@ -54,7 +39,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) 
         }
         core.remember_unpriced_terminal(run, attempt, tasks::End::Recheck);
         out.push(Output::Host(HostWork::DropAssignment { task: run.raw() }));
-        let token = core.internal(super::flight::Internal::Acknowledge);
+        let token = core.flights.internal(super::flight::Internal::Acknowledge);
         super::children::append_tasks(
             core,
             env,
@@ -72,14 +57,14 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) 
     }
     assert!(work.is_empty(), "forgetting an attempt starts no sibling work");
     let wait = env.limits.fleet.restart_wait;
-    if core.settling && !core.workers_in_process && wait != skein_lib::Duration::ZERO {
+    if core.settling() && !core.config.workers_in_process() && wait != skein_lib::Duration::ZERO {
         let kept = core.counters.deployment.restart_wait_ms.unwrap_or(0);
         core.counters.deployment.restart_wait_ms = Some(kept.max(wait.as_millis()));
         core.counters.header = crate::numbers::Header::Dirty;
-        core.restart_said = true;
+        core.lifecycle.say_restart();
         out.push(Output::Port(Request::Held(Peer::Application(application::Out::Restarting { wait }))));
     }
-    core.stopping = true;
+    core.lifecycle.begin_stopping();
     crate::start::port::stop(core);
     if let Some(owner) = crate::loads::discard_waiting(core) {
         let event = jig_domain_notes::Event::LoadFailed { owner };
@@ -88,7 +73,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) 
             out.push(notes.pop().expect("notes stop outputs"));
         }
     }
-    core.draining = Some(true);
+    core.lifecycle.begin_draining();
     if !core.start_opened() {
         drained(core, &mut out);
     }
@@ -96,11 +81,11 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) 
 }
 
 pub(crate) fn interrupted(core: &Core, run: Token, attempt: Token) -> bool {
-    if !core.stopping {
+    if !core.stopping() {
         return false;
     }
-    let Some(proof) = core.proofs.get(&run.raw()) else { return false };
-    if !core.workers_in_process && proof.host != fleet::HostKind::Engine {
+    let Some(proof) = core.runs.proof(run.raw()) else { return false };
+    if !core.config.workers_in_process() && proof.host != fleet::HostKind::Engine {
         return false;
     }
     match core.committed_terminal(run.raw(), attempt.raw()) {
@@ -133,14 +118,14 @@ pub(super) fn call(to: ReplyTo) -> Queue<Output> {
 }
 
 pub(super) fn continued_call(core: &mut Core, to: ReplyTo, key: CallKey) -> Queue<Output> {
-    if core.pending_calls.get(&key) == Some(&CallHolder::Application) {
-        core.release_pending_call(key);
+    if core.calls.owner(key) == Some(CallHolder::Application) {
+        core.calls.release_pending_call(key);
     }
     call(to)
 }
 
 pub(super) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue<Output>> {
-    if !core.stopping {
+    if !core.stopping() {
         return Ok(event);
     }
     match event {
@@ -202,14 +187,14 @@ pub(super) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
 
 pub(super) fn gate_work(core: &Core, work: Work) -> Result<Work, Queue<Output>> {
     match work {
-        Work::People(event) if core.stopping => Ok(Work::People(people_gate(event)?)),
-        Work::Fleet(event) if core.stopping => Ok(Work::Fleet(fleet_gate(event)?)),
+        Work::People(event) if core.stopping() => Ok(Work::People(people_gate(event)?)),
+        Work::Fleet(event) if core.stopping() => Ok(Work::Fleet(fleet_gate(event)?)),
         Work::PlanPreparation { .. }
         | Work::StartBrief { .. }
         | Work::BriefNotes { .. }
         | Work::PreparationFailed { .. }
         | Work::WorkspaceReady { .. }
-            if core.stopping || core.settling =>
+            if core.stopping() || core.settling() =>
         {
             Err(empty())
         }
@@ -287,8 +272,8 @@ fn people_gate(event: people::Event) -> Result<people::Event, Queue<Output>> {
 }
 /// The journal holds this terminal behind every earlier commit.
 pub(crate) fn drained(core: &mut Core, out: &mut Queue<Output>) {
-    if core.draining == Some(true) && (core.watch_flights() == 0) {
-        core.draining = Some(false);
+    if core.lifecycle.draining() && (core.flights.watch_flights() == 0) {
+        core.lifecycle.finish_draining();
         out.push(Output::Port(Request::Held(Peer::Application(application::Out::Drained))));
     }
 }
@@ -300,7 +285,7 @@ impl Core {
         self.people.reclaim();
         self.fleet.reclaim();
         self.views.reclaim();
-        self.view_names.reclaim();
+        self.watches.reclaim();
         self.loads.reclaim();
         crate::reads::parts::retry::reclaimed(self);
     }
@@ -330,12 +315,11 @@ impl Core {
     #[must_use]
     pub fn finish_owed(&self) -> bool {
         self.counters.dirty()
-            || (self.draining == Some(true) && self.watch_flights() == 0)
-            || !self.changed_views.is_empty()
-            || !self.changed_watches.is_empty()
-            || self.application_watches.owed(self.stopping)
+            || (self.lifecycle.draining() && self.flights.watch_flights() == 0)
+            || self.watches.marks_owed()
+            || self.watches.application().owed(self.stopping())
             || projections::owed(self)
-            || self.charter_holders.owed()
+            || self.effects.charter_holders().owed()
             || routing::view::marks::retention_owed(self)
             || routing::view::marks::endings_owed(self)
     }
@@ -347,23 +331,12 @@ impl Core {
     pub fn quiescent(&self, journal_idle: bool) -> bool {
         self.counters.quiescent(journal_idle)
             && self.loads.is_empty()
-            && self.dependency_results.is_empty()
-            && self.pending_calls.is_empty()
-            && self.pending_note_briefs.is_empty()
-            && self.ending_positions.is_empty()
-            && self.flights_idle()
-            && self.relaying.is_empty()
-            && self.adopted.is_empty()
-            && self.due.is_empty()
-            && self.replaced.is_empty()
-            && self.contexts.is_empty()
-            && self.workspace_credentials.is_empty()
-            && self.preparation_attempts.is_empty()
-            && self.brief_workspaces.is_empty()
-            && self.brief_sections.is_empty()
-            && self.transcripts.is_empty()
-            && self.restoring_proofs.is_empty()
-            && self.unreported_restored.is_empty()
+            && self.runs.quiescent()
+            && self.calls.pending_empty()
+            && self.preparation.quiescent()
+            && self.flights.idle()
+            && self.effects.relays_idle()
+            && self.lifecycle.adoptions_idle()
             && self.brief.is_idle()
             && !self.fleet.is_ready()
             && self.fleet.turns() == 0

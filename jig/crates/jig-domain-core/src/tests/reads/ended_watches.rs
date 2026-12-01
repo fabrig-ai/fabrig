@@ -81,7 +81,7 @@ fn an_ended_root_or_child_has_its_retained_tree_then_one_ending() {
             CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER }),
         );
         assert_one_watch_ending(&out, views::End::Gone);
-        assert_eq!(core.watch_flights(), 0);
+        assert_eq!(core.flights.watch_flights(), 0);
         assert!(
             watch_outputs(
                 &mut core,

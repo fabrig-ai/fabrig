@@ -18,7 +18,7 @@ const PULL: Token = Token::new(20);
 const TASK: u64 = 2;
 
 pub(super) fn tree_core_with_sections(serving: &[u16], bounds: brief::Limits) -> (Core, Limits) {
-    tree_core_with_declarations(Box::new([]), Box::new([]), &[], &[], serving, bounds)
+    tree_core_with_declarations(Box::new([]), Box::new([]), &[], &[], serving, bounds, |_, _| {})
 }
 
 pub(in crate::tests) fn tree_with_sections(serving: &[u16], bounds: brief::Limits) -> (Core, Limits) {
@@ -29,7 +29,7 @@ pub(in crate::tests) fn tree_with_sections(serving: &[u16], bounds: brief::Limit
 pub(super) fn prepare(core: &mut Core, limits: &Limits, task: u64) {
     send_task(core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(task)), task });
     assert_eq!(core.tasks.task(task).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
-    core.contexts.insert(task, core.tasks.run_context(task).unwrap()).unwrap();
+    core.preparation.keep_context(task, core.tasks.run_context(task).unwrap());
     preparation::begin(core, task).expect("fixture attempt");
     core.begin_transcript(task, 0, None);
 }
@@ -227,7 +227,7 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
     };
     assert_eq!(first, second);
     let context = test_access::core(&engine).tasks.run_context(TASK).unwrap();
-    assert_eq!(first.attempt, *test_access::core(&engine).preparation_attempts.get(&TASK).unwrap());
+    assert_eq!(first.attempt, test_access::core(&engine).preparation.attempt(TASK).unwrap());
     assert!(first.attempt > context.previous_attempt);
     assert_eq!(first.executor, context.executor);
     assert_eq!(first.spec, context.spec);
@@ -304,8 +304,8 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
         tool: b"read".as_slice().into(),
         answer: SettledAnswer::Host { error: false, body: b"earlier answer".as_slice().into() },
     };
-    engine.core.call_parts.insert(key, CallPart::Unavailable).unwrap();
-    engine.core.call_settled.insert(key, call.clone()).unwrap();
+    engine.core.calls.seed_decision(key, CallPart::Unavailable);
+    engine.core.calls.seed_settled(key, call.clone());
     assert!(judged(&mut engine, &env, 2, request, SECOND_WORKSPACE, true).is_empty(), "all claims must answer");
     let out = judged(&mut engine, &env, 1, request, FIRST_WORKSPACE, true);
     drop(finish_decision(&mut engine.core, &env));
@@ -439,7 +439,7 @@ fn a_connector_refusal_pauses_without_a_try_and_drops_the_workspace_and_sections
     assert_eq!(row.attempt, 0);
     assert_eq!(row.tries, tasks::Tries::NONE);
     assert_eq!(row.numbers.reserved, 0);
-    assert!(!test_access::core(&engine).proofs.contains_key(&TASK));
+    assert!(test_access::core(&engine).runs.proof(TASK).is_none());
 }
 
 #[test]
@@ -448,16 +448,16 @@ fn a_workspace_claim_is_outstanding_until_the_connector_answers() {
 
     let (mut engine, env, request) = awaiting_claim();
     assert_eq!(
-        test_access::core(&engine).judgements.outstanding(),
+        test_access::core(&engine).decision.judgements().outstanding(),
         Some((SERVING, Subject::Claim { request, part: FIRST_WORKSPACE }))
     );
     assert!(judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true).is_empty());
     assert_eq!(
-        test_access::core(&engine).judgements.outstanding(),
+        test_access::core(&engine).decision.judgements().outstanding(),
         Some((2, Subject::Claim { request, part: SECOND_WORKSPACE }))
     );
     drop(judged(&mut engine, &env, 2, request, SECOND_WORKSPACE, true));
-    assert_eq!(test_access::core(&engine).judgements.outstanding(), None);
+    assert_eq!(test_access::core(&engine).decision.judgements().outstanding(), None);
 }
 
 #[test]
@@ -468,7 +468,7 @@ fn a_claim_answer_cannot_resume_a_stale_or_different_flight() {
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     for taken in [true, false] {
         let (mut engine, env, request) = awaiting_claim();
-        let party = engine.core.fly(Flight::Party { request: Token::new(TASK) });
+        let party = engine.core.flights.fly(Flight::Party { request: Token::new(TASK) });
         let before = hash.hash_one(&engine.core);
         assert!(judged(&mut engine, &env, SERVING, party, FIRST_WORKSPACE, taken).is_empty());
         assert_eq!(hash.hash_one(&engine.core), before, "another kind leaves both flights alone");
@@ -608,7 +608,7 @@ fn optional_writes_follow_grants_without_holding_the_run() {
         let out = offer_optional(&mut engine, &env, &write, &slot);
         let (request, attempt) = claim_choice(&out, &[kept]);
         let expected = if kept { core::slice::from_ref(&write) } else { &[] };
-        assert_eq!(test_access::core(&engine).brief_workspaces.get(&TASK).unwrap().writes.as_ref(), expected);
+        assert_eq!(test_access::core(&engine).preparation.workspaces().get(&TASK).unwrap().writes.as_ref(), expected);
         let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true);
         assert_claimed_choice(&engine, &out, attempt, &[kept]);
         let owner = match test_access::core(&engine).tasks.writer(&slot) {
@@ -648,13 +648,14 @@ fn a_writer_wait_lands_the_claim_and_restores_the_previous_proof() {
     let (mut engine, env, slot) = workspace_agent(WORKSPACE_WRITE, SINGLE_WRITE, SINGLE_WRITE);
     let previous = fresh(&mut engine.core.counters, Family::Run).expect("previous attempt number");
     let proof = RunProof::claimed(TASK, previous, previous, None, fleet::HostKind::Worker);
-    assert!(engine.core.proofs.insert(TASK, proof.clone()).unwrap().is_none());
+    assert!(engine.core.runs.proof(TASK).is_none());
+    engine.core.runs.seed_proof(TASK, proof.clone());
     finish_index(&mut engine, &env, TASK);
     let write = workspace_write(&workspace_name(b"effect"), WORKSPACE_WRITE);
     let out = write_plan(&mut engine, &env, Some(write), Box::new([slot.clone()]), Box::new([]));
     let (request, attempt) = claim_choice(&out, &[]);
     assert!(engine.core.current_proof(TASK, attempt));
-    assert!(!engine.core.flights_idle());
+    assert!(!engine.core.flights.idle());
     assert_ne!(request, Token::new(TASK));
 
     // The writer is free at plan admission but busy when tasks takes the slot.
@@ -677,9 +678,9 @@ fn a_writer_wait_lands_the_claim_and_restores_the_previous_proof() {
     };
     assert_eq!(failure.reason().as_ref(), b"claim: refused");
     assert!(engine.core.flights.get(skein_lib::Id::from_token(request)).is_none());
-    assert!(engine.core.flights_idle());
-    assert_eq!(engine.core.proofs.get(&TASK), Some(&proof));
-    assert!(!engine.core.replaced.contains_key(&TASK));
+    assert!(engine.core.flights.idle());
+    assert_eq!(engine.core.runs.proof(TASK), Some(&proof));
+    assert!(!engine.core.runs.replacement_pending(TASK));
     assert_eq!(engine.core.tasks.writer(&slot).unwrap().writer, tasks::Writer::Effect { entry: IN_FLIGHT });
     let row = engine.core.tasks.task(TASK).unwrap();
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = row.phase else { panic!("paused preparation") };
@@ -746,7 +747,7 @@ fn claim_rechecks_kept_optional_writes_before_taking_slots() {
     let write = workspace_write(&checked, WORKSPACE_WRITE);
     let out = offer_optional(&mut engine, &env, &write, &slot);
     let (request, attempt) = claim_choice(&out, &[true]);
-    resources::role(&mut engine.core, &env.limits, 1, checked, connector::ResourceRole::Context);
+    crate::effects::resources::role(&mut engine.core, &env.limits, 1, checked, connector::ResourceRole::Context);
     let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true);
     drop(finish_decision(&mut engine.core, &env));
     assert_eq!(parts_asks(&out).as_slice(), [(SERVING, &parts::Ask::Drop { task: TASK, part: FIRST_WORKSPACE })]);
@@ -821,13 +822,13 @@ fn assert_effects_hold(engine: &Engine) {
     else {
         panic!("an unprepared workspace holds the task for its effects");
     };
-    assert!(test_access::core(engine).brief_sections.is_empty());
-    assert!(test_access::core(engine).brief_workspaces.is_empty());
+    assert!(test_access::core(engine).preparation.sections().is_empty());
+    assert!(test_access::core(engine).preparation.workspaces().is_empty());
     assert_no_claim(test_access::core(engine), TASK);
 }
 
 pub(super) fn assert_no_claim(core: &Core, task: u64) {
-    for (_, flight) in &core.flights {
+    for (_, flight) in core.flights.iter() {
         if let Flight::Claim(claim) = flight {
             assert_ne!(claim.task, task, "the task has no claim flight");
         }
@@ -897,7 +898,7 @@ fn only_a_section_declarer_plans_after_the_notes_index() {
     );
     assert_eq!((plan.slots, plan.budget), (4, env.limits.brief.brief_bytes));
     assert!(plan.documents.is_empty());
-    assert!(test_access::core(&engine).brief_workspaces.is_empty());
+    assert!(test_access::core(&engine).preparation.workspaces().is_empty());
 }
 
 #[test]
@@ -915,7 +916,7 @@ fn a_replacement_claim_keeps_a_call_decision_without_a_rendered_answer() {
     let previous = fresh(&mut core.counters, Family::Run).unwrap();
     let key = CallKey { task: TASK, attempt: previous, completion: 2, position: 1 };
     let part = CallPart::Effect { connector: SERVING, entry: 1, deadline: Wall::EPOCH, outcome: None };
-    core.call_parts.insert(key, part.clone()).unwrap();
+    core.calls.seed_decision(key, part.clone());
 
     let out = finish_index(&mut engine, &env, TASK);
     let runs = claimed(&out);
@@ -935,14 +936,14 @@ fn a_replacement_claim_pairs_settled_answers_with_their_call_parts() {
     let unsettled = CallKey { position: 2, ..key };
     let part = CallPart::Sent { message: 19, deferred: false, passed: None };
     let pending = CallPart::Effect { connector: SERVING, entry: 1, deadline: Wall::EPOCH, outcome: None };
-    core.call_parts.insert(key, part.clone()).unwrap();
-    core.call_parts.insert(unsettled, pending.clone()).unwrap();
+    core.calls.seed_decision(key, part.clone());
+    core.calls.seed_decision(unsettled, pending.clone());
     let call = SettledCall {
         serial: 0,
         tool: b"message".as_slice().into(),
         answer: SettledAnswer::Host { error: false, body: b"sent".as_slice().into() },
     };
-    let (call, record) = crate::runs::conversation::settle(core, &env.limits, key, call).unwrap();
+    let (call, record) = core.calls.settle(&mut core.counters, &env.limits, key, call).unwrap();
     let record = record.expect("first rendering is kept");
     assert_eq!(record.part, part);
 
@@ -962,7 +963,8 @@ fn a_replacement_claim_drops_the_previous_attempts_proof_once() {
     let core = &mut engine.core;
     let previous = fresh(&mut core.counters, Family::Run).expect("previous attempt number");
     let proof = RunProof::claimed(TASK, previous, previous, None, fleet::HostKind::Worker);
-    assert!(core.proofs.insert(TASK, proof).expect("fixture proof room").is_none());
+    assert!(core.runs.proof(TASK).is_none());
+    core.runs.seed_proof(TASK, proof);
 
     let out = finish_index(&mut engine, &env, TASK);
     let mut dropped = None;
@@ -1072,7 +1074,7 @@ fn a_child_refusal_drops_sections_not_admitted_to_gathering() {
 #[test]
 fn a_notes_index_from_an_abandoned_preparation_cannot_plan_the_replacement_brief() {
     let (mut engine, env) = agent(&[SERVING], 6);
-    engine.core.opened = true;
+    engine.core.lifecycle.set_opened_for_test(true);
     crate::routing::children::remember_due(&mut engine.core, TASK, false);
     let mut batch = Queue::uncapped();
     engine::fire(&mut engine, &env, Timer::Activate, &mut batch);
@@ -1137,10 +1139,10 @@ fn stale_preparation_abandons_a_plan_or_drops_each_held_part() {
             }
         }
         if advances == 3 {
-            engine.core.settling = true;
+            engine.core.lifecycle.set_settling_for_test(true);
             sized(&mut engine, &env, TASK, HOME, 8);
             sized(&mut engine, &env, TASK, PULL, 9);
-            engine.core.settling = false;
+            engine.core.lifecycle.set_settling_for_test(false);
         }
         let mut out = Queue::uncapped();
         step_core_for_test(
@@ -1226,7 +1228,7 @@ fn stopping_and_settling_let_the_brief_complete_but_do_not_prepare_the_run() {
         assert!(now(&out).is_empty(), "no next preparation step: {out:?}");
         assert_no_claim(test_access::core(&engine), TASK);
         assert!(test_access::core(&engine).brief.is_idle());
-        let Some(Sections::Complete(_)) = test_access::core(&engine).brief_sections.get(&TASK) else {
+        let Some(Sections::Complete(_)) = test_access::core(&engine).preparation.sections().get(&TASK) else {
             panic!("brief stayed complete")
         };
     }

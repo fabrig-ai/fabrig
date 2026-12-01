@@ -83,13 +83,13 @@ fn made_flight(
         Some(Flight::Internal(Internal::PersonQuestion(making))) => {
             let (connector, request, task) = (making.connector, making.request, making.task);
             assert_eq!(batch.numbers.as_ref(), &[task], "one made question");
-            core.reclaim_flight(id);
+            core.flights.reclaim(id);
             super::super::connectors::questions::answer(out, connector, request, Ok(task));
             MadeRoute::Internal
         }
         Some(Flight::Goal { request, route: GoalRoute::Accepting { proposer, proposal, by } }) => {
             let (request, proposer, proposal, by) = (*request, *proposer, *proposal, *by);
-            core.reclaim_flight(id);
+            core.flights.reclaim(id);
             let row = core.tasks.person_proposal(proposer, proposal).expect("accepted party proposal");
             if let tasks::PersonAction::Batch(members) = &row.action {
                 assert!(members.len() == batch.numbers.len(), "accepted batch length");
@@ -97,7 +97,7 @@ fn made_flight(
                     assert!(member.number == *number, "accepted batch made");
                 }
             }
-            let token = core.fly_goal(request, GoalRoute::Deciding { proposer, proposal, by });
+            let token = core.flights.fly_goal(request, GoalRoute::Deciding { proposer, proposal, by });
             MadeRoute::Tasks(Box::new(tasks::Event::DecidePersonProposal {
                 reply_to: ReplyTo::new(token),
                 proposer,
@@ -118,9 +118,9 @@ fn made_flight(
         })) => {
             let (request, person, proposer, proposal, message, given) =
                 (*request, *person, *proposer, *proposal, *message, *given);
-            core.reclaim_flight(id);
+            core.flights.reclaim(id);
             save_accepted_batch(core, env, out, batch, person, proposer, proposal);
-            let token = core.fly_person_proposal(PersonProposalRoute::Deciding {
+            let token = core.flights.fly_person_proposal(PersonProposalRoute::Deciding {
                 request,
                 proposer,
                 proposal,
@@ -132,14 +132,14 @@ fn made_flight(
         }
         Some(Flight::Call { request, route: RoutedCall::Accepting { key, proposer, proposal, message }, .. }) => {
             let (request, key, proposer, proposal, message) = (*request, *key, *proposer, *proposal, *message);
-            core.reclaim_flight(id);
-            let token = core.fly_call(request, RoutedCall::Decide { key, proposal });
+            core.flights.reclaim(id);
+            let token = core.flights.fly_call(request, RoutedCall::Decide { key, proposal });
             accept_task_proposal(token, proposer, proposal, message, tasks::Party::Task(key.task))
         }
         Some(Flight::Made { request, route }) => {
             let (request, first, given, stubs) =
                 (*request, route.first, route.given, core::mem::replace(&mut route.stubs, Box::new([])));
-            core.reclaim_flight(id);
+            core.flights.reclaim(id);
             MadeRoute::Person {
                 stubs,
                 event: Box::new(people::Event::Decided {
@@ -150,11 +150,11 @@ fn made_flight(
         }
         Some(Flight::Delegating { request, route: (key, stubs, given, _) }) => {
             let (request, key, stubs, given) = (*request, *key, core::mem::replace(stubs, Box::new([])), *given);
-            core.reclaim_flight(id);
+            core.flights.reclaim(id);
             MadeRoute::Delegated { request, key, tasks: batch.numbers, stubs, given }
         }
         Some(Flight::Internal(Internal::Admission | Internal::Delegate | Internal::Repair { .. })) => {
-            core.reclaim_flight(id);
+            core.flights.reclaim(id);
             MadeRoute::Internal
         }
         Some(_) | None => MadeRoute::Internal,

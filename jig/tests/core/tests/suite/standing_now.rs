@@ -267,7 +267,7 @@ fn a_standing_wake_on_another_endpoint_ends_fresh_with_now_and_the_note_index() 
         }))),
         root::Record::Core(core::Record::Notes(notes::Record::Entry(now))),
     ]));
-    let mut proof = world.domain.core().proofs.get(&run.0).expect("saved run proof").clone();
+    let mut proof = world.domain.core().runs.proof(run.0).expect("saved run proof").clone();
     proof.endpoint = Some(2);
     world.seed(Box::new([root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof)))]));
     sessions::restart(&mut world, child);

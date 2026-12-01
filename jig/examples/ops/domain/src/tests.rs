@@ -771,7 +771,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
     use jig_domain_people as people;
     use skein_lib::ReplyTo;
     let (mut domain, env) = fixture_with_commits(2);
-    test_access::core_mut(&mut domain.engine).projects.push(1).expect("open fixture project");
+    test_access::core_mut(&mut domain.engine).projects.add_fixture_number(1).expect("open fixture project");
     // Settle the root's initial header before staging the connector writes.
     step(&mut domain, &env, Event::Store(Store::Engine(engine_store::In::Fill { bytes: 0 })));
     assert!(settle(&mut domain, &env).is_empty());

@@ -35,7 +35,7 @@ impl Core {
     /// Select the retained results required by one preparing run, in their task order.
     #[must_use]
     pub(crate) fn preparation_ids(&self, task: u64) -> Option<Box<[u64]>> {
-        let context = self.contexts.get(&task)?;
+        let context = self.preparation.context(task)?;
         let count = context.dependencies.len().checked_add(context.spec.inputs.len())?;
         let mut ids = List::with_capacity(u32::try_from(count).ok()?);
         for &dependency in &context.dependencies {
@@ -55,7 +55,7 @@ impl Core {
         wanted: u64,
         row: Box<tasks::TaskRecord>,
     ) -> Option<RetainedResult> {
-        let context = self.contexts.get(&task)?;
+        let context = self.preparation.context(task)?;
         if row.number != wanted || row.project != context.project {
             return None;
         }

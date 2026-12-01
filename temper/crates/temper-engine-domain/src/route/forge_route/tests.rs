@@ -5112,7 +5112,7 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
                 super::append(&mut expected, b"the change's ");
                 super::append(&mut expected, role);
                 super::append(&mut expected, b" choice names model ");
-                super::append(&mut expected, &test_access::core(&domain.engine).settings.models[0].name);
+                super::append(&mut expected, &test_access::core(&domain.engine).settings.configured().models[0].name);
                 if fault == tasks::LlmFault::Speed {
                     super::append(
                         &mut expected,

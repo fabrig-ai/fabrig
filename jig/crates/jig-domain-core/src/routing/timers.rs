@@ -49,14 +49,14 @@ impl Core {
                 };
                 earliest(self.people.next_deadline(), saved)
             }
-            Timer::WaitBounds => self.wait_alarms.next(now, wall),
+            Timer::WaitBounds => self.waits.alarms().next(now, wall),
             Timer::Tasks => self.tasks.next_deadline(),
             Timer::Resources => crate::effects::resources::next_deadline(self),
             Timer::Fleet => self.fleet.next_deadline(),
             Timer::Brief => self.brief.next_deadline(),
             Timer::Account => self.accounts.next_deadline(),
             Timer::Retention => {
-                if self.ready() && self.start_opened() && !self.settling {
+                if self.ready() && self.start_opened() && !self.settling() {
                     self.erasures.deadline()
                 } else {
                     None
@@ -119,7 +119,7 @@ impl Core {
     /// The deployment row this decision writes, if any (domain/engine/decisions.md, 1.4).
     #[must_use]
     pub(crate) fn decision_header(&mut self, wrote: bool) -> Option<Record> {
-        let marked = core::mem::replace(&mut self.ended_groups.changed, false);
+        let marked = self.watches.take_ended_change();
         if wrote || marked || self.counters.dirty() { Some(self.counters.commit_record()) } else { None }
     }
 }

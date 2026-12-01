@@ -82,14 +82,14 @@ pub(super) fn plan(
     wanted: List<brief::Planned>,
 ) -> Queue<Output> {
     let row = core.tasks.task(task).expect("preparing task");
-    let run = core.contexts.get(&task).expect("planning owns its preparation context");
-    let attempt = *core.preparation_attempts.get(&task).expect("preparation owns its attempt");
+    let run = core.preparation.context(task).expect("planning owns its preparation context");
+    let attempt = core.preparation.attempt(task).expect("preparation owns its attempt");
     let job = match run.executor {
         ops::Executor::Job { .. } => true,
         ops::Executor::Agent { .. } => false,
         ops::Executor::Procedure { .. } | ops::Executor::Person(_) => unreachable!("planning executor"),
     };
-    let connectors = &core.connector_recipients.plans;
+    let connectors = core.config.plan_recipients();
     let mut documents = List::with_capacity(env.limits.tasks.charter_documents.min(wanted.room()));
     let mut room = wanted.room();
     if !job {
@@ -160,10 +160,7 @@ pub(super) fn plan(
     if waiting == 0 {
         return joined(core, env, work, task, planning, out);
     }
-    assert!(
-        core.brief_sections.insert(task, Sections::Planning(planning)).expect("one entry per live task").is_none(),
-        "one brief per preparation"
-    );
+    core.preparation.keep_sections(task, Sections::Planning(planning));
     out
 }
 
@@ -229,7 +226,7 @@ pub(crate) fn planned(
     mut offered: Plan,
 ) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    if let Some(Sections::Planning(plan)) = core.brief_sections.get_mut(&task)
+    if let Some(plan) = core.preparation.planning_mut(task)
         && let Some(answer @ None) = plan.answers.get_mut(&connector)
     {
         let workspace_unique = match &offered.workspace {
@@ -262,7 +259,7 @@ pub(crate) fn planned(
         drop_plan(task, connector, &offered, &mut out);
         return out;
     }
-    let Some(Sections::Planning(plan)) = core.brief_sections.remove(&task) else {
+    let Some(Sections::Planning(plan)) = core.preparation.take_sections(task) else {
         unreachable!("the last answer names a plan")
     };
     joined(core, env, work, task, plan, out)
@@ -288,7 +285,7 @@ fn joined(
     let mut hold_count = 0_u64;
     let mut credential_count = 0_u64;
     let mut unprepared = false;
-    for &connector in &core.connector_recipients.plans {
+    for &connector in core.config.plan_recipients() {
         let Plan { sections, workspace } =
             plan.answers.remove(&connector).expect("asked each connector").expect("every plan answered");
         match workspace {
@@ -345,10 +342,7 @@ fn joined(
         guide_limit,
         unprepared,
     };
-    assert!(
-        core.brief_workspaces.insert(task, workspace).expect("one entry per live task").is_none(),
-        "one joined workspace"
-    );
+    core.preparation.keep_workspace(task, workspace);
     if plan.job {
         work.push(Work::WorkspaceReady { task });
         return out;
@@ -436,7 +430,7 @@ fn completed(
     order: Box<[brief::GatherPlaced]>,
     out: &mut Queue<Output>,
 ) {
-    let Some(context) = core.contexts.get(&task) else {
+    let Some(context) = core.preparation.context(task) else {
         drop_complete(task, &order, out);
         return;
     };
@@ -444,10 +438,7 @@ fn completed(
         drop_complete(task, &order, out);
         return;
     }
-    assert!(
-        core.brief_sections.insert(task, Sections::Complete(order)).expect("one entry per live task").is_none(),
-        "a gathering brief completes only once"
-    );
+    core.preparation.keep_sections(task, Sections::Complete(order));
     work.push(Work::WorkspaceReady { task });
 }
 
@@ -458,7 +449,7 @@ fn fail(core: &mut Core, env: &Env<Limits>, task: u64, failure: parts::Failure, 
 }
 
 pub(super) fn take_complete(core: &mut Core, task: u64) -> Box<[brief::GatherPlaced]> {
-    let Some(Sections::Complete(order)) = core.brief_sections.remove(&task) else {
+    let Some(Sections::Complete(order)) = core.preparation.take_sections(task) else {
         unreachable!("an agent workspace follows a completed brief")
     };
     order
@@ -475,13 +466,13 @@ pub(crate) fn abandon(core: &mut Core, env: &Env<Limits>, task: u64, out: &mut Q
 }
 
 pub(crate) fn release(core: &mut Core, task: u64, out: &mut Queue<Output>) {
-    let _attempt = core.preparation_attempts.remove(&task);
-    if let Some(workspace) = core.brief_workspaces.remove(&task) {
+    core.preparation.discard_attempt(task);
+    if let Some(workspace) = core.preparation.take_workspace(task) {
         for part in workspace.parts {
             out.push(ask(part.connector, parts::Ask::Drop { task, part: part.part }));
         }
     }
-    match core.brief_sections.remove(&task) {
+    match core.preparation.take_sections(task) {
         Some(Sections::Planning(plan)) => {
             for (&connector, answer) in &plan.answers {
                 match answer {

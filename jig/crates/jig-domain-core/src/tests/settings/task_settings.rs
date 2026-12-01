@@ -15,10 +15,11 @@ fn a_task_document_names_only_a_different_live_run_revision() {
     // The original live rows and the synthetic document's revisions still
     // read the unchanged charter after the newest head advances.
     for revision in [1, 6, 7] {
-        let head = crate::settings::Head { number: revision, against: revision - 1, ..core.current.head.clone() };
-        core.held.heads.insert(revision, head).unwrap();
+        let head =
+            crate::settings::Head { number: revision, against: revision - 1, ..core.settings.current().head.clone() };
+        core.settings.test_held_mut().heads.insert(revision, head).unwrap();
     }
-    core.current.head.number = 9;
+    core.settings.current_mut().head.number = 9;
     let mut row = core.tasks.task(2).unwrap().clone();
     row.settings.task = 7;
     for (run, expected) in [(None, None), (Some(7), None), (Some(6), Some(6))] {

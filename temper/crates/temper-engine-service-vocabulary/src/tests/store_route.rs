@@ -1120,7 +1120,7 @@ fn loaded_tail(transcript: Box<[u8]>) -> Box<[u8]> {
     }
     let mut jig = core::engine::Engine::new(config, declarations.as_slice(), &settings.jig.limits.core).unwrap();
     test_access::core_mut(&mut jig).begin_transcript(7, 1, None);
-    test_access::core_mut(&mut jig).transcripts.get_mut(&7).unwrap().window = Some((1, 1));
+    test_access::core_mut(&mut jig).runs.transcript_mut(7).unwrap().window = Some((1, 1));
     for (turn, text) in turns {
         assert!(test_access::core_mut(&mut jig).append_transcript(7, turn, text));
     }

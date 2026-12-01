@@ -254,49 +254,50 @@ impl Core {
     /// Whether this revision is the newest or is retained by live work.
     #[must_use]
     pub fn held(&self, revision: u32) -> bool {
-        revision == self.current.newest() || self.held.heads.contains_key(&revision)
+        revision == self.settings.current.newest() || self.settings.held.heads.contains_key(&revision)
     }
 
     /// The latest charter state made at or before a newest or held revision.
     #[must_use]
     pub fn charter_at(&self, number: u32, revision: u32) -> Option<&Charter> {
-        if revision == self.current.newest() {
+        if revision == self.settings.current.newest() {
             return self.charter(number);
         }
         if !self.held(revision) {
             return None;
         }
-        let key = self.held.selected(&self.current, number, revision)?;
-        if let (_, Some((_, current))) = self.current.lookup(Setting::Charter(number))
+        let key = self.settings.held.selected(&self.settings.current, number, revision)?;
+        if let (_, Some((_, current))) = self.settings.current.lookup(Setting::Charter(number))
             && key.revision == current
         {
             return self.charter(number);
         }
-        self.held.versions.get(&key)?.charter.as_deref()
+        self.settings.held.versions.get(&key)?.charter.as_deref()
     }
 
     pub(crate) fn overlay_at(&self, number: u32, revision: u32) -> Option<&super::Overlay> {
-        if revision == self.current.newest() {
-            return self.current.overlay(Setting::Charter(number));
+        if revision == self.settings.current.newest() {
+            return self.settings.current.overlay(Setting::Charter(number));
         }
         if !self.held(revision) {
             return None;
         }
-        let key = self.held.selected(&self.current, number, revision)?;
-        if let (_, Some((_, current))) = self.current.lookup(Setting::Charter(number))
+        let key = self.settings.held.selected(&self.settings.current, number, revision)?;
+        if let (_, Some((_, current))) = self.settings.current.lookup(Setting::Charter(number))
             && key.revision == current
         {
-            return self.current.overlay(Setting::Charter(number));
+            return self.settings.current.overlay(Setting::Charter(number));
         }
-        self.held.versions.get(&key)?.overlay.as_deref()
+        self.settings.held.versions.get(&key)?.overlay.as_deref()
     }
 
     pub(crate) fn release_revision(&mut self, env: &Env<Limits>, revision: u32, out: &mut Queue<Output>) {
         if !self.archive_revision(env, revision, out) {
             return;
         }
-        let plan = self.held.plan(&self.current, &[], self.current.newest(), None, &env.limits);
-        if self.held.retain(&self.current, &plan, out) {
+        let plan =
+            self.settings.held.plan(&self.settings.current, &[], self.settings.current.newest(), None, &env.limits);
+        if self.settings.held.retain(&self.settings.current, &plan, out) {
             self.tell_replaced_settings(env, false, true);
         }
         self.touch_settings();
@@ -304,25 +305,26 @@ impl Core {
 
     /// Archive the head separately so a start can prune all versions in one plan.
     pub(crate) fn archive_revision(&mut self, env: &Env<Limits>, revision: u32, out: &mut Queue<Output>) -> bool {
-        if self.held.heads.remove(&revision).is_none() {
+        if self.settings.held.heads.remove(&revision).is_none() {
             return false;
         }
         assert!(self.tasks.holders(revision) == 0, "released revision has no live holder");
-        let cutoff = self.current.newest().saturating_sub(env.limits.settings.history).max(1);
+        let cutoff = self.settings.current.newest().saturating_sub(env.limits.settings.history).max(1);
         if revision >= cutoff {
             out.push(Output::Port(Request::Write(Write::CopySettingsRevision(revision))));
-            self.current.oldest = if self.current.oldest == 0 { revision } else { self.current.oldest.min(revision) };
+            self.settings.current.oldest =
+                if self.settings.current.oldest == 0 { revision } else { self.settings.current.oldest.min(revision) };
         }
         out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Settings(Key::Held(revision)))))));
         if revision < cutoff {
-            super::restart::forget_replaced(self, self.current.oldest.max(cutoff), out);
+            super::restart::forget_replaced(self, self.settings.current.oldest.max(cutoff), out);
         }
         true
     }
 
     /// Coalesce extent changes after all sibling routes.
     pub(crate) fn finish_extent(&self, previous: u32, out: &mut Queue<Output>) {
-        if previous == self.current.oldest {
+        if previous == self.settings.current.oldest {
             return;
         }
         for _ in 0..out.len() {
@@ -336,7 +338,7 @@ impl Core {
             out.push(item);
         }
         out.push(Output::Port(Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(
-            Record::Extent { oldest: self.current.oldest, keys: self.current.keys },
+            Record::Extent { oldest: self.settings.current.oldest, keys: self.settings.current.keys },
         ))))));
     }
 }

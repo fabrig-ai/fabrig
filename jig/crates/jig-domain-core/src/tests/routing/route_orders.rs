@@ -19,8 +19,8 @@ const OUTPUTS: u32 = 5;
 #[test]
 fn an_unused_carried_value_leaves_before_the_rest_of_a_wide_route() {
     let (mut core, mut limits) = core();
-    core.projects.clear();
-    core.projects.push(UNASSIGNED_PROJECT).expect("fixture project capacity");
+    core.projects.clear_fixture_numbers();
+    core.projects.add_fixture_number(UNASSIGNED_PROJECT).expect("fixture project capacity");
     // Keep the sign-in alive beyond the retained answer's expiry.
     limits.people.sign_in_lifetime = Duration::from_secs(600);
     let mut env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };

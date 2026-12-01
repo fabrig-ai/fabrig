@@ -7,7 +7,7 @@ use jig_domain_contract::ops;
 use jig_domain_people::ApplicationScope;
 
 fn close(core: &mut Core) {
-    core.projects.clear();
+    core.projects.clear_fixture_numbers();
     assert!(!core.open_project(1));
     assert!(core.people.role(1, 1).is_some(), "roles remain until their deletion step");
 }
@@ -17,7 +17,8 @@ fn two_parties() -> (Core, Limits) {
     let first = core.people.identity(1).unwrap().clone();
     let mut second = first.clone();
     second.key.subject = Box::new(*b"second");
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     let mut out = Queue::uncapped();
@@ -74,12 +75,12 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
     else {
         panic!("unknown project refuses without a save: {unknown:?}");
     };
-    for (_, flight) in &core.flights {
+    for (_, flight) in core.flights.iter() {
         if let flight::Flight::Application { .. } = flight {
             panic!("refusal retains no application continuation");
         }
     }
-    assert!(core.application_input.is_none());
+    assert!(!core.application.input_pending());
     let [
         Output::Port(Request::Held(reply)),
         Output::Port(Request::Ask(_, contract::Ask::Requests(contract::requests::Ask::Drop { .. }))),
@@ -153,7 +154,7 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
             window: window(),
         }),
     );
-    let internal = core.watch_flight_id(application_watcher).expect("admitted application watch");
+    let internal = core.flights.watch_flight_id(application_watcher).expect("admitted application watch");
     watch_connector_outputs(
         &mut core,
         &limits,
@@ -182,7 +183,7 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
         panic!("application watch ending");
     };
     assert_eq!((*ended, *why), (application_watcher, views::End::Gone));
-    assert_eq!(core.watch_flights(), 0);
+    assert_eq!(core.flights.watch_flights(), 0);
     let repeated =
         crate::routing::view::routes::close_views(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, 1);
     assert!(repeated.is_empty(), "retired subjects need no second ending");
@@ -278,7 +279,7 @@ fn no_party_reads_a_closed_projects_scope() {
 fn no_document_lists_a_closed_project_or_its_tasks() {
     let (mut core, mut limits) = two_parties();
     limits.accounts.accounts = 2;
-    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
     let mut out = Queue::uncapped();
     accounts::step(
         &mut core.accounts,
@@ -584,7 +585,7 @@ fn project_notes_are_the_projects_visibility() {
 }
 
 fn write_chat_document(core: &mut Core, limits: &Limits, task: u64, title: &[u8]) -> crate::reads::Row {
-    core.proofs.insert(task, RunProof::claimed(task, 1, 1, None, fleet::HostKind::Engine)).unwrap();
+    core.runs.seed_proof(task, RunProof::claimed(task, 1, 1, None, fleet::HostKind::Engine));
     let mut out = watch_outputs(
         core,
         limits,

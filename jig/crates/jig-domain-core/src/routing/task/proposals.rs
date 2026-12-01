@@ -129,7 +129,7 @@ pub(crate) fn proposal_decided(
             if let Some(event) =
                 core.task_proposal_decided_for_person(token, proposer, number, outcome, env.wall, *route)
             {
-                core.reclaim_flight(id);
+                core.flights.reclaim(id);
                 append_people(core, env, event, out);
             }
             return;
@@ -144,7 +144,7 @@ pub(crate) fn proposal_decided(
         }
         Some(_) | None => return,
     };
-    core.reclaim_flight(id);
+    core.flights.reclaim(id);
     if let Some((task, now)) = moved {
         assert!(outcome == tasks::ProposalOutcome::Withdrawn, "stale proposal withdrawn");
         call_decision(core, out, ReplyTo::new(request), key, CallPart::Moved { task, now });

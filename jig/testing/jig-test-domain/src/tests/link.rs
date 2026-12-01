@@ -81,7 +81,7 @@ fn proof(domain: &mut Domain) {
     let mut proof =
         core::RunProof::claimed(fixtures::RUN.raw(), fixtures::ATTEMPT.raw(), 1, None, fleet::HostKind::Worker);
     proof.placement = Some(CHANNEL.0);
-    test_access::core_mut(&mut domain.engine).proofs.insert(fixtures::RUN.raw(), proof).expect("fixture claim");
+    test_access::core_mut(&mut domain.engine).runs.seed_proof(fixtures::RUN.raw(), proof);
 }
 
 fn linked_run() -> (Domain, Env<Limits>) {
@@ -298,8 +298,8 @@ fn decoded(value: host::LinkUp, end: Option<tasks::End>) -> link::Event {
 
 fn recorded_end(domain: &Domain) -> tasks::End {
     test_access::core(&domain.engine)
-        .proofs
-        .get(&fixtures::RUN.raw())
+        .runs
+        .proof(fixtures::RUN.raw())
         .expect("claim")
         .terminal
         .as_ref()
@@ -398,7 +398,7 @@ fn release_claimed(
     mut decision: skein_lib::Decision<crate::Write, Delivery>,
 ) -> Delivery {
     proof(domain);
-    let proof = test_access::core(&domain.engine).proofs.get(&fixtures::RUN.raw()).expect("fixture proof").clone();
+    let proof = test_access::core(&domain.engine).runs.proof(fixtures::RUN.raw()).expect("fixture proof").clone();
     decision.push_write(crate::Write::Save(crate::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof)))));
     domain.journal.accept(decision);
     let commit = domain.journal.commit().expect("claim commit");
@@ -1117,6 +1117,6 @@ fn a_deferred_scripted_end_survives_adoption() {
     );
     assert!(domain.now.is_empty(), "the root can still read a deferred scripted answer on adoption");
     let proof =
-        test_access::core(&domain.engine).proofs.get(&run.raw()).expect("the accepted attempt still has its proof");
+        test_access::core(&domain.engine).runs.proof(run.raw()).expect("the accepted attempt still has its proof");
     assert_eq!(proof.terminal.as_ref().expect("adoption settled the attempt").end, end);
 }

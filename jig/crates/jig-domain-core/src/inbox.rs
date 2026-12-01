@@ -6,15 +6,132 @@ pub use jig_domain_core_vocabulary::inbox::*;
 mod census;
 
 use crate::routing::Work;
-pub(crate) use census::Progress;
 
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::{List, Queue};
+use skein_lib::{List, Map, Queue};
 
 use crate::{Core, Limits};
+
+/// The inbox's live projections and restart census (jig/docs/design/domain/engine/state.md, 2).
+#[derive(Hash, Debug)]
+pub(crate) struct Inbox {
+    question_activity: Map<(u64, u64), tasks::ActivityLine>,
+    census_progress: Map<u64, Progress>,
+    census_position: Option<(u64, u64, u64)>,
+    ended_chats: Map<u64, EndedChat>,
+}
+
+#[derive(Hash, Debug)]
+struct Progress {
+    unread_result: u64,
+    read_conversation: u64,
+}
+
+impl Inbox {
+    pub(crate) fn new(limits: &Limits) -> Self {
+        Self {
+            question_activity: Map::with_capacity(question_capacity(limits).expect("validated question bound")),
+            census_progress: Map::with_capacity(limits.people.people),
+            census_position: None,
+            ended_chats: Map::with_capacity(
+                limits
+                    .people
+                    .people
+                    .checked_mul(limits.people.inbox_entries)
+                    .expect("validated archive cache product")
+                    .checked_add(1)
+                    .expect("validated archive cache bound"),
+            ),
+        }
+    }
+
+    pub(crate) fn question(&self, task: u64, position: u64) -> Option<&tasks::ActivityLine> {
+        self.question_activity.get(&(task, position))
+    }
+
+    fn question_room(&self) -> (u32, u32) {
+        (self.question_activity.len(), self.question_activity.capacity())
+    }
+
+    fn keep_question(&mut self, line: tasks::ActivityLine) {
+        self.question_activity.insert((line.task, line.position), line).expect("bounded open questions");
+    }
+
+    fn progress_room(&self) -> (u32, u32) {
+        (self.census_progress.len(), self.census_progress.capacity())
+    }
+
+    fn begin_census_party(&mut self, party: u64) {
+        self.census_progress
+            .insert(party, Progress { unread_result: 0, read_conversation: 0 })
+            .expect("bounded census parties");
+    }
+
+    fn advances_census_party(&mut self, party: u64, result: bool, position: u64) -> bool {
+        if let Some(progress) = self.census_progress.get_mut(&party) {
+            let mark = if result { &mut progress.unread_result } else { &mut progress.read_conversation };
+            if position <= *mark {
+                return false;
+            }
+            *mark = position;
+        }
+        true
+    }
+
+    pub(crate) fn finish_census(&mut self) {
+        self.census_progress = Map::with_capacity(self.census_progress.capacity());
+    }
+
+    pub(crate) fn census_position(&self) -> Option<(u64, u64, u64)> {
+        self.census_position
+    }
+
+    fn keep_census_position(&mut self, task: u64, party: u64, through: u64) {
+        self.census_position = Some((task, party, through));
+    }
+
+    fn take_census_position(&mut self) -> Option<(u64, u64, u64)> {
+        self.census_position.take()
+    }
+
+    pub(crate) fn ended_chat(&self, task: u64) -> Option<&EndedChat> {
+        self.ended_chats.get(&task)
+    }
+
+    fn archive_room(&self) -> (u32, u32) {
+        (self.ended_chats.len(), self.ended_chats.capacity())
+    }
+
+    pub(crate) fn forget_ended_chat(&mut self, task: u64) {
+        drop(self.ended_chats.remove(&task));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn reset_fixture_tables(&mut self, questions: Option<u32>, parties: Option<u32>, chats: Option<u32>) {
+        if let Some(bound) = questions {
+            self.question_activity = Map::with_capacity(bound);
+        }
+        if let Some(bound) = parties {
+            self.census_progress = Map::with_capacity(bound);
+        }
+        if let Some(bound) = chats {
+            self.ended_chats = Map::with_capacity(bound);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn census_parties(&self) -> u32 {
+        self.census_progress.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn seed_question(&mut self, line: tasks::ActivityLine) {
+        self.keep_question(line);
+    }
+}
 
 fn add(
     entries: &mut List<people::Entry>,
@@ -107,7 +224,7 @@ impl Core {
     }
 
     pub(crate) fn open_question_fact(&self, question: tasks::OpenQuestion) -> Option<(skein_lib::Wall, &[u8])> {
-        let line = self.question_activity.get(&(question.asker, question.line))?;
+        let line = self.inbox.question(question.asker, question.line)?;
         if let tasks::Line::Words { message, kind: tasks::MessageKind::Question, words, .. } = &line.line
             && *message == question.number
         {
@@ -135,16 +252,21 @@ impl Core {
         if !named {
             return false;
         }
-        self.prune_questions(line.task);
-        self.question_activity.insert((line.task, line.position), line.clone()).expect("bounded open questions");
+        self.inbox.prune_questions(line.task, Some(owner));
+        self.inbox.keep_question(line.clone());
         true
     }
 
     pub(crate) fn prune_questions(&mut self, task: u64) {
+        self.inbox.prune_questions(task, self.tasks.task(task));
+    }
+}
+
+impl Inbox {
+    fn prune_questions(&mut self, task: u64, owner: Option<&tasks::TaskRecord>) {
         if self.question_activity.is_empty() {
             return;
         }
-        let owner = self.tasks.task(task);
         let mut stale = List::with_capacity(self.question_activity.capacity());
         for (key, _) in self.question_activity.range((task, 0)..=(task, u64::MAX)) {
             let mut keep = false;
@@ -183,7 +305,7 @@ impl Core {
     /// A procedure's requester needs direct answers enabled unless a question passed to them.
     pub(crate) fn procedure_answers_off(&self, row: &tasks::TaskRecord, ticket: Option<tasks::QuestionTicket>) -> bool {
         match row.executor {
-            tasks::Executor::Procedure { .. } if !self.person_answers => {}
+            tasks::Executor::Procedure { .. } if !self.config.person_answers() => {}
             tasks::Executor::Procedure { .. }
             | tasks::Executor::Agent { .. }
             | tasks::Executor::Job { .. }
@@ -230,7 +352,7 @@ impl Core {
                 return None;
             }
         }
-        if self.person_answers {
+        if self.config.person_answers() {
             self.conversation_requester(row)
         } else if let tasks::Party::Person(person) = row.requester {
             Some(person)
@@ -257,15 +379,14 @@ impl Core {
             None
         };
         let chip = crate::documents::chip_from_row(limits, row).expect("ended chip has no whole resource paths");
-        assert!(
-            self.ended_chats
-                .insert(
-                    row.number,
-                    EndedChat { party, project: row.project, at: row.ended_at, chip, line, last_reply: row.last_reply }
-                )
-                .is_ok(),
-            "one temporary archive slot beyond the bounded prefix"
-        );
+        let chat = EndedChat { party, project: row.project, at: row.ended_at, chip, line, last_reply: row.last_reply };
+        self.inbox.cache_ended_chat(&limits.people, &self.people, row.number, chat);
+    }
+}
+
+impl Inbox {
+    fn cache_ended_chat(&mut self, limits: &people::Limits, people: &people::Domain, task: u64, chat: EndedChat) {
+        assert!(self.ended_chats.insert(task, chat).is_ok(), "one temporary archive slot beyond the bounded prefix");
         let mut names = List::with_capacity(self.ended_chats.capacity());
         for (number, _) in &self.ended_chats {
             names.push(*number).expect("archive snapshot bound");
@@ -273,7 +394,7 @@ impl Core {
         for number in names.into_boxed() {
             let owner = self.ended_chats.get(&number).expect("snapshot archive").party;
             let mut needed = false;
-            if let Some(updates) = self.people.cached_updates(&limits.people, owner) {
+            if let Some(updates) = people.cached_updates(limits, owner) {
                 for update in updates {
                     needed |= match update {
                         people::Update::ChatReply(reply) => reply.entry.task == number,
@@ -283,11 +404,13 @@ impl Core {
                 }
             }
             if !needed {
-                drop(self.ended_chats.remove(&number));
+                self.forget_ended_chat(number);
             }
         }
     }
+}
 
+impl Core {
     /// Project the currently waiting person-facing references of one task.
     #[must_use]
     #[expect(clippy::too_many_lines, reason = "one exhaustive task projection covers all person-facing waiting kinds")]
@@ -320,7 +443,7 @@ impl Core {
                         continue;
                     }
                     let mut at = None;
-                    if let Some(fact) = self.question_activity.get(&(row.number, line.line)) {
+                    if let Some(fact) = self.inbox.question(row.number, line.line) {
                         at = Some(fact.at);
                     }
                     if let Some(at) = at {
@@ -521,7 +644,7 @@ pub(crate) fn seen_conversation_loaded(
     busy: bool,
 ) -> Queue<crate::Output> {
     let Some((party, people::Seen::Conversation { task, .. })) =
-        core.people.seen_context(core.people_request(request).expect("party route"))
+        core.people.seen_context(core.flights.people_request(request).expect("party route"))
     else {
         return Queue::uncapped();
     };
@@ -538,7 +661,7 @@ pub(crate) fn seen_conversation_loaded(
         } else if !core.loads.room(&env.limits) {
             people::Event::Decided { request, outcome: people::Outcome::Again(people::Again::Busy) }
         } else {
-            let request = core.fly(crate::routing::flight::Flight::EndedMark {
+            let request = core.flights.fly(crate::routing::flight::Flight::EndedMark {
                 request,
                 route: crate::routing::ended_marks::Loaded {
                     task,
@@ -569,7 +692,7 @@ fn matches_ended(phase: &tasks::Phase) -> bool {
 impl Core {
     /// Projects on a reader's settings row (jig/docs/design/domain/engine/settings-proposals.md, 1).
     pub(crate) fn settings_row_projects(&self, party: u64, key: (people::Proposer, u32)) -> List<u32> {
-        let Some(proposal) = self.settings_proposals.get(&key) else { return List::with_capacity(0) };
+        let Some(proposal) = self.settings.proposals().get(&key) else { return List::with_capacity(0) };
         let mut projects = proposal.projects();
         if !projects.is_empty() {
             return projects;
@@ -590,7 +713,7 @@ impl Core {
     #[must_use]
     pub(crate) fn settings_needs(&self, party: u64) -> u32 {
         if self.people.role(party, people::DEPLOYMENT) == Some(people::Role::Owner) {
-            self.settings_proposals.len()
+            self.settings.proposals().len()
         } else {
             0
         }

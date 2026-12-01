@@ -200,7 +200,8 @@ fn status_answers_with_allocated_numbers_and_held_transcript_bytes() {
     engine::seal(&mut engine, true, &mut Queue::uncapped());
     let messages = crate::fresh(&mut engine.core.counters, crate::Family::Message).expect("allocate a message");
     engine.core.begin_transcript(1, 1, None);
-    let allowance = u64::from(engine.core.settings.resume_bytes) + u64::from(engine.core.settings.tail_bytes);
+    let allowance = u64::from(engine.core.settings.configured().resume_bytes)
+        + u64::from(engine.core.settings.configured().tail_bytes);
 
     let (deployment, transcript_bytes, _) = status(&mut engine, &env);
     assert_eq!((deployment.messages, deployment.commits, transcript_bytes), (messages, commits, allowance));

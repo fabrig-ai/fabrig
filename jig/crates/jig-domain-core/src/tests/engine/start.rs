@@ -739,7 +739,7 @@ fn live_pages_echo_the_cursor_and_restore_the_project_and_task() {
     world.switch();
     world.release();
     world.opened();
-    assert!(test_access::core(&world.engine).projects.to_boxed().contains(&1));
+    assert!(test_access::core(&world.engine).projects.numbers().as_slice().contains(&1));
     assert_eq!(test_access::core(&world.engine).tasks.task(1).expect("restored task").project, 1);
 }
 
@@ -810,10 +810,13 @@ fn only_the_current_connector_finishes_restore_and_roles_decide_nothing() {
     };
     let key = ResourceKey { project: 1, name: name.clone() };
     world.step(Event::Connector(SECOND, report()));
-    assert!(test_access::core(&world.engine).resource_roles.get(&key).is_none());
+    assert!(test_access::core(&world.engine).effects.resource_roles().get(&key).is_none());
     world.step(Event::Connector(FIRST, report()));
     assert!(world.out.is_empty(), "restored roles do not decide the reported hold");
-    assert_eq!(test_access::core(&world.engine).resource_roles.get(&key), Some(&resources::ResourceRole::Context));
+    assert_eq!(
+        test_access::core(&world.engine).effects.resource_roles().get(&key),
+        Some(&resources::ResourceRole::Context)
+    );
     world.step(restored(FIRST));
     world.restore(SECOND);
     world.step(restored(FIRST));
@@ -1252,8 +1255,8 @@ fn store_reports_wait_for_adoption_and_then_apply_immediately() {
         world.step(Event::Store(store::In::Fill { bytes: seen }));
         world.step(census(seen));
     }
-    assert_eq!(test_access::core(&world.engine).fill, 0);
-    assert!(test_access::core(&world.engine).census.is_none());
+    assert_eq!(test_access::core(&world.engine).store.fill(), 0);
+    assert!(test_access::core(&world.engine).store.census().is_none());
     world.step(world.store.load(load, range));
     world.release();
     world.phase(Phase::LoadInbox);
@@ -1262,15 +1265,15 @@ fn store_reports_wait_for_adoption_and_then_apply_immediately() {
     world.reach_sweep();
     world.page();
     world.switch();
-    assert!(test_access::core(&world.engine).census.is_none(), "reports stay buffered through the Wires write");
+    assert!(test_access::core(&world.engine).store.census().is_none(), "reports stay buffered through the Wires write");
     world.release();
     world.opened();
-    assert_eq!(test_access::core(&world.engine).census.as_ref().expect("latest census applied").commit, 6);
-    assert_eq!(test_access::core(&world.engine).fill, 6);
+    assert_eq!(test_access::core(&world.engine).store.census().expect("latest census applied").commit, 6);
+    assert_eq!(test_access::core(&world.engine).store.fill(), 6);
     world.step(census(7));
-    assert_eq!(test_access::core(&world.engine).census.as_ref().expect("latest census applied").commit, 7);
+    assert_eq!(test_access::core(&world.engine).store.census().expect("latest census applied").commit, 7);
     world.step(Event::Store(store::In::Fill { bytes: 7 }));
-    assert_eq!(test_access::core(&world.engine).fill, 7);
+    assert_eq!(test_access::core(&world.engine).store.fill(), 7);
 }
 
 #[test]
@@ -1328,10 +1331,10 @@ fn every_store_input_and_resume_bypass_the_watermark() {
 
 #[test]
 fn link_tells_the_charter_facts_before_the_open_revision() {
-    let mut start = World::new(Box::new([]), 2);
-    start.engine.core.declarations[0].judges_entrances = true;
-    start.engine.core.declarations[0].settings_revisions = true;
-    let charter = start.engine.core.current.charter(1).unwrap().clone();
+    let env = Env { wall: STARTED_AT, ..environment() };
+    let engine = super::engine_with_settings_notices(&env.limits, true, true);
+    let mut start = World { engine, env, out: Queue::uncapped(), store: Store::new(Box::new([]), 2) };
+    let charter = start.engine.core.settings.current().charter(1).unwrap().clone();
     start.reach_restore();
     start.step(restored(FIRST));
     start.restore(SECOND);

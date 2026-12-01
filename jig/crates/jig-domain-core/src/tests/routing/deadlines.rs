@@ -80,7 +80,7 @@ fn due_selects_the_first_due_child_before_an_earlier_alarm() {
     arm_brief(&mut core, &env.limits, Time::from_nanos(12));
     let people = core.people.next_deadline().expect("sign-in alarm");
     assert_eq!(core.due(people, env.wall), Some(Timer::People));
-    core.stopping = true;
+    core.lifecycle.begin_stopping();
     assert_eq!(core.next_deadline(people, env.wall), None);
     assert_eq!(core.due(people, env.wall), None);
 }
@@ -130,7 +130,7 @@ fn a_dirty_header_is_taken_once_and_never_before_the_load() {
 
 fn with_task_alarm() -> (Core, Limits) {
     let (mut core, limits) = core();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     fixtures::arm_task_alarm(&mut core, &limits);
     assert_eq!(core.tasks.next_deadline(), Some(Time::from_nanos(TASK_ALARM_AT.as_nanos())));
     (core, limits)
@@ -166,7 +166,7 @@ fn account_alarms_keep_running_while_the_core_stops() {
     );
     let deadline = core.accounts.next_deadline().expect("credential alarm");
     arm_brief(&mut core, &limits, Time::from_nanos(1));
-    core.stopping = true;
+    core.lifecycle.begin_stopping();
     assert_eq!(core.next_deadline(deadline, env.wall), Some(deadline));
     assert_eq!(core.due(deadline, env.wall), Some(Timer::Account));
 }
@@ -176,10 +176,10 @@ fn task_timers_wait_for_the_start_to_open_without_hiding_finishing_timers() {
     let (mut core, limits) = with_task_alarm();
     let brief = arm_brief(&mut core, &limits, Time::from_nanos(20));
     let now = Time::from_nanos(20);
-    core.opened = false;
+    core.lifecycle.set_opened_for_test(false);
     assert_eq!(core.next_deadline(now, Wall::EPOCH), Some(brief), "only the finishing alarm is visible during restore");
     assert_eq!(core.due(now, Wall::EPOCH), Some(Timer::Brief));
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     assert_eq!(
         core.next_deadline(now, Wall::EPOCH),
         Some(Time::ZERO),

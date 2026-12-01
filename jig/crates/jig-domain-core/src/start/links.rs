@@ -46,18 +46,18 @@ impl Core {
     /// First live task or call whose required run proof is absent (domain/engine/restart.md).
     #[must_use]
     pub fn missing_proof_link(&self) -> Option<(Key, Key)> {
-        for (task, _) in &self.restoring_proofs {
-            if !self.proofs.contains_key(task) {
+        for (task, _) in self.runs.restoring() {
+            if self.runs.proof(*task).is_none() {
                 return Some((Key::Tasks(tasks::Key::Live(*task)), Key::Core(CoreKey::RunProof(*task))));
             }
         }
-        for (key, _) in &self.call_parts {
-            if !self.proofs.contains_key(&key.task) {
+        for (key, _) in self.calls.decisions() {
+            if self.runs.proof(key.task).is_none() {
                 return Some((Key::Core(CoreKey::Call(*key)), Key::Core(CoreKey::RunProof(key.task))));
             }
         }
-        for (key, _) in &self.kept_parts {
-            if !self.proofs.contains_key(&key.task) {
+        for (key, _) in self.calls.parts() {
+            if self.runs.proof(key.task).is_none() {
                 return Some((Key::Core(CoreKey::Part(*key)), Key::Core(CoreKey::RunProof(key.task))));
             }
         }
@@ -259,7 +259,7 @@ impl Core {
     }
 
     fn link_settings_proposals(&self) -> Result<(), Failure> {
-        for ((proposer, number), proposal) in &self.settings_proposals {
+        for ((proposer, number), proposal) in self.settings.proposals() {
             let source =
                 Key::Core(CoreKey::Settings(crate::settings::Key::Proposal { proposer: *proposer, proposal: *number }));
             self.link_revision(&source, proposal.against)?;
@@ -295,7 +295,7 @@ impl Core {
     }
 
     fn link_projection_tasks(&self) -> Result<(), Failure> {
-        for (goal, projection) in &self.projections {
+        for (goal, projection) in self.effects.projections() {
             for row in &projection.plan {
                 match row.phase {
                     tasks::Phase::Ended(_)
@@ -317,11 +317,11 @@ impl Core {
     }
 
     fn link_resource_projects(&self) {
-        for (key, _) in &self.resource_roles {
+        for (key, _) in self.effects.resource_roles() {
             assert!(
                 key.project == people::DEPLOYMENT
                     || self.authority.policy(key.project).is_some()
-                    || self.deletions.contains(key.project),
+                    || self.projects.deletions().contains(key.project),
                 "{key:?} links missing project {}",
                 key.project
             );
@@ -335,7 +335,7 @@ impl Core {
             let source = Key::People(people::Key::Answer(key));
             match outcome {
                 people::Outcome::Applied { connector, .. } => {
-                    require_link(self.connectors.contains(connector), &source, Linked::Connector(*connector))?;
+                    require_link(self.config.connectors().contains(connector), &source, Linked::Connector(*connector))?;
                 }
                 people::Outcome::Left { task }
                 | people::Outcome::Stopped { task }
@@ -412,7 +412,7 @@ impl Core {
                 accounts::Holder::Deployment => {}
             }
         }
-        for (number, proof) in &self.proofs {
+        for (number, proof) in self.runs.claims() {
             let source = Key::Core(CoreKey::RunProof(*number));
             self.link_task(&source, proof.task)?;
         }
@@ -465,7 +465,7 @@ impl Core {
         };
         let target = crate::settings::Key::Proposal { proposer, proposal: number };
         require_link(
-            self.settings_proposals.contains_key(&(proposer, number)),
+            self.settings.proposals().contains_key(&(proposer, number)),
             source,
             Linked::Record(Key::Core(CoreKey::Settings(target))),
         )?;

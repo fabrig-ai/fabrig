@@ -1,18 +1,18 @@
 //! Index changes belong to the deciding step (jig/docs/design/domain/people/public-reading.md, 7).
-use super::{Change, CoreTasks};
+use super::{Change, CoreTasks, Entry};
 use crate::{Core, Limits, PublicIndexLimits};
 use jig_domain_tasks as tasks;
 
 pub(crate) fn restored(core: &mut Core, project: u32) {
     if core.public_project(project) {
-        core.public_index.pending(project);
+        core.public.index_mut().pending(project);
     }
 }
 
 pub(crate) fn publish(core: &mut Core, limits: PublicIndexLimits, project: u32) {
     if core.public_project(project) {
-        let tasks = CoreTasks { tasks: &core.tasks, names: &core.names, changed: None };
-        core.public_index.publish(&tasks, &limits, project);
+        let tasks = CoreTasks { tasks: &core.tasks, projects: &core.projects, changed: None };
+        core.public.index_mut().publish(&tasks, &limits, project);
     }
 }
 
@@ -20,9 +20,9 @@ pub(crate) fn follow(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) 
     if !core.public_project(row.project) {
         return;
     }
-    let previous = match core.public_index.projects.get(&row.project) {
-        Some(Some(project)) => project.line(row.number),
-        Some(None) | None => return,
+    let previous = match core.public.index().project(row.project) {
+        Some(Entry::Ready(project)) => project.line(row.number),
+        Some(Entry::Busy) | None => return,
     };
     let change = match row.phase {
         tasks::Phase::Ended(_) => Change::Ended { task: row.number },
@@ -30,8 +30,8 @@ pub(crate) fn follow(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) 
             classify(previous, row)
         }
     };
-    let tasks = CoreTasks { tasks: &core.tasks, names: &core.names, changed: Some(row) };
-    core.public_index.follow(&tasks, &limits.public, change);
+    let tasks = CoreTasks { tasks: &core.tasks, projects: &core.projects, changed: Some(row) };
+    core.public.index_mut().follow(&tasks, &limits.public, change);
 }
 
 fn classify(previous: Option<&crate::PublicLine>, row: &tasks::TaskRecord) -> Change {

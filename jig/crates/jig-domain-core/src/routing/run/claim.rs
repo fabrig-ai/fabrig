@@ -89,18 +89,18 @@ impl Pending {
 pub(super) fn begin(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, mut claim: Pending) -> Queue<Output> {
     let task = claim.task;
     let attempt = claim.attempt;
-    let workspace = core.brief_workspaces.get(&task).expect("checked workspace");
+    let workspace = core.preparation.workspace(task).expect("checked workspace");
     claim.remaining = List::with_capacity(u32::try_from(workspace.parts.len()).expect("bounded workspace connectors"));
     for &part in &workspace.parts {
         claim.remaining.push(part).expect("counted workspace");
     }
     let ready = if claim.remaining.is_empty() { Some(claim.ready()) } else { None };
-    let request = core.fly(Flight::Claim(Box::new(claim)));
+    let request = core.flights.fly(Flight::Claim(Box::new(claim)));
     if let Some(ready) = ready {
         return check(core, env, work, request, ready);
     }
     let mut out = Queue::uncapped();
-    let workspace = core.brief_workspaces.get(&task).expect("checked workspace");
+    let workspace = core.preparation.workspace(task).expect("checked workspace");
     let row = core.tasks.task(task).expect("prepared task");
     for part in &workspace.parts {
         out.push(Output::Port(Request::Ask(
@@ -138,10 +138,10 @@ pub(crate) fn answered(
     if !found {
         return Queue::uncapped();
     }
-    core.judgements.answered(connector, Subject::Claim { request, part });
+    core.decision.judgements_mut().answered(connector, Subject::Claim { request, part });
     if !taken {
         let task = claim.task;
-        core.judgements.withdraw_claim(request);
+        core.decision.judgements_mut().withdraw_claim(request);
         let mut out = Queue::uncapped();
         retire(core, request);
         discard(core, task, &mut out);
@@ -156,11 +156,11 @@ pub(crate) fn answered(
 }
 
 fn current(core: &Core, env: &Env<Limits>, task: u64, run: &RunCheck) -> Option<tasks::Reasons> {
-    if core.stopping || core.settling {
+    if core.stopping() || core.settling() {
         return None;
     }
-    let context = super::parts::preparation_facts(core, core.contexts.get(&task)?)?;
-    let writes = core.brief_workspaces.get(&task)?.writes.clone();
+    let context = super::parts::preparation_facts(core, core.preparation.context(task)?)?;
+    let writes = core.preparation.workspace(task)?.writes.clone();
     let valid = match run {
         RunCheck::Agent { budget, accounts, placement } => match core.run_admission(&context, env.wall, writes) {
             crate::RunAdmission::Allow(allowance) => {
@@ -197,15 +197,15 @@ fn check(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, request: To
         core.restore_replaced_proof(task, &mut out);
         return out;
     };
-    let proof = core.proofs.get(&task).expect("prepared claim proof");
+    let proof = core.runs.proof(task).expect("prepared claim proof");
     let turned = core.tasks.task(task).expect("current preparation").ever_turned;
     let budget = match run {
         RunCheck::Agent { budget, .. } => budget,
         RunCheck::Job { .. } => 0,
     };
     let writes =
-        core::mem::replace(&mut core.brief_workspaces.get_mut(&task).expect("prepared workspace").holds, Box::new([]));
-    drop(core.contexts.remove(&task));
+        core::mem::replace(&mut core.preparation.workspace_mut(task).expect("prepared workspace").holds, Box::new([]));
+    core.preparation.discard_context(task);
     work.push(Work::Tasks(tasks::Event::Claim {
         session_end,
         offered,
@@ -232,11 +232,11 @@ pub(crate) fn fits(core: &Core, request: Token, task: u64, attempt: u64) -> bool
     if let Some(Flight::Claim(claim)) = core.flights.get(Id::from_token(request))
         && claim.task == task
         && claim.attempt == attempt
-        && !core.workers_in_process
-        && core.proofs.get(&task).expect("prepared claim proof").host == jig_domain_fleet::HostKind::Worker
+        && !core.config.workers_in_process()
+        && core.runs.proof(task).expect("prepared claim proof").host == jig_domain_fleet::HostKind::Worker
     {
         let mut held = 0_u32;
-        for (number, proof) in &core.proofs {
+        for (number, proof) in core.runs.claims() {
             if proof.host == jig_domain_fleet::HostKind::Worker
                 && let Some(row) = core.tasks.task(*number)
                 && tasks::run_attempt(&row.phase).is_some()
@@ -244,15 +244,14 @@ pub(crate) fn fits(core: &Core, request: Token, task: u64, attempt: u64) -> bool
                 held = held.checked_add(1).expect("bounded live tasks");
             }
         }
-        return held < core.restart_attempts;
+        return held < core.config.restart_attempts();
     }
     true
 }
 
 // The caller already found this claim by its id.
 fn retire(core: &mut Core, request: Token) {
-    core.flights.retire(Id::from_token(request));
-    core.flights.reclaim();
+    core.flights.reclaim(Id::from_token(request));
 }
 
 pub(crate) fn discard(core: &mut Core, task: u64, out: &mut Queue<Output>) {
@@ -278,13 +277,13 @@ pub(crate) fn no_room(core: &mut Core, work: &mut Queue<Work>, request: Token, t
 }
 
 pub(crate) fn done(core: &mut Core, Pending { task, attempt, mut run, .. }: Pending, out: &mut Queue<Output>) {
-    if let Some(previous) = core.replaced.remove(&task) {
+    if let Some(previous) = core.runs.take_replaced(task) {
         crate::runs::proofs::tell_dropped(&previous, out);
     }
-    let proof = core.proofs.get(&task).expect("claim proof pre-reserved");
+    let proof = core.runs.proof(task).expect("claim proof pre-reserved");
     out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
-    let _attempt = core.preparation_attempts.remove(&task);
-    let workspace = core.brief_workspaces.remove(&task).expect("claimed workspace");
+    core.preparation.discard_attempt(task);
+    let workspace = core.preparation.take_workspace(task).expect("claimed workspace");
     if let ClaimedRun::Agent { assignment, settled_parts, unrendered, .. } = &mut run {
         if core.tasks.quiet_wake(task).is_some() {
             for word in &assignment.messages {
@@ -296,8 +295,8 @@ pub(crate) fn done(core: &mut Core, Pending { task, attempt, mut run, .. }: Pend
         }
         assignment.brief = super::briefs::take_complete(core, task);
         assignment.answered = core.settled_calls(task, attempt);
-        *settled_parts = core.settled_parts(&assignment.answered);
-        *unrendered = core.unrendered_calls(task, attempt);
+        *settled_parts = core.calls.settled_parts(&assignment.answered);
+        *unrendered = core.calls.unrendered_calls(task, attempt);
     }
     let row = core.tasks.task(task).expect("claimed task");
     for part in &workspace.parts {

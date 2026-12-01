@@ -223,7 +223,7 @@ fn a_value_is_in_no_committed_row() {
             source = Some(number);
         }
     }
-    assert_eq!(core.key_flights(), 1);
+    assert_eq!(core.flights.key_flights(), 1);
     let source = source.expect("the component keeps the LLM key");
     // A duplicate in flight releases only its own carried value and joins the
     // first request's answer; the original value remains owned by the keep.
@@ -255,7 +255,7 @@ fn a_value_is_in_no_committed_row() {
         }
     }
     assert_eq!(unused, 1);
-    assert_eq!(core.key_flights(), 1);
+    assert_eq!(core.flights.key_flights(), 1);
     let mut out = step(
         &mut core,
         &env,
@@ -308,13 +308,13 @@ fn a_value_is_in_no_committed_row() {
         }
     }
     assert_eq!(saved, 1);
-    assert!((core.key_flights() == 0) && core.key_input.is_none());
+    assert!((core.flights.key_flights() == 0) && !core.decision.key_input_pending());
 }
 
 #[test]
 fn program_sign_out_routes_the_offline_member_result() {
     let (mut core, env) = signing_core();
-    let mut providers = core.settings.llm_providers.clone();
+    let mut providers = core.settings.configured().llm_providers.clone();
     providers.providers[0].offers.programs = Box::new([b"claude_code".as_slice().into()]);
     core.accounts = accounts::Domain::new(&env.limits.accounts, providers);
     let membership = Membership::new(
@@ -418,7 +418,7 @@ fn a_refresh_marks_the_accounts_documents_only_when_facts_change() {
                 CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER }),
             ));
             drop(finish_watch_outputs(&mut core, &env.limits));
-            assert!(core.changed_views.is_empty());
+            assert!(core.watches.subject_marks().is_empty());
             env.wall = Wall::from_nanos(2);
             let out = step(
                 &mut core,
@@ -428,8 +428,8 @@ fn a_refresh_marks_the_accounts_documents_only_when_facts_change() {
                     said: accounts::Said { email: Some(text.into()), name: None },
                 })),
             );
-            let subject = core.named_watch(WATCHER).expect("accounts watch").subject;
-            assert_eq!(core.changed_views.contains(&subject), changes, "{holder:?}");
+            let subject = core.flights.named_watch(WATCHER).expect("accounts watch").subject;
+            assert_eq!(core.watches.subject_marks().contains(&subject), changes, "{holder:?}");
             let mut saved = None;
             for request in &out {
                 if let Output::Port(Request::Write(Write::Save(Record::Accounts(accounts::Stored::Facts {
@@ -458,7 +458,7 @@ fn a_refresh_marks_the_accounts_documents_only_when_facts_change() {
 #[test]
 fn another_holders_reserved_program_name_reaches_the_party() {
     let (mut core, env) = signing_core();
-    let mut providers = core.settings.llm_providers.clone();
+    let mut providers = core.settings.configured().llm_providers.clone();
     providers.providers[0].offers.programs = Box::new([b"claude_code".as_slice().into()]);
     core.accounts = accounts::Domain::new(&env.limits.accounts, providers);
     drop(step(

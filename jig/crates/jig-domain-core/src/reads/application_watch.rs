@@ -30,6 +30,24 @@ impl TaskWatches {
         Self { watches: Map::with_capacity(tasks), changed: Set::with_capacity(tasks) }
     }
 
+    fn try_open(&mut self, task: u64, party: u64, account: u32) -> bool {
+        if self.watches.contains_key(&task) {
+            return false;
+        }
+        let _prior =
+            self.watches.insert(task, Watch { party, account }).expect("at most one application watch per live task");
+        self.touch(task);
+        true
+    }
+
+    fn reset(&mut self, tasks: u32) {
+        *self = Self::new(tasks);
+    }
+
+    fn take_marks(&mut self, tasks: u32) -> Set<u64> {
+        core::mem::replace(&mut self.changed, Set::with_capacity(tasks))
+    }
+
     pub(crate) fn touch(&mut self, task: u64) {
         if self.watches.contains_key(&task) {
             let _new = self.changed.insert(task).expect("one mark per task watch");
@@ -58,14 +76,10 @@ impl TaskWatches {
 
 pub(crate) fn open(core: &mut Core, task: u64, party: u64, account: u32) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    if !core.stopping && visible(core, task, party).is_some() && !core.application_watches.watches.contains_key(&task) {
-        let _prior = core
-            .application_watches
-            .watches
-            .insert(task, Watch { party, account })
-            .expect("at most one application watch per live task");
-        core.application_watches.touch(task);
-    } else {
+    if core.stopping()
+        || visible(core, task, party).is_none()
+        || !core.watches.application_mut().try_open(task, party, account)
+    {
         out.push(Output::Port(delivery(TaskWatch::Ended { task })));
     }
     out
@@ -84,19 +98,19 @@ fn visible(core: &Core, task: u64, party: u64) -> Option<&tasks::TaskRecord> {
 }
 
 pub(crate) fn finish(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>) {
-    if !core.application_watches.owed(core.stopping) {
+    if !core.watches.application().owed(core.stopping()) {
         return;
     }
-    if core.stopping {
-        for (task, _) in &core.application_watches.watches {
+    if core.stopping() {
+        for (task, _) in &core.watches.application().watches {
             out.push(Output::Port(delivery(TaskWatch::Ended { task: *task })));
         }
-        core.application_watches = TaskWatches::new(env.limits.tasks.tasks);
+        core.watches.application_mut().reset(env.limits.tasks.tasks);
         return;
     }
-    let changed = core::mem::replace(&mut core.application_watches.changed, Set::with_capacity(env.limits.tasks.tasks));
+    let changed = core.watches.application_mut().take_marks(env.limits.tasks.tasks);
     for &task in &changed {
-        let Some(watch) = core.application_watches.watches.get(&task) else { continue };
+        let Some(watch) = core.watches.application().watches.get(&task) else { continue };
         if visible(core, task, watch.party).is_some()
             && let Ok(Document::Task(document)) = documents::make(
                 core,
@@ -109,14 +123,14 @@ pub(crate) fn finish(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>
         {
             out.push(Output::Port(delivery(TaskWatch::Document(document))));
         } else {
-            core.application_watches.close(task);
+            core.watches.application_mut().close(task);
             out.push(Output::Port(delivery(TaskWatch::Ended { task })));
         }
     }
 }
 
 pub(crate) fn refused(core: &Core, task: u64) -> Option<Request> {
-    let watch = core.application_watches.watches.get(&task)?;
+    let watch = core.watches.application().watches.get(&task)?;
     let row = visible(core, task, watch.party)?;
     let took = row.kept_account;
     let account = took.unwrap_or(watch.account);
