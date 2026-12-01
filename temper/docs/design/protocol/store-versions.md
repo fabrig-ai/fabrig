@@ -261,9 +261,14 @@ This document holds the store's records and version changes, split from [`store.
   stored or on a wire carries `why`. `RouteStop` is `Open` (the store
   answered a refused open while the engine ran), `Secrets` (the store
   answered its secrets not ready), `Cursor` (a load's continuation did
-  not translate into its cursor, or did not advance) or `Page` (a load's
-  page past the start could not be measured or cut). The host prints,
-  with its normal newline:
+  not translate into its cursor, or did not advance), `Page` (a load's
+  page past the start could not be measured or cut), `Erase` (a commit
+  erases the wires' record or a worker's opening, which no commit
+  erases) or `Key` (a commit's forge record has a key that does not
+  encode). For `Erase` and `Key`, `number` is the commit refused: it
+  never reached the store, and a commit is the one request whose refusal
+  stops the engine (service-routing.md, 1). The host prints, with its
+  normal newline:
 
   ```text
   temper-box serve: commit {number} failed: {why}
@@ -298,6 +303,8 @@ This document holds the store's records and version changes, split from [`store.
   | `Route(Secrets)` | `the engine's store routing stopped: the store's secrets were not ready` |
   | `Route(Cursor)` | `the engine's store routing stopped: a load's cursor did not translate or advance` |
   | `Route(Page)` | `the engine's store routing stopped: a load's page could not be measured or cut` |
+  | `Route(Erase)` | `the engine's store routing refused it: a write erases the wires' or a worker opening's record` |
+  | `Route(Key)` | `the engine's store routing refused it: a forge record's key did not encode` |
 
   CHECK's words: `Number` `its number is not the store's next`, `Closed`
   `the store is not open`, `Queue` `the queue behind transcripts' syncs

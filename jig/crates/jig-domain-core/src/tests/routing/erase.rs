@@ -2,7 +2,12 @@
 use crate::engine::store as engine_store;
 use crate::engine::{Peer, Request};
 use crate::{
-    routing::task::erase::{Select, scan},
+    routing::{
+        flight::Flight,
+        step::step_views,
+        task::erase::{Select, scan},
+        view::routes::made_outputs,
+    },
     tests::*,
 };
 use jig_domain_contract as contract;
@@ -28,6 +33,17 @@ fn load(out: &Queue<Output>) -> (Token, crate::reads::Range) {
         }
     }
     found.expect("one next page")
+}
+
+// The retried page starts before reclaim returns the original page's slot.
+fn retry_busy(core: &mut Core, limits: &Limits, token: Token) -> Queue<Output> {
+    crate::reads::loaded(
+        core,
+        &env(limits),
+        &mut Queue::uncapped(),
+        token,
+        engine_store::Answer::Failed(engine_store::Failure::Busy),
+    )
 }
 
 fn page(
@@ -350,13 +366,7 @@ fn a_busy_page_is_asked_again() {
     let (mut core, limits) = make_tree();
     let out = start(&mut core, &limits, 1);
     let (token, range) = load(&out);
-    let out = crate::reads::loaded(
-        &mut core,
-        &env(&limits),
-        &mut Queue::uncapped(),
-        token,
-        engine_store::Answer::Failed(engine_store::Failure::Busy),
-    );
+    let out = retry_busy(&mut core, &limits, token);
     let (new, retried) = load(&out);
     assert_ne!(new, token);
     assert_eq!(retried, range);
@@ -371,13 +381,7 @@ fn a_busy_page_is_asked_again() {
         None,
     );
     let (token, range) = load(&out);
-    let out = crate::reads::loaded(
-        &mut core,
-        &env(&limits),
-        &mut Queue::uncapped(),
-        token,
-        engine_store::Answer::Failed(engine_store::Failure::Busy),
-    );
+    let out = retry_busy(&mut core, &limits, token);
     assert_eq!(load(&out).1, range, "a busy task page also retries");
 }
 
@@ -440,12 +444,73 @@ fn an_erasure_can_load_and_retry_while_client_read_slots_are_full() {
     }
     let out = start(&mut core, &limits, 1);
     let (token, range) = load(&out);
-    let retry = crate::reads::loaded(
-        &mut core,
-        &env(&limits),
-        &mut Queue::uncapped(),
-        token,
-        engine_store::Answer::Failed(engine_store::Failure::Busy),
-    );
+    let retry = retry_busy(&mut core, &limits, token);
     assert_eq!(load(&retry).1, range);
+}
+
+const WATCHER: Token = Token::new(30);
+const RETAINED_TASK: u64 = 99;
+const OWNER: u64 = 1;
+const PROJECT: u32 = 1;
+const CLIENT_READ_SLOTS: u32 = 1;
+const ERASURE_READ_SLOTS: u32 = 2; // The initial page and its retry before reclaim.
+
+fn make_retained_watch(core: &mut Core, limits: &Limits) -> Queue<Output> {
+    // Start from the admitted watch so this exercises construction, not the Busy refusal at open.
+    let subject = core
+        .view_names
+        .insert(WatchedSubject { subject: Subject::Task { task: RETAINED_TASK }, watchers: 1 })
+        .expect("one watched subject");
+    let window = window();
+    let watcher = core.fly(Flight::Watch {
+        watcher: WATCHER,
+        binding: WatchBinding {
+            party: OWNER,
+            sign_in: STORE_SIGN_IN,
+            subject,
+            window,
+            inbox_tasks: List::with_capacity(0),
+            inbox_needs: List::with_capacity(0),
+            parts: crate::reads::parts::retry::Wait::None,
+        },
+    });
+    let mut child = Queue::uncapped();
+    step_views(
+        core,
+        &env(limits),
+        views::Event::Watch {
+            watcher,
+            party: Token::new(OWNER),
+            subject: subject.token(),
+            window: views::Window { rows: window.rows, after: None },
+            follow: None,
+        },
+        &mut child,
+    );
+    made_outputs(core, &env(limits), child)
+}
+
+#[test]
+fn retained_watch_construction_leaves_both_erasure_read_slots_free() {
+    let (mut core, mut limits) = watch_core();
+    limits.load_slots = CLIENT_READ_SLOTS;
+    core.loads = loads::Loads::new(read_slots(limits.load_slots), limits.load_slots, limits.tasks.tasks);
+    let _pending = stored_task_read(&mut core, &limits);
+
+    let out = watch_decision(make_retained_watch(&mut core, &limits));
+    assert_eq!(core.loads.reads(), CLIENT_READ_SLOTS, "construction took no read slot");
+    let [Output::Port(Request::Held(held))] = out.as_ref() else { panic!("one held ending and no load") };
+    let Peer::Party(crate::engine::party::Out::WatchEnded { watcher, why }) = held else {
+        panic!("watch ends without a load")
+    };
+    assert_eq!((*watcher, *why), (WATCHER, views::End::Gone));
+
+    let first = start(&mut core, &limits, PROJECT);
+    let (token, range) = load(&first);
+    assert_eq!(range.scope, crate::reads::Scope::TaskSummaries);
+    let retry = retry_busy(&mut core, &limits, token);
+    let (new, retried) = load(&retry);
+    assert_ne!(new, token);
+    assert_eq!(retried, range);
+    assert_eq!(core.loads.reads(), CLIENT_READ_SLOTS + ERASURE_READ_SLOTS);
 }

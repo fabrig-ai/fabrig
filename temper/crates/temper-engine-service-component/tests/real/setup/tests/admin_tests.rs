@@ -48,15 +48,17 @@ fn commit_wires(store: &mut Store) {
         applications: 0,
         commits: 1,
     };
-    assert!(store.down(root::StoreRequest::Commit {
-        number: 1,
-        writes: Box::new([
-            root::Write::Save(root::Record::Core(jig_domain_core::Record::Core(
-                jig_domain_core::CoreRecord::Deployment(header),
-            ))),
-            root::Write::Wires,
-        ]),
-    }));
+    store
+        .down(root::StoreRequest::Commit {
+            number: 1,
+            writes: Box::new([
+                root::Write::Save(root::Record::Core(jig_domain_core::Record::Core(
+                    jig_domain_core::CoreRecord::Deployment(header),
+                ))),
+                root::Write::Wires,
+            ]),
+        })
+        .expect("fixture store request admitted");
 }
 
 fn disk_turn(store: &mut Store, kernel: &mut skein_shell::Kernel) {
