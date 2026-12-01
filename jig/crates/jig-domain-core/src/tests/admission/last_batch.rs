@@ -34,7 +34,7 @@ fn project_reads_the_whole_last_created_batch_after_ending_and_refuses_a_partial
     );
     send_task(&mut core, &limits, tasks::Event::TickRecurring { task: 100, period: 1 });
     send_task(&mut core, &limits, tasks::Event::RecurringBatch { task: 100, period: 1, numbers: Box::new([101, 102]) });
-    assert_eq!(core.tasks.task(100).unwrap().recurring.as_ref().unwrap().last_batch.as_ref(), [101, 102]);
+    assert_eq!(core.tasks.task(100).unwrap().recurring().unwrap().last_batch.as_ref(), [101, 102]);
     for child in [101, 102] {
         send_task(
             &mut core,

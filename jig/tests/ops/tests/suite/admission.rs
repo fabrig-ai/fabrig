@@ -522,6 +522,7 @@ fn every_worker_call_entrance_classes_read_only_calls_as_new() {
                 attempt: FIRST,
                 name: Box::new([]),
                 tool: b"logs".as_slice().into(),
+                input: Box::new([]),
                 writes: false,
                 deadline: Duration::from_secs(30),
                 decoded: core::engine::host::Decoded::Answered(core::SettledAnswer::Host {

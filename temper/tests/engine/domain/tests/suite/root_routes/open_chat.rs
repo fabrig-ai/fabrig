@@ -88,7 +88,7 @@ fn committed_replies(driver: &Driver, task: u64, words: &[u8]) -> usize {
 fn assert_parked(driver: &Driver, task: u64, expected_assignments: usize) {
     let row = live(driver, task);
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     assert!(ended(driver, task).is_none());
     assert!(!driver.store.rows.values().any(|row| matches!(row,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Result(result))) if result.task == task
@@ -327,7 +327,7 @@ fn a_persons_words_wake_a_parked_open_chat_once() {
     let row = live(&driver, first.task);
     assert!(row.inbox.is_empty());
     assert_eq!(row.last_message, message);
-    assert_eq!(row.last_reply, 2);
+    assert_eq!(row.last_reply(), 2);
     assert!(driver.store.rows.values().any(|row| matches!(row,
         Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(turn)))
             if turn.task == first.task && turn.attempt == next.attempt && turn.read == Some(message)
@@ -412,8 +412,8 @@ fn closing_an_open_chat_keeps_its_turns_and_settles_its_delegates() {
         matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Cancelled { reason, result: None, .. }) if reason.as_ref() == REASON)
     );
     assert_eq!(row.ended_at, Some(at));
-    assert_eq!(row.tries, tasks::Tries::NONE);
-    assert_eq!(row.last_reply, 1);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
+    assert_eq!(row.last_reply(), 1);
     assert!(matches!(
         &ended(&driver, cancel).expect("cancelled delegate").phase,
         tasks::Phase::Ended(tasks::Ending::Cancelled { .. })
@@ -474,7 +474,7 @@ fn a_goals_delegate_still_ends_by_its_result_beside_open_chats() {
         ended(&driver, child).expect("delegate ended").phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: RESULT.into() }))
     );
-    assert_eq!(ended(&driver, child).expect("delegate ended").tries, tasks::Tries::NONE);
+    assert_eq!(ended(&driver, child).expect("delegate ended").tries(), tasks::Tries::NONE);
     assert!(live(&driver, run.task).inbox.iter().any(|message| message.from == tasks::Party::Task(child)
         && message.kind == tasks::MessageKind::Result(tasks::ResultKind::Report)
         && message.words.as_ref() == RESULT));
@@ -534,7 +534,7 @@ fn an_open_chat_on_a_program_endpoint_starts() {
         .expect("chat created");
     assert_eq!(assignments(&driver), 1);
     assert_eq!(driver.last_assignment().task, task);
-    assert_eq!(live(&driver, task).tries, tasks::Tries::NONE);
+    assert_eq!(live(&driver, task).tries(), tasks::Tries::NONE);
     assert_eq!(live(&driver, task).attempt, 1);
     assert!(ended(&driver, task).is_none());
     let reads::Answer::Document(document) = read(&mut driver, reads::Read::Task { task }) else { panic!("task read") };

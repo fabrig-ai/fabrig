@@ -68,8 +68,8 @@ fn after_turn(flags: Flags, end: End) -> World {
 }
 
 fn committed_turn(w: &World) {
-    assert_eq!(w.record(1).last_reply, 1);
-    assert_eq!((w.record(1).attempt, w.record(1).turn), (1, 1));
+    assert_eq!(w.record(1).last_reply(), 1);
+    assert_eq!((w.record(1).attempt, w.record(1).turn()), (1, 1));
     assert!(w.records.values().any(|row| matches!(row,
         Stored::Activity(row) if row.task == 1 && row.line == Line::Turn {
             reply: 1, attempt: 1, turn: 1, read: None,
@@ -123,9 +123,9 @@ fn say(w: &mut World, number: u64) -> Reply {
 fn an_open_chats_invalid_finish_after_its_reply_parks_once() {
     let mut w = replied(Flags { conversation: true, ended_by: EndedBy::Requester, ..Flags::PLAIN });
     committed_turn(&w);
-    assert_eq!(w.record(1).parked_result, None);
-    assert_eq!(w.record(1).tries, Tries::NONE);
-    assert_eq!(w.record(1).invalid_result, None);
+    assert_eq!(w.record(1).parked_result(), None);
+    assert_eq!(w.record(1).tries(), Tries::NONE);
+    assert_eq!(w.record(1).run().expect("hosted fixture").invalid_result, None);
     assert_eq!(w.record(1).phase, Phase::Active(Active::Idle));
     assert_eq!(w.activations(1), 1);
     past_backoff(&mut w);
@@ -142,8 +142,8 @@ fn an_open_chats_invalid_finish_after_its_reply_parks_once() {
 fn a_finite_tasks_invalid_finish_after_its_reply_retries() {
     let mut w = replied(Flags::PLAIN);
     committed_turn(&w);
-    assert_eq!(w.record(1).tries.invalid, 1);
-    assert_eq!(w.record(1).invalid_result, Some(InvalidResult::Form));
+    assert_eq!(w.record(1).tries().invalid, 1);
+    assert_eq!(w.record(1).run().expect("hosted fixture").invalid_result, Some(InvalidResult::Form));
     assert!(matches!(w.record(1).phase, Phase::Active(Active::BackingOff { .. })));
     assert_eq!(w.activations(1), 1);
     past_backoff(&mut w);
@@ -189,7 +189,7 @@ fn a_batchs_requester_authority_takes_one_shape() {
             Reply::Made(_) => {
                 assert_eq!(w.live(), before + 1, "{name}");
                 assert_eq!(w.record(MEMBER).flags.ended_by, flags.ended_by, "{name}");
-                assert_eq!(w.record(MEMBER).executor, executor, "{name}");
+                assert_eq!(w.record(MEMBER).executor(), executor, "{name}");
                 assert_eq!(w.record(MEMBER).requester, creator, "{name}");
             }
             Reply::Refused(_) => {
@@ -215,7 +215,7 @@ fn an_open_task_held_from_active_keeps_open_and_rewraps_the_hold() {
     const NEXT_ATTEMPT: u64 = 2;
     let mut w = claimed(Flags { conversation: true, ended_by: EndedBy::Requester, ..Flags::PLAIN });
     commit_turn(&mut w, FIRST_ATTEMPT, None);
-    let replies = w.record(CHAT).replies.clone();
+    let replies = w.record(CHAT).replies().to_vec();
     w.send(Event::HoldTask { task: CHAT, why: Hold::Stopped });
     assert_eq!(
         w.record(CHAT).phase,
@@ -223,8 +223,8 @@ fn an_open_task_held_from_active_keeps_open_and_rewraps_the_hold() {
     );
     assert_eq!(w.terminal(CHAT, raw_finish()), Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(CHAT).phase, Phase::Held { was: Was::Active(Active::Idle), why: Hold::Stopped, source: None });
-    assert_eq!(w.record(CHAT).tries, Tries::NONE);
-    assert_eq!(w.record(CHAT).last_answer, Some(FIRST_ATTEMPT));
+    assert_eq!(w.record(CHAT).tries(), Tries::NONE);
+    assert_eq!(w.record(CHAT).last_answer(), Some(FIRST_ATTEMPT));
     assert_eq!(w.record(CHAT).flags.ended_by, EndedBy::Requester);
     assert!(w.results.is_empty());
     assert_eq!(w.activations(CHAT), 1);
@@ -234,18 +234,18 @@ fn an_open_task_held_from_active_keeps_open_and_rewraps_the_hold() {
     );
     assert_eq!(w.record(CHAT).phase, Phase::Active(Active::Due));
     assert_eq!(w.activations(CHAT), 2);
-    assert_eq!(w.record(CHAT).tries, Tries::NONE);
+    assert_eq!(w.record(CHAT).tries(), Tries::NONE);
     assert!(w.results.is_empty());
     committed_turn(&w);
-    assert_eq!(w.record(CHAT).replies, replies);
+    assert_eq!(w.record(CHAT).replies(), replies);
     w.claim(CHAT, NEXT_ATTEMPT);
     assert_eq!(w.terminal(CHAT, raw_finish()), Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(CHAT).phase, Phase::Active(Active::Idle));
-    assert_eq!(w.record(CHAT).tries, Tries::NONE);
-    assert_eq!(w.record(CHAT).last_answer, Some(NEXT_ATTEMPT));
+    assert_eq!(w.record(CHAT).tries(), Tries::NONE);
+    assert_eq!(w.record(CHAT).last_answer(), Some(NEXT_ATTEMPT));
     assert_eq!(w.activations(CHAT), 2);
-    assert_eq!(w.record(CHAT).last_reply, 1);
-    assert_eq!(w.record(CHAT).replies, replies);
+    assert_eq!(w.record(CHAT).last_reply(), 1);
+    assert_eq!(w.record(CHAT).replies(), replies);
     assert!(w.results.is_empty());
 }
 
@@ -276,7 +276,7 @@ fn cancelled(w: &World, ending: &Ending, at: skein_lib::Wall, partial: Option<Ta
     assert_eq!(w.results.len(), 1);
     let Stored::Ended(row) = &w.records[&Key::Ended(1)] else { panic!("ended task record") };
     assert_eq!(row.phase, Phase::Ended(ending.clone()));
-    assert_eq!(row.tries, Tries::NONE);
+    assert_eq!(row.tries(), Tries::NONE);
     assert_eq!(w.live(), 0);
 }
 
@@ -289,7 +289,7 @@ fn an_open_raw_finish_while_narrowing_goes_due() {
     chat.authority.models = Models::Named(0b11);
     let mut w = claimed_task(chat);
     commit_turn(&mut w, ATTEMPT, None);
-    let replies = w.record(CHAT).replies.clone();
+    let replies = w.record(CHAT).replies().to_vec();
     let mut authority = w.record(CHAT).authority.clone();
     authority.models = Models::Named(0b01);
     let reply_to = w.to();
@@ -319,15 +319,15 @@ fn an_open_raw_finish_while_narrowing_goes_due() {
         by: Party::Person(1),
     });
     assert_eq!(w.replies[&call], Reply::Done);
-    assert!(w.record(CHAT).narrowing);
+    assert!(w.record(CHAT).run().expect("hosted fixture").narrowing);
     assert!(w.stops.contains(&(CHAT, ATTEMPT)));
     assert_eq!(w.terminal(CHAT, raw_finish()), Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(CHAT).phase, Phase::Active(Active::Due));
     assert_eq!(w.record(CHAT).authority.models, Models::Named(0b01));
-    assert!(!w.record(CHAT).narrowing);
-    assert_eq!(w.record(CHAT).tries, Tries::NONE);
-    assert_eq!(w.record(CHAT).last_answer, Some(ATTEMPT));
-    assert_eq!(w.record(CHAT).replies, replies);
+    assert!(!w.record(CHAT).run().expect("hosted fixture").narrowing);
+    assert_eq!(w.record(CHAT).tries(), Tries::NONE);
+    assert_eq!(w.record(CHAT).last_answer(), Some(ATTEMPT));
+    assert_eq!(w.record(CHAT).replies(), replies);
     committed_turn(&w);
     assert!(w.results.is_empty());
     assert!(!w.records.contains_key(&Key::Ended(CHAT)));
@@ -368,8 +368,8 @@ fn an_open_task_held_from_closing_drops_open() {
             source: None,
         }
     );
-    assert_eq!(w.record(CHAT).tries, Tries::NONE);
-    assert_eq!(w.record(CHAT).last_answer, Some(ATTEMPT));
+    assert_eq!(w.record(CHAT).tries(), Tries::NONE);
+    assert_eq!(w.record(CHAT).last_answer(), Some(ATTEMPT));
     committed_turn(&w);
     assert!(w.results.is_empty());
     assert_eq!(w.activations(CHAT), 1);
@@ -380,7 +380,7 @@ fn an_open_task_held_from_closing_drops_open() {
     w.settle(CHAT);
     cancelled(&w, &w.results[&CHAT], at, Some(partial));
     let Stored::Ended(row) = &w.records[&Key::Ended(CHAT)] else { panic!("ended task record") };
-    assert_eq!(row.last_reply, 1);
+    assert_eq!(row.last_reply(), 1);
     run_ended(&w, ATTEMPT, EndKind::Cancelled);
 }
 
@@ -392,17 +392,17 @@ fn an_open_runs_refused_end_backs_off_and_counts_a_refusal() {
     commit_turn(&mut w, ATTEMPT, None);
     assert_eq!(w.terminal(CHAT, End::Refused), Reply::Acknowledged(Accepted::New));
     assert!(matches!(w.record(CHAT).phase, Phase::Active(Active::BackingOff { .. })));
-    assert_eq!(w.record(CHAT).refusals, 1);
-    assert_eq!(w.record(CHAT).tries, Tries::NONE);
-    assert_eq!(w.record(CHAT).last_answer, Some(ATTEMPT));
+    assert_eq!(w.record(CHAT).run().expect("hosted fixture").refusals, 1);
+    assert_eq!(w.record(CHAT).tries(), Tries::NONE);
+    assert_eq!(w.record(CHAT).last_answer(), Some(ATTEMPT));
     assert!(w.results.is_empty());
     assert_eq!(w.activations(CHAT), 1);
     committed_turn(&w);
     run_ended(&w, ATTEMPT, EndKind::Refused);
     past_backoff(&mut w);
     assert_eq!(w.record(CHAT).phase, Phase::Active(Active::Due));
-    assert_eq!(w.record(CHAT).refusals, 1);
-    assert_eq!(w.record(CHAT).tries, Tries::NONE);
+    assert_eq!(w.record(CHAT).run().expect("hosted fixture").refusals, 1);
+    assert_eq!(w.record(CHAT).tries(), Tries::NONE);
     assert!(w.results.is_empty());
     assert_eq!(w.activations(CHAT), 2);
     committed_turn(&w);
@@ -416,9 +416,9 @@ fn an_open_runs_recheck_goes_due_without_a_try() {
     commit_turn(&mut w, ATTEMPT, None);
     assert_eq!(w.terminal(CHAT, End::Recheck), Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(CHAT).phase, Phase::Active(Active::Due));
-    assert_eq!(w.record(CHAT).tries, Tries::NONE);
-    assert_eq!(w.record(CHAT).refusals, 0);
-    assert_eq!(w.record(CHAT).last_answer, Some(ATTEMPT));
+    assert_eq!(w.record(CHAT).tries(), Tries::NONE);
+    assert_eq!(w.record(CHAT).run().expect("hosted fixture").refusals, 0);
+    assert_eq!(w.record(CHAT).last_answer(), Some(ATTEMPT));
     assert_eq!(w.activations(CHAT), 2);
     assert!(w.results.is_empty());
     committed_turn(&w);
@@ -437,9 +437,9 @@ fn an_open_runs_suspended_end_keeps_its_worker_and_committed_turn() {
     let end = End::Suspended(tasks::Suspended { worker: 2, why: tasks::SuspendWhy::Stopped, window });
     assert_eq!(w.terminal(CHAT, end), Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(CHAT).phase, Phase::Active(Active::Due));
-    assert_eq!((w.record(CHAT).tries, w.record(CHAT).refusals), (Tries::NONE, 0));
+    assert_eq!((w.record(CHAT).tries(), w.record(CHAT).run().expect("hosted fixture").refusals), (Tries::NONE, 0));
     assert_eq!(
-        w.record(CHAT).suspension,
+        w.record(CHAT).suspension(),
         Some(tasks::Suspension {
             worker: 2,
             since,
@@ -458,8 +458,8 @@ fn an_open_runs_suspended_end_keeps_its_worker_and_committed_turn() {
     w.elapse(window);
     assert_eq!(w.activations(CHAT), 3);
     w.claim(CHAT, 2);
-    assert_eq!(w.record(CHAT).suspension, None);
-    assert_eq!(w.record(CHAT).suspended, window.as_nanos());
+    assert_eq!(w.record(CHAT).suspension(), None);
+    assert_eq!(w.record(CHAT).run().expect("hosted fixture").suspended, window.as_nanos());
 }
 
 #[test]
@@ -481,7 +481,7 @@ fn a_finish_grace_cancels_an_idle_open_task_at_once() {
     assert_eq!(open.env.now, now);
     assert_eq!(open.activations(CHAT), 1);
     let Stored::Ended(row) = &open.records[&Key::Ended(CHAT)] else { panic!("ended open task") };
-    assert_eq!(row.last_reply, 1);
+    assert_eq!(row.last_reply(), 1);
     assert_eq!(row.ended_at, Some(at));
 
     let mut finite = claimed(Flags::PLAIN);
@@ -507,7 +507,7 @@ fn a_finish_grace_cancels_an_idle_open_task_at_once() {
     finite.elapse(BEFORE_GRACE);
     assert_eq!(finite.record(CHAT).phase, Phase::Active(Active::Due));
     assert!(finite.results.is_empty());
-    assert_eq!(finite.record(CHAT).tries, Tries::NONE);
+    assert_eq!(finite.record(CHAT).tries(), Tries::NONE);
     committed_turn(&finite);
     finite.elapse(LAST_SECOND);
     finite.settle(CHAT);
@@ -516,7 +516,7 @@ fn a_finish_grace_cancels_an_idle_open_task_at_once() {
     assert_eq!(finite.env.now, now.saturating_add(GRACE));
     assert_eq!(finite.activations(CHAT), 2);
     let Stored::Ended(row) = &finite.records[&Key::Ended(CHAT)] else { panic!("ended finite task") };
-    assert_eq!(row.last_reply, 1);
+    assert_eq!(row.last_reply(), 1);
     assert_eq!(row.ended_at, Some(until));
 }
 
@@ -535,9 +535,9 @@ fn an_open_chat_wakes_once_per_unread_message() {
     commit_turn(&mut w, NEXT_ATTEMPT, Some(FIRST_MESSAGE));
     assert_eq!(w.terminal(CHAT, raw_finish()), Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(CHAT).phase, Phase::Active(Active::Idle));
-    assert_eq!(w.record(CHAT).tries, Tries::NONE);
+    assert_eq!(w.record(CHAT).tries(), Tries::NONE);
     assert_eq!(w.record(CHAT).last_message, FIRST_MESSAGE);
-    assert_eq!(w.record(CHAT).last_reply, 2);
+    assert_eq!(w.record(CHAT).last_reply(), 2);
     assert!(w.record(CHAT).inbox.is_empty());
     assert_eq!(w.activations(CHAT), 2);
     assert!(w.results.is_empty());
@@ -551,8 +551,8 @@ fn an_open_chat_wakes_once_per_unread_message() {
     assert_eq!(w.record(CHAT).inbox.len(), 1);
     assert_eq!(w.record(CHAT).inbox[0].number, NEXT_MESSAGE);
     assert_eq!(w.record(CHAT).inbox[0].words.as_ref(), b"again");
-    assert_eq!(w.record(CHAT).tries, Tries::NONE);
-    assert_eq!(w.record(CHAT).last_reply, 2);
+    assert_eq!(w.record(CHAT).tries(), Tries::NONE);
+    assert_eq!(w.record(CHAT).last_reply(), 2);
     assert!(w.results.is_empty());
     assert!(w.records.values().any(|row| matches!(row,
         Stored::Activity(row) if row.task == CHAT && row.line == Line::Turn {

@@ -51,7 +51,7 @@ pub fn world(seed: u64) -> World<Temper, Joint> {
         );
         super::delegate_turn(front, goal, None, b"Delegates declared");
     }
-    let spent = front.engine.task(goal).expect("root run").run_spent;
+    let spent = front.engine.task(goal).expect("root run").run_spent();
     front.engine.answer(super::QUESTION_WORKER, goal, parent.attempt, spent, tasks::End::Parked, engine::Parts::none());
     front.engine.settle();
     report_task(front, 2, b"Dependency ended");

@@ -3,6 +3,7 @@ use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change::{Blocked, Route, Stands, State};
 
+const NO_STARTED_FROM: &[u64] = &[];
 const TICKS: u32 = 200;
 // A complete pair of landings includes fresh reads and queue turns.
 const LAND_TICKS: u32 = 1000;
@@ -126,7 +127,7 @@ pub(super) fn start_plan_world(mut world: World, turn: bool) -> (World, engine::
     );
     world.until(Until::SecondAssignment);
     let requester = world.assigned.iter().find(|run| run.task != parent.task).expect("requester assigned").clone();
-    let turns = live_task(&world, parent.task).turn;
+    let turns = live_task(&world, parent.task).turn();
     park_after_turn(&mut world, &parent, None, turns);
     world.until(Until::Ready);
     (world, requester)
@@ -139,13 +140,13 @@ pub(crate) fn call(world: &mut World, run: &engine::Assignment, number: u64, too
         run.task,
         run.attempt,
         number,
-        engine::Call { completion: live_task(world, run.task).turn + 1, position: 1, tool },
+        engine::Call { completion: live_task(world, run.task).turn() + 1, position: 1, tool },
     );
     world.send(event);
     for _ in 0..TICKS {
         world.tick();
         if world.answers.len() + world.call_errors.len() > before && world.store.pending.is_empty() {
-            let turn = live_task(world, run.task).turn + 1;
+            let turn = live_task(world, run.task).turn() + 1;
             let read = match world
                 .store
                 .rows
@@ -159,13 +160,13 @@ pub(crate) fn call(world: &mut World, run: &engine::Assignment, number: u64, too
             world.send(protocol::turn(CHANNEL, run.task, run.attempt, turn, 0, read, b"Continue the agreed work"));
             for _ in 0..TICKS {
                 world.tick();
-                if live_task(world, run.task).turn >= turn && world.store.pending.is_empty() {
+                if live_task(world, run.task).turn() >= turn && world.store.pending.is_empty() {
                     return;
                 }
             }
             panic!(
                 "call {number} evidence committed: wanted turn {turn}; row turn {}; phase {:?}; answers {:?}",
-                live_task(world, run.task).turn,
+                live_task(world, run.task).turn(),
                 live_task(world, run.task).phase,
                 world.answers
             );
@@ -376,7 +377,7 @@ fn a_producers_words_found_at_a_step_hear_the_same_words_and_its_finish_goes_thr
             .is_some_and(|messages| messages.contains(&read)),
         "feedback delivered before its reading turn"
     );
-    let turn = live_task(&world, producer.task).turn + 1;
+    let turn = live_task(&world, producer.task).turn() + 1;
     world.send(protocol::turn(CHANNEL, producer.task, producer.attempt, turn, 0, Some(read), b"Read the feedback"));
     for _ in 0..TICKS {
         world.tick();
@@ -648,7 +649,7 @@ fn a_resolution_that_saves_and_asks_reads_its_next_pull_brief_at_the_saved_head(
     assert!(contains(pull, &head), "{}", String::from_utf8_lossy(pull));
     assert!(contains(pull, b"resolved work in progress"));
     assert_eq!(row(&world, change).change.last_head, Some(translate::commit(saved)));
-    assert_eq!(live_task(&world, resolution.task).tries, tasks::Tries::NONE);
+    assert_eq!(live_task(&world, resolution.task).tries(), tasks::Tries::NONE);
     world.close();
 }
 
@@ -742,7 +743,7 @@ fn a_resolution_whose_save_is_not_reported_rebriefs_at_the_reread_head() {
     assert!(contains(pull, &head), "{}", String::from_utf8_lossy(pull));
     assert!(contains(pull, b"resolved work in progress"));
     assert_eq!(row(&world, change).change.last_head, Some(translate::commit(saved)));
-    assert_eq!(live_task(&world, resolution.task).tries, tasks::Tries::NONE);
+    assert_eq!(live_task(&world, resolution.task).tries(), tasks::Tries::NONE);
     assert_eq!(row(&world, change).change.state, state);
     assert_eq!(row(&world, change).delegate, delegate);
     assert_eq!(row(&world, change).pull, pull_number);
@@ -1148,7 +1149,7 @@ pub(crate) fn existing_sibling_question() -> AddedDependency {
         CALL + 2,
         engine::Tool::Amend { keep_parameters: false, target: change, revision, amendment },
     );
-    assert!(live_task(&world, change).started_from.is_empty());
+    assert_eq!(live_task(&world, change).started_from(), NO_STARTED_FROM);
     let relay_number = live_task(&world, change).questions[0].number;
     answer(&mut world, &requester, change, CALL + 3);
     let mut story =
@@ -1299,7 +1300,7 @@ fn a_pending_change_into_another_repository_does_not_hold_an_answer() {
     let change = made[0].task;
     let producer = next_producer(&mut world, change);
     assert_ne!(row(&world, dependency).repository, row(&world, change).repository);
-    assert!(live_task(&world, change).started_from.is_empty());
+    assert_eq!(live_task(&world, change).started_from(), NO_STARTED_FROM);
     let question = ask(&mut world, &producer, change);
     park_after_turn(&mut world, &producer, None, 0);
     answer(&mut world, &requester, change, CALL + 2);
@@ -1640,7 +1641,7 @@ fn a_full_requester_inbox_holds_the_question_for_release() {
     assert_eq!(row(&world, change).questions.open[0].stands, Stands::Taken);
     assert_eq!(row(&world, change).questions.open[0].words.as_ref(), QUESTION);
     assert!(live_task(&world, change).questions.is_empty());
-    let turn = live_task(&world, requester.task).turn + 1;
+    let turn = live_task(&world, requester.task).turn() + 1;
     let Some(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) = world
         .store
         .rows
@@ -1680,7 +1681,7 @@ fn a_full_requester_inbox_holds_the_question_for_release() {
         "answers={:?}; requester inbox={}; requester turn={}; change phase={:?}; change state={:?}",
         world.answers,
         live_task(&world, requester.task).inbox.len(),
-        live_task(&world, requester.task).turn,
+        live_task(&world, requester.task).turn(),
         live_task(&world, change).phase,
         row(&world, change).change.state
     );

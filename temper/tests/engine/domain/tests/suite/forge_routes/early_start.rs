@@ -4,6 +4,7 @@ use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
 
+const NO_STARTED_FROM: &[u64] = &[];
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000; // A full change landing, including fresh reads and hold release.
 const WORKER_SLOTS: u32 = 4; // The goal and three producers can run together.
@@ -615,7 +616,7 @@ fn a_dependent_waits_for_its_dependencys_first_push() {
         producer_c3.workspace.repositories[0].start,
         engine::ForgeStart::Merged { branch: branch.clone(), heads: Box::new([translate::commit(head)]) }
     );
-    assert_eq!(live_task(&world, c3).started_from.as_ref(), &[c2]);
+    assert_eq!(live_task(&world, c3).started_from(), &[c2]);
     stop(&mut world, &goal);
 }
 
@@ -701,7 +702,7 @@ fn an_early_start_that_conflicts_waits_for_its_dependency_to_land() {
         panic!("conflicting producer cancelled")
     };
     assert!(matches!(cancelled.phase, tasks::Phase::Ended(tasks::Ending::Cancelled { .. })));
-    assert_eq!(live_task(&world, c8).started_from.as_ref(), &[c7]);
+    assert_eq!(live_task(&world, c8).started_from(), &[c7]);
     finish(&mut world, &upstream, b"Add C7");
     landed(&mut world, c7);
     let next = questions::next_producer(&mut world, c8);
@@ -921,7 +922,7 @@ fn an_amendment_dropping_a_dependency_started_from_is_refused_naming_it() {
     let replacement = make(&mut world, &goal, b"Add C3", &[]);
     assert_ne!(replacement, c3);
     assert!(live_task(&world, replacement).dependencies.is_empty());
-    assert!(live_task(&world, replacement).started_from.is_empty());
+    assert_eq!(live_task(&world, replacement).started_from(), NO_STARTED_FROM);
     let next = questions::next_producer(&mut world, replacement);
     assert_eq!(live_task(&world, next.task).requester, tasks::Party::Task(replacement));
     stop(&mut world, &goal);
@@ -987,7 +988,7 @@ fn a_dependency_into_another_repository_does_not_wait_for_a_push() {
     assert_eq!(change_row(&world, upstream).change.last_head, None);
     assert_eq!(world.fake.branch(b"org/repo", &change_row(&world, upstream).branch), None);
     assert_eq!(live_task(&world, dependent).waiting_on.as_ref(), &[upstream]);
-    assert!(live_task(&world, dependent).started_from.is_empty());
+    assert_eq!(live_task(&world, dependent).started_from(), NO_STARTED_FROM);
     assert_eq!(change_row(&world, dependent).change.early, change::Early::Started(Box::new([])));
     no_hold_or_escalation(&world, upstream);
     no_hold_or_escalation(&world, dependent);
@@ -1051,7 +1052,7 @@ fn an_early_dependent_goes_on_when_its_dependency_is_already_contained() {
     world.fake_env.limits.settle_min = Duration::from_secs(20);
     world.fake_env.limits.settle_max = Duration::from_secs(20);
     finish(&mut world, &producer_c2, b"Add C2");
-    assert_eq!(live_task(&world, c3).started_from.as_ref(), &[c2]);
+    assert_eq!(live_task(&world, c3).started_from(), &[c2]);
     assert_eq!(
         producer_c3.workspace.repositories[0].start,
         engine::ForgeStart::Merged { branch: branch.clone(), heads: Box::new([translate::commit(c2_head)]) }
@@ -1139,7 +1140,7 @@ fn a_dependent_change_starts_early_on_its_dependencys_pushed_head() {
         producer_c3.workspace.repositories[0].start,
         engine::ForgeStart::Merged { branch: branch.clone(), heads: Box::new([translate::commit(c2_head)]) }
     );
-    assert_eq!(live_task(&world, c3).started_from.as_ref(), &[c2]);
+    assert_eq!(live_task(&world, c3).started_from(), &[c2]);
     let files = world
         .fake
         .object(c2_head)

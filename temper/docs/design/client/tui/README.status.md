@@ -98,7 +98,7 @@ from a need's row, a question's choices, "Tell it something else" and "Next", a
 sign-off's "Review on FORGE ↗" and another kind's "Open it on the
 web", ending in "Nothing else needs you."; the TUI's own commands in
 the list and in `/help`'s note, `/change WORDS` starting the project's
-chat, `/ask WORDS`, `/brief`'s note, and `/open` handing
+chat, `/ask WORDS`, `/brief`, and `/open` handing
 the opener the page's address alone, else noting it; and a reply's
 `view` blocks printed by `view::printed`, a stop a line after its
 actor's mark, code's stops and a branch's bar four columns in, a way's

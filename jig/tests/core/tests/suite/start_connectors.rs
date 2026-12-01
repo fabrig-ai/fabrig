@@ -422,7 +422,7 @@ impl Harness {
                         assert!(!self.wires);
                         let row = test_access::core(&self.engine).tasks.task(self.task).expect("restored task");
                         assert_eq!((project, label, task), (row.project, row.label, Some(row.number)));
-                        assert_eq!(row.executor, tasks::Executor::Agent { charter });
+                        assert_eq!(row.executor(), tasks::Executor::Agent { charter });
                         if connector == 1 {
                             self.connector_notice(ask);
                         }
@@ -713,7 +713,7 @@ fn loading_slot_reports_keep_the_durable_pool_capacity() {
             flags: holder.flags,
             number: 2,
             project: holder.project,
-            executor: holder.executor,
+            executor: holder.executor(),
             llm: None,
             spec: holder.spec.clone(),
             contract: holder.contract.clone(),

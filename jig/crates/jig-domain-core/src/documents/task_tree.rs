@@ -396,10 +396,10 @@ fn task_with_lineage(
             Some(context) => context.tasks_left,
             None => 0,
         },
-        concluded: row.concluded,
-        talk: row.talk,
-        session: row.session,
-        settings: match row.executor {
+        concluded: row.concluded(),
+        talk: row.talk(),
+        session: row.session(),
+        settings: match row.executor() {
             tasks::Executor::Agent { .. } => Some(TaskSettings {
                 task: row.settings.task,
                 run: match row.settings.run {
@@ -426,27 +426,27 @@ fn task_with_lineage(
         project: row.project,
         goal,
         priority: row.tracked,
-        executor: row.executor,
+        executor: row.executor(),
         requester: row.requester,
         lineage: ordered,
         delegates: super::live_delegates::from_row(core, limits, party, row)?,
         changed: row.changed,
         spec_revision: row.revisions.spec,
-        person_revision: match row.executor {
+        person_revision: match row.executor() {
             tasks::Executor::Person(_) => Some(row.revisions.person),
             tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } => None,
         },
-        taken_by: row.taken_by,
+        taken_by: row.taken_by(),
         activity: row.activity,
         spec: super::objects::spec(limits, &row.spec),
         words: super::small::text(&row.spec.words, limits.documents.text_bytes),
         parameters,
-        instructions: match row.executor {
+        instructions: match row.executor() {
             tasks::Executor::Agent { charter } => {
-                let value = match &row.instructions {
+                let value = match row.instructions() {
                     Some(instructions) => Some(instructions),
                     None => match core.charter_at(charter, row.settings.task) {
-                        Some(charter) => Some(&charter.policy.instructions),
+                        Some(charter) => Some(charter.policy.instructions.as_ref()),
                         None => None,
                     },
                 };
@@ -458,7 +458,7 @@ fn task_with_lineage(
             tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => None,
         },
         llm: core.document_llm(row),
-        kept_account: row.kept_account,
+        kept_account: row.kept_account(),
         run_wait: match row.phase {
             tasks::Phase::Active(tasks::Active::Preparing) => super::task_wait::waiting(core, row),
             tasks::Phase::Active(_)
@@ -497,7 +497,7 @@ fn unread(limits: &Limits, row: &tasks::TaskRecord) -> List<UnreadWords> {
             words.insert(word.number, (word, false));
         }
     }
-    for word in &row.unrecorded {
+    for word in row.unrecorded() {
         if word.kind == tasks::MessageKind::Words {
             words.insert(word.number, (word, true));
         }

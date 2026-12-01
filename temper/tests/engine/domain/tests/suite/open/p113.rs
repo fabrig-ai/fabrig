@@ -66,7 +66,7 @@ fn a_change_waits_on_another_goal() {
     assert!(!matches!(live_task(&world, parent.task).phase, tasks::Phase::Held { .. }));
     assert!(live_task(&world, parent.task).waiting_on.is_empty());
     assert!(live_task(&world, parent.task).questions.is_empty());
-    let turns = live_task(&world, parent.task).turn;
+    let turns = live_task(&world, parent.task).turn();
     park_after_turn(&mut world, &parent, None, turns);
     world.until(Until::Ready);
 

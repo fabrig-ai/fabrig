@@ -56,12 +56,12 @@ pub(crate) fn category(kind: &MessageKind) -> u8 {
 /// Every message wakes an agent holding a pending escalation (domain/tasks/messages.md, 3).
 pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
     let task = record(domain, number).expect("inbox task live");
-    if crate::inbox::silent(task.executor, task.requester, word)
+    if crate::inbox::silent(task.executor(), task.requester, word)
         || crate::questions::holdings::quiet_delivery(domain, task, word)
     {
         return WakeRule::Never;
     }
-    let agent = match task.executor {
+    let agent = match task.executor() {
         crate::Executor::Agent { .. } => true,
         crate::Executor::Person(_) | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => false,
     };
@@ -141,7 +141,7 @@ pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
 /// (jig/docs/design/domain/tasks/messages.md, 6). Refill judges waiting results again.
 pub(crate) fn offered(domain: &Domain, number: u64, word: &Word) -> bool {
     let task = record(domain, number).expect("offered task live");
-    if crate::offered(word, task.offered) {
+    if crate::offered(word, task.offered()) {
         return true;
     }
     match crate::message_family(&word.kind) {
@@ -157,7 +157,10 @@ pub(crate) fn offered(domain: &Domain, number: u64, word: &Word) -> bool {
 /// The attempt's kept reasons and the kinds that wake this activation
 /// (jig/docs/design/domain/tasks/messages.md, 6).
 pub(crate) fn reasons(domain: &Domain, number: u64, inbox: &[Word]) -> crate::Reasons {
-    let mut reasons = record(domain, number).expect("activation task live").reasons;
+    let mut reasons = match record(domain, number).expect("activation task live").run() {
+        Some(run) => run.reasons,
+        None => crate::Reasons::FIRST,
+    };
     for word in inbox {
         let wakes = match rule(domain, number, word) {
             WakeRule::Immediate => true,
@@ -195,7 +198,7 @@ fn batch_state(domain: &Domain, number: u64, word: &Word) -> (u32, Wall, bool) {
     let mut latched = false;
     for item in &task.inbox {
         if category(&item.kind) == category(&word.kind)
-            && !crate::inbox::held_words(task.executor, task.requester, item)
+            && !crate::inbox::held_words(task.executor(), task.requester, item)
         {
             hits = hits.saturating_add(item.hits);
             oldest = oldest.min(item.at);
@@ -270,10 +273,10 @@ pub(crate) fn after_message(
     out: &mut Queue<Request>,
 ) {
     let row = record(domain, number).expect("message task live");
-    if crate::inbox::silent(row.executor, row.requester, &word) || crate::gathering::executor(row.executor) {
+    if crate::inbox::silent(row.executor(), row.requester, &word) || crate::gathering::executor(row.executor()) {
         return;
     }
-    let decision = match row.executor {
+    let decision = match row.executor() {
         crate::Executor::Procedure { .. } => match word.kind {
             MessageKind::News { .. } | MessageKind::PersonStalled { .. } => rule(domain, number, &word),
             MessageKind::EffectNotMade { .. }
@@ -313,9 +316,10 @@ pub(crate) fn after_message(
             let at = oldest.as_nanos().saturating_add(age.as_nanos());
             if latched || hits >= count || env.wall.as_nanos() >= at {
                 let task = task_mut(domain, number).expect("batch task live");
+                let executor = task.record.executor();
                 for item in &mut task.record.inbox {
                     if category(&item.kind) == category(&word.kind)
-                        && !crate::inbox::held_words(task.record.executor, task.record.requester, item)
+                        && !crate::inbox::held_words(executor, task.record.requester, item)
                     {
                         item.eligible = true;
                     }
@@ -329,15 +333,16 @@ pub(crate) fn after_message(
         WakeRule::Paced { span } => {
             let row = record(domain, number).expect("paced task live");
             // A procedure has no run start, so its paced news wakes it at once.
-            let ready = match row.run_since {
+            let ready = match row.run_since() {
                 Some(since) => env.wall.as_nanos() >= since.as_nanos().saturating_add(span.as_nanos()),
                 None => true,
             };
             if ready {
                 let task = task_mut(domain, number).expect("paced task live");
+                let executor = task.record.executor();
                 for item in &mut task.record.inbox {
                     if category(&item.kind) == category(&word.kind)
-                        && !crate::inbox::held_words(task.record.executor, task.record.requester, item)
+                        && !crate::inbox::held_words(executor, task.record.requester, item)
                     {
                         item.eligible = true;
                     }
@@ -353,14 +358,14 @@ pub(crate) fn after_message(
         return;
     }
     let row = record(domain, number).expect("batch task live");
-    let blocked = !crate::run::ends::kept(domain, number).may_be_due(row.executor);
+    let blocked = !crate::run::ends::kept(domain, number).may_be_due(row.executor());
     let phase = row.phase.clone();
     match phase {
         Phase::Active(Active::Idle) if !blocked => {
             let task = task_mut(domain, number).expect("idle task live");
             let row = &mut task.record;
             task.quiet_wake = if crate::own_timer(number, &word) {
-                Some(row.news_wait.unwrap_or(crate::NewsWait { since: row.phase_since, quiet_wakes: 0 }))
+                Some(row.news_wait().unwrap_or(crate::NewsWait { since: row.phase_since, quiet_wakes: 0 }))
             } else {
                 None
             };
@@ -375,10 +380,10 @@ pub(crate) fn after_message(
             }
             // A run behind its choice hears nothing more: the message starts the next run
             // (domain/tasks/changes.md).
-            if row.llm_changed {
-                if !row.narrowing {
+            if row.llm_changed() {
+                if !row.run().expect("message for a hosted attempt").narrowing {
                     let row = &mut task_mut(domain, number).expect("message task live").record;
-                    row.narrowing = true;
+                    row.run_mut().expect("message for a hosted attempt").narrowing = true;
                     row.due_reason = crate::Why::Message { message: word.number };
                     publish(domain, env, number, out);
                     out.push(Request::Stop { task: number, attempt });
@@ -412,8 +417,11 @@ pub(crate) fn after_step(domain: &mut Domain, env: &Env<Limits>, number: u64, ou
 /// An attempt's refusals end with it; unread messages keep their wake policy.
 pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
     let task = task_mut(domain, number).expect("answered task live");
-    let refused = core::mem::replace(&mut task.record.refused, Box::new([]));
-    let offered = task.record.offered;
+    let refused = match task.record.agent_mut() {
+        Some(agent) => core::mem::replace(&mut agent.refused, Box::new([])),
+        None => Box::new([]),
+    };
+    let offered = task.record.offered();
     if record(domain, number).expect("answered task live").phase == Phase::Active(Active::Idle) {
         after_step(domain, env, number, out);
     }
@@ -423,7 +431,7 @@ pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     }
     // The assignment already offered its wake. Only a due closer takes
     // precedence over waking again for that offer, never over a reminder.
-    let closer_due = !row.connector_holdings.is_empty() && domain.closer_due(number);
+    let closer_due = !row.connector_holdings().is_empty() && domain.closer_due(number);
     for entries in [
         crate::proposals::waiting_for(domain, number),
         crate::escalation::waiting_for(domain, number),
@@ -464,7 +472,7 @@ pub(crate) fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Reque
                 }
             }
             WakeRule::Paced { span } => {
-                let at = match task.run_since {
+                let at = match task.run_since() {
                     Some(since) => since.as_nanos().saturating_add(span.as_nanos()),
                     None => env.wall.as_nanos(),
                 };
@@ -496,7 +504,7 @@ pub(crate) fn schedule(domain: &mut Domain, env: &Env<Limits>, number: u64) {
                 });
             }
             WakeRule::Paced { span } if !word.eligible => {
-                let at = match task.run_since {
+                let at = match task.run_since() {
                     Some(since) => since.as_nanos().saturating_add(span.as_nanos()),
                     None => env.wall.as_nanos(),
                 };

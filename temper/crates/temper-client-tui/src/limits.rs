@@ -51,8 +51,11 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     let forge = temper_client_domain::forge::wire_limits(&domain.forge)?;
     let named = domain.client.domain.text.checked_add(2)?;
     let brief = named.checked_add(forge.status_brief_sentence)?.checked_add(1)?.checked_add(forge.status_brief_lede)?;
-    // Four project names and first sentences of ledes, separated by spaces.
-    let joined = named.checked_add(forge.status_brief_lede)?.checked_mul(4)?.checked_add(3)?;
+    // Four named sentences, separated by spaces. The open header replaces them with four whole briefs.
+    let joined = named.checked_add(forge.status_brief_sentence)?.checked_mul(4)?.checked_add(3)?;
+    let byline = Word::Byline.capacity(domain)?;
+    let closed_byline = byline.checked_add(Word::BriefMore.capacity(domain)?)?;
+    let brief_header = joined.checked_add(closed_byline)?.max(brief.checked_mul(4)?.checked_add(byline)?);
     let need = domain
         .client
         .domain
@@ -60,15 +63,13 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .max(domain.forge.field_bytes)
         .checked_add(domain.client.domain.long_text.max(domain.forge.field_bytes))?
         .checked_add(256)?;
-    line = line.max(brief).max(joined).max(need);
+    line = line.max(brief).max(joined).max(closed_byline).max(need);
     let launchpad = Word::Title
         .capacity(domain)?
         .checked_add(Word::Separator.capacity(domain)?)?
         .checked_add(domain.client.domain.text)?
         .checked_add(64)?
-        .checked_add(joined)?
-        .checked_add(brief.checked_mul(4)?)?
-        .checked_add(Word::Byline.capacity(domain)?)?
+        .checked_add(brief_header)?
         .checked_add(Word::NotKept.capacity(domain)?)?
         .checked_add(Word::LeftOff.capacity(domain)?)?
         .checked_add(domain.client.domain.text)?

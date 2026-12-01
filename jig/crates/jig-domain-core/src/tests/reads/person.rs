@@ -171,7 +171,7 @@ fn only_the_immediate_same_project_pool_funded_procedure_supplies_a_reader() {
         procedure.number = PROCEDURE;
         procedure.requester = requester;
         procedure.project = procedure_project;
-        procedure.executor = executor;
+        procedure.part = tasks::ExecutorPart::new(executor);
         procedure.funder = funder;
         let mut delegate = caller.clone();
         delegate.number = DELEGATE;

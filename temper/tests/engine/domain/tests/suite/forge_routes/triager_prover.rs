@@ -240,7 +240,7 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
                 forge_top::Topic::Landings { branch, .. } if branch.as_ref() == b"main")))));
     world.scripted_read_inbox(&goal);
     let row = task(&world, goal.task);
-    let (last_message, turns) = (row.inbox.last().map(|message| message.number), row.turn);
+    let (last_message, turns) = (row.inbox.last().map(|message| message.number), row.turn());
     park_after_turn(&mut world, &goal, last_message, turns);
     until(&mut world, LANDING_TICKS, "original goal parked", |world| {
         matches!(task(world, goal.task).phase, tasks::Phase::Active(tasks::Active::Idle))
@@ -267,7 +267,7 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
     let input = format!(r#"{{"act":"hand","number":{number},"area":"tests","why":"a test under test/ fails"}}"#);
     call(&mut world, &triager_run, 304, b"finding", input.as_bytes());
     assert_news(&world, prover.task, Some(b"tests"), number, Some(triager.task));
-    assert!(task(&world, triager.task).connector_holdings.is_empty());
+    assert_eq!(task(&world, triager.task).connector_holdings(), []);
     let holding = red_findings::findings(&world)[0].holding.as_ref().expect("prover's red holding");
     assert_eq!((holding.holder, holding.generation), (Some(prover.task), 2));
     park(&mut world, &triager_run, 305, "Handed the red to tests");
@@ -309,7 +309,7 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
         (holding.holder, holding.generation, &holding.state, holding.due),
         (None, 2, &forge_top::HoldingState::Settled, None)
     );
-    assert!(task(&world, prover.task).connector_holdings.is_empty());
+    assert_eq!(task(&world, prover.task).connector_holdings(), []);
     assert_eq!(crate::findings::finding_holder(&world.root, 1, Some(b"tests")), forge_top::Holder::Task(prover.task));
     tiers::sign_in(&mut world);
     let subject =

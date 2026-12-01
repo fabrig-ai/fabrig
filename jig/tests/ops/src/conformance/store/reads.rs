@@ -58,7 +58,7 @@ fn joined_row(
         .chain(task.spec.inputs.iter())
         .chain(task.references.iter())
         .chain(task.delegates.iter())
-        .chain(task.result_followups.iter())
+        .chain(task.result_followups().iter())
     {
         if let Some(value) = owner(store, *number) {
             linked.insert(*number, Box::new(value.clone()));

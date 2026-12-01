@@ -49,7 +49,7 @@ fn random_standing_periods_runs_finishes_and_delegates_end_only_by_cancel() -> R
                         },
                     };
                     let row = world.record(1);
-                    let spend = rng.below(row.run_reserved.min(15) + 1);
+                    let spend = rng.below(row.run_reserved().min(15) + 1);
                     world.terminal_cause(1, end, Cause::Priced { cumulative: spend });
                 }
                 3 if child <= 8 && !world.runs.contains_key(&1) => {

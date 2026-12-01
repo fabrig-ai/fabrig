@@ -667,10 +667,10 @@ fn removing_a_dependency_detaches_its_later_cancellation() {
 fn parking_a_kept_done_run_spends_no_failure_try() {
     // jig's domain/tasks/lifecycle-endings.md 1; jig/docs/design/domain/engine/executors.md 4: a done run parked while kept spends no try.
     let (mut driver, _, report, _) = kept_story();
-    let before = driver.task(report).expect("live report").tries;
+    let before = driver.task(report).expect("live report").tries();
     finish_task(&mut driver, report);
     assert_eq!(
-        driver.task(report).expect("kept report").tries,
+        driver.task(report).expect("kept report").tries(),
         before,
         "parking for dependencies must leave every failure counter unchanged"
     );

@@ -115,7 +115,7 @@ fn finding_deferral_refusals_leave_both_halves_unchanged() {
 
     assert_eq!(finding_holding(&world, 1), &kept);
     assert_eq!(jig_holding(&world, triager.task), &sent);
-    assert!(live_task(&world, goal.task).connector_holdings.is_empty());
+    assert_eq!(live_task(&world, goal.task).connector_holdings(), []);
     assert_eq!(finding_holding(&world, 2).state, HoldingState::Settled);
     world.close();
 }
@@ -127,7 +127,7 @@ fn a_goal_can_defer_the_finding_routed_to_it() {
     let goal = goal(&mut world);
     route(&mut world, &triager, 1, forge_top::Triage::Route(goal.task));
     assert_eq!(finding_holding(&world, 1).holder, Some(goal.task));
-    assert!(live_task(&world, triager.task).connector_holdings.is_empty());
+    assert_eq!(live_task(&world, triager.task).connector_holdings(), []);
     let at = later(&world, HOUR);
     defer_at(&mut world, &goal, at, 1);
     assert_admitted(&world, &goal, 2, tasks::DeferUntil::At { at }, None);
@@ -187,16 +187,16 @@ fn offered(world: &mut World, before: &engine::Assignment) -> engine::Assignment
 }
 
 fn finish_turn(world: &mut World, run: &engine::Assignment, take_entries: bool) {
-    let completion = live_task(world, run.task).turn + 1;
+    let completion = live_task(world, run.task).turn() + 1;
     let read =
         if take_entries { run.messages.last().map(|message| message.number) } else { committed_read(world, run) };
     world.send(protocol::turn(CHANNEL, run.task, run.attempt, completion, 0, read, b"Review the finding"));
     world.until(Until::Ready);
-    assert_eq!(live_task(world, run.task).turn, completion);
+    assert_eq!(live_task(world, run.task).turn(), completion);
 }
 
 fn park(world: &mut World, run: &engine::Assignment) {
-    park_after_turn(world, run, committed_read(world, run), live_task(world, run.task).turn);
+    park_after_turn(world, run, committed_read(world, run), live_task(world, run.task).turn());
     world.until(Until::Ready);
 }
 
@@ -260,7 +260,7 @@ fn finding_holding(world: &World, number: u32) -> &FindingHolding {
 
 fn jig_holding(world: &World, task: u64) -> &tasks::ConnectorHolding {
     live_task(world, task)
-        .connector_holdings
+        .connector_holdings()
         .iter()
         .find(|holding| holding.subject.as_ref() == b"finding 2/1")
         .expect("jig keeps finding 2/1 for the caller")

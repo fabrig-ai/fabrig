@@ -238,7 +238,7 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
     };
     let people::Reply::Outcome(people::Outcome::Created { first: task, .. }) = reply else { panic!("{reply:?}") };
     let models = tasks::Models::Named(1 << INDEX);
-    assert_eq!(fixtures::live_row(&world, task).llm.as_ref(), Some(&task_choice));
+    assert_eq!(fixtures::live_row(&world, task).llm(), Some(&task_choice));
     assert_eq!(fixtures::live_row(&world, task).authority.models, models);
 
     let stock = settings::CatalogueModel { number: STOCK, source: settings::ModelSource::Stock, ..own.clone() };

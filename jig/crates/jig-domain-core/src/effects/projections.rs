@@ -345,7 +345,7 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
 
 fn goal_context(row: &tasks::TaskRecord) -> Box<ProjectionGoalContext> {
     Box::new(ProjectionGoalContext {
-        executor: row.executor,
+        executor: row.executor(),
         phase: row.phase.clone(),
         phase_since: row.ended_at.unwrap_or(row.phase_since),
         ended_delegates: row.ended_delegates,

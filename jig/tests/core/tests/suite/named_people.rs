@@ -627,7 +627,7 @@ fn linked(world: &World, task: u64, named: u64, field: NamedLink) -> bool {
     }
     let row = live_row(world, task);
     match field {
-        NamedLink::Executor => row.executor == tasks::Executor::Person(tasks::PersonAddress::Person(named)),
+        NamedLink::Executor => row.executor() == tasks::Executor::Person(tasks::PersonAddress::Person(named)),
         NamedLink::Funder => row.funder == tasks::Funder::Pool { project: PROJECT, person: named, period: 1 },
         NamedLink::Requester => row.requester == tasks::Party::Person(named),
         NamedLink::ProposedFunder => row.proposal.as_ref().is_some_and(|proposal| {
@@ -653,11 +653,11 @@ fn linked(world: &World, task: u64, named: u64, field: NamedLink) -> bool {
 fn names_absent(record: &root::Record) -> bool {
     match record {
         root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) => {
-            row.executor == tasks::Executor::Person(tasks::PersonAddress::Person(PERSON_TASK))
+            row.executor() == tasks::Executor::Person(tasks::PersonAddress::Person(PERSON_TASK))
                 || row.requester == tasks::Party::Person(PERSON_TASK)
                 || matches!(row.funder, tasks::Funder::Pool { person: PERSON_TASK, .. })
-                || row.taken_by == Some(PERSON_TASK)
-                || row.person_answer.is_some_and(|answer| answer.by == PERSON_TASK)
+                || row.taken_by() == Some(PERSON_TASK)
+                || row.person_answer().is_some_and(|answer| answer.by == PERSON_TASK)
                 || matches!(row.escalation, tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Person(PERSON_TASK), .. })
                 || row.proposal.as_ref().is_some_and(|proposal| {
                     matches!(proposal.state, tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Person(PERSON_TASK), .. })

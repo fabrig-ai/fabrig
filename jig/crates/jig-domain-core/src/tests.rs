@@ -2107,7 +2107,7 @@ fn documents_person_task_has_the_current_revision_holder_and_answer_form() {
     };
     assert_eq!(task.address, tasks::PersonAddress::Role(0));
     assert_eq!(task.taken_by, Some(1));
-    let wait = core.tasks.task(5).unwrap().person_wait.unwrap();
+    let wait = core.tasks.task(5).unwrap().person_wait().unwrap();
     assert_eq!(task.since, Some(wait.since));
     assert_eq!(task.stall, Some(limits.tasks.person_stall));
     assert_eq!(task.deadline, Some(wait.deadline));
@@ -2193,7 +2193,7 @@ fn documents_retained_results_and_ended_delegates_preserve_cancellation_facts() 
         words: Box::new([]),
     }));
     row.delegates = Box::new([1]);
-    row.result_followups = Box::new([3, 99]);
+    row.agent_mut().expect("agent task").result_followups = Box::new([3, 99]);
     let result = result_from_row(&core, &limits, 1, &row, Wall::EPOCH).unwrap();
     let TaskLink::Live(delegate) = result.delegates.get(0).unwrap() else { panic!() };
     assert_eq!(delegate.number, 1);
@@ -4111,7 +4111,7 @@ fn stored_person_forms_load_dependency_results_and_retained_links() {
     let (mut core, limits) = watch_core();
     let mut owner = core.tasks.task(1).unwrap().clone();
     owner.number = 100;
-    owner.executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+    owner.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Person(1)));
     owner.spec.inputs = Box::new([99]);
     owner.phase = tasks::Phase::Ended(tasks::Ending::Cancelled {
         by: tasks::Party::Person(1),
@@ -4391,15 +4391,16 @@ fn goal_deadlines_are_checked_against_the_role_and_policy() {
 fn a_person_result_document_uses_the_durable_answer_instead_of_the_cleared_claim() {
     let (core, limits) = make_tree();
     let mut row = core.tasks.task(3).expect("task").clone();
-    row.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Role(0)));
     row.phase =
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"chosen".as_slice().into() }));
-    row.taken_by = None;
-    row.person_answer = Some(tasks::PersonAnswer { by: 1, at: Wall::from_nanos(9) });
+    let answer = Some(tasks::PersonAnswer { by: 1, at: Wall::from_nanos(9) });
+    row.person_mut().expect("role task fixture").person_answer = answer;
     assert_eq!(result_from_row(&core, &limits, 1, &row, Wall::EPOCH).expect("role answer").chosen_by, Some(1));
-    row.executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Person(1)));
+    row.person_mut().expect("direct person task fixture").person_answer = answer;
     assert_eq!(result_from_row(&core, &limits, 1, &row, Wall::EPOCH).expect("direct answer").chosen_by, Some(1));
-    row.person_answer = None;
+    row.person_mut().expect("person task fixture").person_answer = None;
     row.phase = tasks::Phase::Ended(tasks::Ending::Cancelled {
         by: tasks::Party::Person(1),
         at: Wall::from_nanos(10),

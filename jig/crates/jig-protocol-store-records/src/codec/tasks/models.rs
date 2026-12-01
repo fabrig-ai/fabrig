@@ -132,7 +132,7 @@ fn hot_bits(row: &d::TaskRecord) -> u64 {
     if let Some(proposal) = &row.proposal {
         bits |= proposal_bits(proposal);
     }
-    if let Some(recurring) = &row.recurring {
+    if let Some(recurring) = &row.recurring() {
         bits |= member_bits(&recurring.template.batch);
     }
     bits

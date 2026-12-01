@@ -45,7 +45,7 @@ fn person_decision(world: &mut World) {
 
 fn person_task(row: &root::Record) -> bool {
     matches!(row, root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task)))
-        if task.executor == tasks::Executor::Person(tasks::PersonAddress::Person(1)))
+        if task.executor() == tasks::Executor::Person(tasks::PersonAddress::Person(1)))
 }
 
 fn person(row: &root::Record) -> bool {

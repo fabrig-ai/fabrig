@@ -122,7 +122,7 @@ fn selected_starts_keep_drawn_choices_and_name_the_first_removed_effort() -> Res
         let mut world = World::new(seed, LIMITS);
         assert_eq!(world.make(PERSON_PARTY, vec![member]), Reply::Made(vec![number]));
         world.restart();
-        assert_eq!(world.record(number).llm, Some(choice));
+        assert_eq!(world.record(number).llm().cloned(), Some(choice));
 
         let mut efforts = EFFORTS;
         efforts[0] = 0;

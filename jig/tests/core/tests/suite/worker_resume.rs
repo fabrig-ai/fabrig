@@ -121,7 +121,7 @@ fn a_shutdown_resumes_on_its_worker_or_elsewhere_at_the_window_end() {
         assert_eq!(world.assignments.len(), 1, "the free first worker cannot steal the suspended task");
         let suspension = world.domain.core().tasks.suspension(task).expect("worker shutdown suspends");
         assert_eq!(suspension.worker, 2);
-        assert_eq!(live_row(&world, task).tries, tasks::Tries::NONE);
+        assert_eq!(live_row(&world, task).tries(), tasks::Tries::NONE);
         assert_eq!(
             world.domain.core().run_choice(task),
             Err(core::RunWait::Worker { worker: 2, until: suspension.until })
@@ -153,8 +153,8 @@ fn a_shutdown_resumes_on_its_worker_or_elsewhere_at_the_window_end() {
         assert_eq!(world.assignments.len(), 2);
         assert!(world.attempt() > attempt);
         assert_eq!(placement(&world, task), Some(next));
-        assert_eq!(live_row(&world, task).tries, tasks::Tries::NONE);
-        assert_eq!(live_row(&world, task).suspension, None);
+        assert_eq!(live_row(&world, task).tries(), tasks::Tries::NONE);
+        assert_eq!(live_row(&world, task).suspension(), None);
         world.send(sign_in(Token::new(103), 0, &7_u64.to_be_bytes(), b"person", b"Person"));
         assert_eq!(super::runs::funding_wait(&mut world, task), None);
         assert_eq!(world.assigned.as_ref().unwrap().transcript.as_ref(), [Box::<[u8]>::from(KEPT)]);

@@ -368,7 +368,7 @@ fn a_deployment_sized_repository_root_lands_by_turn() {
         .filter(|record| {
             matches!(record,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(task)))
-        if task.requester == tasks::Party::Task(landing) && task.executor == tasks::Executor::Job { kind: 1 })
+        if task.requester == tasks::Party::Task(landing) && task.executor() == tasks::Executor::Job { kind: 1 })
         })
         .count();
     assert_eq!(prepares, 1);

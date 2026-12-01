@@ -224,7 +224,7 @@ fn the_owners_roster_decision_moves_standing_and_its_questions() {
     moved(&out, &core, ANN, FIRST_PERIOD);
     assert_eq!(core.tasks.funding(pool(BOB, FIRST_PERIOD)).expect("Bob's pool").numbers.reserved, 0);
     assert_eq!(
-        saved_task(&out, QUESTION_TASK).expect("question task saved").executor,
+        saved_task(&out, QUESTION_TASK).expect("question task saved").executor(),
         tasks::Executor::Person(tasks::PersonAddress::Person(ANN))
     );
     for (task, kind) in

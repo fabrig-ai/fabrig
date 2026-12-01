@@ -36,7 +36,7 @@ fn park_holder(world: &mut World) {
 
 fn met(world: &World, words: &[u8]) {
     assert_eq!(world.record(REQUESTER).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(REQUESTER).tries, Tries::NONE);
+    assert_eq!(world.record(REQUESTER).tries(), Tries::NONE);
     let context = world.run_context(REQUESTER);
     let mut entries = context.inbox.iter().filter(|word| word.kind == MessageKind::DeferralMet { question: QUESTION });
     let entry = entries.next().expect("the condition makes a met entry");
@@ -83,7 +83,7 @@ fn an_answer_meets_a_restored_deferral_and_its_fence_leaves_one_reminder() {
     read_and_park_requester(&mut world, ATTEMPT + 2);
     // The deferral reminded once. The requester-side answer has its own idle wake.
     assert_eq!(world.record(REQUESTER).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(REQUESTER).words_woken, ORDINARY);
+    assert_eq!(world.record(REQUESTER).words_woken(), ORDINARY);
     assert!(world.run_context(REQUESTER).inbox.is_empty());
     world.claim(REQUESTER, ATTEMPT + 3);
     world.terminal(REQUESTER, End::Parked);

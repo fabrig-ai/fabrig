@@ -82,14 +82,14 @@ fn a_role_with_ways_refuses_whole_raw_work_batches_but_makes_person_tasks_and_le
     }
 
     let task = delegated(&mut world, &role, 97, raw(Box::new([person_member])));
-    assert_eq!(live_task(&world, task).executor, tasks::Executor::Person(tasks::PersonAddress::Person(person)));
+    assert_eq!(live_task(&world, task).executor(), tasks::Executor::Person(tasks::PersonAddress::Person(person)));
     let task = delegated(&mut world, &role, 98, raw(Box::new([leaf])));
     assert!(live_task(&world, task).holdings.is_empty());
     assert!(test_access::core(world.root.test_engine()).work(task).is_none());
     let mut edit = task_amendment(None, None, b"Choose the model for this plain task");
     edit.llm = Some(llm_choice(0));
     apply(&mut world, &role, 99, task, edit.clone());
-    assert_eq!(live_task(&world, task).llm, edit.llm);
+    assert_eq!(live_task(&world, task).llm().cloned(), edit.llm);
     world.oracle_settle();
 }
 
@@ -115,7 +115,7 @@ fn a_role_amends_only_granted_way_values_and_can_propose_the_rest() {
     let mut edit = task_amendment(None, None, b"Set the model for the next run");
     edit.llm = Some(llm_choice(0));
     apply(&mut world, &role, 92, target, edit.clone());
-    assert_eq!(live_task(&world, target).llm, edit.llm);
+    assert_eq!(live_task(&world, target).llm().cloned(), edit.llm);
 
     let before = live_task(&world, target).clone();
     let mut priority = task_amendment(None, None, b"Move this work up");
@@ -159,11 +159,11 @@ fn a_role_without_a_grant_cannot_amend_a_way_tasks_llm() {
     let role = role(&mut world);
     let target = delegated(&mut world, &role, 91, goal_tool(None, false));
     assert_role_work(&world, role.task, target, b"grind");
-    let before = live_task(&world, target).llm.clone();
+    let before = live_task(&world, target).llm().cloned();
     let mut edit = task_amendment(None, None, b"Set the model for the next run");
     edit.llm = Some(llm_choice(0));
     let tool = amend(&world, target, edit);
     refused_tool(&mut world, &role, 92, tool, b"llm: the standing role's grant");
-    assert_eq!(live_task(&world, target).llm, before);
+    assert_eq!(live_task(&world, target).llm().cloned(), before);
     world.oracle_settle();
 }

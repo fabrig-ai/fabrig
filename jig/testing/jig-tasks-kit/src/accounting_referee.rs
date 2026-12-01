@@ -48,8 +48,8 @@ fn standing_reset(
     };
     let Funder::Period { project, period } = old_period else { unreachable!() };
     let Funder::Period { project: fresh_project, period: fresh_period } = after.funder else { return None };
-    let ended = before.last_answer != after.last_answer && after.last_answer == Some(before.attempt);
-    let standing = match before.executor {
+    let ended = before.last_answer() != after.last_answer() && after.last_answer() == Some(before.attempt);
+    let standing = match before.executor() {
         Executor::Agent { .. } => before.flags.ended_by == jig_domain_tasks::EndedBy::Standing,
         Executor::Procedure { .. } => !before.subscriptions.is_empty(),
         Executor::Person(_) | Executor::Job { .. } => false,
@@ -58,9 +58,9 @@ fn standing_reset(
         || fresh_period <= period
         || before.project != project
         || before.number != before.root
-        || before.recurring.is_some()
+        || before.recurring().is_some()
         || !standing
-        || (before.run_reserved != 0 && !ended)
+        || (before.run_reserved() != 0 && !ended)
         || before.numbers.budget != after.numbers.budget
         || after.numbers.spent != 0
         || after.numbers.spent_below != 0
@@ -75,7 +75,7 @@ fn standing_reset(
         || ledger.numbers.budget != before.numbers.budget
         || ledger.numbers.spent_below != before.numbers.spent + before.numbers.spent_below + charge
         || Some(ledger.numbers.reserved)
-            != before.numbers.reserved.checked_sub(if ended { before.run_reserved } else { 0 })
+            != before.numbers.reserved.checked_sub(if ended { before.run_reserved() } else { 0 })
         || ledger.made != before.made
     {
         return None;
@@ -172,7 +172,7 @@ impl Accounting {
         for old in self.before.values() {
             let Stored::Live(old) = old else { continue };
             let Some(after) = live(rows, old.number) else { continue };
-            if old.recurring.is_some() && old.funder != after.funder {
+            if old.recurring().is_some() && old.funder != after.funder {
                 continue;
             }
             let taken = requests.iter().any(|request| {
@@ -187,7 +187,7 @@ impl Accounting {
             };
             for word in &old.inbox {
                 let held = word.kind == MessageKind::Words
-                    && (matches!(old.executor, Executor::Person(_))
+                    && (matches!(old.executor(), Executor::Person(_))
                         || (matches!(old.requester, Party::Person(_))
                             && word.passed.is_some_and(|passed| passed.requester)));
                 if !held && read.is_some_and(|fence| word.number <= fence) {
@@ -234,7 +234,7 @@ impl Accounting {
             {
                 let reachable = match holder {
                     ProposalHolder::Task(number) => live(rows, number).is_some_and(|holder| {
-                        holder.project == task.project && !matches!(holder.executor, Executor::Procedure { .. })
+                        holder.project == task.project && !matches!(holder.executor(), Executor::Procedure { .. })
                     }),
                     ProposalHolder::Person(number) => number != 0,
                     ProposalHolder::Policy { project, .. } => project == task.project,
@@ -247,8 +247,8 @@ impl Accounting {
                 let reachable = match holder {
                     EscalationHolder::Task(number) => live(rows, number).is_some_and(|holder| {
                         holder.project == task.project
-                            && (!matches!(holder.executor, Executor::Procedure { .. })
-                                || matches!(task.executor, Executor::Job { .. })
+                            && (!matches!(holder.executor(), Executor::Procedure { .. })
+                                || matches!(task.executor(), Executor::Job { .. })
                                     && task.requester == jig_domain_tasks::Party::Task(holder.number))
                     }),
                     EscalationHolder::Person(number) => number != 0,
@@ -295,7 +295,7 @@ impl Accounting {
     /// of production counters (domain/tasks/lifecycle.md).
     pub fn charged(&mut self, task: u64, cumulative: u64) {
         let old = live(&self.before, task).expect("priced input names a live allocation");
-        self.charged = Some((task, cumulative.checked_sub(old.run_spent).expect("admitted cumulative grows")));
+        self.charged = Some((task, cumulative.checked_sub(old.run_spent()).expect("admitted cumulative grows")));
     }
 
     /// Procedure input observed before its committed attempt and inbox changes.
@@ -341,7 +341,10 @@ impl Accounting {
             let recurring_reset = match old.funder {
                 Funder::Period { project: before, period: old_period } => match task.funder {
                     Funder::Period { project: after, period: new_period } => {
-                        old.recurring.is_some() && before == after && new_period > old_period && old.numbers.budget == 0
+                        old.recurring().is_some()
+                            && before == after
+                            && new_period > old_period
+                            && old.numbers.budget == 0
                     }
                     Funder::Task(_) | Funder::Pool { .. } | Funder::Recurring { .. } => false,
                 },
@@ -375,7 +378,7 @@ impl Accounting {
             {
                 return Err("task expense or descendant posting differs");
             }
-            if task.attempt == old.attempt && task.run_spent != old.run_spent + self.delta(old.number) {
+            if task.attempt == old.attempt && task.run_spent() != old.run_spent() + self.delta(old.number) {
                 return Err("cumulative attempt expense differs");
             }
         }
@@ -414,7 +417,7 @@ impl Accounting {
                             | Stored::PersonProposal(_) => None,
                         })
                         .sum();
-                    if reserved.checked_add(task.run_reserved) != Some(task.numbers.reserved) {
+                    if reserved.checked_add(task.run_reserved()) != Some(task.numbers.reserved) {
                         return Err("task reservation differs from funding links");
                     }
                     if task
@@ -427,7 +430,7 @@ impl Accounting {
                         return Err("recorded expense exceeds allotment");
                     }
                     if !self.before.contains_key(key)
-                        && (task.numbers.spent != 0 || task.numbers.spent_below != 0 || task.run_spent != 0)
+                        && (task.numbers.spent != 0 || task.numbers.spent_below != 0 || task.run_spent() != 0)
                     {
                         return Err("new allocation carries invented expense");
                     }
@@ -599,14 +602,14 @@ fn ended_party_indexes(rows: &BTreeMap<Key, Stored>, requests: &[Request]) -> Re
 }
 
 fn valid_runtime(task: &TaskRecord) -> bool {
-    if task.run_since.is_some() && task.attempt == 0 {
+    if task.run_since().is_some() && task.attempt == 0 {
         return false;
     }
-    let notice_valid = match task.retry_notice {
-        Some(RetryNotice::Failed { count, allowance, ref reason, .. }) => {
-            (task.attempt != 0 || reason.is_some()) && count != 0 && allowance != u32::MAX
+    let notice_valid = match task.retry_notice() {
+        Some(RetryNotice::Failed { count, allowance, reason, .. }) => {
+            (task.attempt != 0 || reason.is_some()) && *count != 0 && *allowance != u32::MAX
         }
-        Some(RetryNotice::Refused { count, .. }) => count != 0,
+        Some(RetryNotice::Refused { count, .. }) => *count != 0,
         None => true,
     };
     if !notice_valid {
@@ -614,17 +617,17 @@ fn valid_runtime(task: &TaskRecord) -> bool {
     }
     match task.phase {
         Phase::Active(Active::Claimed { .. }) | Phase::Held { was: Was::Active(Active::Claimed { .. }), .. } => {
-            task.run_since.is_none()
+            task.run_since().is_none()
         }
         Phase::Active(Active::Running { .. }) | Phase::Held { was: Was::Active(Active::Running { .. }), .. } => {
-            task.run_since.is_some()
+            task.run_since().is_some()
         }
         Phase::Active(Active::BackingOff { .. }) | Phase::Held { was: Was::Active(Active::BackingOff { .. }), .. } => {
-            match task.retry_notice {
+            match task.retry_notice() {
                 Some(RetryNotice::Failed { class, count, allowance, .. }) => {
-                    count == task.tries.of(class) && count <= allowance
+                    *count == task.tries().of(*class) && count <= allowance
                 }
-                Some(RetryNotice::Refused { count, .. }) => count == task.refusals,
+                Some(RetryNotice::Refused { count, .. }) => task.run().is_some_and(|run| *count == run.refusals),
                 None => false,
             }
         }

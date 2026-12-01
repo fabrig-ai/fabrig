@@ -6,8 +6,9 @@ use temper_engine_domain_forge_vocabulary::{
     settings::{Held, LandingRule, RuleApproval, RuleGate},
 };
 use temper_engine_domain_ways::{
-    ASKED, Actor, FACTS, Inputs, LABEL, NAME, NESTED_STOPS, OVER, Opens, Path, PathRules, Repository, Role, STOPS,
-    Start, Step, Stop, VALUE, WHO, WORDS, derive, stop_count, way_start,
+    ASKED, Actor, CardCharters, CharterLine, FACTS, Gathered, Inputs, LABEL, NAME, NESTED_STOPS, OVER, Opens, Path,
+    PathRules, Repository, Role, STOPS, Start, Step, Stop, VALUE, WHO, WORDS, candidate_start, derive, stop_count,
+    way_start,
 };
 
 #[path = "../../src/tests/invariants.rs"]
@@ -56,6 +57,7 @@ pub(super) fn floor() -> Inputs {
         by: LandingWay::Queue,
         roles: Box::new([Role { number: OWNER_ROLE, name: name(b"owner"), yours: true, holders: 1 }]),
         agents: Box::default(),
+        card_charters: CardCharters::empty(),
     }
 }
 
@@ -190,6 +192,80 @@ advisory = {advisory}
     }
 }
 
+const CARD_WAY: &str = r#"headline = "A change with reviews"
+start = "change"
+[tasks.change]
+executor = "change"
+producer = "build"
+gates = ["safety", "composed"]
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+[tasks.safety]
+executor = { agent = "reviewer" }
+contract = "verdict"
+[tasks.composed]
+executor = { agent = { instructions = ["notes", "reviewer"] } }
+contract = "verdict"
+"#;
+
+fn card_way_inputs() -> Inputs {
+    let way = read_way(b"card-way", CARD_WAY.as_bytes()).expect("way with charter cards");
+    let defaults = read_ways_toml(b"offer = ['card-way']\n").expect("catalogue offers the way without extra defaults");
+    let charters = [
+        (b"implementer".as_slice(), "Build the change. Then check it."),
+        (b"reviewer", "Review the boundaries. Then check the checks."),
+        (b"notes", "Consult the notes"),
+    ]
+    .map(|(name, instructions)| temper_protocol_temper_dir::read_project_charter(name, instructions).unwrap());
+    let start = candidate_start(&way, &defaults, None, &charters).expect("landing way");
+    Inputs { start: Start::Way(Box::new(start)), ..floor() }
+}
+
+fn recipe_stop<'a>(path: &'a Path, recipe: &[u8]) -> &'a Stop {
+    let opens = opens(recipe);
+    path.stops.iter().find(|stop| stop.opens == opens).expect("recipe stop")
+}
+
+#[test]
+fn a_way_agents_line_comes_from_its_own_charter() {
+    let mut inputs = card_way_inputs();
+    inputs.card_charters.project = Box::new([CharterLine {
+        name: name(b"implementer"),
+        line: name(b"Builds changes and fixes what checks find."),
+    }]);
+    let path = derive(&inputs);
+    for (recipe, expected) in [
+        (b"change".as_slice(), b"Builds changes and fixes what checks find.".as_slice()),
+        (b"safety", b"Review the boundaries."),
+        (b"composed", b"Consult the notes"),
+    ] {
+        assert_eq!(recipe_stop(&path, recipe).card.line.as_deref(), Some(expected), "{recipe:?}");
+    }
+}
+
+#[test]
+fn a_gallery_charter_card_names_its_own_source() {
+    let mut inputs = card_way_inputs();
+    inputs.card_charters.gallery =
+        Box::new([CharterLine { name: name(b"reviewer"), line: name(b"Checks security boundaries.") }]);
+    let path = derive(&inputs);
+    let card = &recipe_stop(&path, b"safety").card;
+    assert_eq!(card.line.as_deref(), Some(b"Checks security boundaries.".as_slice()));
+    assert_eq!(card.facts.first().unwrap().value.as_ref(), b"reviewer, the gallery's");
+}
+
+#[test]
+fn a_deployment_recipe_uses_the_named_charters_line() {
+    let room = Room::new();
+    let way = stock(b"milestone");
+    let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("stock way resolves");
+    let mut inputs = floor();
+    inputs.card_charters.deployment = Box::new([CharterLine { name: name(b"goal"), line: name(b"Plan the work.") }]);
+    let path = drawn(&work, inputs);
+    assert_eq!(stop(&path, Step::Plan).card.line.as_deref(), Some(b"Plan the work.".as_slice()));
+}
+
 #[test]
 fn a_ways_and_floors_owners_sign_once_at_the_higher_count() {
     let room = Room::new();
@@ -257,6 +333,54 @@ contract = "change"
         let way = read_way(b"report", text.as_bytes()).expect("nonlanding way reads");
         let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("nonlanding way resolves");
         assert_eq!(way_start(&work.recipes, &work.start, None, None), None);
+    }
+}
+
+fn offered_path(way: &Way, mut inputs: Inputs, bound: usize) -> Path {
+    let ways = read_ways_toml(format!("offer = ['{}']", str::from_utf8(&way.name).unwrap()).as_bytes()).unwrap();
+    let start = candidate_start(way, &ways, None, &[]).expect("the offered way lands");
+    inputs.start = Start::Way(Box::new(start));
+    let path = derive(&inputs);
+    invariants::bounds_at(&path, bound);
+    path
+}
+
+#[test]
+fn a_branchless_gathering_repeats_from_plan_to_the_final_bar() {
+    let room = Room::new();
+    let way = stock(b"milestone");
+    let path = offered_path(&way, floor(), STOPS);
+    let end = path.stops.len() - 1;
+    assert_eq!(path.stops[0].step, Step::Draft);
+    assert_eq!(path.stops[1].step, Step::Plan);
+    assert_eq!((path.stops[end].step.clone(), path.stops[end].words.as_ref()), (Step::Branch, b"main".as_slice()));
+    assert_eq!(path.gathered, Some(Gathered { first: 1, end: u32::try_from(end).unwrap(), recipe: name(b"goal") }));
+
+    let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("stock Milestone resolves");
+    assert_eq!(drawn(&work, floor()).gathered, path.gathered);
+}
+
+#[test]
+fn a_milestone_branch_repeats_through_the_goals_landing_into_it() {
+    let entry = temper_protocol_ways::gallery().iter().find(|entry| entry.name == b"one-landing-milestone").unwrap();
+    let way = read_way(entry.name, entry.files[0].text).expect("the gallery's way reads");
+    let path = offered_path(&way, floor(), NESTED_STOPS);
+    let end = path.stops.iter().position(|stop| stop.step == Step::CatchUp && !stop.needed).unwrap();
+    assert_eq!(path.stops[1].step, Step::Plan);
+    assert!(path.stops[1..end].iter().any(|stop| stop.step == Step::Branch && stop.words.as_ref() == b"goal branch"));
+    assert_eq!(
+        (path.stops[end - 1].step.clone(), path.stops[end - 1].over.as_ref()),
+        (Step::Merge, b"into milestone".as_slice())
+    );
+    assert_eq!(path.stops[end + 1].words.as_ref(), b"milestone branch");
+    assert_eq!(path.gathered, Some(Gathered { first: 1, end: u32::try_from(end).unwrap(), recipe: name(b"goal") }));
+}
+
+#[test]
+fn starts_that_are_not_gatherings_have_no_repeated_stops() {
+    assert_eq!(offered_path(&stock(b"hand-it-over"), floor(), STOPS).gathered, None);
+    for start in [Start::Chat, Start::Goal { charter: GOAL, design: false, close_out: false }] {
+        assert_eq!(derive(&Inputs { start, ..floor() }).gathered, None);
     }
 }
 

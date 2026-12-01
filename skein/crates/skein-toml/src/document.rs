@@ -309,7 +309,7 @@ impl Text {
         Text { start, end: buffer.len() }
     }
 
-    fn in_buffer(self, buffer: &List<u8>) -> &[u8] {
+    pub(crate) fn in_buffer(self, buffer: &List<u8>) -> &[u8] {
         buffer.as_slice().get(usize_of(self.start)..usize_of(self.end)).expect("decoded text is in its buffer")
     }
 }

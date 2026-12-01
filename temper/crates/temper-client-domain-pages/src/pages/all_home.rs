@@ -1,6 +1,6 @@
 //! Home on All projects (temper/docs/design/client/pages/home-across-projects.md, 1).
 use super::{
-    Request,
+    Pages, Request,
     decided::DecisionLine,
     home::{self, Home, Needs, Status},
     parts,
@@ -343,29 +343,40 @@ pub(super) fn showing(root: &dyn Root, wall: Wall) -> u32 {
         None => 0,
     }
 }
+fn status_home(pages: &Pages, project: u32) -> Option<&Home> {
+    let reads = pages.all_home.as_ref()?;
+    if pages.address() == &(crate::Address::Home { project }) {
+        return pages.home();
+    }
+    for (number, home) in &reads.homes {
+        if *number == project {
+            return Some(home);
+        }
+    }
+    None
+}
+
+pub(super) fn statuses_answered(root: &dyn Root) -> bool {
+    let pages = root.pages();
+    let Some(me) = pages.me(root.client()) else { return false };
+    for row in me.projects.iter().take(usize::try_from(ACROSS).expect("project bound fits")) {
+        let Some(home) = status_home(pages, row.project) else { return false };
+        if !home.status_answered() {
+            return false;
+        }
+    }
+    true
+}
+
 #[must_use]
 pub fn facts(root: &dyn Root, wall: Wall) -> Facts {
     let mut projects = List::with_capacity(ACROSS);
     if let Some(me) = root.pages().me(root.client()) {
-        for row in &me.projects {
-            if projects.len() == ACROSS {
-                break;
-            }
-            let mut status = Status::Unknown;
-            if let Some(reads) = &root.pages().all_home {
-                if let crate::Address::Home { project } = root.pages().address
-                    && project == row.project
-                    && let Some(home) = &root.pages().home
-                {
-                    status = home.shown_after_look();
-                }
-                for (project, home) in &reads.homes {
-                    if *project == row.project {
-                        status = home.shown_after_look();
-                        break;
-                    }
-                }
-            }
+        for row in me.projects.iter().take(usize::try_from(ACROSS).expect("project bound fits")) {
+            let status = match status_home(root.pages(), row.project) {
+                Some(home) => home.shown_after_look(),
+                None => Status::Unknown,
+            };
             projects
                 .push(Project { project: row.project, name: bytes::copy_of(row.name.bytes()), status })
                 .expect("first ACROSS projects fit");
@@ -440,7 +451,7 @@ pub(super) fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
     if let Some(reads) = reads {
         for (project, home) in reads.homes.iter_mut() {
             let unsent = match home.look {
-                home::Look::NotSent => true,
+                home::Look::NotSent | home::Look::ToBegin => true,
                 home::Look::Out(_) | home::Look::Answered => false,
             };
             if settled.as_slice().contains(project)

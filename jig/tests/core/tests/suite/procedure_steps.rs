@@ -645,7 +645,7 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
             ..core::ProcedureStep::new(core::StepEnd::Wait)
         },
     );
-    assert_eq!(live_row(&world, procedure).started_from.as_ref(), [dependency]);
+    assert_eq!(live_row(&world, procedure).started_from(), [dependency]);
     assert_eq!(live_row(&world, procedure).spec.words.as_ref(), b"execution identity");
     let before = live_row(&world, procedure).clone();
     let (_, limits) = jig_core_world::faults::plan_fixture(SEED);

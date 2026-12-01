@@ -517,7 +517,15 @@
 ## 13. Ways and views
 - **A path, `BranchPath`** (`../../domain/forge/change/branch-path.md`): `repository`, option,
   `owner/name`, none for a project with no repository; `branch`; `stops`,
-  at most 24, in order, each a `Stop`:
+  at most 32, in order, the most a way's path whose branch lands into
+  its parent's holds (`../../domain/forge/change/branch-path.md`, 2.1),
+  every other path holding at most 24; `gathered`, option, none when
+  absent, a `Gathered { first, end, recipe }` where the path's start is
+  a gathering (`../../domain/forge/change/branch-path.md`, 2.1, *What a
+  gathering repeats*): `first` and `end`, u32 each, the index of the
+  first stop each gathered piece runs and the index past its last,
+  `recipe` the gathered recipe's name, at most 32 bytes; and `stops`
+  each a `Stop`:
   - `actor`, `Actor`: `person`, `agent`, `code` or `bar`;
   - `step`, `PathStep`: `ask`, `draft`, `plan`, `produce`, `produce_many`,
     `check`, `review`, `repair`, `approve`, `conflict`, `resolve`, `merge`,
@@ -544,7 +552,9 @@
     bytes but an agent's "Asked to", its instructions' first sentence
     in quotes, at most 184 (`../../domain/forge/change/branch-path.md`), so that the worst
     ways document and the worst view answer still fit one decision's
-    delivery in the smallest profile.
+    delivery in the smallest profile; and `line`, option, none when
+    absent, at most 184 bytes, the card's one line of what its actor is
+    for (`../../domain/forge/change/branch-path.md`, 4, *A card's line*).
 - **A project's ways, the subject `ways`:** of the project's scope, for a
   party with a role there, its window unused; on the wire `Watching`'s
   `ways`, `WaysSubject`: `project`. The root makes its document, since
@@ -587,7 +597,34 @@
     held, changed or removed since the start, waits for the next start.
     `SettingAnswer` carries the same rows, as `files`, `[]` when absent,
     for a read of kind 4 or 5 of a project, and none for any other.
-  - beside them, for the newest value alone, never a revision's:
+  - `offered`, at most 64, `[]` when absent, the project's ways from its
+    home's last good revision, or the stock's where the home holds no
+    `ways.toml` (`../../domain/ways/README.md`, 2), in `offer` order,
+    each a `WayRow`: `name`, at most 32 bytes; `headline`, at most 120;
+    `line`, option, at most 480; `exit`, option, an `ExitKind`, the
+    chat's exit the way is where it has `takes` (`../../protocol/way-file.md`,
+    4.4), none for a direct start; `takes`, at most 4, each an
+    `ExitTake`; `path`, option, the way's path over the project for the
+    reader (`../../domain/forge/change/branch-path.md`, 2.1, *A way
+    offered*), none where its start lands nothing; and `faults`, at most
+    16, `[]` when absent, each at most 1,024 bytes, as `FILE:LINE: why`,
+    empty here, since the last good tree has none, and filled only by the
+    read `WaysBatch` (below). `ways.toml`'s `[chat]` is no way and has no
+    row. No rows where the home's `.temper/` is unread or no catalogue
+    reads. The stock ways, `ways`, stay beside them until W14's pages
+    retire them (`../../draft/ways.execution.md`, W14).
+  - `gallery`, at most 32, `[]` when absent, the gallery's entries in its
+    order (`../../protocol/way-gallery.md`, 2), each a `GalleryRow`:
+    `name`, at most 32 bytes; `kind`, `GalleryKind`: `way`, `defaults`,
+    `floor` or `grant`; `line`, at most 256; `needs`, option, at most 256,
+    what a held entry waits for, none for a built one; `files`, at most 8,
+    each at most 256 bytes, the paths of the files a built entry holds, in
+    its order, what it sets, none for a held one; and `path`, option, a
+    built way's path over this project for the reader, derived as
+    `offered`'s with the entry's files laid over the home's last good
+    tree, none for a default, the floor's settings, a grant or a held
+    entry, which are listed and not drawn (`../../protocol/way-gallery.md`,
+    2, *Drawn for a project*).
     `areas_from`, option, none when absent, a `HeldAreas { home,
     revision, names }` on a read of kind 14, where the home's last good
     revision holds `.temper/areas.toml` (`../../domain/areas.md`, section
@@ -601,13 +638,16 @@
     its default.
 
   Marked at each committed change of settings, at each decision that saves
-  a repository's own revision, at each adoption into the
-  project or removal from it, and at a change of any person's role in the
-  project, since how many hold a role words its sign-offs. A
-  path's bounds are set so that the worst document the root makes, the
-  stock's ways and the project's own path, each at 24 stops of the
-  largest agent's card, with its rules by path at every bound, fits one
-  decision's delivery in the smallest profile.
+  a repository's own revision, at each save of the home's `.temper/`
+  revision (`../../domain/forge/temper-dir.md`), so that a landing that
+  changes the project's ways redraws them by the watch's revision, at
+  each adoption into the project or removal from it, and at a change of
+  any person's role in the project, since how many hold a role words its
+  sign-offs. A path's bounds are set so that the worst document the root
+  makes, the stock's ways and the project's own path at 24 stops each,
+  every `offered` row and every built way of `gallery` at 32, each stop
+  of the largest agent's card, with its rules by path at every bound,
+  fits one decision's delivery in the smallest profile.
 - **A view, the read `View`:** `ViewRead`: `project` and `address`, at most
   512 bytes, a `view` block's line (`../pages/chat/conversation.md`, 3), read in the project's scope by a
   party with a role there. Its answer, `ViewAnswer`, holds a `View`: `way`,
@@ -623,6 +663,27 @@
   them is a landing rule with an enforcing approval covering a writable
   repository on an owned Forgejo (`../../domain/forge/change/questions.md`, 2), for its card's
   words (`../pages/settings.md`, 2).
+- **A batch of ways drawn, the read `WaysBatch`:** `WaysBatchRead`:
+  `project`; `offer`, at most 64 names of at most 32 bytes, and
+  `default`, at most 3, each a `WaysDefault { command, way }`, `command`
+  a `Command`, `change`, `goal` or `milestone`, and `way` at most 32
+  bytes: the batch's `ways.toml` `offer` and `default`; and `files`, at
+  most 64, each a `BatchFile { path, text }`, `path` at most 256 bytes,
+  `.temper/ways/NAME.toml` or `.temper/charters/NAME.md`, and `text` at
+  most 65,536, each new or changed way's and charter's text. Read in the
+  project's scope by a party with a role there, as the subject `ways`;
+  how the batch is laid over the home's tree and judged is
+  `../../domain/forge/temper-dir.md`, 4.1. Nothing is stored: the answer
+  is the client's. A request past the client wire's bound on what one
+  message carries is refused as any request is, so a client keeps a
+  batch whole within it. Its answer, `WaysBatchAnswer`: `ways`, at most
+  64, a `WayRow` for each name of `offer`, in its order, holding its
+  path, or its `faults` and no path; `faults`, at most 16, each at most
+  1,024 bytes, the batch's faults that name no offered way's file;
+  `past`, u32, how many faults the judgement counted past its 16
+  (`../../protocol/temper-dir.md`, 8); and `exits`, at most 64, each a
+  `ChatExit`, the copy's record, the chat's exits the batch leaves, in
+  `offer` order, none at all being legal.
 ## 14. The other records and bounds
 - **The forge's documents' records:** its other reads, subjects and
   documents, and its other requests, beside `Adopt` and `SetUp`

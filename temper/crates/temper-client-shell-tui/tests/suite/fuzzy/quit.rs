@@ -3,7 +3,7 @@ use crate::journey::fixture::{printed_link, signed_in, stream_bytes, watch_where
 use jig_client::{Event, Message, Request, Streamed};
 use jig_client_protocol_wire::{self as w, Record as _};
 use jig_client_test_records as records;
-use skein_lib::{Duration, List, Rng, Secret, Writer};
+use skein_lib::{Duration, List, Rng, Secret, Time, Wall, Writer};
 use skein_ui::Role;
 use skein_ui_screen::Size;
 use skein_ui_screen_terminal::Key;
@@ -168,6 +168,10 @@ fn host_with_open_chat(hosts: &Hosts, seed: u64, hello: &[u8], left_off: &w::Own
         matches!(subject, w::Subject::Tasks(tasks) if tasks.query.project.is_none() && tasks.query.label == Some(LABEL))
     }).unwrap_or_else(|| panic!("seed {seed}: no left-off chat watch"));
     read_document(&mut host, watch, left_off, seed, Read::Starting);
+    // Only the chat rows are delivered; the other start reads wait to the bound.
+    let wait = Duration::from_secs(3);
+    host.clocks(Time::ZERO.saturating_add(wait), Wall::from_nanos(wait.as_nanos()));
+    host.report(Report::Due);
     host.frame();
     host.report(Report::Key(Key::Up));
     host.frame();

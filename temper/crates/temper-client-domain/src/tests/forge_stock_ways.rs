@@ -128,7 +128,12 @@ fn document(f: &mut Fixture, newest: u32, configured: bool) {
     );
 }
 fn path(branch: &[u8]) -> w::BranchPath {
-    w::BranchPath { repository: Some(b"owner/repo".as_slice().into()), branch: branch.into(), stops: stops() }
+    w::BranchPath {
+        gathered: None,
+        repository: Some(b"owner/repo".as_slice().into()),
+        branch: branch.into(),
+        stops: stops(),
+    }
 }
 fn stops() -> List<w::Stop> {
     let mut stops = List::with_capacity(STOPS);
@@ -146,6 +151,7 @@ fn stops() -> List<w::Stop> {
                 words: words.into(),
                 opens: w::Opens::Nothing,
                 card: w::Card {
+                    line: None,
                     who: b"The actor".as_slice().into(),
                     name: Box::default(),
                     facts: List::with_capacity(0),
@@ -188,6 +194,8 @@ fn panel_delegation(project: u32, current: Option<u32>, may_change: bool, delega
         own: path(b"own"),
         may_change,
         files: List::with_capacity(0),
+        offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
     }
 }
 fn show(f: &mut Fixture, panel: &w::WaysPanel) -> Queue<Request> {
@@ -805,6 +813,7 @@ fn later_documents_keep_the_tab_key_and_only_the_same_stops_card() {
             Refresh::OtherPath => {
                 let mut way = next.ways.get(0).unwrap().clone();
                 way.path = w::BranchPath {
+                    gathered: None,
                     repository: None,
                     branch: b"elsewhere".as_slice().into(),
                     stops: List::with_capacity(0),

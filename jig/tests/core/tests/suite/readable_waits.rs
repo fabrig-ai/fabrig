@@ -292,7 +292,7 @@ fn deployment_root(world: &mut World, source: u64) -> u64 {
         label: source.label,
         flags: source.flags,
         executor: CHARTER,
-        llm: source.llm.clone(),
+        llm: source.llm().cloned(),
         spec: source.spec.clone(),
         contract: source.contract.clone(),
         authority,

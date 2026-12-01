@@ -61,6 +61,7 @@ impl Stand {
             attempt,
             name,
             tool,
+            input: input.clone(),
             writes,
             deadline,
             decoded: host::Decoded::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) }),
@@ -121,6 +122,7 @@ impl Stand {
             attempt: call.attempt,
             name: call.name,
             tool: call.tool,
+            input: call.input.clone(),
             writes: call.writes,
             deadline,
             decoded: host::Decoded::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) }),
@@ -215,7 +217,14 @@ fn envelope(channel: host::Channel, call: host::Call) -> root::Event {
 fn staged(channel: host::Channel, key: core::CallKey, call: host::Call, body: root::CallBody) -> root::Event {
     root::Event::StagedCall {
         channel,
-        call: Box::new(root::StagedCall { key, name: call.name, tool: call.tool, deadline: call.deadline, body }),
+        call: Box::new(root::StagedCall {
+            key,
+            name: call.name,
+            tool: call.tool,
+            input: call.input,
+            deadline: call.deadline,
+            body,
+        }),
     }
 }
 fn problem(tool: &[u8], why: protocol::Problem) -> host::Decoded {

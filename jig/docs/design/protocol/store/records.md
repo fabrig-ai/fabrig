@@ -88,6 +88,11 @@ follow from the limits that bound each kind (4).
   record's changing part (`parts.md`, 2), in the tasks family (`../../domain/tasks/lifecycle-endings.md`, 3). Each family
   carries them in its registered layout (`layouts.md`, 1), a row stored
   before reading as none.
+- **A task's record keeps a field for every executor** in the tasks
+  family's layout. Its hand-written translation reads the stored executor,
+  builds that executor's part from the fields the part keeps, and writes
+  the fields a part lacks at the value such a task holds there
+  (`../../domain/tasks/record.md`, 3).
 - **Standing task forms** (`../../domain/tasks/standing.md`, section 7) keep
   `TaskRecord.activation_open: bool` and `TaskRecord.session: Option<Session>`, with `Session { first: u64,
   reasons: u32, last: u64 }`: the first attempt, the choosing reason bits

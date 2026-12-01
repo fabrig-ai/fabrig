@@ -7,6 +7,7 @@ use skein_codec::Record as _;
 use skein_lib::{Duration, Token, Wall};
 
 const PROJECT_INDEX_TASK: u64 = 17;
+const PROCEDURE: domain::Executor = domain::Executor::Procedure { connector: 1, code: 1 };
 const PROPOSAL_UPDATED_AT: Wall = Wall::from_nanos(41);
 
 fn activity(line: domain::Line) -> domain::Stored {
@@ -23,8 +24,183 @@ fn message_row(kind: domain::MessageKind) -> domain::Stored {
 fn current_record() -> domain::TaskRecord {
     let mut record = fixtures::task_record();
     record.proposal = None;
-    record.recurring = None;
     record
+}
+
+#[test]
+fn executor_parts_round_trip_in_live_and_ended_tasks() {
+    const AGENT: domain::Executor = domain::Executor::Agent { charter: 11 };
+    const JOB: domain::Executor = domain::Executor::Job { kind: 7 };
+    const PERSON: domain::Executor = domain::Executor::Person(domain::PersonAddress::Role(7));
+    const GATHERING: domain::Executor = domain::Executor::Procedure {
+        connector: jig_domain_core_vocabulary::RECURRING,
+        code: jig_domain_core_vocabulary::GATHERING,
+    };
+    const DEPENDENCY: u64 = PROJECT_INDEX_TASK;
+    const CONCLUDER: u64 = 31;
+    let mut recurring = fixtures::recurring_task_record();
+    let procedure = recurring.procedure_mut().expect("recurring procedure");
+    procedure.started_from = Box::new([DEPENDENCY]);
+    procedure.room_wait = Some(domain::RoomWait { room: domain::LiveRoom::Deployment, order: 1 });
+    let mut gathering = fixtures::task_record_with_part(domain::ExecutorPart::new(GATHERING));
+    gathering.procedure_mut().expect("gathering procedure").concluded =
+        Some(domain::Concluded { by: CONCLUDER, at: PROPOSAL_UPDATED_AT });
+    for (mut task, executor) in [
+        (fixtures::task_record(), AGENT),
+        (fixtures::person_task_record(), PERSON),
+        (recurring, PROCEDURE),
+        (gathering, GATHERING),
+        (fixtures::task_record_with_part(domain::ExecutorPart::new(JOB)), JOB),
+    ] {
+        let live = live_record(task.clone());
+        task.phase = domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report {
+            words: b"closed".as_slice().into(),
+        }));
+        for original in [live, domain::Stored::Ended(Box::new(task))] {
+            let restored = saved_tasks(&original).expect("record reads back");
+            let (domain::Stored::Live(task) | domain::Stored::Ended(task)) = &restored else {
+                panic!("expected a complete task");
+            };
+            assert_eq!(task.executor(), executor);
+            assert_eq!(restored, original);
+        }
+    }
+}
+
+#[test]
+fn hosted_runs_round_trip_in_live_and_ended_tasks() {
+    const JOB_KIND: u32 = 7;
+    let mut agent = fixtures::task_record();
+    let run = agent.run_mut().expect("agent fixture has a hosted run");
+    run.activation_open = true;
+    run.reasons = domain::Reasons::WORDS;
+    run.offered = domain::Reasons::NEWS;
+    run.open_attempt = Some(domain::OpenAttempt {
+        attempt: 3,
+        claimed: Some(Wall::from_nanos(17)),
+        started: Some(Wall::from_nanos(19)),
+        from: 11,
+        end: None,
+        sources: None,
+        guide_limit: 0,
+    });
+    run.suspension = Some(domain::Suspension { worker: 2, since: Wall::from_nanos(21), until: Wall::from_nanos(51) });
+    run.suspended = 7;
+    run.restarted = true;
+    let job = fixtures::task_record_with_part(domain::ExecutorPart::Job(domain::JobPart {
+        kind: JOB_KIND,
+        run: run.clone(),
+    }));
+    for mut task in [agent, job] {
+        let executor = task.executor();
+        let live = live_record(task.clone());
+        task.phase = domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report {
+            words: b"closed".as_slice().into(),
+        }));
+        for original in [live, domain::Stored::Ended(Box::new(task))] {
+            assert_eq!(saved_tasks(&original), Ok(original), "{executor:?}");
+        }
+    }
+}
+
+const NO_TRIES: wire::Tries =
+    wire::Tries { transient: 0, permanent: 0, run: 0, agent: 0, lost: 0, invalid: 0, infrastructure: 0 };
+
+#[test]
+fn non_hosted_tasks_write_only_creation_values_for_runs() {
+    let limits = tasks_limits();
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    for mut task in [fixtures::person_task_record(), fixtures::recurring_task_record()] {
+        let live = live_record(task.clone());
+        task.phase = domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report {
+            words: b"closed".as_slice().into(),
+        }));
+        for original in [live, domain::Stored::Ended(Box::new(task))] {
+            let restored = saved_tasks(&original).expect("non-hosted task reads back");
+            let (domain::Stored::Live(restored) | domain::Stored::Ended(restored)) = restored else {
+                panic!("expected a task record");
+            };
+            assert!(restored.run().is_none());
+            let encoded = tasks::encode(&original, &limits, &names).expect("non-hosted task fits");
+            let row = wire::Row::decode(&limits, &mut skein_lib::Reader::new(&encoded)).expect("wire task row");
+            let (activation_open, run_since, retry_notice, run, interests, outcome) =
+                if let wire::Value::LiveHot(hot) = &row.value {
+                    (
+                        hot.activation_open,
+                        hot.history.run_since,
+                        &hot.history.retry_notice,
+                        &hot.run,
+                        &hot.interests,
+                        &hot.outcome,
+                    )
+                } else if let wire::Value::EndedTalk(ended) = &row.value {
+                    let fields = &ended.record;
+                    (
+                        fields.activation_open,
+                        fields.history.run_since,
+                        &fields.history.retry_notice,
+                        &fields.run,
+                        &fields.interests,
+                        &fields.outcome,
+                    )
+                } else {
+                    panic!("expected live hot or ended task");
+                };
+            assert_eq!((run.reasons, run.offered), (domain::Reasons::FIRST.0, domain::Reasons::ALL.0));
+            assert_eq!((activation_open, run_since, retry_notice), (false, None, &None));
+            assert!(!run.narrowing);
+            assert!(run.open_attempt.is_none());
+            assert!(run.suspension.is_none());
+            assert_eq!((run.suspended, run.restarted), (0, false));
+            assert!(interests.saved.is_empty());
+            assert_eq!(outcome.last_answer, None);
+            assert_eq!(outcome.tries, NO_TRIES);
+            assert_eq!(outcome.invalid_result, None);
+            assert_eq!(outcome.refusals, 0);
+        }
+    }
+}
+
+mod flat_rows;
+
+#[test]
+fn agent_charter_and_budget_round_trip_live_and_ended() {
+    for scope in [
+        domain::CharterRef::Project(b"implementer".as_slice().into()),
+        domain::CharterRef::Composed { way: b"review".as_slice().into(), recipe: b"review-code".as_slice().into() },
+    ] {
+        let mut task = fixtures::task_record();
+        let agent = task.agent_mut().expect("agent fixture");
+        agent.scope = Some(scope);
+        agent.instructions = Some(b"Use the evidence".as_slice().into());
+        let model = domain::ModelEffort { model: 1, effort: Some(2), speed: None };
+        agent.llm = Some(domain::LlmChoice {
+            main: model,
+            subagents: Box::new([]),
+            later: Some(domain::LlmLater { main: domain::ModelEffort { model: 2, ..model }, subagents: Box::new([]) }),
+            account: Some(31),
+        });
+        agent.kept_account = Some(41);
+        agent.llm_changed = true;
+        agent.run_spent = 5;
+        agent.run_reserved = 7;
+        let live = live_record(task.clone());
+        assert_eq!(saved_tasks(&live), Ok(live));
+        task.phase =
+            domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report { words: b"done".as_slice().into() }));
+        let ended = domain::Stored::Ended(Box::new(task));
+        assert_eq!(saved_tasks(&ended), Ok(ended));
+    }
+}
+
+#[test]
+fn flat_task_records_round_trip_byte_for_byte() {
+    flat_rows::round_trip();
+}
+
+#[test]
+fn stored_fields_outside_the_executor_part_are_refused() {
+    flat_rows::refuse_foreign_fields();
 }
 
 #[test]
@@ -34,7 +210,7 @@ fn task_records_store_kept_answers_apart_and_read_them_in_number_order() {
     let words = |number| domain::Word { from: domain::Party::Person(3), ..fixtures::task_word(number) };
     let mut record = current_record();
     record.questions = Box::new([]);
-    record.unrecorded = Box::new([
+    record.agent_mut().expect("agent task").unrecorded = Box::new([
         words(7),
         domain::Word {
             from: domain::Party::Task(2),
@@ -48,7 +224,7 @@ fn task_records_store_kept_answers_apart_and_read_them_in_number_order() {
         words(12),
     ]);
     record.last_message = 12;
-    record.words_woken = 9;
+    record.agent_mut().expect("agent task").words_woken = 9;
     let live = live_record(record.clone());
     record.phase =
         domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report { words: b"closed".as_slice().into() }));
@@ -86,7 +262,8 @@ fn a_live_task_round_trips_its_news_wait() {
     let mut record = current_record();
     record.phase = domain::Phase::Active(domain::Active::Idle);
     record.phase_since = Wall::from_nanos(80);
-    record.news_wait = Some(domain::NewsWait { since: Wall::from_nanos(41), quiet_wakes: 3 });
+    record.agent_mut().expect("agent task").news_wait =
+        Some(domain::NewsWait { since: Wall::from_nanos(41), quiet_wakes: 3 });
     let row = live_record(record);
     assert_eq!(saved_tasks(&row), Ok(row));
 }
@@ -164,7 +341,7 @@ fn a_live_task_round_trips_its_parked_result() {
     ] {
         let mut record = current_record();
         record.flags.ended_by = domain::EndedBy::Closer(domain::Closer { connector: 1, code: 6 });
-        record.parked_result = Some(parked);
+        record.agent_mut().expect("agent task").parked_result = Some(parked);
         let row = live_record(record);
         assert_eq!(saved_tasks(&row), Ok(row));
     }
@@ -233,16 +410,21 @@ fn a_live_task_record_reads_back_whole() {
         (domain::Reasons::EMPTY, domain::Reasons::EMPTY),
     ] {
         let mut record = fixtures::task_record();
-        record.reasons = reasons;
-        record.offered = offered;
-        record.llm.as_mut().expect("fixture choice").later = Some(domain::LlmLater {
-            main: domain::ModelEffort { model: 7, effort: Some(1), speed: skein_lib::Name::from_checked(b"standard") },
-            subagents: Box::new([domain::ModelEffort {
-                model: 0,
-                effort: None,
-                speed: skein_lib::Name::from_checked(b"ultrafast"),
-            }]),
-        });
+        record.run_mut().expect("hosted fixture").reasons = reasons;
+        record.run_mut().expect("hosted fixture").offered = offered;
+        record.agent_mut().expect("agent fixture").llm.as_mut().expect("fixture choice").later =
+            Some(domain::LlmLater {
+                main: domain::ModelEffort {
+                    model: 7,
+                    effort: Some(1),
+                    speed: skein_lib::Name::from_checked(b"standard"),
+                },
+                subagents: Box::new([domain::ModelEffort {
+                    model: 0,
+                    effort: None,
+                    speed: skein_lib::Name::from_checked(b"ultrafast"),
+                }]),
+            });
         let row = domain::Stored::Live(Box::new(record));
         assert_eq!(saved_tasks(&row), Ok(row));
     }
@@ -253,11 +435,11 @@ fn suspended_ends_and_task_gaps_read_back() {
     for why in [domain::SuspendWhy::Stopped, domain::SuspendWhy::Restarted] {
         let end = domain::EndKind::Suspended { worker: 2, why };
         let mut record = current_record();
-        record.suspension =
+        record.run_mut().expect("hosted fixture").suspension =
             Some(domain::Suspension { worker: 2, since: Wall::from_nanos(100), until: Wall::from_nanos(130) });
-        record.suspended = 17;
-        record.restarted = why == domain::SuspendWhy::Restarted;
-        record.open_attempt = Some(domain::OpenAttempt {
+        record.run_mut().expect("hosted fixture").suspended = 17;
+        record.run_mut().expect("hosted fixture").restarted = why == domain::SuspendWhy::Restarted;
+        record.run_mut().expect("hosted fixture").open_attempt = Some(domain::OpenAttempt {
             sources: None,
             guide_limit: 0,
             attempt: 3,
@@ -291,10 +473,11 @@ fn suspended_ends_and_task_gaps_read_back() {
 
 #[test]
 fn a_task_record_with_started_from_dependencies_reads_back() {
-    let mut record = current_record();
+    let mut record = fixtures::task_record_with_part(domain::ExecutorPart::new(PROCEDURE));
+    record.proposal = None;
     record.dependencies = Box::new([19, 23]);
     record.waiting_on = Box::new([19]);
-    record.started_from = Box::new([23, 19]);
+    record.procedure_mut().expect("procedure task fixture").started_from = Box::new([23, 19]);
     let row = live_record(record);
     assert_eq!(saved_tasks(&row), Ok(row));
 }
@@ -331,7 +514,7 @@ fn an_activity_line_of_each_kind_reads_back() {
         domain::Line::RunBegan {
             fresh: None,
             attempt: 3,
-            why: domain::Why::Retry { tries: fixtures::task_record().tries },
+            why: domain::Why::Retry { tries: fixtures::task_record().tries() },
             resumed: true,
         },
         domain::Line::RunEnded {
@@ -501,7 +684,7 @@ fn each_invalid_result_reason_reads_back() {
         domain::InvalidResult::Followups,
     ] {
         let mut record = current_record();
-        record.invalid_result = Some(reason);
+        record.run_mut().expect("hosted fixture").invalid_result = Some(reason);
         let row = live_record(record);
         assert_eq!(saved_tasks(&row), Ok(row));
     }
@@ -521,21 +704,18 @@ fn each_subscription_kind_reads_back() {
 }
 fn a_task_record_without_optional_values_reads_back() {
     let mut record = fixtures::task_record();
-    record.instructions = None;
-    record.llm = None;
+    let agent = record.agent_mut().expect("agent fixture");
+    agent.instructions = None;
+    agent.llm = None;
     record.grace = None;
-    record.run_since = None;
-    record.retry_notice = None;
+    record.run_mut().expect("hosted fixture").run_since = None;
+    record.run_mut().expect("hosted fixture").retry_notice = None;
     record.ended_at = None;
     record.proposal = None;
-    record.taken_by = None;
-    record.person_answer = None;
-    record.person_wait = None;
-    record.recurring = None;
     record.tracked = None;
     record.hold_wait_since = None;
-    record.last_answer = None;
-    record.invalid_result = None;
+    record.run_mut().expect("hosted fixture").last_answer = None;
+    record.run_mut().expect("hosted fixture").invalid_result = None;
     record.question_lines =
         Box::new([domain::QuestionLine { message: 5, line: 7, answer: None, resolution: None, holding: None }]);
     let row = live_record(record);
@@ -559,7 +739,7 @@ fn kept_answers_still_share_the_inbox_count() {
     let mut record = current_record();
     record.inbox = Box::new([fixtures::task_word(5), fixtures::task_word(7), fixtures::task_word(11)]);
     // Three waiting words, the fixture's credit and one kept answer need five slots.
-    record.unrecorded =
+    record.agent_mut().expect("agent task").unrecorded =
         Box::new([domain::Word { kind: domain::MessageKind::Answer { question: 3 }, ..fixtures::task_word(9) }]);
     let row = domain::Stored::Ended(Box::new(record));
     let bound = bound_problem(wire::paths::TASK_INTERESTS_INBOX);
@@ -667,8 +847,8 @@ fn an_activity_words_line_past_its_own_word_bound_is_refused() {
     );
 }
 fn a_person_wait_without_a_stall_notice_reads_back() {
-    let mut record = fixtures::task_record();
-    record.person_wait.as_mut().expect("fixture wait").notice = None;
+    let mut record = fixtures::person_task_record();
+    record.person_mut().expect("person task fixture").person_wait.as_mut().expect("fixture wait").notice = None;
     let row = live_record(record);
     assert_eq!(saved_tasks(&row), Ok(row));
 }
@@ -837,9 +1017,9 @@ fn a_task_outcome_with_or_without_a_room_wait_reads_back() {
         Some(domain::RoomWait { room: domain::LiveRoom::Project(u32::MAX), order: u64::MAX }),
     ] {
         let mut record = current_record();
-        record.executor = domain::Executor::Procedure { connector: 1, code: 1 };
+        record.part = domain::ExecutorPart::new(domain::Executor::Procedure { connector: 1, code: 1 });
         record.phase = domain::Phase::Active(domain::Active::Idle);
-        record.room_wait = room_wait;
+        record.procedure_mut().expect("procedure task fixture").room_wait = room_wait;
         let row = live_record(record);
         assert_eq!(saved_tasks(&row), Ok(row));
     }
@@ -853,8 +1033,8 @@ fn run_reason_bits_refuse_unknown_kinds() {
         (domain::Reasons::FIRST, UNKNOWN, wire::paths::TASK_RUN_OFFERED),
     ] {
         let mut record = current_record();
-        record.reasons = reasons;
-        record.offered = offered;
+        record.run_mut().expect("hosted fixture").reasons = reasons;
+        record.run_mut().expect("hosted fixture").offered = offered;
         assert_eq!(saved_tasks(&live_record(record)), Err(bound_problem(path)));
     }
 }
@@ -903,7 +1083,7 @@ fn standing_sessions_and_activity_round_trip_at_the_words_bound() {
         record.flags.conversation = false;
         record.flags.ended_by = domain::EndedBy::Standing;
         record.tracked = None;
-        record.session = session;
+        record.agent_mut().expect("agent task").session = session;
         let row = live_record(record);
         assert_eq!(saved_tasks(&row), Ok(row));
     }

@@ -136,7 +136,7 @@ fn path(rng: &mut Rng, limits: &w::Limits) -> w::BranchPath {
             _ => (w::Actor::Bar, w::PathStep::Branch),
         };
         let words = rng.next_u64().to_string().into_bytes().into_boxed_slice();
-        let card = w::Card { who: Box::new([]), name: words.clone(), facts: List::with_capacity(0) };
+        let card = w::Card { line: None, who: Box::new([]), name: words.clone(), facts: List::with_capacity(0) };
         stops
             .push(w::Stop {
                 needed: actor != w::Actor::Bar && index % 2 == 0,
@@ -153,7 +153,7 @@ fn path(rng: &mut Rng, limits: &w::Limits) -> w::BranchPath {
             })
             .expect("one stop per draw");
     }
-    w::BranchPath { repository: None, branch: b"main".as_slice().into(), stops }
+    w::BranchPath { gathered: None, repository: None, branch: b"main".as_slice().into(), stops }
 }
 
 fn check_drawing(path: &w::BranchPath, bounds: &skein_ui::Limits, seed: u64, step: u32) {

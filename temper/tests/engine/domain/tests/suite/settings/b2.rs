@@ -724,7 +724,7 @@ pub(super) fn story() {
         6 * K,
         "the advisor and the five-agent coordinator tree settle full K charges"
     );
-    assert_eq!(chat.run_reserved, K, "the chat keeps its own full run allowance");
+    assert_eq!(chat.run_reserved(), K, "the chat keeps its own full run allowance");
 }
 
 /// A review task supplies its verdict and narrower authority; the charter supplies

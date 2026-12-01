@@ -23,7 +23,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) 
             continue;
         }
         let Some(record) = core.tasks.task(task) else { continue };
-        let agent = match record.executor {
+        let agent = match record.executor() {
             tasks::Executor::Agent { .. } => true,
             tasks::Executor::Job { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => false,
         };
@@ -205,6 +205,7 @@ pub(super) fn gate_work(core: &Core, work: Work) -> Result<Work, Queue<Output>> 
         | Work::Account(_)
         | Work::Notes(_)
         | Work::EffectStart { .. }
+        | Work::RunCallEnded { .. }
         | Work::Answer { .. }
         | Work::ObserveFundingPeriod { .. }
         | Work::MoveStanding { .. }

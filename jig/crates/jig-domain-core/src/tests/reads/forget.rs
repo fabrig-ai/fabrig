@@ -95,7 +95,7 @@ fn an_owner_of_a_cached_result_is_the_owner_of_its_record() {
             label: row.label,
             listed: row.flags.listed,
             turns_read: true,
-            last_reply: Some(row.last_reply),
+            last_reply: Some(row.last_reply()),
         }),
     };
     assert_eq!(Owner::of_result(PARTY, &result), Owner::of_row(&row));

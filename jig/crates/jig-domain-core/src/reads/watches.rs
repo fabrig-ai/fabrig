@@ -248,7 +248,7 @@ impl Watches {
             }
             let Subject::Task { task } = &watched.subject else { continue };
             let Some(row) = tasks.task(*task) else { continue };
-            if let tasks::Executor::Agent { .. } | tasks::Executor::Job { .. } = row.executor
+            if let tasks::Executor::Agent { .. } | tasks::Executor::Job { .. } = row.executor()
                 && let tasks::Phase::Active(tasks::Active::Due | tasks::Active::Preparing) = row.phase
             {
                 let _new = self.changed_views.insert(name).expect("bounded watched marks");

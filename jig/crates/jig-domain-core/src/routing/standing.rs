@@ -65,7 +65,7 @@ fn operations(core: &mut Core, project: u32, task: u64, person: u64) -> Option<L
     operations.push(tasks::Operation::Move(tasks::Move { task, reason: Box::new([]) })).expect("uncapped operations");
     for &delegate in &row.delegates {
         let Some(row) = core.tasks.task(delegate) else { continue };
-        if row.executor != tasks::Executor::Person(tasks::PersonAddress::Person(previous))
+        if row.executor() != tasks::Executor::Person(tasks::PersonAddress::Person(previous))
             || !core.tasks.takeover_state(delegate, person)
         {
             continue;

@@ -31,7 +31,7 @@ fn a_named_person_executor_uses_its_stored_project_role() {
             _ => None,
         })
         .expect("live caller");
-    task.executor = tasks::Executor::Person(tasks::PersonAddress::Person(3));
+    task.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Person(3)));
     records.insert(
         core::Key::People(people::Key::Roles(task.project)),
         core::Record::People(people::Stored::Roles {
@@ -41,15 +41,16 @@ fn a_named_person_executor_uses_its_stored_project_role() {
     );
     let borrowed = records.iter().map(|(key, record)| (key.clone(), record)).collect();
     assert_eq!(jig_conformance::core::task(&task, &borrowed).executor, (2, people::Role::Member.number()));
-    task.executor = tasks::Executor::Person(tasks::PersonAddress::Role(people::Role::Observer.number()));
+    task.part =
+        tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Role(people::Role::Observer.number())));
     assert_eq!(jig_conformance::core::task(&task, &borrowed).executor, (2, people::Role::Observer.number()));
-    task.executor = tasks::Executor::Person(tasks::PersonAddress::Person(4));
+    task.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Person(4)));
     assert_eq!(
         jig_conformance::core::task(&task, &borrowed).executor,
         (2, u32::MAX),
         "an absent role is never the owner"
     );
-    task.executor = tasks::Executor::Person(tasks::PersonAddress::Person(3));
+    task.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Person(3)));
     let number = task.number;
     let project = task.project;
     let record = core::Record::Tasks(tasks::Stored::Live(Box::new(task)));

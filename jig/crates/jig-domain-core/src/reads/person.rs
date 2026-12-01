@@ -136,7 +136,7 @@ fn reader(core: &Core, key: CallKey) -> Option<(u32, u64)> {
             if procedure.project != project || procedure.requester != (Party::Deployment { project }) {
                 return None;
             }
-            match procedure.executor {
+            match procedure.executor() {
                 Executor::Procedure { .. } => {}
                 Executor::Agent { .. } | Executor::Person(_) | Executor::Job { .. } => return None,
             }

@@ -56,7 +56,7 @@ fn the_page_starts_the_asking_chat() {
         assert!(assignment.workspace.repositories.is_empty(), "Ask temper names no repository");
         let task = front.engine.task(assignment.task).expect("Ask temper chat");
         assert_eq!(task.spec.words.as_ref(), WORKFLOW);
-        assert!(task.llm.is_none(), "the default model's row preserves omitted intent in Create");
+        assert!(task.llm().is_none(), "the default model's row preserves omitted intent in Create");
         let task = assignment.task;
         let person = root.person();
         assert_eq!(person.pages().address(), &Address::Chat { task });

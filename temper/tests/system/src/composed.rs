@@ -2224,7 +2224,16 @@ impl World {
                 };
                 self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::Call {
                     channel,
-                    call: Box::new(engine::IncomingCall { run, attempt, name: call, tool, writes, deadline, decoded }),
+                    call: Box::new(engine::IncomingCall {
+                        run,
+                        attempt,
+                        name: call,
+                        tool,
+                        input,
+                        writes,
+                        deadline,
+                        decoded,
+                    }),
                 }));
                 return;
             }
@@ -2331,7 +2340,7 @@ impl World {
         else {
             panic!("the same producer finished")
         };
-        assert_eq!(row.tries, tasks::Tries::NONE, "question resumes spend no failure tries");
+        assert_eq!(row.tries(), tasks::Tries::NONE, "question resumes spend no failure tries");
         let producers = self
             .store
             .rows
@@ -2339,7 +2348,7 @@ impl World {
             .filter(|record| {
                 matches!(record,
             engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)))
-                if row.executor == (tasks::Executor::Agent { charter: 2 }))
+                if row.executor() == (tasks::Executor::Agent { charter: 2 }))
             })
             .count();
         assert_eq!(producers, 2, "the waiting producer and the independent producer; no replacement");

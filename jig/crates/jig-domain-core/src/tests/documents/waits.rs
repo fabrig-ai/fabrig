@@ -92,7 +92,7 @@ fn an_idle_procedure_names_its_report_before_its_live_delegate() {
     const WAIT_COUNT: u32 = 2; // One reported wait and one delegate wait.
     let (mut core, limits) = pair();
     let mut parent = core.tasks.task(PROCEDURE).unwrap().clone();
-    parent.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
+    parent.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 1, code: 1 });
     parent.phase = tasks::Phase::Active(tasks::Active::Idle);
     let child = core.tasks.task(DELEGATE).unwrap().clone();
     restore(&mut core, &limits, Box::new([parent, child]));
@@ -274,8 +274,8 @@ fn a_person_task_below_names_its_role() {
     let (mut core, limits) = pair();
     let parent = core.tasks.task(1).unwrap().clone();
     let mut child = core.tasks.task(2).unwrap().clone();
-    child.executor = tasks::Executor::Person(tasks::PersonAddress::Role(1));
-    child.person_wait = Some(tasks::PersonWait {
+    child.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Role(1)));
+    child.person_mut().expect("person task fixture").person_wait = Some(tasks::PersonWait {
         since: Wall::EPOCH,
         stall: Duration::from_secs(1),
         deadline: Wall::from_nanos(1_000_000_000),
@@ -311,7 +311,7 @@ fn a_working_task_with_live_delegates_waits_on_nothing() {
     let mut parent = core.tasks.task(1).unwrap().clone();
     parent.phase = tasks::Phase::Active(tasks::Active::Running { attempt: 1 });
     parent.attempt = 1;
-    parent.run_since = Some(Wall::EPOCH);
+    parent.run_mut().unwrap().run_since = Some(Wall::EPOCH);
     let child = core.tasks.task(2).unwrap().clone();
     restore(&mut core, &limits, Box::new([parent, child]));
     assert_eq!(core.waits_on(&limits, 1), WaitsOn::Nothing);
@@ -546,9 +546,9 @@ fn party_entries_keep_the_escalation_proposal_and_person_clocks() {
     }
     row.escalation = tasks::Escalation::Unheld { revision: 1 };
     row.proposal = None;
-    row.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Role(0)));
     row.phase = tasks::Phase::Active(tasks::Active::Idle);
-    row.person_wait = Some(tasks::PersonWait {
+    row.person_mut().expect("person task fixture").person_wait = Some(tasks::PersonWait {
         since: SINCE,
         stall: limits.tasks.person_stall,
         deadline: SOON,
@@ -578,7 +578,7 @@ fn a_person_offer_moves_the_one_party_wait_and_its_bound() {
     let (core, limits) = pair();
     let mut row = core.tasks.task(2).unwrap().clone();
     row.phase = tasks::Phase::Active(tasks::Active::Due);
-    row.executor = tasks::Executor::Person(tasks::PersonAddress::Person(ADDRESSEE));
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Person(ADDRESSEE)));
     let stall = limits.tasks.person_stall;
     let deadline = Wall::from_nanos(SINCE.as_nanos() + stall.as_nanos());
     let notice = tasks::PersonStallNotice { message: 7, at: FIRST_OFFER, activity: 1 };
@@ -592,7 +592,7 @@ fn a_person_offer_moves_the_one_party_wait_and_its_bound() {
             Some(holder) => Some(tasks::PersonOffer { holder, since }),
             None => None,
         };
-        row.person_wait =
+        row.person_mut().expect("person task fixture").person_wait =
             Some(tasks::PersonWait { since: SINCE, stall, deadline, notice: offer.is_some().then_some(notice), offer });
         let document = document_matching_line(&core, &limits, &row);
         let expected = Wait {
@@ -642,7 +642,7 @@ fn dependency_records_use_addition_time_and_keep_the_count_past_the_cap() {
     let mut row = core.tasks.task(2).unwrap().clone();
     row.created_at = Wall::from_nanos(10);
     row.phase = tasks::Phase::Active(tasks::Active::Due);
-    row.executor = tasks::Executor::Procedure { connector: 2, code: 1 };
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 2, code: 1 });
     row.waiting_on = Box::new([3, 4]);
     row.added = Box::new([tasks::Added { task: 3, at: SINCE, by: tasks::Party::Task(1) }]);
     let mut expected = [
@@ -899,7 +899,7 @@ fn a_replaced_procedure_wait_tells_its_admitted_sign_off_and_clear() {
     const TASK: u64 = 1;
     let (mut core, limits) = pair();
     let mut procedure = core.tasks.task(TASK).unwrap().clone();
-    procedure.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
+    procedure.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 1, code: 1 });
     procedure.phase = tasks::Phase::Active(tasks::Active::Idle);
     restore(&mut core, &limits, Box::new([procedure]));
     let floor = Wall::from_nanos(SINCE.as_nanos() + 1);

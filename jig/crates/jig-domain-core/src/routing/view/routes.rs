@@ -694,6 +694,27 @@ pub(crate) fn run_call(
     attempt: Token,
     call: views::Call,
 ) -> Queue<Output> {
+    run_call_change(core, env, run, attempt, views::Event::Called { run, attempt: attempt.raw(), call })
+}
+
+pub(crate) fn run_call_ended(
+    core: &mut Core,
+    env: &Env<Limits>,
+    key: crate::CallKey,
+    identity: views::CallIdentity,
+) -> Queue<Output> {
+    let run = Token::new(key.task);
+    let attempt = Token::new(key.attempt);
+    run_call_change(core, env, run, attempt, views::Event::CallEnded { run, attempt: key.attempt, identity })
+}
+
+fn run_call_change(
+    core: &mut Core,
+    env: &Env<Limits>,
+    run: Token,
+    attempt: Token,
+    event: views::Event,
+) -> Queue<Output> {
     let live = match core.runs.proof(run.raw()) {
         Some(proof) => proof.attempt == attempt.raw() && proof.terminal.is_none(),
         None => false,
@@ -702,7 +723,7 @@ pub(crate) fn run_call(
     if live {
         append_stream(super::marks::end_invalid(core, env), &mut out);
         let before = (views::retained_attempt(&core.views, run), views::revision(&core.views, run));
-        append_stream(route_view(core, env, views::Event::Called { run, attempt: attempt.raw(), call }), &mut out);
+        append_stream(route_view(core, env, event), &mut out);
         if before != (views::retained_attempt(&core.views, run), views::revision(&core.views, run)) {
             changed_run(core, env, run, &mut out);
         }

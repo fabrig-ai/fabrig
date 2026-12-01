@@ -132,7 +132,7 @@ fn a_procedure_task_with_no_agent_is_made_while_the_period_is_reserved_whole() {
     assert_eq!(row.authority.budget.spend, 0);
     assert_eq!(row.requester, tasks::Party::Deployment { project: PROJECT });
     assert_eq!(row.funder, PERIOD_FUNDER);
-    assert_eq!(row.executor, EXECUTOR);
+    assert_eq!(row.executor(), EXECUTOR);
     step(&mut domain, &env, task, core::ProcedureStep::new(core::StepEnd::Wait));
     assert_eq!(test_access::core(&domain).tasks.task(task).expect("waiting procedure").attempt, 1);
     drop(answer_connector(&mut domain, &env, CONNECTOR, Up::Procedures(procedures::Up::Wake { task })));

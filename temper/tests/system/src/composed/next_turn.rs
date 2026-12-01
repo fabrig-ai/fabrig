@@ -108,7 +108,7 @@ impl World {
 
     /// The next activation's script, then the person's words.
     pub fn say_again(&mut self, words: &[u8], script: Script) {
-        let changing = self.lanes[0].process.answered.is_none() && self.next_turn_task().llm_changed;
+        let changing = self.lanes[0].process.answered.is_none() && self.next_turn_task().llm_changed();
         let assignments = self.observed.assignments;
         let requests = self.agent().prompts().len();
         if self.lanes[0].process.answered.is_some() {

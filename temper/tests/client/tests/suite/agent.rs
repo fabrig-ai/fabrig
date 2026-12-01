@@ -195,7 +195,7 @@ fn a_held_task_the_agent_releases_from_the_printed_act_runs_again() {
     let words: Vec<&[u8]> = words.iter().map(AsRef::as_ref).collect();
     let printed = call(&mut world, agent, &words);
     assert_eq!((printed.status, printed.stdout.as_ref()), (0, format!("done: task {held}, release\n").as_bytes()));
-    assert_eq!(world.front().engine.task(held).expect("released delegate").tries, jig_domain_tasks::Tries::NONE);
+    assert_eq!(world.front().engine.task(held).expect("released delegate").tries(), jig_domain_tasks::Tries::NONE);
 }
 
 #[test]

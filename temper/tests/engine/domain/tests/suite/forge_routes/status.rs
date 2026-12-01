@@ -385,7 +385,7 @@ fn a_look_after_a_landing_runs_the_agent_and_saves_its_brief() {
     let agent = run(&world);
     let parent = live_task(&world, agent.task).requester;
     let tasks::Party::Task(parent) = parent else { panic!("procedure parent") };
-    assert_eq!(live_task(&world, parent).executor, tasks::Executor::Procedure { connector: 1, code: 5 });
+    assert_eq!(live_task(&world, parent).executor(), tasks::Executor::Procedure { connector: 1, code: 5 });
     let words = core::str::from_utf8(&live_task(&world, agent.task).spec.words).expect("status words are UTF-8");
     assert!(words.contains("Small fix"));
     assert!(!words.contains("Make the widget fix"), "{words}");
@@ -732,7 +732,7 @@ fn status_host_call(
     input: &[u8],
     writes: bool,
 ) -> (bool, String) {
-    let completion = live_task(world, agent.task).turn + 1;
+    let completion = live_task(world, agent.task).turn() + 1;
     let name: Box<[u8]> = [agent.attempt.to_be_bytes().as_slice(), &completion.to_be_bytes(), &position.to_be_bytes()]
         .concat()
         .into_boxed_slice();
@@ -1119,15 +1119,13 @@ fn status_findings_follow_signers_precede_roles_and_trim_from_the_end() {
 
 fn milestone_record(world: &World, task: u64, name: &[u8]) -> tasks::TaskRecord {
     let mut row = live_task(world, task).clone();
-    row.executor =
-        tasks::Executor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Procedure {
+        connector: jig_domain_core::RECURRING,
+        code: jig_domain_core::GATHERING,
+    });
     row.label = 8;
     row.tracked = Some(0);
     row.flags.ended_by = tasks::EndedBy::Requester;
-    row.session = None;
-    row.activation_open = false;
-    row.llm = None;
-    row.kept_account = None;
     row.spec.words = name.into();
     row
 }
@@ -1178,7 +1176,8 @@ fn live_milestone_records(
     child.label = 0;
     child.flags = tasks::Flags::PLAIN;
     let mut store = milestone_record(world, store, b"Store shape");
-    store.concluded = Some(tasks::Concluded { by: 1, at: minute(21, 37) });
+    store.procedure_mut().expect("procedure task fixture").concluded =
+        Some(tasks::Concluded { by: 1, at: minute(21, 37) });
     store.ended_delegates.done = 7;
     store.delegates = Box::new([goal.number]);
     store.last_activity = minute(21, 38);
@@ -1415,7 +1414,7 @@ fn its_task_is_unlisted_and_asks_nobody() {
     assert!(!live_task(&world, parent).spec.asks);
     assert_eq!(live_task(&world, parent).flags, tasks::Flags::PLAIN);
     assert!(world.store.rows.values().all(|record| !matches!(record,
-        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) if matches!(row.executor, tasks::Executor::Person(_)))));
+        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) if matches!(row.executor(), tasks::Executor::Person(_)))));
     finish(&mut world, &agent);
     world.close();
 }
@@ -1432,7 +1431,7 @@ fn a_refused_run_lets_the_next_sitting_try() {
         .filter(|record| {
             matches!(record,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))
-        if row.executor == (tasks::Executor::Procedure { connector: 1, code: 5 }))
+        if row.executor() == (tasks::Executor::Procedure { connector: 1, code: 5 }))
         })
         .count();
     assert_eq!(before, 1, "the refused procedure still terminates");
@@ -1444,7 +1443,7 @@ fn a_refused_run_lets_the_next_sitting_try() {
         .filter(|record| {
             matches!(record,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))
-        if row.executor == (tasks::Executor::Procedure { connector: 1, code: 5 }))
+        if row.executor() == (tasks::Executor::Procedure { connector: 1, code: 5 }))
         })
         .count();
     assert_eq!(after, 2);
@@ -1532,7 +1531,7 @@ fn admission_refusal_retries(project_limit: bool) {
         }));
         settle(&mut world);
         let task = world.store.header().tasks;
-        assert_eq!(live_task(&world, task).executor, tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+        assert_eq!(live_task(&world, task).executor(), tasks::Executor::Person(tasks::PersonAddress::Role(0)));
         fillers.push(task);
     }
     assert!(fillers.len() >= 2, "two places can return to the status procedure and its delegate");
@@ -1552,7 +1551,7 @@ fn admission_refusal_retries(project_limit: bool) {
     assert!(world.assigned.iter().all(|run| run.charter != 9));
     assert!(world.store.rows.values().all(|record| !matches!(record,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)))
-        if row.executor == (tasks::Executor::Procedure { connector: 1, code: 5 }))));
+        if row.executor() == (tasks::Executor::Procedure { connector: 1, code: 5 }))));
 
     // Return two places without changing either admission bound.
     for (at, task) in fillers.into_iter().take(2).enumerate() {
@@ -1624,10 +1623,10 @@ fn no_unreserved_spend_refuses_the_run_without_a_task() {
     assert_eq!(pool.numbers.budget, pool.numbers.reserved + pool.numbers.spent + pool.numbers.spent_below);
     assert!(world.store.rows.values().all(|record| !matches!(record,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
-        if matches!(row.executor, tasks::Executor::Person(_)))));
+        if matches!(row.executor(), tasks::Executor::Person(_)))));
     assert!(world.store.rows.values().all(|record| !matches!(record,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)))
-        if row.executor == (tasks::Executor::Procedure { connector: 1, code: 5 }))));
+        if row.executor() == (tasks::Executor::Procedure { connector: 1, code: 5 }))));
     world.close();
 }
 #[test]

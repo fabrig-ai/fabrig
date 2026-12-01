@@ -72,13 +72,13 @@ fn reply_activity(core: &Core, task: u64, object: InboxObject) -> Option<u64> {
         InboxObject::Reply { message } => {
             let row = core.tasks.task(task)?;
             if core.conversation_requester(row).is_some() {
-                for reply in &row.replies {
+                for reply in row.replies() {
                     if reply.number == message {
                         return Some(reply.activity);
                     }
                 }
             }
-            let notice = row.person_wait?.notice?;
+            let notice = row.person_wait()?.notice?;
             if notice.message == message { Some(notice.activity) } else { None }
         }
         InboxObject::Words { .. }

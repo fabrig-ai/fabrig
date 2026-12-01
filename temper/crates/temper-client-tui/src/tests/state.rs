@@ -65,8 +65,8 @@ fn the_states_steps_are_its_table() {
     use Signing::{Answered, Asked, Idle, Refused};
     let typed = Told::Typed { value: Box::from(*b"link") };
     let refused = Told::Refused { refusal: Refusal::NotALink };
-    let linked = Told::Link { link: Link::Live };
-    let out = Told::Link { link: Link::SignedOut };
+    let linked = Told::Link { link: Link::Live, at: skein_lib::Wall::EPOCH };
+    let out = Told::Link { link: Link::SignedOut, at: skein_lib::Wall::EPOCH };
     let answered = Told::Answered { lost: false };
     let tui = Tui::new(f::ADDRESS);
     assert_eq!(
@@ -324,7 +324,7 @@ fn the_states_steps_are_its_table() {
             tui.step(linked.clone());
             tui.step(Told::Local { local });
             let before = tui.revision();
-            tui.step(Told::Link { link });
+            tui.step(Told::Link { link, at: skein_lib::Wall::EPOCH });
             assert_eq!((tui.local(), tui.signing(), tui.revision()), (Local::Idle, &Idle, before + 1));
             tui.step(out.clone());
             assert_eq!((tui.signed_out(), tui.openings()), (true, 2));
@@ -333,7 +333,7 @@ fn the_states_steps_are_its_table() {
     for link in [Link::Starting, Link::Live, Link::Offline, Link::OutOfDate] {
         let mut tui = Tui::new(f::ADDRESS);
         tui.step(typed.clone());
-        tui.step(Told::Link { link });
+        tui.step(Told::Link { link, at: skein_lib::Wall::EPOCH });
         assert_eq!((tui.signing(), tui.field(), tui.revision()), (&Idle, b"".as_slice(), 2));
         tui.step(out.clone());
         assert_eq!((tui.signed_out(), tui.openings()), (true, 2), "{link:?} counts as linked");
@@ -349,7 +349,7 @@ fn link_changes_keep_the_command_composers_words() {
         let written = tui.box_written();
         for next in [link, Link::SignedOut] {
             tui.step(Told::Typed { value: Box::from(*b"link") });
-            tui.step(Told::Link { link: next });
+            tui.step(Told::Link { link: next, at: skein_lib::Wall::EPOCH });
             assert_eq!(tui.command_words(), b"fa", "{link:?} then {next:?} keeps box words");
             assert_eq!(tui.box_written(), written, "{next:?} keeps the editor's write count");
             assert!(tui.field().is_empty(), "{next:?} still empties the link's field");
@@ -375,8 +375,8 @@ fn the_surface_state_changes_only_when_its_facts_change() {
     let notice = Told::Notice { notice: Some(first_notice.clone()) };
     let aside = Told::Aside { object: Some(object) };
     let size = Told::Size { columns: 80 };
-    let live = Told::Link { link: Link::Live };
-    let out = Told::Link { link: Link::SignedOut };
+    let live = Told::Link { link: Link::Live, at: skein_lib::Wall::EPOCH };
+    let out = Told::Link { link: Link::SignedOut, at: skein_lib::Wall::EPOCH };
     let row = crate::Row::Chat { task: 7 };
     let picked = Told::Picked { row: Some(row), in_list: true };
     let unpicked = Told::Picked { row: None, in_list: false };
@@ -457,9 +457,9 @@ fn the_surface_state_changes_only_when_its_facts_change() {
     walk_rows();
     for link in [Link::Starting, Link::Live, Link::Offline, Link::OutOfDate] {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Link { link });
+        tui.step(Told::Link { link, at: skein_lib::Wall::EPOCH });
         assert_eq!(tui.focus(), 2, "{link:?}");
-        tui.step(Told::Link { link: Link::Live });
+        tui.step(Told::Link { link: Link::Live, at: skein_lib::Wall::EPOCH });
         assert_eq!(tui.focus(), 2, "{link:?}");
     }
 }

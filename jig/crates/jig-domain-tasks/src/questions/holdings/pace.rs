@@ -114,7 +114,7 @@ fn scan(domain: &Domain, row: &TaskRecord, read: &mut Scan) -> bool {
             return true;
         }
     }
-    for holding in &row.connector_holdings {
+    for holding in row.connector_holdings() {
         read.connector(holding);
     }
     false
@@ -232,7 +232,7 @@ pub(crate) fn published(domain: &mut Domain, holder: u64) {
     let row = &task.record;
     if task.holding_alarm.is_some()
         || !row.question_lines.is_empty()
-        || !row.connector_holdings.is_empty()
+        || !row.connector_holdings().is_empty()
         || domain.passed_questions.range((holder, 0)..=(holder, u64::MAX)).next().is_some()
     {
         changed(domain, holder);

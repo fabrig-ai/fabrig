@@ -545,8 +545,8 @@ fn replacement_lands(world: &mut World, task: u64, first: &engine::Assignment) {
     else {
         panic!("failed producer retained")
     };
-    assert!(prior.llm.is_some(), "explicit producer LLM choice");
-    assert_eq!(live_task(world, fresh.task).llm, prior.llm);
+    assert!(prior.llm().is_some(), "explicit producer LLM choice");
+    assert_eq!(live_task(world, fresh.task).llm(), prior.llm());
     assert_eq!(live_task(world, fresh.task).spec, prior.spec);
     assert_eq!(live_task(world, task).made, 3, "change and exactly two producers");
     let branch = change_row(world, task).branch.clone();
