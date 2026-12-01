@@ -1103,7 +1103,11 @@ path, and the run command's arguments that `list` takes: package
 and target selection, features and build options, filters (`-E`, test-name
 filters, `--ignore-default-filter`), `--run-ignored` and `--partition`. Nextest
 therefore selects with the configuration the mode reads, a caller's private one
-as well as the checkout's; a walls file (11.7) changes no selection. Run-only
+as well as the checkout's; a walls file (11.7) changes no selection. A run
+lists once, over its whole selection (`--workspace` or its packages), and so
+builds every test program of it, whatever layer or profile could select its
+tests (11.9); only a run at the base lists more than once (11.9, *At the
+base*). Run-only
 arguments (`--no-fail-fast`, `--fail-fast`, `--max-fail`, `--no-capture`, the
 output and status levels, `--hide-progress-bar`) are dropped, and `--no-tests`
 is the mode's own. The listing builds, as `run` would; its output is forwarded,
@@ -1121,9 +1125,8 @@ and `fuzzy`, by default, those placed `real-loop` or `end-to-end`; with
 unplaced binary stays. The repository step is placed `repository-step` and
 runs wherever `checks` runs; `repository-step` is not a selectable layer
 (`tools/tiers/layers.md`, 9.1). The run passes nextest no filter for layers:
-a caller's filter selects within the layers the run runs. Where the run
-narrows its listing to the targets its profiles can select (11.9), it leaves
-out those layers' targets there too.
+a caller's filter selects within the layers the run runs. It leaves them out
+of its plan alone, after the listing: the listing has built them.
 
 An empty selection, nextest's or the one left once the run leaves out
 layers, ends the run as nextest would: `--no-tests=fail`, the
@@ -1578,12 +1581,23 @@ the goal's own base and with the credit of new moves. The command removes the
 temporary counts file after the run.
 
 From the workspace root, `tools/tiers/build-profile-targets` takes `--workspace`
-or repeated `-p PACKAGE` and builds the test binaries for the union of the
-focused and fuzzy profiles. It omits an integration binary only when neither
-profile can select a case in it and Cargo gives every retained build root the
-same dependencies and features. Otherwise it keeps the original selection.
-With `TIERS_PROFILE_TARGETS=1`, the two profiles use the same rule when listing
-their tests. Explicit case filters keep their own selection.
+or repeated `-p PACKAGE` and builds every test program of that selection: one
+`cargo nextest run --no-run` with those arguments, whatever layer or profile
+could select a program's tests. It exits 0 when the build succeeds, an empty
+selection's 4 included, and with the build's status otherwise. A suite run
+after it lists the same selection once (11.2) and finds every program built.
+The name stays, since a gate outside this repository runs it.
+
+Neither the build nor a suite's listing leaves a program out. Leaving out
+those neither profile can select, ten programs on a full gate, meant proving
+from Cargo's unit graphs, about fifty calls, that no other program's build
+changed, then building in groups and listing each group per suite: 77 s
+before the first focused test of a full gate. One listing per suite takes
+about 4 s and names the same programs and tests, and the plain build takes
+as long as the narrowed one, the left-out programs costing their links (the
+user's approval, 2026-12-01). `TIERS_PROFILE_TARGETS` and
+`TIERS_PRE_PR_TARGETS` are read by nothing: a caller that still sets one
+changes nothing.
 
 `tools/tiers/one-process [--out DIR] [--budgets PATH] [--walls PATH] [--ledger PATH] [--gate] [--layers LAYERS] [--fail-fast] PROFILE [NEXTEST_ARGS...]`,
 from the checkout root, runs `PROFILE` so: `cargo nextest run --profile PROFILE

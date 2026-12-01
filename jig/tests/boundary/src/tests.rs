@@ -2,7 +2,6 @@ mod attributes;
 mod client_names;
 mod graph;
 mod kits;
-mod test_access;
 mod vocabulary;
 
 use crate::manifest::{parse_manifest, walk_directory, workspace_manifest};
