@@ -481,7 +481,7 @@ fn admission(core: &Core, env: &Env<Limits>, party: u64, subject: &Subject, wind
                 Ok(_) => None,
                 Err(Missing::NotAllowed) => Some(WatchRefusal::NotAllowed),
                 Err(Missing::Unknown | Missing::Ended) if retained_subject(subject).is_some() => {
-                    if core.loads.reads() >= env.limits.load_slots { Some(WatchRefusal::Busy) } else { None }
+                    if core.loads.accepts_new_read() { None } else { Some(WatchRefusal::Busy) }
                 }
                 Err(Missing::Unknown | Missing::Ended | Missing::TooLarge) => Some(WatchRefusal::Unknown),
             }

@@ -15,6 +15,16 @@ const TASK: u64 = 1;
 const RETAINED: u64 = 90;
 const PERSON: u64 = 1;
 const KEY: CallKey = CallKey { task: TASK, attempt: 7, completion: 500, position: 0 };
+fn read_as_person(core: &mut Core, env: &Env<Limits>, reply: Token, read: reads::Read) -> Queue<Output> {
+    reads::start(
+        core,
+        env,
+        &mut Queue::uncapped(),
+        reads::Reader::Run { to: ReplyTo::new(reply), key: KEY, standing: reads::Standing::Requester },
+        read,
+    )
+}
+
 fn query() -> TaskQuery {
     TaskQuery {
         parts: List::with_capacity(0),
@@ -171,11 +181,10 @@ fn only_the_immediate_same_project_pool_funded_procedure_supplies_a_reader() {
         caller.funder = tasks::Funder::Task(caller_requester);
         fixtures::restore(&mut core, &limits, Box::new([procedure, delegate, caller]));
         let token = Token::new(500);
-        let mut out = reads::person::run(
+        let mut out = read_as_person(
             &mut core,
             &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-            ReplyTo::new(token),
-            KEY,
+            token,
             reads::Read::Project { project: PROJECT },
         );
         let Some(Output::Port(Request::Now(Peer::Hosting(Assemble::Read {
@@ -208,11 +217,10 @@ fn retained_row(core: &Core) -> reads::Row {
 fn stored_load(core: &mut Core, limits: &Limits) -> (Token, reads::Row) {
     let row = retained_row(core);
     core.settings.configured_mut().tools.ask = authority::Tools(1);
-    let mut out = reads::person::run(
+    let mut out = read_as_person(
         core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
-        ReplyTo::new(Token::new(500)),
-        KEY,
+        Token::new(500),
         reads::Read::Task { task: RETAINED },
     );
     let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("retained load") };
@@ -334,10 +342,11 @@ fn retained_pages_prove_their_owner_even_when_empty() {
     ] {
         let (mut core, mut limits) = watch_core();
         limits.load_slots = 1;
+        core.loads = loads::Loads::new(read_slots(limits.load_slots), limits.load_slots, limits.tasks.tasks);
         let row = retained_row(&core);
         core.settings.configured_mut().tools.ask = authority::Tools(1);
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-        let mut out = reads::person::run(&mut core, &env, ReplyTo::new(Token::new(500)), KEY, read.clone());
+        let mut out = read_as_person(&mut core, &env, Token::new(500), read.clone());
         let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("owner load: {read:?}") };
         let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
             panic!("owner load")

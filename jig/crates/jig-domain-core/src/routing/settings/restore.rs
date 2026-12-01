@@ -36,7 +36,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, party: Party, revision: 
         left_out: Box::default(),
         proposal: None,
     });
-    load(core, env, &mut routed, newest);
+    load(core, env, &mut routed, newest, None);
     routed
 }
 
@@ -49,11 +49,11 @@ fn refuse(routed: &mut Routed, request: Token, why: people::Refusal) {
 fn failed(core: &Core, routed: &mut Routed, why: people::Refusal) {
     refuse(routed, core.settings.restoring().pending().expect("active restore").party.request, why);
 }
-fn load(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, last: u32) {
+fn load(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, last: u32, previous: Option<Token>) {
     let pending = core.settings.restoring().pending().expect("active restore");
     let first =
         pending.revision.saturating_add(1).max(last.saturating_sub(env.limits.documents.rows.saturating_sub(1)));
-    match reads::settings::restore_load(core, env, first, last, pending.party.person) {
+    match reads::settings::restore_load(core, env, first, last, pending.party.person, previous) {
         Some(mut out) => {
             for _ in 0..out.len() {
                 routed.out.push(out.pop().expect("page load output"));
@@ -74,6 +74,7 @@ pub(crate) fn loaded(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
+    name: Token,
     range: reads::Range,
     result: engine_store::Answer,
 ) -> Queue<Output> {
@@ -91,7 +92,7 @@ pub(crate) fn loaded(
     match result {
         Ok(first) => {
             if first > core.settings.restoring().pending().expect("active restore").revision.saturating_add(1) {
-                load(core, env, &mut routed, first.saturating_sub(1));
+                load(core, env, &mut routed, first.saturating_sub(1), Some(name));
             } else {
                 propose(core, env, &mut routed);
             }

@@ -3919,11 +3919,15 @@ fn the_store_load_capacity_adds_both_lanes() {
 #[test]
 fn a_full_read_lane_counts_terminals_until_reclaim() {
     let (mut core, env, _) = full_load_lanes();
-    assert_eq!(core.loads.reads(), STORE_READ_CHARGES);
-    let Peer::Party(crate::engine::party::Out::Read { answer, .. }) = stored_task_read(&mut core, &env.limits) else {
-        panic!("read refused")
+    let read = CoreEvent::Read {
+        reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(91)), sign_in: STORE_SIGN_IN },
+        read: crate::reads::Read::Task { task: STORED_TASK },
     };
-    assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Busy));
+    assert_eq!(core.loads.reads(), STORE_READ_CHARGES);
+    assert!(step(&mut core, &env, read).is_empty(), "the full lane queues the read");
+    assert!(fire(&mut core, &env, Timer::Advance).is_empty(), "retired reads still count before reclaim");
+    core.reclaim();
+    assert!(fire(&mut core, &env, Timer::Advance).is_empty(), "the live erasure page still charges the lane");
 }
 
 #[test]
@@ -3953,23 +3957,27 @@ fn store_load_admission_is_bounded_and_each_terminal_consumes_its_slot() {
     else {
         panic!()
     };
-    let Peer::Party(crate::engine::party::Out::Read { answer, .. }) =
-        read_start(&mut core, &limits, 10, crate::reads::Read::Task { task: 101 })
-    else {
-        panic!()
-    };
-    assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Busy));
+    let out = watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::Read {
+            reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 10 },
+            read: crate::reads::Read::Task { task: 101 },
+        },
+    );
+    assert!(out.is_empty(), "the second read waits for the first one's slot");
     assert_eq!(core.loads.reads(), 1);
     assert_eq!(
         loaded_answer(&mut core, &limits, load, engine_store::Answer::Failed(engine_store::Failure::Busy)),
         Some(crate::reads::Answer::None(crate::reads::Why::Busy))
     );
     core.reclaim();
-    let Peer::Store(engine_store::Out::Load { load: fresh, .. }) =
-        read_start(&mut core, &limits, 10, crate::reads::Read::Task { task: 101 })
+    let mut resumed = fire(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, Timer::Advance);
+    let Some(Output::Port(Request::Held(Peer::Store(engine_store::Out::Load { load: fresh, .. })))) = resumed.pop()
     else {
-        panic!()
+        panic!("the second read starts after reclaim")
     };
+    assert!(resumed.is_empty());
     assert_ne!(fresh, load);
     assert!(
         loaded_answer(&mut core, &limits, load, engine_store::Answer::Failed(engine_store::Failure::Gone)).is_none()

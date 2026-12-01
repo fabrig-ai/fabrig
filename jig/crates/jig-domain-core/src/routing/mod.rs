@@ -697,6 +697,7 @@ pub(crate) fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Output> 
     assert!(work.is_empty(), "fleet resumption produces no sibling continuations");
     crate::admission::deletion::advance(core, env, &mut out);
     crate::loads::resume_waiting(core, &env.limits, &mut out);
+    crate::reads::resume_waiting(core, env, &mut out);
     crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
     core.decision.judgements_mut().issued(&out);

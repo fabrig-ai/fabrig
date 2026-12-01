@@ -1311,7 +1311,7 @@ fn revision_item_previews_state_how_many_were_cut() {
     assert!(!page.forgotten);
 }
 #[test]
-fn revision_loads_answer_busy_when_the_load_slab_is_full() {
+fn revision_loads_wait_when_the_load_slab_is_full() {
     let mut world = start(2);
     let signed = sign_in(&mut world);
     world.sign_in = Some(signed);
@@ -1319,13 +1319,18 @@ fn revision_loads_answer_busy_when_the_load_slab_is_full() {
     let mut parties = jig_core_world::reads::Parties::new(world.store.applied);
     parties.hold_loads = true;
     world.reads = Some(parties);
-    // The small profile has four load slots (protocol/limits.md).
+    // The small profile has four load slots (jig/docs/design/protocol/limits.md).
     for number in 1..=5 {
         jig_core_world::reads::ask(&mut world, number, reads::Read::Revision { number: 1 });
     }
-    assert_eq!(jig_core_world::reads::latest(&world), &reads::Answer::None(reads::Why::Busy));
+    let parties = world.reads.as_mut().expect("settings story fixture");
+    assert_eq!(parties.loads.len(), 4);
+    assert!(parties.receipts.is_empty(), "the fifth read waits");
+    parties.hold_loads = false;
     jig_core_world::reads::complete(&mut world);
-    assert_eq!(world.reads.as_ref().expect("settings story fixture").receipts.len(), 5);
+    let receipts = &world.reads.as_ref().expect("settings story fixture").receipts;
+    assert_eq!(receipts.len(), 5);
+    assert!(receipts.iter().all(|(_, _, answer)| matches!(answer, reads::Answer::Revision(_))));
 }
 
 #[test]

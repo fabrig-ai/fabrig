@@ -148,17 +148,30 @@ fn an_inbox_longer_than_the_engine_holds_pages_from_the_store() {
     );
 }
 
-fn a_read_when_loads_are_full_is_busy() {
+fn a_read_waits_while_loads_are_full_until_the_queue_is_full() {
     let mut world = world(765);
     world.reads.as_mut().expect("party").hold_loads = true;
     ask(&mut world, 200, reads::Read::Task { task: 1000 });
     assert_eq!(world.reads.as_ref().expect("party").loads.len(), 1);
     ask(&mut world, 201, reads::Read::Turn { task: 1001, attempt: 1, turn: 1 });
+    let parties = world.reads.as_ref().expect("party");
+    assert!(parties.receipts.is_empty(), "the second read waits unanswered");
+    assert_eq!(parties.loads.len(), 1, "the second read has not loaded yet");
+    ask(&mut world, 202, reads::Read::Task { task: 1002 });
     assert_eq!(latest(&world), &reads::Answer::None(reads::Why::Busy));
-    assert_eq!(world.reads.as_ref().expect("party").loads.len(), 1, "busy keeps no second load");
+    assert_eq!(world.reads.as_ref().expect("party").loads.len(), 1, "busy sends no load");
+    let task = world.assigned.as_ref().expect("chat").task;
+    ask(&mut world, 203, reads::Read::Task { task });
+    assert!(matches!(latest(&world), reads::Answer::Document(_)), "a live read never waits for a slot");
     complete(&mut world);
     assert_eq!(latest(&world), &reads::Answer::None(reads::Why::Unknown));
-    ask(&mut world, 202, reads::Read::Task { task: 1002 });
+    let parties = world.reads.as_ref().expect("party");
+    assert_eq!(parties.loads.len(), 1);
+    assert_eq!(parties.loads[0].1.scope, reads::Scope::Turn { task: 1001, attempt: 1, turn: 1 });
+    complete(&mut world);
+    assert_eq!(latest(&world), &reads::Answer::None(reads::Why::Unknown));
+    assert_eq!(world.reads.as_ref().expect("party").receipts.len(), 4);
+    ask(&mut world, 204, reads::Read::Task { task: 1003 });
     assert_eq!(world.reads.as_ref().expect("party").loads.len(), 1, "the terminal freed its load slot");
     complete(&mut world);
 }
@@ -169,7 +182,7 @@ fn five_independent_read_stories_fit_the_shared_process_budget() {
     a_task_read_after_it_ended_says_how_and_by_whom();
     a_conversation_reads_whole_from_its_end_after_its_words_were_taken();
     an_inbox_longer_than_the_engine_holds_pages_from_the_store();
-    a_read_when_loads_are_full_is_busy();
+    a_read_waits_while_loads_are_full_until_the_queue_is_full();
     a_read_after_the_sign_in_ended_is_answered_signed_out();
     a_read_whose_sign_in_ends_while_it_loads_is_signed_out();
     crate::read_support::a_backward_wall_correction_keeps_reply_paging_whole_after_restart();

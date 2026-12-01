@@ -13,19 +13,24 @@ pub const REQUEST_BASE: u64 = 30_000;
 
 #[must_use]
 pub fn world(seed: u64) -> World {
-    read_world(seed, None, 2, None, false)
+    read_world(seed, None, 2, None, false, 1, false)
+}
+
+#[must_use]
+pub fn world_with_asking_run(seed: u64, load_slots: u32) -> World {
+    read_world(seed, None, 2, None, false, load_slots, true)
 }
 
 /// A read fixture with a chosen bounded live page size.
 #[must_use]
 pub fn world_with_rows(seed: u64, rows: u32) -> World {
-    read_world(seed, None, rows, None, false)
+    read_world(seed, None, rows, None, false, 1, false)
 }
 
 /// A conversation whose retention releases its durable owner after both marks.
 #[must_use]
 pub fn forgettable_world(seed: u64) -> World {
-    let world = read_world(seed, None, 2, Some(forgettable_conversation()), false);
+    let world = read_world(seed, None, 2, Some(forgettable_conversation()), false, 1, false);
     assert!(world.assigned.is_some(), "initial conversation assigned: {:?}", world.people_answers);
     world
 }
@@ -39,7 +44,7 @@ pub const LARGE_TURN_BYTES: u32 = TURN_READ_BYTES + 1;
 /// The ordinary read world, admitting one transcript larger than its single-read budget.
 #[must_use]
 pub fn world_with_large_turn(seed: u64) -> World {
-    read_world(seed, None, 2, None, true)
+    read_world(seed, None, 2, None, true, 1, false)
 }
 
 fn read_world(
@@ -48,8 +53,20 @@ fn read_world(
     rows: u32,
     initial: Option<jig_domain_people::PartyIntent>,
     large_turn: bool,
+    load_slots: u32,
+    asking: bool,
 ) -> World {
-    let (configuration, mut limits) = jig_core_world::world::fixture(seed, false);
+    let (mut configuration, mut limits) = jig_core_world::world::fixture(seed, false);
+    if asking {
+        let ask = core::ToolFamilies::JIG.ask.0;
+        configuration.core.defaults.rules.ceiling.tools.0 |= ask;
+        for seed in &mut configuration.core.seed_projects {
+            seed.policy.policy.ceiling.tools.0 |= ask;
+            for role in &mut seed.policy.policy.roles {
+                role.authority.tools.0 |= ask;
+            }
+        }
+    }
     if let Some(bound) = reply_bound {
         limits.engine.tasks.inbox_messages = bound;
         limits.engine.tasks.run_inbox = bound;
@@ -63,7 +80,7 @@ fn read_world(
     if reply_bound.is_none() {
         limits.engine.people.inbox_entries = 1;
     }
-    limits.engine.load_slots = 1;
+    limits.engine.load_slots = load_slots;
     limits.engine.tasks.resource_reports = 4;
     limits.engine.people.requests = 8;
     limits.engine.views.watchers = 1;
@@ -120,7 +137,7 @@ pub fn conversation(world: &mut World, task: u64, first: u64) -> Vec<tasks::Acti
 
 /// A temporal cache prefix must remain a prefix even when a later turn has an earlier wall time.
 pub fn a_backward_wall_correction_keeps_reply_paging_whole_after_restart() {
-    let mut world = read_world(766, Some(2), 2, None, false);
+    let mut world = read_world(766, Some(2), 2, None, false, 1, false);
     let task = world.assigned.as_ref().expect("chat").task;
     world.advance(Duration::from_secs(2));
     world.turn(1, 1, None, b"before correction one");
