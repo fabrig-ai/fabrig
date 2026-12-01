@@ -1782,10 +1782,19 @@ fn run_tui() -> Tui {
     tui
 }
 fn run_frame(view: &mut crate::View, tui: &Tui, root: &Domain, wall: Wall) -> skein_ui_screen::Frame {
-    let mut frame = skein_ui_screen::Frame::new(RUN_FRAME);
+    run_frame_at(view, tui, root, wall, RUN_FRAME)
+}
+fn run_frame_at(
+    view: &mut crate::View,
+    tui: &Tui,
+    root: &Domain,
+    wall: Wall,
+    size: skein_ui_screen::Size,
+) -> skein_ui_screen::Frame {
+    let mut frame = skein_ui_screen::Frame::new(size);
     crate::build(view, tui, root, wall, &mut Queue::uncapped());
     let theme = crate::theme(Scheme::Dark, Some(crate::theme::palette(Scheme::Dark)[0].1));
-    skein_ui_screen::render(view.tree(), &theme, RUN_FRAME, &mut skein_ui_screen::Focus::default(), &mut frame);
+    skein_ui_screen::render(view.tree(), &theme, size, &mut skein_ui_screen::Focus::default(), &mut frame);
     frame
 }
 #[expect(clippy::disallowed_methods, reason = "the frame's validated text is compared a row at a time")]
@@ -1962,9 +1971,15 @@ fn toggling_calls_shows_the_whole_see_result_then_the_run_line_again() {
     ];
     frame_rows(&printed, "▸ see", &expected);
     assert_eq!(f::find(view.tree(), Role::Text, b"see").styles.as_slice(), &[look::NAME]);
-    assert_eq!(f::find(view.tree(), Role::Text, "└".as_bytes()).styles.as_slice(), &[look::FAINT]);
+    let tree = view.tree();
+    let first = f::find(tree, Role::Text, "task 28860 · waiting to retry".as_bytes());
+    let item = &tree.nodes()[f::index(tree, first.id) - 1];
+    assert_eq!(item.role, Role::Item);
+    assert_eq!(item.styles.as_slice(), &[look::RESULT]);
     let (row, _) = frame_row(&printed, "waiting to retry");
-    let dim = crate::theme::palette(Scheme::Dark)[2].1;
+    let palette = crate::theme::palette(Scheme::Dark);
+    assert_eq!(frame.row(row).unwrap()[2].paint.fore, Some(palette[3].1));
+    let dim = palette[2].1;
     for (offset, line) in expected[1..5].iter().enumerate() {
         for cell in &frame.row(row + u16::try_from(offset).unwrap()).unwrap()[5..line.chars().count()] {
             assert_eq!(cell.paint.fore, Some(dim));
@@ -1975,6 +1990,38 @@ fn toggling_calls_shows_the_whole_see_result_then_the_run_line_again() {
     let frame = run_frame(&mut view, &tui, &root, RUN_BEGAN);
     frame_rows(&frame.text(), "▸ Read task", &["▸ Read task 28860  8 s", "", "✦ There are five goals in flight."]);
     assert_eq!(skein_lib::bytes::find(&frame.text(), "└".as_bytes()), None);
+}
+
+#[test]
+fn shown_result_lines_and_wraps_hang_five_columns_in() {
+    // The width of the wrapped result in pages/chat.md, 1, with room for the foot.
+    const SIZE: skein_ui_screen::Size = skein_ui_screen::Size { columns: 120, rows: RUN_FRAME.rows };
+    const FIRST: &str = "task 19179, A task's record keeps one part per kind of executor · a goal · idle. Each kind has a private state and its own lifecycle.";
+    const SECOND: &str = "report: The design is written and four steps are being built in order: the executor part with a person's and a procedure's state, then a hosted run, then an …";
+    let summary = skein_lib::bytes::concat(&[FIRST.as_bytes(), b"\n", SECOND.as_bytes()]);
+    let root = ended_run(&[
+        call(1, b"see", br#"{"address":"task 19179"}"#, false),
+        c::Block::Result { call: 1, summary: text(&summary), failed: false },
+    ]);
+    let mut tui = run_tui();
+    tui.step(Told::Size { columns: SIZE.columns });
+    tui.step(Told::Calls);
+    let mut view = view();
+    let frame = run_frame_at(&mut view, &tui, &root, RUN_BEGAN, SIZE);
+    frame_rows(
+        &frame.text(),
+        "▸ see task 19179",
+        &[
+            "▸ see task 19179",
+            "  └  task 19179, A task's record keeps one part per kind of executor · a goal · idle. Each kind has a private state and",
+            "     its own lifecycle.",
+            "     report: The design is written and four steps are being built in order: the executor part with a person's and a",
+            "     procedure's state, then a hosted run, then an …",
+        ],
+    );
+    for line in [FIRST, SECOND] {
+        f::find(view.tree(), Role::Text, line.as_bytes());
+    }
 }
 
 #[test]
@@ -2018,7 +2065,7 @@ fn shown_calls_keep_order_outcomes_and_failed_result_lines() {
             "✦ Those are the results.",
         ],
     );
-    for words in [b"  failed: not permitted".as_slice(), b"   ask an administrator"] {
+    for words in [b"failed: not permitted".as_slice(), b"ask an administrator"] {
         assert_eq!(f::find(view.tree(), Role::Text, words).styles.as_slice(), &[look::RUN_FAILED]);
     }
 }
