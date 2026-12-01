@@ -2,8 +2,6 @@
 
 2026-12-01. Where temper's code lags or departs from [waits.md](waits.md).
 
-- **Not yet:** 4: a change waiting on its ask reports a `sign-off` wait naming the ask's task alone, not the owners' sign-off (code 18) before it [in flight: change 29289].
-- **Not yet:** 2: a project's waits list the ask's own `party` wait before the change's `sign-off` wait, since its bound is the nearer [in flight: change 29291].
 
 - **Design departs:** 4: a change short of the owners' sign-off of `.temper/`, without an open ask, reports a `sign-off` wait naming that sign-off (code 17, 3) and the owner role, where the request (2026-12-01) asks for "the rule and the roles that can still sign", as `../../draft/bounded-waits.md`, 3.2 has it. Why: the owners' sign-off is no rule and takes no rule's slot (`temper-dir.md`, 5), so there is no rule to name, and naming one it isn't would send a reader to the wrong guard. Under the turn its *since* is the stall's origin, not the readiness the row names elsewhere, since under the turn the change waits for it at gating, before it is ready, and setting its readiness early would move it in its train and show it ready in every view that reads readiness. The intent holds: the wait says which sign-off and who can still give it, since when, and its bound. The goal's design, 2026-12-01.
 

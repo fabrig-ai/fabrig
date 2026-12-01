@@ -9,7 +9,6 @@ per-account provider-list narrowing, list history or new-label deadlines.
 `ReadLists` carries the provider and returns the number of reads; account
 times reach the accounts watch without marking an unchanged offer.
 
-- **Not yet:** 1.2: a report beside a live delegate keeps its own place, after the delegate's waits whose bounds are nearer [in flight: change 29291].
 - **Not yet:** 1: a deleted project's read answers unknown, not gone [in flight: change 629].
 - **Not yet:** 1: an `inbox` read of needs past the engine's cached prefix goes to the store, which holds none [in flight: change 7577].
 
