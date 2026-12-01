@@ -8367,6 +8367,7 @@ dependencies = [
  "skein-fake-person",
  "skein-fake-push",
  "skein-forge",
+ "skein-forge-client",
  "skein-forge-connection",
  "skein-forge-setup",
  "skein-heap",

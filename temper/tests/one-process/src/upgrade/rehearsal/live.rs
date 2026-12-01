@@ -6,8 +6,10 @@ use crate::{
 use jig_domain_core::{CoreKey, CoreRecord, Key, Record};
 use jig_protocol_store::{Event, Get, Request, Row, Write};
 use skein_fake_machine::Machine;
+use skein_forge::api::Repository;
+use skein_forge_client as client;
 use skein_io::{Addr, Name, kernel::Op};
-use skein_lib::{List, Queue, Token};
+use skein_lib::{Env, List, Queue, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_service::{self as service, startup};
 use temper_playground::programs::prepared_schemas;
@@ -58,14 +60,14 @@ fn seed(disk: &mut Disk, inputs: &startup::LimitInputs) -> Box<[u8]> {
     });
     let playground = temper_protocol_store::keys::encode(&forge::Key::Playground, u32::MAX).expect("playground key");
     header.commits = last + 1;
-    store.ask(Request::Commit {
-        number: header.commits,
-        writes: Box::new([
-            Write::Remove { key: playground },
-            Write::Put { key: key.clone(), value: temper_protocol_store::records::encode(&forge) },
-            Write::Save(Record::Core(CoreRecord::Deployment(header))),
-        ]),
-    });
+    let env = Env { now: disk.sim.now(), wall: disk.sim.wall(), limits: root.forge.client };
+    let mut writes = vec![
+        Write::Remove { key: playground },
+        Write::Put { key: key.clone(), value: temper_protocol_store::records::encode(&forge) },
+        Write::Save(Record::Core(CoreRecord::Deployment(header))),
+    ];
+    keep_change_watch(&env, &mut writes);
+    store.ask(Request::Commit { number: last + 1, writes: writes.into_boxed_slice() });
     assert!(matches!(disk.event(&mut store), Event::Committed { number, .. } if number == last + 1));
     store.ask(Request::Get { owner: OWNER, key: Get::Application(key.clone()) });
     assert!(
@@ -73,6 +75,51 @@ fn seed(disk: &mut Disk, inputs: &startup::LimitInputs) -> Box<[u8]> {
     );
     disk.close(store);
     key
+}
+
+// Give story A's still-live writer a watch on the landed change's pull.
+// The pull and the repository listing both need fresh reads at the opening.
+fn keep_change_watch(env: &Env<client::Limits>, writes: &mut Vec<Write>) {
+    const WRITER: u64 = 6;
+    const PULL: u64 = 1;
+    let repository = Repository { forge: 1, repository: 1 };
+    let resource = client::Resource { repository, what: client::What::Pull(PULL) };
+    let names = forge::Stored::Names {
+        task: WRITER,
+        resources: [forge::What::Repository, forge::What::Pull(PULL)]
+            .map(|what| forge::Name { forge: repository.forge, repository: repository.repository, what })
+            .into(),
+    };
+    let mut save = |key, record| {
+        writes.push(Write::Put {
+            key: temper_protocol_store::keys::encode(&key, u32::MAX).expect("forge key"),
+            value: temper_protocol_store::records::encode(&record),
+        });
+    };
+    save(forge::Key::Names(WRITER), names);
+    let mut domain = client::Domain::new(&env.limits);
+    let mut out = Queue::uncapped();
+    client::step(&mut domain, env, client::Event::Restored { clock: client::RecoveryClock::Monotonic }, &mut out);
+    client::step(
+        &mut domain,
+        env,
+        client::Event::Keep { owner: OWNER, watches: Box::new([client::Watch { resource, participating: false }]) },
+        &mut out,
+    );
+    while let Some(request) = out.pop() {
+        match request {
+            client::Request::Save { record } => {
+                let key = match &record {
+                    client::Stored::Live(row) => client::Key::Live(row.watch.resource.clone()),
+                    client::Stored::Repository(row) => client::Key::Repository(row.repository),
+                    client::Stored::Writer(_) => unreachable!("watch creates no writer"),
+                };
+                save(forge::Key::Client(key), forge::Stored::Client(record));
+            }
+            client::Request::Kept { result: Ok(()), .. } => {}
+            other => panic!("keep pull watch: {other:?}"),
+        }
+    }
 }
 
 fn open_copy(disk: &mut Disk, store: &mut service::store::Store) {
