@@ -2,6 +2,8 @@
 from collections import defaultdict
 from contextlib import nullcontext
 import fnmatch
+from functools import cache
+import glob
 import json
 import os
 from pathlib import Path
@@ -913,6 +915,83 @@ def outward(root, env, paths=None):
     return code, errors
 
 
+LIBRARY_KINDS = {'lib', 'rlib', 'dylib', 'cdylib', 'staticlib', 'proc-macro'}
+UNIT_TEST_MARKER = (r'^[[:blank:]]*#!?[[:blank:]]*\[[[:blank:]]*'
+                    r'(test[[:blank:]]*\]|tokio[[:blank:]]*::[[:blank:]]*test[[:blank:]]*(\(|\])|'
+                    r'cfg[[:blank:]]*\([[:blank:]]*test[[:blank:]]*\)[[:blank:]]*\])')
+
+# A library whose unit tests can't have their own program yet, each with why (tools/pre-pr/design.md, 4.2).
+HARNESS_KEPT_OFF = {
+    'skein-playground-world': 'its suite compiles src/site/server.rs too (tests/suite/replay/site.rs), and the repository '
+                              'step refuses a source shared by two test programs',
+}
+
+
+def harness(root, env, packages, paths=None):
+    """Check library test programs with one Git search of their source (tools/pre-pr/design.md, 4.2)."""
+    directories = package_directories(packages)
+    selected = set(packages) if paths is None else set()
+    if paths is not None:
+        for path in paths:
+            file = root / path
+            name = owner(file, directories)
+            if name is None:
+                continue
+            manifest = Path(packages[name]['manifest_path'])
+            if file == manifest or file.is_relative_to(manifest.parent / 'src'):
+                selected.add(name)
+
+    libraries, separate_sources = {}, set()
+    specs = [':(top,glob)**/src/**/*.rs'] if paths is None else []
+    for name in sorted(selected):
+        package = packages[name]
+        library = next((target for target in package['targets'] if LIBRARY_KINDS.intersection(target['kind'])), None)
+        if library is None:
+            continue
+        libraries[name] = library['test']
+        src = Path(package['manifest_path']).parent / 'src'
+        lib_root = Path(library['src_path'])
+        if paths is not None:
+            specs.append(f':(top,glob){glob.escape(src.relative_to(root).as_posix())}/**/*.rs')
+        if not lib_root.is_relative_to(src):
+            specs.append(f':(top,literal){lib_root.relative_to(root)}')
+        separate_sources.update(Path(target['src_path']) for target in package['targets'] if target is not library)
+    if not libraries:
+        return 0, []
+
+    # Rust's marker tokens are ASCII, so Git can match them byte by byte.
+    try:
+        result = git(['grep', '-l', '-z', '-I', '-E', '-e', UNIT_TEST_MARKER, '--', *specs],
+                     root, dict(env, LC_ALL='C'))
+    except OSError as error:
+        return 2, [broken('harness', error)]
+    if result.returncode not in (0, 1):
+        detail = result.stderr.decode(errors='replace').strip() or f'git grep: exit {result.returncode}'
+        return 2, [broken('harness', detail)]
+    with_tests = set()
+    for path in result.stdout.split(b'\0'):
+        if not path:
+            continue
+        file = root / os.fsdecode(path)
+        name = owner(file, directories)
+        if name in libraries and file not in separate_sources:
+            directory = Path(packages[name]['manifest_path']).parent
+            if not file.is_relative_to(directory / 'src/bin'):
+                with_tests.add(name)
+
+    errors = []
+    for name, enabled in libraries.items():
+        if enabled and name not in with_tests:
+            detail = f'{name} builds a unit-test program with no tests: add test = false to its [lib]'
+        elif not enabled and name in with_tests and name not in HARNESS_KEPT_OFF:
+            detail = f"{name}'s unit tests never run: its [lib] says test = false"
+        else:
+            continue
+        print(f'pre-pr: harness: {detail}', flush=True)
+        errors.append(failure(detail, detail))
+    return int(bool(errors)), errors
+
+
 def format_check(args, root, env, label):
     """Stream the formatter diff and keep its first source location in the verdict."""
     location = ''
@@ -939,14 +1018,18 @@ def format_workspace(root, env):
 FORMAT_WIDE = {'rustfmt.toml', '.rustfmt.toml', 'rust-toolchain', 'rust-toolchain.toml'}
 
 
-def format_changes(root, paths, env):
+def format_wide(paths):
+    return 'Cargo.toml' in paths or any(Path(p).name in FORMAT_WIDE for p in paths)
+
+
+def format_changes(root, paths, env, workspace):
     """Check the formatting of the packages owning the changed Rust files, as the gate's format does."""
-    if 'Cargo.toml' in paths or any(Path(p).name in FORMAT_WIDE for p in paths):
+    if format_wide(paths):
         return format_workspace(root, env)
     rust = [p for p in paths if p.endswith('.rs') or Path(p).name == 'Cargo.toml']
     if not rust:
         return []
-    directories = package_directories(members(metadata(root, env)))
+    directories = package_directories(members(workspace()))
     owners = sorted({name for p in rust if (name := owner(root / p, directories)) is not None})
     if not owners:
         return []
@@ -1369,8 +1452,12 @@ def close_test_profile(root, env, plan, packages, groups, omitted, args):
 
 def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, completed_goal=False, counts_source=None,
                      base_id=None, published=UNSELECTED_COUNTS):
+    @cache
+    def workspace():
+        return metadata(root, env)
+
     start = time.monotonic()
-    errors += format_changes(root, paths, env)
+    errors += format_changes(root, paths, env, workspace)
     if errors and not completed_goal:
         return []
     suites, groups, prerequisites = [], {}, {}
@@ -1382,7 +1469,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
         package_paths = [p for p in paths if not documentation(p)
                          or any(fnmatch.fnmatchcase(p, pattern) for pattern in globs)]
         if package_paths:
-            data = metadata(root, env)
+            data = workspace()
             packages = members(data)
             layers = {}
             if packages:
@@ -1449,6 +1536,10 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
         errors += found
         if full_scan and rc in (0, 1):
             outcomes[key] = {'outcome': 'passed' if rc == 0 else 'failed'}
+        harness_full = full_scan or format_wide(paths)
+        if harness_full or any(Path(p).name == 'Cargo.toml' or 'src' in Path(p).parts[:-1] for p in paths):
+            harness_packages = members(workspace())
+            errors += timed('harness', lambda: harness(root, env, harness_packages, None if harness_full else paths))[1]
     if any(p in paths for p in ('tools/tiers/cpu.py', 'tools/tiers/budgets.toml', 'tools/tiers/layers.toml')):
         errors += timed('budgets', lambda: budget_table(root))
     if groups:

@@ -59,8 +59,9 @@ reports a file and line from rustfmt's diff and the command to apply the
 edits in the implementer's workspace. Delivery also checks the counted forms
 of each tree it touches, citations whenever anything changed (code cites
 design, and a cited file may go), the changed paths' outward names, the
-checker's tests when the checker changed, empty journey overlays and the
-budget tables when they or the layers changed. A format refusal returns
+library test harnesses (section 4.2), the checker's tests when the checker
+changed, empty journey overlays and the budget tables when they or the
+layers changed. A format refusal returns
 early. Ordinary delivery runs these checks without compiling Rust. Its
 receipt is `target/temper/pre-pr-light-failures.json`.
 
@@ -957,6 +958,25 @@ refusal checks again only once what it judged has moved
 cache of hard refusals each worker kept under
 `~/.cache/fabrig-pre-pr/close/` is retired: close reads and writes
 nothing there, and leaves what an earlier build left.
+
+### 4.2 The library harness
+
+After the outward names, `harness` checks each workspace library whose
+manifest or `src/` changed. A whole-tree outward, formatting or close
+selection checks every library. The driver shares one Cargo package map
+between formatting, selection and this check, and searches the selected
+libraries' Rust sources with one `git grep`. A `#[test]`, `#[tokio::test]`
+or `#[cfg(test)]` marks a library as holding unit tests. A source at the
+root of a separate target or under `src/bin/` belongs to that target.
+
+A library with no test marker must say `test = false` in `[lib]`. A
+library with a test marker must keep its test program enabled. Each
+refusal names the package and the setting to fix. A library whose unit
+tests can't yet have a program of their own is kept off by name, with why,
+in `HARNESS_KEPT_OFF`: `skein-playground-world`, whose suite compiles its
+`src/site/server.rs` too, a source the repository step refuses to share
+between two test programs. The check ends with
+`pre-pr: harness: passed|failed, <seconds> s`.
 
 ## 5. Inherited failures
 

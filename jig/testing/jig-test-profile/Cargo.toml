@@ -7,6 +7,9 @@ license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[lib]
+test = false
+
 [dependencies]
 jig-test-domain.workspace = true
 jig-test-connector.workspace = true

@@ -7,6 +7,9 @@ license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[lib]
+test = false
+
 [dependencies]
 jig-protocol-config.workspace = true
 skein-forge-connection.workspace = true
