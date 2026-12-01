@@ -1272,6 +1272,97 @@ fn prepare_design(world: &mut World, tip: u64) -> Vec<u8> {
     at
 }
 
+const PASS_MOVES: [(&[u8], &[u8], &[u8]); 2] = [
+    (b"pass/milestone-held/README.md", b"pass/held/README.md", b"# Held milestone\n"),
+    (b"pass/milestone-held/recipe", b"pass/held/recipe", b"run the checks\n"),
+];
+const PASS_OTHER: &[u8] = b"pass/other.md";
+const CHANGE: &[u8] = b"change";
+
+fn pass_merge(world: &mut World, files: &[(&[u8], &[u8])]) -> (u64, u64) {
+    let base = world.ours;
+    let mut tree = world.forge.tree(base);
+    for (path, contents) in files {
+        tree.insert(path.to_vec(), contents.to_vec());
+    }
+    let added = world.forge.store(base, None, false, tree.clone(), b"Add pass files").expect("new files");
+    let merge = world.forge.store(base, Some(added), true, tree, b"Merge pass files").expect("merge of pass files");
+    (added, merge)
+}
+
+pub fn deletes_and_moves_from_a_pushed_merge() {
+    let files: Vec<_> = PASS_MOVES
+        .iter()
+        .map(|&(from, _, bytes)| (from, bytes))
+        .chain([(PASS_OTHER, b"# Other pass\n".as_slice())])
+        .collect();
+    for unchecked in [false, true] {
+        let mut world = design_world();
+        let (_, merge) = pass_merge(&mut world, &files);
+        world.forge.push(b"forge/temper", b"g", merge, Some(world.ours)).expect("push goal merge");
+        let mut spec = design_spec(merge);
+        spec.repositories[0].push = Some(CHANGE.into());
+        spec.repositories[0].expected = None;
+        let (_, at) = prepare_single(&mut world, spec);
+
+        world.disk.remove(&[at.as_slice(), b"/", PASS_OTHER].concat());
+        for (from, to, _) in PASS_MOVES {
+            let old = [at.as_slice(), b"/", from].concat();
+            let contents = world.disk.content(&old).expect("file from the merge").to_vec();
+            world.disk.remove(&old);
+            world.disk.write(&[at.as_slice(), b"/", to].concat(), &contents);
+        }
+        let response = start_delivery(&mut world, unchecked);
+        let Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } = response else {
+            panic!("the delivery or unchecked save finishes: {response:?}");
+        };
+        let [Landing::Landed { commit }] = landings.as_ref() else { panic!("edits land: {landings:?}") };
+        let head = translate::fake(*commit);
+        assert_eq!(world.forge.branch(b"forge/temper", CHANGE), Some(head));
+        assert_eq!(world.forge.parent(head), Some(merge));
+        assert_eq!(world.forge.merge_parent(head), None);
+        let tree = world.forge.tree(head);
+        assert!(!tree.contains_key(PASS_OTHER));
+        for (from, to, contents) in PASS_MOVES {
+            assert!(!tree.contains_key(from));
+            assert_eq!(tree.get(to).map(Vec::as_slice), Some(contents));
+        }
+        release_heads(&mut world);
+    }
+}
+
+pub fn deleting_a_saved_merges_addition_refuses_delivery() {
+    let mut world = design_world();
+    let base = world.ours;
+    let (added, saved) = pass_merge(&mut world, &[(PASS_OTHER, b"# Other pass\n")]);
+    world.forge.create_branch(b"forge/temper", b"saved", base).expect("saved branch");
+    world.forge.push(b"forge/temper", b"saved", saved, Some(base)).expect("push saved merge");
+    world.forge.create_branch(b"forge/temper", CHANGE, base).expect("delivery branch without the merge");
+    let mut spec = design_spec(base);
+    let repository = &mut spec.repositories[0];
+    repository.start = Start::Saved { branch: b"saved".as_slice().into() };
+    repository.push = Some(CHANGE.into());
+    repository.expected = None;
+    repository.landing = None;
+    let (_, at) = prepare_single(&mut world, spec);
+    world.disk.remove(&[at.as_slice(), b"/", PASS_OTHER].concat());
+
+    let refused = world.push(false, false);
+    let [Landing::Explained { fault: Fault::Refused, diagnostic }] = refused.as_ref() else {
+        panic!("dropping a saved merge's addition refuses: {refused:?}");
+    };
+    let second = temper_fake_git::id::id(added);
+    let base_id = temper_fake_git::id::id(base);
+    let second = std::str::from_utf8(&second).expect("hex commit id");
+    let base_id = std::str::from_utf8(&base_id).expect("hex commit id");
+    assert_eq!(diagnostic.output(), format!(
+        "delivery drops what merging {second} brings: pass/other.md is as their merge base {base_id} has it; take {second}'s side of each and deliver again"
+    ).as_bytes());
+    assert_eq!(world.forge.branch(b"forge/temper", CHANGE), Some(base));
+    assert_eq!(checkout_head(&world, &at), saved, "refusal leaves the saved merge checked out");
+    release_heads(&mut world);
+}
+
 pub fn design_fast_forward() {
     let (mut world, at, tip) = design_start();
     world.disk.write(&[at.as_slice(), b"/docs/a.md"].concat(), b"design\n");

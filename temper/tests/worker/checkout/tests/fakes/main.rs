@@ -19,6 +19,7 @@ mod simulation;
 mod stores;
 
 mod fuzzy {
+    mod delivery;
     mod documents;
     mod faults;
     mod merges;

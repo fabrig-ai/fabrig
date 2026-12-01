@@ -859,7 +859,9 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
         }
         Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(row))) => {
             match &row.terminal {
-                Some(terminal) => terminal_bytes(terminal),
+                Some(terminal) => {
+                    terminal_bytes(terminal)?.checked_add(u64::try_from(size_of::<TerminalRecord>()).ok()?)
+                }
                 None => Some(0),
             }
         }

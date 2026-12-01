@@ -180,6 +180,26 @@ pub(crate) fn prepare_staged(
     Some(Prepared { previous, word, activity_word, inbox: inbox.into_boxed() })
 }
 
+impl Domain {
+    /// Whether a news hint would repeat the waiting message in its merged slot.
+    #[must_use]
+    pub fn repeated_news(&self, limits: &Limits, task: u64, word: &Word) -> bool {
+        let Some(row) = record(self, task) else { return false };
+        if let MessageKind::News { .. } = word.kind {
+            if word.each && room(self, limits, task, 1, word.words.len()) {
+                return false;
+            }
+            let in_step = self.procedure_offered(task);
+            for old in &row.inbox {
+                if !old.each && Some(old.number) > in_step && old.kind == word.kind && old.words == word.words {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
 /// Account for messages already waiting and the result credit reserved for
 /// every live direct delegate (domain/tasks/messages.md, section 2).
 pub(crate) fn room(domain: &Domain, limits: &Limits, task: u64, count: u32, bytes: usize) -> bool {

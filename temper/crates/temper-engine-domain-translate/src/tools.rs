@@ -274,6 +274,11 @@ pub enum FindingCall {
         number: u32,
         act: forge::Triage,
     },
+    Defer {
+        number: u32,
+        until: tasks::DeferUntil,
+        why: Box<[u8]>,
+    },
     List {
         state: Option<forge::FindingState>,
         mine: bool,

@@ -61,6 +61,7 @@ fn read_inbox(world: &mut World, attempt: u64) {
     let outstanding = world.record(TASK).inbox.iter().map(|word| word.number).collect();
     assert_eq!(
         response(world, |reply_to| Event::Turn {
+            holding_offers: Box::new([]),
             reply_to,
             task: TASK,
             attempt,

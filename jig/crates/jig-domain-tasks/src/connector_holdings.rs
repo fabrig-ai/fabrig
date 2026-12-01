@@ -72,6 +72,7 @@ pub(crate) fn start(
                 connector,
                 subject,
                 generation,
+                started: env.wall,
                 line,
                 entry: None,
                 state: HoldingState::EMPTY,
@@ -239,7 +240,13 @@ fn find_mut<'a>(
     None
 }
 
-pub(crate) fn numbered(domain: &mut Domain, limits: &Limits, holder: u64, entry: &NumberedEntry) -> Option<Word> {
+pub(crate) fn numbered(
+    domain: &mut Domain,
+    limits: &Limits,
+    holder: u64,
+    entry: &NumberedEntry,
+    out: &mut Queue<Request>,
+) -> Option<Word> {
     let HoldingRef::Connector { connector, subject, generation } = &entry.entry.holding else { return None };
     let row = &mut task_mut(domain, holder)?.record;
     let holding = find_mut(row, *connector, subject, *generation)?;
@@ -257,6 +264,7 @@ pub(crate) fn numbered(domain: &mut Domain, limits: &Limits, holder: u64, entry:
             }
             deferral.met = Some(number);
             condition = deferral.condition;
+            deferral_ended(holder, holding, true, out);
         }
         HoldingEntryKind::Offer | HoldingEntryKind::Reminder => return None,
     }
@@ -319,8 +327,9 @@ fn entry_word(holder: u64, holding: &ConnectorHolding, number: u64, kind: Holdin
 
 pub(crate) fn take(
     row: &mut TaskRecord,
-    read: u64,
+    read: Option<u64>,
     outstanding: &[u64],
+    brief: &[u64],
     attempt: u64,
     at: Wall,
     out: &mut Queue<Request>,
@@ -328,25 +337,32 @@ pub(crate) fn take(
     let receipt = Heard { attempt: u32::try_from(attempt).unwrap_or(0), at };
     for holding in &mut row.connector_holdings {
         if let Some(entry) = holding.entry
-            && crate::inbox::fence_takes(entry, read, Some(outstanding), &row.refused)
+            && (brief.contains(&entry) || takes_page(entry, read, outstanding, &row.refused))
         {
             heard(row.number, holding, receipt, out);
             holding.state.mark = Some(at);
         }
         if let Some(entry) = holding.state.reminder
-            && crate::inbox::fence_takes(entry, read, Some(outstanding), &row.refused)
+            && takes_page(entry, read, outstanding, &row.refused)
         {
             holding.state.reminder = None;
             holding.state.reminded = true;
             holding.state.mark = Some(at);
         }
         if let Some(entry) = holding.met_number()
-            && crate::inbox::fence_takes(entry, read, Some(outstanding), &row.refused)
+            && takes_page(entry, read, outstanding, &row.refused)
         {
-            end_deferral(row.number, holding, at, out);
+            clear_deferral(row.number, holding, at, out);
             // A met entry already brought the holding back to the holder.
             holding.state.reminded = true;
         }
+    }
+}
+
+fn takes_page(entry: u64, read: Option<u64>, outstanding: &[u64], refused: &[u64]) -> bool {
+    match read {
+        Some(read) => crate::inbox::fence_takes(entry, read, Some(outstanding), refused),
+        None => false,
     }
 }
 
@@ -365,12 +381,28 @@ fn heard(holder: u64, holding: &mut ConnectorHolding, receipt: Heard, out: &mut 
 }
 
 /// The act itself is a receipt if no fence took the offer.
-pub(crate) fn end_deferral(
+pub(crate) fn lose_deferral(
     holder: u64,
     holding: &mut ConnectorHolding,
     at: Wall,
     out: &mut Queue<Request>,
 ) -> Option<u64> {
+    let condition = clear_deferral(holder, holding, at, out);
+    deferral_ended(holder, holding, false, out);
+    condition
+}
+
+fn deferral_ended(holder: u64, holding: &ConnectorHolding, met: bool, out: &mut Queue<Request>) {
+    out.push(Request::HoldingNews {
+        connector: holding.connector,
+        holder,
+        subject: holding.subject.clone(),
+        generation: holding.generation,
+        news: HoldingNews::DeferralEnded { met },
+    });
+}
+
+fn clear_deferral(holder: u64, holding: &mut ConnectorHolding, at: Wall, out: &mut Queue<Request>) -> Option<u64> {
     let deferral = holding.state.deferral.take().expect("ending connector deferral is kept");
     heard(holder, holding, Heard { attempt: deferral.attempt, at: deferral.since }, out);
     holding.state.mark = Some(at);

@@ -321,6 +321,8 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 parent = head;
                 let parents = if let Some(second) = merging {
                     Some((fake(head), fake(second)))
+                } else if snapshot.pushed == Some(head) {
+                    None
                 } else {
                     forge
                         .merge_parent(fake(head))

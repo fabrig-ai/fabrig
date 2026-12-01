@@ -16,16 +16,16 @@ fn a_job_runs_its_command_in_its_prepared_checkout_and_answers_its_result() {
     assert_eq!(run(2, Case::Finished).expect("world checks").pushes, 0);
 }
 
-/// temper/docs/design/protocol/hooks.md, 4.3: missing checkout hooks are command failures, not start refusals.
+/// temper/docs/design/protocol/hooks.md, 4.3: non-executable hooks are command failures, not absent hooks.
 #[test]
-fn a_missing_close_hook_answers_as_a_command_failure() {
+fn a_non_executable_close_hook_answers_as_a_command_failure() {
     use temper_worker_domain_world::whole::close;
-    assert_eq!(close::run(8, close::Case::MissingHook).expect("world checks").pushes, 0);
+    assert_eq!(close::run(8, close::Case::InvalidHook).expect("world checks").pushes, 0);
 }
 
-/// temper/docs/design/protocol/hooks.md, 4.3: an unmerged hook fails before it can be run.
+/// temper/docs/design/protocol/hooks.md, 4.3: an unmerged hook is checked and never run.
 #[test]
-fn an_unmerged_hook_does_not_reach_the_spawn_boundary() {
+fn an_unmerged_hook_fails_its_check() {
     use temper_worker_domain_world::whole::merge;
     assert_eq!(merge::run(9, merge::Case::ConflictedHook).expect("world checks").pushes, 0);
 }

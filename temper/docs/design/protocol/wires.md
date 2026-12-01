@@ -362,24 +362,28 @@ them.
   that worker runs the close as before, its command not told, and a
   close it breaks is read as before: the worker says, by the layout it
   states at its opening, whether it carries the ask. Dropping it does
-  not bypass the separate `find` and deadline requirements below. A
+  not bypass the separate deadline requirement below. A
   spec of an earlier engine, without `outdated`, reads as `false`.
   Why droppable: where the worker can run the close, losing the ask
   costs only the catch-up its finding would have brought.
-- **A merge or close job asks its worker to find its hook:** `JobSpec`'s
-  `find`, a `bool` defaulting to `false` (`hooks.md`, 4.2 and 4.3). The
-  engine sets it on every merge and close job it makes, its `command`
-  the hook's path; a spec without it runs its command (`hooks.md`,
-  4.3). As `refusal`, `find` is no new kind, and a worker whose layout
-  lacks it can't keep a spec that sets it (above). The spec names no
-  other command: the build dev.fabrig.ai runs, which runs hooks
-  alone, has a `fallback` beside `find`, bytes of the `command`'s form
-  defaulting to empty, which its engine writes empty and its worker
-  reads past, so a spec of that engine keeps here, its `fallback`
-  dropped at its default, and one of this engine's reads there with
-  `fallback` empty (skein's `data/codec/layouts.md`, 2). That build's
-  worker finds a hook only where `find` is set, so `find` stays until a
-  later pass (`hooks.md`, 7).
+- **A merge or close job's hook is found by its kind,** not by a field
+  of its spec: a worker of this build looks for a merge job's
+  `.temper/hooks/merge` and a close job's `.temper/hooks/close` in the
+  repository its `command` names, its `command` that repository's name,
+  `/`, then the kind's hook (`hooks.md`, 4.2 and 4.3). `JobSpec`'s
+  `find`, a `bool` defaulting to `false` and marked `droppable`, is kept
+  for the build dev.fabrig.ai runs, whose worker finds a hook only where
+  it is set: the engine sets it on every merge and close job it makes
+  and on no other, that worker refusing a head or finish spec that sets
+  it, and nothing of this build reads it. That build lays out `JobSpec`
+  as this one does, a `droppable` mark moving no fingerprint (skein's
+  `data/codec/README.md`, 3), so specs cross unconverted both ways. The
+  mark is for the pass that takes the field out (`hooks.md`, 7): a
+  worker whose layout lacks `find` keeps this engine's merge and close
+  specs, the field dropped by the Keep plan (skein's
+  `data/codec/layouts.md`, 2), where without the mark a `find` set true
+  would be refused there, and a spec of an engine without it reads here
+  as `false`, read past.
 - **A hook's ceiling rides in the items:** `Items`' `hook_timeout_max_seconds`,
   a `u32` defaulting to 3,600, the project's
   `hook_timeout_max_seconds` on every run's items and every job's
@@ -389,7 +393,7 @@ them.
   and each merge or close job's deadline its project's ceiling
   (`hooks.md`, 2.3; `../domain/worker/jobs.md`, 2): a grown declaration,
   so an engine of this build places neither kind on a worker of an
-  earlier build (above), as `find` alone would keep them off it.
+  earlier build (above).
 
 ## 9. Clients
 

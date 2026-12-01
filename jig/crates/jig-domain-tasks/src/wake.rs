@@ -417,19 +417,25 @@ pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     if record(domain, number).expect("answered task live").phase == Phase::Active(Active::Idle) {
         after_step(domain, env, number, out);
     }
-    if record(domain, number).expect("answered task live").phase != Phase::Active(Active::Idle) {
+    let row = record(domain, number).expect("answered task live");
+    if row.phase != Phase::Active(Active::Idle) {
         return;
     }
-    // Only an idle task judges its entries again: a live run already heard them.
+    // The assignment already offered its wake. Only a due closer takes
+    // precedence over waking again for that offer, never over a reminder.
+    let closer_due = !row.connector_holdings.is_empty() && domain.closer_due(number);
     for entries in [
         crate::proposals::waiting_for(domain, number),
         crate::escalation::waiting_for(domain, number),
         crate::questions::waiting_for(domain, number),
-        crate::connector_holdings::project(record(domain, number).expect("answered task live")),
+        crate::connector_holdings::project(row),
     ] {
         for word in entries {
             if record(domain, number).expect("decision holder live").phase != Phase::Active(Active::Idle) {
                 return;
+            }
+            if closer_due && word.kind == MessageKind::Holding {
+                continue;
             }
             // A question delivery (and a holding entry) is taken only by a fence,
             // unlike a decision offered under a part that covered it.

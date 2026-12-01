@@ -348,12 +348,15 @@ pub enum Into {
 }
 
 /// Delivery reads HEAD and `MERGE_HEAD` before committing, preserving a local
-/// commit whose tree is unchanged. Any second parent must be reachable from
-/// this remote's branches or tags (temper/docs/design/protocol/git-operations.md, 1.7).
+/// commit whose tree is unchanged. A second parent must be reachable from
+/// this remote's branches or tags, except for a committed merge at `pushed`
+/// with no merge in progress (temper/docs/design/protocol/git-operations.md, 1.7).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Snapshot {
     pub remote: Box<[u8]>,
     pub account: Option<u64>,
+    /// A head the remote already holds; its committed merge need not be checked again.
+    pub pushed: Option<Commit>,
 }
 
 /// What a fetch asks for.

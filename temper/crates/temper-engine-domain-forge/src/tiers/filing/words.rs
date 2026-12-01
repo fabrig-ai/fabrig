@@ -187,7 +187,7 @@ fn ids(out: &mut List<u8>, ids: &[Box<[u8]>]) {
         }
     }
 }
-fn first(logs: &[JobLog]) -> Box<[u8]> {
+pub(in crate::tiers) fn first(logs: &[JobLog]) -> Box<[u8]> {
     if let Some(log) = logs.first()
         && let Some(end) = &log.end
     {

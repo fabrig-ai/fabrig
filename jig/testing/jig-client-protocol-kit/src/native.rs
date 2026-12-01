@@ -50,6 +50,25 @@ impl Script {
         });
         Self { steps: steps.into_boxed_slice() }
     }
+    /// Wait for the run to park, then read the preceding page: the fixture serves
+    /// one activity row per page, and the park line is newest.
+    #[must_use]
+    pub fn parked_chat(words: &[u8], answer: &[u8]) -> Self {
+        let mut steps = Self::start_chat(words).steps.into_vec();
+        steps.push(Step::See {
+            find: Find::named(skein_ui::Role::Heading { level: 1 }, b"Task 1"),
+            within: Duration::from_secs(5),
+        });
+        steps.push(Step::Go {
+            address: client::Address::Jig(Address::Task { task: 1, section: TaskSection::Activity }),
+        });
+        // Guard against a hung run within the process judge's deadline.
+        steps.push(Step::See { find: Find::text(b"End: parked"), within: Duration::from_secs(60) });
+        // Reopen at the tail: if the window already holds the reply, reading
+        // earlier could step past it instead of reading its page.
+        steps.extend(Self::found_chat(answer).steps);
+        Self { steps: steps.into_boxed_slice() }
+    }
     /// Open the durable conversation and read its answer on the preceding activity page.
     #[must_use]
     pub fn found_chat(answer: &[u8]) -> Self {

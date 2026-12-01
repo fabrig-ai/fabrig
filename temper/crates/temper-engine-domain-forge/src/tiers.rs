@@ -1093,11 +1093,17 @@ fn finish(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, message_bytes: u
             }
         } else {
             let newly_red = red::landings(d, row, &verdict);
-            if !newly_red.is_empty() {
+            let logs: Box<[crate::JobLog]> = if newly_red.is_empty() {
+                Box::new([])
+            } else {
                 let Some(logs) = red::logs(d, env, row, out) else {
                     wait(row.task.expect("tier task"), out);
                     return;
                 };
+                logs
+            };
+            filing::observe(d, env, row, &verdict, out);
+            if !newly_red.is_empty() {
                 red::landed(d, row, &newly_red, &logs, message_bytes, out);
             }
         }

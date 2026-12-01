@@ -14,10 +14,12 @@
 
 extern crate alloc;
 
+mod holdings;
 mod limits;
 mod orchestrated;
 mod planned;
 
+pub use holdings::{HoldingLine, Holdings, RenderedHoldings};
 pub use jig_domain_contract::parts::{Failure as GatherFailure, Fate as GatherFate};
 pub use limits::Limits;
 pub use orchestrated::{

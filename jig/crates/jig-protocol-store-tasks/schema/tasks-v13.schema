@@ -291,7 +291,7 @@ enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
 record Deferral was QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
 record Heard { attempt: u32 at: u64 }
 record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none }
-record ConnectorHolding { connector: u16 subject: bytes 64 generation: u64 line: bytes 256 entry: option u64 state: HoldingState }
+record ConnectorHolding { connector: u16 subject: bytes 64 generation: u64 line: bytes 256 entry: option u64 state: HoldingState started: u64 = 0 }
 record QuestionOffer { holder: EscalationHolder since: u64 relay: option QuestionRelay droppable holding: option HoldingState = none droppable context: option Deferral = none }
 record QuestionCredit { number: u64 answerer: Party asked: Party line: u64 offer: option QuestionOffer = none droppable passed: option Passed = none }
 record NoticeCredit { asker: u64 question: u64 }

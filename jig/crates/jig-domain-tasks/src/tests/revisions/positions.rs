@@ -92,6 +92,7 @@ fn question_cycles(h: &mut Harness) {
             read: Some(message),
             offered: Some(message),
             outstanding: Box::new([message]),
+            holding_offers: Box::new([]),
             cumulative: 0,
         });
     }
@@ -178,6 +179,7 @@ fn a_tasks_answer_names_the_line_in_the_delegates_activity() {
         read: Some(1),
         offered: Some(1),
         outstanding: Box::new([1]),
+        holding_offers: Box::new([]),
         cumulative: 0,
     });
     let activity = live(&h, 1).activity;
@@ -269,6 +271,7 @@ fn a_person_can_answer_after_the_run_reads_and_the_first_answer_closes_the_line(
         read: Some(1),
         offered: Some(1),
         outstanding: Box::new([1]),
+        holding_offers: Box::new([]),
         cumulative: 0,
     });
     assert!(live(&h, 1).inbox.is_empty());
@@ -293,6 +296,7 @@ fn a_person_can_answer_after_the_run_reads_and_the_first_answer_closes_the_line(
         read: Some(2),
         offered: Some(2),
         outstanding: Box::new([2]),
+        holding_offers: Box::new([]),
         cumulative: 0,
     });
     let out = word(&mut h, 1, Party::Person(9), 3, MessageKind::Answer { question: 1 });

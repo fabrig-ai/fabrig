@@ -312,7 +312,6 @@ impl World {
                 refusal: false,
                 result: 512,
                 outdated: false,
-                find: false,
             })
         } else {
             Err(wire::Undecodable)
@@ -346,11 +345,29 @@ impl World {
         Ok(Written { owner, path, directory })
     }
 
+    pub(super) fn hook_path_refused(&self) {
+        assert!(self.operations.is_empty(), "no request write or spawn for a refused command");
+        let Some(host::JobEnding::Refused(host::JobRefusal::Invalid(host::JobInvalid::Start { why }))) =
+            &self.report.answer
+        else {
+            panic!("the job's start is refused: {:?}", self.report.answer);
+        };
+        assert_eq!(why.as_ref(), b"hook path");
+    }
+
     pub(super) fn spawning(&mut self, command: &[u8]) -> Result<Token, String> {
+        self.spawning_with_conflict(command, None)
+    }
+
+    pub(super) fn spawning_with_conflict(
+        &mut self,
+        command: &[u8],
+        conflict: Option<tooling::Conflict>,
+    ) -> Result<Token, String> {
         let Written { owner, path, directory } = self.written()?;
         let (spawn_owner, op) = self.operations.pop_front().expect("spawn after write");
         assert_eq!(spawn_owner, owner);
-        let tooling::Request::Spawn { owner: inner, program, args, env, dir, deadline, .. } = op else {
+        let tooling::Request::Spawn { owner: inner, program, args, env, dir, deadline, hooks } = op else {
             panic!("spawn")
         };
         assert_eq!(inner, owner);
@@ -367,6 +384,8 @@ impl World {
             ]
         );
         assert_eq!(deadline, self.env.now.saturating_add(Duration::from_secs(5)));
+        assert_eq!(hooks.find, matches!(self.kind.bound.kind, JobKind(3 | 4)));
+        assert_eq!(hooks.conflict, conflict);
         Ok(owner)
     }
 
@@ -380,6 +399,8 @@ impl World {
 
     pub(super) fn absent(&mut self, command: &[u8], deliver: bool) -> Result<(), String> {
         let owner = self.spawning(command)?;
+        let workspace = self.workspace.expect("checkout prepared");
+        assert!(!self.disk.exists(&[translate::dir(workspace).as_slice(), b"/", command].concat()));
         // Discovery drains without a Spawned event or a result file.
         self.event(Event::Job {
             owner,

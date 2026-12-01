@@ -31,7 +31,7 @@ pub struct Spec {
     pub hooks: Hooks,
 }
 
-/// Discovery, when requested, and the ceiling of commands run as hooks.
+/// The worker's discovery mode and the ceiling of commands run as hooks.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Hooks {
     /// Whether to find the moment's hook rather than run a required command.
@@ -45,6 +45,19 @@ impl Hooks {
     #[must_use]
     pub const fn new(find: bool, ceiling: u32) -> Self {
         Self { find, ceiling, conflict: None }
+    }
+
+    #[must_use]
+    pub const fn for_kind(kind: JobKind, ceiling: u32) -> Self {
+        Self::new(discovered_hook(kind).is_some(), ceiling)
+    }
+}
+
+pub(crate) const fn discovered_hook(kind: JobKind) -> Option<&'static [u8]> {
+    match kind {
+        JobKind(3) => Some(b".temper/hooks/merge"),
+        JobKind(4) => Some(b".temper/hooks/close"),
+        JobKind(_) => None,
     }
 }
 

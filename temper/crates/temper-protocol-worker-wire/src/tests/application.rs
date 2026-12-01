@@ -88,9 +88,16 @@ fn application_refuses_limits_past_the_wire_ceiling() {
 }
 
 fn peer(worker: &skein_codec::schema::Schema) -> jig_protocol_worker_wire::layouts::Peer {
+    peer_from(wire::TEXT, worker)
+}
+
+fn peer_from(
+    engine_text: &'static str,
+    worker: &skein_codec::schema::Schema,
+) -> jig_protocol_worker_wire::layouts::Peer {
     use jig_protocol_worker_wire::layouts::{Plans, Theirs};
     let app = crate::application(&fixtures::limits()).unwrap();
-    Plans::new(&[wire::TEXT], &app.roots)
+    Plans::new(&[engine_text], &app.roots)
         .unwrap()
         .judge(&[Theirs { name: wire::FAMILY, layout: worker.fingerprints().family().digest(), text: worker.text() }])
         .unwrap()
@@ -160,123 +167,120 @@ fn temper_roots_round_trip_in_their_carried_directions() {
     }
 }
 
-fn before_hook_fields() -> Box<str> {
-    wire::TEXT.replace(" find: bool = false", "").replace(" hook_timeout_max_seconds: u32 = 3600", "").into_boxed_str()
+fn deployed_hook_text() -> Box<str> {
+    let text = wire::TEXT.replace(" droppable find: bool = false", " find: bool = false");
+    assert_ne!(text, wire::TEXT, "the deployed layout lacks the mark");
+    text.into_boxed_str()
 }
 
-fn deployed_hook_layout() -> skein_codec::schema::Schema {
-    let text = wire::TEXT
-        .replace(" find: bool = false", " find: bool = false fallback: bytes 4096 = 0x")
-        .replace(" hook_timeout_max_seconds: u32 = 3600", " droppable hook_timeout_max_seconds: u32 = 3600");
-    skein_codec::schema::parse(text.as_bytes()).expect("deployed hook layout")
+fn hook_specs() -> [v1::JobSpec; 2] {
+    [
+        v1::JobSpec {
+            command: b"app/.temper/hooks/merge".as_slice().into(),
+            request: b"{\"merge\":true}".as_slice().into(),
+            refusal: false,
+            result: 512,
+            outdated: false,
+            find: true,
+        },
+        v1::JobSpec {
+            command: b"app/.temper/hooks/close".as_slice().into(),
+            request: b"{}".as_slice().into(),
+            refusal: true,
+            result: 8192,
+            outdated: true,
+            find: true,
+        },
+    ]
 }
 
-/// temper/docs/design/protocol/wires.md, 8: both builds keep discovery; only the deployed build carries the empty field.
+/// temper/docs/design/protocol/wires.md, 8: the mark changes neither layout nor bytes.
 #[test]
+#[expect(clippy::disallowed_methods, reason = "a sending engine supplies its compiled schema as static text")]
 fn merge_and_close_specs_cross_the_deployed_hook_layout_both_ways() {
     use jig_protocol_worker_wire::layouts::Nested;
-    use skein_codec::layout::{Misconverted, Mode, Plan, Refused, Workspace};
     let current = skein_codec::schema::parse(wire::TEXT.as_bytes()).unwrap();
-    let deployed = deployed_hook_layout();
-    let mut deployed_worker = peer(&deployed);
-    assert!(!deployed_worker.same(), "the deployed layout carries the extra field");
-    let old_root = deployed.root(b"JobSpec", None).unwrap();
-    let new_root = current.root(b"JobSpec", None).unwrap();
-    let to_current = Plan::between(Mode::Keep, &deployed, old_root, &[], &current, new_root, &[]).unwrap();
-    let mut work = Workspace::new();
-    assert!(work.fit(&to_current));
+    let deployed_text = Box::leak(deployed_hook_text());
+    let deployed = skein_codec::schema::parse(deployed_text.as_bytes()).unwrap();
+    assert_eq!(current.fingerprints().family().digest(), deployed.fingerprints().family().digest());
+    let root = Nested::Carried(Carried::JobSpec);
     let limits = fixtures::limits();
-    let mut sent = skein_lib::Buffer::with_capacity(256);
-    let mut received = skein_lib::Buffer::with_capacity(256);
-    for (command, request, close) in [
-        (b"app/.temper/hooks/merge".as_slice(), b"{\"merge\":true}".as_slice(), false),
-        (b"app/.temper/hooks/close".as_slice(), b"{}".as_slice(), true),
-    ] {
-        let spec = v1::JobSpec {
-            command: command.into(),
-            request: request.into(),
-            refusal: close,
-            result: if close { 8192 } else { 512 },
-            outdated: close,
-            find: true,
-        };
-        let bytes = spec.encode(&limits).unwrap();
-        deployed_worker
-            .down(Nested::Carried(Carried::JobSpec), &bytes, &mut sent)
-            .expect("deployed worker keeps the job");
-        let (fields, extra) = sent.as_slice().split_at_checked(bytes.len()).expect("deployed fields and suffix");
-        assert_eq!(fields, &*bytes, "the deployed layout keeps each field, including find=true");
-        assert_eq!(extra, [0; 4], "the trailing byte string defaults to empty");
-        to_current.convert(sent.as_slice(), &mut received, &mut work).expect("a current worker keeps the deployed job");
-        let mut reader = skein_lib::Reader::new(received.as_slice());
-        assert_eq!(v1::JobSpec::decode(&limits, &mut reader).unwrap(), spec);
-        assert!(reader.is_empty());
-
-        sent.clear();
-        received.clear();
-        sent.put(&bytes).unwrap();
-        sent.put(b"\0\0\0\x01x").unwrap();
-        let Err(Misconverted::Refused(index)) = to_current.convert(sent.as_slice(), &mut received, &mut work) else {
-            panic!("Keep must not drop a nonempty fallback");
-        };
-        assert_eq!(to_current.refusal(index), Some((Refused::Field, "JobSpec", "fallback")));
-        sent.clear();
-        received.clear();
+    let mut out = skein_lib::Buffer::with_capacity(256);
+    for mut worker in [peer(&deployed), peer_from(deployed_text, &current)] {
+        assert!(worker.same());
+        for spec in hook_specs() {
+            let bytes = spec.encode(&limits).unwrap();
+            worker.down(root, &bytes, &mut out).expect("the worker keeps the job unchanged");
+            assert_eq!(out.as_slice(), &*bytes);
+            let mut reader = skein_lib::Reader::new(out.as_slice());
+            assert_eq!(v1::JobSpec::decode(&limits, &mut reader).unwrap(), spec);
+            assert!(reader.is_empty());
+            out.clear();
+        }
     }
 }
 
-/// temper/docs/design/protocol/wires.md, 8: an older worker can only keep a job that doesn't ask for a field it lacks.
+/// temper/docs/design/protocol/wires.md, 8: a later layout can drop the now redundant ask.
 #[test]
-fn an_older_worker_cannot_keep_a_jobs_refusal_or_find_ask() {
+fn merge_and_close_specs_cross_the_layout_that_drops_find() {
+    use jig_protocol_worker_wire::layouts::Nested;
+    use skein_codec::{layout::Mode, schema::parse};
+    let current = parse(wire::TEXT.as_bytes()).unwrap();
+    let text = wire::TEXT.replace(" droppable find: bool = false", "").replace(" find: bool = false", "");
+    let later = parse(text.as_bytes()).unwrap();
+    let mut worker = peer(&later);
+    assert!(!worker.same());
+    let root = Nested::Carried(Carried::JobSpec);
+    let limits = fixtures::limits();
+    let mut out = skein_lib::Buffer::with_capacity(256);
+    for mut spec in hook_specs() {
+        let bytes = spec.encode(&limits).unwrap();
+        worker.down(root, &bytes, &mut out).expect("Keep drops find=true");
+        assert_eq!(out.as_slice(), bytes.get(..bytes.len().checked_sub(1).unwrap()).unwrap());
+        let back = transcode(Mode::Read, &later, &current, "JobSpec", out.as_slice());
+        spec.find = false;
+        let mut reader = skein_lib::Reader::new(&back);
+        assert_eq!(v1::JobSpec::decode(&limits, &mut reader).unwrap(), spec);
+        assert!(reader.is_empty());
+        out.clear();
+    }
+}
+
+/// temper/docs/design/protocol/wires.md, 8: a worker that lacks refusal cannot keep a job asking for it.
+#[test]
+fn a_worker_without_refusal_cannot_keep_a_jobs_refusal_ask() {
     use jig_protocol_worker_wire::layouts::{Cause, Nested};
     use skein_codec::{layout::Mode, schema::parse};
     let engine = parse(wire::TEXT.as_bytes()).unwrap();
-    let previous = before_hook_fields();
-    let before_refusal =
-        previous.replace(" refusal: bool = false droppable result: u32 = 512 droppable outdated: bool = false", "");
+    let text =
+        wire::TEXT.replace(" refusal: bool = false droppable result: u32 = 512 droppable outdated: bool = false", "");
+    let worker = parse(text.as_bytes()).unwrap();
+    let mut peer = peer(&worker);
     let limits = fixtures::limits();
     let root = Nested::Carried(Carried::JobSpec);
-    for (text, refused, kept, find) in [
-        (
-            before_refusal.as_str(),
-            b"the worker's layout cannot keep temper-worker-wire JobSpec.refusal: field".as_slice(),
-            false,
-            false,
-        ),
-        (
-            previous.as_ref(),
-            b"the worker's layout cannot keep temper-worker-wire JobSpec.find: field".as_slice(),
-            true,
-            true,
-        ),
-    ] {
-        let worker = parse(text.as_bytes()).unwrap();
-        let mut peer = peer(&worker);
-        let mut out = skein_lib::Buffer::with_capacity(1024);
-        let mut value = v1::JobSpec {
-            command: b"tool".as_slice().into(),
-            request: b"{}".as_slice().into(),
-            refusal: true,
-            result: 512,
-            outdated: false,
-            find,
-        };
-        let asked = value.encode(&limits).unwrap();
-        let problem = peer.down(root, &asked, &mut out).expect_err("old workers cannot keep the ask");
-        assert_eq!(problem.cause, Cause::Field);
-        assert_eq!(problem.kept().as_ref(), refused);
-        assert_eq!(out.as_slice(), []);
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    let mut value = v1::JobSpec {
+        command: b"tool".as_slice().into(),
+        request: b"{}".as_slice().into(),
+        refusal: true,
+        result: 512,
+        outdated: false,
+        find: false,
+    };
+    let asked = value.encode(&limits).unwrap();
+    let problem = peer.down(root, &asked, &mut out).expect_err("workers without refusal cannot keep the ask");
+    assert_eq!(problem.cause, Cause::Field);
+    assert_eq!(problem.kept().as_ref(), b"the worker's layout cannot keep temper-worker-wire JobSpec.refusal: field");
+    assert_eq!(out.as_slice(), []);
 
-        value.refusal = kept;
-        value.find = false;
-        let unasked = value.encode(&limits).unwrap();
-        peer.down(root, &unasked, &mut out).expect("old workers keep the default");
-        assert_ne!(out.as_slice(), &*unasked, "the older layout lacks the hook fields");
-        let current = transcode(Mode::Read, &worker, &engine, "JobSpec", out.as_slice());
-        let mut reader = skein_lib::Reader::new(&current);
-        assert_eq!(v1::JobSpec::decode(&limits, &mut reader).unwrap(), value);
-        assert!(reader.is_empty());
-    }
+    value.refusal = false;
+    let unasked = value.encode(&limits).unwrap();
+    peer.down(root, &unasked, &mut out).expect("workers without refusal keep the default");
+    assert_ne!(out.as_slice(), &*unasked, "the worker's layout lacks the refusal fields");
+    let current = transcode(Mode::Read, &worker, &engine, "JobSpec", out.as_slice());
+    let mut reader = skein_lib::Reader::new(&current);
+    assert_eq!(v1::JobSpec::decode(&limits, &mut reader).unwrap(), value);
+    assert!(reader.is_empty());
 }
 
 /// temper/docs/design/protocol/wires.md, 8: an older worker may drop the outdated ask, not refusal.
@@ -526,7 +530,7 @@ fn items_keep_the_hook_ceiling_across_the_deployed_hook_layout() {
     use jig_protocol_worker_wire::layouts::{Cause, Nested};
     use skein_codec::{layout::Mode, schema::parse};
     let current = parse(wire::TEXT.as_bytes()).unwrap();
-    let deployed = deployed_hook_layout();
+    let deployed = parse(deployed_hook_text().as_bytes()).unwrap();
     let root = Nested::Carried(Carried::Items);
     let mut out = skein_lib::Buffer::with_capacity(1024);
     let mut value = fixtures::items(1);
@@ -539,7 +543,8 @@ fn items_keep_the_hook_ceiling_across_the_deployed_hook_layout() {
     assert_eq!(v1::Items::decode(&fixtures::limits(), &mut reader).unwrap(), value);
     assert!(reader.is_empty());
 
-    let without_ceiling = parse(before_hook_fields().as_bytes()).unwrap();
+    let text = wire::TEXT.replace(" hook_timeout_max_seconds: u32 = 3600", "");
+    let without_ceiling = parse(text.as_bytes()).unwrap();
     let mut older = peer(&without_ceiling);
     out.clear();
     let problem = older.down(root, &bytes, &mut out).expect_err("Keep must not drop a nondefault ceiling");

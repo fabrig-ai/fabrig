@@ -4980,12 +4980,14 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
                 at: skein_lib::Wall::from_nanos(19),
             }),
             no_longer_run: None,
+            delivery: None,
         },
         w::FindingRow {
             goal: Some(820),
             reason: Some(b"duplicate".as_slice().into()),
             cleared: Some(w::FindingClearing { tier: b"slow".as_slice().into(), run: 17, at: 19 }),
             no_longer_run: None,
+            delivery: None,
             number: 27,
             kind: w::FindingKind::Red,
             severity: w::Severity::Medium,
@@ -5815,4 +5817,57 @@ fn full_tables_reach_the_client_wire_with_their_wall_and_words() {
             },
         ]
     );
+}
+
+#[test]
+fn a_findings_document_translates_every_delivery_state() {
+    use forge::findings::{DeferUntil, Delivery, HoldingState};
+    use skein_lib::Wall;
+    use w::{FindingDeferUntil as Until, FindingDelivery as WireDelivery, FindingHoldingState as WireState};
+
+    let held =
+        |state, raised| Some(Delivery::Held { task: 17817, generation: 2, since: Wall::from_nanos(10), state, raised });
+    let wire_held = |state, raised| {
+        Some(WireDelivery::Held(w::FindingHeld { task: 17817, generation: 2, since: 10, state, raised }))
+    };
+    let deferred = |until, expected| {
+        let words = b"grouping with 2/162".as_slice();
+        (
+            held(HoldingState::Deferred { until, words: words.into() }, false),
+            wire_held(WireState::Deferred(w::FindingDeferred { until: expected, words: words.into() }), false),
+        )
+    };
+    let pairs = [
+        (None, None),
+        (Some(Delivery::Unknown), Some(WireDelivery::Unknown)),
+        (held(HoldingState::Delivered, true), wire_held(WireState::Delivered, true)),
+        (held(HoldingState::Blocked, false), wire_held(WireState::Blocked, false)),
+        (
+            held(HoldingState::Heard { attempt: 3, at: Wall::from_nanos(20) }, false),
+            wire_held(WireState::Heard(w::FindingHeard { attempt: 3, at: 20 }), false),
+        ),
+        deferred(DeferUntil::Answer { question: 41 }, Until::Answer(w::FindingAnswerCondition { question: 41 })),
+        deferred(DeferUntil::Task { task: 57 }, Until::Task(w::FindingTaskCondition { task: 57 })),
+        deferred(DeferUntil::At { at: Wall::from_nanos(30) }, Until::At(w::FindingTimeCondition { at: 30 })),
+        (held(HoldingState::Settled, false), wire_held(WireState::Settled, false)),
+    ];
+    let mut rows = List::with_capacity(u32::try_from(pairs.len()).unwrap());
+    let mut expected = List::with_capacity(u32::try_from(pairs.len()).unwrap());
+    for (delivery, wire_delivery) in pairs {
+        let (row, wire_row) = finding_row_pair();
+        rows.push(forge::FindingRow { delivery, ..row }).unwrap();
+        expected.push(w::FindingRow { delivery: wire_delivery, ..wire_row }).unwrap();
+    }
+    let value = forge::Findings {
+        project: 3,
+        rows: rows.into_boxed(),
+        areas: Box::new([]),
+        triager: None,
+        holder: forge::Holder::Party(19),
+        cut: false,
+        areas_from: None,
+    };
+    let bytes = family::document(forge::Document::Findings(value), &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
+    let doc = wire::decode_findings(&bytes, &w::CEILINGS).unwrap();
+    assert_eq!(doc.rows.as_slice(), expected.as_slice());
 }

@@ -156,6 +156,8 @@ pub enum Read {
     ProjectlessTasks { charter: u32 },
     /// As the deployment, find its held account for one provider.
     DeploymentAccount { provider: u32 },
+    /// A named task's current context for a trusted application decision, once open.
+    TaskContext { task: u64 },
 }
 
 #[derive(Hash, Debug)]
@@ -163,6 +165,7 @@ pub enum Facts {
     PersonAccount(AccountChoice),
     ProjectlessTasks(List<u64>),
     DeploymentAccount(Option<u32>),
+    TaskContext(Option<Box<ops::RunContext>>),
 }
 
 #[derive(Hash, Debug)]

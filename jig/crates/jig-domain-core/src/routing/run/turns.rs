@@ -2,6 +2,7 @@
 use crate::engine::Request;
 use crate::engine::hosts::HostWork;
 use crate::{Core, CoreKey, CoreRecord, Key, Limits, Output, Record, Write};
+use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue};
 
@@ -25,6 +26,7 @@ pub(crate) fn route_accepted_turn(
                 }
             }
             proof.outstanding = outstanding.into_boxed();
+            proof.holding_offers = Box::new([]);
             proof.turn = Some(crate::TurnProof { turn, cumulative: record.spent, read: record.read });
             if record.opens_window {
                 proof.window = Some(crate::CurrentWindow { attempt, turn, closed: false });

@@ -378,14 +378,17 @@ goals waited hours for their branches on 2026-11-19 and 20.
   a brief section's and a brief document's read
   (`change/repairs-briefs.md`, 1), a lost writer's read, its ancestry
   comparison and a written head's included (`branches.md`, 1 and 3), and a
-  landing gather's read (`../landing-turn.md`, 2), and the close's
+  landing gather's read (`../landing-turn.md`, 2), the close's
   pinned reads for a goal's plan, its listings of `.goal` and its
-  comparison (`goal-plan.md`, 6). Each joins the line's tail once the
+  comparison (`goal-plan.md`, 6), and a refusal's refresh of what temper
+  may do, its permission, settings and protection reads (*A refresh
+  waits for room*, below). Each joins the line's tail once the
   client refuses it `Busy` at its admission (skein's
   `forge/client.md`, 5–6), once its wait after `Unavailable` or
   `Timeout` is over (5), or once its forge connects after
-  `NotConnected`. The close's pinned reads join only on `Busy`; other
-  failures start the check again (`goal-plan.md`, 6). Its place is a
+  `NotConnected`. The close's pinned reads and a refresh's join only on
+  `Busy`; the close's other failures start the check again
+  (`goal-plan.md`, 6), and a refresh's end it (below). Its place is a
   number from one counter all these kinds share, so arrival order holds
   across kinds. A change step's gather
   keeps its own wait of a second, and an agent's read the host's backoff
@@ -412,14 +415,32 @@ goals waited hours for their branches on 2026-11-19 and 20.
   `forge.client.slow_ms`, set back once it is admitted. A deadline wakes
   the line and never jumps it: the line is asked from its head at the
   connector's next turn with room, as when a call ends. A goal branch's
-  making, a lost writer's read, a landing gather's read and the close's
-  pinned reads for a goal's plan are retried so for as long as they wait,
+  making, a lost writer's read, a landing gather's read, the close's
+  pinned reads for a goal's plan and a refresh's reads are retried so for as long as they wait,
   holding nothing and failing for nothing, as a read whose forge is away
   (5). The close's reads still have its step's no-progress bound
   (`branches-closer.md`, 1). A brief's read still waiting at its
   brief's deadline leaves the line, and its brief fails `the forge
   client is busy`, the words naming what it waited for
   (`change/repairs-briefs.md`, 1).
+- **A refresh waits for room** (2026-12-01). A refusal's refresh of
+  what temper may do (jig's `domain/connectors.md`, 12; `adoption.md`,
+  2 and 12) narrows the repository's kinds to none and saves them, then
+  reads in turn its user's permission, the repository's settings and
+  its landing branch's protection, one refresh a repository at a time.
+  A read of it refused `Busy` at its admission joins the line, and
+  asked again from it asks that same read: the refresh keeps the
+  permission and settings it has read and reads neither again. While it
+  waits the kinds stay narrowed, so nothing is written there; once the
+  protection is read the kinds are the forge's again, saved, and the
+  workflows are read (`adoption.md`, 11). A refresh whose repository is
+  released, or whose permission read has no writer to name, by its
+  turn ends there and leaves the line; a read failing otherwise ends it,
+  its kinds as narrowed. The refused write that asked for the refresh
+  may still hold its call while its terminal is handled, and a fresh
+  read the other: a refresh that ended at that `Busy` kept every kind
+  false once room freed, and the repository took no more work
+  (`../../testing/engine-checks.md`, 5.1).
 - **A making says it waits.** A goal branch making's read writes a line
   as it joins the read line, again at each deadline it passes still
   waiting, and once when the client admits it, as the forge's other

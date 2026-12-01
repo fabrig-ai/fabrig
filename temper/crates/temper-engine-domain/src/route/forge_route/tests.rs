@@ -1921,6 +1921,7 @@ fn planned_ci_repair(why: super::forge_change::Repair) -> smith_domain_run::Brie
                 (b"Task", text)
             }
             Planned::Connector { .. } => panic!("two repair sections"),
+            Planned::Holdings(_) => panic!("no holdings in the repair-context fixture"),
         };
         rendered.push(smith_domain_run::Section { title: title.into(), text: text[..size].into() }).unwrap();
     }
@@ -5829,7 +5830,7 @@ fn the_job_root_names_the_declaration_the_engine_encodes() {
         assert_ne!(spec.request.as_ref(), []);
         assert_eq!(spec.refusal, refusal);
         assert_eq!(spec.outdated, refusal);
-        assert!(spec.find);
+        assert!(spec.find, "the deployed worker still needs the discovery flag");
     }
 }
 

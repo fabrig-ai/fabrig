@@ -264,16 +264,37 @@ fn largest_forge_record_fits_the_application_ceiling() {
 
 #[test]
 fn a_full_finding_reaches_its_bound_without_growing_the_application_row() {
-    let row = forge::Stored::Finding(forge::Finding { escalation: Some(u64::MAX), ..fixtures::finding() });
+    let holding = forge::FindingHolding {
+        holder: Some(u64::MAX),
+        generation: u64::MAX,
+        since: skein_lib::Wall::EPOCH,
+        state: forge::HoldingState::Deferred {
+            until: forge::findings::DeferUntil::At { at: skein_lib::Wall::from_nanos(u64::MAX) },
+            words: Box::new([b'w'; 200]),
+        },
+        due: None,
+        raised: false,
+        heard: Some(forge::findings::FindingHeard { attempt: u32::MAX, at: skein_lib::Wall::EPOCH }),
+    };
+    let row = forge::Stored::Finding(forge::Finding {
+        escalation: Some(u64::MAX),
+        holding: Some(holding),
+        ..fixtures::finding()
+    });
     let meter = skein_world::domain::heap::Meter::new();
     meter.start();
     let cloned = row.clone();
     let held = meter.end().held();
-    assert_eq!(forge::stored_bytes(&cloned), Some(held), "blame, move words and repair ids are owned bytes");
+    assert_eq!(
+        forge::stored_bytes(&cloned),
+        Some(held),
+        "blame, move words, repair ids and deferral words are owned bytes"
+    );
     let encoded = records::encode(&row);
     let limits = records::limits(&fixtures::LIMITS).unwrap();
     let bound = crate::v25::Finding::encoded_bound(&limits).unwrap();
-    assert_eq!(encoded.len(), usize::try_from(bound).unwrap() + 3, "Row version and Value tag frame the finding");
+    // The full deferred state has no due instant (one u64 smaller than the wire bound).
+    assert_eq!(encoded.len() + 8, usize::try_from(bound).unwrap() + 3, "Row version and Value tag frame the finding");
     assert!(bound < u64::from(APPLICATION_ROW_BYTES));
     let full = crate::v25::Row::decode(&limits, &mut skein_lib::Reader::new(&encoded)).unwrap();
     let crate::v25::Value::Finding(finding) = full.value else { panic!("finding value") };

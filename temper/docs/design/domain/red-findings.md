@@ -7,7 +7,9 @@ branch or a named branch is a finding (`findings.md`) blamed on the
 landing, and so the goal, that caused it, and kept until a run passes
 its tests. A tier following goal branches is unchanged
 (`after-landing.md`, 5.4), and under `wait: cleared` a red reaches its
-goals or is a red of no goal's, as `after-landing.md`, section 7 says.
+goals as news, as `after-landing.md`, section 7 says, and is a finding
+too, routed to its live goal or the triager's (section 2, *Under `wait:
+cleared`*; `../draft/hint-backstop.md`, 10 and 14).
 What waits is section 12.
 
 ## 1. In one page
@@ -49,7 +51,7 @@ What waits is section 12.
   then its many finding's ids (section 5), then the filings waiting on
   the tier's record (section 7), then the run's own filings below.
 - **Held ids:** an id is held where an uncleared red finding of the
-  tier holds it, a red finding filed under `landed`, of the tier's
+  tier holds it, a blamed red finding (section 3), of the tier's
   repository with the tier's name as its source and not cleared,
   whatever its state (section 7); or where a filing waiting on the
   tier's record holds it.
@@ -71,6 +73,34 @@ What waits is section 12.
   it, unblamed.
 - **It replaces the red of no goal's** (`after-landing.md`, section 7)
   for such a project's landing tiers: no finding is filed per landing.
+- **Under `wait: cleared`** (the user, 2026-12-01: one owner and one
+  record for every red), each landing a judged run newly reddens in its
+  tier, as `after-landing.md`, section 7 finds them, one red a landing
+  and a landing already red in that tier filing nothing more, is a
+  finding too, in the step that keeps the verdict, after its news to its
+  live goals:
+  - *its words* those of the red of no goal's (`after-landing.md`, 7):
+    titled `Red after landing on BRANCH: tier NAME`, its body the news's
+    words; filed once a landing and tier, as before;
+  - *its signature* the repository, the tier as its source, the
+    landing's failing ids, or none with `many` where its failures are
+    many, and its first line as above; *its blame* that landing, owned
+    or suspected as the verdict blames it (section 3);
+  - *`routed`* to the lowest-numbered goal its news reached, which holds
+    it (`finding-holdings.md`, 3), the news only its wake: judged at that
+    goal's end (`red-repairs.md`, 5), it goes back `new` to its holder by
+    the rule where its tests still fail. With no goal told, it is `new`
+    with no area but a follow's owner's, as the red of no goal's was;
+  - past the project's findings' bound, not filed, never holding the
+    tier, as before.
+
+  Their tier's judged runs clear them (section 6), give a many one its
+  ids (section 5), keeping its title, and judge those waiting at a
+  goal's end (`red-repairs.md`, 5.2), in that step before its filings,
+  as under `landed`. Blamed, they hold their ids, are never evicted and
+  are cleared by a run alone, as section 7 and `findings.md`, 7 say of
+  every blamed red finding; only `landed`'s filing reads the held ids,
+  and the filings waiting on the tier's record stay `landed`'s.
 - **Kind `red`, severity `high`,** and no area but a follow's owner's
   (`forge/follows.md`, section 6): where a blamed landing brought a
   follow change, its lowest-numbered kept member's follow names it, as
@@ -97,8 +127,11 @@ What waits is section 12.
   each landing it names, oldest first, by commit, with each goal its
   members name, once, in its members' order: the goal, the goal's
   milestone where it has one, and the goal's person where it has one.
-  A finding with a blame is one filed under `landed`; any other has
-  none.
+  A finding with a blame, a *blamed red finding*, is one a tier's run
+  filed, under `landed` or `cleared` (section 2); any other has none.
+  The rules below and in `findings.md`, `red-repairs.md` and
+  `areas.md` that name a blamed red finding read the blame, not the
+  mode it was filed under.
 - **From the landing log** (`after-landing-storage.md`, section 1): a landing's
   members, each a `LoggedChange` with its goal and milestone and, new
   here, its goal's person, title and `Draft:` path. A landing temper
@@ -155,7 +188,7 @@ What waits is section 12.
   `and J more landings.`; the ids are kept whole, then `and K more
   tests`; the logs' ends share what is left, each cut from its start.
   The record keeps every id.
-- **Read by its holder:** a red finding filed under `wait: landed`, as
+- **Read by its holder:** a blamed red finding, as
   `finding show` and the `finding` tool's `show` give it to its holder
   (`areas.md`, section 4: the holding task, or a party of the holder),
   gains after its body a blank line and four lines, its outlook,
@@ -243,21 +276,20 @@ What waits is section 12.
   names, at most 8, as it is logged. `Fixes #n`, in the home, names the
   finding whose issue is n, so none until findings have issues. That
   name clears nothing by itself, since a fix that lands can leave the
-  failure failing, and no landing's clearing closes a red finding filed
-  under `landed` (`findings.md`, section 7): only a run that passes it
-  does.
+  failure failing, and no landing's clearing closes a blamed red
+  finding (`findings.md`, section 7): only a run that passes it does.
 
 ## 7. Held, never evicted, waiting for room
 
 - **Uncleared, it holds its ids** in any state, `new`, `routed`,
-  `backlog` or `dropped`: a red finding filed under `landed` is open
+  `backlog` or `dropped`: a blamed red finding is open
   until cleared, where any other is open until dropped. A finding
   closed on the forge by another hand is dropped (`findings.md`,
   section 3) and stays uncleared, so a dropped red files nothing more
   until a run passes its tests.
 - **Never evicted:** a filing past `forge.findings_per_project` erases
   the project's oldest finding that is cleared, or `routed` or
-  `dropped` and not an uncleared red finding filed under `landed`
+  `dropped` and not an uncleared blamed red finding
   (`findings.md`, section 9).
 - **Waiting for room:** where no finding can be erased, a red filing is
   refused for room; it then waits on the tier's record whole, its

@@ -4,7 +4,9 @@ Provisional, 2026-12-01. Work an owner hands a task, kept by jig on
 the holder's side: who owns it and what it is, the entry that offers
 it, the fence that hears it and the receipt its owner gets, how it is
 settled, deferred or owed, and the reminder an owed one gets. Written
-from `temper/docs/design/draft/hint-backstop.md`, 3, 4, 5, 7, 9 and 12.
+from `temper/docs/design/draft/hint-backstop.md`, 3, 4, 5, 7, 9 and 12,
+and revised the same day from its 6 for findings, the first connector
+owner: a brief lists what its task holds, and its lines offer it.
 A holding's deferral is `deferrals.md`'s; a question's credit, answer,
 bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
 1's; the stuck walk is `stuck.md`'s.
@@ -18,9 +20,13 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
 - **Offered by its entry** (3): a numbered entry whose number names one
   payload, never two, carried and relayed as messages are and taking
   no inbox room. A run's start carries a page of them; what is past the
-  page is not offered.
+  page is not offered by it.
+- **Listed in the brief** (3): every brief lists its task's connector
+  holdings in *What you hold* (`../engine/briefs.md`, 1.5), and a line
+  naming an unheard one offers it too.
 - **Heard, an exact fact** (4): a committed fence of its holder's attempt
-  took its current entry by number. A connector owner hears so in that
+  took its current entry by number, from the page or from a line of its
+  brief. A connector owner hears so in that
   fence's decision, as a receipt; jig's questions record it directly.
 - **Settled, deferred or owed** (5): settled by its owner's act, deferred
   by its holder until something named (`deferrals.md`), owed when heard
@@ -107,8 +113,23 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
   holding entries in number order, oldest first, as many as the run's
   inbox takes (`messages.md`, 2, *Carried whole and read oldest
   first*): that is the page. An entry past it is not offered, so it
-  stays unheard; it is relayed as room frees, or carried by the next
-  run. A summary, a count or the brief's waiting section offers nothing.
+  stays unheard by the page; it is relayed as room frees, or carried by
+  the next run. A summary, a count, the brief's waiting section, and
+  *What you hold*'s count of deferred holdings and its `and N more`
+  line offer nothing; its holding lines do (below).
+- **Listed in the brief** (the draft, 6). A run that starts from a
+  brief lists its task's live connector holdings in the brief's *What
+  you hold* (`../engine/briefs.md`, 1.5), oldest first, as many as its
+  budget takes. A line naming an unheard holding offers it: the
+  attempt's exact offers gain the holding's current entry number, kept
+  apart from the page, whose room `tasks.run_inbox` bounds alone, and
+  bounded by the holder's live connector holdings (2). A holding the
+  page carries and a line names is one offer, heard once. One past the
+  section's budget is offered by the page alone. One whose generation
+  starts again after its brief was planned is offered by its fresh entry
+  alone: the line named the old one, which credits nothing (4). Owed
+  and met lines offer nothing new: an owed holding is heard already, and
+  a met one's entry is on the page (`deferrals.md`, 5).
 - **It wakes its holder** when it arrives, whatever the wake policy says,
   no try spent, as every holding entry does (`deferrals.md`, 5). Several
   made in one decision share one activation.
@@ -117,11 +138,14 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
 
 - **Heard:** a committed fence of an attempt of the holder takes the
   holding's current entry by its number among the attempt's exact
-  offers (`messages.md`, 2). Only what the offer named counts: an
+  offers (`messages.md`, 2); for an entry its brief's *What you hold*
+  line named (3), any committed fence of that attempt takes it, the
+  brief coming before every read. Only what the offer named counts: an
   entry of an earlier generation credits nothing; a start cut short, an
   offer the run refused, and a relay committed but not reached by a
   fence leave it unheard; what a run's parts cover, a brief's section
-  showing it, or a count naming it, never make it heard. Once heard, a
+  showing it but for *What you hold*'s holding lines, or a count naming
+  it, never make it heard. Once heard, a
   holding stays heard in its generation.
 - **Kept as its receipt:** the attempt whose fence took it and the
   fence's wall instant.
@@ -231,7 +255,13 @@ the topics capability (`../connectors.md`, 2), each within one decision:
   - `ended`: its holder ended, in the decision that ended it (2);
   - `deferred`, or `defer_refused` naming the check that failed
     (`deferrals.md`, 3), answering its `defer` in that decision, so the
-    connector answers the call that asked it there too.
+    connector answers the call that asked it there too;
+  - `deferral_ended { met }`: its deferral ended, met (`true`) or dead
+    (`false`, past six hours or its condition gone, `deferrals.md`, 4),
+    in the decision that ended it, the holding owed again (5), so the
+    owner can say which state each holding is in; none for a deferral its
+    owner's `settle`, a later generation or its holder's end ended, nor
+    for one a later `defer` replaced, which `deferred` answers.
 
 A connector that sends none of these is told none of them, so a
 connector of the previous build hears nothing new.
@@ -261,10 +291,13 @@ connector of the previous build hears nothing new.
 
 ## 10. Open questions
 
-- The brief's section listing what a holder holds, its own budget past
-  the run's inbox, and its `and N more` line (the draft, 6); and the
-  owner's coalesced signal and its backstop, with its six hours (the
-  draft, 8): findings' goal, the next.
+- Questions as *What you hold*'s first kind (the draft, 6): the waiting
+  section's open questions (`../engine/briefs.md`, 1.2) moving into it.
+  Until then a question is listed there and offered by its word, its
+  passed-up entry and the page, as 3 says.
+- The owner's coalesced signal and its backstop, with its six hours (the
+  draft, 8), are each owner's: temper's findings keep theirs
+  (`temper/docs/design/domain/areas.md`, 5).
 - Proposals, escalations, a failed delegate's result and directing
   words as holdings (the draft, 10).
 - A reminder inside the run, before it parks (`deferrals.md`, 8).

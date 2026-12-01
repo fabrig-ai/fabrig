@@ -639,7 +639,11 @@ pub(super) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
                     read_line::join(d, waiter, env.now, out);
                 }
                 Waiter::Landing(owner) => crate::landing::wait_in_line(d, owner, env.now, out),
-                Waiter::Making(_) | Waiter::Brief(_) | Waiter::Document(_) | Waiter::Closer(_) => {
+                Waiter::Making(_)
+                | Waiter::Brief(_)
+                | Waiter::Document(_)
+                | Waiter::Closer(_)
+                | Waiter::Capabilities(_) => {
                     unreachable!("outage-owned readers");
                 }
             }

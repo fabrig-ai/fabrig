@@ -273,6 +273,7 @@ fn the_direct_host_opens_before_restore_refuses_a_run_proof_past_its_limit() {
         host: jig_domain_fleet::HostKind::Engine,
         offered: OFFERS.last().copied(),
         outstanding: Box::new(OFFERS),
+        holding_offers: Box::new([]),
         turn: None,
         terminal: None,
         worker: None,

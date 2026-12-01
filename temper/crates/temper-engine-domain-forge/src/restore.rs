@@ -611,6 +611,10 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
         }
         Stored::RedNumber { .. } => room(K::RedNumber, Rows(K::RedNumber), u32::from(d.red_number.is_some()), 1, false),
         Stored::Finding(row) => {
+            if let Some(crate::FindingHolding { state: crate::HoldingState::Deferred { words, .. }, .. }) = &row.holding
+            {
+                field(K::Finding, RestoreSet::FindingHoldingWords, count(words.len()), 200)?;
+            }
             let replacing = d.finding_rows().contains_key(&(row.project, row.number));
             let mut held = 0_u32;
             for _ in d.finding_rows().range((row.project, 0)..=(row.project, u32::MAX)) {

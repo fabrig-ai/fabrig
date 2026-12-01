@@ -1386,7 +1386,7 @@ fn a_goal_base_release_defaults_to_false_for_an_old_hot_change() {
 }
 
 #[test]
-fn earlier_findings_default_to_no_escalation_and_unanswered_repairs() {
+fn earlier_findings_default_to_no_holding_no_escalation_and_unanswered_repairs() {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
         schema,
@@ -1395,6 +1395,7 @@ fn earlier_findings_default_to_no_escalation_and_unanswered_repairs() {
     let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
     let before = family
         .current
+        .replace(" holding: option FindingHolding = none", "")
         .replace(" escalation: option u64 = none", "")
         .replace("judging: option RepairJudging answered: bool = false", "judging: option RepairJudging");
     let old = schema::parse(before.as_bytes()).unwrap();
