@@ -146,7 +146,7 @@ impl Layouts {
         Ok(Decoder { from: old.version(), to: new.version(), plan, text: layout.text, held: layout.held })
     }
 
-    pub(super) fn serving(&mut self, key: &[u8], mut bytes: Box<[u8]>) -> Result<Box<[u8]>, String> {
+    pub(super) fn serving(&self, key: &[u8], mut bytes: Box<[u8]>) -> Result<Box<[u8]>, String> {
         let Some((family, ty)) = resolve(key) else { return Ok(bytes) };
         let Some(id) = Reader::new(&bytes).u16() else { return Ok(bytes) };
         let key = keys::encode_own(&keys::Own::Layout { family: family.name.into(), number: ty.number, id }, 1024)
@@ -185,15 +185,27 @@ impl Layouts {
     }
 }
 
-/// Read a row from a recovered map through that generation's registry.
-pub(crate) fn serving_row(rows: &BTreeMap<Vec<u8>, Vec<u8>>, key: &[u8]) -> Result<Box<[u8]>, String> {
-    let value = rows.get(key).ok_or("stored row present")?;
-    let registry = rows
-        .iter()
-        .filter(|(key, _)| matches!(keys::decode_own(key), Some(keys::Own::Layout { .. } | keys::Own::Text(_))))
-        .map(|(key, value)| (key.clone(), value.as_slice().into()))
-        .collect();
-    Layouts { rows: Rc::new(registry), ..Layouts::default() }.serving(key, value.as_slice().into())
+/// Read a recovered map through its generation's registry. Rows in the same
+/// layout share schema parsing and plan preparation, not decoded values.
+pub(crate) struct RecoveredRows<'a> {
+    rows: &'a BTreeMap<Vec<u8>, Vec<u8>>,
+    layouts: Layouts,
+}
+
+impl<'a> RecoveredRows<'a> {
+    pub(crate) fn new(rows: &'a BTreeMap<Vec<u8>, Vec<u8>>) -> Self {
+        let registry = rows
+            .iter()
+            .filter(|(key, _)| matches!(keys::decode_own(key), Some(keys::Own::Layout { .. } | keys::Own::Text(_))))
+            .map(|(key, value)| (key.clone(), value.as_slice().into()))
+            .collect();
+        Self { rows, layouts: Layouts { rows: Rc::new(registry), ..Layouts::default() } }
+    }
+
+    pub(crate) fn serving(&self, key: &[u8]) -> Result<Box<[u8]>, String> {
+        let value = self.rows.get(key).ok_or("stored row present")?;
+        self.layouts.serving(key, value.as_slice().into())
+    }
 }
 
 type Resolved = (&'static KeptFamily, &'static ValueType);
@@ -359,7 +371,7 @@ pub(super) mod tests {
 
     #[test]
     fn stored_layout_heads_reach_the_durable_observer_as_family_versions() {
-        let (mut layouts, key, bytes) = registered_attempt();
+        let (layouts, key, bytes) = registered_attempt();
         let bytes = layouts.serving(&key, bytes).expect("read registered value");
         let row = attempt();
         assert_eq!(codec::decode(&row.key(), &bytes, &fixtures::codec(), fixtures::store_names()), Some(row));
@@ -384,9 +396,9 @@ pub(super) mod tests {
 
     #[test]
     fn a_registry_edit_detaches_preparation_from_the_unchanged_observation() {
-        let (mut committed, key, bytes) = registered_attempt();
+        let (committed, key, bytes) = registered_attempt();
         // Learn the decoder through a tentative view, just as pending commits do.
-        let mut pending = committed.clone();
+        let pending = committed.clone();
         let current = pending.serving(&key, bytes.clone()).expect("pending registered value");
         assert_same_decoder(&pending, &committed, &key);
         assert_eq!(committed.serving(&key, bytes.clone()).expect("committed registered value"), current);
@@ -453,7 +465,7 @@ pub(super) mod tests {
     }
 
     fn compare_with_fresh(layouts: &mut Layouts, key: &[u8], bytes: &[u8], step: &str) -> Result<Box<[u8]>, String> {
-        let mut fresh = Layouts { rows: layouts.rows.clone(), ..Layouts::default() };
+        let fresh = Layouts { rows: layouts.rows.clone(), ..Layouts::default() };
         let served = layouts.serving(key, bytes.into());
         assert_eq!(served, fresh.serving(key, bytes.into()), "{step}");
         served
