@@ -2,7 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [git-operations.md](git-operations.md).
 
-- **Not yet:** 1.7: `Snapshot` has no `pushed`, so a HEAD that is a merge the remote already holds is still checked against its second parent, and a change started at a goal branch tip that is a merge can't delete or move what that merge added [in flight: change 29513].
 
 Section 1.7's delivery snapshot has no known implementation gap: it reads
 HEAD and MERGE_HEAD, checks a second parent against freshly fetched remote
