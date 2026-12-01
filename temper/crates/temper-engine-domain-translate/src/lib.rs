@@ -25,6 +25,7 @@ pub mod change_plan;
 pub mod change_relay;
 pub mod configuration;
 pub mod copy_decisions;
+pub mod copy_marks;
 pub mod copy_news;
 pub mod document;
 pub mod forge_people;

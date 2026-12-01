@@ -92,21 +92,29 @@ pub(super) fn watch_offers(world: &mut World) {
     world.send(event);
 }
 
+#[track_caller]
 pub(super) fn watched_offers(world: &mut World) -> c::Offers {
     use c::Record;
+    let mut latest = None;
+    // Phase changes can send a snapshot before the offer changes. Acknowledge
+    // each delivery so a mark made while it was in flight can send a newer one.
     for _ in 0..BOUND {
         if let Some(index) = world.oracle_documents.iter().position(|(watcher, _)| *watcher == OFFERS) {
             let (_, document) = world.oracle_documents.remove(index);
             world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: OFFERS }));
+            latest = Some(document);
+            world.oracle_settle();
+        } else if let Some(document) = latest {
             let bytes = family::document(document, &Forges::with_capacity(0), &c::CEILINGS).expect("offers document");
             let mut reader = skein_lib::Reader::new(&bytes);
             let offers = c::Offers::decode(&c::CEILINGS, &mut reader).expect("whole offers record");
             assert!(reader.is_empty());
             return offers;
+        } else {
+            world.tick();
         }
-        world.tick();
     }
-    panic!("offers watch did not deliver");
+    panic!("offers watch did not deliver and settle");
 }
 
 pub(super) fn numbers(offers: &c::Offers) -> Vec<(u64, u32)> {
