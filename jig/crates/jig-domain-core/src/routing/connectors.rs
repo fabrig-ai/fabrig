@@ -85,19 +85,12 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 core.judgements.answered(source, Subject::DelegateHoldings(request));
                 delegation::delegate_holdings(core, env, work, request, source, holdings, refused)
             }
-            resources::Up::ProcedureHoldings { task, step, holdings, refused } => {
-                core.judgements.answered(source, Subject::ProcedureHoldings { task, step });
+            resources::Up::ProcedureHoldings { request, holdings, refused } => {
+                core.judgements.answered(source, Subject::ProcedureHoldings(request));
                 if core.stopping || core.settling {
                     return stopping::empty();
                 }
-                delegation::procedure_holdings(
-                    core,
-                    env,
-                    work,
-                    ProcedureCall { task, step, connector: source },
-                    holdings,
-                    refused,
-                )
+                delegation::procedure_holdings(core, env, work, request, source, holdings, refused)
             }
             resources::Up::Resource { project, name, role, hold } => {
                 assert_resource_phase(core, name.connector);

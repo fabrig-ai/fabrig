@@ -385,11 +385,11 @@ pub(super) fn connector_ask(
                 Up::Resources(resources::Up::DelegateHoldings { refused, request, holdings }),
             ));
         }
-        Ask::Resources(resources::Ask::ProcedureHoldings { task, step, members }) => {
+        Ask::Resources(resources::Ask::ProcedureHoldings { request, task, members, .. }) => {
             let (holdings, refused) = batch_holdings(domain, env, connector, task, &members);
             domain.work.push(Work::Connector(
                 Connector(connector),
-                Up::Resources(resources::Up::ProcedureHoldings { refused, task, step, holdings }),
+                Up::Resources(resources::Up::ProcedureHoldings { request, holdings, refused }),
             ));
         }
         Ask::Resources(resources::Ask::RepairRefused { repair, number, why }) => {

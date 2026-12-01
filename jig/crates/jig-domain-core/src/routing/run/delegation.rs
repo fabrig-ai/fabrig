@@ -767,11 +767,11 @@ pub(crate) fn procedure_step(
                     })
                     .expect("one holdings request per member");
             }
-            assert!(core.procedure_creation_token(task, step).is_none(), "one procedure holdings flight");
-            core.fly(crate::routing::flight::Flight::ProcedureCreation {
-                task,
-                step,
-                route: ProcedureCreation {
+            core.tasks.begin_procedure_holdings(task, step);
+            let request = core.fly(crate::routing::flight::Flight::ProcedureCreation {
+                route: Some(ProcedureCreation {
+                    task,
+                    step,
                     decision: parts,
                     members,
                     checked,
@@ -779,12 +779,13 @@ pub(crate) fn procedure_step(
                     answered: List::with_capacity(remaining),
                     failed: false,
                     refused: None,
-                },
+                }),
             });
             for &connector in core.connector_recipients.resources.as_ref() {
                 out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Resources(contract::resources::Ask::ProcedureHoldings {
+                        request,
                         task,
                         step,
                         members: asked.as_slice().into(),
@@ -800,18 +801,17 @@ pub(crate) fn procedure_holdings(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    call: ProcedureCall,
+    request: Token,
+    connector: u16,
     holdings: Option<Box<[Box<[tasks::Holding]>]>>,
     refused: Option<HoldingsRefusal>,
 ) -> Queue<Output> {
-    let ProcedureCall { task, step, connector } = call;
-    let known = core.connector_recipients.resources.contains(&connector);
-    let Some(token) = core.procedure_creation_token(task, step) else { return Queue::uncapped() };
-    let Some(crate::routing::flight::Flight::ProcedureCreation { route: flight, .. }) =
-        core.flights.get_mut(skein_lib::Id::from_token(token))
-    else {
+    let id = skein_lib::Id::from_token(request);
+    let Some(crate::routing::flight::Flight::ProcedureCreation { route }) = core.flights.get_mut(id) else {
         return Queue::uncapped();
     };
+    let flight = route.as_mut().expect("a live procedure holdings flight keeps its route");
+    let known = core.connector_recipients.resources.contains(&connector);
     assert!(flight.remaining > 0, "one procedure answer per connector");
     assert!(known && !flight.answered.as_slice().contains(&connector), "one answer per connector");
     flight.answered.push(connector).expect("configured connector bound");
@@ -834,37 +834,27 @@ pub(crate) fn procedure_holdings(
         }
         Some(_) | None => flight.failed = true,
     }
-    let out = Queue::uncapped();
-    if flight.remaining == 0 {
-        let Some(crate::routing::flight::Flight::ProcedureCreation { route: flight, .. }) =
-            core.land_kind(token, crate::routing::flight::Kind::ProcedureCreation)
-        else {
-            return out;
-        };
-        if let Some(refused) = flight.refused {
-            let problem = holdings_problem(flight.members.first().expect("nonempty procedure batch").number, refused);
-            return crate::routing::effect::procedure::refused(core, task, step, Why::Problem(problem));
-        }
-        if flight.failed {
-            return crate::routing::effect::procedure::refused(
-                core,
-                task,
-                step,
-                crate::routing::effect::procedure::problem(task, tasks::Refusal::Holds),
-            );
-        }
-        return finish_procedure_holdings(
+    if flight.remaining != 0 {
+        return Queue::uncapped();
+    }
+    let flight = route.take().expect("the last answer takes the route");
+    core.flights.retire(id);
+    core.flights.reclaim();
+    let ProcedureCreation { task, step, decision, members, checked, refused, failed, .. } = flight;
+    core.tasks.end_procedure_holdings(task, step);
+    if let Some(refused) = refused {
+        let problem = holdings_problem(members.first().expect("nonempty procedure batch").number, refused);
+        return crate::routing::effect::procedure::refused(core, task, step, Why::Problem(problem));
+    }
+    if failed {
+        return crate::routing::effect::procedure::refused(
             core,
-            env,
-            work,
             task,
             step,
-            flight.decision,
-            flight.members,
-            &flight.checked,
+            crate::routing::effect::procedure::problem(task, tasks::Refusal::Holds),
         );
     }
-    out
+    finish_procedure_holdings(core, env, work, task, step, decision, members, &checked)
 }
 
 #[expect(clippy::too_many_arguments, reason = "keep the procedure fence and its checked members together")]

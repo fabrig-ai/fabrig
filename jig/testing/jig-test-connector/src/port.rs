@@ -556,12 +556,9 @@ fn resource_ask(
         resources::Ask::DelegateHoldings { request, members, .. } => {
             resources::Up::DelegateHoldings { request, holdings: batch_holdings(domain, &members, out), refused: None }
         }
-        resources::Ask::ProcedureHoldings { task, step, members } => resources::Up::ProcedureHoldings {
-            task,
-            step,
-            holdings: batch_holdings(domain, &members, out),
-            refused: None,
-        },
+        resources::Ask::ProcedureHoldings { request, members, .. } => {
+            resources::Up::ProcedureHoldings { request, holdings: batch_holdings(domain, &members, out), refused: None }
+        }
     };
     out.push(Out::Up(jig::Up::Resources(up)));
 }

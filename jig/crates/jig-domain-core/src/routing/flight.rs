@@ -29,7 +29,8 @@ pub(crate) enum Flight {
     Creating { request: Token, route: super::Creation },
     AwaitingResources(crate::effects::resources::Batch),
     CreatingDelegates { request: Token, route: super::DelegateCreation },
-    ProcedureCreation { task: u64, step: u64, route: super::ProcedureCreation },
+    // The last answer takes the route immediately before retiring the slot.
+    ProcedureCreation { route: Option<super::ProcedureCreation> },
     EffectStaging,
     Effect { route: Box<crate::effects::Flight> },
     Note(super::NoteRoute),
@@ -218,7 +219,7 @@ impl Flight {
                 },
             ),
             Self::CreatingDelegates { route, .. } => ("creating delegates", Some(route.key.task)),
-            Self::ProcedureCreation { task, .. } => ("procedure creation", Some(*task)),
+            Self::ProcedureCreation { route } => ("procedure creation", Some(route.as_ref()?.task)),
             Self::EffectStaging => ("effect staging", None),
             Self::Effect { route } => ("effect", route.inspection_owner()),
             Self::Note(route) => (
@@ -647,18 +648,6 @@ impl Core {
 
     pub(crate) fn land_task(&mut self, token: Token) -> Option<Flight> {
         self.land_kind(token, Kind::Task)
-    }
-    #[expect(clippy::wildcard_enum_match_arm, reason = "select one continuation by its external identity")]
-    pub(crate) fn procedure_creation_token(&self, task: u64, step: u64) -> Option<Token> {
-        for (id, flight) in &self.flights {
-            match flight {
-                Flight::ProcedureCreation { task: owner, step: asked, .. } if *owner == task && *asked == step => {
-                    return Some(id.token());
-                }
-                _ => {}
-            }
-        }
-        None
     }
 }
 

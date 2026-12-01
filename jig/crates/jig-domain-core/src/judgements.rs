@@ -11,7 +11,7 @@ use skein_lib::{List, Queue, Token};
 pub(crate) enum Subject {
     Holdings(Token),
     DelegateHoldings(Token),
-    ProcedureHoldings { task: u64, step: u64 },
+    ProcedureHoldings(Token),
     Describe(Token),
     Verdict(Token, effects::Judge),
     Public(Token),
@@ -67,9 +67,7 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
         contract::Ask::Resources(ask) => match ask {
             resources::Ask::Holdings { request, .. } => Some(Subject::Holdings(*request)),
             resources::Ask::DelegateHoldings { request, .. } => Some(Subject::DelegateHoldings(*request)),
-            resources::Ask::ProcedureHoldings { task, step, .. } => {
-                Some(Subject::ProcedureHoldings { task: *task, step: *step })
-            }
+            resources::Ask::ProcedureHoldings { request, .. } => Some(Subject::ProcedureHoldings(*request)),
             resources::Ask::Unname { .. }
             | resources::Ask::Hold { .. }
             | resources::Ask::HoldTaken { .. }

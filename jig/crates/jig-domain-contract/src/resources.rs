@@ -203,7 +203,7 @@ pub enum Ask {
     /// Judgement: holdings for a named delegate batch, answered by `Up::DelegateHoldings`.
     DelegateHoldings { request: Token, from: u64, members: Box<[HoldingsNeed]> },
     /// Judgement: holdings for a procedure's delegate batch, answered by `Up::ProcedureHoldings`.
-    ProcedureHoldings { task: u64, step: u64, members: Box<[HoldingsNeed]> },
+    ProcedureHoldings { request: Token, task: u64, step: u64, members: Box<[HoldingsNeed]> },
     /// Notification: a repair was refused; no answer.
     RepairRefused { repair: Option<u64>, number: u64, why: Refusal },
     /// Notification: a delegation was refused; no answer.
@@ -218,12 +218,7 @@ pub enum Up {
     /// Batch holdings in member order, or their refusal.
     DelegateHoldings { request: Token, holdings: Option<Box<[Box<[Holding]>]>>, refused: Option<HoldingsRefusal> },
     /// Procedure batch holdings in member order, or their refusal.
-    ProcedureHoldings {
-        task: u64,
-        step: u64,
-        holdings: Option<Box<[Box<[Holding]>]>>,
-        refused: Option<HoldingsRefusal>,
-    },
+    ProcedureHoldings { request: Token, holdings: Option<Box<[Box<[Holding]>]>>, refused: Option<HoldingsRefusal> },
     /// Consult live tasks during this connector's restoration. Outside restoration each row
     /// has no context. Answered by `Ask::TaskContexts`.
     TaskContexts { request: Token, tasks: Box<[u64]> },

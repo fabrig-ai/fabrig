@@ -171,6 +171,8 @@ enum BatchKind {
 
 #[derive(Hash, Debug)]
 pub(crate) struct ProcedureCreation {
+    task: u64,
+    step: u64,
     decision: tasks::ProcedureDecision,
     members: Box<[tasks::New]>,
     checked: Box<[tasks::Executor]>,

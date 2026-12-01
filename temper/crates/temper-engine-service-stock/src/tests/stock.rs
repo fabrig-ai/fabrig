@@ -1558,6 +1558,7 @@ fn stock_and_init_admit_the_landing_procedure_and_its_effects() {
 #[test]
 #[expect(clippy::too_many_lines, reason = "stock startup precedes the zero-budget landing's prepare step")]
 fn a_stock_landing_can_start_its_prepare_job() {
+    use jig_domain_contract::{Connector, resources};
     use jig_domain_core::{
         Delegate, ProcedureStep, StepEnd,
         engine::{Engine, step},
@@ -1565,6 +1566,8 @@ fn a_stock_landing_can_start_its_prepare_job() {
     use jig_domain_tasks as tasks;
     use skein_lib::{Env, Queue, Time, Wall};
 
+    const LANDING_CONNECTOR: Connector = Connector(1);
+    const TEST_RESOURCE: u16 = 1;
     let mut engine = fixtures::engine().jig;
     let prepare = crate::limits::prepare_bound();
     engine.limits.core.tasks.spec_bytes = prepare.spec;
@@ -1577,10 +1580,13 @@ fn a_stock_landing_can_start_its_prepare_job() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: engine.limits.core };
     let mut declarations =
         skein_lib::List::with_capacity(u32::try_from(config.connectors.len()).expect("connector count"));
-    for connector in &config.connectors {
-        declarations
-            .push(jig_domain_contract::Declaration::empty(jig_domain_contract::Connector(*connector)))
-            .expect("connector declaration");
+    for &connector in &config.connectors {
+        let mut declaration = jig_domain_contract::Declaration::empty(Connector(connector));
+        if declaration.connector == LANDING_CONNECTOR {
+            declaration.resources =
+                Box::new([resources::ResourceKind { kind: TEST_RESOURCE, hold: resources::Rule::Shared }]);
+        }
+        declarations.push(declaration).expect("connector declaration");
     }
     let mut jig = Engine::new(config, declarations.as_slice(), &env.limits).expect("stock core");
     temper_engine_step_kit::start::start_engine(&mut jig, &env, [], false);
@@ -1598,15 +1604,15 @@ fn a_stock_landing_can_start_its_prepare_job() {
     );
     drop(out);
     let seed = {
-        use jig_domain_contract::{Ask, Connector, Up, procedures};
+        use jig_domain_contract::{Ask, Up, procedures};
         let mut reply = Queue::uncapped();
         let request = skein_lib::Token::new(1);
         let ask = procedures::SeedAsk::Procedure { project: 1 };
         let input =
-            jig_domain_core::Event::Connector(Connector(1), Up::Procedures(procedures::Up::Seed { request, ask }));
+            jig_domain_core::Event::Connector(LANDING_CONNECTOR, Up::Procedures(procedures::Up::Seed { request, ask }));
         step(&mut jig, &env, input, &mut reply);
         let Some(jig_domain_core::Request::Ask(
-            Connector(1),
+            LANDING_CONNECTOR,
             Ask::Procedures(procedures::Ask::Seeded { request: answered, seed: Some(seed), .. }),
         )) = reply.pop()
         else {
@@ -1620,7 +1626,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     let mut out = Queue::uncapped();
     let repair = jig_domain_contract::procedures::Repair {
         seed,
-        executor: tasks::Executor::Procedure { connector: 1, code: 3 },
+        executor: tasks::Executor::Procedure { connector: LANDING_CONNECTOR.0, code: 3 },
         spec: tasks::Spec {
             job: None,
             asks: false,
@@ -1632,7 +1638,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
         holdings: Box::new([]),
     };
     let input = jig_domain_core::Event::Connector(
-        jig_domain_contract::Connector(1),
+        LANDING_CONNECTOR,
         jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Repair(Box::new(repair))),
     );
     step(&mut jig, &env, input, &mut out);
@@ -1675,7 +1681,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
         &mut jig,
         &env,
         jig_domain_core::Event::Connector(
-            jig_domain_contract::Connector(1),
+            LANDING_CONNECTOR,
             jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Step {
                 task,
                 step: number,
@@ -1690,26 +1696,32 @@ fn a_stock_landing_can_start_its_prepare_job() {
         ),
         &mut out,
     );
-    let mut refused = None;
+    let mut request = None;
     while let Some(output) = out.pop() {
-        if let jig_domain_core::Request::Ask(
-            _,
-            jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::StepRefused { why, .. }),
-        ) = output
-        {
-            refused = Some(why);
+        if let jig_domain_core::Request::Ask(LANDING_CONNECTOR, ask) = output {
+            if let jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::StepRefused {
+                why, ..
+            }) = ask
+            {
+                panic!("prepare delegation refused: {why:?}");
+            } else if let jig_domain_contract::Ask::Resources(resources::Ask::ProcedureHoldings {
+                request: token,
+                ..
+            }) = ask
+            {
+                request = Some(token);
+            }
         }
     }
-    assert!(refused.is_none(), "prepare delegation refused: {refused:?}");
+    let request = request.expect("prepare batch asks for holdings");
     let mut out = Queue::uncapped();
     step(
         &mut jig,
         &env,
         jig_domain_core::Event::Connector(
-            jig_domain_contract::Connector(1),
-            jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::ProcedureHoldings {
-                task,
-                step: number,
+            LANDING_CONNECTOR,
+            jig_domain_contract::Up::Resources(resources::Up::ProcedureHoldings {
+                request,
                 holdings: Some(Box::new([Box::new([])])),
                 refused: None,
             }),
