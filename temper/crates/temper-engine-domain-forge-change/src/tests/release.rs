@@ -1,6 +1,73 @@
 use super::*;
 use crate::{Ask, Handed, Took, Way};
 
+const STALL_GATE: u64 = 1;
+
+fn held_at_gate(way: Way) -> Change {
+    let mut held = change(State::Held {
+        was: Box::new(State::Gating { head: HEAD, asked: Box::new([STALL_GATE]) }),
+        hold: crate::Hold::new(Cause::Stalled, at(1)),
+    });
+    held.way = way;
+    held.gates = Box::new([Gate {
+        number: STALL_GATE,
+        kind: GateKind::Check,
+        blocking: true,
+        freshness: Freshness::Exact,
+        eager: false,
+    }]);
+    held
+}
+
+fn pending_gate(head: [u8; 32]) -> Box<[GateReport]> {
+    Box::new([GateReport { revision: 0, number: STALL_GATE, head, status: Status::Pending }])
+}
+
+fn moved_head() -> Facts {
+    Facts { pull: Pull::Open { head: NEW, base: BASE }, ..moved_branch(false) }
+}
+
+#[test]
+fn a_released_turn_change_waits_from_taking_its_moved_head() {
+    let lifted = released(&held_at_gate(Way::Turn), at(1));
+    let fresh = Facts { gates: pending_gate(NEW), ..moved_head() };
+    let taken = step(&lifted, &fresh, &heard(), at(100), &LIMITS);
+    assert_eq!(taken.decision, Decision::None);
+    assert_eq!(taken.change.state, State::Gating { head: NEW, asked: Box::new([]) });
+    assert_eq!(taken.change.since, at(100));
+    assert_stall(&taken.change, &fresh, at(129), at(130));
+}
+
+#[test]
+fn a_released_queue_change_checks_its_moved_head_with_a_fresh_stall() {
+    let lifted = released(&held_at_gate(Way::Queue), at(1));
+    let fresh = Facts { ci: Ci { head: NEW, status: Status::Pending }, ..moved_head() };
+    let taken = step(&lifted, &fresh, &heard(), at(100), &LIMITS);
+    assert_eq!(taken.decision, Decision::None);
+    assert_eq!(taken.change.state, State::Checking { head: NEW });
+    assert_eq!(taken.change.since, at(100));
+    assert_stall(&taken.change, &fresh, at(129), at(130));
+}
+
+#[test]
+fn a_released_change_on_the_same_head_still_counts_from_the_release() {
+    let lifted = released(&held_at_gate(Way::Turn), at(1));
+    let fresh = Facts { gates: pending_gate(HEAD), ..facts() };
+    let resumed = step(&lifted, &fresh, &heard(), at(10), &LIMITS);
+    assert_eq!(resumed.decision, Decision::None);
+    assert_eq!(resumed.change.state, State::Gating { head: HEAD, asked: Box::new([]) });
+    assert_eq!(resumed.change.since, at(1));
+    assert_stall(&resumed.change, &fresh, at(30), at(31));
+}
+
+fn assert_stall(change: &Change, fresh: &Facts, before: Wall, bound: Wall) {
+    let waiting = step(change, fresh, &heard(), before, &LIMITS);
+    assert_eq!(waiting.decision, Decision::Wait { until: Some(bound) });
+    assert_eq!(waiting.change.since, change.since);
+    let stopped = step(&waiting.change, fresh, &heard(), bound, &LIMITS);
+    assert_eq!(stopped.decision, Decision::Hold(Cause::Stalled));
+}
+
 #[test]
 fn a_release_resets_only_its_causes_allowance() {
     use crate::{AuthorityHold, AuthorityLack, AuthorityRecovery};

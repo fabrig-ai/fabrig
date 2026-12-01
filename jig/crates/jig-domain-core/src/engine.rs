@@ -281,6 +281,12 @@ pub fn seal(engine: &mut Engine, wrote: bool, out: &mut Queue<Request>) {
     }
 }
 
+/// Discard queued child observations without changing a decision.
+#[doc(hidden)]
+pub fn drain_facts(engine: &mut Engine, limits: &Limits) {
+    engine.core.drain_facts(limits);
+}
+
 /// Reclaim retired slots at the iteration boundary.
 pub fn reclaim(engine: &mut Engine) {
     engine.core.reclaim();

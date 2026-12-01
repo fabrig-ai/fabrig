@@ -387,6 +387,11 @@ fn every_commit_cause_has_bounded_content_free_words_and_a_whole_stop_line() {
         (Route(RouteStop::Secrets), "the engine's store routing stopped: the store's secrets were not ready"),
         (Route(RouteStop::Cursor), "the engine's store routing stopped: a load's cursor did not translate or advance"),
         (Route(RouteStop::Page), "the engine's store routing stopped: a load's page could not be measured or cut"),
+        (
+            Route(RouteStop::Erase),
+            "the engine's store routing refused it: a write erases the wires' or a worker opening's record",
+        ),
+        (Route(RouteStop::Key), "the engine's store routing refused it: a forge record's key did not encode"),
     ] {
         let words = commit_why(u64::MAX, why);
         assert_eq!(words, expected, "{why:?}");
@@ -397,6 +402,23 @@ fn every_commit_cause_has_bounded_content_free_words_and_a_whole_stop_line() {
             (format!("temper-engine serve: commit 18446744073709551615 failed: {expected}\n"), 1),
             "{why:?}",
         );
+    }
+}
+
+#[test]
+fn a_store_refusal_line_names_its_load_and_only_a_named_task() {
+    use temper_engine_service::{LoadKind, LoadRefusal, LoadTable, LoadWhy, Note};
+    for (kind, task, why, words) in [
+        (
+            LoadKind::Read,
+            Some(12),
+            LoadWhy::Full { table: LoadTable::Read, held: 6, room: 6 },
+            "kind=read load=7 task=12 why=read room full (6 of 6)",
+        ),
+        (LoadKind::Page, None, LoadWhy::Range, "kind=page load=7 why=range did not translate"),
+    ] {
+        let note = Note::StoreRequestRefused(LoadRefusal { kind, load: skein_lib::Token::new(7), task, why });
+        assert_eq!(note_line("temper-engine", note), format!("temper-engine serve: store request refused {words}\n"));
     }
 }
 

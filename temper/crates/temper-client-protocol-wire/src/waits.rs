@@ -78,6 +78,7 @@ pub const THING_HELD_ANSWER: u32 = 13;
 pub const THING_MESSAGE_ROOM: u32 = 14;
 pub const THING_FRESH_READS: u32 = 16;
 pub const THING_PERSON: u32 = 17;
+pub const THING_OWNER_SIGN_OFF: u32 = 18;
 
 #[must_use]
 pub const fn step_name(code: u32) -> Option<&'static [u8]> {
@@ -156,6 +157,7 @@ pub const fn thing_name(code: u32) -> Option<&'static [u8]> {
         THING_HELD_ANSWER => Some(b"held answer to question"),
         THING_MESSAGE_ROOM => Some(b"message room of task"),
         THING_PERSON => Some(b"person"),
+        THING_OWNER_SIGN_OFF => Some(b"the owners' sign-off of project"),
         _ => None,
     }
 }
@@ -174,13 +176,16 @@ pub const fn thing_suffix(code: u32) -> &'static [u8] {
         THING_LANDING_MAKE => b"'s make, refused by jig",
         THING_WRITE_RECORD => b" writes",
         THING_FRESH_READS => b"'s fresh reads",
+        THING_OWNER_SIGN_OFF => b"'s .temper/",
         _ => b"",
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{THING_FRESH_READS, THING_LANDING_MAKE, THING_LANDINGS, thing_name, thing_suffix};
+    use super::{
+        THING_FRESH_READS, THING_LANDING_MAKE, THING_LANDINGS, THING_OWNER_SIGN_OFF, thing_name, thing_suffix,
+    };
     use alloc::boxed::Box;
 
     fn named(code: u32, number: &[u8]) -> Box<[u8]> {
@@ -226,6 +231,12 @@ mod tests {
     fn names_the_forges_fresh_reads() {
         assert_eq!(named(16, b"1").as_ref(), b"forge 1's fresh reads");
         assert_eq!(THING_FRESH_READS, 16);
+    }
+
+    #[test]
+    fn names_the_projects_owner_sign_off() {
+        assert_eq!(named(18, b"2").as_ref(), b"the owners' sign-off of project 2's .temper/");
+        assert_eq!(THING_OWNER_SIGN_OFF, 18);
     }
 
     #[test]

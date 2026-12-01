@@ -1,6 +1,6 @@
 # service-routing: status
 
-2026-11-22. Where the tree's code lags or departs from [service-routing.md](service-routing.md).
+2026-12-01. Where the tree's code lags or departs from [service-routing.md](service-routing.md).
 
 - **Not yet:**  the box upgrade commands remain `binaries.status.md` (Not yet, the whole document). The restored-forge link gap remains `../domain/root-restart.status.md`, 1.1. 1: the setup adapter's close kept as requested apart from `Close` sent, and sent once the host's room permits: `close()` sends `Close` at once (`temper-service/src/setup.rs`).
 - **Departs:**  the group-file departure remains `forge/engine.status.md`, 2 and 8. 1, 2: `temper-worker-domain/src/translate.rs` rebuilds smith's `SourceName` with `.expect("same source name grammar")`, so a stored name smith refuses aborts the process, where `jig/crates/jig-protocol-worker-agents/src/sources.rs` answers its command `Unconfigured`; no reason is recorded.  the retired cluster-description departure remains `cluster.status.md`, 5 and 6.

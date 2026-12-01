@@ -7,9 +7,6 @@ license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-[features]
-test-access = ["jig-domain-core/test-access"]
-
 [dependencies]
 temper-engine-domain-boundary.workspace = true
 temper-charter-set.workspace = true
@@ -53,7 +50,6 @@ temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-forge-issues.workspace = true
 
 [dev-dependencies]
-jig-domain-core = { workspace = true, features = ["test-access"] }
 temper-engine-step-kit.workspace = true
 skein-fake-forge-domain.workspace = true
 jig-test-profile.workspace = true

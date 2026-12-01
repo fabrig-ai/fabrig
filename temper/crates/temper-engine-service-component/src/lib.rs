@@ -199,6 +199,7 @@ pub struct SetupStep {
 /// Operator diagnostics taken by the shell (protocol/forge/engine.md, 3).
 #[derive(PartialEq, Eq, Debug)]
 pub enum Note {
+    StoreRequestRefused(LoadRefusal),
     ProjectCharters(temper_engine_domain::ProjectChartersDiagnostic),
     WorkClassesUnreadable(temper_engine_domain::WorkClassesDiagnostic),
     UnreadableAreas {

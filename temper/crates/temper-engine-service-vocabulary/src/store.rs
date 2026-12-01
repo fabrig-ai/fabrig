@@ -2,6 +2,7 @@
 //! jig's protocol/store/README.md, 8).
 mod ranges;
 pub mod route;
+mod task;
 mod unreadable;
 mod window;
 use jig_protocol_store as protocol;
