@@ -244,6 +244,7 @@ pub enum Word {
     KeyCalls,
     CallsShown,
     CallsHide,
+    CallsShow,
     WelcomePending,
     DownloadBox,
     DownloadOnce,
@@ -253,7 +254,7 @@ pub enum Word {
     DownloadMinutes,
     DownloadWaiting,
 }
-pub(crate) const ALL: [Word; 242] = [
+pub(crate) const ALL: [Word; 243] = [
     Word::Title,
     Word::State,
     Word::QuitKeys,
@@ -488,6 +489,7 @@ pub(crate) const ALL: [Word; 242] = [
     Word::KeyCalls,
     Word::CallsShown,
     Word::CallsHide,
+    Word::CallsShow,
     Word::WelcomePending,
     Word::DownloadBox,
     Word::DownloadOnce,
@@ -796,6 +798,7 @@ impl Word {
             Self::KeyCalls => 268,
             Self::CallsShown => 269,
             Self::CallsHide => 270,
+            Self::CallsShow => 271,
             Self::WelcomePending => 280,
             Self::DownloadBox => 281,
             Self::DownloadOnce => 282,
@@ -987,6 +990,7 @@ impl Word {
             Self::KeyCalls => (&[b"Ctrl-t shows or hides every call"], &[]),
             Self::CallsShown => (&[b"every call shown"], &[]),
             Self::CallsHide => (&[b"Ctrl-t hides them"], &[]),
+            Self::CallsShow => (&[b"Ctrl-t shows every call"], &[]),
             Self::KeyClose => (&[b"Ctrl+C closes temper"], &[]),
             Self::Else => (&[b"Tell it something else"], &[]),
             Self::Dots => (&[b"\xe2\x80\xa6"], &[]),

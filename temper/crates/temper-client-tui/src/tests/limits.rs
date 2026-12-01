@@ -213,6 +213,7 @@ fn the_trees_fit_their_limits() {
         (Word::KeyCalls, &[][..], b"Ctrl-t shows or hides every call".as_slice()),
         (Word::CallsShown, &[][..], b"every call shown".as_slice()),
         (Word::CallsHide, &[][..], b"Ctrl-t hides them".as_slice()),
+        (Word::CallsShow, &[][..], b"Ctrl-t shows every call".as_slice()),
         (Word::KeyClose, &[][..], "Ctrl+C closes temper".as_bytes()),
         (Word::Else, &[][..], "Tell it something else".as_bytes()),
         (Word::Dots, &[][..], "…".as_bytes()),

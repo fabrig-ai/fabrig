@@ -267,7 +267,9 @@ chat, the running line above them.
     *The quiet line*); on a talk with the person's talk open, its length
     and cost (`talk.md`, section 1); on a chat or a talk while every call
     is shown, "every call shown" and "Ctrl-t hides them" (`tui-hint`;
-    `chat.md`, section 1, *Every call shown*); while
+    `chat.md`, section 1, *Every call shown*), and in their place while
+    the calls are folded and the conversation holds a run of calls,
+    "Ctrl-t shows every call" (`tui-hint`), with no run no hint; while
     something needs the person, "1 needs you", "3 need you", or "3+
     need you" where the read is cut (`tui-signal`): on the launchpad
     across the person's projects, as its Needs you and its walk are
@@ -285,7 +287,7 @@ chat, the running line above them.
   (section 3); then, where the quiet line's two halves, two spaces between them and its
   padding are wider than the window's columns, it leaves out "/needs"
   and its " · ", on a chat or a talk "every call shown" and "Ctrl-t
-  hides them" together, on a chat the pane's goal part and then its Ctrl-o
+  hides them" together, or "Ctrl-t shows every call", on a chat the pane's goal part and then its Ctrl-o
   words, each with its " · " (`design-session.md`, section 1), then the closed line
   and its " · ", and skein cuts what
   still does not fit from the left half's end, so the link's state, at
