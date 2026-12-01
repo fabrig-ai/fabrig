@@ -1,6 +1,6 @@
 # look: status
 
-2026-11-21. Where the tree's code lags or departs from [look.md](look.md).
+2026-12-01. Where the tree's code lags or departs from [look.md](look.md).
 
 - **Not yet:** *Day and night*, *The switch*: the `night-switch-top`
   request's rendered comparison follows landing on main, owned by temper/ui
@@ -21,11 +21,14 @@
   lowercase letters' height, at 1366 by 745 and 761 wide. The stylesheet
   and view tests check the rules and tree, not rendered equality;
   compilation and print checks establish no rendered equality either.
+- **Not yet:** 7, *One column width*: Home's, Chats', Needs you's, the
+  public pages' and the settings column are 720 px, and Work's and Tell's
+  boxes 816 px, each its own number [in flight: change 29700].
 
 
 - **Departs:** the whole document: Home uses the greenfield mock's own scale, as the
   project's frame and Goals do, where the general main's scale says
-  14/12: its column is 720 px, body 15 px, headline 32 px (25 px on a
+  14/12: its column is 760 px (7, *One column width*), body 15 px, headline 32 px (25 px on a
   phone), facts 13.5 px and byline 12 px. The greenfield target is the
   user's look (`greenfield/README.md`); `temper.css` scopes these rules
   under `temper-home`.

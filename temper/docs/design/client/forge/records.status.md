@@ -3,6 +3,9 @@
 2026-12-01. Where the tree's code lags or departs from [records.md](records.md).
 
 - **Departs:** 4: a change at `queued` that waits out of its queue for a sign-off holds no place in it (`../../domain/forge/queues.md`), yet its panel's `queued` carries a place, counted as though the change were queued (`temper-engine-domain-forge`'s `panel.rs`, `queue_place`), and the web and terminal change pages print it. `change show` prints the change's own `sign-off` wait in its place instead (`../ctl/areas-forges.md`, 1). Why: the panel's `Queued` has no form for a change holding no place, and the pages have no words for one; the request of 2026-12-01 asked for ctl alone. The goal's design, 2026-12-01.
+- **Not yet:** 6, *The goal it started*: `Decision` has no
+  `goal_title`, and the engine joins no goal's title onto a row [in
+  flight: change 29707].
 
 
 
