@@ -140,7 +140,6 @@ fn a_merge_jobs_spec_is_its_command_and_its_two_commits() {
             let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).unwrap();
             assert_eq!(decoded.command.as_ref(), b"fabrig/.temper/hooks/merge");
             assert!(decoded.find && !decoded.refusal);
-            assert!(decoded.fallback.is_empty());
             let expected = alloc::format!(
                 "{{\"version\":1,\"head\":\"{}\",\"base\":\"{}\"}}",
                 core::str::from_utf8(head_text).unwrap(),
@@ -163,7 +162,6 @@ fn a_close_jobs_spec_is_its_command_and_its_request() {
     let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("job spec");
     assert_eq!(decoded.command.as_ref(), b"fabrig/.temper/hooks/close");
     assert!(decoded.find && decoded.refusal);
-    assert!(decoded.fallback.is_empty());
     assert_eq!(decoded.request.as_ref(), request);
     let bound = u32::try_from(bytes.len()).expect("bounded spec");
     assert_eq!(forge::jobs::close(b"fabrig", request, bound), Some(bytes));

@@ -281,7 +281,6 @@ fn a_job_spec_that_does_not_decode_reaches_the_root_undecodable() {
         result: 512,
         outdated: true,
         find: true,
-        fallback: b"fabrig/.temper/close".as_slice().into(),
     };
     let valid = valid.encode(&v1::CEILINGS).unwrap();
     let mut trailing = Writer::new(valid.len().checked_add(1).unwrap());
@@ -548,7 +547,6 @@ fn finish_spec_decodes_and_its_result_keeps_whole_paths_within_the_bound() {
         result: 512,
         outdated: false,
         find: false,
-        fallback: Box::new([]),
     };
     let bytes = spec.encode(&v1::CEILINGS).unwrap();
     assert_eq!(

@@ -19,7 +19,6 @@ fn find_hook(repository: &[u8], hook: &[u8], request: Box<[u8]>, refusal: bool) 
         result: if refusal { CLOSE_RESULT_BYTES } else { DEFAULT_JOB_RESULT_BYTES },
         outdated: refusal,
         find: true,
-        fallback: Box::new([]),
     }
 }
 
@@ -74,7 +73,6 @@ pub fn head(goal: u64, source: &Commit, base: &Commit, bound: u32) -> Option<Box
             result: DEFAULT_JOB_RESULT_BYTES,
             outdated: false,
             find: false,
-            fallback: Box::new([]),
         },
         bound,
     )
@@ -99,7 +97,6 @@ pub fn finish(bound: u32, result: u32, hook: bool, push: bool) -> Option<Box<[u8
             result,
             outdated: false,
             find: false,
-            fallback: Box::new([]),
         },
         bound,
     )

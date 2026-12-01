@@ -64,7 +64,6 @@ fn limits_take_each_bound_from_its_source_field() {
             documents_item_destination_some: 16,
             job_spec_command: 4096,
             job_spec_request: 1_048_576,
-            job_spec_fallback: 4096,
             repository_save_some: 16,
             guide_repository: 256,
             guide_commit: 256,
@@ -120,9 +119,9 @@ fn limits_take_each_bound_from_its_source_field() {
 /// temper/docs/design/protocol/tooling.md, 2 and 6, and wires.md, 8: job spec bytes are bounded.
 #[test]
 fn a_job_specs_fields_stop_at_their_bounds_when_encoded_and_decoded() {
-    use v1::paths::{JOB_SPEC_COMMAND, JOB_SPEC_FALLBACK, JOB_SPEC_REQUEST};
-    let limits = v1::Limits { job_spec_command: 8, job_spec_request: 16, job_spec_fallback: 8, ..fixtures::limits() };
-    for (path, bound) in [(JOB_SPEC_COMMAND, 8_usize), (JOB_SPEC_REQUEST, 16), (JOB_SPEC_FALLBACK, 8)] {
+    use v1::paths::{JOB_SPEC_COMMAND, JOB_SPEC_REQUEST};
+    let limits = v1::Limits { job_spec_command: 8, job_spec_request: 16, ..fixtures::limits() };
+    for (path, bound) in [(JOB_SPEC_COMMAND, 8_usize), (JOB_SPEC_REQUEST, 16)] {
         for past in [false, true] {
             let length = bound.checked_add(usize::from(past)).expect("test length");
             let mut value = v1::JobSpec {
@@ -132,15 +131,12 @@ fn a_job_specs_fields_stop_at_their_bounds_when_encoded_and_decoded() {
                 result: 512,
                 outdated: false,
                 find: true,
-                fallback: b"other".as_slice().into(),
             };
             let bytes = skein_lib::bytes::zeroed(length);
             if path == JOB_SPEC_COMMAND {
                 value.command = bytes;
-            } else if path == JOB_SPEC_REQUEST {
-                value.request = bytes;
             } else {
-                value.fallback = bytes;
+                value.request = bytes;
             }
             let built = value.encode(&limits);
             let bytes = value.encode(&v1::CEILINGS).expect("within schema ceilings");

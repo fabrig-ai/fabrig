@@ -136,7 +136,6 @@ pub(super) fn find_spec(job: &host::JobAssignment) -> temper_protocol_worker_wir
     let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("merge job spec");
     assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/merge");
     assert!(spec.find);
-    assert!(spec.fallback.is_empty());
     assert!(!spec.refusal);
     spec
 }
