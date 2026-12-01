@@ -4,6 +4,7 @@ use std::path::Path;
 
 use fabrig_boundary::cli::{
     Binary, Exception, binaries, judged, layout_findings, main_findings, manifest_findings, members, source_path,
+    test_access_findings,
 };
 
 #[test]
@@ -101,7 +102,7 @@ fn features_are_found_in_every_dependency_form_and_only_external_root_entries_ar
             "[dependencies]\ndemo = { path = 'demo', version = 'features # optional', package = 'features' } # features = []\n",
             vec![],
         ),
-        (false, "[package.metadata]\nfeatures = []\noptional = true\n", vec![]),
+        (false, "[package.metadata]\nfeatures = []\noptional = true\n", vec!["features"]),
         (
             true,
             "[workspace.dependencies]\ndemo = { version = '1', features = ['one', 'two'], optional = true }\n",
@@ -120,35 +121,94 @@ fn features_are_found_in_every_dependency_form_and_only_external_root_entries_ar
 }
 
 #[test]
-fn only_test_access_is_permitted_in_test_dependencies() {
+fn no_member_is_exempt_from_the_feature_rule() {
     let core = "jig/crates/jig-domain-core/Cargo.toml";
     let member = "jig/examples/member/Cargo.toml";
     let world = "jig/tests/world/Cargo.toml";
     for (manifest, source, expected) in [
-        (core, "[features]\ntest-access = []\n", None),
-        (core, "[features]\ntest-access = []\nother = []\n", Some("[features]")),
-        (member, "[features]\ntest-access = []\n", Some("[features]")),
-        (member, "[dev-dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n", None),
-        (world, "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n", None),
+        (core, "[features]\ntest-access = []\n", "[features]"),
+        (core, "[features]\ntest-access = []\nother = []\n", "[features]"),
+        (member, "[features]\ntest-access = []\n", "[features]"),
+        (
+            member,
+            "[dev-dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n",
+            "jig-domain-core",
+        ),
+        (
+            world,
+            "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n",
+            "jig-domain-core",
+        ),
         (
             member,
             "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n",
-            Some("jig-domain-core"),
+            "jig-domain-core",
         ),
         (
             world,
             "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access', 'other'] }\n",
-            Some("jig-domain-core"),
+            "jig-domain-core",
         ),
         (
             world,
             "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access'], optional = true }\n",
-            Some("jig-domain-core"),
+            "jig-domain-core",
         ),
+        (
+            member,
+            "[dependencies]\njig-domain-core = { workspace = true, default-features = false }\n",
+            "jig-domain-core",
+        ),
+        (member, "[[test]]\nname = 'suite'\nrequired-features = ['test-access']\n", "required-features"),
+        (member, "[[bin]]\nname = 'demo'\n'required-features' = []\n", "required-features"),
+        (member, "package.metadata.nested = [{ 'default-features' = true }]\n", "default-features"),
+        (member, "dependencies = { demo = { workspace = true, features = [] } }\n", "demo"),
     ] {
-        let expected: Vec<_> = expected.into_iter().map(|finding| format!("{manifest}: {finding}")).collect();
-        assert_eq!(manifest_findings(manifest, source, false).expect("the fixture reads"), expected, "{source}");
+        assert_eq!(
+            manifest_findings(manifest, source, false).expect("the fixture reads"),
+            [format!("{manifest}: {expected}")],
+            "{source}"
+        );
     }
+}
+
+#[test]
+fn only_test_paths_and_core_declarations_may_name_test_access() {
+    let source = "\n// some Rust\nuse jig_domain_core::test_access;\n";
+    for path in [
+        "jig/crates/jig-domain-core/src/lib.rs",
+        "jig/crates/jig-domain-core/src/test_access.rs",
+        "jig/testing/kit/src/a.rs",
+        "jig/tests/world/src/a.rs",
+        "tests/boundary/src/a.rs",
+        "temper/crates/demo/src/tests/a.rs",
+        "temper/crates/demo/src/route/tests.rs",
+        "temper/crates/demo/tests/suite.rs",
+    ] {
+        assert!(test_access_findings(path, source).is_empty(), "{path}");
+    }
+    for path in [
+        "temper/crates/demo/src/lib.rs",
+        "temper/crates/demo/src/test_access.rs",
+        "temper/crates/demo/src/testing/a.rs",
+        "temper/crates/demo/src/not_tests/a.rs",
+        "jig/crates/jig-domain-core/src/routing/lib.rs",
+    ] {
+        assert_eq!(test_access_findings(path, source), [format!("{path}:3: only test sources may name test_access")]);
+    }
+}
+
+#[test]
+fn the_test_access_rule_reads_whole_words_in_comments_and_strings_too() {
+    let path = "temper/crates/demo/src/lib.rs";
+    let source = "// test_access_more or more_test_access\n// test_access\nconst NAME: &str = \"test_access\";\n";
+    assert_eq!(
+        test_access_findings(path, source),
+        [
+            format!("{path}:2: only test sources may name test_access"),
+            format!("{path}:3: only test sources may name test_access")
+        ]
+    );
 }
 
 #[test]

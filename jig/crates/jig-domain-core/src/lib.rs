@@ -29,10 +29,8 @@ pub mod runs;
 pub mod settings;
 pub mod start;
 mod stored;
-#[cfg(feature = "test-access")]
+#[doc(hidden)]
 pub mod test_access;
-#[cfg(all(test, not(feature = "test-access")))]
-mod test_access;
 #[cfg(test)]
 mod tests;
 use jig_domain_core_vocabulary::translate;

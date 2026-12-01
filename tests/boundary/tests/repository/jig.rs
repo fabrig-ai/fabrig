@@ -9,11 +9,6 @@ fn the_kit_inherits_from_the_workspace_manifest_above_it() {
 }
 
 #[test]
-fn production_manifests_do_not_enable_test_access() {
-    repository::test_access::production_manifests_do_not_enable_test_access(&workspace());
-}
-
-#[test]
 fn the_store_codecs_world_is_among_the_workspace_worlds() {
     repository::the_store_codecs_world_is_among_the_workspace_worlds(&workspace());
 }
