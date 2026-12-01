@@ -83,6 +83,7 @@ fn a_refused_connector_read_is_answered_without_a_handout() {
                 read.description(connector.0, &env.limits.observability.vocabulary),
             ))]),
             named_tasks: Box::new([]),
+            answers: None,
         },
     };
     let mut out = Queue::uncapped();

@@ -202,6 +202,7 @@ fn tool_call_with_part(
             caller: Box::new(caller),
             disposition: if decided.is_some() { Disposition::Decided } else { Disposition::Fresh },
             named_tasks: Box::new([]),
+            answering: None,
         },
         decided,
     );

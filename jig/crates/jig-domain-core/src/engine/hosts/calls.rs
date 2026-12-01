@@ -98,7 +98,7 @@ pub(in crate::engine) fn call(
             let reader = Reader::Run { to, key, standing };
             core_event(core, env, CoreEvent::Read { reader, read }, out);
         }
-        Decoded::Staged { connector, owner, checks, named_tasks, .. } => {
+        Decoded::Staged { connector, owner, checks, named_tasks, answers, .. } => {
             if !crate::request_context::fits(&env.limits, &named_tasks) {
                 drop_owner(connector, owner, out);
                 let answer = SettledAnswer::Host { error: true, body: copy_of(b"too many named tasks") };
@@ -133,7 +133,12 @@ pub(in crate::engine) fn call(
             }
             let deadline = Wall::from_nanos(env.wall.as_nanos().saturating_add(deadline.as_nanos()));
             let named_tasks = crate::request_context::read(core, &named_tasks);
-            let ask = requests::Ask::Call { owner, to, key, deadline, caller, disposition, named_tasks };
+            let answering = if let Some(question) = answers {
+                Some(requests::Answering { question, asker: question_asker(core, key.task, question) })
+            } else {
+                None
+            };
+            let ask = requests::Ask::Call { owner, to, key, deadline, caller, disposition, named_tasks, answering };
             out.push(match disposition {
                 requests::Disposition::Decided => {
                     let part = core.call_parts.get(&key).expect("decided call has a retained part");
@@ -172,6 +177,17 @@ pub(super) fn caller(core: &Core, limits: &Limits, task: u64) -> Option<Box<requ
         roster,
         tail_priority,
     }))
+}
+
+fn question_asker(core: &Core, chat: u64, question: u64) -> Option<Box<jig_domain_contract::ops::RunContext>> {
+    let row = core.tasks.task(chat)?;
+    let person = core.conversation_requester(row)?;
+    let ticket = core.tasks.question_ticket(chat, question)?;
+    if ticket.asked == chat && ticket.by.is_none() && core.people.question_person(chat, question) == Some(person) {
+        core.tasks.task_context(ticket.asker)
+    } else {
+        None
+    }
 }
 
 fn drop_staged(decoded: Decoded, out: &mut Queue<Request>) {

@@ -577,6 +577,7 @@ fn a_forge_call_during_project_deletion_is_forbidden() {
             caller: Box::new(caller),
             disposition: requests::Disposition::Fresh,
             named_tasks: Box::new([]),
+            answering: None,
         },
         None,
     );

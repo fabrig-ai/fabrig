@@ -797,6 +797,7 @@ fn staged(attempt: Token, name: &[u8]) -> host::In {
             recorded: true,
             checks: Box::new([]),
             named_tasks: Box::new([]),
+            answers: None,
         },
     )
 }

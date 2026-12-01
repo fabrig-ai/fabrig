@@ -130,6 +130,7 @@ fn take_up(engine: &mut Engine, env: &Env<Limits>, position: u32) -> Box<request
                     recorded: false,
                     checks: Box::new([]),
                     named_tasks: Box::new([]),
+                    answers: None,
                 },
             })),
         ),

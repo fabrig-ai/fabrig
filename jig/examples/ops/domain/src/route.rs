@@ -157,6 +157,7 @@ fn event_in(
                         recorded: writes,
                         checks,
                         named_tasks: Box::new([]),
+                        answers: None,
                     },
                 })),
             )));

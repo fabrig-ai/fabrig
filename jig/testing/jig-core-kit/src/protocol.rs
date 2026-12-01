@@ -182,6 +182,7 @@ impl Stand {
             recorded: true,
             checks: Box::new([]),
             named_tasks: Box::new([]),
+            answers: None,
         }
     }
 

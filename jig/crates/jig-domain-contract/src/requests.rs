@@ -111,6 +111,14 @@ pub struct NamedTask {
     pub context: Option<Box<RunContext>>,
 }
 
+/// A question the calling task names as one it answers.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct Answering {
+    pub question: u64,
+    /// The asking task's context if the question is open for this conversation and its requester.
+    pub asker: Option<Box<RunContext>>,
+}
+
 /// What remains for a connector to do with a call. A settled answer goes
 /// straight back to its host, so it never reaches the connector here.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -179,6 +187,7 @@ pub enum Ask {
         caller: Box<Caller>,
         disposition: Disposition,
         named_tasks: Box<[NamedTask]>,
+        answering: Option<Answering>,
     },
     /// Operation that ends later: take up the admitted ask under `owner`.
     /// Answer through `Hosting::Asked`.

@@ -125,6 +125,7 @@ fn refuse_checks(
             recorded: false,
             checks,
             named_tasks: Box::new([]),
+            answers: None,
         },
     );
     let mut out = host(engine, env, FIRST, input);

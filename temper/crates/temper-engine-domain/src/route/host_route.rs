@@ -163,7 +163,7 @@ fn stage(
             Staged { task, attempt, name: name.into(), tool: tool.into(), body, reply_bound, first_read_check },
         )
         .expect("the staged call lives only through its fence");
-    host::Decoded::Staged { owner, connector, completion, position, recorded, checks, named_tasks }
+    host::Decoded::Staged { owner, connector, completion, position, recorded, checks, named_tasks, answers: None }
 }
 
 fn call_checks(domain: &Domain, task: u64, attempt: u64, tool: &crate::Tool) -> (Box<[host::CallCheck]>, u32) {

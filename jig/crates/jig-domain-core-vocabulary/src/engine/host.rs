@@ -107,6 +107,8 @@ pub enum Decoded {
         checks: Box<[CallCheck]>,
         /// Task numbers read by the connector, bounded by `tasks.references`.
         named_tasks: Box<[u64]>,
+        /// The question the call names as one it answers on behalf of its calling task.
+        answers: Option<u64>,
     },
     /// The protocol layer answered the call itself, including decode errors.
     Answered(SettledAnswer),

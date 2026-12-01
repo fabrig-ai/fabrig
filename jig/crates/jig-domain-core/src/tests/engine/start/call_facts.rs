@@ -151,6 +151,7 @@ fn call(task: u64, attempt: u64, position: u32) -> Event {
                 recorded: false,
                 checks: Box::new([]),
                 named_tasks: Box::new([]),
+                answers: None,
             },
         })),
     )
