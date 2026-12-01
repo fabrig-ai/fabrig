@@ -220,8 +220,8 @@ what the engine hears and asks for; what the core decides with inside is its own
   (`jig-domain-core/src/routing/timers.rs`). A task's activation is one of these timers,
   `Timer::Activate`, which starts new work (`preparation.md`, 2).
 - **`idle(engine)`** says the engine has nothing to do until an input comes or a deadline passes
-  (`temper/docs/design/draft/jig-domain-api.md`, 4.4): it owes no finishing (the six reasons of
-  `../root.md`, 3), and, while the core is not stopping, its fleet has nothing ready to resume, a
+  (`temper/docs/design/draft/jig-domain-api.md`, 4.4): it owes no finishing (nothing `finish`
+  would append, `../root.md`, 3), and, while the core is not stopping, its fleet has nothing ready to resume, a
   placement counting only while the core is not settling, as the fleet's resumption places. What
   waits for a peer's answer (a load, a host's record, a connector's answer) or for a deadline
   leaves it idle. Not idle, the engine has a decision to make now; a root makes it by firing
@@ -243,11 +243,13 @@ what the engine hears and asks for; what the core decides with inside is its own
   `party::In::class`, `application::In::class`, `host::In::class` and `host::Hosting::class`, which
   `class` reads. These are the only admission classes: no engine input answers a `new_work` of
   its own, and `jig-domain-link` keeps no class, its `LinkUp::new_work` read by `host::In::class`.
-  A timer keeps its `new_work`, since `due` and `next_deadline` admit timers by `Admit`. No
-  connector names a class: a root classes its connectors' events itself (`../root.md`, 3).
+  A timer keeps its `new_work`, since `due` and `next_deadline` admit timers by `Admit`. A
+  connector classes its own events by the same rule, `Class` being the contract's
+  (`../connectors.md`, 2), so a root's admission has one arm per child (`../root.md`, 3).
 - **Where they live.** `Engine` and the functions are the `engine` module of `jig-domain-core`;
-  `Event`, `Request`, `Peer`, `Admit`, `Class` and `class` are the same module of
-  `jig-domain-core-vocabulary`, which the core's re-exports whole (`README.md`, 3). The core's
+  `Event`, `Request`, `Peer`, `Admit` and `class` are the same module of
+  `jig-domain-core-vocabulary`, which re-exports `Class` from `jig-domain-contract` and which the
+  core's re-exports whole (`README.md`, 3). The core's
   crate root re-exports the engine's functions with `Event`, `Request` and `Peer`, so a root
   writes `core::step` and `core::Request::Write`
   (`temper/docs/design/draft/jig-domain-api.md`, 11); a port's own enums keep their names inside
@@ -257,9 +259,19 @@ what the engine hears and asks for; what the core decides with inside is its own
 
 - **`Event` by peer, `Request` by mark then peer** (`temper/docs/design/draft/jig-domain-api.md`,
   4.2 and 5). `Event` is `Store`, `Connector`, `Host`, `Hosting`, `Party`, `Account`,
-  `Application` and `Resume`; `Request` is `Write`, `Ask`, `Held(Peer)` and `Now(Peer)`, its peers
-  `Store`, `Connector`, `Host`, `Hosting`, `Party`, `Account`, `Application` and `Resume`. Each
-  output keeps the mark the core gives it (1.2), and the root keeps it (`../root.md`, 3).
+  `Application` and `Resume`; `Request` is `Write`, `Ask`, `AskApplication`, `AskDecided`,
+  `Held(Peer)` and `Now(Peer)`, its peers `Store`, `Connector`, `Host`, `Hosting`, `Party`,
+  `Account`, `Application` and `Resume`. Each output keeps the mark the core gives it (1.2), and
+  the root keeps it (`../root.md`, 3).
+- **Two asks beside `Ask`,** each answered within the decision:
+  - **`AskApplication(JudgeEntrance)`:** where the declarations say `judges_entrances`, the
+    application judges a party's role or settings act before the engine admits it, answering
+    `application::In::EntranceJudged` (`peers.md`, 5.2): its rule over jig's roles and settings,
+    which no connector owns.
+  - **`AskDecided(connector, requests::Ask, CallPart)`:** a staged call decided but not yet
+    rendered (`requests::Disposition::Decided`), with the part the engine keeps of it
+    (`executors-tools.md`, 1), so its connector renders that decision (`decoding.md`, 7); the
+    part is the engine's, which the contract can't name.
 - **Skein's names** for a step machine's input and output (`skein/docs/foundation/programming-model.md`,
   3), so an application's author meets the same two words in jig as in every machine they write
   (`temper/docs/design/draft/jig-domain-api.md`, 4.1).
