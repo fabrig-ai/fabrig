@@ -444,7 +444,10 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
   to a package for the repository step (A, below). A named binary that
   is no test binary of the workspace is refused, naming the line:
   `pre-pr: .config/gate/read-by-tests.txt:LINE: BINARY names no test
-  binary`. A read across packages that no line declares is the
+  binary`; the repository step's
+  `layers::every_path_reader_is_a_test_binary` refuses one at every
+  gate, in the same words, whether or not a change matches its line.
+  A read across packages that no line declares is the
   repository step's guard's to count (`tools/repository-step/design.md`, 4).
 - **The repository step (A):** fabrig-boundary's test program
   `repository` alone, where fabrig-boundary is a member; where it is

@@ -38,7 +38,7 @@ The step reads the repository once per process, through `fabrig_boundary::snapsh
 - **Module trees:** `shared_test_code` and `sizes` share one module-tree reader per process, its scans keyed by file, root role and owner package (`tools/crates/design.md`, 3).
 - **Parses:** `skein_worlds`, `schema_texts`, `check_counts` and `codec_arrays` tokenize or parse with `syn` only the files a byte prefilter keeps.
 - **Tokens:** `reads`, `codec_impls`, `fixture_paths`, `generated_tests` and `configuration` check substrings before they tokenize, and take each file's text from the snapshot.
-- **jig's family** builds one inventory per process that its sixteen vocabulary parts share: the files, their parts and the schema names they check. Its attribute rule decodes only the files whose bytes hold an attribute it refuses.
+- **jig's family** builds one inventory per process that its sixteen vocabulary parts share: the files, their parts and the schema names they check. Its attribute rule splits into lines only the files whose text holds an attribute it refuses.
 - **Optimized:** fabrig-boundary, jig-boundary and skein-codegen, and `syn`, `proc-macro2`, `memchr` and `aho-corasick`, which their scans run on, build at `opt-level = 3` in the root `Cargo.toml`'s development profile. Which compiler backend a host builds them with is that host's own cargo configuration, outside the repository.
 - **No timing test:** the run's summary line gives the step's cost (section 5).
 
