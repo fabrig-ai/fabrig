@@ -82,7 +82,7 @@ pub(super) fn kind(path: &[String]) -> Option<Kind> {
             "variable" | "program" | "file" | "format" | "client_id" | "scope" | "redirect_uri" | "authorization_url"
             | "token_url" | "issuer" | "keys_url" | "revocation_url",
         ]
-        | ["workspace", "conventions", "guide" | "checks"]
+        | ["workspace", "conventions", "guide" | "hooks"]
         | ["trace", "path"] => Some(Kind::Text(4096)),
         ["endpoints", _, "headers", _] => Some(Kind::Text(8192)),
         ["endpoints" | "accounts", _, "trust", "der" | "pem"] | ["environment", "inherit"] | ["build", "caches"] => {

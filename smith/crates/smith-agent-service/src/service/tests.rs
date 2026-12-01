@@ -220,14 +220,14 @@ fn diagnostic_success(agent: &mut Service) {
 #[test]
 fn a_colocated_host_gets_typed_machine_terminals_without_an_agent_channel() {
     let mut effects = Effects::new(configuration(), 1).expect("bounded effects");
-    effects.request(smith_domain::Lower::Probe {
+    effects.request(smith_domain::Lower::ProbeHooks {
         owner: Token::new(17),
         at: run::Place { root: Token::new(19), path: Box::from(b"checks".as_slice()) },
         deadline: Time::from_nanos(50),
     });
     effects.iterate(Time::ZERO, Wall::EPOCH);
     effects.iterate(Time::ZERO, Wall::EPOCH);
-    let Some(smith_domain::Below::Probed { owner, executable: false }) = effects.event() else {
+    let Some(smith_domain::Below::HooksProbed { owner, hooks: Some(run::Hooks::UNREADABLE) }) = effects.event() else {
         panic!("typed machine terminal")
     };
     assert_eq!(owner, Token::new(17));
@@ -275,12 +275,12 @@ fn io_routes_preserve_component_owner_and_retire_on_close() {
 fn machine_terminal_and_channel_message_keep_their_domain_names() {
     let mut service = service();
     let owner = Token::new(42);
-    enter(&mut service, Input::Machine(machine::ToDomain::Probed { owner, executable: true }));
+    enter(&mut service, Input::Machine(machine::ToDomain::HooksProbed { owner, hooks: Some(run::Hooks::UNREADABLE) }));
     component_up(&mut service.stages, Some(&mut service.frame));
     match service.stages.domain_events.pop().expect("terminal") {
-        domain::Event::Below(smith_domain::Below::Probed { owner: observed, executable }) => {
+        domain::Event::Below(smith_domain::Below::HooksProbed { owner: observed, hooks }) => {
             assert_eq!(observed, owner);
-            assert!(executable);
+            assert_eq!(hooks, Some(run::Hooks::UNREADABLE));
         }
         other => panic!("unexpected terminal: {other:?}"),
     }
@@ -787,14 +787,14 @@ fn a_one_entry_watermark_keeps_the_host_edge_capped_and_effects_progressing() {
     let mut config = configuration();
     config.limits.queue = 1;
     let mut effects = Effects::new(config, 1).expect("one-entry effects builds");
-    effects.request(smith_domain::Lower::Probe {
+    effects.request(smith_domain::Lower::ProbeHooks {
         owner: Token::new(17),
         at: run::Place { root: Token::new(19), path: Box::from(b"checks".as_slice()) },
         deadline: Time::from_nanos(50),
     });
     effects.iterate(Time::ZERO, Wall::EPOCH);
     effects.iterate(Time::ZERO, Wall::EPOCH);
-    let Some(smith_domain::Below::Probed { owner, executable: false }) = effects.event() else {
+    let Some(smith_domain::Below::HooksProbed { owner, hooks: Some(run::Hooks::UNREADABLE) }) = effects.event() else {
         panic!("one-entry effects reaches its typed terminal")
     };
     assert_eq!(owner, Token::new(17));

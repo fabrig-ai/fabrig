@@ -96,9 +96,7 @@ impl Memory {
                         Asked::Read { owner } => {
                             Event::Below(smith_domain::Below::Read { owner, read: smith_domain::run::Read::Missing })
                         }
-                        Asked::Probe { owner } => {
-                            Event::Below(smith_domain::Below::Probed { owner, executable: false })
-                        }
+                        Asked::Probe { owner } => Event::Below(smith_domain::Below::HooksProbed { owner, hooks: None }),
                         Asked::Complete { .. }
                         | Asked::Io { .. }
                         | Asked::Check { .. }

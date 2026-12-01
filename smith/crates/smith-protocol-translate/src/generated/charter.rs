@@ -281,11 +281,10 @@ pub fn contract_to_domain(record: smith_charter::v5::Contract) -> smith_domain::
 
 #[must_use]
 pub fn conventions_to_record(value: &smith_domain::run::Conventions) -> smith_charter::v5::Conventions {
-    let smith_domain::run::Conventions { guide: field_000000, checks: field_000001, hooks: field_000002 } = value;
+    let smith_domain::run::Conventions { guide: field_000000, hooks: field_000001 } = value;
     smith_charter::v5::Conventions {
         guide: field_000000.clone(),
-        checks: field_000001.clone(),
-        hooks: match field_000002 {
+        hooks: match field_000001 {
             Some(item) => {
                 let converted = item.clone();
                 Some(converted)
@@ -297,11 +296,10 @@ pub fn conventions_to_record(value: &smith_domain::run::Conventions) -> smith_ch
 
 #[must_use]
 pub fn conventions_to_domain(record: smith_charter::v5::Conventions) -> smith_domain::run::Conventions {
-    let smith_charter::v5::Conventions { guide: field_000000, checks: field_000001, hooks: field_000002 } = record;
+    let smith_charter::v5::Conventions { guide: field_000000, hooks: field_000001 } = record;
     smith_domain::run::Conventions {
         guide: field_000000,
-        checks: field_000001,
-        hooks: match field_000002 {
+        hooks: match field_000001 {
             Some(item) => {
                 let converted = item;
                 Some(converted)

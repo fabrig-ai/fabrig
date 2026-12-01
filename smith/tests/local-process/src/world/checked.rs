@@ -5,14 +5,20 @@ use skein_fake_llm_domain::api;
 use skein_fake_machine::{How, Item, Machine, Opened};
 use skein_lib::Queue;
 
-pub(super) const CHECK: &[u8] = b".smith-test/check";
+pub(super) const CHECK: &[u8] = b".smith-test/hooks/finish";
+const DELIVER: &[u8] = b".smith-test/hooks/deliver";
 pub(super) const CHECK_FILE: &[u8] = b"#!/bin/sh\n";
 const COMMAND: &[u8] = b"printf 'ran\n' > command.txt";
 const CHECK_INPUTS: [(&[u8], &[u8]); 3] =
     [(b"result.txt", b"new\n"), (b"original.txt", b"edited\n"), (b"command.txt", b"ran\n")];
 
-pub(super) fn files() -> [Item; 2] {
-    [Item::directory(b"repo/.smith-test"), Item::file(b"repo/.smith-test/check", CHECK_FILE).mode(0o700)]
+pub(super) fn files() -> [Item; 4] {
+    [
+        Item::directory(b"repo/.smith-test"),
+        Item::directory(b"repo/.smith-test/hooks"),
+        Item::file(b"repo/.smith-test/hooks/deliver", CHECK_FILE).mode(0o700),
+        Item::link(b"repo/.smith-test/hooks/finish", b"deliver"),
+    ]
 }
 
 pub(super) fn scripts(large_write: bool) -> Box<[api::Script]> {
@@ -46,7 +52,7 @@ pub(super) fn command(files: &mut Machine, call: &skein_sim::Call, answers: &mut
             files.close(work);
             0
         }
-        CHECK => {
+        DELIVER | CHECK => {
             assert!(args.is_empty(), "the check runs without arguments");
             let work = files.open(root, dir, How::Directory).expect("check working directory");
             let passed = CHECK_INPUTS.iter().all(|(path, expected)| file_matches(files, work, path, expected));

@@ -22,7 +22,7 @@ use crate::boundary::{Hook, Hooks, Stop};
 use crate::charter::{Charter, Families, HostTool, Llm, Tools};
 use crate::conventions;
 use crate::outcome::{FieldRule, OutcomeSpec, TextSpec, VerdictRule};
-use crate::prepare::{Check, Found, Guide, Kind};
+use crate::prepare::{Check, Found, Guide};
 use crate::workspace::{self, Directory, Workspace};
 
 /// A waking instruction scopes exhaustion to the activation that spent its allowance.
@@ -86,7 +86,7 @@ pub fn fixed_prompt() -> Box<[u8]> {
 fn render_fixed(text: &mut Text) {
     render_tools(text, Tools { inspect: true, modify: true, shell: true });
     text.put(b"\n");
-    render_checkout(text, &[], &[], b"", None);
+    render_checkout(text, &[], &[], b"");
     text.put(b"\n");
     render_agents(text, &[], false);
     text.put(b"\n");
@@ -316,13 +316,8 @@ fn count_host_bytes(charter: &Charter, mounted: Option<&Workspace>, guide_bytes:
     let mut found = Found::with_capacity(u32::try_from(repositories.len()).ok()?);
     for (index, directory) in repositories.iter().enumerate() {
         if directory.writable {
-            let kind = match conventions::hooks(charter) {
-                Some(hooks) if hooks.len().saturating_add(HOOKS_LABEL.len()) >= conventions::checks(charter).len() => {
-                    Kind::Hooks(Hooks { deliver: Hook::Executable, finish: Hook::Executable })
-                }
-                Some(_) | None => Kind::Legacy,
-            };
-            found.checks.push(Check { directory: u32::try_from(index).ok()?, kind }).expect("one check per directory");
+            let hooks = Hooks { deliver: Hook::Executable, finish: Hook::Executable };
+            found.checks.push(Check { directory: u32::try_from(index).ok()?, hooks }).expect("one check per directory");
         }
     }
     let mut text = Text::measuring();
@@ -563,13 +558,7 @@ fn render_system(
     if mounted.is_some() {
         render_tools(text, families.tools);
         text.put(b"\n");
-        render_checkout(
-            text,
-            repositories,
-            found.checks.as_slice(),
-            conventions::checks(charter),
-            conventions::hooks(charter),
-        );
+        render_checkout(text, repositories, found.checks.as_slice(), conventions::hooks(charter));
         text.put(b"\n");
     }
     if families.agents {
@@ -720,13 +709,7 @@ fn render_tools(text: &mut Text, tools: Tools) {
     }
 }
 
-fn render_checkout(
-    text: &mut Text,
-    repositories: &[Directory],
-    checks: &[Check],
-    check_path: &[u8],
-    hooks_path: Option<&[u8]>,
-) {
+fn render_checkout(text: &mut Text, repositories: &[Directory], checks: &[Check], hooks_path: &[u8]) {
     text.put(b"## Checkout\n\n");
     if repositories.is_empty() {
         text.put(b"There is no checkout.\n");
@@ -766,7 +749,7 @@ fn render_checkout(
         if let Some(check) = checks.get(checked)
             && check.directory == index
         {
-            render_checks(text, &check.kind, check_path, hooks_path);
+            render_checks(text, check.hooks, hooks_path);
             checked = checked.saturating_add(1);
         }
         text.put(b"\n");
@@ -778,30 +761,19 @@ fn render_checkout(
     text.host = false;
 }
 
-fn render_checks(text: &mut Text, kind: &Kind, check_path: &[u8], hooks_path: Option<&[u8]>) {
+fn render_checks(text: &mut Text, hooks: Hooks, hooks_path: &[u8]) {
+    let label = if hooks.deliver == Hook::Missing {
+        b"hook `finish` in ".as_slice()
+    } else if hooks.finish == Hook::Missing {
+        b"hook `deliver` in ".as_slice()
+    } else {
+        HOOKS_LABEL
+    };
     text.put(b", with checks (");
-    match kind {
-        Kind::Legacy => {
-            text.put(b"`");
-            text.put(check_path);
-            text.put(b"`");
-        }
-        Kind::Hooks(hooks) => {
-            let directory = hooks_path.expect("hooks directory selected");
-            let label = if hooks.deliver == Hook::Missing {
-                b"hook `finish` in ".as_slice()
-            } else if hooks.finish == Hook::Missing {
-                b"hook `deliver` in ".as_slice()
-            } else {
-                HOOKS_LABEL
-            };
-            text.put(label);
-            text.put(b"`");
-            text.put(directory);
-            text.put(b"`");
-        }
-    }
-    text.put(b")");
+    text.put(label);
+    text.put(b"`");
+    text.put(hooks_path);
+    text.put(b"`)");
 }
 
 fn render_finishing(text: &mut Text, spec: &OutcomeSpec, checks: bool) {
@@ -968,10 +940,10 @@ impl Text {
 #[cfg(test)]
 mod tests {
     use super::{Text, child, nudge, system};
-    use crate::boundary::Stop;
+    use crate::boundary::{Hook, Hooks, Stop};
     use crate::charter::{Charter, Families, Grants, Mode, Tools};
     use crate::outcome::{ChangeSpec, FieldRule, ItemRule, ItemSpec, OutcomeSpec, TextSpec, VerdictRule};
-    use crate::prepare::{Check, Found, Guide, Kind};
+    use crate::prepare::{Check, Found, Guide};
     use crate::tests::{bytes, charter, workspace};
     use alloc::boxed::Box;
 
@@ -986,7 +958,10 @@ mod tests {
             .guides
             .push(Guide { directory: 0, text: bytes(b"Run `make test` before you finish."), whole: false })
             .expect("room");
-        found.checks.push(Check { directory: 1, kind: Kind::Legacy }).expect("room");
+        found
+            .checks
+            .push(Check { directory: 1, hooks: Hooks { deliver: Hook::Executable, finish: Hook::Executable } })
+            .expect("room");
         found
     }
 

@@ -31,7 +31,6 @@ fn a_file_changed_behind_the_sessions_back_refuses_the_store() {
         }
         other @ (ToDomain::Done { .. }
         | ToDomain::Read { .. }
-        | ToDomain::Probed { .. }
         | ToDomain::HooksProbed { .. }
         | ToDomain::Checked { .. }
         | ToDomain::Aborted { .. }) => panic!("expected load: {other:?}"),
@@ -204,7 +203,6 @@ fn referee_writes_only_within_a_writable_root_and_answers_each_call_once() {
         ToDomain::Done { done: tools::Done::Loaded { version, .. }, .. } => version,
         other @ (ToDomain::Done { .. }
         | ToDomain::Read { .. }
-        | ToDomain::Probed { .. }
         | ToDomain::HooksProbed { .. }
         | ToDomain::Checked { .. }
         | ToDomain::Aborted { .. }) => panic!("expected a load: {other:?}"),
@@ -443,7 +441,6 @@ fn selected_paths_form_a_tree_over_the_shared_fake_machine_and_settle_once() {
             ToDomain::Done { done: tools::Done::Listed { entries, more }, .. } => (entries, more),
             other @ (ToDomain::Done { .. }
             | ToDomain::Read { .. }
-            | ToDomain::Probed { .. }
             | ToDomain::HooksProbed { .. }
             | ToDomain::Checked { .. }
             | ToDomain::Aborted { .. }) => panic!("selected listing: {other:?}"),
@@ -482,7 +479,6 @@ fn removal_checks_versions_and_confines_one_file_or_empty_directory() {
         ToDomain::Done { done: tools::Done::Loaded { version, .. }, .. } => version,
         terminal @ (ToDomain::Done { .. }
         | ToDomain::Read { .. }
-        | ToDomain::Probed { .. }
         | ToDomain::HooksProbed { .. }
         | ToDomain::Checked { .. }
         | ToDomain::Aborted { .. }) => panic!("read before removal: {terminal:?}"),

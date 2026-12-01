@@ -313,7 +313,8 @@ fn drain_preserves_an_accepted_finish_and_its_checks() {
         settings.check = Span::millis(200, 200);
         let mut fixture = Fixture::new();
         fixture.checkout.write(b"work/temper/src/lib.rs", b"pub fn answer() -> u32 { 43 }\n");
-        fixture.checkout.write(b"work/temper/.temper/pre-pr", b"#!checks\n");
+        fixture.checkout.write(b"work/temper/.temper/hooks/deliver", b"#!checks\n");
+        fixture.checkout.link(b"work/temper/.temper/hooks/finish", b"deliver");
         let mut world = scripted_in(
             &settings,
             Box::new([call(b"finish", br#"{"title":"Whole checked turn","body":"Work settled."}"#)]),

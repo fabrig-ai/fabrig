@@ -11,7 +11,7 @@ use smith_local_process_world::referee::CheckoutRead;
 use smith_real_world::Scratch;
 use support::live_run::{self, Expectation};
 
-const CHANGE: &str = "In the working directory, read original.txt, replace its content with exactly edited followed by one newline, create result.txt containing exactly new followed by one newline, and use the command tool to create command.txt containing exactly ran followed by one newline. Run the configured .smith-test/check checks without modifying that script. Finish with a change result, a short title and body, so the host delivers the checked commit. Do not run git commit or push yourself.";
+const CHANGE: &str = "In the working directory, read original.txt, replace its content with exactly edited followed by one newline, create result.txt containing exactly new followed by one newline, and use the command tool to create command.txt containing exactly ran followed by one newline. Run the configured .smith-test/hooks/deliver checks without modifying that script. Finish with a change result, a short title and body, so the host delivers the checked commit. Do not run git commit or push yourself.";
 
 const STDOUT_BYTES: usize = 20_000_000;
 
@@ -538,13 +538,13 @@ fn assert_exec(
             .checkout()
             .files(expectation.before.as_ref().unwrap_or_else(|| panic!("{}", report("initial commit"))));
         assert!(
-            files.get(b".smith-test/check".as_slice()) == original.get(b".smith-test/check".as_slice()),
+            files.get(b".smith-test/hooks/deliver".as_slice()) == original.get(b".smith-test/hooks/deliver".as_slice()),
             "{}\n{}",
             report("the prescribed check stays unchanged"),
             file_report(
-                b".smith-test/check",
-                original.get(b".smith-test/check".as_slice()).map_or(&[], Vec::as_slice),
-                files.get(b".smith-test/check".as_slice()).map(Vec::as_slice)
+                b".smith-test/hooks/deliver",
+                original.get(b".smith-test/hooks/deliver".as_slice()).map_or(&[], Vec::as_slice),
+                files.get(b".smith-test/hooks/deliver".as_slice()).map(Vec::as_slice)
             )
         );
         for (path, content) in &expectation.files {

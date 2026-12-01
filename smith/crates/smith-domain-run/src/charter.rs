@@ -63,7 +63,7 @@ pub struct Charter {
     pub brief: Brief,
 
     /// Host-supplied relative guide/check paths, admitted before effects. None
-    /// selects AGENTS.md and .smith/check. Both owning paths count in `run_bytes`;
+    /// selects AGENTS.md and .smith/hooks. Both owning paths count in `run_bytes`;
     /// workspace authority and lower IO root confinement still apply.
     pub conventions: Option<Conventions>,
 
@@ -460,7 +460,7 @@ pub(crate) fn cost(charter: &Charter) -> Option<u64> {
     }
     if let Some(conventions) = &charter.conventions {
         // The Box wrappers live inline in Charter, priced by Slab<Run>.
-        cost = cost.checked_add(len(&conventions.guide)?)?.checked_add(len(&conventions.checks)?)?;
+        cost = cost.checked_add(len(&conventions.guide)?)?;
         if let Some(hooks) = &conventions.hooks {
             cost = cost.checked_add(len(hooks)?)?;
         }

@@ -398,7 +398,9 @@ impl World {
             if matches!(fixture.files, Files::Git | Files::Merge | Files::TwoGit) && !restored {
                 let mut tree = BTreeMap::from([(b"src/lib.rs".to_vec(), b"pub fn answer() -> u32 { 42 }\n".to_vec())]);
                 if fixture.checks {
-                    tree.insert(b".temper/pre-pr".to_vec(), b"#!checks\nsrc/lib.rs 43\n".to_vec());
+                    for hook in [b".smith/hooks/deliver".as_slice(), b".smith/hooks/finish"] {
+                        tree.insert(hook.to_vec(), b"#!checks\nsrc/lib.rs 43\n".to_vec());
+                    }
                 }
                 let mut graph = History::new(tree);
                 git::clone_repository(&mut graph, &mut disk, b"repo", b"work").expect("fixture git clone");
@@ -416,7 +418,8 @@ impl World {
             } else if !restored {
                 disk.write(b"work/src/lib.rs", b"pub fn answer() -> u32 { 42 }\n");
                 if fixture.checks {
-                    disk.write(b"work/.temper/pre-pr", b"#!checks\nsrc/lib.rs 43\n");
+                    disk.write(b"work/.smith/hooks/deliver", b"#!checks\nsrc/lib.rs 43\n");
+                    disk.link(b"work/.smith/hooks/finish", b"deliver");
                 }
             }
             disk.program(
@@ -1584,12 +1587,22 @@ impl World {
                 };
                 self.events.push_back(self.below(Below::Read { owner, read }));
             }
-            Lower::Probe { owner, at, deadline: _ } => {
-                let executable =
-                    self.disk.load(at.root.raw(), &at.path, 4096).is_ok_and(|(text, _)| text.starts_with(b"#!"));
-                self.events.push_back(self.below(Below::Probed { owner, executable }));
+            Lower::ProbeHooks { owner, at, .. } => {
+                let hook = |name| {
+                    let path = [&*at.path, name].concat();
+                    if self.disk.load(at.root.raw(), &path, 4096).is_ok_and(|(text, _)| text.starts_with(b"#!")) {
+                        run::Hook::Executable
+                    } else {
+                        run::Hook::Missing
+                    }
+                };
+                let hooks = self
+                    .disk
+                    .scan(at.root.raw(), &at.path, 0)
+                    .ok()
+                    .map(|_| run::Hooks { deliver: hook(b"/deliver".as_slice()), finish: hook(b"/finish") });
+                self.events.push_back(self.below(Below::HooksProbed { owner, hooks }));
             }
-            Lower::ProbeHooks { .. } => unreachable!("local settings do not select a hooks directory"),
             Lower::Check { owner, program, results: _, bound: _, cap: _, tail } => {
                 let passed = self
                     .disk

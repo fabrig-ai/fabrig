@@ -83,8 +83,7 @@ fn charter(settings: &Settings, instructions: &str) -> run::Charter {
         llm,
         conventions: Some(run::Conventions {
             guide: b"AGENTS.md".as_slice().into(),
-            checks: b".temper/pre-pr".as_slice().into(),
-            hooks: None,
+            hooks: Some(b".temper/hooks".as_slice().into()),
         }),
         resume: settings.resume,
         waiting: settings.waiting,
@@ -97,8 +96,10 @@ fn workspace() -> (Checkout, run::Workspace) {
     disk.mkdir(b"archive");
     disk.write(b"work/AGENTS.md", b"WORK-GUIDE: inspect data.txt.\n");
     disk.write(b"archive/AGENTS.md", b"ARCHIVE-GUIDE: keep every byte.");
-    disk.write(b"work/.temper/pre-pr", b"#!checks");
-    disk.write(b"archive/.temper/pre-pr", b"#!readonly-check-must-not-run");
+    disk.write(b"work/.temper/hooks/deliver", b"#!checks");
+    disk.link(b"work/.temper/hooks/finish", b"deliver");
+    disk.write(b"archive/.temper/hooks/deliver", b"#!readonly-check-must-not-run");
+    disk.link(b"archive/.temper/hooks/finish", b"deliver");
     disk.write(b"work/.git/HEAD", b"host-owned-git-metadata");
     disk.write(b"work/data.txt", b"old");
     disk.write(b"archive/data.txt", b"unchanged");

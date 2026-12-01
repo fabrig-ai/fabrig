@@ -25,7 +25,7 @@ pub enum CrashScope {
 }
 
 pub(crate) const PATH: &[u8] = b"/restart-workspace";
-const CHECK: &[u8] = b".smith/check";
+const CHECK: &[u8] = b".smith/hooks/deliver";
 const OUTPUT: &[u8] = b"command output before the cut\n";
 const HOLD: &[u8] = b"cut-answer";
 const GRACE: skein_lib::Duration = skein_lib::Duration::from_secs(1);
@@ -279,6 +279,7 @@ fn is_check(spawn: &kernel::Spawn) -> bool {
 pub(crate) fn files(first_check_passes: bool) -> Vec<skein_fake_machine::Item> {
     vec![
         skein_fake_machine::Item::directory(b".smith"),
+        skein_fake_machine::Item::directory(b".smith/hooks"),
         skein_fake_machine::Item::file(CHECK, b"#!/bin/sh\n").mode(0o700),
         skein_fake_machine::Item::file(b"tree.txt", b"same tree across the restart\n"),
         skein_fake_machine::Item::directory(b"results"),

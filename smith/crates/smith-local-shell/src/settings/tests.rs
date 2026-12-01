@@ -46,6 +46,15 @@ fn an_unknown_key_names_its_file_line_and_path() {
 }
 
 #[test]
+fn workspace_conventions_refuse_the_single_check_key() {
+    let refusal = settings(&[source(Layer::Repository, "[workspace.conventions]\nchecks='.smith/check'\n")])
+        .expect_err("single check path is not a setting");
+    assert_eq!(refusal.key, "workspace.conventions.checks");
+    assert_eq!(refusal.problem, super::Problem::UnknownKey);
+    assert!(refusal.line().contains("fixture.toml:2"));
+}
+
+#[test]
 fn a_wrong_type_names_the_nested_key_and_its_line() {
     let refusal = settings(&[source(Layer::User, "[accounts.test]\nsource=false\n")]).expect_err("source type");
     assert_eq!(refusal.key, "accounts.test.source");
@@ -289,6 +298,20 @@ fn choosing_another_preset_replaces_only_the_endpoints_default_values() {
     assert_eq!(selected.settings.values["endpoints.openai.server_name"].value.as_str(), Some("api.anthropic.com"));
     assert_eq!(selected.settings.values["endpoints.openai.address"].value.as_str(), Some("proxy.test:443"));
     assert_eq!(selected.settings.values["models.openai/claude-haiku-5-5.window"].value.as_integer(), Some(200_000));
+}
+
+#[test]
+fn workspace_conventions_take_guide_and_hooks_independently() {
+    for (settings, guide, hooks) in [
+        ("guide='docs/GUIDE.md'", b"docs/GUIDE.md".as_slice(), None),
+        ("hooks='.ci/hooks'", b"AGENTS.md".as_slice(), Some(b".ci/hooks".as_slice())),
+        ("guide='docs/GUIDE.md'\nhooks='.ci/hooks'", b"docs/GUIDE.md".as_slice(), Some(b".ci/hooks".as_slice())),
+    ] {
+        let resolved = crate::fixture::ready(composed(&format!("[workspace.conventions]\n{settings}")));
+        let conventions = resolved.local.conventions.expect("selected workspace conventions");
+        assert_eq!(conventions.guide.as_ref(), guide);
+        assert_eq!(conventions.hooks.as_deref(), hooks);
+    }
 }
 
 fn composed(extra: &str) -> Result<super::resolve::Resolved, super::Refusal> {

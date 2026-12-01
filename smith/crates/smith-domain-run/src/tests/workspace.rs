@@ -5,8 +5,7 @@ fn convention_path_payloads_fill_the_exact_charter_cap_and_cancel_discovery_sett
     let mut selected = charter();
     selected.conventions = Some(crate::Conventions {
         guide: Box::new([b'g'; crate::Conventions::PATH_CAPACITY]),
-        checks: Box::new([b'c'; crate::Conventions::PATH_CAPACITY]),
-        hooks: None,
+        hooks: Some(Box::new([b'c'; crate::Conventions::PATH_CAPACITY])),
     });
     let exact = crate::charter::cost(&selected).expect("bounded maximum paths")
         + crate::workspace::cost(Some(&workspace())).unwrap();
@@ -34,8 +33,7 @@ fn convention_path_payloads_fill_the_exact_charter_cap_and_cancel_discovery_sett
     let oversized = Charter {
         conventions: Some(crate::Conventions {
             guide: Box::new([b'g'; crate::Conventions::PATH_CAPACITY]),
-            checks: Box::new([b'c'; crate::Conventions::PATH_CAPACITY]),
-            hooks: None,
+            hooks: Some(Box::new([b'c'; crate::Conventions::PATH_CAPACITY])),
         }),
         instructions: {
             let brief = charter().instructions;
@@ -64,9 +62,9 @@ fn accepted_mixed_workspace_drives_discovery_opening_and_child_metadata() {
     let run = *run;
     assert_eq!(at.root, Token::new(41));
     let requests = harness.step(Event::Read { owner: run, read: Read::Missing });
-    let [Request::Probe { at, .. }] = requests.as_ref() else { panic!("writable plain directory probes checks") };
+    let [Request::ProbeHooks { at, .. }] = requests.as_ref() else { panic!("writable plain directory probes checks") };
     assert_eq!(at.root, Token::new(41));
-    let requests = harness.step(Event::Probed { owner: run, executable: false });
+    let requests = harness.step(Event::HooksProbed { owner: run, hooks: None });
     let [Request::Read { at, .. }] = requests.as_ref() else { panic!("read-only git guide") };
     assert_eq!(at.root, Token::new(42));
     let requests = harness.step(Event::Read { owner: run, read: Read::Missing });

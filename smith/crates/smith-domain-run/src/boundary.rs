@@ -14,8 +14,8 @@
 //!   Duplicate or stale callback owners are inert (smith/docs/design/domain/run-delivery.md, section 1, and smith/docs/design/domain/run.md, section 9).
 //! - io's, for what the run itself does in its workspace, which the parent
 //!   routes to and from the protocol layer. A [`Request::Read`] is ended by
-//!   exactly one [`Event::Read`], a [`Request::Probe`] by one
-//!   [`Event::Probed`], and a [`Request::Check`] by one [`Event::Checked`],
+//!   exactly one [`Event::Read`], a [`Request::ProbeHooks`] by one
+//!   [`Event::HooksProbed`], and a [`Request::Check`] by one [`Event::Checked`],
 //!   or after a [`Request::Abort`] by [`Event::Aborted`] if the abort won.
 //!   Each carries its deadline, and io runs the race (skein/docs/foundation/programming-model.md, section 5.3).
 //! - The conversations', which the parent translates to and from the session
@@ -197,13 +197,6 @@ pub enum Event {
         /// IO's one terminal for the run's pending text read.
         read: Read,
     },
-    /// Terminal for `Probe`: whether an executable file is at the place. A
-    /// failure or a deadline passed reads as not.
-    Probed {
-        owner: Token,
-        /// Whether IO found an executable within the named root before its deadline.
-        executable: bool,
-    },
     /// Terminal for `ProbeHooks`: no hooks directory, or its two checks.
     HooksProbed { owner: Token, hooks: Option<Hooks> },
     /// A call the conversation's LLM made of the run, which the run answers
@@ -357,9 +350,6 @@ pub enum Request {
         max: u32,
         deadline: Time,
     },
-    /// Find out whether an executable file is at `at`, giving up at
-    /// `deadline`.
-    Probe { owner: Token, at: Place, deadline: Time },
     /// Find the delivery hooks in the directory at `at`, giving up at `deadline`.
     ProbeHooks { owner: Token, at: Place, deadline: Time },
     /// Run the executable at `program`, in its repository's root, as a

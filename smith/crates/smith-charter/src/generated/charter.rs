@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 5;
 pub const LAYOUT: [u8; 32] = [
-    0x9e, 0xeb, 0x8a, 0x18, 0x9e, 0xdf, 0x05, 0xe3, 0x6f, 0x54, 0xb4, 0x22, 0x56, 0xb1, 0x89, 0x86, 0xda, 0x40, 0x3a,
-    0x36, 0x2d, 0xa4, 0xd4, 0x58, 0xcb, 0x66, 0x5c, 0xb8, 0xf5, 0x29, 0xe4, 0x94,
+    0xe0, 0xcf, 0x83, 0xf1, 0xf7, 0xb3, 0x69, 0xb6, 0x6d, 0x95, 0xac, 0x5a, 0xba, 0xdb, 0x4a, 0xdd, 0xca, 0xca, 0x88,
+    0x4c, 0x97, 0x18, 0x96, 0xe7, 0x30, 0xb2, 0xfa, 0xaa, 0x7f, 0xc7, 0x73, 0xcb,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -33,7 +33,6 @@ pub struct Limits {
     pub contract_verdicts: u32,
     pub tools_host: u32,
     pub conventions_guide: u32,
-    pub conventions_checks: u32,
     pub conventions_hooks_some: u32,
     pub speed_name: u32,
     pub speed_also: u32,
@@ -71,7 +70,6 @@ pub const CEILINGS: Limits = Limits {
     contract_verdicts: 32,
     tools_host: 128,
     conventions_guide: 1_024,
-    conventions_checks: 1_024,
     conventions_hooks_some: 1_024,
     speed_name: 32,
     speed_also: 2,
@@ -109,7 +107,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "contract_verdicts",
     "tools_host",
     "conventions_guide",
-    "conventions_checks",
     "conventions_hooks_some",
     "speed_name",
     "speed_also",
@@ -150,7 +147,6 @@ impl Limits {
             self.contract_verdicts,
             self.tools_host,
             self.conventions_guide,
-            self.conventions_checks,
             self.conventions_hooks_some,
             self.speed_name,
             self.speed_also,
@@ -192,7 +188,6 @@ impl Limits {
             contract_verdicts: self.contract_verdicts.min(most),
             tools_host: self.tools_host.min(most),
             conventions_guide: self.conventions_guide.min(most),
-            conventions_checks: self.conventions_checks.min(most),
             conventions_hooks_some: self.conventions_hooks_some.min(most),
             speed_name: self.speed_name.min(most),
             speed_also: self.speed_also.min(most),
@@ -232,7 +227,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CONTRACT_VERDICTS,
     paths::TOOLS_HOST,
     paths::CONVENTIONS_GUIDE,
-    paths::CONVENTIONS_CHECKS,
     paths::CONVENTIONS_HOOKS,
     paths::SPEED_NAME,
     paths::SPEED_ALSO,
@@ -315,7 +309,6 @@ pub mod paths {
     pub const TOOLS_CONTRACT: Path = Path::new("Tools.contract");
     pub const TOOLS_TAIL: Path = Path::new("Tools (tail)");
     pub const CONVENTIONS_GUIDE: Path = Path::new("Conventions.guide");
-    pub const CONVENTIONS_CHECKS: Path = Path::new("Conventions.checks");
     pub const CONVENTIONS_HOOKS: Path = Path::new("Conventions.hooks");
     pub const CONVENTIONS_TAIL: Path = Path::new("Conventions (tail)");
     pub const PRICES_INPUT: Path = Path::new("Prices.input");
@@ -1114,7 +1107,6 @@ impl Record for Tools {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Conventions {
     pub guide: Box<[u8]>,
-    pub checks: Box<[u8]>,
     pub hooks: Option<Box<[u8]>>,
 }
 
@@ -1122,14 +1114,13 @@ pub struct Conventions {
 impl Conventions {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, conventions_guide) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, conventions_checks) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, conventions_hooks_some) },
-        skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 13;
+    pub const ENCODED_AT_ZERO: u64 = 9;
 }
 
 impl Record for Conventions {
@@ -1155,7 +1146,6 @@ impl Record for Conventions {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Text { limit: limits.conventions_guide.min(CEILINGS.conventions_guide) }, &self.guide, limits, out, paths::CONVENTIONS_GUIDE)?;
-        field::write(field::Text { limit: limits.conventions_checks.min(CEILINGS.conventions_checks) }, &self.checks, limits, out, paths::CONVENTIONS_CHECKS)?;
         field::write(field::Optional { item: field::Text { limit: limits.conventions_hooks_some.min(CEILINGS.conventions_hooks_some) } }, &self.hooks, limits, out, paths::CONVENTIONS_HOOKS)?;
         Ok(())
     }
@@ -1163,7 +1153,6 @@ impl Record for Conventions {
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             guide: field::read(field::Text { limit: limits.conventions_guide.min(CEILINGS.conventions_guide) }, limits, reader, paths::CONVENTIONS_GUIDE)?,
-            checks: field::read(field::Text { limit: limits.conventions_checks.min(CEILINGS.conventions_checks) }, limits, reader, paths::CONVENTIONS_CHECKS)?,
             hooks: field::read(field::Optional { item: field::Text { limit: limits.conventions_hooks_some.min(CEILINGS.conventions_hooks_some) } }, limits, reader, paths::CONVENTIONS_HOOKS)?,
         })
     }
@@ -1534,7 +1523,7 @@ impl Charter {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 235;
+    pub const ENCODED_AT_ZERO: u64 = 231;
 }
 
 impl Record for Charter {
@@ -1885,7 +1874,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.contract_verdicts,
     CEILINGS.tools_host,
     CEILINGS.conventions_guide,
-    CEILINGS.conventions_checks,
     CEILINGS.conventions_hooks_some,
     CEILINGS.speed_name,
     CEILINGS.speed_also,

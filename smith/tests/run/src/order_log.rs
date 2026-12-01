@@ -39,7 +39,6 @@ impl Input {
             | Event::Priced { .. }
             | Event::Used { .. }
             | Event::Read { .. }
-            | Event::Probed { .. }
             | Event::HooksProbed { .. }
             | Event::Delegated { .. }
             | Event::Withdraw { .. }

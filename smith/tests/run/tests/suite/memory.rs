@@ -112,7 +112,7 @@ fn charter(held: u64) -> Charter {
         + (size(size_of::<Llm>()) + 1);
     let rule = size(size_of::<VerdictRule>()) + 1 + size(size_of::<ItemRule>()) + 1 + size(size_of::<FieldRule>()) + 1;
     let change_rules = 2 * size(size_of::<FieldRule>()) + 5 + 4;
-    let convention_paths = size(b"AGENTS.md".len() + b".temper/pre-pr".len());
+    let convention_paths = size(b"AGENTS.md".len() + b".temper/hooks".len());
     let (instructions, brief) = context(held - parts - rule - change_rules - convention_paths);
     Charter {
         check_timeout: None,
@@ -191,8 +191,7 @@ fn charter(held: u64) -> Charter {
         models: Box::new([charter_model()]),
         conventions: Some(smith_domain_run::Conventions {
             guide: b"AGENTS.md".as_slice().into(),
-            checks: b".temper/pre-pr".as_slice().into(),
-            hooks: None,
+            hooks: Some(b".temper/hooks".as_slice().into()),
         }),
         resume: false,
         waiting: Duration::from_secs(30),
@@ -235,17 +234,18 @@ fn observed_request(request: Request, selected: Option<&smith_domain_run::Conven
             }
             Asked::Read { owner }
         }
-        Request::Probe { owner, at, .. } => {
+        Request::ProbeHooks { owner, at, .. } => {
             if let Some(selected) = selected {
-                assert_eq!(at.path, selected.checks);
+                assert_eq!(at.path.as_ref(), selected.hooks.as_deref().expect("fixture hooks path"));
                 assert_eq!(at.path.len(), smith_domain_run::Conventions::PATH_CAPACITY);
             }
             Asked::Probe { owner }
         }
         Request::Check { owner, program, .. } => {
             if let Some(selected) = selected {
-                assert_eq!(program.path, selected.checks);
-                assert_eq!(program.path.len(), smith_domain_run::Conventions::PATH_CAPACITY);
+                let (directory, leaf) = program.path.split_at(smith_domain_run::Conventions::PATH_CAPACITY);
+                assert_eq!(directory, selected.hooks.as_deref().expect("fixture hooks path"));
+                assert!(matches!(leaf, b"/deliver" | b"/finish"));
             }
             Asked::Check { owner }
         }
@@ -259,7 +259,6 @@ fn observed_request(request: Request, selected: Option<&smith_domain_run::Conven
         | Request::Say { .. }
         | Request::CancelJobs { .. }
         | Request::Close { .. }
-        | Request::ProbeHooks { .. }
         | Request::Abort { .. }
         | Request::Checking { .. }
         | Request::ChecksEnded { .. }
@@ -290,8 +289,8 @@ fn selected_charter(run_bytes: u64, selected: Option<&smith_domain_run::Conventi
     let mut charter = charter(run_bytes);
     if let Some(selected) = selected {
         let previous = charter.conventions.as_ref().expect("explicit fixture policy");
-        let previous_paths = size(previous.guide.len() + previous.checks.len());
-        let selected_paths = size(selected.guide.len() + selected.checks.len());
+        let previous_paths = size(previous.guide.len() + previous.hooks.as_deref().expect("fixture hooks path").len());
+        let selected_paths = size(selected.guide.len() + selected.hooks.as_deref().expect("fixture hooks path").len());
         // The same exact aggregate cap is attained: move byte room
         // from the brief into the two maximum owning paths.
         let (instructions, brief) = context(context_bytes(&charter) + previous_paths - selected_paths);
@@ -378,7 +377,13 @@ fn fill_selected(limits: &Limits, selected: Option<&smith_domain_run::Convention
         let [Asked::Probe { owner }] = step(Event::Read { owner, read })[..] else {
             panic!("the run looks for the checks of its writable repository");
         };
-        let [Asked::Open { conversation }] = step(Event::Probed { owner, executable: true })[..] else {
+        let [Asked::Open { conversation }] = step(Event::HooksProbed {
+            owner,
+            hooks: Some(smith_domain_run::Hooks {
+                deliver: smith_domain_run::Hook::Executable,
+                finish: smith_domain_run::Hook::Executable,
+            }),
+        })[..] else {
             panic!("the run opens main once it has prepared");
         };
         assert!(step(Event::Started { conversation, peer: host_run }).is_empty(), "starting is quiet");
@@ -583,7 +588,7 @@ fn delivery_memory_step(
                 measured = meter.end();
             }
             Request::Read { owner, .. }
-            | Request::Probe { owner, .. }
+            | Request::ProbeHooks { owner, .. }
             | Request::Check { owner, .. }
             | Request::Save { owner, .. }
             | Request::Deliver { owner, .. } => token = Some(owner),
@@ -610,7 +615,6 @@ fn delivery_memory_step(
             | Request::Answer { .. }
             | Request::Return { .. }
             | Request::Say { .. }
-            | Request::ProbeHooks { .. }
             | Request::Abort { .. }) => panic!("unexpected delivery fixture output {unexpected:?}"),
         }
     }
@@ -664,7 +668,13 @@ fn full_receipt_delivery_settles_before_a_cancelled_answer() {
     for _ in 0..smith_domain_run::MAX_DIRECTORIES {
         let (next, _) = take(Event::Read { owner, read: Read::Missing });
         owner = next.expect("preparation probe");
-        let (next, _) = take(Event::Probed { owner, executable: true });
+        let (next, _) = take(Event::HooksProbed {
+            owner,
+            hooks: Some(smith_domain_run::Hooks {
+                deliver: smith_domain_run::Hook::Executable,
+                finish: smith_domain_run::Hook::Executable,
+            }),
+        });
         owner = next.expect("next read or main opening");
     }
     let conversation = owner;
@@ -716,7 +726,7 @@ fn full_delivery_charter(limits: &Limits) -> Charter {
     let parts = u64::from(smith_domain_run::MAX_DIRECTORIES)
         * (size(size_of::<Directory>()) + 1 + size(b"/host".len()))
         + 1
-        + size(b"AGENTS.md".len() + b".temper/pre-pr".len());
+        + size(b"AGENTS.md".len() + b".temper/hooks".len());
     let (instructions, brief) = context(limits.run_bytes - parts);
     Charter {
         check_timeout: None,
@@ -757,8 +767,7 @@ fn full_delivery_charter(limits: &Limits) -> Charter {
         models: Box::new([]),
         conventions: Some(smith_domain_run::Conventions {
             guide: b"AGENTS.md".as_slice().into(),
-            checks: b".temper/pre-pr".as_slice().into(),
-            hooks: None,
+            hooks: Some(b".temper/hooks".as_slice().into()),
         }),
         resume: false,
         waiting: Duration::from_secs(30),
@@ -792,7 +801,7 @@ fn host_memory_take(
             Request::Return { result: smith_domain_run::Returned::HostAnswered(answer), .. } => {
                 assert_eq!(answer.text().len(), usize::try_from(env.limits.host_reply_bytes).expect("cap fits"));
             }
-            Request::Read { owner, .. } | Request::Probe { owner, .. } => token = Some(owner),
+            Request::Read { owner, .. } | Request::ProbeHooks { owner, .. } => token = Some(owner),
             Request::Open { conversation, opening } => {
                 assert_eq!(opening.host_tools.len(), 1);
                 token = Some(conversation);
@@ -809,7 +818,6 @@ fn host_memory_take(
             | Request::Yield { .. }
             | Request::Return { .. }
             | Request::Say { .. }
-            | Request::ProbeHooks { .. }
             | Request::Abort { .. }
             | Request::Check { .. }
             | Request::Checking { .. }
@@ -924,8 +932,7 @@ fn maximum_selected_read_probe_and_check_paths_attain_the_full_run_ownership_bou
     let capacity = smith_domain_run::Conventions::PATH_CAPACITY;
     let selected = smith_domain_run::Conventions {
         guide: vec![b'g'; capacity].into_boxed_slice(),
-        checks: vec![b'c'; capacity].into_boxed_slice(),
-        hooks: None,
+        hooks: Some(vec![b'c'; capacity].into_boxed_slice()),
     };
     fill_selected(&Limits { run_bytes: 16_384, ..LIMITS }, Some(&selected), SELECTED_PATHS_CEILING);
 }
@@ -979,7 +986,7 @@ fn an_awaiting_run_retains_its_full_charter_without_allocating_a_session() {
         &env,
         &mut out,
         &meter,
-        Some(Event::Probed { owner: owner.expect("preparation check probe"), executable: false }),
+        Some(Event::HooksProbed { owner: owner.expect("preparation check probe"), hooks: None }),
         AWAITING_CEILING,
     );
     assert_eq!(opened, None, "preparation awaits without a session opening");
@@ -1052,7 +1059,7 @@ fn a_run_at_scalar_maxima_emits_its_largest_final_note_within_its_ownership_boun
             Asked::Read { .. } | Asked::Check { .. } | Asked::Open { .. } | Asked::Answer { .. } | Asked::Other => None,
         })
         .expect("checks probe");
-    let opened = take(&mut domain, &env, Event::Probed { owner: probe, executable: false });
+    let opened = take(&mut domain, &env, Event::HooksProbed { owner: probe, hooks: None });
     let conversation = opened
         .iter()
         .find_map(|request| match request {

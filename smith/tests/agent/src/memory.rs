@@ -206,12 +206,9 @@ impl Driver {
                     self.seen[2] += 1;
                     self.ask(Asked::Read { owner });
                 }
-                Request::Lower(smith_domain::Lower::Probe { owner, .. }) => {
+                Request::Lower(smith_domain::Lower::ProbeHooks { owner, .. }) => {
                     self.seen[2] += 1;
                     self.ask(Asked::Probe { owner });
-                }
-                Request::Lower(smith_domain::Lower::ProbeHooks { .. }) => {
-                    panic!("memory fixtures select only a legacy check")
                 }
                 Request::Lower(smith_domain::Lower::Check { owner, .. }) => {
                     self.seen[3] += 1;
@@ -338,7 +335,9 @@ impl Driver {
                 Event::Below(smith_domain::Below::Read { owner, read })
             }
             Asked::Probe { owner } => {
-                Event::Below(smith_domain::Below::Probed { owner, executable: self.rng.chance(700) })
+                let found = run::Hooks { deliver: run::Hook::Executable, finish: run::Hook::Executable };
+                let hooks = self.rng.chance(700).then_some(found);
+                Event::Below(smith_domain::Below::HooksProbed { owner, hooks })
             }
             Asked::Check { owner, aborted: true } if self.rng.chance(700) => {
                 Event::Below(smith_domain::Below::Aborted { owner })

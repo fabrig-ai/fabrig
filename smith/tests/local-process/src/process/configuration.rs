@@ -252,8 +252,7 @@ fn local_policy(lower: &agent::Config, change: bool, tools: bool) -> (local::Con
         reserve: charter::Reserve { turns: 2, time: Duration::from_secs(300) },
         conventions: tools.then(|| run::Conventions {
             guide: b".smith-test/guide".as_slice().into(),
-            checks: b".smith-test/check".as_slice().into(),
-            hooks: None,
+            hooks: Some(b".smith-test/hooks".as_slice().into()),
         }),
         contract: if change {
             local::Contract::Change(outcome::ChangeSpec {

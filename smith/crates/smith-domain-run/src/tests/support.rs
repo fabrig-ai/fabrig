@@ -117,7 +117,6 @@ impl Harness {
                 | Request::Yield { .. }
                 | Request::Close { .. }
                 | Request::Read { .. }
-                | Request::Probe { .. }
                 | Request::ProbeHooks { .. }
                 | Request::Check { .. }
                 | Request::Abort { .. }
@@ -213,9 +212,15 @@ impl Harness {
         };
         let run = *run;
         drop(self.step(Event::Read { owner: run, read: Read::Missing }));
-        drop(self.step(Event::Probed { owner: run, executable: true }));
+        drop(self.step(Event::HooksProbed {
+            owner: run,
+            hooks: Some(crate::Hooks { deliver: crate::Hook::Executable, finish: crate::Hook::Executable }),
+        }));
         drop(self.step(Event::Read { owner: run, read: Read::Missing }));
-        let requests = self.step(Event::Probed { owner: run, executable: true });
+        let requests = self.step(Event::HooksProbed {
+            owner: run,
+            hooks: Some(crate::Hooks { deliver: crate::Hook::Executable, finish: crate::Hook::Executable }),
+        });
         let [Request::Open { conversation, .. }] = &*requests else {
             panic!("expected main to open, got {requests:?}");
         };
@@ -240,7 +245,7 @@ impl Harness {
         else {
             panic!("expected the first check, got {requests:?}");
         };
-        assert_eq!(program, &Place { root: Token::new(900), path: bytes(b".temper/pre-pr") });
+        assert_eq!(program, &Place { root: Token::new(900), path: bytes(b".temper/hooks/finish") });
         let deadline = &self.env.now.saturating_add(*bound).min(*cap);
         assert_eq!((*tail, deadline), (LIMITS.check_tail, until));
         assert_eq!(*deadline, self.env.now.saturating_add(LIMITS.check_timeout));
@@ -380,8 +385,7 @@ pub(crate) fn charter() -> Charter {
         models: Box::new([]),
         conventions: Some(crate::Conventions {
             guide: b"AGENTS.md".as_slice().into(),
-            checks: b".temper/pre-pr".as_slice().into(),
-            hooks: None,
+            hooks: Some(b".temper/hooks".as_slice().into()),
         }),
         resume: false,
         waiting: Duration::from_secs(30),
@@ -673,10 +677,13 @@ pub(crate) fn mid_running_policy(harness: &mut Harness, policy: Charter) -> (Tok
     let [Request::Admitted { run, .. }, Request::Read { .. }] = &*requests else { panic!("admitted read") };
     let run = *run;
     let requests = harness.step(Event::Read { owner: run, read: Read::Missing });
-    let [Request::Probe { .. }] = requests.as_ref() else {
+    let [Request::ProbeHooks { .. }] = requests.as_ref() else {
         panic!("prepare writable check");
     };
-    let requests = harness.step(Event::Probed { owner: run, executable: true });
+    let requests = harness.step(Event::HooksProbed {
+        owner: run,
+        hooks: Some(crate::Hooks { deliver: crate::Hook::Executable, finish: crate::Hook::Executable }),
+    });
     let [Request::Open { conversation, opening }] = &*requests else { panic!("prepared main") };
     assert!(opening.deliver);
     let conversation = *conversation;

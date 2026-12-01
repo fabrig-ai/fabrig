@@ -965,7 +965,6 @@ fn box_help_names_delivery_checks_path_and_tools() {
         .join(" ");
     for required in [
         "`.temper/hooks/`",
-        "`.temper/pre-pr`",
         "inherit the box's startup `PATH`",
         "unit's `PATH` in a service",
         "before step 2",
@@ -982,6 +981,7 @@ fn box_help_names_delivery_checks_path_and_tools() {
     ] {
         assert!(prerequisites.contains(required), "delivery checks missing {required}: {prerequisites}");
     }
+    assert!(!prerequisites.contains(".temper/pre-pr"), "only hooks are delivery checks");
 }
 
 #[test]

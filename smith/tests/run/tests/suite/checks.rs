@@ -65,7 +65,13 @@ impl PendingCheck {
                     Request::Read { owner, .. } => {
                         next.extend(check.step(Event::Read { owner, read: run::Read::Missing }));
                     }
-                    Request::Probe { owner, .. } => next.extend(check.step(Event::Probed { owner, executable: true })),
+                    Request::ProbeHooks { owner, .. } => next.extend(check.step(Event::HooksProbed {
+                        owner,
+                        hooks: Some(smith_domain_run::Hooks {
+                            deliver: smith_domain_run::Hook::Executable,
+                            finish: smith_domain_run::Hook::Executable,
+                        }),
+                    })),
                     Request::Open { conversation, .. } => {
                         check.conversation = conversation;
                         assert_eq!(check.step(Event::Started { conversation, peer: PEER }).len(), 0);

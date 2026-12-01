@@ -233,7 +233,7 @@ pub fn arguments(account: &str, directory: &Path, change: bool, push: bool) -> V
         "budget.turns":512, "budget.spend":25, "budget.seconds":3600,
         "deployment.memory":2_281_701_376_u64, "sub_agents":false,
         "workspace.directories":[{"name":"repo","path":directory.join("repo"),"writable":true,"git":change}],
-        "workspace.conventions.guide":".smith-test/guide", "workspace.conventions.checks":".smith-test/check",
+        "workspace.conventions.guide":".smith-test/guide", "workspace.conventions.hooks":".smith-test/hooks",
         "workspace.contract.form":if change {"change"} else {"report"},
         "workspace.contract.checks_must_pass":change,
         "workspace.contract.fields":if change {serde_json::json!([{"name":"title","max":256},{"name":"body","max":4096}])} else {serde_json::json!([])},

@@ -10,7 +10,7 @@ mod trace;
 use std::collections::{BTreeMap, BTreeSet, VecDeque, hash_map::DefaultHasher};
 use std::hash::{Hash, Hasher};
 
-use skein_fake_checkout::{Checkout, Failure};
+use skein_fake_checkout::Checkout;
 use skein_fake_llm_domain as provider;
 use skein_lib::{Duration, ReplyTo, Rng, Time, Token};
 use skein_world::domain::{Key, Ledger, Referee, Schedule, Span, Stage, Trace};
@@ -842,7 +842,7 @@ impl<B: Backend> World<B> {
         self.scripted_checks.extend(checks);
     }
 
-    /// Override hooks discovery in request order. An unscripted probe may only find no directory.
+    /// Override hooks discovery in request order. Unscripted probes use the checkout fixture.
     pub fn script_hooks(&mut self, hooks: Vec<Option<run::Hooks>>) {
         self.scripted_hooks.extend(hooks);
     }
@@ -1452,39 +1452,10 @@ impl<B: Backend> World<B> {
                     Flight { key: Some(key), cancelled: false, completion_message: None, completion_index: None },
                 );
             }
-            Request::Lower(smith_domain::Lower::Probe { owner, at, deadline }) => {
-                self.boundaries.push((self.now, Boundary::Probe { at: at.clone() }));
-                let complete = self.now.saturating_add(self.settings.network.draw(&mut self.rng));
-                let executable = complete <= deadline
-                    && self
-                        .disk
-                        .load(at.root.raw(), &at.path, 4096)
-                        .is_ok_and(|(content, _)| content.starts_with(b"#!"));
-                let key = self.schedule.send(
-                    complete.min(deadline),
-                    Delivery::Terminal {
-                        family: Family::Probe,
-                        owner,
-                        event: Event::Below(smith_domain::Below::Probed { owner, executable }),
-                    },
-                );
-                self.flights.open(
-                    (Family::Probe, owner),
-                    Flight { key: Some(key), cancelled: false, completion_message: None, completion_index: None },
-                );
-            }
             Request::Lower(smith_domain::Lower::ProbeHooks { owner, at, deadline }) => {
                 let complete = self.now.saturating_add(self.settings.network.draw(&mut self.rng));
                 let hooks = if complete <= deadline {
-                    self.scripted_hooks.pop_front().unwrap_or_else(|| {
-                        // The fake checkout has no execute bits; scenarios with hooks script the terminal.
-                        let listing = self.disk.scan(at.root.raw(), &at.path, 0);
-                        assert!(
-                            matches!(listing, Err(Failure::Missing | Failure::NotDirectory)),
-                            "scenario must script hooks for {at:?}: {listing:?}"
-                        );
-                        None
-                    })
+                    self.scripted_hooks.pop_front().unwrap_or_else(|| fixture::hooks(&self.disk, &at))
                 } else {
                     Some(run::Hooks::UNREADABLE)
                 };
@@ -1519,10 +1490,9 @@ impl<B: Backend> World<B> {
                 self.observe(Seen::Checking { owner, tree: self.code() });
                 let complete = self.now.saturating_add(self.settings.check.draw(&mut self.rng));
                 let ran = self.scripted_checks.pop_front().unwrap_or_else(|| {
-                    assert_eq!(
-                        &*program.path,
-                        fixture::CHECKS,
-                        "the host explicitly selected its Temper fixture checks"
+                    assert!(
+                        matches!(program.path.as_ref(), b".temper/hooks/deliver" | b".temper/hooks/finish"),
+                        "the host explicitly selected its Temper fixture hooks"
                     );
                     let (passed, output) = fixture::check(&self.disk, program.root.raw());
                     let exit = if complete > deadline {
@@ -1909,7 +1879,6 @@ impl<B: Backend> World<B> {
                 | smith_domain::Below::ReadVersion { .. }
                 | smith_domain::Below::Done { .. }
                 | smith_domain::Below::Read { .. }
-                | smith_domain::Below::Probed { .. }
                 | smith_domain::Below::HooksProbed { .. }
                 | smith_domain::Below::Checked { .. }
                 | smith_domain::Below::Aborted { .. },
@@ -1993,7 +1962,6 @@ impl<B: Backend> World<B> {
                 | smith_domain::Below::ReadVersion { .. }
                 | smith_domain::Below::Done { .. }
                 | smith_domain::Below::Read { .. }
-                | smith_domain::Below::Probed { .. }
                 | smith_domain::Below::HooksProbed { .. },
             ) => {}
         }
@@ -2024,7 +1992,6 @@ impl<B: Backend> World<B> {
                 | smith_domain::Below::Classified { .. }
                 | smith_domain::Below::ReadVersion { .. }
                 | smith_domain::Below::Read { .. }
-                | smith_domain::Below::Probed { .. }
                 | smith_domain::Below::HooksProbed { .. }
                 | smith_domain::Below::Checked { .. }
                 | smith_domain::Below::Aborted { .. }
@@ -2383,8 +2350,7 @@ pub fn charter(settings: &Settings) -> run::Charter {
         llm,
         conventions: Some(smith_domain::run::Conventions {
             guide: b"AGENTS.md".as_slice().into(),
-            checks: b".temper/pre-pr".as_slice().into(),
-            hooks: None,
+            hooks: Some(b".temper/hooks".as_slice().into()),
         }),
         resume: settings.resume,
         waiting: settings.waiting,

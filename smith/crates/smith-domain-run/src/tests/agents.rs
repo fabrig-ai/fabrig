@@ -740,8 +740,11 @@ fn saving_is_offered_to_main_and_never_inherited_by_a_child() {
     };
     let run = *run;
     let requests = harness.step(Event::Read { owner: run, read: Read::Missing });
-    let [Request::Probe { .. }] = requests.as_ref() else { panic!("delivery checks discovered: {requests:?}") };
-    let requests = harness.step(Event::Probed { owner: run, executable: true });
+    let [Request::ProbeHooks { .. }] = requests.as_ref() else { panic!("delivery checks discovered: {requests:?}") };
+    let requests = harness.step(Event::HooksProbed {
+        owner: run,
+        hooks: Some(crate::Hooks { deliver: crate::Hook::Executable, finish: crate::Hook::Executable }),
+    });
     let [Request::Open { conversation, opening }] = requests.as_ref() else { panic!("main opens: {requests:?}") };
     assert!(opening.save);
     let main = *conversation;
