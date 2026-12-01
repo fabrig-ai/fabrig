@@ -220,6 +220,7 @@ fn each_inbox_kind_selects_its_owner_objects_and_the_cursor_keeps_that_kind() {
             read: None,
             offered: None,
             outstanding: Box::new([]),
+            holding_offers: Box::new([]),
             cumulative: 1,
         },
     );

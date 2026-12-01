@@ -6,6 +6,7 @@ pub(crate) mod brief_text;
 pub(crate) mod conversation;
 pub(crate) mod coverage;
 pub(crate) mod delegation;
+pub(crate) mod holdings;
 pub(crate) mod host_rule;
 pub(crate) mod live;
 pub(crate) mod llm;

@@ -465,6 +465,7 @@ pub(crate) fn limits() -> Limits {
             notes: 64,
             preferences: 64,
             now: 64,
+            holdings: 128,
         },
         accounts: accounts::Limits {
             accounts: 1,
@@ -1139,6 +1140,7 @@ fn documents_run_has_only_the_live_proofs_committed_progress() {
                 host: fleet::HostKind::Engine,
                 offered: None,
                 outstanding: Box::new([]),
+                holding_offers: Box::new([]),
                 turn: Some(TurnProof { turn: 3, cumulative: 0, read: None }),
                 terminal: None,
             },
@@ -2025,6 +2027,7 @@ fn documents_question_words_are_bounded_and_answered_questions_end() {
             read: Some(60),
             offered: Some(60),
             outstanding: Box::new([60]),
+            holding_offers: Box::new([]),
             cumulative: 0,
         },
     );
@@ -2766,6 +2769,7 @@ fn watch_core() -> (Core, Limits) {
                 host: fleet::HostKind::Engine,
                 offered: None,
                 outstanding: Box::new([]),
+                holding_offers: Box::new([]),
                 turn: None,
                 terminal: None,
             },

@@ -194,6 +194,9 @@ pub(crate) fn acknowledged(
     let token = reply_to.into_token();
     let _flight = core.land_task(token);
     if let Some(proof) = core.proofs.get_mut(&task) {
+        if proof.attempt == attempt {
+            proof.holding_offers = Box::new([]);
+        }
         if let Some(terminal) = &mut proof.terminal {
             if parked {
                 terminal.end = tasks::End::Parked;

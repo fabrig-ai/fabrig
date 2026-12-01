@@ -365,6 +365,7 @@ fn cancelled_chat() -> (Core, Limits, Box<[Record]>) {
             refused: Box::new([]),
             offered: None,
             outstanding: Box::new([]),
+            holding_offers: Box::new([]),
             cumulative: 0,
         },
         tasks::Event::Turn {
@@ -376,6 +377,7 @@ fn cancelled_chat() -> (Core, Limits, Box<[Record]>) {
             refused: Box::new([]),
             offered: None,
             outstanding: Box::new([]),
+            holding_offers: Box::new([]),
             cumulative: 0,
         },
         // Both replies are kept when a cancel closes the chat.

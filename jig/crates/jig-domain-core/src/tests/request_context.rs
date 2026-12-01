@@ -259,6 +259,7 @@ fn end(core: &mut Core, limits: &Limits, attempt: u64, end: tasks::End) {
                 read: Some(word.number),
                 offered: Some(word.number),
                 outstanding: Box::new([word.number]),
+                holding_offers: Box::new([]),
                 refused: Box::new([]),
                 cumulative: 0,
             },

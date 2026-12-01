@@ -92,9 +92,11 @@ pub fn read_brief_part(core: &Core, limits: BriefTextLimits, task: u64, part: Br
         | BriefPart::Delegates
         | BriefPart::Attempts
         | BriefPart::Preferences
-        | BriefPart::Now => false,
+        | BriefPart::Now
+        | BriefPart::Holdings => false,
     };
-    let read = task_section(core, task, part, limits.parts, limits.read_bytes);
+    let bytes = if part == BriefPart::Holdings { limits.read_bytes.min(limits.brief_bytes) } else { limits.read_bytes };
+    let read = task_section(core, task, part, limits.parts, bytes);
     let parts = match read {
         BriefRead::Got(parts) => parts,
         BriefRead::Failed => return None,
@@ -204,6 +206,19 @@ fn task_section(core: &Core, task: u64, part: BriefPart, parts: u32, bytes: u32)
             Some(text) => BriefRead::Got(Box::new([text_part(&text, b"", b"", b"", bytes)])),
             None => BriefRead::Failed,
         },
+        BriefPart::Holdings => {
+            let section = match core.tasks.task(task) {
+                Some(row) => super::holdings::section(&row.connector_holdings, bytes),
+                None => None,
+            };
+            match section {
+                Some(section) => match section.render(bytes) {
+                    Some(rendered) => BriefRead::Got(Box::new([BriefFragment { bytes: rendered.text, left: 0 }])),
+                    None => BriefRead::Failed,
+                },
+                None => BriefRead::Failed,
+            }
+        }
         BriefPart::TranscriptTail => match core.transcripts.get(&task) {
             Some(transcript) => tail_read(transcript, bytes),
             None => BriefRead::Failed,

@@ -294,7 +294,7 @@ pub(crate) fn done(core: &mut Core, Pending { task, attempt, mut run, .. }: Pend
                 }
             }
         }
-        assignment.brief = super::briefs::take_complete(core, task);
+        assignment.brief = super::briefs::take_complete(core, task, !assignment.transcript.is_empty());
         assignment.answered = core.settled_calls(task, attempt);
         *settled_parts = core.settled_parts(&assignment.answered);
         *unrendered = core.unrendered_calls(task, attempt);

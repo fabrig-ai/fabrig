@@ -330,6 +330,7 @@ pub(crate) fn route_turn(
         refused: refused.into_boxed(),
         offered: proof.offered,
         outstanding: proof.outstanding.clone(),
+        holding_offers: proof.holding_offers.clone(),
         cumulative: record.spent,
     };
     super::super::task::admit_turn(core, env, admission, record)

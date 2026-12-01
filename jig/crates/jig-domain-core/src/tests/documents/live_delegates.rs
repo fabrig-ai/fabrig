@@ -51,6 +51,7 @@ fn live_delegate_documents_keep_every_identity_and_the_owner_takeover_reservatio
             read: None,
             offered: None,
             outstanding: Box::new([]),
+            holding_offers: Box::new([]),
             cumulative: 2,
         },
     );

@@ -774,6 +774,7 @@ pub(crate) fn place_core_run_proof(
         host: jig_domain_fleet::HostKind::Worker,
         offered: None,
         outstanding: Box::new([]),
+        holding_offers: Box::new([]),
         turn: None,
         terminal: None,
     };

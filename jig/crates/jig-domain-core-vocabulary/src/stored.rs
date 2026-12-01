@@ -553,6 +553,8 @@ pub struct RunProof {
     /// Exact offers to this attempt not yet read or refused, bounded by `run_inbox`
     /// even after their entries disappear.
     pub outstanding: Box<[u64]>,
+    /// Unheard entries named by retained brief lines, taken by the first fence.
+    pub holding_offers: Box<[u64]>,
     /// Latest accepted turn, or none before the first turn; no earlier body is retained.
     pub turn: Option<TurnProof>,
     /// Accepted worker offer or root-translated unpriced terminal; present iff the
@@ -636,6 +638,7 @@ impl RunProof {
             host,
             offered,
             outstanding: Box::new([]),
+            holding_offers: Box::new([]),
             turn: None,
             terminal: None,
             worker: None,

@@ -203,6 +203,7 @@ pub fn core_limits(limits: &Limits) -> jig_domain_core::Limits {
             notes: limits.brief.budgets.notes,
             preferences: limits.brief.budgets.preferences,
             now: limits.brief.budgets.now,
+            holdings: jig_domain_core::CoreBriefBudgets::HOLDINGS_BYTES,
         },
         accounts: limits.accounts,
         notes: limits.notes,

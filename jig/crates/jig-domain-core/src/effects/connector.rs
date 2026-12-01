@@ -293,21 +293,22 @@ impl Core {
         match class {
             tasks::NewsClass::Dropped => None,
             tasks::NewsClass::Wakes | tasks::NewsClass::Kept => {
-                let number = fresh(&mut self.counters, Family::Message).expect("news number admitted");
-                Some(topics::Up::Notice {
-                    task,
-                    word: tasks::Word {
-                        number,
-                        from: tasks::Party::Task(task),
-                        kind: tasks::MessageKind::News { subscription, class },
-                        words,
-                        at,
-                        hits: 1,
-                        eligible: false,
-                        each,
-                        passed: None,
-                    },
-                })
+                let mut word = tasks::Word {
+                    number: 0,
+                    from: tasks::Party::Task(task),
+                    kind: tasks::MessageKind::News { subscription, class },
+                    words,
+                    at,
+                    hits: 1,
+                    eligible: false,
+                    each,
+                    passed: None,
+                };
+                if self.tasks.repeated_news(&self.wait_limits.tasks, task, &word) {
+                    return None;
+                }
+                word.number = fresh(&mut self.counters, Family::Message).expect("news number admitted");
+                Some(topics::Up::Notice { task, word })
             }
         }
     }

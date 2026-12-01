@@ -144,6 +144,7 @@ pub struct ConnectorHolding {
     pub connector: u16,
     pub subject: Box<[u8]>,
     pub generation: u64,
+    pub started: Wall,
     pub line: Box<[u8]>,
     pub entry: Option<u64>,
     pub state: crate::HoldingState,
@@ -1064,6 +1065,8 @@ pub enum Event {
         offered: Option<u64>,
         /// Exact unconsumed offers authenticated by root for this attempt, at most `run_inbox`.
         outstanding: Box<[u64]>,
+        /// Exact unheard entries named by this attempt's brief, separate from the page.
+        holding_offers: Box<[u64]>,
         /// Whole priced attempt expense; tasks posts only the checked delta above `run_spent`
         /// from this attempt's reserved run allowance.
         cumulative: u64,

@@ -1664,6 +1664,13 @@ impl World {
 
     /// Advance the controlled world clock and run the task timers once.
     pub fn elapse(&mut self, by: Duration) {
+        self.stage_elapse(by);
+        self.durable();
+        self.deliver();
+    }
+
+    /// Advance once but hold the timer decision for inspection before commitment.
+    pub fn stage_elapse(&mut self, by: Duration) {
         self.env.wall = Wall::from_nanos(self.env.wall.as_nanos().saturating_add(by.as_nanos()));
         self.env.now = self.env.now.saturating_add(by);
         tasks::fire(&mut self.domain, &self.env, &mut self.out);
@@ -1671,8 +1678,6 @@ impl World {
             self.route_hint(&request);
             self.pending.push(request);
         }
-        self.durable();
-        self.deliver();
     }
 
     fn project_deadlines(&mut self) {
@@ -1845,6 +1850,7 @@ fn story_run(seed: u64, w: &mut World, choices: Option<Story>) -> Result<(), Str
         read: None,
         offered: None,
         outstanding: Box::new([]),
+        holding_offers: Box::new([]),
         cumulative: 5,
     });
     w.referee.check_holding(seed)?;

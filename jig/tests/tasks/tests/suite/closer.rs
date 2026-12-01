@@ -163,6 +163,7 @@ fn read_inbox(world: &mut World) {
     if read != 0 {
         let outstanding = world.record(TASK).inbox.iter().map(|word| word.number).collect();
         jig_tasks_world::response(world, |reply_to| tasks::Event::Turn {
+            holding_offers: Box::new([]),
             reply_to,
             task: TASK,
             attempt,
@@ -720,6 +721,7 @@ fn a_refused_closer_holds_the_task() {
             offered: None,
             refused: Box::new([]),
             outstanding: Box::new([]),
+            holding_offers: Box::new([]),
             cumulative: 100,
         }),
         Reply::Turn(tasks::Accepted::New)

@@ -165,7 +165,8 @@ fn assert_fresh_brief_tail(cut: bool) {
         1,
         contract::Up::Parts(parts::Up::Planned { task: 1, sections: Box::new([]), workspace: parts::Workspace::None }),
     );
-    let Some(crate::routing::run::briefs::Sections::Complete(sections)) = core.brief_sections.get(&1) else {
+    let Some(crate::routing::run::briefs::Sections::Complete { order: sections, .. }) = core.brief_sections.get(&1)
+    else {
         panic!("completed brief")
     };
     for section in sections {

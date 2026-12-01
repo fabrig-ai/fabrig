@@ -14,7 +14,7 @@ use skein_lib::{Env, List, Map, Queue, Token};
 #[derive(Hash, Debug)]
 pub(crate) enum Sections {
     Planning(Planning),
-    Complete(Box<[brief::GatherPlaced]>),
+    Complete { order: Box<[brief::GatherPlaced]>, holding_offers: Box<[u64]> },
 }
 
 #[derive(Hash, Debug)]
@@ -106,12 +106,12 @@ pub(super) fn plan(
     let mut claims = List::with_capacity(wanted.len());
     for section in &wanted {
         match section {
-            brief::Planned::Core { text, limit, priority, required, .. } => claims
+            brief::Planned::Core { .. } | brief::Planned::Holdings(_) => claims
                 .push(parts::Claim {
-                    size: u32::try_from(text.len()).expect("bounded section text"),
-                    limit: *limit,
-                    priority: *priority,
-                    required: *required,
+                    size: section.size(),
+                    limit: section.limit(),
+                    priority: section.priority(),
+                    required: section.required(),
                 })
                 .expect("one claim per core section"),
             brief::Planned::Connector { .. } => unreachable!("the engine plans its own text first"),
@@ -421,8 +421,8 @@ pub(crate) fn tag(
             brief::GatherRequest::Failed { brief, failure, .. } | brief::GatherRequest::Refused { brief, failure } => {
                 fail(core, env, brief.raw(), failure, &mut out);
             }
-            brief::GatherRequest::Complete { brief, order } => {
-                completed(core, work, brief.raw(), order, &mut out);
+            brief::GatherRequest::Complete { brief, order, holding_offers } => {
+                completed(core, work, brief.raw(), order, holding_offers, &mut out);
             }
         }
     }
@@ -434,6 +434,7 @@ fn completed(
     work: &mut Queue<Work>,
     task: u64,
     order: Box<[brief::GatherPlaced]>,
+    holding_offers: Box<[u64]>,
     out: &mut Queue<Output>,
 ) {
     let Some(context) = core.contexts.get(&task) else {
@@ -445,7 +446,10 @@ fn completed(
         return;
     }
     assert!(
-        core.brief_sections.insert(task, Sections::Complete(order)).expect("one entry per live task").is_none(),
+        core.brief_sections
+            .insert(task, Sections::Complete { order, holding_offers })
+            .expect("one entry per live task")
+            .is_none(),
         "a gathering brief completes only once"
     );
     work.push(Work::WorkspaceReady { task });
@@ -457,11 +461,28 @@ fn fail(core: &mut Core, env: &Env<Limits>, task: u64, failure: parts::Failure, 
     append_tasks(core, env, event, out);
 }
 
-pub(super) fn take_complete(core: &mut Core, task: u64) -> Box<[brief::GatherPlaced]> {
-    let Some(Sections::Complete(order)) = core.brief_sections.remove(&task) else {
+pub(super) fn holding_offers(core: &Core, task: u64) -> &[u64] {
+    match core.brief_sections.get(&task) {
+        Some(Sections::Complete { holding_offers, .. }) => holding_offers,
+        Some(Sections::Planning(_)) | None => &[],
+    }
+}
+
+pub(super) fn take_complete(core: &mut Core, task: u64, resumed: bool) -> Box<[brief::GatherPlaced]> {
+    let Some(Sections::Complete { order, .. }) = core.brief_sections.remove(&task) else {
         unreachable!("an agent workspace follows a completed brief")
     };
-    order
+    if !resumed {
+        return order;
+    }
+    let mut kept = List::with_capacity(u32::try_from(order.len()).expect("bounded sections"));
+    for section in order {
+        if let brief::GatherPlaced::Core { kind: brief::Core::Holdings, .. } = section {
+            continue;
+        }
+        kept.push(section).expect("subset of gathered sections");
+    }
+    kept.into_boxed()
 }
 
 pub(crate) fn abandon(core: &mut Core, env: &Env<Limits>, task: u64, out: &mut Queue<Output>) {
@@ -490,7 +511,7 @@ pub(crate) fn release(core: &mut Core, task: u64, out: &mut Queue<Output>) {
                 }
             }
         }
-        Some(Sections::Complete(order)) => drop_complete(task, &order, out),
+        Some(Sections::Complete { order, .. }) => drop_complete(task, &order, out),
         None => {}
     }
 }

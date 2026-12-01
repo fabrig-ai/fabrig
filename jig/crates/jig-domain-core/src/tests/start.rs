@@ -47,6 +47,7 @@ fn proof() -> crate::RunProof {
         host: jig_domain_fleet::HostKind::Engine,
         offered: None,
         outstanding: Box::new([]),
+        holding_offers: Box::new([]),
         turn: None,
         terminal: None,
     }
