@@ -308,7 +308,12 @@ fn stop() -> Stop {
         opens: Opens::Nothing,
         needed: false,
         over: Box::default(),
-        card: Card { who: b"person".as_slice().into(), name: b"you".as_slice().into(), facts: Box::default() },
+        card: Card {
+            line: None,
+            who: b"person".as_slice().into(),
+            name: b"you".as_slice().into(),
+            facts: Box::default(),
+        },
     }
 }
 
@@ -458,7 +463,24 @@ fn can_names_families_in_order_and_always_forbids_merging() {
             b"read the code and the forge; change and push its branch; run commands; start sub-agents; never merge",
         ),
     ] {
-        assert_eq!(can(inspect, modify, shell, agents, settings), expected);
+        assert_eq!(can(inspect, modify, shell, agents, settings).as_ref(), expected);
+    }
+}
+
+#[test]
+fn a_copy_changes_only_the_modifying_family_words() {
+    for (inspect, modify, shell, agents, expected) in [
+        (
+            true,
+            true,
+            true,
+            true,
+            b"read the code and the forge; change its copy; run commands; start sub-agents; never merge".as_slice(),
+        ),
+        (false, true, false, false, b"change its copy; never merge"),
+        (true, false, false, false, b"read the code and the forge; never merge"),
+    ] {
+        assert_eq!(chat_can(inspect, modify, shell, agents, false).as_ref(), expected);
     }
 }
 
@@ -501,6 +523,7 @@ fn derive_keeps_the_branch_and_repository() {
             by: temper_engine_domain_forge_change::Way::Queue,
             roles: Box::default(),
             agents: Box::default(),
+            card_charters: CardCharters::empty(),
         };
         let path = derive(&inputs);
         assert_eq!(path.branch.as_ref(), b"topic");

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x39, 0x34, 0xa6, 0x87, 0x2d, 0x6d, 0x4e, 0x7d, 0xe0, 0xcc, 0x65, 0xea, 0xc5, 0x5c, 0x32, 0x49, 0x43, 0xc8, 0xd0,
-    0xf5, 0xe0, 0x74, 0xe5, 0xfc, 0x58, 0x4a, 0xc5, 0x0c, 0x23, 0xd0, 0x63, 0xee,
+    0x36, 0xd0, 0x1b, 0x07, 0x1f, 0x7c, 0x40, 0xbd, 0x04, 0x13, 0xe6, 0x80, 0xac, 0x5f, 0xcc, 0x13, 0x56, 0x21, 0xe7,
+    0xf9, 0xbd, 0x9b, 0x5a, 0x5b, 0xb9, 0xfc, 0x1d, 0xd9, 0x74, 0xd7, 0x53, 0x8a,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -193,6 +193,7 @@ pub struct Limits {
     pub card_who: u32,
     pub card_name: u32,
     pub card_facts: u32,
+    pub card_line_some: u32,
     pub stop_words: u32,
     pub stop_over: u32,
     pub gathered_recipe: u32,
@@ -632,6 +633,7 @@ pub const CEILINGS: Limits = Limits {
     card_who: 128,
     card_name: 64,
     card_facts: 4,
+    card_line_some: 184,
     stop_words: 64,
     stop_over: 16,
     gathered_recipe: 32,
@@ -1071,6 +1073,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "card_who",
     "card_name",
     "card_facts",
+    "card_line_some",
     "stop_words",
     "stop_over",
     "gathered_recipe",
@@ -1514,6 +1517,7 @@ impl Limits {
             self.card_who,
             self.card_name,
             self.card_facts,
+            self.card_line_some,
             self.stop_words,
             self.stop_over,
             self.gathered_recipe,
@@ -1958,6 +1962,7 @@ impl Limits {
             card_who: self.card_who.min(most),
             card_name: self.card_name.min(most),
             card_facts: self.card_facts.min(most),
+            card_line_some: self.card_line_some.min(most),
             stop_words: self.stop_words.min(most),
             stop_over: self.stop_over.min(most),
             gathered_recipe: self.gathered_recipe.min(most),
@@ -2399,6 +2404,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CARD_WHO,
     paths::CARD_NAME,
     paths::CARD_FACTS,
+    paths::CARD_LINE,
     paths::STOP_WORDS,
     paths::STOP_OVER,
     paths::GATHERED_RECIPE,
@@ -3456,6 +3462,7 @@ pub mod paths {
     pub const CARD_WHO: Path = Path::new("Card.who");
     pub const CARD_NAME: Path = Path::new("Card.name");
     pub const CARD_FACTS: Path = Path::new("Card.facts");
+    pub const CARD_LINE: Path = Path::new("Card.line");
     pub const CARD_TAIL: Path = Path::new("Card (tail)");
     pub const STOP_ACTOR: Path = Path::new("Stop.actor");
     pub const STOP_STEP: Path = Path::new("Stop.step");
@@ -20172,6 +20179,7 @@ pub struct Card {
     pub who: Box<[u8]>,
     pub name: Box<[u8]>,
     pub facts: List<Fact>,
+    pub line: Option<Box<[u8]>>,
 }
 
 // Record: Card.
@@ -20181,11 +20189,13 @@ impl Card {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, card_name) },
         skein_codec::bounds::Node::Named("Fact"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, card_facts), item: 2, size: size_of::<Fact>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, card_line_some) },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 12;
+    pub const ENCODED_AT_ZERO: u64 = 17;
 }
 
 impl Record for Card {
@@ -20213,6 +20223,7 @@ impl Record for Card {
         field::write(field::Text { limit: limits.card_who.min(CEILINGS.card_who) }, &self.who, limits, out, paths::CARD_WHO)?;
         field::write(field::Text { limit: limits.card_name.min(CEILINGS.card_name) }, &self.name, limits, out, paths::CARD_NAME)?;
         field::write(field::Sequence { limit: limits.card_facts.min(CEILINGS.card_facts), minimum: 8, item: field::Nested }, &self.facts, limits, out, paths::CARD_FACTS)?;
+        field::write(field::Optional { item: field::Text { limit: limits.card_line_some.min(CEILINGS.card_line_some) } }, &self.line, limits, out, paths::CARD_LINE)?;
         Ok(())
     }
 
@@ -20221,6 +20232,7 @@ impl Record for Card {
             who: field::read(field::Text { limit: limits.card_who.min(CEILINGS.card_who) }, limits, reader, paths::CARD_WHO)?,
             name: field::read(field::Text { limit: limits.card_name.min(CEILINGS.card_name) }, limits, reader, paths::CARD_NAME)?,
             facts: field::read(field::Sequence { limit: limits.card_facts.min(CEILINGS.card_facts), minimum: 8, item: field::Nested }, limits, reader, paths::CARD_FACTS)?,
+            line: field::read(field::Optional { item: field::Text { limit: limits.card_line_some.min(CEILINGS.card_line_some) } }, limits, reader, paths::CARD_LINE)?,
         })
     }
 }
@@ -20251,7 +20263,7 @@ impl Stop {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 36;
+    pub const ENCODED_AT_ZERO: u64 = 41;
 }
 
 impl Record for Stop {
@@ -20407,7 +20419,7 @@ impl Record for BranchPath {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Optional { item: field::Bytes { limit: limits.branch_path_repository_some.min(CEILINGS.branch_path_repository_some) } }, &self.repository, limits, out, paths::BRANCH_PATH_REPOSITORY)?;
         field::write(field::Bytes { limit: limits.branch_path_branch.min(CEILINGS.branch_path_branch) }, &self.branch, limits, out, paths::BRANCH_PATH_BRANCH)?;
-        field::write(field::Sequence { limit: limits.branch_path_stops.min(CEILINGS.branch_path_stops), minimum: 24, item: field::Nested }, &self.stops, limits, out, paths::BRANCH_PATH_STOPS)?;
+        field::write(field::Sequence { limit: limits.branch_path_stops.min(CEILINGS.branch_path_stops), minimum: 25, item: field::Nested }, &self.stops, limits, out, paths::BRANCH_PATH_STOPS)?;
         field::write(field::Optional { item: field::Nested }, &self.gathered, limits, out, paths::BRANCH_PATH_GATHERED)?;
         Ok(())
     }
@@ -20416,7 +20428,7 @@ impl Record for BranchPath {
         Ok(Self {
             repository: field::read(field::Optional { item: field::Bytes { limit: limits.branch_path_repository_some.min(CEILINGS.branch_path_repository_some) } }, limits, reader, paths::BRANCH_PATH_REPOSITORY)?,
             branch: field::read(field::Bytes { limit: limits.branch_path_branch.min(CEILINGS.branch_path_branch) }, limits, reader, paths::BRANCH_PATH_BRANCH)?,
-            stops: field::read(field::Sequence { limit: limits.branch_path_stops.min(CEILINGS.branch_path_stops), minimum: 24, item: field::Nested }, limits, reader, paths::BRANCH_PATH_STOPS)?,
+            stops: field::read(field::Sequence { limit: limits.branch_path_stops.min(CEILINGS.branch_path_stops), minimum: 25, item: field::Nested }, limits, reader, paths::BRANCH_PATH_STOPS)?,
             gathered: field::read(field::Optional { item: field::Nested }, limits, reader, paths::BRANCH_PATH_GATHERED)?,
         })
     }
@@ -21101,7 +21113,7 @@ impl CharterView {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 16;
+    pub const ENCODED_AT_ZERO: u64 = 21;
 }
 
 impl Record for CharterView {
@@ -21157,7 +21169,7 @@ impl RuleView {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 20;
+    pub const ENCODED_AT_ZERO: u64 = 25;
 }
 
 impl Record for RuleView {
@@ -21237,13 +21249,13 @@ impl Record for RolesView {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Sequence { limit: limits.roles_view_roles.min(CEILINGS.roles_view_roles), minimum: 16, item: field::Nested }, &self.roles, limits, out, paths::ROLES_VIEW_ROLES)?;
+        field::write(field::Sequence { limit: limits.roles_view_roles.min(CEILINGS.roles_view_roles), minimum: 17, item: field::Nested }, &self.roles, limits, out, paths::ROLES_VIEW_ROLES)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            roles: field::read(field::Sequence { limit: limits.roles_view_roles.min(CEILINGS.roles_view_roles), minimum: 16, item: field::Nested }, limits, reader, paths::ROLES_VIEW_ROLES)?,
+            roles: field::read(field::Sequence { limit: limits.roles_view_roles.min(CEILINGS.roles_view_roles), minimum: 17, item: field::Nested }, limits, reader, paths::ROLES_VIEW_ROLES)?,
         })
     }
 }
@@ -43342,6 +43354,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.card_who,
     CEILINGS.card_name,
     CEILINGS.card_facts,
+    CEILINGS.card_line_some,
     CEILINGS.stop_words,
     CEILINGS.stop_over,
     CEILINGS.gathered_recipe,

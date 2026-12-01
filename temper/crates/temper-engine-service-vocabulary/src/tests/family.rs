@@ -3247,12 +3247,18 @@ fn ways_path() -> (ways::Path, w::BranchPath) {
         ways::Fact { label: b"Asked to".as_slice().into(), value: b"Make the change.".as_slice().into() },
         ways::Fact { label: b"Charter".as_slice().into(), value: b"charter 3".as_slice().into() },
     ]);
-    let card = ways::Card { who: b"an agent".as_slice().into(), name: b"the coder".as_slice().into(), facts };
+    let card = ways::Card {
+        who: b"an agent".as_slice().into(),
+        name: b"the coder".as_slice().into(),
+        facts,
+        line: Some(b"Make the change.".as_slice().into()),
+    };
     let mut wire_facts = List::with_capacity(4);
     for fact in &card.facts {
         wire_facts.push(w::Fact { label: fact.label.clone(), value: fact.value.clone() }).unwrap();
     }
-    let wire_card = w::Card { who: card.who.clone(), name: card.name.clone(), facts: wire_facts };
+    let wire_card =
+        w::Card { who: card.who.clone(), name: card.name.clone(), facts: wire_facts, line: card.line.clone() };
     let mut stops = List::uncapped();
     let mut wire_stops = List::with_capacity(7);
     for (actor, step, words, opens, wire_actor, wire_step, wire_opens, needed, over) in [
@@ -3553,7 +3559,10 @@ fn ways_and_views_refuse_over_bound_values_without_cutting_them() {
         w::Limits { card_facts: 3, ..w::CEILINGS },
         w::Limits { fact_label: 7, ..w::CEILINGS },
         w::Limits { fact_value: 15, ..w::CEILINGS },
-    ] {
+    ]
+    .into_iter()
+    .chain([w::Limits { card_line_some: 15, ..w::CEILINGS }])
+    {
         assert!(family::ways_panel(ways_document(&path), &limits).is_none(), "panel: {limits:?}");
         assert!(
             family::forge_read(
@@ -4001,9 +4010,10 @@ fn worst_ways_card() -> ways::Card {
     ways::Card {
         who: "an agent · repairs what a check or a review found, then goes back through them".as_bytes().into(),
         name: b"the coding agent".as_slice().into(),
+        line: Some(repeated(b'l', w::CEILINGS.card_line_some)),
         facts: Box::new([
             ways::Fact { label: b"Model".as_slice().into(), value: repeated(b'm', value_bytes) },
-            ways::Fact { label: b"Can".as_slice().into(), value: ways::can(true, true, true, true, false).into() },
+            ways::Fact { label: b"Can".as_slice().into(), value: ways::can(true, true, true, true, false) },
             ways::Fact {
                 label: b"Asked to".as_slice().into(),
                 value: repeated(b'a', u32::try_from(ways::ASKED).unwrap()),

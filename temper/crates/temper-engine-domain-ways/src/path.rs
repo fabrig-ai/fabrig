@@ -78,6 +78,7 @@ pub struct Card {
     pub who: Box<[u8]>,
     pub name: Box<[u8]>,
     pub facts: Box<[Fact]>,
+    pub line: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -202,6 +203,28 @@ pub struct Agent {
     pub asked: Box<[u8]>, // `first_sentence(...)` of its instructions
 }
 
+/// Charter words for cards alone, read from the deployment and the tree being drawn.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CardCharters {
+    pub deployment: Box<[CharterLine]>,
+    pub project: Box<[CharterLine]>,
+    pub gallery: Box<[CharterLine]>,
+}
+
+impl CardCharters {
+    #[must_use]
+    pub fn empty() -> Self {
+        Self { deployment: Box::default(), project: Box::default(), gallery: Box::default() }
+    }
+}
+
+/// A named charter's bounded line, kept apart from the words a run reads.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CharterLine {
+    pub name: Box<[u8]>,
+    pub line: Box<[u8]>,
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Inputs {
     pub branch: Box<[u8]>, // the landing branch, as `main`
@@ -214,6 +237,7 @@ pub struct Inputs {
     pub by: temper_engine_domain_forge_change::Way,
     pub roles: Box<[Role]>,
     pub agents: Box<[Agent]>, // one per charter the path names
+    pub card_charters: CardCharters,
 }
 
 /// Derive the branch's path (temper/docs/design/domain/forge/change/branch-path.md).

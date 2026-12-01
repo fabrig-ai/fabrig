@@ -511,7 +511,7 @@ fn branch_path() -> temper_engine_domain::ways::Path {
         step,
         words: words.as_bytes().into(),
         opens: Opens::Nothing,
-        card: Card { who: Box::new([]), name: Box::new([]), facts: Box::new([]) },
+        card: Card { line: None, who: Box::new([]), name: Box::new([]), facts: Box::new([]) },
     });
     Path { gathered: None, repository: None, branch: b"main".as_slice().into(), stops: Box::new(stops) }
 }

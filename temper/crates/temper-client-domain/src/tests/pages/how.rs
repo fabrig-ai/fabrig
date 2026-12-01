@@ -258,7 +258,12 @@ fn path() -> w::BranchPath {
                 step,
                 words: words.into(),
                 opens: w::Opens::Nothing,
-                card: w::Card { who: b"Actor".as_slice().into(), name: Box::default(), facts: List::with_capacity(0) },
+                card: w::Card {
+                    line: None,
+                    who: b"Actor".as_slice().into(),
+                    name: Box::default(),
+                    facts: List::with_capacity(0),
+                },
             })
             .unwrap();
     }
@@ -675,6 +680,7 @@ fn parts_and_facts_follow_the_project_rules() {
         );
     }
     let card = w::Card {
+        line: None,
         name: b"Chat".as_slice().into(),
         who: b"For each chat".as_slice().into(),
         facts: List::with_capacity(0),
@@ -813,7 +819,7 @@ fn tier_stop(name: &[u8], checks: Option<&[u8]>, step: w::PathStep) -> w::Stop {
         needed: false,
         over: Box::default(),
         opens: w::Opens::Tier(w::OpensTier { name: name.into() }),
-        card: w::Card { name: name.into(), who: Box::default(), facts },
+        card: w::Card { line: None, name: name.into(), who: Box::default(), facts },
     }
 }
 #[test]

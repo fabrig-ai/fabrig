@@ -1635,7 +1635,7 @@ pub fn fact_to_record(value: &temper_engine_domain::ways::Fact) -> temper_client
 }
 
 pub fn card_to_record(value: &temper_engine_domain::ways::Card) -> Result<temper_client_protocol_wire::v1::Card, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::Card { who: field_000000, name: field_000001, facts: field_000002 } = value;
+    let temper_engine_domain::ways::Card { who: field_000000, name: field_000001, facts: field_000002, line: field_000003 } = value;
     Ok(temper_client_protocol_wire::v1::Card {
         who: field_000000.clone(),
         name: field_000001.clone(),
@@ -1648,6 +1648,13 @@ pub fn card_to_record(value: &temper_engine_domain::ways::Card) -> Result<temper
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        line: match field_000003 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
         }
     })
 }

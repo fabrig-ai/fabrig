@@ -16,6 +16,7 @@ use temper_protocol_temper_dir::CatchUp;
 const GOAL_BRANCH: &[u8] = b"temper/0/g0";
 
 const CODER: &[u8] = b"the coding agent";
+const LANDS_LINE: &[u8] = b"Code lands only the commit that passed its checks.";
 const REPAIR: &[u8] = "an agent · repairs what a check or a review found, then goes back through them".as_bytes();
 
 /// `A, B and C`: the parts joined by ", ", the last by " and "; none for no part.
@@ -100,7 +101,10 @@ impl Segment {
         let landings = self.landings(inputs);
         for landing in landings {
             if let Some(charter) = &landing.change.producer {
-                return (landing.opens(), way::agent_card(charter, landing.change.producer_llm.as_ref(), None, who));
+                return (
+                    landing.opens(),
+                    way::agent_card(inputs, charter, landing.change.producer_llm.as_ref(), None, who),
+                );
             }
         }
         let opens = match landings.first() {
@@ -176,14 +180,20 @@ impl Drawing {
             facts.push(fact(b"Workflows", &workflows)).expect("two CI facts at most");
         }
         facts.push(fact(b"Checks", &checks)).expect("two CI facts at most");
-        let card = card("code · holds a change until CI passes".as_bytes(), b"CI", facts.into_boxed());
+        let card = card(
+            "code · holds a change until CI passes".as_bytes(),
+            b"CI",
+            facts.into_boxed(),
+            b"CI runs the repository's checks at the change's head.",
+        );
         let mut drawn = stop(Actor::Code, Step::Check, b"check", opens, card);
         drawn.over = coverage.over(inputs);
         self.push(drawn);
     }
 
-    fn code(&mut self, step: Step, words: &[u8], opens: Opens, who: &[u8], name: &[u8], does: &[u8]) {
-        self.push(stop(Actor::Code, step, words, opens, card(who, name, Box::new([fact(b"Does", does)]))));
+    fn turn_code(&mut self, step: Step, words: &[u8], who: &[u8], does: &[u8], line: &[u8]) {
+        let card = card(who, b"the turn", Box::new([fact(b"Does", does)]), line);
+        self.push(stop(Actor::Code, step, words, Opens::Turn, card));
     }
 
     fn resolve(&mut self, inputs: &Inputs, segment: Segment) {
@@ -234,7 +244,7 @@ impl Drawing {
             drawn.over = gate.coverage.over(inputs);
             self.push(drawn);
         }
-        review |= self.way_gates(landings, floor_review);
+        review |= self.way_gates(inputs, landings, floor_review);
         if (tests || review)
             && self.repair(inputs, segment, tests, review)
             && let Some(opens) = requires.ci
@@ -311,7 +321,13 @@ impl Drawing {
         if let Some(plan) = start.plan() {
             self.push(draft());
             let first = self.stops.as_slice().len();
-            self.push(plan_stop(plan, Step::Plan, b"plan", "an agent · cuts the draft into changes".as_bytes()));
+            self.push(plan_stop(
+                inputs,
+                plan,
+                Step::Plan,
+                b"plan",
+                "an agent · cuts the draft into changes".as_bytes(),
+            ));
             if target != Segment::Base || start.base.len() > 1 {
                 let (opens, card) = target.producer(inputs, "agents · make the goal's changes, in parallel".as_bytes());
                 self.push(stop(Actor::Agent, Step::ProduceMany, "produce ×n".as_bytes(), opens, card));
@@ -325,7 +341,7 @@ impl Drawing {
         }
     }
 
-    fn way_gates(&mut self, landings: &[Landing], floor_review: bool) -> bool {
+    fn way_gates(&mut self, inputs: &Inputs, landings: &[Landing], floor_review: bool) -> bool {
         let mut review = false;
         for landing in landings {
             let shared = if floor_review { landing.shared_gate } else { None };
@@ -334,8 +350,13 @@ impl Drawing {
                     continue;
                 }
                 review = true;
-                let card =
-                    way::agent_card(&gate.charter, gate.llm.as_ref(), gate.lens.as_deref(), review_who(!gate.advisory));
+                let card = way::agent_card(
+                    inputs,
+                    &gate.charter,
+                    gate.llm.as_ref(),
+                    gate.lens.as_deref(),
+                    review_who(!gate.advisory),
+                );
                 let mut drawn = stop(Actor::Agent, Step::Review, b"review", Opens::Recipe(gate.name.clone()), card);
                 if gate.path_only {
                     drawn.over = b"by path".as_slice().into();
@@ -382,23 +403,38 @@ impl Drawing {
                     fact(b"Merged cleanly", clean),
                     fact(b"A clash", b"it leaves the queue and goes to resolve"),
                 ]),
+                b"The queue detects conflicts when it brings work up to date.",
             );
             let mut drawn = stop(Actor::Code, Step::Conflict, b"conflict", opens, card);
             drawn.needed = true;
             self.push(drawn);
             self.resolve(inputs, segment);
         }
-        let who = match kind {
-            Some(BranchKind::Milestone) => "code · lands into the milestone's branch".as_bytes().into(),
-            Some(BranchKind::Goal) if incoming.is_some() => "code · lands into the goal's branch".as_bytes().into(),
-            Some(BranchKind::Goal) => "code · lands each change into the goal's branch".as_bytes().into(),
-            None if incoming == Some(BranchKind::Milestone) => {
-                bytes::concat(&["code · lands the milestone on ".as_bytes(), branch])
-            }
-            None if is_goal(&inputs.start) => bytes::concat(&["code · lands the goal on ".as_bytes(), branch]),
-            None => "code · lands the change".as_bytes().into(),
+        let (who, line): (Box<[u8]>, &[u8]) = match kind {
+            Some(BranchKind::Milestone) => (
+                "code · lands into the milestone's branch".as_bytes().into(),
+                b"The queue lands the checked work in the milestone's branch.".as_slice(),
+            ),
+            Some(BranchKind::Goal) if incoming.is_some() => (
+                "code · lands into the goal's branch".as_bytes().into(),
+                b"The queue lands the checked work in the goal's branch.",
+            ),
+            Some(BranchKind::Goal) => (
+                "code · lands each change into the goal's branch".as_bytes().into(),
+                b"The queue lands each checked change in the goal's branch.",
+            ),
+            None if incoming == Some(BranchKind::Milestone) => (
+                bytes::concat(&["code · lands the milestone on ".as_bytes(), branch]),
+                b"The queue lands the checked milestone as a whole.",
+            ),
+            None if is_goal(&inputs.start) => (
+                bytes::concat(&["code · lands the goal on ".as_bytes(), branch]),
+                b"The queue lands the checked goal as a whole.",
+            ),
+            None => ("code · lands the change".as_bytes().into(), LANDS_LINE),
         };
-        let card = card(&who, b"the queue", Box::new([fact(b"Does", b"merges exactly the commit its checks saw")]));
+        let card =
+            card(&who, b"the queue", Box::new([fact(b"Does", b"merges exactly the commit its checks saw")]), line);
         let mut drawn = stop(Actor::Code, Step::Merge, b"merge", Opens::Queue, card);
         drawn.over = match kind {
             Some(BranchKind::Milestone) => b"into milestone".as_slice().into(),
@@ -409,13 +445,12 @@ impl Drawing {
     }
 
     fn turn(&mut self, inputs: &Inputs, segment: Segment, review: bool) {
-        self.code(
+        self.turn_code(
             Step::Prepare,
             b"prepare",
-            Opens::Turn,
             "code · puts the change on its branch's tip".as_bytes(),
-            b"the turn",
             b"rebases the change onto its branch's tip",
+            b"Code prepares a candidate on the latest branch tip.",
         );
         self.resolve(inputs, segment);
         if let Some(repository) = &inputs.repository
@@ -432,17 +467,17 @@ impl Drawing {
                 "code · runs the test gates at the candidate".as_bytes(),
                 b"the turn",
                 Box::new([fact(b"Gates", names.as_slice())]),
+                b"The test gates check the candidate before it lands.",
             );
             self.push(stop(Actor::Code, Step::Prove, b"prove", Opens::Turn, card));
             self.repair(inputs, segment, true, review);
         }
-        self.code(
+        self.turn_code(
             Step::Turn,
             b"turn",
-            Opens::Turn,
             "code · lands the change".as_bytes(),
-            b"the turn",
             b"moves the branch to exactly the proved candidate",
+            LANDS_LINE,
         );
     }
 
@@ -477,6 +512,7 @@ impl Drawing {
             &who,
             b"the merge job",
             Box::new([fact(b"Does", &does), fact(b"When", &when), fact(b"A conflict", b"goes to resolve")]),
+            b"The merge job brings the held branch up to date with its base.",
         );
         let mut drawn = stop(Actor::Code, Step::CatchUp, b"catch up", Opens::Nothing, card);
         drawn.needed = !automatic;
@@ -501,24 +537,27 @@ impl Drawing {
                 if !follows(&tier.follows, branch, kind.is_some()) {
                     continue;
                 }
-                let (step, words, who, when) = match kind {
+                let (step, words, who, when, line): (Step, &[u8], &str, &[u8], &[u8]) = match kind {
                     Some(BranchKind::Goal) => (
                         Step::Check,
                         b"check".as_slice(),
                         "code · checks the goal's branch",
                         b" on the goal's branch".as_slice(),
+                        b"The tier checks work on the goal's branch.".as_slice(),
                     ),
                     Some(BranchKind::Milestone) => (
                         Step::Check,
                         b"check".as_slice(),
                         "code · checks the milestone's branch",
                         b" on the milestone's branch".as_slice(),
+                        b"The tier checks work on the milestone's branch.",
                     ),
                     None => (
                         Step::Verify,
                         b"verify".as_slice(),
                         "code · checks what landed",
                         b" after each landing".as_slice(),
+                        b"The tier verifies the work after it lands.",
                     ),
                 };
                 let runs = bytes::concat(&[b"the tier ", &text(&tier.name, super::VALUE), when]);
@@ -527,7 +566,7 @@ impl Drawing {
                 if !tier.description.is_empty() {
                     facts.push(fact(b"Checks", &tier.description)).expect("tier description");
                 }
-                let card = card(who.as_bytes(), &tier.name, facts.into_boxed());
+                let card = card(who.as_bytes(), &tier.name, facts.into_boxed(), line);
                 self.push(stop(Actor::Code, step, words, Opens::Tier(tier.name.clone()), card));
                 if kind.is_some() && !self.repaired {
                     match inputs.start {
@@ -549,6 +588,7 @@ impl Drawing {
                                 && let Some(plan) = &held.plan
                             {
                                 let mut repair = plan_stop(
+                                    inputs,
                                     plan,
                                     Step::Repair,
                                     b"repair",
@@ -608,26 +648,35 @@ fn review_who(blocking: bool) -> &'static [u8] {
     }
 }
 
-fn plan_stop(plan: &Plan, step: Step, words: &[u8], who: &[u8]) -> Stop {
-    let card = way::agent_card(&plan.charter, plan.models.as_ref(), None, who);
+fn plan_stop(inputs: &Inputs, plan: &Plan, step: Step, words: &[u8], who: &[u8]) -> Stop {
+    let card = way::agent_card(inputs, &plan.charter, plan.models.as_ref(), None, who);
     stop(Actor::Agent, step, words, Opens::Recipe(plan.name.clone()), card)
 }
 
 fn bar(branch: &[u8], kind: Option<BranchKind>) -> Stop {
-    let (words, who) = match kind {
-        Some(BranchKind::Goal) => {
-            (b"goal branch".as_slice(), "a branch · holds the goal's changes until it lands whole")
-        }
-        Some(BranchKind::Milestone) => {
-            (b"milestone branch".as_slice(), "a branch · holds the milestone's landings until it lands whole")
-        }
-        None => (branch, "a branch · where the change lands"),
+    let (words, who, line): (&[u8], &str, &[u8]) = match kind {
+        Some(BranchKind::Goal) => (
+            b"goal branch".as_slice(),
+            "a branch · holds the goal's changes until it lands whole",
+            b"The branch collects the goal's changes so they can land together.".as_slice(),
+        ),
+        Some(BranchKind::Milestone) => (
+            b"milestone branch".as_slice(),
+            "a branch · holds the milestone's landings until it lands whole",
+            b"The branch collects the milestone's work so it can land together.",
+        ),
+        None => (branch, "a branch · where the change lands", b"The branch receives the finished work."),
     };
-    stop(Actor::Bar, Step::Branch, words, Opens::Nothing, card(who.as_bytes(), words, Box::default()))
+    stop(Actor::Bar, Step::Branch, words, Opens::Nothing, card(who.as_bytes(), words, Box::default(), line))
 }
 
 fn ask() -> Stop {
-    let card = card("a person · asks for the change".as_bytes(), b"you", Box::new([fact(b"Starts", b"a chat")]));
+    let card = card(
+        "a person · asks for the change".as_bytes(),
+        b"you",
+        Box::new([fact(b"Starts", b"a chat")]),
+        b"You say what you want changed.",
+    );
     stop(Actor::Person, Step::Ask, b"you ask", Opens::Nothing, card)
 }
 
@@ -636,6 +685,7 @@ fn draft() -> Stop {
         "a person · writes the draft with an agent".as_bytes(),
         b"you",
         Box::new([fact(b"Starts", b"a goal for a draft")]),
+        b"You work out what to build before starting the goal.",
     );
     stop(Actor::Person, Step::Draft, b"draft", Opens::Nothing, card)
 }

@@ -293,7 +293,7 @@ record OpensGate { number: u32 charter: u32 }
 record OpensTier { name: bytes 32 }
 enum Opens { nothing, charter: OpensCharter, rule: OpensRule, gate: OpensGate, tier: OpensTier, queue, turn }
 record Fact { label: text 32 value: text 184 }
-record Card { who: text 128 name: text 64 facts: list 4 Fact }
+record Card { who: text 128 name: text 64 facts: list 4 Fact line: option text 184 = none }
 record Stop { actor: Actor step: PathStep words: text 64 needed: bool over: text 16 opens: Opens card: Card }
 record Gathered { first: u32 end: u32 recipe: text 32 }
 record BranchPath { repository: option bytes 2048 branch: bytes 1024 stops: list 32 Stop gathered: option Gathered = none }

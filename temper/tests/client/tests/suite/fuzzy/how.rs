@@ -136,7 +136,7 @@ fn path(rng: &mut Rng, limits: &w::Limits) -> w::BranchPath {
             _ => (w::Actor::Bar, w::PathStep::Branch),
         };
         let words = rng.next_u64().to_string().into_bytes().into_boxed_slice();
-        let card = w::Card { who: Box::new([]), name: words.clone(), facts: List::with_capacity(0) };
+        let card = w::Card { line: None, who: Box::new([]), name: words.clone(), facts: List::with_capacity(0) };
         stops
             .push(w::Stop {
                 needed: actor != w::Actor::Bar && index % 2 == 0,

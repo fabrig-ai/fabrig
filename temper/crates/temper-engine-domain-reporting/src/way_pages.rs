@@ -65,6 +65,7 @@ pub fn draw_roles(
     for stop in &path.stops {
         review |= stop.step == ways::Step::Review;
     }
+    let copy_chat = project_ways::chat_charter(facts, connector);
     let mut roles = List::<(u32, ways::Card)>::with_capacity(charters);
     for (number, when, name) in [
         (template(facts, 1), b"For each chat".as_slice(), b"Chat".as_slice()),
@@ -76,17 +77,17 @@ pub fn draw_roles(
         (Some(STATUS_CHARTER), b"When you look at Home after landings or findings", b"Status agent"),
     ] {
         let Some(number) = number else { continue };
-        push(forge, facts, &mut roles, number, when, name);
+        push(forge, facts, &mut roles, number, when, name, copy_chat == Some(number));
     }
     for charter in &facts.charters {
         if forge.standing_task(project, charter.number).is_some() {
-            push(forge, facts, &mut roles, charter.number, b"For each standing role", b"Standing role");
+            push(forge, facts, &mut roles, charter.number, b"For each standing role", b"Standing role", false);
         }
     }
     for (_, follow) in forge.follows(project).as_ref() {
         let Some(producer) = &follow.producer else { continue };
         let Some(Some(number)) = settings::producer_charter(producer) else { continue };
-        push(forge, facts, &mut roles, number, b"For each follow change", b"Follow's coding agent");
+        push(forge, facts, &mut roles, number, b"For each follow change", b"Follow's coding agent", false);
     }
     ways::View::Roles(roles.into_boxed())
 }
@@ -98,13 +99,14 @@ fn push(
     number: u32,
     when: &[u8],
     name: &[u8],
+    in_copy: bool,
 ) {
     for (charter, _) in &*roles {
         if *charter == number {
             return;
         }
     }
-    if let Some(agent) = project_ways::agent(facts, number) {
+    if let Some(agent) = project_ways::agent(facts, number, in_copy) {
         let does = forge.charter_words(number).unwrap_or(&agent.asked);
         let who = ways::role_who(when, does);
         roles.push((number, ways::role_card(&agent, &who, name))).expect("one role per configured charter");

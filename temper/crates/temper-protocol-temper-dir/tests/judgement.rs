@@ -353,6 +353,8 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
             "unknown key `model`: a charter's file holds words alone; models, tools, wakes and budgets are settings",
         ),
         (b"+++\nsettings = false\n+++\n", 2, "`settings`: a charter name"),
+        (b"+++\nline = ''\n+++\n", 2, "`line`: one line of 1 to 184 bytes"),
+        (b"+++\nline = \"one\\ntwo\"\n+++\n", 2, "`line`: one line of 1 to 184 bytes"),
         (b"+++\nsettings = '9'\n+++\n", 2, "`9` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter"),
         (
             b"+++\nsettings = 'missing'\n+++\n## part, on: frist\n",
@@ -796,7 +798,7 @@ fn retained_files_and_forge_read_give_the_same_judgement() {
             ),
         ),
     ] {
-        let charter = format!("+++\nsettings = '{settings}'\n+++\nRead the brief.\n");
+        let charter = format!("+++\nsettings = '{settings}'\nline = 'Readies the work.'\n+++\nRead the brief.\n");
         let files =
             [(PAIR.as_bytes(), GOOD_WAY), (OFFERS.as_bytes(), GOOD_OFFERS), (CHARTER.as_bytes(), charter.as_bytes())];
         let (reading, _) = tree(&[

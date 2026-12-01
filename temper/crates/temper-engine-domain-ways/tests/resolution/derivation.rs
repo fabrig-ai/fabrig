@@ -6,8 +6,9 @@ use temper_engine_domain_forge_vocabulary::{
     settings::{Held, LandingRule, RuleApproval, RuleGate},
 };
 use temper_engine_domain_ways::{
-    ASKED, Actor, FACTS, Gathered, Inputs, LABEL, NAME, NESTED_STOPS, OVER, Opens, Path, PathRules, Repository, Role,
-    STOPS, Start, Step, Stop, VALUE, WHO, WORDS, candidate_start, derive, stop_count, way_start,
+    ASKED, Actor, CardCharters, CharterLine, FACTS, Gathered, Inputs, LABEL, NAME, NESTED_STOPS, OVER, Opens, Path,
+    PathRules, Repository, Role, STOPS, Start, Step, Stop, VALUE, WHO, WORDS, candidate_start, derive, stop_count,
+    way_start,
 };
 
 #[path = "../../src/tests/invariants.rs"]
@@ -56,6 +57,7 @@ pub(super) fn floor() -> Inputs {
         by: LandingWay::Queue,
         roles: Box::new([Role { number: OWNER_ROLE, name: name(b"owner"), yours: true, holders: 1 }]),
         agents: Box::default(),
+        card_charters: CardCharters::empty(),
     }
 }
 
@@ -188,6 +190,80 @@ advisory = {advisory}
             ]
         );
     }
+}
+
+const CARD_WAY: &str = r#"headline = "A change with reviews"
+start = "change"
+[tasks.change]
+executor = "change"
+producer = "build"
+gates = ["safety", "composed"]
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+[tasks.safety]
+executor = { agent = "reviewer" }
+contract = "verdict"
+[tasks.composed]
+executor = { agent = { instructions = ["notes", "reviewer"] } }
+contract = "verdict"
+"#;
+
+fn card_way_inputs() -> Inputs {
+    let way = read_way(b"card-way", CARD_WAY.as_bytes()).expect("way with charter cards");
+    let defaults = read_ways_toml(b"offer = ['card-way']\n").expect("catalogue offers the way without extra defaults");
+    let charters = [
+        (b"implementer".as_slice(), "Build the change. Then check it."),
+        (b"reviewer", "Review the boundaries. Then check the checks."),
+        (b"notes", "Consult the notes"),
+    ]
+    .map(|(name, instructions)| temper_protocol_temper_dir::read_project_charter(name, instructions).unwrap());
+    let start = candidate_start(&way, &defaults, None, &charters).expect("landing way");
+    Inputs { start: Start::Way(Box::new(start)), ..floor() }
+}
+
+fn recipe_stop<'a>(path: &'a Path, recipe: &[u8]) -> &'a Stop {
+    let opens = opens(recipe);
+    path.stops.iter().find(|stop| stop.opens == opens).expect("recipe stop")
+}
+
+#[test]
+fn a_way_agents_line_comes_from_its_own_charter() {
+    let mut inputs = card_way_inputs();
+    inputs.card_charters.project = Box::new([CharterLine {
+        name: name(b"implementer"),
+        line: name(b"Builds changes and fixes what checks find."),
+    }]);
+    let path = derive(&inputs);
+    for (recipe, expected) in [
+        (b"change".as_slice(), b"Builds changes and fixes what checks find.".as_slice()),
+        (b"safety", b"Review the boundaries."),
+        (b"composed", b"Consult the notes"),
+    ] {
+        assert_eq!(recipe_stop(&path, recipe).card.line.as_deref(), Some(expected), "{recipe:?}");
+    }
+}
+
+#[test]
+fn a_gallery_charter_card_names_its_own_source() {
+    let mut inputs = card_way_inputs();
+    inputs.card_charters.gallery =
+        Box::new([CharterLine { name: name(b"reviewer"), line: name(b"Checks security boundaries.") }]);
+    let path = derive(&inputs);
+    let card = &recipe_stop(&path, b"safety").card;
+    assert_eq!(card.line.as_deref(), Some(b"Checks security boundaries.".as_slice()));
+    assert_eq!(card.facts.first().unwrap().value.as_ref(), b"reviewer, the gallery's");
+}
+
+#[test]
+fn a_deployment_recipe_uses_the_named_charters_line() {
+    let room = Room::new();
+    let way = stock(b"milestone");
+    let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("stock way resolves");
+    let mut inputs = floor();
+    inputs.card_charters.deployment = Box::new([CharterLine { name: name(b"goal"), line: name(b"Plan the work.") }]);
+    let path = drawn(&work, inputs);
+    assert_eq!(stop(&path, Step::Plan).card.line.as_deref(), Some(b"Plan the work.".as_slice()));
 }
 
 #[test]

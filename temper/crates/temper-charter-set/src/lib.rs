@@ -80,6 +80,7 @@ pub enum Refusal {
     BadFormat { file: File },
     NewerFormat { file: File, number: Box<str> },
     Settings { file: File, line: u32 },
+    Line { file: File, line: u32 },
     BeforeSection { file: File, line: usize },
     EmptyReason { file: File, line: usize },
     RepeatedReason { file: File, line: usize, name: Box<str> },
@@ -99,6 +100,7 @@ impl fmt::Display for Refusal {
                 file.name()
             ),
             Self::Settings { file, line } => write!(f, "{}:{line}: {}", file.name(), format::SETTINGS_WORDS),
+            Self::Line { file, line } => write!(f, "{}:{line}: {}", file.name(), format::LINE_WORDS),
             Self::BeforeSection { file, line } => write!(f, "{}:{line}: text before first section", file.name()),
             Self::EmptyReason { file, line } => write!(f, "{}:{line}: empty reason", file.name()),
             Self::RepeatedReason { file, line, name } => write!(f, "{}:{line}: repeated reason {name}", file.name()),

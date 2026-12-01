@@ -118,6 +118,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
                 w::CharterView {
                     charter,
                     card: w::Card {
+                        line: None,
                         name: name.as_bytes().into(),
                         who: who.as_bytes().into(),
                         facts: List::from_boxed(
@@ -267,6 +268,7 @@ fn path(draft: bool) -> w::BranchPath {
                 w::Opens::Nothing
             };
             let card = w::Card {
+                line: None,
                 who: b"from the engine".as_slice().into(),
                 name: name.as_bytes().into(),
                 facts: List::from_boxed(Box::new([w::Fact {

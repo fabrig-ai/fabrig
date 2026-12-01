@@ -16,6 +16,7 @@ pub(super) const ADDRESS: &[u8] = b"way You approve";
 pub(super) const MIXED: &[u8] = b"Under You approve:\n\n```view\nway You approve\n```\n\nNothing lands without you.";
 pub(super) fn card() -> w::Card {
     w::Card {
+        line: None,
         name: b"The coding agent".as_slice().into(),
         who: b"an agent".as_slice().into(),
         facts: List::from_boxed(Box::new([w::Fact {

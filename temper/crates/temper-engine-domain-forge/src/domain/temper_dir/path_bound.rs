@@ -142,6 +142,7 @@ fn floor(d: &Domain, repository: &Repository) -> Inputs {
         // Neither the reader's role nor the agents' card text changes which stops are drawn.
         roles: Box::default(),
         agents: Box::default(),
+        card_charters: ways::CardCharters::empty(),
     }
 }
 

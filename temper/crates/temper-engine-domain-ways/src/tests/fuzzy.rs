@@ -7,7 +7,9 @@ use temper_engine_domain_forge_vocabulary::{
     Follows, GateLast, GatePattern, JudgeFreshness,
     settings::{Held, LandingRule, RuleApproval, RuleGate},
 };
-use temper_engine_domain_ways::{Actor, Inputs, Repository, Role, Start, Step, Tier, derive, rules_by_path};
+use temper_engine_domain_ways::{
+    Actor, CardCharters, Inputs, Repository, Role, Start, Step, Tier, derive, rules_by_path,
+};
 
 #[test]
 fn paths_end_at_a_bar_and_only_code_lands() {
@@ -53,6 +55,7 @@ fn paths_end_at_a_bar_and_only_code_lands() {
                 holders: u32::try_from(rng.below(15)).unwrap(),
             }]),
             agents: Box::default(),
+            card_charters: CardCharters::empty(),
         };
         input.start = if rng.chance(500) {
             Start::Chat

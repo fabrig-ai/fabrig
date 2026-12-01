@@ -460,7 +460,7 @@ fn card(who: &str, name: &str, facts: &[(&str, &str)]) -> w::Card {
     for (label, value) in facts {
         rows.push(fact(label, value)).expect("card facts");
     }
-    w::Card { who: who.as_bytes().into(), name: name.as_bytes().into(), facts: rows }
+    w::Card { line: None, who: who.as_bytes().into(), name: name.as_bytes().into(), facts: rows }
 }
 fn agent(who: &str, name: &str, can: &str, asked: &str) -> w::Card {
     // The derivation keeps the sentence whole within 184 bytes, both quotation marks included.

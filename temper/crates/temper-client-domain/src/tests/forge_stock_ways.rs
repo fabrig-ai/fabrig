@@ -151,6 +151,7 @@ fn stops() -> List<w::Stop> {
                 words: words.into(),
                 opens: w::Opens::Nothing,
                 card: w::Card {
+                    line: None,
                     who: b"The actor".as_slice().into(),
                     name: Box::default(),
                     facts: List::with_capacity(0),

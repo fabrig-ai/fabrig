@@ -396,6 +396,7 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
     use skein_lib::List;
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let card = w::Card {
+        line: None,
         who: b"an agent".as_slice().into(),
         name: b"the reviewer".as_slice().into(),
         facts: List::with_capacity(0),

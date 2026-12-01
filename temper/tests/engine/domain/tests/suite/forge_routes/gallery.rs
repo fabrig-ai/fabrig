@@ -397,7 +397,7 @@ fn stop(step: Step, words: &[u8], opens: Opens, needed: bool, over: &[u8]) -> St
         opens,
         needed,
         over: over.into(),
-        card: Card { who: Box::default(), name: Box::default(), facts: Box::default() },
+        card: Card { line: None, who: Box::default(), name: Box::default(), facts: Box::default() },
     }
 }
 

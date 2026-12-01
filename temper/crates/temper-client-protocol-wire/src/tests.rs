@@ -100,7 +100,7 @@ fn a_gathered_branch_path_round_trips_32_stops_and_refuses_33() {
         needed: false,
         over: Box::default(),
         opens: v1::Opens::Nothing,
-        card: v1::Card { who: Box::default(), name: Box::default(), facts: List::with_capacity(0) },
+        card: v1::Card { who: Box::default(), name: Box::default(), facts: List::with_capacity(0), line: None },
     };
     let mut stops = List::with_capacity(STOPS + 1);
     for _ in 0..STOPS {
@@ -1398,6 +1398,57 @@ fn view_answer_round_trips() {
         assert_eq!(crate::view_answer(&record).as_ref(), bytes);
         assert_eq!(crate::decode_view_answer(&fixtures::trailing(bytes), &v1::CEILINGS), None);
     }
+}
+
+fn charter_view_with_line(line: Option<Box<[u8]>>) -> v1::ViewAnswer {
+    v1::ViewAnswer {
+        view: v1::View::Charter(v1::CharterView {
+            charter: 1,
+            card: v1::Card {
+                who: b"an agent".as_slice().into(),
+                name: b"the coder".as_slice().into(),
+                facts: List::uncapped(),
+                line,
+            },
+        }),
+    }
+}
+
+#[test]
+fn a_card_line_round_trips_at_its_bound() {
+    const LINE_BYTES: usize = 184; // Card.line in client/forge/records.md, 13.
+    let line = Box::from([b'x'; LINE_BYTES]);
+    let view = charter_view_with_line(Some(line));
+    assert_eq!(crate::decode_view_answer(&crate::view_answer(&view), &v1::CEILINGS), Some(view));
+}
+
+#[test]
+fn an_earlier_card_layout_defaults_to_no_line() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    const ROOM: u32 = 4096; // Room for the one charter card in either layout.
+    let source = crate::CLIENT_SCHEMA;
+    let (prefix, suffix) = source.split_once("facts: list 4 Fact line: option text 184 = none").unwrap();
+    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b"facts: list 4 Fact", suffix.as_bytes()]);
+    let old = schema::parse(&previous).unwrap();
+    let new = schema::parse(source.as_bytes()).unwrap();
+    let old_root = old.root(b"ViewAnswer", None).unwrap();
+    let new_root = new.root(b"ViewAnswer", None).unwrap();
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("Card.line defaults to none");
+    let mut work = Workspace::new();
+    let mut earlier = Buffer::with_capacity(ROOM);
+    let mut current = Buffer::with_capacity(ROOM);
+    let view = charter_view_with_line(Some(b"Makes the change.".as_slice().into()));
+    assert!(work.fit(&write_old));
+    write_old.convert(&crate::view_answer(&view), &mut earlier, &mut work).unwrap();
+    assert!(work.fit(&read_old));
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    assert_eq!(crate::decode_view_answer(current.as_slice(), &v1::CEILINGS), Some(charter_view_with_line(None)));
 }
 
 #[test]

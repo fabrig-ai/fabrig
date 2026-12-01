@@ -71,7 +71,10 @@ fn card() -> w::Card {
         facts.push(w::Fact { label: label.as_bytes().into(), value: value.as_bytes().into() }).expect("three facts");
     }
     w::Card {
-        name: b"The coding agent".as_slice().into(), who: "an agent · makes the change".as_bytes().into(), facts
+        line: None,
+        name: b"The coding agent".as_slice().into(),
+        who: "an agent · makes the change".as_bytes().into(),
+        facts,
     }
 }
 

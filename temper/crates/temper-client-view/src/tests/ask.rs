@@ -338,6 +338,7 @@ fn path(index: usize) -> w::BranchPath {
                 },
                 card: if let Some((_, who, name, label, value)) = code {
                     w::Card {
+                        line: None,
                         who: who.as_bytes().into(),
                         name: name.as_bytes().into(),
                         facts: List::from_boxed(Box::new([w::Fact {
@@ -347,6 +348,7 @@ fn path(index: usize) -> w::BranchPath {
                     }
                 } else if *actor == Person {
                     w::Card {
+                        line: None,
                         who: "a person · decides whether it lands".as_bytes().into(),
                         name: b"owner".as_slice().into(),
                         facts: List::from_boxed(Box::new([w::Fact {
@@ -356,6 +358,7 @@ fn path(index: usize) -> w::BranchPath {
                     }
                 } else {
                     w::Card {
+                        line: None,
                         who: "an agent · holds a change until it approves".as_bytes().into(),
                         name: if *step == S::Produce {
                             b"the producer".as_slice().into()

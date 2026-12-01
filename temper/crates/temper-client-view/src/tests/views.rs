@@ -28,6 +28,7 @@ const FENCED: &[u8] = b"````text\n```view\nway Free\n```\n````";
 
 fn card() -> w::Card {
     w::Card {
+        line: None,
         name: b"The coding agent".as_slice().into(),
         who: "an agent · makes the change".as_bytes().into(),
         facts: List::from_boxed(
@@ -288,6 +289,7 @@ fn view_states_draw_in_both_shells_and_committed_text_keeps_its_order() {
                     w::CharterView {
                         charter: 9,
                         card: w::Card {
+                            line: None,
                             name: b"Status agent".as_slice().into(),
                             who: b"When you look at Home after landings or findings".as_slice().into(),
                             facts: List::from_boxed(Box::new([w::Fact {
@@ -308,6 +310,7 @@ fn view_states_draw_in_both_shells_and_committed_text_keeps_its_order() {
                 kind: 2,
                 number: 1,
                 card: w::Card {
+                    line: None,
                     who: "a landing rule · holds a merge until it is met".as_bytes().into(),
                     name: b"the project's rule 1".as_slice().into(),
                     facts: List::from_boxed(Box::new([w::Fact {
