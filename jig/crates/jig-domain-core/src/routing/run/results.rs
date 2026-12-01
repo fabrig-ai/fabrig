@@ -49,7 +49,7 @@ pub(crate) fn clear(core: &mut Core, task: u64) {
     super::preferences::clear(core, task);
     super::now::clear(core, task);
     // Several calls can wait for one run; remove all of its reads.
-    for _ in 0..core.flight_tasks_capacity {
+    for _ in 0..core.config.flight_tasks_capacity() {
         let mut request = None;
         for (id, flight) in core.flights.iter() {
             let crate::routing::flight::Flight::ResultRead(read) = flight else { continue };
@@ -106,7 +106,7 @@ pub(crate) fn begin(core: &mut Core, work: &mut Queue<Work>, task: u64, ids: Box
             | ReadFor::Batch(_) => {}
         }
     }
-    if core.flights.result_read_flights() == core.flight_tasks_capacity {
+    if core.flights.result_read_flights() == core.config.flight_tasks_capacity() {
         work.push(Work::PreparationFailed {
             task,
             failure: jig_domain_brief::GatherFailure {
@@ -255,7 +255,7 @@ pub(crate) fn wait(
     next: u64,
     amendment: AmendmentRead,
 ) {
-    if core.flights.result_read_flights() == core.flight_tasks_capacity {
+    if core.flights.result_read_flights() == core.config.flight_tasks_capacity() {
         amendment_reads::busy(core, work, out, amendment.replay);
         return;
     }
@@ -271,7 +271,7 @@ pub(crate) fn wait(
 
 /// Uses the same held point read as amendments; no new stored or wire form.
 pub(crate) fn wait_batch(core: &mut Core, work: &mut Queue<Work>, next: u64, batch: BatchRead) {
-    if core.flights.result_read_flights() == core.flight_tasks_capacity {
+    if core.flights.result_read_flights() == core.config.flight_tasks_capacity() {
         batch_reads::terminal(
             core,
             work,
@@ -292,7 +292,7 @@ pub(crate) fn wait_batch(core: &mut Core, work: &mut Queue<Work>, next: u64, bat
 }
 
 pub(crate) fn clear_person(core: &mut Core, person: u64) {
-    for _ in 0..core.flight_tasks_capacity {
+    for _ in 0..core.config.flight_tasks_capacity() {
         let mut found = None;
         for (id, flight) in core.flights.iter() {
             let crate::routing::flight::Flight::ResultRead(read) = flight else { continue };
@@ -336,7 +336,7 @@ pub(crate) fn clear_person(core: &mut Core, person: u64) {
 
 /// A close of an ended chat uses the existing durable ended-task point load.
 pub(crate) fn closed_subject(core: &mut Core, work: &mut Queue<Work>, request: Token, project: u32, task: u64) {
-    if core.flights.result_read_flights() == core.flight_tasks_capacity {
+    if core.flights.result_read_flights() == core.config.flight_tasks_capacity() {
         work.push(Work::People(jig_domain_people::Event::Decided {
             request,
             outcome: jig_domain_people::Outcome::Again(jig_domain_people::Again::Busy),
@@ -411,7 +411,7 @@ pub(crate) fn conclude(
     party: crate::routing::party::dispatch::Party,
     task: u64,
 ) {
-    if core.flights.result_read_flights() == core.flight_tasks_capacity {
+    if core.flights.result_read_flights() == core.config.flight_tasks_capacity() {
         crate::routing::refusals::pool_again(work, party.request, jig_domain_people::Again::Busy);
         return;
     }
@@ -464,7 +464,7 @@ pub(crate) fn delegate_subject(
     party: crate::routing::party::dispatch::Party,
     task: u64,
 ) {
-    if core.flights.result_read_flights() == core.flight_tasks_capacity {
+    if core.flights.result_read_flights() == core.config.flight_tasks_capacity() {
         crate::routing::refusals::pool_again(work, party.request, jig_domain_people::Again::Busy);
         return;
     }

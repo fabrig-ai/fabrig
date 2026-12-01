@@ -6,7 +6,7 @@ use skein_lib::List;
 impl Core {
     /// Check a set over the current defaults, including models and capability inheritance.
     pub(crate) fn charter_room_edit(&self, limits: &Limits, items: &[Item]) -> Option<(u32, Setting, Refusal)> {
-        let room = self.charter_admission.as_ref()?;
+        let room = self.config.charter_admission()?;
         let models = catalogue::overlay(&self.current, false, items);
         let preview = super::preview::Preview::new(&self.current);
         for (index, item) in items.iter().enumerate() {
@@ -53,7 +53,7 @@ impl Core {
     /// Judge the supplied defaults and the effective charters before the
     /// restore temporarily switches to the stored defaults for held runs.
     pub(super) fn restored_charter_room(&self, limits: &Limits) -> Result<(), Refusal> {
-        let Some(room) = &self.charter_admission else { return Ok(()) };
+        let Some(room) = self.config.charter_admission() else { return Ok(()) };
         let models = catalogue::entries(&self.current);
         for (&setting, default) in &self.current.defaults {
             if let Setting::Charter(_) = setting

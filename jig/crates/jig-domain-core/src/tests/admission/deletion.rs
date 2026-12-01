@@ -9,7 +9,14 @@ use crate::tests::*;
 use jig_domain_contract as contract;
 
 fn core() -> (Core, Limits) {
-    let (mut core, limits) = tests::core();
+    core_with_configured_connectors(&[1, 2])
+}
+
+fn core_with_configured_connectors(connectors: &[u16]) -> (Core, Limits) {
+    let limits = limits();
+    let mut configured = config(41);
+    configured.connectors = Box::from(connectors);
+    let mut core = core_with_config(configured, &limits);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.tasks };
     let mut out = Queue::uncapped();
     tasks::step(&mut core.tasks, &env, tasks::Event::Check, &mut out);
@@ -838,8 +845,7 @@ fn settle_notes(core: &mut Core, limits: &Limits, mut pending: Queue<Output>) ->
 
 #[test]
 fn a_deletion_without_connectors_finishes_after_its_notes() {
-    let (mut core, limits) = core();
-    core.connectors = Box::new([]);
+    let (mut core, limits) = core_with_configured_connectors(&[]);
     let _started = begin(&mut core, &limits, 1, None);
     let mut out = Queue::uncapped();
     deletion::tasks_erased(&mut core, &environment(&limits), &mut out, 1);

@@ -10,14 +10,13 @@ use crate::{
 use crate::{Output, engine::Request};
 
 fn loaded() -> (Core, Limits) {
-    loaded_policy(true)
+    loaded_policy(true, &limits())
 }
 
-fn loaded_policy(policy: bool) -> (Core, Limits) {
-    let limits = limits();
+fn loaded_policy(policy: bool, limits: &Limits) -> (Core, Limits) {
     let configured = config(401);
     let project = &config(401).seed_projects[0];
-    let mut core = new_core(configured, &limits).expect("configured core");
+    let mut core = new_core(configured, limits).expect("configured core");
     {
         let _begin = core.start_begin(false, Wall::EPOCH);
     }
@@ -25,16 +24,16 @@ fn loaded_policy(policy: bool) -> (Core, Limits) {
     header.tasks = 100;
     header.projects = 100;
     header.commits = 1;
-    assert_eq!(core.restore_core(CoreRecord::Deployment(header), &limits), Restored::Deployment { commits: 1 });
+    assert_eq!(core.restore_core(CoreRecord::Deployment(header), limits), Restored::Deployment { commits: 1 });
     if policy {
         assert!(core.restore_policy(
-            &limits,
+            limits,
             project.number,
             project.name.clone(),
             crate::admission::policy::snapshot(&project.policy.policy, &[], &[]).expect("bounded policy")
         ));
     }
-    (core, limits)
+    (core, *limits)
 }
 
 fn ending() -> tasks::Phase {
@@ -150,7 +149,7 @@ fn milestone_shape_and_zero_position_are_not_admission_rules() {
 
 #[test]
 fn policy_is_linked_after_loading_and_deployment_needs_none() {
-    let (mut core, limits) = loaded_policy(false);
+    let (mut core, limits) = loaded_policy(false, &limits());
     let project = &config(401).seed_projects[0];
     assert_eq!(restore_fixture(&mut core, &limits, goal(1)), Restored::Live);
     assert!(core.restore_policy(
@@ -416,7 +415,7 @@ fn words_phase_and_pending_fits_keep_the_row_key() {
     let (mut core, _) = loaded();
     let mut row = goal(1);
     let ProjectionRecord::GoalHot { pending, .. } = &mut row else { unreachable!() };
-    let bound = core.connectors.len();
+    let bound = core.config.connectors().len();
     *pending = vec![1; bound + 1].into_boxed_slice();
     refused(
         &mut core,
@@ -455,12 +454,11 @@ fn words_phase_and_pending_fits_keep_the_row_key() {
 fn piece_limits_apply_before_and_after_headers() {
     for headers in [false, true] {
         for milestones in [false, true] {
-            let (mut core, limits) = loaded();
-            core.routes = 2;
+            let (mut core, limits) = loaded_policy(true, &Limits { routes: 2, ..limits() });
             if headers {
                 assert_eq!(restore_fixture(&mut core, &limits, goal(1)), Restored::Live);
             }
-            let bound = if milestones { core.routes } else { limits.tasks.tree_tasks };
+            let bound = if milestones { core.config.routes() } else { limits.tasks.tree_tasks };
             for number in 1..=bound {
                 assert_eq!(
                     restore_fixture(

@@ -4,7 +4,7 @@ use skein_lib::{Env, Queue};
 
 impl Core {
     pub(super) fn start_charter_room(&self) -> Option<Failure> {
-        let room = self.charter_room.as_ref()?;
+        let room = self.config.charter_room()?;
         match room.current(&self.current) {
             Ok(()) => None,
             Err(failure) => Some(failure.restore_failure()),

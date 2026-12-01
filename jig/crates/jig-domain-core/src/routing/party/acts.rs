@@ -16,7 +16,7 @@ pub(crate) fn start(
     carrying: Option<Carrying>,
     models: Box<[Box<[u8]>]>,
 ) -> Queue<Output> {
-    if application_routes::key_conflicts(core, env, &act, carrying.as_ref()) {
+    if core.application.key_conflicts(&core.people, env, &act, carrying.as_ref()) {
         return rejected(core, *act, carrying, people::Reply::Refused(people::Refusal::KeyConflict));
     }
     for (at, op) in act.ops.as_slice().iter().enumerate() {
@@ -108,7 +108,7 @@ fn rejected(core: &Core, act: Act, carrying: Option<Carrying>, reply: people::Re
             let mut out = application_routes::first(application_routes::number(carried), request);
             for op in &act.ops {
                 if let Op::Application { connector, .. } = op
-                    && core.connectors.contains(connector)
+                    && core.config.connectors().contains(connector)
                 {
                     out.push(Output::Port(Request::Ask(
                         contract::Connector(*connector),

@@ -34,7 +34,7 @@ impl Creation {
 
 pub(crate) fn create_request(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, mut creation: Creation) {
     let request = creation.request;
-    if core.fill >= env.limits.fill_mark {
+    if core.store.fill() >= env.limits.fill_mark {
         crate::routing::refusals::pool_again(&mut routed.work, request, people::Again::Busy);
         return;
     }
@@ -126,7 +126,7 @@ pub(crate) fn checked(
     let mut members = List::with_capacity(env.limits.people.batch);
     for (member, &effective) in batch.iter().zip(executors.iter()) {
         for symbol in &member.symbols {
-            if !core.connector_recipients.resources.contains(&symbol.connector) {
+            if !core.config.resource_recipients().contains(&symbol.connector) {
                 return Err(people::Refusal::Limit { which: people::LimitKind::HoldKind });
             }
         }
@@ -528,7 +528,7 @@ fn offered(
             }
             tasks::Executor::Procedure { connector, code } => {
                 if code == 0
-                    || !(core.connectors.contains(&connector)
+                    || !(core.config.connectors().contains(&connector)
                         || connector == crate::RECURRING && code == crate::GATHERING)
                 {
                     return Err(people::Refusal::NotOffered);

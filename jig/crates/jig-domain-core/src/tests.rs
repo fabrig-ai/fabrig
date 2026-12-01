@@ -876,8 +876,7 @@ fn seeded_core_with_declarations(
     let mut core = Core::new(config, connectors, limits)?;
     fixtures::restore_needs(&mut core.fleet, limits, needs);
     core.people.start_restore(Wall::EPOCH);
-    let projects = core::mem::replace(&mut core.seed_projects, Box::new([]));
-    for project in projects {
+    for project in core.config.seed_projects().iter().cloned() {
         let mut out = Queue::uncapped();
         authority::step(
             &mut core.authority,
@@ -899,7 +898,7 @@ pub(crate) fn core_with_limits(limits: &Limits) -> Core {
     core_with_config(config(41), limits)
 }
 
-fn core_with_config(config: Config, limits: &Limits) -> Core {
+pub(crate) fn core_with_config(config: Config, limits: &Limits) -> Core {
     let declarations = empty_declarations(&config);
     core_with_declarations(config, limits, &declarations)
 }
@@ -1224,7 +1223,7 @@ fn tree_core_with_capabilities(
     more_effects: &[u16],
     projects: &[u16],
 ) -> (Core, Limits) {
-    tree_core_with_declarations(effects, resources, more_effects, projects, &[], limits().brief)
+    tree_core_with_declarations(effects, resources, more_effects, projects, &[], limits().brief, |_, _| {})
 }
 
 fn tree_core_with_declarations(
@@ -1234,6 +1233,7 @@ fn tree_core_with_declarations(
     projects: &[u16],
     sections: &[u16],
     brief: jig_domain_brief::Limits,
+    configure: fn(&mut Config, &mut [Declaration]),
 ) -> (Core, Limits) {
     let (old, mut limits) = core();
     limits.brief = brief;
@@ -1265,6 +1265,7 @@ fn tree_core_with_declarations(
     for declaration in &mut connectors {
         declaration.plans = sections.contains(&declaration.connector.0);
     }
+    configure(&mut config, &mut connectors);
     let mut core = seeded_core_with_declarations(config, &connectors, &limits).expect("fixture core configuration");
     core.counters.deployment.projects = 1;
     core.people = old.people;
@@ -2742,7 +2743,12 @@ fn documents_deployment_accounts_are_secret_free_and_show_unusable_state() {
 }
 
 fn watch_core() -> (Core, Limits) {
-    let (mut core, mut limits) = core();
+    watch_core_with_config(config(41))
+}
+
+fn watch_core_with_config(config: Config) -> (Core, Limits) {
+    let mut limits = limits();
+    let mut core = core_with_config(config, &limits);
     limits.people.projects = 2;
     limits.people.requests = 0;
     make_task(&mut core, &limits, 1);
@@ -3062,8 +3068,9 @@ pub(crate) fn inbox_kind(connector: u16) -> parts::PartKind {
 
 #[test]
 fn an_inbox_watch_keeps_the_byte_clamped_window() {
-    let (mut core, mut limits) = watch_core();
-    core.part_kinds = Box::new([inbox_kind(core.connectors[0])]);
+    let mut configured = config(41);
+    configured.parts = Box::new([inbox_kind(configured.connectors[0])]);
+    let (mut core, mut limits) = watch_core_with_config(configured);
     let row_bytes = inbox_row_bytes(&limits).unwrap();
     limits.documents.inbox_bytes = INBOX_HEADER_BYTES + 2 * row_bytes;
     for (watch, parts, rows) in [
@@ -3105,7 +3112,7 @@ fn an_application_watch_asks_its_connector_with_the_clamped_window() {
     let (mut core, mut limits) = watch_core();
     limits.documents.rows = 2;
     let watcher = Token::new(30);
-    let connector = core.connectors[0];
+    let connector = core.config.connectors()[0];
     let subject = Token::new(90);
     let scope = people::ApplicationScope::Project(1);
     let after = Some(Cursor::Number { number: 7 });
@@ -3922,7 +3929,7 @@ fn store_load_admission_is_bounded_and_each_terminal_consumes_its_slot() {
     let (mut core, mut limits) = watch_core();
     limits.load_slots = 1;
     // Reconstruct with the chosen capacity; authentication is restored below.
-    core.loads = loads::Loads::new(1, 1, core.flight_tasks_capacity);
+    core.loads = loads::Loads::new(1, 1, core.config.flight_tasks_capacity());
     fixture_window(&mut core, 102, (1, 1));
     assert!(!core.loads.room(&limits), "the full work lane does not take the read's room");
     let Peer::Store(engine_store::Out::Load { load, .. }) =

@@ -95,7 +95,7 @@ fn save_in(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, number: u6
     let Some(state) = core.projections.get_mut(&number) else { return };
     let before = header(state);
     if row.number == number {
-        if row.ended_at.is_some() && !core.connector_recipients.projections.is_empty() {
+        if row.ended_at.is_some() && !core.config.projection_recipients().is_empty() {
             state.ended_context = Some(goal_context(row));
         }
         let priority = row.tracked.unwrap_or(state.goal.priority);
@@ -210,7 +210,7 @@ fn history_in(core: &mut Core, root: u64, milestone: ProjectionMilestone, out: &
         }
         milestones.push(old.clone()).expect("pending history bounded by decision");
     }
-    assert!(count < core.routes, "pending history bounded by decision");
+    assert!(count < core.config.routes(), "pending history bounded by decision");
     milestones.push(milestone).expect("decision history room");
     state.milestones = milestones.into_boxed();
     write(out, ProjectionRecord::Milestone { goal: root, milestone: saved });
@@ -238,7 +238,7 @@ fn eligible(core: &Core, number: u64, state: &Projection) -> bool {
 
 fn awaits_projection(core: &Core, state: &Projection) -> bool {
     for number in &state.pending {
-        if core.connector_recipients.projections.contains(number) {
+        if core.config.projection_recipients().contains(number) {
             return true;
         }
     }
@@ -258,12 +258,12 @@ pub(crate) fn owed(core: &Core) -> bool {
 /// retain subsequent changes but never feed a goal twice under one commit.
 pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     core.start_runtime_input();
-    let outstanding = core.judgements.outstanding();
+    let outstanding = core.decision.judgements().outstanding();
     assert!(outstanding.is_none(), "connector judgements must be answered within their decision: {outstanding:?}");
     if !owed(core) {
         let mut out = crate::routing::finish_watches(core, env);
         super::charter_holders::changed(core, &mut out);
-        core.judgements.issued(&out);
+        core.decision.judgements_mut().issued(&out);
         return out;
     }
     let mut out = Queue::uncapped();
@@ -299,7 +299,7 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
                 | tasks::Phase::Held { .. } => false,
             } || untracked;
             if closing && state.pending.is_empty() {
-                state.pending.clone_from(&core.connector_recipients.projections);
+                state.pending = Box::from(core.config.projection_recipients());
             }
             for milestone in &state.milestones {
                 out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(
@@ -307,7 +307,7 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
                 ))))));
             }
             let milestones = core::mem::replace(&mut state.milestones, Box::new([]));
-            if core.connector_recipients.projections.is_empty() {
+            if core.config.projection_recipients().is_empty() {
                 None
             } else {
                 Some(ProjectionFeed { goal: state.goal.clone(), plan: state.plan.clone(), milestones, closing })
@@ -327,9 +327,9 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
                 Some(row) => Some(goal_context(row)),
                 None => ended_context,
             };
-            project(&core.connector_recipients.projections, feed, context, &mut out);
+            project(core.config.projection_recipients(), feed, context, &mut out);
         }
-        if (ended || untracked) && core.connector_recipients.projections.is_empty() {
+        if (ended || untracked) && core.config.projection_recipients().is_empty() {
             forget(core, *number, &mut out);
         }
     }
@@ -341,7 +341,7 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
         }
     }
     super::charter_holders::changed(core, &mut out);
-    core.judgements.issued(&out);
+    core.decision.judgements_mut().issued(&out);
     out
 }
 
@@ -379,12 +379,12 @@ fn project(
 
 pub(crate) fn settled(core: &mut Core, goal: u64, connector: u16, out: &mut Queue<Output>) {
     let Some(state) = core.projections.get_mut(&goal) else { return };
-    if !core.connector_recipients.projections.contains(&connector) || !state.pending.contains(&connector) {
+    if !core.config.projection_recipients().contains(&connector) || !state.pending.contains(&connector) {
         return;
     }
     let mut pending = List::with_capacity(u32::try_from(state.pending.len()).expect("bounded connectors"));
     for &number in &state.pending {
-        if number != connector && core.connector_recipients.projections.contains(&number) {
+        if number != connector && core.config.projection_recipients().contains(&number) {
             pending.push(number).expect("connector subset");
         }
     }
@@ -418,7 +418,7 @@ fn forget(core: &mut Core, goal: u64, out: &mut Queue<Output>) {
     out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(ProjectionKey::Goal(
         goal,
     )))))));
-    for &connector in core.connector_recipients.projections.as_ref() {
+    for &connector in core.config.projection_recipients() {
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Projections(contract::projections::Ask::Forget { goal }),

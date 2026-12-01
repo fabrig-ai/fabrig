@@ -270,7 +270,7 @@ fn an_effect_owner_is_given_before_its_description_is_asked() {
     };
     assert_eq!(echoed, request);
     assert!(out.is_empty(), "only the owner notification");
-    assert!(test_access::core(&engine).judgements.outstanding().is_none(), "the owner is not a judgement");
+    assert!(test_access::core(&engine).decision.judgements().outstanding().is_none(), "the owner is not a judgement");
 
     let start = Up::Effects(effects::Up::Start {
         owner: Token::new(u64::MAX),
@@ -299,10 +299,13 @@ fn an_effect_owner_is_given_before_its_description_is_asked() {
     );
     assert!(out.is_empty(), "an unasked answer follows its normal route");
     // Pin the invariant without invoking the fail-stop on an incomplete decision.
-    assert_eq!(test_access::core(&engine).judgements.outstanding(), Some((DECLARER.0, Subject::Describe(owner))));
+    assert_eq!(
+        test_access::core(&engine).decision.judgements().outstanding(),
+        Some((DECLARER.0, Subject::Describe(owner)))
+    );
 
     engine::step(&mut engine, &env, Event::Connector(DECLARER, Up::Effects(effects::Up::Busy { owner })), &mut out);
-    assert!(test_access::core(&engine).judgements.outstanding().is_none());
+    assert!(test_access::core(&engine).decision.judgements().outstanding().is_none());
     engine::finish(&mut engine, &env, &mut out);
 }
 
@@ -320,8 +323,8 @@ fn a_lines_operation_can_end_in_a_later_decision() {
             facts: List::with_capacity(0),
         })),
     )));
-    core.judgements.issued(&asks);
-    assert_eq!(core.judgements.outstanding(), None, "a pending lines operation is not a judgement");
+    core.decision.judgements_mut().issued(&asks);
+    assert_eq!(core.decision.judgements().outstanding(), None, "a pending lines operation is not a judgement");
     drop(crate::finish_decision(&mut core, &env));
 }
 
@@ -401,6 +404,14 @@ fn a_kept_effect_names_its_tasks_project() {
 }
 
 fn engine_with_effect_grant(project: u32, requirements: &[authority::Requirement]) -> (Engine, Env<Limits>) {
+    engine_with_effect_grant_and_entrance(project, requirements, false)
+}
+
+fn engine_with_effect_grant_and_entrance(
+    project: u32,
+    requirements: &[authority::Requirement],
+    judges_entrances: bool,
+) -> (Engine, Env<Limits>) {
     const PROJECTS_WITH_EFFECT: u32 = 2; // The default project and the effect's project.
     let mut env = environment();
     env.limits.people.people = 3; // The deployment owner and two project members.
@@ -423,7 +434,9 @@ fn engine_with_effect_grant(project: u32, requirements: &[authority::Requirement
             crate::SeedProject { number: project, name: Box::from("Another project"), policy: seed.policy.clone() };
         config.seed_projects = Box::new([config.seed_projects[0].clone(), other]);
     }
-    let mut engine = Engine::new(config, &declarations(), &env.limits).expect("connector with a grant");
+    let mut declarations = declarations();
+    declarations[0].judges_entrances = judges_entrances;
+    let mut engine = Engine::new(config, &declarations, &env.limits).expect("connector with a grant");
     fixtures::open_core(&mut engine.core, &env);
     (engine, env)
 }

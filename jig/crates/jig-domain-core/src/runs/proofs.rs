@@ -90,7 +90,7 @@ impl Core {
                 return false;
             }
             let mut bytes = len_u64(proof.outstanding.len());
-            let mut limit = u64::from(self.run_inbox);
+            let mut limit = u64::from(self.config.run_inbox());
             if bytes <= limit {
                 bytes = len_u64(proof.accounts.len());
                 limit = u64::from(tasks::MODELS);

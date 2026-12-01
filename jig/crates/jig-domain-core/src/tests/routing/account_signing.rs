@@ -308,7 +308,7 @@ fn a_value_is_in_no_committed_row() {
         }
     }
     assert_eq!(saved, 1);
-    assert!((core.flights.key_flights() == 0) && core.key_input.is_none());
+    assert!((core.flights.key_flights() == 0) && !core.decision.key_input_pending());
 }
 
 #[test]

@@ -83,7 +83,7 @@ fn plan(core: &Core, asks: &List<PartAsk>, has_rows: bool) -> Map<u16, List<Slot
 }
 
 fn declared(core: &Core, ask: &PartAsk) -> Option<documents::parts::PartKind> {
-    for kind in &core.part_kinds {
+    for kind in core.config.part_kinds() {
         if (kind.owner, kind.kind) == (ask.owner, ask.kind) {
             return Some(*kind);
         }

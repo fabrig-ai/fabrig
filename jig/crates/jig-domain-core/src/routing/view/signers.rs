@@ -6,7 +6,7 @@ use jig_domain_contract::{parts::Signer, requests::ApplicationScope, settings::R
 use skein_lib::{List, length::usize_of};
 
 pub(crate) fn replace(core: &mut Core, connector: u16, project: u32, persons: Box<[u64]>, holdings: u32) {
-    if !core.open_project(project) || !core.connectors.contains(&connector) {
+    if !core.open_project(project) || !core.config.connectors().contains(&connector) {
         return;
     }
     let key = (connector, project);

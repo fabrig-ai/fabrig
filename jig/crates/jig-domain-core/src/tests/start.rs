@@ -503,7 +503,7 @@ fn step_phase(action: Action, phase: Phase) {
 
 fn through_link(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Output>) {
     finish_core_load(core, env, out);
-    let connectors = core.connectors.clone();
+    let connectors = Box::<[u16]>::from(core.config.connectors());
     let mut phase = Phase::LoadInbox;
     for connector in connectors {
         let next = Phase::RestoreConnector { connector };
@@ -631,7 +631,7 @@ fn first_external_missing_link_stops_before_sweep() {
     assert_eq!(core.lifecycle.script().missing(), Some(&(record.clone(), target.clone())));
     finish_core_load(&mut core, &env, &mut out);
     let mut previous = Phase::LoadInbox;
-    for connector in core.connectors.clone() {
+    for connector in Box::<[u16]>::from(core.config.connectors()) {
         let next = Phase::RestoreConnector { connector };
         step_phase(core.start_done(&env, previous, &mut out), next);
         previous = next;

@@ -20,13 +20,13 @@ impl Core {
     /// The armed core bound of a task, separate from the tasks child's clocks.
     #[must_use]
     pub fn inspection_wait_bound(&self, task: u64) -> Option<Time> {
-        self.waits.alarms().at(task, self.run_now, self.run_wall)
+        self.waits.alarms().at(task, self.decision.now(), self.decision.wall())
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub const fn inspection_now(&self) -> Time {
-        self.run_now
+        self.decision.now()
     }
 
     /// The bound alarm has decided a hold and awaits the run's end (domain/testing-fakes.md, 1.1).
@@ -38,7 +38,7 @@ impl Core {
     /// The wall time sampled by the core when it last stepped.
     #[must_use]
     pub const fn inspection_wall(&self) -> Wall {
-        self.run_wall
+        self.decision.wall()
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).

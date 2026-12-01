@@ -272,7 +272,7 @@ fn a_taking_tells_each_write_holds_connector_with_a_fresh_entry() {
         }
     }
     assert_eq!(closes, 1);
-    assert!(core.judgements.outstanding().is_none(), "close may be answered later");
+    assert!(core.decision.judgements().outstanding().is_none(), "close may be answered later");
     drop(finish_decision(&mut core, &env));
     let before = core.counters.deployment().connector_rows;
     let mut releases = 0_u32;

@@ -147,7 +147,29 @@ fn first_view(engine: &Engine) -> Option<fleet::HostView> {
 }
 
 fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
-    let (core, limits) = briefs::tree_with_sections(&[], tests::limits().brief);
+    committed_claim_with_entrance(guide_limit, false)
+}
+
+fn committed_claim_with_entrance(guide_limit: u32, judges_entrances: bool) -> (Engine, Env<Limits>, Assembled) {
+    let planner = [WORKSPACE.0];
+    let serving: &[u16] = if guide_limit == 0 { &[] } else { &planner };
+    let configure = if judges_entrances {
+        |_: &mut crate::Config, declarations: &mut [jig_domain_contract::Declaration]| {
+            declarations[0].judges_entrances = true;
+        }
+    } else {
+        |_: &mut crate::Config, _: &mut [jig_domain_contract::Declaration]| {}
+    };
+    let (core, limits) = tests::tree_core_with_declarations(
+        Box::new([]),
+        Box::new([]),
+        &[],
+        &[],
+        serving,
+        tests::limits().brief,
+        configure,
+    );
+    let core = tests::make_tree_in(core, &limits);
     let (engine, env, claimed) = claim(core, &limits, guide_limit);
     let crate::ClaimedRun::Agent { assignment, kinds, version, .. } = claimed.run else { panic!("an agent claim") };
     (engine, env, Assembled::Run { assignment, workstream: RUN.raw(), kinds, version })
@@ -161,9 +183,6 @@ fn claim(mut core: crate::Core, limits: &Limits, guide_limit: u32) -> (Engine, E
     let mut engine = Engine::from_core(core);
     hello(&mut engine, &env, FIRST, 0, Box::new([]));
     host(&mut engine, &env, FIRST, host::In::Up(link::LinkUp::Logins { logins: Box::new([]) }));
-    if guide_limit != 0 {
-        engine.core.connector_recipients.plans.insert(WORKSPACE.0).unwrap();
-    }
     let mut outputs = briefs::finish_index(&mut engine, &env, RUN.raw());
     if guide_limit != 0 {
         let task = RUN.raw();

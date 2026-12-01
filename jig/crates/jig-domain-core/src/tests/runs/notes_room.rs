@@ -75,8 +75,8 @@ fn a_resumed_run_waits_for_its_decided_effects_outcome() {
     let out = prepare(&mut core, &limits, FIRST);
     assert!(load(&out).is_none(), "no resumed preparation while recovery is pending");
     assert!(!core.preparation.contexts().contains_key(&FIRST));
-    assert!(!core.due_ready(core.run_now, core.run_wall), "waiting on recovery is not runnable work");
-    assert!(core.take_due(core.run_now, core.run_wall).is_none());
+    assert!(!core.due_ready(core.decision.now(), core.decision.wall()), "waiting on recovery is not runnable work");
+    assert!(core.take_due(core.decision.now(), core.decision.wall()).is_none());
     assert_eq!(core.tasks.task(FIRST).unwrap().phase, before.phase);
     same_accounting(&before, core.tasks.task(FIRST).unwrap());
     core.calls.seed_decision(
@@ -88,7 +88,7 @@ fn a_resumed_run_waits_for_its_decided_effects_outcome() {
             outcome: Some(connector::OutboxOutcome::Made),
         },
     );
-    assert!(core.due_ready(core.run_now, core.run_wall), "settlement releases the deferred activation");
+    assert!(core.due_ready(core.decision.now(), core.decision.wall()), "settlement releases the deferred activation");
     let out = prepare(&mut core, &limits, FIRST);
     assert!(load(&out).is_some(), "settled effect permits resumed preparation");
 }
@@ -525,7 +525,7 @@ fn a_later_due_activation_prepares_the_refused_brief_again() {
     let (mut core, limits, owner) = preparing();
     let before = core.tasks.task(FIRST).expect("preparing task").clone();
     failed(&mut core, &limits, owner);
-    assert_eq!(core.due(core.run_now, core.run_wall), Some(Timer::Activate));
+    assert_eq!(core.due(core.decision.now(), core.decision.wall()), Some(Timer::Activate));
     let out = prepare(&mut core, &limits, FIRST);
     let mut owner = load(&out).expect("later preparation issues a fresh load");
     let row = core.tasks.task(FIRST).expect("preparing again");
@@ -889,7 +889,11 @@ fn cold_notes_wait_for_a_window_to_release_its_slot() {
     same_accounting(&before, after);
     assert!(core.preparation.contexts().contains_key(&FIRST));
     assert_eq!(core.flights.note_flights(), 1);
-    assert_ne!(core.due(core.run_now, core.run_wall), Some(Timer::Activate), "no reactivation to poll load room");
+    assert_ne!(
+        core.due(core.decision.now(), core.decision.wall()),
+        Some(Timer::Activate),
+        "no reactivation to poll load room"
+    );
     let out = failed(&mut core, &limits, window);
     assert!(load(&out).is_some(), "the queued page takes the freed slot without a new activation");
 }

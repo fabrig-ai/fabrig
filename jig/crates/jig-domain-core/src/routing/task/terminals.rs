@@ -40,7 +40,7 @@ pub(crate) fn relay(core: &mut Core, env: &Env<Limits>, task: u64, out: &mut Que
 }
 
 pub(crate) fn resolve_uncertain(core: &mut Core, entry: u64, again: bool, out: &mut Queue<Output>) {
-    for connector in &core.connector_recipients.effects {
+    for connector in core.config.effect_recipients() {
         out.push(Output::Port(Request::Ask(
             contract::Connector(*connector),
             contract::Ask::Effects(contract::effects::Ask::Resolve { entry, again }),
@@ -204,7 +204,7 @@ pub(crate) fn acknowledged(
     }
     out.push(Output::Host(HostWork::TaskTerminalAcknowledged { task, attempt }));
     let lost = core.tasks.lost_writes(task, attempt);
-    for &connector in core.connector_recipients.resources.as_ref() {
+    for &connector in core.config.resource_recipients() {
         let mut resources = List::with_capacity(u32::try_from(lost.len()).expect("bounded lost names"));
         for name in &lost {
             if name.connector == connector {

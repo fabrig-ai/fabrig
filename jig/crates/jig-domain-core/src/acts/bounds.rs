@@ -93,7 +93,7 @@ fn creating_executors(
         }
         for kind in &role.authority.delegation.kinds {
             let authority::Executor::Procedure(procedure) = kind else { continue };
-            for connector in core.connectors.iter().copied().chain(core::iter::once(crate::RECURRING)) {
+            for connector in core.config.connectors().iter().copied().chain(core::iter::once(crate::RECURRING)) {
                 if connector == crate::RECURRING && *procedure != crate::GATHERING {
                     continue;
                 }
@@ -289,7 +289,7 @@ fn offered_executor(core: &Core, executor: tasks::Executor) -> Option<authority:
         }
         tasks::Executor::Procedure { connector, code }
             if code != 0
-                && (core.connectors.contains(&connector)
+                && (core.config.connectors().contains(&connector)
                     || connector == crate::RECURRING && code == crate::GATHERING) =>
         {
             Some(authority::Executor::Procedure(code))

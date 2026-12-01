@@ -40,8 +40,14 @@ fn environment() -> Env<Limits> {
 }
 
 fn fresh_engine(limits: &Limits) -> Engine {
+    engine_with_settings_notices(limits, false, false)
+}
+
+fn engine_with_settings_notices(limits: &Limits, judges_entrances: bool, settings_revisions: bool) -> Engine {
     let config = config(SEED);
-    let declarations = super::empty_declarations(&config);
+    let mut declarations = super::empty_declarations(&config);
+    declarations[0].judges_entrances = judges_entrances;
+    declarations[0].settings_revisions = settings_revisions;
     Engine::new(config, &declarations, limits).expect("fixture engine configuration")
 }
 
@@ -811,7 +817,7 @@ fn declarations_are_checked_in_construction_order() {
 
     let declarations = [Declaration { resources: Box::new([resource]), ..second }, paired];
     let engine = Engine::new(config, &declarations, &limits).expect("kind namespaces are separate and fit exactly");
-    assert_eq!(test_access::core(&engine).declarations.as_ref(), declarations.as_slice(), "kept in declaration order");
+    assert_eq!(test_access::core(&engine).config.declarations(), declarations.as_slice(), "kept in declaration order");
 }
 
 fn read_for_party_and_application(

@@ -9,17 +9,8 @@ use skein_lib::{Env, List, Queue, Time, Token, Wall};
 use crate::{Core, Limits, Output, routing::Work};
 
 impl Core {
-    pub(crate) fn job_declaration(&self, kind: u32) -> Option<jig_domain_link::JobBound> {
-        for job in &self.jobs {
-            if job.kind.0 == kind {
-                return Some(*job);
-            }
-        }
-        None
-    }
-
     pub(crate) fn job_available(&self, task: u64, kind: u32) -> bool {
-        let Some(job) = self.job_declaration(kind) else { return false };
+        let Some(job) = self.config.job_declaration(kind) else { return false };
         self.fleet.job_available(Token::new(task), job)
     }
 }
@@ -41,7 +32,7 @@ pub(crate) fn admission(
     wall: Wall,
     writes: Box<[authority::Write]>,
 ) -> Result<(), crate::RunAdmission> {
-    admission_at(core, context, (core.run_now, wall), writes)
+    admission_at(core, context, (core.decision.now(), wall), writes)
 }
 
 pub(crate) fn admission_at(
@@ -162,7 +153,8 @@ fn job(core: &Core, task: u64, kind: u32) -> crate::ClaimedRun {
     };
     let mut grants = List::with_capacity(core.accounts.credential_limit());
     for number in &core.runs.proof(task).expect("prepared job proof").credentials {
-        let grant = core.accounts.credential_grant(*number, core.run_now).expect("job claim checked credentials");
+        let grant =
+            core.accounts.credential_grant(*number, core.decision.now()).expect("job claim checked credentials");
         if !grants.as_slice().contains(&grant) {
             grants.push(grant).expect("bounded job credentials");
         }

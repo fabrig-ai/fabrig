@@ -303,7 +303,7 @@ pub(super) fn terminal_for(core: &Core, reply: ReadTo, value: Answer) -> Queue<O
     let facts = if let ReadTo::Application(_) = reply
         && let Answer::Setting(_) | Answer::Revision(_) | Answer::Revisions(_) = value
     {
-        Some(super::ApplicationFacts::Settings(super::app_facts::settings_window(core, &core.wait_limits)))
+        Some(super::ApplicationFacts::Settings(super::app_facts::settings_window(core, core.config.wait_limits())))
     } else {
         None
     };

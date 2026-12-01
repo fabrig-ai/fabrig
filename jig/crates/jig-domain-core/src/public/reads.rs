@@ -54,7 +54,7 @@ pub(crate) fn start(core: &mut Core, reply: ReplyTo, read: PublicRead) -> Queue<
         keep(core, reply, read, State::Waiting { document: Some(document), after: 0 })
     } else {
         let connector = read.owner.checked_sub(1).expect("application owner");
-        if !core.connectors.contains(&connector) {
+        if !core.config.connectors().contains(&connector) {
             return terminal(reply, PublicAnswer::Unknown);
         }
         let public = project.public_tasks();
@@ -93,7 +93,7 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
             }
             let public = public.clone();
             let token = core.flights.fly(Flight::PublicAnswer { read: read_token });
-            core.judgements.asked(connector, crate::judgements::Subject::Public(token));
+            core.decision.judgements_mut().asked(connector, crate::judgements::Subject::Public(token));
             Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Parts(contract::parts::Ask::Public {

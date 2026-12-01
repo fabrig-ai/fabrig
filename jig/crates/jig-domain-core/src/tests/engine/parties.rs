@@ -196,9 +196,22 @@ const PART_OWNER: u16 = 1;
 const PART_KIND: u32 = 3;
 
 fn milestone_with_delegates() -> (Engine, Env<Limits>, Box<jig_domain_tasks::TaskRecord>) {
-    use crate::tests::{new_row, tree_core};
+    use crate::tests::{inbox_kind, new_row, tree_core_with_declarations};
     use jig_domain_tasks as tasks;
-    let (mut core, limits) = tree_core();
+    let (mut core, limits) = tree_core_with_declarations(
+        Box::new([]),
+        Box::new([]),
+        &[],
+        &[],
+        &[],
+        crate::tests::limits().brief,
+        |config, _| {
+            let mut kind = inbox_kind(config.connectors[0]);
+            kind.owner = PART_OWNER;
+            kind.kind = PART_KIND;
+            config.parts = Box::new([kind]);
+        },
+    );
     let mut milestone = new_row(&core, MILESTONE, tasks::Funder::Period { project: 1, period: 1 }, Some(1));
     milestone.executor = tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING };
     milestone.flags.ended_by = tasks::EndedBy::Requester;
@@ -240,9 +253,6 @@ fn milestone_with_delegates() -> (Engine, Env<Limits>, Box<jig_domain_tasks::Tas
             }
         }
     }
-    core.part_kinds = Box::new([crate::tests::inbox_kind(core.connectors[0])]);
-    core.part_kinds[0].owner = PART_OWNER;
-    core.part_kinds[0].kind = PART_KIND;
     (Engine::from_core(core), env, kept.expect("retained delegate"))
 }
 

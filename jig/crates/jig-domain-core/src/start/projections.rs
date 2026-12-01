@@ -46,7 +46,7 @@ fn fit_row(core: &mut Core, limits: &Limits, row: &ProjectionRecord) -> Option<u
     let key = row.key();
     let (goal, words, word_limit, phase) = match row {
         ProjectionRecord::GoalHot { goal, pending, .. } => {
-            if !fit(core, key, len_u64(pending.len()), len_u64(core.connectors.len())) {
+            if !fit(core, key, len_u64(pending.len()), len_u64(core.config.connectors().len())) {
                 return None;
             }
             (goal.number, 0, limits.tasks.spec_bytes, Some(&goal.phase))
@@ -122,7 +122,7 @@ pub(crate) fn start_restore(core: &mut Core, limits: &Limits, mut row: Projectio
                     goal_words: None,
                     tasks: Map::with_capacity(limits.tasks.tree_tasks),
                     task_words: Map::with_capacity(limits.tasks.tree_tasks),
-                    milestones: Map::with_capacity(core.routes),
+                    milestones: Map::with_capacity(core.config.routes()),
                 },
             )
             .expect("projection assembly room");
@@ -288,7 +288,7 @@ impl Core {
                 return;
             }
             for connector in &projection.pending {
-                if !self.connectors.contains(connector) {
+                if !self.config.connectors().contains(connector) {
                     let _refused =
                         self.start_refuse(Failure::Link { record: source, linked: Linked::Connector(*connector) });
                     return;

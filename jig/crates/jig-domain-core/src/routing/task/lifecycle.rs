@@ -172,12 +172,12 @@ pub(crate) fn close(
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
-    if core.connector_recipients.effects.is_empty() {
+    if core.config.effect_recipients().is_empty() {
         super::follow(core, env, tasks::Event::EffectsSettled { task }, pending);
         return;
     }
     let ancestor_number = core.tasks.root(task).unwrap_or(task);
-    for &connector in core.connector_recipients.effects.as_ref() {
+    for &connector in core.config.effect_recipients() {
         core.closing_connectors.insert((task, connector), ()).expect("bounded closing connectors");
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
@@ -199,13 +199,13 @@ pub(crate) fn release(
     out: &mut Queue<Output>,
 ) {
     let ancestor_number = core.tasks.root(task).unwrap_or(task);
-    let count = u32::try_from(core.connector_recipients.effects.len()).expect("connector count fits u32");
+    let count = u32::try_from(core.config.effect_recipients().len()).expect("connector count fits u32");
     if count == 0 {
         super::follow(core, env, tasks::Event::Settled { task }, pending);
         return;
     }
     let mut entries = List::with_capacity(count);
-    for &connector in core.connector_recipients.effects.as_ref() {
+    for &connector in core.config.effect_recipients() {
         let Some(entry) = crate::fresh(&mut core.counters, crate::Family::ConnectorRow) else {
             let mut follow = Queue::uncapped();
             crate::routing::step::step_tasks(

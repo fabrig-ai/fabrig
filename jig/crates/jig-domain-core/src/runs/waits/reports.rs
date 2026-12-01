@@ -79,7 +79,7 @@ fn admit(core: &Core, connector: u16, task: u64, waits: &[Reported]) -> Result<(
     if owner != connector {
         return Err(ReportRefusal::WrongConnector);
     }
-    check_report(waits, core.wait_limits.waits)
+    check_report(waits, core.config.wait_limits().waits)
 }
 
 /// Check what a procedure's replacement report may hold, independent of its task.

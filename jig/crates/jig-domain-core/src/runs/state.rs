@@ -465,7 +465,7 @@ impl Core {
             Ok(choice) => reserve_floor(&choice.policy).unwrap_or(u64::MAX),
             Err(_) => self.run_reserve(number),
         };
-        let Some(mut ask) = self.run_ask(number, row, reserve, (self.run_now, wall), writes) else {
+        let Some(mut ask) = self.run_ask(number, row, reserve, (self.decision.now(), wall), writes) else {
             return RunAdmission::Hold(tasks::Hold::Effects);
         };
         if let Ok(choice) = &choice {
@@ -546,8 +546,8 @@ impl Core {
         // A choice binds at most one account per provider and fits authority's
         // checked account limit, so it cannot add an oversized hold here.
         if ask.credentials.contains(&false)
-            || (needs_load && !self.loads.room(&self.wait_limits))
-            || !self.window_room(task, &self.wait_limits)
+            || (needs_load && !self.loads.room(self.config.wait_limits()))
+            || !self.window_room(task, self.config.wait_limits())
         {
             return false;
         }

@@ -35,7 +35,7 @@ fn touch(core: &mut Core, task: u64, input: Input) {
         None => true,
     };
     if ended {
-        for kind in &core.part_kinds {
+        for kind in core.config.part_kinds() {
             if uses(kind.inputs, kind.connector, input) {
                 core.ended_parts_changed();
                 break;
@@ -68,7 +68,7 @@ fn touch(core: &mut Core, task: u64, input: Input) {
 
 fn affected(core: &Core, parts: &List<PartAsk>, input: Input) -> bool {
     for ask in parts {
-        for kind in &core.part_kinds {
+        for kind in core.config.part_kinds() {
             if (ask.owner, ask.kind) == (kind.owner, kind.kind) && uses(kind.inputs, kind.connector, input) {
                 return true;
             }

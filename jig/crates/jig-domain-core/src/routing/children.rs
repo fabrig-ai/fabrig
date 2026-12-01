@@ -859,7 +859,7 @@ pub(crate) fn route_fleet(
     }
     if let fleet::Event::StartJob { job, adopt: false, .. } = &mut event {
         // Place by the same kind-wide declaration used for the claim, not by this payload's size or deadline.
-        *job = core.job_declaration(job.kind.0).expect("claimed job's declared kind");
+        *job = core.config.job_declaration(job.kind.0).expect("claimed job's declared kind");
     }
     if let fleet::Event::Start { grants, .. } = &mut event {
         for grant in &mut **grants {

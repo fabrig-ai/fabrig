@@ -354,10 +354,10 @@ pub(super) fn deployment(
     cut |= skein_lib::length::usize_of(refused_tasks.len()) > line_bound(limits);
     cut |= core.tasks.capacity_refusals_lost() != 0;
     let mut connectors = List::with_capacity(limits.documents.lines);
-    for connector in core.connectors.iter().take(line_bound(limits)) {
+    for connector in core.config.connectors().iter().take(line_bound(limits)) {
         connectors.push(*connector).expect("bounded configured connector references");
     }
-    let connectors_cut = core.connectors.len() > line_bound(limits);
+    let connectors_cut = core.config.connectors().len() > line_bound(limits);
     cut |= connectors_cut;
     let (providers, providers_cut) = super::catalogue::offers(core, &limits.documents)?;
     let (readiness, readiness_cut) = super::catalogue::rows(core, limits, party)?;
@@ -368,8 +368,11 @@ pub(super) fn deployment(
         readiness,
         readiness_cut,
         key_bytes: core.settings.key_bytes,
-        store: StoreFill { bytes: core.fill, mark: limits.fill_mark },
-        census: core.census.clone(),
+        store: StoreFill { bytes: core.store.fill(), mark: limits.fill_mark },
+        census: match core.store.census() {
+            Some(census) => Some(Box::new(census.clone())),
+            None => None,
+        },
         hosts,
         attempts,
         accounts,

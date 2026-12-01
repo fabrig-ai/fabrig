@@ -335,7 +335,7 @@ impl Core {
             let source = Key::People(people::Key::Answer(key));
             match outcome {
                 people::Outcome::Applied { connector, .. } => {
-                    require_link(self.connectors.contains(connector), &source, Linked::Connector(*connector))?;
+                    require_link(self.config.connectors().contains(connector), &source, Linked::Connector(*connector))?;
                 }
                 people::Outcome::Left { task }
                 | people::Outcome::Stopped { task }

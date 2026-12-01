@@ -14,7 +14,7 @@ use skein_lib::Env;
 impl Core {
     pub(crate) fn next_connector(&self, previous: u16) -> Option<u16> {
         let mut found = false;
-        for &connector in &self.connectors {
+        for &connector in self.config.connectors() {
             if found {
                 return Some(connector);
             }
@@ -68,7 +68,7 @@ impl Core {
             }
             Phase::LoadInbox => {
                 self.start_inbox_done();
-                match self.connectors.first() {
+                match self.config.connectors().first() {
                     Some(&connector) => Phase::RestoreConnector { connector },
                     None => Phase::Link,
                 }
@@ -147,8 +147,7 @@ impl Core {
                 out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsBrought(Box::new(
                     self.settings_brought.clone(),
                 ))))));
-                self.run_wall = env.wall;
-                self.run_now = env.now;
+                self.decision.set_clock(env.now, env.wall);
                 crate::runs::waits::alarm::restore(self);
                 // The deployment roster is linked and durable on either first-start path.
                 self.tell_sole_owner(true, out);
@@ -160,7 +159,7 @@ impl Core {
                 }
                 self.lifecycle.script_mut().phase = None;
                 crate::settings::facts::revision(self, &env.limits, out);
-                for &connector in &self.connectors {
+                for &connector in self.config.connectors() {
                     out.push(Output::Port(Request::Ask(
                         contract::Connector(connector),
                         contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp),
@@ -262,13 +261,13 @@ impl Core {
             out.push(request);
         }
         if let Some((task, held)) = self.restored_worker_claims()
-            && held > u64::from(self.restart_attempts)
+            && held > u64::from(self.config.restart_attempts())
         {
             let failure = Failure::LiveSet {
                 set: LiveSet::WorkerClaims,
                 key: Key::Tasks(tasks::Key::Live(task)),
                 held,
-                limit: u64::from(self.restart_attempts),
+                limit: u64::from(self.config.restart_attempts()),
             };
             return Err(self.start_record_failure(failure));
         }
@@ -294,11 +293,11 @@ impl Core {
 
     fn start_store_reports(&mut self) {
         if let Some(census) = self.lifecycle.script_mut().census.take() {
-            self.census = Some(census);
+            self.store.report_census(census);
             self.touch_deployment();
         }
         if let Some(bytes) = self.lifecycle.script_mut().fill.take() {
-            self.fill = bytes;
+            self.store.report_fill(bytes);
         }
     }
 

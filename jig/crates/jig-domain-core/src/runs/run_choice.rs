@@ -32,7 +32,7 @@ impl Core {
     /// Default readiness also joins at most models × accounts × hosts, without reserving slots.
     #[must_use = "retain the checked choice or its waiting reason"]
     pub fn run_choice(&self, task: u64) -> Result<RunChoice, RunWait> {
-        self.run_choice_for_policy(task, None, (self.run_now, self.run_wall))
+        self.run_choice_for_policy(task, None, (self.decision.now(), self.decision.wall()))
     }
 
     /// Reuse a policy already chosen from this immutable core during admission.
@@ -239,7 +239,7 @@ impl Core {
             Some(channel) => channel,
             None => match proof.host {
                 fleet::HostKind::Engine => {
-                    let Some(number) = self.own_worker else { return false };
+                    let Some(number) = self.config.own_worker() else { return false };
                     let Some(position) = number.checked_sub(1) else { return false };
                     let Some(channel) = self.fleet.worker_channel(position) else { return false };
                     channel
@@ -274,7 +274,7 @@ impl Core {
                 None,
                 coverage.as_slice(),
                 facts.as_slice(),
-                self.run_now,
+                self.decision.now(),
             );
             if selected != (accounts::Selection::Chosen { account: binding.account, source: binding.source }) {
                 return false;
@@ -295,11 +295,11 @@ impl Core {
             &policy,
             main_binding,
             (facts.as_slice(), coverage.as_slice()),
-            self.run_now,
+            self.decision.now(),
         );
         if !eligible || bindings.as_ref() != proof.accounts.as_ref() {
             return false;
         }
-        self.credentials_ready(task, self.run_now)
+        self.credentials_ready(task, self.decision.now())
     }
 }

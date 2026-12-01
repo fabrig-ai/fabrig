@@ -199,7 +199,7 @@ impl Core {
                     None,
                     coverage,
                     facts.as_slice(),
-                    self.run_now,
+                    self.decision.now(),
                 ) {
                     accounts::Selection::Chosen { source, .. } if self.source_supported(placement, model, source) => {
                         result.push(*account).expect("candidate accounts bounded");
@@ -264,7 +264,7 @@ impl Core {
                     None,
                     coverage,
                     facts.as_slice(),
-                    self.run_now,
+                    self.decision.now(),
                 ) {
                     accounts::Selection::Chosen { source, .. } => {
                         if self.source_supported(placement, model, source) {

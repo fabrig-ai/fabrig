@@ -18,7 +18,7 @@ const PULL: Token = Token::new(20);
 const TASK: u64 = 2;
 
 pub(super) fn tree_core_with_sections(serving: &[u16], bounds: brief::Limits) -> (Core, Limits) {
-    tree_core_with_declarations(Box::new([]), Box::new([]), &[], &[], serving, bounds)
+    tree_core_with_declarations(Box::new([]), Box::new([]), &[], &[], serving, bounds, |_, _| {})
 }
 
 pub(in crate::tests) fn tree_with_sections(serving: &[u16], bounds: brief::Limits) -> (Core, Limits) {
@@ -448,16 +448,16 @@ fn a_workspace_claim_is_outstanding_until_the_connector_answers() {
 
     let (mut engine, env, request) = awaiting_claim();
     assert_eq!(
-        test_access::core(&engine).judgements.outstanding(),
+        test_access::core(&engine).decision.judgements().outstanding(),
         Some((SERVING, Subject::Claim { request, part: FIRST_WORKSPACE }))
     );
     assert!(judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true).is_empty());
     assert_eq!(
-        test_access::core(&engine).judgements.outstanding(),
+        test_access::core(&engine).decision.judgements().outstanding(),
         Some((2, Subject::Claim { request, part: SECOND_WORKSPACE }))
     );
     drop(judged(&mut engine, &env, 2, request, SECOND_WORKSPACE, true));
-    assert_eq!(test_access::core(&engine).judgements.outstanding(), None);
+    assert_eq!(test_access::core(&engine).decision.judgements().outstanding(), None);
 }
 
 #[test]

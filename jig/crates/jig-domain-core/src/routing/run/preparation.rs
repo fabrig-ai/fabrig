@@ -227,7 +227,8 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         Some(set) => set.source.clone(),
         None => Box::new([]),
     };
-    let claim_sources = tasks::ClaimSources { build: core.build.clone(), settings: run.revision, source, guide_limit };
+    let claim_sources =
+        tasks::ClaimSources { build: Box::from(core.config.build()), settings: run.revision, source, guide_limit };
     let assignment = Box::new(Assignment {
         live: crate::LiveAsk { text: run.conversation, reasoning: false, input: run.conversation },
         task,

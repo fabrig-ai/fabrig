@@ -157,7 +157,7 @@ fn refuse_flight(
             crate::admission::deletion::compound_done(core, project);
         }
         Flight::Internal(Internal::Repair { number }) => {
-            for &connector in core.connector_recipients.resources.as_ref() {
+            for &connector in core.config.resource_recipients() {
                 out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Resources(contract::resources::Ask::RepairRefused {
@@ -169,7 +169,7 @@ fn refuse_flight(
             }
         }
         Flight::Internal(Internal::Delegate | Internal::Funding | Internal::EffectInFlight | Internal::Acknowledge) => {
-            for &connector in core.connector_recipients.resources.as_ref() {
+            for &connector in core.config.resource_recipients() {
                 out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Resources(contract::resources::Ask::DelegateRefused { task: problem.task }),

@@ -83,7 +83,7 @@ pub(crate) fn begin(
 
 fn hide(core: &mut Core, project: u32) {
     core.projects.hide(project);
-    for &connector in &core.connectors {
+    for &connector in core.config.connectors() {
         drop(core.document_signers.remove(&(connector, project)));
     }
 }
@@ -372,8 +372,9 @@ pub(crate) fn notes_dropped(core: &mut Core, env: &Env<Limits>, owner: Token, ou
 }
 
 fn release(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u32) {
-    let mut owed = List::with_capacity(u32::try_from(core.connectors.len()).expect("configured connector count"));
-    for &connector in &core.connectors {
+    let mut owed =
+        List::with_capacity(u32::try_from(core.config.connectors().len()).expect("configured connector count"));
+    for &connector in core.config.connectors() {
         owed.push(connector).expect("configured connectors");
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),

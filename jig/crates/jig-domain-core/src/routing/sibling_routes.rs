@@ -120,7 +120,9 @@ impl Core {
                     word,
                 });
             }
-            if self.person_answers || ticket.holder.is_some() || ticket.first == tasks::QuestionAnswerer::Person(person)
+            if self.config.person_answers()
+                || ticket.holder.is_some()
+                || ticket.first == tasks::QuestionAnswerer::Person(person)
             {
                 let notice = fresh(&mut self.counters, Family::Message)
                     .ok_or(people::Refusal::Limit { which: people::LimitKind::Arithmetic })?;
@@ -231,7 +233,7 @@ impl Core {
         self.start_input();
         self.runs.await_restored_report(task, attempt);
         let proof = self.runs.proof(task).expect("restored claim proof");
-        let kind = if self.workers_in_process { fleet::HostKind::Engine } else { proof.host };
+        let kind = if self.config.workers_in_process() { fleet::HostKind::Engine } else { proof.host };
         let position = match proof.worker {
             Some(number) => number.checked_sub(1),
             None => None,

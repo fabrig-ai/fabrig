@@ -235,7 +235,7 @@ pub(crate) fn quiet_news_due(core: &Core, event: &tasks::Event, wall: Wall) -> b
         return false;
     }
     let since = core.wait_since(WaitKind::News, wait.since);
-    match own::news_bound(row, since, core.wait_limits.waits.news, wall) {
+    match own::news_bound(row, since, core.config.wait_limits().waits.news, wall) {
         Bound::At { at, .. } => at <= wall,
         Bound::None(_) => false,
     }
@@ -282,7 +282,8 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
         },
         Phase::Waiting | Phase::Active(_) | Phase::Held { .. } | Phase::Closing(_) | Phase::Ended(_) => 0,
     };
-    let source = Box::new(HoldSource::Wait { words: words::source(core.wait_limits.waits, &agenda, quiet_wakes) });
+    let source =
+        Box::new(HoldSource::Wait { words: words::source(core.config.wait_limits().waits, &agenda, quiet_wakes) });
     if let Some(attempt) = agenda.attempt {
         core.waits.alarms_mut().park(task, attempt, why, source);
         out.push(Output::Host(HostWork::StopRun { task, attempt }));
@@ -315,7 +316,7 @@ fn agenda(core: &Core, row: &TaskRecord, observed: (bool, Option<Wall>)) -> Opti
     if let Phase::Closing(_) | Phase::Ended(_) = row.phase {
         return None;
     }
-    let deadline = tasks::deadline(row, core.run_wall);
+    let deadline = tasks::deadline(row, core.decision.wall());
     let mut may_hold = !observed.0 && !core.waits.alarms().hold_pending(row.number);
     match row.phase {
         Phase::Held { .. } => may_hold = false,
@@ -337,7 +338,7 @@ fn agenda(core: &Core, row: &TaskRecord, observed: (bool, Option<Wall>)) -> Opti
     let waits = core.own_waits(row, observed, false);
     let mut first = None;
     for wait in waits.values() {
-        if let Some(next) = dispatch(wait, core.wait_limits.waits, moving, may_hold) {
+        if let Some(next) = dispatch(wait, core.config.wait_limits().waits, moving, may_hold) {
             consider(&mut first, next);
         }
         // A question's deadline caps its own outcome, not a second timer.
@@ -355,7 +356,7 @@ fn agenda(core: &Core, row: &TaskRecord, observed: (bool, Option<Wall>)) -> Opti
 
 fn moving_cap(core: &Core, row: &TaskRecord, deadline: Option<Wall>) -> Option<Wall> {
     let at = deadline?;
-    if row.suspension.is_some() && at > core.run_wall { Some(at) } else { None }
+    if row.suspension.is_some() && at > core.decision.wall() { Some(at) } else { None }
 }
 
 fn may_wait_for_run_or_news(row: &TaskRecord, parked: Option<Wall>) -> bool {
@@ -470,9 +471,9 @@ pub(crate) fn pass_before_meeting(core: &mut Core, wall: Wall, holder: u64, ques
         if credit.number != question {
             continue;
         }
-        let wait = own::task_question(core, &core.wait_limits, row, credit)?;
-        let moving = moving_cap(core, row, tasks::deadline(row, core.run_wall));
-        let outcome = dispatch(&wait, core.wait_limits.waits, moving, false)?;
+        let wait = own::task_question(core, core.config.wait_limits(), row, credit)?;
+        let moving = moving_cap(core, row, tasks::deadline(row, core.decision.wall()));
+        let outcome = dispatch(&wait, core.config.wait_limits().waits, moving, false)?;
         if outcome.at <= wall
             && let Action::PassQuestion { question, from } = outcome.action
         {
@@ -485,7 +486,7 @@ pub(crate) fn pass_before_meeting(core: &mut Core, wall: Wall, holder: u64, ques
 
 fn question_pass(core: &mut Core, wall: Wall, asker: u64, question: u64, from: Holder) -> Option<tasks::Event> {
     let row = core.tasks.task(asker)?;
-    let holder = crate::admission::escalation::next_question_holder(core, &core.wait_limits, row, from)?;
+    let holder = crate::admission::escalation::next_question_holder(core, core.config.wait_limits(), row, from)?;
     let relay = match holder {
         Holder::Task(_) => {
             let ticket = core.tasks.question_ticket(asker, question)?;

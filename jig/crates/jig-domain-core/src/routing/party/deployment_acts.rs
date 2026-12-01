@@ -100,10 +100,9 @@ pub(crate) fn start(
     if core.stopping() {
         return answer(act.by, source, carried, people::Outcome::Again(people::Again::NotReady));
     }
-    assert!(core.key_input.is_none(), "one key admission at a time");
-    core.key_input = carried;
+    core.decision.hold_key_input(carried);
     let routed = super::people::route_people(core, env, work, people::Event::Act { act, models });
-    let unused = crate::routing::application_routes::number(core.key_input.take());
+    let unused = crate::routing::application_routes::number(core.decision.take_key_input());
     crate::routing::application_routes::first(unused, routed)
 }
 
@@ -286,7 +285,7 @@ fn close(
         return Err(people::Refusal::NotOffered);
     }
     let tasks::Party::Person(person) = row.requester else { return Err(people::Refusal::NotOffered) };
-    if core.flights.person_task_flights() == core.person_task_capacity {
+    if core.flights.person_task_flights() == core.config.person_task_capacity() {
         return Err(people::Refusal::Limit { which: people::LimitKind::LiveTasks });
     }
     let mut operations = List::with_capacity(

@@ -40,10 +40,9 @@ pub(crate) fn start(
 
         return crate::routing::application_routes::first(Some(carried.number), out);
     }
-    assert!(core.key_input.is_none(), "one LLM key admission at a time");
-    core.key_input = Some(carried);
+    core.decision.hold_key_input(Some(carried));
     let routed = super::people::route_people(core, env, work, people::Event::Act { act, models });
-    let unused = crate::routing::application_routes::number(core.key_input.take());
+    let unused = crate::routing::application_routes::number(core.decision.take_key_input());
     crate::routing::application_routes::first(unused, routed)
 }
 
@@ -102,7 +101,7 @@ pub(crate) fn admitted(
     Ok(change)
 }
 fn take(core: &mut Core, request: Token, always_unused: bool) -> Result<u64, people::Refusal> {
-    let carried = core.key_input.take().ok_or(people::Refusal::NotOffered)?;
+    let carried = core.decision.take_key_input().ok_or(people::Refusal::NotOffered)?;
     let flight = Flight { number: carried.number, always_unused };
     *core.flights.key_mut(request).expect("account continuation").1 = Some(flight);
     Ok(carried.number)

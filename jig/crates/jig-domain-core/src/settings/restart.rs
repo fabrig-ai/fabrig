@@ -286,11 +286,13 @@ impl Core {
         if self.refuse_numbers() || self.refuse_taken() {
             return false;
         }
-        if let Err(failure) = super::workers::check_defaults(&self.current, self.workers_in_process, self.own_worker) {
+        if let Err(failure) =
+            super::workers::check_defaults(&self.current, self.config.workers_in_process(), self.config.own_worker())
+        {
             let _request = self.refuse_settings(failure);
             return false;
         }
-        if let Err(failure) = super::check(&self.current, &self.settings, &self.connectors, &env.limits) {
+        if let Err(failure) = super::check(&self.current, &self.settings, self.config.connectors(), &env.limits) {
             let _request = self.refuse_settings(failure);
             return false;
         }
@@ -844,7 +846,7 @@ pub(crate) fn first_start(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Ou
     if core.refuse_numbers() {
         return false;
     }
-    if let Err(failure) = super::check(&core.current, &core.settings, &core.connectors, &env.limits) {
+    if let Err(failure) = super::check(&core.current, &core.settings, core.config.connectors(), &env.limits) {
         let _request = core.refuse_settings(failure);
         return false;
     }

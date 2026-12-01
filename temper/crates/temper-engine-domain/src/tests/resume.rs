@@ -258,7 +258,7 @@ fn a_runtime_commit_updates_the_cores_store_fill() {
     crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message).unwrap();
     let number = release_header_commit(&mut domain, &env);
     crate::try_step(&mut domain, &env, Event::Store(StoreInput::Committed { number, fill: REPORTED_FILL })).unwrap();
-    assert_eq!(test_access::core(&domain.engine).fill, REPORTED_FILL);
+    assert_eq!(test_access::core(&domain.engine).store.fill(), REPORTED_FILL);
 }
 
 fn release_header_commit(domain: &mut Domain, env: &Env<Limits>) -> u64 {
@@ -986,7 +986,7 @@ fn a_start_without_pending_still_takes_switch_and_commits_wires_with_its_continu
     let number = wires_commit(&mut domain, &env);
     assert_eq!(domain.start_phase(), Some(Phase::Wires));
     crate::step(&mut domain, &env, Event::Store(StoreInput::Committed { number, fill: 23 }));
-    assert_eq!(test_access::core(&domain.engine).fill, 0, "the engine keeps fill before adoption");
+    assert_eq!(test_access::core(&domain.engine).store.fill(), 0, "the engine keeps fill before adoption");
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
     crate::release(&mut domain, &env, &mut out);
@@ -998,7 +998,7 @@ fn a_start_without_pending_still_takes_switch_and_commits_wires_with_its_continu
     };
     assert!(out.is_empty());
     crate::step(&mut domain, &env, Event::Released(released));
-    assert_eq!(test_access::core(&domain.engine).fill, 23, "the engine applies fill as it adopts");
+    assert_eq!(test_access::core(&domain.engine).store.fill(), 23, "the engine applies fill as it adopts");
 }
 
 #[test]
@@ -1274,11 +1274,11 @@ fn only_the_last_startup_census_is_handed_to_the_core_with_the_kept_fill() {
     store.fill = 24;
     store.run(&mut domain, &env, true);
     assert_eq!(domain.start_phase(), Some(jig_domain_core::start::Phase::Wires));
-    assert_eq!(test_access::core(&domain.engine).fill, 0);
+    assert_eq!(test_access::core(&domain.engine).store.fill(), 0);
     crate::try_step(&mut domain, &env, Event::Store(StoreInput::Census(census(12)))).unwrap();
     assert_eq!(deployment_census(&domain, &env), None);
     store.run(&mut domain, &env, false);
     assert!(domain.ready());
-    assert_eq!(test_access::core(&domain.engine).fill, 24);
+    assert_eq!(test_access::core(&domain.engine).store.fill(), 24);
     assert_eq!(deployment_census(&domain, &env), Some(census(12)));
 }

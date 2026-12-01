@@ -253,7 +253,7 @@ fn preflight(
             ));
         }
     }
-    match s::check_change(&core.current, &change.items, &core.settings, &core.connectors, &env.limits) {
+    match s::check_change(&core.current, &change.items, &core.settings, core.config.connectors(), &env.limits) {
         Ok(()) => project_policy::check(core, &env.limits, &change.items),
         Err(failure) => Err(malformed_refusal(&change.items, failure)),
     }
@@ -574,7 +574,9 @@ pub(super) fn proposal_check(
     if let Err(failure) = s::application::check(core, &change.items) {
         return Err(malformed_refusal(&change.items, failure));
     }
-    if let Err(failure) = s::check_change(&core.current, &change.items, &core.settings, &core.connectors, &env.limits) {
+    if let Err(failure) =
+        s::check_change(&core.current, &change.items, &core.settings, core.config.connectors(), &env.limits)
+    {
         return Err(malformed_refusal(&change.items, failure));
     }
     project_policy::check(core, &env.limits, &change.items)?;

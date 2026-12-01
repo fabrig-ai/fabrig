@@ -13,10 +13,11 @@ mod runs;
 mod script;
 mod settings;
 
-use crate::{Core, Key, Wall, documents::StoreCensus, engine::Resume, routing::flight::Kind};
+use crate::{Core, Key, documents::StoreCensus, engine::Resume, routing::flight::Kind};
 use alloc::boxed::Box;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
+use skein_lib::Wall;
 
 #[derive(Hash, Debug)]
 pub(crate) enum AfterCommit {
@@ -286,9 +287,10 @@ impl Core {
         self.authority.start_restore();
         self.lifecycle.script.phase = Some(Phase::LoadCore);
         self.lifecycle.script.at = at;
-        self.lifecycle.script.caught_up =
-            skein_lib::Map::with_capacity(u32::try_from(self.connectors.len()).expect("configured connectors"));
-        for &connector in &self.connectors {
+        self.lifecycle.script.caught_up = skein_lib::Map::with_capacity(
+            u32::try_from(self.config.connectors().len()).expect("configured connectors"),
+        );
+        for &connector in self.config.connectors() {
             self.lifecycle.script.caught_up.insert(connector, (false, false)).expect("one report pair per connector");
         }
         self.people.end_seeding();

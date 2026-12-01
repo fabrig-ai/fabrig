@@ -305,7 +305,7 @@ impl Core {
     /// A procedure's requester needs direct answers enabled unless a question passed to them.
     pub(crate) fn procedure_answers_off(&self, row: &tasks::TaskRecord, ticket: Option<tasks::QuestionTicket>) -> bool {
         match row.executor {
-            tasks::Executor::Procedure { .. } if !self.person_answers => {}
+            tasks::Executor::Procedure { .. } if !self.config.person_answers() => {}
             tasks::Executor::Procedure { .. }
             | tasks::Executor::Agent { .. }
             | tasks::Executor::Job { .. }
@@ -352,7 +352,7 @@ impl Core {
                 return None;
             }
         }
-        if self.person_answers {
+        if self.config.person_answers() {
             self.conversation_requester(row)
         } else if let tasks::Party::Person(person) = row.requester {
             Some(person)

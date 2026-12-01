@@ -866,7 +866,8 @@ fn charter_named_reads_the_stock_name_over_a_stored_change_and_follows_own_renam
     assert_eq!(core.charter_named(b"missing"), None);
     own.name = Some(Box::from(b"new".as_slice()));
     let rename = [Item { setting: Setting::Charter(33), edit: Edit::Set(Value::Charter(Box::new(own))) }];
-    crate::settings::check_change(&core.current, &rename, &core.settings, &core.connectors, &env.limits).unwrap();
+    crate::settings::check_change(&core.current, &rename, &core.settings, core.config.connectors(), &env.limits)
+        .unwrap();
     drop(crate::settings::apply(&mut core.current, &rename, 2));
     crate::settings::charters::rebuild(&mut core.current, &env.limits);
     assert_eq!(core.charter_named(b"new"), Some(33));

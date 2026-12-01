@@ -24,6 +24,6 @@ pub(crate) fn current(core: &crate::Core, limits: &Limits) -> Needs {
         spend: core.current.rules().maximum_run_spend,
         message_bytes: limits.tasks.message_bytes,
         start_messages: limits.tasks.run_inbox,
-        unacknowledged: core.hub_turns,
+        unacknowledged: core.config.hub_turns(),
     }
 }

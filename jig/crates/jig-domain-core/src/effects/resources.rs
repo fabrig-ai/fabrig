@@ -112,12 +112,12 @@ pub(crate) fn defer(
         normalize(core, &env.limits.tasks, &mut batch);
         return Some(kind.event(reply_to, batch));
     }
-    if core.awaiting_resources_flights() == core.flight_tasks_capacity {
+    if core.awaiting_resources_flights() == core.config.flight_tasks_capacity() {
         let capacity = tasks::Capacity::batch(
             kind.by(),
             &batch,
             None,
-            tasks::CapacityCause::CreationFlights { limit: core.flight_tasks_capacity },
+            tasks::CapacityCause::CreationFlights { limit: core.config.flight_tasks_capacity() },
         );
         core.tasks.remember_capacity(env.wall, capacity);
         out.push(tasks::Request::Refused {

@@ -91,14 +91,14 @@ impl Core {
 
     /// Bound of this asker's question or party wait, if it has one.
     pub(crate) fn deferral_bound(&self, asker: u64, question: u64) -> Option<Wall> {
-        own::deferral_bound(self, &self.wait_limits, asker, question)
+        own::deferral_bound(self, self.config.wait_limits(), asker, question)
     }
 
     /// A live task's waits. An unknown or ended task has none.
     #[must_use]
     pub fn waits(&self, task: u64) -> Waits {
         let Some(row) = self.tasks.task(task) else { return empty() };
-        read(self, &self.wait_limits, row).waits
+        read(self, self.config.wait_limits(), row).waits
     }
 
     /// A task's own records for the quiet-point check, including those beyond document lines.
@@ -119,7 +119,7 @@ impl Core {
         (working, parked): (bool, Option<Wall>),
         address: bool,
     ) -> own::Records {
-        let limits = &self.wait_limits;
+        let limits = self.config.wait_limits();
         let mut own = if address { own::Own::new() } else { own::Own::unaddressed() };
         for fact in &own::party_entries(self, limits, row) {
             own.party(self, limits, row, fact);

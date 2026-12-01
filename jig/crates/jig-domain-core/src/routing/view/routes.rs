@@ -480,7 +480,7 @@ fn admission(core: &Core, env: &Env<Limits>, party: u64, subject: &Subject, wind
     }
     match subject.shape() {
         SubjectShape::Application { scope, connector, .. } => {
-            if !core.connectors.as_ref().contains(&connector) {
+            if !core.config.connectors().contains(&connector) {
                 return Some(WatchRefusal::Unknown);
             }
             if scope != jig_domain_people::ApplicationScope::Own && core.people.role(party, scope.project()).is_none() {

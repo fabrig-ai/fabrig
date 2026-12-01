@@ -13,8 +13,7 @@ const WORDS: &[u8] = b"the next start would leave no room";
 
 fn engine() -> (Engine, Env<Limits>) {
     let env = environment();
-    let mut engine = fresh_engine(&env.limits);
-    engine.core.declarations[0].judges_entrances = true;
+    let mut engine = engine_with_settings_notices(&env.limits, true, false);
     fixtures::open_core(&mut engine.core, &env);
     (engine, env)
 }

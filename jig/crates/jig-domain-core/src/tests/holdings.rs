@@ -181,7 +181,7 @@ fn a_persons_batch_beneath_a_child_asks_each_members_holdings_under_the_tree_roo
     for number in [4, 5] {
         assert_eq!(core.tasks.root(number), Some(OWNER), "final delegate batch: {out:?}");
     }
-    assert!(core.judgements.outstanding().is_none(), "both declarers answered each member");
+    assert!(core.decision.judgements().outstanding().is_none(), "both declarers answered each member");
     drop(finish_decision(&mut core, &env));
 }
 

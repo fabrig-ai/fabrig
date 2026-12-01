@@ -559,8 +559,7 @@ struct Decision {
 impl Decision {
     fn begin(core: &mut Core, env: &Env<Limits>) -> Self {
         let oldest = core.current.oldest;
-        core.run_now = env.now;
-        core.run_wall = env.wall;
+        core.decision.set_clock(env.now, env.wall);
         // The first dispatch takes one route; only its continuations need queuing.
         let remaining = env.limits.routes.checked_sub(1).expect("sibling_routes_drained");
         Self { oldest, remaining }
@@ -575,7 +574,7 @@ impl Decision {
         if core.start_failure().is_some() {
             return Queue::uncapped();
         }
-        core.judgements.issued(&out);
+        core.decision.judgements_mut().issued(&out);
         out
     }
 }
@@ -618,8 +617,7 @@ pub(crate) fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Output>
         assert!(!core.accounts.restore_finished(), "account wants link once");
     }
     let oldest = core.current.oldest;
-    core.run_now = env.now;
-    core.run_wall = env.wall;
+    core.decision.set_clock(env.now, env.wall);
     let mut work = Queue::uncapped();
     let mut out = route_account(core, env, &mut work, accounts::Event::Want);
     assert!(work.is_empty(), "wanting the accounts answers no party");
@@ -646,7 +644,7 @@ pub(crate) fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Output>
         core.start_collect_failure();
         return writes;
     }
-    core.judgements.issued(&out);
+    core.decision.judgements_mut().issued(&out);
     out
 }
 
@@ -670,7 +668,7 @@ pub(crate) fn start_task_outputs(
     out: &mut Queue<Output>,
 ) {
     let mut routed = tag_task_outputs(core, env, child);
-    core.judgements.issued(&routed);
+    core.decision.judgements_mut().issued(&routed);
     for _ in 0..routed.len() {
         let request = routed.pop().expect("bounded restored task outputs");
         out.push(request);
@@ -681,8 +679,7 @@ pub(crate) fn start_task_outputs(
 pub(crate) fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     core.start_runtime_input();
     let oldest = core.current.oldest;
-    core.run_now = env.now;
-    core.run_wall = env.wall;
+    core.decision.set_clock(env.now, env.wall);
     if core.stopping() {
         return stopping::empty();
     }
@@ -699,7 +696,7 @@ pub(crate) fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Output> 
     crate::loads::resume_waiting(core, &env.limits, &mut out);
     crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
-    core.judgements.issued(&out);
+    core.decision.judgements_mut().issued(&out);
     out
 }
 
@@ -752,11 +749,11 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
         CoreEvent::Application(input) => route_application(core, env, work, input),
         CoreEvent::StoreLoaded { load, result } => crate::loads::loaded(core, env, work, load, result),
         CoreEvent::StoreFill { bytes } => {
-            core.fill = bytes;
+            core.store.report_fill(bytes);
             stopping::empty()
         }
         CoreEvent::StoreCensus(value) => {
-            core.census = Some(value);
+            core.store.report_census(value);
             core.touch_deployment();
             stopping::empty()
         }
@@ -969,8 +966,7 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Ou
     if !core.ready() {
         return stopping::empty();
     }
-    core.run_now = env.now;
-    core.run_wall = env.wall;
+    core.decision.set_clock(env.now, env.wall);
     if core.inspection_timer_withheld(timer) {
         return stopping::empty();
     }
@@ -1064,7 +1060,7 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Ou
     crate::loads::resume_waiting(core, &env.limits, &mut out);
     crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
-    core.judgements.issued(&out);
+    core.decision.judgements_mut().issued(&out);
     out
 }
 

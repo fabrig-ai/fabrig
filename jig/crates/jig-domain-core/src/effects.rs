@@ -398,19 +398,19 @@ pub(crate) fn up(
         contract::effects::Up::ProjectRoster { .. } => unreachable!("project rosters are answered by the engine port"),
         contract::effects::Up::EntryNumbers(_) => unreachable!("entry numbering is handled at the connector entrance"),
         contract::effects::Up::Busy { owner } => {
-            core.judgements.answered(source, Subject::Describe(owner));
+            core.decision.judgements_mut().answered(source, Subject::Describe(owner));
             describe_busy(core, env, work, &mut out, owner);
         }
         contract::effects::Up::Refused { owner } => {
-            core.judgements.answered(source, Subject::Describe(owner));
+            core.decision.judgements_mut().answered(source, Subject::Describe(owner));
             describe_refused(core, env, work, &mut out, owner);
         }
         contract::effects::Up::Described { owner, description } => {
-            core.judgements.answered(source, Subject::Describe(owner));
+            core.decision.judgements_mut().answered(source, Subject::Describe(owner));
             described(core, env, work, &mut out, owner, description);
         }
         contract::effects::Up::Verdict { owner, judge, verdict, at, guarded, state } => {
-            core.judgements.answered(source, Subject::Verdict(owner, judge));
+            core.decision.judgements_mut().answered(source, Subject::Verdict(owner, judge));
             let id = Id::from_token(owner);
             let answer = authority::Given { judge, verdict, at, state };
             if let Some(judging) = judged(core, &env.limits, id, answer, guarded) {
@@ -498,7 +498,8 @@ pub(crate) fn projection_outbox(
     entry: u64,
     outcome: connector::OutboxOutcome,
 ) {
-    if core.connectors.contains(&connector) && entry != 0 && entry <= core.counters.deployment().connector_rows {
+    if core.config.connectors().contains(&connector) && entry != 0 && entry <= core.counters.deployment().connector_rows
+    {
         settle_writers(core, work, entry, None, outcome);
     }
 }
@@ -529,7 +530,7 @@ pub(crate) fn adopted(
     role: connector::AdoptionRole,
     home: bool,
 ) {
-    if core.connectors.contains(&name.connector) && tasks::valid_name(&limits.tasks, &name) {
+    if core.config.connectors().contains(&name.connector) && tasks::valid_name(&limits.tasks, &name) {
         core.adoptions
             .insert(resources::Key { project, name }, resources::Adoption { role, home })
             .expect("adoptions are bounded at the connector entrance");
@@ -623,7 +624,7 @@ fn described(
     owner: Token,
     description: Box<connector::EffectDescription>,
 ) {
-    if core.effect_kind(description.effect.connector, description.effect.kind).is_none() {
+    if core.config.effect_kind(description.effect.connector, description.effect.kind).is_none() {
         describe_refused(core, env, work, out, owner);
         return;
     }
@@ -724,7 +725,7 @@ fn complete(
     if checked == authority::Answer::Allow && !writers_ready(core, env, &origin, &description) {
         checked = authority::Answer::Wait;
     }
-    let kind = core.effect_kind(description.effect.connector, description.effect.kind).expect("described kind");
+    let kind = core.config.effect_kind(description.effect.connector, description.effect.kind).expect("described kind");
     // A hard refusal outranks keeping, which only defers the effect.
     if kind.waits_for_dependencies && checked != authority::Answer::Refuse {
         let task = match &origin {
@@ -967,7 +968,7 @@ fn writers_ready(core: &Core, env: &Env<Limits>, origin: &Making, description: &
 fn origin_current(core: &Core, connector: u16, origin: &EffectOrigin) -> bool {
     match origin {
         EffectOrigin::Projection { goal, entry } => {
-            core.connectors.contains(&connector)
+            core.config.connectors().contains(&connector)
                 && match core.tasks.task(*goal) {
                     Some(row) => row.tracked.is_some() || core.projections.contains_key(goal),
                     None => core.projections.contains_key(goal),

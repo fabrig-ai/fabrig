@@ -33,20 +33,34 @@ const UNKNOWN: u64 = 99;
 pub(in crate::tests) fn fixture(records: Vec<accounts::Stored>) -> (Core, Env<Limits>) {
     fixture_lists(records, false)
 }
+
+pub(in crate::tests) fn fixture_with_connectors(
+    records: Vec<accounts::Stored>,
+    connectors: &[u16],
+) -> (Core, Env<Limits>) {
+    fixture_with_roles_and_lists(
+        records,
+        Box::new([people::Holding { person: ALICE, role: people::Role::Owner }]),
+        false,
+        connectors,
+    )
+}
 fn fixture_lists(records: Vec<accounts::Stored>, configured: bool) -> (Core, Env<Limits>) {
     fixture_with_roles_and_lists(
         records,
         Box::new([people::Holding { person: ALICE, role: people::Role::Owner }]),
         configured,
+        &[],
     )
 }
 fn fixture_with_roles(records: Vec<accounts::Stored>, deployment_roles: Box<[people::Holding]>) -> (Core, Env<Limits>) {
-    fixture_with_roles_and_lists(records, deployment_roles, false)
+    fixture_with_roles_and_lists(records, deployment_roles, false, &[])
 }
 fn fixture_with_roles_and_lists(
     records: Vec<accounts::Stored>,
     deployment_roles: Box<[people::Holding]>,
     configured: bool,
+    connectors: &[u16],
 ) -> (Core, Env<Limits>) {
     let mut limits = limits();
     // Three holders, plus a second own account for the cut test.
@@ -72,8 +86,8 @@ fn fixture_with_roles_and_lists(
             offers: accounts::Offers { sign_in: true, key: true, programs: Box::new([]) },
         }]),
     };
+    config.connectors = Box::from(connectors);
     let mut core = seeded_core(config, &limits).expect("fixture core configuration");
-    core.connectors = Box::new([]);
     core.accounts = accounts::Domain::new(&limits.accounts, core.settings.llm_providers.clone());
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();

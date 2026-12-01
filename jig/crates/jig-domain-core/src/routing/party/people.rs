@@ -115,7 +115,7 @@ pub(crate) fn sign_in(
             to: reply_to,
             reply: people::Reply::Again(people::Again::NotReady),
         }))));
-    } else if core.fill >= env.limits.fill_mark
+    } else if core.store.fill() >= env.limits.fill_mark
         || core.counters.deployment().people == u64::MAX
         || core.counters.deployment().sign_ins == u64::MAX
     {

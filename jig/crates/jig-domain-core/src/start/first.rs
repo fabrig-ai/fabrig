@@ -10,11 +10,15 @@ use skein_lib::{Env, List, Map, Queue};
 use crate::{Core, Family, Limits, Output, Record, Write, fresh};
 
 fn project_rows(core: &mut Core) -> Queue<(u32, authority::Policy)> {
-    let projects = core::mem::replace(&mut core.seed_projects, Box::new([]));
     let mut rows = Queue::uncapped();
-    for project in projects {
-        rows.push((project.number, project.policy.policy));
-        core.projects.add(project.number, project.name, project.policy.permissions, project.policy.templates);
+    for project in core.config.seed_projects() {
+        rows.push((project.number, project.policy.policy.clone()));
+        core.projects.add(
+            project.number,
+            project.name.clone(),
+            project.policy.permissions.clone(),
+            project.policy.templates.clone(),
+        );
     }
     rows
 }
@@ -54,11 +58,11 @@ pub(crate) fn start_seed(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Out
 }
 
 fn people_rows(core: &mut Core, env: &Env<Limits>) -> Queue<people::Stored> {
-    let owners = core::mem::replace(&mut core.seed_owners, Box::new([]));
+    let owners = core.config.seed_owners();
     let mut identities = Map::with_capacity(env.limits.people.initial_owners);
     let mut rows = Queue::uncapped();
     let mut holdings = List::with_capacity(env.limits.people.holdings);
-    for owner in &owners {
+    for owner in owners {
         if identities.get(&owner.identity).is_some() {
             continue;
         }
@@ -82,7 +86,7 @@ fn people_rows(core: &mut Core, env: &Env<Limits>) -> Queue<people::Stored> {
             crate::admission::policy::snapshot(policy, permissions, templates).expect("configured policy snapshot");
         rows.push(people::Stored::Policy { project, name, value });
         let mut holdings = List::with_capacity(env.limits.people.holdings);
-        for owner in &owners {
+        for owner in owners {
             if owner.project != project {
                 continue;
             }

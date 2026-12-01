@@ -644,7 +644,7 @@ fn decide_act(
         }
         Op::Message { task: target, kind, words } => {
             let mut conversation_answer = None;
-            if core.person_answers
+            if core.config.person_answers()
                 && let tasks::MessageKind::Answer { question } = kind
             {
                 let admission = if application_answer {

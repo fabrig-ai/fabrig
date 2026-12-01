@@ -12,7 +12,7 @@ fn first_start() -> (Core, Limits) {
     configured.defaults.policies.insert(1, configured.seed_projects[0].policy.clone()).unwrap();
     let mut core = new_core(configured, &limits).unwrap();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    s::check(&core.current, &core.settings, &core.connectors, &limits).unwrap();
+    s::check(&core.current, &core.settings, core.config.connectors(), &limits).unwrap();
     core.people.start_restore(env.wall);
     core.authority.start_restore();
     crate::start::first::start_seed(&mut core, &env, &mut Queue::uncapped());

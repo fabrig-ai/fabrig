@@ -3,7 +3,7 @@
 use crate::engine::{self, Engine, Event, Peer, Request, application, party, store};
 use crate::reads::{ApplicationFacts, Position, Read, Reader, Row, Scope, row_key};
 use crate::test_access;
-use crate::tests::{core_with_limits, fixtures, inbox_kind, limits, new_row, send_task, stored_row};
+use crate::tests::{config, core_with_config, fixtures, inbox_kind, limits, new_row, send_task, stored_row};
 use crate::{Record, documents};
 use jig_domain_contract::{
     Ask,
@@ -38,7 +38,9 @@ fn fixture(executor: tasks::Executor, priorities: &[Option<u32>]) -> (Engine, En
     // A result credit per delegate, and the parent's own.
     limits.tasks.inbox_messages = limits.tasks.tasks;
     limits.tasks.inbox_bytes = limits.tasks.result_bytes.checked_mul(limits.tasks.inbox_messages).unwrap();
-    let mut core = core_with_limits(&limits);
+    let mut configured = config(41);
+    configured.parts = Box::new([inbox_kind(configured.connectors[0])]);
+    let mut core = core_with_config(configured, &limits);
     send_task(&mut core, &limits, tasks::Event::Check);
     send_task(&mut core, &limits, tasks::Event::Restored);
     send_task(
@@ -71,7 +73,6 @@ fn fixture(executor: tasks::Executor, priorities: &[Option<u32>]) -> (Engine, En
             batch: delegates.into_boxed(),
         },
     );
-    core.part_kinds = Box::new([inbox_kind(core.connectors[0])]);
     core.lifecycle.set_opened_for_test(true);
     (Engine::from_core(core), Env { now: Time::ZERO, wall: Wall::EPOCH, limits })
 }
@@ -103,7 +104,7 @@ fn query(engine: &mut Engine, env: &Env<crate::Limits>) -> Queue<Request> {
             panic!("a live fixture parent: {other:?}");
         }
     };
-    let kind = test_access::core(engine).part_kinds[0];
+    let kind = test_access::core(engine).config.part_kinds()[0];
     request(
         engine,
         env,

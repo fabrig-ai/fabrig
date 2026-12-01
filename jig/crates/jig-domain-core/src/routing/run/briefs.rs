@@ -89,7 +89,7 @@ pub(super) fn plan(
         ops::Executor::Agent { .. } => false,
         ops::Executor::Procedure { .. } | ops::Executor::Person(_) => unreachable!("planning executor"),
     };
-    let connectors = &core.connector_recipients.plans;
+    let connectors = core.config.plan_recipients();
     let mut documents = List::with_capacity(env.limits.tasks.charter_documents.min(wanted.room()));
     let mut room = wanted.room();
     if !job {
@@ -285,7 +285,7 @@ fn joined(
     let mut hold_count = 0_u64;
     let mut credential_count = 0_u64;
     let mut unprepared = false;
-    for &connector in &core.connector_recipients.plans {
+    for &connector in core.config.plan_recipients() {
         let Plan { sections, workspace } =
             plan.answers.remove(&connector).expect("asked each connector").expect("every plan answered");
         match workspace {

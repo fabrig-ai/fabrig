@@ -9,7 +9,7 @@ impl Core {
         let mut held = 0_u64;
         for (task, _) in self.runs.awaiting_reports() {
             match self.runs.proof(*task).expect("restored claim has its proof").host {
-                fleet::HostKind::Worker if !self.workers_in_process => {
+                fleet::HostKind::Worker if !self.config.workers_in_process() => {
                     if first.is_none() {
                         first = Some(*task);
                     }

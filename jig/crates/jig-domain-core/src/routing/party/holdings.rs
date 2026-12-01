@@ -139,8 +139,11 @@ pub(crate) fn begin_creation(
     members: Box<[tasks::New]>,
     symbols: Box<[Box<[people::Symbol]>]>,
 ) {
-    if core.flights.creating_flights() == core.flight_people_capacity {
-        let full = people::TableFull { table: people::FullTable::CreationFlights, figure: core.flight_people_capacity };
+    if core.flights.creating_flights() == core.config.flight_people_capacity() {
+        let full = people::TableFull {
+            table: people::FullTable::CreationFlights,
+            figure: core.config.flight_people_capacity(),
+        };
         crate::routing::refusals::pool_again(&mut routed.work, request, people::Again::TableFull(full));
         return;
     }
@@ -156,7 +159,7 @@ pub(crate) fn begin_creation(
         None => None,
     };
     let remaining =
-        u32::try_from(core.connector_recipients.resources.len()).expect("configured connector count fits u32");
+        u32::try_from(core.config.resource_recipients().len()).expect("configured connector count fits u32");
     let creating = Creation {
         kind,
         root,
@@ -196,8 +199,8 @@ pub(crate) fn created_holdings(
     holdings: Option<Box<[tasks::Holding]>>,
     refused: Option<HoldingsRefusal>,
 ) {
-    let known = core.connector_recipients.resources.contains(&connector);
-    let connectors = u32::try_from(core.connector_recipients.resources.len()).expect("connector count");
+    let known = core.config.resource_recipients().contains(&connector);
+    let connectors = u32::try_from(core.config.resource_recipients().len()).expect("connector count");
     let id = skein_lib::Id::from_token(request);
     let Some(crate::routing::flight::Flight::Creating { request: caller, route }) = core.flights.get_mut(id) else {
         return;
@@ -583,7 +586,7 @@ fn creation_holdings(
     symbols: &[people::Symbol],
 ) {
     let parent_lineage = core.tasks.parent_lineage(parent);
-    for &connector in core.connector_recipients.resources.as_ref() {
+    for &connector in core.config.resource_recipients() {
         let mut named = List::with_capacity(u32::try_from(symbols.len()).expect("bounded member symbols"));
         for symbol in symbols {
             if symbol.connector == connector {

@@ -131,7 +131,7 @@ fn a_full_result_read_table_pauses_with_its_reason() {
         run::results::{ReadFor, ResultRead},
     };
     let (mut core, limits) = preparing();
-    for task in 10..10 + core.flight_tasks_capacity {
+    for task in 10..10 + core.config.flight_tasks_capacity() {
         core.flights.fly(Flight::ResultRead(ResultRead {
             why: ReadFor::Preparation { task: u64::from(task), last_message: 0 },
             ids: Box::new([12]),

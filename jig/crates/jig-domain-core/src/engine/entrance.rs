@@ -17,7 +17,7 @@ const REPLY: Token = Token::new(0);
 pub(super) fn party(core: &Core, input: &party::In) -> Option<application::JudgeEntrance> {
     let party::In::Act { act, carrying, .. } = input else { return None };
     let Actor::Party { .. } = act.by else { return None };
-    if !core.application_judges_entrances() {
+    if !core.config.application_judges_entrances() {
         return None;
     }
     let roles = match act.scope {
@@ -58,7 +58,7 @@ pub(super) fn run(
 ) -> Option<application::JudgeEntrance> {
     let Actor::Run { call, .. } = act.by else { return None };
     let Some(Carrying::Proposed(change)) = carrying else { return None };
-    if !core.application_judges_entrances() || core.calls.decision(call).is_some() {
+    if !core.config.application_judges_entrances() || core.calls.decision(call).is_some() {
         return None;
     }
     Some(application::JudgeEntrance {
@@ -100,7 +100,7 @@ fn roles(core: &Core, project: u32, ops: &[Op]) -> Option<Box<application::RoleC
 }
 
 pub(super) fn pause(core: &mut Core, input: Event, ask: application::JudgeEntrance, out: &mut Queue<Request>) {
-    assert!(core.pending_entrance.replace(Box::new(input)).is_none(), "one act at the entrance");
+    core.decision.pause_entrance(input);
     out.push(Request::AskApplication(Box::new(ask)));
 }
 
@@ -110,7 +110,7 @@ pub(super) fn answered(
     verdict: application::ActVerdict,
     out: &mut Queue<Request>,
 ) -> Option<Event> {
-    let input = *core.pending_entrance.take().expect("an act is waiting for its entrance judgement");
+    let input = core.decision.resume_entrance();
     assert!(reply.into_token() == REPLY, "the answer names the judged act");
     match (input, verdict) {
         (input, application::ActVerdict::Accept) => Some(input),

@@ -44,6 +44,10 @@ const SIZING: HostPart = HostPart {
 };
 
 fn fixture(room: &HostPart, linked: bool) -> (Engine, Env<Limits>) {
+    fixture_with_notices(room, linked, false)
+}
+
+fn fixture_with_notices(room: &HostPart, linked: bool, notices: bool) -> (Engine, Env<Limits>) {
     let mut configured = config(41);
     configured.defaults.charters[0].policy.instructions = b"work".as_slice().into();
     configured.charter_admission = Some(*room);
@@ -59,7 +63,10 @@ fn fixture(room: &HostPart, linked: bool) -> (Engine, Env<Limits>) {
         configured.defaults.charters = Box::new([configured.defaults.charters[0].clone(), target]);
         configured.charter_capabilities = Some(s::CharterCapabilities { source: CHARTER, target: TARGET });
     }
-    let mut core = core_with_config(configured, &limits);
+    let mut declarations = empty_declarations(&configured);
+    declarations[0].judges_entrances = notices;
+    declarations[0].settings_revisions = notices;
+    let mut core = core_with_declarations(configured, &limits, &declarations);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let identity = core.people.identity(1).unwrap().clone();
     core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
@@ -200,8 +207,9 @@ fn the_configured_least_brief_room_can_refuse_an_edit_the_default_accepts() {
 
 #[test]
 fn a_run_proposal_refused_for_room_releases_its_unrecorded_call() {
-    let (mut core, limits) = watch_core();
-    core.charter_admission = Some(SIZING);
+    let mut configured = config(41);
+    configured.charter_admission = Some(SIZING);
+    let (mut core, limits) = watch_core_with_config(configured);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let key = CallKey { task: 1, attempt: 7, completion: 1, position: 1 };
     // Enter the proposal decision with the named place an authorized run holds.
@@ -286,9 +294,7 @@ fn start_checks_an_overlay_against_the_supplied_default_not_the_stored_one() {
 #[test]
 fn an_accepted_revision_tells_its_charter_facts_before_the_connector_revision() {
     use crate::engine::application;
-    let (mut engine, env) = fixture(&SIZING, false);
-    engine.core.declarations[0].judges_entrances = true;
-    engine.core.declarations[0].settings_revisions = true;
+    let (mut engine, env) = fixture_with_notices(&SIZING, false, true);
     let overlay = s::Overlay { instructions: b"review".as_slice().into(), ..s::Overlay::empty() };
     let charter = s::overlaid(engine.core.current.charter(CHARTER).unwrap(), &overlay);
     let item = Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Overlay(Box::new(overlay.clone()))) };

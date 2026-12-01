@@ -245,9 +245,9 @@ fn chip_closing_names_the_connectors_waited_on_without_counting_their_effects() 
     let row = core.tasks.task(4).expect("closing task waits for connectors");
     let chip = chip_from_row_with_core(&core, &limits, row).unwrap();
     let waiting = chip.details.closing_connectors.unwrap();
-    assert_eq!(waiting.as_slice(), core.connectors.as_ref());
+    assert_eq!(waiting.as_slice(), core.config.connectors());
     assert_eq!(chip.details.live_delegates, 0);
-    let first = core.connectors[0];
+    let first = core.config.connectors()[0];
     watch_connector_outputs(
         &mut core,
         &limits,

@@ -23,7 +23,7 @@ pub fn waiting(core: &Core, row: &tasks::TaskRecord) -> Option<TaskRunWait> {
         tasks::Executor::Agent { .. } => {}
     }
     match core.run_choice(row.number) {
-        Ok(_) if !core.credentials_ready(row.number, core.run_now) => Some(TaskRunWait::Credential),
+        Ok(_) if !core.credentials_ready(row.number, core.decision.now()) => Some(TaskRunWait::Credential),
         Ok(_) => None,
         Err(RunWait::InvalidAccount { account, why }) => {
             Some(TaskRunWait::Account { account: Some(account), source: None, why: TaskWaitWhy::Invalid(why) })
@@ -52,7 +52,7 @@ pub fn waiting(core: &Core, row: &tasks::TaskRecord) -> Option<TaskRunWait> {
 }
 
 fn job_wait(core: &Core, task: u64, kind: u32) -> Option<TaskRunWait> {
-    let Some(job) = core.job_declaration(kind) else { return Some(TaskRunWait::Host) };
+    let Some(job) = core.config.job_declaration(kind) else { return Some(TaskRunWait::Host) };
     let run = skein_lib::Token::new(task);
     if core.fleet.job_available(run, job) {
         return None;
@@ -63,7 +63,7 @@ fn job_wait(core: &Core, task: u64, kind: u32) -> Option<TaskRunWait> {
 
 fn host_wait(core: &Core, task: u64) -> TaskRunWait {
     if let Some(suspension) = core.tasks.suspension(task)
-        && core.run_wall < suspension.until
+        && core.decision.wall() < suspension.until
     {
         return TaskRunWait::Worker { worker: suspension.worker, until: suspension.until };
     }

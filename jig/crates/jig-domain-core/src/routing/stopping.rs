@@ -17,7 +17,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) 
     let mut claims = List::with_capacity(core.runs.claims().len());
     for (&task, proof) in core.runs.claims() {
         if !core.start_opened()
-            || (!core.workers_in_process && proof.host != fleet::HostKind::Engine)
+            || (!core.config.workers_in_process() && proof.host != fleet::HostKind::Engine)
             || core.runs.correlating_restore(task)
         {
             continue;
@@ -57,7 +57,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) 
     }
     assert!(work.is_empty(), "forgetting an attempt starts no sibling work");
     let wait = env.limits.fleet.restart_wait;
-    if core.settling() && !core.workers_in_process && wait != skein_lib::Duration::ZERO {
+    if core.settling() && !core.config.workers_in_process() && wait != skein_lib::Duration::ZERO {
         let kept = core.counters.deployment.restart_wait_ms.unwrap_or(0);
         core.counters.deployment.restart_wait_ms = Some(kept.max(wait.as_millis()));
         core.counters.header = crate::numbers::Header::Dirty;
@@ -85,7 +85,7 @@ pub(crate) fn interrupted(core: &Core, run: Token, attempt: Token) -> bool {
         return false;
     }
     let Some(proof) = core.runs.proof(run.raw()) else { return false };
-    if !core.workers_in_process && proof.host != fleet::HostKind::Engine {
+    if !core.config.workers_in_process() && proof.host != fleet::HostKind::Engine {
         return false;
     }
     match core.committed_terminal(run.raw(), attempt.raw()) {

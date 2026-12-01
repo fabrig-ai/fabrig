@@ -232,7 +232,7 @@ fn task_rows(
     }
 }
 fn unname(core: &Core, task: u64, out: &mut Queue<Output>) {
-    for &connector in core.connector_recipients.resources.as_ref() {
+    for &connector in core.config.resource_recipients() {
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::Unname { task }),

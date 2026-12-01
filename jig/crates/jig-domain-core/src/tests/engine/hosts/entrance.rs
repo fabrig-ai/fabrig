@@ -6,6 +6,11 @@ use jig_domain_contract::requests::{self, ApplicationScope};
 const WORDS: &[u8] = b"the new limits leave the project no room";
 const TOOL: &[u8] = b"propose_settings";
 
+fn assigned_at_entrance() -> (Engine, Env<Limits>, Token) {
+    let (engine, env, assembled) = committed_claim_with_entrance(0, true);
+    assign(engine, env, assembled)
+}
+
 fn propose_call(attempt: Token, name: &[u8]) -> host::In {
     let host::In::Call(mut call) = staged(attempt, name) else { panic!("a staged call") };
     call.tool = TOOL.into();
@@ -14,8 +19,7 @@ fn propose_call(attempt: Token, name: &[u8]) -> host::In {
 
 #[test]
 fn a_whole_run_proposal_asks_before_room_and_refuses_without_changing_state() {
-    let (mut engine, env, attempt) = assigned();
-    engine.core.declarations[0].judges_entrances = true;
+    let (mut engine, env, attempt) = assigned_at_entrance();
     let (to, key) = admit_staged(&mut engine, &env, attempt, b"final settings part");
     let right = to.into_token();
     let item = Item { setting: Setting::Charter(1), edit: Edit::Reset };
@@ -55,8 +59,7 @@ fn a_whole_run_proposal_asks_before_room_and_refuses_without_changing_state() {
 
 #[test]
 fn a_non_final_part_is_only_a_staged_call() {
-    let (mut engine, env, attempt) = assigned();
-    engine.core.declarations[0].judges_entrances = true;
+    let (mut engine, env, attempt) = assigned_at_entrance();
     let mut out = host(&mut engine, &env, FIRST, propose_call(attempt, b"more settings"));
     let Some(Request::Ask(
         CONNECTOR,
@@ -83,8 +86,7 @@ fn a_non_final_part_is_only_a_staged_call() {
 
 #[test]
 fn a_replayed_proposal_call_does_not_repeat_the_entrance() {
-    let (mut engine, env, attempt) = assigned();
-    engine.core.declarations[0].judges_entrances = true;
+    let (mut engine, env, attempt) = assigned_at_entrance();
     let (to, key) = admit_staged(&mut engine, &env, attempt, b"kept settings proposal");
     let to = retain_part(&mut engine, &env, to, key);
     let call = SettledCall {

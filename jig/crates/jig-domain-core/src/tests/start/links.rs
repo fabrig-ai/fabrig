@@ -72,7 +72,7 @@ fn link(core: &mut Core, env: &Env<crate::Limits>) -> Action {
 pub(super) fn link_writes(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Output>) -> Action {
     step_phase(core.start_done(env, Phase::LoadCore, out), Phase::LoadInbox);
     let mut previous = Phase::LoadInbox;
-    for connector in core.connectors.clone() {
+    for connector in Box::<[u16]>::from(core.config.connectors()) {
         let next = Phase::RestoreConnector { connector };
         step_phase(core.start_done(env, previous, out), next);
         previous = next;
@@ -126,7 +126,7 @@ fn link_preserves_the_committed_waiting_holder_and_its_projection() {
     step_phase(core.start_done(&env, Phase::LoadCore, &mut out), Phase::LoadInbox);
     let _census = core.census(&env.limits);
     let mut previous = Phase::LoadInbox;
-    for connector in core.connectors.clone() {
+    for connector in Box::<[u16]>::from(core.config.connectors()) {
         let next = Phase::RestoreConnector { connector };
         step_phase(core.start_done(&env, previous, &mut out), next);
         previous = next;
@@ -331,7 +331,7 @@ fn missing_ended_read_owner_is_a_link_before_sweep() {
     let row = crate::Record::People(people::Stored::EndedRead { task: 7, party: 1, through: 0 });
     assert!(core.restore_inbox_row(&env.limits, &row));
     let mut previous = Phase::LoadInbox;
-    for connector in core.connectors.clone() {
+    for connector in Box::<[u16]>::from(core.config.connectors()) {
         let next = Phase::RestoreConnector { connector };
         step_phase(core.start_done(&env, previous, &mut out), next);
         previous = next;
@@ -717,12 +717,12 @@ fn connector_resource_roles_link_their_projects() {
         }
         let mut out = Queue::uncapped();
         step_phase(core.start_done(&env, Phase::LoadCore, &mut out), Phase::LoadInbox);
-        let connector = core.connectors[0];
+        let connector = core.config.connectors()[0];
         step_phase(core.start_done(&env, Phase::LoadInbox, &mut out), Phase::RestoreConnector { connector });
         let name = tasks::Name { connector, path: Box::new([Box::from(b"resource".as_slice())]) };
         assert!(core.restore_resource_role(&env, project, name, crate::effects::connector::ResourceRole::Context));
         let mut previous = Phase::RestoreConnector { connector };
-        for connector in core.connectors.clone().into_iter().skip(1) {
+        for connector in Box::<[u16]>::from(core.config.connectors()).into_iter().skip(1) {
             let next = Phase::RestoreConnector { connector };
             step_phase(core.start_done(&env, previous, &mut out), next);
             previous = next;

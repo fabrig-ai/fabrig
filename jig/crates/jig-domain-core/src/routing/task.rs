@@ -464,7 +464,7 @@ fn question_event(core: &Core, limits: &Limits, event: tasks::Event) -> Result<t
     if let Err(why) = crate::admission::messages::route(core, limits.tasks.depth, project, &mut operation) {
         return Err(tasks::Request::Refused { reply_to, problem: tasks::Problem::new(Some(operation.task), why) });
     }
-    if core.person_answers
+    if core.config.person_answers()
         && operation.word.kind == tasks::MessageKind::Question
         && let Some(row) = core.tasks.task(operation.task)
         && let Some(person) = core.conversation_requester(row)

@@ -170,6 +170,10 @@ fn a_party_without_a_project_role_has_no_creating_offer() {
 }
 
 fn with_roster() -> (Engine, Env<Limits>, [Member; 2]) {
+    roster_engine(false)
+}
+
+fn roster_engine(judges_entrances: bool) -> (Engine, Env<Limits>, [Member; 2]) {
     let requirement = authority::Requirement {
         connector: DECLARER.0,
         kind: EFFECT_KIND,
@@ -178,7 +182,7 @@ fn with_roster() -> (Engine, Env<Limits>, [Member; 2]) {
         guard: authority::Guard::Observed { freshness: skein_lib::Duration::from_secs(1) },
         must_be_guarded: false,
     };
-    let (mut engine, env) = engine_with_effect_grant(LOCAL_PROJECT, &[requirement]);
+    let (mut engine, env) = engine_with_effect_grant_and_entrance(LOCAL_PROJECT, &[requirement], judges_entrances);
     let members = roster_members(&mut engine.core, &env);
     save_local(&mut engine, &env, &members);
     (engine, env, members)
@@ -618,8 +622,7 @@ fn startup_and_changed_deployment_rosters_tell_the_sole_owner() {
 #[test]
 fn a_roles_act_carries_the_current_roster_and_unrostered_candidates() {
     use crate::engine::{application, party};
-    let (mut engine, env, members) = with_roster();
-    engine.core.declarations[0].judges_entrances = true;
+    let (mut engine, env, members) = roster_engine(true);
     save_local(&mut engine, &env, &members[..1]);
     let holdings = Box::new([
         people::Holding { person: PROJECT_OWNER, role: people::Role::Owner },

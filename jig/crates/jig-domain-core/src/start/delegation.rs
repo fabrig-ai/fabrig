@@ -358,7 +358,7 @@ impl Core {
             &self.current,
             core::slice::from_ref(&item),
             &self.settings,
-            &self.connectors,
+            self.config.connectors(),
             &env.limits,
         )?;
         match item.edit {

@@ -79,7 +79,7 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
             panic!("refusal retains no application continuation");
         }
     }
-    assert!(core.application_input.is_none());
+    assert!(!core.application.input_pending());
     let [
         Output::Port(Request::Held(reply)),
         Output::Port(Request::Ask(_, contract::Ask::Requests(contract::requests::Ask::Drop { .. }))),

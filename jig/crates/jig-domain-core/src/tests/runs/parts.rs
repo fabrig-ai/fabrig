@@ -480,7 +480,7 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
         setting: crate::settings::Setting::Charter(1),
         edit: crate::settings::Edit::Set(crate::settings::Value::Overlay(Box::new(overlay))),
     }];
-    crate::settings::check_change(&core.current, &items, &core.settings, &core.connectors, &limits).unwrap();
+    crate::settings::check_change(&core.current, &items, &core.settings, core.config.connectors(), &limits).unwrap();
     drop(crate::settings::apply(&mut core.current, &items, 1));
     charters::rebuild(&mut core.current, &limits);
     // A skipped question comes first, so the run-inbox cap is applied after filtering.

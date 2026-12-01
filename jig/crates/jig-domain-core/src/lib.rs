@@ -11,6 +11,8 @@
 
 pub mod acts;
 mod admission;
+mod configured;
+mod decision;
 mod declarations;
 pub mod documents;
 pub mod effects;
@@ -50,7 +52,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_domain_contract::{Declaration, StartProblem};
 pub use jig_domain_core_vocabulary::limits::problems as worker_membership;
-use skein_lib::{Map, Queue, Wall};
+use skein_lib::{Map, Queue};
 
 pub(crate) use crate::runs::calls::CallHolder;
 pub use crate::{
@@ -136,30 +138,14 @@ pub use jig_domain_core_vocabulary::{
 #[derive(Hash, Debug)]
 #[expect(clippy::partial_pub_fields, reason = "the keyed escalation route remains private to the core")]
 pub struct Core {
-    pub(crate) build: Box<str>,
-    pub(crate) part_kinds: Box<[jig_domain_core_vocabulary::PartKind]>,
+    pub config: configured::Configured,
+    pub(crate) decision: decision::Decision,
+    pub store: documents::store::StoreFigures,
+    pub(crate) application: routing::application_routes::Application,
     pub(crate) ended_groups: ended_groups::Marks,
     erasures: erase::Erasures,
     pub(crate) lifecycle: start::Lifecycle,
-    person_answers: bool,
-    routes: u32,
-    judgements: judgements::Pending,
-    pending_entrance: Option<Box<Event>>,
-    run_inbox: u32,
-    /// Configured task depth and tree size used by proposal-holder inspection.
-    proposal_bounds: (u32, u32),
-    /// The next-start limits used by the standalone wait read.
-    wait_limits: Limits,
     pub(crate) waits: runs::waits::State,
-    pub(crate) run_now: skein_lib::Time,
-    pub(crate) run_wall: Wall,
-    /// Last reported store map bytes (protocol/store/growth.md, 1.2).
-    pub fill: u64,
-    pub census: Option<Box<documents::StoreCensus>>,
-    pub(crate) workers_in_process: bool,
-    pub(crate) own_worker: Option<u32>,
-    pub(crate) charter_room: Option<settings::charter_room::Room>,
-    pub(crate) charter_admission: Option<settings::charter_room::HostPart>,
     pub(crate) inbox: inbox::Inbox,
     pub(crate) proposed_input: Option<Result<Box<settings::Proposal>, jig_domain_people::Malformed>>,
     pub(crate) settings_proposals: Map<(jig_domain_people::Proposer, u32), settings::Proposal>,
@@ -167,32 +153,20 @@ pub struct Core {
     pub(crate) restoring: settings::Restoring,
     pub(crate) settings_judging: settings::application::Judging,
     pub(crate) settings_input: Option<(Result<Box<settings::Change>, jig_domain_people::Refusal>, u32, bool)>,
-    pub(crate) key_input: Option<Carried>,
-    pub(crate) application_input: Option<routing::application_routes::Input>,
     pub(crate) task_capacity_mark: u64,
     pub(crate) settings_holders: u32,
     told_sole_owner: Option<u64>,
-    pub(crate) restart_attempts: u32,
     hosting: engine::hosts::State,
-    /// Application connectors addressed only by number.
-    pub connectors: Box<[u16]>,
-    declarations: Box<[Declaration]>,
-    connector_recipients: declarations::Recipients,
-    pub(crate) jobs: Box<[jig_domain_link::JobBound]>,
     /// Subjects owned by the parent; the child echoes each watch token.
     pub(crate) view_names: skein_lib::Slab<WatchedSubject>,
     pub(crate) changed_views: skein_lib::Set<skein_lib::Id<WatchedSubject>>,
     pub(crate) application_watches: reads::application_watch::TaskWatches,
     pub(crate) changed_watches: skein_lib::Set<skein_lib::Token>,
-    pub(crate) application_keys: Map<u16, routing::application_routes::Keys>,
     pub(crate) document_signers: Map<(u16, u32), Box<[u64]>>,
     pub(crate) part_load_limit: Option<u32>,
     pub(crate) loads: loads::Loads,
-    pub(crate) flight_people_capacity: u32,
-    pub(crate) flight_tasks_capacity: u32,
     /// Child requests awaiting their typed continuation.
     pub(crate) flights: flight::Flights,
-    pub(crate) person_task_capacity: u32,
     pub(crate) adoptions: Map<resources::Key, resources::Adoption>,
     pub(crate) resource_roles: Map<resources::Key, effects::connector::ResourceRole>,
     pub(crate) resource_roles_full: bool,
@@ -202,14 +176,11 @@ pub struct Core {
     project_charter_sets: Map<(u32, u64), ProjectCharters>,
     pub current: settings::Current,
     pub(crate) held: settings::Held,
-    pub(crate) hub_turns: u32,
     settings_unnamed: Box<[settings::Setting]>,
     settings_brought: settings::Brought,
     pub(crate) settings_restore: settings::restart::Restore,
     brought: Box<[jig_domain_authority::Executor]>,
     pub(crate) public: public::Reading,
-    pub(crate) seed_projects: Box<[SeedProject]>,
-    pub(crate) seed_owners: Box<[jig_domain_people::InitialOwner]>,
     /// Immutable settings for core decisions.
     pub settings: Settings,
     /// Live named calls and kept parts.
@@ -243,31 +214,9 @@ pub struct Core {
     pub views: jig_domain_views::Domain,
 }
 
-fn assert_connector_registry(connectors: &[u16]) {
-    assert!(!connectors.contains(&RECURRING), "the core reserves its recurring connector number");
-    for connector in connectors {
-        let mut count = 0_u32;
-        for other in connectors {
-            if connector == other {
-                count = count.checked_add(1).expect("bounded connector registry");
-            }
-        }
-        assert_eq!(count, 1, "connector numbers are unique");
-    }
-}
-
 mod inspect;
 
 impl Core {
-    fn application_judges_entrances(&self) -> bool {
-        for declaration in &self.declarations {
-            if declaration.judges_entrances {
-                return true;
-            }
-        }
-        false
-    }
-
     /// The kept project name for a root's read context (domain/model.md, 6.1).
     #[must_use]
     pub fn project_name(&self, project: u32) -> Option<&str> {
@@ -308,7 +257,7 @@ impl Core {
             config.connectors.len() <= skein_lib::length::usize_of(limits.connectors),
             "core prices every configured connector number"
         );
-        assert_connector_registry(&config.connectors);
+        configured::assert_connector_registry(&config.connectors);
         declarations::check(connectors, &config.connectors, limits.tasks.hold_kinds)?;
         reads::parts::assert_kinds(&config.parts, &config.connectors);
         if !reads::parts::inbox_fits(limits, &config.parts) {
@@ -367,13 +316,14 @@ impl Core {
             );
         }
         let fleet_needs = fleet_needs::configured(&config, limits);
+        let configured = configured::Configured::new(&mut config, connectors, limits);
         let brought = core::mem::replace(&mut config.defaults.brought, Box::new([]));
         let mut current = settings::Current::new(config.defaults, limits, &config.kinds);
         current.fixed_providers = config.fixed_providers;
         current.charter_capabilities = config.charter_capabilities;
         config.settings.models = settings::catalogue::table(&current);
         charters::rebuild(&mut current, limits);
-        for project in &config.seed_projects {
+        for project in configured.seed_projects() {
             assert!(
                 project.policy.templates.is_empty()
                     || templates::valid(&current, &config.settings, &project.policy.templates),
@@ -383,22 +333,11 @@ impl Core {
         let authority =
             jig_domain_authority::Domain::new(current.rules().clone(), limits.authority).expect("configured rules");
         let mut core = Core {
+            decision: decision::Decision::new(configured.routes()),
+            store: documents::store::StoreFigures::new(),
+            application: routing::application_routes::Application::new(configured.declarations(), limits.connectors),
             erasures: erase::Erasures::new(),
-            routes: limits.routes,
-            judgements: judgements::Pending::new(limits.routes),
-            pending_entrance: None,
-            run_inbox: limits.tasks.run_inbox,
-            proposal_bounds: (limits.tasks.depth, limits.tasks.tree_tasks),
-            wait_limits: *limits,
             waits: runs::waits::State::new(limits.tasks.tasks),
-            fill: 0,
-            census: None,
-            person_answers: config.person_answers,
-            build: config.build,
-            workers_in_process: config.workers_in_process,
-            own_worker: config.own_worker,
-            charter_room: config.charter_room,
-            charter_admission: config.charter_admission,
             inbox: inbox::Inbox::new(limits),
             proposed_input: None,
             settings_proposals: Map::with_capacity(limits.settings.proposals),
@@ -406,43 +345,30 @@ impl Core {
             restoring: settings::Restoring::new(&config.kinds),
             settings_judging: settings::application::Judging::new(&config.kinds),
             kinds: config.kinds,
-            key_input: None,
-            application_input: None,
             task_capacity_mark: 0,
             settings_holders: 0,
             lifecycle: start::Lifecycle::new(),
             told_sole_owner: None,
-            restart_attempts: limits.fleet.attempts,
             hosting: engine::hosts::State::new(limits),
             counters: Counters::bootstrap(config.deployment),
-            seed_owners: config.owners.clone(),
-            seed_projects: config.seed_projects,
             view_names: skein_lib::Slab::with_capacity(limits.views.watchers),
             changed_views: skein_lib::Set::with_capacity(limits.views.watchers),
             application_watches: reads::application_watch::TaskWatches::new(limits.tasks.tasks),
             changed_watches: skein_lib::Set::with_capacity(limits.views.watchers),
-            application_keys: routing::application_routes::keys(connectors, limits.connectors),
             document_signers: Map::with_capacity(
                 limits.connectors.checked_mul(limits.authority.projects).expect("bounded connector project pairs"),
             ),
             part_load_limit: None,
             loads: loads::Loads::new(read_slots(limits.load_slots), limits.load_slots, limits.tasks.tasks),
-            part_kinds: config.parts,
             ended_groups: ended_groups::Marks::new(limits.tasks.tasks),
-            flight_people_capacity: limits.people.pending,
-            flight_tasks_capacity: limits.tasks.tasks,
             flights: flight::Flights::new(limits),
-            person_task_capacity: limits.people.pending,
             adoptions: Map::uncapped(),
             resource_roles: Map::with_capacity(limits.tasks.resource_reports),
             resource_roles_full: false,
             relaying: Map::with_capacity(limits.tasks.tasks),
             projects: Projects::new(limits),
+
             public: public::Reading::new(limits),
-            connector_recipients: declarations::recipients(&config.connectors, connectors),
-            connectors: config.connectors,
-            declarations: Box::from(connectors),
-            jobs: config.jobs,
             calls: runs::calls::Calls::new(limits.call_records),
             effect_replies: Map::with_capacity(limits.call_records),
             closing_connectors: Map::with_capacity(
@@ -451,8 +377,6 @@ impl Core {
             projections: Map::with_capacity(limits.tasks.tasks),
             charter_holders: effects::charter_holders::Holders::new(),
             preparation: runs::preparation::Preparation::new(limits.tasks.tasks, limits.brief.briefs),
-            run_now: skein_lib::Time::ZERO,
-            run_wall: Wall::EPOCH,
             runs: runs::state::Runs::new(limits.tasks.tasks),
             tasks: {
                 let mut tasks = jig_domain_tasks::Domain::new(
@@ -474,7 +398,6 @@ impl Core {
             ),
             current,
             held: settings::Held::new(limits),
-            hub_turns: config.hub_turns,
             settings_unnamed: Box::new([]),
             settings_brought: settings::Brought::default(),
             settings_restore: settings::restart::Restore::new(limits),
@@ -491,7 +414,7 @@ impl Core {
                     &limits.fleet,
                     limits.settings.versions,
                     fleet_needs,
-                    config.own_worker,
+                    configured.own_worker(),
                 );
                 fleet.configure_workers(worker_names);
                 fleet
@@ -501,8 +424,9 @@ impl Core {
             notes: jig_domain_notes::Domain::new(&limits.notes),
             views: jig_domain_views::Domain::new(&limits.views),
             settings: config.settings,
+            config: configured,
         };
-        declarations::install(&mut core.tasks, &limits.tasks, &core.declarations);
+        declarations::install(&mut core.tasks, &limits.tasks, core.config.declarations());
         Ok(core)
     }
 }

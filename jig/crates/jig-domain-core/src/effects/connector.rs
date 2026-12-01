@@ -509,7 +509,7 @@ impl Core {
                     None => 0,
                 },
                 accounts: accounts.into_boxed(),
-                credentials: self.run_credentials_check(current.task, self.run_now),
+                credentials: self.run_credentials_check(current.task, self.decision.now()),
                 writes: match effect {
                     Some(effect) => Box::new([authority::Write {
                         effect: super::resources::effect(self, current.project, effect),

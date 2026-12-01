@@ -138,10 +138,10 @@ pub(crate) fn answered(
     if !found {
         return Queue::uncapped();
     }
-    core.judgements.answered(connector, Subject::Claim { request, part });
+    core.decision.judgements_mut().answered(connector, Subject::Claim { request, part });
     if !taken {
         let task = claim.task;
-        core.judgements.withdraw_claim(request);
+        core.decision.judgements_mut().withdraw_claim(request);
         let mut out = Queue::uncapped();
         retire(core, request);
         discard(core, task, &mut out);
@@ -232,7 +232,7 @@ pub(crate) fn fits(core: &Core, request: Token, task: u64, attempt: u64) -> bool
     if let Some(Flight::Claim(claim)) = core.flights.get(Id::from_token(request))
         && claim.task == task
         && claim.attempt == attempt
-        && !core.workers_in_process
+        && !core.config.workers_in_process()
         && core.runs.proof(task).expect("prepared claim proof").host == jig_domain_fleet::HostKind::Worker
     {
         let mut held = 0_u32;
@@ -244,7 +244,7 @@ pub(crate) fn fits(core: &Core, request: Token, task: u64, attempt: u64) -> bool
                 held = held.checked_add(1).expect("bounded live tasks");
             }
         }
-        return held < core.restart_attempts;
+        return held < core.config.restart_attempts();
     }
     true
 }

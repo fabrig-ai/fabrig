@@ -102,7 +102,7 @@ fn values(core: &Core, items: &[Item], limits: &Limits) -> Values {
 
 /// The revision's charter facts as a preview: only offer charters resolved with these limits.
 pub(crate) fn preview_charters(core: &Core, limits: &Limits) -> Box<[CharterFacts]> {
-    if !core.application_judges_entrances() {
+    if !core.config.application_judges_entrances() {
         return Box::new([]);
     }
     charter_facts(core, &[], &catalogue::entries(&core.current), limits, true)
@@ -186,13 +186,13 @@ fn scope_facts(core: &Core, scopes: &Set<u32>, facts: &mut Facts) {
 pub(crate) fn revision(core: &Core, limits: &Limits, out: &mut Queue<Output>) {
     let capacity = u32::try_from(core.kinds.len())
         .expect("declared kinds")
-        .checked_add(u32::try_from(core.declarations.len()).expect("declared connectors"))
+        .checked_add(u32::try_from(core.config.declarations().len()).expect("declared connectors"))
         .expect("kind owners and followers");
     let mut connectors = Set::with_capacity(capacity);
     for kind in &core.kinds {
         connectors.insert(kind.connector).expect("one connector per kind");
     }
-    for declaration in &core.declarations {
+    for declaration in core.config.declarations() {
         if declaration.settings_revisions {
             connectors.insert(declaration.connector.0).expect("one connector per declaration");
         }

@@ -1,6 +1,6 @@
 //! One model, either source, with the same check at every observation and claim seam.
 #![expect(clippy::disallowed_methods, reason = "stories build fixtures and inspect prepared charters")]
-use super::run_choice::{account, inventory, login, placement_fixture, placement_fleet};
+use super::run_choice::{account, inventory, login, placement_fleet, placement_with_worker_and_planner};
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
@@ -19,7 +19,23 @@ fn fixture(program: bool, key: bool) -> (Core, Limits) {
     fixture_with_other(program, key, false)
 }
 fn fixture_with_other(program: bool, key: bool, other: bool) -> (Core, Limits) {
-    let (mut core, limits) = placement_fixture(accounts::Holder::Party(1), accounts::Holder::Party(1), true);
+    endpoint_fixture(program, key, other, None, None)
+}
+
+fn endpoint_fixture(
+    program: bool,
+    key: bool,
+    other: bool,
+    own_worker: Option<u32>,
+    planner: Option<u16>,
+) -> (Core, Limits) {
+    let (mut core, limits) = placement_with_worker_and_planner(
+        accounts::Holder::Party(1),
+        accounts::Holder::Party(1),
+        true,
+        own_worker,
+        planner,
+    );
     core.settings.endpoints = Box::new([
         EndpointFacts {
             providers: Box::new([1]),
@@ -194,9 +210,6 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
 
     let connector = super::briefs::SERVING;
     let part = Token::new(10);
-    if guide_limit > 0 {
-        core.connector_recipients.plans.insert(connector).unwrap();
-    }
     super::briefs::prepare(core, limits, task);
     let attempt = core.preparation.attempt(task).unwrap();
     let out = super::briefs::plan_fixture(core, limits, task);
@@ -359,9 +372,8 @@ fn host_bounds_follow_the_source_not_the_stored_model() {
     core.fleet = placement_fleet(&core, &limits);
     connect(&mut core, &limits, SECOND, &[PROGRAM], 8192, LoginState::NotSignedIn);
     assert!(!core.claim_bindings_usable(TASK, core.runs.proof(TASK).unwrap().attempt));
-    let (mut core, mut limits) = fixture(true, true);
+    let (mut core, mut limits) = endpoint_fixture(true, true, false, Some(fixtures::OWN_POSITION + 1), None);
     limits.fleet.engine_slots = 1;
-    core.own_worker = Some(fixtures::OWN_POSITION + 1);
     core.current.test_charter_mut(1).hosts = fleet::Kinds::Engine;
     core.fleet = placement_fleet(&core, &limits);
     connect(&mut core, &limits, fixtures::ENGINE, &[DIRECT], 8192, LoginState::Usable);
@@ -447,7 +459,7 @@ fn attempt_put(out: &[Output]) -> Option<&tasks::AttemptRow> {
 
 #[test]
 fn claims_record_the_prepared_revision_and_the_tasks_set() {
-    let (mut core, limits) = fixture(false, true);
+    let (mut core, limits) = endpoint_fixture(false, true, false, None, Some(super::briefs::SERVING));
     let set = project_charters::set(CHARTER_REVISION);
     let source = set.source.clone();
     watch_outputs(
@@ -483,7 +495,7 @@ fn report(core: &mut Core, limits: &Limits, attempt: u64, guides: Box<[Guide]>) 
 
 #[test]
 fn guide_reports_replace_unreported_only_once_while_open() {
-    let (mut core, limits) = fixture(false, true);
+    let (mut core, limits) = endpoint_fixture(false, true, false, None, Some(super::briefs::SERVING));
     let (attempt, _, _) = claim_run(&mut core, &limits, TASK, WORKSPACE_DIRS);
     assert!(report(&mut core, &limits, attempt.checked_add(1).unwrap(), Box::new([guide()])).is_empty());
     let out = report(&mut core, &limits, attempt, Box::new([]));
@@ -507,7 +519,7 @@ fn guide_reports_replace_unreported_only_once_while_open() {
 
 #[test]
 fn oversize_guide_reports_do_not_consume_the_open_attempts_report() {
-    let (mut core, limits) = fixture(false, true);
+    let (mut core, limits) = endpoint_fixture(false, true, false, None, Some(super::briefs::SERVING));
     let (attempt, _, _) = claim_run(&mut core, &limits, TASK, WORKSPACE_DIRS);
     let beyond = "é".repeat((tasks::GUIDE_TEXT_BYTES / 2).checked_add(1).unwrap()).into_boxed_str();
     let oversize: [Box<[Guide]>; 4] = [

@@ -589,7 +589,7 @@ fn an_application_part_uses_the_people_childs_request_when_its_core_handle_diffe
         assert_eq!(outcome, people::Outcome::MarkedSeen { seen });
         assert!(part.is_empty());
         assert!(
-            test_access::core(&engine).judgements.outstanding().is_none(),
+            test_access::core(&engine).decision.judgements().outstanding().is_none(),
             "the application asked its core part first"
         );
         drop(finish_decision(&mut engine.core, &env));

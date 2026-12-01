@@ -321,7 +321,10 @@ fn application_set_is_judged_kept_and_recorded_without_its_bytes() {
         committed_facts(&out, 3, 2).applications.is_empty(),
         "an unedited owner is also told, without foreign entries"
     );
-    assert!(core.judgements.outstanding().is_none(), "keeps and revision notifications do not need an answer");
+    assert!(
+        core.decision.judgements().outstanding().is_none(),
+        "keeps and revision notifications do not need an answer"
+    );
     drop(finish_decision(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }));
 }
 #[test]
