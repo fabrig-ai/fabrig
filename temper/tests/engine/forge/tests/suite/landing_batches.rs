@@ -1105,18 +1105,21 @@ fn a_probe_ending_after_its_round_only_makes_a_receipt_and_a_later_probe_uses_it
 fn a_prepare_finishing_after_a_partial_read_takes_the_reported_suffix_once() {
     let mut world = batch(3);
     start_prepare(&mut world);
-    world.prepare_subset(LANDING, false, &[0]);
+    let prefix = world.prepare_subset(LANDING, false, &[0]);
     assert_eq!(
         landings::step_landing_heard(&mut world, LANDING, 200, heard(landing::Preparation::Running, b"")),
         landing::Decision::Wait { until: None, on: landing::Awaited::Prepare }
     );
-    assert!(world.landing(LANDING).landing.members[0].candidate.is_some());
-    world.prepare_landing(LANDING, false);
+    assert_eq!(world.landing(LANDING).landing.members[0].candidate, None, "a live job can still report the prefix");
+    world.prepare_subset_from(LANDING, false, &[1, 2], prefix);
     world.script_ancestry(Some(Err(api::Error::TooLarge(api::Excess::unnamed()))));
     let report = br#"{"combined":[{"member":1,"by":"merge"},{"member":2,"by":"merge"},{"member":3,"by":"merge"}]}"#;
     let mut news = heard(landing::Preparation::Idle, report);
     news.outcomes = top::preparation::outcomes(report, 3).expect("success");
     assert_eq!(landings::step_landing_heard(&mut world, LANDING, 201, news), landing::Decision::Open);
-    assert_eq!(world.landing(LANDING).landing.preparation, 1);
-    assert!(world.landing(LANDING).landing.members.iter().all(|member| member.candidate.is_some()));
+    let landing = &world.landing(LANDING).landing;
+    assert_eq!(landing.preparation, 1);
+    assert!(landing.members.iter().all(|member| member.candidate.is_some()));
+    assert_eq!(landing.members[0].candidate, Some(translate::commit(prefix)));
+    assert_eq!(landing.members[0].settled, None, "the job reported a clean combination");
 }
