@@ -31,7 +31,7 @@ impl WorkSettings {
         }
         Self {
             accepted: false,
-            offered,
+            offered: offered.compact(),
             rules: defaults.rules.clone(),
             templates: Box::default(),
             projects: Box::default(),
@@ -46,7 +46,7 @@ impl WorkSettings {
                 offered.push(charter);
             }
         }
-        self.offered = offered;
+        self.offered = offered.compact();
         self.rules.clone_from(&facts.current.rules);
         self.templates.clone_from(&facts.current.templates);
         let mut projects = List::uncapped();

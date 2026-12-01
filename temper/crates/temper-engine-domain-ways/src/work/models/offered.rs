@@ -44,6 +44,16 @@ impl Offers {
             .expect("bounded deployment charters");
     }
 
+    /// Keep a completed snapshot without the spare room used while building it.
+    #[must_use]
+    pub fn compact(self) -> Self {
+        let mut charters = List::from_boxed(self.charters.into_boxed());
+        let mut models = List::from_boxed(self.models.into_boxed());
+        charters.raise(u32::MAX);
+        models.raise(u32::MAX);
+        Self { charters, models }
+    }
+
     fn intern(&mut self, model: &Model) -> u32 {
         let mut at = 0_u32;
         for kept in &self.models {
