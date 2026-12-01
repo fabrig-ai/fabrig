@@ -92,6 +92,14 @@ pub struct FindingHolding {
     pub due: Option<Wall>,
     /// Raised to the project's owners after six hours unheard.
     pub raised: bool,
+    /// The generation's one receipt, while the holding is deferred.
+    pub heard: Option<FindingHeard>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct FindingHeard {
+    pub attempt: u32,
+    pub at: Wall,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -106,7 +114,7 @@ pub enum HoldingState {
 impl FindingHolding {
     #[must_use]
     pub const fn unassigned(since: Wall) -> Self {
-        Self { generation: 0, holder: None, since, state: HoldingState::Settled, due: None, raised: false }
+        Self { generation: 0, holder: None, since, state: HoldingState::Settled, due: None, raised: false, heard: None }
     }
 
     /// Retire the holder, retaining the generation and start instant.
@@ -115,20 +123,25 @@ impl FindingHolding {
         self.state = HoldingState::Settled;
         self.due = None;
         self.raised = false;
+        self.heard = None;
         Some((task, self.generation))
     }
 
     #[must_use]
     pub fn fits(&self) -> bool {
         if self.holder.is_none() {
-            return self.state == HoldingState::Settled && self.due.is_none() && !self.raised;
+            return self.state == HoldingState::Settled && self.due.is_none() && !self.raised && self.heard.is_none();
         }
         if self.holder == Some(0) || self.generation == 0 {
             return false;
         }
         match &self.state {
-            HoldingState::Delivered | HoldingState::Blocked => self.due.is_none() || !self.raised,
-            HoldingState::Heard { .. } | HoldingState::Settled => self.due.is_none() && !self.raised,
+            HoldingState::Delivered | HoldingState::Blocked => {
+                self.heard.is_none() && (self.due.is_none() || !self.raised)
+            }
+            HoldingState::Heard { .. } | HoldingState::Settled => {
+                self.due.is_none() && !self.raised && self.heard.is_none()
+            }
             HoldingState::Deferred { words, .. } => {
                 self.due.is_none() && !self.raised && crate::settings::words_fit(words, 200)
             }
@@ -380,6 +393,7 @@ pub enum FindingDone {
     Repaired(u64),
     Blamed,
     Escalated(u64),
+    Deferred { until: DeferUntil, words: Box<[u8]> },
 }
 #[must_use]
 pub fn reply_bytes(reply: &FindingReply) -> Option<u64> {
@@ -388,6 +402,9 @@ pub fn reply_bytes(reply: &FindingReply) -> Option<u64> {
         None => 0,
     };
     let mut bytes = 0_u64;
+    if let Ok(FindingDone::Deferred { words, .. }) = &reply.result {
+        bytes = skein_lib::len_u64(words.len());
+    }
     if let Err(why) = &reply.result {
         match why {
             FindingRefusal::NoArea(names) => {

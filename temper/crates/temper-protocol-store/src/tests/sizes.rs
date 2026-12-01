@@ -274,6 +274,7 @@ fn a_full_finding_reaches_its_bound_without_growing_the_application_row() {
         },
         due: None,
         raised: false,
+        heard: Some(forge::findings::FindingHeard { attempt: u32::MAX, at: skein_lib::Wall::EPOCH }),
     };
     let row = forge::Stored::Finding(forge::Finding {
         escalation: Some(u64::MAX),

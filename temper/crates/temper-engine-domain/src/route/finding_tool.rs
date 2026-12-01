@@ -78,6 +78,10 @@ pub(crate) fn call(
             };
             forge::FindingReply { project, number, area: None, result, more, landing }
         }
+        FindingCall::Defer { number, until, why } => {
+            let result = findings::holdings::defer(domain, env, decision, key, (project, number), until, why);
+            forge::FindingReply { project, number, area: None, result, more: Box::default(), landing: None }
+        }
         FindingCall::List { state, mine } => {
             let mut document = findings::document(
                 domain,

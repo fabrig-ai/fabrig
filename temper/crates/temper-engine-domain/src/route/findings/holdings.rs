@@ -1,12 +1,17 @@
-//! Finding assignments and jig's receipts (temper/docs/design/domain/finding-holdings.md, 2–5).
+//! Finding assignments and jig's receipts (temper/docs/design/domain/finding-holdings.md, 2–6).
 use super::{Decision, Domain, Env, Holder, Limits, forge, forge_route};
-use forge::findings::{Finding, FindingHolding, FindingState, HoldingState, holding_line, holding_subject};
+use forge::findings::{
+    Finding, FindingHeard, FindingHolding, FindingState, HoldingState, holding_line, holding_subject,
+};
 use jig_domain_contract::{
     Up,
     settings::Roster,
     topics::{self, HoldingNews},
 };
 use skein_lib::{List, Queue, Wall, bytes};
+
+mod deferral;
+pub(in crate::route) use deferral::defer;
 
 pub(super) fn task(recipient: Holder) -> Option<u64> {
     match recipient {
@@ -30,6 +35,7 @@ pub(super) fn assign(domain: &mut Domain, since: Wall, row: &mut Finding, recipi
             state: HoldingState::Delivered,
             due: Some(Wall::from_nanos(since.as_nanos().saturating_add(30 * 60 * 1_000_000_000))),
             raised: false,
+            heard: None,
         };
         crate::route::forge_up(
             domain,
@@ -107,11 +113,25 @@ pub(crate) fn notice(
             let recipient = after_end(domain, row, roster.as_ref(), task);
             reassign(domain, env, (project, number), recipient, &mut out);
         }
-        HoldingNews::Refused
-        | HoldingNews::Heard { .. }
-        | HoldingNews::Deferred
-        | HoldingNews::DeferRefused { .. }
-        | HoldingNews::DeferralEnded { .. } => {}
+        HoldingNews::Heard { attempt, at } => {
+            if let HoldingState::Deferred { .. } = &holding.state
+                && holding.heard.is_none()
+            {
+                holding.heard = Some(FindingHeard { attempt, at });
+                domain.forge.keep_finding_holding(&env.limits.forge, project, number, holding, &mut out);
+            }
+        }
+        HoldingNews::DeferralEnded { .. } => {
+            if let HoldingState::Deferred { .. } = &holding.state {
+                holding.state = match holding.heard.take() {
+                    Some(receipt) => HoldingState::Heard { attempt: receipt.attempt, at: receipt.at },
+                    // A met entry can be numbered before jig has a receipt. Its fence supplies it.
+                    None => HoldingState::Delivered,
+                };
+                domain.forge.keep_finding_holding(&env.limits.forge, project, number, holding, &mut out);
+            }
+        }
+        HoldingNews::Refused | HoldingNews::Deferred | HoldingNews::DeferRefused { .. } => {}
     }
     forge_route::outputs(domain, env, decision, &mut out);
 }

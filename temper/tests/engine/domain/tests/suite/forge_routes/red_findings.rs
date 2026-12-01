@@ -12,6 +12,10 @@ use temper_engine_domain_world::{
     tier_runs::{self, LANDING_TICKS, RUN_TICKS, task, tier, until},
 };
 
+pub(super) fn project_two_triager() -> (World, engine::Assignment) {
+    repairs::project_two(b"Triage project two's findings", Vec::new(), None)
+}
+
 /// The first park with an owed finding can wake the holder with its reminder.
 pub(super) fn reminded_run(world: &mut World, previous: &engine::Assignment) -> Option<engine::Assignment> {
     if !task(world, previous.task).connector_holdings.iter().any(|kept| kept.state.reminder.is_some()) {

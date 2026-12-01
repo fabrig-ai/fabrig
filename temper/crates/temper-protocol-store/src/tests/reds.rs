@@ -380,7 +380,7 @@ fn finding_options_have_golden_bytes_validate_signatures_and_charge_their_owned_
 
 #[test]
 fn a_finding_holding_round_trips_and_rejects_an_invalid_due() {
-    use d::findings::DeferUntil;
+    use d::findings::{DeferUntil, FindingHeard};
     use d::{FindingHolding, HoldingState};
     use skein_lib::Wall;
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
@@ -392,6 +392,7 @@ fn a_finding_holding_round_trips_and_rejects_an_invalid_due() {
         state: HoldingState::Delivered,
         due: Some(Wall::from_nanos(1_800_000_000_023)),
         raised: false,
+        heard: None,
     };
     for (state, due, raised) in [
         (HoldingState::Delivered, delivered.due, false),
@@ -417,7 +418,12 @@ fn a_finding_holding_round_trips_and_rejects_an_invalid_due() {
             false,
         ),
     ] {
-        let holding = FindingHolding { state, due, raised, ..delivered.clone() };
+        let heard = if let HoldingState::Deferred { until: DeferUntil::At { .. }, .. } = state {
+            Some(FindingHeard { attempt: 9, at: since })
+        } else {
+            None
+        };
+        let holding = FindingHolding { state, due, raised, heard, ..delivered.clone() };
         let stored = d::Stored::Finding(d::Finding { holding: Some(holding), ..finding() });
         assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
     }

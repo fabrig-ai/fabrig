@@ -175,12 +175,26 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
                 }),
             },
         ),
+        (
+            r#"{"act":"defer","number":12,"until":{"answer":43},"why":"grouping"}"#,
+            Call::Defer {
+                number: 12,
+                until: f::findings::DeferUntil::Answer { question: 43 },
+                why: b"grouping".as_slice().into(),
+            },
+        ),
         (r#"{"act":"list"}"#, Call::List { state: None, mine: false }),
         (r#"{"act":"show","number":12}"#, Call::Show { number: 12 }),
         (r#"{"act":"list","state":"new","mine":true}"#, Call::List { state: Some(f::FindingState::New), mine: true }),
     ] {
         assert_eq!(decided(b"finding", input.as_bytes()).unwrap().tool, engine::Tool::Finding(expected));
     }
+    bad_finding_members();
+    finding_text_bounds();
+    finding_forms();
+}
+
+fn bad_finding_members() {
     for (input, expected) in [
         (r"{}", Problem::Missing(b"act")),
         (r#"{"act":"file"}"#, Problem::Missing(b"kind")),
@@ -195,9 +209,16 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
         (r#"{"act":"list","mine":1}"#, Problem::Type(b"mine")),
         (r#"{"act":"show","number":4294967296}"#, Problem::Range(b"number")),
         (r#"{"act":"show","number":12,"project":3}"#, Problem::Range(b"finding: member does not belong to this act")),
+        (
+            r#"{"act":"show","number":12,"until":{"task":3}}"#,
+            Problem::Range(b"finding: member does not belong to this act"),
+        ),
     ] {
         assert_eq!(decided(b"finding", input.as_bytes()), Err(expected), "{input}");
     }
+}
+
+fn finding_text_bounds() {
     for (field, size, bound) in [("title", 200, 200), ("body", 4096, 4096), ("title", 201, 200), ("body", 4097, 4096)] {
         let title = if field == "title" { "x".repeat(size) } else { "title".into() };
         let body = if field == "body" { "x".repeat(size) } else { "body".into() };
@@ -216,13 +237,12 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
             );
         }
     }
-    finding_forms();
 }
 
 fn finding_forms() {
     let schema = crate::json::parse(crate::finding::SPEC.schema).unwrap();
     let properties = schema.required(b"properties").unwrap();
-    assert_eq!(properties.required(b"act").unwrap().required(b"enum").unwrap().array(b"enum").unwrap().len(), 10);
+    assert_eq!(properties.required(b"act").unwrap().required(b"enum").unwrap().array(b"enum").unwrap().len(), 11);
     for field in [
         b"kind".as_slice(),
         b"severity",
@@ -231,6 +251,7 @@ fn finding_forms() {
         b"body",
         b"number",
         b"why",
+        b"until",
         b"goal",
         b"reason",
         b"state",
@@ -250,6 +271,42 @@ fn finding_forms() {
         assert!(whole_properties.field(field).unwrap().is_some());
     }
 }
+#[test]
+#[expect(clippy::disallowed_types, reason = "JSON fixtures exercise byte and line bounds")]
+fn finding_defer_checks_its_condition_and_words_and_prints_each_until() {
+    use f::findings::DeferUntil;
+    for (condition, until, text) in [
+        (r#"{"answer":43}"#, DeferUntil::Answer { question: 43 }, "the answer to question 43"),
+        (r#"{"task":44}"#, DeferUntil::Task { task: 44 }, "task 44 ends"),
+        (r#"{"at":45}"#, DeferUntil::At { at: Wall::from_nanos(45) }, "Unix-epoch ns 45"),
+    ] {
+        let input = format!(r#"{{"act":"defer","number":12,"why":"grouping","until":{condition}}}"#);
+        assert_eq!(
+            decided(b"finding", input.as_bytes()).unwrap().tool,
+            engine::Tool::Finding(Call::Defer { number: 12, until, why: b"grouping".as_slice().into() })
+        );
+        let rendered = answer(&write(Ok(f::FindingDone::Deferred { until, words: b"grouping".as_slice().into() })));
+        assert!(!rendered.error());
+        assert_eq!(rendered.text(), format!("Deferred finding 3/12 until {text}: grouping.").as_bytes());
+    }
+    for condition in ["{}", r#"{"at":45,"task":44}"#, r#"{"timer":45}"#, r#"{"task":0}"#, "45"] {
+        let input = format!(r#"{{"act":"defer","number":12,"why":"grouping","until":{condition}}}"#);
+        assert!(decided(b"finding", input.as_bytes()).is_err(), "{condition}");
+    }
+    let input = r#"{"act":"defer","number":12,"why":"grouping"}"#;
+    assert_eq!(decided(b"finding", input.as_bytes()), Err(Problem::Missing(b"until")));
+    for (why, fits) in [
+        (String::new(), false),
+        ("é".repeat(100), true),
+        (format!("{}x", "é".repeat(100)), false),
+        (r"two\nlines".into(), false),
+        (r"two\u2028lines".into(), false),
+    ] {
+        let input = format!(r#"{{"act":"defer","number":12,"why":"{why}","until":{{"at":45}}}}"#);
+        assert_eq!(decided(b"finding", input.as_bytes()).is_ok(), fits, "{why}");
+    }
+}
+
 fn write(result: Result<f::FindingDone, f::FindingRefusal>) -> engine::CallAnswer {
     engine::CallAnswer::Finding(Box::new(Answer::Write(f::FindingReply {
         project: 3,

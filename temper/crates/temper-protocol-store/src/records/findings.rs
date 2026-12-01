@@ -327,6 +327,10 @@ pub fn finding_result_to_record(
         Ok(d::FindingDone::Repaired(number)) => w::FindingResult::Repaired(w::Number { number: *number }),
         Ok(d::FindingDone::Blamed) => w::FindingResult::Blamed,
         Ok(d::FindingDone::Escalated(number)) => w::FindingResult::Escalated(w::Number { number: *number }),
+        Ok(d::FindingDone::Deferred { until, words }) => w::FindingResult::Deferred(w::FindingDeferred {
+            until: crate::generated::store::finding_defer_until_to_record(until),
+            words: words.clone(),
+        }),
         Err(why) => w::FindingResult::Refused(w::FindingRefused {
             why: crate::generated::store::finding_refusal_to_record(why),
         }),
@@ -344,6 +348,10 @@ pub fn finding_result_to_domain(
         w::FindingResult::Repaired(value) => Ok(d::FindingDone::Repaired(value.number)),
         w::FindingResult::Blamed => Ok(d::FindingDone::Blamed),
         w::FindingResult::Escalated(value) => Ok(d::FindingDone::Escalated(value.number)),
+        w::FindingResult::Deferred(value) => Ok(d::FindingDone::Deferred {
+            until: crate::generated::store::finding_defer_until_to_domain(value.until),
+            words: value.words,
+        }),
         w::FindingResult::Refused(value) => {
             Err(crate::generated::store::finding_refusal_to_domain(value.why).expect(FITS))
         }

@@ -16,6 +16,7 @@ pub(super) fn delivered(driver: &Driver, number: u32, task: u64, generation: u64
             state: HoldingState::Delivered,
             due: Some(due),
             raised: false,
+            heard: None,
         }
     );
     let subject = format!("finding 1/{number}");

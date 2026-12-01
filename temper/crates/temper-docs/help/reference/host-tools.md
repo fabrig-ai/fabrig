@@ -12,19 +12,23 @@ File, pull-file and compare replies fit min(core.call_answer_bytes minus tool na
 
 ## finding
 
-File, triage, repair or read findings. More: escalate and repair's answered; read_docs search "finding" on host-tools.
+File, triage, repair, defer or read findings. More: escalate and repair's answered; read_docs search "finding" on host-tools.
 
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
 
-- `act`: one of `file|hand|route|backlog|drop|repair|blame|escalate|list|show`; required. The act.
+- `act`: one of `file|hand|route|backlog|drop|repair|blame|escalate|defer|list|show`; required. The act.
 - `kind`: one of `qa|flake|red|review|feedback`. Finding kind.
 - `severity`: one of `low|medium|high`. Severity.
 - `area`: text. Area name.
 - `title`: text. Finding title.
 - `body`: text. Finding body.
 - `number`: integer. Finding number.
-- `why`: text. Why hand it or move blame: one line of 1 to 200 UTF-8 bytes.
+- `why`: text. Why hand, move blame or defer: one line of 1 to 200 UTF-8 bytes.
+- `until`: object. Required for defer: one of answer, task or at.
+  - `answer`: integer >=1. Answer to an open question you asked.
+  - `task`: integer >=1. End of this task.
+  - `at`: integer >=0. Unix-epoch nanoseconds, at most six hours ahead.
 - `numbers`: array. For repair and escalate: 1 to 16 distinct finding numbers, oldest first.
 - `words`: text. Repair's words: 1 to 4,096 UTF-8 bytes.
 - `answered`: integer >=1. Optional for repair: the answered escalation number.

@@ -140,6 +140,29 @@ fn write(text: &mut Text, reply: &f::FindingReply) -> Result<bool, Problem> {
             }
             text.add(b".")?;
         }
+        f::FindingDone::Deferred { until, words } => {
+            text.add(b"Deferred finding ")?;
+            identity(text, reply.project, reply.number)?;
+            text.add(b" until ")?;
+            match until {
+                f::findings::DeferUntil::Answer { question } => {
+                    text.add(b"the answer to question ")?;
+                    text.number(*question)?;
+                }
+                f::findings::DeferUntil::Task { task } => {
+                    text.add(b"task ")?;
+                    text.number(*task)?;
+                    text.add(b" ends")?;
+                }
+                f::findings::DeferUntil::At { at } => {
+                    text.add(b"Unix-epoch ns ")?;
+                    text.number(at.as_nanos())?;
+                }
+            }
+            text.add(b": ")?;
+            text.literal(words)?;
+            text.add(b".")?;
+        }
         f::FindingDone::Blamed => {
             text.add(b"Moved finding ")?;
             identity(text, reply.project, reply.number)?;

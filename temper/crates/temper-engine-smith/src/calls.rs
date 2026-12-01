@@ -718,7 +718,7 @@ fn message(value: &Value) -> Result<engine::Tool, Problem> {
     Ok(engine::Tool::Message { target, form, words })
 }
 
-fn defer_until(until: &Value) -> Result<tasks::DeferUntil, Problem> {
+pub(crate) fn defer_until(until: &Value) -> Result<tasks::DeferUntil, Problem> {
     let Value::Object(fields) = until else { return Err(Problem::Type(b"until")) };
     let [(name, _)] = fields.as_ref() else { return Err(Problem::Malformed) };
     match name.as_ref() {

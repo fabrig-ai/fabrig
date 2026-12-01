@@ -207,6 +207,7 @@ mod early_start;
 mod follows;
 
 mod delivered_change;
+mod finding_deferrals;
 #[path = "forge_routes/goal_questions.rs"]
 mod goal_questions;
 #[path = "forge_routes/question_deferrals.rs"]
