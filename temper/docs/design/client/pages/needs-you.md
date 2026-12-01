@@ -335,9 +335,18 @@
       line. No Stop asking: no reach brought it. It is drawn on this
       page's finding card over its acts, and on Home's (`home.md`, 1,
       **Findings, drawn**, *A finding's own card*).
+    - *A finding raised to the project's owners*
+      (`../../domain/finding-holdings.md`, 8): a task's finding whose row's
+      delivery is `held` and `raised` (`../forge/records.md`, 7), on the
+      card of a party holding role 0, read before the person's own
+      reasons: "Reached you because task T, which holds it, hasn’t heard
+      it in six hours: it was offered and never taken." where its state
+      is `delivered`, "…: it couldn’t be handed to it." where `blocked`.
+      No Stop asking. It leaves with the raise.
     - *The domain's reason,* `pages::needs::Why`, gains `Finding {
       project: u32, holds: needs::Holds }`, `Holds` one of `Area { name:
-      Box<[u8]> }`, `Triager` and `Owner`, and is compared whole
+      Box<[u8]> }`, `Triager`, `Owner` and `Raised { task: u64, blocked:
+      bool }`, and is compared whole
       (`PartialEq`), Home's *One why* reading two cards' lines as the same
       where their `Why`s are equal (`home.md`, 1). A finding's is
       `pages::findings::why(root: &dyn Root, need: findings::Need<'_>) ->
@@ -365,7 +374,10 @@
       you.", and a finding's "These reached you as AREA’s owner.", "These
       reached you as PROJECT’s triager: findings that no area owns come to
       you." and "These reached you as PROJECT’s owner: findings that no
-      area owns come to you." One function of the view's shared words,
+      area owns come to you.", and a raised one's "These reached you
+      because task T, which holds them, hasn’t heard them in six hours:
+      they were offered and never taken." and "…: they couldn’t be handed
+      to it." One function of the view's shared words,
       beside the singular's (`temper_client_view::shared::why`), gives
       either form.
     - *Its card waits:* a card of a question, on this page and on Home,

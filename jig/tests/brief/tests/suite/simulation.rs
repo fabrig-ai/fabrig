@@ -401,6 +401,7 @@ fn a_required_connectors_failure_frees_its_slot_and_drops_the_other_gather() {
             world.settle(admitted),
             [GatherRequest::Complete {
                 brief: Token::new(2),
+                holding_offers: Box::new([]),
                 order: Box::new([GatherPlaced::Connector { connector: 3, kind: 7, token: Token::new(4), size: 10 }]),
             }]
         );
@@ -458,6 +459,7 @@ fn a_required_sections_deadline_frees_its_slot_and_drops_the_other_gather() {
         world.settle(admitted),
         [GatherRequest::Complete {
             brief: Token::new(2),
+            holding_offers: Box::new([]),
             order: Box::new([GatherPlaced::Connector { connector: 3, kind: 7, token: Token::new(4), size: 10 }]),
         }]
     );
@@ -590,6 +592,7 @@ fn a_partial_required_section_gets_time_to_cut_after_optional_gathering_settles(
         done,
         [GatherRequest::Complete {
             brief: Token::new(1),
+            holding_offers: Box::new([]),
             order: Box::new([
                 GatherPlaced::Connector { connector: 3, kind: 7, token: pull, size: 40 },
                 GatherPlaced::Missing { connector: 3, kind: 7, why: GatherMissing::Late },
@@ -633,7 +636,11 @@ fn required_gathering_is_waited_for_past_settling_and_ready_optional_sections_ar
         }
         assert_eq!(
             world.settle(done),
-            [GatherRequest::Complete { brief: Token::new(1), order: order.into_boxed_slice() }]
+            [GatherRequest::Complete {
+                brief: Token::new(1),
+                holding_offers: Box::new([]),
+                order: order.into_boxed_slice()
+            }]
         );
         assert_eq!(world.env.now, Time::from_nanos(9_000_000_000));
         assert_eq!(world.domain.next_deadline(), None);
@@ -687,6 +694,7 @@ fn the_settle_point_rounds_down_from_the_plan_instant_without_overflow() {
             world.settle(settled),
             [GatherRequest::Complete {
                 brief: Token::new(1),
+                holding_offers: Box::new([]),
                 order: Box::new([GatherPlaced::Missing { connector: 3, kind: 7, why: GatherMissing::Late }]),
             }]
         );
@@ -780,6 +788,7 @@ fn required_answers_at_their_read_and_cut_bounds_complete() {
             done,
             [GatherRequest::Complete {
                 brief: Token::new(1),
+                holding_offers: Box::new([]),
                 order: Box::new([GatherPlaced::Connector { connector: 3, kind: 7, token, size: budget }]),
             }]
         );

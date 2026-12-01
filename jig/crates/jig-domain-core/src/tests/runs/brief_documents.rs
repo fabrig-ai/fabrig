@@ -120,7 +120,7 @@ fn documents_plan_optional_connector_sections_after_the_cores_sections() {
             contract::Up::Parts(parts::Up::Sized { task: 2, section, size: 1 }),
         );
     }
-    let Some(Sections::Complete(order)) = core.preparation.sections().get(&2) else { panic!("completed brief") };
+    let Some(Sections::Complete { order, .. }) = core.preparation.sections().get(&2) else { panic!("completed brief") };
     let [
         brief::GatherPlaced::Core { kind: brief::Core::Task, .. },
         brief::GatherPlaced::Core { kind: brief::Core::NotesIndex, .. },
@@ -166,7 +166,9 @@ fn documents_without_section_room_are_absent_from_both_plan_carriers() {
             }
         }
         assert!(dropped, "the unadvertised document's section is dropped");
-        let Some(Sections::Complete(order)) = core.preparation.sections().get(&2) else { panic!("completed brief") };
+        let Some(Sections::Complete { order, .. }) = core.preparation.sections().get(&2) else {
+            panic!("completed brief")
+        };
         assert_eq!(order.len(), 2, "the omitted document is absent from the brief");
     }
 }
@@ -195,7 +197,9 @@ fn a_charter_without_documents_keeps_the_cores_plan() {
                 sections: Box::new([]),
             }),
         );
-        let Some(Sections::Complete(order)) = core.preparation.sections().get(&2) else { panic!("completed brief") };
+        let Some(Sections::Complete { order, .. }) = core.preparation.sections().get(&2) else {
+            panic!("completed brief")
+        };
         let [
             brief::GatherPlaced::Core { kind: brief::Core::Task, .. },
             brief::GatherPlaced::Core { kind: brief::Core::NotesIndex, .. },

@@ -19,6 +19,7 @@ pub fn section(section: &engine::BriefSection) -> run::Section {
             let text = section_text(&section.body);
             return run::Section { title: jig_protocol_charter::now_title(&text), text };
         }
+        engine::BriefKind::Core(brief::Core::Holdings) => b"Holdings",
         engine::BriefKind::Core(brief::Core::Lineage) => b"Lineage",
         engine::BriefKind::Core(brief::Core::Results) => b"Dependencies",
         engine::BriefKind::Core(brief::Core::Plan) => b"Plan",

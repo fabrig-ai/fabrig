@@ -52,6 +52,7 @@ fn row() -> w::FindingRow {
         reason: None,
         cleared: None,
         no_longer_run: None,
+        delivery: None,
     }
 }
 fn document() -> w::Findings {
@@ -555,7 +556,7 @@ fn finding_reads_print_areas_triager_and_the_whole_finding() {
             assert!(f::has(&printed, br#""areas":[{"name":"tests""#));
             assert!(f::has(&printed, br#""cut":true"#));
         } else {
-            assert_eq!(printed.stdout.as_ref(), "tests owner task 40, held by task 40: Tests and their fixtures\ntriager owner role 0, held by task 41\n3/12 · new · red · medium · tests · task 40 · Flaky boot\n[cut]\n".as_bytes());
+            assert_eq!(printed.stdout.as_ref(), "tests owner task 40, held by task 40: Tests and their fixtures\ntriager owner role 0, held by task 41\n3/12 · new · red · medium · tests · task 40 · - · Flaky boot\n[cut]\n".as_bytes());
         }
         let show = root.submit_prepared(f::call(&["finding", "show", "shop/12"]), json, None);
         let client::Readable::Family { scope, record, .. } = &root.family_reads.get(&show).unwrap().1 else {
@@ -962,7 +963,7 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
             assert!(f::has(&list, br#""cleared":null,"no_longer_run":"nightly""#));
             assert!(f::has(&list, br#""cleared":null,"no_longer_run":null"#));
         } else {
-            assert!(list.stdout.ends_with("3/12 · new · red · medium · tests · task 40 · Flaky boot · tier nightly, no longer run\n3/11 · new · red · medium · tests · task 40 · Flaky boot\n[cut]\n".as_bytes()));
+            assert!(list.stdout.ends_with("3/12 · new · red · medium · tests · task 40 · - · Flaky boot · tier nightly, no longer run\n3/11 · new · red · medium · tests · task 40 · - · Flaky boot\n[cut]\n".as_bytes()));
         }
         let show = root.submit_prepared(f::call(&["finding", "show", "3/12"]), json, None);
         let detail = w::FindingDetail {
@@ -1042,4 +1043,130 @@ fn finding_refuses_other_forms_and_names_the_areas_on_refusal() {
     assert_eq!(printed.status, 2);
     assert!(skein_lib::bytes::find(&printed.stderr, b"no area missing in project 3; its areas: tests, docs").is_some());
     assert_eq!(crate::table::TOOLS[usize::from(rows::FINDING_SHOW_AT)].name, b"finding show");
+}
+
+#[test]
+fn finding_show_and_list_print_delivery_in_text_and_json() {
+    use w::{FindingDeferUntil as Until, FindingDelivery as Delivery, FindingHoldingState as State};
+    let held =
+        |state, raised| Some(Delivery::Held(w::FindingHeld { task: 17817, generation: 2, since: 10, state, raised }));
+    let deferred = |until| {
+        held(State::Deferred(w::FindingDeferred { until, words: b"grouping with 2/162".as_slice().into() }), false)
+    };
+    let base = r#""task":17817,"generation":2,"since":10"#;
+    for (delivery, short, holding_line, json_delivery) in [
+        (
+            held(State::Delivered, false),
+            "unheard",
+            "holding: task 17817, generation 2, unheard since 10\n",
+            format!(r#"{{"state":"unheard",{base},"raised":false}}"#),
+        ),
+        (
+            held(State::Delivered, true),
+            "unheard",
+            "holding: task 17817, generation 2, unheard since 10, raised to the project's owners\n",
+            format!(r#"{{"state":"unheard",{base},"raised":true}}"#),
+        ),
+        (
+            held(State::Blocked, false),
+            "blocked",
+            "holding: task 17817, generation 2, blocked since 10\n",
+            format!(r#"{{"state":"blocked",{base},"raised":false}}"#),
+        ),
+        (
+            held(State::Blocked, true),
+            "blocked",
+            "holding: task 17817, generation 2, blocked since 10, raised to the project's owners\n",
+            format!(r#"{{"state":"blocked",{base},"raised":true}}"#),
+        ),
+        (
+            held(State::Heard(w::FindingHeard { attempt: 3, at: 20 }), false),
+            "owed",
+            "holding: task 17817, generation 2, owed: heard by attempt 3 at 20\n",
+            format!(r#"{{"state":"owed",{base},"raised":false,"attempt":3,"at":20}}"#),
+        ),
+        (
+            deferred(Until::Answer(w::FindingAnswerCondition { question: 41 })),
+            "deferred until the answer to question 41",
+            "holding: task 17817, generation 2, deferred until the answer to question 41, because grouping with 2/162\n",
+            format!(
+                r#"{{"state":"deferred",{base},"raised":false,"until":{{"answer":41}},"words":"grouping with 2/162"}}"#
+            ),
+        ),
+        (
+            deferred(Until::Task(w::FindingTaskCondition { task: 57 })),
+            "deferred until task 57 ends",
+            "holding: task 17817, generation 2, deferred until task 57 ends, because grouping with 2/162\n",
+            format!(
+                r#"{{"state":"deferred",{base},"raised":false,"until":{{"task":57}},"words":"grouping with 2/162"}}"#
+            ),
+        ),
+        (
+            deferred(Until::At(w::FindingTimeCondition { at: 30 })),
+            "deferred until Unix-epoch ns 30",
+            "holding: task 17817, generation 2, deferred until Unix-epoch ns 30, because grouping with 2/162\n",
+            format!(
+                r#"{{"state":"deferred",{base},"raised":false,"until":{{"at":30}},"words":"grouping with 2/162"}}"#
+            ),
+        ),
+        (
+            held(State::Settled, false),
+            "settled",
+            "holding: task 17817, generation 2, settled\n",
+            format!(r#"{{"state":"settled",{base},"raised":false}}"#),
+        ),
+        (Some(Delivery::Unknown), "delivery unknown", "holding: delivery unknown\n", r#"{"state":"unknown"}"#.into()),
+        (None, "-", "", "null".into()),
+    ] {
+        check_delivery_row(delivery, short, holding_line, &json_delivery);
+    }
+}
+
+fn check_delivery_row(delivery: Option<w::FindingDelivery>, short: &str, holding_line: &str, json_delivery: &str) {
+    let (holder, holder_words, holder_json) = if delivery.is_some() {
+        (w::Holder::Task(w::HolderTask { number: 17817 }), "task 17817", r#"{"task":17817}"#)
+    } else {
+        (w::Holder::Party(w::HolderParty { number: 8 }), "party 8", r#"{"party":8}"#)
+    };
+    let row = w::FindingRow { holder, delivery, ..row() };
+    let mut doc = document();
+    doc.rows = List::from_boxed(Box::new([row.clone()]));
+    let detail = w::FindingDetail {
+        row,
+        body: b"Boot twice".as_slice().into(),
+        filer: w::Filer::Party(w::HolderParty { number: 8 }),
+        blame: None,
+        outlook: Box::new([]),
+    };
+    let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
+    let subject = finding::subject(doc.project, None, false);
+    let json_fields = format!(r#""holder":{holder_json},"delivery":{json_delivery},"at":77"#);
+    for json in [false, true] {
+        let mut root = root();
+        let list = root.submit_call(f::call(&["finding", "list", "--project", "shop"]), json);
+        deliver_document(&mut root, &subject, &doc);
+        let list = root.answer(list).unwrap();
+        assert_eq!(list.status, 0);
+        let show = root.submit_prepared(f::call(&["finding", "show", "3/12"]), json, None);
+        root.serve_readout(
+            show,
+            client::Readout::Family { family: wire::FORGE, record: Some(wire::finding_answer(&answer)) },
+        );
+        let show = root.answer(show).unwrap();
+        assert_eq!(show.status, 0);
+        if json {
+            for printed in [&list, &show] {
+                f::unique_keys(&printed.stdout).unwrap();
+                assert!(f::has(printed, json_fields.as_bytes()), "{json_fields}");
+            }
+        } else {
+            let expected =
+                format!("3/12 · new · red · medium · tests · {holder_words} · {short} · Flaky boot\n[cut]\n");
+            assert!(list.stdout.ends_with(expected.as_bytes()), "{expected}");
+            let expected = format!(
+                "3/12 · new · red · medium · tests · {holder_words} · Flaky boot\nfiler: party 8\nfiled: 77\n{holding_line}handed on: words, not code\n\nBoot twice\n"
+            );
+            assert_eq!(show.stdout.as_ref(), expected.as_bytes());
+        }
+    }
 }

@@ -293,7 +293,7 @@ impl Store {
                     {
                         let mut cards = List::with_capacity(ROWS);
                         for row in &document.rows {
-                            if row.state != w::FindingState::New {
+                            if row.state != w::FindingState::New && raised(row).is_none() {
                                 continue;
                             }
                             let mut held = None;
@@ -407,6 +407,20 @@ fn question(need: Need<'_>) -> Option<crate::question::Parsed> {
     }
 }
 
+fn raised(row: &w::FindingRow) -> Option<needs::Holds> {
+    let Some(w::FindingDelivery::Held(w::FindingHeld { task, state, raised: true, .. })) = &row.delivery else {
+        return None;
+    };
+    let blocked = match state {
+        w::FindingHoldingState::Delivered => false,
+        w::FindingHoldingState::Blocked => true,
+        w::FindingHoldingState::Heard(_) | w::FindingHoldingState::Deferred(_) | w::FindingHoldingState::Settled => {
+            return None;
+        }
+    };
+    Some(needs::Holds::Raised { task: *task, blocked })
+}
+
 /// A finding's holder reason, or another card's reach (client/pages/needs-you.md, 1).
 #[must_use]
 pub fn why(root: &dyn Root, need: Need<'_>) -> Option<needs::Why> {
@@ -416,7 +430,9 @@ pub fn why(root: &dyn Root, need: Need<'_>) -> Option<needs::Why> {
         Need::Finding(card) => card,
     };
     let document = root.pages().needs().findings().document(card.id.project)?;
-    let holds = if let Some(name) = &card.row.area {
+    let holds = if let Some(raised) = raised(&card.row) {
+        raised
+    } else if let Some(name) = &card.row.area {
         needs::Holds::Area { name: name.clone() }
     } else {
         match super::tell::route(document, None) {

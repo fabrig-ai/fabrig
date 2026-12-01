@@ -314,6 +314,7 @@ const ROOT: Root = Root {
             notes: 64,
             preferences: 2048,
             now: 4096,
+            holdings: jig_domain_core::CoreBriefBudgets::HOLDINGS_BYTES,
         },
         // Whole task, pull and review sections, with 768 bytes for other context.
         brief_bytes: 14_592,

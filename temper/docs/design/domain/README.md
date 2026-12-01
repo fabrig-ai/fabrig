@@ -105,12 +105,16 @@ all. Then temper's:
    - `after-landing-storage.md`: after-landing effects, reads and durable records.
 8. **findings.md:** findings as labelled issues read back, matched,
    triaged and closed when their fix clears; QA after landing.
-   - `red-findings.md`: under `wait: landed`, each red after landing a
-     finding blamed on the landing and goal behind it, held until a run
+   - `red-findings.md`: each red after landing a finding blamed on the
+     landing and goal behind it, held until a run
      passes its tests, and shown on that goal and owed by its milestone.
    - `red-repairs.md`: the triager's sorts of a red finding, its blame
      moved, and repair goals, judged by the project's classes in their
      act, capped and judged at their end.
+   - `finding-holdings.md`: each finding a task holds as jig's holding:
+     started by its assignment, heard, owed, deferred or settled, and
+     signalled again by the 30-minute backstop until heard, or raised to
+     the project's owners.
 9. **areas.md:** a project's areas in words and their owners, the
    triager, and how a finding reaches its owner.
    - `escalations.md`: a holder's question to a person over its

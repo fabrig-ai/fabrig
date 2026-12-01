@@ -466,6 +466,7 @@ pub(crate) fn limits() -> Limits {
             notes: 64,
             preferences: 64,
             now: 64,
+            holdings: 128,
         },
         accounts: accounts::Limits {
             accounts: 1,
@@ -1134,6 +1135,7 @@ fn documents_run_has_only_the_live_proofs_committed_progress() {
             host: fleet::HostKind::Engine,
             offered: None,
             outstanding: Box::new([]),
+            holding_offers: Box::new([]),
             turn: Some(TurnProof { turn: 3, cumulative: 0, read: None }),
             terminal: None,
         },
@@ -2021,6 +2023,7 @@ fn documents_question_words_are_bounded_and_answered_questions_end() {
             read: Some(60),
             offered: Some(60),
             outstanding: Box::new([60]),
+            holding_offers: Box::new([]),
             cumulative: 0,
         },
     );
@@ -2778,6 +2781,7 @@ fn watch_core_with_config(config: Config) -> (Core, Limits) {
             host: fleet::HostKind::Engine,
             offered: None,
             outstanding: Box::new([]),
+            holding_offers: Box::new([]),
             turn: None,
             terminal: None,
         },
@@ -3673,7 +3677,7 @@ fn a_run_watch_stays_open_between_attempts_and_the_new_attempt_starts_at_zero() 
     open_run_watch(&mut core, &limits, 30);
     run_text_outputs(&mut core, &limits, 7, 1, 0, b"old");
     core.runs.proof_mut(1).unwrap().terminal =
-        Some(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked });
+        Some(Box::new(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked }));
     watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::HoldTask { task: 1, why: tasks::Hold::Budget }));
     let ended = finish_watch_outputs(&mut core, &limits);
     let Output::Port(Request::Held(held)) = &ended[0] else { panic!("idle run document") };
@@ -4722,7 +4726,7 @@ fn retained_writing_reconciles_public_proof_changes_even_without_watchers() {
             }
             3 => {
                 core.runs.proof_mut(1).unwrap().terminal =
-                    Some(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked });
+                    Some(Box::new(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked }));
             }
             _ => unreachable!(),
         }

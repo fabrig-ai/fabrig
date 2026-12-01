@@ -122,6 +122,10 @@ program or the provider offers neither a sign-in nor a key. A model keeps its
   - *a standing task's Now:* `core.brief_core_budgets.now`, 4,096 bytes in
     both profiles, the room its brief places it whole in
     (`../domain/tasks/standing.md`, section 6);
+  - *a brief's What you hold:* `core.brief_core_budgets.holdings`, 4,096
+    bytes in both profiles, the room its holding lines take
+    (`../domain/engine/briefs.md`, 1.5), an added member: a
+    configuration without it takes that figure;
   - *a resumed conversation's bytes and the hub's turns:* limits, from
     the profile (`limits.md`).
 - **Resources and homes come by adoption,** after the first start, by an

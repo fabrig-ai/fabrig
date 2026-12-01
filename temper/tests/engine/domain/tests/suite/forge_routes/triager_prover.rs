@@ -126,7 +126,7 @@ fn call(world: &mut World, run: &engine::Assignment, name: u64, tool: &[u8], inp
     answer
 }
 
-fn park(world: &mut World, run: &engine::Assignment, name: u64, body: &str) {
+fn park(world: &mut World, run: &engine::Assignment, name: u64, body: &str) -> engine::Assignment {
     let input =
         format!(r#"{{"kind":"search","scopes":[{{"kind":"goal","project":1,"goal":{}}}],"query":"now"}}"#, run.task);
     let answer = call(world, run, name * 10, b"recall", input.as_bytes());
@@ -141,12 +141,17 @@ fn park(world: &mut World, run: &engine::Assignment, name: u64, body: &str) {
         run.task
     );
     call(world, run, name * 10 + 1, b"note", input.as_bytes());
-    world.scripted_read_inbox(run);
-    let row = task(world, run.task);
-    park_after_turn(world, run, row.inbox.last().map(|word| word.number), row.turn);
+    super::goal_closes::park_goal(world, run);
+    let run = if let Some(retry) = red_findings::reminded_run(world, run) {
+        super::goal_closes::park_goal(world, &retry);
+        retry
+    } else {
+        run.clone()
+    };
     until(world, LANDING_TICKS, "role parked", |world| {
         matches!(task(world, run.task).phase, tasks::Phase::Active(tasks::Active::Idle))
     });
+    run
 }
 
 fn next_run(world: &mut World, previous: &engine::Assignment) -> engine::Assignment {
@@ -251,6 +256,8 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
         finding.number
     };
     assert_news(&world, triager.task, None, number, None);
+    let holding = red_findings::findings(&world)[0].holding.as_ref().expect("triager's red holding");
+    assert_eq!((holding.holder, holding.generation), (Some(triager.task), 1));
     assert_eq!(red_findings::news(&world, prover.task).len(), 0);
     until(&mut world, LANDING_TICKS, "change learns the red verdict", |world| {
         matches!(change(world, red).change.state, State::Red { .. })
@@ -260,6 +267,9 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
     let input = format!(r#"{{"act":"hand","number":{number},"area":"tests","why":"a test under test/ fails"}}"#);
     call(&mut world, &triager_run, 304, b"finding", input.as_bytes());
     assert_news(&world, prover.task, Some(b"tests"), number, Some(triager.task));
+    assert!(task(&world, triager.task).connector_holdings.is_empty());
+    let holding = red_findings::findings(&world)[0].holding.as_ref().expect("prover's red holding");
+    assert_eq!((holding.holder, holding.generation), (Some(prover.task), 2));
     park(&mut world, &triager_run, 305, "Handed the red to tests");
 
     let prover_run = next_run(&mut world, &prover);
@@ -277,7 +287,7 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
         matches!(change(&world, red).change.state, State::Red { .. }),
         "the red waits for the repair's tier verdict"
     );
-    park(&mut world, &prover_run, 307, "Repair landed, awaiting its tier verdict");
+    let prover_run = park(&mut world, &prover_run, 307, "Repair landed, awaiting its tier verdict");
     until(&mut world, RUN_TICKS * 2, "repair judged", |world| tier(world).record.sequence == 3);
     assert_eq!(tier(&world).record.failing, temper_engine_domain_forge_tiers::Failures::Tests(Box::new([])));
     tiers::cleared(&mut world, red);
@@ -294,6 +304,12 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
     let reason = format!("repaired by change {repair}");
     let input = format!(r#"{{"act":"drop","number":{number},"reason":"{reason}"}}"#);
     call(&mut world, &prover_run, 308, b"finding", input.as_bytes());
+    let holding = red_findings::findings(&world)[0].holding.as_ref().expect("drop keeps the generation");
+    assert_eq!(
+        (holding.holder, holding.generation, &holding.state, holding.due),
+        (None, 2, &forge_top::HoldingState::Settled, None)
+    );
+    assert!(task(&world, prover.task).connector_holdings.is_empty());
     assert_eq!(crate::findings::finding_holder(&world.root, 1, Some(b"tests")), forge_top::Holder::Task(prover.task));
     tiers::sign_in(&mut world);
     let subject =
@@ -303,6 +319,8 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
     let [row] = document.rows.as_ref() else { panic!("one finding") };
     assert_eq!(row.number, number);
     assert_eq!(row.state, forge_top::FindingState::Dropped);
+    let clearing = row.cleared.as_ref().expect("the passing run cleared the finding");
+    assert_eq!((clearing.tier.as_ref(), clearing.run), (b"slow".as_slice(), 3));
     let input = format!(r#"{{"act":"show","number":{number}}}"#);
     let answer = call(&mut world, &prover_run, 3081, b"finding", input.as_bytes());
     let engine::CallAnswer::Finding(answer) = answer else { panic!("dropped finding") };

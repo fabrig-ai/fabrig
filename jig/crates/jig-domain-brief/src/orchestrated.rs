@@ -63,7 +63,7 @@ pub enum Request {
     /// Release a retained or outstanding connector section.
     Drop { connector: u16, brief: Token, section: Token },
     /// Take sections in order from their owners for the assignment.
-    Complete { brief: Token, order: Box<[Placed]> },
+    Complete { brief: Token, order: Box<[Placed]>, holding_offers: Box<[u64]> },
     /// A required section could not be prepared.
     Failed { brief: Token, why: Missing, failure: Failure },
     /// Admission refused the brief.
@@ -249,7 +249,7 @@ fn begin(
                     return;
                 }
             }
-            Planned::Connector { .. } => {}
+            Planned::Holdings(_) | Planned::Connector { .. } => {}
         }
     }
     let span = u128::from(deadline.saturating_since(env.now).as_nanos());
@@ -268,7 +268,7 @@ fn begin(
     };
     for section in sections {
         let status = match &section {
-            Planned::Core { .. } => Status::Ready,
+            Planned::Core { .. } | Planned::Holdings(_) => Status::Ready,
             Planned::Connector { connector, section } => {
                 out.push(Request::Gather {
                     connector: *connector,
@@ -304,14 +304,14 @@ fn distinct(sections: &[Planned]) -> bool {
     for (index, section) in sections.iter().enumerate() {
         let (connector, token) = match section {
             Planned::Connector { connector, section } => (*connector, section.token),
-            Planned::Core { .. } => continue,
+            Planned::Core { .. } | Planned::Holdings(_) => continue,
         };
         for previous in sections.get(..index).expect("prefix of inventory") {
             match previous {
                 Planned::Connector { connector: owner, section } if *owner == connector && section.token == token => {
                     return false;
                 }
-                Planned::Connector { .. } | Planned::Core { .. } => {}
+                Planned::Connector { .. } | Planned::Core { .. } | Planned::Holdings(_) => {}
             }
         }
     }
@@ -350,7 +350,7 @@ fn update(
         {
             match row {
                 Planned::Connector { section, .. } => section.size = reported,
-                Planned::Core { .. } => unreachable!("matched connector section"),
+                Planned::Core { .. } | Planned::Holdings(_) => unreachable!("matched connector section"),
             }
             *status = Status::Ready;
         }
@@ -409,23 +409,16 @@ fn allocate(domain: &mut Domain, brief: Token, mut active: Active, expired: bool
     for index in 0..active.sections.len() {
         let section = active.sections.get(index).expect("section");
         let allotted = *active.allotted.get(index).expect("allotment");
-        match section {
-            Planned::Core { text, required, .. }
-                if allotted < u32::try_from(text.len()).expect("admitted core text") =>
-            {
-                if *required && !can_cut(text, allotted) {
-                    domain.deadlines.cancel(brief);
-                    fail(
-                        brief,
-                        &active,
-                        Missing::Budget,
-                        permanent(section_name(section), b"does not fit the brief's budget"),
-                        out,
-                    );
-                    return;
-                }
-            }
-            Planned::Core { .. } | Planned::Connector { .. } => {}
+        if !fits_required(section, allotted) {
+            domain.deadlines.cancel(brief);
+            fail(
+                brief,
+                &active,
+                Missing::Budget,
+                permanent(section_name(section), b"does not fit the brief's budget"),
+                out,
+            );
+            return;
         }
     }
     if expired {
@@ -483,13 +476,21 @@ fn allocate(domain: &mut Domain, brief: Token, mut active: Active, expired: bool
     }
 }
 
+fn fits_required(section: &Planned, allotted: u32) -> bool {
+    match section {
+        Planned::Core { text, required, .. } => !required || can_cut(text, allotted),
+        Planned::Holdings(lines) => lines.can_fit(allotted),
+        Planned::Connector { .. } => true,
+    }
+}
+
 fn locate(active: &Active, connector: u16, token: Token) -> Option<u32> {
     for (index, section) in active.sections.iter().enumerate() {
         match section {
             Planned::Connector { connector: owner, section } if *owner == connector && section.token == token => {
                 return u32::try_from(index).ok();
             }
-            Planned::Connector { .. } | Planned::Core { .. } => {}
+            Planned::Connector { .. } | Planned::Core { .. } | Planned::Holdings(_) => {}
         }
     }
     None
@@ -510,7 +511,7 @@ fn drop_one(brief: Token, section: &Planned, out: &mut Queue<Request>) {
         Planned::Connector { connector, section } => {
             out.push(Request::Drop { connector: *connector, brief, section: section.token });
         }
-        Planned::Core { .. } => {}
+        Planned::Core { .. } | Planned::Holdings(_) => {}
     }
 }
 
@@ -531,6 +532,7 @@ fn drop_missing(brief: Token, active: &mut Active, out: &mut Queue<Request>) {
 fn section_name(section: &Planned) -> &'static [u8] {
     match section {
         Planned::Core { kind, .. } => planned::core_name(*kind),
+        Planned::Holdings(_) => planned::core_name(Core::Holdings),
         Planned::Connector { section, .. } => section.name,
     }
 }
@@ -562,6 +564,7 @@ fn fail(brief: Token, active: &Active, why: Missing, failure: Failure, out: &mut
 
 fn complete(brief: Token, active: Active, out: &mut Queue<Request>) {
     let mut order = List::with_capacity(active.sections.len());
+    let mut holding_offers: Box<[u64]> = Box::new([]);
     for (index, section) in active.sections.into_iter().enumerate() {
         let index = u32::try_from(index).expect("bounded section count");
         let status = *active.status.get(index).expect("section status");
@@ -574,6 +577,11 @@ fn complete(brief: Token, active: Active, out: &mut Queue<Request>) {
                     Placed::Core { kind, text: cut_core(kind, text, allotted) }
                 }
             }
+            Planned::Holdings(lines) => {
+                let rendered = lines.render(allotted).expect("admitted holdings section fits");
+                holding_offers = rendered.offered;
+                Placed::Core { kind: Core::Holdings, text: rendered.text }
+            }
             Planned::Connector { connector, section } => match status {
                 Status::Ready => {
                     Placed::Connector { connector, kind: section.kind, token: section.token, size: section.size }
@@ -584,7 +592,7 @@ fn complete(brief: Token, active: Active, out: &mut Queue<Request>) {
         };
         order.push(placed).expect("one placement per section");
     }
-    out.push(Request::Complete { brief, order: order.into_boxed() });
+    out.push(Request::Complete { brief, order: order.into_boxed(), holding_offers });
 }
 
 fn can_cut(text: &[u8], size: u32) -> bool {
@@ -605,6 +613,7 @@ fn cut_core(kind: Core, text: Box<[u8]>, size: u32) -> Box<[u8]> {
         Core::Attempts | Core::TranscriptTail => true,
         Core::Task
         | Core::Now
+        | Core::Holdings
         | Core::Lineage
         | Core::Results
         | Core::Plan
@@ -753,6 +762,7 @@ mod tests {
             outputs(&mut domain, Event::Sized { brief, connector: 2, section, size: 5 }).as_ref(),
             [Request::Complete {
                 brief,
+                holding_offers: Box::new([]),
                 order: Box::new([
                     Placed::Core { kind: Core::Task, text: Box::from(&b"task"[..]) },
                     Placed::Connector { connector: 2, kind: 7, token: section, size: 5 },
@@ -854,6 +864,7 @@ mod tests {
             out.pop(),
             Some(Request::Complete {
                 brief,
+                holding_offers: Box::new([]),
                 order: Box::new([Placed::Missing { connector: 4, kind: 5, why: Missing::Late }]),
             })
         );
@@ -894,6 +905,7 @@ mod tests {
             outputs(&mut domain, Event::Sized { brief, connector: 4, section, size: 38 }).as_ref(),
             [Request::Complete {
                 brief,
+                holding_offers: Box::new([]),
                 order: Box::new([Placed::Connector { connector: 4, kind: 5, token: section, size: 38 }]),
             }]
         );
@@ -968,6 +980,7 @@ mod tests {
             complete.as_ref(),
             [Request::Complete {
                 brief: RUN,
+                holding_offers: Box::new([]),
                 order: Box::new([
                     Placed::Connector { connector: FIRST, kind: FIRST_KIND, token: SHARED, size: SECTION_LIMIT },
                     Placed::Missing { connector: SECOND, kind: SECOND_KIND, why: Missing::Failed },

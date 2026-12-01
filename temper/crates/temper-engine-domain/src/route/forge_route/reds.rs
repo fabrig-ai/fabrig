@@ -84,7 +84,7 @@ pub(crate) fn check_results(
             body,
         ) {
             Ok(forge::CheckFlake::Filed(write)) => {
-                drop(findings::commit(domain, env, decision, write, false));
+                drop(findings::commit(domain, env, decision, write, findings::Notice::Finding));
             }
             Ok(forge::CheckFlake::Counted(write)) => {
                 domain.forge.commit_finding(&env.limits.forge, write, &mut out);

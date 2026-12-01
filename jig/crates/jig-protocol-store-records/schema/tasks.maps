@@ -320,7 +320,7 @@ enum DeferUntil = d::DeferUntil { at { at via s::wall } }
 record Deferral = d::Deferral { since via s::wall }
 record Heard = d::Heard { at via s::wall }
 record HoldingState by hand
-record ConnectorHolding = d::ConnectorHolding
+record ConnectorHolding = d::ConnectorHolding { started via s::wall }
 record QuestionOffer = d::QuestionOffer { since via s::wall }
 record QuestionCredit = d::QuestionCredit
 record NoticeCredit = d::NoticeCredit

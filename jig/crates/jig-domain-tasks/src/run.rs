@@ -830,12 +830,10 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     if words {
         task_mut(domain, number).expect("idle words task").record.tries = previous_tries;
     }
-    let nothing_awaited = end_kind == crate::EndKind::Parked
-        && !narrowed
-        && !park
-        && !defer_wake
-        && nothing_awaited(domain, record(domain, number).expect("answered task live"));
-    let closer = crate::closer::named(record(domain, number).expect("answered task live"));
+    let row = record(domain, number).expect("answered task live");
+    let rule = if crate::closer::named(row) { NothingAwaitedFor::Closer } else { NothingAwaitedFor::Notice };
+    let nothing_awaited =
+        end_kind == crate::EndKind::Parked && !narrowed && !park && !defer_wake && nothing_awaited(domain, row, rule);
     if nothing_awaited {
         task_mut(domain, number).expect("idle task live").record.tries = previous_tries;
     }
@@ -845,10 +843,9 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         crate::domain::activate(domain, number, out);
     }
     if nothing_awaited && record(domain, number).expect("idle task live").phase == Phase::Active(Active::Idle) {
-        if closer {
-            crate::closer::ask(domain, number, out);
-        } else {
-            out.push(Request::NothingAwaitedDue { task: number });
+        match rule {
+            NothingAwaitedFor::Closer => crate::closer::ask(domain, number, out),
+            NothingAwaitedFor::Notice => out.push(Request::NothingAwaitedDue { task: number }),
         }
     }
     if parked && kept.owes && record(domain, number).expect("owing task live").phase == Phase::Active(Active::Idle) {
@@ -1077,12 +1074,20 @@ fn words_left_unrecorded(domain: &mut Domain, number: u64) -> bool {
 pub(crate) const NOTHING_AWAITED_WORDS: &[u8] =
     b"Nothing more will come: your delegates have ended and no question waits. Finish with your result.";
 
-pub(crate) fn nothing_awaited(domain: &Domain, row: &crate::TaskRecord) -> bool {
+/// A connector holding waits for the task's end, not the other way round for a closer
+/// (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NothingAwaitedFor {
+    Closer,
+    Notice,
+}
+
+pub(crate) fn nothing_awaited(domain: &Domain, row: &crate::TaskRecord, rule: NothingAwaitedFor) -> bool {
     if row.phase != Phase::Active(Active::Idle)
         || row.flags.result_conversation()
         || !ends::for_record(row).finishes_alone()
         || !row.questions.is_empty()
-        || !row.connector_holdings.is_empty()
+        || (rule == NothingAwaitedFor::Notice && !row.connector_holdings.is_empty())
         || !row.delegates.is_empty()
     {
         return false;
@@ -1120,7 +1125,11 @@ pub(crate) fn nothing_awaited_notice(
     out: &mut Queue<Request>,
 ) {
     let Some(row) = record(domain, number) else { return };
-    if !nothing_awaited(domain, row) || crate::closer::named(row) || message == 0 || message <= row.last_message {
+    if !nothing_awaited(domain, row, NothingAwaitedFor::Notice)
+        || crate::closer::named(row)
+        || message == 0
+        || message <= row.last_message
+    {
         return;
     }
     let word = crate::Word {

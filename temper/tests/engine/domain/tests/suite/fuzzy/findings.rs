@@ -1,4 +1,5 @@
-//! A seed replays owner changes, standing, filings, hand-offs and triage (domain/areas.md, 8).
+//! A seed replays ownership, triage and delivery (domain/areas.md, 8; domain/finding-holdings.md, 11).
+mod holdings;
 use crate::findings as f;
 use crate::findings::{finding_read, findings_document};
 use f::home;
@@ -185,6 +186,7 @@ fn check(
 struct Replay {
     findings: Vec<(u32, forge::FindingAnswer)>,
     news: Vec<(u64, u64, Box<[u8]>)>,
+    delivery: Vec<forge::FindingHolding>,
 }
 pub(super) fn scenario() -> (Driver, engine::Assignment, u64, u64) {
     let (mut driver, run) = f::driver();
@@ -243,14 +245,17 @@ fn run(seed: u64) -> Replay {
     let mut rng = Rng::new(seed);
     let mut heard = BTreeSet::new();
     let mut sent = Vec::new();
+    let mut evidence = holdings::Evidence::default();
     f::settings(&mut driver, Some(f::area(s::AreaOwner::Task(run.task))), Some(s::AreaOwner::Role(0)));
     f::application(&mut driver, Application::FileFinding(f::file(Some(b"tests"))));
     check(&driver, &mut heard, &mut sent, None);
+    evidence.check(&driver, seed, "setup");
     home::adopt(&mut driver, home::TESTS);
     check(&driver, &mut heard, &mut sent, None);
+    evidence.check(&driver, seed, "setup");
     let mut ended = false;
     let mut has_tests = true;
-    for _ in 0..80 {
+    for turn in 0..80 {
         let draw = rng.below(5);
         let owner = match draw {
             0 => s::AreaOwner::Task(run.task),
@@ -284,6 +289,10 @@ fn run(seed: u64) -> Replay {
                         },
                     ),
                 );
+                // Drive the terminal too: ownership moves at the task's end,
+                // not when cancellation starts closing the active attempt.
+                driver.send(temper_engine_domain_world::protocol::shutdown(Token::new(7), run.task, run.attempt, 0));
+                driver.settle();
                 ended = true;
             }
             9 => move_areas(&mut driver, &mut has_tests),
@@ -322,6 +331,7 @@ fn run(seed: u64) -> Replay {
             }
         }
         check(&driver, &mut heard, &mut sent, before_save.as_ref());
+        evidence.check(&driver, seed, (turn, step));
     }
     let doc = findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false });
     Replay {
@@ -331,6 +341,7 @@ fn run(seed: u64) -> Replay {
             .map(|row| (row.number, finding_read(&driver.root, 1, row.number).expect("final finding")))
             .collect(),
         news: sent,
+        delivery: holdings::exercise(seed),
     }
 }
 #[test]
