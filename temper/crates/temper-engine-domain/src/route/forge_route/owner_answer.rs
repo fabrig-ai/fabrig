@@ -2,8 +2,8 @@
 //! (temper/docs/design/domain/forge/temper-dir.md, 5.2–5.3).
 use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_core as core;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::people as people;
+use jig_domain_core_vocabulary::tasks as tasks;
 use skein_lib::Env;
 use temper_engine_domain_forge as forge;
 

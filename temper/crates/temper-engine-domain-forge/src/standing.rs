@@ -362,22 +362,8 @@ impl Domain {
             TemperDirCheck::Passed { ci, .. } | TemperDirCheck::GoalPassed { ci, .. } => ci.touched,
             TemperDirCheck::Pending | TemperDirCheck::Uncovered => false,
         };
-        let project = repository.project;
-        let forge = repository.provider.forge;
-        let needs_owner = if ci {
-            self.signers(project, forge) == &crate::Signers::Owners
-        } else {
-            evidence.sign_off && self.temper_dir_sign_off_in_force(project, forge)
-        };
-        if needs_owner {
-            Some(Criterion::Approval {
-                role: jig_domain_core_vocabulary::people::Role::Owner.number(),
-                people: 1,
-                freshness: JudgeFreshness::Clean,
-            })
-        } else {
-            None
-        }
+        let needs_owner = ci || (evidence.sign_off && self.temper_dir_sign_off_in_force(repository.project));
+        if needs_owner { Some(Criterion::TemperDirOwner) } else { None }
     }
 
     fn landing_criteria(

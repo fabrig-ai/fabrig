@@ -40,8 +40,8 @@ const COPY_SUBJECT_BIT: u64 = 1 << 63;
 
 /// A chat stops accepting offers and following work at the start of its close.
 #[must_use]
-pub const fn copy_closed(phase: &jig_domain_tasks::Phase, grace: bool) -> bool {
-    use jig_domain_tasks::{Phase, Was};
+pub const fn copy_closed(phase: &jig_domain_core_vocabulary::tasks::Phase, grace: bool) -> bool {
+    use jig_domain_core_vocabulary::tasks::{Phase, Was};
     grace
         || match phase {
             Phase::Closing(_) | Phase::Held { was: Was::Closing(_), .. } | Phase::Ended(_) => true,

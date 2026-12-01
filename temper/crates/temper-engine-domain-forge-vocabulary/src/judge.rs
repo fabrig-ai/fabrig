@@ -11,7 +11,7 @@ use temper_engine_domain_forge_change as change;
 
 use crate::{ChangeEvidence, Repository, SignOff};
 
-const OWNER: u32 = jig_domain_people::Role::Owner.number();
+const OWNER: u32 = jig_domain_core_vocabulary::people::Role::Owner.number();
 
 /// Which prior head can still carry a gate or review verdict.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
