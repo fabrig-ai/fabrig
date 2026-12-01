@@ -3,6 +3,8 @@
 
 use std::{collections::BTreeMap, io, path::Path, process::Command};
 
+use sha2::{Digest, Sha256};
+
 use crate::snapshot::{Snapshot, Stored};
 
 /// Repository-relative roots for released format fixtures.
@@ -14,6 +16,36 @@ pub const FORMATS: [&str; 3] = [
 
 /// Repository-relative names and the exact bytes kept at each path.
 pub type Files = BTreeMap<String, Vec<u8>>;
+
+const SETTINGS_ROOT: &str = "temper/crates/temper-client-tools/formats/settings/";
+
+/// One edit in a fold: a path relative to `settings/` and its SHA-256 digests.
+pub struct FixtureEdit {
+    pub path: &'static str,
+    pub before: &'static str,
+    /// `None` requires the path to be gone.
+    pub after: Option<&'static str>,
+}
+
+/// The pre-release fold of settings format 2 into 1. Once landed, the base
+/// no longer matches these before-digests (file-formats.status.md, Departs 7).
+pub const SETTINGS_FOLD: &[FixtureEdit] = &[
+    FixtureEdit {
+        path: "1/sets.json",
+        before: "6e63fe0d37df3e2b2a6f998cf42e353d92482237078259c1fa5239e0545f03b1",
+        after: Some("bca779c2a7261227640218b0fad9e77213f6235c8d5c83d4cef80ade43056569"),
+    },
+    FixtureEdit {
+        path: "2/edits-and-overlays.json",
+        before: "8e7fe71466dae28499f5b5f0b207d1bbb68957d2eed79e03d2c096f334cd0439",
+        after: None,
+    },
+    FixtureEdit {
+        path: "2/sets.json",
+        before: "1cecd3027fd539c945ad2d6063c2ea3de8093385ab444d6865bc2943dc584c87",
+        after: None,
+    },
+];
 
 /// Run Git at `root` and return its stdout unchanged.
 ///
@@ -93,9 +125,27 @@ pub fn current(snapshot: &Snapshot, base: &Files) -> Files {
         .collect()
 }
 
-/// Find any released fixture whose bytes or path did not survive.
+fn has_digest(bytes: &[u8], digest: &str) -> bool {
+    format!("{:x}", Sha256::digest(bytes)) == digest
+}
+
+fn matches_fold(base: &Files, tree: &Files, fold: &[FixtureEdit]) -> bool {
+    fold.iter().all(|edit| {
+        let path = format!("{SETTINGS_ROOT}{}", edit.path);
+        base.get(&path).is_some_and(|bytes| has_digest(bytes, edit.before))
+            && match (edit.after, tree.get(&path)) {
+                (Some(digest), Some(bytes)) => has_digest(bytes, digest),
+                (None, None) => true,
+                (Some(_), None) | (None, Some(_)) => false,
+            }
+    })
+}
+
+/// Find any released fixture whose bytes or path did not survive, except
+/// edits in a fold matched in full against the base and the tree.
 #[must_use]
-pub fn check(base: &Files, tree: &Files) -> Vec<String> {
+pub fn check(base: &Files, tree: &Files, fold: &[FixtureEdit]) -> Vec<String> {
+    let fold_matches = matches_fold(base, tree, fold);
     let mut failures = Vec::new();
     for (path, bytes) in base {
         if !FORMATS.iter().any(|root| path.starts_with(root)) {
@@ -106,6 +156,11 @@ pub fn check(base: &Files, tree: &Files) -> Vec<String> {
             Some(_) => "changed",
             None => "removed",
         };
+        if fold_matches
+            && path.strip_prefix(SETTINGS_ROOT).is_some_and(|name| fold.iter().any(|edit| edit.path == name))
+        {
+            continue;
+        }
         failures.push(format!("{path}: {change} since its release; a format's fixtures are never edited"));
     }
     failures
