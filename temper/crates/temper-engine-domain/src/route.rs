@@ -458,7 +458,6 @@ pub(crate) fn route_engine_requests(
                     &record
                 {
                     domain.work_settings.keep(set.clone());
-                    domain.forge_charters.keep(set);
                 }
                 if let core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)) = &record
                     && domain.brief_document_titles.contains_key(&row.number)
@@ -525,7 +524,6 @@ pub(crate) fn route_engine_requests(
                 })) = &key
                 {
                     domain.work_settings.erase(*project, *revision);
-                    domain.forge_charters.forget(*project, *revision);
                 }
                 temper_engine_domain_views::parts::erased(&mut domain.parts, &key, &note_projects);
                 if let core::Key::Accounts(jig_domain_core_vocabulary::accounts::Key::Account { number }) = &key {

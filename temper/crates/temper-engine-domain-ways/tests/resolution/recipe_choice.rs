@@ -5,10 +5,10 @@
     reason = "ordinary tests build and inspect named choices"
 )]
 
-use jig_domain_core_vocabulary::{Charter, Model, Speed};
+use jig_domain_core_vocabulary::{Model, Speed};
 use jig_domain_tasks::{CharterModels, DeclaredSpeed, Domain, Kept, LlmChoice, LlmLater, ModelEffort, Models};
 use skein_lib::Name;
-use temper_engine_domain_ways::work::models::recipe_choice;
+use temper_engine_domain_ways::work::models::{Offers, recipe_choice};
 use temper_protocol_temper_dir::read_llm;
 
 pub(super) const CHARTER: u32 = 1;
@@ -24,7 +24,7 @@ const ONLY_ALT: Models = Models::Named(0b0100);
 pub(super) struct Fixture {
     pub(super) tasks: Domain,
     pub(super) catalogue: [Model; 4],
-    pub(super) charter: Charter,
+    pub(super) charters: Offers,
 }
 
 impl Fixture {
@@ -67,12 +67,15 @@ impl Fixture {
             Box::new([version]),
             Box::new(catalogue.each_ref().map(|model| u8::try_from(model.efforts.len()).unwrap())),
         );
-        Self { tasks, catalogue, charter }
+        let mut charters = Offers::new();
+        charters.push(&charter);
+        Self { tasks, catalogue, charters }
     }
 
     fn choice(&self, source: &str, models: Models) -> (Option<LlmChoice>, Vec<String>) {
         let named = read_llm(source.as_bytes()).unwrap();
-        let (kept, ignored) = recipe_choice(&self.catalogue, &self.charter, models, &named);
+        let (kept, ignored) =
+            recipe_choice(&self.catalogue, self.charters.view().get(CHARTER).unwrap(), models, &named);
         if let Some(choice) = &kept {
             assert_eq!(self.tasks.check_llm(CHARTER, models, choice), Ok(()));
         }

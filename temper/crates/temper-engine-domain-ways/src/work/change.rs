@@ -1,4 +1,5 @@
 //! A change task takes its recorded policy from its recipe (temper/docs/design/protocol/way-file.md, 7.1).
+use super::models;
 use crate::resolving::RECIPE_OFFERS;
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -21,39 +22,12 @@ pub struct RecordedChange {
 /// The offered settings and recorded binding selected by the caller.
 #[derive(Clone, Copy, Debug)]
 pub struct Policy<'a> {
-    pub charters: &'a [jig_domain_contract::settings::CharterFacts],
+    pub charters: models::View<'a>,
+    pub reviewer: Option<&'a dir::FloorReviewer>,
     pub models: &'a [jig_domain_core_vocabulary::Model],
     pub set: Option<&'a ProjectCharters>,
     pub work: Option<&'a [u8]>,
     pub exit: Option<&'a [u8]>,
-}
-
-pub(crate) fn charter_named<'a>(
-    facts: &'a [jig_domain_contract::settings::CharterFacts],
-    name: &[u8],
-) -> Option<&'a Charter> {
-    let mut found: Option<&Charter> = None;
-    for entry in facts {
-        if let Some(charter) = entry.offered.as_deref()
-            && charter.name.as_deref() == Some(name)
-            && match found {
-                Some(found) => charter.number < found.number,
-                None => true,
-            }
-        {
-            found = Some(charter);
-        }
-    }
-    found
-}
-
-fn offered(facts: &[jig_domain_contract::settings::CharterFacts], number: u32) -> Option<&Charter> {
-    for entry in facts {
-        if entry.made.number == number {
-            return entry.offered.as_deref();
-        }
-    }
-    None
 }
 
 /// A named offer supplies its exit for charter references. A legacy offer
@@ -83,7 +57,10 @@ pub fn read(
         },
     };
     let mut gates = List::with_capacity(u32::try_from(raw.gates.len()).ok()?);
-    let reviewer = offered(policy.charters, reviewer);
+    let reviewer = match policy.reviewer {
+        Some(words) if policy.charters.get(reviewer).is_some() => Some((reviewer, words)),
+        Some(_) | None => None,
+    };
     for gate in raw.gates {
         let charter = gate_charter(policy, reviewer, gate.charter, gate.lens.is_some() || gate.llm.is_some())?;
         let llm = choice(policy, context.authority.models, &charter, gate.llm.as_ref());
@@ -151,13 +128,13 @@ fn choice(
 ) -> Option<tasks::LlmChoice> {
     let named = named?;
     let charter = match charter {
-        WayCharter::Deployment(number) => offered(policy.charters, *number)?,
-        WayCharter::Project(name) => charter_named(policy.charters, &project_charter(policy.set?, name)?.settings)?,
+        WayCharter::Deployment(number) => policy.charters.get(*number)?,
+        WayCharter::Project(name) => policy.charters.named(&project_charter(policy.set?, name)?.settings)?,
         WayCharter::Composed { way, recipe } => {
-            charter_named(policy.charters, &policy.set?.composed_named(way, recipe)?.settings)?
+            policy.charters.named(&policy.set?.composed_named(way, recipe)?.settings)?
         }
     };
-    super::models::offered_choice(policy.models, charter, models, named).0
+    models::offered_choice(policy.models, charter, models, named).0
 }
 
 #[expect(clippy::manual_find, reason = "step code scans the retained set without a closure")]
@@ -172,14 +149,16 @@ fn project_charter<'a>(set: &'a ProjectCharters, name: &[u8]) -> Option<&'a Proj
 
 fn gate_charter(
     policy: Policy<'_>,
-    reviewer: Option<&Charter>,
+    reviewer: Option<(u32, &dir::FloorReviewer)>,
     selected: dir::GateCharter,
     separate: bool,
 ) -> Option<WayCharter> {
-    if let Some(reviewer) = reviewer
-        && copies_reviewer(&selected, &ReviewerWords::of(reviewer), charter_files(policy.set), separate)
-    {
-        return Some(WayCharter::Deployment(reviewer.number));
+    if let Some((number, words)) = reviewer {
+        let words =
+            ReviewerWords { name: words.name.as_deref(), instructions: &words.instructions, parts: &words.parts };
+        if copies_reviewer(&selected, &words, charter_files(policy.set), separate) {
+            return Some(WayCharter::Deployment(number));
+        }
     }
     charter(policy, selected)
 }
@@ -276,9 +255,7 @@ fn landing(ci: bool, up_to_date: bool, approvals: Box<[dir::Approval]>) -> WayRe
 fn charter(policy: Policy<'_>, choice: dir::GateCharter) -> Option<WayCharter> {
     match choice.scope {
         dir::CharterScope::Project => Some(WayCharter::Project(choice.name)),
-        dir::CharterScope::Deployment => {
-            Some(WayCharter::Deployment(charter_named(policy.charters, &choice.name)?.number))
-        }
+        dir::CharterScope::Deployment => Some(WayCharter::Deployment(policy.charters.named(&choice.name)?.number())),
         dir::CharterScope::Composed => {
             let exit = match policy.exit {
                 Some(way) => way,

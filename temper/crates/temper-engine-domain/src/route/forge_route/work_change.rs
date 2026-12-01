@@ -301,16 +301,16 @@ fn tool_values(
         };
     }
     if let Some(number) = change.producer {
-        let Some(charter) = domain.forge_charters.charter(number) else {
+        let Some(charter) = domain.work_settings.offered(number) else {
             return Err(ChangeRefused::Refusal(tasks::Refusal::Executor));
         };
-        let Some(name) = &charter.name else {
+        let Some(name) = charter.name() else {
             return Err(ChangeRefused::Refusal(tasks::Refusal::Executor));
         };
         if !context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Charter(number)) {
             return Err(ChangeRefused::Refusal(tasks::Refusal::Executor));
         }
-        recipe.producer = Some(dir::GateCharter { name: name.clone(), scope: dir::CharterScope::Deployment });
+        recipe.producer = Some(dir::GateCharter { name: name.into(), scope: dir::CharterScope::Deployment });
     }
     let mut llm = change.llm.clone();
     let charters = domain.forge.charters();
@@ -331,7 +331,7 @@ pub(super) fn model_hints(
     for (number, role, choice) in
         [(producer, b"producer".as_slice(), &mut llm.producer), (review, b"review", &mut llm.review)]
     {
-        filter_change_choice(domain.forge_charters.charter(number), domain.models(), allowed, role, choice, ignored);
+        filter_change_choice(domain.work_settings.offered(number), domain.models(), allowed, role, choice, ignored);
     }
 }
 
@@ -339,7 +339,10 @@ fn producer(domain: &Domain, binding: Binding<'_>, producer: Option<&dir::GateCh
     let Some(choice) = producer else { return Ok(domain.forge.charters().change) };
     let reference = match choice.scope {
         dir::CharterScope::Deployment => {
-            return domain.forge_charters.named(&choice.name).ok_or(ChangeRefused::Refusal(tasks::Refusal::Executor));
+            return domain
+                .work_settings
+                .offered_named(&choice.name)
+                .ok_or(ChangeRefused::Refusal(tasks::Refusal::Executor));
         }
         dir::CharterScope::Project => tasks::CharterRef::Project(choice.name.clone()),
         dir::CharterScope::Composed => {
@@ -347,7 +350,7 @@ fn producer(domain: &Domain, binding: Binding<'_>, producer: Option<&dir::GateCh
         }
     };
     let refused = ChangeRefused::Refusal(tasks::Refusal::Executor);
-    let Some(set) = domain.forge_charters.set(binding.project, binding.revision) else { return Err(refused) };
+    let Some(set) = domain.work_settings.set(binding.project, binding.revision) else { return Err(refused) };
     let settings = match reference {
         tasks::CharterRef::Project(name) => {
             let mut found = None;
@@ -365,5 +368,5 @@ fn producer(domain: &Domain, binding: Binding<'_>, producer: Option<&dir::GateCh
         },
     };
     let Some(settings) = settings else { return Err(refused) };
-    domain.forge_charters.named(settings).ok_or(refused)
+    domain.work_settings.offered_named(settings).ok_or(refused)
 }

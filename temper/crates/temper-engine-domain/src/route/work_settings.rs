@@ -1,32 +1,72 @@
 //! Settings offered to work at the accepted revision (domain/ways/README.md, 4–5).
 use alloc::boxed::Box;
-use jig_domain_contract::settings::{self, Charter, ProjectCharters, Template};
-use skein_lib::Map;
+use jig_domain_contract::settings;
+use jig_domain_core_vocabulary::{ProjectCharters, Template, authority::Rules};
+use skein_lib::{List, Map};
+use temper_engine_domain_ways::work::models::{Offer, Offers, View};
 
 #[derive(Debug, Hash)]
 pub(crate) struct WorkSettings {
-    current: Option<Box<settings::Values>>,
-    projects: Box<[settings::Project]>,
+    accepted: bool,
+    offered: Offers,
+    rules: Rules,
+    templates: Box<[Template]>,
+    projects: Box<[Project]>,
     sets: Map<(u32, u64), ProjectCharters>,
 }
 
+#[derive(Debug, Hash)]
+struct Project {
+    number: u32,
+    name: Option<Box<str>>,
+    templates: Box<[jig_domain_contract::ops::party::TemplateOverride]>,
+}
+
 impl WorkSettings {
-    pub(crate) fn new() -> Self {
-        Self { current: None, projects: Box::default(), sets: Map::uncapped() }
+    pub(crate) fn new(defaults: &jig_domain_core_vocabulary::settings::Defaults) -> Self {
+        let mut offered = Offers::new();
+        for charter in &defaults.charters {
+            offered.push(charter);
+        }
+        Self {
+            accepted: false,
+            offered,
+            rules: defaults.rules.clone(),
+            templates: Box::default(),
+            projects: Box::default(),
+            sets: Map::uncapped(),
+        }
     }
 
     pub(super) fn revision(&mut self, facts: &settings::Facts) {
-        self.current = Some(Box::new(facts.current.clone()));
-        self.projects.clone_from(&facts.projects);
-        self.sets = Map::uncapped();
-        for project in &mut self.projects {
-            if let Some(set) = project.charter_set.take() {
-                self.sets.insert((set.project, set.revision), *set).expect("one current set per project");
-            }
-            for set in core::mem::replace(&mut project.older_charter_sets, Box::new([])) {
-                self.sets.insert((set.project, set.revision), set).expect("bounded by live work");
+        let mut offered = Offers::new();
+        for charter in &facts.current.charters {
+            if let Some(charter) = &charter.offered {
+                offered.push(charter);
             }
         }
+        self.offered = offered;
+        self.rules.clone_from(&facts.current.rules);
+        self.templates.clone_from(&facts.current.templates);
+        let mut projects = List::uncapped();
+        self.sets = Map::uncapped();
+        for project in &facts.projects {
+            projects
+                .push(Project {
+                    number: project.number,
+                    name: project.name.clone(),
+                    templates: project.template_overrides.clone(),
+                })
+                .expect("one per project");
+            if let Some(set) = &project.charter_set {
+                self.keep(set.as_ref().clone());
+            }
+            for set in &project.older_charter_sets {
+                self.keep(set.clone());
+            }
+        }
+        self.projects = projects.into_boxed();
+        self.accepted = true;
     }
 
     pub(super) fn keep(&mut self, set: ProjectCharters) {
@@ -53,7 +93,7 @@ impl WorkSettings {
     }
 
     #[expect(clippy::manual_find, reason = "step code scans project settings without a closure")]
-    fn project(&self, project: u32) -> Option<&settings::Project> {
+    fn project(&self, project: u32) -> Option<&Project> {
         for facts in &self.projects {
             if facts.number == project {
                 return Some(facts);
@@ -63,12 +103,17 @@ impl WorkSettings {
     }
 
     pub(super) fn minimum_spend(&self) -> u64 {
-        self.current.as_deref().expect("work follows the settings revision notice").rules.minimum_run_spend
+        assert!(self.accepted, "work follows the settings revision notice");
+        self.rules.minimum_run_spend
+    }
+
+    pub(super) fn rules(&self) -> &Rules {
+        &self.rules
     }
 
     #[expect(clippy::manual_find, reason = "step code scans templates without a closure")]
     pub(super) fn template(&self, number: u32) -> Option<&Template> {
-        for template in &self.current.as_deref()?.templates {
+        for template in &self.templates {
             if template.number == number {
                 return Some(template);
             }
@@ -77,43 +122,32 @@ impl WorkSettings {
     }
 
     pub(super) fn project_templates(&self, project: u32) -> Box<[Template]> {
-        let Some(current) = &self.current else { return Box::new([]) };
         let overrides = match self.project(project) {
-            Some(facts) => facts.template_overrides.as_ref(),
+            Some(facts) => facts.templates.as_ref(),
             None => &[],
         };
-        jig_domain_core::settings::templates::merged(&current.templates, overrides)
+        jig_domain_core_vocabulary::settings::templates::merged(&self.templates, overrides)
     }
 
-    pub(crate) fn charters(&self) -> &[settings::CharterFacts] {
-        match &self.current {
-            Some(current) => &current.charters,
-            None => &[],
-        }
+    pub(super) fn charters(&self) -> View<'_> {
+        if self.accepted { self.offered.view() } else { View::EMPTY }
     }
 
-    pub(crate) fn charter(&self, number: u32) -> Option<&Charter> {
-        for charter in self.charters() {
-            if charter.made.number == number {
-                return charter.offered.as_deref();
-            }
-        }
-        None
+    pub(super) fn charter(&self, number: u32) -> Option<Offer<'_>> {
+        self.charters().get(number)
     }
 
-    pub(crate) fn charter_named(&self, name: &[u8]) -> Option<u32> {
-        let mut lowest = None;
-        for facts in self.charters() {
-            if let Some(charter) = &facts.offered
-                && charter.name.as_deref() == Some(name)
-            {
-                lowest = Some(match lowest {
-                    Some(old) => u32::min(old, charter.number),
-                    None => charter.number,
-                });
-            }
-        }
-        lowest
+    // Forge decisions can read the supplied defaults during restore, before work can use them.
+    pub(super) fn offered(&self, number: u32) -> Option<Offer<'_>> {
+        self.offered.view().get(number)
+    }
+
+    pub(super) fn offered_named(&self, name: &[u8]) -> Option<u32> {
+        self.offered.first_named(name)
+    }
+
+    pub(super) fn charter_named(&self, name: &[u8]) -> Option<u32> {
+        Some(self.charters().named(name)?.number())
     }
 }
 
@@ -152,6 +186,7 @@ pub(super) fn policy<'a>(
     }
     temper_engine_domain_ways::work::change::Policy {
         charters: kept.charters(),
+        reviewer: domain.forge.deployment_charters().reviewer.as_ref(),
         models: &domain.models,
         set: kept.set(
             context.project,

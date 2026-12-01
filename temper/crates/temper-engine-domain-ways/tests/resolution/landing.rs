@@ -585,21 +585,24 @@ fn read_policy(
     text: &[u8],
     reviewer: u32,
 ) -> Option<temper_engine_domain_ways::work::change::RecordedChange> {
-    use jig_domain_contract::settings::CharterFacts;
     use temper_engine_domain_ways::work::change::{self, Policy};
-    let mut charters = skein_lib::List::uncapped();
+    let mut charters = temper_engine_domain_ways::work::models::Offers::new();
     for &number in &core.current.offered_charters() {
-        if let Some(offered) = core.charter(number).cloned() {
-            charters
-                .push(CharterFacts { made: offered.clone(), offered: Some(Box::new(offered)), overlay: None })
-                .unwrap();
+        if let Some(offered) = core.charter(number) {
+            charters.push(offered);
         }
     }
+    let words = core.charter(reviewer).map(|charter| temper_protocol_temper_dir::FloorReviewer {
+        name: charter.name.clone(),
+        instructions: charter.policy.instructions.clone(),
+        parts: charter.parts.clone(),
+    });
     let revision = context.work_charters.unwrap_or_else(|| core.project_charters(context.project));
     let set = core.project_charter_set(context.project, revision);
     change::read(
         Policy {
-            charters: charters.as_slice(),
+            charters: charters.view(),
+            reviewer: words.as_ref(),
             models: &core.settings.models,
             set,
             work: context.recipes.as_ref().map(|work| work.name.as_ref()),

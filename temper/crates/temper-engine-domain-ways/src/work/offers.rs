@@ -180,7 +180,7 @@ pub fn offerings(
     refused: Option<Box<[u8]>>,
     limit: usize,
     set: Option<&ProjectCharters>,
-    charters: &[jig_domain_contract::settings::CharterFacts],
+    charters: super::models::View<'_>,
     models: &[jig_domain_core_vocabulary::Model],
 ) -> WorkWays {
     let catalog = match catalog {
@@ -234,7 +234,7 @@ enum PreviewCharters<'a> {
 }
 
 fn ignored_recipes(
-    charters: &[jig_domain_contract::settings::CharterFacts],
+    charters: super::models::View<'_>,
     models: &[jig_domain_core_vocabulary::Model],
     bindings: PreviewCharters<'_>,
     way: &[u8],
@@ -245,7 +245,7 @@ fn ignored_recipes(
     for recipe in recipes {
         let method::Executor::Agent { charter, llm: Some(llm), .. } = &recipe.executor else { continue };
         let Some(name) = settings_name(bindings, way, &recipe.name, charter) else { continue };
-        let Some(settings) = super::change::charter_named(charters, name) else { continue };
+        let Some(settings) = charters.named(name) else { continue };
         let (_, parts) = super::models::recipe_choice(models, settings, tasks::Models::All, llm);
         if !parts.is_empty() {
             lines.push(ignored_line(&recipe.name, &parts)).expect("room for a recipe's ignored line");

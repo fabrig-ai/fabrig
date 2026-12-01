@@ -81,7 +81,6 @@ pub(super) fn worker_figures(domain: &Domain, env: &Env<Limits>, decision: &mut 
 
 fn revision(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, facts: &Facts) {
     domain.give_deployment_charters(&facts.current.charters);
-    domain.forge_charters.revision(facts);
     if !domain.opened {
         let mut revision = 1;
         for application in &facts.applications {

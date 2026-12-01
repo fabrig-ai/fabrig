@@ -134,7 +134,6 @@ pub struct Domain {
     pub(crate) job_workspaces: Map<u64, crate::boundary::JobWorkspace>,
     pub(crate) push_claims: Map<u64, forge_route::push_admission::Claim>,
     pub(crate) forge: forge::Domain,
-    pub(crate) forge_charters: forge_route::project_charters::Book,
     pub(crate) forge_limit_holds: Map<u64, forge_route::limit_holds::Waiting>,
     /// Last saved unavailable phase, without retaining ended tasks (domain/landing-liveness.md, 4).
     pub(crate) landing_unavailable: Map<u64, forge_route::LandingUnavailable>,
@@ -779,7 +778,7 @@ impl Domain {
         };
         let models = catalogue::rows(&model_catalogue);
         let connectors = u32::try_from(config.core.connectors.len()).expect("bounded connectors");
-        let forge_charters = forge_route::project_charters::Book::new(&config.core.defaults);
+        let work_settings = crate::route::work_settings::WorkSettings::new(&config.core.defaults);
         let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         let status = crate::engine::status(&mut engine, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits });
         forge.give_deployment_charters(crate::deployment_charters::snapshot_preview(
@@ -801,7 +800,7 @@ impl Domain {
             status,
             settings_head: 0,
             area_tasks: Map::uncapped(),
-            work_settings: crate::route::work_settings::WorkSettings::new(),
+            work_settings,
             limit_revision: None,
             settings_kept: Box::default(),
             settings_unnamed: Box::default(),
@@ -903,7 +902,6 @@ impl Domain {
             catch_up_reading: Map::uncapped(),
             status_reading: Map::uncapped(),
             next_status_owner: 0,
-            forge_charters,
             forge_limit_holds: Map::with_capacity(limits.tasks.tasks),
             landing_unavailable: Map::with_capacity(limits.tasks.tasks),
             forge_left: Map::with_capacity(limits.tasks.tasks),

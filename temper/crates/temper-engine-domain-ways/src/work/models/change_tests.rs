@@ -1,5 +1,5 @@
 //! Change-role choices (temper/docs/design/domain/ways/README.md, 3).
-use super::{core, filter_change_choice, tasks};
+use super::{Offers, core, filter_change_choice, tasks};
 use skein_lib::{List, Name};
 use tasks::{LlmChoice, LlmLater, ModelEffort, Models};
 
@@ -61,38 +61,44 @@ fn unoffered_change_choices_are_dropped_with_their_notice() {
     main_only.policy.alternatives = Box::default();
     let mut resumes = charter.clone();
     resumes.policy.resume = true;
+    let mut full = Offers::new();
+    full.push(&charter);
+    let mut simple = Offers::new();
+    simple.push(&main_only);
+    let mut resuming = Offers::new();
+    resuming.push(&resumes);
     let cases = [
         (
             "past catalogue",
-            Some(&charter),
+            full.view().get(charter.number),
             Models::ALL,
             choice(pick(PAST_CATALOGUE, None)),
             b"Ignored producer llm: model 3 is not offered by its charter or authority.".as_slice(),
         ),
         (
             "hole, even with an effort named",
-            Some(&charter),
+            full.view().get(charter.number),
             Models::ALL,
             choice(pick(HOLE, Some(HIGH))),
             b"Ignored producer llm: model 2 is not offered by its charter or authority.",
         ),
         (
             "effort index past the declaration",
-            Some(&charter),
+            full.view().get(charter.number),
             Models::ALL,
             choice(pick(MAIN, Some(PAST_EFFORTS))),
             b"Ignored producer llm: effort for model m0 is not offered by its charter or authority.",
         ),
         (
             "missing required effort",
-            Some(&charter),
+            full.view().get(charter.number),
             Models::ALL,
             choice(pick(MAIN, None)),
             b"Ignored producer llm: effort for model m0 is not offered by its charter or authority.",
         ),
         (
             "model outside the charter",
-            Some(&main_only),
+            simple.view().get(charter.number),
             Models::ALL,
             choice(SECONDARY),
             b"Ignored producer llm: model m1 is not offered by its charter or authority.",
@@ -106,35 +112,35 @@ fn unoffered_change_choices_are_dropped_with_their_notice() {
         ),
         (
             "speed alias instead of a declared name",
-            Some(&charter),
+            full.view().get(charter.number),
             Models::ALL,
             choice(ModelEffort { speed: Some(speed(b"quick")), ..SECONDARY }),
             b"Ignored producer llm: speed for model m1 is not offered by its charter or authority.",
         ),
         (
             "sub-agent outside the authority",
-            Some(&charter),
+            full.view().get(charter.number),
             ONLY_MAIN,
             LlmChoice { subagents: Box::new([SECONDARY]), ..choice(PRIMARY) },
             b"Ignored producer llm: model m1 is not offered by its charter or authority.",
         ),
         (
             "repeated sub-agent, before checking its effort",
-            Some(&charter),
+            full.view().get(charter.number),
             Models::ALL,
             LlmChoice { subagents: Box::new([SECONDARY, pick(ALTERNATIVE, Some(HIGH))]), ..choice(PRIMARY) },
             b"Ignored producer llm: choice for model m1 is not offered by its charter or authority.",
         ),
         (
             "later on a charter that resumes",
-            Some(&resumes),
+            resuming.view().get(charter.number),
             Models::ALL,
             LlmChoice { later: Some(later(SECONDARY)), ..choice(PRIMARY) },
             b"Ignored producer llm: model m1 is not offered by its charter or authority.",
         ),
         (
             "later still checks the model's effort",
-            Some(&charter),
+            full.view().get(charter.number),
             Models::ALL,
             LlmChoice { later: Some(later(pick(ALTERNATIVE, Some(HIGH)))), ..choice(PRIMARY) },
             b"Ignored producer llm: effort for model m1 is not offered by its charter or authority.",
@@ -160,7 +166,9 @@ fn offered_change_choice_keeps_main_subagent_and_later() {
     };
     let mut selected = Some(offered.clone());
     let mut ignored = List::with_capacity(1);
-    filter_change_choice(Some(&charter), &catalogue, BOTH, b"review", &mut selected, &mut ignored);
+    let mut kept = Offers::new();
+    kept.push(&charter);
+    filter_change_choice(kept.view().get(charter.number), &catalogue, BOTH, b"review", &mut selected, &mut ignored);
     assert_eq!(selected, Some(offered));
     assert!(ignored.is_empty());
 }

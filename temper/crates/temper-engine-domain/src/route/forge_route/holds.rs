@@ -380,13 +380,13 @@ pub(in crate::route) fn hold_changed_charter(
         Why::Denied { findings, .. }
             if executor_refused(findings)
                 && (!domain
-                    .forge_charters
-                    .rules
+                    .work_settings
+                    .rules()
                     .ceiling
                     .delegation
                     .kinds
                     .contains(&authority::Executor::Charter(charter))
-                    || domain.forge_charters.charter(charter).is_none()) =>
+                    || domain.work_settings.offered(charter).is_none()) =>
         {
             None
         }

@@ -571,7 +571,7 @@ fn delegate(
         .saturating_sub(context.numbers.spent_below)
         .saturating_sub(context.numbers.reserved);
     let spend = available.checked_div(2).expect("nonzero divisor");
-    let minimum = domain.forge_charters.rules.minimum_run_spend;
+    let minimum = domain.work_settings.rules().minimum_run_spend;
     let origin =
         super::ChangeOrigin { authority: context.authority.clone(), tasks_left: context.tasks_left, source: None };
     let subject = view::subject(&context, row.goal);
