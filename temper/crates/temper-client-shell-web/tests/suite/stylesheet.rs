@@ -115,6 +115,34 @@ fn a_phone_puts_the_stand_strip_then_the_reason_under_the_name() {
 }
 
 #[test]
+fn the_stand_wait_is_one_muted_line_beneath_the_row() {
+    let style = temper_client_view_words::look::HOME_STAND_WAIT;
+    assert_eq!(NAMES.style(style), Some(b"temper-home-stand-wait".as_slice()));
+    let selector = "#app > .temper-home .temper-home-stand-wait {";
+    let (_, after_selector) = CSS.split_once(selector).expect("the wait has its own rule");
+    let (rule, _) = after_selector.split_once('}').expect("the wait rule ends");
+    for declaration in [
+        "grid-column: 2 / -1;",
+        "font-size: 13.5px;",
+        "color: var(--gf-muted);",
+        "white-space: nowrap;",
+        "overflow: hidden;",
+        "text-overflow: ellipsis;",
+    ] {
+        assert!(rule.contains(declaration), "missing wait declaration {declaration}");
+    }
+    assert!(!rule.contains("--gf-signal"));
+    let without_strip = "#app > .temper-home .temper-home-stand-wait { grid-row: 2; }";
+    let strip = "#app > .temper-home .temper-home-stand :is(.temper-ms-strip, .temper-goal-bar) { grid-column: 2 / -1; grid-row: 2; }";
+    let with_strip = "#app > .temper-home .temper-home-stand a:has(> :is(.temper-ms-strip, .temper-goal-bar)) > .temper-home-stand-wait { grid-row: 3; }";
+    assert!(CSS.split("\n@media (max-width: 760px) {\n").skip(1).any(|block| {
+        block.split_once("\n}").is_some_and(|(rules, _)| {
+            rules.contains(without_strip) && rules.contains(strip) && rules.contains(with_strip)
+        })
+    }));
+}
+
+#[test]
 fn each_phone_target_stands_44_pixels() {
     let mut source = CSS;
     let mut rules = Vec::new();

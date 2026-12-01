@@ -1136,6 +1136,7 @@ pub enum Word {
     HomeStandLanded,
     HomeStandLandedCut,
     HomeStandEnded,
+    HomeStandWaiting,
     HomeAllChats,
     HomeAllChatsCut,
     HomeAllChatsName,
@@ -2457,7 +2458,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
 // Four answer refusal phrases (client/pages/needs-you-state.md, 1).
-const PHRASES: u32 = 3035;
+const PHRASES: u32 = 3036;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2488,10 +2489,10 @@ const PHRASES: u32 = 3035;
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
-const SEGMENTS: u32 = 5702;
+const SEGMENTS: u32 = 5703;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 70567;
-const ALL: [Word; 2276] = [
+const ENGLISH_BYTES: u32 = 70600;
+const ALL: [Word; 2277] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3563,6 +3564,7 @@ const ALL: [Word; 2276] = [
     Word::HomeStandLanded,
     Word::HomeStandLandedCut,
     Word::HomeStandEnded,
+    Word::HomeStandWaiting,
     Word::HomeAllChats,
     Word::HomeAllChatsCut,
     Word::HomeAllChatsName,
@@ -5890,6 +5892,7 @@ impl Word {
             Self::HomeStandLanded => 9979,
             Self::HomeStandLandedCut => 9980,
             Self::HomeStandEnded => 9981,
+            Self::HomeStandWaiting => 10180,
             Self::HomeAllChats => 3156,
             Self::HomeAllChatsCut => 3157,
             Self::HomeAllChatsName => 3158,
@@ -8575,6 +8578,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeStandLanded => (&[b"+", b""], &[Number]),
         Word::HomeStandLandedCut => (&[b"9+"], &[]),
         Word::HomeStandEnded => (&[b"", b" ", b""], &[Name, Name]),
+        Word::HomeStandWaiting => (&[b"waiting"], &[]),
         Word::HomeAllChats => (&[b"All ", b""], &[Number]),
         Word::HomeAllChatsCut => (&[b"All ", b"+"], &[Number]),
         Word::HomeAllChatsName => (&[b"", b" chats"], &[Name]),

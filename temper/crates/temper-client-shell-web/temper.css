@@ -1557,6 +1557,7 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-home .temper-home-stand-state.temper-goals-state-needs { color: var(--gf-signal); }
 #app > .temper-home .temper-home-stand-state.temper-goals-state-waits { color: var(--gf-muted); }
 #app > .temper-home .temper-home-stand-reason { grid-column: 2 / -1; margin-top: 3px; font-size: 13.5px; line-height: 1.45; color: var(--gf-signal); }
+#app > .temper-home .temper-home-stand-wait { grid-column: 2 / -1; margin-top: 3px; font-size: 13.5px; line-height: 1.45; color: var(--gf-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #app > .temper-home .temper-home-ended .temper-home-stand-name { color: var(--gf-muted); }
 #app > .temper-home .temper-home-ended .temper-home-stand-mark.temper-goals-state-landed { color: var(--gf-good); }
 #app > .temper-home a.temper-home-stand-more { align-self: start; padding: 9px 0 9px 30px; color: var(--gf-muted); font-size: 13.5px; text-underline-offset: 3px; }
@@ -1567,6 +1568,8 @@ a.temper-repository-link:hover { text-decoration: underline; }
   #app > .temper-home .temper-home-stand :is(.temper-ms-strip, .temper-goal-bar) { grid-column: 2 / -1; grid-row: 2; }
   #app > .temper-home .temper-home-stand-reason { grid-row: 2; }
   #app > .temper-home .temper-home-stand a:has(> :is(.temper-ms-strip, .temper-goal-bar)) > .temper-home-stand-reason { grid-row: 3; }
+  #app > .temper-home .temper-home-stand-wait { grid-row: 2; }
+  #app > .temper-home .temper-home-stand a:has(> :is(.temper-ms-strip, .temper-goal-bar)) > .temper-home-stand-wait { grid-row: 3; }
 }
 
 /* The chats: a line each, its state and age at the right. */
