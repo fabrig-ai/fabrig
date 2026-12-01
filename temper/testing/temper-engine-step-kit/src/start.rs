@@ -79,6 +79,7 @@ pub fn limits() -> engine::Limits {
                 notes: 64,
                 preferences: 64,
                 now: 64,
+                holdings: jig_domain_core::CoreBriefBudgets::HOLDINGS_BYTES,
             },
             brief_bytes: 384,
             gather: Duration::from_secs(1),

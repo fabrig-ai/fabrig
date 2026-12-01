@@ -6,6 +6,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Queue, Wall};
 pub use temper_engine_domain_forge_vocabulary::findings::*;
+pub(crate) mod backstop;
 mod escalating;
 pub(crate) mod judging;
 mod repairing;
@@ -23,6 +24,23 @@ impl Domain {
         }
         self.findings.as_deref_mut().expect("finding table opened")
     }
+    pub(crate) fn keep_finding_row(&mut self, limits: &Limits, row: Finding) {
+        let key = (row.project, row.number);
+        let due = backstop::key(&row);
+        let previous = self.finding_rows_mut(limits).insert(key, row).expect("admitted finding room");
+        let previous = match &previous {
+            Some(row) => backstop::key(row),
+            None => None,
+        };
+        backstop::replace(self, previous, due);
+    }
+
+    fn remove_finding_row(&mut self, project: u32, number: u32) -> Option<Finding> {
+        let row = self.findings.as_mut()?.remove(&(project, number))?;
+        backstop::replace(self, backstop::key(&row), None);
+        Some(row)
+    }
+
     /// The areas used by every finding decision and read (domain/areas.md, 2).
     #[must_use]
     pub fn project_areas(&self, project: u32) -> AreasInForce {
@@ -480,8 +498,11 @@ impl Domain {
         out: &mut Queue<Request>,
     ) {
         let row = self.finding_rows_mut(limits).get_mut(&(project, number)).expect("holding's finding is kept");
+        let previous = backstop::key(row);
         row.holding = Some(holding);
+        let due = backstop::key(row);
         out.push(Request::Save { record: Stored::Finding(row.clone()), release: None, read_afresh: None });
+        backstop::replace(self, previous, due);
         mark_findings(project, out);
     }
 
@@ -519,13 +540,13 @@ impl Domain {
 
         blame_marks(&row, &mut subjects, &mut part_tasks);
         if let Some(number) = erase {
-            if let Some(mut old) = self.finding_rows_mut(limits).remove(&(row.project, number)) {
+            if let Some(mut old) = self.remove_finding_row(row.project, number) {
                 retire_holding(&mut old, out);
             }
             out.push(Request::Erase { key: Key::Finding { project: row.project, number } });
         }
         let project = row.project;
-        self.finding_rows_mut(limits).insert((project, row.number), row.clone()).expect("judged finding room");
+        self.keep_finding_row(limits, row.clone());
         out.push(Request::Save { record: Stored::Finding(row), release: None, read_afresh: None });
         mark_findings(project, out);
         let mut batch = List::with_capacity(crate::MARKED);
@@ -600,7 +621,7 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
         return;
     }
     for number in numbers.into_boxed() {
-        if let Some(mut row) = d.findings.as_mut().expect("erasing held findings").remove(&(project, number)) {
+        if let Some(mut row) = d.remove_finding_row(project, number) {
             retire_holding(&mut row, out);
         }
         out.push(Request::Erase { key: Key::Finding { project, number } });

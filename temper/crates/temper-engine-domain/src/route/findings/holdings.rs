@@ -1,5 +1,6 @@
 //! Finding assignments and jig's receipts (temper/docs/design/domain/finding-holdings.md, 2–6).
 use super::{Decision, Domain, Env, Holder, Limits, forge, forge_route};
+use alloc::boxed::Box;
 use forge::findings::{
     Finding, FindingHeard, FindingHolding, FindingState, HoldingState, holding_line, holding_subject,
 };
@@ -33,21 +34,20 @@ pub(super) fn assign(domain: &mut Domain, since: Wall, row: &mut Finding, recipi
             holder: Some(task),
             since,
             state: HoldingState::Delivered,
-            due: Some(Wall::from_nanos(since.as_nanos().saturating_add(30 * 60 * 1_000_000_000))),
+            due: Some(super::backstop::next_due(since)),
             raised: false,
             heard: None,
         };
-        crate::route::forge_up(
-            domain,
-            Up::Topics(topics::Up::Hold {
-                task,
-                subject: holding_subject(row.project, row.number),
-                generation,
-                line: holding_line(row),
-            }),
-        );
+        offer(domain, task, (row.project, row.number), generation, holding_line(row));
     }
     row.holding = Some(holding);
+}
+
+pub(super) fn offer(domain: &mut Domain, task: u64, (project, number): (u32, u32), generation: u64, line: Box<[u8]>) {
+    crate::route::forge_up(
+        domain,
+        Up::Topics(topics::Up::Hold { task, subject: holding_subject(project, number), generation, line }),
+    );
 }
 
 pub(crate) fn settle(domain: &mut Domain, project: u32, number: u32, task: u64, generation: u64) {

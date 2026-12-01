@@ -1,4 +1,5 @@
 //! Findings through the real root, decisions and restart (domain/areas.md, 8).
+mod backstop;
 mod holdings;
 pub(super) mod home;
 mod raised;

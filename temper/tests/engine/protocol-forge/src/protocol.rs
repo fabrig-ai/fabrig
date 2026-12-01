@@ -843,6 +843,7 @@ impl Protocol {
                 | top::Request::FileVerdict { .. }
                 | top::Request::ReturnFinding(_)
                 | top::Request::SettleFindingHolding { .. }
+                | top::Request::FindingBackstop { .. }
                 | top::Request::FailRepair { .. }
                 | top::Request::ChangeDecision { .. }
                 | top::Request::ReplayJudgement { .. }

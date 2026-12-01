@@ -14,6 +14,7 @@ use jig_domain_contract::{
 use skein_lib::{List, Queue};
 use temper_engine_domain_reporting::findings;
 use temper_engine_domain_reporting::findings::{self as reporting, owns};
+pub(crate) mod backstop;
 mod class;
 pub(super) mod escalating;
 pub(crate) mod holdings;
@@ -264,7 +265,7 @@ pub(super) fn commit(
         && let Some(subscription) = subscribe(domain, env, decision, task, row.project)
     {
         let words = news_words(row, notice == Notice::Hand, env.limits.tasks.message_bytes);
-        news(domain, task, subscription, words);
+        news(domain, task, subscription, true, words);
     }
     Ok(commit_without_news(domain, env, decision, write))
 }
@@ -347,11 +348,11 @@ pub(crate) fn tell_owner(
     words: Box<[u8]>,
 ) {
     if let Some(subscription) = subscribe(domain, env, decision, task, project) {
-        news(domain, task, subscription, words);
+        news(domain, task, subscription, true, words);
     }
 }
 
-fn news(domain: &mut Domain, task: u64, subscription: u64, words: Box<[u8]>) {
+fn news(domain: &mut Domain, task: u64, subscription: u64, each: bool, words: Box<[u8]>) {
     super::forge_up(
         domain,
         Up::Topics(topics::Up::News {
@@ -359,7 +360,7 @@ fn news(domain: &mut Domain, task: u64, subscription: u64, words: Box<[u8]>) {
             subscription,
             topic: subscription,
             class: tasks::NewsClass::Wakes,
-            each: true,
+            each,
             words,
         }),
     );

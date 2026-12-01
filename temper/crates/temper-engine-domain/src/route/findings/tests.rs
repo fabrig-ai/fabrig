@@ -1044,3 +1044,54 @@ fn stale_holding_notices_do_not_change_a_handoff_or_reopen_a_settle() {
     assert_eq!((kept.holder, kept.generation, &kept.state, kept.due), (None, 2, &forge::HoldingState::Settled, None));
     assert!(test_access::core(&domain.engine).tasks.task(task).unwrap().connector_holdings.is_empty());
 }
+
+#[test]
+fn a_blocked_hold_is_retried_in_place_even_after_another_refusal() {
+    const PACE: u64 = 30 * 60 * 1_000_000_000;
+    let (mut domain, mut env, task) = triager();
+    env.limits.tasks.inbox_messages = 1;
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    for number in [1, 2] {
+        assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number });
+    }
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let holding = |domain: &Domain| domain.forge.finding(1, 2).unwrap().holding.clone().unwrap();
+    let blocked = holding(&domain);
+    assert_eq!((blocked.holder, blocked.generation, &blocked.state), (Some(task), 1, &forge::HoldingState::Blocked));
+
+    env.wall = blocked.due.unwrap();
+    backstop::pass(&mut domain, &env, &mut decision, &[(1, 2)]);
+    let offers: Box<[_]> = domain
+        .work
+        .iter()
+        .filter_map(|work| {
+            if let Work::Connector(_, Up::Topics(topics::Up::Hold { task, subject, generation, .. })) = work {
+                Some((*task, subject.as_ref(), *generation))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(offers.as_ref(), [(task, b"finding 1/2".as_slice(), 1)]);
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let again = holding(&domain);
+    assert_eq!(again.due, Some(skein_lib::Wall::from_nanos(env.wall.as_nanos() + PACE)));
+    assert_eq!((&again.state, again.generation, again.since), (&forge::HoldingState::Blocked, 1, blocked.since));
+
+    env.limits.tasks.inbox_messages = 2;
+    env.wall = again.due.unwrap();
+    backstop::pass(&mut domain, &env, &mut decision, &[(1, 2)]);
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let delivered = holding(&domain);
+    assert_eq!(delivered.due, Some(skein_lib::Wall::from_nanos(env.wall.as_nanos() + PACE)));
+    assert_eq!(
+        (&delivered.state, delivered.generation, delivered.since),
+        (&forge::HoldingState::Delivered, 1, blocked.since)
+    );
+    let live = test_access::core(&domain.engine).tasks.task(task).unwrap();
+    assert!(
+        live.connector_holdings
+            .iter()
+            .any(|kept| kept.subject.as_ref() == b"finding 1/2" && kept.generation == 1 && kept.entry.is_some())
+    );
+}

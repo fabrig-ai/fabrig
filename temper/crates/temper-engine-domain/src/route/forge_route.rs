@@ -2876,6 +2876,9 @@ fn outputs_judging(
                     super::findings::Notice::Hand,
                 );
             }
+            forge::Request::FindingBackstop { findings } => {
+                super::findings::backstop::pass(domain, env, decision, &findings);
+            }
             forge::Request::FailRepair { project, task, until } => {
                 super::findings::fail_repair(domain, project, task, until);
             }

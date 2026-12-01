@@ -3748,6 +3748,10 @@ pub enum Request {
         task: u64,
         generation: u64,
     },
+    /// One page of findings due for the backstop, earliest first.
+    FindingBackstop {
+        findings: Box<[(u32, u32)]>,
+    },
     /// A live repair passed its wall deadline; ask jig to fail it once per start.
     FailRepair {
         project: u32,

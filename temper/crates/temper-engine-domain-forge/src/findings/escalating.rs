@@ -24,9 +24,12 @@ impl Domain {
         for &number in &escalation.findings {
             self.leave_escalation(limits, project, number, out);
             let row = self.finding_rows_mut(limits).get_mut(&(project, number)).expect("admitted finding");
+            let previous = super::backstop::key(row);
             row.escalation = Some(escalation.task);
             super::retire_holding(row, out);
+            let due = super::backstop::key(row);
             save(Stored::Finding(row.clone()), out);
+            super::backstop::replace(self, previous, due);
         }
         self.keep_escalation(escalation, out);
         mark_findings(project, out);

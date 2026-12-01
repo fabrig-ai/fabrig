@@ -58,8 +58,15 @@ fn a_task_holding_reaches_only_project_owners_when_raised() {
     // The routed task's holding can name a different holder than the area's rule.
     let held = Holder::Party(MEMBER);
     for (state, raised) in [(HoldingState::Blocked, true), (HoldingState::Delivered, false)] {
-        row.holding =
-            Some(FindingHolding { generation: 1, holder: Some(TASK), since: row.at, state, due: None, raised });
+        row.holding = Some(FindingHolding {
+            generation: 1,
+            holder: Some(TASK),
+            since: row.at,
+            state,
+            due: None,
+            raised,
+            heard: None,
+        });
         for filter in [
             None,
             Some(FindingState::New),

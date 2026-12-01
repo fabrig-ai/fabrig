@@ -157,7 +157,7 @@ mod stall_hold;
 mod result;
 
 mod findings_cleared;
-mod red_findings;
+pub(crate) mod red_findings;
 #[path = "forge_routes/tiers.rs"]
 mod tiers;
 mod triager_prover;
