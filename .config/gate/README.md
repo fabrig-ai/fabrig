@@ -25,6 +25,16 @@ The replay runs the landed tests against the proposed scripts and also runs
 any changed tests. Executable workflow changes and changes that mix Gate code
 with product or build inputs also run the regular Gate. A failed replay is red.
 
+The summary reads the gate's closing list when there is one and lists each
+distinct diagnostic once. When the gate counted, the summary puts every gap
+in one "not listed" number. The wasm32 rerun command reads package names
+from the gate's list, skipping blank lines and stripping comments.
+
+The summary drops lines from the end of the list at 40 diagnostics or the
+5,000-byte summary bound. Without a count, it reports those drops separately
+and notes when the JUnit text may omit earlier diagnostics. For Clippy it gives
+an `all of them` command to rerun with `--keep-going`.
+
 1. **Format:** `cargo fmt --all --check`. Rule: the root `rustfmt.toml`.
 2. **Clippy, warnings denied:** `cargo clippy --workspace --all-targets -- -D warnings`.
    For a selection, replace `--workspace` with a `-p` for each package the change
