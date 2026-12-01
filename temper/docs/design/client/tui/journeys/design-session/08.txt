@@ -1,12 +1,12 @@
-  2. In its own file — the greeting     │ farewell-line.md
-    stays alone                         │
-  3. Tell me something else             │ #### Open questions  new
+  3. Tell me something else             │ farewell-line.md
+                                        │
+❯ At the end of README.md               │ #### Open questions  new
                                         │ Put the farewell line at the end of
-❯ At the end of README.md               │ README.md.
-                                        │ No open questions block the work.
-✦ I settled the location at the end of  │
-  README.md. The draft is ready; nothing│
+✦ I settled the location at the end of  │ README.md.
+  README.md. The draft is ready; nothing│ No open questions block the work.
   blocks the work.                      │
+
+
 ────────────────────────────── Hello / Plan a farewell… T2 on 127.0.0.1:10001 ──
 ❯ /goal
 ────────────────────────────────────────────────────────────────────────────────
