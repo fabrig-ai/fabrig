@@ -507,7 +507,7 @@ fn a_prepared_landing_recovers_without_a_duplicate_job_or_pull() {
         let delegate = wait_delegated(&mut world, task);
         if cut == Cut::Delegated {
             restart(&mut world);
-            assert_eq!(change_row(&world, task).delegate, Some(delegate));
+            assert_eq!(change_row(&world, task).delegate, Some(delegate.clone()));
         }
         head_worker(&mut world, false, false);
         let job = next_job(&mut world);

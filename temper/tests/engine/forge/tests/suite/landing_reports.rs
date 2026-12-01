@@ -138,6 +138,7 @@ fn gate_receipts_read_reports_only_for_failed_workflow_steps() {
                 change::Decision::Delegate(change::Delegate::Repair(change::Repair::LandingAt {
                     gate: 0,
                     candidate,
+                    settled: None,
                     below: None
                 }))
             );
@@ -179,12 +180,12 @@ fn a_landing_repair_names_failed_tests_with_their_receipts_labels() {
                 }
             })
             .expect("the report refuses the candidate");
-        let why = change::Repair::LandingAt { gate, candidate, below: None };
+        let why = change::Repair::LandingAt { gate, candidate, settled: None, below: None };
         assert_eq!(
             changes::change_step_task(&mut world, CHANGE, 300, change::Status::Passed, Box::new([]), false, false),
-            change::Decision::Delegate(change::Delegate::Repair(why)),
+            change::Decision::Delegate(change::Delegate::Repair(why.clone())),
         );
-        let words = world.repair_words(CHANGE, why);
+        let words = world.repair_words(CHANGE, &why);
         let lines: Vec<_> =
             std::str::from_utf8(&words).unwrap().lines().filter(|line| line.starts_with("Failed test: ")).collect();
         assert_eq!(lines, expected);

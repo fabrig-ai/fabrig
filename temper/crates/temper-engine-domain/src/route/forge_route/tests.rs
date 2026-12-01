@@ -1793,11 +1793,12 @@ fn repair_section_order_puts_every_repairs_reason_before_its_pull() {
         (Repair::Ci, [1, 3]),
         (Repair::Semantic, [1, 3]),
         (Repair::Landing { gate: 1 }, [1, 3]),
-        (Repair::LandingAt { gate: 1, candidate: SHA1, below: None }, [1, 3]),
+        (Repair::LandingAt { gate: 1, candidate: SHA1, settled: None, below: None }, [1, 3]),
         (
             Repair::LandingAt {
                 gate: 1,
                 candidate: SHA1,
+                settled: None,
                 below: Some(super::forge_change::Below {
                     green: SHA256,
                     changes: [None; 4],
@@ -1811,7 +1812,7 @@ fn repair_section_order_puts_every_repairs_reason_before_its_pull() {
         (Repair::Review { head: [7; 32] }, [2, 3]),
     ] {
         let (mut domain, env) = two_forges();
-        restore_repair_brief(&mut domain, &env, why);
+        restore_repair_brief(&mut domain, &env, why.clone());
         plan_brief(&mut domain, &env, 8, ops::Party::Task(7), 7, &[]);
         let mut gathered = None;
         let mut partners = List::with_capacity(2);
@@ -1952,19 +1953,25 @@ fn a_landing_repair_charter_fit_cuts_pull_contents_and_keeps_its_whole_ci() {
     use skein_lib::Duration;
     use smith_domain_run as run;
 
-    let brief = planned_ci_repair(super::forge_change::Repair::LandingAt { gate: 1, candidate: SHA1, below: None });
+    let brief = planned_ci_repair(super::forge_change::Repair::LandingAt {
+        gate: 1,
+        candidate: SHA1,
+        settled: None,
+        below: None,
+    });
     let ci = last_section_text(&brief, b"CI");
     let pull = last_section_text(&brief, b"Pull request");
     let why = super::forge_change::Repair::LandingAt {
         gate: 1,
         candidate: SHA1,
+        settled: None,
         below: Some(super::forge_change::Below { green: SHA256, changes: [None; 4], by_test: false, top: false }),
     };
     let mut row = change_row(Some(42));
     row.change.last_head = Some(SHA1);
     let mut failure = repair_failure(SHA1, Some(SHA256));
     failure.report = report_tests();
-    let instructions = super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
+    let instructions = super::repair_words(&row, &why, Some(&failure), &[], 4096).unwrap();
     let mut charter = run::Charter {
         check_timeout: None,
         mode: run::Mode::Finite,
@@ -2496,7 +2503,7 @@ fn cancelled_resolutions_and_merge_jobs_keep_bounded_procedure_accounts() {
                 was: Box::new(forge_change::State::Resolving { requested: true, base: SHA1 }),
                 hold: forge_change::Hold::new(forge_change::Cause::Failed, skein_lib::Wall::EPOCH),
             };
-            row.delegate = Some((9, kind));
+            row.delegate = Some((9, kind.clone()));
             let (mut domain, env, mut out) = restored_change([forge::Stored::Change(Box::new(row))]);
             forge::step(
                 &mut domain.forge,
@@ -3765,14 +3772,19 @@ fn live_delegate_amendment(
         },
     ]);
     row.delegate = match kind {
-        Some(kind) => Some((LIVE_DELEGATE, kind)),
+        Some(ref kind) => Some((LIVE_DELEGATE, kind.clone())),
         None => None,
     };
     domain.forge.restore_begin(env.wall);
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-    let delegate =
-        super::change_delegate(&domain, &env, task, kind.unwrap_or(change::Delegate::Repair(change::Repair::Ci)), None)
-            .unwrap();
+    let delegate = super::change_delegate(
+        &domain,
+        &env,
+        task,
+        kind.clone().unwrap_or(change::Delegate::Repair(change::Repair::Ci)),
+        None,
+    )
+    .unwrap();
     let mut change = test_access::core(&domain.engine).tasks.task(task).unwrap().clone();
     let mut child = change.clone();
     child.number = LIVE_DELEGATE;
@@ -4018,7 +4030,7 @@ fn an_amendment_leaves_gates_and_absent_delegates_alone() {
         None,
     ] {
         let (mut domain, env, task) =
-            live_delegate_amendment(kind, tasks::Phase::Active(tasks::Active::Idle), true, &[b"Drop the file"]);
+            live_delegate_amendment(kind.clone(), tasks::Phase::Active(tasks::Active::Idle), true, &[b"Drop the file"]);
         assert_eq!(amendment_count(&live_amendment_step(&mut domain, &env, task).ops), 0, "{kind:?}");
     }
 }
@@ -4092,7 +4104,7 @@ fn change_delegates_take_their_roles_saved_llm_choice() {
         (Delegate::Gate { number: CHECK_GATE, head: SHA1 }, Some(producing)),
         (Delegate::Gate { number: PERSON_GATE, head: SHA1 }, None),
     ] {
-        let Some(delegate) = super::change_delegate(&domain, &env, task, kind, None) else {
+        let Some(delegate) = super::change_delegate(&domain, &env, task, kind.clone(), None) else {
             panic!("delegate {kind:?}")
         };
         assert_eq!(delegate.llm, expected, "{kind:?}");

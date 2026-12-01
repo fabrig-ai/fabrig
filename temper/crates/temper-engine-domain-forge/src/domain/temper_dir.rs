@@ -239,7 +239,7 @@ fn can_check(d: &Domain, row: &ChangeRow, repository: &Repository, step: &Pendin
     if let Some(pull) = &step.pull { pull.state == State::Open && pull.merged.is_none() } else { false }
 }
 
-pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decision: change::Decision) -> bool {
+pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decision: &change::Decision) -> bool {
     if step.temper_dir.started || step.woken {
         return false;
     }

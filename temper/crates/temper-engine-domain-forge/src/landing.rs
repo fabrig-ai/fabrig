@@ -4366,7 +4366,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             let ask = match why {
                 policy::Leave::Conflict => Some(change::Ask::Resolve { base: m.base.expect("round base") }),
                 policy::Leave::Failed { gate, .. } => {
-                    Some(change::Ask::Repair { gate, candidate: failed_candidate(d, &row, member, gate), below: None })
+                    Some(repair_ask(m, gate, failed_candidate(d, &row, member, gate), None))
                 }
                 policy::Leave::Cancelled
                 | policy::Leave::Held
@@ -4377,7 +4377,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                 | policy::Leave::Dependency { .. }
                 | policy::Leave::TemperDir { .. } => None,
                 policy::Leave::Blamed { gate, red, green, .. } => {
-                    Some(change::Ask::Repair { gate, candidate: red, below: Some(repair_below(&row, green)) })
+                    Some(repair_ask(m, gate, red, Some(repair_below(&row, green))))
                 }
             };
             let task = m.change;
@@ -4388,9 +4388,9 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             }
         }
         policy::Decision::Repair { member, gate } => {
-            let candidate =
-                row.landing.members.get(usize::from(member)).expect("member").candidate.expect("proved candidate");
-            members::hand(d, &row, member, change::Ask::Repair { gate, below: None, candidate }, out);
+            let m = row.landing.members.get(usize::from(member)).expect("member");
+            let ask = repair_ask(m, gate, m.candidate.expect("proved candidate"), None);
+            members::hand(d, &row, member, ask, out);
         }
         policy::Decision::Key { member, gate, candidate } => {
             let repo = repository(row.landing.members.get(usize::from(member)).expect("member"));
@@ -5466,6 +5466,24 @@ pub(crate) fn hinted(d: &mut Domain, hint: &api::Hint, out: &mut Queue<Request>)
     }
 }
 /// The boundary context of domain/landing-search.md, 7 and landing-search-by-test.md, 7.
+pub(crate) fn repair_ask(
+    member: &policy::Member,
+    gate: u16,
+    candidate: api::Commit,
+    below: Option<change::Below>,
+) -> change::Ask {
+    let settled = match &member.settled {
+        Some(value) => Some(change::Settlement {
+            earlier: value.earlier,
+            count: value.count,
+            files: value.files.clone(),
+            cut: value.cut,
+        }),
+        None => None,
+    };
+    change::Ask::Repair { gate, candidate, below, settled }
+}
+
 fn repair_below(row: &LandingRow, green: api::Commit) -> change::Below {
     let search = row.landing.round.search.as_ref().expect("blamed boundary");
     let by_test = match &search.tests {
@@ -6374,7 +6392,7 @@ impl Domain {
     }
     /// The receipt pins the gate run and its jobs for a repair's required words.
     #[must_use]
-    pub fn landing_failure(&self, change: u64, why: change::Repair) -> Option<crate::LandingFailure> {
+    pub fn landing_failure(&self, change: u64, why: &change::Repair) -> Option<crate::LandingFailure> {
         let (_, gate, receipt) = self.repair_receipt(change, why)?;
         Some(crate::LandingFailure {
             gate: gate.into(),
@@ -6395,8 +6413,8 @@ impl Domain {
         commit: api::Commit,
     ) -> Option<crate::LandingFailure> {
         let row = self.change(parent)?;
-        let (child, change::Delegate::Repair(why)) = row.delegate? else { return None };
-        if row.terminal() || child != task || row.repository != repository {
+        let (child, change::Delegate::Repair(why)) = row.delegate.as_ref()? else { return None };
+        if row.terminal() || *child != task || row.repository != repository {
             return None;
         }
         let failure = self.landing_failure(parent, why)?;
@@ -6406,11 +6424,11 @@ impl Domain {
         Some(failure)
     }
 
-    pub(super) fn landing_regate(&self, change: u64, why: change::Repair) -> Option<crate::Regate> {
+    pub(super) fn landing_regate(&self, change: u64, why: &change::Repair) -> Option<crate::Regate> {
         let (key, _, receipt) = self.repair_receipt(change, why)?;
         Some(crate::Regate { receipt: key.clone(), run: receipt.run.id, taken: None })
     }
-    pub(super) fn release_regate(&self, row: &crate::ChangeRow, why: change::Repair) -> Option<crate::Regate> {
+    pub(super) fn release_regate(&self, row: &crate::ChangeRow, why: &change::Repair) -> Option<crate::Regate> {
         if let Some(prior) = &row.regate {
             let run = prior.taken.unwrap_or(prior.run);
             let receipt = self.receipt(&prior.receipt)?;
@@ -6469,10 +6487,10 @@ impl Domain {
         }
         None
     }
-    fn repair_receipt(&self, change: u64, why: change::Repair) -> Option<(&ReceiptKey, &[u8], &Receipt)> {
+    fn repair_receipt(&self, change: u64, why: &change::Repair) -> Option<(&ReceiptKey, &[u8], &Receipt)> {
         let (gate, candidate) = match why {
-            change::Repair::LandingAt { gate, candidate, .. } => (gate, Some(candidate)),
-            change::Repair::Landing { gate } => (gate, None),
+            change::Repair::LandingAt { gate, candidate, .. } => (*gate, Some(*candidate)),
+            change::Repair::Landing { gate } => (*gate, None),
             change::Repair::Ci
             | change::Repair::Semantic
             | change::Repair::Gate(_)

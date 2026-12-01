@@ -420,7 +420,7 @@ fn bound(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) -> Option
     ) {
         return None;
     }
-    if let Some((delegate, kind)) = row.delegate
+    if let Some((delegate, ref kind)) = row.delegate
         && !matches!(kind, temper_engine_domain_forge_change::Delegate::Gate { .. })
         && !view.ended(delegate)
     {

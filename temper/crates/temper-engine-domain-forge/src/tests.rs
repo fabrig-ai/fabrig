@@ -3396,7 +3396,7 @@ fn workspace_landing_is_for_every_writable_producer_start() {
                 repo.kinds.push = writable;
                 outputs(&mut d, Event::Restore { record: Stored::Repository(repo) });
                 let mut row = fixtures::opening_row();
-                row.delegate = Some((90, kind));
+                row.delegate = Some((90, kind.clone()));
                 if early {
                     row.change.early =
                         change::Early::Started(Box::new([change::StartedFrom { task: 41, head: fixtures::HEAD }]));

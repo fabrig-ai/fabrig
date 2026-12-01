@@ -292,7 +292,7 @@ fn uncommitted_queue_step(
         .iter()
         .find_map(|request| match request {
             top::Request::ChangeDecision { task: decided, decision, entry, .. } if *decided == task => {
-                Some((*decision, *entry))
+                Some((decision.clone(), *entry))
             }
             _ => None,
         })
@@ -3729,7 +3729,7 @@ pub(super) fn prepared_head_story(seed: u64) {
         let kind = change::Delegate::Head { before: translate::commit(head) };
         assert_eq!(
             change_step(&mut world, entry, change::Status::Unknown, Box::new([])),
-            change::Decision::Delegate(kind)
+            change::Decision::Delegate(kind.clone())
         );
         let row = world.change(CHANGE);
         assert_eq!(

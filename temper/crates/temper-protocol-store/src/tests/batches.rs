@@ -175,12 +175,12 @@ fn landing_repair_context_round_trips() {
     ] {
         let mut row = seed.clone();
         row.landing.phase = landing::Phase::Preparing;
-        row.previous_asks = Box::new([Some(Ask::Repair { gate: 1, candidate: [0xaa; 32], below })]);
+        row.previous_asks = Box::new([Some(Ask::Repair { gate: 1, candidate: [0xaa; 32], settled: None, below })]);
         let row = forge::Stored::Landing(row);
         assert_eq!(records::decode(&records::encode(&row), &bounds), Ok(row));
         let row = fixtures::change_hot(fixtures::change_row(State::Repairing {
             requested: true,
-            why: Repair::LandingAt { gate: 1, candidate: [0xaa; 32], below },
+            why: Repair::LandingAt { gate: 1, candidate: [0xaa; 32], settled: None, below },
         }));
         assert_eq!(records::decode(&records::encode(&row), &bounds), Ok(row));
     }
@@ -242,12 +242,12 @@ fn a_by_test_repair_keeps_its_top_fact() {
         let below = Some(Below { green: [0xbb; 32], changes: [None; 4], by_test, top });
         let row = fixtures::change_hot(fixtures::change_row(State::Repairing {
             requested: true,
-            why: Repair::LandingAt { gate: 1, candidate: [0xaa; 32], below },
+            why: Repair::LandingAt { gate: 1, candidate: [0xaa; 32], settled: None, below },
         }));
         assert_eq!(records::decode(&records::encode(&row), &bounds), Ok(row));
         let mut row = seed.clone();
         row.landing.phase = landing::Phase::Preparing;
-        row.previous_asks = Box::new([Some(Ask::Repair { gate: 1, candidate: [0xaa; 32], below })]);
+        row.previous_asks = Box::new([Some(Ask::Repair { gate: 1, candidate: [0xaa; 32], settled: None, below })]);
         let row = forge::Stored::Landing(row);
         assert_eq!(records::decode(&records::encode(&row), &bounds), Ok(row));
     }

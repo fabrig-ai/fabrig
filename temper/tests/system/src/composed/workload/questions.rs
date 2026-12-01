@@ -25,7 +25,7 @@ impl World {
                     .names
                     .task(&change.name)
                     .and_then(|task| self.store.change_hot(task))
-                    .and_then(|row| row.delegate.map(|(task, _)| task))
+                    .and_then(|row| row.delegate.as_ref().map(|(task, _)| *task))
                 else {
                     continue;
                 };

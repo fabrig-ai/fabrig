@@ -156,6 +156,12 @@ pub fn step_landing_raw(world: &mut World, task: u64, entry: u64) -> landing::De
 pub fn step_landing_report(world: &mut World, task: u64, entry: u64, report: &[u8]) -> landing::Decision {
     step_landing_heard(world, task, entry, prepare_heard(world, task, report))
 }
+/// A prefix taken when the prepare report did not arrive.
+#[must_use]
+pub fn unreported_settlement() -> change::Settlement {
+    change::Settlement { earlier: false, count: 0, files: Box::new([]), cut: false }
+}
+
 /// The scripted worker's result after its pushes. Empty means the report did not arrive.
 #[must_use]
 pub fn prepare_heard(world: &World, task: u64, report: &[u8]) -> top::LandingHeard {

@@ -80,7 +80,8 @@ pub(crate) use tools::relay_payload;
 /// Select by the producer's phase; jig admits the routed ask as a direct message.
 fn party_words_producer(domain: &Domain, task: u64) -> Option<u64> {
     let context = domain.forge.procedure_context(task)?;
-    let producer = temper_engine_domain_procedures::relay::live_producer(context, domain.forge.change(task)?.delegate)?;
+    let producer =
+        temper_engine_domain_procedures::relay::live_producer(context, domain.forge.change(task)?.delegate.as_ref())?;
     match forge_route::delegate_state(context, producer)?.phase {
         tasks::Phase::Active(_) | tasks::Phase::Held { was: tasks::Was::Active(_), .. } => Some(producer),
         tasks::Phase::Waiting

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x2c, 0x1a, 0xde, 0x40, 0x2f, 0x98, 0x14, 0xc8, 0x7d, 0x76, 0x77, 0xfd, 0xdd, 0xf0, 0x91, 0xab, 0x5d, 0xdd, 0x08,
-    0xf8, 0x2d, 0x22, 0xad, 0x1e, 0x14, 0x14, 0x53, 0x7e, 0x8e, 0xe5, 0x53, 0x0f,
+    0xb8, 0xa2, 0x28, 0x6b, 0x86, 0x54, 0xa1, 0x9c, 0xce, 0xe2, 0x71, 0x51, 0x61, 0x6e, 0x0b, 0xce, 0xa7, 0xb1, 0x41,
+    0xb0, 0xb7, 0x9a, 0x65, 0x67, 0xc1, 0x07, 0x23, 0xd0, 0x0b, 0xa4, 0xe0, 0x5e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -139,6 +139,8 @@ pub struct Limits {
     pub live_record_reviews: u32,
     pub live_record_echoes: u32,
     pub landing_below_changes: u32,
+    pub landing_settlement_files: u32,
+    pub landing_settlement_files_item: u32,
     pub gating_asked: u32,
     pub no_change_words: u32,
     pub judgement_branch: u32,
@@ -211,8 +213,6 @@ pub struct Limits {
     pub offer_refusal_words_words: u32,
     pub binding_address: u32,
     pub binding_subject: u32,
-    pub landing_settlement_files: u32,
-    pub landing_settlement_files_item: u32,
     pub landing_member_gates: u32,
     pub landing_member_branch: u32,
     pub failing_test_test_id: u32,
@@ -622,6 +622,8 @@ pub const CEILINGS: Limits = Limits {
     live_record_reviews: 65_536,
     live_record_echoes: 65_536,
     landing_below_changes: 4,
+    landing_settlement_files: 8,
+    landing_settlement_files_item: 4_096,
     gating_asked: 1_024,
     no_change_words: 65_536,
     judgement_branch: 4_096,
@@ -694,8 +696,6 @@ pub const CEILINGS: Limits = Limits {
     offer_refusal_words_words: 1_024,
     binding_address: 254,
     binding_subject: 255,
-    landing_settlement_files: 8,
-    landing_settlement_files_item: 4_096,
     landing_member_gates: 64,
     landing_member_branch: 4_096,
     failing_test_test_id: 1_024,
@@ -1105,6 +1105,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "live_record_reviews",
     "live_record_echoes",
     "landing_below_changes",
+    "landing_settlement_files",
+    "landing_settlement_files_item",
     "gating_asked",
     "no_change_words",
     "judgement_branch",
@@ -1177,8 +1179,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "offer_refusal_words_words",
     "binding_address",
     "binding_subject",
-    "landing_settlement_files",
-    "landing_settlement_files_item",
     "landing_member_gates",
     "landing_member_branch",
     "failing_test_test_id",
@@ -1592,6 +1592,8 @@ impl Limits {
             self.live_record_reviews,
             self.live_record_echoes,
             self.landing_below_changes,
+            self.landing_settlement_files,
+            self.landing_settlement_files_item,
             self.gating_asked,
             self.no_change_words,
             self.judgement_branch,
@@ -1664,8 +1666,6 @@ impl Limits {
             self.offer_refusal_words_words,
             self.binding_address,
             self.binding_subject,
-            self.landing_settlement_files,
-            self.landing_settlement_files_item,
             self.landing_member_gates,
             self.landing_member_branch,
             self.failing_test_test_id,
@@ -2080,6 +2080,8 @@ impl Limits {
             live_record_reviews: self.live_record_reviews.min(most),
             live_record_echoes: self.live_record_echoes.min(most),
             landing_below_changes: self.landing_below_changes.min(most),
+            landing_settlement_files: self.landing_settlement_files.min(most),
+            landing_settlement_files_item: self.landing_settlement_files_item.min(most),
             gating_asked: self.gating_asked.min(most),
             no_change_words: self.no_change_words.min(most),
             judgement_branch: self.judgement_branch.min(most),
@@ -2152,8 +2154,6 @@ impl Limits {
             offer_refusal_words_words: self.offer_refusal_words_words.min(most),
             binding_address: self.binding_address.min(most),
             binding_subject: self.binding_subject.min(most),
-            landing_settlement_files: self.landing_settlement_files.min(most),
-            landing_settlement_files_item: self.landing_settlement_files_item.min(most),
             landing_member_gates: self.landing_member_gates.min(most),
             landing_member_branch: self.landing_member_branch.min(most),
             failing_test_test_id: self.failing_test_test_id.min(most),
@@ -2565,6 +2565,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::LIVE_RECORD_REVIEWS,
     paths::LIVE_RECORD_ECHOES,
     paths::LANDING_BELOW_CHANGES,
+    paths::LANDING_SETTLEMENT_FILES,
+    paths::LANDING_SETTLEMENT_FILES,
     paths::GATING_ASKED,
     paths::NO_CHANGE_WORDS,
     paths::JUDGEMENT_BRANCH,
@@ -2637,8 +2639,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::OFFER_REFUSAL_WORDS_WORDS,
     paths::BINDING_ADDRESS,
     paths::BINDING_SUBJECT,
-    paths::LANDING_SETTLEMENT_FILES,
-    paths::LANDING_SETTLEMENT_FILES,
     paths::LANDING_MEMBER_GATES,
     paths::LANDING_MEMBER_BRANCH,
     paths::FAILING_TEST_TEST_ID,
@@ -3568,9 +3568,15 @@ pub mod paths {
     pub const LANDING_BELOW_BY_TEST: Path = Path::new("LandingBelow.by_test");
     pub const LANDING_BELOW_TOP: Path = Path::new("LandingBelow.top");
     pub const LANDING_BELOW_TAIL: Path = Path::new("LandingBelow (tail)");
+    pub const LANDING_SETTLEMENT_EARLIER: Path = Path::new("LandingSettlement.earlier");
+    pub const LANDING_SETTLEMENT_COUNT: Path = Path::new("LandingSettlement.count");
+    pub const LANDING_SETTLEMENT_FILES: Path = Path::new("LandingSettlement.files");
+    pub const LANDING_SETTLEMENT_CUT: Path = Path::new("LandingSettlement.cut");
+    pub const LANDING_SETTLEMENT_TAIL: Path = Path::new("LandingSettlement (tail)");
     pub const LANDING_REPAIR_AT_GATE: Path = Path::new("LandingRepairAt.gate");
     pub const LANDING_REPAIR_AT_CANDIDATE: Path = Path::new("LandingRepairAt.candidate");
     pub const LANDING_REPAIR_AT_BELOW: Path = Path::new("LandingRepairAt.below");
+    pub const LANDING_REPAIR_AT_SETTLED: Path = Path::new("LandingRepairAt.settled");
     pub const LANDING_REPAIR_AT_TAIL: Path = Path::new("LandingRepairAt (tail)");
     pub const REPAIR_TAG: Path = Path::new("Repair (tag)");
     pub const REPAIR_VALUE_WHY: Path = Path::new("RepairValue.why");
@@ -3692,6 +3698,7 @@ pub mod paths {
     pub const LANDING_REPAIR_ASK_GATE: Path = Path::new("LandingRepairAsk.gate");
     pub const LANDING_REPAIR_ASK_CANDIDATE: Path = Path::new("LandingRepairAsk.candidate");
     pub const LANDING_REPAIR_ASK_BELOW: Path = Path::new("LandingRepairAsk.below");
+    pub const LANDING_REPAIR_ASK_SETTLED: Path = Path::new("LandingRepairAsk.settled");
     pub const LANDING_REPAIR_ASK_TAIL: Path = Path::new("LandingRepairAsk (tail)");
     pub const LANDING_PREFIX_PREFIX: Path = Path::new("LandingPrefix.prefix");
     pub const LANDING_PREFIX_TAIL: Path = Path::new("LandingPrefix (tail)");
@@ -4017,11 +4024,6 @@ pub mod paths {
     pub const LANDING_TEMPER_DIR_TAIL: Path = Path::new("LandingTemperDir (tail)");
     pub const LANDING_LEAVE_TAG: Path = Path::new("LandingLeave (tag)");
     pub const LANDING_COMBINE_TAG: Path = Path::new("LandingCombine (tag)");
-    pub const LANDING_SETTLEMENT_EARLIER: Path = Path::new("LandingSettlement.earlier");
-    pub const LANDING_SETTLEMENT_COUNT: Path = Path::new("LandingSettlement.count");
-    pub const LANDING_SETTLEMENT_FILES: Path = Path::new("LandingSettlement.files");
-    pub const LANDING_SETTLEMENT_CUT: Path = Path::new("LandingSettlement.cut");
-    pub const LANDING_SETTLEMENT_TAIL: Path = Path::new("LandingSettlement (tail)");
     pub const LANDING_MEMBER_ROUND: Path = Path::new("LandingMember.round");
     pub const LANDING_MEMBER_CHANGE: Path = Path::new("LandingMember.change");
     pub const LANDING_MEMBER_REPOSITORY: Path = Path::new("LandingMember.repository");
@@ -16639,12 +16641,76 @@ impl Record for LandingBelow {
     }
 }
 
+// Type: LandingSettlement.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandingSettlement {
+    pub earlier: bool,
+    pub count: u32,
+    pub files: List<Box<[u8]>>,
+    pub cut: bool,
+}
+
+// Record: LandingSettlement.
+impl LandingSettlement {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landing_settlement_files_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_settlement_files), item: 2, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 10;
+}
+
+impl Record for LandingSettlement {
+    type Limits = Limits;
+    const TAIL: Path = paths::LANDING_SETTLEMENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingSettlement")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingSettlement")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Boolean, &self.earlier, limits, out, paths::LANDING_SETTLEMENT_EARLIER)?;
+        field::write(field::U32, &self.count, limits, out, paths::LANDING_SETTLEMENT_COUNT)?;
+        field::write(field::Sequence { limit: limits.landing_settlement_files.min(CEILINGS.landing_settlement_files), minimum: 4, item: field::Bytes { limit: limits.landing_settlement_files_item.min(CEILINGS.landing_settlement_files_item) } }, &self.files, limits, out, paths::LANDING_SETTLEMENT_FILES)?;
+        field::write(field::Boolean, &self.cut, limits, out, paths::LANDING_SETTLEMENT_CUT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            earlier: field::read(field::Boolean, limits, reader, paths::LANDING_SETTLEMENT_EARLIER)?,
+            count: field::read(field::U32, limits, reader, paths::LANDING_SETTLEMENT_COUNT)?,
+            files: field::read(field::Sequence { limit: limits.landing_settlement_files.min(CEILINGS.landing_settlement_files), minimum: 4, item: field::Bytes { limit: limits.landing_settlement_files_item.min(CEILINGS.landing_settlement_files_item) } }, limits, reader, paths::LANDING_SETTLEMENT_FILES)?,
+            cut: field::read(field::Boolean, limits, reader, paths::LANDING_SETTLEMENT_CUT)?,
+        })
+    }
+}
+
 // Type: LandingRepairAt.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LandingRepairAt {
     pub gate: u16,
     pub candidate: [u8; 32],
     pub below: Option<LandingBelow>,
+    pub settled: Option<LandingSettlement>,
 }
 
 // Record: LandingRepairAt.
@@ -16654,11 +16720,13 @@ impl LandingRepairAt {
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Named("LandingBelow"),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+        skein_codec::bounds::Node::Named("LandingSettlement"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 73;
+    pub const ENCODED_AT_ZERO: u64 = 84;
 }
 
 impl Record for LandingRepairAt {
@@ -16686,6 +16754,7 @@ impl Record for LandingRepairAt {
         field::write(field::U16, &self.gate, limits, out, paths::LANDING_REPAIR_AT_GATE)?;
         field::write(field::Fixed::<32>, &self.candidate, limits, out, paths::LANDING_REPAIR_AT_CANDIDATE)?;
         field::write(field::Optional { item: field::Nested }, &self.below, limits, out, paths::LANDING_REPAIR_AT_BELOW)?;
+        field::write(field::Optional { item: field::Nested }, &self.settled, limits, out, paths::LANDING_REPAIR_AT_SETTLED)?;
         Ok(())
     }
 
@@ -16694,6 +16763,7 @@ impl Record for LandingRepairAt {
             gate: field::read(field::U16, limits, reader, paths::LANDING_REPAIR_AT_GATE)?,
             candidate: field::read(field::Fixed::<32>, limits, reader, paths::LANDING_REPAIR_AT_CANDIDATE)?,
             below: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_REPAIR_AT_BELOW)?,
+            settled: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_REPAIR_AT_SETTLED)?,
         })
     }
 }
@@ -16726,7 +16796,7 @@ impl Repair {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 74;
+    pub const ENCODED_AT_ZERO: u64 = 85;
 }
 
 impl Record for Repair {
@@ -16793,7 +16863,7 @@ impl RepairValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 74;
+    pub const ENCODED_AT_ZERO: u64 = 85;
 }
 
 impl Record for RepairValue {
@@ -16966,7 +17036,7 @@ impl Delegate {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 75;
+    pub const ENCODED_AT_ZERO: u64 = 86;
 }
 
 impl Record for Delegate {
@@ -17035,7 +17105,7 @@ impl DelegateRef {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 83;
+    pub const ENCODED_AT_ZERO: u64 = 94;
 }
 
 impl Record for DelegateRef {
@@ -17514,7 +17584,7 @@ impl Repairing {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 75;
+    pub const ENCODED_AT_ZERO: u64 = 86;
 }
 
 impl Record for Repairing {
@@ -18949,6 +19019,7 @@ pub struct LandingRepairAsk {
     pub gate: u16,
     pub candidate: [u8; 32],
     pub below: Option<LandingBelow>,
+    pub settled: Option<LandingSettlement>,
 }
 
 // Record: LandingRepairAsk.
@@ -18958,11 +19029,13 @@ impl LandingRepairAsk {
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Named("LandingBelow"),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+        skein_codec::bounds::Node::Named("LandingSettlement"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 73;
+    pub const ENCODED_AT_ZERO: u64 = 84;
 }
 
 impl Record for LandingRepairAsk {
@@ -18990,6 +19063,7 @@ impl Record for LandingRepairAsk {
         field::write(field::U16, &self.gate, limits, out, paths::LANDING_REPAIR_ASK_GATE)?;
         field::write(field::Fixed::<32>, &self.candidate, limits, out, paths::LANDING_REPAIR_ASK_CANDIDATE)?;
         field::write(field::Optional { item: field::Nested }, &self.below, limits, out, paths::LANDING_REPAIR_ASK_BELOW)?;
+        field::write(field::Optional { item: field::Nested }, &self.settled, limits, out, paths::LANDING_REPAIR_ASK_SETTLED)?;
         Ok(())
     }
 
@@ -18998,6 +19072,7 @@ impl Record for LandingRepairAsk {
             gate: field::read(field::U16, limits, reader, paths::LANDING_REPAIR_ASK_GATE)?,
             candidate: field::read(field::Fixed::<32>, limits, reader, paths::LANDING_REPAIR_ASK_CANDIDATE)?,
             below: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_REPAIR_ASK_BELOW)?,
+            settled: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_REPAIR_ASK_SETTLED)?,
         })
     }
 }
@@ -19124,7 +19199,7 @@ impl LandingAsk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 74;
+    pub const ENCODED_AT_ZERO: u64 = 85;
 }
 
 impl Record for LandingAsk {
@@ -19191,7 +19266,7 @@ impl LandingHanded {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 88;
+    pub const ENCODED_AT_ZERO: u64 = 99;
 }
 
 impl Record for LandingHanded {
@@ -19301,7 +19376,7 @@ impl Change {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 520;
+    pub const ENCODED_AT_ZERO: u64 = 531;
 }
 
 impl Record for Change {
@@ -25249,69 +25324,6 @@ impl Record for LandingCombine {
     }
 }
 
-// Type: LandingSettlement.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct LandingSettlement {
-    pub earlier: bool,
-    pub count: u32,
-    pub files: List<Box<[u8]>>,
-    pub cut: bool,
-}
-
-// Record: LandingSettlement.
-impl LandingSettlement {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landing_settlement_files_item) },
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_settlement_files), item: 2, size: size_of::<Box<[u8]>>() },
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
-}
-
-impl Record for LandingSettlement {
-    type Limits = Limits;
-    const TAIL: Path = paths::LANDING_SETTLEMENT_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingSettlement")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingSettlement")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Boolean, &self.earlier, limits, out, paths::LANDING_SETTLEMENT_EARLIER)?;
-        field::write(field::U32, &self.count, limits, out, paths::LANDING_SETTLEMENT_COUNT)?;
-        field::write(field::Sequence { limit: limits.landing_settlement_files.min(CEILINGS.landing_settlement_files), minimum: 4, item: field::Bytes { limit: limits.landing_settlement_files_item.min(CEILINGS.landing_settlement_files_item) } }, &self.files, limits, out, paths::LANDING_SETTLEMENT_FILES)?;
-        field::write(field::Boolean, &self.cut, limits, out, paths::LANDING_SETTLEMENT_CUT)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            earlier: field::read(field::Boolean, limits, reader, paths::LANDING_SETTLEMENT_EARLIER)?,
-            count: field::read(field::U32, limits, reader, paths::LANDING_SETTLEMENT_COUNT)?,
-            files: field::read(field::Sequence { limit: limits.landing_settlement_files.min(CEILINGS.landing_settlement_files), minimum: 4, item: field::Bytes { limit: limits.landing_settlement_files_item.min(CEILINGS.landing_settlement_files_item) } }, limits, reader, paths::LANDING_SETTLEMENT_FILES)?,
-            cut: field::read(field::Boolean, limits, reader, paths::LANDING_SETTLEMENT_CUT)?,
-        })
-    }
-}
-
 // Type: LandingMember.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
@@ -27028,7 +27040,7 @@ impl LandingAskSlot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 75;
+    pub const ENCODED_AT_ZERO: u64 = 86;
 }
 
 impl Record for LandingAskSlot {
@@ -43645,7 +43657,7 @@ impl ChangeHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2055;
+    pub const ENCODED_AT_ZERO: u64 = 2077;
 }
 
 impl Record for ChangeHot {
@@ -50117,7 +50129,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2056;
+    pub const ENCODED_AT_ZERO: u64 = 2078;
 }
 
 impl Record for Value {
@@ -50290,7 +50302,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2058;
+    pub const ENCODED_AT_ZERO: u64 = 2080;
 }
 
 impl Record for Row {
@@ -51163,6 +51175,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.live_record_reviews,
     CEILINGS.live_record_echoes,
     CEILINGS.landing_below_changes,
+    CEILINGS.landing_settlement_files,
+    CEILINGS.landing_settlement_files_item,
     CEILINGS.gating_asked,
     CEILINGS.no_change_words,
     CEILINGS.judgement_branch,
@@ -51235,8 +51249,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.offer_refusal_words_words,
     CEILINGS.binding_address,
     CEILINGS.binding_subject,
-    CEILINGS.landing_settlement_files,
-    CEILINGS.landing_settlement_files_item,
     CEILINGS.landing_member_gates,
     CEILINGS.landing_member_branch,
     CEILINGS.failing_test_test_id,

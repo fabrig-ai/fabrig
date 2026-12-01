@@ -81,7 +81,7 @@ fn a_way_change_records_its_criteria_and_routes_its_own_charters() {
         (Delegate::Gate { number: way_gate_number(0), head: [1; 32] }, b"lens".as_slice()),
         (Delegate::Gate { number: way_gate_number(1), head: [1; 32] }, b"docs-review".as_slice()),
     ] {
-        let Some(child) = change_delegate(&domain, &env, context.task, kind, None) else {
+        let Some(child) = change_delegate(&domain, &env, context.task, kind.clone(), None) else {
             panic!("agent delegate {kind:?}");
         };
         assert_eq!(child.charter_scope, CharterScope::Project);
@@ -254,7 +254,7 @@ fn a_way_change_keeps_recipe_models_unless_the_role_is_named() {
             (Delegate::Gate { number: u64::from(FLOOR), head: HEAD }, review.clone()),
             (Delegate::Gate { number: way_gate_number(0), head: HEAD }, review.clone().or(gate)),
         ] {
-            let child = change_delegate(&domain, &env, context.task, kind, None).unwrap();
+            let child = change_delegate(&domain, &env, context.task, kind.clone(), None).unwrap();
             assert_eq!(child.llm, expected, "{model} {kind:?}");
         }
         let child = change_delegate(&domain, &env, context.task, own_review, None);

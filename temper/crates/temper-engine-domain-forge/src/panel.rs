@@ -174,7 +174,7 @@ impl Domain {
             change::State::Updating { .. } => PanelStep::Updating,
             change::State::Resolving { .. } => PanelStep::Resolving,
             change::State::Repairing { why: change::Repair::TemperDir { .. }, .. } => PanelStep::Gating,
-            change::State::Repairing { why, .. } => PanelStep::Repairing(*why),
+            change::State::Repairing { why, .. } => PanelStep::Repairing(why.clone()),
             change::State::Landing { .. } => PanelStep::Landing,
             change::State::Landed { merge, .. } => match self.verifications.get(&(row.repository, *merge)) {
                 Some(verification) => PanelStep::Verifying { merge: *merge, tiers: self.panel_tiers(verification) },

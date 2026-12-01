@@ -2190,6 +2190,7 @@ fn departed_state(why: policy::Leave, since: Wall) -> temper_engine_domain_forge
             why: c::Repair::LandingAt {
                 gate: 0,
                 candidate: fixtures::HEAD,
+                settled: None,
                 below: Some(c::Below {
                     green: fixtures::BASE,
                     changes: [Some(c::Landed { change: OTHER_CHANGE, pull: 1 }), None, None, None],
@@ -2203,7 +2204,7 @@ fn departed_state(why: policy::Leave, since: Wall) -> temper_engine_domain_forge
         }
         policy::Leave::Failed { .. } => c::State::Repairing {
             requested: true,
-            why: c::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, below: None },
+            why: c::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, settled: None, below: None },
         },
         policy::Leave::Conflict => c::State::Resolving { requested: true, base: fixtures::BASE },
         policy::Leave::Refused { .. } => c::State::Repairing { requested: true, why: c::Repair::Gate(9) },

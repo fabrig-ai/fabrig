@@ -200,7 +200,8 @@ enum EffectResult { none, pending, made, conflict, failed, stale }
 record LandingRepair { gate: u16 }
 record LandedBelow { change: u64 pull: u64 }
 record LandingBelow { green: fixed 32 changes: list 4 LandedBelow by_test: bool = false top: bool = false }
-record LandingRepairAt { gate: u16 candidate: fixed 32 below: option LandingBelow }
+record LandingSettlement { earlier: bool count: u32 files: list 8 bytes 4096 cut: bool }
+record LandingRepairAt { gate: u16 candidate: fixed 32 below: option LandingBelow settled: option LandingSettlement = none }
 enum Repair { ci, gate: Number, semantic, landing: LandingRepair, review: Commit, landing_at: LandingRepairAt, temper_dir: Commit, owner: Commit }
 record RepairValue { why: Repair }
 record DelegateGate { number: u64 head: fixed 32 }
@@ -238,7 +239,7 @@ enum Early { none, started: EarlyHeads, spent: EarlyHeads }
 enum Execution { unknown, waiting, running }
 record ExecutionClock { since: u64 head: fixed 32 run: u64 attempt: u32 ran: u64 waited: u64 unknown: u64 at: u64 seen: Execution }
 record LandingPrepare { head: fixed 32 main: fixed 32 }
-record LandingRepairAsk { gate: u16 candidate: fixed 32 below: option LandingBelow }
+record LandingRepairAsk { gate: u16 candidate: fixed 32 below: option LandingBelow settled: option LandingSettlement = none }
 record LandingPrefix { prefix: fixed 32 }
 record LandingResolve { base: fixed 32 }
 enum LandingAsk { prepare: LandingPrepare, repair: LandingRepairAsk, landed: LandingPrefix, resolve: LandingResolve, judge: Judgement }
@@ -353,7 +354,6 @@ record LandingBlamed { gate: u16 run: u64 red: fixed 32 green: fixed 32 }
 record LandingTemperDir { red: fixed 32 green: fixed 32 }
 enum LandingLeave { conflict, head_moved: Commit, cancelled, held, refused: LandingGateRefused, failed: LandingGateFailed, earlier_conflict, unit: LandingLeftChange, dependency: LandingLeftChange, fallback: LandingFallback, blamed: LandingBlamed, temper_dir: LandingTemperDir }
 enum LandingCombine { merge, squash }
-record LandingSettlement { earlier: bool count: u32 files: list 8 bytes 4096 cut: bool }
 record LandingMember { round: option u16 change: u64 repository: Repository pull: u64 head: option fixed 32 base: option fixed 32 candidate: option fixed 32 gates: list 64 GateProof asked: option u16 landed: option fixed 32 left: option LandingLeave unit: u16 branch: bytes 4096 combined: option LandingCombine recorded: bool told: bool judging: bool leave_told: bool settled: option LandingSettlement = none }
 enum LandingRoundEnd { stale, leave, conflict, cut }
 record LandingRecordHold { member: u16 }

@@ -1431,9 +1431,9 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
         let core = test_access::core(world.root.test_engine());
         panic!(
             "finish: {delegate:?}, job={:?}, worker={:?}, refusal={:?}",
-            delegate.and_then(|(job, _)| core.tasks.task(job)).map(|row| (&row.phase, &row.invalid_result)),
+            delegate.clone().and_then(|(job, _)| core.tasks.task(job)).map(|row| (&row.phase, &row.invalid_result)),
             core.fleet.channel_worker(capable),
-            delegate.and_then(|(job, _)| core.fleet.job_refusal(Token::new(job), bound))
+            delegate.clone().and_then(|(job, _)| core.fleet.job_refusal(Token::new(job), bound))
         );
     };
     assert_eq!(job.kind, bound.kind);

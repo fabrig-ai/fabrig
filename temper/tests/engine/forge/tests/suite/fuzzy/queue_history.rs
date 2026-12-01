@@ -66,7 +66,7 @@ impl Draws {
 fn advance(world: &mut World, draws: &mut Draws, task: u64, entry: u64) -> bool {
     let branch = format!("temper/{task}");
     let decision = changes::change_step_task(world, task, entry, change::Status::Passed, Box::new([]), false, false);
-    if let change::Decision::Delegate(kind) = decision {
+    if let change::Decision::Delegate(ref kind) = decision {
         let work: fn(&mut World, &[u8]) = match kind {
             change::Delegate::Produce => |world, branch| world.produce_file(branch, branch, b"change"),
             change::Delegate::Resolve { .. } => |world, branch| world.resolve(branch, b"resolved"),
@@ -80,7 +80,7 @@ fn advance(world: &mut World, draws: &mut Draws, task: u64, entry: u64) -> bool 
             return true;
         }
         let child = 100_000 + entry;
-        world.event(top::Event::Delegated { task, child, kind, close_at: None });
+        world.event(top::Event::Delegated { task, child, kind: kind.clone(), close_at: None });
         work(world, branch.as_bytes());
         world.status(branch.as_bytes(), raw::Check::Passed);
         world.event(top::Event::DelegateResult {

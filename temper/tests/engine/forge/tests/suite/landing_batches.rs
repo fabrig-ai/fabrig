@@ -627,7 +627,12 @@ fn a_blamed_repair_keeps_the_green_members_and_the_red_receipts_brief() {
             world.change(breaking).change.state,
             change::State::Repairing {
                 requested: true,
-                why: change::Repair::LandingAt { gate, candidate: red, below: Some(below) },
+                why: change::Repair::LandingAt {
+                    gate,
+                    candidate: red,
+                    settled: Some(landings::unreported_settlement()),
+                    below: Some(below)
+                },
             }
         );
         // A restored change and receipt still brief the red, not its own branch head or the top.
@@ -646,6 +651,48 @@ fn a_blamed_repair_keeps_the_green_members_and_the_red_receipts_brief() {
             assert!(brief.contains(&words), "missing {words}: {brief}");
         }
     }
+}
+
+#[test]
+fn a_blamed_repair_keeps_its_settled_files_across_restart() {
+    const BLAMED: u64 = 52;
+    const SETTLED: &[u8] = br#"{"combined":[{"member":1,"by":"merge"},{"member":2,"by":"merge","settled":{"with":"member","count":3,"files":["a","b","c"],"cut":false}},{"member":3,"by":"merge"}]}"#;
+    const SENTENCE: &[u8] =
+        b" The stack settled this change's conflict at that prefix with the repository's hooks: 3 files: a, b, c.";
+    let mut world = red_batch(BLAMED);
+    start_prepare(&mut world);
+    world.prepare_landing(LANDING, false);
+    landings::step_landing_report(&mut world, LANDING, 200, SETTLED);
+    landings::drive_landing(&mut world, LANDING);
+    let row = world.landing(LANDING);
+    let Some(landing::Leave::Blamed { gate, red, green, .. }) = row.landing.members[1].left else {
+        panic!("the settled member is blamed at its prefix")
+    };
+    let why = change::Repair::LandingAt {
+        gate,
+        candidate: red,
+        below: Some(change::Below {
+            green,
+            by_test: false,
+            top: false,
+            changes: [Some(change::Landed { change: 51, pull: row.landing.members[0].pull }), None, None, None],
+        }),
+        settled: Some(change::Settlement {
+            earlier: true,
+            count: 3,
+            files: [b"a", b"b", b"c"].map(|path| Box::from(path.as_slice())).into(),
+            cut: false,
+        }),
+    };
+    let state = change::State::Repairing { requested: true, why: why.clone() };
+    assert_eq!(world.change(BLAMED).change.state, state);
+    let words = world.repair_words(BLAMED, &why);
+    world.restart();
+    let change::State::Repairing { why, .. } = &world.change(BLAMED).change.state else { panic!("restored repair") };
+    let restored = world.repair_words(BLAMED, why);
+    assert_eq!(world.change(BLAMED).change.state, state);
+    assert_eq!(restored, words);
+    assert!(skein_lib::bytes::find(&restored, SENTENCE).is_some());
 }
 
 #[test]

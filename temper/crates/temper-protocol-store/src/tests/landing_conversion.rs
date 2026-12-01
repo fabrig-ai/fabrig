@@ -210,7 +210,7 @@ fn resolve() -> Ask {
     Ask::Resolve { base: BASE }
 }
 fn repair(gate: u16, candidate: [u8; 32]) -> Ask {
-    Ask::Repair { gate, candidate, below: None }
+    Ask::Repair { gate, candidate, settled: None, below: None }
 }
 fn warnings(output: &[forge::Request]) -> Vec<&forge::Request> {
     let mut warnings = Vec::new();
