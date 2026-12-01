@@ -542,8 +542,7 @@ impl Host {
             models: Box::new([llm(b"fake-2"), llm(b"fake-3")]),
             conventions: Some(smith_domain_run::Conventions {
                 guide: b"AGENTS.md".as_slice().into(),
-                checks: b".temper/pre-pr".as_slice().into(),
-                hooks: None,
+                hooks: Some(b".temper/hooks".as_slice().into()),
             }),
             resume: false,
             waiting: Duration::from_secs(30),

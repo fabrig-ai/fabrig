@@ -142,9 +142,8 @@ pub struct ChangeRule {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Conventions {
     pub guide: Box<[u8]>,
-    pub checks: Box<[u8]>,
 
-    /// Relative hooks directory; absent selects the check path at both moments.
+    /// Relative hooks directory; absent selects `.smith/hooks`.
     pub hooks: Option<Box<[u8]>>,
 }
 

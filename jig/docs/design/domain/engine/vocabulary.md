@@ -270,7 +270,7 @@ what the engine hears and asks for; what the core decides with inside is its own
 ### 2.3 The core behind the engine
 
 - **The core's own types are its own.** What its step and its children make for themselves (a
-  child's event, its own continuation, the work it drains within a decision) and the host work
+  child's event, its own continuation, the work it drains within a decision; `continuations.md`) and the host work
   the hosts' module turns into the hosts' port (2.7) are private to `jig-domain-core`. No crate
   outside it names one, steps or fires the core, or calls an entrance of the core's (its start's
   phases, `restore`, its reads', its resumption, its decision's end): a root, a kit or a world

@@ -137,13 +137,16 @@ fn public_read_continuations_are_held_and_consumed_once() {
     let env = environment();
     let mut engine = fresh_engine(&env.limits);
     fixtures::open_core(&mut engine.core, &env);
+    let _committed = engine.core.counters.next_commit();
+    assert!(engine.core.quiescent(true), "the open engine starts quiet");
     let read = PublicRead { owner: 0, kind: 1, version: 1, project: None, task: None };
     let mut out = step(&mut engine, &env, party::In::PublicRead { reply: reply(), read }, Class::Public);
     let Some(Request::Held(Peer::Resume(first))) = out.pop() else {
         panic!("only a held continuation before durability")
     };
     assert!(out.is_empty());
-    assert!((engine::PUBLIC_RESUME_START..engine::hosts::RESUME_START).contains(&first.0.raw()));
+    assert!(engine.core.quiescent(true), "the journal alone owes the resumption");
+    assert!(engine::idle(&engine), "the engine has no work until release");
     assert_eq!(engine::class(&Event::Resume(first)), Class::Taken);
 
     let _header = engine.core.counters.commit_header();
@@ -151,7 +154,7 @@ fn public_read_continuations_are_held_and_consumed_once() {
     let Some(Request::Held(Peer::Resume(next))) = out.pop() else { panic!("newer commit extends the wait") };
     assert_ne!(first, next);
     assert!(out.is_empty());
-    for stale in [first, Resume(Token::new(next.0.raw() + 1))] {
+    for stale in [first, Resume(Token::new(u64::MAX))] {
         engine::step(&mut engine, &env, Event::Resume(stale), &mut out);
         assert!(out.is_empty(), "an unheld token cannot complete the pending read");
     }
@@ -167,6 +170,22 @@ fn public_read_continuations_are_held_and_consumed_once() {
     assert!(out.is_empty());
     engine::step(&mut engine, &env, Event::Resume(next), &mut out);
     assert!(out.is_empty(), "a released public read cannot answer twice");
+}
+
+#[test]
+fn a_resume_does_not_consume_a_live_party_flight() {
+    use crate::routing::flight::{Flight, Kind};
+
+    let env = environment();
+    let mut engine = fresh_engine(&env.limits);
+    let token = engine.core.fly(Flight::Party { request: REPLY });
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, Event::Resume(Resume(token)), &mut out);
+    assert!(out.is_empty());
+    let Some(Flight::Party { request }) = engine.core.land_kind(token, Kind::Party) else {
+        panic!("a Resume leaves a live party flight in place");
+    };
+    assert_eq!(request, REPLY);
 }
 
 const MILESTONE: u64 = 1;

@@ -18,13 +18,12 @@ pub(crate) fn done(
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
-    let token = reply_to.into_token();
-    match core.land_task(token) {
-        Some(flight) => complete(core, env, flight, pending, out),
-        None => crate::routing::run::claim::done(core, token.raw(), out),
+    if let Some(flight) = core.land_task_answer(reply_to.into_token()) {
+        complete(core, env, flight, pending, out);
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "exhaustive routing of the tasks child's completed flights")]
 pub(crate) fn complete(
     core: &mut Core,
     env: &Env<Limits>,
@@ -33,6 +32,7 @@ pub(crate) fn complete(
     out: &mut Queue<Output>,
 ) {
     match flight {
+        Flight::Claim(claim) => crate::routing::run::claim::done(core, *claim, out),
         Flight::Internal(crate::routing::flight::Internal::Deletion { project }) => {
             crate::admission::deletion::compound_done(core, project);
         }
@@ -128,6 +128,10 @@ pub(crate) fn complete(
         | Flight::Note(_)
         | Flight::ProcedureCreation { .. }
         | Flight::SettingsOffering { .. }
+        | Flight::PublicAnswer { .. }
+        | Flight::ResumePublic { .. }
+        | Flight::ResumeHost { .. }
+        | Flight::ResumeStart(_)
         | Flight::Retired => {}
     }
 }

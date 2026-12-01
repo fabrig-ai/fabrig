@@ -39,7 +39,7 @@ fn declared_read_search_shell_and_check_bounds_reach_the_machine() {
         FromDomain::Check {
             results: None,
             owner,
-            program: run::Place { root, path: b".smith-test/check".as_slice().into() },
+            program: run::Place { root, path: b".smith-test/hooks/finish".as_slice().into() },
             bound: deadline.saturating_since(Time::ZERO),
             cap: deadline,
             tail: config.limits.domain.run.check_tail,

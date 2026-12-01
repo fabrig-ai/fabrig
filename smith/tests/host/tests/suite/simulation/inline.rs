@@ -328,7 +328,7 @@ fn two_inline_slots_route_each_roots_requests_to_its_own_slot_under_load() {
         let mut start = inline::workspace_start(client.raw(), Job::HostTools);
         let mut charter = start.charter.into_value();
         charter.brief.sections[0].text = cue.into();
-        charter.conventions = Some(run::Conventions { guide: guide.into(), checks: guide.into(), hooks: None });
+        charter.conventions = Some(run::Conventions { guide: guide.into(), hooks: Some(guide.into()) });
         start.charter =
             host::Charter::new(charter, world.stage.env.limits.smith.run.run_bytes).expect("bounded host-work charter");
         world.event(parent::Event::Spawn { client, start });
@@ -359,7 +359,7 @@ fn two_inline_slots_route_each_roots_requests_to_its_own_slot_under_load() {
                     agent,
                     request:
                         smith_protocol_machine::FromDomain::Read { at, .. }
-                        | smith_protocol_machine::FromDomain::Probe { at, .. },
+                        | smith_protocol_machine::FromDomain::ProbeHooks { at, .. },
                 } if at.path.as_ref() == guide => {
                     assert_eq!(*agent, handle, "workspace right belongs to the slot that mounted it");
                     workspace_requests += 1;
@@ -397,8 +397,7 @@ fn workspace_start(seed: u64) -> smith_host_domain::Start {
     charter.brief.sections[0].text = b"inline-workspace".as_slice().into();
     charter.conventions = Some(smith_domain::run::Conventions {
         guide: b"AGENTS.md".as_slice().into(),
-        checks: b"check-ok".as_slice().into(),
-        hooks: None,
+        hooks: Some(b".smith/hooks".as_slice().into()),
     });
     let mut source = inline::start(seed, smith_agent_world::Job::Coding);
     source.charter =

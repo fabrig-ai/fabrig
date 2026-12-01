@@ -214,7 +214,9 @@ impl Walk {
             Value::Shape(shape) => (shape, name),
             Value::Setting => {
                 let Some(shape) = setting_shape(&self.doc, node.at) else { return self.copy(at, out) };
-                (shape, fields::form(shape).name)
+                // The landing decoder reports members directly after the item number.
+                let member = if shape == Shape::ProjectLanding { b"".as_slice() } else { fields::form(shape).name };
+                (shape, member)
             }
             Value::Integer(_)
             | Value::CharterOwner
@@ -268,7 +270,7 @@ fn movement(stage: &'static [Move], shape: Shape, name: &[u8]) -> Option<&'stati
     None
 }
 
-#[cfg_attr(not(test), expect(unused_variables, reason = "format 1 has no conversions"))]
+#[cfg_attr(not(test), expect(unused_variables, reason = "production settings formats have no conversions"))]
 fn convert(conversion: Conversion, doc: &Document, at: u32) -> Result<Document, &'static [u8]> {
     match conversion {
         #[cfg(test)]

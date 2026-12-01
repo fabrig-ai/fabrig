@@ -200,7 +200,6 @@ catch-up's, its producer is the job: the change makes its own branch at its
 landing branch's tip, the job's checkout, and a job that pushed nothing ends
 the change with no change, as a catch-up already contained does (`../branches-closer.md`, 1).
 Its job finds the close command in its checkout, `.temper/hooks/close`
-or, where it holds no `.temper/hooks/`, the project's `close_job`
 (`../../../protocol/hooks.md`, 4.2 and 4.3). Bytes parameter 20, the
 hook's path an earlier engine's closer wrote where its read found one,
 is read as no parameter and never written.

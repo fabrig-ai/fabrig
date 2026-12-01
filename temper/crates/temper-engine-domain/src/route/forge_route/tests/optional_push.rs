@@ -45,18 +45,19 @@ fn a_run_claims_its_branch_push_only_where_the_engine_kept_it() {
 
         let part = items.token;
         let attempt = 1;
+        let request = skein_lib::Token::new(109);
         ask_claim(
             &mut domain,
             &env,
-            parts::Ask::Claim { task, attempt, part, requester, executor, optional: optional.into() },
+            parts::Ask::Claim { request, task, attempt, part, requester, executor, optional: optional.into() },
         );
         let mut answer = None;
         while let Some(work) = domain.work.pop() {
-            if let Work::Connector(_, Up::Parts(parts::Up::Claim { task, attempt, part, taken })) = work {
-                assert!(answer.replace((task, attempt, part, taken)).is_none());
+            if let Work::Connector(_, Up::Parts(parts::Up::Claim { request, part, taken })) = work {
+                assert!(answer.replace((request, part, taken)).is_none());
             }
         }
-        assert_eq!(answer, Some((task, attempt, part, true)));
+        assert_eq!(answer, Some((request, part, true)));
         assert_eq!(domain.forge.hold(&name).is_some(), writes, "Claim takes only the selected hold");
         ask_claim(
             &mut domain,

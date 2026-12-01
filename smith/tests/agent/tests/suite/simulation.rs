@@ -101,12 +101,10 @@ fn a_report_answers_the_host_without_checks_or_pushes() {
 fn a_report_only_run_with_a_writable_directory_is_told_of_its_checks() {
     let world = settled(&Settings { job: Job::Reporting, writable: true, ..Settings::calm(1010) });
     assert!(matches!(world.answer(), Answer::Accepted { outcome: Declared::Report(_), .. }));
-    assert!(
-        world
-            .prompts()
-            .iter()
-            .any(|query| { skein_lib::bytes::find(&query.system, b"with checks (`.temper/pre-pr`)").is_some() })
-    );
+    assert!(world.prompts().iter().any(|query| {
+        skein_lib::bytes::find(&query.system, b"with checks (hooks `deliver` and `finish` in `.temper/hooks`)")
+            .is_some()
+    }));
     assert!(world.checked().is_empty() && world.pushes().is_empty());
 }
 

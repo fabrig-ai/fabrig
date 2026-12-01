@@ -61,14 +61,11 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             lifecycle::Up::Adopt { .. } => unreachable!("adoption preflight is answered by the engine port"),
             lifecycle::Up::Released { project } => crate::admission::deletion::released(core, env, source, project),
             lifecycle::Up::Decided { request, outcome } => {
-                super::step_one(core, env, crate::CoreEvent::People(people::Event::Decided { request, outcome }), work)
+                super::dispatch_people(core, env, work, people::Event::Decided { request, outcome })
             }
-            lifecycle::Up::Collaborators { project, collaborators } => super::step_one(
-                core,
-                env,
-                crate::CoreEvent::People(people::Event::Seed { project, collaborators }),
-                work,
-            ),
+            lifecycle::Up::Collaborators { project, collaborators } => {
+                super::dispatch_people(core, env, work, people::Event::Seed { project, collaborators })
+            }
             lifecycle::Up::Adopted { project, name, role, home } => {
                 assert_resource_phase(core, name.connector);
                 crate::effects::adopted(core, &env.limits, project, name, role, home);
@@ -85,19 +82,12 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 core.judgements.answered(source, Subject::DelegateHoldings(request));
                 delegation::delegate_holdings(core, env, work, request, source, holdings, refused)
             }
-            resources::Up::ProcedureHoldings { task, step, holdings, refused } => {
-                core.judgements.answered(source, Subject::ProcedureHoldings { task, step });
+            resources::Up::ProcedureHoldings { request, holdings, refused } => {
+                core.judgements.answered(source, Subject::ProcedureHoldings(request));
                 if core.stopping || core.settling {
                     return stopping::empty();
                 }
-                delegation::procedure_holdings(
-                    core,
-                    env,
-                    work,
-                    ProcedureCall { task, step, connector: source },
-                    holdings,
-                    refused,
-                )
+                delegation::procedure_holdings(core, env, work, request, source, holdings, refused)
             }
             resources::Up::Resource { project, name, role, hold } => {
                 assert_resource_phase(core, name.connector);
@@ -111,15 +101,15 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 task_operation(core, env, work, tasks::Event::IdleBound { task, resource, bound })
             }
             resources::Up::PoolSlots { name, slots } => {
-                work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Slots { pool: name, slots })));
+                work.push(Work::Tasks(tasks::Event::Slots { pool: name, slots }));
                 stopping::empty()
             }
             resources::Up::Drift { task, resource } => {
-                work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::HoldFrom {
+                work.push(Work::Tasks(tasks::Event::HoldFrom {
                     task,
                     why: tasks::Hold::Drift,
                     source: Box::new(tasks::HoldSource::Resource(resource)),
-                })));
+                }));
                 stopping::empty()
             }
             resources::Up::ReadAfresh { resource } => {
@@ -158,7 +148,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 if let Some(topics::Up::Notice { task, word }) =
                     core.connector_news(task, subscription, class, each, words, env.wall)
                 {
-                    work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Notice { task, word })));
+                    work.push(Work::Tasks(tasks::Event::Notice { task, word }));
                 }
                 stopping::empty()
             }
@@ -202,9 +192,8 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             parts::Up::Planned { task, sections, workspace } => {
                 briefs::planned(core, env, work, source, task, briefs::Plan { sections, workspace })
             }
-            parts::Up::Claim { task, attempt, part, taken } => {
-                core.judgements.answered(source, Subject::Claim { task, attempt, part });
-                super::run::claim::answered(core, env, work, source, (task, attempt, part, taken))
+            parts::Up::Claim { request, part, taken } => {
+                super::run::claim::answered(core, env, work, source, (request, part, taken))
             }
             parts::Up::Sized { task, section, size } => briefs::step(
                 core,
@@ -340,9 +329,9 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
     }
 }
 
-// Take the task event's entrance in this route, without using a sibling slot.
+// Route the task event here, without using a sibling slot.
 fn task_operation(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, event: tasks::Event) -> Queue<Output> {
-    super::step_one(core, env, crate::CoreEvent::Tasks(event), work)
+    super::dispatch_tasks(core, env, work, event)
 }
 
 pub(crate) fn task_event(

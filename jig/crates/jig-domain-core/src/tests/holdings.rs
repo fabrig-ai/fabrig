@@ -7,8 +7,10 @@ use super::{
 };
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
+use core::hash::{BuildHasher, BuildHasherDefault};
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
+use std::hash::DefaultHasher;
 
 const OWNER: u64 = 1;
 const CHILD: u64 = 2;
@@ -413,8 +415,8 @@ fn an_unnamed_holdings_failure_keeps_the_delegate_holds_refusal() {
     refused_delegate(None, tasks::Problem::new(None, tasks::Refusal::Holds));
 }
 
-fn refused_procedure(refused: Option<HoldingsRefusal>, expected: tasks::Problem) {
-    let (mut core, env) = party_core_declaring(&[SYMBOL_CONNECTOR]);
+fn procedure_batch(resources: &[u16]) -> (Core, Env<Limits>, u64, List<(u16, Token)>) {
+    let (mut core, env) = party_core_declaring(resources);
     let mut parent = new_row(&core, OWNER, tasks::Funder::Period { project: 1, period: 1 }, None);
     parent.executor = tasks::Executor::Procedure { connector: SYMBOL_CONNECTOR, code: 1 };
     send_task(
@@ -448,30 +450,45 @@ fn refused_procedure(refused: Option<HoldingsRefusal>, expected: tasks::Problem)
             },
         }),
     );
-    let mut asks = 0_u32;
+    let mut asks = List::with_capacity(u32::try_from(resources.len()).unwrap());
     while let Some(next) = out.pop() {
         if let Output::Port(Request::Ask(
             contract::Connector(connector),
-            contract::Ask::Resources(contract::resources::Ask::ProcedureHoldings { members, .. }),
+            contract::Ask::Resources(contract::resources::Ask::ProcedureHoldings { request, task, step, members }),
         )) = next
         {
-            assert_eq!(connector, SYMBOL_CONNECTOR);
+            assert_eq!((task, step), (OWNER, step_number));
             assert_eq!(members[0].parent_lineage.as_ref(), [OWNER]);
-            asks = asks.checked_add(1).unwrap();
+            asks.push((connector, request)).expect("one ask per resource connector");
         }
     }
-    assert_eq!(asks, 1);
-    let mut out = connector_step(
-        &mut core,
-        &env,
-        SYMBOL_CONNECTOR,
-        contract::Up::Resources(contract::resources::Up::ProcedureHoldings {
-            task: OWNER,
-            step: step_number,
-            holdings: None,
-            refused,
-        }),
-    );
+    (core, env, step_number, asks)
+}
+
+fn empty_procedure_holdings() -> Box<[Box<[tasks::Holding]>]> {
+    Box::new([Box::new([])])
+}
+
+fn procedure_answer(
+    core: &mut Core,
+    env: &Env<Limits>,
+    connector: u16,
+    request: Token,
+    holdings: Option<Box<[Box<[tasks::Holding]>]>>,
+    refused: Option<HoldingsRefusal>,
+) -> Queue<Output> {
+    connector_step(
+        core,
+        env,
+        connector,
+        contract::Up::Resources(contract::resources::Up::ProcedureHoldings { request, holdings, refused }),
+    )
+}
+
+fn refused_procedure(refused: Option<HoldingsRefusal>, expected: tasks::Problem) {
+    let (mut core, env, step_number, asks) = procedure_batch(&[SYMBOL_CONNECTOR]);
+    let [(SYMBOL_CONNECTOR, request)] = asks.as_slice() else { panic!("one ask of the procedure's connector") };
+    let mut out = procedure_answer(&mut core, &env, SYMBOL_CONNECTOR, *request, None, refused);
     let mut refusal = None;
     while let Some(next) = out.pop() {
         if let Output::Port(Request::Ask(
@@ -510,6 +527,68 @@ fn a_connector_refusing_a_symbol_names_the_procedure_member() {
 #[test]
 fn an_unnamed_holdings_failure_keeps_the_procedures_holds_refusal() {
     refused_procedure(None, tasks::Problem::new(Some(OWNER), tasks::Refusal::Holds));
+}
+
+#[test]
+fn a_procedure_batch_lands_after_both_connectors_in_either_order() {
+    for (first, last) in [(FIRST_CONNECTOR, SYMBOL_CONNECTOR), (SYMBOL_CONNECTOR, FIRST_CONNECTOR)] {
+        let (mut core, env, step_number, asks) = procedure_batch(&[FIRST_CONNECTOR, SYMBOL_CONNECTOR]);
+        let [(FIRST_CONNECTOR, request), (SYMBOL_CONNECTOR, second_request)] = asks.as_slice() else {
+            panic!("one ask of each resource connector")
+        };
+        assert_eq!(request, second_request);
+        let Some(flight::Flight::ProcedureCreation { .. }) = core.flights.get(skein_lib::Id::from_token(*request))
+        else {
+            panic!("the request names a procedure holdings flight");
+        };
+
+        let early = procedure_answer(&mut core, &env, first, *request, Some(empty_procedure_holdings()), None);
+        assert!(early.is_empty());
+        assert!(core.tasks.task(CHILD).is_none());
+        let out = procedure_answer(&mut core, &env, last, *request, Some(empty_procedure_holdings()), None);
+        let mut made = None;
+        for output in &out {
+            if let Output::Port(Request::Ask(
+                contract::Connector(SYMBOL_CONNECTOR),
+                contract::Ask::Procedures(contract::procedures::Ask::StepMade { task, step, tasks, .. }),
+            )) = output
+            {
+                assert!(made.replace((*task, *step, tasks.as_ref())).is_none(), "one terminal answer");
+            }
+        }
+        assert_eq!(made, Some((OWNER, step_number, [CHILD].as_slice())));
+        assert_eq!(core.tasks.task(OWNER).unwrap().delegates.as_ref(), [CHILD]);
+        assert!(core.flights.get(skein_lib::Id::from_token(*request)).is_none());
+    }
+}
+
+fn assert_ignored_procedure_answer(core: &mut Core, env: &Env<Limits>, request: Token) {
+    let hasher = BuildHasherDefault::<DefaultHasher>::default();
+    let before = hasher.hash_one(&*core);
+    let out = procedure_answer(core, env, SYMBOL_CONNECTOR, request, Some(empty_procedure_holdings()), None);
+    assert!(out.is_empty());
+    assert_eq!(before, hasher.hash_one(&*core));
+}
+
+#[test]
+fn an_answer_for_a_finished_procedure_holdings_flight_is_ignored() {
+    for holdings in [Some(empty_procedure_holdings()), None] {
+        let (mut core, env, _, asks) = procedure_batch(&[SYMBOL_CONNECTOR]);
+        let [(SYMBOL_CONNECTOR, request)] = asks.as_slice() else { panic!("one procedure holdings ask") };
+        drop(procedure_answer(&mut core, &env, SYMBOL_CONNECTOR, *request, holdings, None));
+        assert_ignored_procedure_answer(&mut core, &env, *request);
+    }
+}
+
+#[test]
+fn a_procedure_holdings_answer_leaves_an_unrelated_flight_live() {
+    use crate::routing::flight::{Flight, Internal};
+    let (mut core, env) = party_core_declaring(&[SYMBOL_CONNECTOR]);
+    let request = core.internal(Internal::Admission);
+    assert_ignored_procedure_answer(&mut core, &env, request);
+    let Some(Flight::Internal(Internal::Admission)) = core.land_task(request) else {
+        panic!("the original flight can still land");
+    };
 }
 
 type SymbolAsk = (u16, Box<[u16]>, bool, u64, u64);

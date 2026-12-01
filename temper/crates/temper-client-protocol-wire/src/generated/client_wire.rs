@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x1f, 0x2f, 0x4b, 0xc4, 0xfe, 0x90, 0x11, 0xe5, 0x6c, 0x9a, 0x22, 0xe2, 0xc8, 0x49, 0xe8, 0xc1, 0x09, 0x9b, 0x10,
-    0xcc, 0x18, 0x92, 0x2f, 0x7a, 0x7e, 0x92, 0x3a, 0x3e, 0xc3, 0x8e, 0x92, 0x82,
+    0xd3, 0x60, 0x56, 0x06, 0x26, 0x24, 0xb6, 0xf8, 0xfe, 0x11, 0x80, 0x07, 0x8c, 0xdf, 0xbc, 0xb5, 0xb3, 0x6b, 0xb5,
+    0x7a, 0x32, 0x35, 0x76, 0x63, 0xaf, 0x4b, 0xa5, 0x96, 0x47, 0xdd, 0x14, 0x68,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -392,8 +392,6 @@ pub struct Limits {
     pub named_model_speed_some: u32,
     pub named_later_subagents: u32,
     pub named_llm_subagents: u32,
-    pub project_landing_merge_job_some: u32,
-    pub project_landing_close_job_some: u32,
     pub settings_gate_report_artifact: u32,
     pub settings_gate_report_fuzzy_some: u32,
     pub settings_gate_report_matched_some: u32,
@@ -831,8 +829,6 @@ pub const CEILINGS: Limits = Limits {
     named_model_speed_some: 32,
     named_later_subagents: 64,
     named_llm_subagents: 64,
-    project_landing_merge_job_some: 4_096,
-    project_landing_close_job_some: 4_096,
     settings_gate_report_artifact: 32,
     settings_gate_report_fuzzy_some: 64,
     settings_gate_report_matched_some: 64,
@@ -1270,8 +1266,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "named_model_speed_some",
     "named_later_subagents",
     "named_llm_subagents",
-    "project_landing_merge_job_some",
-    "project_landing_close_job_some",
     "settings_gate_report_artifact",
     "settings_gate_report_fuzzy_some",
     "settings_gate_report_matched_some",
@@ -1713,8 +1707,6 @@ impl Limits {
             self.named_model_speed_some,
             self.named_later_subagents,
             self.named_llm_subagents,
-            self.project_landing_merge_job_some,
-            self.project_landing_close_job_some,
             self.settings_gate_report_artifact,
             self.settings_gate_report_fuzzy_some,
             self.settings_gate_report_matched_some,
@@ -2157,8 +2149,6 @@ impl Limits {
             named_model_speed_some: self.named_model_speed_some.min(most),
             named_later_subagents: self.named_later_subagents.min(most),
             named_llm_subagents: self.named_llm_subagents.min(most),
-            project_landing_merge_job_some: self.project_landing_merge_job_some.min(most),
-            project_landing_close_job_some: self.project_landing_close_job_some.min(most),
             settings_gate_report_artifact: self.settings_gate_report_artifact.min(most),
             settings_gate_report_fuzzy_some: self.settings_gate_report_fuzzy_some.min(most),
             settings_gate_report_matched_some: self.settings_gate_report_matched_some.min(most),
@@ -2598,8 +2588,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::NAMED_MODEL_SPEED,
     paths::NAMED_LATER_SUBAGENTS,
     paths::NAMED_LLM_SUBAGENTS,
-    paths::PROJECT_LANDING_MERGE_JOB,
-    paths::PROJECT_LANDING_CLOSE_JOB,
     paths::SETTINGS_GATE_REPORT_ARTIFACT,
     paths::SETTINGS_GATE_REPORT_FUZZY,
     paths::SETTINGS_GATE_REPORT_MATCHED,
@@ -4489,10 +4477,7 @@ pub mod paths {
     pub const PROJECT_LANDING_BATCH: Path = Path::new("ProjectLanding.batch");
     pub const PROJECT_LANDING_COMBINE_MAIN: Path = Path::new("ProjectLanding.combine_main");
     pub const PROJECT_LANDING_COMBINE_OTHER: Path = Path::new("ProjectLanding.combine_other");
-    pub const PROJECT_LANDING_MERGE_JOB: Path = Path::new("ProjectLanding.merge_job");
-    pub const PROJECT_LANDING_CLOSE_JOB: Path = Path::new("ProjectLanding.close_job");
     pub const PROJECT_LANDING_LANDING_ATTEMPTS: Path = Path::new("ProjectLanding.landing_attempts");
-    pub const PROJECT_LANDING_CHECK_TIMEOUT_MS: Path = Path::new("ProjectLanding.check_timeout_ms");
     pub const PROJECT_LANDING_GATE_RETRIES: Path = Path::new("ProjectLanding.gate_retries");
     pub const PROJECT_LANDING_GATE_TIMEOUT_MS: Path = Path::new("ProjectLanding.gate_timeout_ms");
     pub const PROJECT_LANDING_TIER_RETRIES: Path = Path::new("ProjectLanding.tier_retries");
@@ -39150,10 +39135,7 @@ pub struct ProjectLanding {
     pub batch: u16,
     pub combine_main: SettingsCombine,
     pub combine_other: SettingsCombine,
-    pub merge_job: Option<Box<[u8]>>,
-    pub close_job: Option<Box<[u8]>>,
     pub landing_attempts: u8,
-    pub check_timeout_ms: Option<u64>,
     pub gate_retries: u8,
     pub gate_timeout_ms: u64,
     pub tier_retries: u8,
@@ -39174,31 +39156,25 @@ impl ProjectLanding {
         skein_codec::bounds::Node::Scalar(2),
         skein_codec::bounds::Node::Named("SettingsCombine"),
         skein_codec::bounds::Node::Named("SettingsCombine"),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, project_landing_merge_job_some) },
-        skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, project_landing_close_job_some) },
-        skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 9 },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("SettingsLandingWait"),
         skein_codec::bounds::Node::Named("RepairSettings"),
-        skein_codec::bounds::Node::Option { item: 16 },
+        skein_codec::bounds::Node::Option { item: 10 },
         skein_codec::bounds::Node::Named("SettingsFlakes"),
-        skein_codec::bounds::Node::Option { item: 18 },
+        skein_codec::bounds::Node::Option { item: 12 },
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(2),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 8, 10, 11, 12, 13, 14, 15, 17, 19, 20, 21, 22, 23] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15, 16, 17] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 131;
+    pub const ENCODED_AT_ZERO: u64 = 112;
 }
 
 impl Record for ProjectLanding {
@@ -39227,10 +39203,7 @@ impl Record for ProjectLanding {
         field::write(field::U16, &self.batch, limits, out, paths::PROJECT_LANDING_BATCH)?;
         field::write(field::Nested, &self.combine_main, limits, out, paths::PROJECT_LANDING_COMBINE_MAIN)?;
         field::write(field::Nested, &self.combine_other, limits, out, paths::PROJECT_LANDING_COMBINE_OTHER)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.project_landing_merge_job_some.min(CEILINGS.project_landing_merge_job_some) } }, &self.merge_job, limits, out, paths::PROJECT_LANDING_MERGE_JOB)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.project_landing_close_job_some.min(CEILINGS.project_landing_close_job_some) } }, &self.close_job, limits, out, paths::PROJECT_LANDING_CLOSE_JOB)?;
         field::write(field::U8, &self.landing_attempts, limits, out, paths::PROJECT_LANDING_LANDING_ATTEMPTS)?;
-        field::write(field::Optional { item: field::U64 }, &self.check_timeout_ms, limits, out, paths::PROJECT_LANDING_CHECK_TIMEOUT_MS)?;
         field::write(field::U8, &self.gate_retries, limits, out, paths::PROJECT_LANDING_GATE_RETRIES)?;
         field::write(field::U64, &self.gate_timeout_ms, limits, out, paths::PROJECT_LANDING_GATE_TIMEOUT_MS)?;
         field::write(field::U8, &self.tier_retries, limits, out, paths::PROJECT_LANDING_TIER_RETRIES)?;
@@ -39251,10 +39224,7 @@ impl Record for ProjectLanding {
             batch: field::read(field::U16, limits, reader, paths::PROJECT_LANDING_BATCH)?,
             combine_main: field::read(field::Nested, limits, reader, paths::PROJECT_LANDING_COMBINE_MAIN)?,
             combine_other: field::read(field::Nested, limits, reader, paths::PROJECT_LANDING_COMBINE_OTHER)?,
-            merge_job: field::read(field::Optional { item: field::Bytes { limit: limits.project_landing_merge_job_some.min(CEILINGS.project_landing_merge_job_some) } }, limits, reader, paths::PROJECT_LANDING_MERGE_JOB)?,
-            close_job: field::read(field::Optional { item: field::Bytes { limit: limits.project_landing_close_job_some.min(CEILINGS.project_landing_close_job_some) } }, limits, reader, paths::PROJECT_LANDING_CLOSE_JOB)?,
             landing_attempts: field::read(field::U8, limits, reader, paths::PROJECT_LANDING_LANDING_ATTEMPTS)?,
-            check_timeout_ms: field::read(field::Optional { item: field::U64 }, limits, reader, paths::PROJECT_LANDING_CHECK_TIMEOUT_MS)?,
             gate_retries: field::read(field::U8, limits, reader, paths::PROJECT_LANDING_GATE_RETRIES)?,
             gate_timeout_ms: field::read(field::U64, limits, reader, paths::PROJECT_LANDING_GATE_TIMEOUT_MS)?,
             tier_retries: field::read(field::U8, limits, reader, paths::PROJECT_LANDING_TIER_RETRIES)?,
@@ -43484,8 +43454,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.named_model_speed_some,
     CEILINGS.named_later_subagents,
     CEILINGS.named_llm_subagents,
-    CEILINGS.project_landing_merge_job_some,
-    CEILINGS.project_landing_close_job_some,
     CEILINGS.settings_gate_report_artifact,
     CEILINGS.settings_gate_report_fuzzy_some,
     CEILINGS.settings_gate_report_matched_some,

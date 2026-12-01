@@ -28,7 +28,7 @@ You can read, list and search the files in the checkout.\n\
 You can write and edit files in its writable repositories.\n\n\
 ## Checkout\n\n\
 Your working directory is `work`. Relative paths start there; reach the other directories as `/name/...`. Use `list /` to list their names.\n\
-- `work`, which you may change, a git working tree, with checks (`.temper/pre-pr`)\n\
+- `work`, which you may change, a git working tree, with checks (hooks `deliver` and `finish` in `.temper/hooks`)\n\
 - `archive`, which you may only read, a plain directory\n\n\
 ## Sub-agents\n\n\
 You can ask for a sub-agent: an LLM of its own, working on a brief you write, with tools no wider than \
@@ -48,7 +48,7 @@ const CHILD_MECHANICS: &str = "## Tools\n\n\
 You can read, list and search the files in the checkout.\n\n\
 ## Checkout\n\n\
 Your working directory is `work`. Relative paths start there; reach the other directories as `/name/...`. Use `list /` to list their names.\n\
-- `work`, which you may change, a git working tree, with checks (`.temper/pre-pr`)\n\
+- `work`, which you may change, a git working tree, with checks (hooks `deliver` and `finish` in `.temper/hooks`)\n\
 - `archive`, which you may only read, a plain directory\n\n\
 ## Answering\n\n\
 When you are done, end your turn with your answer. The run adds your usage to the result.\n\n\
@@ -114,8 +114,7 @@ fn charter(settings: &Settings, instructions: &str) -> run::Charter {
         llm,
         conventions: Some(run::Conventions {
             guide: b"AGENTS.md".as_slice().into(),
-            checks: b".temper/pre-pr".as_slice().into(),
-            hooks: None,
+            hooks: Some(b".temper/hooks".as_slice().into()),
         }),
         resume: settings.resume,
         waiting: settings.waiting,
@@ -128,8 +127,10 @@ fn workspace() -> (Checkout, run::Workspace) {
     disk.mkdir(b"archive");
     disk.write(b"work/AGENTS.md", b"WORK-GUIDE: inspect data.txt.\n");
     disk.write(b"archive/AGENTS.md", b"ARCHIVE-GUIDE: keep every byte.");
-    disk.write(b"work/.temper/pre-pr", b"#!checks");
-    disk.write(b"archive/.temper/pre-pr", b"#!readonly-check-must-not-run");
+    disk.write(b"work/.temper/hooks/deliver", b"#!checks");
+    disk.link(b"work/.temper/hooks/finish", b"deliver");
+    disk.write(b"archive/.temper/hooks/deliver", b"#!readonly-check-must-not-run");
+    disk.link(b"archive/.temper/hooks/finish", b"deliver");
     disk.write(b"work/.git/HEAD", b"host-owned-git-metadata");
     disk.write(b"work/data.txt", b"old");
     disk.write(b"archive/data.txt", b"unchanged");
@@ -877,23 +878,20 @@ fn saved_prompt_messages(saved: &smith_domain::Transcript) -> Vec<skein_fake_llm
 fn the_workspace_prompt_names_only_the_checks_found_for_each_moment() {
     use run::{Hook, HookProblem, Hooks};
 
-    for (hooks, expected, fallback) in [
+    for (hooks, expected) in [
         (
             Some(Hooks { deliver: Hook::Executable, finish: Hook::Executable }),
             b"with checks (hooks `deliver` and `finish` in `.temper/hooks`)".as_slice(),
-            false,
         ),
         (
             Some(Hooks { deliver: Hook::Executable, finish: Hook::Missing }),
             b"with checks (hook `deliver` in `.temper/hooks`)".as_slice(),
-            false,
         ),
         (
             Some(Hooks { deliver: Hook::Missing, finish: Hook::Broken(HookProblem::NotExecutable) }),
             b"with checks (hook `finish` in `.temper/hooks`)".as_slice(),
-            false,
         ),
-        (None, b"with checks (`.temper/pre-pr`)".as_slice(), true),
+        (None, b"".as_slice()),
     ] {
         let cue = "@prompt-with-hooks";
         let mut world = hooks_world(cue, hooks, Box::new([calls(vec![call(b"finish", FINISH_INPUT)], 2)]), false);
@@ -903,7 +901,8 @@ fn the_workspace_prompt_names_only_the_checks_found_for_each_moment() {
             contains(
                 prompt,
                 &[
-                    b"- `work`, which you may change, a git working tree, ",
+                    b"- `work`, which you may change, a git working tree".as_slice(),
+                    if expected.is_empty() { b"" } else { b", " },
                     expected,
                     b"\n",
                     b"- `archive`, which you may only read, a plain directory\n",
@@ -921,12 +920,7 @@ fn the_workspace_prompt_names_only_the_checks_found_for_each_moment() {
                 Boundary::Read { .. } | Boundary::Check { .. } | Boundary::Io { .. } => None,
             })
             .collect();
-        let expected = if fallback {
-            vec![b".temper/hooks".as_slice(), b".temper/pre-pr".as_slice()]
-        } else {
-            vec![b".temper/hooks".as_slice()]
-        };
-        assert_eq!(paths, expected, "probe the writable mount, not the archive");
+        assert_eq!(paths, [b".temper/hooks".as_slice()], "probe the writable mount, not the archive");
         assert!(world.checked().is_empty() && world.pushes().is_empty(), "a report does not deliver");
     }
 }
@@ -1002,6 +996,10 @@ fn hooks_world(cue: &str, hooks: Option<run::Hooks>, turns: Box<[Turn]>, change:
         });
     }
     let (mut disk, mounted) = workspace();
+    if hooks.is_none() {
+        disk.remove(b"work/.temper/hooks");
+        disk.write(b"work/.temper/pre-pr", b"#!checks");
+    }
     if change {
         disk.write(b"work/src/lib.rs", b"pub fn answer() -> u32 { 43 }\n");
     }
@@ -1013,6 +1011,8 @@ fn hooks_world(cue: &str, hooks: Option<run::Hooks>, turns: Box<[Turn]>, change:
         Box::new([Script { cue: cue.as_bytes().into(), turns }]),
         charter,
     );
-    world.script_hooks(vec![hooks]);
+    if hooks.is_some() {
+        world.script_hooks(vec![hooks]);
+    }
     world
 }

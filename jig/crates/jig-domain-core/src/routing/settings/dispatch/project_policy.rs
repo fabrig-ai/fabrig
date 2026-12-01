@@ -1,7 +1,7 @@
 //! Whole project policies in settings decisions (jig/docs/design/domain/engine/settings.md, 2, jig/docs/design/domain/engine/settings-proposals.md, 1).
 use crate::engine::Request;
 use crate::routing::{Work, party::dispatch::Routed};
-use crate::{Core, CoreEvent, Limits, Output, settings as s};
+use crate::{Core, Limits, Output, settings as s};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, ReplyTo};
@@ -110,13 +110,13 @@ pub(super) fn commit(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, it
         for cuts in [true, false] {
             for pool in &resize.pools {
                 if (pool.to < pool.from) == cuts {
-                    routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::ResizePool {
+                    routed.work.push(Work::Tasks(tasks::Event::ResizePool {
                         reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
                         project,
                         period,
                         person: pool.person,
                         budget: pool.to,
-                    })));
+                    }));
                 }
             }
         }
@@ -127,18 +127,18 @@ pub(super) fn commit(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, it
         }
         let mut reroutes = core.proposal_recheck_project(&env.limits, project, env.wall);
         for _ in 0..reroutes.len() {
-            routed.work.push(Work::Event(CoreEvent::Tasks(reroutes.pop().expect("policy holder recheck"))));
+            routed.work.push(Work::Tasks(reroutes.pop().expect("policy holder recheck")));
         }
     }
 }
 
 fn resize_period(core: &mut Core, routed: &mut Routed, project: u32, period: u64, budget: u64) {
-    routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::ResizePeriod {
+    routed.work.push(Work::Tasks(tasks::Event::ResizePeriod {
         reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
         project,
         period,
         budget,
-    })));
+    }));
 }
 
 /// The policy row, one period row, and two funding rows per party pool.

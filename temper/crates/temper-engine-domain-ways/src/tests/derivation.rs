@@ -41,7 +41,6 @@ pub(crate) fn inputs(way: usize, ci: bool, tiers: bool, by: Way, prove: bool) ->
         producer: 1,
         reviewer: 2,
         by,
-        merge_job: false,
         roles: Box::new([
             Role { number: 0, name: b"owner".as_slice().into(), yours: true, holders: 1 },
             Role { number: 1, name: b"maintainer".as_slice().into(), yours: false, holders: 0 },
@@ -120,8 +119,7 @@ fn paths_follow_the_stock_and_branch_rules_in_order() {
     uncovered.branch = b"other".as_slice().into();
     let mut owner = maintainer.clone();
     owner.roles.get_mut(1).unwrap().name = b"Owner".as_slice().into();
-    let mut catch_up = inputs(2, true, true, Way::Queue, false);
-    catch_up.merge_job = true;
+    let catch_up = inputs(2, true, true, Way::Queue, false);
     let mut designed = catch_up.clone();
     designed.start = Start::Goal { charter: 5, design: true, close_out: true };
     let mut close_turn = inputs(2, true, true, Way::Turn, true);
@@ -212,6 +210,7 @@ fn paths_follow_the_stock_and_branch_rules_in_order() {
                 (C, "merge;into goal"),
                 (C, "check"),
                 (A, "repair;tests"),
+                (C, "catch up"),
                 (B, "goal branch"),
                 (C, "prepare"),
                 (A, "resolve"),
@@ -257,6 +256,7 @@ fn paths_follow_the_stock_and_branch_rules_in_order() {
                 (A, "plan"),
                 (A, "produce ×n"),
                 (C, "merge;into goal"),
+                (C, "catch up"),
                 (B, "goal branch"),
                 (C, "conflict"),
                 (A, "resolve"),
@@ -441,6 +441,7 @@ fn paths_follow_the_stock_and_branch_rules_in_order() {
                 (C, "merge;into goal"),
                 (C, "check"),
                 (A, "repair;tests"),
+                (C, "catch up"),
                 (B, "goal branch"),
                 (C, "prepare"),
                 (A, "resolve"),
@@ -504,8 +505,7 @@ fn cards_open_the_setting_and_stay_within_the_bounds() {
     let mut three_workflows = three_contexts.clone();
     three_workflows.repository.as_mut().unwrap().workflows =
         [b"build.yml".as_slice(), b"lint.yml", b"test.yml"].map(Box::from).into();
-    let mut goal = inputs(2, true, true, Way::Queue, false);
-    goal.merge_job = true;
+    let goal = inputs(2, true, true, Way::Queue, false);
     let mut goal_conflict = goal.clone();
     goal_conflict.rules.get_mut(1).unwrap().rule.up_to_date = true;
     let mut other = review.clone();
@@ -858,7 +858,6 @@ fn cards_open_the_setting_and_stay_within_the_bounds() {
         let mut inputs = inputs(0, true, true, Way::Queue, false);
         inputs.branch = "é".repeat(length).into_bytes().into();
         inputs.start = Start::Goal { charter: 5, design: true, close_out: true };
-        inputs.merge_job = true;
         inputs.repository.as_mut().unwrap().contexts = [(); 3].map(|()| inputs.branch.clone()).into();
         inputs.repository.as_mut().unwrap().workflows = [(); 3].map(|()| inputs.branch.clone()).into();
         for role in &mut inputs.roles {

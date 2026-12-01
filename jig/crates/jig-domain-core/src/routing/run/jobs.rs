@@ -6,7 +6,7 @@ use jig_domain_authority as authority;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Time, Token, Wall};
 
-use crate::{Core, CoreEvent, Limits, Output, routing::Work};
+use crate::{Core, Limits, Output, routing::Work};
 
 impl Core {
     pub(crate) fn job_declaration(&self, kind: u32) -> Option<jig_domain_link::JobBound> {
@@ -29,7 +29,7 @@ pub(crate) fn activate(core: &mut Core, work: &mut Queue<Work>, task: u64) {
         super::preparation::mark_preparing(core, work, task);
         work.push(Work::PlanPreparation { task, moved: false });
     } else {
-        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::HoldTask { task, why: tasks::Hold::Effects })));
+        work.push(Work::Tasks(tasks::Event::HoldTask { task, why: tasks::Hold::Effects }));
     }
 }
 
@@ -148,8 +148,8 @@ pub(crate) fn prepared(
         assert!(core.replaced.insert(task, previous) == Ok(None), "one pending replacement per task");
     }
     let run = job(core, task, kind);
-    let pending = super::claim::Pending::new(attempt, tasks::Reasons::ALL, None, None, run);
-    super::claim::begin(core, env, work, task, pending)
+    let pending = super::claim::Pending::new(task, attempt, tasks::Reasons::ALL, None, None, run);
+    super::claim::begin(core, env, work, pending)
 }
 
 fn job(core: &Core, task: u64, kind: u32) -> crate::ClaimedRun {

@@ -261,40 +261,47 @@ pub struct Machine {
     head_unreadable: bool,
     checked_change: bool,
 }
-impl Machine {
-    fn current_tree(&mut self) -> Tree {
-        let root = self.files.open(self.master, b"repo", How::Directory).expect("repo");
-        let mut pending = vec![(root, Vec::<u8>::new())];
-        let mut tree = Tree::new();
-        while let Some((directory, prefix)) = pending.pop() {
-            for (kind, name) in self.files.list(directory, 32, 4096).expect("bounded fixture tree") {
-                if name.as_ref() == b".git" {
-                    continue;
-                }
-                let path = [prefix.as_slice(), name.as_ref()].concat();
-                match kind {
-                    skein_fake_machine::Is::Directory => {
-                        let opened = self.files.open(directory, &name, How::Directory).expect("directory");
-                        pending.push((opened, [path.as_slice(), b"/"].concat()));
-                    }
-                    skein_fake_machine::Is::File => {
-                        let opened = self.files.open(directory, &name, How::Read).expect("file");
-                        tree.insert(path, self.files.read(opened, 0, 8192).expect("fixture bytes"));
-                        self.files.close(opened);
-                    }
-                    _ => panic!("fixture uses regular files only"),
-                }
-            }
-            self.files.close(directory);
-        }
-        tree
-    }
 
+// Like Git's symlink blobs, the byte-only tree keeps a link's target, not the contents it names.
+fn current_tree(files: &mut Filesystem, master: Opened) -> Tree {
+    let root = files.open(master, b"repo", How::Directory).expect("repo");
+    let mut pending = vec![(root, Vec::<u8>::new())];
+    let mut tree = Tree::new();
+    while let Some((directory, prefix)) = pending.pop() {
+        for (kind, name) in files.list(directory, 32, 4096).expect("bounded fixture tree") {
+            if name.as_ref() == b".git" {
+                continue;
+            }
+            let path = [prefix.as_slice(), name.as_ref()].concat();
+            match kind {
+                skein_fake_machine::Is::Directory => {
+                    let opened = files.open(directory, &name, How::Directory).expect("directory");
+                    pending.push((opened, [path.as_slice(), b"/"].concat()));
+                }
+                skein_fake_machine::Is::File => {
+                    let opened = files.open(directory, &name, How::ReadNoFollow).expect("file");
+                    tree.insert(path, files.read(opened, 0, 8192).expect("fixture bytes"));
+                    files.close(opened);
+                }
+                skein_fake_machine::Is::Link => {
+                    let opened = files.open(directory, &name, How::PathNoFollow).expect("link");
+                    tree.insert(path, files.link_target(opened).expect("fixture link target"));
+                    files.close(opened);
+                }
+                _ => panic!("fixture uses only directories, regular files and symbolic links"),
+            }
+        }
+        files.close(directory);
+    }
+    tree
+}
+
+impl Machine {
     fn git_reply(&mut self, args: &[Box<[u8]>]) -> (Box<[u8]>, u8) {
         if self.head_unreadable && args.iter().map(AsRef::as_ref).eq([b"rev-parse".as_slice(), b"HEAD"]) {
             return (Box::new([]), 128);
         }
-        let tree = self.current_tree();
+        let tree = current_tree(&mut self.files, self.master);
         let mut shared = self.checkout.0.borrow_mut();
         let (checkout, history, head) = shared.as_mut().expect("git fixture");
         checkout.replace_tree(b"work", &tree);
@@ -824,11 +831,7 @@ impl World {
         let master = disk.lay(&items);
         let checkout = CheckoutView(
             Rc::new(RefCell::new(if change {
-                let mut tree = Tree::from([(b"original.txt".to_vec(), b"original\n".to_vec())]);
-                if checked {
-                    tree.insert(checked::CHECK.to_vec(), checked::CHECK_FILE.to_vec());
-                }
-                let mut history = History::new(tree);
+                let mut history = History::new(current_tree(&mut disk, master));
                 let mut checkout = Checkout::new();
                 git::clone_repository(&mut history, &mut checkout, b"repo", b"work").expect("clone fixture");
                 git::check_out(&history, &mut checkout, b"work", 1).expect("checkout fixture");

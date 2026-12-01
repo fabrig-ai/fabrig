@@ -134,17 +134,10 @@ pub enum LiveSet {
     WorkerClaims,
 }
 
-/// A journal release identity, holding no row or output payload.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Continuation {
-    pub sequence: u64,
-    pub phase: Phase,
-}
-
 #[derive(Hash, Debug)]
 pub enum Action {
     Step(Phase),
-    Commit(Continuation),
+    Commit(crate::engine::Resume),
     Idle,
     Refused(Failure),
 }

@@ -1,6 +1,6 @@
 //! A connector makes its person question in this decision (jig/docs/design/domain/engine/peers.md, 5).
 use super::{Core, Env, Limits, Output, Queue, ReplyTo, Request, Work, task_operation, tasks};
-use crate::routing::flight::Internal;
+use crate::{admission::batches::PreparedPartyPerson, routing::flight::Internal};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     self as contract,
@@ -14,6 +14,11 @@ pub(crate) struct Making {
     pub(crate) request: Token,
     pub(crate) task: u64,
     pub(crate) by: QuestionBy,
+}
+
+enum Prepared {
+    Task { from: u64, batch: Box<[tasks::New; 1]> },
+    Party(Box<PreparedPartyPerson>),
 }
 
 pub(super) fn make(
@@ -45,47 +50,47 @@ fn make_prepared(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     (connector, request, by): (u16, Token, QuestionBy),
-    prepared: Result<(u64, procedures::Up), PersonQuestionRefused>,
+    prepared: Result<Prepared, PersonQuestionRefused>,
 ) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    let (number, prepared) = match prepared {
-        Ok(made) => made,
+    let prepared = match prepared {
+        Ok(prepared) => prepared,
         Err(why) => {
             answer(&mut out, connector, request, Err(why));
             return out;
         }
     };
-    let reply = ReplyTo::new(core.internal(Internal::PersonQuestion(Making { connector, request, task: number, by })));
-    if let procedures::Up::MakeApplicationDelegate { task, batch, .. } = prepared {
-        return task_operation(
-            core,
-            env,
-            work,
-            tasks::Event::MakeApplicationDelegate { reply_to: reply, reads_project: false, task, batch },
-        );
+    match prepared {
+        Prepared::Task { from, batch } => {
+            let [member] = batch.as_ref();
+            let reply_to = question_reply(core, connector, request, by, member.number);
+            task_operation(
+                core,
+                env,
+                work,
+                tasks::Event::MakeApplicationDelegate { reply_to, reads_project: false, task: from, batch },
+            )
+        }
+        Prepared::Party(prepared) => {
+            let reply = question_reply(core, connector, request, by, prepared.number());
+            make_party_person(work, prepared.bind(reply));
+            out
+        }
     }
-    let procedures::Up::MakePartyPerson(mut made) = prepared else { unreachable!("prepared a question") };
-    let Some(crate::routing::flight::Flight::Internal(Internal::Admission)) = core.land_task(made.reply.into_token())
-    else {
-        unreachable!("the prepared party question owns its admission reply");
-    };
-    made.reply = reply;
-    make_party_person(work, *made);
-    out
 }
 
-fn prepare(
-    core: &mut Core,
-    env: &Env<Limits>,
-    question: PersonQuestion,
-) -> Result<(u64, procedures::Up), PersonQuestionRefused> {
+fn question_reply(core: &mut Core, connector: u16, request: Token, by: QuestionBy, task: u64) -> ReplyTo {
+    ReplyTo::new(core.internal(Internal::PersonQuestion(Making { connector, request, task, by })))
+}
+
+fn prepare(core: &mut Core, env: &Env<Limits>, question: PersonQuestion) -> Result<Prepared, PersonQuestionRefused> {
     let PersonQuestion { by, project, address, words, report, .. } = question;
     match by {
         QuestionBy::Task(task) => {
             prepare_task(core, env, task, address, words, tasks::Contract::Report { words: report })
         }
         QuestionBy::Party(person) => match core.prepare_party_person(env, project, person, address, words, report) {
-            Ok(made) => Ok(made),
+            Ok(made) => Ok(Prepared::Party(Box::new(made))),
             Err(why) => Err(PersonQuestionRefused::Party(why)),
         },
     }
@@ -98,37 +103,43 @@ fn prepare_task(
     address: tasks::PersonAddress,
     words: Box<[u8]>,
     contract: tasks::Contract,
-) -> Result<(u64, procedures::Up), PersonQuestionRefused> {
+) -> Result<Prepared, PersonQuestionRefused> {
     let context = core.tasks.delegation(task).ok_or(PersonQuestionRefused::Task(tasks::Refusal::Tree))?;
     let seed = core.application_delegate_seed(task).ok_or(PersonQuestionRefused::Task(tasks::Refusal::Tree))?;
-    let number = seed.number();
     let spec = tasks::Spec { words, job: None, asks: false, parameters: Box::new([]), inputs: Box::new([]) };
-    let made = match seed.person(task, &context, address, spec, contract) {
+    let member = match seed.person_member(task, &context, address, spec, contract) {
         Ok(made) => made,
         Err(why) => return Err(PersonQuestionRefused::Task(why)),
     };
-    if let Err(why) = core.check_make(&env.limits, &made) {
-        return Err(PersonQuestionRefused::Task(why));
+    let batch = Box::new([member]);
+    match core.check_make_batch(
+        &env.limits,
+        tasks::Party::Task(task),
+        tasks::MakeOrigin::ApplicationDelegate,
+        batch.as_ref(),
+        &[],
+    ) {
+        Ok(()) => Ok(Prepared::Task { from: task, batch }),
+        Err(why) => Err(PersonQuestionRefused::Task(why)),
     }
-    Ok((number, made))
 }
 
 pub(super) fn make_party_person(work: &mut Queue<Work>, made: procedures::PartyPerson) {
     let procedures::PartyPerson { reply, person, member, opens: (period, pool) } = made;
     if let Some(open) = period {
-        work.push(Work::Event(crate::CoreEvent::Tasks(crate::funding::pools::open_period(open))));
+        work.push(Work::Tasks(crate::funding::pools::open_period(open)));
     }
     if let Some(open) = pool {
-        work.push(Work::Event(crate::CoreEvent::Tasks(crate::funding::pools::carve_pool(open))));
+        work.push(Work::Tasks(crate::funding::pools::carve_pool(open)));
     }
-    work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Make {
+    work.push(Work::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: Some(person),
         places: Box::new([]),
         reply_to: reply,
         creator: tasks::Party::Person(person),
         batch: Box::new([member]),
-    })));
+    }));
 }
 
 pub(crate) fn refused(core: &Core, out: &mut Queue<Output>, making: Making, problem: tasks::Problem) {

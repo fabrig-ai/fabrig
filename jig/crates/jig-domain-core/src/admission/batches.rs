@@ -7,6 +7,22 @@ use jig_domain_contract::procedures;
 use jig_domain_tasks as tasks;
 use skein_lib::ReplyTo;
 
+pub(crate) struct PreparedPartyPerson {
+    person: u64,
+    member: tasks::New,
+    opens: (Option<procedures::OpenPeriod>, Option<procedures::CarvePool>),
+}
+
+impl PreparedPartyPerson {
+    pub(crate) fn number(&self) -> u64 {
+        self.member.number
+    }
+
+    pub(crate) fn bind(self, reply: ReplyTo) -> procedures::PartyPerson {
+        procedures::PartyPerson { reply, person: self.person, member: self.member, opens: self.opens }
+    }
+}
+
 impl Core {
     /// Read-only admission for an application Make, after its resource reports
     /// and without a party's held dependency loads (domain/authority.md, 6.3).
@@ -29,7 +45,18 @@ impl Core {
             | procedures::Up::MakePartyPerson(_)
             | procedures::Up::Repair(_) => return Err(tasks::Refusal::Batch),
         };
-        let mut batch = batch.clone();
+        self.check_make_batch(limits, creator, origin, batch, places)
+    }
+
+    pub(crate) fn check_make_batch(
+        &self,
+        limits: &crate::Limits,
+        creator: tasks::Party,
+        origin: tasks::MakeOrigin,
+        batch: &[tasks::New],
+        places: &[tasks::DependencyPlace],
+    ) -> Result<(), tasks::Refusal> {
+        let mut batch: Box<[tasks::New]> = batch.into();
         if let Err(problem) = self.make_room(limits, creator, &batch) {
             return Err(problem.why);
         }
@@ -71,7 +98,7 @@ impl Core {
         address: tasks::PersonAddress,
         words: Box<[u8]>,
         report_bytes: u32,
-    ) -> Result<(u64, procedures::Up), jig_domain_people::Refusal> {
+    ) -> Result<PreparedPartyPerson, jig_domain_people::Refusal> {
         use jig_domain_people as people;
         use skein_lib::Token;
         self.start_input();
@@ -137,11 +164,7 @@ impl Core {
             return Err(crate::routing::refusals::permanent_task_refusal(self, Some(number), why));
         }
         let opens = self.person_pool_opens(project, person);
-        let reply = ReplyTo::new(self.internal(crate::routing::flight::Internal::Admission));
-        Ok((
-            number,
-            procedures::Up::MakePartyPerson(Box::new(procedures::PartyPerson { reply, person, member, opens })),
-        ))
+        Ok(PreparedPartyPerson { person, member, opens })
     }
 
     /// An application's questions use the task's delegation, except for a procedure's own approval ask.

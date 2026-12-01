@@ -218,7 +218,7 @@ fn notices_refresh_only_the_named_connectors_covering_watches() {
         ([member, owner, UNKNOWN_PERSON], Box::from([counted, second])),
     ] {
         let updated = document(world.notice(DECLARER, PROJECT, &people), DECLARER);
-        assert_eq!(Some(updated.watcher), world.engine.core.watch_token(WATCHER));
+        assert_eq!(Some(updated.watcher), world.engine.core.watch_flight_id(WATCHER));
         assert_eq!(updated.signers, expected);
         world.acknowledge(DECLARER, WATCHER, updated.watcher);
     }
@@ -229,7 +229,7 @@ fn notices_refresh_only_the_named_connectors_covering_watches() {
     world.acknowledge(EMPTY, OTHER_WATCHER, updated.watcher);
 
     let cleared = document(world.notice(DECLARER, PROJECT, &[]), DECLARER);
-    assert_eq!(Some(cleared.watcher), world.engine.core.watch_token(WATCHER));
+    assert_eq!(Some(cleared.watcher), world.engine.core.watch_flight_id(WATCHER));
     assert!(cleared.signers.is_empty());
     world.acknowledge(DECLARER, WATCHER, cleared.watcher);
     assert!(world.notice(DECLARER, PROJECT, &[]).is_empty(), "the set was already clear");

@@ -1,5 +1,5 @@
 //! One party key, with policy and task admission interleaved in operation order.
-use crate::{Core, CoreEvent, Counters, Family, Limits, PersonTaskRoute, fresh, routing::Work};
+use crate::{Core, Counters, Family, Limits, PersonTaskRoute, fresh, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::{Amending, MessageKind, Op};
 use jig_domain_people as people;
@@ -70,14 +70,14 @@ pub(crate) fn route(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, 
     if opens {
         let (period, pool) = core.open_person_pool(route.project, route.person);
         for event in [period, pool].into_iter().flatten() {
-            work.push(Work::Event(CoreEvent::Tasks(event)));
+            work.push(Work::Tasks(event));
         }
     }
     let token = core.fly_person_task(
         route.request,
         PersonTaskRoute::Compound { project: route.project, operations: operations.len(), first_message },
     );
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Compound {
+    work.push(Work::Tasks(tasks::Event::Compound {
         reply_to: ReplyTo::new(token),
         by: context.by,
         project: context.project,
@@ -85,11 +85,11 @@ pub(crate) fn route(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, 
         period: context.period,
         pool_budget: context.pool_budget,
         period_budget: context.period_budget,
-    })));
+    }));
 }
 
 fn decided(work: &mut Queue<Work>, request: Token, outcome: people::Outcome) {
-    work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+    work.push(Work::People(people::Event::Decided { request, outcome }));
 }
 
 #[expect(clippy::too_many_lines, reason = "the six operations share their standalone policy and revision judges")]

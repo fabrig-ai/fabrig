@@ -135,6 +135,95 @@ fn a_stale_reply_cannot_continue_the_flight_that_reuses_its_slot() {
 }
 
 #[test]
+fn a_task_terminal_leaves_another_live_stage_untouched() {
+    const CALLER: Token = Token::new(99);
+    const PROPOSER: u64 = 1;
+    const PROPOSAL: u64 = 3;
+    const MEMBER: u64 = 4;
+    const PERSON: u64 = 1;
+    const RECIPIENT: u32 = 1;
+    const MESSAGE: u64 = 5;
+    type Row = (&'static str, Flight, fn(ReplyTo) -> tasks::Request);
+    let rows: [Row; _] = [
+        (
+            "words recorded is not an introduction",
+            Flight::Call { request: CALLER, route: RoutedCall::Introduce(key()), effect: None },
+            |reply_to| tasks::Request::WordsRecorded {
+                reply_to,
+                task: PROPOSER,
+                recorded: Box::new([]),
+                unknown: Box::new([]),
+            },
+        ),
+        (
+            "a task proposal decision cannot finish its acceptance check",
+            Flight::PersonProposal(PersonProposalRoute::Accepting {
+                request: CALLER,
+                person: PERSON,
+                proposer: PROPOSER,
+                proposal: PROPOSAL,
+                message: MESSAGE,
+                given: None,
+            }),
+            |reply_to| tasks::Request::ProposalDecided {
+                reply_to,
+                proposer: PROPOSER,
+                number: PROPOSAL,
+                outcome: tasks::ProposalOutcome::Accepted,
+            },
+        ),
+        (
+            "a party proposal decision cannot finish its offer",
+            Flight::Goal {
+                request: CALLER,
+                route: GoalRoute::Offering { proposal: PROPOSAL, to: RECIPIENT, stubs: Box::new([]) },
+            },
+            |reply_to| tasks::Request::PersonProposalDecided {
+                reply_to: Some(reply_to),
+                proposer: PROPOSER,
+                number: PROPOSAL,
+                outcome: tasks::ProposalOutcome::Accepted,
+            },
+        ),
+        (
+            "an offered party proposal cannot finish a decision",
+            Flight::Goal {
+                request: CALLER,
+                route: GoalRoute::Deciding { proposer: PROPOSER, proposal: PROPOSAL, by: PERSON },
+            },
+            |reply_to| tasks::Request::PersonProposed { reply_to, proposal: PROPOSAL },
+        ),
+        ("a batch made is not a task movement", Flight::Moving { request: CALLER, task: MEMBER }, |reply_to| {
+            tasks::Request::Made { reply_to, tasks: Box::new([MEMBER]) }
+        }),
+    ];
+    let (mut core, limits) = core();
+    for (name, flight, request) in rows {
+        let token = core.fly(flight);
+        assert!(outputs(&mut core, &limits, request(ReplyTo::new(token))).is_empty(), "{name}");
+        assert!(core.flights.get(skein_lib::Id::from_token(token)).is_some(), "{name}: unrelated flight survived");
+        core.reclaim_flight(skein_lib::Id::from_token(token));
+    }
+}
+
+#[test]
+fn a_late_word_answer_does_not_consume_a_reused_slot() {
+    const CALLER: Token = Token::new(99);
+    let (mut core, limits) = core();
+    let retired = core.fly_call(CALLER, RoutedCall::MarkRead(key()));
+    core.reclaim_flight(skein_lib::Id::from_token(retired));
+    let live = core.fly_call(CALLER, RoutedCall::MarkRead(key()));
+    let answer = tasks::Request::WordsRecorded {
+        reply_to: ReplyTo::new(retired),
+        task: key().task,
+        recorded: Box::new([]),
+        unknown: Box::new([]),
+    };
+    assert!(outputs(&mut core, &limits, answer).is_empty());
+    assert!(core.flights.get(skein_lib::Id::from_token(live)).is_some());
+}
+
+#[test]
 fn person_task_move_and_make_replies_return_the_original_keyed_outcome() {
     for kind in 0_u8..3 {
         let (mut core, limits) = core();
@@ -687,10 +776,11 @@ fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
     drop(fire(&mut core, &env, Timer::Activate));
     send_task(&mut core, &env.limits, tasks::Event::WakeProcedure { task: 1 });
     let read = core.tasks.procedure_offered(1);
+    let token = core.internal(Internal::Delegate);
     let mut out = crate::routing::effect::procedure::apply(
         &mut core,
         &env,
-        ReplyTo::new(Token::new(u64::MAX)),
+        ReplyTo::new(token),
         1,
         1,
         read,
@@ -714,7 +804,39 @@ fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
         }
     }
     assert!(acknowledged, "the owner receives its step before the next activation");
+    assert!(core.flights.get(skein_lib::Id::from_token(token)).is_none());
     assert!(core.due.contains_key(&1));
+}
+
+#[test]
+fn a_refused_procedure_step_lands_only_its_procedure_flight() {
+    let (mut core, env) = due_procedure();
+    let procedure = core.internal(Internal::Delegate);
+    let funding = core.internal(Internal::Funding);
+    // Step 2 does not match the tasks child's next attempt.
+    for (token, kept) in [(procedure, false), (funding, true)] {
+        let out = crate::routing::effect::procedure::apply(
+            &mut core,
+            &env,
+            ReplyTo::new(token),
+            1,
+            2,
+            None,
+            tasks::ProcedureDecision::new(StepEnd::Wait),
+        );
+        let mut refused = false;
+        for row in &out {
+            if let Output::Port(Request::Ask(
+                _,
+                contract::Ask::Procedures(contract::procedures::Ask::StepRefused { task: 1, step: 2, .. }),
+            )) = row
+            {
+                refused = true;
+            }
+        }
+        assert!(refused);
+        assert_eq!(core.flights.get(skein_lib::Id::from_token(token)).is_some(), kept);
+    }
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # The delivery check
 
-Provisional, 2026-11-15. What fabrig's `.temper/pre-pr` runs when a run
+Provisional, 2026-11-15. What fabrig's delivery hooks run when a run
 delivers: the project's checks (smith's `smith/docs/design/domain/run-delivery.md`,
 1.1; temper's `temper/docs/design/protocol/configuration/reference.md`), written
 from `temper/docs/design/draft/delivery-checks.md`, for the goal's reds,
@@ -19,12 +19,10 @@ runs, the same draft's 4.
 
 ## 1. In one page
 
-Every worker `deliver` and `finish` calls `.temper/hooks/deliver` in the
-implementer's checkout, `.temper/hooks/finish` being a link to it
-(`temper/docs/design/protocol/hooks.md`, 2.2); `.temper/pre-pr`, kept as a
-wrapper that runs it, is what a build that reads no hooks calls
-(`temper/docs/design/protocol/hooks.md`, 5). It checks current files,
-including staged, unstaged and new sources.
+A worker `deliver` calls `.temper/hooks/deliver` in the implementer's
+checkout, and a `finish` that delivers calls `.temper/hooks/finish`, a link
+to the same hook (`temper/docs/design/protocol/hooks.md`, 2.2). It checks
+current files, including staged, unstaged and new sources.
 The checker creates a private Git index and object store from those files, in
 a git checkout alone (*What changed*, below). Git ignore rules select sources,
 and the checkout's tracked files stay included even if they match an ignore rule.
@@ -66,10 +64,8 @@ early. Ordinary delivery runs these checks without compiling Rust. Its
 receipt is `target/temper/pre-pr-light-failures.json`.
 
 `.temper/hooks/close` runs the close check itself, in the goal's
-checkout, after settling status with `tools/close/close.py`; `.temper/close`
-and `.temper/checked-close` are wrappers that run it, so that every build
-serving fabrig runs the same checked close, whichever path its project's
-`close_job` names. Close builds and tests there, warm with the
+checkout, after settling status with `tools/close/close.py`. Close builds
+and tests there, warm with the
 worker's build cache, rather than in a copy. It selects the focused targets
 and helpers of the changed packages and their direct dependents using the
 current package map, and the test binaries `.config/gate/read-by-tests.txt`
@@ -300,14 +296,11 @@ Journey file mixing and budgets-file validation are checked on each delivery.
 The whole-tree empty-overlay rule applies at a goal's close too.
 
 The checker's entry points are `.temper/hooks/deliver`,
-`.temper/hooks/finish`, `.temper/hooks/close`, and the wrappers
-`.temper/pre-pr`, `.temper/close` and `.temper/checked-close`. The non-executable
+`.temper/hooks/finish` and `.temper/hooks/close`. The non-executable
 `.temper/hooks/config.toml` sets hook time limits
 (`temper/docs/design/protocol/hooks.md`, 2.3). A delivery that changes an
 entry point or the time file runs the checker's own tests; the gate's
-scope (`.forgejo/scripts/gate_scope.py`) uses the same inputs. Each wrapper
-only runs its hook, with its arguments, so a build that reads no hooks runs
-the same code (`temper/docs/design/protocol/hooks.md`, 5).
+scope (`.forgejo/scripts/gate_scope.py`) uses the same inputs.
 
 ## 3. What it selects
 
@@ -339,8 +332,7 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
 - **Code inputs:** Rust (`.rs`); Cargo manifests and locks; rustfmt,
   clippy and Rust toolchain configuration, including under `docs/`;
   non-docs paths under a `.cargo/` directory, `.config/` and `tools/`;
-  `.temper/hooks/deliver`, `.temper/hooks/finish`, `.temper/hooks/config.toml`,
-  and `.temper/pre-pr`;
+  `.temper/hooks/deliver`, `.temper/hooks/finish` and `.temper/hooks/config.toml`;
   `skein/scripts/*.sh` (the boundary profile check's
   inputs); each tree's
   `scripts/old_forms.py` and `scripts/old-forms.txt`; and non-docs paths
@@ -751,7 +743,7 @@ failure, when observed, in the Git directory’s `temper/repair-trial-result.jso
    - **Passed:** none of these; a delivery whose own paths are written files
      alone among them.
 9. **The merge job's tests,** where section 3's changed paths include
-   `.temper/hooks/merge`, `.temper/merge` or a path under `tools/merge/` other than its
+   `.temper/hooks/merge` or a path under `tools/merge/` other than its
    `README.md` and `codecs.txt`: `python3 -I -B tools/merge/test_merge.py`
    from the tree's root, after check 7 and before check 8, announced
    `pre-pr: merge …` and ended `pre-pr: merge: passed|failed, <seconds>
@@ -842,10 +834,11 @@ comes after it:
   is left, or a listing names no package not already left out, which ends
   the profile's run. Cargo ends a failing build once its running jobs
   end, so each listing may find one more; what built is cached, so a
-  listing made again builds only what it did not. The profile has one
-  failure, `build` (`build fuzzy` for the fuzzy run), its log each failed
-  listing's output in turn, then the line `left out, unbuilt: A, B`, the
-  packages left out, its diagnostic the first listing's. The fuzzy run
+  listing made again builds only what it did not. The profile fails as
+  `build` (`build fuzzy` for the fuzzy run), one failure for each
+  compiler error its listings printed (section 6, *Compiler errors*),
+  the first carrying as its log each failed listing's output in turn,
+  then the line `left out, unbuilt: A, B`, the packages left out. The fuzzy run
   selects the packages the focused run's last listing built and goes on
   the same way. A selection with nothing left skips its run, as an empty
   tests' set does.
@@ -1183,11 +1176,14 @@ cause.
     command says what failed, since a typed refusal carries names alone:
     `Python tests <suite>: <its first FAIL: or ERROR: line, else its log's
     last line>`, `build check: <rustc's code, place and message>`, each at
-    most 200 bytes, read from the stream as it passes), then the last lines
+    most 200 bytes, read from the stream as it passes; a build that fails
+    on compiler errors makes one failure for each, *Compiler errors*
+    below), then the last lines
     of its log: a test's JUnit output, with its alone label last where it
     has one, an error's rendered text, a tool's
     output; each at most 1,536 bytes, cut at a line's start and marked
-    `[… N bytes cut]`;
+    `[… N bytes cut]`; a failure that carries its name alone is that
+    line and nothing after it;
   - then each flake (section 5): `flake: test <binary id> <name> (failed
     under load; passed when its process ran again: <K> tests, <seconds>
     s)`, then its first run's log as a failure's, within the same bound;
@@ -1202,6 +1198,45 @@ cause.
   - past 8,192 bytes, the failures it has not room for are counted in
     one line, `[… N more failures]`, the first kept whole; the
     failures file holds each of them.
+- **Compiler errors,** every one named, so that one repair can take them
+  all: a close that named only rustc's first error was repaired one error
+  at a time, and checked again for each (the user, 2026-12-01, once the
+  landing gate's log named every one, `.config/gate/README.md`). A
+  build's output passes through the check line by line, as it always
+  has, and the check keeps each error as it passes: nothing runs again
+  or for longer.
+  - **An error** is a header line, `error[CODE]: MESSAGE` or
+    `error: MESSAGE`, and its place, `FILE:LINE:COL`, from the first
+    `--> ` line among the three after it, before a blank line or the next
+    `error` or `warning` header ends the search. A header with no place
+    there is no error, and neither is cargo's own `error: could not
+    compile …`, which has no place of its own: it names nothing and takes
+    no error's place, though, as any header, it ends the search of the
+    one before it.
+  - **Once each:** an error printed again, as when a library and its
+    tests build the same file, is kept once, where it was first printed,
+    keyed by its code, message and place.
+  - **A failure each,** in the order rustc printed them, each new, the
+    candidate's, its key `null`, as the single one was. A failed `build
+    check` makes `build check: rustc CODE FILE:LINE:COL: MESSAGE`, or
+    `build check: rustc FILE:LINE:COL: MESSAGE` for an error with no
+    code. A test listing that fails to build (section 4.1) makes them
+    for its profile, from each failed listing's output in turn, an error
+    kept once across them: `build: rustc …`, `build fuzzy: rustc …`. A
+    name is cut only by its 200 bytes. The first failure carries the
+    build's log, as the single one did, and the close hold's line, its
+    own error's `rustc …` text within that line's 127 bytes; each after
+    it carries its name alone, so the summary prints one log once. An
+    error kept by one build check is not compared with another's.
+  - **None found,** where a failed build printed no error with a place,
+    the single failure stands as it was: `build check: rustc CODE:
+    MESSAGE` from the first coded error, else `build check` alone; a
+    listing's `build` or `build fuzzy`, its close hold's line the first
+    coded error, else the first `error: ` line, else its log's first
+    line.
+  - **Bounds hold:** the refusal names them as it names any new failures
+    (section 4.1, *Its typed refusal*): those that fit whole, in order,
+    and the rest counted in `more`; the summary holds its 8,192 bytes.
 - **The failures file** holds every failure the run found, new, flake
   and inherited alike, so that a key the summary had no room for is
   still there to read once the run's directories are gone:
@@ -1404,7 +1439,7 @@ tree that passed here.
 
 ### 9.1 The worker entry point
 
-Offline acceptance runs invoke `.temper/pre-pr` in a prepared workspace with
+Offline acceptance runs invoke `.temper/hooks/deliver` in a prepared workspace with
 its real local pin. A fixable formatting error is corrected before publication. A clean import
 from a merged branch stays untouched across publication and finish. A Rust
 parse error refuses delivery without applying a partial formatting patch.

@@ -57,12 +57,11 @@ fn fixture(jobs: Box<[jig_domain_link::JobBound]>, project_plan: bool) -> (World
             result_bytes: Some(4096),
             create_branches: true,
             goal_closer: true,
-            close_job: close.then(|| (Some(b".temper/close".as_slice().into()), true)),
+            close_kind: close.then_some(true),
             merge_kind: merge,
             merge_authority: merge,
             landing_deployment: Some(rules),
             head_job: true,
-            merge_command: merge.then_some(b".temper/merge"),
             ..StoryLimits::default()
         },
     );

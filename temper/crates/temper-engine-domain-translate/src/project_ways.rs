@@ -99,7 +99,6 @@ pub fn inputs(
         producer: charters.change,
         reviewer: charters.review,
         by: forge.landing_way(project),
-        merge_job: forge.merge_job(project).is_some(),
         roles: ordered.into_boxed(),
         agents: agents.into_boxed(),
     }

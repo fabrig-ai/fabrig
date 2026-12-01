@@ -120,15 +120,7 @@ pub(super) fn build(
     configured.first_mut().expect("selected main model").effort =
         checked_effort(settings, models.first().expect("selected main model"))?;
     let directories = directories(settings, agent)?;
-    let conventions = if settings.values.keys().any(|key| key.starts_with("workspace.conventions.")) {
-        Some(run::Conventions {
-            guide: input::text(settings, "workspace.conventions.guide")?.as_bytes().into(),
-            checks: input::text(settings, "workspace.conventions.checks")?.as_bytes().into(),
-            hooks: None,
-        })
-    } else {
-        None
-    };
+    let conventions = conventions(settings)?;
     let delivery = fields(settings, "workspace.delivery.fields")?;
     let deliver =
         if delivery.is_empty() { None } else { Some(outcome::ChangeSpec { checks_must_pass: true, fields: delivery }) };
@@ -305,4 +297,23 @@ fn row(name: &str, path: &str, writable: bool, git: bool) -> Value {
 /// A directory inside a git working tree is a repository, as with `-C`.
 fn repository(path: &std::path::Path) -> bool {
     path.ancestors().any(|path| path.join(".git").exists())
+}
+
+fn conventions(settings: &Settings) -> Result<Option<run::Conventions>, Refusal> {
+    Ok(if settings.values.keys().any(|key| key.starts_with("workspace.conventions.")) {
+        Some(run::Conventions {
+            guide: if settings.values.contains_key("workspace.conventions.guide") {
+                input::text(settings, "workspace.conventions.guide")?.as_bytes().into()
+            } else {
+                b"AGENTS.md".as_slice().into()
+            },
+            hooks: if settings.values.contains_key("workspace.conventions.hooks") {
+                Some(input::text(settings, "workspace.conventions.hooks")?.as_bytes().into())
+            } else {
+                None
+            },
+        })
+    } else {
+        None
+    })
 }

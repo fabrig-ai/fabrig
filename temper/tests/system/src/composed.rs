@@ -773,6 +773,7 @@ impl World {
                 assignment: lane.assignment.as_ref(),
                 repository: self.adoption != Adoption::Without,
                 playback: self.playback.as_ref(),
+                merge_hook_story: self.merge_job.is_some(),
             };
             lane.process.tick(lane.worker_env.now, &mut around);
         }
@@ -1485,7 +1486,7 @@ impl World {
             && (path.as_ref() == b".temper/hooks" || path.starts_with(b".temper/hooks/"))
         {
             assert!(
-                self.close_hook_revision_read(*head, path),
+                self.home_hook_revision_read(*head, path),
                 "the worker finds hook executables in its checkout, not through the forge: {op:?}"
             );
         }
@@ -1506,6 +1507,16 @@ impl World {
         let reply = self.forge_event(call, repository, op);
         self.workload_forge_reply(op, reply);
         self.workload_forge_answer(op);
+    }
+
+    fn home_hook_revision_read(&self, head: skein_forge::api::Commit, path: &[u8]) -> bool {
+        use temper_fake_checkout::git::Remote;
+        let tip = self.forge.branch(b"org/repo", b"main").expect("home landing tip");
+        // temper/docs/design/protocol/temper-dir.md, 2: the home revision reads
+        // the pinned hooks listing and its listed config, never a hook executable.
+        head == temper_engine_forge_world::translate::commit(tip)
+            && (path == b".temper/hooks"
+                || (path == b".temper/hooks/config.toml" && self.forge.tree(tip).contains_key(path)))
     }
 
     fn forge_event(
@@ -2100,6 +2111,7 @@ impl World {
                 self.lanes[at].worker_events.push_back(worker::Event::FinishEncoded { owner, result });
             }
             worker::Request::JobAnswer { run, attempt, answer, work, preparation } => {
+                self.check_merge_job_answer(run, &answer);
                 let parts = link::parts(&work, preparation);
                 self.up_at(at, engine::Link::Up { up: host::LinkUp::JobAnswer { run, attempt, answer }, parts });
             }
@@ -2175,6 +2187,7 @@ impl World {
             assignment: lane.assignment.as_ref(),
             repository: self.adoption != Adoption::Without,
             playback: self.playback.as_ref(),
+            merge_hook_story: self.merge_job.is_some(),
         };
         lane.process.request(request, &mut around);
     }

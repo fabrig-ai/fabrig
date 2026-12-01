@@ -5,8 +5,9 @@ use temper_worker_checkout_world::translate::commit;
 
 #[test]
 fn a_changes_merge_job_runs_on_its_worker() {
+    World::merge_job(927, Row::PastTheBound).check_cut_merge_job();
     for (row, delivers, result) in [
-        (Row::PastTheBound, true, b"".as_slice()),
+        (Row::AtTheBound, true, b"".as_slice()),
         (Row::Clean, true, br#"{"settled":[]}"#.as_slice()),
         (Row::OtherBranch, true, br#"{"settled":["FILE"]}"#.as_slice()),
         (Row::Settled, true, br#"{"settled":["FILE"]}"#.as_slice()),
@@ -16,11 +17,11 @@ fn a_changes_merge_job_runs_on_its_worker() {
         let files: Vec<_> = if row == Row::Clean {
             Vec::new()
         } else {
-            let count = if row == Row::PastTheBound { report.conflict_bound + 1 } else { 1 };
+            let count = if row == Row::AtTheBound { report.conflict_bound } else { 1 };
             (0..count).map(|index| if index == 0 { "FILE".to_owned() } else { format!("FILE{index}") }).collect()
         };
-        let past_result = format!("{{\"settled\":{}}}", serde_json::to_string(&files).expect("settled JSON"));
-        let result = if row == Row::PastTheBound { past_result.as_bytes() } else { result };
+        let bound_result = format!("{{\"settled\":{}}}", serde_json::to_string(&files).expect("settled JSON"));
+        let result = if row == Row::AtTheBound { bound_result.as_bytes() } else { result };
         assert_eq!(report.conflicts, files.iter().map(|path| path.as_bytes().to_vec()).collect::<Vec<_>>(), "{row:?}");
         if delivers {
             let staged: Vec<_> = files.iter().flat_map(|path| [path.as_bytes(), b"\0settled\n"].concat()).collect();
@@ -39,7 +40,7 @@ fn a_changes_merge_job_runs_on_its_worker() {
             "{row:?}"
         );
         assert_eq!(report.declared, report.hello);
-        assert_eq!(report.program, [report.directory.as_slice(), b"/repo/.temper/merge"].concat());
+        assert_eq!(report.program, [report.directory.as_slice(), b"/repo/.temper/hooks/merge"].concat());
         assert_eq!(
             report.args,
             [report.program.clone(), b"merge".to_vec(), [report.directory.as_slice(), b"/request.json"].concat()]

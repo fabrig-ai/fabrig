@@ -1259,8 +1259,8 @@ pub(crate) mod landing;
 mod repairs;
 pub use landing::{
     CARRIER, COPY_IDLE_ASK_SECONDS_DEFAULT, Flakes, LIVE_COPIES_PER_PERSON_DEFAULT, ProjectGates, ProjectLanding,
-    RepositoryGateBounds, SIGN_OFF_DEFAULT, gates_bytes, gates_from, gates_heap, gates_record, job_path,
-    judge_gate_timeout, landing_from, landing_record,
+    RepositoryGateBounds, SIGN_OFF_DEFAULT, gates_bytes, gates_from, gates_heap, gates_record, judge_gate_timeout,
+    landing_from, landing_record,
 };
 pub use repairs::{
     NamedLater, NamedLlm, NamedModel, RepairGoal, RepairGoalSettings, RepairSettings, Repairs, repairs_heap,

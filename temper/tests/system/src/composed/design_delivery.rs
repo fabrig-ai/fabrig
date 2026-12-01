@@ -31,7 +31,7 @@ fn delivery(passes: bool) -> World {
     let mut world = World::configured_with(925, script, true, config);
     world.goal_branch = true;
     world.forge.advance(b"org/repo", b"main", b"README.md", README);
-    world.forge.advance(b"org/repo", b"main", b".temper/pre-pr", b"#!checks\nsrc/lib.rs 43\n");
+    world.forge.advance(b"org/repo", b"main", b".temper/hooks/deliver", b"#!checks\nsrc/lib.rs 43\n");
     if passes {
         world.forge.advance(b"org/repo", b"main", b"src/lib.rs", b"pub fn answer() -> u32 { 43 }\n");
     }
@@ -39,7 +39,7 @@ fn delivery(passes: bool) -> World {
 }
 
 #[test]
-fn a_design_delivery_runs_the_repository_pre_pr_before_pushing() {
+fn a_design_delivery_runs_the_repository_deliver_hook_before_pushing() {
     let mut world = delivery(true);
     let main = world.forge.branch(b"org/repo", b"main").expect("landing branch before the goal runs");
     assert_eq!(world.forge.tree(main).get(b"README.md".as_slice()), Some(&README.to_vec()));
@@ -114,17 +114,17 @@ fn a_design_delivery_runs_the_repository_pre_pr_before_pushing() {
 }
 
 #[test]
-fn a_red_repository_pre_pr_refuses_a_design_delivery() {
+fn a_red_repository_deliver_hook_refuses_a_design_delivery() {
     let mut world = delivery(false);
     world.run();
     assert_eq!(world.agent().checked(), [false], "the repository's red check ran");
-    assert!(world.agent().delivery_submissions().is_empty(), "a red pre-pr prevents the push");
+    assert!(world.agent().delivery_submissions().is_empty(), "a red deliver hook prevents the push");
     let repository = &world.assignment().workspace.repositories[0];
     assert_eq!(repository.push, repository.landing, "the assignment delivers design straight to g");
     let head = world.forge.branch(b"org/repo", repository.push.as_ref().expect("g")).expect("goal branch");
     assert_eq!(world.forge.tree(head).get(b"README.md".as_slice()), Some(&README.to_vec()));
     assert!(world.agent().prompts().iter().flat_map(|prompt| &prompt.messages).flat_map(|message| &message.parts).any(|part| {
         matches!(part, Part::ToolOutput { output, is_error: true, .. }
-            if output.starts_with(b"checks-failed ") && String::from_utf8_lossy(output).contains("check=\".temper/pre-pr\""))
-    }), "the model hears the repository pre-pr failure");
+            if output.starts_with(b"checks-failed ") && String::from_utf8_lossy(output).contains("check=\".temper/hooks/deliver\""))
+    }), "the model hears the repository deliver hook failure");
 }

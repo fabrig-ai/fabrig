@@ -17,11 +17,12 @@ use super::{
 use crate::engine::{Peer, Request};
 use crate::{
     Core, Limits, Output,
-    engine::{self, Resume, party},
+    engine::{Resume, party},
+    routing::flight::{Flight, Kind},
 };
 use alloc::boxed::Box;
 use jig_domain_contract as contract;
-use skein_lib::{Env, Id, List, Map, Queue, ReplyTo, Token};
+use skein_lib::{Env, Id, List, Queue, ReplyTo, Token};
 
 /// One read, bounded by `Limits::load_slots`, apart from authenticated loads.
 #[derive(Hash, Debug)]
@@ -37,37 +38,10 @@ enum State {
     Waiting { document: Option<PublicDocument>, after: u64 },
 }
 
-/// At most one held continuation for each pending public read; each recheck takes a fresh name.
-#[derive(Hash, Debug)]
-pub(crate) struct Resumes {
-    next: u64,
-    reads: Map<Token, Token>,
-}
-
-impl Resumes {
-    pub(crate) const fn new(capacity: u32) -> Self {
-        Self { next: engine::PUBLIC_RESUME_START, reads: Map::with_capacity(capacity) }
-    }
-
-    fn hold(&mut self, read: Token) -> Output {
-        let token = Token::new(self.next);
-        assert!(self.next < engine::hosts::RESUME_START, "public read continuation range");
-        self.next = self.next.checked_add(1).expect("public read continuation names");
-        assert!(
-            self.reads.insert(token, read).expect("one continuation per pending public read").is_none(),
-            "fresh continuation"
-        );
-        Output::Port(Request::Held(Peer::Resume(Resume(token))))
-    }
-
-    #[cfg(test)]
-    pub(crate) fn is_empty(&self) -> bool {
-        self.reads.is_empty()
-    }
-
-    pub(crate) fn take(&mut self, resume: Resume) -> Option<Token> {
-        self.reads.remove(&resume.0)
-    }
+/// A read waits on one barrier at a time; each recheck takes a fresh flight id.
+fn hold(core: &mut Core, read: Token) -> Output {
+    let token = core.fly(Flight::ResumePublic { read });
+    Output::Port(Request::Held(Peer::Resume(Resume(token))))
 }
 
 pub(crate) fn start(core: &mut Core, reply: ReplyTo, read: PublicRead) -> Queue<Output> {
@@ -132,21 +106,23 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
             for &task in public {
                 goals.push(project.goal_of(task).expect("admitted task has a goal")).expect("one goal per task");
             }
-            core.judgements.asked(connector, crate::judgements::Subject::Public(id.token()));
+            let public = public.clone();
+            let token = core.fly(Flight::PublicAnswer { read: id.token() });
+            core.judgements.asked(connector, crate::judgements::Subject::Public(token));
             Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Parts(contract::parts::Ask::Public {
-                    reply: ReplyTo::new(id.token()),
+                    reply: ReplyTo::new(token),
                     kind: read.kind,
                     version: read.version,
                     project: number,
                     task: read.task,
-                    public: public.clone(),
+                    public,
                     goals: goals.into_boxed(),
                 }),
             ))
         }
-        State::Waiting { .. } => core.public_resumes.hold(id.token()),
+        State::Waiting { .. } => hold(core, id.token()),
     };
     let mut out = Queue::uncapped();
     out.push(request);
@@ -154,7 +130,10 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
 }
 
 pub(crate) fn answered(core: &mut Core, token: Token, answer: Option<PublicApplication>) -> Queue<Output> {
-    let id = Id::from_token(token);
+    let Some(Flight::PublicAnswer { read }) = core.land_kind(token, Kind::PublicAnswer) else {
+        return Queue::uncapped();
+    };
+    let id = Id::from_token(read);
     let Some(Some(pending)) = core.public_reads.get_mut(id) else { return Queue::uncapped() };
     let public = match &pending.state {
         State::Asking { public } => public,
@@ -172,42 +151,41 @@ pub(crate) fn answered(core: &mut Core, token: Token, answer: Option<PublicAppli
     };
     pending.state = State::Waiting { document, after: core.counters.deployment().commits };
     let mut out = Queue::uncapped();
-    out.push(core.public_resumes.hold(id.token()));
+    out.push(hold(core, read));
     out
 }
 
 pub(crate) fn durable(core: &mut Core, env: &Env<Limits>, read: Token) -> Queue<Output> {
     let id = Id::from_token(read);
-    let Some(Some(pending)) = core.public_reads.get_mut(id) else { return Queue::uncapped() };
-    match &mut pending.state {
-        State::Asking { .. } => return Queue::uncapped(),
-        State::Waiting { after, .. } => {
+    let Some(slot) = core.public_reads.get_mut(id) else { return Queue::uncapped() };
+    let Some(Pending { reply, read: query, state }) = slot.take() else { return Queue::uncapped() };
+    let document = match state {
+        State::Asking { .. } => {
+            *slot = Some(Pending { reply, read: query, state });
+            return Queue::uncapped();
+        }
+        State::Waiting { document, after } => {
             let latest = core.counters.deployment().commits;
-            if *after != latest {
-                // The callback covered an older commit; ask the journal to cover
-                // every commit now preceding the completing step (domain/people/public-reading.md, 10).
-                *after = latest;
+            if after != latest {
+                // Cover every commit preceding the completing step (public-reading.md, 10).
+                *slot = Some(Pending { reply, read: query, state: State::Waiting { document, after: latest } });
                 let mut out = Queue::uncapped();
-                out.push(core.public_resumes.hold(read));
+                out.push(hold(core, read));
                 return out;
             }
+            document
         }
-    }
-    let pending = core.public_reads.get_mut(id).expect("pending read").take().expect("live read");
+    };
     core.public_reads.retire(id);
     core.public_reads.reclaim();
-    let document = match pending.state {
-        State::Waiting { document, .. } => document,
-        State::Asking { .. } => unreachable!("durable read was waiting"),
-    };
     let answer = match document {
-        Some(document) => match complete(core, pending.read, document) {
+        Some(document) => match complete(core, query, document) {
             Some(document) => PublicAnswer::Document { decided: env.now, document },
             None => PublicAnswer::Unknown,
         },
         None => PublicAnswer::Unknown,
     };
-    terminal(pending.reply, answer)
+    terminal(reply, answer)
 }
 
 fn complete(core: &Core, read: PublicRead, document: PublicDocument) -> Option<PublicDocument> {

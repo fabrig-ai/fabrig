@@ -380,35 +380,90 @@ fn a_rename_tells_each_settings_connector_the_new_name_in_that_decision() {
     assert_eq!(notified.as_slice(), &[DECLARER, EMPTY]);
 }
 
-fn start_effect(engine: &mut Engine, env: &Env<Limits>, origin: effects::EffectOrigin) -> (Token, Queue<Request>) {
+fn start_describing(engine: &mut Engine, env: &Env<Limits>, origin: effects::EffectOrigin) -> (Token, Queue<Request>) {
     let owner = engine.core.effect_owner();
     let mut out = Queue::uncapped();
     engine::step(engine, env, Event::Connector(DECLARER, Up::Effects(effects::Up::Start { owner, origin })), &mut out);
-    let Some(Request::Ask(DECLARER, contract::Ask::Effects(effects::Ask::Describe { owner: got }))) = out.pop() else {
-        panic!("started effect: {out:?}");
-    };
-    assert_eq!(got, owner);
-    assert!(out.is_empty());
+    (owner, out)
+}
+
+fn describe(engine: &mut Engine, env: &Env<Limits>, owner: Token, out: &mut Queue<Request>) {
     let description = Box::new(effects::EffectDescription { connector: DECLARER.0, purpose: ENTRY, effect: effect() });
     engine::step(
         engine,
         env,
         Event::Connector(DECLARER, Up::Effects(effects::Up::Described { owner, description })),
+        out,
+    );
+}
+
+fn start_effect(engine: &mut Engine, env: &Env<Limits>, origin: effects::EffectOrigin) -> (Token, Queue<Request>) {
+    let (owner, mut out) = start_describing(engine, env, origin);
+    let Some(Request::Ask(DECLARER, contract::Ask::Effects(effects::Ask::Describe { owner: got }))) = out.pop() else {
+        panic!("started effect: {out:?}");
+    };
+    assert_eq!(got, owner);
+    assert!(out.is_empty());
+    describe(engine, env, owner, &mut out);
+    (owner, out)
+}
+
+const PROJECTION: effects::EffectOrigin = effects::EffectOrigin::Projection { goal: TASK, entry: None };
+
+fn make_projection_task(engine: &mut Engine, env: &Env<Limits>) {
+    let funder = open_period(&mut engine.core, env, LOCAL_PROJECT);
+    let mut goal = crate::tests::new_row(&engine.core, TASK, funder, Some(1));
+    goal.project = LOCAL_PROJECT;
+    fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Person(PROJECT_OWNER), Box::new([goal]));
+}
+
+fn describing_projection() -> (Engine, Env<Limits>, Token) {
+    let (mut engine, env, _) = with_roster();
+    make_projection_task(&mut engine, &env);
+    let (owner, _) = start_describing(&mut engine, &env, PROJECTION);
+    (engine, env, owner)
+}
+
+#[test]
+fn an_early_verdict_leaves_the_description_flight_live() {
+    let (mut engine, env, owner) = describing_projection();
+    let mut out = Queue::uncapped();
+    engine::step(
+        &mut engine,
+        &env,
+        Event::Connector(
+            DECLARER,
+            Up::Effects(effects::Up::Verdict {
+                owner,
+                judge: JUDGE,
+                verdict: effects::Verdict::Met,
+                at: env.wall,
+                guarded: false,
+                state: effect().state,
+            }),
+        ),
         &mut out,
     );
-    (owner, out)
+    assert!(out.is_empty());
+    assert!(engine.core.flights.get(skein_lib::Id::from_token(owner)).is_some());
+}
+
+#[test]
+fn a_late_description_refusal_leaves_the_judgement_live() {
+    let (mut engine, env, owner) = describing_projection();
+    describe(&mut engine, &env, owner, &mut Queue::uncapped());
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, Event::Connector(DECLARER, Up::Effects(effects::Up::Refused { owner })), &mut out);
+    assert!(out.is_empty());
+    assert!(engine.core.flights.get(skein_lib::Id::from_token(owner)).is_some());
 }
 
 #[test]
 fn effect_judgement_and_disposition_carry_the_current_project_roster() {
     let (mut engine, env, members) = with_roster();
-    let funder = open_period(&mut engine.core, &env, LOCAL_PROJECT);
-    let mut goal = crate::tests::new_row(&engine.core, TASK, funder, Some(1));
-    goal.project = LOCAL_PROJECT;
-    fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Person(PROJECT_OWNER), Box::new([goal]));
+    make_projection_task(&mut engine, &env);
     for (expected, verdict) in [(members.as_slice(), effects::Verdict::Wait), (&members[..1], effects::Verdict::Met)] {
-        let (owner, mut out) =
-            start_effect(&mut engine, &env, effects::EffectOrigin::Projection { goal: TASK, entry: None });
+        let (owner, mut out) = start_effect(&mut engine, &env, PROJECTION);
         let Some(Request::Ask(
             DECLARER,
             contract::Ask::Effects(effects::Ask::Judge { roster, judge: JUDGE, state, .. }),

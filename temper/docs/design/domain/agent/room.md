@@ -175,11 +175,11 @@ judge the same wakes, costs, and models as the charter's runs carry.
 - **Overlays.** An item setting an overlay is judged on the charter it
   makes over the charter's current default (jig's
   `domain/engine/overlays.md`, 1).
-- **Start.** The start's check runs over the defaults, both checks, and
-  again once the stored settings are restored, both checks again. It
-  judges each overlaid charter as its runs read it, so that a release whose
-  new default leaves an overlaid charter too little room stops the start,
-  naming the charter.
+- **Start.** Both checks run over the configured charters and catalogue.
+  Once settings are restored, both checks run over the effective charters
+  with the restored catalogue. An overlay uses the supplied default, so a
+  release whose new default leaves an overlaid charter too little room
+  stops the start, naming the charter.
 - **A restored charter is checked as a configured one** (2026-11-24,
   `../../draft/bounded-waits.md`, 7). A stored charter,
   current or overlaid, whose fixed part no longer fits its allowance (4.3)
@@ -190,9 +190,11 @@ judge the same wakes, costs, and models as the charter's runs carry.
   other stored settings are judged at their restore against their own
   bounds (`../root.md`, 9), so a charter's fixed part was the one stored
   value whose room the start left unchecked.
-- **What isn't checked again.** A stored proposal's acceptance, a restore
-  and a reset carry values that passed an entrance or the start, and the
-  bounds do not move while the engine runs.
+- **Reset.** A charter reset is judged against the catalogue and limits
+  it will use, just as a charter set is. Accepting a proposal that resets
+  a charter also checks room, including a proposal to restore a revision.
+- **What isn't checked again.** Other stored proposals carry values
+  checked at an earlier entrance.
 - **A refusal.** A party's direct change or proposal is refused as a
   judged charter item, naming its item index; a run's proposal receives a
   host error with the refusal's words and its run continues. On restart, a

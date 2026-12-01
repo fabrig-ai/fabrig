@@ -346,16 +346,16 @@ fn landing_and_gates_read_the_configured_values() {
         },
     };
     let not_setting = "not a setting yet: whoever runs temper here sets it in temper's configuration (its landing member); no proposal changes it.";
-    for (by, merge_job, after, repositories, text) in [
-        (Way::Turn, None, None, Box::<[SeeRepository]>::default(),
-         "landing: by turn\nmerge job: none\nrepositories:\n  none\n".to_string()),
-        (Way::Queue, Some(b"merge".as_slice().into()),
+    for (by, after, repositories, text) in [
+        (Way::Turn, None, Box::<[SeeRepository]>::default(),
+         "landing: by turn\nrepositories:\n  none\n".to_string()),
+        (Way::Queue,
          Some(AfterLanding { wait: temper_engine_domain_forge_change::Wait::Cleared, verdict: Settings { retries: 1, suspects: Suspects::TellAll }, bound: skein_lib::Duration::from_millis(5_400_000) }),
          Box::new([SeeRepository { name: none.name.clone(), checks: none.checks.clone() }]),
-         "landing: by queue\nmerge job: merge\nafter landing: 1 tier retry, a verification's bound of 1h30m, suspects tell all\nrepositories:\n  org/empty: no gates or tiers\n".to_string()),
+         "landing: by queue\nafter landing: 1 tier retry, a verification's bound of 1h30m, suspects tell all\nrepositories:\n  org/empty: no gates or tiers\n".to_string()),
     ] {
         assert_eq!(rendered("settings landing", 0, SeeAnswer::Landing(Box::new(SeeLanding {
-            by, merge_job, after, repositories,
+            by, after, repositories,
         })), 20_000), (format!("{text}{not_setting}\nsee: settings gates OWNER/NAME · settings landing-rule N · settings landing-rule N project · help landing\n"), false));
     }
     let checks = RepositoryGates {

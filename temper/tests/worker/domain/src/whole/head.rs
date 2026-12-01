@@ -98,7 +98,7 @@ fn assign(request: &str, expected: u64) -> Event {
             refusal: false,
             result: 512,
             outdated: false,
-            fallback: None,
+            find: false,
             finish: None,
         }),
     }

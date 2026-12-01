@@ -19,8 +19,8 @@ still open is listed in `README.md`, section 8.
   run's charter and its host's answers are all that make it temper's.
 - **The engine writes the charter** (`charter.md`): the task's instructions,
   its brief rendered, every host tool, a result contract with temper's
-  verdicts and a change's `title` and `body`, `.temper/pre-pr` and
-  `AGENTS.md` as conventions, and a budget in the deployment's unit with
+  verdicts and a change's `title` and `body`, `AGENTS.md` and
+  `.temper/hooks` as conventions, and a budget in the deployment's unit with
   its models' prices.
 - **A project's charters** (`project-charters.md`): the words its home
   repository's `.temper/charters/` holds, taken by its tasks where it has

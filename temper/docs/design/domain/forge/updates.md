@@ -126,8 +126,7 @@ instead (`../landing-prepare.md`, section 1).
   the merge job, which merges the commit into a branch made at the
   landing branch's tip (`change/README.md`, 2, step 1), made once the
   change finds the commit not yet contained. The job finds its merge
-  command in its checkout, `.temper/hooks/merge` or, where it holds no
-  `.temper/hooks/`, its project's `merge_job`; with none, a clean merge
+  command in its checkout, `.temper/hooks/merge`; with none, a clean merge
   is committed and delivered all the same, and one in conflict goes to
   its resolution at once (`../../protocol/hooks.md`, 4.2). Where the
   change can make no merge job, the kind undeclared or outside its

@@ -84,7 +84,7 @@ fn open_main_for_waiting_writer(domain: &mut Domain, env: &Env<Limits>, out: &mu
         panic!("main probes checks")
     };
     let [Asked::Open { conversation }] =
-        measured_step(domain, env, out, &meter, Event::Probed { owner, executable: false }, None, bound)[..]
+        measured_step(domain, env, out, &meter, Event::HooksProbed { owner, hooks: None }, None, bound)[..]
     else {
         panic!("prepared main opens")
     };

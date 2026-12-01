@@ -187,11 +187,8 @@ fn start(domain: &mut Domain, env: &Env<Limits>, run: Run, out: &mut Queue<Reque
         Some(b"deadline bound".as_slice())
     } else if !own && (!command_valid(&run.spec.command) || !within(&run.spec.command, limits.path_bytes)) {
         Some(b"command path".as_slice())
-    } else if let Some(fallback) = &run.spec.hooks.fallback
-        && (!found_command(run.kind, &run.spec.command)
-            || (!fallback.program.is_empty() && !command_valid(&fallback.program)))
-    {
-        Some(b"hook or fallback path".as_slice())
+    } else if run.spec.hooks.find && !found_command(run.kind, &run.spec.command) {
+        Some(b"hook path".as_slice())
     } else if run.directory.is_empty() || run.directory.contains(&0) || !within(&run.directory, limits.path_bytes) {
         Some(b"directory path".as_slice())
     } else {
@@ -218,7 +215,7 @@ fn start(domain: &mut Domain, env: &Env<Limits>, run: Run, out: &mut Queue<Reque
         return;
     };
     if run.kind == FINISH_KIND {
-        if run.spec.command.as_ref() != FINISH_HOOK || run.spec.hooks.fallback.is_some() {
+        if run.spec.command.as_ref() != FINISH_HOOK || run.spec.hooks.find {
             refuse(run.owner, b"finish hook path", out);
             return;
         }
@@ -237,16 +234,6 @@ fn start_command(
     out: &mut Queue<Request>,
 ) {
     let limits = &env.limits;
-    let mut hooks = run.spec.hooks;
-    if let Some(fallback) = &mut hooks.fallback
-        && !fallback.program.is_empty()
-    {
-        let Some(program) = path(&run.directory, b"/", &fallback.program, limits.path_bytes) else {
-            refuse(run.owner, b"fallback path bound", out);
-            return;
-        };
-        fallback.program = program;
-    }
     let Some(request_path) = path(&run.directory, b"/request.json", b"", limits.path_bytes) else {
         refuse(run.owner, b"request path bound", out);
         return;
@@ -259,7 +246,13 @@ fn start_command(
     let job = Job {
         kind,
         directory: run.directory,
-        state: State::Writing { program, deadline: run.deadline, refusal_result, outdated: run.spec.outdated, hooks },
+        state: State::Writing {
+            program,
+            deadline: run.deadline,
+            refusal_result,
+            outdated: run.spec.outdated,
+            hooks: run.spec.hooks,
+        },
         tail: Box::new([]),
         process_gone: false,
     };
@@ -427,7 +420,7 @@ fn written_job(job: &mut Job, env: &Env<Limits>, owner: Token, written: bool, ou
                 env: environment.into_boxed(),
                 dir: job.directory.clone(),
                 deadline: env.now.saturating_add(*deadline),
-                hooks: core::mem::replace(hooks, Hooks::new(None, hooks.ceiling)),
+                hooks: *hooks,
             };
             job.state = State::Spawning;
             out.push(request);

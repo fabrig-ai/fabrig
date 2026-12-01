@@ -459,7 +459,16 @@ fn workspace_routes_keep_equal_tokens_in_separate_lower_families() {
     assert_eq!(emitted_agent, handle);
     assert_eq!(name, owner);
     let slot = agent.slots.get_mut(Id::from_token(handle)).expect("retained slot");
-    assert!(crate::workspace::terminal(slot, Below::Probed { owner, executable: true }).is_none());
+    assert!(
+        crate::workspace::terminal(
+            slot,
+            Below::HooksProbed {
+                owner,
+                hooks: Some(run::Hooks { deliver: run::Hook::Executable, finish: run::Hook::Executable })
+            }
+        )
+        .is_none()
+    );
     assert!(crate::workspace::terminal(slot, Below::Done { owner, done: smith::tools::Done::Cancelled }).is_some());
     assert_eq!(slot.machine.len(), 1);
     assert!(crate::workspace::terminal(slot, Below::Done { owner, done: smith::tools::Done::Cancelled }).is_none());
@@ -502,7 +511,7 @@ fn probe_check_and_abort_route_once_and_wait_for_the_matching_terminal() {
     while out.pop().is_some() {}
     let owner = Token::new(56);
     let slot = agent.slots.get_mut(Id::from_token(handle)).expect("retained slot");
-    crate::workspace::probe(
+    crate::workspace::probe_hooks(
         slot,
         handle,
         owner,
@@ -510,11 +519,20 @@ fn probe_check_and_abort_route_once_and_wait_for_the_matching_terminal() {
         Time::from_nanos(100),
         &mut out,
     );
-    let Some(Output::Lower { request: Lower::Probe { owner: name, .. }, .. }) = out.pop() else {
+    let Some(Output::Lower { request: Lower::ProbeHooks { owner: name, .. }, .. }) = out.pop() else {
         panic!("expected Probe")
     };
     assert_eq!(name, owner);
-    assert!(crate::workspace::terminal(slot, Below::Probed { owner, executable: true }).is_some());
+    assert!(
+        crate::workspace::terminal(
+            slot,
+            Below::HooksProbed {
+                owner,
+                hooks: Some(run::Hooks { deliver: run::Hook::Executable, finish: run::Hook::Executable })
+            }
+        )
+        .is_some()
+    );
     crate::workspace::check(
         slot,
         handle,

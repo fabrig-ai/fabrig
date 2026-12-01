@@ -40,7 +40,7 @@ class Merge(unittest.TestCase):
         self.git('config', 'user.name', 'Merge test')
         self.git('config', 'user.email', 'merge@example.test')
         self.git('config', 'commit.gpgsign', 'false')
-        for name in ('.temper/merge', '.temper/hooks/merge', 'tools/merge/merge.py',
+        for name in ('.temper/hooks/merge', 'tools/merge/merge.py',
                      'tools/old_forms/old_forms.py', 'temper/scripts/old_forms.py'):
             target = self.repository / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -107,7 +107,7 @@ class Merge(unittest.TestCase):
             {'version': 1, 'head': head, 'base': base}), encoding='utf-8')
 
     def execute_merge(self):
-        return subprocess.run(['fabrig/.temper/merge', 'merge', 'request.json'],
+        return subprocess.run(['fabrig/.temper/hooks/merge', 'merge', 'request.json'],
                               cwd=self.job, env=self.env, capture_output=True)
 
     def run_merge(self, settled, left, truncated=False):
@@ -635,7 +635,7 @@ class Merge(unittest.TestCase):
         self.assertFalse((self.job / 'codec-call.json').exists(), 'a conflicted list supplies no command')
 
     def test_baseline_alone_is_recounted_and_staged(self):
-        self.assertTrue(os.access(ROOT / '.temper/merge', os.X_OK))
+        self.assertTrue(os.access(ROOT / '.temper/hooks/merge', os.X_OK))
         self.conflict()
         self.run_merge([BASELINE], [])
         self.assert_recounted()

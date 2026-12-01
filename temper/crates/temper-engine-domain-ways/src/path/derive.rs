@@ -287,9 +287,7 @@ impl Drawing {
                 Some(held) => (held.base, held.catch_up == CatchUp::AfterEachLanding),
                 None => (None, false),
             };
-            if automatic || inputs.merge_job {
-                self.catch_up(inputs, kind, base, automatic);
-            }
+            self.catch_up(inputs, kind, base, automatic);
         }
     }
 

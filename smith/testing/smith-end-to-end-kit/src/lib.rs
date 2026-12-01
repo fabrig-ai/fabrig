@@ -357,7 +357,7 @@ fn settings(scratch: &Scratch, scenario: &Scenario) -> Box<[u8]> {
         text.push_str("[workspace.contract]\nform='report'\nmax=128\n");
     }
     if scenario.launch.tools {
-        text.push_str("[workspace.conventions]\nguide='.smith-test/guide'\nchecks='.smith-test/check'\n");
+        text.push_str("[workspace.conventions]\nguide='.smith-test/guide'\nhooks='.smith-test/hooks'\n");
     }
     let _path = user_layer(scratch, text.as_bytes());
     token

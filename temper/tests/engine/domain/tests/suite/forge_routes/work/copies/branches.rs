@@ -23,8 +23,7 @@ fn method(takes: &str) -> World {
         &stock::box_model(),
         &limits,
         StoryLimits { goal_closer: true, merge_kind: true, ..StoryLimits::default() },
-    )
-    .with_merge_job(b".temper/merge");
+    );
     world.fake_env.limits.limits.files = 16;
     world.fake_env.limits.limits.content_bytes = 2048;
     let mut world = method_world(

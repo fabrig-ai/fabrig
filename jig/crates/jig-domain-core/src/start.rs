@@ -13,10 +13,24 @@ mod runs;
 mod script;
 mod settings;
 
-use crate::{Core, Key, Wall, documents::StoreCensus};
+use crate::{Core, Key, Wall, documents::StoreCensus, engine::Resume, routing::flight::Kind};
 use alloc::boxed::Box;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
+
+#[derive(Hash, Debug)]
+pub(crate) enum AfterCommit {
+    LoadInbox,
+    BeginSweep,
+    SweepPage,
+    AdoptRuns,
+}
+
+pub(crate) enum Resumed {
+    Drive(Action),
+    SweepPage,
+    Adopted(Result<(), Failure>),
+}
 
 #[derive(Hash, Debug)]
 pub(crate) struct Script {
@@ -25,8 +39,7 @@ pub(crate) struct Script {
     pub(crate) failure: Option<Failure>,
     pub(crate) missing: Option<(Key, Key)>,
     at: Wall,
-    sequence: u64,
-    waiting: Option<Continuation>,
+    waiting: Option<Resume>,
     pub(crate) held: crate::Queue<crate::Output>,
     brought: Option<crate::settings::Brought>,
     waiting_tasks: crate::Queue<tasks::Request>,
@@ -47,7 +60,6 @@ impl Script {
             failure: None,
             missing: None,
             at: Wall::EPOCH,
-            sequence: 0,
             waiting: None,
             held: crate::Queue::uncapped(),
             brought: None,
@@ -136,13 +148,23 @@ impl Core {
 
     /// Freeze the script with its first failure.
     pub fn start_refuse(&mut self, failure: Failure) -> Action {
+        Action::Refused(self.start_record_failure(failure))
+    }
+
+    fn start_record_failure(&mut self, failure: Failure) -> Failure {
         self.start_input();
         assert!(self.start.phase.is_some(), "start refusal requires the start");
         if self.start.failure.is_none() {
             self.start.failure = Some(failure);
         }
-        self.start.waiting = None;
-        Action::Refused(self.start_failure().expect("first start failure"))
+        self.discard_start_resume();
+        self.start_failure().expect("first start failure")
+    }
+
+    fn discard_start_resume(&mut self) {
+        if let Some(resume) = self.start.waiting.take() {
+            drop(self.land_kind(resume.0, Kind::Resume));
+        }
     }
 
     /// Retain the first externally discovered missing obligation for the Link pass.

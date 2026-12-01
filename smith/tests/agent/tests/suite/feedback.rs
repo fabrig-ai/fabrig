@@ -97,7 +97,7 @@ fn opaque_receipts_diagnostics_markers_and_check_tail_are_lossless_ascii() {
     let got = feedback(
         run::Returned::ChecksFailed {
             repository: bytes(&opaque),
-            check: bytes(b".smith/check"),
+            check: bytes(b".smith/hooks/finish"),
             given: Duration::from_secs(60),
             ceiling_cut: None,
             ran: run::Ran {
@@ -115,7 +115,7 @@ fn opaque_receipts_diagnostics_markers_and_check_tail_are_lossless_ascii() {
         [
             b"checks-failed repository=".as_slice(),
             encoded,
-            b" check=\".smith/check\" exit=code:255 given_ms=60000 cut=18446744073709551615 tail=",
+            b" check=\".smith/hooks/finish\" exit=code:255 given_ms=60000 cut=18446744073709551615 tail=",
             encoded
         ]
         .concat()

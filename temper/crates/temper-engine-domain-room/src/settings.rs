@@ -127,7 +127,7 @@ fn room_in(
     let mut indirect_checked = false;
     for (index, item) in items.iter().enumerate() {
         if let Setting::Charter(number) = item.setting {
-            if let Edit::Set(_) = &item.edit
+            if let Edit::Set(_) | Edit::Reset = &item.edit
                 && let Some(charter) = current.charter(number, items, limits)
                 && let Err(short) = host.check(&charter)
             {

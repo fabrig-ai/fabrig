@@ -153,7 +153,7 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
             window: window(),
         }),
     );
-    let internal = core.watch_token(application_watcher).expect("admitted application watch");
+    let internal = core.watch_flight_id(application_watcher).expect("admitted application watch");
     watch_connector_outputs(
         &mut core,
         &limits,

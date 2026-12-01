@@ -1049,34 +1049,6 @@ pub(crate) fn goal_subscribed(domain: &mut Domain, env: &Env<Limits>, subscriber
     domain.work.push(Work::Forge(forge::Event::Names { task, resources: names }));
 }
 
-/// Read the change project's checks' bound anew for each assignment
-/// (temper/docs/design/domain/agent/charter.md, 4).
-/// Reviews and runs outside a change's coding delegates name no bound.
-pub(crate) fn check_timeout(domain: &Domain, task: u64, requester: tasks::Party) -> Option<skein_lib::Duration> {
-    let tasks::Party::Task(parent) = requester else { return None };
-    let row = domain.forge.change(parent)?;
-    let (child, kind) = row.delegate?;
-    if child != task {
-        return None;
-    }
-    match kind {
-        forge_change::Delegate::Produce
-        | forge_change::Delegate::Repair(_)
-        | forge_change::Delegate::Resolve { .. } => {
-            let repository = domain.forge.repository(row.repository)?;
-            match domain.forge.landing_settings(repository.project)?.check_timeout_ms {
-                Some(ms) => Some(skein_lib::Duration::from_millis(ms)),
-                None => None,
-            }
-        }
-        forge_change::Delegate::Gate { .. }
-        | forge_change::Delegate::Merge { .. }
-        | forge_change::Delegate::Close
-        | forge_change::Delegate::Head { .. }
-        | forge_change::Delegate::Finish => None,
-    }
-}
-
 /// Take the selected forge names and holds in the same decision as the engine's claim.
 pub(super) fn claim_workspace(
     domain: &mut Domain,

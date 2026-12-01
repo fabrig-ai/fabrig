@@ -138,7 +138,7 @@ jig's task numbers (the draft's 6.7).
 ## 6. The engine's own continuations
 
 - **One opaque continuation,** `Peer::Resume(Resume)`, held, which the root feeds back as `Event::Resume` once the journal releases it, always taken (`vocabulary.md`, 2.6). It carries what the core asks back after a commit: the start's continuations, a host's (`vocabulary.md`, 2.7), and a public read's wait, which the engine rechecks against the commits since (`../people/public-reading.md`, 10). No root reads one, steps the fleet with one, or keeps a callback of its own.
-- **Tokens are the engine's,** each kind in a range of its own, so a root routes one peer and reads nothing. A token the engine no longer holds is dropped, and a cold start drops what the journal held.
+- **Tokens are the engine's,** each a flight's id (`continuations.md`, 4), so a root routes one peer and reads nothing, and the engine finds each by one lookup whatever it carries. A token the engine no longer holds is dropped, and a cold start drops what the journal held.
 
 ## 7. No vocabulary but the ports'
 

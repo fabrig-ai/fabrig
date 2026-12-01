@@ -116,7 +116,7 @@ fn a_gate_dispatch_keeps_its_checks_revision_across_restart() {
         assert_eq!(row.follows()[0].checks, expected);
         let mut cold = landing_fixture();
         // The restart now uses kind 5, including the same gate definition.
-        let (way, _, _, _, _, policy, _) = d.landing.projects.get(&5).unwrap();
+        let (way, _, _, policy, _) = d.landing.projects.get(&5).unwrap();
         let gates = d.repository_gates(5, REPO).unwrap().clone();
         assert!(cold.project_landing(5, *way, Box::new([gates]), *policy, d.after_landing(5).unwrap()));
         outputs(&mut cold, Event::Restore { record: Stored::Landing(row) });

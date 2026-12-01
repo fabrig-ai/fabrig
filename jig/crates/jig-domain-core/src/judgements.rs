@@ -11,11 +11,11 @@ use skein_lib::{List, Queue, Token};
 pub(crate) enum Subject {
     Holdings(Token),
     DelegateHoldings(Token),
-    ProcedureHoldings { task: u64, step: u64 },
+    ProcedureHoldings(Token),
     Describe(Token),
     Verdict(Token, effects::Judge),
     Public(Token),
-    Claim { task: u64, attempt: u64, part: Token },
+    Claim { request: Token, part: Token },
     SettingsJudge(Token),
     SettingsRestore(Token),
 }
@@ -56,6 +56,17 @@ impl Pending {
         }
     }
 
+    /// The first refusal ends the claim, even with other workspaces still answering.
+    pub(crate) fn withdraw_claim(&mut self, request: Token) {
+        for index in (0..self.asks.len()).rev() {
+            if let Some((_, Subject::Claim { request: asked, .. })) = self.asks.get(index)
+                && *asked == request
+            {
+                let _withdrawn = self.asks.swap_remove(index);
+            }
+        }
+    }
+
     pub(crate) fn outstanding(&self) -> Option<(u16, Subject)> {
         self.asks.as_slice().first().copied()
     }
@@ -67,9 +78,7 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
         contract::Ask::Resources(ask) => match ask {
             resources::Ask::Holdings { request, .. } => Some(Subject::Holdings(*request)),
             resources::Ask::DelegateHoldings { request, .. } => Some(Subject::DelegateHoldings(*request)),
-            resources::Ask::ProcedureHoldings { task, step, .. } => {
-                Some(Subject::ProcedureHoldings { task: *task, step: *step })
-            }
+            resources::Ask::ProcedureHoldings { request, .. } => Some(Subject::ProcedureHoldings(*request)),
             resources::Ask::Unname { .. }
             | resources::Ask::Hold { .. }
             | resources::Ask::HoldTaken { .. }
@@ -116,8 +125,8 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | settings::Ask::ForgetReplaced { .. }
             | settings::Ask::SaveDefaults { .. } => None,
         },
-        contract::Ask::Parts(parts::Ask::Claim { task, attempt, part, .. }) => {
-            Some(Subject::Claim { task: *task, attempt: *attempt, part: *part })
+        contract::Ask::Parts(parts::Ask::Claim { request, part, .. }) => {
+            Some(Subject::Claim { request: *request, part: *part })
         }
         contract::Ask::Parts(
             parts::Ask::Document { .. }

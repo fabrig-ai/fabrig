@@ -21,7 +21,7 @@ use skein_lib::{List, ReplyTo, Token};
 #[derive(Debug)]
 #[expect(
     clippy::large_enum_variant,
-    reason = "public entrances move through the decision queue without a separate allocation"
+    reason = "child events move through the decision queue without a separate allocation"
 )]
 pub(crate) enum Work {
     Answer {
@@ -30,7 +30,17 @@ pub(crate) enum Work {
         worker: Option<u32>,
         terminal: Box<jig_domain_fleet::Terminal>,
     },
-    Event(CoreEvent),
+    Tasks(tasks::Event),
+    People(people::Event),
+    Fleet(fleet::Event),
+    Account(accounts::Event),
+    Notes(notes::Event),
+    /// A connector owns the decoded effect under this transient owner.
+    EffectStart {
+        owner: Token,
+        connector: u16,
+        origin: crate::EffectOrigin,
+    },
     /// Give the ledger the next boundary, then report its changed period.
     ObserveFundingPeriod {
         project: u32,
@@ -44,7 +54,6 @@ pub(crate) enum Work {
         preferred: Option<u64>,
         period: Option<u64>,
     },
-    Store(crate::engine::store::In),
     Connector(u16, jig_domain_contract::Up),
     Activate(Box<jig_domain_tasks::RunContext>),
     /// Resume a report-ready batch without resetting its first park's deadline.
@@ -102,16 +111,23 @@ impl Output {
     }
 }
 
-/// One event routed to a child of the core.
+/// One entrance to the core's routing, dispatched before any queued work.
 #[derive(Hash, Debug)]
 pub enum CoreEvent {
     Party(crate::engine::party::In),
     Hosting(crate::engine::host::Hosting),
     Application(application::In),
-    /// Commit a restored release before opening; `room` is the settings restore's write budget.
-    SettingsCommit {
-        room: u32,
+    /// Store reports and load answers reach routing, but start handshakes do not.
+    StoreLoaded {
+        load: Token,
+        result: crate::engine::store::Answer,
     },
+    StoreFill {
+        bytes: u64,
+    },
+    StoreCensus(Box<crate::documents::StoreCensus>),
+    /// A connector input already admitted by its port.
+    Connector(u16, jig_domain_contract::Up),
     /// An act made outside a port (domain/operations.md, 1 and 6).
     Act {
         act: Box<ops::Act>,
@@ -164,8 +180,6 @@ pub enum CoreEvent {
     Fleet(fleet::Event),
     /// An account refresh or grant.
     Account(accounts::Event),
-    /// A live view.
-    View(views::Event),
     /// A scoped note.
     Notes(notes::Event),
     /// Recheck a public read after its engine continuation is released.
@@ -199,13 +213,15 @@ impl CoreEvent {
             Self::People(event) => people_new_work(event),
             Self::Fleet(event) => fleet_new_work(event),
             Self::Account(event) => account_new_work(event),
-            Self::View(event) => view_new_work(event),
             Self::Notes(event) => notes_new_work(event),
             Self::Application(event) => event.class() == Class::New,
             Self::Read { .. } | Self::EffectStart { .. } => true,
             Self::Act { act, .. } => act_new_work(act),
             Self::Hosting(event) => event.class() == Class::New,
-            Self::SettingsCommit { .. }
+            Self::StoreLoaded { .. }
+            | Self::StoreFill { .. }
+            | Self::StoreCensus(_)
+            | Self::Connector(..)
             | Self::PublicResume { .. }
             | Self::RunCall { .. }
             | Self::RunInput { .. }
@@ -395,24 +411,6 @@ fn people_new_work(event: &people::Event) -> bool {
         | people::Event::ApplyRoles { .. }
         | people::Event::Decided { .. }
         | people::Event::Restore { .. } => false,
-    }
-}
-
-fn view_new_work(event: &views::Event) -> bool {
-    match event {
-        views::Event::Watch { .. } => true,
-        views::Event::EndWatch { .. }
-        | views::Event::Changed { .. }
-        | views::Event::WatchChanged { .. }
-        | views::Event::Made { .. }
-        | views::Event::Delivered { .. }
-        | views::Event::StreamDelivered { .. }
-        | views::Event::Text { .. }
-        | views::Event::Input { .. }
-        | views::Event::Called { .. }
-        | views::Event::TurnCommitted { .. }
-        | views::Event::RunEnded { .. }
-        | views::Event::Gone { .. } => false,
     }
 }
 

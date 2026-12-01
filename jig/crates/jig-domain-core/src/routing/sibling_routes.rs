@@ -10,7 +10,7 @@ use jig_domain_fleet as fleet;
 use jig_domain_link::{Form, Grant, GrantTable, Scheme};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, List, Queue, Token, Wall};
+use skein_lib::{Env, Id, List, Queue, Token, Wall};
 
 use crate::{
     CallKey, Core, Family, GoalRoute, Limits, PersonProposalRoute, RoutedCall, fresh, routing::flight::Flight,
@@ -302,101 +302,30 @@ impl Core {
     /// structural reasons are translated at the core's sibling boundary.
     pub fn goal_refused(&mut self, request: Token, why: tasks::Refusal) -> Option<people::Event> {
         self.start_input();
-        let Flight::Goal { request, .. } = self.land_task(request)? else { return None };
+        let id = Id::from_token(request);
+        let Flight::Goal { request, .. } = self.flights.get(id)? else { return None };
+        let request = *request;
+        self.reclaim_flight(id);
         let outcome = super::refusals::person_task_refusal(self, None, why);
         Some(people::Event::Decided { request, outcome })
-    }
-
-    pub(crate) fn made_flight(&mut self, flight: Option<Flight>, tasks: Box<[u64]>) -> MadeRoute {
-        match flight {
-            Some(Flight::Goal { request, route: GoalRoute::Accepting { proposer, proposal, by } }) => {
-                let row = self.tasks.person_proposal(proposer, proposal).expect("accepted party proposal");
-                if let tasks::PersonAction::Batch(batch) = &row.action {
-                    assert!(batch.len() == tasks.len(), "accepted batch length");
-                    for (member, number) in batch.iter().zip(tasks.iter()) {
-                        assert!(member.number == *number, "accepted batch made");
-                    }
-                }
-                let token = self.fly_goal(request, GoalRoute::Deciding { proposer, proposal, by });
-                MadeRoute::Tasks(Box::new(tasks::Event::DecidePersonProposal {
-                    reply_to: skein_lib::ReplyTo::new(token),
-                    proposer,
-                    proposal,
-                    by: tasks::Party::Person(by),
-                    message: None,
-                    decision: tasks::ProposalDecision::Accept,
-                    revision: None,
-                }))
-            }
-            Some(Flight::PersonProposal(PersonProposalRoute::Accepting {
-                request,
-                person,
-                proposer,
-                proposal,
-                message,
-                given,
-            })) => {
-                let token = self.fly_person_proposal(PersonProposalRoute::Deciding {
-                    request,
-                    proposer,
-                    proposal,
-                    by: person,
-                    moved: None,
-                    given,
-                });
-                MadeRoute::Tasks(Box::new(tasks::Event::DecideProposal {
-                    reply_to: skein_lib::ReplyTo::new(token),
-                    proposer,
-                    proposal,
-                    message: Some(message),
-                    by: tasks::Party::Person(person),
-                    decision: tasks::ProposalDecision::Accept,
-                }))
-            }
-            Some(Flight::Call {
-                request, route: RoutedCall::Accepting { key, proposer, proposal, message }, ..
-            }) => {
-                let token = self.fly_call(request, RoutedCall::Decide { key, proposal });
-                MadeRoute::Tasks(Box::new(tasks::Event::DecideProposal {
-                    reply_to: skein_lib::ReplyTo::new(token),
-                    proposer,
-                    proposal,
-                    message: Some(message),
-                    by: tasks::Party::Task(key.task),
-                    decision: tasks::ProposalDecision::Accept,
-                }))
-            }
-            Some(Flight::Made { request, route: super::Made { first, given, stubs, .. } }) => MadeRoute::Person {
-                stubs,
-                event: Box::new(people::Event::Decided {
-                    request,
-                    outcome: people::Outcome::Created {
-                        first,
-                        given,
-                        last: *tasks.last().expect("nonempty created batch"),
-                    },
-                }),
-            },
-            Some(Flight::Delegating { request, route: (key, stubs, given, _) }) => {
-                MadeRoute::Delegated { request, key, tasks, stubs, given }
-            }
-            None | Some(_) => MadeRoute::Internal,
-        }
     }
 
     /// Translate the task child's successful person-origin proposal into the
     /// people child's keyed reply, consuming the in-flight correlation.
     pub fn person_proposed(&mut self, request: Token, proposal: u64) -> (people::Event, Box<[tasks::Stub]>) {
         self.start_input();
-        let Flight::Goal { request, route: GoalRoute::Offering { proposal: named, to, stubs } } =
-            self.land_task(request).expect("person proposal flight")
+        let id = Id::from_token(request);
+        let Some(Flight::Goal { request: caller, route: GoalRoute::Offering { proposal: named, to, stubs } }) =
+            self.flights.get_mut(id)
         else {
             return (
                 people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) },
                 Box::new([]),
             );
         };
-        assert!(named == proposal, "proposal identity");
+        assert!(*named == proposal, "proposal identity");
+        let (request, to, stubs) = (*caller, *to, core::mem::replace(stubs, Box::new([])));
+        self.reclaim_flight(id);
         (people::Event::Decided { request, outcome: people::Outcome::Proposed { proposal, to } }, stubs)
     }
 
@@ -411,24 +340,29 @@ impl Core {
         at: Wall,
     ) -> people::Event {
         self.start_input();
-        let Flight::Goal { request, route } = self.land_task(request).expect("goal decision flight") else {
-            return people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) };
-        };
-        let (named, proposal, by) = match route {
-            GoalRoute::Withdrawing { proposer: named, proposal, moved } => {
-                assert!(named == proposer && proposal == number, "withdrawal identity");
-                return people::Event::Decided {
-                    request,
+        let id = Id::from_token(request);
+        let (request, by) = match self.flights.get(id) {
+            Some(Flight::Goal { request, route: GoalRoute::Withdrawing { proposer: named, proposal, moved } }) => {
+                assert!(*named == proposer && *proposal == number, "withdrawal identity");
+                let event = people::Event::Decided {
+                    request: *request,
                     outcome: match moved {
-                        Some(now) => people::Outcome::refused(people::Refusal::Moved { now }),
+                        Some(now) => people::Outcome::refused(people::Refusal::Moved { now: *now }),
                         None => people::Outcome::Withdrawn { proposal: number },
                     },
                 };
+                self.reclaim_flight(id);
+                return event;
             }
-            GoalRoute::Deciding { proposer, proposal, by } => (proposer, proposal, by),
-            GoalRoute::Offering { .. } | GoalRoute::Accepting { .. } => unreachable!("proposal decision stage"),
+            Some(Flight::Goal { request, route: GoalRoute::Deciding { proposer: named, proposal, by } }) => {
+                assert!(*named == proposer && *proposal == number, "party decision identity");
+                (*request, *by)
+            }
+            Some(_) | None => {
+                return people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) };
+            }
         };
-        assert!(named == proposer && proposal == number, "party decision identity");
+        self.reclaim_flight(id);
         let choice = match outcome {
             tasks::ProposalOutcome::Accepted => people::ProposalChoice::Accepted,
             tasks::ProposalOutcome::Rejected => people::ProposalChoice::Rejected,
@@ -461,49 +395,45 @@ impl Core {
         route: PersonProposalRoute,
     ) -> Option<people::Event> {
         self.start_input();
-        let route = Some(route);
-        match route {
-            Some(PersonProposalRoute::Deciding { request: named, proposer: expected, proposal, by, moved, given })
-                if expected == proposer && proposal == number =>
-            {
-                if let Some(now) = moved {
-                    assert!(outcome == tasks::ProposalOutcome::Withdrawn, "stale proposal withdrawn");
-                    return Some(people::Event::Decided {
-                        request: named,
-                        outcome: people::Outcome::refused(people::Refusal::Moved { now }),
-                    });
-                }
-                if let Some(given) = given {
-                    assert!(outcome == tasks::ProposalOutcome::Accepted, "creation and acceptance commit together");
-                    return Some(people::Event::Decided {
-                        request: named,
-                        outcome: people::Outcome::Created { first: given.task, last: given.task, given: Some(given) },
-                    });
-                }
-                let choice = match outcome {
-                    tasks::ProposalOutcome::Accepted => people::ProposalChoice::Accepted,
-                    tasks::ProposalOutcome::Rejected => people::ProposalChoice::Rejected,
-                    tasks::ProposalOutcome::Passed => people::ProposalChoice::Passed,
-                    tasks::ProposalOutcome::Withdrawn => people::ProposalChoice::Withdrawn,
-                    tasks::ProposalOutcome::Stale => people::ProposalChoice::Stale,
-                };
-                Some(people::Event::Decided {
-                    request: named,
-                    outcome: people::Outcome::ProposalDecided {
-                        proposer: people::Proposer::Task(proposer),
-                        proposal: number,
-                        by,
-                        at,
-                        choice,
-                        repeated: false,
-                    },
-                })
+        let (request, proposal, by, moved, given) = match route {
+            PersonProposalRoute::Deciding { request, proposer: expected, proposal, by, moved, given } => {
+                assert!(expected == proposer && proposal == number, "proposal decision identity");
+                (request, proposal, by, moved, given)
             }
-            Some(PersonProposalRoute::Deciding { .. } | PersonProposalRoute::Accepting { .. }) => {
-                unreachable!("matching person proposal decision")
-            }
-            None => None,
+            PersonProposalRoute::Accepting { .. } => return None,
+        };
+        if let Some(now) = moved {
+            assert!(outcome == tasks::ProposalOutcome::Withdrawn, "stale proposal withdrawn");
+            return Some(people::Event::Decided {
+                request,
+                outcome: people::Outcome::refused(people::Refusal::Moved { now }),
+            });
         }
+        if let Some(given) = given {
+            assert!(outcome == tasks::ProposalOutcome::Accepted, "creation and acceptance commit together");
+            return Some(people::Event::Decided {
+                request,
+                outcome: people::Outcome::Created { first: given.task, last: given.task, given: Some(given) },
+            });
+        }
+        let choice = match outcome {
+            tasks::ProposalOutcome::Accepted => people::ProposalChoice::Accepted,
+            tasks::ProposalOutcome::Rejected => people::ProposalChoice::Rejected,
+            tasks::ProposalOutcome::Passed => people::ProposalChoice::Passed,
+            tasks::ProposalOutcome::Withdrawn => people::ProposalChoice::Withdrawn,
+            tasks::ProposalOutcome::Stale => people::ProposalChoice::Stale,
+        };
+        Some(people::Event::Decided {
+            request,
+            outcome: people::Outcome::ProposalDecided {
+                proposer: people::Proposer::Task(proposer),
+                proposal,
+                by,
+                at,
+                choice,
+                repeated: false,
+            },
+        })
     }
 
     /// Number one subscribed state notice and route it back to the task hub.

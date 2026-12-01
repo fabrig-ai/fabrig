@@ -65,14 +65,8 @@ fn command(disk: &Checkout, owner: Token, program: Box<[u8]>, dir: &[u8], hooks:
         return Err(fail(Conflict::Path.why()));
     }
     if !disk.exists(&directory) || disk.content(&directory).is_some() {
-        if let Some(fallback) = hooks.fallback {
-            if fallback.program.is_empty() {
-                return Err(exited(Exit::Absent, Box::new([])));
-            }
-            if fallback.conflict == Some(Conflict::Path) {
-                return Err(exited(Exit::NotRun, b"fallback command: left in conflict".as_slice().into()));
-            }
-            return Ok(fallback.program);
+        if hooks.find {
+            return Err(exited(Exit::Absent, Box::new([])));
         }
         return Err(fail(if disk.exists(&directory) { b"parent is not a directory" } else { b"missing" }));
     }
@@ -80,7 +74,7 @@ fn command(disk: &Checkout, owner: Token, program: Box<[u8]>, dir: &[u8], hooks:
     if disk.content(&at).is_none() {
         return if disk.exists(&at) {
             Err(fail(b"not a regular file"))
-        } else if hooks.fallback.is_some() {
+        } else if hooks.find {
             Err(exited(Exit::Absent, Box::new([])))
         } else {
             Err(fail(b"missing"))

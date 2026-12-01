@@ -137,7 +137,6 @@ fn charter_cells(limits: &smith_charter::v5::Limits) -> Option<u64> {
         item_kind_kind: 0,
         verdict_rule_label: 0,
         conventions_guide: 0,
-        conventions_checks: 0,
         llm_endpoint: 0,
         llm_model: 0,
         charter_instructions: 0,

@@ -259,7 +259,8 @@ fn agent_for_with_options(
     disk.write(b"work/README.md", b"The answer is 42.\n");
     disk.write(b"work/AGENTS.md", guide.unwrap_or(b"Report what you found.\n"));
     disk.write(b"work/src/lib.rs", b"pub fn answer() -> u32 { 42 }\n");
-    disk.write(b"work/.temper/pre-pr", b"#!checks\nsrc/lib.rs 43\n");
+    disk.write(b"work/.temper/hooks/deliver", b"#!checks\nsrc/lib.rs 43\n");
+    disk.link(b"work/.temper/hooks/finish", b"deliver");
     disk.program(
         b"cargo test",
         Program {

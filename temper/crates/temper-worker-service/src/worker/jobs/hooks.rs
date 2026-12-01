@@ -35,19 +35,19 @@ enum Phase {
 #[derive(Debug)]
 enum Outcome {
     Hook(Option<u32>),
-    Fallback,
     Absent,
     Failed(Box<[u8]>),
 }
 
 pub(super) enum End {
-    Run { spawn: Spawn, deadline: Time, time: CommandTime },
+    Run { spawn: Spawn, deadline: Time, time: HookTime },
     NotRun { exit: Exit, tail: Box<[u8]> },
 }
 
-pub(super) enum CommandTime {
-    Hook { path: Box<[u8]>, asked: Option<u32>, ceiling: u32 },
-    Fallback { ceiling: u32 },
+pub(super) struct HookTime {
+    pub(super) path: Box<[u8]>,
+    pub(super) asked: Option<u32>,
+    pub(super) ceiling: u32,
 }
 
 const CONFIG_NAME: &[u8] = b"config.toml";
@@ -139,18 +139,13 @@ impl Check {
             }
     }
 
-    pub(super) fn end(mut self, worker_path: &[u8]) -> End {
+    pub(super) fn end(self) -> End {
         if let Some(exit) = self.stopped {
             return End::NotRun { exit, tail: Box::new([]) };
         }
         let Phase::Ended(outcome) = self.phase else { unreachable!("the hook check drained") };
         let time = match outcome {
-            Outcome::Hook(asked) => CommandTime::Hook { path: self.hook, asked, ceiling: self.hooks.ceiling },
-            Outcome::Fallback => {
-                let program = self.hooks.fallback.take().expect("discovery has a fallback");
-                self.spawn.program = super::joined(&[worker_path, b"/", &program.program]);
-                CommandTime::Fallback { ceiling: self.hooks.ceiling }
-            }
+            Outcome::Hook(asked) => HookTime { path: self.hook, asked, ceiling: self.hooks.ceiling },
             Outcome::Absent => return End::NotRun { exit: Exit::Absent, tail: Box::new([]) },
             Outcome::Failed(tail) => return End::NotRun { exit: Exit::NotRun, tail },
         };
@@ -167,11 +162,11 @@ impl Check {
                     Some(Op::Open { root: dir, path: name, how: OpenHow::PathSiblingFile })
                 }
                 Err(error) => {
-                    let outcome = if self.hooks.fallback.is_some() && no_directory(error) {
+                    let outcome = if self.hooks.find && no_directory(error) {
                         if self.hooks.conflict == Some(Conflict::Path) {
                             Outcome::Failed(hook_failure(&self.hook, Conflict::Path.why()))
                         } else {
-                            self.fallback()
+                            Outcome::Absent
                         }
                     } else {
                         Outcome::Failed(hook_failure(&self.hook, open_failed(error, true)))
@@ -187,9 +182,7 @@ impl Check {
                     self.phase = Phase::Stat { dir, file };
                     Some(Op::Stat { fd: file })
                 }
-                Err(kernel::Error::NotFound)
-                    if self.hooks.fallback.is_some() && self.hooks.conflict != Some(Conflict::Path) =>
-                {
+                Err(kernel::Error::NotFound) if self.hooks.find && self.hooks.conflict != Some(Conflict::Path) => {
                     Some(self.close_directory(dir, Outcome::Absent))
                 }
                 Err(error) => {
@@ -246,17 +239,6 @@ impl Check {
             | Phase::ReadConfig { .. }
             | Phase::CloseConfig { .. }) => Some(self.config_complete(phase, answer)),
             Phase::Ended(_) => unreachable!("a drained hook has no file operation"),
-        }
-    }
-
-    fn fallback(&self) -> Outcome {
-        match &self.hooks.fallback {
-            Some(fallback) if !fallback.program.is_empty() => match fallback.conflict {
-                Some(Conflict::Path) => Outcome::Failed(super::joined(&[b"fallback command: ", Conflict::Path.why()])),
-                // An ordinary merge command reads the index, not the checkout's bounded conflict list.
-                Some(Conflict::Cut) | None => Outcome::Fallback,
-            },
-            Some(_) | None => Outcome::Absent,
         }
     }
 
@@ -384,7 +366,7 @@ fn config_fault(why: &[u8]) -> Outcome {
 fn failed(outcome: &Outcome) -> bool {
     match outcome {
         Outcome::Failed(_) => true,
-        Outcome::Hook(_) | Outcome::Fallback | Outcome::Absent => false,
+        Outcome::Hook(_) | Outcome::Absent => false,
     }
 }
 

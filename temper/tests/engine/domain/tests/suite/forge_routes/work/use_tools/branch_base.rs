@@ -100,14 +100,8 @@ fn an_outdated_nested_close_catches_up_from_its_parent_branch() {
         &defaults,
         &stock::box_model(),
         &limits,
-        StoryLimits {
-            close_job: Some((Some(b".temper/close".as_slice().into()), true)),
-            merge_kind: true,
-            goal_closer: true,
-            ..StoryLimits::default()
-        },
-    )
-    .with_merge_job(b".temper/merge");
+        StoryLimits { close_kind: Some(true), merge_kind: true, goal_closer: true, ..StoryLimits::default() },
+    );
     world.fake_env.limits.limits.files = 16;
     world.fake_env.limits.limits.content_bytes = 2048;
     let mut world = nested_world(world, NESTED);

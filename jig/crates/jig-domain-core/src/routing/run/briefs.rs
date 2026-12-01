@@ -39,7 +39,7 @@ pub(crate) struct Workspace {
     pub writes: Box<[effects::Write]>,
     pub holds: Box<[resources::Name]>,
     pub optional: OptionalWrites,
-    pub credentials: Box<[u32]>,
+    pub credentials: Option<Box<[u32]>>,
     pub guide_limit: u32,
     pub unprepared: bool,
 }
@@ -341,7 +341,7 @@ fn joined(
         writes: writes.into_boxed(),
         holds: holds.into_boxed(),
         optional: OptionalWrites::Planned(optional.into_boxed()),
-        credentials: credentials.into_boxed(),
+        credentials: Some(credentials.into_boxed()),
         guide_limit,
         unprepared,
     };

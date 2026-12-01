@@ -85,7 +85,7 @@ contract = "change"
         &limits,
         StoryLimits {
             goal_closer: true,
-            close_job: close.then(|| (Some(b".temper/close".as_slice().into()), true)),
+            close_kind: close.then_some(true),
             merge_kind: kind,
             settings_owner: Some(forge_top::user_key(1, 7)),
             landing_deployment: Some(Box::new([engine::LandingRule {
@@ -105,9 +105,6 @@ contract = "change"
             ..StoryLimits::default()
         },
     );
-    if kind {
-        world = world.with_merge_job(b".temper/merge");
-    }
     world.fake_env.limits.limits.files = 16;
     world.fake_env.limits.limits.content_bytes = 2048;
     let mut world = work::method_world(

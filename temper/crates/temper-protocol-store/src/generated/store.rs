@@ -7781,113 +7781,71 @@ pub fn repair_settings_to_domain(record: crate::v25::RepairSettings) -> temper_e
 }
 
 pub fn project_landing_to_record(value: &temper_engine_domain_forge_vocabulary::settings::ProjectLanding) -> Result<crate::v25::ProjectLanding, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::settings::ProjectLanding { by: field_000000, batch: field_000001, combine_main: field_000002, combine_other: field_000003, merge_job: field_000004, close_job: field_000005, landing_attempts: field_000006, check_timeout_ms: field_000007, gate_retries: field_000008, gate_timeout_ms: field_000009, tier_retries: field_000010, verification_bound_ms: field_000011, wait: field_000012, repairs: field_000013, flakes: field_000014, hook_timeout_max_seconds: field_000015, temper_dir_sign_off: field_000016, copy_idle_ask_seconds: field_000017, live_copies_per_person: field_000018 } = value;
+    let temper_engine_domain_forge_vocabulary::settings::ProjectLanding { by: field_000000, batch: field_000001, combine_main: field_000002, combine_other: field_000003, landing_attempts: field_000004, gate_retries: field_000005, gate_timeout_ms: field_000006, tier_retries: field_000007, verification_bound_ms: field_000008, wait: field_000009, repairs: field_000010, flakes: field_000011, hook_timeout_max_seconds: field_000012, temper_dir_sign_off: field_000013, copy_idle_ask_seconds: field_000014, live_copies_per_person: field_000015 } = value;
     Ok(crate::v25::ProjectLanding {
         by: settings_landing_way_to_record(field_000000),
         batch: *field_000001,
         combine_main: settings_combine_to_record(field_000002),
         combine_other: settings_combine_to_record(field_000003),
-        merge_job: match field_000004 {
-            Some(item) => {
-                let converted = item.clone();
-                Some(converted)
-            }
-            None => None,
-        },
-        close_job: match field_000005 {
-            Some(item) => {
-                let converted = item.clone();
-                Some(converted)
-            }
-            None => None,
-        },
-        landing_attempts: *field_000006,
-        check_timeout_ms: match field_000007 {
-            Some(item) => {
-                let converted = *item;
-                Some(converted)
-            }
-            None => None,
-        },
-        gate_retries: *field_000008,
-        gate_timeout_ms: *field_000009,
-        tier_retries: *field_000010,
-        verification_bound_ms: *field_000011,
-        wait: settings_landing_wait_to_record(field_000012),
-        repairs: match field_000013 {
+        landing_attempts: *field_000004,
+        gate_retries: *field_000005,
+        gate_timeout_ms: *field_000006,
+        tier_retries: *field_000007,
+        verification_bound_ms: *field_000008,
+        wait: settings_landing_wait_to_record(field_000009),
+        repairs: match field_000010 {
             Some(item) => {
                 let converted = repair_settings_to_record(item)?;
                 Some(converted)
             }
             None => None,
         },
-        flakes: match field_000014 {
+        flakes: match field_000011 {
             Some(item) => {
                 let converted = settings_flakes_to_record(item);
                 Some(converted)
             }
             None => None,
         },
-        hook_timeout_max_seconds: *field_000015,
-        temper_dir_sign_off: *field_000016,
-        copy_idle_ask_seconds: *field_000017,
-        live_copies_per_person: *field_000018
+        hook_timeout_max_seconds: *field_000012,
+        temper_dir_sign_off: *field_000013,
+        copy_idle_ask_seconds: *field_000014,
+        live_copies_per_person: *field_000015
     })
 }
 
 #[must_use]
 pub fn project_landing_to_domain(record: crate::v25::ProjectLanding) -> temper_engine_domain_forge_vocabulary::settings::ProjectLanding {
-    let crate::v25::ProjectLanding { by: field_000000, batch: field_000001, combine_main: field_000002, combine_other: field_000003, merge_job: field_000004, close_job: field_000005, landing_attempts: field_000006, check_timeout_ms: field_000007, gate_retries: field_000008, gate_timeout_ms: field_000009, tier_retries: field_000010, verification_bound_ms: field_000011, wait: field_000012, repairs: field_000013, flakes: field_000014, hook_timeout_max_seconds: field_000015, temper_dir_sign_off: field_000016, copy_idle_ask_seconds: field_000017, live_copies_per_person: field_000018 } = record;
+    let crate::v25::ProjectLanding { by: field_000000, batch: field_000001, combine_main: field_000002, combine_other: field_000003, landing_attempts: field_000004, gate_retries: field_000005, gate_timeout_ms: field_000006, tier_retries: field_000007, verification_bound_ms: field_000008, wait: field_000009, repairs: field_000010, flakes: field_000011, hook_timeout_max_seconds: field_000012, temper_dir_sign_off: field_000013, copy_idle_ask_seconds: field_000014, live_copies_per_person: field_000015 } = record;
     temper_engine_domain_forge_vocabulary::settings::ProjectLanding {
         by: settings_landing_way_to_domain(field_000000),
         batch: field_000001,
         combine_main: settings_combine_to_domain(field_000002),
         combine_other: settings_combine_to_domain(field_000003),
-        merge_job: match field_000004 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        close_job: match field_000005 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        landing_attempts: field_000006,
-        check_timeout_ms: match field_000007 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        gate_retries: field_000008,
-        gate_timeout_ms: field_000009,
-        tier_retries: field_000010,
-        verification_bound_ms: field_000011,
-        wait: settings_landing_wait_to_domain(field_000012),
-        repairs: match field_000013 {
+        landing_attempts: field_000004,
+        gate_retries: field_000005,
+        gate_timeout_ms: field_000006,
+        tier_retries: field_000007,
+        verification_bound_ms: field_000008,
+        wait: settings_landing_wait_to_domain(field_000009),
+        repairs: match field_000010 {
             Some(item) => {
                 let converted = repair_settings_to_domain(item);
                 Some(converted)
             }
             None => None,
         },
-        flakes: match field_000014 {
+        flakes: match field_000011 {
             Some(item) => {
                 let converted = settings_flakes_to_domain(item);
                 Some(converted)
             }
             None => None,
         },
-        hook_timeout_max_seconds: field_000015,
-        temper_dir_sign_off: field_000016,
-        copy_idle_ask_seconds: field_000017,
-        live_copies_per_person: field_000018
+        hook_timeout_max_seconds: field_000012,
+        temper_dir_sign_off: field_000013,
+        copy_idle_ask_seconds: field_000014,
+        live_copies_per_person: field_000015
     }
 }
 

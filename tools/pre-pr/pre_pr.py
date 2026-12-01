@@ -115,36 +115,42 @@ def run(arguments, cwd, env, output=None, stdout=False):
 
 
 class RustcDiagnostic:
-    """Stream the build log, retaining compiler errors and the packages that failed to build."""
+    """Keep located errors in stream order and track packages that failed to build (section 6)."""
 
     def __init__(self):
-        self.code = self.message = self.first_error = ''
-        self.location = None
+        self.errors = {}  # Ordered set of (code, message, place).
+        self.first_coded = self.first_error = ''
+        self.header = None
+        self.place_lines = 0
         self.failed_packages = set()
 
     def consume(self, line, log):
         log.add(line)
         sys.stdout.buffer.write(line)
         sys.stdout.flush()
-        if failed := re.match(rb'^error: could not compile `([^`]+)`', line):
-            self.failed_packages.add(failed[1].decode(errors='replace'))
-        if not self.first_error and line.startswith(b'error: '):
-            self.first_error = stderr_line(line[:512].decode(errors='replace'))
-        if not self.code:
-            error = re.match(rb'^error\[(E[0-9]{4})\]: (.*)', line[:512])
-            if error:
-                self.code = error[1].decode()
-                self.message = error[2].decode(errors='replace').strip()
-        elif self.location is None:
+        if line.startswith((b'error[', b'error:', b'warning[', b'warning:')):
+            self.place_lines = 0
+            if not self.first_error and line.startswith(b'error: '):
+                self.first_error = stderr_line(line[:512].decode(errors='replace'))
+            if failed := re.match(rb'^error: could not compile `([^`]+)`', line):
+                self.failed_packages.add(failed[1].decode(errors='replace'))
+            elif error := re.match(rb'^error(?:\[(E[0-9]{4})\])?: (.*)', line[:512]):
+                code = (error[1] or b'').decode()
+                message = error[2].decode(errors='replace').strip()
+                if code and not self.first_coded:
+                    self.first_coded = stderr_line(f'rustc {code}: {message}')
+                self.header = code, message
+                self.place_lines = 3
+        elif self.place_lines:
+            self.place_lines -= 1
             arrow = line.lstrip()
-            self.location = arrow[4:516].strip().decode(errors='replace') if arrow.startswith(b'--> ') else ''
-
-    def reason(self):
-        if not self.code:
-            return ''
-        location = f' {self.location}' if self.location else ''
-        text = f'rustc {self.code}{location}: {self.message}'
-        return stderr_line(text)
+            if not arrow:
+                self.place_lines = 0
+            elif arrow.startswith(b'--> '):
+                self.place_lines = 0
+                place = arrow[4:516].strip().decode(errors='replace')
+                if place:
+                    self.errors.setdefault((*self.header, place), None)
 
 
 class FirstFailure:
@@ -896,8 +902,7 @@ def code_inputs(paths, data, root, *, local_manifests=False, globs=None):
         # alone must not turn a package README into a build.
         if source or registered or (not documentation(path) and (
                 '.cargo' in Path(path).parts[:-1] or path.startswith(('.config/', 'tools/'))
-                or path in ('.temper/hooks/deliver', '.temper/hooks/finish', HOOK_CONFIG,
-                            '.temper/pre-pr')
+                or path in ('.temper/hooks/deliver', '.temper/hooks/finish', HOOK_CONFIG)
                 or (path.startswith('skein/scripts/') and path.endswith('.sh'))
                 or owner(root / path, directories) is not None
                 or any(path in (f'{tree}/scripts/old_forms.py', f'{tree}/scripts/old-forms.txt')
@@ -1397,8 +1402,22 @@ def format_changes(root, paths, env, workspace):
                         'cargo fmt -- --check')
 
 
-def failure(name, log, key=None):
-    return {'name': name, 'log': tail(log), 'key': key, 'inherited': False}
+def failure(name, log=None, key=None):
+    return {'name': name, 'log': tail(log) if log is not None else '', 'key': key, 'inherited': False}
+
+
+def compiler_failures(label, errors, log):
+    """Each located error gives a name; only the first carries the build log and hold line (section 6)."""
+    found = []
+    for code, message, place in errors:
+        prefix = f'rustc {code}' if code else 'rustc'
+        reason = f'{prefix} {place}: {message}'
+        name = named(label, reason)
+        if found:
+            found.append(failure(name))
+        else:
+            found.append(dict(failure(name, log), diagnostic=stderr_line(reason)))
+    return found
 
 
 def broken(what, error, log=None):
@@ -1769,7 +1788,7 @@ def close_test_profile(root, env, plan, packages, groups, omitted, args):
     label = 'focused tests' if profile == 'default' else 'fuzzy tests'
     selected = {name for targets, names in groups.items() if targets for name in names} - omitted
     left_out, findings = set(), []
-    build_log, first_diagnostic = Tail(), None
+    build_log, build_errors, first_diagnostic = Tail(), {}, None
     attempt = 0
     while args:
         print(f"pre-pr: {label}: {shlex.join(args)}", flush=True)
@@ -1785,8 +1804,9 @@ def close_test_profile(root, env, plan, packages, groups, omitted, args):
             break
 
         build_log.add(log.encode())
+        build_errors.update(diagnostic.errors)
         if first_diagnostic is None:
-            first_diagnostic = diagnostic.reason() or diagnostic.first_error or stderr_line(log)
+            first_diagnostic = diagnostic.first_coded or diagnostic.first_error or stderr_line(log)
         failed = diagnostic.failed_packages
         if not failed or failed - packages.keys():
             break
@@ -1805,7 +1825,9 @@ def close_test_profile(root, env, plan, packages, groups, omitted, args):
             print(line, end='', flush=True)
             build_log.add(line.encode())
         name = 'build' if profile == 'default' else 'build fuzzy'
-        findings.insert(0, dict(failure(name, build_log.text()), diagnostic=first_diagnostic))
+        log = build_log.text()
+        failures = compiler_failures(name, build_errors, log)
+        findings[:0] = failures or [dict(failure(name, log), diagnostic=first_diagnostic)]
     return findings, left_out
 
 
@@ -1858,9 +1880,12 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
         found = command_errors(label, rc, log, name=named(what or label, diagnostic.reason(log)) if rc and not build else None)
         if rc and not build and 'broke' not in found[0]:
             found[0]['diagnostic'] = stderr_line(found[0]['name'])  # the close hold's line: the name, not again its log
-        if rc and build and (reason := diagnostic.reason()):
-            red = dict(failure(named(label, reason.strip()), log), diagnostic=reason)
-            found = [red, *found] if 'broke' in found[0] else [red]
+        if rc and build:
+            reports = compiler_failures(label, diagnostic.errors, log)
+            if not reports and (reason := diagnostic.first_coded):
+                reports = [dict(failure(named(label, reason.strip()), log), diagnostic=reason)]
+            if reports:
+                found = reports + (found if 'broke' in found[0] else [])
         errors.extend(found)
         print(f'pre-pr: {label}: exit {rc}, {time.monotonic() - start:.3f} s', flush=True)
         return bool(found)
@@ -1924,8 +1949,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
     return suites
 
 
-HOOKS = {'.temper/hooks/deliver', '.temper/hooks/finish', '.temper/hooks/close',
-         '.temper/pre-pr', '.temper/close', '.temper/checked-close'}
+HOOKS = {'.temper/hooks/deliver', '.temper/hooks/finish', '.temper/hooks/close'}
 HOOK_CONFIG = '.temper/hooks/config.toml'
 HOOK_INPUTS = HOOKS | {HOOK_CONFIG}
 

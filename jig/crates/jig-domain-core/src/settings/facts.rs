@@ -219,11 +219,15 @@ fn tell(core: &Core, connector: u16, mut facts: Facts, out: &mut Queue<Output>) 
 }
 
 pub(crate) fn roster(core: &Core, scope: u32) -> Roster {
-    let holders = core.people.project_members(scope).unwrap_or_default();
+    people_roster(&core.people, scope)
+}
+
+pub(crate) fn people_roster(people: &jig_domain_people::Domain, scope: u32) -> Roster {
+    let holders = people.project_members(scope).unwrap_or_default();
     let mut members = List::with_capacity(u32::try_from(holders.len()).expect("bounded roster"));
     for holder in holders {
-        let kind = core.people.kind(holder.person).expect("each kept role belongs to a party");
-        let identity = &core.people.identity(holder.person).expect("each kept role has an identity").key;
+        let kind = people.kind(holder.person).expect("each kept role belongs to a party");
+        let identity = &people.identity(holder.person).expect("each kept role has an identity").key;
         members
             .push(Member { number: holder.person, kind, role: holder.role, identity: identity.clone() })
             .expect("one entry per member");

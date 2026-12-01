@@ -101,7 +101,6 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event) {
         Event::HostReturned { relay, reply } => run::Event::HostReturned { relay, reply },
         Event::Delivered { owner, delivery } => run::Event::Delivered { owner, delivery },
         Event::Below(Below::Read { owner, read }) => run::Event::Read { owner, read },
-        Event::Below(Below::Probed { owner, executable }) => run::Event::Probed { owner, executable },
         Event::Below(Below::HooksProbed { owner, hooks }) => run::Event::HooksProbed { owner, hooks },
         Event::Below(Below::Checked { owner, ran }) => run::Event::Checked { owner, ran },
         Event::Below(Below::Aborted { owner }) => run::Event::Aborted { owner },
@@ -980,9 +979,6 @@ fn from_run(domain: &mut Domain, env: &Env<Limits>, request: run::Request, out: 
         }
         run::Request::Read { owner, at, max, deadline } => {
             return out.push(Request::Lower(Lower::Read { owner, at, max, deadline }));
-        }
-        run::Request::Probe { owner, at, deadline } => {
-            return out.push(Request::Lower(Lower::Probe { owner, at, deadline }));
         }
         run::Request::ProbeHooks { owner, at, deadline } => {
             return out.push(Request::Lower(Lower::ProbeHooks { owner, at, deadline }));

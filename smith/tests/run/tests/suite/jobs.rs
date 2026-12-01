@@ -84,7 +84,8 @@ fn setup(settings: &Settings, turns: Vec<Turn>, children: Vec<Script>, checkout:
     let mut fixture = source_fixture();
     fixture.checkout.program(b"cargo build", program(checkout.build_ms, b"Finished\n", Exit::Code(0), &[]));
     if checkout.checks {
-        fixture.checkout.write(b"work/temper/.temper/pre-pr", b"#!checks\n");
+        fixture.checkout.write(b"work/temper/.temper/hooks/deliver", b"#!checks\n");
+        fixture.checkout.link(b"work/temper/.temper/hooks/finish", b"deliver");
     }
     let workspace = workspace(&fixture);
     let mut charter = scripted_charter(settings);

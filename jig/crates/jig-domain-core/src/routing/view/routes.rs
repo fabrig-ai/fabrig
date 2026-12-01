@@ -412,7 +412,7 @@ fn open_follow(
         window.rows.min(env.limits.documents.rows)
     };
     let window = Window { rows, ..window };
-    if core.watch_token(watcher).is_some() || core.watch_flights() >= env.limits.views.watchers {
+    if core.watch_flight_id(watcher).is_some() || core.watch_flights() >= env.limits.views.watchers {
         return refused_subject(watcher, &subject, WatchRefusal::Busy);
     }
     if let Some(why) = admission(core, env, party, &subject, &window) {
@@ -429,10 +429,9 @@ fn open_follow(
         None => subject,
     };
     let mut existing = None;
-    for (_, flight) in &core.flights {
-        let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
-        if core.view_names.get(binding.subject).expect("bound subject").subject == subject {
-            existing = Some(binding.subject);
+    for (name, bound) in &core.view_names {
+        if bound.subject == subject {
+            existing = Some(name);
             break;
         }
     }

@@ -1,6 +1,7 @@
 # checks-stage-one: status
 
-2026-11-23. Where the tree's code lags or departs from [checks-stage-one.md](checks-stage-one.md).
+2026-12-01. Where the tree's code lags or departs from [checks-stage-one.md](checks-stage-one.md).
+
 
 - **Departs:** 1.1: stage one's golden holds a row that neither the
   reference's table (`../draft/reference-code-production.md`, section

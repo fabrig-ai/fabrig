@@ -171,22 +171,16 @@ pub(crate) fn end_topic(task: u64, subscription: u64, connector: u16, out: &mut 
     )));
 }
 
-pub(crate) fn writer_waiting(
+pub(crate) fn claim_failed(
     core: &mut Core,
     env: &Env<Limits>,
     task: u64,
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
-    if crate::routing::run::claim::discard(core, task, out) {
-        let mut follow = Queue::uncapped();
-        let event =
-            crate::routing::run::preparation::preparation_failure(task, crate::routing::run::claim::failure(), out);
-        crate::routing::step::step_tasks(core, env, event, &mut follow);
-        for _ in 0..follow.len() {
-            pending.push(follow.pop().expect("writer wait output count"));
-        }
-    }
+    crate::routing::run::claim::discard(core, task, out);
+    let event = crate::routing::run::preparation::preparation_failure(task, crate::routing::run::claim::failure(), out);
+    super::follow(core, env, event, pending);
 }
 
 pub(crate) fn acknowledged(

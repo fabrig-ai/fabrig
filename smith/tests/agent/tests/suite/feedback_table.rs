@@ -63,7 +63,7 @@ fn every_run_call_terminal_has_canonical_feedback() {
         (
             run::Returned::ChecksFailed {
                 repository: bytes(b"repo"),
-                check: bytes(b".smith/check"),
+                check: bytes(b".smith/hooks/finish"),
                 given: Duration::from_secs(60),
                 ceiling_cut: None,
                 ran: run::Ran {
@@ -73,18 +73,18 @@ fn every_run_call_terminal_has_canonical_feedback() {
                     cut: 3,
                 },
             },
-            "checks-failed repository=\"repo\" check=\".smith/check\" exit=code:1 given_ms=60000 cut=3 tail=\"tail\"",
+            "checks-failed repository=\"repo\" check=\".smith/hooks/finish\" exit=code:1 given_ms=60000 cut=3 tail=\"tail\"",
             true,
         ),
         (
             run::Returned::ChecksNotJudged {
                 repository: bytes(b"repo"),
-                check: bytes(b".smith/check"),
+                check: bytes(b".smith/hooks/finish"),
                 given: Duration::from_secs(60),
                 ceiling_cut: None,
                 ran: run::Ran { exit: run::Exit::TimedOut, said_not_judged: false, output: bytes(b"tail"), cut: 3 },
             },
-            "checks-not-judged repository=\"repo\" check=\".smith/check\" exit=timed-out given_ms=60000 cut=3 tail=\"tail\"",
+            "checks-not-judged repository=\"repo\" check=\".smith/hooks/finish\" exit=timed-out given_ms=60000 cut=3 tail=\"tail\"",
             true,
         ),
         (run::Returned::Stale, "stale", true),
@@ -209,7 +209,7 @@ fn every_delivery_reason_and_check_exit_is_visible() {
         (run::Exit::Cancelled, false, "cancelled", false),
     ] {
         let repository = bytes(b"r");
-        let check = bytes(b".smith/check");
+        let check = bytes(b".smith/hooks/finish");
         let given = Duration::from_secs(60);
         let ran = run::Ran { exit, said_not_judged, output: bytes(b"\"\xff\n"), cut: 4 };
         let (returned, prefix) = if refused {
@@ -221,7 +221,7 @@ fn every_delivery_reason_and_check_exit_is_visible() {
             rendering(returned),
             expected_rendering(
                 &format!(
-                    r#"{prefix} repository="r" check=".smith/check" exit={label} given_ms=60000 cut=4 tail="\x22\xff\x0a""#
+                    r#"{prefix} repository="r" check=".smith/hooks/finish" exit={label} given_ms=60000 cut=4 tail="\x22\xff\x0a""#
                 ),
                 true,
             )

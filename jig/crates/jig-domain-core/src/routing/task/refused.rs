@@ -60,21 +60,8 @@ pub(crate) fn refused(
 ) {
     let token = reply_to.into_token();
     core.tasks.unpin_reports(token);
-    if let Some(flight) = core.land_task(token) {
+    if let Some(flight) = core.land_task_answer(token) {
         refuse_flight(core, env, token, flight, problem, pending, out);
-        return;
-    }
-    if crate::routing::run::claim::discard(core, token.raw(), out) {
-        let mut follow = Queue::uncapped();
-        let event = crate::routing::run::preparation::preparation_failure(
-            token.raw(),
-            crate::routing::run::claim::failure(),
-            out,
-        );
-        crate::routing::step::step_tasks(core, env, event, &mut follow);
-        for _ in 0..follow.len() {
-            pending.push(follow.pop().expect("failed preparation output count"));
-        }
         return;
     }
     out.push(Output::Port(Request::Now(Peer::Application(application::Out::RequestRefused {
@@ -134,7 +121,9 @@ fn refuse_flight(
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
+    core.discard_settings_offer(token);
     match flight {
+        Flight::Claim(claim) => super::terminals::claim_failed(core, env, claim.task, pending, out),
         Flight::Delegating { request, route: (key, _, _, _) } => {
             call_decision(core, out, ReplyTo::new(request), key, CallPart::DelegationRefused(problem));
         }
@@ -143,7 +132,6 @@ fn refuse_flight(
             append_people(core, env, people::Event::Decided { request, outcome }, out);
         }
         Flight::Goal { request, .. } | Flight::PersonTask { request, .. } | Flight::Made { request, .. } => {
-            drop(core.take_settings_offering(Some(request)));
             let outcome = person_problem_refusal(core, problem);
             append_people(core, env, people::Event::Decided { request, outcome }, out);
         }
@@ -180,7 +168,7 @@ fn refuse_flight(
                 )));
             }
         }
-        Flight::Internal(Internal::Delegate | Internal::Acknowledge) => {
+        Flight::Internal(Internal::Delegate | Internal::Funding | Internal::EffectInFlight | Internal::Acknowledge) => {
             for &connector in core.connector_recipients.resources.as_ref() {
                 out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
@@ -217,6 +205,10 @@ fn refuse_flight(
         | Flight::Note(_)
         | Flight::ProcedureCreation { .. }
         | Flight::SettingsOffering { .. }
+        | Flight::PublicAnswer { .. }
+        | Flight::ResumePublic { .. }
+        | Flight::ResumeHost { .. }
+        | Flight::ResumeStart(_)
         | Flight::Retired
         | Flight::PersonEscalation(_) => {}
     }
@@ -230,23 +222,6 @@ fn call_refused(
     problem: tasks::Problem,
     out: &mut Queue<Output>,
 ) {
-    if let Some((connector, owner)) = effect {
-        let RoutedCall::Propose { key, .. } = route else { unreachable!("staged effect belongs to its proposal") };
-        let project = match core.tasks.task(key.task) {
-            Some(row) => Some(row.project),
-            None => None,
-        };
-        out.push(Output::Port(Request::Ask(
-            contract::Connector(connector),
-            contract::Ask::Effects(contract::effects::Ask::Drop {
-                roster: crate::effects::effect_roster(core, project),
-                owner,
-                answer: authority::Answer::Refuse,
-                findings: Box::new([]),
-                why: crate::effects::connector::EffectRefusal::Proposal,
-            }),
-        )));
-    }
     let (key, part) = match route {
         RoutedCall::Message(key)
         | RoutedCall::Introduce(key)
@@ -267,10 +242,28 @@ fn call_refused(
             (key, part)
         }
         RoutedCall::Escalation { key, .. } => (key, CallPart::EscalationRefused(problem)),
-        RoutedCall::Propose { key, .. }
-        | RoutedCall::Decide { key, .. }
-        | RoutedCall::Withdraw { key, .. }
-        | RoutedCall::Accepting { key, .. } => (key, CallPart::ProposalRefused(problem)),
+        RoutedCall::Propose { key, .. } => {
+            if let Some((connector, owner)) = effect {
+                let project = match core.tasks.task(key.task) {
+                    Some(row) => Some(row.project),
+                    None => None,
+                };
+                out.push(Output::Port(Request::Ask(
+                    contract::Connector(connector),
+                    contract::Ask::Effects(contract::effects::Ask::Drop {
+                        roster: crate::effects::effect_roster(core, project),
+                        owner,
+                        answer: authority::Answer::Refuse,
+                        findings: Box::new([]),
+                        why: crate::effects::connector::EffectRefusal::Proposal,
+                    }),
+                )));
+            }
+            (key, CallPart::ProposalRefused(problem))
+        }
+        RoutedCall::Decide { key, .. } | RoutedCall::Withdraw { key, .. } | RoutedCall::Accepting { key, .. } => {
+            (key, CallPart::ProposalRefused(problem))
+        }
         RoutedCall::Subscribe { key, topic, .. } | RoutedCall::Unsubscribe { key, topic, .. } => {
             call_decision(core, out, ReplyTo::new(request), key, CallPart::SubscriptionRefused(problem));
             if let Some((connector, _)) = topic {

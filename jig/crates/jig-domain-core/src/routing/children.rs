@@ -7,7 +7,7 @@ use crate::engine::{
     host::{Channel, Down},
 };
 use crate::{
-    Core, CoreEvent, CoreRecord, Key, Limits, Output, Record, Write,
+    Core, CoreRecord, Key, Limits, Output, Record, Write,
     routing::{Work, task::tag_task_outputs},
 };
 use jig_domain_accounts as accounts;
@@ -87,7 +87,7 @@ pub(crate) fn tag_fleet(
                 continue;
             }
             fleet::Request::ProgramTargets { source, workers } => {
-                work.push(Work::Event(CoreEvent::Account(accounts::Event::ProgramTargets { source, hosts: workers })));
+                work.push(Work::Account(accounts::Event::ProgramTargets { source, hosts: workers }));
                 continue;
             }
             fleet::Request::ProgramSignedOut { source, worker, result } => {
@@ -97,11 +97,7 @@ pub(crate) fn tag_fleet(
                     fleet::ProgramResult::Lost => accounts::ProgramResult::Lost,
                     fleet::ProgramResult::Failed => accounts::ProgramResult::Failed,
                 };
-                work.push(Work::Event(CoreEvent::Account(accounts::Event::ProgramSignedOut {
-                    source,
-                    host: worker,
-                    result,
-                })));
+                work.push(Work::Account(accounts::Event::ProgramSignedOut { source, host: worker, result }));
                 continue;
             }
             fleet::Request::ReadUsage { channel, read, source } => Output::Port(Request::Held(Peer::Host(
@@ -649,7 +645,7 @@ pub(crate) fn tag_account(
                 if let Some(number) = unused {
                     out.push(super::application_routes::unused(number));
                 }
-                work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+                work.push(Work::People(people::Event::Decided { request, outcome }));
             }
         }
     }
@@ -862,7 +858,7 @@ pub(crate) fn route_fleet(
         return out;
     }
     if let fleet::Event::StartJob { job, adopt: false, .. } = &mut event {
-        // Place by the same kind-wide declaration used before claiming, not by this payload's size or deadline.
+        // Place by the same kind-wide declaration used for the claim, not by this payload's size or deadline.
         *job = core.job_declaration(job.kind.0).expect("claimed job's declared kind");
     }
     if let fleet::Event::Start { grants, .. } = &mut event {

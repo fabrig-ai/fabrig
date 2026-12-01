@@ -87,7 +87,7 @@ fn project_landing_keeps_repository_tiers_and_settings_separate_by_project() {
     assert_eq!(d.after_landing(5), None);
     let settings = policy::Project { gate_retries: 7, gate_timeout: Duration::from_secs(90) };
     assert!(d.project_landing(5, Way::Turn, repositories.clone(), settings, after));
-    assert_eq!(d.landing.projects.get(&5).expect("configured project").5, settings);
+    assert_eq!(d.landing.projects.get(&5).expect("configured project").3, settings);
     let other = AfterLanding {
         wait: temper_engine_domain_forge_change::Wait::Cleared,
         verdict: Settings { retries: 0, suspects: Suspects::Bisect },
@@ -100,7 +100,7 @@ fn project_landing_keeps_repository_tiers_and_settings_separate_by_project() {
         temper_engine_domain_forge_landing::Project::DEFAULT,
         other
     ));
-    let (way, kept, _, _, _, _, _) = d.landing.projects.get(&5).expect("configured project");
+    let (way, kept, _, _, _) = d.landing.projects.get(&5).expect("configured project");
     assert_eq!(*way, Way::Turn);
     assert_eq!(kept.as_ref(), repositories.as_ref());
     assert_eq!(d.landing.gates(5, REPO), repositories[0].gates.as_ref());
@@ -117,136 +117,6 @@ fn project_landing_keeps_repository_tiers_and_settings_separate_by_project() {
     assert_eq!(d.after_landing(5), Some(other));
     assert_eq!(d.after_landing(6), Some(other));
     assert_eq!((d.landing.gates(5, REPO)).len(), 0);
-}
-
-/// Merge commands belong to configured projects (temper/docs/design/protocol/configuration/engine.md).
-#[test]
-fn a_projects_merge_job_is_kept_per_project() {
-    use temper_engine_domain_forge_change::Way;
-    use temper_engine_domain_forge_tiers::{Settings, Suspects};
-    const PROJECT: u32 = 5;
-    const OTHER: u32 = 6;
-    const UNCONFIGURED: u32 = 7;
-    const COMMAND: &[u8] = b".temper/merge";
-    const OTHER_COMMAND: &[u8] = b"scripts/merge";
-    let after = AfterLanding {
-        wait: temper_engine_domain_forge_change::Wait::Cleared,
-        verdict: Settings { retries: 2, suspects: Suspects::Bisect },
-        bound: Duration::from_millis(7_200_000),
-    };
-    for way in [Way::Queue, Way::Turn] {
-        let mut d = domain();
-        assert_eq!(d.merge_job(PROJECT), None);
-        assert!(!d.project_merge_job(PROJECT, COMMAND.into()));
-        assert!(d.landing.projects.is_empty());
-        assert!(d.project_landing(
-            PROJECT,
-            way,
-            Box::new([]),
-            temper_engine_domain_forge_landing::Project::DEFAULT,
-            after
-        ));
-        assert!(d.project_landing(
-            OTHER,
-            way,
-            Box::new([]),
-            temper_engine_domain_forge_landing::Project::DEFAULT,
-            after
-        ));
-        assert_eq!(d.landing.projects.len(), LIMITS.judge_projects);
-        assert!(d.project_merge_job(PROJECT, COMMAND.into()));
-        assert_eq!(d.merge_job(PROJECT), Some(COMMAND));
-        assert_eq!(d.merge_job(OTHER), None);
-        assert!(!d.project_landing(
-            UNCONFIGURED,
-            way,
-            Box::new([]),
-            temper_engine_domain_forge_landing::Project::DEFAULT,
-            after
-        ));
-        assert!(!d.project_merge_job(UNCONFIGURED, COMMAND.into()));
-        assert_eq!(d.merge_job(UNCONFIGURED), None);
-        assert_eq!(d.landing.projects.len(), LIMITS.judge_projects);
-        assert!(d.project_merge_job(OTHER, OTHER_COMMAND.into()));
-        assert_eq!(d.merge_job(PROJECT), Some(COMMAND));
-        assert_eq!(d.merge_job(OTHER), Some(OTHER_COMMAND));
-        assert!(d.project_merge_job(PROJECT, OTHER_COMMAND.into()));
-        assert_eq!(d.merge_job(PROJECT), Some(OTHER_COMMAND));
-        assert!(d.project_landing(
-            PROJECT,
-            way,
-            Box::new([]),
-            temper_engine_domain_forge_landing::Project::DEFAULT,
-            after
-        ));
-        assert_eq!(d.merge_job(PROJECT), None);
-        assert_eq!(d.merge_job(OTHER), Some(OTHER_COMMAND));
-    }
-}
-
-/// Close commands belong to configured projects (temper/docs/design/protocol/configuration/engine.md).
-#[test]
-fn a_projects_close_job_is_kept_per_project() {
-    use temper_engine_domain_forge_change::Way;
-    use temper_engine_domain_forge_tiers::{Settings, Suspects};
-    const PROJECT: u32 = 5;
-    const OTHER: u32 = 6;
-    const UNCONFIGURED: u32 = 7;
-    const COMMAND: &[u8] = b".temper/close";
-    const OTHER_COMMAND: &[u8] = b"scripts/close";
-    let after = AfterLanding {
-        wait: temper_engine_domain_forge_change::Wait::Cleared,
-        verdict: Settings { retries: 2, suspects: Suspects::Bisect },
-        bound: Duration::from_millis(7_200_000),
-    };
-    for way in [Way::Queue, Way::Turn] {
-        let mut d = domain();
-        assert_eq!(d.close_job(PROJECT), None);
-        assert!(!d.project_close_job(PROJECT, COMMAND.into()));
-        assert!(d.landing.projects.is_empty());
-        assert!(d.project_landing(
-            PROJECT,
-            way,
-            Box::new([]),
-            temper_engine_domain_forge_landing::Project::DEFAULT,
-            after
-        ));
-        assert!(d.project_landing(
-            OTHER,
-            way,
-            Box::new([]),
-            temper_engine_domain_forge_landing::Project::DEFAULT,
-            after
-        ));
-        assert_eq!(d.landing.projects.len(), LIMITS.judge_projects);
-        assert!(d.project_close_job(PROJECT, COMMAND.into()));
-        assert_eq!(d.close_job(PROJECT), Some(COMMAND));
-        assert_eq!(d.close_job(OTHER), None);
-        assert!(!d.project_landing(
-            UNCONFIGURED,
-            way,
-            Box::new([]),
-            temper_engine_domain_forge_landing::Project::DEFAULT,
-            after
-        ));
-        assert!(!d.project_close_job(UNCONFIGURED, COMMAND.into()));
-        assert_eq!(d.close_job(UNCONFIGURED), None);
-        assert_eq!(d.landing.projects.len(), LIMITS.judge_projects);
-        assert!(d.project_close_job(OTHER, OTHER_COMMAND.into()));
-        assert_eq!(d.close_job(PROJECT), Some(COMMAND));
-        assert_eq!(d.close_job(OTHER), Some(OTHER_COMMAND));
-        assert!(d.project_close_job(PROJECT, OTHER_COMMAND.into()));
-        assert_eq!(d.close_job(PROJECT), Some(OTHER_COMMAND));
-        assert!(d.project_landing(
-            PROJECT,
-            way,
-            Box::new([]),
-            temper_engine_domain_forge_landing::Project::DEFAULT,
-            after
-        ));
-        assert_eq!(d.close_job(PROJECT), None);
-        assert_eq!(d.close_job(OTHER), Some(OTHER_COMMAND));
-    }
 }
 
 #[test]
@@ -4425,7 +4295,7 @@ fn a_regate_in_flight_is_rebuilt_from_saved_rows_and_followed_without_another_di
     let (cold, hot) = d.changes.get(&fixtures::CHANGE).unwrap().clone().split();
     outputs(&mut restarted, Event::Restore { record: Stored::ChangeCold(Box::new(cold)) });
     outputs(&mut restarted, Event::Restore { record: Stored::ChangeHot(Box::new(hot)) });
-    let (way, gates, _, _, _, settings, _) = d.landing.projects.get(&5).unwrap();
+    let (way, gates, _, settings, _) = d.landing.projects.get(&5).unwrap();
     assert!(restarted.project_landing(5, *way, gates.clone(), *settings, d.after_landing(5).unwrap()));
     outputs(&mut restarted, Event::Restore { record: Stored::Landing(d.landing.rows.get(&61).unwrap().clone()) });
     outputs(

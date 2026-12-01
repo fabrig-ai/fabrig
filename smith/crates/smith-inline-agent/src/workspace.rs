@@ -27,8 +27,6 @@ pub(crate) enum Call {
 pub(crate) enum Machine {
     /// A guide read; only Read consumes it.
     Read { cancelled: bool },
-    /// An executable probe; only Probed consumes it.
-    Probe { cancelled: bool },
     /// A hooks directory probe; only `HooksProbed` consumes it.
     ProbeHooks { cancelled: bool },
     /// A contained check; Checked or Aborted consumes it after optional Abort.
@@ -114,25 +112,19 @@ pub(crate) fn terminal(slot: &mut Slot, terminal: Below) -> Option<smith::Event>
             Machine::Read { .. } => {
                 slot.machine.remove(owner);
             }
-            Machine::Probe { .. } | Machine::ProbeHooks { .. } | Machine::Check { .. } => return None,
-        },
-        Below::Probed { owner, .. } => match slot.machine.get(owner)? {
-            Machine::Probe { .. } => {
-                slot.machine.remove(owner);
-            }
-            Machine::Read { .. } | Machine::ProbeHooks { .. } | Machine::Check { .. } => return None,
+            Machine::ProbeHooks { .. } | Machine::Check { .. } => return None,
         },
         Below::HooksProbed { owner, .. } => match slot.machine.get(owner)? {
             Machine::ProbeHooks { .. } => {
                 slot.machine.remove(owner);
             }
-            Machine::Read { .. } | Machine::Probe { .. } | Machine::Check { .. } => return None,
+            Machine::Read { .. } | Machine::Check { .. } => return None,
         },
         Below::Checked { owner, .. } | Below::Aborted { owner } => match slot.machine.get(owner)? {
             Machine::Check { .. } => {
                 slot.machine.remove(owner);
             }
-            Machine::Read { .. } | Machine::Probe { .. } | Machine::ProbeHooks { .. } => return None,
+            Machine::Read { .. } | Machine::ProbeHooks { .. } => return None,
         },
         Below::Classified { .. } | Below::Usage { .. } | Below::BuiltinResult { .. } | Below::ReadVersion { .. } => {}
     }
@@ -194,24 +186,6 @@ pub(crate) fn read(
     out.push(Output::Lower { agent, request: Lower::Read { owner, at, max, deadline } });
 }
 
-pub(crate) fn probe(
-    slot: &mut Slot,
-    agent: Token,
-    owner: Token,
-    at: run::Place,
-    deadline: Time,
-    out: &mut Queue<Output>,
-) {
-    assert!(
-        slot.machine
-            .insert(owner, Machine::Probe { cancelled: false })
-            .expect("bounded run discovery rights")
-            .is_none(),
-        "root machine requests own one callback right"
-    );
-    out.push(Output::Lower { agent, request: Lower::Probe { owner, at, deadline } });
-}
-
 pub(crate) fn probe_hooks(
     slot: &mut Slot,
     agent: Token,
@@ -258,7 +232,7 @@ pub(crate) fn abort(slot: &mut Slot, agent: Token, owner: Token, out: &mut Queue
                     out.push(Output::Lower { agent, request: Lower::Abort { owner } });
                 }
             }
-            Machine::Read { cancelled } | Machine::Probe { cancelled } | Machine::ProbeHooks { cancelled } => {
+            Machine::Read { cancelled } | Machine::ProbeHooks { cancelled } => {
                 if !*cancelled {
                     *cancelled = true;
                     out.push(Output::Lower { agent, request: Lower::CancelIo { owner } });

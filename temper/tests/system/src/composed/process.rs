@@ -130,6 +130,16 @@ pub(crate) struct Around<'a> {
     pub(crate) assignment: Option<&'a engine::Assignment>,
     pub(crate) repository: bool,
     pub(super) playback: Option<&'a super::provider::Playback>,
+    pub(super) merge_hook_story: bool,
+}
+
+impl Around<'_> {
+    fn script_delivery_hooks(&self, agent: &mut Agent) {
+        if self.merge_hook_story {
+            // The producer sees the merge-only hooks directory; neither Smith check is present.
+            agent.script_hooks(vec![Some(run::Hooks { deliver: run::Hook::Missing, finish: run::Hook::Missing })]);
+        }
+    }
 }
 
 impl Process {
@@ -542,6 +552,7 @@ impl Process {
         });
         let mut agent =
             Agent::with_selected_backend(&settings, None, Box::default(), None, mounted, provider, None, Some(event));
+        around.script_delivery_hooks(&mut agent);
         for (credential, strike) in &self.strikes {
             agent.backend_mut().strike(*credential, strike.clone(), Time::ZERO);
             self.struck_at = Some(Time::ZERO);

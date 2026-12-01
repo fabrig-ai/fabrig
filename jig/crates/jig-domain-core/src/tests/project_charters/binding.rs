@@ -719,11 +719,10 @@ fn a_creation_waiting_for_holdings_uses_the_newest_set_only_for_the_same_executo
                         holdings: Some(Box::new([Box::new([])])),
                         refused: None,
                     });
-                } else if let ResourceAsk::ProcedureHoldings { task, step, members } = ask {
+                } else if let ResourceAsk::ProcedureHoldings { request, members, .. } = ask {
                     assert_eq!(members[0].executor, REQUESTED);
                     answer = Some(ResourceUp::ProcedureHoldings {
-                        task: *task,
-                        step: *step,
+                        request: *request,
                         holdings: Some(Box::new([Box::new([])])),
                         refused: None,
                     });

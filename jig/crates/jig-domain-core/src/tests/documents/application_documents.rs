@@ -118,7 +118,7 @@ fn connector_marks_twice_in_flight_make_one_more_whole_document() {
         }),
     );
     assert_eq!(document_asks(&out), 1);
-    let internal = core.watch_token(watcher).unwrap();
+    let internal = core.watch_flight_id(watcher).unwrap();
     let out = watch_connector_outputs(
         &mut core,
         &limits,
@@ -135,7 +135,7 @@ fn connector_marks_twice_in_flight_make_one_more_whole_document() {
     mark(&mut core, &limits, 2);
     let out = watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher }));
     assert_eq!(document_asks(&out), 1);
-    let internal = core.watch_token(watcher).unwrap();
+    let internal = core.watch_flight_id(watcher).unwrap();
     let out = watch_connector_outputs(
         &mut core,
         &limits,
@@ -164,7 +164,7 @@ fn a_connector_refusal_ends_its_watch_and_drops_the_owner_binding() {
             window: window(),
         }),
     );
-    let internal = core.watch_token(watcher).unwrap();
+    let internal = core.watch_flight_id(watcher).unwrap();
     let out = watch_connector_outputs(
         &mut core,
         &limits,
@@ -198,7 +198,7 @@ fn a_connector_delivery_waits_for_the_last_commit_the_root_made() {
             window: window(),
         }),
     );
-    let internal = core.watch_token(watcher).unwrap();
+    let internal = core.watch_flight_id(watcher).unwrap();
     let out = watch_connector_outputs(
         &mut core,
         &limits,

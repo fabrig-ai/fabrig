@@ -14,7 +14,6 @@ use crate::conventions;
 use crate::delivery::{CallName, Delivery, DeliveryFailure, DeliveryReason};
 use crate::limits::Limits;
 use crate::outcome::Change;
-use crate::prepare;
 use crate::run::Run;
 use crate::workspace::{self, Directory, HookTime, HookTimes};
 use alloc::boxed::Box;
@@ -144,7 +143,7 @@ pub(crate) fn checked(
             };
             if !passed && required {
                 let repository = copy_of(&repository(run, check).name);
-                let check = check_path(run, check, landing.purpose);
+                let check = check_path(run, landing.purpose);
                 let ceiling_cut = match time {
                     Some(time) if time.asked > time.time => Some(time.asked),
                     Some(_) | None => None,
@@ -290,13 +289,10 @@ fn next(
     if landing.purpose != Purpose::Save {
         for check in first..run.found.checks.len() {
             let found = run.found.checks.get(check).expect("bounded mounted checks");
-            let hook = match &found.kind {
-                prepare::Kind::Legacy => Hook::Executable,
-                prepare::Kind::Hooks(hooks) => match landing.purpose {
-                    Purpose::Finish => hooks.finish,
-                    Purpose::Deliver => hooks.deliver,
-                    Purpose::Save => unreachable!("save runs no checks"),
-                },
+            let hook = match landing.purpose {
+                Purpose::Finish => found.hooks.finish,
+                Purpose::Deliver => found.hooks.deliver,
+                Purpose::Save => unreachable!("save runs no checks"),
             };
             let times = hook_times(run, check);
             if hook != Hook::Missing
@@ -341,7 +337,7 @@ fn next(
 fn broken(run: &Run, check: u32, purpose: Purpose, call: Token, output: &[u8], out: &mut Queue<Request>) -> Settled {
     let ran = Ran { exit: Exit::Unstarted, said_not_judged: false, output: copy_of(output), cut: 0 };
     let repository = copy_of(&repository(run, check).name);
-    let check = check_path(run, check, purpose);
+    let check = check_path(run, purpose);
     back(
         call,
         Returned::ChecksFailed { repository, check, given: Duration::ZERO, ceiling_cut: None, ran },
@@ -360,11 +356,7 @@ fn hook_problem(problem: HookProblem) -> &'static [u8] {
 }
 
 fn hook_times(run: &Run, check: u32) -> Option<&HookTimes> {
-    let found = run.found.checks.get(check).expect("only discovered checks run");
-    match &found.kind {
-        prepare::Kind::Legacy => None,
-        prepare::Kind::Hooks(_) => repository(run, check).hooks.as_ref(),
-    }
+    repository(run, check).hooks.as_ref()
 }
 
 fn moment_time(hooks: Option<&HookTimes>, purpose: Purpose) -> Option<HookTime> {
@@ -376,20 +368,13 @@ fn moment_time(hooks: Option<&HookTimes>, purpose: Purpose) -> Option<HookTime> 
     }
 }
 
-fn check_path(run: &Run, check: u32, purpose: Purpose) -> Box<[u8]> {
-    let found = run.found.checks.get(check).expect("only discovered checks run");
-    match &found.kind {
-        prepare::Kind::Legacy => copy_of(conventions::checks(&run.charter)),
-        prepare::Kind::Hooks(_) => {
-            let directory = conventions::hooks(&run.charter).expect("hooks directory selected");
-            let name: &[u8] = match purpose {
-                Purpose::Finish => b"finish",
-                Purpose::Deliver => b"deliver",
-                Purpose::Save => unreachable!("save runs no checks"),
-            };
-            skein_lib::bytes::concat(&[directory, b"/", name])
-        }
-    }
+fn check_path(run: &Run, purpose: Purpose) -> Box<[u8]> {
+    let name: &[u8] = match purpose {
+        Purpose::Finish => b"finish",
+        Purpose::Deliver => b"deliver",
+        Purpose::Save => unreachable!("save runs no checks"),
+    };
+    skein_lib::bytes::concat(&[conventions::hooks(&run.charter), b"/", name])
 }
 
 fn checks_bound(run: &Run, env: &Env<Limits>) -> Duration {
@@ -412,7 +397,7 @@ fn start_check(
     let directory = repository(run, check);
     let root = directory.root;
     let results = directory.results.clone();
-    let program = Place { root, path: check_path(run, check, purpose) };
+    let program = Place { root, path: check_path(run, purpose) };
     let deadline = env.now.saturating_add(bound).min(cap);
     out.push(Request::Check { owner: id.token(), program, results, bound, cap, tail: env.limits.check_tail });
     out.push(Request::Checking { host_run: run.host_name, deadline });

@@ -12,10 +12,10 @@ mod save;
 pub(crate) mod terminals;
 
 use crate::{
-    Core, CoreEvent, Limits, Output,
+    Core, Limits, Output,
     routing::{
         Work,
-        flight::{Flight, Internal},
+        flight::{Flight, Internal, Kind},
     },
 };
 use alloc::boxed::Box;
@@ -83,20 +83,26 @@ pub(crate) fn admit_turn(
     (out, true)
 }
 
+struct BindingRefusal {
+    to: ReplyTo,
+    problem: tasks::Problem,
+}
+
 #[expect(clippy::result_large_err, reason = "preserve the exact binding refusal for each task route")]
 fn bind_creation(
     core: &Core,
     limits: &Limits,
-    event: &tasks::Event,
+    event: &mut tasks::Event,
     checked: Option<&[tasks::Executor]>,
-) -> Result<Box<[Option<tasks::CharterBinding>]>, tasks::Problem> {
-    let (creator, origin, batch) = if let tasks::Event::Make { creator, maker, batch, .. } = event {
-        (*creator, tasks::MakeOrigin::Ordinary(*maker).recipe_origin(), batch)
-    } else if let tasks::Event::MakeApplicationDelegate { task, batch, .. } = event {
-        (tasks::Party::Task(*task), tasks::MakeOrigin::ApplicationDelegate.recipe_origin(), batch)
-    } else if let tasks::Event::MakeResultFollowups { proposer, batch, .. } = event {
-        (tasks::Party::Task(*proposer), tasks::RecipeOrigin::Delegate, batch)
+) -> Result<Box<[Option<tasks::CharterBinding>]>, BindingRefusal> {
+    let (to, creator, origin, batch) = if let tasks::Event::Make { reply_to, creator, maker, batch, .. } = event {
+        (reply_to, *creator, tasks::MakeOrigin::Ordinary(*maker).recipe_origin(), batch)
+    } else if let tasks::Event::MakeApplicationDelegate { reply_to, task, batch, .. } = event {
+        (reply_to, tasks::Party::Task(*task), tasks::MakeOrigin::ApplicationDelegate.recipe_origin(), batch)
+    } else if let tasks::Event::MakeResultFollowups { reply_to, proposer, batch, .. } = event {
+        (reply_to, tasks::Party::Task(*proposer), tasks::RecipeOrigin::Delegate, batch)
     } else if let tasks::Event::Activation {
+        reply_to,
         task,
         end: tasks::End::FinishedWithFollowups { followups: tasks::ResultFollowups::Delegates(batch), .. },
         ..
@@ -116,40 +122,38 @@ fn bind_creation(
                 | tasks::Phase::Held { was: tasks::Was::Waiting | tasks::Was::Closing(_), .. } => {}
             }
         }
-        (tasks::Party::Task(*task), tasks::RecipeOrigin::Delegate, batch)
+        (reply_to, tasks::Party::Task(*task), tasks::RecipeOrigin::Delegate, batch)
     } else {
         return Ok(Box::new([]));
     };
-    let bindings = core.bind_batch(limits, crate::settings::binding::creator_task(creator), batch, checked)?;
-    core.tasks.check_recipes(&limits.tasks, creator, origin, batch, None)?;
-    Ok(bindings)
+    let bound = match core.bind_batch(limits, crate::settings::binding::creator_task(creator), batch, checked) {
+        Ok(bindings) => match core.tasks.check_recipes(&limits.tasks, creator, origin, batch, None) {
+            Ok(()) => Ok(bindings),
+            Err(problem) => Err(problem),
+        },
+        Err(problem) => Err(problem),
+    };
+    match bound {
+        Ok(bindings) => Ok(bindings),
+        Err(problem) => Err(BindingRefusal { to: super::flight::take_reply(to), problem }),
+    }
 }
 
-fn not_offered(core: &mut Core, env: &Env<Limits>, event: &mut tasks::Event, problem: tasks::Problem) -> Queue<Output> {
+fn not_offered(core: &mut Core, env: &Env<Limits>, refusal: BindingRefusal) -> Queue<Output> {
+    let BindingRefusal { to, problem } = refusal;
+    let token = to.into_token();
+    let id = skein_lib::Id::from_token(token);
     let mut out = Queue::uncapped();
-    let (tasks::Event::Make { reply_to, .. }
-    | tasks::Event::MakeApplicationDelegate { reply_to, .. }
-    | tasks::Event::MakeResultFollowups { reply_to, .. }
-    | tasks::Event::Activation { reply_to, .. }) = event
-    else {
-        unreachable!("a creation has a reply")
-    };
-    let token = super::flight::take_reply(reply_to).into_token();
-    let party = if let Some(
-        Flight::Made { request, .. }
-        | Flight::Goal { request, .. }
-        | Flight::PersonProposal(crate::PersonProposalRoute::Accepting { request, .. }),
-    ) = core.flights.get(skein_lib::Id::from_token(token))
-    {
-        Some(*request)
-    } else {
-        None
-    };
     if problem.why == tasks::Refusal::Executor
-        && let Some(request) = party
+        && let Some(
+            Flight::Made { request, .. }
+            | Flight::Goal { request, .. }
+            | Flight::PersonProposal(crate::PersonProposalRoute::Accepting { request, .. }),
+        ) = core.flights.get(id)
     {
+        let request = *request;
         core.tasks.unpin_reports(token);
-        drop(core.land_task(token));
+        core.reclaim_flight(id);
         super::children::append_people(
             core,
             env,
@@ -167,9 +171,9 @@ fn not_offered(core: &mut Core, env: &Env<Limits>, event: &mut tasks::Event, pro
 }
 
 fn route_proposal(core: &mut Core, env: &Env<Limits>, mut event: tasks::Event) -> Queue<Output> {
-    let bindings = match bind_creation(core, &env.limits, &event, None) {
+    let bindings = match bind_creation(core, &env.limits, &mut event, None) {
         Ok(bindings) => bindings,
-        Err(problem) => return not_offered(core, env, &mut event, problem),
+        Err(refusal) => return not_offered(core, env, refusal),
     };
     let mut out = Queue::uncapped();
     if let tasks::Event::Make { batch, reply_to, .. }
@@ -210,13 +214,13 @@ pub(crate) fn route_connector_repair(
     let (period, pool) = seed.opens;
     if let Some(open) = period {
         let event = crate::funding::pools::open_period(open);
-        work.push(Work::Event(CoreEvent::Tasks(event)));
+        work.push(Work::Tasks(event));
     }
     if let Some(open) = pool {
         let event = crate::funding::pools::carve_pool(open);
-        work.push(Work::Event(CoreEvent::Tasks(event)));
+        work.push(Work::Tasks(event));
     }
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
+    work.push(Work::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -246,7 +250,7 @@ pub(crate) fn route_connector_repair(
             recurring: None,
             tracked: None,
         }]),
-    })));
+    }));
     Queue::uncapped()
 }
 
@@ -263,13 +267,13 @@ pub(crate) fn route_person_task(
     let (period, pool) = seed.opens;
     if let Some(open) = period {
         let event = crate::funding::pools::open_period(open);
-        work.push(Work::Event(CoreEvent::Tasks(event)));
+        work.push(Work::Tasks(event));
     }
     if let Some(open) = pool {
         let event = crate::funding::pools::carve_pool(open);
-        work.push(Work::Event(CoreEvent::Tasks(event)));
+        work.push(Work::Tasks(event));
     }
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
+    work.push(Work::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -299,7 +303,7 @@ pub(crate) fn route_person_task(
             recurring: None,
             tracked: None,
         }]),
-    })));
+    }));
     Queue::uncapped()
 }
 
@@ -307,12 +311,14 @@ pub(crate) fn route_tasks(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    event: tasks::Event,
+    mut event: tasks::Event,
 ) -> Queue<Output> {
-    if let tasks::Event::Claim { task, attempt, .. } = &event
-        && !super::run::claim::fits(core, *task, *attempt)
-    {
-        return super::run::claim::refused(core, work, *task);
+    if let tasks::Event::Claim { task, attempt, reply_to, .. } = &mut event {
+        let request = super::flight::take_reply(reply_to).into_token();
+        if !super::run::claim::fits(core, request, *task, *attempt) {
+            return super::run::claim::no_room(core, work, request, *task);
+        }
+        *reply_to = ReplyTo::new(request);
     }
     route_batch(core, env, work, event, None)
 }
@@ -356,9 +362,9 @@ fn route_batch(
             None => None,
         },
     };
-    let bindings = match bind_creation(core, &env.limits, &event, checked) {
+    let bindings = match bind_creation(core, &env.limits, &mut event, checked) {
         Ok(bindings) => bindings,
-        Err(problem) => return not_offered(core, env, &mut event, problem),
+        Err(refusal) => return not_offered(core, env, refusal),
     };
     let deadline = match resumed {
         Some((deadline, _)) => Some(deadline),
@@ -543,7 +549,7 @@ fn follow(core: &mut Core, env: &Env<Limits>, event: tasks::Event, pending: &mut
         if let tasks::Request::ProcedureRefused { .. } = &request
             && let Some(token) = procedure
         {
-            drop(core.land_task(token));
+            drop(core.land_kind(token, Kind::ProcedureStep));
         }
         pending.push(request);
     }
@@ -570,20 +576,21 @@ fn tag_tasks(
         tasks::Request::Lifted { reply_to, released } => terminals::lifted(core, env, reply_to, released, out),
         tasks::Request::MovedToNewest { .. } => unreachable!("settings move consumes its counts"),
         tasks::Request::WordsRecorded { reply_to, task, recorded, unknown } => {
-            let (request, key, part) = match core.land_task(reply_to.into_token()) {
+            let id = skein_lib::Id::from_token(reply_to.into_token());
+            let (request, key, part) = match core.flights.get(id) {
                 Some(Flight::Call { request, route: crate::RoutedCall::MarkRead(key), .. }) => {
-                    (request, key, crate::CallPart::WordsRecorded { recorded, unknown })
+                    (*request, *key, crate::CallPart::WordsRecorded { recorded, unknown })
                 }
                 Some(Flight::Call {
                     request,
                     route: crate::RoutedCall::RecordNote { key, name, revision, change },
                     ..
                 }) => (
-                    request,
-                    key,
+                    *request,
+                    *key,
                     crate::CallPart::NoteWritten {
-                        name,
-                        revision,
+                        name: *name,
+                        revision: *revision,
                         lines: change.lines,
                         added: change.added,
                         removed: change.removed,
@@ -592,9 +599,10 @@ fn tag_tasks(
                         unknown,
                     },
                 ),
-                Some(_) | None => unreachable!("recording belongs to a run's call"),
+                Some(_) | None => return,
             };
             assert!(task == key.task, "a run records only its task's words");
+            core.reclaim_flight(id);
             super::run::calls::call_decision(core, out, ReplyTo::new(request), key, part);
         }
         tasks::Request::Released { revision } => terminals::released(core, env, revision, out),
@@ -624,7 +632,6 @@ fn tag_tasks(
         tasks::Request::Stop { task, attempt } => terminals::stop(task, attempt, out),
         tasks::Request::RestoreRefused { .. } => terminals::restore_refused(core),
         tasks::Request::Waiting { .. }
-        | tasks::Request::WriterWaiting { task: None, .. }
         | tasks::Request::EscalationsInspected { .. }
         | tasks::Request::EscalationsRechecked { .. } => {}
         tasks::Request::Taken { task, holdings } => terminals::taken(core, env, task, holdings, pending, out),
@@ -647,8 +654,10 @@ fn tag_tasks(
         tasks::Request::EndTopic { task, subscription, connector } => {
             terminals::end_topic(task, subscription, connector, out);
         }
-        tasks::Request::WriterWaiting { task: Some(task), .. } => {
-            terminals::writer_waiting(core, env, task, pending, out);
+        tasks::Request::WriterWaiting { reply_to, .. } => {
+            if let Some(Flight::Claim(claim)) = core.land_kind(reply_to.into_token(), Kind::Claim) {
+                terminals::claim_failed(core, env, claim.task, pending, out);
+            }
         }
         tasks::Request::EscalationNeeded { context } => {
             escalations::escalation_needed(core, env, context, pending, out);

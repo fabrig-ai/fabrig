@@ -819,22 +819,43 @@ fn accepted_proposal_finishes_connectors_whose_items_are_all_unchanged() {
     assert!(!core.current.applications.contains_key(&set(1, 1).setting));
 }
 
+fn offered_set(core: &Core) -> s::Proposal {
+    s::Proposal {
+        key: None,
+        against: core.current.newest(),
+        items: Box::new([set(1, 1)]),
+        applications: Box::default(),
+    }
+}
+
+#[test]
+fn a_settings_offering_is_discarded_only_by_its_own_request_refusal() {
+    let (mut core, limits) = application_core();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let caller = Token::new(94);
+    let request = core
+        .fly_goal(caller, GoalRoute::Offering { proposal: 7, to: people::Role::Owner.number(), stubs: Box::default() });
+    core.stage_settings_offer(request, Proposer::Party(1), 7, offered_set(&core));
+    let other = core
+        .fly_goal(caller, GoalRoute::Offering { proposal: 8, to: people::Role::Owner.number(), stubs: Box::default() });
+    for (token, kept) in [(other, true), (request, false)] {
+        let mut child = Queue::uncapped();
+        child.push(tasks::Request::Refused {
+            reply_to: ReplyTo::new(token),
+            problem: tasks::Problem::new(None, tasks::Refusal::Busy),
+        });
+        drop(crate::routing::task::tag_task_outputs(&mut core, &env, child));
+        assert_eq!(core.settings_offer.is_some(), kept);
+    }
+    assert!(core.flights.is_empty());
+}
+
 // The tasks child saves a proposal under its proposer's number, which can coincide.
 fn offer(core: &mut Core, proposer: Proposer, number: u32) -> Box<[Output]> {
     let by = match proposer {
         Proposer::Party(by) | Proposer::Task(by) => by,
     };
-    core.fly(flight::Flight::SettingsOffering {
-        request: Token::new(94),
-        by,
-        number,
-        value: s::Proposal {
-            key: None,
-            against: core.current.newest(),
-            items: Box::new([set(1, 1)]),
-            applications: Box::default(),
-        },
-    });
+    core.stage_settings_offer(Token::new(94), proposer, number, offered_set(core));
     let mut out = Queue::uncapped();
     let row = match proposer {
         Proposer::Party(_) => tasks::Stored::PersonProposal(Box::new(tasks::PersonProposal {

@@ -563,6 +563,7 @@ impl Core {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn commit_restored_settings(&mut self, env: &Env<Limits>, room: u32) -> Queue<Output> {
         self.write_restored_settings(env, room).0
     }

@@ -1,5 +1,5 @@
 //! Task-origin controls fill the finish message before entering the tasks child.
-use crate::{CallKey, CallPart, Core, CoreEvent, Output, RoutedCall, routing::Work};
+use crate::{CallKey, CallPart, Core, Output, RoutedCall, routing::Work};
 use jig_domain_tasks as tasks;
 use skein_lib::{Queue, ReplyTo};
 
@@ -34,10 +34,10 @@ pub(crate) fn control(
     }
     let token = to.into_token();
     let token = core.fly_call(token, RoutedCall::Control { key, target, revised: false });
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Cancel {
+    work.push(Work::Tasks(tasks::Event::Cancel {
         reply_to: ReplyTo::new(token),
         by: tasks::Party::Task(key.task),
         operation: cancel,
-    })));
+    }));
     out
 }

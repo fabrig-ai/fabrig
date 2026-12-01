@@ -236,7 +236,6 @@ impl World {
             }
             other @ (ToDomain::Done { .. }
             | ToDomain::Read { .. }
-            | ToDomain::Probed { .. }
             | ToDomain::HooksProbed { .. }
             | ToDomain::Checked { .. }) => {
                 panic!("checks owe their abort terminal: {other:?}")
@@ -307,7 +306,6 @@ fn request_owner(request: &FromDomain) -> Token {
         | FromDomain::Job { owner, .. }
         | FromDomain::Cancel { owner }
         | FromDomain::Read { owner, .. }
-        | FromDomain::Probe { owner, .. }
         | FromDomain::ProbeHooks { owner, .. }
         | FromDomain::Check { owner, .. }
         | FromDomain::Abort { owner } => *owner,
@@ -343,7 +341,6 @@ fn copy_terminal(terminal: &ToDomain) -> ToDomain {
     match terminal {
         ToDomain::Done { owner, done } => ToDomain::Done { owner: *owner, done: done.clone() },
         ToDomain::Read { owner, read } => ToDomain::Read { owner: *owner, read: read.clone() },
-        ToDomain::Probed { owner, executable } => ToDomain::Probed { owner: *owner, executable: *executable },
         ToDomain::HooksProbed { owner, hooks } => ToDomain::HooksProbed { owner: *owner, hooks: *hooks },
         ToDomain::Checked { owner, ran } => ToDomain::Checked {
             owner: *owner,
@@ -375,7 +372,6 @@ impl Expectation<Application> for Terminal {
             let owner = match terminal {
                 ToDomain::Done { owner, .. }
                 | ToDomain::Read { owner, .. }
-                | ToDomain::Probed { owner, .. }
                 | ToDomain::HooksProbed { owner, .. }
                 | ToDomain::Checked { owner, .. }
                 | ToDomain::Aborted { owner } => *owner,
@@ -447,7 +443,9 @@ impl skein_world::Machine for Adapter {
             Ask::Spawn { program, .. } if program.as_ref() == b"/fixture/bin/rg" => {
                 answers.push(Answer { ticket: call.ticket, result: Ok(Reply::Program(Program::Exit(1))) });
             }
-            Ask::Spawn { program, .. } if program.as_ref() == b"check-ok" => {
+            Ask::Spawn { program, .. }
+                if matches!(program.as_ref(), b"check-ok" | b".smith/hooks/deliver" | b".smith/hooks/finish") =>
+            {
                 answers.push(Answer { ticket: call.ticket, result: Ok(Reply::Program(Program::Exit(0))) });
             }
             Ask::Spawn { program, .. } if program.as_ref() == b"check-fail" => {

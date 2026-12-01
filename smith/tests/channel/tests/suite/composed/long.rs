@@ -136,8 +136,8 @@ impl LongWorld {
                 AgentRequest::Lower(smith_domain::Lower::Read { owner, .. }) => {
                     self.step(AgentEvent::Below(smith_domain::Below::Read { owner, read: agent::run::Read::Missing }));
                 }
-                AgentRequest::Lower(smith_domain::Lower::Probe { owner, .. }) => {
-                    self.step(AgentEvent::Below(smith_domain::Below::Probed { owner, executable: false }));
+                AgentRequest::Lower(smith_domain::Lower::ProbeHooks { owner, .. }) => {
+                    self.step(AgentEvent::Below(smith_domain::Below::HooksProbed { owner, hooks: None }));
                 }
                 AgentRequest::Long { operation, until, .. } => {
                     let span = until.saturating_since(self.env.now);

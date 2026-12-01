@@ -80,7 +80,7 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
 
 - **A design delivery.** A repository naming the same push and landing
   branch is a goal's design delivery (`../forge/branches.md`, 3). It runs
-  the repository's `.temper/pre-pr` as any delivery does (smith's
+  the repository's `deliver` hook as any delivery does (smith's
   `domain/run-delivery.md`, 1.1); a failed check refuses it. The checked tree is
   committed, then the goal tip fetched. If the commit lacks that tip, it is
   merged: a clean merge is committed with two

@@ -40,9 +40,7 @@ impl Io {
 
     pub(super) fn complete(&mut self, event: &run::Event) -> bool {
         match event {
-            run::Event::Read { owner, .. }
-            | run::Event::Probed { owner, .. }
-            | run::Event::HooksProbed { owner, .. } => self.looks.remove(owner),
+            run::Event::Read { owner, .. } | run::Event::HooksProbed { owner, .. } => self.looks.remove(owner),
             run::Event::Checked { owner, ran } => {
                 self.checks.remove(owner);
                 let root = self.checking.remove(owner);
@@ -115,7 +113,9 @@ impl Io {
                 self.files.insert((root, b"AGENTS.md".to_vec()), guide);
             }
             if rng.chance(settings.checks) {
-                self.executables.insert((root, b".temper/pre-pr".to_vec()));
+                for hook in [b".temper/hooks/deliver".as_slice(), b".temper/hooks/finish"] {
+                    self.executables.insert((root, hook.to_vec()));
+                }
                 self.failures.insert(root, rng.between(0, u64::from(settings.check_failures)));
             }
         }
@@ -138,25 +138,25 @@ impl World {
                 self.stats.reads += 1;
                 self.schedule(at_time, Delivery::Io(run::Event::Read { owner, read }));
             }
-            run::Request::Probe { owner, at, deadline } => {
-                let (at_time, executable) = if let Some(at_time) =
+            run::Request::ProbeHooks { owner, at, deadline } => {
+                let (at_time, hooks) = if let Some(at_time) =
                     self.io.result(self.now, self.settings.checkout, &mut self.rng, owner, deadline)
                 {
-                    (at_time, self.io.executables.contains(&(at.root, at.path.to_vec())))
-                } else {
-                    // The run cannot know of checks io failed to find.
-                    self.views.get_mut(&owner).expect("a run looks once admitted").checks.remove(&at.root);
-                    (deadline, false)
-                };
-                self.stats.probes += 1;
-                self.schedule(at_time, Delivery::Io(run::Event::Probed { owner, executable }));
-            }
-            run::Request::ProbeHooks { owner, deadline, .. } => {
-                let (at_time, hooks) =
-                    match self.io.result(self.now, self.settings.checkout, &mut self.rng, owner, deadline) {
-                        Some(at_time) => (at_time, None), // This fixture has no hooks directories.
-                        None => (deadline, Some(run::Hooks::UNREADABLE)),
+                    let hook = |name| {
+                        if self.io.executables.contains(&(at.root, [&*at.path, name].concat())) {
+                            run::Hook::Executable
+                        } else {
+                            run::Hook::Missing
+                        }
                     };
+                    let hooks = run::Hooks { deliver: hook(b"/deliver"), finish: hook(b"/finish") };
+                    let present = hooks.deliver != run::Hook::Missing || hooks.finish != run::Hook::Missing;
+                    (at_time, present.then_some(hooks))
+                } else {
+                    // A failed probe cannot supply executable checks.
+                    self.views.get_mut(&owner).expect("an admitted run looks").checks.remove(&at.root);
+                    (deadline, Some(run::Hooks::UNREADABLE))
+                };
                 self.stats.probes += 1;
                 self.schedule(at_time, Delivery::Io(run::Event::HooksProbed { owner, hooks }));
             }

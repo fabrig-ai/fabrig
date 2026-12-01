@@ -184,7 +184,7 @@ fn a_second_timeout_refuses_with_the_retrys_given_time() {
             7,
             Returned::ChecksNotJudged {
                 repository: bytes(b"temper"),
-                check: bytes(b".temper/pre-pr"),
+                check: bytes(b".temper/hooks/finish"),
                 given: Duration::from_secs(120),
                 ceiling_cut: None,
                 ran: timed_out_check()
@@ -222,7 +222,7 @@ fn the_charters_check_bound_replaces_the_limit_and_is_cut_by_the_call() {
                 7,
                 Returned::ChecksFailed {
                     repository: bytes(b"temper"),
-                    check: bytes(b".temper/pre-pr"),
+                    check: bytes(b".temper/hooks/finish"),
                     given,
                     ceiling_cut: None,
                     ran: ran(1, b"failed")
@@ -252,24 +252,17 @@ fn a_hooks_time_replaces_the_charters_and_is_cut_by_the_call_and_run() {
 }
 
 #[test]
-fn an_untimed_moment_and_a_legacy_check_keep_the_charters_bound() {
+fn an_untimed_moment_keeps_the_charters_bound() {
     use crate::{Hook, Hooks};
 
     let found = Hooks { deliver: Hook::Executable, finish: Hook::Executable };
-    let times = deliver_time(50, 50, 100);
-    for (hooks, moment, expected_path) in
-        [(Some(found), false, b".temper/hooks/finish".as_slice()), (None, true, b".temper/pre-pr".as_slice())]
-    {
-        let (mut harness, conversation) = hook_run_with_times(hooks, Some(times.clone()), BUDGET.time);
-        let call =
-            if moment { hook_deliver(conversation, 600) } else { finish(conversation, 7, Declared::Change(change())) };
-        let requests = harness.step(call);
-        let [Request::Check { program, bound, .. }, Request::Checking { .. }] = &*requests else {
-            panic!("expected one check: {requests:?}");
-        };
-        assert_eq!(program.path.as_ref(), expected_path);
-        assert_eq!(*bound, Duration::from_secs(400));
-    }
+    let (mut harness, conversation) = hook_run_with_times(Some(found), Some(deliver_time(50, 50, 100)), BUDGET.time);
+    let requests = harness.step(finish(conversation, 7, Declared::Change(change())));
+    let [Request::Check { program, bound, .. }, Request::Checking { .. }] = &*requests else {
+        panic!("expected one check: {requests:?}");
+    };
+    assert_eq!(program.path.as_ref(), b".temper/hooks/finish");
+    assert_eq!(*bound, Duration::from_secs(400));
 }
 
 #[test]
@@ -433,7 +426,7 @@ fn retries_are_cut_at_the_call_and_ordinary_deadlines() {
                 7,
                 Returned::ChecksNotJudged {
                     repository: bytes(b"temper"),
-                    check: bytes(b".temper/pre-pr"),
+                    check: bytes(b".temper/hooks/finish"),
                     given: Duration::from_secs(90),
                     ceiling_cut: None,
                     ran: timed_out_check()
@@ -469,7 +462,7 @@ fn checks_without_retry_room_or_a_timeout_return_feedback_at_once() {
         let owner = *owner;
         harness.after(Duration::from_secs(60));
         let repository = bytes(b"temper");
-        let check = bytes(b".temper/pre-pr");
+        let check = bytes(b".temper/hooks/finish");
         let given = Duration::from_secs(60);
         let ran = Ran { exit, ..timed_out_check() };
         let expected = if refused {
@@ -528,7 +521,7 @@ fn a_change_that_fails_its_checks_or_its_delivery_goes_back_to_the_llm() {
             7,
             Returned::ChecksFailed {
                 repository: bytes(b"temper"),
-                check: bytes(b".temper/pre-pr"),
+                check: bytes(b".temper/hooks/finish"),
                 given: LIMITS.check_timeout,
                 ceiling_cut: None,
                 ran: failing,
@@ -923,7 +916,7 @@ fn a_mid_run_delivery_without_a_change_contract_needs_passing_checks() {
         };
         let deadline = harness.env.now.saturating_add(call_time).min(EXPIRY);
         let given = LIMITS.check_timeout.min(deadline.saturating_since(harness.env.now));
-        let check = if custom { b".temper/pre-pr".as_slice() } else { b".smith/check".as_slice() };
+        let check = if custom { b".temper/hooks/deliver".as_slice() } else { b".smith/hooks/deliver".as_slice() };
         let requests = harness.step(Event::Delegated { conversation, call, name, ask, deadline });
         let [Request::Check { owner, program, bound, cap, .. }, Request::Checking { .. }] = requests.as_ref() else {
             panic!("discovered check runs: {requests:?}");
@@ -1033,9 +1026,15 @@ fn coding_after_delivery_and_park() -> (Harness, Token) {
     assert_ne!(*next_run, run);
     let next_run = *next_run;
     drop(harness.step(Event::Read { owner: next_run, read: Read::Missing }));
-    drop(harness.step(Event::Probed { owner: next_run, executable: true }));
+    drop(harness.step(Event::HooksProbed {
+        owner: next_run,
+        hooks: Some(crate::Hooks { deliver: crate::Hook::Executable, finish: crate::Hook::Executable }),
+    }));
     drop(harness.step(Event::Read { owner: next_run, read: Read::Missing }));
-    let requests = harness.step(Event::Probed { owner: next_run, executable: true });
+    let requests = harness.step(Event::HooksProbed {
+        owner: next_run,
+        hooks: Some(crate::Hooks { deliver: crate::Hook::Executable, finish: crate::Hook::Executable }),
+    });
     let [Request::Open { conversation: next, opening }] = requests.as_ref() else {
         panic!("resumed main opens, got {requests:?}");
     };
@@ -1433,21 +1432,42 @@ fn saving_preserves_host_feedback_and_a_stale_branch_ends_the_run() {
 fn deliver_and_finish_use_only_their_own_check_in_each_directory() {
     use crate::{Hook, Hooks};
 
-    for (hooks, deliver_path, finish_path) in [
+    let both = Some(Hooks { deliver: Hook::Executable, finish: Hook::Executable });
+    let deliver_only = Some(Hooks { deliver: Hook::Executable, finish: Hook::Missing });
+    let selected = Some(crate::Conventions { guide: bytes(b"AGENTS.md"), hooks: Some(bytes(b".temper/hooks")) });
+    let guide_only = Some(crate::Conventions { guide: bytes(b"docs/GUIDE.md"), hooks: None });
+    for (conventions, directory, hooks, deliver_path, finish_path) in [
         (
-            Some(Hooks { deliver: Hook::Executable, finish: Hook::Executable }),
-            b".temper/hooks/deliver".as_slice(),
+            selected.clone(),
+            b".temper/hooks".as_slice(),
+            both,
+            Some(b".temper/hooks/deliver".as_slice()),
             Some(b".temper/hooks/finish".as_slice()),
         ),
-        (Some(Hooks { deliver: Hook::Executable, finish: Hook::Missing }), b".temper/hooks/deliver".as_slice(), None),
-        (None, b".temper/pre-pr".as_slice(), Some(b".temper/pre-pr".as_slice())),
+        (selected.clone(), b".temper/hooks".as_slice(), deliver_only, Some(b".temper/hooks/deliver".as_slice()), None),
+        (selected, b".temper/hooks".as_slice(), None, None, None),
+        (
+            None,
+            b".smith/hooks".as_slice(),
+            both,
+            Some(b".smith/hooks/deliver".as_slice()),
+            Some(b".smith/hooks/finish".as_slice()),
+        ),
+        (
+            guide_only,
+            b".smith/hooks".as_slice(),
+            both,
+            Some(b".smith/hooks/deliver".as_slice()),
+            Some(b".smith/hooks/finish".as_slice()),
+        ),
     ] {
-        let (mut harness, conversation) = hook_run(hooks);
+        let policy = Charter { conventions, ..coding() };
+        let (mut harness, conversation) = start_with_hooks(policy, directory, hooks, None);
         let mut deliver = mid_ask(conversation, 1);
         let Event::Delegated { ask, .. } = &mut deliver else { unreachable!("delivery fixture") };
         *ask = Ask::Deliver { change: change() };
         let requested = harness.step(deliver);
-        let owner = settle_selected_check(&mut harness, &requested, Some(deliver_path));
+        let owner = settle_selected_check(&mut harness, &requested, deliver_path);
         let mid = harness.step(Event::Delivered { owner, delivery: delivered() });
         assert_eq!(mid.as_ref(), &[returned(50, Returned::Delivered(receipts()))]);
 
@@ -1458,42 +1478,51 @@ fn deliver_and_finish_use_only_their_own_check_in_each_directory() {
     }
 }
 
-fn hook_run(hooks: Option<crate::Hooks>) -> (Harness, Token) {
-    hook_run_with_times(hooks, None, BUDGET.time)
-}
-
 fn hook_run_with_times(
     hooks: Option<crate::Hooks>,
     times: Option<crate::HookTimes>,
     budget: Duration,
 ) -> (Harness, Token) {
-    let limits = Limits { budget: Budget { time: LIMITS.budget.time.max(budget), ..LIMITS.budget }, ..LIMITS };
+    let mut policy = coding();
+    policy.budget.time = budget;
+    policy.check_timeout = Some(Duration::from_secs(400));
+    start_with_hooks(policy, b".temper/hooks", hooks, times)
+}
+
+fn start_with_hooks(
+    mut policy: Charter,
+    directory: &[u8],
+    hooks: Option<crate::Hooks>,
+    times: Option<crate::HookTimes>,
+) -> (Harness, Token) {
+    let limits =
+        Limits { budget: Budget { time: LIMITS.budget.time.max(policy.budget.time), ..LIMITS.budget }, ..LIMITS };
     let mut harness = Harness::new(limits);
     let mut checkout = coding_workspace();
     checkout.directories[0].name = bytes(b"work");
     checkout.directories[0].hooks = times;
     checkout.directories[1].writable = false;
-    let mut policy = coding();
     policy.grants.deliver = policy.outcome.change.clone();
-    policy.budget.time = budget;
-    policy.check_timeout = Some(Duration::from_secs(400));
-    policy.conventions.as_mut().expect("selected conventions").hooks = Some(bytes(b".temper/hooks"));
     let requests = harness.start_workspace(1, policy, Some(checkout));
     let [Request::Admitted { run, .. }, Request::Read { .. }] = &*requests else { panic!("admitted: {requests:?}") };
     let run = *run;
     let requests = harness.step(Event::Read { owner: run, read: Read::Missing });
     let [Request::ProbeHooks { owner, at, .. }] = &*requests else { panic!("hooks first: {requests:?}") };
-    assert_eq!((*owner, at.root, at.path.as_ref()), (run, Token::new(900), b".temper/hooks".as_slice()));
-    let mut requested = harness.step(Event::HooksProbed { owner: run, hooks });
-    if hooks.is_none() {
-        let [Request::Probe { owner, at, .. }] = &*requested else { panic!("fallback: {requested:?}") };
-        assert_eq!((*owner, at.root, at.path.as_ref()), (run, Token::new(900), b".temper/pre-pr".as_slice()));
-        requested = harness.step(Event::Probed { owner: run, executable: true });
-    }
+    assert_eq!((*owner, at.root, at.path.as_ref()), (run, Token::new(900), directory));
+    let requested = harness.step(Event::HooksProbed { owner: run, hooks });
     let [Request::Read { at, .. }] = &*requested else { panic!("read second guide, not legacy: {requested:?}") };
     assert_eq!(at.root, Token::new(901));
     let requests = harness.step(Event::Read { owner: run, read: Read::Missing });
-    let [Request::Open { conversation, .. }] = &*requests else { panic!("no readonly probe: {requests:?}") };
+    let [Request::Open { conversation, opening }] = &*requests else { panic!("no readonly probe: {requests:?}") };
+    match hooks {
+        None => assert!(skein_lib::bytes::find(&opening.system, b"with checks (").is_none()),
+        Some(hooks) if hooks.deliver == crate::Hook::Executable && hooks.finish == crate::Hook::Executable => {
+            let label =
+                skein_lib::bytes::concat(&[b"with checks (hooks `deliver` and `finish` in `", directory, b"`)"]);
+            assert!(skein_lib::bytes::find(&opening.system, &label).is_some());
+        }
+        Some(_) => {}
+    }
     drop(harness.step(Event::Started { conversation: *conversation, peer: PEER }));
     (harness, *conversation)
 }

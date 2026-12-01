@@ -922,10 +922,7 @@ impl World {
                 }
                 self.send(Lane::Conversations, Delivery::Return { call, result, spent, cut });
             }
-            request @ (run::Request::Read { .. }
-            | run::Request::Probe { .. }
-            | run::Request::ProbeHooks { .. }
-            | run::Request::Abort { .. }) => {
+            request @ (run::Request::Read { .. } | run::Request::ProbeHooks { .. } | run::Request::Abort { .. }) => {
                 self.io_request(request);
             }
             run::Request::Check { owner, program, results: _, bound, cap, tail } => {
@@ -1144,9 +1141,7 @@ impl World {
             | run::Event::PartKept { run, .. }
             | run::Event::Acknowledge { run, .. }
             | run::Event::Message { run, .. } => Some(*run),
-            run::Event::Read { owner, .. }
-            | run::Event::Probed { owner, .. }
-            | run::Event::HooksProbed { owner, .. } => Some(*owner),
+            run::Event::Read { owner, .. } | run::Event::HooksProbed { owner, .. } => Some(*owner),
             run::Event::JobsCancelled { conversation }
             | run::Event::Started { conversation, .. }
             | run::Event::Turn { conversation, .. }
@@ -1226,7 +1221,6 @@ impl World {
             | run::Event::Delegated { .. }
             | run::Event::Withdraw { .. }
             | run::Event::Read { .. }
-            | run::Event::Probed { .. }
             | run::Event::HooksProbed { .. }
             | run::Event::JobsCancelled { .. } => {}
         }
@@ -1463,7 +1457,6 @@ impl World {
                 | run::Event::Used { .. }
                 | run::Event::Ended { .. }
                 | run::Event::Read { .. }
-                | run::Event::Probed { .. }
                 | run::Event::HooksProbed { .. }
                 | run::Event::Delegated { .. }
                 | run::Event::Withdraw { .. }
@@ -1591,7 +1584,7 @@ impl World {
         let wants = charter.outcome.change.is_some() || charter.grants.deliver.is_some();
         let mut checks = BTreeSet::new();
         for repository in workspace.as_ref().map_or(&[][..], |workspace| workspace.directories.as_ref()) {
-            let executable = (repository.root, b".temper/pre-pr".to_vec());
+            let executable = (repository.root, b".temper/hooks/deliver".to_vec());
             if wants && repository.writable && self.io.executables.contains(&executable) {
                 checks.insert(repository.root);
             }
@@ -1825,7 +1818,6 @@ impl World {
             | run::Event::Cancel { .. }
             | run::Event::Drain { .. }
             | run::Event::Read { .. }
-            | run::Event::Probed { .. }
             | run::Event::HooksProbed { .. }
             | run::Event::Checked { .. }
             | run::Event::Aborted { .. }

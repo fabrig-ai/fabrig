@@ -46,7 +46,6 @@ fn paths_end_at_a_bar_and_only_code_lands() {
             producer: 1,
             reviewer: 2,
             by,
-            merge_job: rng.chance(500),
             roles: Box::new([Role {
                 number: 0,
                 name: b"owner".as_slice().into(),

@@ -111,10 +111,9 @@ place (jig's `domain/engine/overlays.md`).
   `application.landing` (`engine.md`), which the walk's document carries:
   project 1's `flakes`, `none`, since
   fabrig's checks run only tests that replay
-  (`../../domain/forge/judgement.md`, 4), and its tiers (below). It
-  names neither `merge_job` nor `close_job`: fabrig's repository keeps
-  its merge and close commands as hooks, which a repository with
-  `.temper/hooks/` runs alone (`../hooks.md`, 5).
+  (`../../domain/forge/judgement.md`, 4), and its tiers (below). Its
+  merge and close commands are its repository's hooks, which every
+  repository runs alone (`../hooks.md`, 5).
 
 ## 3. Tiers and the limit profile
 
@@ -245,9 +244,9 @@ place (jig's `domain/engine/overlays.md`).
   its close command is its `.temper/hooks/close` (`../tooling.md`, 4.2),
   which settles the goal's status and then runs pre-PR's close check
   (`tools/pre-pr/design.md`, 4.1), given 1,800 seconds by its
-  `.temper/hooks/config.toml` (`../hooks.md`, 2.3). Its older `.temper/pre-pr`,
-  `.temper/merge`, `.temper/close` and `.temper/checked-close` are
-  wrappers that run them, for a build that reads no hooks
+  `.temper/hooks/config.toml` (`../hooks.md`, 2.3). Its `.temper/`
+  keeps no script at an older path: its `pre-pr`, `merge`, `close` and
+  `checked-close` wrappers are gone, as nothing runs them
   (`../hooks.md`, 5).
   The delivery format check batches Cargo's target roots by target edition
   and nearest rustfmt configuration, retaining rustfmt's module traversal;

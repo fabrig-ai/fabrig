@@ -43,7 +43,8 @@ impl Store {
             let tree = [
                 (b"conflict.txt".to_vec(), value.to_vec()),
                 (b"AGENTS.md".to_vec(), b"Resolve the conflict.txt before delivery.".to_vec()),
-                (b".temper/pre-pr".to_vec(), b"#!checks".to_vec()),
+                (b".temper/hooks/deliver".to_vec(), b"#!checks".to_vec()),
+                (b".temper/hooks/finish".to_vec(), b"#!checks".to_vec()),
                 (b"src/lib.rs".to_vec(), b"pub fn answer() -> u32 { 43 }\n".to_vec()),
             ]
             .into();
@@ -176,7 +177,8 @@ fn setup() -> Fixture {
     for name in [b"archive".as_slice(), b"notes", b"reference"] {
         disk.mkdir(name);
         disk.write(&[name, b"/AGENTS.md"].concat(), &[b"guide-", name].concat());
-        disk.write(&[name, b"/.temper/pre-pr"].concat(), b"#!checks");
+        disk.write(&[name, b"/.temper/hooks/deliver"].concat(), b"#!checks");
+        disk.link(&[name, b"/.temper/hooks/finish"].concat(), b"deliver");
         disk.write(&[name, b"/src/lib.rs"].concat(), b"pub fn answer() -> u32 { 43 }\n");
         disk.write(&[name, b"/data.txt"].concat(), b"old");
     }

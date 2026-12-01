@@ -515,7 +515,7 @@ fn an_outbox_wait_does_not_expire_a_landings_gate() {
     let row = d.landing.rows.get_mut(&TASK).unwrap();
     row.room = Some(1);
     row.landing.members[0].gates[0].posted = policy::Posted::Pending;
-    d.landing.projects.get_mut(&5).unwrap().5.gate_timeout = Duration::from_secs(1);
+    d.landing.projects.get_mut(&5).unwrap().3.gate_timeout = Duration::from_secs(1);
     let mut flight = runs::follow();
     flight.start = None;
     flight.since = Some(Time::from_nanos(0));

@@ -107,17 +107,11 @@ these names and forms instead (`../ci-file.md`;
   P3e), kept in the document as the tier is until kind 5 holds tiers
   (`settings-kinds.md`, 1), so that whoever writes the tier writes them; Ask temper, which
   proposes no tier, writes none. The engine decides nothing by them.
-- **The delivery checks' bound,** beside `by`, by either way:
-  `check_timeout_ms`, a u64 of milliseconds from 1,000 to 86,400,000,
-  none when absent: the wall bound each delivery check is given in a run
-  delegated for one of the project's changes, its producers', repairs' and
-  resolutions', a goal's landing into the landing branch's among them, in
-  place of the agent's `check_timeout`
-  (`../../domain/agent/charter.md`, section 4; smith's `domain/run-delivery.md`,
-  1.1). A project whose landings are goal-sized sets it above the agent's,
-  so a landing's repair has room to check. It need not fit a charter's
-  reserve: a check is cut at its run's end. One past its bounds refuses the
-  start at its member, `application.landing.projects[i].check_timeout_ms`.
+- **No delivery checks' bound:** the member's `check_timeout_ms`, and
+  kind 4's `check_timeout`, are gone (`../hooks.md`, section 5): a
+  repository's hooks say their own time in `.temper/hooks/config.toml`
+  (`../hooks.md`, 2.3), and a moment it doesn't time has the agent's
+  `check_timeout` (`../../domain/agent/charter.md`, section 4).
 - **The hooks' ceiling,** in the project's landing settings alone (kind 4;
   `../../domain/landing-settings.md`, 1.1): `hook_timeout_max_seconds`, a
   u32 of seconds from 1 to 86,400, 3,600 when absent: the longest any of
@@ -166,26 +160,11 @@ these names and forms instead (`../ci-file.md`;
   key (`../../domain/landing-proof.md`, 2.4). One past its bounds refuses
   the start at its member,
   `application.landing.projects[i].gate_timeout_ms` or `.gate_retries`.
-- **The merge job's command,** beside `by`, by either way: `merge_job`,
-  a relative path of at most 4,096 bytes, without `..`, in each
-  repository the merge job merges, none when absent: the project's merge
-  command (`../tooling.md`, 4.1), and with it the merge job before each
-  resolution of its changes and catch-ups into its goals' branches
-  (`../../domain/forge/change/repairs.md` and `../../domain/forge/updates.md`, 1),
-  in a repository whose job's checkout holds no `.temper/hooks/`; one that holds
-  it runs its `merge` hook and ignores the setting (`../hooks.md`, 4.3 and 5). A path past its bounds
-  refuses the start at its member.
-- **The close job's command,** beside `merge_job`, by either way:
-  `close_job`, a relative path of at most 4,096 bytes, without `..`, in
-  each repository a goal's branch of the project is in, none when
-  absent: the project's close command (`../tooling.md`, 4.2), and with it
-  the close step of each goal's closer (`../../domain/forge/branches-closer.md`, 1),
-  where the job's checkout of the goal's branch's tip holds no
-  `.temper/hooks/`, as `merge_job` (`../hooks.md`, 4.3 and 5). It
-  is read as `merge_job` is, its errors named at
-  `application.landing.projects[i].close_job`; a path past its bounds
-  refuses the start at its member.
-- **The goal closer's attempts,** beside `close_job`, by either way:
+- **No merge or close command:** `merge_job` and `close_job` are gone
+  (`../hooks.md`, section 5): a repository's `.temper/hooks/merge` and
+  `.temper/hooks/close` are its merge and close commands
+  (`../tooling.md`, 4.1 and 4.2), and one without them has none.
+- **The goal closer's attempts,** beside `by`, by either way:
   `landing_attempts`, a u8 from 1 to 255, 3 when absent: how many of a
   goal closer's changes for one step, its close step's or its land
   step's, may end cancelled or failed, each made again with no one's
@@ -402,11 +381,8 @@ routes each GitHub forge's `web`.
 
 ## 10. Merge command and tier bounds
 
-`merge_job`, when present, is a string of 1 to 4,096 bytes, with no leading
-`/`, NUL or `..` segment. An invalid form refuses the start at
-`application.landing.projects[i].merge_job` as a form error; a length past
-the ceiling is a bound error. Leaving it out configures no merge command
-(2026-11-04).
+No setting names a merge command: a repository's `.temper/hooks/merge` is
+its own (`../hooks.md`, section 5).
 
 A tier's name is unique among both the gates and tiers of its repository.
 Its artifact name is non-empty, at most 32 bytes, and contains no `/`. The

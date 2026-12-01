@@ -193,9 +193,6 @@ pub(crate) fn route(agent: &mut Domain, env: &Env<Limits>, id: Id<Slot>, out: &m
             smith::Request::Lower(Lower::Read { owner, at, max, deadline }) => {
                 crate::workspace::read(slot, id.token(), owner, at, max, deadline, out);
             }
-            smith::Request::Lower(Lower::Probe { owner, at, deadline }) => {
-                crate::workspace::probe(slot, id.token(), owner, at, deadline, out);
-            }
             smith::Request::Lower(Lower::ProbeHooks { owner, at, deadline }) => {
                 crate::workspace::probe_hooks(slot, id.token(), owner, at, deadline, out);
             }

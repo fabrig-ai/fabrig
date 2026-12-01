@@ -17,6 +17,7 @@ pub enum Row {
     Left,
     Clean,
     OtherBranch,
+    AtTheBound,
     PastTheBound,
     MovedBase,
 }
@@ -132,13 +133,11 @@ fn config(seed: u64) -> engine::Config {
         approvals: Box::new([]),
     };
     config.kinds_stock = engine::landing_stock(&[rule], &skein_lib::Map::with_capacity(0), 2, 4);
-    temper_engine_domain_world::oracle::config::landing(&mut config, 1).merge_job =
-        Some(b".temper/merge".as_slice().into());
     config
 }
 
 impl World {
-    /// A project naming `.temper/merge`, both roots declaring production's merge kind.
+    /// A repository with a merge hook, both roots declaring the merge kind.
     #[must_use]
     pub fn merge_job(seed: u64, row: Row) -> Self {
         let changes = if row == Row::MovedBase {
@@ -153,8 +152,13 @@ impl World {
         let declared = config(seed).core.jobs.to_vec();
         let mut world = Self::configured_with(seed, goal.clone(), true, config);
         world.goal_branch = true;
-        world.forge.advance(REMOTE, b"main", b".temper/merge", COMMAND);
-        let count = if row == Row::PastTheBound { world.lanes[0].worker_env.limits.checkout.conflicts + 1 } else { 1 };
+        world.forge.advance(REMOTE, b"main", b".temper/hooks/merge", COMMAND);
+        let bound = world.lanes[0].worker_env.limits.checkout.conflicts;
+        let count = match row {
+            Row::AtTheBound => bound,
+            Row::PastTheBound => bound + 1,
+            _ => 1,
+        };
         let files: Vec<_> = (0..count)
             .map(|index| if index == 0 { b"FILE".to_vec() } else { format!("FILE{index}").into_bytes() })
             .collect();
@@ -182,27 +186,8 @@ impl World {
     /// Run until the job has ended durably and the change takes its next step.
     pub fn run_merge_job(&mut self) -> MergeJobReport {
         let (branch, head, base) = self.reach_merge_job();
-        for _ in 0..STEPS {
-            if self.lanes[0].process.answered.is_some()
-                && self.root_events.is_empty()
-                && self.lanes[0].worker_events.is_empty()
-                && !self.committing()
-            {
-                self.jump(Duration::from_secs(1));
-            }
-            self.tick();
-            let Some(job) = self.merge_story().job else { continue };
-            if let Some((ending, _)) = self.job_outcome(job)
-                && (matches!(ending, tasks::End::Failed(_))
-                    || self.next_merge_step().is_some()
-                    || self.merge_story().spawn.as_ref().is_some_and(|spawn| !spawn.command_found))
-            {
-                break;
-            }
-        }
+        let (job, failures) = self.wait_for_merge_attempt();
         let story = self.merge_story();
-        let job = story.job.expect("merge job placed on its worker");
-        let (job, failures) = self.job_outcome(job).expect("job outcome kept durably");
         let next = if matches!(job, tasks::End::Finished { .. }) {
             self.next_merge_step().expect("change went on after the job")
         } else {
@@ -253,6 +238,47 @@ impl World {
             [self.forge.parent(report.branch), self.forge.merge_parent(report.branch)].into_iter().flatten().collect();
         report.tree = self.forge.tree(report.branch);
         report
+    }
+
+    /// A cut leaves the worker unable to tell whether it is safe to run the merge hook.
+    pub fn check_cut_merge_job(&mut self) {
+        let (branch, head, _) = self.reach_merge_job();
+        let (job, failures) = self.wait_for_merge_attempt();
+        assert_eq!(job, tasks::End::Failed(tasks::Class::Run));
+        assert_eq!(failures, 1);
+        assert!(self.merge_story().spawn.is_none(), "no hook spawned");
+        assert_eq!(self.merge_story().pushes, 0);
+        assert_eq!(self.forge.branch(REMOTE, &branch), Some(head));
+    }
+
+    pub(super) fn check_merge_job_answer(&self, run: Token, answer: &host::JobEnding) {
+        if self.merge_job.as_ref().is_some_and(|story| story.row == Row::PastTheBound && story.job == Some(run.raw())) {
+            let host::JobEnding::Failed { detail, .. } = answer else { panic!("cut merge job failed: {answer:?}") };
+            assert!(detail.ends_with(b"the list was cut"), "{detail:?}");
+        }
+    }
+
+    fn wait_for_merge_attempt(&mut self) -> (tasks::End, u32) {
+        for _ in 0..STEPS {
+            if self.lanes[0].process.answered.is_some()
+                && self.root_events.is_empty()
+                && self.lanes[0].worker_events.is_empty()
+                && !self.committing()
+            {
+                self.jump(Duration::from_secs(1));
+            }
+            self.tick();
+            let Some(job) = self.merge_story().job else { continue };
+            if let Some((ending, _)) = self.job_outcome(job)
+                && (matches!(ending, tasks::End::Failed(_))
+                    || self.next_merge_step().is_some()
+                    || self.merge_story().spawn.as_ref().is_some_and(|spawn| !spawn.command_found))
+            {
+                break;
+            }
+        }
+        let job = self.merge_story().job.expect("merge job placed on its worker");
+        self.job_outcome(job).expect("job outcome kept durably")
     }
 
     fn reach_merge_job(&mut self) -> (Box<[u8]>, u64, u64) {
@@ -433,13 +459,7 @@ impl World {
                     .exists(&[repository.as_slice(), format!("/.git/objects/{base}").as_bytes()].concat()),
             );
         }
-        self.lanes[0].worker_events.push_back(link::hook_job(
-            job,
-            workspace,
-            &limits,
-            b"repo/.temper/hooks/merge",
-            b"repo/.temper/merge",
-        ));
+        self.lanes[0].worker_events.push_back(link::hook_job(job, workspace, &limits, b"repo/.temper/hooks/merge"));
     }
 
     pub(super) fn observe_merge_fetch(&mut self, op: &worker::checkout::git::Op) {

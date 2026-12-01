@@ -296,7 +296,6 @@ fn member(task: u64) -> policy::Member {
 fn setup() -> Domain {
     setup_with_limits(&LIMITS)
 }
-#[expect(clippy::too_many_lines, reason = "bounded public view fixture with its stored landing")]
 fn setup_with_limits(limits: &Limits) -> Domain {
     let mut d = domain_with_limits(limits);
     d.repositories.insert(REPO, Box::new(adopted())).expect("repository");
@@ -348,8 +347,6 @@ fn setup_with_limits(limits: &Limits) -> Domain {
                     },
                     bound: Duration::from_secs(30),
                 },
-                None,
-                None,
                 policy::Project::DEFAULT,
                 1,
             ),

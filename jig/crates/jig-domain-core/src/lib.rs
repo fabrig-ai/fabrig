@@ -197,6 +197,7 @@ pub struct Core {
     pub(crate) jobs: Box<[jig_domain_link::JobBound]>,
     /// Subjects owned by the parent; the child echoes each watch token.
     pub(crate) view_names: skein_lib::Slab<WatchedSubject>,
+    party_watches: Map<skein_lib::Token, skein_lib::Token>,
     pub(crate) changed_views: skein_lib::Set<skein_lib::Id<WatchedSubject>>,
     pub(crate) application_watches: reads::application_watch::TaskWatches,
     pub(crate) changed_watches: skein_lib::Set<skein_lib::Token>,
@@ -212,6 +213,7 @@ pub struct Core {
     pub(crate) flight_people_capacity: u32,
     pub(crate) flight_tasks_capacity: u32,
     pub(crate) flights: skein_lib::Slab<flight::Flight>,
+    settings_offer: Option<flight::SettingsOffer>,
     pub(crate) person_task_capacity: u32,
     pub(crate) adoptions: Map<resources::Key, resources::Adoption>,
     pub(crate) resource_roles: Map<resources::Key, effects::connector::ResourceRole>,
@@ -234,7 +236,6 @@ pub struct Core {
     visibility: admission::visibility::Visibility,
     public_index: public::Index,
     public_reads: skein_lib::Slab<Option<public::reads::Pending>>,
-    public_resumes: public::reads::Resumes,
     /// Mutable connector permission mappings approved by policy edits.
     pub permission_roles: Map<u32, Box<[jig_domain_people::PermissionRole]>>,
     /// Template overrides retained with each project policy.
@@ -282,7 +283,6 @@ pub struct Core {
     /// Restored claims not yet reported by a host.
     pub(crate) unreported_restored: Map<u64, u64>,
     /// Claims awaiting completion of their route: attempt and prepared offered kinds.
-    pub(crate) claiming: Map<u64, routing::run::claim::Pending>,
     /// Due task numbers. A deferred cold notes read waits for load room.
     pub(crate) due: Map<u64, bool>,
     /// Host adoption events held through startup.
@@ -505,6 +505,7 @@ impl Core {
             seed_owners: config.owners.clone(),
             seed_projects: config.seed_projects,
             view_names: skein_lib::Slab::with_capacity(limits.views.watchers),
+            party_watches: Map::with_capacity(limits.views.watchers),
             changed_views: skein_lib::Set::with_capacity(limits.views.watchers),
             application_watches: reads::application_watch::TaskWatches::new(limits.tasks.tasks),
             changed_watches: skein_lib::Set::with_capacity(limits.views.watchers),
@@ -521,6 +522,7 @@ impl Core {
             flight_people_capacity: limits.people.pending,
             flight_tasks_capacity: limits.tasks.tasks,
             flights: skein_lib::Slab::with_capacity(u32::MAX),
+            settings_offer: None,
             person_task_capacity: limits.people.pending,
             adoptions: Map::uncapped(),
             resource_roles: Map::with_capacity(limits.tasks.resource_reports),
@@ -532,7 +534,6 @@ impl Core {
             visibility: admission::visibility::Visibility::new(limits.authority.projects),
             public_index: public::Index::new(limits.people.projects, limits.tasks.depth),
             public_reads: skein_lib::Slab::with_capacity(limits.load_slots),
-            public_resumes: public::reads::Resumes::new(limits.load_slots),
             permission_roles: Map::with_capacity(limits.authority.projects),
             template_overrides: Map::with_capacity(limits.authority.projects),
             connector_recipients: declarations::recipients(&config.connectors, connectors),
@@ -564,7 +565,6 @@ impl Core {
             replaced: Map::with_capacity(limits.tasks.tasks),
             restoring_proofs: Map::with_capacity(limits.tasks.tasks),
             unreported_restored: Map::with_capacity(limits.tasks.tasks),
-            claiming: Map::with_capacity(limits.tasks.tasks),
             due: Map::with_capacity(limits.tasks.tasks),
             adopted: Queue::uncapped(),
             tasks: {

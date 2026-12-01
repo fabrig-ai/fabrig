@@ -422,7 +422,8 @@ fn drain_aborts_checks_without_telling_a_delivery_result() {
     settings.check = Span::millis(20_000, 20_000);
     let mut fixture = Fixture::new();
     fixture.checkout.write(b"work/temper/src/lib.rs", b"pub fn answer() -> u32 { 43 }\n");
-    fixture.checkout.write(b"work/temper/.temper/pre-pr", b"#!checks\n");
+    fixture.checkout.write(b"work/temper/.temper/hooks/deliver", b"#!checks\n");
+    fixture.checkout.link(b"work/temper/.temper/hooks/finish", b"deliver");
     let mut world =
         scripted_in(&settings, Box::new([call(b"deliver", br#"{"ticket":"Not reached."}"#)]), vec![], fixture);
     world.tell_parts();

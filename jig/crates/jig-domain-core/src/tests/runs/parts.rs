@@ -1,5 +1,5 @@
 //! Run preparation chooses instructions and messages for its reasons (jig/docs/design/domain/engine/executors.md, 1).
-use super::briefs::{SERVING, plan_fixture, section, tree_core_with_sections};
+use super::briefs::{SERVING, assert_no_claim, plan_fixture, section, tree_core_with_sections};
 use crate::engine::{Peer, Request};
 use crate::routing::run::{
     parts::{offered_kinds, run_instructions},
@@ -370,7 +370,7 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
                 assert_eq!(row.tries, tasks::Tries::NONE);
                 assert!(row.retry_notice.is_none());
                 assert!(core.due.contains_key(&1), "{arrival:?}: {name}: remembers the next activation");
-                assert!(!core.claiming.contains_key(&1));
+                assert_no_claim(&core, 1);
                 continue;
             }
             assert_eq!(core.contexts.get(&1), Some(&prepared), "{arrival:?}: prepared facts retained");

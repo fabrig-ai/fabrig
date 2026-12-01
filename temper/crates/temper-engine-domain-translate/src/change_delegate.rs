@@ -121,10 +121,9 @@ impl Inputs<'_> {
             let bound = job?;
             let repository = self.forge.repository(row.repository)?;
             let head = from.or(catch_up_head)?;
-            let fallback = self.forge.merge_job(repository.project);
             return Some(hook_delegate(
                 forge::MERGE_KIND,
-                forge::jobs::merge(&repository.name, fallback, &head, &base, bound.spec)?,
+                forge::jobs::merge(&repository.name, &head, &base, bound.spec)?,
                 bound.result,
                 skein_lib::Duration::from_secs(u64::from(hook_timeout_max_seconds(self.forge, repository.project))),
                 authority,
@@ -133,10 +132,9 @@ impl Inputs<'_> {
         if kind == forge_change::Delegate::Close {
             let bound = job?;
             let repository = self.forge.repository(row.repository)?;
-            let fallback = self.forge.close_job(repository.project);
             return Some(hook_delegate(
                 forge::CLOSE_KIND,
-                forge::jobs::close(&repository.name, fallback, row.close.as_deref()?, bound.spec)?,
+                forge::jobs::close(&repository.name, row.close.as_deref()?, bound.spec)?,
                 bound.result,
                 skein_lib::Duration::from_secs(u64::from(hook_timeout_max_seconds(self.forge, repository.project))),
                 authority,

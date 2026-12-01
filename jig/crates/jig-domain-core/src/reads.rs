@@ -46,7 +46,7 @@ pub(crate) use watches::start_watch;
 use watches::watch_loaded;
 
 use crate::{
-    CallKey, Core, CoreEvent, Limits, Output, ToolKind,
+    CallKey, Core, Limits, Output, ToolKind,
     documents::{self, DocumentClock, Missing, Subject, Window},
     routing::{
         NoteRoute, Work,
@@ -533,7 +533,7 @@ fn recall(
         return out;
     }
     let owner = core.begin_note_route(NoteRoute::Call { to, key, records: Box::new([]) });
-    work.push(Work::Event(CoreEvent::Notes(jig_domain_notes::Event::Recall { owner, by, page })));
+    work.push(Work::Notes(jig_domain_notes::Event::Recall { owner, by, page }));
     out
 }
 

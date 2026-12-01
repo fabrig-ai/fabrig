@@ -114,7 +114,7 @@ fn no_workspace(world: &World) {
             query.tools.iter().map(|tool| tool.name.as_ref()).collect::<Vec<_>>(),
             [b"host_action".as_slice(), b"wait", b"finish", b"sub_agent"]
         );
-        assert!(!contains(&query.system, b".temper/pre-pr"));
+        assert!(!contains(&query.system, b".temper/hooks"));
     }
 }
 

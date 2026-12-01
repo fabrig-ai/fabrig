@@ -215,7 +215,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
             refusal: false,
             result: 512,
             outdated: false,
-            fallback: None,
+            find: false,
         }),
     };
     world.event(assignment())?;
@@ -499,7 +499,7 @@ fn run_stack(seed: u64, case: Case) -> Result<Report, String> {
             refusal: false,
             result: 512,
             outdated: false,
-            fallback: None,
+            find: false,
         }),
     };
     world.event(assignment())?;

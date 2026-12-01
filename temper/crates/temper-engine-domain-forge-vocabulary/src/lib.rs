@@ -599,14 +599,10 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 Some(held)
             }
             settings::Edit::Set(settings::SizedValue { value: settings::Value::Landing(value), .. }) => {
-                let mut held = 0_u64;
-                for command in [&value.merge_job, &value.close_job].into_iter().flatten() {
-                    held = held.checked_add(bytes(command))?;
+                match &value.repairs {
+                    Some(repairs) => settings::repairs_heap(repairs),
+                    None => Some(0),
                 }
-                if let Some(repairs) = &value.repairs {
-                    held = held.checked_add(settings::repairs_heap(repairs)?)?;
-                }
-                Some(held)
             }
             settings::Edit::Set(settings::SizedValue { value: settings::Value::Gates(value), .. }) => {
                 settings::gates_heap(value)

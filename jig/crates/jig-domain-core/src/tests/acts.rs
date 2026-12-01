@@ -1597,7 +1597,7 @@ fn person_task_flight(core: &mut Core, token: Token) -> Option<PersonTaskRoute> 
             break;
         }
     }
-    let flight::Flight::PersonTask { route, .. } = core.land(found?.token())? else { return None };
+    let flight::Flight::PersonTask { route, .. } = core.land_task(found?.token())? else { return None };
     Some(route)
 }
 

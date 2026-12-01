@@ -1,7 +1,6 @@
 # testing-fakes: status
 
-2026-11-30. Where the tree's code lags or departs from [testing-fakes.md](testing-fakes.md).
-
+2026-12-01. Where the tree's code lags or departs from [testing-fakes.md](testing-fakes.md).
 
 - **Not yet:**
   1: the conformance harness's store check reads the rehearsing start

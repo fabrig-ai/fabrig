@@ -1,6 +1,7 @@
 # file-formats: status
 
-2026-11-27. Where temper's code lags or departs from [file-formats.md](file-formats.md).
+2026-12-01. Where temper's code lags or departs from [file-formats.md](file-formats.md).
+
 
 - **Not yet:** 4: the engine host's read of a settings file returns no
   notices: a successful read carries its typed call alone

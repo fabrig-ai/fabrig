@@ -165,19 +165,6 @@ impl Component {
                     to_domain.push(ToDomain::Read { owner, read: run::Read::Failed });
                 }
             }
-            FromDomain::Probe { owner, at, deadline } => {
-                self.vacant(owner);
-                if env.now >= deadline
-                    || crate::files::check(&self.roots, &env.limits, at.root, &at.path, false).is_err()
-                {
-                    to_domain.push(ToDomain::Probed { owner, executable: false });
-                } else if self.guides.insert(owner, Guide::OpeningProbe { deadline }).is_ok() {
-                    let path = crate::files::io_path(at.path);
-                    below.push(Below::OpenRead { owner, root: at.root, path, deadline });
-                } else {
-                    to_domain.push(ToDomain::Probed { owner, executable: false });
-                }
-            }
             FromDomain::ProbeHooks { owner, at, deadline } => {
                 self.probe_hooks(env, owner, at, deadline, to_domain, below);
             }
@@ -633,7 +620,6 @@ fn refuse(request: FromDomain, above: &mut Queue<ToDomain>) {
             above.push(ToDomain::Done { owner, done: other() });
         }
         FromDomain::Read { owner, .. } => above.push(ToDomain::Read { owner, read: run::Read::Failed }),
-        FromDomain::Probe { owner, .. } => above.push(ToDomain::Probed { owner, executable: false }),
         FromDomain::ProbeHooks { owner, .. } => above.push(crate::hook_probe::unreadable(owner)),
         FromDomain::Check { owner, .. } => check_ended(owner, run::Exit::Unstarted, above),
         FromDomain::Cancel { .. } | FromDomain::Abort { .. } => {}
@@ -663,7 +649,6 @@ fn starts(request: &FromDomain) -> bool {
         FromDomain::Op { .. }
         | FromDomain::Job { .. }
         | FromDomain::Read { .. }
-        | FromDomain::Probe { .. }
         | FromDomain::ProbeHooks { .. }
         | FromDomain::Check { .. } => true,
     }

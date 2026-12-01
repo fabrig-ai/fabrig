@@ -27,6 +27,8 @@ pub(crate) struct Task {
     pub grace_alarm: Option<Alarm>,
     pub holding_alarm: Option<Alarm>,
     pub procedure_offered: Option<ProcedureOffer>,
+    // The step collecting connector holdings in the current decision, if any.
+    pub procedure_holdings: Option<u64>,
     // Connector facts changed after the current step context was offered.
     pub procedure_woken: bool,
     // The park a timer interrupted, until an attempt hears news or takes a step.
@@ -52,6 +54,7 @@ impl Task {
             grace_alarm: None,
             holding_alarm: None,
             procedure_offered: None,
+            procedure_holdings: None,
             procedure_woken: false,
             quiet_wake: None,
             observed_hold: None,
@@ -723,6 +726,22 @@ impl Domain {
     #[must_use]
     pub fn procedure_offered(&self, task: u64) -> Option<u64> {
         self.procedure_offer(task)?.read
+    }
+
+    /// Fence a second submission of a step while its batch collects holdings.
+    pub fn begin_procedure_holdings(&mut self, task: u64, step: u64) {
+        let task = task_mut(self, task).expect("the procedure step passed its due fence");
+        assert!(task.procedure_holdings != Some(step), "one holdings flight per procedure step");
+        task.procedure_holdings = Some(step);
+    }
+
+    /// Clear the step's fence when its last holdings answer arrives.
+    pub fn end_procedure_holdings(&mut self, task: u64, step: u64) {
+        if let Some(task) = task_mut(self, task)
+            && task.procedure_holdings == Some(step)
+        {
+            task.procedure_holdings = None;
+        }
     }
 
     fn procedure_offer(&self, task: u64) -> Option<ProcedureOffer> {

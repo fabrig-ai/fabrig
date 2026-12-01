@@ -92,8 +92,8 @@ impl Scratch {
         let repo = files.path().join("repo");
         std::fs::create_dir(&repo).expect("scratch repository");
         std::fs::write(repo.join("original.txt"), b"original\n").expect("initial file");
-        std::fs::create_dir(repo.join(".smith-test")).expect("check directory");
-        let check = repo.join(".smith-test/check");
+        std::fs::create_dir_all(repo.join(".smith-test/hooks")).expect("check directory");
+        let check = repo.join(".smith-test/hooks/deliver");
         std::fs::write(
             &check,
             br#"#!/bin/sh
@@ -106,6 +106,7 @@ printf 'checked\n' > checks-ran.txt
         )
         .expect("check script");
         std::fs::set_permissions(check, std::fs::Permissions::from_mode(0o700)).expect("executable check");
+        std::os::unix::fs::symlink("deliver", repo.join(".smith-test/hooks/finish")).expect("finish hook");
         std::fs::write(files.path().join("root.der"), skein_tls_kit::pki::ROOT).expect("private test trust");
         git(&repo, &["init", "-q"]);
         std::fs::OpenOptions::new()

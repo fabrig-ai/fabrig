@@ -567,6 +567,19 @@ impl RepairSeed {
         spec: Spec,
         contract: Contract,
     ) -> Result<Up, TaskRefusal> {
+        let member = self.person_member(task, context, person, spec, contract)?;
+        Ok(Up::MakeApplicationDelegate { reply: None, task, batch: Box::new([member]) })
+    }
+
+    /// Prepare just the person task when the caller owns the reply and the route.
+    pub fn person_member(
+        self,
+        task: u64,
+        context: &DelegationContext,
+        person: crate::ops::PersonAddress,
+        spec: Spec,
+        contract: Contract,
+    ) -> Result<New, TaskRefusal> {
         if context.tasks_left == 0 {
             return Err(TaskRefusal::Tree);
         }
@@ -576,41 +589,37 @@ impl RepairSeed {
         if self.project != context.project {
             return Err(TaskRefusal::Project);
         }
-        Ok(Up::MakeApplicationDelegate {
-            reply: None,
-            task,
-            batch: Box::new([New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: CharterScope::Project,
-                number: self.number,
-                project: self.project,
-                executor: Executor::Person(person),
-                spec,
-                contract,
-                numbers: Numbers { budget: 0, spent: 0, spent_below: 0, reserved: 0 },
-                authority: Authority {
-                    tools: crate::ops::Tools(0),
-                    models: Models::Named(0),
-                    grants: Box::new([]),
-                    delegation: crate::ops::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
-                    budget: crate::ops::Budget { spend: 0, deadline: context.authority.budget.deadline },
-                    notes: crate::ops::Scopes(0),
-                    note_resources: Box::new([]),
-                },
-                funder: Funder::Task(task),
-                deadline: Deadline::Named,
-                label: 0,
-                flags: Flags::PLAIN,
-                llm: None,
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: None,
-            }]),
+        Ok(New {
+            recipe: None,
+            recipes: None,
+            symbols: Box::new([]),
+            charter: None,
+            charter_scope: CharterScope::Project,
+            number: self.number,
+            project: self.project,
+            executor: Executor::Person(person),
+            spec,
+            contract,
+            numbers: Numbers { budget: 0, spent: 0, spent_below: 0, reserved: 0 },
+            authority: Authority {
+                tools: crate::ops::Tools(0),
+                models: Models::Named(0),
+                grants: Box::new([]),
+                delegation: crate::ops::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
+                budget: crate::ops::Budget { spend: 0, deadline: context.authority.budget.deadline },
+                notes: crate::ops::Scopes(0),
+                note_resources: Box::new([]),
+            },
+            funder: Funder::Task(task),
+            deadline: Deadline::Named,
+            label: 0,
+            flags: Flags::PLAIN,
+            llm: None,
+            dependencies: Box::new([]),
+            holdings: Box::new([]),
+            wake: WakePolicy::DEFAULT,
+            recurring: None,
+            tracked: None,
         })
     }
 

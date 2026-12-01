@@ -54,7 +54,8 @@ fn wait(mut out: Queue<Output>) -> Token {
 }
 
 fn resume(core: &mut Core, env: &Env<Limits>, token: Token) -> Queue<Output> {
-    let Some(read) = core.public_resumes.take(crate::engine::Resume(token)) else { return Queue::uncapped() };
+    use crate::routing::flight::{Flight, Kind};
+    let Some(Flight::ResumePublic { read }) = core.land_kind(token, Kind::Resume) else { return Queue::uncapped() };
     crate::routing::step(core, env, CoreEvent::PublicResume { read })
 }
 
@@ -98,16 +99,20 @@ fn answered(
     );
     let durable = wait(out);
     assert_ne!(durable, token, "the journal and the connector use different addresses");
+    unexpected_answer(core, &environment(limits), connector, token);
+    durable
+}
+
+fn unexpected_answer(core: &mut Core, env: &Env<Limits>, connector: u16, token: Token) {
     outputs(
         crate::tests::connector_step(
             core,
-            &environment(limits),
+            env,
             connector,
             contract::Up::Parts(contract::parts::Up::Public { reply: ReplyTo::new(token), answer: None }),
         ),
         &[],
     );
-    durable
 }
 
 fn finish(core: &mut Core, limits: &Limits, token: Token, reply: u64, answer: PublicAnswer, at: Time) {
@@ -116,15 +121,7 @@ fn finish(core: &mut Core, limits: &Limits, token: Token, reply: u64, answer: Pu
     outputs(resume(core, &env, token), &[terminal(reply, answer)]);
     outputs(crate::finish_decision(core, &env), &[]);
     outputs(resume(core, &env, token), &[]);
-    outputs(
-        crate::tests::connector_step(
-            core,
-            &env,
-            1,
-            contract::Up::Parts(contract::parts::Up::Public { reply: ReplyTo::new(token), answer: None }),
-        ),
-        &[],
-    );
+    unexpected_answer(core, &env, 1, token);
 }
 
 fn line(task: u64, parent: Option<u64>, priority: Option<u32>, working: u32) -> PublicLine {
@@ -389,7 +386,20 @@ fn a_public_read_commits_and_marks_nothing() {
     let (mut core, limits) = fixture();
     visibility(&mut core, &limits, true);
     core.start_input();
-    let before = format!("{core:?}");
+    let snapshot = |core: &mut Core| {
+        // Observe live flights, not the slab slots left available for reuse.
+        let empty = skein_lib::Slab::with_capacity(core.flights.capacity());
+        let flights = core::mem::replace(&mut core.flights, empty);
+        let state = format!("{core:?}");
+        let mut live = skein_lib::List::with_capacity(flights.len());
+        for entry in &flights {
+            live.push(entry).expect("one row per live flight");
+        }
+        let live_flights = format!("{:?}", live.as_slice());
+        core.flights = flights;
+        (state, live_flights)
+    };
+    let before = snapshot(&mut core);
     let token = wait(start(&mut core, &limits, 92, read(2, None)));
     let board = PublicDocument::Board(PublicBoard {
         project: 1,
@@ -400,9 +410,7 @@ fn a_public_read_commits_and_marks_nothing() {
     });
     finish(&mut core, &limits, token, 92, document(board, Time::ZERO), Time::ZERO);
     assert_eq!(core.public_reads.len(), 0);
-    assert!(core.public_resumes.is_empty(), "no continuation outlives the read");
-    // Volatile addresses may advance; every durable child is unchanged.
+    // Volatile addresses may advance; every durable child and live flight is unchanged.
     core.public_reads = skein_lib::Slab::with_capacity(limits.load_slots);
-    core.public_resumes = crate::public::reads::Resumes::new(limits.load_slots);
-    assert_eq!(format!("{core:?}"), before);
+    assert_eq!(snapshot(&mut core), before);
 }

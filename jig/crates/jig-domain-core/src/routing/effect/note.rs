@@ -5,7 +5,7 @@ use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
 use crate::{
-    CallPart, Core, CoreEvent, Key, Limits, Output, Record, RoutedCall, Write,
+    CallPart, Core, Key, Limits, Output, Record, RoutedCall, Write,
     engine::store,
     reads::Answer,
     routing::{
@@ -93,7 +93,7 @@ fn load(
             core.loads.retry_notes(owner, range);
         }
     } else {
-        work.push(Work::Event(CoreEvent::Notes(notes::Event::LoadFailed { owner })));
+        work.push(Work::Notes(notes::Event::LoadFailed { owner }));
     }
 }
 
@@ -183,11 +183,11 @@ pub(crate) fn tag_notes(
                     if !records.is_empty() {
                         let token =
                             core.fly_call(to.into_token(), RoutedCall::RecordNote { key, name, revision, change });
-                        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::RecordWords {
+                        work.push(Work::Tasks(tasks::Event::RecordWords {
                             reply_to: ReplyTo::new(token),
                             task: key.task,
                             messages: records,
-                        })));
+                        }));
                         continue;
                     }
                     call_decision(
@@ -208,10 +208,10 @@ pub(crate) fn tag_notes(
                     );
                 }
                 Some(NoteRoute::Person { request }) => {
-                    work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+                    work.push(Work::People(people::Event::Decided {
                         request,
                         outcome: people::Outcome::NoteEdited { name },
-                    })));
+                    }));
                 }
                 Some(
                     NoteRoute::Brief { .. }
@@ -226,10 +226,10 @@ pub(crate) fn tag_notes(
             },
             notes::Request::Deleted { owner, name } => match core.take_note(owner) {
                 Some(NoteRoute::Person { request }) => {
-                    work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+                    work.push(Work::People(people::Event::Decided {
                         request,
                         outcome: people::Outcome::NoteEdited { name },
-                    })));
+                    }));
                 }
                 Some(NoteRoute::Call { to, key, .. }) => {
                     call_decision(core, &mut out, to, key, CallPart::NoteDeleted { name });
@@ -313,10 +313,7 @@ pub(crate) fn tag_notes(
                     }
                 },
                 Some(NoteRoute::Person { request }) => {
-                    work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-                        request,
-                        outcome: note_person_refusal(why),
-                    })));
+                    work.push(Work::People(people::Event::Decided { request, outcome: note_person_refusal(why) }));
                 }
                 Some(NoteRoute::Brief { task }) => match why {
                     notes::Refusal::Busy => {
@@ -415,7 +412,7 @@ fn defer_brief(core: &mut Core, work: &mut Queue<Work>, task: u64) {
     drop(core.dependency_results.remove(&task));
     core.discard_transcript(task);
     if wait_for_notes(core, work, task, NoteBrief::Activation) {
-        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::PreparationWaiting { task })));
+        work.push(Work::Tasks(tasks::Event::PreparationWaiting { task }));
     }
 }
 
@@ -471,21 +468,12 @@ pub(crate) fn edit_note_request(
     let admission =
         if allowed { crate::acts::note(core, person, project, &scope, act) } else { Err(people::Refusal::Unknown) };
     if let Err(why) = admission {
-        routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-            request,
-            outcome: people::Outcome::refused(why),
-        })));
+        routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
     } else {
         let owner = core.begin_note_route(NoteRoute::Person { request });
         let scope = person_note_scope(project, *scope);
         let change = person_note_change(change);
-        routed.work.push(Work::Event(CoreEvent::Notes(notes::Event::Edit {
-            owner,
-            party: person,
-            name,
-            scope,
-            change,
-        })));
+        routed.work.push(Work::Notes(notes::Event::Edit { owner, party: person, name, scope, change }));
     }
 }
 

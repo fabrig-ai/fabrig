@@ -630,6 +630,17 @@ fn settings_proposals_carry_typed_landing_values() {
     }
 }
 #[test]
+fn settings_proposals_refuse_the_retired_merge_job_member() {
+    let input = br#"{"against":1,"reason":"landing","items":[{"setting":{"kind":"project-landing","project":1},"set":{"merge_job":"tools/merge","by":"queue"}}]}"#;
+    let crate::Decoded::Answered(answer) = decoded(b"propose_settings", input).expect("form refusal") else {
+        panic!("retired member was not refused");
+    };
+    let (body, error) = answer.into_parts();
+    assert!(error);
+    assert_eq!(body.as_ref(), b"settings file item 1: merge_job: unknown member");
+}
+
+#[test]
 fn settings_proposals_refuse_cut_or_trailing_value_bytes() {
     let bytes = crate::kinds::encode(&landing_value());
     let cut = &bytes[..bytes.len() - 1];

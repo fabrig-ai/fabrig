@@ -9,7 +9,8 @@ use smith_channel::Record;
 
 /// A coding model's output allowance for the standard tool schema and arguments.
 pub const CODING_OUTPUT: u32 = 32_768;
-const CHECK: &[u8] = b".smith-test/check";
+const DELIVER: &[u8] = b".smith-test/hooks/deliver";
+const FINISH: &[u8] = b".smith-test/hooks/finish";
 
 /// Number of repeated lines in the standard coding story's first write.
 pub const CODING_LINES: usize = 160;
@@ -103,13 +104,15 @@ pub(super) fn files() -> Vec<Item> {
     vec![
         Item::file(b"original.txt", b"original\n"),
         Item::directory(b".smith-test"),
-        Item::file(CHECK, b"#!/bin/sh\n").mode(0o700),
+        Item::directory(b".smith-test/hooks"),
+        Item::file(DELIVER, b"#!/bin/sh\n").mode(0o700),
+        Item::link(FINISH, b"deliver"),
     ]
 }
 
 pub(super) fn check(machine: &mut Machine, call: &skein_sim::Call, answers: &mut Queue<skein_sim::Answer>) -> bool {
     let skein_sim::Ask::Spawn { root, program, args, .. } = &call.ask else { return false };
-    if program.as_ref() != CHECK {
+    if !matches!(program.as_ref(), DELIVER | FINISH) {
         return false;
     }
     assert!(args.is_empty(), "the check runs directly without shell arguments");

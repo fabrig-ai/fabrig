@@ -100,11 +100,11 @@ obligations missing.
 | the landing rule for goal branches | setting: `goal-rule`'s `pattern`; `ci` false, `up_to_date` false; `gates` and `approvals` empty |
 | the landing rule for main | setting: `main-rule`'s `pattern`; `enforce` true, `ci` true, `up_to_date` true; `gates` and `approvals` empty; the deployment's rules `only` the two, so the stock's rule on every branch, which asks CI and a review, is replaced or removed |
 | the repository's merge style | box: a merge commit, the repository's |
-| the project's checks | box: `.temper/pre-pr` in the repository |
+| the project's checks | box: `.temper/hooks/deliver` and `finish` in the repository |
 | g's tier | box: the document's tier `goal`, following goal branches, `span_ms` 1,200,000 |
 | main's tiers | box: the document's tier `slow`, following main |
 | questions | setting: the coordinator's instructions (`judged`: `up` for each change, a coding change's and a designer's alike, the foreman retired); box: four per change, the document's `forge.change_policy.questions`, the reference's explicit override of 4 |
-| the merge job | box: the document's `merge_job`, `.temper/merge` in the repository |
+| the merge job | box: `.temper/hooks/merge` in the repository |
 | the profile's limits | box: the limits 1.2 names |
 
 The golden's file holds each obligation with its id, its row, its kind,
@@ -150,7 +150,7 @@ the forge's API as an observer, the limit settings through ctl):
   `forge.change_policy.questions`, at 4; and `landing.json`, the project's
   merge job and its two tiers (13.9);
 - **the project,** with its repository adopted, holding `AGENTS.md`,
-  `DESIGN.md`, its code rules, `.temper/pre-pr`, `.temper/merge`, the
+  `DESIGN.md`, its code rules, its `.temper/hooks/`, the
   tiers' workflows and a merge-commit merge style; and, at the path the
   walk's brief names, `../draft/reference-code-production.md` and
   `../draft/archive/reference-landing.md`, the person's process documents. It holds no

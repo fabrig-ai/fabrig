@@ -8,7 +8,7 @@ use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::loads::point::{self, Point};
 use crate::{
-    Core, CoreEvent, Key, Limits, Output, Record, Write,
+    Core, Key, Limits, Output, Record, Write,
     routing::{
         Work,
         effect::note::edit_note_request,
@@ -128,15 +128,7 @@ pub(crate) fn sign_in(
         } else {
             people::Kind::Person
         };
-        work.push(Work::Event(CoreEvent::People(people::Event::SignedIn {
-            until,
-            reply_to,
-            person,
-            sign_in,
-            identity,
-            kind,
-            held,
-        })));
+        work.push(Work::People(people::Event::SignedIn { until, reply_to, person, sign_in, identity, kind, held }));
     }
     out
 }
@@ -196,7 +188,7 @@ pub(crate) fn tag_people_part(
                 Output::Port(Request::Held(Peer::Application(application::Out::Acted { to, outcome })))
             }
             people::Request::ServiceMade { request, outcome } => {
-                routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+                routed.work.push(Work::People(people::Event::Decided { request, outcome }));
                 continue;
             }
             people::Request::Save { record } => {
@@ -296,9 +288,7 @@ pub(crate) fn tag_people_part(
                 )) => Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Reply { to, reply }))),
             },
             people::Request::ReadingLost { project, parties } => {
-                routed
-                    .work
-                    .push(Work::Event(CoreEvent::Tasks(jig_domain_tasks::Event::ReadingLost { project, parties })));
+                routed.work.push(Work::Tasks(jig_domain_tasks::Event::ReadingLost { project, parties }));
                 continue;
             }
             people::Request::RolesApplied { .. } => continue,
@@ -315,10 +305,10 @@ pub(crate) fn tag_people_part(
                     None => core.fly(crate::routing::flight::Flight::Party { request }),
                 };
                 if !crate::runs::model_names::resolve(&mut intent, &models, &core.settings.models) {
-                    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+                    routed.work.push(Work::People(people::Event::Decided {
                         request,
                         outcome: people::Outcome::refused(people::Refusal::Unknown),
-                    })));
+                    }));
                     continue;
                 }
                 let party = super::dispatch::Party { request, person, project, role };
@@ -333,10 +323,9 @@ pub(crate) fn tag_people_part(
                     crate::acts::request(core, &env.limits, person, project, role, &op, env.wall)
                 };
                 if let Err(why) = admission {
-                    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-                        request,
-                        outcome: people::Outcome::refused(why),
-                    })));
+                    routed
+                        .work
+                        .push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
                     continue;
                 }
                 match op {
@@ -372,10 +361,10 @@ pub(crate) fn tag_people_part(
                             )
                         };
                         if let Err(why) = result {
-                            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+                            routed.work.push(Work::People(people::Event::Decided {
                                 request,
                                 outcome: people::Outcome::refused(why),
-                            })));
+                            }));
                         }
                     }
                     Op::Application { connector, .. } => {
@@ -435,7 +424,7 @@ pub(crate) fn tag_people_part(
                         make_service_request(core, env, party, &mut pending, service_role);
                     }
                     Op::ReissueService { .. } => {
-                        routed.work.push(Work::Event(CoreEvent::People(people::Event::ReissueService { request })));
+                        routed.work.push(Work::People(people::Event::ReissueService { request }));
                     }
                     Op::EditNote { name, place, change } => {
                         let NotePlace::People(scope) = *place else { unreachable!("party note place") };
@@ -485,7 +474,7 @@ pub(crate) fn tag_people_part(
                             }
                             Some(_) | None => people::Outcome::refused(people::Refusal::Unlinked { worker }),
                         };
-                        routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+                        routed.work.push(Work::People(people::Event::Decided { request, outcome }));
                     }
                     Op::MoveToNewest { revision } => {
                         let outcome = match crate::routing::settings::dispatch::move_to_newest(
@@ -501,7 +490,7 @@ pub(crate) fn tag_people_part(
                             },
                             Err(why) => people::Outcome::refused(why),
                         };
-                        routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+                        routed.work.push(Work::People(people::Event::Decided { request, outcome }));
                     }
                     Op::ChangeSettings { against, .. } => {
                         crate::routing::settings::dispatch::admitted(core, env, &mut routed, party, against);
@@ -590,11 +579,7 @@ pub(crate) fn tag_people_part(
                         let request = core.fly(crate::routing::flight::Flight::Key { request, route: None });
                         match super::key_routes::admitted(core, request, holder, Some(person), change) {
                             Ok(change) => {
-                                routed.work.push(Work::Event(CoreEvent::Account(accounts::Event::Change {
-                                    request,
-                                    holder,
-                                    change,
-                                })));
+                                routed.work.push(Work::Account(accounts::Event::Change { request, holder, change }));
                             }
                             Err(why) => {
                                 let outcome = people::Outcome::refused(why);
@@ -603,30 +588,24 @@ pub(crate) fn tag_people_part(
                                 if let Some(number) = unused {
                                     routed.out.push(crate::routing::application_routes::unused(number));
                                 }
-                                routed
-                                    .work
-                                    .push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+                                routed.work.push(Work::People(people::Event::Decided { request, outcome }));
                             }
                         }
                     }
                     Op::AccountSignIn { holder, provider } => {
                         let holder = super::account_requests::holder(holder, person);
                         let request = core.fly(crate::routing::flight::Flight::Key { request, route: None });
-                        routed.work.push(Work::Event(CoreEvent::Account(accounts::Event::SignIn {
+                        routed.work.push(Work::Account(accounts::Event::SignIn {
                             request,
                             holder,
                             by: person,
                             provider,
-                        })));
+                        }));
                     }
                     Op::AccountSignOut { holder, source } => {
                         let holder = super::account_requests::holder(holder, person);
                         let request = core.fly(crate::routing::flight::Flight::Key { request, route: None });
-                        routed.work.push(Work::Event(CoreEvent::Account(accounts::Event::SignOut {
-                            request,
-                            holder,
-                            source,
-                        })));
+                        routed.work.push(Work::Account(accounts::Event::SignOut { request, holder, source }));
                     }
                     Op::Withdraw { proposal, .. } => super::propose::withdraw_request(
                         core,
@@ -649,16 +628,16 @@ pub(crate) fn tag_people_part(
                                     );
                             }
                             if loading {
-                                routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+                                routed.work.push(Work::People(people::Event::Decided {
                                     request,
                                     outcome: people::Outcome::Again(people::Again::Busy),
-                                })));
+                                }));
                                 continue;
                             }
-                            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+                            routed.work.push(Work::People(people::Event::Decided {
                                 request,
                                 outcome: people::Outcome::MarkedSeen { seen },
-                            })));
+                            }));
                             for result in core.people.cached_results(person).unwrap_or(&[]) {
                                 if result.position <= through
                                     && core.tasks.task(result.task).is_none()
@@ -690,28 +669,28 @@ pub(crate) fn tag_people_part(
                                 core.people_request(request).expect("party route"),
                             ) =>
                         {
-                            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+                            routed.work.push(Work::People(people::Event::Decided {
                                 request,
                                 outcome: people::Outcome::Again(people::Again::Busy),
-                            })));
+                            }));
                         }
                         people::Seen::Conversation { task, .. } => match core.tasks.task(task) {
                             Some(row) => {
                                 if core.conversation_requester(row) == Some(person)
                                     && core.people.role(person, row.project).is_some()
                                 {
-                                    routed.work.push(Work::Event(CoreEvent::People(people::Event::ConversationSeen {
+                                    routed.work.push(Work::People(people::Event::ConversationSeen {
                                         project: row.project,
                                         request,
                                         last_reply: row.last_reply,
-                                    })));
+                                    }));
                                 } else {
-                                    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+                                    routed.work.push(Work::People(people::Event::Decided {
                                         request,
                                         outcome: people::Outcome::refused(people::Refusal::Role {
                                             held: core.people.role(person, row.project),
                                         }),
-                                    })));
+                                    }));
                                 }
                             }
                             None => {
@@ -792,7 +771,7 @@ fn seen_words(core: &Core, work: &mut Queue<Work>, request: skein_lib::Token, pe
         {
             for word in &row.inbox {
                 if word.number <= through && tasks::words_address(row, word).is_some() {
-                    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::TakeWords { task, through })));
+                    work.push(Work::Tasks(tasks::Event::TakeWords { task, through }));
                     break;
                 }
             }
@@ -803,5 +782,5 @@ fn seen_words(core: &Core, work: &mut Queue<Work>, request: skein_lib::Token, pe
     } else {
         people::Outcome::refused(people::Refusal::Unknown)
     };
-    work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+    work.push(Work::People(people::Event::Decided { request, outcome }));
 }

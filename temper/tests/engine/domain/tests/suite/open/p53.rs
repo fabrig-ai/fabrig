@@ -10,7 +10,7 @@ const SETTLE_TICKS: u32 = 200;
 #[test]
 #[ignore = "a change's reds: P53, unreported restoration of base deletion"]
 fn a_resolution_keeping_a_deleted_path_is_refused() {
-    let mut world = merge_job::world(false, true, true).with_merge_job(b".temper/merge");
+    let mut world = merge_job::world(false, true, true);
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", PATH, b"original", 1)
         .expect("shared ancestor contains the path");
     let (mut world, task, head, before) = pushed_change_in(world, true, GOAL);
