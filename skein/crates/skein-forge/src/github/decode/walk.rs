@@ -49,6 +49,9 @@ pub(super) enum Node {
     RemarkRows,
     ReviewRows,
     Compare,
+    Tree,
+    TreeEntries,
+    TreeEntry,
     Range(super::commits::Node),
     MergeBaseOnly,
     EntryRows,
@@ -310,6 +313,24 @@ fn document_fields(node: Node) -> &'static [Field] {
         Node::LogHeaders => const { &[field(b"X-GitHub-Event", Read::Text), field(b"X-GitHub-Delivery", Read::Text)] },
         Node::PullGraphql(node) => pull_fields(node),
         Node::Range(node) => range_fields(node),
+        Node::Tree => {
+            const {
+                &[
+                    field(b"tree", Read::Container(Role::Document(Node::TreeEntries))),
+                    field(b"truncated", Read::Boolean),
+                ]
+            }
+        }
+        Node::TreeEntry => {
+            const {
+                &[
+                    field(b"path", Read::Text),
+                    field(b"mode", Read::Text),
+                    field(b"type", Read::Text),
+                    field(b"sha", Read::Text),
+                ]
+            }
+        }
         Node::Compare => {
             const {
                 &[
@@ -563,6 +584,7 @@ fn document_fields(node: Node) -> &'static [Field] {
         | Node::AppEvents
         | Node::EntryRows
         | Node::FileRows
+        | Node::TreeEntries
         | Node::CompareFiles
         | Node::ReviewRows
         | Node::RemarkRows
@@ -598,6 +620,7 @@ fn element(role: Role) -> Option<Role> {
         Node::AppEvents => Some(Role::Document(Node::AppEvents)),
         Node::EntryRows => Some(Role::Document(Node::Entry)),
         Node::FileRows => Some(Role::Document(Node::FileRow)),
+        Node::TreeEntries => Some(Role::Document(Node::TreeEntry)),
         Node::CompareFiles => Some(Role::Document(Node::CompareFile)),
         Node::ReviewRows => Some(Role::Document(Node::Review)),
         Node::RemarkRows => Some(Role::Document(Node::Remark)),
@@ -671,6 +694,8 @@ fn element(role: Role) -> Option<Role> {
         | Node::User
         | Node::Permission
         | Node::Compare
+        | Node::Tree
+        | Node::TreeEntry
         | Node::MergeBaseOnly
         | Node::Entry
         | Node::FileRow
@@ -757,6 +782,7 @@ impl Walk {
             document::Kind::EntryRows => Node::EntryRows,
             document::Kind::FileRows => Node::FileRows,
             document::Kind::Compare => Node::Compare,
+            document::Kind::Tree => Node::Tree,
             document::Kind::CommitRows => Node::Range(super::commits::Node::Rows),
             document::Kind::ReviewRows => Node::ReviewRows,
             document::Kind::RemarkRows => Node::RemarkRows,

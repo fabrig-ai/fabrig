@@ -86,6 +86,10 @@ impl World {
     }
 
     pub(crate) fn with(seed: u64, cut_chance: u32, shape: Shape) -> Self {
+        Self::with_client_limits(seed, cut_chance, shape, LIMITS)
+    }
+
+    fn with_client_limits(seed: u64, cut_chance: u32, shape: Shape, limits: client::Limits) -> Self {
         let settings = shape.settings();
         let mut referee = Referee::default();
         referee.settings(&settings);
@@ -112,8 +116,8 @@ impl World {
         };
         let mut world = Self {
             referee,
-            client: configured(seed, shape.author()),
-            env: Env { now: joint.now(), wall: joint.wall(), limits: LIMITS },
+            client: configured(seed, shape.author(), &limits),
+            env: Env { now: joint.now(), wall: joint.wall(), limits },
             out: Queue::uncapped(),
             joint,
             durable: Map::with_capacity(LIMITS.resources + LIMITS.repositories),
@@ -160,6 +164,16 @@ impl World {
         world.joint.configure_workflows(seed, workflows, tree, shape.author());
         world
     }
+    /// A seeded GitHub tree, with the client accepting the component's full page.
+    #[must_use]
+    pub fn github_tree(seed: u64, tree: Box<[raw::File]>) -> Self {
+        let shape = Shape::Github { log_poll: Duration::from_secs(10) };
+        let limits = client::Limits { rows: fixtures::shared().rows, ..LIMITS };
+        let mut world = Self::with_client_limits(seed, 0, shape, limits);
+        world.joint.configure_workflows(seed, Box::new([]), tree, shape.author());
+        world
+    }
+
     pub fn runner_labels(&mut self, labels: Option<Box<[Box<[u8]>]>>) {
         self.joint.runner_labels(labels);
     }
@@ -516,7 +530,7 @@ impl World {
         self.startup();
         // The replaced component owns no calls from the former process.
         self.pending = Map::with_capacity(LIMITS.calls);
-        self.client = configured(self.seed, self.shape.author());
+        self.client = configured(self.seed, self.shape.author(), &self.env.limits);
         let records: Vec<_> = self.durable.iter().map(|(_, record)| record.clone()).collect();
         for record in records {
             self.event(Event::Restore { record });
@@ -900,9 +914,9 @@ impl World {
     }
 }
 
-fn configured(seed: u64, author: u64) -> client::Domain {
+fn configured(seed: u64, author: u64, limits: &client::Limits) -> client::Domain {
     client::Domain::configured(
-        &LIMITS,
+        limits,
         seed,
         client::Config {
             namespace: Box::from(b"kit".as_slice()),

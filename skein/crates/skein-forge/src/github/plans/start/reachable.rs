@@ -47,7 +47,8 @@ impl Reachable {
             Some(Event::Row(row)) => {
                 let row = match row {
                     document::Row::Reachable(row) => row,
-                    document::Row::CommitMessage(_)
+                    document::Row::TreeEntry(_)
+                    | document::Row::CommitMessage(_)
                     | document::Row::Commit(_)
                     | document::Row::Entry { .. }
                     | document::Row::File(_)
@@ -91,6 +92,7 @@ impl Reachable {
                 | document::Document::HookConfig(_)
                 | document::Document::Conversion(_)
                 | document::Document::User(_)
+                | document::Document::Tree { .. }
                 | document::Document::Compare(_)
                 | document::Document::Permission(_)
                 | document::Document::Id(_)

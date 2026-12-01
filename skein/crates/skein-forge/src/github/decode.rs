@@ -20,6 +20,7 @@ mod protection;
 mod pull_graphql;
 mod pulls;
 mod reviews;
+mod tree;
 mod walk;
 use walk::{Move, Node, Walk};
 /// The result of one event, with its next demand returned beside it.
@@ -48,6 +49,7 @@ pub struct Decoder {
     files: files::State,
     commits: commits::State,
     commit_range: bool,
+    tree: tree::State,
     protection: protection::State,
     repository: document::Repository,
     branch: document::Branch,
@@ -80,6 +82,7 @@ pub fn decoder(kind: Kind, limits: &Limits) -> Decoder {
         files: files::State::new(limits.inner),
         commits: commits::State::new(if kind == Kind::CommitRows { limits.inner } else { 0 }),
         commit_range: false,
+        tree: tree::State::new(),
         protection: protection::State::new(limits.inner),
         repository: document::Repository {
             id: 0,
@@ -159,6 +162,7 @@ pub fn kind(request: &Request) -> Option<Kind> {
         Request::PullFiles { .. } => Kind::FileRows,
         Request::Compare { .. } | Request::Commits { .. } => Kind::Compare,
         Request::History { .. } => Kind::CommitRows,
+        Request::Tree { .. } => Kind::Tree,
         Request::Reviews { .. } => Kind::ReviewRows,
         Request::ReviewComments { .. } => Kind::RemarkRows,
         Request::Collaborators { .. } => Kind::CollaboratorRows,
@@ -345,6 +349,9 @@ impl Decoder {
                 let row = core::mem::replace(&mut self.collaborator, people::collaborator());
                 return Ok((tokenizer::Request::Next, Step::Row(Row::Collaborator(row))));
             }
+            Move::End(Node::TreeEntry) => {
+                return Ok((tokenizer::Request::Next, Step::Row(self.tree.row())));
+            }
             Move::End(Node::Entry) => {
                 return Ok((
                     tokenizer::Request::Next,
@@ -390,6 +397,8 @@ impl Decoder {
                 | Node::Ref
                 | Node::Branch
                 | Node::Commit
+                | Node::Tree
+                | Node::TreeEntries
                 | Node::EntryRows
                 | Node::BranchRows
                 | Node::Error
@@ -428,6 +437,7 @@ impl Decoder {
                     } else {
                         self.files.document()
                     }),
+                    Kind::Tree => self.tree.document(),
                     Kind::User => Document::User(self.user.clone()),
                     Kind::Permission => Document::Permission(self.permission),
                     Kind::Id => Document::Id(self.result),
@@ -464,6 +474,7 @@ impl Decoder {
     #[expect(clippy::too_many_lines, reason = "the dispatcher exhaustively routes every document field")]
     fn scalar(&mut self, node: Node, key: &'static [u8], token: Token) -> Result<(), Malformed> {
         match (node, key, token) {
+            (Node::Tree | Node::TreeEntry, key, token) => return self.tree.scalar(key, token),
             (Node::Range(node), key, token) => return self.commits.scalar(node, key, token),
             (Node::Protection(node), key, token) => return self.protection.scalar(node, key, token),
             (
@@ -617,6 +628,7 @@ impl Decoder {
                 | Node::Commit
                 | Node::Error
                 | Node::ErrorEntry
+                | Node::TreeEntries
                 | Node::EntryRows
                 | Node::BranchRows
                 | Node::Errors,

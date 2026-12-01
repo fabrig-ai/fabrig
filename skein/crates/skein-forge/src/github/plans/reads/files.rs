@@ -234,7 +234,8 @@ impl Plan {
                     )));
                 }
             }
-            crate::github::document::Row::CommitMessage(_)
+            crate::github::document::Row::TreeEntry(_)
+            | crate::github::document::Row::CommitMessage(_)
             | crate::github::document::Row::Entry { .. }
             | crate::github::document::Row::Installation(_)
             | crate::github::document::Row::Rule(_)

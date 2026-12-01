@@ -24,6 +24,8 @@ const USER: u64 = 9_007_199_254_740_993;
 const WORD: &[u8] = b"example-app";
 const ROOM: u32 = 4096;
 
+mod trees;
+
 #[test]
 fn github_document_length_is_a_forge_bound() {
     let mut limits = limits();

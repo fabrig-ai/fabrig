@@ -93,6 +93,7 @@ impl Service {
             | crate::reads::Read::Compare { .. }
             | crate::reads::Read::Commits { .. }
             | crate::reads::Read::History { .. }
+            | crate::reads::Read::Tree { .. }
             | crate::reads::Read::Raw { .. }
             | crate::reads::Read::Issues { .. }
             | crate::reads::Read::Issue { .. }

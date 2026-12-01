@@ -18,6 +18,7 @@ impl Plan {
             document::Document::PullGraphql(pull) => self.pull_graphql_done(pull, bounds),
             document::Document::Repository(repository) => self.repository_done(repository, bounds, tables),
             document::Document::Branch(branch) => self.branch_document(branch, bounds),
+            document::Document::Tree { truncated } => self.tree_done(truncated, bounds),
             document::Document::Compare(comparison) => {
                 if let Read::Commits { .. } = self.read {
                     self.commits_done(comparison, bounds)
@@ -54,6 +55,7 @@ impl Plan {
                 | Read::File { .. }
                 | Read::Compare { .. }
                 | Read::Commits { .. }
+                | Read::Tree { .. }
                 | Read::History { .. }
                 | Read::PullFiles { .. }
                 | Read::Protection { .. }
@@ -107,6 +109,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::Tree { .. }
             | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
@@ -132,6 +135,7 @@ impl Plan {
             | Read::Permission { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::Tree { .. }
             | Read::History { .. }
             | Read::Job { .. } => self.branches_done(bounds),
         }
@@ -172,6 +176,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::Tree { .. }
             | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
@@ -196,6 +201,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::Tree { .. }
             | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
