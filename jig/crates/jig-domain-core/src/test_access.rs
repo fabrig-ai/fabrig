@@ -1,5 +1,5 @@
 //! Exclusive access for kits and worlds (`jig/docs/design/domain/testing.md`, 4).
-//! The repository step keeps production sources from naming this module.
+//! The gate keeps production sources from naming this module.
 
 pub use crate::vocabulary::CoreEvent;
 use crate::{
