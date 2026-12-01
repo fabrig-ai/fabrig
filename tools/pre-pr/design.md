@@ -842,10 +842,11 @@ comes after it:
   is left, or a listing names no package not already left out, which ends
   the profile's run. Cargo ends a failing build once its running jobs
   end, so each listing may find one more; what built is cached, so a
-  listing made again builds only what it did not. The profile has one
-  failure, `build` (`build fuzzy` for the fuzzy run), its log each failed
-  listing's output in turn, then the line `left out, unbuilt: A, B`, the
-  packages left out, its diagnostic the first listing's. The fuzzy run
+  listing made again builds only what it did not. The profile fails as
+  `build` (`build fuzzy` for the fuzzy run), one failure for each
+  compiler error its listings printed (section 6, *Compiler errors*),
+  the first carrying as its log each failed listing's output in turn,
+  then the line `left out, unbuilt: A, B`, the packages left out. The fuzzy run
   selects the packages the focused run's last listing built and goes on
   the same way. A selection with nothing left skips its run, as an empty
   tests' set does.
@@ -1183,11 +1184,14 @@ cause.
     command says what failed, since a typed refusal carries names alone:
     `Python tests <suite>: <its first FAIL: or ERROR: line, else its log's
     last line>`, `build check: <rustc's code, place and message>`, each at
-    most 200 bytes, read from the stream as it passes), then the last lines
+    most 200 bytes, read from the stream as it passes; a build that fails
+    on compiler errors makes one failure for each, *Compiler errors*
+    below), then the last lines
     of its log: a test's JUnit output, with its alone label last where it
     has one, an error's rendered text, a tool's
     output; each at most 1,536 bytes, cut at a line's start and marked
-    `[… N bytes cut]`;
+    `[… N bytes cut]`; a failure that carries its name alone is that
+    line and nothing after it;
   - then each flake (section 5): `flake: test <binary id> <name> (failed
     under load; passed when its process ran again: <K> tests, <seconds>
     s)`, then its first run's log as a failure's, within the same bound;
@@ -1202,6 +1206,45 @@ cause.
   - past 8,192 bytes, the failures it has not room for are counted in
     one line, `[… N more failures]`, the first kept whole; the
     failures file holds each of them.
+- **Compiler errors,** every one named, so that one repair can take them
+  all: a close that named only rustc's first error was repaired one error
+  at a time, and checked again for each (the user, 2026-12-01, once the
+  landing gate's log named every one, `.config/gate/README.md`). A
+  build's output passes through the check line by line, as it always
+  has, and the check keeps each error as it passes: nothing runs again
+  or for longer.
+  - **An error** is a header line, `error[CODE]: MESSAGE` or
+    `error: MESSAGE`, and its place, `FILE:LINE:COL`, from the first
+    `--> ` line among the three after it, before a blank line or the next
+    `error` or `warning` header ends the search. A header with no place
+    there is no error, and neither is cargo's own `error: could not
+    compile …`, which has no place of its own: it names nothing and takes
+    no error's place, though, as any header, it ends the search of the
+    one before it.
+  - **Once each:** an error printed again, as when a library and its
+    tests build the same file, is kept once, where it was first printed,
+    keyed by its code, message and place.
+  - **A failure each,** in the order rustc printed them, each new, the
+    candidate's, its key `null`, as the single one was. A failed `build
+    check` makes `build check: rustc CODE FILE:LINE:COL: MESSAGE`, or
+    `build check: rustc FILE:LINE:COL: MESSAGE` for an error with no
+    code. A test listing that fails to build (section 4.1) makes them
+    for its profile, from each failed listing's output in turn, an error
+    kept once across them: `build: rustc …`, `build fuzzy: rustc …`. A
+    name is cut only by its 200 bytes. The first failure carries the
+    build's log, as the single one did, and the close hold's line, its
+    own error's `rustc …` text within that line's 127 bytes; each after
+    it carries its name alone, so the summary prints one log once. An
+    error kept by one build check is not compared with another's.
+  - **None found,** where a failed build printed no error with a place,
+    the single failure stands as it was: `build check: rustc CODE:
+    MESSAGE` from the first coded error, else `build check` alone; a
+    listing's `build` or `build fuzzy`, its close hold's line the first
+    coded error, else the first `error: ` line, else its log's first
+    line.
+  - **Bounds hold:** the refusal names them as it names any new failures
+    (section 4.1, *Its typed refusal*): those that fit whole, in order,
+    and the rest counted in `more`; the summary holds its 8,192 bytes.
 - **The failures file** holds every failure the run found, new, flake
   and inherited alike, so that a key the summary had no room for is
   still there to read once the run's directories are gone:
