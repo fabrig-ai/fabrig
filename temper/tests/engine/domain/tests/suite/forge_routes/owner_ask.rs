@@ -6,7 +6,7 @@ use super::*;
 use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_core::{documents, reads};
 use skein_forge::api::Commit;
-use temper_engine_domain_forge_change::{Delegate, Repair, State};
+use temper_engine_domain_forge_change::{Delegate, Repair, State, Way};
 
 const CI: &[u8] = b".temper/ci.toml";
 const CI_BEFORE: &[u8] = b"format = 1\n";
@@ -435,6 +435,7 @@ fn a_maintainer_cannot_take_the_ask_and_the_owners_refusal_repairs() {
 fn a_turn_member_does_not_join_until_its_owner_approves() {
     let world = adopted(&owner_key(), &[(CI, CI_BEFORE)], StoryLimits { turn: true, ..StoryLimits::default() });
     let (mut world, change, head) = ci_change(world, CI_AFTER);
+    assert_eq!(change_row(&world, change).change.way, Way::Turn);
     let form = needs(&mut world, change, head);
     sign_off_wait(&mut world, change, form.task.number);
     assert!(landing::landing_rows(&world).is_empty(), "the member holds no turn slot");

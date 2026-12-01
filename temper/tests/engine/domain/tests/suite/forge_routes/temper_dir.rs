@@ -66,7 +66,8 @@ pub(super) fn before_adoption_sized(
     files: &[(&[u8], &[u8])],
     limits: StoryLimits,
 ) -> World {
-    before_adoption_with(owner, mode, sign_off, files, limits, Way::Queue, None)
+    let way = if limits.turn { Way::Turn } else { Way::Queue };
+    before_adoption_with(owner, mode, sign_off, files, limits, way, None)
 }
 
 fn before_adoption_with(
