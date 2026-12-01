@@ -999,6 +999,9 @@ debug-assertions = false
 [profile.dev.package.sha2]
 opt-level = 3
 
+[profile.dev.package.aho-corasick]
+opt-level = 3
+
 [profile.dev.package.jig-boundary]
 opt-level = 3
 

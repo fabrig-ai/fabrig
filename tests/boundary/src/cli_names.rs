@@ -2,6 +2,8 @@
 
 use std::collections::BTreeSet;
 
+use aho_corasick::{AhoCorasick, MatchKind};
+
 pub const TREES: &[(&str, &str)] =
     &[("skein", "SKEIN"), ("smith", "SMITH"), ("jig", "JIG"), ("temper", "TEMPER"), ("hearth", "HEARTH")];
 
@@ -67,6 +69,32 @@ struct Declaration {
     set: String,
 }
 
+fn word_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'_'
+}
+
+/// One automaton over tree prefixes and declared words, reused across files.
+pub struct Matcher<'a> {
+    candidates: AhoCorasick,
+    trees: &'a [(&'a str, &'a str)],
+    declared: BTreeSet<String>,
+}
+
+impl<'a> Matcher<'a> {
+    /// A declaration that isn't an ASCII word cannot be used as one.
+    #[must_use]
+    pub fn new(trees: &'a [(&'a str, &'a str)], declared: BTreeSet<String>) -> Self {
+        let prefixes = trees.iter().map(|(_, prefix)| format!("{prefix}_"));
+        let patterns = prefixes.chain(declared.iter().cloned());
+        // An infix that ends first must not hide a declaration starting the word.
+        let candidates = AhoCorasick::builder()
+            .match_kind(MatchKind::LeftmostFirst)
+            .build(patterns.filter(|pattern| !pattern.is_empty() && pattern.bytes().all(word_byte)))
+            .expect("the CLI names matcher builds");
+        Self { candidates, trees, declared }
+    }
+}
+
 /// Declarations and the tokens read from source files.
 #[derive(Default)]
 pub struct Names {
@@ -94,25 +122,22 @@ impl Names {
     }
 
     /// Collect tokens and uses from a source file in one pass.
-    pub fn file(&mut self, text: &str, trees: &[(&str, &str)], declared: &BTreeSet<&str>) {
-        // Only words starting like a tree prefix or declaration need a lookup.
-        let mut initials = [false; 256];
-        for name in trees.iter().map(|(_, prefix)| *prefix).chain(declared.iter().copied()) {
-            if let Some(byte) = name.bytes().next() {
-                initials[usize::from(byte)] = true;
-            }
-        }
-        for word in text.as_bytes().split(|byte| !(byte.is_ascii_alphanumeric() || *byte == b'_')) {
-            let Some(first) = word.first() else { continue };
-            if !initials[usize::from(*first)] {
+    pub fn file(&mut self, text: &str, matcher: &Matcher<'_>) {
+        let bytes = text.as_bytes();
+        // Patterns contain only word bytes. A match cannot cross into the next
+        // word, and the first match at a word's start is enough to check it whole.
+        for hit in matcher.candidates.find_iter(bytes) {
+            let start = hit.start();
+            if start > 0 && word_byte(bytes[start - 1]) {
                 continue;
             }
-            let word = std::str::from_utf8(word).expect("word bytes are ASCII");
-            let token = named_tree(word, trees).is_some() && !owner_set(word);
+            let end = hit.end() + bytes[hit.end()..].iter().take_while(|&&byte| word_byte(byte)).count();
+            let word = &text[start..end];
+            let token = named_tree(word, matcher.trees).is_some() && !owner_set(word);
             if token && !self.tokens.contains(word) {
                 self.tokens.insert(word.to_owned());
             }
-            if (token || declared.contains(word)) && !self.used.contains(word) {
+            if (token || matcher.declared.contains(word)) && !self.used.contains(word) {
                 self.used.insert(word.to_owned());
             }
         }
