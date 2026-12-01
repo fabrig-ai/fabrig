@@ -80,38 +80,16 @@ fn next_read(pending: &mut Pending) -> Option<u64> {
         };
         match pending.field {
             Field::Facts => {
-                let mut loaded = None;
-                for prior in pending.view.rows.iter().take(index) {
-                    if prior.task == row.task {
-                        loaded = Some(prior.facts.clone());
-                        break;
-                    }
+                let task = row.task;
+                if !view::reuse_facts(&mut pending.view.rows, index, task) {
+                    return Some(task);
                 }
-                let Some(facts) = loaded else { return Some(row.task) };
-                pending.view.rows.get_mut(index).expect("the current row").facts = facts;
             }
             Field::GoalTitle => {
-                if let Some(goal) = row.goal {
-                    let mut loaded = None;
-                    for named in &pending.view.rows {
-                        if named.task == goal {
-                            loaded = Some(match &named.facts {
-                                Some(facts) => Some(facts.title.clone()),
-                                None => None,
-                            });
-                            break;
-                        }
-                    }
-                    if loaded.is_none() {
-                        for prior in pending.view.rows.iter().take(index) {
-                            if prior.goal == Some(goal) {
-                                loaded = Some(prior.goal_title.clone());
-                                break;
-                            }
-                        }
-                    }
-                    let Some(title) = loaded else { return Some(goal) };
-                    pending.view.rows.get_mut(index).expect("the current row").goal_title = title;
+                if let Some(goal) = row.goal
+                    && !view::reuse_goal_title(&mut pending.view.rows, index, goal)
+                {
+                    return Some(goal);
                 }
             }
         }
